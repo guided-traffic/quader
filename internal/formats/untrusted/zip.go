@@ -160,7 +160,7 @@ func openZip(ctx context.Context, src *sourceAt, size int64, l Limits) (*ZipRead
 	if !sameDirectory(recs, zr.File) {
 		return nil, Refused("the central directory is read differently by two readers")
 	}
-	z := &ZipReader{ctx: ctx, l: l, zr: zr, src: src}
+	z := &ZipReader{ctx: ctx, l: l, zr: zr, src: src, entries: make([]ZipEntry, 0, len(zr.File))}
 	var declared int64
 	for i, f := range zr.File {
 		switch {
@@ -615,8 +615,8 @@ func (c *centralReader) next() (cdRecord, error) {
 	if err := c.budget.addExtras(extraLen + commentLen); err != nil {
 		return cdRecord{}, err
 	}
-	name, extra := make([]byte, nameLen), make([]byte, extraLen)
-	if _, err := io.ReadFull(c.br, name); err != nil {
+	raw, extra := make([]byte, nameLen), make([]byte, extraLen)
+	if _, err := io.ReadFull(c.br, raw); err != nil {
 		return cdRecord{}, damaged
 	}
 	if _, err := io.ReadFull(c.br, extra); err != nil {
@@ -634,15 +634,16 @@ func (c *centralReader) next() (cdRecord, error) {
 	if !ok || local >= c.size {
 		return cdRecord{}, Refused("an entry starts outside the archive")
 	}
-	key := path.Clean(strings.TrimSuffix(string(name), "/"))
+	name := string(raw)
+	key := path.Clean(strings.TrimSuffix(name, "/")) // of a clean name a part of it, no copy
 	if _, dup := c.names[key]; dup {
-		return cdRecord{}, Refused(fmt.Sprintf("the name %q is used by two entries", shorten(string(name))))
+		return cdRecord{}, Refused(fmt.Sprintf("the name %q is used by two entries", shorten(name)))
 	}
 	if err := c.budget.add(len(key)); err != nil {
 		return cdRecord{}, err
 	}
 	c.names[key] = struct{}{}
-	rec := cdRecord{name: string(name), flags: le.Uint16(h[8:]), method: le.Uint16(h[10:]), usize: usize, csize: csize, local: local}
+	rec := cdRecord{name: name, flags: le.Uint16(h[8:]), method: le.Uint16(h[10:]), usize: usize, csize: csize, local: local}
 	return rec, rec.addUnicode(extra, c.budget)
 }
 

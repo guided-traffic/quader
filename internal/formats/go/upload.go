@@ -132,7 +132,7 @@ func (f *Format) misplaced(ctx context.Context, rq *formats.Request, declared fo
 }
 
 // prefixOf reads the module and the version a zip's first entry names, `<module>@<version>/…`; ok is false for a body that is no zip
-// or a prefix that names no module version.
+// or a prefix that names no module version. It reads within the bounds of a module zip, as the publish at the right path would.
 func prefixOf(ctx context.Context, sp formats.Spooled, lim untrusted.Limits) (module, v string, ok bool) {
 	ctx, cancel := lim.Context(ctx)
 	defer cancel()
@@ -140,7 +140,7 @@ func prefixOf(ctx context.Context, sp formats.Spooled, lim untrusted.Limits) (mo
 	if err != nil {
 		return "", "", false
 	}
-	z, err := untrusted.NewZip(ctx, ra, sp.Size(), lim)
+	z, err := untrusted.NewZipDeclared(ctx, ra, sp.Size(), modzip.Limits(lim))
 	if err != nil || len(z.Entries()) == 0 {
 		return "", "", false
 	}

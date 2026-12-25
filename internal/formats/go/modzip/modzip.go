@@ -15,6 +15,7 @@ package modzip
 
 import (
 	"archive/zip"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -27,6 +28,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/mod/module"
 
@@ -46,12 +48,12 @@ const (
 )
 
 // The format's own declared bounds of the hash pass (Q-GO-24), a streaming pass of R-ARCH-028 that keeps nothing of the bytes it
-// inflates: at most MaxEntries entries (a folder's entry counts; x/mod has no bound of entries, and k8s.io/kubernetes v1.37.4, the
-// largest module measured, has 9,122) and a file's declared compression ratio of at most MaxRatio:1 plus the reader's allowance
-// (of 39 popular modules measured, klauspost/compress v1.20.2 holds a file of 121.9:1 and a small one of 799.2:1). The declared sizes of all files are held
-// to MaxZipBytes before a byte is inflated.
+// inflates: at most MaxEntries entries (Q-GO-350: a folder's entry counts; x/mod has no bound of entries, and modules of up to 127,449
+// were measured, all generated clients of cloud services) and a file's declared compression ratio of at most MaxRatio:1 plus the
+// reader's allowance (of 39 popular modules measured, klauspost/compress v1.20.2 holds a file of 121.9:1 and a small one of 799.2:1).
+// The declared sizes of all files are held to MaxZipBytes before a byte is inflated.
 const (
-	MaxEntries = 10_000
+	MaxEntries = 200_000
 	MaxRatio   = 1_000
 )
 
@@ -125,7 +127,7 @@ type File struct {
 	Name string
 	Size int64
 
-	entry untrusted.ZipEntry
+	entry *untrusted.ZipEntry // of the reader's own list: a module may hold MaxEntries of them
 }
 
 // Omission is a file left out: its name below the module's root, the folder that is left out with it (another module's root, a
@@ -149,12 +151,10 @@ func (m *Module) Rewritten() bool { return m.Folders > 0 || len(m.Omitted) > 0 }
 func (m *Module) LeftOut() []string {
 	var out []string
 	for _, o := range m.Omitted {
-		if !slices.Contains(out, o.Folder) {
-			out = append(out, o.Folder)
-		}
+		out = append(out, o.Folder)
 	}
 	slices.Sort(out)
-	return out
+	return slices.Compact(out)
 }
 
 // Read reads the zip of the module version modPath@v in ra, size bytes long, within Limits(l) (R-ARCH-028, Q-GO-24), by the rules of a
@@ -187,12 +187,6 @@ func Read(ctx context.Context, ra io.ReaderAt, size int64, modPath, v string, l 
 // prefix is the prefix of every name of the module's zip.
 func (m *Module) prefix() string { return m.Path + "@" + m.Version + "/" }
 
-// candidate is a file entry below the prefix, before the rules.
-type candidate struct {
-	name  string
-	entry untrusted.ZipEntry
-}
-
 func (m *Module) read(ctx context.Context) error {
 	cands, err := m.candidates()
 	if err != nil {
@@ -216,10 +210,12 @@ func (m *Module) read(ctx context.Context) error {
 }
 
 // candidates splits the entries into the files below the prefix and the folders, and refuses an entry outside the prefix.
-func (m *Module) candidates() ([]candidate, error) {
+func (m *Module) candidates() ([]File, error) {
 	prefix := m.prefix()
-	var out []candidate
-	for _, e := range m.z.Entries() {
+	entries := m.z.Entries()
+	out := make([]File, 0, len(entries))
+	for i := range entries {
+		e := &entries[i]
 		name, ok := strings.CutPrefix(e.Name, prefix)
 		if !ok {
 			return nil, invalid(e.Name, fmt.Sprintf("the path does not have the prefix %q", prefix))
@@ -228,7 +224,7 @@ func (m *Module) candidates() ([]candidate, error) {
 			m.Folders++
 			continue
 		}
-		out = append(out, candidate{name: name, entry: e})
+		out = append(out, File{Name: name, Size: e.Size, entry: e})
 	}
 	return out, nil
 }
@@ -242,19 +238,19 @@ type rootGoMod struct {
 
 // goMods finds the folders that hold a go.mod (another module, below the root) and reads the root's go.mod when it is within its
 // bound, as zip.CreateFromDir reads it before it applies the rules.
-func (m *Module) goMods(cands []candidate) (map[string]bool, *rootGoMod, error) {
+func (m *Module) goMods(cands []File) (map[string]bool, *rootGoMod, error) {
 	dirs := map[string]bool{}
 	var root *rootGoMod
 	for _, c := range cands {
-		dir, base := path.Split(c.name)
+		dir, base := path.Split(c.Name)
 		if !strings.EqualFold(base, gomodfile.Name) {
 			continue
 		}
 		dirs[dir] = true
-		if c.name != gomodfile.Name || c.entry.Size > MaxGoModBytes {
+		if c.Name != gomodfile.Name || c.Size > MaxGoModBytes {
 			continue
 		}
-		data, err := m.z.ReadEntry(c.entry, MaxGoModBytes)
+		data, err := m.z.ReadEntry(*c.entry, MaxGoModBytes)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -267,12 +263,12 @@ func (m *Module) goMods(cands []candidate) (map[string]bool, *rootGoMod, error) 
 // keep applies the rules of zip.CreateFromDir to each file in its order: a path that is not clean or not relative is refused; a
 // vendored package's file, another module's file and hg's archival file are left out; a file name module.CheckFilePath refuses, a
 // go.mod at the root not spelt so, two names equal under case folding, a sum of sizes above MaxZipBytes and a go.mod or a LICENSE
-// above its bound are refused. A link was refused by the reader.
-func (m *Module) keep(cands []candidate, goModDirs map[string]bool, lang string) error {
-	folds := foldSet{}
+// above its bound are refused. A link was refused by the reader. The kept files take the place of cands, whose array they reuse.
+func (m *Module) keep(cands []File, goModDirs map[string]bool, lang string) error {
+	m.Files = cands[:0]
 	var total int64
 	for _, c := range cands {
-		p := c.name
+		p := c.Name
 		switch {
 		case p != path.Clean(p):
 			return invalid(p, "the file path is not clean")
@@ -297,19 +293,19 @@ func (m *Module) keep(cands []candidate, goModDirs map[string]bool, lang string)
 		if strings.EqualFold(p, gomodfile.Name) && p != gomodfile.Name {
 			return invalid(p, "a go.mod file must have a lower-case name")
 		}
-		if err := folds.add(p, false); err != nil {
-			return invalid(p, err.Error())
-		}
-		if total += c.entry.Size; total > MaxZipBytes {
+		if total += c.Size; total > MaxZipBytes {
 			return invalid("", fmt.Sprintf("the files are larger than %d bytes", MaxZipBytes))
 		}
 		switch {
-		case p == gomodfile.Name && c.entry.Size > MaxGoModBytes:
+		case p == gomodfile.Name && c.Size > MaxGoModBytes:
 			return invalid(p, fmt.Sprintf("larger than %d bytes", MaxGoModBytes))
-		case p == "LICENSE" && c.entry.Size > MaxLicenseBytes:
+		case p == "LICENSE" && c.Size > MaxLicenseBytes:
 			return invalid(p, fmt.Sprintf("larger than %d bytes", MaxLicenseBytes))
 		}
-		m.Files = append(m.Files, File{Name: p, Size: c.entry.Size, entry: c.entry})
+		m.Files = append(m.Files, c)
+	}
+	if err := collisions(m.Files); err != nil {
+		return err
 	}
 	slices.SortFunc(m.Files, func(a, b File) int { return strings.Compare(a.Name, b.Name) })
 	return nil
@@ -358,7 +354,7 @@ func (m *Module) hash(ctx context.Context) error {
 			text = &capped{max: MaxReadmeBytes}
 			dst = io.MultiWriter(sum, text)
 		}
-		if _, err := m.z.StreamEntry(f.entry, MaxZipBytes, dst); err != nil {
+		if _, err := m.z.StreamEntry(*f.entry, MaxZipBytes, dst); err != nil {
 			return err
 		}
 		if text != nil {
@@ -396,7 +392,7 @@ func (m *Module) WriteZip(w io.Writer) error {
 		if err != nil {
 			return err
 		}
-		if _, err := m.z.StreamEntry(f.entry, MaxZipBytes, fw); err != nil {
+		if _, err := m.z.StreamEntry(*f.entry, MaxZipBytes, fw); err != nil {
 			return err
 		}
 	}
@@ -442,44 +438,73 @@ func inModule(name string, goModDirs map[string]bool) (string, bool) {
 	}
 }
 
-// foldSet finds two paths equal under Unicode case folding and a path that is both a file and a folder: each path is added with its
-// folders, keyed by its fold.
-type foldSet map[string]foldEntry
-
-type foldEntry struct {
-	path string
-	dir  bool
-}
-
-func (s foldSet) add(p string, dir bool) error {
-	k := fold(p)
-	if o, ok := s[k]; ok {
-		switch {
-		case o.path != p:
-			return fmt.Errorf("the names %q and %q are equal under case folding", o.path, p)
-		case o.dir != dir:
-			return fmt.Errorf("%q is both a file and a folder", p)
-		case !dir:
-			return fmt.Errorf("%q is held twice", p)
+// collisions refuses two files whose paths, or whose folders' paths, are equal under Unicode case folding but spelt differently, and a
+// path that is both a file and a folder. It sorts files by their folded paths, where whatever lies below one folder stands together,
+// behind a file of the folder's name, so comparing neighbours finds each. It keeps nothing per folder: a path may have thousands.
+func collisions(files []File) error {
+	slices.SortFunc(files, func(a, b File) int {
+		if c := compareFold(a.Name, b.Name); c != 0 {
+			return c
 		}
-		return nil // a folder already added with its own folders
-	}
-	s[k] = foldEntry{path: p, dir: dir}
-	if parent := path.Dir(p); parent != "." {
-		return s.add(parent, true)
+		return strings.Compare(a.Name, b.Name)
+	})
+	for i := 1; i < len(files); i++ {
+		if rule := collision(files[i-1].Name, files[i].Name); rule != "" {
+			return invalid(files[i].Name, rule)
+		}
 	}
 	return nil
 }
 
-// fold maps s to a string that two strings share exactly when strings.EqualFold holds for them: each rune replaced by the smallest rune
-// of its orbit under unicode.SimpleFold.
-func fold(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-	for _, r := range s {
-		b.WriteRune(smallestFold(r))
+// collision is the rule two neighbours of the folded order break, a before b; "" for none.
+func collision(a, b string) string {
+	i, j := 0, 0 // the ends of the folders the two share under folding
+	for {
+		segA, _, moreA := strings.Cut(a[i:], "/")
+		segB, _, moreB := strings.Cut(b[j:], "/")
+		if compareFold(segA, segB) != 0 {
+			return ""
+		}
+		i, j = i+len(segA), j+len(segB)
+		switch {
+		case segA != segB:
+			return fmt.Sprintf("the names %q and %q are equal under case folding", a[:i], b[:j])
+		case moreA != moreB:
+			return fmt.Sprintf("%q is both a file and a folder", a[:i])
+		case !moreA:
+			return fmt.Sprintf("%q is held twice", a)
+		}
+		i, j = i+1, j+1
 	}
-	return b.String()
+}
+
+// compareFold orders two paths by their runes, each replaced by the smallest of its orbit under unicode.SimpleFold and "/" before every
+// other: 0 exactly when strings.EqualFold holds.
+func compareFold(a, b string) int {
+	for a != "" && b != "" {
+		ra, na := foldRune(a)
+		rb, nb := foldRune(b)
+		if ra != rb {
+			return cmp.Compare(ra, rb)
+		}
+		a, b = a[na:], b[nb:]
+	}
+	return cmp.Compare(len(a), len(b))
+}
+
+// foldRune is the first rune of s as compareFold orders it, and its length in s.
+func foldRune(s string) (rune, int) {
+	c := s[0]
+	switch {
+	case c == '/':
+		return -1, 1
+	case 'a' <= c && c <= 'z':
+		return rune(c) - 'a' + 'A', 1
+	case c < utf8.RuneSelf:
+		return rune(c), 1
+	}
+	r, n := utf8.DecodeRuneInString(s)
+	return smallestFold(r), n
 }
 
 // smallestFold is the smallest rune r is equal to under simple case folding: unicode.SimpleFold walks the orbit of r upwards and wraps

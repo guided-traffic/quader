@@ -24,7 +24,7 @@ func want(t *testing.T, a testenv.Answer, status int, words string) {
 }
 
 // Integration, area goremote: one installation, two remotes over the stub (one whose rule holds a version back), five modules of one file
-// (R-GO-010, R-GO-011). The stub's counts show a list asked once per freshness period, a zip once, an absence once per negative period and
+// and one of 10,001 (R-GO-010, R-GO-011). The stub's counts show a list asked once per freshness period, a zip once, an absence once per negative period and
 // a query once; the rows show the versions a fill gave rows. R-GO-013's cases run in the same installation (catalogue_test.go).
 func TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream(t *testing.T) {
 	e := newEnv(t)
@@ -119,6 +119,19 @@ func TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream(t *testing.T)
 		}
 		if a := e.get("go-ruled", gostub.Hello+"/@v/v1.1.0.zip"); a.Status != http.StatusForbidden {
 			t.Errorf("the held-back zip: %d %q, want the rule's refusal", a.Status, a.Body)
+		}
+	})
+
+	t.Run("R-GO-005 a zip of more than 10,000 files is fetched and stored", func(t *testing.T) {
+		e := e.at(t)
+		const many = "gostub.example/pub/many"
+		v := gostub.Version{Version: "v1.0.0", Files: 10_000} // and its go.mod; 1.4 MB, the count is what is tested
+		e.stub.Set(gostub.Module{Path: many, Versions: []gostub.Version{v}})
+		if a := e.get("go-remote", many+"/@v/v1.0.0.zip"); a.Status != http.StatusOK || !bytes.Equal(a.Body, gostub.ZipOf(many, v)) {
+			t.Fatalf("the zip: %d, %d bytes, %.200q", a.Status, len(a.Body), a.Body)
+		}
+		if v := e.versions("go-remote", many); v != "v1.0.0" {
+			t.Errorf("the versions of %s: %q, want the fetched zip's", many, v)
 		}
 	})
 

@@ -7860,7 +7860,8 @@ Priority: **MVP** · Covers: quader-only
   conda sets the entries alone, for a walk that keeps three files of `info/`, [formats/conda.md](formats/conda.md) Q-CONDA-86, and so does
   PyPI, which keeps the one metadata file, [formats/pypi.md](formats/pypi.md) Q-PYPI-380;
   Ansible and pub set the ratio's form alone, [formats/ansible.md](formats/ansible.md) Q-ANS-176, [formats/pub.md](formats/pub.md)
-  Q-PUB-64), and on a zip with `NewZipDeclared` ([formats/cran.md](formats/cran.md) Q-CRAN-46, Q-PYPI-380).
+  Q-PUB-64), and on a zip with `NewZipDeclared` ([formats/cran.md](formats/cran.md) Q-CRAN-46, Q-PYPI-380,
+  [formats/go.md](formats/go.md) Q-GO-24 and Q-GO-350).
 - Archive entries that two readers could resolve differently (duplicate names, link entries in
   place of a manifest, ZIP central-directory and local-header names that disagree) are rejected by
   the format's `Inspect`; the format pages define the rule per archive type. A file held twice with equal content has one reading: a

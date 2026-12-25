@@ -223,7 +223,7 @@ Priority: **P1** · Covers: PKG-GO-002, PKG-GO-006
 
 Status: **Built** (GO-1, GO-2): the read (GO-1): `Read`, `WriteZip`, `Rewritten` and `LeftOut` of
 [modzip/modzip.go](../../../internal/formats/go/modzip/modzip.go), the zip written anew without folder entries (Q-GO-23) within the
-format's declared bounds (Q-GO-24); `Parse`, `Synthesize` and `Hash` of [gomodfile/gomodfile.go](../../../internal/formats/go/gomodfile/gomodfile.go);
+format's declared bounds (Q-GO-24, Q-GO-350); `Parse`, `Synthesize` and `Hash` of [gomodfile/gomodfile.go](../../../internal/formats/go/gomodfile/gomodfile.go);
 unit `TestR_GO_005_*`, each zip also given to x/mod's `zip.CheckZip`, `zip.CreateFromDir`, `zip.Unzip` and `dirhash.HashZip`. The `400`,
 the answer that names what was left out and what is kept (GO-2): the items, the properties, the facts as the version's attributes and in
 `gomod_versions` with the README ([00255_gomod.sql](../../../internal/meta/postgres/migrations/00255_gomod.sql)); unit
@@ -233,7 +233,7 @@ the answer that names what was left out and what is kept (GO-2): the items, the 
   `<module>@<version>/` of the module and version the request names, a valid file path ([V-doc] `module.CheckFilePath`), no two equal
   under case folding, `go.mod` at the root spelt so, no link or other irregular file, at most 500 MiB compressed and uncompressed, `go.mod`
   and `LICENSE` at most 16 MiB. The hash pass is a streaming pass of R-ARCH-028 with the format's own declared bounds (Q-GO-24): at most
-  10,000 entries, the declared sizes of all files at most 500 MiB before a byte is inflated, a file's declared ratio at most 1,000:1 plus
+  200,000 entries (Q-GO-350), the declared sizes of all files at most 500 MiB before a byte is inflated, a file's declared ratio at most 1,000:1 plus
   128 KiB. A violation answers `400` naming the file and the rule.
 - **The files the go command leaves out** of a module zip are left out of a published one (Q-GO-4): a folder below the root that holds a
   `go.mod` of its own (another module) and the files of vendored packages, by the rule of the module's `go` line ([V-doc] x/mod `zip`,
@@ -253,7 +253,7 @@ Acceptance criteria:
 
 - Unit (`go/modzip`): zips of a few hundred bytes built in the test, each also given to x/mod's `zip.CheckZip` and `zip.CreateFromDir`
   in the test, which must agree: a valid zip, a wrong prefix, `GO.MOD`, `a.go` and `A.go`, a link entry, a `LICENSE` of 16 MiB plus one
-  byte declared, 10,001 files; a nested module `tools/go.mod` and a `vendor/` package left out, with the file set and the `h1:` of
+  byte declared, 10,002 files and one entry above the bound; a nested module `tools/go.mod` and a `vendor/` package left out, with the file set and the `h1:` of
   `CreateFromDir`; `h1:` equal to `dirhash.HashZip` of the same file; the synthesized `.mod` of a zip without `go.mod`.
 
 ## The local class
@@ -1336,7 +1336,7 @@ flowchart LR
 ### Q-GO-24 · A module zip's hash pass is a streaming pass with the format's own declared bounds
 
 Status: **Decided by the development agent** on 2026-12-13 while building GO-1, revised on 2026-12-13 after GO-4's measurement — it
-stands until the owner objects.
+stands until the owner objects. Its bound of 10,000 entries is replaced by 200,000 (Q-GO-350).
 
 Context: R-ARCH-028's limits bind what is read into memory; a format may add a streaming pass with finite limits of its own, declared
 on its spec page. The `h1:` pass over a module zip keeps nothing of what it inflates; what it reads into memory (`go.mod`, the README's
@@ -1692,6 +1692,62 @@ until the hook accepted the spooled whole (R-REPO-041, as a Debian package file 
 [remote_fill.go](../../../internal/formats/go/remote_fill.go). Tests: `TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll` (the
 declaration), the engine's `TestR_REPO_041_AFillTheFormatInspectsWhileItStreamsKeepsItsTailUntilTheHookAccepts` (unit, bodies of
 80 KiB, about 0.01 s), the step of `goremote` with a zip of 96 KiB the database contradicts (integration, about 0.02 s).
+
+### Q-GO-350 · A module zip holds at most 200,000 entries
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-ENTRIES-2) — selected from the options below; it stands until the
+owner objects.
+
+**Built:** `MaxEntries`, `candidates` and `collisions` of [modzip.go](../../../internal/formats/go/modzip/modzip.go), `prefixOf` of
+[upload.go](../../../internal/formats/go/upload.go); unit `TestR_GO_005_AModuleOfManyFilesIsRead`,
+`TestR_GO_005_NamesCollideAsTheGoCommandSaysTheyDo`, `TestR_GO_005_TheCheckOfTheNamesKeepsNothingPerFolder`,
+`TestR_GO_006_AZipOfManyFilesAtAnotherPathIsNamedItsOwn`; integration, a step of `goremote`.
+
+Context: a remote reads every zip it fetches, so the 10,000 entries of Q-GO-24 made a larger module impossible to fetch: the download broke
+off before its last 64 KiB (Q-GO-46) and nothing was stored. The go command has no such bound. Of 31 zips read on 2026-12-25, chosen for
+their size, 18 hold more [V-live]:
+
+| Module | Entries | Unpacked | Largest entry |
+|---|---|---|---|
+| hashicorp/go-azure-sdk/resource-manager v0.20261120.1084759 | 166,461 | 383 MB | 0.2 MB |
+| sqlc-dev/doubleclick v1.0.0 | 127,449 | 69 MB | 0.4 MB |
+| hashicorp/go-azure-sdk v0.20240125.1100331 | 92,121 | 211 MB | 0.2 MB |
+| huaweicloud/huaweicloud-sdk-go-v3 v0.1.229 | 56,366 | 106 MB | 0.7 MB |
+| aliyun/alibaba-cloud-sdk-go v1.63.107 | 36,180 | 92 MB | 0.4 MB |
+| pulumi/pulumi-azure-native/sdk v1.93.0 | 33,086 | 476 MB | 2 MB |
+| microsoftgraph/msgraph-beta-sdk-go v0.171.0 | 31,172 | 241 MB | 0.4 MB |
+| oracle/oci-go-sdk/v65 v65.124.2 | 26,593 | 144 MB | 1 MB |
+| Azure/azure-sdk-for-go v68.0.0+incompatible | 18,327 | 521 MB | 12 MB |
+| microsoftgraph/msgraph-sdk-go v1.109.0 | 17,682 | 196 MB | 63 MB |
+| DataDog/datadog-api-client-go/v2 v2.69.0 | 14,598 | 94 MB | 12 MB |
+| elastic/beats/v7 v7.17.29 | 13,339 | 245 MB | 12 MB |
+| coder/coder/v2 v2.34.0-rc.0, a pseudo-version | 12,346 | 187 MB | 10 MB |
+| golang.org/toolchain, four zips of go1.25.7 and go1.27.4 | 11,041 to 12,072 | 186 to 230 MB | 21 to 29 MB |
+| tetratelabs/wazero v1.12.0 | 10,877 | 43 MB | 2 MB |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Keep 10,000 | Nothing to build | The modules above cannot be fetched or published |
+| (b) 200,000 (chosen) | 1.2 times the most seen. The 16 MiB of names stop a zip earlier when its names average more than 84 bytes; the three largest average 100 to 139 | An entry costs memory beside its name: the figures below |
+| (c) The bounds of sizes and names alone | No module is refused for its files | An entry of a short name costs about 400 bytes, which no other bound holds |
+
+**Choice:** (b). The sizes (500 MiB), the ratio, the 16 MiB of names and the 30 seconds stay. Of the modules above all but two are read
+within them, the longest in 2.6 s. resource-manager has 23 MB of names and is still refused, by the bound of the names. The toolchain's
+zips pass every bound and are still refused by a remote: they hold vendored packages, which Q-GO-23 leaves out.
+
+An entry costs about 400 bytes in memory, the name besides. The largest heap a read held, measured once on a development machine:
+
+| | doubleclick | 10,000 entries, short names | 10,000 entries, 16 MiB of names | 200,000 entries, short names | 200,000 entries, 16 MiB of names |
+|---|---|---|---|---|---|
+| Before, the bound lifted | 101 MiB | 6 MiB | 56 MiB | 121 MiB | 154 MiB |
+| Now | 77 MiB | 4 MiB | 54 MiB | 78 MiB | 121 MiB |
+
+Comments of 16 MiB besides, the most the reader takes, make it 148 MiB. Writing a published zip anew holds another 42 MiB.
+
+The check for names equal under case folding kept a copy of every folder of every path. It now sorts the files and compares neighbours, and
+keeps nothing.
+
+**Applied in the spec:** R-GO-005, [R-ARCH-028](../architecture.md#r-arch-028--resource-limits-for-untrusted-package-content).
 
 ## What this does not cover
 

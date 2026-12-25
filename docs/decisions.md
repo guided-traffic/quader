@@ -20351,10 +20351,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-42 questions on [spec/formats/go.md](spec/formats/go.md).
+43 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 42 questions</summary>
+<summary>Q-GO: 43 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20400,6 +20400,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-44](spec/formats/go.md#q-go-44--supported-is-refused-with-403-never-404) | `supported` is refused with `403`, never `404` | Decided by the development agent on 2026-12-15 | (a) `403` `go_sumdb_not_relayed` with `Cache-Control: no-store`, the line naming `GOSUMDB` and `GONOSUMDB` | — |
 | [Q-GO-45](spec/formats/go.md#q-go-45--a-record-stands-for-the-plan-it-was-taken-under-and-a-stored-version-is-looked-up-again) | A record stands for the plan it was taken under, and a stored version is looked up again | Decided by the development agent on 2026-12-15 | (a) The gate reads a record against the remote's current plan: it stands when the remote's database gave it, an absence for `cache.notFoundTtlSeconds`; any other is looked up at the version's next fetch, stored or not, and the answer replaces it | [ADR-636](#adr-636--a-format-records-the-integrity-mismatch-of-a-stored-artifact-through-its-remote-fetcher) |
 | [Q-GO-46](spec/formats/go.md#q-go-46--a-remotes-zip-streams-and-is-checked-whole-before-its-last-64-kib) | A remote's zip streams and is checked whole before its last 64 KiB | Decided by the development agent on 2026-12-15 | (a) `StreamsFill` for a zip; the hook reads the spooled whole before the withheld tail | — |
+| [Q-GO-350](spec/formats/go.md#q-go-350--a-module-zip-holds-at-most-200000-entries) | A module zip holds at most 200,000 entries | Decided by the development agent on 2026-12-25 | (b) 200,000 | — |
 
 </details>
 

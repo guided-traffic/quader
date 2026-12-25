@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -36,6 +37,27 @@ func TestR_GO_006_AZipAtAnotherPathIsNamedItsOwn(t *testing.T) {
 		if got != want {
 			t.Errorf("a zip of %s belongs at %q, want %q", first, got, want)
 		}
+	}
+}
+
+// TestR_GO_006_AZipOfManyFilesAtAnotherPathIsNamedItsOwn: a deploy through /files/ to a path that is no module zip's reads the zip within
+// the format's bounds, not the 10,000 entries of R-ARCH-028, so the refusal names the path where it belongs. A zip of 10,001 empty files,
+// 1.4 MB.
+func TestR_GO_006_AZipOfManyFilesAtAnotherPathIsNamedItsOwn(t *testing.T) {
+	const mod, v = "git.example.com/acme/lib", "v1.0.0"
+	var b bytes.Buffer
+	zw := zip.NewWriter(&b)
+	for i := range untrusted.DefaultLimits().Entries + 1 {
+		if _, err := zw.CreateRaw(&zip.FileHeader{Name: mod + "@" + v + "/f" + strconv.Itoa(i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	module, version, ok := prefixOf(context.Background(), formattest.Spool(b.Bytes()), New().limits())
+	if !ok || module != mod || version != v {
+		t.Errorf("the zip's prefix names %q %q, %v; want %s %s", module, version, ok, mod, v)
 	}
 }
 

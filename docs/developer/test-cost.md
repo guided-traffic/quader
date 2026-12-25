@@ -5759,3 +5759,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `bastioniface` | two cursors more in `TestR_BAS_015_TheFeedNamesIDsOnlyAndAMalformedCursorIsRefused` | two requests, under 0.01 s | none | none measurable |
 
 With 25 formats nothing grows.
+
+## 240. What a Go module of many files adds (SRF-ENTRIES-2, 2026-12-25)
+
+Go's reader takes up to 200,000 entries (formats/go.md R-GO-005, Q-GO-350). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/go/modzip` | `TestR_GO_005_AModuleOfManyFilesIsRead`, `TestR_GO_005_NamesCollideAsTheGoCommandSaysTheyDo`, `TestR_GO_005_TheCheckOfTheNamesKeepsNothingPerFolder` | 0.13 s; 2.2 s with the race detector and coverage | a zip of 10,002 empty files, 1.4 MB; 20,000 trees of two to four names; 64 names of 1,000 folders | 2.2 s in the job `unit` |
+| Unit, `internal/formats/go` | `TestR_GO_006_AZipOfManyFilesAtAnotherPathIsNamedItsOwn`, `TestR_GO_006_AZipAtAnotherPathIsNamedItsOwn` | 0.02 s; 0.2 s with both | a zip of 10,001 empty files, 1.4 MB; three below 300 bytes | 0.2 s in the job `unit` |
+| Integration, `goremote` | one step: a remote fetches and stores a zip of 10,001 files | 0.12 s | 1.5 MB, built by the stub | 0.1 s in the job `integration` |
+
+The read of 31 real modules and of 62 archives of five other formats, and the memory of a read, were measurements, run once (Q-GO-350);
+nothing of them is kept. No e2e leg. With 25 formats nothing grows: the case is Go's alone.

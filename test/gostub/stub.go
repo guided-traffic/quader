@@ -75,6 +75,8 @@ type Version struct {
 	// Pad adds a file pad.bin of that many bytes that do not compress, so that the zip is larger than the tail a remote withholds
 	// while it streams a fill (64 KiB). The database's record covers the go.mod alone, so a padded version is set with SumLie.
 	Pad int
+	// Files adds that many empty files f0, f1, … to the zip, for the count of its entries alone (about 150 bytes each).
+	Files int
 }
 
 // Module is a module the stub holds: modules of one file, its go.mod.
@@ -99,7 +101,7 @@ func Zip(path, v string, folders bool) []byte {
 	return ZipOf(path, Version{Version: v, Folders: folders})
 }
 
-// ZipOf is the zip of a version as the stub serves it: Zip's, with the version's pad file.
+// ZipOf is the zip of a version as the stub serves it: Zip's, with the version's pad file and its empty files.
 func ZipOf(path string, x Version) []byte {
 	var b bytes.Buffer
 	zw := zip.NewWriter(&b)
@@ -121,6 +123,11 @@ func ZipOf(path string, x Version) []byte {
 		pad := make([]byte, x.Pad)
 		_, _ = rand.NewChaCha8([32]byte{}).Read(pad)
 		file("pad.bin", pad)
+	}
+	for i := range x.Files {
+		if _, err := zw.CreateRaw(&zip.FileHeader{Name: prefix + "f" + strconv.Itoa(i)}); err != nil {
+			panic(err)
+		}
 	}
 	if err := zw.Close(); err != nil {
 		panic(err)

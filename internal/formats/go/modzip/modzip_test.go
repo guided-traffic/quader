@@ -7,15 +7,19 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"hash/crc32"
 	"io"
 	"maps"
+	"math/rand/v2"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/mod/module"
 	"golang.org/x/mod/sumdb/dirhash"
@@ -339,19 +343,10 @@ func craft(t *testing.T, entries ...entry) []byte {
 	return buf.Bytes()
 }
 
-// manyEntries is the end record of a zip that declares more entries than the reader takes: 22 bytes.
-func manyEntries(n uint16) []byte {
-	b := make([]byte, 22)
-	binary.LittleEndian.PutUint32(b, 0x06054b50)
-	binary.LittleEndian.PutUint16(b[8:], n)
-	binary.LittleEndian.PutUint16(b[10:], n)
-	return b
-}
-
 // TestR_GO_005_HostileZipsAreRefused: every zip the go command refuses is refused (zip.CheckZip, or zip.Unzip for content that
 // inflates past its declared size), a file declared past the format's ratio of 1,000:1 among them, before a byte is inflated; Quader
-// refuses besides a link (the go command leaves one out of the zip it writes), more entries than the format's bound, a go.mod of
-// another module and `+incompatible` with a go.mod.
+// refuses besides a link (the go command leaves one out of the zip it writes), a go.mod of another module and `+incompatible` with a
+// go.mod.
 func TestR_GO_005_HostileZipsAreRefused(t *testing.T) {
 	gomod := entry{name: testPrefix + "go.mod", content: "module example.com/lib\n"}
 	for _, c := range []struct {
@@ -398,14 +393,6 @@ func TestR_GO_005_HostileZipsAreRefused(t *testing.T) {
 		if got := goRefuses(t, c.zip, v); got != c.goRefuses {
 			t.Errorf("%s: the go command refuses %v, want %v", c.name, got, c.goRefuses)
 		}
-	}
-	// The end record of a zip that declares 10,001 entries, 22 bytes: the reader refuses it before it reads a record. The go command has
-	// no bound of entries; the bound is the format's (R-ARCH-028, Q-GO-24).
-	if _, err := read(manyEntries(10_001), testPath, testVersion); !errors.Is(err, ErrInvalid) || !untrusted.IsTooLarge(err) {
-		t.Errorf("10,001 entries: %v", err)
-	}
-	if _, err := read(manyEntries(10_000), testPath, testVersion); errors.Is(err, ErrInvalid) && untrusted.IsTooLarge(err) {
-		t.Errorf("10,000 entries crossed the bound of entries: %v", err)
 	}
 }
 
@@ -479,5 +466,121 @@ func TestR_GO_005_AFileOfAPopularModulesRatioIsTaken(t *testing.T) {
 	}
 	if err := checkZip(t, z, testPath, testVersion); err != nil {
 		t.Errorf("the go command refuses the zip: %v", err)
+	}
+}
+
+// TestR_GO_005_AModuleOfManyFilesIsRead: a zip of more entries than the 10,000 of R-ARCH-028 is read as the go command reads it, up to
+// the format's own bound whatever the caller's limits say of the entries (alibaba-cloud-sdk-go v1.63.107 holds 36,180); one above it is
+// refused with the bound in the sentence, before a record is read. A zip of 10,002 empty files, 1.2 MB, and the 98 bytes that end a zip
+// which declares one entry more than the bound.
+func TestR_GO_005_AModuleOfManyFilesIsRead(t *testing.T) {
+	var b bytes.Buffer
+	zw := zip.NewWriter(&b)
+	w, err := zw.Create(testPrefix + "go.mod")
+	if err == nil {
+		_, err = w.Write([]byte("module example.com/lib\n"))
+	}
+	files := untrusted.DefaultLimits().Entries + 1
+	for i := 0; i < files && err == nil; i++ {
+		_, err = zw.CreateRaw(&zip.FileHeader{Name: testPrefix + "testdata/" + strconv.Itoa(i)})
+	}
+	if err = errors.Join(err, zw.Close()); err != nil {
+		t.Fatal(err)
+	}
+	m, err := read(b.Bytes(), testPath, testVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := hashZip(t, b.Bytes()); len(m.Files) != files+1 || m.Rewritten() || m.ZipHash != want {
+		t.Errorf("read %d files, rewritten %v, %s; want %d as they are, %s", len(m.Files), m.Rewritten(), m.ZipHash, files+1, want)
+	}
+
+	want := fmt.Sprintf("the archive holds more than %d entries", MaxEntries)
+	if _, err := read(zipEndOf(MaxEntries+1), testPath, testVersion); !errors.Is(err, ErrInvalid) || !untrusted.IsTooLarge(err) || err.Error() != want {
+		t.Errorf("one entry above the bound: %v, want %q", err, want)
+	}
+	if _, err := read(zipEndOf(MaxEntries), testPath, testVersion); !errors.Is(err, ErrInvalid) || untrusted.IsTooLarge(err) {
+		t.Errorf("as many entries as the bound: %v, want another refusal than the bound's", err)
+	}
+}
+
+// zipEndOf is the end of a zip that declares n entries, in a zip64 record, and holds none.
+func zipEndOf(n uint64) []byte {
+	le := binary.LittleEndian
+	b := le.AppendUint64([]byte("PK\x06\x06"), 44) // the zip64 record, its size without the first 12 bytes
+	b = le.AppendUint32(b, 45<<16|45)              // the versions
+	b = le.AppendUint64(b, 0)                      // two disk numbers
+	b = le.AppendUint64(le.AppendUint64(b, n), n)
+	b = le.AppendUint64(le.AppendUint64(b, 0), 0) // the directory's size and offset
+	b = append(b, "PK\x06\x07"...)                // its locator
+	b = le.AppendUint32(b, 0)
+	b = le.AppendUint32(le.AppendUint64(b, 0), 1)
+	b = append(b, "PK\x05\x06"...) // the end record, every field of it all ones
+	b = le.AppendUint32(b, 0)
+	b = le.AppendUint64(le.AppendUint32(b, 1<<32-1), 1<<64-1)
+	return le.AppendUint16(b, 0)
+}
+
+// treeFile is a file of a tree of names alone, for golang.org/x/mod/zip's CheckFiles.
+type treeFile string
+
+func (f treeFile) Path() string                 { return string(f) }
+func (f treeFile) Lstat() (os.FileInfo, error)  { return treeInfo(f), nil }
+func (f treeFile) Open() (io.ReadCloser, error) { return io.NopCloser(strings.NewReader("")), nil }
+
+type treeInfo string
+
+func (i treeInfo) Name() string     { return path.Base(string(i)) }
+func (treeInfo) Size() int64        { return 0 }
+func (treeInfo) Mode() os.FileMode  { return 0o644 }
+func (treeInfo) ModTime() time.Time { return time.Time{} }
+func (treeInfo) IsDir() bool        { return false }
+func (treeInfo) Sys() any           { return nil }
+
+// TestR_GO_005_NamesCollideAsTheGoCommandSaysTheyDo: a tree whose names differ only by case, in the file or in a folder, or that holds a
+// path as a file and as a folder is refused exactly where golang.org/x/mod/zip.CheckFiles refuses it, letters whose case folds to more
+// than two (k and the Kelvin sign, s and the long s) among them. 20,000 trees of two to four names, from a fixed seed.
+func TestR_GO_005_NamesCollideAsTheGoCommandSaysTheyDo(t *testing.T) {
+	parts := []string{"a", "A", "a-b", "a.b", "k", "K", "\u212a", "s", "\u017f", "é", "É"}
+	rnd := rand.New(rand.NewPCG(1, 2))
+	refused := 0
+	for range 20_000 {
+		seen := map[string]bool{}
+		var ours []File
+		var theirs []modzip.File
+		for range 2 + rnd.IntN(3) {
+			segs := make([]string, 1+rnd.IntN(3))
+			for i := range segs {
+				segs[i] = parts[rnd.IntN(len(parts))]
+			}
+			if n := strings.Join(segs, "/"); !seen[n] {
+				seen[n] = true
+				ours, theirs = append(ours, File{Name: n}), append(theirs, treeFile(n))
+			}
+		}
+		err := collisions(ours)
+		_, want := modzip.CheckFiles(theirs)
+		if (err != nil) != (want != nil) {
+			t.Fatalf("%q: %v, the go command: %v", theirs, err, want)
+		}
+		if err != nil {
+			refused++
+		}
+	}
+	if refused < 1_000 || refused > 19_000 {
+		t.Errorf("%d of 20,000 trees are refused: the names are no test of both answers", refused)
+	}
+}
+
+// TestR_GO_005_TheCheckOfTheNamesKeepsNothingPerFolder: the check for names equal under case folding takes no memory of its own, however
+// many folders a path has. 64 names of 1,000 folders, 128 KB.
+func TestR_GO_005_TheCheckOfTheNamesKeepsNothingPerFolder(t *testing.T) {
+	files := make([]File, 64)
+	for i := range files {
+		files[i].Name = "f" + strconv.Itoa(i) + strings.Repeat("/A", 1_000)
+	}
+	var err error
+	if n := testing.AllocsPerRun(5, func() { err = collisions(files) }); n != 0 || err != nil {
+		t.Errorf("%v allocations, %v; want none", n, err)
 	}
 }
