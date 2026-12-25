@@ -332,13 +332,15 @@ route; the description is always `<project>/<repository> <path>`, never the repo
 - **The signature member** ahead of it: a gzip member of one tar entry `.SIGN.RSA256.<keyfile>` (R-APK-011) holding the RSA PKCS#1 v1.5
   signature over SHA-256 of the index member's bytes, the tar cut after the entry's data as `abuild-sign` cuts it; during a key rotation
   one such member per signing key, the active key's first (R-APK-012).
+- **Read** (an upstream's index, and Quader's own for a merge) with the rules of the shared tar reader, stated in Q-APK-4662: an entry with
+  two extension headers of a kind, a sparse one, or anything but zeros after the end of a member's tar refuses the index.
 
 Acceptance criteria:
 
 - Unit (`internal/formats/apk/apkindex`, milliseconds): an index of two packages equals, entry for entry, what `apk index --rewrite-arch`
   of apk-tools 2.14.13 writes for the same packages (a golden made once in the official image and committed with the command); the
   signature verifies; a `noarch` package is written with the directory's architecture; a long list on several lines
-  (`TestR_APK_007_NoLineIsLongerThanApkReads`).
+  (`TestR_APK_007_NoLineIsLongerThanApkReads`); the rules of a member's tar (`TestR_APK_007_EveryMemberIsHeldToTheTarRules`).
 - e2e (`apk`, R-APK-026 cases 1 and 3): apk 3.0.12 and 2.14.13 accept the index and install from it.
 
 ### R-APK-008 · The v3 index `Packages.adb`
@@ -597,7 +599,7 @@ flowchart LR
 
   | Step | What is read | Bounds | Refusal |
   |---|---|---|---|
-  | Open | the file's frame: the signatures and the digest they cover; of a v2 index the names in its tar | `MaxDocumentBytes` (64 MiB), 64 MiB uncompressed, 100:1 | `502 upstream_error` with the reader's reason (Q-APK-42) |
+  | Open | the file's frame: the signatures and the digest they cover; of a v2 index the names in its tar and the rules of Q-APK-4662 | `MaxDocumentBytes` (64 MiB), 64 MiB uncompressed, 100:1 | `502 upstream_error` with the reader's reason (Q-APK-42) |
   | Verify | a signature with `apk.upstreamKeys` (R-APK-016) | R-APK-016's keys | `502 apk_upstream_signature_invalid` |
   | Decode | the entries (R-APK-007, R-APK-008) | 256 MiB of what they decode to, 64 bytes for an identity and a commit of a v3 index (Q-APK-82) | `502 upstream_error` with the reader's reason; past the 256 MiB it names Quader's bound `apk_decoded_bytes` (R-CUR-034) |
   | Place | the `pkgname-spec` of a v3 index | none, or a relative pattern below the directory (Q-APK-84) | `502 upstream_error` naming the value: apk would fetch the packages past Quader |
@@ -2436,6 +2438,32 @@ merge then failed as a whole: `500` for both indexes and for every package of th
 **Choice:** (a). `409` as at the upload, since the state of the members is what stands in the way and what the reader can change; it is no
 fault of an upstream and none of Quader's. The refusal is kept with the merge, so it costs no second one. Alpine's largest directory
 takes 12.7 MB of it.
+
+### Q-APK-4662 · The reader of `APKINDEX.tar.gz` holds the rules of the shared tar reader
+
+Status: **Decided by the development agent on 2026-12-25** (package BUNDLE-APK-1, SRF-APKTAR-1) — selected from the options below; it stands
+until the owner objects. **Built:** `open`, `Decode` and `padding` of [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go).
+R-APK-007, R-APK-015.
+
+Context: an index is gzip members of small tars, which the shared `TarReader` does not read. Its reader walked them with `archive/tar` itself and
+did not say which rules of R-ARCH-028 it holds. Two were missing.
+
+| Rule | Held by |
+|---|---|
+| Entries: `DESCRIPTION` and `APKINDEX`, or one signature; regular files, neither twice, no other name, so no path and no link | `walkMember`, `readSignature`, before |
+| Sizes, and 100:1 for an upstream's | `open`, before |
+| No bytes and no member after the index member | `open`, before |
+| One extension header of a kind before an entry, no global header, no sparse entry ([Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)) | `GuardedTar`, new |
+| After the end of a member's tar only zeros ([Q-ARCH-1395](../architecture.md#q-arch-1395--the-zeros-after-a-tars-end-are-held-to-the-ratio-of-an-entry-and-compared-a-chunk-at-a-time)) | `padding`, new |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The two are added (chosen)** | One rule for every archive Quader reads; the package's reader has the guard already | None found |
+| (b) The difference is written down | No change | A signed index two readers may read differently, for no real file |
+| (c) The shared `TarReader` reads each member | One reader | It takes one gzip stream and one archive, not a signature's tar without its end |
+
+**Choice:** (a). Alpine v3.25 `main` and `community` (28,645 entries), which end in zeros, and the index `apk index` wrote for the golden test
+are read as before.
 
 ## What this does not cover
 

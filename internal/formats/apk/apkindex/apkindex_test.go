@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"reflect"
@@ -220,6 +221,64 @@ func TestR_APK_007_RefusedIndexes(t *testing.T) {
 	}
 }
 
+// TestR_APK_007_EveryMemberIsHeldToTheTarRules: the tar of a signature member and of the index member is held to the rules of the shared
+// tar reader: one extension header of a kind before an entry, and nothing but zeros after the archive's end, of which any number is read
+// (Q-APK-4662). Unit tier, archives of a few KB.
+func TestR_APK_007_EveryMemberIsHeldToTheTarRules(t *testing.T) {
+	entry := func(name, body string, close bool) []byte {
+		var b bytes.Buffer
+		tw := tar.NewWriter(&b)
+		_ = tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(body)), Typeflag: tar.TypeReg})
+		_, _ = tw.Write([]byte(body))
+		_ = tw.Flush()
+		if close {
+			_ = tw.Close()
+		}
+		return b.Bytes()
+	}
+	member := func(parts ...[]byte) []byte {
+		var b bytes.Buffer
+		zw, _ := gzip.NewWriterLevel(&b, gzip.NoCompression)
+		_, _ = zw.Write(slices.Concat(parts...))
+		_ = zw.Close()
+		return b.Bytes()
+	}
+	// A GNU long name is an extension header Go's writer makes no two of.
+	long := entry("././@LongLink", "APKINDEX\x00", false)
+	long[156] = tar.TypeGNULongName
+	var sum int64
+	copy(long[148:156], "        ")
+	for _, c := range long[:512] {
+		sum += int64(c)
+	}
+	copy(long[148:156], fmt.Sprintf("%06o\x00 ", sum))
+
+	sig, index := entry(".SIGN.RSA256.k.rsa.pub", "s", false), entry("APKINDEX", "", true)
+	zeros, data := make([]byte, 4<<10), []byte("data")
+	for _, c := range []struct {
+		name, want string
+		file       []byte
+	}{
+		{"zeros after both", "", slices.Concat(member(sig, zeros), member(index, zeros))},
+		{"one long name", "", member(long, index)},
+		{"two long names", `entry "APKINDEX" has two GNU long names`, member(long, long, index)},
+		{"two long names before a signature", "has two GNU long names", slices.Concat(member(long, long, sig), member(index))},
+		{"data after the index", "a member holds data after the end of its tar", member(index, zeros, data)},
+		{"data after a signature", "a member holds data after the end of its tar", slices.Concat(member(sig, zeros, data), member(index))},
+	} {
+		_, err := read(c.file)
+		if c.want == "" {
+			if err != nil {
+				t.Errorf("%s: %v, want it read", c.name, err)
+			}
+			continue
+		}
+		if e, _ := errs.As(err); e == nil || e.Code != errs.CodeContentRefused || !strings.Contains(e.Detail, c.want) {
+			t.Errorf("%s: %v, want %q", c.name, err, c.want)
+		}
+	}
+}
+
 // memberOf is an index member of an APKINDEX of text, stored uncompressed. sparse are the records of a sparse file, "map" and so on, which
 // Go's writer drops under their own name: they are written as XNU.sparse and renamed.
 func memberOf(text string, sparse map[string]string) []byte {
@@ -316,11 +375,12 @@ func TestR_APK_007_NoLineIsLongerThanApkReads(t *testing.T) {
 	}
 }
 
-// TestR_APK_015_AnIndexIsReadWithoutItsTextInMemory: an APKINDEX of 200,000 line feeds, which holds no package, is opened and decoded with
+// TestR_APK_015_AnIndexIsReadWithoutItsTextInMemory: an APKINDEX of 500,000 line feeds, which holds no package, is opened and decoded with
 // less memory than it has bytes; what an entry builds is spent from the budget, one long line included, and more than the budget is 413
-// with the bound's key; a sparse APKINDEX, whose holes no bound counts, is refused (SR-054). Unit tier, 200 KB of line feeds.
+// with the bound's key; a sparse APKINDEX, whose holes no bound counts, is refused (SR-054). Unit tier, 500 KB of line
+// feeds: more than twice what the reader's own buffers take, which do not grow with the index.
 func TestR_APK_015_AnIndexIsReadWithoutItsTextInMemory(t *testing.T) {
-	const feeds = 200_000
+	const feeds = 500_000
 	doc := memberOf(strings.Repeat("\n", feeds), nil)
 	var a, b runtime.MemStats
 	runtime.ReadMemStats(&a)
@@ -353,7 +413,7 @@ func TestR_APK_015_AnIndexIsReadWithoutItsTextInMemory(t *testing.T) {
 	hole := memberOf(entry+"\n", map[string]string{
 		"numblocks": "1", "map": "0," + strconv.Itoa(len(entry)+1), "size": "1000000000",
 	})
-	if _, err := Open(hole, limits); err == nil || !strings.Contains(err.Error(), "APKINDEX is not a regular file") {
+	if _, err := Open(hole, limits); err == nil || !strings.Contains(err.Error(), "is a sparse file") {
 		t.Errorf("an APKINDEX of 1 GB of holes: %v", err)
 	}
 }

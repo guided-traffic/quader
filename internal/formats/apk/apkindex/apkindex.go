@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 	"github.com/guided-traffic/quader/internal/formats/apk/version"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -73,7 +74,8 @@ func (x *Frame) Verify(keys []*rsa.PublicKey) (int, error) {
 
 // Open reads the frame of the v2 index doc within lim: its signature members and the digests of its index member, which decompresses to
 // at most UncompressedBytes and by at most Ratio:1 and whose tar holds DESCRIPTION and APKINDEX, APKINDEX always, neither twice and
-// nothing else. It keeps none of what the index member holds. A refusal is 422 content_refused (apkfile.InvalidIndex), a crossed bound
+// nothing else. The tar of every member is held to the rules of the shared reader that a second reader could break (Q-APK-4662): the guard
+// over its header blocks, and nothing but zeros after its end. It keeps none of what the index member holds. A refusal is 422 content_refused (apkfile.InvalidIndex), a crossed bound
 // 413. The frame refers to doc.
 func Open(doc []byte, lim untrusted.Limits) (*Frame, error) { return open(doc, lim, false) }
 
@@ -100,7 +102,7 @@ func open(doc []byte, lim untrusted.Limits, own bool) (*Frame, error) {
 			body = &ratio{r: body, m: m, ratio: int64(lim.Ratio)}
 		}
 		bounded := untrusted.Limit(body, lim.UncompressedBytes)
-		tr := tar.NewReader(bounded)
+		tr := untrusted.NewGuardedTar(bounded)
 		h, err := tr.Next()
 		if err != nil {
 			return nil, refusal(err, "a member holds no tar entry")
@@ -118,7 +120,7 @@ func open(doc []byte, lim untrusted.Limits, own bool) (*Frame, error) {
 		} else if err := walkMember(tr, h, nil); err != nil {
 			return nil, err
 		}
-		if err := drain(bounded); err != nil {
+		if err := padding(bounded); err != nil {
 			return nil, err
 		}
 		if d := m.Digests(); !signature {
@@ -142,7 +144,7 @@ func (x *Frame) Decode(b *apkfile.Budget) (*Index, error) {
 	if err != nil {
 		return nil, refusal(err, "the index member cannot be read")
 	}
-	tr := tar.NewReader(zr)
+	tr := untrusted.NewGuardedTar(zr)
 	h, err := tr.Next()
 	if err != nil {
 		return nil, refusal(err, "the index member cannot be read")
@@ -166,7 +168,7 @@ func (x *Frame) Decode(b *apkfile.Budget) (*Index, error) {
 	return ix, nil
 }
 
-func readSignature(tr *tar.Reader, h *tar.Header, typ, key string) (apkfile.Signature, error) {
+func readSignature(tr *untrusted.GuardedTar, h *tar.Header, typ, key string) (apkfile.Signature, error) {
 	if h.Typeflag != tar.TypeReg {
 		return apkfile.Signature{}, apkfile.InvalidIndex("a signature is not a regular file")
 	}
@@ -189,13 +191,13 @@ func readSignature(tr *tar.Reader, h *tar.Header, typ, key string) (apkfile.Sign
 // walkMember goes over the entries of an index member, the first being h, and holds them to what an index member is: DESCRIPTION and
 // APKINDEX, regular files, APKINDEX always and neither twice. read, where it is not nil, is called for each with its name and its size,
 // the content before it.
-func walkMember(tr *tar.Reader, h *tar.Header, read func(name string, size int64) error) error {
+func walkMember(tr *untrusted.GuardedTar, h *tar.Header, read func(name string, size int64) error) error {
 	seen := map[string]bool{}
 	for {
 		switch {
 		case h.Name != "DESCRIPTION" && h.Name != "APKINDEX":
 			return apkfile.InvalidIndex(fmt.Sprintf("the index member holds %q", short(h.Name)))
-		case h.Typeflag != tar.TypeReg || sparse(h):
+		case h.Typeflag != tar.TypeReg:
 			return apkfile.InvalidIndex(h.Name + " is not a regular file")
 		case seen[h.Name]:
 			return apkfile.InvalidIndex("the index member holds " + h.Name + " twice")
@@ -217,16 +219,6 @@ func walkMember(tr *tar.Reader, h *tar.Header, read func(name string, size int64
 		return apkfile.InvalidIndex("the index member holds no APKINDEX")
 	}
 	return nil
-}
-
-// sparse reports whether h is a sparse file, whose holes the tar reader fills with zeros that no bound on the archive's bytes counts.
-func sparse(h *tar.Header) bool {
-	for k := range h.PAXRecords {
-		if strings.HasPrefix(k, "GNU.sparse.") {
-			return true
-		}
-	}
-	return false
 }
 
 // decodeEntries decodes the entries of APKINDEX one at a time and says whether a line is longer than MaxLineBytes. The list grows with
@@ -638,18 +630,26 @@ func (r *ratio) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// drain reads a member to its end, where the gzip reader checks its trailer.
-func drain(body io.Reader) error {
-	if _, err := io.Copy(io.Discard, body); err != nil {
+// padding reads what stands after a member's tar to the member's end, where the gzip reader checks its trailer: nothing but zeros.
+func padding(body io.Reader) error {
+	zeros, err := untrusted.OnlyZeros(body)
+	switch {
+	case err != nil:
 		return refusal(err, "a member is not valid gzip")
+	case !zeros:
+		return apkfile.InvalidIndex("a member holds data after the end of its tar")
 	}
 	return nil
 }
 
-// refusal keeps a crossed bound and the failure of the source, and turns a broken archive or gzip stream into a refusal.
+// refusal keeps a crossed bound and the failure of the source, and turns a broken archive or gzip stream into a refusal, as it does what the
+// guard over the header blocks refused, with the guard's own sentence.
 func refusal(err error, detail string) error {
 	if untrusted.IsTooLarge(err) {
 		return err
+	}
+	if e, ok := errs.As(err); ok && e.Code == untrusted.CodeRefused {
+		return apkfile.InvalidIndex(e.Detail)
 	}
 	if apkfile.Broken(err) {
 		return apkfile.InvalidIndex(detail)

@@ -17575,10 +17575,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-80 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+81 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 80 questions</summary>
+<summary>Q-APK: 81 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17662,6 +17662,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-1593](spec/formats/alpine.md#q-apk-1593--a-build-reads-one-directory-at-a-time) | A build reads one directory at a time | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-APK-4660](spec/formats/alpine.md#q-apk-4660--a-long-list-stands-on-several-lines-of-a-v2-index-any-other-line-above-127-kib-is-refused-at-the-upload) | A long list stands on several lines of a v2 index, any other line above 127 KiB is refused at the upload | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-APK-4661](spec/formats/alpine.md#q-apk-4661--a-merged-packagesadb-past-its-formats-bound-is-refused-alone) | A merged `Packages.adb` past its format's bound is refused alone | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-APK-4662](spec/formats/alpine.md#q-apk-4662--the-reader-of-apkindextargz-holds-the-rules-of-the-shared-tar-reader) | The reader of `APKINDEX.tar.gz` holds the rules of the shared tar reader | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 
