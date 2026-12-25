@@ -141,7 +141,9 @@ func (e *Engine) Flush(ctx context.Context) {
 			ceilings.add(ceil, uncached, upstream)
 		}
 		e.m.bytes(subj.Kind, cached, uncached)
-		if e.o.Usage != nil && (requests|refused|cached|uncached|upstream|bg != 0 || len(events) > 0) {
+		// A charge that ended with nothing but the upstream request step 9a counted (AdmitHeld) is recorded for it.
+		counted := ended && subj.Kind != KindSystem && c.upstreamCounted.Load() > 0
+		if e.o.Usage != nil && (requests|refused|cached|uncached|upstream|bg != 0 || len(events) > 0 || counted) {
 			served := c.served.Load()
 			d := UsageDelta{
 				At: now, Subject: subj, Place: res.Place, RepoID: served, ViaRepoID: c.viaOf(served), Requests: requests, Refused: refused,

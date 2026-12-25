@@ -65,12 +65,11 @@ A client that asks about one version without downloading it likely pulls it next
 | Go, Maven | A `HEAD` of a module zip or a version's file | The version's `.mod` and zip; its POM, main file and `.module` |
 | Every other format | A `HEAD` of a package file (`.deb`, `.rpm`, `.apk`, chart, `.crate`, archive, `.gem`, conda file, provider zip, generic file) | That file |
 
-A request for a whole package or an index (`npm install`, `apt-get update`) starts nothing. The download starts only while the client
-that asked is within its download limits, in the queue with the origin **Probe**. Quader bears it, not the client. It counts in the
-remote's ceiling of the client's kind, anonymous or signed in, so a ceiling set to an upstream's allowance holds the downloads ahead
-too. Untick **Start the download when a version is asked for** for an upstream that counts requests: Docker Hub counts each
-manifest as a pull. Through a virtual repository, the remote member that serves the version downloads it under its own
-settings.
+A request for a whole package or an index (`npm install`, `apt-get update`) starts nothing. The download starts only within the
+client's download limits, queued with the origin **Probe**. Quader bears it, not the client. It counts in the remote's ceiling of the client's kind, anonymous or signed in, so a ceiling at an upstream's allowance holds these too.
+Untick **Start the download when a version is asked for** for an upstream that counts requests: Docker Hub counts each
+manifest as a pull. A pull [refused until its image is scanned](../security/vulnerabilities.md#a-versions-tab-vulnerabilities)
+downloads the image anyway. Through a virtual repository, the serving member downloads it, under its own settings.
 
 ## The tab Downloads
 

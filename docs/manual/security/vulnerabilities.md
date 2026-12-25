@@ -112,7 +112,7 @@ A repository can refuse what it cannot check; client and page say why:
 | Reason | What happens next |
 |---|---|
 | Advisory data not yet available | Served once the ecosystem is imported |
-| Image not scanned yet | Pullable when the scan ends, usually within a minute; a remote's build cache once stored |
+| Image not scanned yet | Pullable when the scan ends, usually within a minute; a remote first downloads the image |
 | The scan did not finish | Tried again |
 | Image exceeds the scan's limits | An administrator raises them |
 | Image unreadable: an encrypted or EROFS layer, or layers its configuration does not name | Build it again with tar layers |

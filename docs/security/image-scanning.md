@@ -269,7 +269,15 @@ for every well-known repository), or a mirror reached by a redirect within the e
 
 A scan is asynchronous, and a pull-through serves the manifest it fetched. Unless the repository sets `onMissingData: block`, the first client
 of a new image gets it before any finding exists. The setting refuses it instead, at the cost of a failed first pull, whose text tells the
-client that the image is not scanned yet and to try again in a minute (R-VULN-016, Q-VULN-272).
+client that the image is not scanned yet and to try again in a minute (R-VULN-016, Q-VULN-272). The refused read starts the image's download,
+by tag and by digest and with `remote.downloadOnProbe` off too, so the scan has its layers
+([Q-REPO-8570](../spec/repositories-and-proxy.md#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image)). Who can cause it: a caller who may read and fill the remote. What bounds it: one
+upstream request of the caller per start, one download of an image at a time, the queue, the remote's ceiling. What is left under the setting:
+
+- A caller who may not fill the remote starts nothing, and reads the same text. The image comes once a caller who may fill asks.
+- A start that the caller's limits or a full queue refused is made by the next try.
+- An image above the remote's `limits.maxArtifactBytes` is never stored whole, so it stays refused.
+- An image above the scan's size bound is downloaded once before the scan says so; it then stays refused until the bound is raised.
 
 ### H-815 · The database has no malicious-package source
 
@@ -386,8 +394,9 @@ Q-VULN-165). Subject: the findings of remote images. Live, narrowed on 2026-12-0
 every layer not stored, also of a stored platform manifest's (R-REPO-065, Q-REPO-501). Left outside the repository are the layers of a
 manifest pulled by digest by a client that had them (no probe), of a remote with `downloadOnProbe` off (the operator's choice), and of a
 download that step 9a or the queue's bound refused. The scanner never fetches: the scan waits `blobs_pending` for 30 minutes
-(Q-VULN-282), then ends `layer_missing` until `max_attempts` and shows `scan_failed`. What makes it real: digest-only clients, or the
-switch off; the image is then served without a finding, which `onMissingData: block` refuses instead.
+(Q-VULN-282), then ends `layer_missing` until `max_attempts` and shows `scan_failed`. Narrowed on 2026-12-26: layers stored later make the
+scan due again (Q-VULN-3850), and under `onMissingData: block` the refused read brings them (H-814). What makes it real: digest-only
+clients, or the switch off, on a remote without that setting; the image is then served without a finding.
 
 ### H-1043 · With `tls.enabled: false` the scanner's links are not authenticated
 

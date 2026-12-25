@@ -928,6 +928,9 @@ That is wider than what the scan reads (`readableLayerType` of [layout.go](../..
 could run is an image, and one the scan cannot read is held.
 `VulnImageDropAttachments`,
 in the discovery's transaction, drops a row a manifest that is no image got before.
+**Layers that came late** (`VulnImageLayersCame`, Q-VULN-3850): the task's slot, or a run an administrator starts, enters through
+`Service.RunTask`, which first makes the rows that ended `layer_missing` due again whose blobs are all stored, one of them after the failure.
+A woken run (`RunScan`) leaves it out: the statement looks up every blob of every such row.
 A tag's state is that of its **platform images** (`VulnImageManifests` for the version view, `VulnImageGradeScans` for the grades and the
 list): for an index the children the repository stores that the same column selects, so an attestation and a platform a remote has not
 fetched do not count; the index stands alone only while none is stored. `VulnImageVerdict` (below) reads the same column. **A terminal
@@ -953,7 +956,7 @@ a manifest's scan delay; the unpack of a database; the real Grype and the real T
 `make test-analysers`), `internal/vuln/scanner`
 (the handlers of both calls, slots, drain, pull, reaper, the process not dumpable on Linux), `internal/vuln/dbloader` (the loader),
 [test/integration/vulnimage](../../test/integration/vulnimage) (push to findings through a scanner replica, a push scanned when its scan delay ends with the schedule off, a download
-ahead and a client's fill of a remote scanned and checked for malware with both schedules off (`fill_test.go`), the selection of an index's
+ahead and a client's fill of a remote scanned and checked for malware with both schedules off (`fill_test.go`), a remote's refused pull that brings its image (`held_test.go`), the selection of an index's
 platform images and the retry of a terminal failure over rows the test writes (`selection_test.go`), a busy and a stopped scanner,
 the handshake of both links, a blocked private image analysed again without a download, a remote's uncached layer, a disabled repository,
 a new database, the block of a pull, the order of work after a new database, the loader's database and a run that waits for it in

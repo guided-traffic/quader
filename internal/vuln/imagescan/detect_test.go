@@ -367,7 +367,11 @@ type fakeRows struct {
 	// stored (Q-VULN-282).
 	missing int
 	age     time.Duration
+	// layersCame counts the calls of LayersCame.
+	layersCame int
 }
+
+func (f *fakeRows) LayersCame(context.Context) (int64, error) { f.layersCame++; return 1, nil }
 
 func (f *fakeRows) BlobsMissing(context.Context, int64, string, [32]byte) (int, time.Duration, error) {
 	return f.missing, f.age, nil
@@ -586,6 +590,22 @@ func TestR_VULN_050_AnImageWhoseBlobsAreOnTheirWayIsScannedAfterThem(t *testing.
 				t.Fatalf("called %v, deferred %v; want the scanner called", called, r.rows.deferred)
 			}
 		})
+	}
+}
+
+// R-VULN-034, Q-VULN-3850: the run of the task looks once for the failed scans whose layers came and then scans; a run a push wakes does
+// not look.
+func TestR_VULN_034_OnlyTheTasksRunLooksForLayersThatCame(t *testing.T) {
+	r := newJobRig(t, testAnalyser)
+	r.scanner.detect = func(DetectCall) (Detection, error) { return Detection{}, nil }
+	if err := r.svc.RunScan(t.Context(), &fakeRun{}); err != nil || r.rows.layersCame != 0 {
+		t.Fatalf("a woken run: %v, %d looks", err, r.rows.layersCame)
+	}
+	if err := r.svc.RunTask(t.Context(), &fakeRun{}); err != nil || r.rows.layersCame != 1 {
+		t.Fatalf("the task's run: %v, %d looks", err, r.rows.layersCame)
+	}
+	if len(r.applied) == 0 {
+		t.Fatal("the task's run scanned nothing")
 	}
 }
 

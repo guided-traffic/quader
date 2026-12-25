@@ -63,8 +63,9 @@ type Probe struct {
 	// Index says that the row reads the upstream's index of the level its name is (Read the index, formats/debian.md R-DEB-036,
 	// Q-CUR-270): its version is empty, and its run is the format's formats.IndexReader, not a version's files.
 	Index bool `json:"index,omitempty"`
-	// Download says a request that downloads the file queued the row, not a probe (formats.Probe.Download, formats/huggingface.md
-	// Q-HF-123): the switch remote.downloadOnProbe does not skip its run.
+	// Download says that no probe queued the row but a request that downloads the file (formats.Probe.Download, formats/huggingface.md
+	// Q-HF-123) or a read refused until its image is scanned (formats.Probe.Held, Q-REPO-8570): the switch remote.downloadOnProbe does
+	// not skip its run.
 	Download bool `json:"download,omitempty"`
 }
 

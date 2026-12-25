@@ -73,7 +73,7 @@ type ImageDue struct {
 
 // Discover adds the scan rows of manifests that have none, at most limit, and reports how many it added. In the same transaction it drops
 // the rows of manifests that are no image to scan (Q-VULN-269, oci_manifests.image), which the selection leaves out and an earlier one
-// queued, and moves the rows of another tool to the one in use, due at once, and drops that tool's analyses (R-VULN-057, Q-VULN-351).
+// queued, moves the rows of another tool to the one in use, due at once, and drops that tool's analyses (R-VULN-057, Q-VULN-351).
 func (s *Images) Discover(ctx context.Context, delay time.Duration, limit int) (n int64, err error) {
 	err = s.tx(ctx, func(qs *q.Queries) (err error) {
 		if _, err = qs.VulnImageDropAttachments(ctx); err != nil {
@@ -86,6 +86,16 @@ func (s *Images) Discover(ctx context.Context, delay time.Duration, limit int) (
 			return err
 		}
 		n, err = qs.VulnImageDiscover(ctx, q.VulnImageDiscoverParams{DelaySeconds: delay.Seconds(), MaxRows: rows32(limit), Tool: s.tool})
+		return err
+	})
+	return n, err
+}
+
+// LayersCame makes the scans that failed for missing layers due again whose layers were stored after the failure (Q-VULN-3850), and
+// reports how many. It looks up every blob of every such scan, so the task's slot calls it and not each run a push wakes.
+func (s *Images) LayersCame(ctx context.Context) (n int64, err error) {
+	err = s.tx(ctx, func(qs *q.Queries) (err error) {
+		n, err = qs.VulnImageLayersCame(ctx)
 		return err
 	})
 	return n, err

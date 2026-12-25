@@ -486,6 +486,9 @@ func refusal(page func(route string) string, d Download, pkg, version string) er
 		// (bastion.md R-BAS-114).
 		opts = append(opts, errs.WithInstallationExtension("findingId", d.Block.FindingID))
 	}
+	if d.Block.AwaitsScan() {
+		opts = append(opts, errs.WithAwaitsScan())
+	}
 	text := fmt.Sprintf("Quader blocked %s in %s: %s.", name, d.Addressed, reasonText(d.Block, d.Ecosystem))
 	// A caller of a Bastion reads the sentence without the link into this installation's web interface (R-BAS-114, Q-BAS-387).
 	opts = append(opts, errs.WithForwardDetail(oneLine(text)))

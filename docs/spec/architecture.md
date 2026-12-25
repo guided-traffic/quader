@@ -3826,7 +3826,8 @@ returns a `QueryResult` (the upstream's answer as received, shared with the cach
 answered from a metadata entry, that entry and its digest) once a format answered one of the probes its `Descriptor.Probes` declares;
 it never fails or delays the answer, and the host decides afterwards whether the background download starts
 ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065, ADR-207). A format calls it on a virtual repository as on a
-remote one; the host then decides on the member that serves the probe's content (Q-REPO-367). `RemoteFetcher.IntegrityMismatch` takes
+remote one; the host then decides on the member that serves the probe's content (Q-REPO-367). A read a gate refused until a scan has run
+goes the same way with `Probe.Held` ([ADR-919](../decisions.md#adr-919--a-format-hands-the-host-a-read-that-is-refused-until-its-image-is-scanned)). `RemoteFetcher.IntegrityMismatch` takes
 the path of a stored artifact the format refuses because its bytes are not those the format knows of it, and the SHA-256 of the stored
 bytes; the engine writes the security event `proxy.integrity_mismatch` and counts the mismatch, as for a fill the format refused, and the
 call never fails or changes the answer ([ADR-636](../decisions.md#adr-636--a-format-records-the-integrity-mismatch-of-a-stored-artifact-through-its-remote-fetcher),

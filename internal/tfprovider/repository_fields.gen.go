@@ -839,7 +839,7 @@ func repositoryFields() []field {
 					name:        "download_on_probe",
 					json:        "downloadOnProbe",
 					kind:        kindBool,
-					description: "A request that names exactly one version or file without fetching its content (the manifest of an OCI tag, an npm version document, a HEAD of a file) starts the download of that version's content in the background, charged to the caller's upstream budget (R-REPO-065, usage-and-limits.md R-LIM-037). `false` for an upstream that counts every request it answers. No effect while `cache.storeArtifacts` is `false`, which stores nothing to download (Q-REPO-596).",
+					description: "A request that names exactly one version or file without fetching its content (the manifest of an OCI tag, an npm version document, a HEAD of a file) starts the download of that version's content in the background, when the caller's upstream budget has room (R-REPO-065, usage-and-limits.md R-LIM-037). `false` for an upstream that counts every request it answers. A pull that is refused until its image is scanned (`vulnerabilities.onMissingData` `block`) downloads that image either way, since the image could not be scanned otherwise (Q-REPO-8570). No effect while `cache.storeArtifacts` is `false`, which stores nothing to download (Q-REPO-596).",
 					def:         "true",
 				},
 				{

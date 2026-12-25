@@ -6546,3 +6546,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `valkey` | `TestR_REPO_3270_TwoReplicasTakeTheTurnsOfOneHost` | 0.5 s | one key | 0.5 s |
 
 No end-to-end case and no client. With 25 formats nothing grows: a pace knows no format.
+
+## 294. What the download of a refused image adds (SRF-MISSINGDATAPROBE-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/vuln/enforce`, `internal/vuln/imagescan`, `internal/limits`, `internal/formathost`, `internal/formats/oci` | the mark over six causes; the look for late layers in the task's run alone; the counted start; the decision with the switch off and without the right to fill; what is handed over by tag and by digest | under 0.05 s together | fakes, a few hundred bytes | nothing |
+| Integration, `vulnimage` | `TestR_VULN_015_ARefusedReadOfARemotesImageBringsTheImageAndALaterTryPasses`, six reads over one stack | 5.3 s | the stub registry's images, kilobytes | 5.3 s in the area's shard |
+| Integration, `vulnimage` | `TestR_VULN_034_AnImageWhoseLayersCameAfterItsLastAttemptIsDueAgain` | 0.4 s | two rows, four blobs of one byte | 0.4 s in the area's shard |
+
+Measured once, no test [V]: the statement that looks for late layers, over 10,000 failed rows of ten layers
+([Q-VULN-3850](../spec/vulnerability-scanning.md#q-vuln-3850--a-scan-that-ended-for-missing-layers-is-due-again-once-the-layers-are-stored)). No
+end-to-end case. With 25 formats nothing grows: only OCI has an image scan.

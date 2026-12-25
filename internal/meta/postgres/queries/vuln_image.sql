@@ -40,6 +40,20 @@ DELETE FROM vuln_image_scan s
  USING oci_manifests m
  WHERE m.repo_id = s.repo_id AND m.name = s.name AND m.digest = s.digest AND NOT m.image;
 
+-- name: VulnImageLayersCame :execrows
+-- The failed scans whose layers came after the failure (Q-VULN-3850): a row that ended layer_missing is due again at once, its attempts
+-- back, when the repository holds every blob its manifest names and one of them was stored after the row failed. A row whose blobs were all
+-- there before stays as it is and runs out its attempts, so no row is made due again and again. updated_at is when a file was stored,
+-- replaced or restored from the trash. Every blob of every such row is looked up, so the task's slot runs it and no run a push wakes.
+UPDATE vuln_image_scan s
+   SET state = 'pending', not_before = now(), attempts = 0, error_code = NULL, error_detail = NULL, started_at = NULL
+ WHERE s.state = 'failed' AND s.error_code = 'layer_missing' AND s.judged IS NULL
+   AND (SELECT bool_and(i.id IS NOT NULL) AND max(i.updated_at) > s.failed_at
+          FROM oci_references r
+          LEFT JOIN items i ON i.repo_id = r.repo_id AND i.path = r.name || '/_blobs/sha256:' || encode(r.target, 'hex') AND i.kind = 'file'
+                           AND i.trashed_at IS NULL
+         WHERE r.repo_id = s.repo_id AND r.name = s.name AND r.manifest = s.digest AND r.kind = 'blob');
+
 -- name: VulnImageDue :many
 -- The next manifests to work on: never scanned or to retry and due, or scanned against another database than the current one. The rows
 -- of a repository that is disabled or being deleted are not due (R-VULN-042): the scanner's pull could not address it. The qualified

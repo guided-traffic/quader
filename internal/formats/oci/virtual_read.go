@@ -325,6 +325,7 @@ func (f *Format) serveCached(ctx context.Context, mrq *formats.Request, w http.R
 			return err
 		}
 		if err := refuseBlockedImage(ctx, mrq, remoteName(mrq, client), sum); err != nil {
+			bringHeldDigest(ctx, mrq, remoteName(mrq, client), digest, err)
 			return err
 		}
 	}

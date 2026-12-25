@@ -10,10 +10,13 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
 	"github.com/guided-traffic/quader/internal/formats/oci"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/queue"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -175,19 +178,22 @@ func TestR_REPO_065_AProbeThroughAVirtualRepositoryIsTheProbeOfTheMemberThatServ
 
 // TestR_REPO_065_ADownloadStartsItsBackgroundDownloadWhereDownloadOnProbeIsOff: with the switch remote.downloadOnProbe off, a probe starts
 // nothing, while a request that downloads the file (formats.Probe.Download: a Hugging Face Xet reconstruction and its links, Q-HF-123)
-// goes on to the decision, and the queue's run skips the probe's row but runs the download's; a remote that passes artifacts through
-// starts neither (Q-REPO-596). Unit tier, milliseconds, no data.
+// goes on to the decision, as a read refused until its image is scanned does (formats.Probe.Held, Q-REPO-8570), and the queue's run skips
+// the probe's row but runs theirs; a remote that passes artifacts through starts none (Q-REPO-596). Unit tier, milliseconds, no data.
 func TestR_REPO_065_ADownloadStartsItsBackgroundDownloadWhereDownloadOnProbeIsOff(t *testing.T) {
 	for _, tc := range []struct {
 		what     string
 		remote   string
 		download bool
+		held     bool
 		starts   bool
 	}{
-		{"a probe, the switch on", `"downloadOnProbe":true`, false, true},
-		{"a probe, the switch off", `"downloadOnProbe":false`, false, false},
-		{"a download, the switch off", `"downloadOnProbe":false`, true, true},
-		{"a download, pass-through", `"downloadOnProbe":true,"cache":{"storeArtifacts":false}`, true, false},
+		{"a probe, the switch on", `"downloadOnProbe":true`, false, false, true},
+		{"a probe, the switch off", `"downloadOnProbe":false`, false, false, false},
+		{"a download, the switch off", `"downloadOnProbe":false`, true, false, true},
+		{"a download, pass-through", `"downloadOnProbe":true,"cache":{"storeArtifacts":false}`, true, false, false},
+		{"a held read, the switch off", `"downloadOnProbe":false`, false, true, true},
+		{"a held read, pass-through", `"downloadOnProbe":true,"cache":{"storeArtifacts":false}`, false, true, false},
 	} {
 		doc := `{"remote":{"url":"https://upstream.example.org/",` + tc.remote + `}}`
 		repo, err := repository.Build(7, 1, qr("hf-remote"), repository.Remote, "huggingface", []byte(doc), nil)
@@ -195,17 +201,75 @@ func TestR_REPO_065_ADownloadStartsItsBackgroundDownloadWhereDownloadOnProbeIsOf
 			t.Fatal(err)
 		}
 		rq := &formats.Request{Repo: &repo, Request: httptest.NewRequest(http.MethodGet, "/", nil)}
-		p := formats.Probe{Name: "acme/model", Version: "1", Files: []formats.Path{{Path: "models/acme/model/1/model.gguf"}}, Download: tc.download}
+		p := formats.Probe{Name: "acme/model", Version: "1", Files: []formats.Path{{Path: "models/acme/model/1/model.gguf"}}, Download: tc.download, Held: tc.held}
 		if out := (&remote{}).precheck(rq, p); (out == "") != tc.starts {
 			t.Errorf("%s: the decision's outcome %q", tc.what, out)
 		}
 		h := &Host{o: Options{Repos: byIDReader{repo: repo}, Formats: func(string) (formats.Format, bool) { return testformat.New(), true }}}
 		row := queue.Row{
 			RepoID: 7, Name: p.Name, Version: p.Version, Origin: remotecuration.OriginProbe,
-			Probe: &queue.Probe{Files: []string{p.Files[0].Path}, Download: tc.download},
+			Probe: &queue.Probe{Files: []string{p.Files[0].Path}, Download: unswitched(p)},
 		}
 		if _, _, _, runs, err := (&MirrorHost{h: h}).downloadable(t.Context(), row); err != nil || runs != tc.starts {
 			t.Errorf("%s: the row runs %v, %v", tc.what, runs, err)
 		}
 	}
+}
+
+// emptyCache is a remote engine whose cache holds nothing.
+type emptyCache struct{ RemoteEngine }
+
+func (emptyCache) Cached(context.Context, proxy.Request) (items.Item, bool, error) {
+	return items.Item{}, false, nil
+}
+
+// queueFake records the rows a decision adds.
+type queueFake struct{ rows []ProbeDownload }
+
+func (*queueFake) Queued(context.Context, int64, string, string) (active, full bool, err error) {
+	return false, false, nil
+}
+
+func (q *queueFake) AddProbe(_ context.Context, d ProbeDownload) (created, full bool, err error) {
+	q.rows = append(q.rows, d)
+	return true, false, nil
+}
+
+// TestR_REPO_065_AHeldReadStartsNothingForACallerWhoMayNotFill: the decision on a read refused until its image is scanned keeps the
+// populate check of a probe's (R-AUTHZ-008): the caller who may fill the remote queues one row, whose run ignores the switch
+// remote.downloadOnProbe, any other none. Unit tier, milliseconds, no data.
+func TestR_REPO_065_AHeldReadStartsNothingForACallerWhoMayNotFill(t *testing.T) {
+	repo, err := repository.Build(7, 1, qr("hub"), repository.Remote, "oci", []byte(`{"remote":{"url":"https://registry.example.org/","downloadOnProbe":false}}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest := "sha256:" + hex.EncodeToString(make([]byte, sha256.Size))
+	p := formats.Probe{Name: "acme/app", Version: digest, Files: []formats.Path{{Path: oci.ManifestPath("acme/app", digest)}}, Held: true}
+	for _, tc := range []struct {
+		d    authz.Decider
+		out  string
+		rows int
+	}{
+		{&populateDecider{}, ProbeStarted, 1},
+		{&noFill{}, ProbeNotAdmitted, 0},
+	} {
+		q := &queueFake{}
+		h := &Host{o: Options{
+			Decider: tc.d, Downloads: q, Refusal: &refuser{}, Bindings: NewBindings(),
+			Formats: func(string) (formats.Format, bool) { return oci.New(), true },
+		}}
+		rq := testRequest(formats.Volatile)
+		rq.Repo = &repo
+		out, err := (&remote{h: h, e: emptyCache{}}).decide(t.Context(), rq, p, nil)
+		if err != nil || out != tc.out || len(q.rows) != tc.rows || tc.rows == 1 && !q.rows[0].Download {
+			t.Errorf("%T: the outcome %q (%v), rows %+v; want %q and %d rows", tc.d, out, err, q.rows, tc.out, tc.rows)
+		}
+	}
+}
+
+// noFill decides that the caller may not fill the remote.
+type noFill struct{ populateDecider }
+
+func (*noFill) MayPopulateOn(context.Context, *authz.Index, authz.Subject, authz.Coordinate) authz.Decision {
+	return authz.Decision{Outcome: authz.DenyVisible, Reason: authz.ReasonPopulate}
 }

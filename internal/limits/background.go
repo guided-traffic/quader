@@ -10,8 +10,8 @@ import (
 // R-LIM-037). The decision is taken when the management API is called, on the replica that answered it: step 9a for the person at
 // that moment. The download itself is a job of the worker, often on another replica, so what it is charged to travels with the job as
 // a [Ticket], and the worker rebuilds the charge from it with [Engine.Resume] (Q-LIM-54). A probe's background download is the
-// system's work ([Charge.AdmitProbe]), counted in the remote's ceiling of the probe caller's class and in no budget key: its row
-// carries a ticket of the system that names that ceiling, or none when the remote has no ceiling for the class (Q-LIM-315).
+// system's work ([Charge.AdmitProbe], [Charge.AdmitHeld]), counted in the remote's ceiling of the probe caller's class and in no budget
+// key: its row carries a ticket of the system that names that ceiling, or none when the remote has no ceiling for the class (Q-LIM-315).
 
 // Ticket is the charge of a background download as the job carries it: the asker's subject, place, budget key and mode, the
 // remote's ceiling the uncached bytes count against, and the budget key's effective figures, which the usage rows record. It
@@ -85,13 +85,37 @@ func (c *Charge) AdmitProbe(ctx context.Context, repoID int64) (t Ticket, ok boo
 	if err != nil {
 		return Ticket{}, true, err
 	}
+	return c.systemDownload(repoID), true, nil
+}
+
+// AdmitHeld is [Charge.AdmitProbe] for a read that was refused until its image is scanned (R-LIM-037, repositories-and-proxy.md
+// Q-REPO-8570): the download is the system's as a probe's is, and its start counts one upstream request of the caller (step 9a,
+// [Charge.MayFetch]), in its budget key and in the remote's ceiling, because the refused read itself may have sent none. The caller gives
+// start back with [Fetch.NotSent] when no download is queued after all.
+func (c *Charge) AdmitHeld(ctx context.Context, repoID int64) (t Ticket, start *Fetch, ok bool, err error) {
+	if c == nil || c.e == nil {
+		return Ticket{}, nil, false, nil
+	}
+	cnt := c.Background(repoID)
+	cnt.pendBg.Store(0) // the caller is charged the upstream request, not the background download
+	start, err = cnt.MayFetch(ctx, repoID, false)
+	cnt.Done()
+	if err != nil {
+		return Ticket{}, nil, true, err
+	}
+	return c.systemDownload(repoID), start, true, nil
+}
+
+// systemDownload counts one background download of the system at repoID and returns its ticket: the remote's ceiling of the class of c's
+// subject, or the zero ticket when the remote has none for it.
+func (c *Charge) systemDownload(repoID int64) (t Ticket) {
 	sys := c.e.System(repoID)
 	sys.pendBg.Store(1)
 	sys.Done()
 	if ceil := c.e.ceilingOf(c, repoID); ceil != "" {
 		t = Ticket{SubjectKind: KindSystem, SubjectRef: System().Ref, Ceiling: ceil}
 	}
-	return t, true, nil
+	return t
 }
 
 // StartDownload decides a person's download ahead of one version (remote-curation.md R-CUR-010, Q-CUR-17): step 9a of the person's

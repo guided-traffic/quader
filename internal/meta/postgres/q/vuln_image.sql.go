@@ -760,6 +760,29 @@ func (q *Queries) VulnImageLastFailure(ctx context.Context) ([]VulnImageLastFail
 	return items, nil
 }
 
+const vulnImageLayersCame = `-- name: VulnImageLayersCame :execrows
+UPDATE vuln_image_scan s
+   SET state = 'pending', not_before = now(), attempts = 0, error_code = NULL, error_detail = NULL, started_at = NULL
+ WHERE s.state = 'failed' AND s.error_code = 'layer_missing' AND s.judged IS NULL
+   AND (SELECT bool_and(i.id IS NOT NULL) AND max(i.updated_at) > s.failed_at
+          FROM oci_references r
+          LEFT JOIN items i ON i.repo_id = r.repo_id AND i.path = r.name || '/_blobs/sha256:' || encode(r.target, 'hex') AND i.kind = 'file'
+                           AND i.trashed_at IS NULL
+         WHERE r.repo_id = s.repo_id AND r.name = s.name AND r.manifest = s.digest AND r.kind = 'blob')
+`
+
+// The failed scans whose layers came after the failure (Q-VULN-3850): a row that ended layer_missing is due again at once, its attempts
+// back, when the repository holds every blob its manifest names and one of them was stored after the row failed. A row whose blobs were all
+// there before stays as it is and runs out its attempts, so no row is made due again and again. updated_at is when a file was stored,
+// replaced or restored from the trash. Every blob of every such row is looked up, so the task's slot runs it and no run a push wakes.
+func (q *Queries) VulnImageLayersCame(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, vulnImageLayersCame)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const vulnImageManifests = `-- name: VulnImageManifests :many
 WITH tagged AS (
     SELECT p.repo_id, p.name, i.blob_sha256 AS digest, ''::text AS platform

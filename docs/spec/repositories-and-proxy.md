@@ -2947,7 +2947,7 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
 | `mirror.maxVersionsPerPackage` | Newest versions per package the pass stores, `0` = all | `0` | 0–10000 | — | R-REPO-051 |
 | `mirror.includePrereleases` | Whether the pass stores prerelease versions | `true` | | — | R-REPO-051 |
 | `mirror.maxBytes` | Byte bound of the repository's stored content for the pass, `null` = none of its own | `null` | 1048576–2^62 | — | R-REPO-052 |
-| `downloadOnProbe` | A request that names exactly one version or file without fetching its content starts the background download of that version | `true` | | — | R-REPO-065 |
+| `downloadOnProbe` | A request that names exactly one version or file without fetching its content starts the background download of that version. Off, a pull that is refused until its image is scanned still downloads the image | `true` | | — | R-REPO-065 |
 | `delivery.mode` | `allExceptBlocked` or `onlyAllowed`: what the remote delivers without a rule | `allExceptBlocked` | | SEC-007 | [remote-curation.md](remote-curation.md) R-CUR-001 |
 | `delivery.examineOnRequest` | A request for an allow starts the download of what it asks for, for examination | `true` | | SEC-029 | R-CUR-015 |
 | `delivery.examinedRetentionDays` | Days after which what a download ahead stored for examination, and the rules still do not deliver, is removed | `30` | 1–365 | — | R-CUR-016 |
@@ -5795,9 +5795,13 @@ names one file or the version); a format with the class remote declares at least
 whole content, what a download ahead of it plans; a probe of one file (*file* below) downloads that file and what it names, never the
 version's other files ([ADR-552](../decisions.md#adr-552--a-probe-declares-whether-it-names-one-file-or-its-version)); kit check 28
 holds each format to its declaration. The handler of a probe tells the host of it once it answered the request with success
-(`formats.RemoteFetcher.Probed`), whether the answer came from the cache or from the upstream; one refused read is a probe too, that of a
-build cache the missing-data rule holds until its config is stored ([formats/oci.md](formats/oci.md#q-oci-5740--a-config-takes-a-manifest-out-of-the-image-scan-by-its-bytes-not-by-its-type) Q-OCI-5740); the content of the version is what
+(`formats.RemoteFetcher.Probed`), whether the answer came from the cache or from the upstream; the content of the version is what
 the format's `RemoteAdapter.ProbeContent` names.
+
+**A held read** is no probe and starts the same download ([Q-REPO-8570](#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image)): a `GET` or `HEAD` of an image's manifest, by tag or by digest,
+that `onMissingData: block` refuses because the image is not scanned yet (R-VULN-015). The scan needs the layers, and nobody else
+fetches them. The handler marks it `formats.Probe.Held`; the decision below differs for it in steps 1 and 6. Only OCI has one: for every
+other format the missing data is the ecosystem's advisories, which an import brings.
 
 **Through a virtual repository** ([Q-REPO-367](#q-repo-367--a-probe-through-a-virtual-repository-starts-the-download-at-the-member-that-serves-it)):
 the same requests addressed to a virtual repository are probes too, of the member that serves the version's content. The decision
@@ -5816,7 +5820,7 @@ the same. Every format with the classes remote and virtual answers its probes th
 
 | Format | Probes (the route's request) | What is downloaded | What the protocol leaves out |
 |---|---|---|---|
-| OCI | `GET` and `HEAD` of the manifest of a tag; `HEAD` of a manifest by digest (*file*); `HEAD` of a blob (*file*) | the manifest; of an index the manifests of the platforms of `oci.platforms` with their attestations; of each image its config and its layers ([Q-OCI-224](formats/oci.md#q-oci-224--the-probes-of-the-registry-and-the-content-of-an-image)) | A pull by digest fetches its own content. A layer with foreign `urls` is fetched by the client from there and not downloaded |
+| OCI | `GET` and `HEAD` of the manifest of a tag; `HEAD` of a manifest by digest (*file*); `HEAD` of a blob (*file*) | the manifest; of an index the manifests of the platforms of `oci.platforms` with their attestations; of each image its config and its layers ([Q-OCI-224](formats/oci.md#q-oci-224--the-probes-of-the-registry-and-the-content-of-an-image)) | A pull by digest fetches its own content and is no probe; refused until its image is scanned, it is a held read. A layer with foreign `urls` is fetched by the client from there and not downloaded |
 | npm | `GET` and `HEAD` of the version document, by its number or a dist-tag; `HEAD` of the tarball | the tarball ([Q-NPM-89](formats/npm.md#q-npm-89--the-version-document-and-a-head-of-the-tarball-are-probes)) | `npm install` reads the package document with every version and fetches the tarball itself: no command of the npm 11 client sends a probe (`npm view <pkg>@<v>` reads the package document, seen on the cluster on 2026-11-20, [formats/npm.md](formats/npm.md#q-npm-90--npm-view-of-a-version-is-no-probe-the-rule-fires-for-tools-that-ask-the-version-document)): the rule fires for tools that ask the version document |
 | NuGet | `GET` and `HEAD` of the registration leaf; `GET` and `HEAD` of the `.nuspec`; `HEAD` of the `.nupkg`, at the flat container or the v2 feed's download address | the `.nupkg` ([Q-NUGET-124](formats/nuget.md#q-nuget-124--the-registration-leaf-the-nuspec-and-a-head-of-the-package-are-probes)) | `dotnet restore` reads the flat container's version list and the registration index, which name every version |
 | Ansible Galaxy | `GET` and `HEAD` of a collection's version document; `HEAD` of a collection's or a role's archive | the archive ([Q-ANS-80](formats/ansible.md#q-ans-80--the-version-document-and-a-head-of-an-archive-are-probes)) | `ansible-galaxy` reads the version document and then fetches the archive itself: the download overlaps the client's own fetch |
@@ -5846,7 +5850,8 @@ probe's answer is the one it would have been ([Q-REPO-362](#q-repo-362--the-deci
 
 1. The repository is a remote, not disabled, its `remote.downloadOnProbe` is on (R-REPO-024, [Q-REPO-360](#q-repo-360--a-remote-repository-can-turn-the-background-download-off);
    not asked of a request that downloads the file and is no probe, a Hugging Face Xet reconstruction and its links, `formats.Probe.Download`,
-   [formats/huggingface.md](formats/huggingface.md#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says) Q-HF-123),
+   [formats/huggingface.md](formats/huggingface.md#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says) Q-HF-123,
+   nor of a held read),
    it stores what it fetches (not pass-through, R-REPO-044, [Q-REPO-596](#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead)), it may contact its upstream (not offline, not `proxy.global_offline`), and the request may (not the cache view, not
    `Cache-Control: only-if-cached`).
 2. No global claim refuses the name at the remote (R-REPO-023), as `Host.Authorize` decides a client's read of it. A remote has no
@@ -5859,7 +5864,7 @@ probe's answer is the one it would have been ([Q-REPO-362](#q-repo-362--the-deci
    `proxy.downloads.max_waiting_per_repository` (10,000 by default): a row waits for its turn rather than being refused because others
    run ([remote-curation.md](remote-curation.md) R-CUR-011, R-CUR-013, Q-CUR-18; [Q-REPO-363](#q-repo-363--what-bounds-one-background-download) as revised there).
 6. Step 9a of R-REPO-025 has room for an upstream request of the probe's caller at this moment, in its budget key and the remote's
-   ceiling, checked and not counted (R-LIM-037). In `audit` a background download that 9a would have refused starts and is recorded as
+   ceiling, checked and not counted (R-LIM-037); a held read's is counted. In `audit` a background download that 9a would have refused starts and is recorded as
    `would_limit`.
 
 **The background download** is a row of origin `probe` of the repository's download queue, run by the job `remote-download` of the
@@ -5906,6 +5911,8 @@ Acceptance criteria:
   other (`TestR_LIM_037_AFirstPullChargesTheCallerItsPlatformAndTheSystemTheOthers`); in `enforce` with the caller's `upstreamRequestsPerHour` used up the probe is answered and nothing is
   downloaded; in `audit` it is downloaded and the overview records `would_limit`.
 - Integration: with `downloadOnProbe: false`, and for a tag whose image the exclude patterns refuse, a probe stores nothing.
+- A held read brings its image and a later read passes, with the switch on and off: the criteria of
+  [R-VULN-015](vulnerability-scanning.md#r-vuln-015--download-blocking).
 - Unit, per format: the requests of the table call `Probed` with the files named there, and the package documents, the version lists
   and a GET of a version's file do not; through a virtual repository the same (`TestR_REPO_065_*`). Kit check 28 of
   [architecture.md](architecture.md) R-ARCH-010 sends every declared probe of the class remote for a version of the Delivery fixture and
@@ -7112,7 +7119,7 @@ MVP and P1 entries of the covered catalog pages that this page does not specify:
 | Pull replication lists the source instance's storage | Discovery through the format's protocol: a feed, a listing or exact names (R-REPO-051) | Works against public registries, not only against another instance of the same system |
 | Replication status is derived from properties written on items, per path (API-084) | One status document per repository from the mirror's state (R-REPO-056) | One read; stored items carry no bookkeeping |
 | Deletes at the source can be synchronized | The mirror deletes nothing; a takedown reaches clients through the refreshed document (R-REPO-029, Q-REPO-144) | A deletion upstream must not destroy what builds pinned; an operator deletes on purpose |
-| A remote fetches nothing ahead of time; an item enters the cache when a client first asks for it (RMT-001) | A request that names exactly one version or file without fetching it starts the download of that version in the background, charged to its caller, unless `downloadOnProbe` is off (R-REPO-065) | The owner's decision of 2026-11-19 (W-25): the content a client asked about is there when it is pulled |
+| A remote fetches nothing ahead of time; an item enters the cache when a client first asks for it (RMT-001) | A request that names exactly one version or file without fetching it starts the download of that version in the background, unless `downloadOnProbe` is off (R-REPO-065) | The owner's decision of 2026-11-19 (W-25): the content a client asked about is there when it is pulled |
 
 ## Security notes
 
@@ -11503,6 +11510,9 @@ operator whose upstream allowance is tight, or who pays per request, needs a way
 group, on the creation form and the settings page, checked by default (R-UI-082, Q-UI-766). **Rationale:** the switch belongs where the
 reason lives, at the upstream; the default is the owner's wish. Revisit if operators turn it off for every Docker Hub remote: then the
 default of a Docker Hub preset should be off.
+
+**Narrowed on 2026-12-26** by [Q-REPO-8570](#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image): the switch does not hold back the download of an image whose pull was refused until it is
+scanned.
 
 **Applied in the spec:** R-REPO-024, R-REPO-065, [api-and-ui.md](api-and-ui.md) R-UI-082. Code: `RemoteSettings.DownloadOnProbe` in
 [remote.go](../../internal/repository/remote.go), `precheck` in [probe.go](../../internal/formathost/probe.go).
@@ -16142,6 +16152,45 @@ stored nothing.
 follows the change and does not bound it. **Applied in the spec:** R-REPO-023, R-REPO-061;
 [operations-and-observability.md](operations-and-observability.md) R-OPS-014, R-OPS-016; [bastion.md](bastion.md) R-BAS-015.
 
+### Q-REPO-8570 · A read refused until its image is scanned downloads the image
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-MISSINGDATAPROBE-1) — selected from the options below; it stands
+until the owner objects. Narrows [Q-REPO-360](#q-repo-360--a-remote-repository-can-turn-the-background-download-off). Built: `bringHeldTag`,
+`bringHeldDigest` of [oci/probe.go](../../internal/formats/oci/probe.go), `admitStart` of
+[formathost/probe.go](../../internal/formathost/probe.go), `AdmitHeld` of [limits/background.go](../../internal/limits/background.go).
+
+Context: under `onMissingData: block` a remote refuses an image that is not scanned and tells the client to try again. A refused read was no
+probe, and the scanner never fetches (Q-VULN-165), so nothing brought the layers: a single image by tag, any manifest by digest that no tag
+had brought, and a platform outside `oci.platforms` stayed refused for good. Only an index by tag worked, whose probe is answered.
+
+```mermaid
+flowchart LR
+  R["read of a manifest"] --> G{"scanned?"}
+  G -->|"yes, passes"| S["200"]
+  G -->|"a finding, or a scan<br/>that ended for good"| F["403"]
+  G -->|"not yet"| H["403, try again"]
+  H --> D["download in the background"] --> V["scan"] -.->|"the next try"| G
+```
+
+| Which refused read starts the download | For | Against |
+|---|---|---|
+| (a) By tag | The probe a `GET` of the tag is without the rule | A pull by digest, a platform outside the list and, with the switch off, every platform of an index stay refused |
+| **(b) By tag and by digest (chosen)** | Every image passes on a later try | A further trigger beside the probes |
+| (c) The first read waits for the download and the scan | A small image could pass at once | Every first pull holds a connection, and the clients show no text for the `503` that would end the wait. Possible on top of (b) |
+| (d) None; the text changes | No work | The setting would serve no image that is not stored yet |
+
+| Question | Choice | Why |
+|---|---|---|
+| By digest, whose `GET` is no probe | It starts the download | It is no probe because it fetches its own content. Refused, it fetches nothing: it names one file without fetching it, the owner's trigger (W-25). `oci.platforms` bounds what nobody asked for; this client asked |
+| `remote.downloadOnProbe` off | It does not hold the download back | The switch spares an upstream what nobody asked for. This pull was asked for, and would send the same requests without the rule. The alternative is a remote that serves nothing new, by a switch that does not say so |
+| Who pays | The start counts one upstream request of the caller; the download is the system's, in the remote's ceiling, as a probe's (R-LIM-037) | A probe's own request was counted; a read refused by digest sent none, so without the count no figure of the caller would bound what it starts. Charging the caller the whole download would charge it the other platforms too (Q-LIM-315) |
+| What else bounds it | All of R-REPO-065: the caller may fill the remote, one row per version at a time, the queue's bound, the files and bytes of a download | |
+| How the host knows | `formats.Probe.Held`; the refusal carries an unrendered mark (`errs.AwaitsScan`), so no format reads its text | [ADR-919](../decisions.md#adr-919--a-format-hands-the-host-a-read-that-is-refused-until-its-image-is-scanned) |
+
+**Choice:** (b). **Rationale:** a refusal that says "try again" has to start what makes the next try different. Which refusals those are is
+[Q-VULN-3850](vulnerability-scanning.md#q-vuln-3850--a-scan-that-ended-for-missing-layers-is-due-again-once-the-layers-are-stored). **Applied in the spec:** R-REPO-024, R-REPO-065, H-1017;
+[usage-and-limits.md](usage-and-limits.md) R-LIM-037; [formats/oci.md](formats/oci.md) R-OCI-022, R-OCI-053, Q-OCI-224.
+
 ### Q-REPO-810 · A mounted secret is sent over https only
 
 Status: **Decided by the development agent on 2026-12-24** (package SRL-SECRETREF-1, SR-258) — selected from the options below; it stands
@@ -16627,7 +16676,8 @@ Component: R-REPO-065 for OCI. Subject: the pull allowance a registry gives the 
 so a probe of a two-platform tag can cost two pulls besides the probe's own, and one more for a manifest a client takes over
 (R-REPO-026). `upstreamRequestsPerHour` counts every exchange
 (usage-and-limits.md Gap 2), and the remote's ceilings bound all callers of a class together. Live since R-REPO-065 is built. What makes
-it real: an anonymous Docker Hub remote with many probing clients; `downloadOnProbe: false` (Q-REPO-360) or a ceiling stops it.
+it real: an anonymous Docker Hub remote with many probing clients; `downloadOnProbe: false` (Q-REPO-360) or a ceiling stops it. Under
+`onMissingData: block` a pull refused until its image is scanned downloads it with the switch off too (Q-REPO-8570); a ceiling holds that.
 
 ### H-1019 · A NuGet probe through a virtual repository with several remote members may start at a member that lacks the version
 

@@ -208,8 +208,8 @@ func TestR_VULN_050_R_MAL_035_ADownloadAheadAndAClientsFillAreScannedAtOnceWitho
 // R-OCI-053, R-VULN-033, R-VULN-015: a manifest under BuildKit's cache config that a remote stores before the config is an image that
 // waits: a pull under onMissingData block is refused and the image scan lists it. Once the config is stored, the job oci-describe reads it
 // once: BuildKit's own cache becomes no image, its scan row goes with the next run and its pull passes; a config that names a root
-// filesystem ends the wait and changes nothing. These two are asked by their digests, which start no background download, so that the
-// config arrives when the test asks for it; a third is asked by its tag, as a build does. Integration, about 5 s, manifests of a few
+// filesystem ends the wait and changes nothing. These two are asked for what is cached only, which starts no background download, so that
+// the config arrives when the test asks for it; a third is asked by its tag, as a build does. Integration, about 5 s, manifests of a few
 // hundred bytes.
 func TestR_OCI_053_ACacheOfARemoteIsHeldUntilItsConfigIsRead(t *testing.T) {
 	const cacheType, layerType = "application/vnd.buildkit.cacheconfig.v0", "application/vnd.oci.image.layer.v1.tar+gzip"
@@ -220,8 +220,8 @@ func TestR_OCI_053_ACacheOfARemoteIsHeldUntilItsConfigIsRead(t *testing.T) {
 	hub := newHub(t, nil)
 	f := newFlowWith(t, hub.options(options{}))
 	hubV2 := "/v2/" + testenv.DefaultProject + "/" + hubKey + "/"
-	get := func(name, ref string) testenv.Answer {
-		return f.do("GET", hubV2+name+"/manifests/"+ref, nil, "Accept", manifestType)
+	get := func(name, ref string, hdr ...string) testenv.Answer {
+		return f.do("GET", hubV2+name+"/manifests/"+ref, nil, append([]string{"Accept", manifestType}, hdr...)...)
 	}
 	cases := []struct {
 		name     string
@@ -232,7 +232,7 @@ func TestR_OCI_053_ACacheOfARemoteIsHeldUntilItsConfigIsRead(t *testing.T) {
 		{name: "builds/cache", config: recorded},
 		{name: "builds/other", config: []byte(`{"architecture":"amd64","os":"linux","rootfs":{"type":"layers","diff_ids":[]}}`), image: true},
 	}
-	// Both are stored without their configs while missing data still allows a pull: a manifest nobody stored is refused before its fetch.
+	// Both are stored without their configs while missing data still allows a pull.
 	for i, c := range cases {
 		cases[i].manifest, _ = hub.stub.PutLayers(c.name, "buildcache", cacheType, c.config, ocistub.Layer{MediaType: layerType, Data: []byte("layer of " + c.name)})
 		if a := get(c.name, cases[i].manifest); a.Status != http.StatusOK {
@@ -246,7 +246,7 @@ func TestR_OCI_053_ACacheOfARemoteIsHeldUntilItsConfigIsRead(t *testing.T) {
 	}
 	for _, c := range cases {
 		digest := strings.TrimPrefix(c.manifest, "sha256:")
-		pull := func() testenv.Answer { return get(c.name, c.manifest) }
+		pull := func() testenv.Answer { return get(c.name, c.manifest, "Cache-Control", "only-if-cached") }
 		count := func(sql string) int64 {
 			return f.st.Number("SELECT count(*) FROM "+sql+" AND digest = decode($1, 'hex')", digest)
 		}

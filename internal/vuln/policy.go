@@ -145,6 +145,12 @@ func (b Block) Active() bool { return b.Reason != "" }
 // Refused reports whether the download is refused.
 func (b Block) Refused() bool { return b.Reason != "" && b.Enforced }
 
+// AwaitsScan reports whether the block is a missing-data block of an image that its scan ends (Q-VULN-3850): the refusal tells the client
+// to try again, so what the scan reads has to be on its way. A terminal cause ends by an administrator's act, a package's by an import.
+func (b Block) AwaitsScan() bool {
+	return b.Reason == BlockMissingData && (b.Missing == MissingImageNotScanned || b.Missing == MissingImageScanRetried || b.Missing == MissingImageDatabase)
+}
+
 // Code is the problem code of the refusal (R-VULN-016): vulnerability_data_missing for missing_data, else
 // vulnerability_blocked.
 func (b Block) Code() string {

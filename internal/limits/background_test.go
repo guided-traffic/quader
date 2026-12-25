@@ -242,6 +242,70 @@ func TestR_LIM_037_AProbesBackgroundDownloadIsTheSystems(t *testing.T) {
 	})
 }
 
+// R-LIM-037: the start of a held read's download (a read refused until its image is scanned) counts one upstream request of the caller, in
+// its budget key and in the remote's ceiling, and one background download of the system, whose ticket is a probe's; a caller without room
+// starts nothing in enforce and starts it in audit; a start that queued nothing gives its count back. Unit tier, milliseconds, no data.
+func TestR_LIM_037_TheStartOfAHeldReadsDownloadCountsOneUpstreamRequestOfItsCaller(t *testing.T) {
+	ctx := context.Background()
+	repo := qname.Repo{Project: "platform", Key: "docker-hub"}
+	one := BuiltinProfiles()[ProfileAnonymous]
+	one[UpstreamRequestsPerHour] = 1
+	ceiling := CeilingKey(21, CeilingAnonymous)
+	window := func(t *testing.T, r *rig, key string, want int64) {
+		t.Helper()
+		if res, err := r.store.mem.Run(ctx, readUpstream(r, key)); err != nil || res[0].Cur != want {
+			t.Fatalf("the upstream window of %s holds %v (%v), want %d", key, res, err, want)
+		}
+	}
+
+	r := newRig(t, ModeEnforce, one)
+	held := r.e.Begin(anonCaller("198.51.100.60"), repo)
+	ticket, _, ok, err := held.AdmitHeld(ctx, 21)
+	if !ok || err != nil || !ticket.CeilingOnly() || ticket.Ceiling != ceiling {
+		t.Fatalf("ticket %+v, ok %t, err %v; want the system's, naming the ceiling", ticket, ok, err)
+	}
+	window(t, r, held.Key, 1)
+	window(t, r, ceiling, 1)
+	if ticket, start, _, err := held.AdmitHeld(ctx, 21); codeOf(err) != CodeUpstreamLimitReached || start != nil || ticket != (Ticket{}) {
+		t.Fatalf("the second start with an upstream budget of one: ticket %+v, err %v; want the refusal of step 9a", ticket, err)
+	}
+	r.e.Finish(held)
+	r.e.Flush(ctx)
+	if _, bg, _, upstream, _ := r.usage.backgroundTotals(held.Subject.String()); bg != 0 || upstream != 1 {
+		t.Errorf("the caller: background downloads %d, upstream requests %d; want 0, 1", bg, upstream)
+	}
+	if _, bg, _, upstream, _ := r.usage.backgroundTotals(System().String()); bg != 1 || upstream != 0 {
+		t.Errorf("the system: background downloads %d, upstream requests %d; want 1, 0", bg, upstream)
+	}
+
+	back := r.e.Begin(anonCaller("198.51.100.61"), repo)
+	_, start, _, err := back.AdmitHeld(ctx, 21)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start.NotSent(ctx)
+	window(t, r, back.Key, 0)
+	r.e.Finish(back)
+
+	audit := newRig(t, ModeAudit, one)
+	over := audit.e.Begin(anonCaller("198.51.100.62"), repo)
+	for range 2 {
+		if _, _, ok, err := over.AdmitHeld(ctx, 5); !ok || err != nil {
+			t.Fatalf("audit refused a start: %t, %v", ok, err)
+		}
+	}
+	audit.e.Finish(over)
+	audit.e.Flush(ctx)
+	if _, _, _, _, events := audit.usage.backgroundTotals(over.Subject.String()); events["audit:upstreamRequestsPerHour"] != 1 {
+		t.Errorf("events %v; want one would_limit", events)
+	}
+
+	var none *Charge
+	if ticket, start, ok, err := none.AdmitHeld(ctx, 5); ok || err != nil || start != nil || ticket != (Ticket{}) {
+		t.Errorf("a request without a charge: ticket %+v ok %t err %v", ticket, ok, err)
+	}
+}
+
 // R-LIM-037: a download a person started (R-CUR-010) is charged to the person; the ticket carries the charge to the worker.
 func TestR_LIM_037_ADownloadAPersonStartedIsChargedToThePerson(t *testing.T) {
 	ctx := context.Background()

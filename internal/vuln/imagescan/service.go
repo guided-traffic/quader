@@ -69,6 +69,8 @@ type ScanTokens interface {
 // Rows are the statements of the job over vuln_image_scan and vuln_image_sbom: *store.Images, or a stand-in of a unit test.
 type Rows interface {
 	Discover(ctx context.Context, delay time.Duration, limit int) (int64, error)
+	// LayersCame makes the scans that failed for missing layers due again once the layers were stored (Q-VULN-3850).
+	LayersCame(ctx context.Context) (int64, error)
 	Orphans(ctx context.Context, limit int) ([]string, error)
 	DueCount(ctx context.Context, dbDigest string) (int64, error)
 	Due(ctx context.Context, dbDigest string, retry store.Retry, limit int) ([]store.ImageDue, error)
@@ -162,6 +164,19 @@ func New(o Options) (*Service, error) {
 
 // errDatabaseLoading ends a run: every scanner a detection reached holds no copy of the database in use yet (Q-VULN-201).
 var errDatabaseLoading = errors.New("the scanners load the database in use")
+
+// RunTask is the run of the task's slot, and one an administrator starts: before the scan it makes the scans due again whose layers came
+// after they had failed for them (Q-VULN-3850). A run that a push wakes leaves that out, for its cost grows with the failed scans.
+func (s *Service) RunTask(ctx context.Context, run Run) error {
+	n, err := s.o.Images.LayersCame(ctx)
+	if err != nil {
+		return fmt.Errorf("the scans whose layers came: %w", err)
+	}
+	if n > 0 {
+		s.log.InfoContext(ctx, "images whose layers came after their scan had failed are scanned again", "images", n)
+	}
+	return s.RunScan(ctx, run)
+}
 
 // RunScan is the handler of vuln-image-scan (R-VULN-034): it adds the manifests that have no scan row, resolves the findings of manifests
 // that are gone, and works off what is due. It returns when nothing is due, its time slice ended (the rest then in a job of its own), or

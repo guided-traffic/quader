@@ -13,9 +13,11 @@ import (
 
 // The probes of the format (repositories-and-proxy.md R-REPO-065, Q-OCI-224): the manifest of a tag, by GET or HEAD, names one
 // image without fetching its content, the configs and layers; a HEAD of a manifest by digest names one image the same way; a HEAD of
-// a blob names one file. A pull by digest and a GET of a blob fetch the content themselves and are none. The content of an index is its
-// blob entries (R-OCI-053) and the manifests of the platforms of oci.platforms with their attestations, and of every image manifest its
-// config and layers (Q-OCI-223). No URL a descriptor names is ever part of it (R-OCI-056).
+// a blob names one file. A pull by digest and a GET of a blob fetch the content themselves and are none. A read of a manifest that is
+// refused until the image is scanned is no probe either and starts the download all the same (formats.Probe.Held).
+//
+// The content of an index is its blob entries (R-OCI-053) and the manifests of the platforms of oci.platforms with their attestations,
+// and of every image manifest its config and layers (Q-OCI-223). No URL a descriptor names is ever part of it (R-OCI-056).
 
 // probes are the format's declaration of its probes (formats.Descriptor.Probes).
 func probes() []formats.ProbeRoute {
@@ -27,16 +29,24 @@ func probes() []formats.ProbeRoute {
 	}
 }
 
-// probeTag tells the host of the probe of a tag whose manifest the request was answered with: the files are the manifest under its
-// digest (the fill entered it beside the tag) and what the manifest names, an image's config and layers or an index's blob entries and
-// its manifests of the repository's platforms. A manifest the registry does not read is no probe.
+// probeTag tells the host of the probe of a tag whose manifest the request was answered with. A manifest the registry does not read is
+// no probe.
 func (f *Format) probeTag(ctx context.Context, rq *formats.Request, name, tag string, digest [32]byte, body []byte) {
+	if p, ok := f.tagProbe(rq, name, tag, digest, body); ok {
+		rq.Host.Remote().Probed(ctx, rq, p)
+	}
+}
+
+// tagProbe is what a tag names: the manifest under its digest (the fill entered it beside the tag) and what the manifest names, an image's
+// config and layers or an index's blob entries and its manifests of the repository's platforms. ok is false for a manifest the registry
+// does not read.
+func (f *Format) tagProbe(rq *formats.Request, name, tag string, digest [32]byte, body []byte) (p formats.Probe, ok bool) {
 	ref := "sha256:" + hex.EncodeToString(digest[:])
 	b := &itemBuilder{name: name, version: tag, at: map[string]int{}}
 	b.add(ManifestPath(name, ref), int64(len(body)))
 	fm, err := f.readFetched(name, body)
 	if err != nil {
-		return
+		return p, false
 	}
 	switch fm.m.Type {
 	case manifest.TypeImage:
@@ -44,33 +54,44 @@ func (f *Format) probeTag(ctx context.Context, rq *formats.Request, name, tag st
 	case manifest.TypeIndex:
 		children, err := selectChildren(body, fm.m, mirrorSettingsOf(rq.Repo.Config).Platforms)
 		if err != nil {
-			return
+			return p, false
 		}
 		b.indexBlobs(fm.m)
 		for _, d := range children {
 			b.manifest(d)
 		}
 	}
-	rq.Host.Remote().Probed(ctx, rq, formats.Probe{
+	return formats.Probe{
 		Name: name, Version: tag, Files: probePaths(b.items), Document: formats.Path{Path: TagPath(name, tag)}, Digest: digest,
-	})
+	}, true
 }
 
-// probeHeldCache is probeTag for a build cache the missing-data rule refuses. A refused read is no probe, but this one ends only once the
-// config is stored, and no client fetches the config of a manifest it did not get (R-OCI-053, Q-OCI-5740). Any other refusal, and any
-// other manifest, starts nothing.
-func (f *Format) probeHeldCache(ctx context.Context, rq *formats.Request, name, tag string, doc *formats.RemoteDocument, refusal error) {
-	if e, ok := errs.As(refusal); !ok || e.Code != errs.CodeVulnerabilityDataMissing {
+// bringHeldTag starts the download of the image of a tag whose read was refused because the image is not scanned yet (R-REPO-065,
+// Q-REPO-8570): the client got no manifest, so nothing else would bring the config and the layers the scan reads. Any other refusal
+// starts nothing.
+func (f *Format) bringHeldTag(ctx context.Context, rq *formats.Request, name, tag string, doc *formats.RemoteDocument, refusal error) {
+	if !errs.AwaitsScan(refusal) {
 		return
 	}
 	body, err := doc.Bytes(ctx)
 	if err != nil {
 		return
 	}
-	if fm, err := f.readFetched(name, body); err != nil || !manifest.BuildCache(fm.m) {
+	if p, ok := f.tagProbe(rq, name, tag, doc.Digest, body); ok {
+		p.Held = true
+		rq.Host.Remote().Probed(ctx, rq, p)
+	}
+}
+
+// bringHeldDigest is bringHeldTag for a read by digest, GET or HEAD: it names the manifest alone, which the repository may not hold yet;
+// ProbeContent reads it and names the rest.
+func bringHeldDigest(ctx context.Context, rq *formats.Request, name, digest string, refusal error) {
+	if !errs.AwaitsScan(refusal) {
 		return
 	}
-	f.probeTag(ctx, rq, name, tag, doc.Digest, body)
+	rq.Host.Remote().Probed(ctx, rq, formats.Probe{
+		Name: name, Version: digest, Files: []formats.Path{{Path: ManifestPath(name, digest)}}, Held: true,
+	})
 }
 
 // probeFile tells the host of a HEAD of a manifest by digest or of a blob: the probe names that one file, whose content a manifest's

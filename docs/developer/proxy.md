@@ -680,8 +680,8 @@ A request that names exactly one version or file of a remote without fetching it
 
 ```text
 format handler (a declared probe, answered with success; remote or virtual)
-  └─ rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name, Version, Files, Document, Digest, Download})      returns at once
-       formathost/probe.go  precheck: remote, not disabled, stores artifacts, downloadOnProbe (not for a Download),
+  └─ rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name, Version, Files, Document, Digest, Download, Held})   returns at once
+       formathost/probe.go  precheck: remote, not disabled, stores artifacts, downloadOnProbe (not for a Download or a Held),
                             may contact the upstream, request mode normal
                             (a virtual repository: enabled, a resolver, request mode normal)
        └─ goroutine (at most 16 per replica, 10 s each)                                               decideFor
@@ -691,7 +691,8 @@ format handler (a declared probe, answered with success; remote or virtual)
             decide (on the member's request for a virtual repository)
             patterns and claims per file ─ MayPopulateOn (question) ─ Cached per file until one is missing
             ─ Downloads.Queued (a waiting or running row of the version; the bound of waiting rows)
-            ─ limits.Charge.AdmitProbe (step 9a of the probe's caller, counted nowhere; the ticket of its class's ceiling)
+            ─ limits.Charge.AdmitProbe (step 9a of the probe's caller, counted nowhere; the ticket of its class's ceiling);
+              for a Held AdmitHeld (the same, one upstream request of the caller counted; given back when no row was made)
             ─ Downloads.AddProbe (a row of origin probe, with that ticket and the Download mark)
 row of remote_download, started by queue.Service (remotecuration/queue)        app/wire_remote_downloads.go
 job remote-download (queue downloads, one attempt, exclusive per row)
@@ -703,6 +704,8 @@ job remote-download (queue downloads, one attempt, exclusive per row)
   └─ queue.Service.Finish: the row's state, counters and failure (proxy.Describe), the next rows of the repository
 ```
 
+- **A held read** (Q-REPO-8570) is the one caller of `Probed` that answered with a refusal: OCI's `bringHeldTag` and `bringHeldDigest` hand it
+  over when `errs.AwaitsScan` says that a scan ends the refusal.
 - **The charge.** `proxy.Request.Charge` carries the resumed charge into `fetcher.run`, which calls `Charge.Exchange` instead of step 9a: the
   first exchange was counted at the decision, every further one at the flush ([usage-and-limits.md](usage-and-limits.md), Q-LIM-54).
 - **The patterns.** `MirrorHost.fillPath` refuses a file the repository's patterns do not admit (`mirror.RefusedPatterns`), for passes and

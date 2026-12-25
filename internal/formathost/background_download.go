@@ -245,7 +245,7 @@ func examinationOf(repo repository.Repository, row queue.Row, stored int, files 
 // downloadable reads the row's repository: ok is false for a run that has nothing to do (the outcome skipped): the repository is
 // gone, no longer remote, disabled or offline, its format has no remote class, it passes artifacts through and stores none (R-REPO-044,
 // Q-REPO-596), or the switch remote.downloadOnProbe of a probe's row was turned off while it waited (R-CUR-013); a row a download
-// queued (queue.Probe.Download, formats/huggingface.md Q-HF-123) runs whatever the switch says.
+// or a held read queued (queue.Probe.Download, unswitched) runs whatever the switch says.
 func (m *MirrorHost) downloadable(ctx context.Context, row queue.Row) (repository.Repository, repository.RemoteSettings, formats.Format, bool, error) {
 	repo, err := m.h.o.Repos.ByID(ctx, row.RepoID)
 	if errs.KindOf(err) == errs.NotFound {

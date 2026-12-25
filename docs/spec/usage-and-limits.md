@@ -2262,6 +2262,7 @@ caller pays for what it asked (the rule of #95: Quader's own overhead must not d
 | Download ahead | Who decides | Charged to |
 |---|---|---|
 | A probe's background download (R-REPO-065), the other platforms of an OCI index included | step 9a of the probe's caller, as a check that counts nothing | the system (Q-LIM-19), recorded at the remote that downloads, and counted in the remote's ceiling of the probe caller's class (R-LIM-015); no budget key |
+| The download of an image whose read was refused until it is scanned (a held read, [Q-REPO-8570](repositories-and-proxy.md#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image)) | step 9a of the read's caller, which counts one upstream request, whatever the download then sends | as a probe's; the counted request is the caller's, in its budget key and the remote's ceiling |
 | One version a person starts through the management API, the fetch for examination of a person's request (remote-curation.md R-CUR-010, R-CUR-015) | step 9a of the person, which counts its upstream request | the person's budget key and the remote's ceiling of the person's class |
 | A bulk, an allow's download, a mirror pass, the signatures', descriptions' and deprecations' fetches | — | the system |
 

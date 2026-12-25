@@ -143,6 +143,9 @@ func (a *App) registerVulnImageJobs(r *jobs.Registry) {
 		case area.images == nil:
 			return run.SetResult(map[string]string{"skipped": "the image scanning is not available on this replica"})
 		}
+		if run.Task != "" || run.CreatedBy != "" {
+			return area.images.RunTask(ctx, run)
+		}
 		return area.images.RunScan(ctx, run)
 	}
 	// The database's task reads the repository the setting names (R-VULN-044); it is on with the image scanning and by nothing else.

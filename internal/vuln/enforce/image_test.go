@@ -21,7 +21,7 @@ func (r imageReader) Verdict(context.Context, int64, string, [32]byte, string, b
 }
 
 // R-VULN-015, R-VULN-016: an image held by onMissingData block is told the state of its scan and what to do next, never that advisory
-// data is missing; the audit event names the same cause.
+// data is missing; the audit event names the same cause. A refusal the scan ends is marked so, unrendered; one an administrator ends is not.
 func TestR_VULN_016_AnImagesMissingDataRefusalNamesTheStateOfItsScan(t *testing.T) {
 	limits, release := vuln.JudgedLimitsPrefix+"max_layers=128", vuln.JudgedReleasePrefix+"0.90.0"
 	for _, tc := range []struct {
@@ -68,6 +68,9 @@ func TestR_VULN_016_AnImagesMissingDataRefusalNamesTheStateOfItsScan(t *testing.
 			e, ok := errs.As(err)
 			if !ok || e.Code != errs.CodeVulnerabilityDataMissing {
 				t.Fatalf("gate = %v", err)
+			}
+			if waits := !tc.cause.Terminal(); errs.AwaitsScan(err) != waits || errs.AwaitsScan(errs.E(errs.Forbidden, "x", "", errs.WithCause(err))) != waits {
+				t.Errorf("the refusal's mark that its scan ends it is %v, want %v, also through a wrapper", errs.AwaitsScan(err), waits)
 			}
 			if !strings.Contains(e.Detail, tc.text) || strings.Contains(e.Detail, "advisory data") {
 				t.Errorf("text = %q\nwant it to contain %q", e.Detail, tc.text)
@@ -119,8 +122,8 @@ func TestR_VULN_016_APackagesMissingDataRefusalNamesTheAdvisoryDataOfItsEcosyste
 	m := Miss{Repo: repository.Repository{Name: qr("npm-remote"), Format: "npm"}, Package: "left-pad", Version: "1.3.0"}
 	err := f.e.gate(context.Background(), p, m)
 	e, ok := errs.As(err)
-	if !ok || e.Code != errs.CodeVulnerabilityDataMissing {
-		t.Fatalf("gate = %v", err)
+	if !ok || e.Code != errs.CodeVulnerabilityDataMissing || errs.AwaitsScan(err) {
+		t.Fatalf("gate = %v, marked as ended by a scan: %v", err, errs.AwaitsScan(err))
 	}
 	want := "Quader blocked left-pad@1.3.0 in it/npm-remote: no advisory data for npm has been imported yet, and the repository refuses what it " +
 		"cannot check; try again later, and ask an administrator if it stays refused. Details: https://quader.example.com/ui/vulnerabilities"

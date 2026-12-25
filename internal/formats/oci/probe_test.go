@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -72,6 +73,51 @@ func TestR_REPO_065_WhatAProbeOfTheRegistryIs(t *testing.T) {
 			t.Fatalf("probes %+v", got)
 		}
 	})
+}
+
+// refusingScan refuses every image with the refusal err.
+type refusingScan struct {
+	formats.VulnerabilityData
+	err error
+}
+
+func (r refusingScan) RefuseImage(context.Context, *formats.Request, formats.RepoRef, string, [32]byte) error {
+	return r.err
+}
+
+// TestR_REPO_065_ARefusedReadOfAnImageThatAwaitsItsScanHandsItsDownloadOver: a manifest the missing-data rule refuses until the image is
+// scanned is handed to the host as a held read, once per read: by tag with the image's files and the tag's document, by digest, GET or
+// HEAD, with the manifest alone, which is not fetched; a refusal the scan does not end hands nothing over. Milliseconds, bytes.
+func TestR_REPO_065_ARefusedReadOfAnImageThatAwaitsItsScanHandsItsDownloadOver(t *testing.T) {
+	cfg, layer := []byte("cfg"), []byte("layer")
+	image := imageManifestBytes(sha(cfg), sha(layer))
+	refusal := func(opts ...errs.Option) error {
+		return errs.E(errs.Forbidden, errs.CodeVulnerabilityDataMissing, "no", opts...)
+	}
+	byTag := formats.Probe{
+		Name: "app", Version: "1", Document: formats.Path{Path: TagPath("app", "1")}, Digest: sha256.Sum256(image), Held: true,
+		Files: []formats.Path{{Path: ManifestPath("app", sha(image))}, {Path: BlobPath("app", sha(cfg))}, {Path: BlobPath("app", sha(layer))}},
+	}
+	byDigest := formats.Probe{Name: "app", Version: sha(image), Files: []formats.Path{{Path: ManifestPath("app", sha(image))}}, Held: true}
+	for _, tc := range []struct {
+		what, ref string
+		err       error
+		want      []formats.Probe
+	}{
+		{"by tag", "1", refusal(errs.WithAwaitsScan()), []formats.Probe{byTag}},
+		{"by digest", sha(image), refusal(errs.WithAwaitsScan()), []formats.Probe{byDigest}},
+		{"by tag, not ended by a scan", "1", refusal(), nil},
+		{"by digest, not ended by a scan", sha(image), refusal(), nil},
+	} {
+		for _, method := range []string{http.MethodGet, http.MethodHead} {
+			mem := &formattest.MemRemote{Docs: map[string][]byte{TagPath("app", "1"): image}}
+			fx := newFixture(t, formattest.HostOptions{Class: formats.Remote, Remote: mem, Vulnerabilities: refusingScan{formats.NoVulnerabilityData(), tc.err}})
+			resp := fx.request(method, "app/manifests/"+tc.ref, nil, "")
+			if got := mem.ProbesSeen(); resp.Code != http.StatusForbidden || !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("%s %s: %d, handed over %+v, want 403 and %+v", method, tc.what, resp.Code, got, tc.want)
+			}
+		}
+	}
 }
 
 // remoteMemberResolver plans one remote member for every path of a virtual repository.

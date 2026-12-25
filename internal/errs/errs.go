@@ -152,6 +152,9 @@ type Error struct {
 	// Bound is the bound of Quader's own that refused what an upstream sent ([WithBound], remote-curation.md R-CUR-034): nil for every
 	// other error. It is found through any wrapper that keeps the cause ([BoundOf]) and never leaves the process.
 	Bound *Bound
+	// awaitsScan marks a refusal that the scan of the image ends ([WithAwaitsScan]). It is found through any wrapper that keeps the cause
+	// ([AwaitsScan]) and never leaves the process.
+	awaitsScan bool
 	// installationOnly are the extension members a caller of a Bastion does not read ([WithInstallationExtension]).
 	installationOnly map[string]bool
 	// shown says that the detail of an Internal error is written for its caller ([WithShownDetail]).
@@ -274,6 +277,20 @@ type Bound struct {
 // the error is wrapped, as long as the wrapper keeps it as the cause. What a client of the format reads is unchanged.
 func WithBound(key BoundKey, limit, value int64) Option {
 	return func(e *Error) { e.Bound = &Bound{Key: key, Limit: limit, Value: value} }
+}
+
+// WithAwaitsScan marks the refusal of an image that is not scanned yet and that its scan ends (vulnerability-scanning.md R-VULN-015,
+// Q-VULN-3850): a remote repository then starts the download of what the scan reads. What a client reads is unchanged.
+func WithAwaitsScan() Option { return func(e *Error) { e.awaitsScan = true } }
+
+// AwaitsScan reports whether an error of the cause chain of err carries the mark of [WithAwaitsScan].
+func AwaitsScan(err error) bool {
+	for e, ok := As(err); ok; e, ok = As(e.Err) {
+		if e.awaitsScan {
+			return true
+		}
+	}
+	return false
 }
 
 // BoundOf finds the first bound mark in the cause chain of err (every *Error and every wrapper, a joined error's branches included);

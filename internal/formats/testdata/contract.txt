@@ -571,6 +571,7 @@ formats.Probe: field Digest [32]byte
 formats.Probe: field Document Path
 formats.Probe: field Download bool
 formats.Probe: field Files []Path
+formats.Probe: field Held bool
 formats.Probe: field Name string
 formats.Probe: field Version string
 formats.ProbeAnswer: alias catalog.ProbeAnswer

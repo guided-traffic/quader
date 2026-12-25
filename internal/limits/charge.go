@@ -328,7 +328,7 @@ func (c *Charge) Retarget(ctx context.Context, caller Caller) {
 
 // Background returns the charge of a background download decided on this request (R-LIM-037), for the repository repo that
 // fetches: the request's subject, place and budget key; it takes no lease and is not paced. StartBackground counts a person's
-// download on it, AdmitProbe the check of a probe's.
+// download on it, AdmitProbe the check of a probe's, AdmitHeld the start of a refused read's.
 func (c *Charge) Background(repoID int64) *Charge {
 	if c == nil {
 		return nil

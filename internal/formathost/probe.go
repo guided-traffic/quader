@@ -40,8 +40,9 @@ import (
 const (
 	// ProbeStarted: the row was queued.
 	ProbeStarted = "started"
-	// ProbeOff: the repository's switch remote.downloadOnProbe is off (for a probe that is no download, formats.Probe.Download), it
-	// passes artifacts through (R-REPO-044), or it cannot fetch now (offline, disabled, the cache view, only-if-cached).
+	// ProbeOff: the repository's switch remote.downloadOnProbe is off (for a probe that is neither a download nor a held read,
+	// formats.Probe.Download and Held), it passes artifacts through (R-REPO-044), or it cannot fetch now
+	// (offline, disabled, the cache view, only-if-cached).
 	ProbeOff = "off"
 	// ProbeStored: every file the probe named is stored already.
 	ProbeStored = "stored"
@@ -95,9 +96,9 @@ type ProbeDownload struct {
 	// Document and Digest are the probe's metadata entry and the hex of what it held (formats.Probe).
 	Document string
 	Digest   string
-	// Download is formats.Probe.Download: the row's run ignores the switch remote.downloadOnProbe.
+	// Download is formats.Probe.Download or Held: the row's run ignores the switch remote.downloadOnProbe.
 	Download bool
-	// Ticket names the remote's ceiling of the probe caller's class the download counts in (limits.Charge.AdmitProbe,
+	// Ticket names the remote's ceiling of the probe caller's class the download counts in (limits.Charge.AdmitProbe and AdmitHeld,
 	// usage-and-limits.md Q-LIM-315); the zero ticket for none.
 	Ticket limits.Ticket
 }
@@ -331,7 +332,7 @@ func (r *remote) precheck(rq *formats.Request, p formats.Probe) string {
 	switch {
 	case !ok || rq.Repo.Class != repository.Remote || rq.Repo.Disabled:
 		return ProbeOff
-	case switchedOff(st, p.Download):
+	case switchedOff(st, unswitched(p)):
 		return ProbeOff
 	case modeOf(rq) != proxy.Normal:
 		return ProbeOff
@@ -347,15 +348,19 @@ func (r *remote) precheck(rq *formats.Request, p formats.Probe) string {
 	return ""
 }
 
+// unswitched reports whether the switch remote.downloadOnProbe does not hold the probe's background download back: a request that downloads
+// the file (Q-HF-123), and a read refused until its image is scanned, which asked for the image itself (Q-REPO-8570).
+func unswitched(p formats.Probe) bool { return p.Download || p.Held }
+
 // switchedOff reports whether a remote's settings hold a probe's background download back: a remote that passes artifacts through
-// downloads nothing ahead (Q-REPO-596), and one whose switch remote.downloadOnProbe is off starts nothing for a probe, but does for a
-// request that downloads the file (formats.Probe.Download, formats/huggingface.md Q-HF-123).
-func switchedOff(st repository.RemoteSettings, download bool) bool {
-	return !st.Cache.StoreArtifacts || (!st.DownloadOnProbe && !download)
+// downloads nothing ahead (Q-REPO-596), and one whose switch remote.downloadOnProbe is off starts nothing for a probe, unless
+// the probe is one the switch does not hold back (unswitched).
+func switchedOff(st repository.RemoteSettings, unswitched bool) bool {
+	return !st.Cache.StoreArtifacts || (!st.DownloadOnProbe && !unswitched)
 }
 
 // decide takes the decision on a probe (R-REPO-065), in the order the requirement lists: the patterns and claims, the populate
-// permission of the probe's caller, what is stored, the queue, step 9a of the caller's limits as a check, the enqueue.
+// permission of the probe's caller, what is stored, the queue, step 9a of the caller's limits, the enqueue.
 func (r *remote) decide(ctx context.Context, rq *formats.Request, p formats.Probe, charge *limits.Charge) (string, error) {
 	h := r.h
 	f, ok := h.o.Formats(rq.Repo.Format)
@@ -384,7 +389,7 @@ func (r *remote) decide(ctx context.Context, rq *formats.Request, p formats.Prob
 	if stored {
 		return ProbeStored, nil
 	}
-	args := ProbeDownload{RepoID: rq.RepoRef().ID, Name: p.Name, Version: p.Version, Document: p.Document.Path, Download: p.Download}
+	args := ProbeDownload{RepoID: rq.RepoRef().ID, Name: p.Name, Version: p.Version, Document: p.Document.Path, Download: unswitched(p)}
 	for _, file := range admitted {
 		args.Files = append(args.Files, file.Path)
 	}
@@ -400,7 +405,7 @@ func (r *remote) decide(ctx context.Context, rq *formats.Request, p formats.Prob
 	case full:
 		return ProbeQueueFull, nil
 	}
-	ticket, _, err := charge.AdmitProbe(ctx, args.RepoID)
+	ticket, start, err := admitStart(ctx, charge, args.RepoID, p.Held)
 	if err != nil {
 		var be *limits.BudgetError
 		if errors.As(err, &be) {
@@ -410,6 +415,9 @@ func (r *remote) decide(ctx context.Context, rq *formats.Request, p formats.Prob
 	}
 	args.Ticket = ticket
 	created, full, err := h.o.Downloads.AddProbe(ctx, args)
+	if !created {
+		start.NotSent(ctx)
+	}
 	switch {
 	case err != nil:
 		return ProbeFailed, err
@@ -419,6 +427,17 @@ func (r *remote) decide(ctx context.Context, rq *formats.Request, p formats.Prob
 		return ProbeActive, nil
 	}
 	return ProbeStarted, nil
+}
+
+// admitStart is step 9a of the caller for the start of the background download (usage-and-limits.md R-LIM-037): checked for a probe, whose
+// own request was counted already, and counted for a held read, whose count start gives back when no row is queued.
+func admitStart(ctx context.Context, charge *limits.Charge, repoID int64, held bool) (t limits.Ticket, start *limits.Fetch, err error) {
+	if held {
+		t, start, _, err = charge.AdmitHeld(ctx, repoID)
+		return t, start, err
+	}
+	t, _, err = charge.AdmitProbe(ctx, repoID)
+	return t, nil, err
 }
 
 // admits reports whether the repository's include and exclude patterns admit a file of the probe and no global claim refuses its

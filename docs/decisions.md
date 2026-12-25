@@ -17058,6 +17058,26 @@ No mark (a renamed copy cannot be told from one kept under its name).
 **Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-023, R-REPO-048, Q-REPO-8610;
 [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-010 check 27; [storage.md](spec/storage.md) Q-STOR-810.
 
+### ADR-919 · A format hands the host a read that is refused until its image is scanned
+
+**Status:** Decided by the development agent on 2026-12-26, building package SRF-MISSINGDATAPROBE-1
+([Q-REPO-8570](spec/repositories-and-proxy.md#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image)); it stands until the owner objects. An addition: `ContractVersion` stays 35.
+
+**Context.** Under `onMissingData: block` a remote refused an image that is not scanned, and nothing fetched what the scan needs. The host's
+decision on a probe fits, but for two rules: the switch `remote.downloadOnProbe`, and an upstream request that is checked and not counted.
+
+**Decision.** `formats.Probe.Held` marks the read a gate refused until a scan has run. The host starts its download whatever the switch says
+and counts one upstream request of the caller. The refusal carries an unrendered mark, `errs.WithAwaitsScan`, which the format reads with
+`errs.AwaitsScan`; it is in no answer. A held read is not declared in `Descriptor.Probes`.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the field. OCI alone sets it; the other formats do not change.
+
+**Alternatives considered.** `Probe.Download`, which passes the switch too (it counts nothing). A method of the vulnerability port that answers
+the cause (a second question for what the refusal knows). Reading the refusal's text.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-065, Q-REPO-8570;
+[vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-015, Q-VULN-3850; [usage-and-limits.md](spec/usage-and-limits.md) R-LIM-037.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -22448,10 +22468,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-394 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+395 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 394 questions</summary>
+<summary>Q-REPO: 395 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22848,6 +22868,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-8411](spec/repositories-and-proxy.md#q-repo-8411--the-pace-counts-the-exchanges-with-the-upstreams-host-and-its-remotes-share-it) | The pace counts the exchanges with the upstream's host, and its remotes share it | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-REPO-8412](spec/repositories-and-proxy.md#q-repo-8412--a-third-of-a-pace-may-start-at-once-and-the-rest-is-spread-over-the-minute) | A third of a pace may start at once, and the rest is spread over the minute | Decided by the development agent on 2026-12-25 | (b). | — |
 | [Q-REPO-8413](spec/repositories-and-proxy.md#q-repo-8413--no-remote-has-a-pace-by-default-and-a-preset-may-carry-its-upstreams) | No remote has a pace by default, and a preset may carry its upstream's | Decided by the development agent on 2026-12-25 | (a) and (d). | — |
+| [Q-REPO-8570](spec/repositories-and-proxy.md#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image) | A read refused until its image is scanned downloads the image | Decided by the development agent on 2026-12-26 | (b). | [ADR-919](#adr-919--a-format-hands-the-host-a-read-that-is-refused-until-its-image-is-scanned) |
 | [Q-REPO-8610](spec/repositories-and-proxy.md#q-repo-8610--the-first-version-that-is-no-upstreams-is-a-names-first-publish) | The first version that is no upstream's is a name's first publish | Decided by the development agent on 2026-12-25 | — | [ADR-918](#adr-918--the-format-contract-gains-the-mark-of-an-upstreams-version-and-the-count-of-own-versions) |
 
 </details>
@@ -25313,10 +25334,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-264 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+265 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 264 questions</summary>
+<summary>Q-VULN: 265 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25584,6 +25605,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-403](spec/vulnerability-scanning.md#q-vuln-403--the-worker-keeps-the-scanners-gzip-and-checks-the-document-while-it-arrives) | The worker keeps the scanner's gzip and checks the document while it arrives | Decided by the development agent on 2026-12-24 | (a) The gzip is kept as it arrives, at most 64 MiB, and unpacked as a stream into the check | — |
 | [Q-VULN-404](spec/vulnerability-scanning.md#q-vuln-404--one-token-of-an-analysis-is-at-most-4-mib-and-so-are-the-names-on-the-path-to-a-value) | One token of an analysis is at most 4 MiB, and so are the names on the path to a value | Decided by the development agent on 2026-12-24 | (a) 4 MiB for the bytes between two structural characters, and for the names on one path together | — |
 | [Q-VULN-500](spec/vulnerability-scanning.md#q-vuln-500--a-range-is-stored-with-at-most-one-limit) | A range is stored with at most one limit | Decided by the development agent on 2026-12-24 | (a), with every adapter version raised by one, so the next run imports each ecosystem in full (Q-VULN-63). | — |
+| [Q-VULN-3850](spec/vulnerability-scanning.md#q-vuln-3850--a-scan-that-ended-for-missing-layers-is-due-again-once-the-layers-are-stored) | A scan that ended for missing layers is due again once the layers are stored | Decided by the development agent on 2026-12-26 | (a). | [ADR-919](#adr-919--a-format-hands-the-host-a-read-that-is-refused-until-its-image-is-scanned) |
 
 </details>
 <!-- coverage-gen:end decisions -->

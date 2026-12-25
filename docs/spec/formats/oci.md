@@ -1005,6 +1005,8 @@ Priority: **P1** · Covers: PKG-DOCKER-017, PKG-DOCKER-034
   the fill transaction as an item for the same blob and an artifact cache entry (Q-OCI-25); the manifest row is written for the alias
   by the hook, with the origin `fill`.
 - A manifest by digest is content: fetched once, verified against the digest (R-OCI-020), never revalidated.
+- A read by tag or digest that `onMissingData: block` refuses until the image is scanned starts the image's download in the background
+  ([Q-REPO-8570](../repositories-and-proxy.md#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image)), so a later try passes or is refused on a verdict.
 - **A remote that passes artifacts through** (`cache.storeArtifacts: false`, [repositories-and-proxy.md](../repositories-and-proxy.md)
   R-REPO-044) passes a manifest by digest and a blob (R-OCI-023) through and keeps a tag's manifest as above, a metadata document with its
   digest's alias, so a pull by tag costs the tag's period one request and the manifest's row is written; it fetches no signature and its
@@ -2395,8 +2397,7 @@ and the guide's part "Build caches" ([guide/build-caches.md](../../../internal/f
   Quader does not know; one above 4 MiB is not opened, and its scan ends `manifest_invalid`. Its tag is never the image's latest while another tag is (the format's `ViewLatestNamer`, R-API-029).
 - **A cache read through a remote waits for its config**, since the manifest is stored first. Until the config is stored it is an image
   (`oci_manifests.cache_config_unread`): not scanned yet, so refused under `onMissingData: block`. The job `oci-describe` then reads the
-  config once. The refused read by tag starts the download ahead (`probeHeldCache`), so a later build reads the cache; with
-  `remote.downloadOnProbe` off nothing brings the config, and the cache stays refused under that rule.
+  config once. The refused read starts the download, as every image's does (R-OCI-022), so a later build reads the cache.
 - **Its commands** are Buildx's, two forms of the Docker CLI's install for the kind `build-cache` (the select **Form**: "Read the cache", "Read
   and write the cache"): `docker buildx build --cache-from type=registry,ref=<image prefix>/<name>:<tag> .`, and the same with
   `--cache-to type=registry,ref=<image prefix>/<name>:<tag>,mode=max`; no `docker pull`. The version page offers the Docker CLI alone; the list
@@ -3671,6 +3672,8 @@ answers a manifest or a blob from a remote member's own handler, which tells the
 member's `oci.platforms` and settings decide ([repositories-and-proxy.md](../repositories-and-proxy.md#q-repo-367--a-probe-through-a-virtual-repository-starts-the-download-at-the-member-that-serves-it) Q-REPO-367).
 **Revised on 2026-12-15** by [Q-OCI-344](#q-oci-344--an-image-with-a-foreign-layer-is-refused-and-foreign-is-the-media-type): an
 image with a foreign layer is refused, so its content is nothing and no layer is left out for its `urls`.
+**Added on 2026-12-26** by [Q-REPO-8570](../repositories-and-proxy.md#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image): a read by tag or digest that is refused until the image is
+scanned hands over the same content, as a held read and no probe.
 **Applied in the spec:** [repositories-and-proxy.md](../repositories-and-proxy.md)
 R-REPO-065, [api-and-ui.md](../api-and-ui.md) R-API-081. Tests: `TestR_REPO_065_WhatAProbeOfTheRegistryIs`,
 `TestR_OCI_026_ATagOfAnIndexNamesThePlatformsOfTheRepositorysList`, `TestR_REPO_065_TheContentOfAProbedVersion` in
@@ -6973,7 +6976,7 @@ flowchart TD
 | What names no root filesystem | One JSON object without a top-level `rootfs`, read as strictly as a manifest | It says what a runtime needs, whatever the member's value. Recognising BuildKit's own members instead would break on its next field |
 | The bound | 4 MiB, a manifest's | A recorded cache of 100 steps has 37 KB, so about 11,000 steps. Above it the config is not opened and the manifest is an image |
 | A config not stored yet | An image with a mark, decided once by the job | Fail closed. The flag only ever goes from image to no image, and the digest names bytes that cannot change: nothing served is refused later |
-| A refused first read | It starts the download ahead, by tag, for a manifest that names itself a cache | A refused read is no probe otherwise, and no client fetches the config of a manifest it did not get: the cache would stay refused for good |
+| A refused first read | It starts the download, as every image's refused until it is scanned (since 2026-12-26, [Q-REPO-8570](../repositories-and-proxy.md#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image); before, a cache's by tag alone) | No client fetches the config of a manifest it did not get: the cache would stay refused for good |
 | Where the mark lives | A column of its own, `oci_manifests.cache_config_unread` | `config_facts` is read for the version page; no gate rests on a display column |
 | Rows stored before | Not recomputed | Pre-alpha, as Q-OCI-364 and Q-OCI-367 |
 
@@ -6983,8 +6986,7 @@ without the cache (run with Buildx v0.38.1).
 
 **Applied in the spec:** R-OCI-041, R-OCI-047, R-OCI-053; [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-033, R-VULN-059.
 Code: `IsImage` of [signatures_gate.go](../../../internal/formats/oci/signatures_gate.go),
-[manifest/cacheconfig.go](../../../internal/formats/oci/manifest/cacheconfig.go), `probeHeldCache` of
-[probe.go](../../../internal/formats/oci/probe.go), `describeCacheConfig` of
+[manifest/cacheconfig.go](../../../internal/formats/oci/manifest/cacheconfig.go), `describeCacheConfig` of
 [describe.go](../../../internal/formatdata/oci/describe.go), migration
 [00367](../../../internal/meta/postgres/migrations/00367_oci_cache_config_unread.sql).
 

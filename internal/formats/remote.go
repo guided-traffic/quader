@@ -175,7 +175,8 @@ const (
 
 // Probe is a request that named exactly one version or one file of a remote repository without fetching its content
 // (repositories-and-proxy.md R-REPO-065): the manifest of an OCI tag, the version document of npm, a HEAD of a file. The format's
-// handler hands it to [RemoteFetcher.Probed] once it answered the request.
+// handler hands it to [RemoteFetcher.Probed] once it answered the request. A read that is refused until its image is scanned is handed
+// over the same way, marked Held.
 type Probe struct {
 	// Name is the normalized package name the request named.
 	Name string
@@ -194,6 +195,10 @@ type Probe struct {
 	// formats/huggingface.md Q-HF-123): the repository's switch downloadOnProbe does not hold its background download back, every
 	// other part of the decision does.
 	Download bool
+	// Held says the request is no probe but a read the repository refused until the image is scanned (repositories-and-proxy.md
+	// Q-REPO-8570): the switch downloadOnProbe does not hold its background download back either, and its start counts one upstream request
+	// of the caller, since the refused read sent none for the content.
+	Held bool
 }
 
 // FactsGate is an optional interface of a [RemoteAdapter]: [RemoteAdapter.BeforeArtifact] for a caller that already holds the
