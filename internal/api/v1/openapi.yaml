@@ -16083,6 +16083,7 @@ paths:
         quota per unit and, with `overwrite`, `overwrite` on the target paths; and it asks of every source file what its download would
         answer the caller now (Q-STOR-865). A refused item refuses its unit, reported per item in `messages` with `forbidden`,
         `not_admitted`, `payload_too_large`, `quota_exceeded` or the code of the download (`malware_found`, `vulnerability_blocked`, …).
+        A target path longer than 2,048 bytes refuses the whole copy with `400 invalid_path`, naming the first source concerned.
         Items the caller may not read are counted in `unreadable` and never named. Into a format with claims the shadowing check of R-REPO-048
         runs once per package name with the caller as publisher (`shadows_remote_package`, `shadow_check_unavailable` per item), and
         the format decides claims and package ownership for the caller. In the transaction each unit runs in a savepoint: a target

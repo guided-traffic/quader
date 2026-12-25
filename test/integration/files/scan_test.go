@@ -43,8 +43,9 @@ func (c *countingRunner) Read(ctx context.Context, fn func(q.DBTX) error) error 
 // bounded number of queries, and the cursor of a page that ends at the scan
 // limit does not name the hidden entry it ended on (R-STOR-017, R-AUTHZ-016).
 // On the same replica: a file at a path of the bound is stored, listed, linked,
-// trashed, restored and deleted, one byte more is refused (R-STOR-003), and a
-// level is paged in the order of its names.
+// trashed, restored, copied and deleted, one byte more is refused, the target
+// of a copy or a move included (R-STOR-003, R-STOR-019), and a level is paged in
+// the order of its names.
 func TestR_STOR_017_AListingOfAMostlyHiddenFolder(t *testing.T) {
 	e := newEnv(t)
 	e.breakGlass()

@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The copy and the move of items between repositories (storage.md R-STOR-019, R-STOR-119, Q-STOR-741 to Q-STOR-743): the units are
@@ -244,7 +245,7 @@ func (s *Store) PlanCopy(ctx context.Context, spec PlanSpec) (CopyPlan, error) {
 		return CopyPlan{}, err
 	}
 	if !spec.Versions {
-		return planFiles(spec, seen), nil
+		return planFiles(spec, seen)
 	}
 	return s.planVersions(ctx, spec, seen)
 }
@@ -304,11 +305,17 @@ func TargetOf(from, to, p string) string {
 }
 
 // planFiles cuts one unit per file and explicit folder. A file Quader generates from rows is never copied (Q-STOR-742): the target
-// builds its own.
-func planFiles(spec PlanSpec, rows []sourceRow) CopyPlan {
+// builds its own. One target no request could name refuses the whole plan and names its source (Q-STOR-3800); a row the caller may not
+// read is not copied, and so not asked.
+func planFiles(spec PlanSpec, rows []sourceRow) (CopyPlan, error) {
 	var p CopyPlan
 	for _, r := range rows {
 		target := TargetOf(spec.Path, spec.TargetPath, r.Path)
+		if !r.unread && !r.Generated {
+			if err := checkTarget(r.Path, target); err != nil {
+				return CopyPlan{}, err
+			}
+		}
 		switch {
 		case r.Kind == KindFolder:
 			p.Units = append(p.Units, CopyUnit{Key: r.Path, Folders: []string{target}})
@@ -324,7 +331,50 @@ func planFiles(spec PlanSpec, rows []sourceRow) CopyPlan {
 		}
 		p.Items++
 	}
-	return p
+	return p, nil
+}
+
+// checkTarget holds the path a copy writes to the rules of a request's own path, as checkFilePath does a commit's; of names what would be
+// stored there. The target's path and the rest below it are each valid, so what breaks a rule is their length together.
+func checkTarget(of, target string) error {
+	err := repository.CheckPath(target)
+	if e, ok := errs.As(err); ok {
+		return errs.E(errs.Invalid, e.Code, "The target path of "+of+" is not valid: "+e.Detail)
+	}
+	return err
+}
+
+// checkVersionTargets is checkTarget for the files of a version's unit. It names the version and no file of its closure: whether the caller
+// may read each is not decided yet, as in closureFiles.
+func checkVersionTargets(v CopyVersion, files []CopyFile) error {
+	for _, f := range files {
+		if err := checkTarget("a file of version "+v.Version+" of "+v.Package, f.Target); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkUnitTargets asks the same in the transaction, before anything of the unit is written: the plan refused such a target already, so it
+// answers only for a unit cut otherwise.
+func checkUnitTargets(u CopyUnit) error {
+	check := func(source, target string) error {
+		if e, ok := errs.As(repository.CheckPath(target)); ok {
+			return &unitRefusal{path: source, code: e.Code, text: e.Detail}
+		}
+		return nil
+	}
+	for _, f := range u.Folders {
+		if err := check(u.Key, f); err != nil {
+			return err
+		}
+	}
+	for _, f := range u.Files {
+		if err := check(f.Source, f.Target); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func generatedSkipped(path string) CopyMessage {
@@ -474,6 +524,9 @@ func (s *Store) versionUnit(ctx context.Context, repo RepoRef, v CopyVersion) (C
 		u.Files = files
 		return err
 	})
+	if err == nil {
+		err = checkVersionTargets(v, u.Files)
+	}
 	return u, nil, err
 }
 
@@ -748,6 +801,9 @@ func refusedUnit(u CopyUnit, r *unitRefusal) []CopyMessage {
 // removal of its source too (Q-STOR-801).
 func (s *Store) linkUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, noted map[string]bool) (CopyResult, error) {
 	var out CopyResult
+	if err := checkUnitTargets(u); err != nil {
+		return CopyResult{}, err
+	}
 	actor := actorID(spec.Actor)
 	for _, f := range u.Folders {
 		n, err := s.copyFolder(ctx, qs, spec.To.ID, actor, f)

@@ -36,7 +36,7 @@ func stepsOfTheLongestPath(t *testing.T, e *env, r *replica, user, repo string) 
 	base := "/files/it/" + repo + "/"
 	api := "/api/v1/projects/it/repositories/" + repo
 	path := lettersPath(repository.MaxPathBytes)
-	top, _, _ := strings.Cut(path, "/")
+	top, rest, _ := strings.Cut(path, "/")
 	folder := path[:len(path)-2]
 	want := func(what string, res response, status int) response {
 		t.Helper()
@@ -67,9 +67,22 @@ func stepsOfTheLongestPath(t *testing.T, e *env, r *replica, user, repo string) 
 		t.Errorf("the restored file reads %q", res.body)
 	}
 
-	want("the folder's delete", r.do(user, http.MethodDelete, base+top, nil), http.StatusNoContent)
+	// A folder's copy or move keeps the names below it: the target's path decides whether each still fits (R-STOR-019).
+	copied := strings.Repeat("c", len(top))
+	for _, op := range []string{"copy", "move"} {
+		overBound("a "+op, r.postJSON(user, "/api/v1/content/"+op, map[string]any{"source": place(top), "target": place(copied + "d")}), "2049")
+	}
+	if n := e.number(`SELECT count(*) FROM items WHERE path LIKE 'ccc%'`); n != 0 {
+		t.Errorf("the refused copy and move stored %d items", n)
+	}
+	want("the source after the refusals", r.get(user, base+path), http.StatusOK)
+	want("a copy to the bound", r.postJSON(user, "/api/v1/content/copy", map[string]any{"source": place(top), "target": place(copied)}), http.StatusOK)
+	want("the copied file", r.get(user, base+copied+"/"+rest), http.StatusOK)
+	for _, f := range []string{top, copied} {
+		want("the folder's delete", r.do(user, http.MethodDelete, base+f, nil), http.StatusNoContent)
+	}
 	if n := e.number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = $1 AND i.trashed_at IS NULL`, repo); n != 0 {
-		t.Errorf("%d live items below the deleted folder", n)
+		t.Errorf("%d live items below the deleted folders", n)
 	}
 }
 

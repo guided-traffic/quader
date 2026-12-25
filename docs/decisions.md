@@ -23261,10 +23261,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-402 questions on [spec/storage.md](spec/storage.md).
+403 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 402 questions</summary>
+<summary>Q-STOR: 403 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23670,6 +23670,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-1381](spec/storage.md#q-stor-1381--a-hash-that-decides-whether-two-texts-are-the-same-is-sha-256) | A hash that decides whether two texts are the same is SHA-256 | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-STOR-1420](spec/storage.md#q-stor-1420--a-principal-holds-a-bounded-number-of-live-sessions-across-every-repository) | A principal holds a bounded number of live sessions across every repository | Decided by the development agent on 2026-12-25 | (a) The statement read before a start counts the sessions too: one per 16 MiB of `max_staged_bytes`, 16,384 at least; the insert asks for a live group before it counts | [ADR-541](#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back) |
 | [Q-STOR-2210](spec/storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it) | A remote marks a file an upload would refuse, and no copy takes it | Decided by the development agent on 2026-12-25 | (a) The remote marks the file where it reads it already; the platform refuses a marked file once for every format | — |
+| [Q-STOR-3800](spec/storage.md#q-stor-3800--a-copy-or-a-move-whose-target-no-request-could-name-is-refused-whole) | A copy or a move whose target no request could name is refused whole | Decided by the development agent on 2026-12-25 (SRF-LONGPATH-1, SRF-COPYPATH-1) | (a) The plan refuses the whole copy or move and names the first source concerned | — |
 
 </details>
 

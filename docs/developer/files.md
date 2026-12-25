@@ -298,6 +298,8 @@ flowchart TD
   kept and names none it calls unread. `asDownload` asks of one file what `Stat` and the gates would answer, for a copy and for a deploy by
   checksum; `sourceGates` asks it once per source path and run, one read of the item each, and compares the digest with the plan's.
   `lockSources` of items/copy.go compares it again in the transaction.
+- A target path that breaks a rule of `repository.CheckPath`, in practice one that is too long, refuses the whole plan (`checkTarget`,
+  `checkVersionTargets`; [Q-STOR-3800](../spec/storage.md#q-stor-3800--a-copy-or-a-move-whose-target-no-request-could-name-is-refused-whole)).
 - Out of a remote `fetchUnits` asks `CopyFetching.CopyFetches` (the host's `FilesSeam`, the source format's `formats.CopyFetcher`) which
   files a version unit lacks, decides the caller's `read` on them, and fetches each through `CopyFetch`: a GET of the format's own route
   of the remote (at `DownloadPather`'s path, where the format has one) with the caller's subject and index, its body discarded; a fetch that brought a file has the unit planned again by

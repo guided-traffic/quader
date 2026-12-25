@@ -21354,9 +21354,10 @@ a body relied on its own check of the name and the version. npm's took a name of
 
 **Choice:** (a). A file that already stands under such a path stays removable: the removals of a publication, `Delete` and `RemoveIn` are not
 held to the rule. The conformance kit's host applies it to a commit, a link and a fill (`checkPaths`), so a format that builds such a path
-fails in its own unit tests. Nothing a request could name is refused. A copy and a move write their target paths past this check
-([H-5059](../security/repository-model.md#h-5059--a-copy-or-a-move-can-write-a-path-longer-than-a-request-may-name)); a restore brings
-back paths that were stored before. **Applied in the spec:** R-ARCH-005; [storage.md](storage.md) R-STOR-005.
+fails in its own unit tests. Nothing a request could name is refused. A copy and a move ask the same
+rules of their targets where they are planned
+([Q-STOR-3800](storage.md#q-stor-3800--a-copy-or-a-move-whose-target-no-request-could-name-is-refused-whole)); a restore
+brings back paths that were stored before. **Applied in the spec:** R-ARCH-005; [storage.md](storage.md) R-STOR-005.
 
 ### Q-ARCH-2670 · One writer keeps terminal controls out of what the administration and backup commands print
 

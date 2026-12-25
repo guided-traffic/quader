@@ -215,9 +215,12 @@ flowchart LR
   R["a request's path"] --> C["repository.CleanPath"]
   C --> S["item store:<br/>repository.CheckPath"]
   F["a path a format built,<br/>a generated file"] --> S
+  T["the target of a copy or a move"] --> P["the plan:<br/>repository.CheckPath"]
+  P --> I
   S --> I["items: CHECK (octet_length(path) <= 2048)"]
   C -- a rule is broken --> E["400 invalid_path"]
   S -- a rule is broken --> E
+  P -- a rule is broken --> E
 ```
 
 - Every index whose key holds a path takes one of 2,048 bytes that does not compress, beside the longest values the code writes into the
@@ -510,7 +513,8 @@ Acceptance criteria:
   foreign key to `blobs` with index and triggers present.
 - A property value of 2,400 four-byte characters can be stored and found by key and value.
 - A file at a path of exactly 2,048 random bytes is uploaded, read, listed, linked, trashed and restored; one byte more is
-  `400 invalid_path`.
+  `400 invalid_path`. A copy or a move of its folder to a target that makes the path longer is `400 invalid_path`, and the target holds
+  nothing.
 - Two items with paths `a/b` and `a/b0` in one repository: a subtree query for `a/b` returns only
   `a/b` and its descendants.
 - Deleting the only version of a package leaves its `packages` row in place with a higher
@@ -2941,6 +2945,9 @@ Content-Type: application/json
 - Every target path MUST be admitted by the target repository's include and exclude patterns
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-005); a path they do not admit
   is reported per item (`not_admitted`).
+- A target path no request could name, in practice one of more than 2,048 bytes, refuses the whole operation with `400 invalid_path` before
+  anything is written, and the detail names the first source concerned
+  ([Q-STOR-3800](#q-stor-3800--a-copy-or-a-move-whose-target-no-request-could-name-is-refused-whole)).
 - Sources: copy from local repositories and remote caches; move from local repositories only (`422 copy_not_supported`). A
   virtual repository holds no items: as a source it answers `422 not_applicable`, naming the member to copy from
   ([Q-STOR-755](#q-stor-755--a-copy-job-plans-again-on-every-attempt-and-a-virtual-source-names-its-member)).
@@ -16324,6 +16331,27 @@ until it is fetched again.
 **Applied in the spec:** R-STOR-019, Q-STOR-741, R-ARCH-008, R-NPM-050, R-PYPI-012, R-PYPI-013, R-MVN-014, R-MVN-025, R-CONAN-015.
 
 ## What this does not cover
+
+### Q-STOR-3800 · A copy or a move whose target no request could name is refused whole
+
+Status: **Decided by the development agent** on 2026-12-25 (SRF-LONGPATH-1, SRF-COPYPATH-1) — selected from the options below; it stands
+until the owner objects. Built: `checkTarget`, `checkVersionTargets` and `checkUnitTargets` of [copy.go](../../internal/items/copy.go).
+Tests: `TestR_STOR_019_ACopyWhoseTargetIsTooLongIsRefusedWhole` (unit), a step of `TestR_STOR_017_AListingOfAMostlyHiddenFolder`
+(integration, area `files`).
+
+Context: a file's target is the path in the request joined with the file's path below the source folder. Each is valid, their length
+together was not asked. A folder whose file had a path of 3,022 bytes, copied below a target of 2,011, stored a file at 5,032 bytes [V]: the
+listing showed it, and no request could read or delete it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The plan refuses the whole copy or move and names the first source concerned (chosen) | One answer before anything is written, with the code and the sentence of an upload; the one shorter target that helps is the caller's to choose | One long path holds the other files back until it is chosen |
+| (b) The one file is refused, reported per item as a path the patterns do not admit | The other files are copied | A folder is split over two places, and after a move the rest lies in the source; the caller repeats the whole copy with a shorter target anyway |
+| (c) The table's check alone | Nothing to build | `500` |
+
+**Choice:** (a). A file the caller may not read is not asked and not named; a version's refusal names the version and none of its files, since
+whether the caller may read each is not decided yet. The transaction asks once more before it writes a unit. **Applied in the spec:**
+R-STOR-003, R-STOR-019.
 
 ### H-4810 · A file that a copy adds to a held PyPI file or gem is stored and not named
 

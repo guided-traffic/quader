@@ -2,6 +2,7 @@ package items
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // TestR_STOR_019_AFoldersFilesLandBelowTheTargetPathAsUnitsOfTheirOwn: a copy into a generic repository cuts one unit per file and
@@ -21,9 +23,9 @@ func TestR_STOR_019_AFoldersFilesLandBelowTheTargetPathAsUnitsOfTheirOwn(t *test
 		{q.ListCopyItemsRow{ID: 3, Path: "tools/widget/2.3/index.json", Kind: KindFile, Generated: true}, false},
 		{q.ListCopyItemsRow{ID: 4, Path: "tools/widget/2.3/sub/b.bin", Kind: KindFile, Size: 4, VersionID: 9}, false},
 	}
-	p := planFiles(PlanSpec{Path: "tools/widget/2.3", TargetPath: "release/2.3"}, rows)
-	if p.Items != 3 || len(p.Units) != 3 || len(p.Messages) != 1 || p.Messages[0].Code != errs.CodeGeneratedItem {
-		t.Fatalf("plan: %+v", p)
+	p, err := planFiles(PlanSpec{Path: "tools/widget/2.3", TargetPath: "release/2.3"}, rows)
+	if err != nil || p.Items != 3 || len(p.Units) != 3 || len(p.Messages) != 1 || p.Messages[0].Code != errs.CodeGeneratedItem {
+		t.Fatalf("plan: %+v, %v", p, err)
 	}
 	if got := p.Units[0].Folders; len(got) != 1 || got[0] != "release/2.3" {
 		t.Errorf("the folder itself lands at the target path: %v", got)
@@ -64,8 +66,8 @@ func TestR_STOR_019_ThePlanNamesNothingTheCallerMayNotKnow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := planFiles(spec, seen); len(p.Messages) != 0 || len(p.Units) != 3 || p.Units[0].Key != "a/unread.bin" {
-		t.Errorf("a plan of files: %+v", p)
+	if p, err := planFiles(spec, seen); err != nil || len(p.Messages) != 0 || len(p.Units) != 3 || p.Units[0].Key != "a/unread.bin" {
+		t.Errorf("a plan of files: %+v, %v", p, err)
 	}
 	s := &Store{hooks: closureHooks{named: true, closure: []ClosurePath{{Source: "a/unread-1.tgz", Refusal: errs.E(errs.Conflict, errs.CodeConflict, "x")}}}}
 	p, err := s.planVersions(t.Context(), spec, seen)
@@ -88,6 +90,55 @@ func TestR_STOR_019_AnItemACopiedVersionTakesIsNotReportedAsNotInAVersion(t *tes
 	got := takenDropped(msgs, units)
 	if len(got) != 2 || got[0].Path != "packages/six/notes.txt" || got[1].Code != errs.CodeGeneratedItem {
 		t.Fatalf("the messages: %+v", got)
+	}
+}
+
+// TestR_STOR_019_ACopyWhoseTargetIsTooLongIsRefusedWhole: one source whose target would be longer than a path may be refuses the plan
+// with 400 invalid_path: a file or an explicit folder by its name, a version by its own name, since whether the caller may read a file
+// of its closure is not decided yet. A target of exactly the bound is planned, a source the caller may not read is not named. Units
+// that reach the transaction all the same are refused there. Microseconds, a few KB.
+func TestR_STOR_019_ACopyWhoseTargetIsTooLongIsRefusedWhole(t *testing.T) {
+	const from, file = "tools", "tools/sub/widget.bin"
+	rest := len(file) - len(from)
+	to := func(n int) string { return strings.Repeat("a/", n/2)[:n-1] + "b" }
+	refused := func(what string, err error, names, length string) {
+		t.Helper()
+		e, ok := errs.As(err)
+		if !ok || e.Status() != 400 || e.Code != errs.CodeInvalidPath || !strings.Contains(e.Detail, names) || !strings.HasSuffix(e.Detail, "it has "+length) {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	plan := func(target string, rows ...sourceRow) (CopyPlan, error) {
+		return planFiles(PlanSpec{Path: from, TargetPath: target}, rows)
+	}
+	short := sourceRow{q.ListCopyItemsRow{ID: 1, Path: "tools/a", Kind: KindFile}, false}
+	long := sourceRow{q.ListCopyItemsRow{ID: 2, Path: file, Kind: KindFile}, false}
+
+	exact := to(repository.MaxPathBytes - rest)
+	p, err := plan(exact, short, long)
+	if err != nil || len(p.Units) != 2 || len(p.Units[1].Files[0].Target) != repository.MaxPathBytes {
+		t.Fatalf("a target of the bound: %d units, %v", len(p.Units), err)
+	}
+	over := to(repository.MaxPathBytes - rest + 1)
+	_, err = plan(over, short, long)
+	refused("a file", err, file, "2049")
+	folder := long
+	folder.Kind = KindFolder
+	_, err = plan(over, short, folder)
+	refused("an explicit folder", err, file, "2049")
+	long.unread = true
+	if p, err := plan(over, short, long); err != nil || len(p.Units) != 2 {
+		t.Errorf("a source the caller may not read: %+v, %v", p, err)
+	}
+
+	target := to(repository.MaxPathBytes + 1)
+	unit := CopyUnit{Files: []CopyFile{{Source: "app/1.0/app.bin", Target: target}}}
+	refused("a version's closure", checkVersionTargets(CopyVersion{Package: "app", Version: "1.0"}, unit.Files), "version 1.0 of app", "2049")
+	for what, u := range map[string]CopyUnit{"a file": unit, "a folder": {Key: "app", Folders: []string{target}}} {
+		var r *unitRefusal
+		if err := checkUnitTargets(u); !errors.As(err, &r) || r.code != errs.CodeInvalidPath {
+			t.Errorf("a unit of the transaction, %s: %v", what, err)
+		}
 	}
 }
 

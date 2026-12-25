@@ -18,7 +18,7 @@ R-STOR-018](../spec/storage.md), [R-ARCH-009, R-ARCH-014, R-ARCH-019](../spec/ar
   others back, so no item is left without the committer's rows and no row without its item.
 - **A path the store writes is one a request could name.** `checkFilePath` holds the lead, every companion and every published file to
   `repository.CheckPath` (R-ARCH-005) before anything is written, and `CreateFolder` its folder: `400 invalid_path`. Removals are not
-  held to it, so a file under such a path can go (Q-ARCH-1960).
+  held to it, so a file under such a path can go (Q-ARCH-1960). A copy's plan holds its targets to it (`checkTarget`, Q-STOR-3800).
 - **One request, one transaction, several files.** `CommitSpec.Companions` are the other files of the same write (a package's generated manifest, a provenance bundle):
   the blobs of all files commit with one link transaction (`blob.Store.CommitAll`), the lead's link, `Extra` and hook run first, then each companion's
   link, hook (`CommitEvent.Lead` names the lead) and audit row, in the order given. A companion takes the lead's origin, actor, `CreateOnly` and `MayOverwrite`,
