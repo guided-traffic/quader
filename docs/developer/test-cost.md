@@ -5963,3 +5963,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `helmremote`, `helmlocal` | the cases that exist, without the job `helm-describe` they waited for | less than before | as before | nothing |
 
 No end-to-end case and no client. With 25 formats nothing grows: the platform's refusal of a marked file is tested once for every format.
+
+## 253. What the outbound proxy's certificate, a remote's rules in the explanation and the accepted trust anchors add (SRI-OUTBOUND-1, SRI-RESOLUTION-1 and SRI-SIGVIEW-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/outbound` | `TestR_REPO_034_AnHTTPSProxyReceivesNoClientCertificate`, `TestR_REPO_037_TheRouteTellsTheProxyFromATarget`, `TestR_REPO_037_OnlyTheProxysOwnDialIsExemptFromThePrivateRefusal`, `TestR_REPO_037_AnHTTPSProxyThatNeverEndsItsHandshakeFailsInTime` (of it 0.1 s its lowered timeout), three cases in existing tables | 0.2 s in all | a proxy and an upstream in process, answers of bytes | 0.2 s in the job `unit` |
+| Unit, `internal/virtual`, `internal/formathost`, `internal/files` | `TestR_REPO_019_TheMembersRulesAnswerBeforeItsCacheIsRead`, `TestR_CUR_004_ARefusedFileAnswersTheSameStoredOrNot`, two subtests | 0.02 s | none | none measurable |
+| Unit, `internal/api/v1` | `TestR_SIG_037_AProjectsListKeepsTheInstallationsCountsToItself`, `TestR_SIG_073_TheAcceptedAnchorsFollowTheConfigurationsView` | under 0.01 s | none | none measurable |
+| Unit, web | one row of `virtual-members.spec.ts`, one case each of `signature-gate.spec.ts` and `signature-settings.spec.ts` | under 0.1 s each | none | none measurable |
+| Integration, `signatures` | one request and one assertion more in `TestR_SIG_070_ReleasesPreviewImpactAndTheAPI` | milliseconds | none | none measurable |
+
+No end-to-end case and no client. With 25 formats nothing grows.
