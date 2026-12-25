@@ -5,7 +5,8 @@
 # guidedtraffic/quader-docs-search and guidedtraffic/quader-docs-search-postgres with the index of the release's manual (R-AGENT-016,
 # the job docs-search); and the Helm charts quader, quader-bastion, quader-docs and quader-docs-search in the gh-pages branch (the chart repository
 # https://guided-traffic.github.io/quader/) with the release's assets; and Quader's Terraform provider of the same version, attached
-# to the release and uploaded to the Terraform repository of the owner's installation (R-TFP-002).
+# to the release and uploaded to the Terraform repository of the owner's installation (R-TFP-002). The job scout-report writes a scan
+# report of the five images, which nothing waits for.
 # docs/developer/releasing.md (The release pipeline) describes the jobs and the secrets.
 name: Release Docker & Helm
 
@@ -23,7 +24,7 @@ permissions:
 jobs:
   build:
     name: Build Docker Image
-    # Publishes: release events only (a dispatch runs the check alone).
+    # Publishes: release events only.
     runs-on: self-hosted
     # contents: write for the release assets (softprops/action-gh-release uploads the SPDX file).
     # Nothing else of the token is used: no OIDC token, no attestation API, no pages.
@@ -146,7 +147,7 @@ jobs:
           outputs: type=image,name=guidedtraffic/quader,push-by-digest=true,name-canonical=true,push=true,annotation-index.org.opencontainers.image.description=Quader
 
       # The public documentation site of this release (R-ARCH-039): the Containerfile's target docs, built by the same builder, so the
-      # stages web and source come from the build above and only the binary quader-docs is compiled. Tagged, described and scanned as
+      # stages web and source come from the build above and only the binary quader-docs is compiled. Tagged and described as
       # the product's image below.
       - name: The tags and the labels of the documentation image
         id: tag_names_docs
@@ -173,7 +174,7 @@ jobs:
           outputs: type=image,name=guidedtraffic/quader-docs,push-by-digest=true,name-canonical=true,push=true,annotation-index.org.opencontainers.image.description=Quader documentation
 
       # The Bastion of this release (R-BAS-001, Q-BAS-22): the Containerfile's target bastion, built by the same builder, so the stages
-      # web and source come from the build above and only the binary quader-bastion is compiled. Tagged, described and scanned as the
+      # web and source come from the build above and only the binary quader-bastion is compiled. Tagged and described as the
       # product's image below; the chart quader-bastion pulls it by the digest this step pushes.
       - name: The tags and the labels of the Bastion image
         id: tag_names_bastion
@@ -335,42 +336,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Docker Scout scan
-        uses: docker/scout-action@v1
-        with:
-          command: cves
-          image: guidedtraffic/quader:${{ steps.version.outputs.version }}
-          sarif-file: scout-report.sarif
-          summary: true
-          dockerhub-user: guidedtraffic
-          dockerhub-password: ${{ secrets.DOCKERHUB_PAT }}
-
-      - name: Docker Scout scan of the documentation image
-        uses: docker/scout-action@v1
-        with:
-          command: cves
-          image: guidedtraffic/quader-docs:${{ steps.version.outputs.version }}
-          sarif-file: scout-report-docs.sarif
-          summary: true
-          dockerhub-user: guidedtraffic
-          dockerhub-password: ${{ secrets.DOCKERHUB_PAT }}
-
-      - name: Docker Scout scan of the Bastion image
-        uses: docker/scout-action@v1
-        with:
-          command: cves
-          image: guidedtraffic/quader-bastion:${{ steps.version.outputs.version }}
-          sarif-file: scout-report-bastion.sarif
-          summary: true
-          dockerhub-user: guidedtraffic
-          dockerhub-password: ${{ secrets.DOCKERHUB_PAT }}
-
   # The docs search of this release (R-AGENT-016, R-AGENT-017): guidedtraffic/quader-docs-search (the binary and the pinned model) and
   # guidedtraffic/quader-docs-search-postgres (PostgreSQL with pgvector and the index of this release's manual). The index is built
   # here, once per release and never per push: the Containerfile's stage docs-search-index runs the real model over the whole manual on
   # the build platform, after the model card's check, and both platforms of the database image take the one data directory it wrote.
   # A job of its own beside build, on the large runner: the index build is the release's one CPU-bound step (about 7 CPU-minutes on
-  # arm64 natively, docs/developer/docs-search.md), and no other image waits for it. Built, asserted, tagged and scanned as the
+  # arm64 natively, docs/developer/docs-search.md), and no other image waits for it. Built, asserted and tagged as the
   # product's image is in build.
   docs-search:
     name: Build the docs search images
@@ -580,32 +551,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Docker Scout scan of the docs search image
-        uses: docker/scout-action@v1
-        with:
-          command: cves
-          image: guidedtraffic/quader-docs-search:${{ steps.version.outputs.version }}
-          sarif-file: scout-report-docs-search.sarif
-          summary: true
-          dockerhub-user: guidedtraffic
-          dockerhub-password: ${{ secrets.DOCKERHUB_PAT }}
-
-      - name: Docker Scout scan of the docs search database image
-        uses: docker/scout-action@v1
-        with:
-          command: cves
-          image: guidedtraffic/quader-docs-search-postgres:${{ steps.version.outputs.version }}
-          sarif-file: scout-report-docs-search-postgres.sarif
-          summary: true
-          dockerhub-user: guidedtraffic
-          dockerhub-password: ${{ secrets.DOCKERHUB_PAT }}
-
   # Waits for both jobs that push images: a chart is published only with the digests of images this release pushed, asserted and
   # tagged, the docs search's two among them (R-AGENT-019).
   release-helm-gh:
     name: Release Helm Chart to GitHub Pages
     needs: [build, docs-search]
-    # Publishes: release events only (a dispatch runs the check alone).
+    # Publishes: release events only.
     runs-on: self-hosted
     # The gh-pages branch is pushed with git. contents: write is what the push needs; pages: write stays as the workflow always had it,
     # because dropping it gains no least privilege and whether the Pages build runs for a GITHUB_TOKEN push is not verified here.
@@ -786,6 +737,74 @@ jobs:
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # A report, not a gate: the scan whose verdict holds a release back runs before the release (container-scan of Test and Release). So
+  # nothing waits for this job (Q-HA-4320): when the action cannot download its scan tool, the release still has its charts, and
+  # `gh run rerun <id> --failed` runs this job alone, which builds nothing and moves no tag. Its token only reads.
+  scout-report:
+    name: Docker Scout report of the released images
+    needs: [build, docs-search]
+    runs-on: self-hosted
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: The version of the images
+        id: version
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::the release tag is not vX.Y.Z"; exit 1; }
+          echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+
+      # Each scan writes its table into the job's summary. A scan that failed leaves the others running and the job red.
+      - name: Docker Scout scan of the product's image
+        uses: docker/scout-action@v1
+        with:
+          command: cves
+          image: guidedtraffic/quader:${{ steps.version.outputs.version }}
+          summary: true
+          dockerhub-user: guidedtraffic
+          dockerhub-password: ${{ secrets.DOCKERHUB_PAT }}
+
+      - name: Docker Scout scan of the documentation image
+        if: ${{ !cancelled() }}
+        uses: docker/scout-action@v1
+        with:
+          command: cves
+          image: guidedtraffic/quader-docs:${{ steps.version.outputs.version }}
+          summary: true
+          dockerhub-user: guidedtraffic
+          dockerhub-password: ${{ secrets.DOCKERHUB_PAT }}
+
+      - name: Docker Scout scan of the Bastion image
+        if: ${{ !cancelled() }}
+        uses: docker/scout-action@v1
+        with:
+          command: cves
+          image: guidedtraffic/quader-bastion:${{ steps.version.outputs.version }}
+          summary: true
+          dockerhub-user: guidedtraffic
+          dockerhub-password: ${{ secrets.DOCKERHUB_PAT }}
+
+      - name: Docker Scout scan of the docs search image
+        if: ${{ !cancelled() }}
+        uses: docker/scout-action@v1
+        with:
+          command: cves
+          image: guidedtraffic/quader-docs-search:${{ steps.version.outputs.version }}
+          summary: true
+          dockerhub-user: guidedtraffic
+          dockerhub-password: ${{ secrets.DOCKERHUB_PAT }}
+
+      - name: Docker Scout scan of the docs search database image
+        if: ${{ !cancelled() }}
+        uses: docker/scout-action@v1
+        with:
+          command: cves
+          image: guidedtraffic/quader-docs-search-postgres:${{ steps.version.outputs.version }}
+          summary: true
+          dockerhub-user: guidedtraffic
+          dockerhub-password: ${{ secrets.DOCKERHUB_PAT }}
 
   terraform-provider:
     name: Release the Terraform provider

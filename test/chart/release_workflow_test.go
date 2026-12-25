@@ -28,6 +28,8 @@ type buildWorkflow struct {
 			Name             string            `yaml:"name"`
 			ID               string            `yaml:"id"`
 			If               string            `yaml:"if"`
+			Uses             string            `yaml:"uses"`
+			ContinueOnError  string            `yaml:"continue-on-error"`
 			Run              string            `yaml:"run"`
 			WorkingDirectory string            `yaml:"working-directory"`
 			With             map[string]string `yaml:"with"`
@@ -68,8 +70,8 @@ func TestR_HA_047_BuildRunsOnReleasesAndNoCommandTakesEventText(t *testing.T) {
 }
 
 // TestR_HA_047_TheTokensHoldWhatTheJobsUse guards the permissions of build.yml (docs/security/data-and-secret-flow.md): the
-// workflow reads by default, the image job writes contents only, the chart job writes contents and pages, the Terraform provider's
-// job writes contents and asks for the ID token it exchanges at the owner's installation (Q-TFP-36), and the check reads.
+// workflow reads by default, the two image jobs write contents only, the chart job writes contents and pages, the Terraform provider's
+// job writes contents and asks for the ID token it exchanges at the owner's installation (Q-TFP-36), and the scan report's job reads.
 func TestR_HA_047_TheTokensHoldWhatTheJobsUse(t *testing.T) {
 	t.Parallel()
 	w := loadBuildWorkflow(t)
@@ -78,6 +80,8 @@ func TestR_HA_047_TheTokensHoldWhatTheJobsUse(t *testing.T) {
 	}
 	for name, want := range map[string]map[string]string{
 		"build":              {"contents": "write"},
+		"docs-search":        {"contents": "write"},
+		"scout-report":       {"contents": "read"},
 		"release-helm-gh":    {"contents": "write", "pages": "write"}, // pages stays: dropping it gains nothing (Q-HA-164)
 		"terraform-provider": {"contents": "write", "id-token": "write"},
 	} {
@@ -104,6 +108,57 @@ func TestR_HA_047_TheTokensHoldWhatTheJobsUse(t *testing.T) {
 	}
 	if !regexp.MustCompile(`(?m)^\s*\[registry\."\$\{\{ steps\.sbom_net\.outputs\.host \}\}"\]\n\s*http = true`).Match(raw) {
 		t.Error("build.yml does not mark the address of the generator registry as plain HTTP for the builder")
+	}
+}
+
+// TestR_HA_047_TheScanReportHoldsNothingBack: the Docker Scout report has no verdict, so it stands in a job of its own behind the two
+// that push the images, and no job waits for it (Q-HA-4320). It covers every image the release pushes; a scan that failed neither keeps
+// the next one from running nor passes unseen.
+func TestR_HA_047_TheScanReportHoldsNothingBack(t *testing.T) {
+	t.Parallel()
+	const report = "scout-report"
+	var pushed, scanned []string
+	pushes := regexp.MustCompile(`name=(guidedtraffic/[a-z-]+),`)
+	for name, job := range loadBuildWorkflow(t).Jobs {
+		var needs []string
+		if job.Needs.Kind == yaml.ScalarNode {
+			needs = []string{job.Needs.Value}
+		} else if !job.Needs.IsZero() {
+			if err := job.Needs.Decode(&needs); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if slices.Contains(needs, report) {
+			t.Errorf("job %s waits for the report", name)
+		}
+		if name == report || name == "release-helm-gh" {
+			if slices.Sort(needs); !slices.Equal(needs, []string{"build", "docs-search"}) {
+				t.Errorf("job %s needs %v, want the two jobs that push images", name, needs)
+			}
+		}
+		for _, s := range job.Steps {
+			if m := pushes.FindStringSubmatch(s.With["outputs"]); m != nil {
+				pushed = append(pushed, m[1]+":${{ steps.version.outputs.version }}")
+			}
+			if !strings.HasPrefix(s.Uses, "docker/scout-action@") {
+				continue
+			}
+			if name != report {
+				t.Errorf("the step %q stands in the job %s: a failed scan would fail that job", s.Name, name)
+			}
+			if len(scanned) > 0 && s.If != "${{ !cancelled() }}" {
+				t.Errorf("the step %q does not run after a scan that failed (if: %q)", s.Name, s.If)
+			}
+			if s.ContinueOnError != "" {
+				t.Errorf("the step %q hides its failure (continue-on-error: %s)", s.Name, s.ContinueOnError)
+			}
+			scanned = append(scanned, s.With["image"])
+		}
+	}
+	slices.Sort(pushed)
+	slices.Sort(scanned)
+	if len(pushed) == 0 || !slices.Equal(pushed, scanned) {
+		t.Errorf("the report covers %v, the release pushes %v", scanned, pushed)
 	}
 }
 

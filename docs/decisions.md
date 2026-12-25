@@ -20458,10 +20458,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-316 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+317 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 316 questions</summary>
+<summary>Q-HA: 317 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20781,6 +20781,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-1101](spec/ha-and-helm.md#q-ha-1101--a-package-name-holds-no-control-character) | A package name holds no control character | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-HA-2130](spec/ha-and-helm.md#q-ha-2130--a-chart-names-the-version-of-every-image-beside-its-digest) | A chart names the version of every image beside its digest | Decided by the owner on 2026-12-25 | (a). | — |
 | [Q-HA-2131](spec/ha-and-helm.md#q-ha-2131--an-image-tag-is-the-release-tag-with-its-v-and-a-charts-version-is-the-number-alone) | An image tag is the release tag with its v, and a chart's version is the number alone | Decided by the owner on 2026-12-25 | (a). | — |
+| [Q-HA-4320](spec/ha-and-helm.md#q-ha-4320--the-docker-scout-report-of-a-release-is-a-job-nothing-waits-for) | The Docker Scout report of a release is a job nothing waits for | Decided by the development agent on 2026-12-25 | (b). | — |
 
 </details>
 

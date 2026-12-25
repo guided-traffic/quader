@@ -6959,9 +6959,10 @@ Priority: **P1** · Covers: HA-056
   [versions.env](../../tools/versions.env): the attestation from the generator image of
   [tools/sbom-generator](../../tools/sbom-generator) (built from `SYFT_IMAGE`, the same version by digest), the asset from the
   image `SYFT_IMAGE` itself, run by the `build` job on the release's registry tag (Q-HA-204; no download from GitHub); the `build` job pushes the image by digest, asserts the creators of both platforms and only then tags it, and the job `sbom-generator` of Test
-  and Release proves the generator before any release (Q-HA-166). Docker Scout scans the image; its report goes to the job summary
-  and to `scout-report.sarif`. The workflow sets no `exit-code` input; the action's default for it is not
-  verified here.
+  and Release proves the generator before any release (Q-HA-166). Docker Scout reports on the five images of the release
+  in a job of its own, `scout-report`, after the jobs that push them: its tables go to the job's summary, its token only reads, no job
+  waits for it, and it has no verdict (the workflow sets no `exit-code` input). The scan that holds a release back is the job
+  `container-scan` of Test and Release, of the product's and the Bastion's image before the release ([Q-HA-4320](#q-ha-4320--the-docker-scout-report-of-a-release-is-a-job-nothing-waits-for)).
   The chart has neither a signature nor an attestation: `helm package` runs without `--sign`, and the
   pipeline makes no chart SBOM or provenance. Nothing is signed, and nothing in the cluster checks an
   attestation. To read the provenance of a release:
@@ -15698,3 +15699,28 @@ Context: the git tag was `v0.399.10`, the image tag, the chart's `appVersion` an
 Images released before keep their old tags; none is tagged again.
 
 **Applied in the spec:** R-HA-028, R-HA-047, [architecture.md](architecture.md) R-ARCH-025.
+
+### Q-HA-4320 · The Docker Scout report of a release is a job nothing waits for
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-SCOUTRETRY-1) — selected from the options below; it stands until
+the owner objects.
+
+**Built:** the job `scout-report` of [build.yml](../../.github/workflows/build.yml).
+
+Context: the scans were the last steps of the two jobs that push the images. The action downloads its scan tool at every step; for
+v0.400.0 that download failed (504, three times), so the image job failed after everything was published, the chart job was skipped, and the
+release had images and no chart. A re-run of the failed job builds and tags the images again.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Try the download longer | The report stays where it is | The action has no setting for it, and a long outage still costs the chart; rejected before for other downloads ([Q-ARCH-355](architecture.md#q-arch-355--how-do-the-ci-jobs-get-their-pinned-tools-without-a-live-release-asset-download-per-job), [Q-HA-204](#q-ha-204--the-spdx-file-of-the-release-is-written-by-the-pinned-syft-image-from-the-registry-tag)) |
+| **(b) A job of its own that no job needs (chosen)** | A missing report costs only the report; its re-run builds nothing and moves no tag; the action leaves the jobs whose token can write | One more job per release |
+| (c) `continue-on-error` on the steps | Smallest change | A missing report goes unseen, and the action keeps the writing token |
+| (d) The scan tool from a pinned image | No download from the code host | More change, and the steps would still have to move |
+
+**Choice:** (b). **Rationale:** the fault was not too few attempts but a report without a verdict between a published image and its chart. A
+check belongs where its failure can still change the outcome ([Q-HA-281](#q-ha-281--tests-run-before-a-release-not-after-it)). Each scan
+runs although an earlier one failed, and the job is red when one did. The images are named by the release's tag, as before; the SARIF files
+are no longer written, since nothing read them.
+
+**Applied in the spec:** R-HA-047. Tests: `TestR_HA_047_TheScanReportHoldsNothingBack`, `TestR_HA_047_TheTokensHoldWhatTheJobsUse`.

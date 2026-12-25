@@ -6276,13 +6276,13 @@ not run before the nightly [N].
 
 The upgrade's journey and the loads' token file add no run time. With 25 formats nothing grows.
 
-## 275. What the two rules of the release workflow add (SRF-CHARTJOBPOST-1 and SRF-SCOUTRETRY-1, 2026-12-25)
+## 275. What the tests of the release workflow add (SRF-CHARTJOBPOST-1 and SRF-SCOUTRETRY-1, 2026-12-25)
 
 Measured on the development machine (`darwin/arm64`) [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/tools/ciworkflows` | `TestNoCheckoutReplacesTheActionsAJobStillNeeds` reads the parsed workflows | 0.02 s | none | none measurable |
-| Chart, `test/chart` | `TestR_HA_047_TheChartRepositoryIsPublishedFromItsOwnFolder` reads `build.yml` | under 0.01 s | none | none measurable |
+| Chart, `test/chart` | `TestR_HA_047_TheChartRepositoryIsPublishedFromItsOwnFolder`, `TestR_HA_047_TheScanReportHoldsNothingBack` read `build.yml` | 0.01 s each | none | none measurable |
 
 With 25 formats nothing grows.
