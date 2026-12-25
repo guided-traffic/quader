@@ -335,10 +335,11 @@ func (j *Job) followHeld(ctx context.Context, epoch int64) error {
 const codeRefreshFailed = "refresh_failed"
 
 // RunTrustRoot is the handler of signature-trust-root (R-SIG-017): skipped while signatures.trust_root.refresh is off; else it fetches
-// the TUF metadata through the outbound client, verifies the chain from the embedded TUF root, and stores the two targets when their TUF
-// version is newer than the stored one and the release's (the store raises the epoch, wakes the trust job and records
-// signature.trust_root.updated). A failure keeps what was there, is kept in the settings and records signature.trust_root.failed at most
-// once a day; the run itself ends without an error, so that the task is not retried before its next slot.
+// the TUF metadata through the outbound client, verifies the chain from the newest TUF root Quader knows (the last refresh's, the release's
+// or the embedded one), and stores the two targets when their TUF version is newer than the stored one and the release's (the store raises
+// the epoch, wakes the trust job and records signature.trust_root.updated). A failure, metadata older than what was verified before
+// included, keeps what was there, is kept in the settings and records signature.trust_root.failed at most once a day; the run itself ends
+// without an error, so that the task is not retried before its next slot.
 func (j *Job) RunTrustRoot(ctx context.Context, run Run) error {
 	if !j.o.TrustRoot.Refresh {
 		return run.SetResult(map[string]string{"skipped": "signatures.trust_root.refresh is off"})
@@ -347,25 +348,38 @@ func (j *Job) RunTrustRoot(ctx context.Context, run Run) error {
 	if url == "" {
 		url = shipped.DefaultURL
 	}
-	r, err := j.refresh(ctx, shipped.RefreshOptions{URL: url, Client: j.o.Client, Now: j.o.Now()})
+	kept, err := j.o.Store.KeptTUFRoot(ctx)
+	if err != nil {
+		return err
+	}
+	r, err := j.refresh(ctx, shipped.RefreshOptions{URL: url, Client: j.o.Client, Now: j.o.Now(), Root: shipped.NewestRoot(kept)})
 	if err != nil {
 		if ctx.Err() != nil {
 			return context.Cause(ctx)
 		}
-		j.o.Log.WarnContext(ctx, "the public Sigstore root was not refreshed", "url", observability.ScrubAddress(url), "error", err)
-		// The stored failure and the job's result are shown in answers: an address in the error keeps no value Quader did not write
-		// (R-OPS-013 rule 7), a redirect of the repository's host to a signed address included.
-		detail := observability.Scrub(err.Error())
-		if ferr := j.o.Store.TrustRootFailed(ctx, codeRefreshFailed, detail); ferr != nil {
-			return ferr
-		}
-		j.gauges(ctx)
-		return run.SetResult(map[string]string{"failed": detail})
+		return j.refreshFailed(ctx, run, url, err)
 	}
 	stored, err := j.o.Store.StoreTrustRoot(ctx, r)
+	var back *shipped.RollbackError
+	if errors.As(err, &back) {
+		return j.refreshFailed(ctx, run, url, back)
+	}
 	if err != nil {
 		return err
 	}
 	j.gauges(ctx)
 	return run.SetResult(map[string]any{"tufVersion": r.TUFVersion, "stored": stored})
+}
+
+// refreshFailed keeps the failure of a refresh from url and ends the run with it. The stored failure and the job's result are shown in
+// answers: an address in the error keeps no value Quader did not write (R-OPS-013 rule 7), a redirect of the repository's host to a signed
+// address included.
+func (j *Job) refreshFailed(ctx context.Context, run Run, url string, err error) error {
+	j.o.Log.WarnContext(ctx, "the public Sigstore root was not refreshed", "url", observability.ScrubAddress(url), "error", err)
+	detail := observability.Scrub(err.Error())
+	if err := j.o.Store.TrustRootFailed(ctx, codeRefreshFailed, detail); err != nil {
+		return err
+	}
+	j.gauges(ctx)
+	return run.SetResult(map[string]string{"failed": detail})
 }

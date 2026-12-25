@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"path"
+	"strconv"
 	"time"
 
 	"github.com/sigstore/sigstore-go/pkg/root"
@@ -22,8 +24,9 @@ const DefaultURL = tuf.DefaultMirror
 // snapshot, the targets and the delegated role of registry.npmjs.org, each verified by its signatures, versions and expiry at o.Now; then
 // it downloads the two targets and verifies their lengths and hashes against the targets metadata. sigstore-go's TUF client is a thin
 // wrapper of the same go-tuf updater, but it reads the wall clock and offers no reference time, so the updater is driven here directly
-// with sigstore-go's embedded root. Nothing is written to disk. The version returned is the snapshot's: npm's keys are a target of the
-// delegated role registry.npmjs.org, whose change raises the snapshot's version and leaves the top-level targets' as it was.
+// with sigstore-go's embedded root. Nothing is written to disk: the caller keeps the root, the targets metadata and npm's role that were
+// verified. TUFVersion is the snapshot's: npm's keys are a target of the delegated role registry.npmjs.org, whose change raises the
+// snapshot's version and leaves the top-level targets' as it was.
 func refresh(ctx context.Context, o RefreshOptions) (Refreshed, error) {
 	if o.Client == nil {
 		return Refreshed{}, errors.New("shipped: refresh needs an HTTP client")
@@ -41,7 +44,8 @@ func refresh(ctx context.Context, o RefreshOptions) (Refreshed, error) {
 	}
 	cfg.DisableLocalCache = true
 	cfg.PrefixTargetsWithHash = true
-	cfg.Fetcher = httpFetcher{ctx: ctx, client: o.Client}
+	fetched := map[string][]byte{}
+	cfg.Fetcher = httpFetcher{ctx: ctx, client: o.Client, fetched: fetched}
 	up, err := updater.New(cfg)
 	if err != nil {
 		return Refreshed{}, fmt.Errorf("shipped: TUF client of %s: %w", base, err)
@@ -62,10 +66,40 @@ func refresh(ctx context.Context, o RefreshOptions) (Refreshed, error) {
 	if err := usable(out); err != nil {
 		return Refreshed{}, err
 	}
-	if snap := up.GetTrustedMetadataSet().Snapshot; snap != nil {
-		out.TUFVersion = snap.Signed.Version
+	if err := verified(&out, up, trustRoot, fetched); err != nil {
+		return Refreshed{}, err
 	}
 	return out, nil
+}
+
+// verified fills in what the updater trusts after the targets were read: the snapshot's version, and the root, the targets metadata and
+// npm's role as the repository served them (start is the root the chain began with, for a repository that has no newer one).
+func verified(out *Refreshed, up *updater.Updater, start []byte, fetched map[string][]byte) error {
+	set := up.GetTrustedMetadataSet()
+	out.TUFVersion = set.Snapshot.Signed.Version
+	out.Root = served(fetched, metadata.ROOT, set.Root.Signed.Version)
+	if out.Root.Document == nil {
+		out.Root.Document = start
+	}
+	out.Targets = served(fetched, metadata.TARGETS, set.Targets[metadata.TARGETS].Signed.Version)
+	if role := set.Targets[roleNPM]; role != nil {
+		out.NPMRole = served(fetched, roleNPM, role.Signed.Version)
+	}
+	for name, m := range map[string]Metadata{MetadataRoot: out.Root, MetadataTargets: out.Targets, MetadataNPMRole: out.NPMRole} {
+		if len(m.Document) > maxMetadata {
+			return fmt.Errorf("shipped: TUF metadata %s is larger than %d bytes", name, maxMetadata)
+		}
+	}
+	return nil
+}
+
+// served is a role's metadata as it was fetched: <version>.<role>.json, or <role>.json from a repository without consistent snapshots.
+func served(fetched map[string][]byte, role string, version int64) Metadata {
+	doc, ok := fetched[strconv.FormatInt(version, 10)+"."+role+".json"]
+	if !ok {
+		doc = fetched[role+".json"]
+	}
+	return Metadata{Document: doc, Version: version}
 }
 
 // target downloads one target and verifies it against the trusted targets metadata.
@@ -94,9 +128,11 @@ func usable(r Refreshed) error {
 
 // httpFetcher fetches TUF metadata and targets through the given client (the outbound client and its egress rules), within ctx, at most
 // the length the updater allows. A status other than 200 is go-tuf's ErrDownloadHTTP, by which the updater ends the root chain at a 404.
+// fetched keeps what was read by its file name.
 type httpFetcher struct {
-	ctx    context.Context
-	client *http.Client
+	ctx     context.Context
+	client  *http.Client
+	fetched map[string][]byte
 }
 
 // DownloadFile implements go-tuf's fetcher.Fetcher.
@@ -120,5 +156,6 @@ func (f httpFetcher) DownloadFile(urlPath string, maxLength int64, _ time.Durati
 	if int64(len(b)) > maxLength {
 		return nil, &metadata.ErrDownloadLengthMismatch{Msg: fmt.Sprintf("%s is longer than %d bytes", urlPath, maxLength)}
 	}
+	f.fetched[path.Base(urlPath)] = b
 	return b, nil
 }

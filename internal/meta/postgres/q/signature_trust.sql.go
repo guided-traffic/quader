@@ -1570,7 +1570,7 @@ type SignatureStoreTrustRootParams struct {
 	TufVersionNumber int64
 }
 
-// Stores a TUF target the task fetched.
+// Stores a TUF target or a role's metadata the task fetched.
 func (q *Queries) SignatureStoreTrustRoot(ctx context.Context, arg SignatureStoreTrustRootParams) error {
 	_, err := q.db.Exec(ctx, signatureStoreTrustRoot, arg.Name, arg.Document, arg.TufVersionNumber)
 	return err
@@ -1828,7 +1828,8 @@ const signatureTrustRoots = `-- name: SignatureTrustRoots :many
 SELECT name, document, tuf_version_number, fetched_at FROM signature_trust_roots ORDER BY name
 `
 
-// The TUF targets the task stored or quader migrate recorded from the release (Q-SIG-433).
+// The TUF targets the task stored or quader migrate recorded from the release (Q-SIG-433), and the TUF metadata the task keeps for its
+// next run (R-SIG-017).
 func (q *Queries) SignatureTrustRoots(ctx context.Context) ([]SignatureTrustRoot, error) {
 	rows, err := q.db.Query(ctx, signatureTrustRoots)
 	if err != nil {

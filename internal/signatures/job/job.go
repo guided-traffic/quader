@@ -107,6 +107,7 @@ type Store interface {
 	Held(ctx context.Context, tx meta.Tx) ([]int64, error)
 	SetHeldEpoch(ctx context.Context, tx meta.Tx, epoch int64) (bool, error)
 
+	KeptTUFRoot(ctx context.Context) ([]byte, error)
 	StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, error)
 	TrustRootFailed(ctx context.Context, code, detail string) error
 

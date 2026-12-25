@@ -505,11 +505,12 @@ SELECT (EXISTS (SELECT 1 FROM signatures s
   FROM signature_settings st WHERE st.id;
 
 -- name: SignatureTrustRoots :many
--- The TUF targets the task stored or quader migrate recorded from the release (Q-SIG-433).
+-- The TUF targets the task stored or quader migrate recorded from the release (Q-SIG-433), and the TUF metadata the task keeps for its
+-- next run (R-SIG-017).
 SELECT name, document, tuf_version_number, fetched_at FROM signature_trust_roots ORDER BY name;
 
 -- name: SignatureStoreTrustRoot :exec
--- Stores a TUF target the task fetched.
+-- Stores a TUF target or a role's metadata the task fetched.
 INSERT INTO signature_trust_roots (name, document, tuf_version_number, fetched_at)
 VALUES (sqlc.arg(name)::text, sqlc.arg(document)::bytea, sqlc.arg(tuf_version_number)::bigint, now())
 ON CONFLICT (name) DO UPDATE SET document = EXCLUDED.document, tuf_version_number = EXCLUDED.tuf_version_number, fetched_at = EXCLUDED.fetched_at;

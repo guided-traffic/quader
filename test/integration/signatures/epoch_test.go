@@ -172,7 +172,7 @@ func TestR_SIG_017_ARefreshedRootChecksTheVerdictsItMayHaveDecidedAgain(t *testi
 		return e.st.Text(`SELECT COALESCE(string_agg(id::text, ',' ORDER BY id) FILTER (WHERE due), '') FROM signatures`)
 	}
 	rel := shipped.Release()
-	refreshed := shipped.Refreshed{TrustedRoot: rel.TrustedRoot, NPMKeys: rel.NPMKeys, TUFVersion: rel.TUFVersion + 1}
+	refreshed := refreshOf(rel.TrustedRoot, rel.NPMKeys, rel.TUFVersion+1)
 	if stored, err := e.s.StoreTrustRoot(ctx, refreshed); err != nil || !stored {
 		t.Fatalf("the refresh: stored %v, %v", stored, err)
 	}
@@ -185,6 +185,70 @@ func TestR_SIG_017_ARefreshedRootChecksTheVerdictsItMayHaveDecidedAgain(t *testi
 	}
 	if got := due(); got != "" {
 		t.Fatalf("a refresh that stored nothing made %q due", got)
+	}
+}
+
+// TestR_SIG_017_ARefreshWithOlderMetadataChangesNothing: a refresh keeps the TUF root, the targets metadata and npm's role it verified. One
+// that verified an older targets version under a newer snapshot is refused: the kept rows and the root in use stay, and the failure recorded
+// before stays too. The next good refresh clears it and keeps what rose (R-SIG-017). Integration in process, under a second, the release's
+// two documents and bytes of metadata.
+func TestR_SIG_017_ARefreshWithOlderMetadataChangesNothing(t *testing.T) {
+	e := newEpochEnv(t, 0)
+	ctx := context.Background()
+	rel, floor := shipped.Release(), shipped.ReleaseVersions()
+	at := func(snapshot, root, targets, npm int64) shipped.Refreshed {
+		doc := func(name string, v int64) shipped.Metadata {
+			return shipped.Metadata{Document: []byte(name + " " + strconv.FormatInt(v, 10)), Version: v}
+		}
+		return shipped.Refreshed{
+			TrustedRoot: rel.TrustedRoot, NPMKeys: rel.NPMKeys, TUFVersion: floor.Snapshot + snapshot,
+			Root: doc("root", root), Targets: doc("targets", floor.Targets+targets), NPMRole: doc("npm", floor.NPMRole+npm),
+		}
+	}
+	rows := func() string {
+		return e.st.Text(`SELECT string_agg(CASE WHEN name LIKE 'tuf/%' THEN convert_from(document, 'UTF8') ELSE name || ' ' || tuf_version_number END, ', ' ORDER BY name)
+			FROM signature_trust_roots`)
+	}
+	want := func(snapshot, root, targets, npm int64) string {
+		return fmt.Sprintf("registry.npmjs.org/keys.json %d, trusted_root.json %d, npm %d, root %d, targets %d",
+			floor.Snapshot+snapshot, floor.Snapshot+snapshot, floor.NPMRole+npm, root, floor.Targets+targets)
+	}
+	lastError := func() string {
+		t.Helper()
+		set, err := e.s.Settings(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return set.TrustRoot.LastError
+	}
+	if stored, err := e.s.StoreTrustRoot(ctx, at(1, 20, 2, 1)); err != nil || !stored {
+		t.Fatalf("the first refresh: stored %v, %v", stored, err)
+	}
+	if got := rows(); got != want(1, 20, 2, 1) {
+		t.Fatalf("after the first refresh: %s", got)
+	}
+
+	if err := e.s.TrustRootFailed(ctx, "refresh_failed", "the TUF repository answered 503"); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := e.s.StoreTrustRoot(ctx, at(2, 21, 1, 1))
+	var back *shipped.RollbackError
+	if stored || !errors.As(err, &back) || back.Role != "targets" || back.Got != floor.Targets+1 || back.Floor != floor.Targets+2 {
+		t.Fatalf("an older targets version: stored %v, %v", stored, err)
+	}
+	if got := rows(); got != want(1, 20, 2, 1) || lastError() != "the TUF repository answered 503" {
+		t.Fatalf("after the refusal: %s; the last failure is %q", got, lastError())
+	}
+
+	// A snapshot that is not newer confirms the root in use, and the TUF root that rose is kept all the same.
+	if stored, err := e.s.StoreTrustRoot(ctx, at(1, 21, 2, 1)); err != nil || stored {
+		t.Fatalf("the next good refresh: stored %v, %v", stored, err)
+	}
+	if got := rows(); got != want(1, 21, 2, 1) || lastError() != "" {
+		t.Fatalf("after the next good refresh: %s; the last failure is %q", got, lastError())
+	}
+	if root, err := e.s.KeptTUFRoot(ctx); err != nil || string(root) != "root 21" {
+		t.Fatalf("the kept root: %q, %v", root, err)
 	}
 }
 
@@ -246,7 +310,7 @@ func TestR_SIG_039_EveryRefreshThatSucceedsConfirmsTheRoot(t *testing.T) {
 	}
 	rel := shipped.Release()
 	before := time.Now().Add(-time.Minute)
-	if stored, err := e.s.StoreTrustRoot(ctx, shipped.Refreshed{TrustedRoot: rel.TrustedRoot, NPMKeys: rel.NPMKeys, TUFVersion: rel.TUFVersion}); err != nil || stored {
+	if stored, err := e.s.StoreTrustRoot(ctx, refreshOf(rel.TrustedRoot, rel.NPMKeys, rel.TUFVersion)); err != nil || stored {
 		t.Fatalf("a refresh of the release's version: stored %v, %v", stored, err)
 	}
 	at, fetched := checked()
@@ -303,17 +367,17 @@ func TestR_SIG_066_ARefreshNarrowsTheAnchorsOfWhatItTookAway(t *testing.T) {
 	}{
 		{
 			"the same documents",
-			shipped.Refreshed{TrustedRoot: rel.TrustedRoot, NPMKeys: rel.NPMKeys, TUFVersion: rel.TUFVersion + 1},
+			refreshOf(rel.TrustedRoot, rel.NPMKeys, rel.TUFVersion+1),
 			"gitlab-release=false,npmjs=false,release-key=false,sigstore-public=false",
 		},
 		{
 			"a log taken away",
-			shipped.Refreshed{TrustedRoot: drop(rel.TrustedRoot, "tlogs"), NPMKeys: rel.NPMKeys, TUFVersion: rel.TUFVersion + 2},
+			refreshOf(drop(rel.TrustedRoot, "tlogs"), rel.NPMKeys, rel.TUFVersion+2),
 			"gitlab-release=true,npmjs=false,release-key=false,sigstore-public=true",
 		},
 		{
 			"an npm key taken away",
-			shipped.Refreshed{TrustedRoot: drop(rel.TrustedRoot, "tlogs"), NPMKeys: drop(rel.NPMKeys, "keys"), TUFVersion: rel.TUFVersion + 3},
+			refreshOf(drop(rel.TrustedRoot, "tlogs"), drop(rel.NPMKeys, "keys"), rel.TUFVersion+3),
 			"gitlab-release=false,npmjs=true,release-key=false,sigstore-public=false",
 		},
 	}
@@ -325,6 +389,13 @@ func TestR_SIG_066_ARefreshNarrowsTheAnchorsOfWhatItTookAway(t *testing.T) {
 			t.Errorf("%s: narrowed at the refresh's epoch %q, want %q", s.name, got, s.want)
 		}
 	}
+}
+
+// refreshOf is a refresh that read the two targets at a snapshot's version, with the release's own targets metadata.
+func refreshOf(trustedRoot, npmKeys []byte, version int64) shipped.Refreshed {
+	return shipped.Refreshed{TrustedRoot: trustedRoot, NPMKeys: npmKeys, TUFVersion: version, Targets: shipped.Metadata{
+		Document: []byte("targets"), Version: shipped.ReleaseVersions().Targets,
+	}}
 }
 
 // dropFirst is a TUF target with the first entry of one of its lists taken away.
@@ -656,7 +727,7 @@ func TestR_SIG_012_TheWritersOfTheEpochAndTheJobsDoNotDeadlock(t *testing.T) {
 			return nil
 		})
 		run("the public root", inside, func() error {
-			_, err := e.s.StoreTrustRoot(ctx, shipped.Refreshed{TrustedRoot: rel.TrustedRoot, NPMKeys: rel.NPMKeys, TUFVersion: rel.TUFVersion + 1 + int64(r)})
+			_, err := e.s.StoreTrustRoot(ctx, refreshOf(rel.TrustedRoot, rel.NPMKeys, rel.TUFVersion+1+int64(r)))
 			return err
 		})
 		wg.Wait()

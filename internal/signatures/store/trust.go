@@ -317,7 +317,8 @@ func (s *Store) TrustPending(ctx context.Context) (bool, error) {
 	return pending, err
 }
 
-// StoredRoot is a TUF target the task stored (R-SIG-017).
+// StoredRoot is a TUF target, or a TUF role's metadata, the task stored (R-SIG-017). TUFVersion is the snapshot's for a target, the role's
+// own for metadata.
 type StoredRoot struct {
 	Document   []byte
 	TUFVersion int64

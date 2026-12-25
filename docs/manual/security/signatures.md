@@ -49,8 +49,8 @@ The tab **Signatures** names the origin, then each signature with signer, time, 
 **Formats:** every format but Debian
 
 **Settings › Signatures** of a repository holds **Only artifacts with a verified signature can be downloaded from this repository** and the
-**Accepted trust anchors**: any anchor of the repository, the public Sigstore included, or those you tick. Before a change refuses anything,
-Quader asks, with numbers and examples. Who manages the repository or reads its settings sees the accepted anchors, every reader the
+**Accepted trust anchors**: any anchor of the repository, the public Sigstore included, or those you tick. A change that would refuse
+something asks first, with numbers and examples. Who manages the repository or reads its settings sees the accepted anchors, every reader the
 decision.
 
 A refused download gets `signature_not_verified`; the version's page shows a banner with the reason, its tab **Files** says **Refused here**.
@@ -135,11 +135,12 @@ announced for 10 minutes before it signs. **Retire** a previous identity whose k
 Configuration keys: [`signatures`](../reference/configuration.md#signatures), [`signing`](../reference/configuration.md#signing).
 
 The public Sigstore root and npm's keys refresh daily (**Checked** shows the last success), or come from the release's snapshot without
-internet; `signatures.trust_root.url` names a mirror.
+internet; `signatures.trust_root.url` names a mirror. A **Last failure** about older metadata means the mirror lags; the root in
+use stays.
 
 ## Signatures of a remote's content
 
-A remote asks its upstream in the background for the signatures of what it fetched, at most 600 requests an hour. For an
-image these are its referrers and cosign's `.sig` and `.att` tags, at most four manifests, asked by `HEAD`, which Docker Hub does not count
-as pulls. A tag pulled again is asked at most daily; a mirror asks for every tag it keeps. Switch **Fetch the upstream's
-signatures** in **Settings › Signatures** off for an upstream with tight limits.
+A remote asks its upstream for the signatures of what it fetched, at most 600 requests an hour. For an image it asks
+its referrers and cosign's `.sig` and `.att` tags, by `HEAD`, which Docker Hub does not count as pulls. A tag pulled again is asked at most
+daily. For an upstream with tight limits, switch **Fetch the upstream's signatures** off under
+**Settings › Signatures**.

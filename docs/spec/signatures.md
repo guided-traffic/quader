@@ -984,8 +984,8 @@ together with their preset; no general list of public code-signing CAs; every sh
   committed; the Debian, Ubuntu, nuget.org, Alpine and RPM material as files.
 - **Kept current online.** The task `signature-trust-root` (queue `signatures`, `exclusive`, 3 attempts, default `17 4 * * *`) fetches the TUF
   metadata from `signatures.trust_root.url` (default `https://tuf-repo-cdn.sigstore.dev`) through the outbound client and its egress rules,
-  verifies the chain from the TUF root sigstore-go embeds with go-tuf's updater (the code sigstore-go's client wraps, driven directly so
-  that the reference time is the task's), and stores the targets `trusted_root.json` and `registry.npmjs.org/keys.json` in
+  verifies the chain with go-tuf's updater (the code sigstore-go's client wraps, driven directly so that the reference time is the task's)
+  from the newest TUF root Quader knows (the table below), and stores the targets `trusted_root.json` and `registry.npmjs.org/keys.json` in
   `signature_trust_roots` when the TUF snapshot's version is newer than the stored one and the release's (the snapshot's, not the targets'
   version: npm's keys sit in the delegated role `registry.npmjs.org`, whose change leaves `targets.json` alone,
   [Q-SIG-120](#q-sig-120--the-shipped-anchors-titles-presets-and-the-version-a-refresh-compares)); a stored document raises the anchor
@@ -995,6 +995,19 @@ together with their preset; no general list of public code-signing CAs; every sh
   not, records its time as the root's last confirmation (`signature_settings.trust_root_checked_at`,
   [Q-SIG-536](#q-sig-536--the-roots-age-counts-from-the-last-refresh-that-confirmed-it)): Sigstore may publish no newer root for weeks. A failure keeps the previous
   document and its confirmation and records `signature.trust_root.failed` (at most once a day).
+- **Never back to older metadata** ([Q-SIG-2200](#q-sig-2200--a-refresh-of-the-public-root-never-goes-back-behind-what-quader-verified)). A
+  refresh fails when it verified an older version of a role than an earlier refresh or than the release ships; an equal one passes. It
+  stores nothing then: the failure is recorded as any other, with the role and both versions ("the update repository served older metadata
+  (targets version 13) than Quader verified before (14)"), and the root in use stays. What is kept, beside the two targets:
+
+  | Row of `signature_trust_roots` | Its number | What a refresh does with it |
+  |---|---|---|
+  | `tuf/root.json` | the root's version | starts the chain from the newest of this root, the release's newest shipped one and the one sigstore-go embeds |
+  | `tuf/targets.json` | the targets metadata's version | refuses an older one |
+  | `tuf/registry.npmjs.org.json` | the version of npm's delegated role | refuses an older one; a repository whose targets no longer delegate to the role passes |
+  | `trusted_root.json`, `registry.npmjs.org/keys.json` | the snapshot's version | refuses an older snapshot |
+
+  A row is written whenever its role's version rose, also when the snapshot is not newer.
 - **At an upgrade.** `quader migrate` records the release's two targets in `signature_trust_roots` with the release's TUF version and build
   time when that version is newer than every stored one, and narrows what they take from the documents stored before as a refresh does
   (R-SIG-066, [Q-SIG-433](#q-sig-433--an-upgrade-records-the-releases-snapshot-and-narrows-what-it-takes-away)): an upgrade whose snapshot dropped a log or an npm key holds back what only it passed until the trust
@@ -1016,9 +1029,11 @@ Acceptance criteria:
   not newer makes nothing due.
 - Integration in process (area `signatures`, `TestR_SIG_039_EveryRefreshThatSucceedsConfirmsTheRoot`, under a second, no document
   stored): a refresh that is not newer stores nothing and records its confirmation; a failure records none and keeps the last.
-- Integration (area `signatures`, `TestR_SIG_017_…`, about 2 s, a TUF repository built by the test in a stub): the task stores a newer
-  trusted root and records the event; a stub that serves a target not signed by the chain is refused and the previous root stays;
-  switching `sigstore-public` off makes a public bundle `untrusted`.
+- Unit (`internal/signatures/shipped`, milliseconds, a TUF repository built by the test): a refresh returns a newer trusted root; a target
+  not signed by the chain is refused; a repository that withholds the newest root and signs with the key it rotated out is refused from
+  the kept root; an older snapshot, targets metadata or npm role is refused, an equal one passes.
+- Integration in process (area `signatures`, `TestR_SIG_017_ARefreshWithOlderMetadataChangesNothing`, under a second, bytes): a refresh with
+  an older targets version leaves the rows and the root in use as they were; the next good one clears the failure and keeps what rose.
 
 ### R-SIG-018 · Anchors declared in the Helm values
 Priority: **P1** · Covers: quader-only
@@ -2129,7 +2144,7 @@ Priority: **P1** · Covers: quader-only
   from stage 3 in an anchor's `narrowed_epoch` and a block's `anchor_epoch` (R-SIG-066). A restore leaves no trust row (the table is
   transient) and restores the other copies with the counter, so it needs no raise; a raised copy beside an unraised counter would make
   a row look current for good. `signature_trust_roots.tuf_version_number` is the update repository's number (R-SIG-017): raised, the
-  stored root would look newer than every snapshot to come and never be refreshed. None of these columns carries a name the rule reserves
+  stored root would look newer than every snapshot to come, and every refresh would fail as a step back. None of these columns carries a name the rule reserves
   for revision columns (`rev_seq`, `revision`, `epoch`, `*_version`).
 - **Restores.** The journal re-applies what narrowed after the restore point: a removed or switched-off anchor, a block, the switch turned
   off ([authorization.md](authorization.md) R-AUTHZ-031); an anchor added after it is lost, which narrows.
@@ -9151,6 +9166,28 @@ signatures of the whole installation each installation anchor knows.
 [signatures_gate_members.go](../../internal/api/v1/signatures_gate_members.go), `readsRepositoryConfiguration` of
 [claims_api.go](../../internal/api/v1/claims_api.go), `signatureAnchorRep` of
 [signatures_api.go](../../internal/api/v1/signatures_api.go).
+
+### Q-SIG-2200 · A refresh of the public root never goes back behind what Quader verified
+
+Status: **Decided by the development agent on 2026-12-23** (package SRL-TUF-1, SR-148) — selected from the options below; it stands until
+the owner objects.
+
+Context: every refresh started at the TUF root sigstore-go embeds, two root versions behind the release's, and kept nothing of what it
+verified but the snapshot's version. The repository therefore decided how far the root chain goes: one that withheld the newest roots could
+serve metadata signed with an online key a newer root had rotated out, and one could list older targets under a newer snapshot.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Keep the newest verified root, the targets metadata and npm's role as three more rows of `signature_trust_roots`; start from the newest root known, refuse an older version than the kept one or the release's (chosen) | TUF's own rule for a client; closes the finding whole; the table, the transaction, the backup and the failure's display exist | One migration, three more documents of a few KB |
+| (b) The release is the floor: start from its shipped root, refuse versions below its own | A few lines, no migration | A rotation after the installed release stays reversible |
+| (c) Document it as a gap | Nothing to build | The release already carries a newer root than the one used |
+
+**Choice:** (a). Rows and not columns: the table already is name, document, number and time, and its readers look a row up by name. The
+settings row, which is the lock of two refreshes, is taken before the comparison, and a refusal rolls the transaction back, so the last
+failure is cleared by a good refresh alone. A restored backup brings its own older floor, and the release's holds beside it. A mirror behind
+the public repository fails until it catches up. **Applied in the spec:** R-SIG-017, R-SIG-041. Code: `CheckRollback` and `NewestRoot` of
+[rollback.go](../../internal/signatures/shipped/rollback.go), `StoreTrustRoot` of [roots.go](../../internal/signatures/store/roots.go). Gap:
+[H-5055](../security/artifact-signatures.md#h-5055--an-extreme-version-signed-with-a-stolen-online-key-stops-the-refresh-of-the-public-root).
 
 ## What this does not cover
 

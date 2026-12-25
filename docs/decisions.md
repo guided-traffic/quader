@@ -22914,10 +22914,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-285 questions on [spec/signatures.md](spec/signatures.md).
+286 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 285 questions</summary>
+<summary>Q-SIG: 286 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23206,6 +23206,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-1251](spec/signatures.md#q-sig-1251--the-signed-text-of-an-inline-signature-is-the-message-the-object-itself-is) | The signed text of an inline signature is the message the object itself is | Decided by the development agent on 2026-12-25 | (a) One reading: the message is the object's own, or the signature is `malformed` | — |
 | [Q-SIG-1252](spec/signatures.md#q-sig-1252--a-nuget-signatures-content-type-is-id-data-and-its-attribute-says-so) | A NuGet signature's content type is id-data, and its attribute says so | Decided by the development agent on 2026-12-25 | (a) The rules of the table | — |
 | [Q-SIG-2080](spec/signatures.md#q-sig-2080--the-accepted-anchors-are-told-to-who-reads-the-repositorys-configuration-and-an-anchors-count-to-who-reads-the-installations-settings) | The accepted anchors are told to who reads the repository's configuration, and an anchor's count to who reads the installation's settings | Decided by the development agent on 2026-12-25 | (a) The tables above, the gate's by the rule that already tells a reservation's owners ([Q-API-629](spec/repositories-and-proxy.md#q-api-629--for-whom-a-prefix-is-reserved-is-configuration)) | — |
+| [Q-SIG-2200](spec/signatures.md#q-sig-2200--a-refresh-of-the-public-root-never-goes-back-behind-what-quader-verified) | A refresh of the public root never goes back behind what Quader verified | Decided by the development agent on 2026-12-23 | (a) Keep the newest verified root, the targets metadata and npm's role as three more rows of `signature_trust_roots`; start from the newest root known, refuse an older version than the kept one or the release's | — |
 
 </details>
 

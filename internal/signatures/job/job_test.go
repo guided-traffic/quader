@@ -66,7 +66,10 @@ type fakeStore struct {
 	stored    []shipped.Refreshed
 	// notNewer makes StoreTrustRoot store nothing, as for a refresh whose TUF version is not newer; stats is what Stats answers.
 	notNewer bool
-	stats    store.Stats
+	// keptRoot is what KeptTUFRoot answers; rootRefused is what StoreTrustRoot refuses a refresh with.
+	keptRoot    []byte
+	rootRefused error
+	stats       store.Stats
 	// epoch is the anchor epoch a write holds (HoldEpoch); a test raises it to stand for a change of anchors during a run.
 	epoch int64
 	// material is what TrustMaterial answers; batches counts the reads of TrustBatch.
@@ -205,8 +208,13 @@ func (f *fakeStore) TrustRootFailed(_ context.Context, code, _ string) error {
 	return nil
 }
 
+func (f *fakeStore) KeptTUFRoot(context.Context) ([]byte, error) { return f.keptRoot, nil }
+
 // StoreTrustRoot records the refresh and, as the store does on every success, its confirmation at the job's clock (t0).
 func (f *fakeStore) StoreTrustRoot(_ context.Context, r shipped.Refreshed) (bool, error) {
+	if f.rootRefused != nil {
+		return false, f.rootRefused
+	}
 	f.stored = append(f.stored, r)
 	f.stats.RootCheckedAt = t0
 	return !f.notNewer, nil
@@ -801,7 +809,8 @@ func TestR_SIG_012_AVerdictDecidedUnderOlderAnchorsIsNotWritten(t *testing.T) {
 }
 
 // TestR_SIG_017_TheTrustRootTask: the task is skipped while refresh is off; a failure is kept and the run ends without an error; a
-// refresh hands the store its targets.
+// refresh starts its chain from the root the last one kept and hands the store its targets; one the store refuses for older metadata is a
+// failure as any other.
 func TestR_SIG_017_TheTrustRootTask(t *testing.T) {
 	f := newFake()
 	j := newJob(t, f, Options{})
@@ -816,14 +825,19 @@ func TestR_SIG_017_TheTrustRootTask(t *testing.T) {
 	if err := j.RunTrustRoot(context.Background(), r); err != nil || !slices.Equal(f.failed, []string{codeRefreshFailed}) {
 		t.Fatalf("failure: %v, %v", err, f.failed)
 	}
+	f.keptRoot = []byte(`{"signed":{"version":999}}`)
 	j.refresh = func(_ context.Context, o shipped.RefreshOptions) (shipped.Refreshed, error) {
-		if o.URL != shipped.DefaultURL {
-			t.Errorf("url %q", o.URL)
+		if o.URL != shipped.DefaultURL || !bytes.Equal(o.Root, f.keptRoot) {
+			t.Errorf("url %q, from the root %s", o.URL, o.Root)
 		}
 		return shipped.Refreshed{TUFVersion: 99}, nil
 	}
 	if err := j.RunTrustRoot(context.Background(), r); err != nil || len(f.stored) != 1 || f.stored[0].TUFVersion != 99 {
 		t.Fatalf("refresh: %v, %+v", err, f.stored)
+	}
+	f.rootRefused = &shipped.RollbackError{Role: "targets", Got: 13, Floor: 14}
+	if err := j.RunTrustRoot(context.Background(), r); err != nil || !slices.Equal(f.failed, []string{codeRefreshFailed, codeRefreshFailed}) {
+		t.Fatalf("older metadata: %v, %v", err, f.failed)
 	}
 }
 

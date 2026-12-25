@@ -72,20 +72,23 @@ type RefreshOptions struct {
 	Client *http.Client
 	// Now is the clock of the TUF metadata's expiry; the zero time is the wall clock.
 	Now time.Time
-	// Root is the TUF root to start the chain from; nil is the public Sigstore TUF root sigstore-go embeds. A test passes the root of
-	// its own TUF repository (internal/signatures/shipped/tuftest).
+	// Root is the TUF root to start the chain from; nil is the public Sigstore TUF root sigstore-go embeds. The task passes the newest
+	// root Quader knows ([NewestRoot]), a test the root of its own TUF repository (internal/signatures/shipped/tuftest).
 	Root []byte
 }
 
-// Refreshed is what one refresh read: the two targets, verified through the chain of TUF metadata from the root the release embeds.
+// Refreshed is what one refresh read: the two targets, verified through the chain of TUF metadata from the root it started at, the
+// TUF snapshot's version, and the metadata the next refresh is held to ([NewestRoot], [CheckRollback]).
 type Refreshed struct {
 	TrustedRoot []byte
 	NPMKeys     []byte
 	TUFVersion  int64
+	// Root is the newest TUF root the chain verified, Targets the targets metadata, NPMRole the delegated role that signs npm's keys (empty
+	// in a repository whose targets metadata lists them itself).
+	Root, Targets, NPMRole Metadata
 }
 
-// Refresh fetches the TUF metadata from o.URL, verifies the chain from the TUF root sigstore-go embeds with go-tuf's updater (the one
-// sigstore-go's TUF client wraps; driven directly for its reference time o.Now), and returns the two targets and the TUF snapshot's version.
-// It writes nothing to disk. A target not signed by the chain, or a signed target that does not parse, is an error, and the caller keeps
-// what it had.
+// Refresh fetches the TUF metadata from o.URL, verifies the chain from o.Root with go-tuf's updater (the one sigstore-go's TUF client
+// wraps; driven directly for its reference time o.Now), and returns the two targets and the metadata that signs them. It writes nothing to
+// disk. A target not signed by the chain, or a signed target that does not parse, is an error, and the caller keeps what it had.
 func Refresh(ctx context.Context, o RefreshOptions) (Refreshed, error) { return refresh(ctx, o) }

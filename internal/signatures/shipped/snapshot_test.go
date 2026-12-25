@@ -62,7 +62,8 @@ func TestR_SIG_017_EveryShippedDocumentParses(t *testing.T) {
 
 // TestR_SIG_017_TheSnapshotVerifiesAgainstTheEmbeddedTUFRoot replays the TUF metadata the release embeds through Refresh from the TUF root
 // sigstore-go embeds (R-SIG-017): the root chain, the timestamp, the snapshot, the targets and npm's delegated role verify by their
-// signatures, and both targets by their lengths and hashes, and they are the release's documents at the release's TUF version. The
+// signatures, and both targets by their lengths and hashes, and they are the release's documents at the release's TUF version. The refresh
+// answers the root, the targets metadata and npm's role as they are embedded, whose versions are the release's floor. The
 // expiry is judged at the snapshot's build time, so the test does not depend on the date.
 func TestR_SIG_017_TheSnapshotVerifiesAgainstTheEmbeddedTUFRoot(t *testing.T) {
 	snap := Release()
@@ -77,6 +78,14 @@ func TestR_SIG_017_TheSnapshotVerifiesAgainstTheEmbeddedTUFRoot(t *testing.T) {
 	}
 	if !bytes.Equal(got.TrustedRoot, snap.TrustedRoot) || !bytes.Equal(got.NPMKeys, snap.NPMKeys) || got.TUFVersion != snap.TUFVersion {
 		t.Fatalf("the verified targets (version %d) are not the release's (version %d)%s", got.TUFVersion, snap.TUFVersion, regenerate)
+	}
+	for role, m := range map[string]Metadata{"root": got.Root, "targets": got.Targets, roleNPM: got.NPMRole} {
+		if want := shippedMetadata(role); m.Version == 0 || m.Version != want.Version || !bytes.Equal(m.Document, want.Document) {
+			t.Errorf("%s: the refresh answers version %d, the release embeds %d%s", role, m.Version, want.Version, regenerate)
+		}
+	}
+	if got.Versions() != ReleaseVersions() {
+		t.Errorf("the refresh read %+v, the release's floor is %+v", got.Versions(), ReleaseVersions())
 	}
 }
 

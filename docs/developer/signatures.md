@@ -166,7 +166,9 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
    `signature-verify` (`recheckInvalid`, R-SIG-016). Both jobs end a transaction that wrote verdicts by holding the epoch (`holdEpoch`,
    `SignatureHoldEpoch ... FOR SHARE`) and roll it back when a write raised it since the run built its scopes; the run then continues
    in a new one. The lock order this keeps is in the table below.
-4. The task `signature-trust-root` (daily) refreshes the public Sigstore root and npm's keys through TUF; a snapshot whose version is above
+4. The task `signature-trust-root` (daily) refreshes the public Sigstore root and npm's keys through TUF, from the newest root known
+   (`NewestRoot`). The store refuses older metadata than it kept or the release ships (`CheckRollback`, a failed refresh, Q-SIG-2200) and
+   keeps the root, the targets metadata and npm's role that rose (`keepMetadata`); a snapshot whose version is above
    the stored `signature_trust_roots.tuf_version_number` and the release's is stored, raises the epoch and, as a change of the material of
    `sigstore-public` and `npmjs`, runs `recheckInvalid` too (Q-SIG-430). Every success, a newer root or not, sets
    `signature_settings.trust_root_checked_at`, from which the gauge `quader_signatures_trust_root_age_seconds` counts (`gaugesOf`, Q-SIG-536).
