@@ -110,7 +110,7 @@ descriptor; `GET /api/v1/formats` returns it:
 | `wiki`, `unlistable`, `namespaces`, `checksumSidecars` | `true`, `false`, none, `false` | the README read from the archive is wiki content (R-HELM-005, [authorization.md](../authorization.md) R-AUTHZ-034), so a repository's settings offer its wiki level; clients read the index; no namespaces; the digest is in the index |
 | `clients` | `helm`, `helm-push` | R-HELM-019 |
 | `PropertyPrefix` | `helm.` | `helm.name`, `helm.version`, `helm.appVersion` on every archive (R-HELM-005) |
-| `MaxDocumentBytes` | 32 MiB | a remote's upstream index (Q-HELM-14) |
+| `MaxDocumentBytes` | 128 MiB | a remote's upstream index (Q-HELM-3810) |
 | `VersionCanon` | the canonical SemVer of R-HELM-004 | delivery rules and the catalogue |
 | `VersionFetch` | `FetchLeadFile` | the archive is the version; its `.prov` is no fetch |
 | `DownloadUnit` | `DownloadUnitVersion` | an archive and its `.prov` one caller fetches are one download |
@@ -531,7 +531,7 @@ built (HELM-P1).
 
 ```mermaid
 flowchart LR
-    U[upstream index.yaml] -->|at most 32 MiB, parse charged| P[PrepareFill: Read]
+    U[upstream index.yaml] -->|at most 128 MiB, chart by chart, charged| P[PrepareFill: Read]
     P -->|entry sums differ from the stored| M[URL map rows: archive, .prov]
     P --> O[OnFill: write changed rows, drop missing, raise revision]
     O --> R[(helm_remote_entries)]
@@ -548,7 +548,7 @@ sequenceDiagram
     C->>Q: GET index.yaml
     Q->>I: GET index.yaml (stale after 600 s, revalidated by ETag)
     I-->>Q: 200, 6.9 MB, archive URLs on github.com
-    Note over Q: parse once (32 MiB bound, work memory charged);<br/>one row per entry; URL map rows (R-REPO-043)
+    Note over Q: parse once (128 MiB bound, work memory charged);<br/>one row per entry; URL map rows (R-REPO-043)
     Q-->>C: 200 Quader's index, URLs charts/<name>/<archive>
     C->>Q: GET charts/kube-state-metrics/kube-state-metrics-6.4.1.tgz
     Q->>G: GET /prometheus-community/…/kube-state-metrics-6.4.1.tgz (no credential)
@@ -558,9 +558,11 @@ sequenceDiagram
 
 - **The upstream URL is the chart repository URL** (Q-HELM-13): what `helm repo add` would take, normalized with a trailing slash; the
   index is `<url>index.yaml`. There is no separate base URL of the archives: each entry names its own.
-- **The index is parsed once, at its fill** (Q-HELM-13, Q-HELM-14): YAML or JSON as Helm reads it, at most 32 MiB (`MaxDocumentBytes`)
-  and 100,000 versions, after the parse's work memory (20 times the bytes, Q-ARCH-1080's `workmem`) is charged to the replica's memory
-  guard. A larger index answers `502` `{"error": "The upstream's index is larger than 32 MiB …"}` and stores nothing (H-3304). The stored
+- **The index is parsed once, at its fill** (Q-HELM-13, Q-HELM-3810): YAML or JSON as Helm reads it, at most 128 MiB
+  (`MaxDocumentBytes`) and 100,000 versions. An index as Helm writes it is parsed chart by chart, about 1 MiB at a time; one in another
+  form is parsed whole, up to 32 MiB (H-3304). The work memory (4 times the index's bytes, and 20 times what is parsed at once;
+  Q-ARCH-1080's `workmem`) is charged to the replica's memory guard before it is taken. A larger index answers `502`
+  `{"error": "The upstream's index is larger than 128 MiB …"}` and stores nothing. The stored
   document stays as it came, for its `ETag` and its next fill; it is never parsed again to answer a request.
 - **One row per valid entry**: name, version as written and canonical, digest, created, deprecated, the entry's facts within R-HELM-005's
   bounds, and its archive URL resolved against `<url>`. An entry Helm would skip, a name outside R-HELM-003, a version outside R-HELM-004
@@ -596,8 +598,10 @@ Acceptance criteria:
 - Integration (`helmremote`, the counting stub `test/helmstub` serving an index whose archives are relative and absolute on a second host
   name, archives of 300 bytes): the index through the remote twice, one upstream request; an archive once fetched and then served with no
   request; an absolute URL on a host outside `extraHosts` `502`; a wrong digest `502`; an archive asked before the index served after one
-  index request and one archive request (HELM-P1); an index of 32 MiB plus one byte `502`; an entry with version `1.0.0.0` left out;
+  index request and one archive request (HELM-P1); an index of 128 MiB plus one byte `502`; an entry with version `1.0.0.0` left out;
   an unknown archive `404`, then none for 1800 s.
+- Unit (`helm/index`, Q-HELM-3810): an index larger than what is parsed at once is read a batch of charts at a time, with the guard asked
+  for a batch's tree; read by charts and read whole, any text gives the same entries (a fuzz target).
 - Unit (`helm`, `TestR_HELM_013_ARowAnotherFillChangedIsMappedAtTheNextFill`, HELM-5): a row that a concurrent fill wrote without its
   URL map rows is written again by the next fill, which records its address (Q-HELM-34).
 
@@ -636,7 +640,7 @@ that stores none (`source`, `keptIndex` of [catalogue_index.go](../../../interna
   (`helm_index_unreadable`), "`<address>` answered, but not with a chart repository's index." A refusal and a `5xx` give none. Charts at an `oci://`
   address are an OCI remote's: the URL's scheme is refused by R-REPO-024, and the creation flow says where they belong (Q-UI-2031).
 - **The probe** (R-REPO-065): `HEAD` of `helm.chart.get`, "a HEAD of a chart archive". The index is no probe: a `HEAD` of it would start a
-  fill of up to 32 MiB.
+  fill of up to 128 MiB.
 - **The catalogue** (R-CUR-007, Q-HELM-19): `Lookup` by exact name and `Search` over the names, descriptions and keywords of the
   remote's index, no other upstream request; `NoLevels` "a chart name has no levels". `VersionProbe` names a version's archive. A remote
   that stores its index is read from the rows of its fill; one that stores none from the upstream's index, which the catalogue reads once
@@ -1192,7 +1196,8 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 ### Q-HELM-14 · A remote reads an index of at most 32 MiB, its parse charged to the memory guard
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. The 32 MiB
+hold since 2026-12-25 for what is parsed at once; the index may have 128 MiB (Q-HELM-3810).
 
 | Option | For | Against |
 |---|---|---|
@@ -1253,7 +1258,7 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 |---|---|---|
 | (a) `probePath` `index.yaml`, 64 KiB read, a hint for a site; the probe a `HEAD` of an archive (chosen) | Tells a wrong URL apart from a chart repository at once; a probe starts no fill of an index | The test reads only the first 64 KiB of an index |
 | (b) The URL itself | No path | A GitHub Pages site answers `200` with HTML for a URL that is no repository |
-| (c) The probe a `HEAD` of the index | Cheap upstream | Starts a parse of up to 32 MiB on a cold remote |
+| (c) The probe a `HEAD` of the index | Cheap upstream | Starts a parse of up to 128 MiB on a cold remote |
 
 **Choice:** (a). **Applied in the spec:** R-HELM-014.
 
@@ -1450,7 +1455,7 @@ writes the entry's row and not its map rows. The next fill then finds the row's 
 | Option | For | Against |
 |---|---|---|
 | (a) `OnFill` writes a row whose map rows its own fill did not prepare with an empty sum, so the next fill sees it changed and records the address (chosen) | A few lines; no lock; the gap ends with the next fill, at most `metadataTtlSeconds` | Until then an archive fetched from the other fill's address is checked against this entry's digest: a mismatch answers `502` |
-| (b) A lock per remote across prepare and write | No gap | A lock held over an upstream request of up to 32 MiB |
+| (b) A lock per remote across prepare and write | No gap | A lock held over an upstream request of up to 128 MiB |
 | (c) A gap of its own | No code | The address stays wrong until the entry changes upstream, which may be never |
 
 **Choice:** (a). **Applied in the spec:** R-HELM-013.
@@ -1462,7 +1467,7 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 | Option | For | Against |
 |---|---|---|
 | (a) The handler merges the members' rows; the rendition is keyed by each member's id, tier, fill right, revision, settings and delivery rules and carries the claim decisions it was rendered under, which a hit evaluates again in memory (chosen) | No upstream index is parsed per request; a `304` costs a query per member; a claim set by hand, which raises no revision, takes effect at the next request | The format owns its merge; a kept rendition grows by a line per chart and member decided |
-| (b) Strategy `Merge` through the platform's merge of member documents | The platform's path | A local Helm repository keeps no document (Q-HELM-5), and a remote's is its upstream's index of up to 32 MiB, parsed again by every merge |
+| (b) Strategy `Merge` through the platform's merge of member documents | The platform's path | A local Helm repository keeps no document (Q-HELM-5), and a remote's is its upstream's index of up to 128 MiB, parsed again by every merge |
 | (c) The rendition keyed by the revisions alone | Simpler | A chart claimed by hand keeps the remote's versions in the kept index until a member changes |
 
 **Choice:** (a). **Applied in the spec:** R-HELM-017.
@@ -1829,6 +1834,45 @@ the target of a copy. The job `helm-describe` and Helm's part of the task `descr
 **Applied in the spec:** R-HELM-012, R-HELM-013, R-HELM-021, Q-HELM-38, Q-HELM-42, [storage.md](../storage.md) Q-STOR-741,
 [architecture.md](../architecture.md) Q-ARCH-1597.
 
+### Q-HELM-3810 · A remote reads an index chart by chart, up to 128 MiB
+
+Status: **Decided by the development agent on 2026-12-25** (package GAP-49, H-3304) — selected from the options below; it stands until the
+owner objects. Amends [Q-HELM-14](#q-helm-14--a-remote-reads-an-index-of-at-most-32-mib-its-parse-charged-to-the-memory-guard).
+
+**Built:** `Read` of [index/read.go](../../../internal/formats/helm/index/read.go) over `cut` of
+[index/pieces.go](../../../internal/formats/helm/index/pieces.go), `PrepareFill` of [remote.go](../../../internal/formats/helm/remote.go).
+Tests (unit, texts of KB): `TestR_HELM_013_ALargeIndexIsReadChartByChart`, `FuzzR_HELM_013_PiecesReadAsTheWhole`.
+
+Context: an index above 32 MiB made every chart of its upstream unreachable, and Helm itself reads 100 MiB. A parse of the whole document
+holds 11 to 14 times its bytes: at 128 MiB more than a replica of the chart's defaults has (Go limit 1,741 MiB). The memory guard does not
+prevent it: it lets one fill at a time pass its free room (Q-ARCH-1566).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Cut the index at its charts, parse about 1 MiB of charts at a time, prove each cut with a marker key (chosen) | The tree of a batch instead of the document's; the same YAML module reads it | Only the block form Helm writes can be cut |
+| (b) Raise the bound alone | One constant | One index above about 100 MiB ends the replica |
+| (c) Read the YAML as a stream of events | Any form | The YAML module offers no events; a YAML reader of our own would read some text otherwise than Helm |
+| (d) Stay at 32 MiB | Nothing | The gap |
+
+**Choice:** (a). The marker is a key behind a batch at the charts' own indentation: it comes back as the batch's last key only where the
+module stood between two charts there. Where one does not come back, or a batch does not parse alone, the index is read whole as before,
+within 32 MiB. Measured on public indexes multiplied to size [V-live], the heap beyond the document:
+
+| Index | Whole, as before | By charts | Time |
+|---|---|---|---|
+| 27 MiB, 18,000 to 28,000 versions | 295 to 373 MiB | 119 to 151 MiB | 1.0 to 1.2 s |
+| 99 MiB, 99,000 versions | not run (1.1 to 1.4 GiB, derived) | 405 MiB | 4.2 s |
+| 121 MiB, 83,000 versions | not run (1.3 to 1.6 GiB, derived) | 467 MiB | 4.7 s |
+
+A fill holds 3.1 to 3.7 times the index in all, the document, its entries and their rows; 4 times are charged. The 100,000 versions stay,
+as Helm's own.
+
+The addresses of the archives are written 1,000 at a time (`recordMappings` of [metadata.go](../../../internal/proxy/metadata.go), for every
+format): one statement for each made the first request of a 98 MiB index with 95,000 versions wait 169 s, longer than the 120 s Helm waits;
+it now waits 20 s, and 2 s from then on [V-live, one replica on the integration stack].
+
+**Applied in the spec:** R-HELM-001, R-HELM-013, Q-HELM-14, H-3304.
+
 ## What this does not cover
 
 ### H-3300 · A remote's archive whose index entry has no digest is stored unverified
@@ -1858,11 +1902,13 @@ revision, and the first request after it on each replica, per endpoint, renders 
 of `cache.rendition_bytes` (32 MiB of the default 256 MiB) is rendered for every request. What makes it real: a repository of tens of
 thousands of versions with frequent uploads.
 
-### H-3304 · An upstream index above 32 MiB is refused whole
+### H-3304 · An upstream index above 32 MiB that Helm's library did not write is refused whole
 
-Component: the remote's fill (R-HELM-013, Q-HELM-14). Subject: a chart repository whose index grew past the bound. Live since HELM-4
-for such an upstream. Every chart of such an upstream is unreachable through Quader, its stored archives excepted. What makes it real: a public
-repository that keeps every version it ever released; Bitnami's index stood at 27.7 MB on 2026-12-12 [V-live].
+Component: the remote's fill (R-HELM-013, Q-HELM-3810). Subject: an index above 32 MiB in another form than `helm repo index` gives it
+(JSON, YAML in flow style, an anchor one chart shares with another), or with more than 32 MiB for one chart; and any index above 128 MiB,
+which Helm refuses too (above 100 MiB). Live since HELM-4 for such an upstream. Every chart of it is unreachable through Quader, its stored
+archives excepted. What makes it real: a server that writes a very large index as JSON; none is known, and the largest public index
+measured has 27.7 MB [V-live].
 
 ### H-3305 · A chart's dependencies are fetched from wherever they point
 

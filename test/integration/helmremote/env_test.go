@@ -3,7 +3,7 @@
 // Package helmremote tests the remote class of the Helm format against the integration stack and the counting test upstream of
 // test/helmstub (formats/helm.md R-HELM-013): the upstream's index fetched once per freshness period and rendered from the rows of its
 // entries, an archive fetched once from the address only its entry names (relative on the index host or absolute on an extra host) and
-// checked against the entry's digest, a refresh that changes one entry and drops another, an index above 32 MiB refused unread, and the
+// checked against the entry's digest, a refresh that changes one entry and drops another, an index above 128 MiB refused unread, and the
 // purge of a restore (R-HELM-013); the search's statement over the rows (R-HELM-014); the cache view of what the remote stores, the
 // account sent to the index host and not to the CDN host, the shadowing check through a virtual repository, which waits for the fill it
 // queued of a remote that holds no index (R-HELM-015), a mirror pass of a named chart (R-HELM-016), and the catalogue's lookups and search

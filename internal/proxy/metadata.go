@@ -5,8 +5,10 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -884,15 +886,42 @@ func (f *fetcher) enterAliases(ctx context.Context, tx meta.Tx, qs *q.Queries, r
 // recordMappings writes the URL-map rows of a document (R-REPO-043). A path named by a document ([DocumentNamedArtifacts]) takes its row
 // from that document alone, which may be the repository's one document naming the paths of every package (Q-REPO-570), and keeps it
 // where it equals the address the format derives, since that address is never asked for it. Any other path takes its row only from a
-// document of its own package, and none where the URL is the one the format derives from url and the path anyway.
+// document of its own package, and none where the URL is the one the format derives from url and the path anyway. The rows are written in
+// batches: an index can name the paths of a whole repository, 200,000 of them (Q-HELM-3810).
 func (f *fetcher) recordMappings(ctx context.Context, qs *q.Queries, prepared Prepared) error {
+	for ms := range slices.Chunk(prepared.Mappings, mappingBatch) {
+		put, drop := f.mappingRows(ctx, ms)
+		if len(drop) > 0 {
+			if err := qs.ProxyUrlMapDelete(ctx, q.ProxyUrlMapDeleteParams{RepoID: f.rq.Remote.id, Paths: drop}); err != nil {
+				return err
+			}
+		}
+		if len(put) > 0 {
+			p := q.ProxyUrlMapPutParams{RepoID: f.rq.Remote.id, Paths: slices.Sorted(maps.Keys(put))}
+			for _, path := range p.Paths {
+				p.UpstreamUrls = append(p.UpstreamUrls, put[path])
+			}
+			if err := qs.ProxyUrlMapPut(ctx, p); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// mappingBatch is how many mappings of a document one statement writes.
+const mappingBatch = 1000
+
+// mappingRows are the URL-map rows a document's mappings ask for: the address of each path to record, and the paths whose row is dropped.
+// Where a path comes twice, the later mapping holds.
+func (f *fetcher) mappingRows(ctx context.Context, ms []URLMapping) (put map[string]string, drop []string) {
 	rq := f.rq
-	rem := rq.Remote
-	for _, m := range prepared.Mappings {
+	put = make(map[string]string, len(ms))
+	for _, m := range ms {
 		named, take := f.recordsRow(m.Path)
 		if !take {
 			f.e.log.Debug("a document names an artifact of another package or document; the entry is ignored",
-				"repo", rem.Repo.Name, "document", rq.Path, "package", rq.Package)
+				"repo", rq.Remote.Repo.Name, "document", rq.Path, "package", rq.Package)
 			continue
 		}
 		u, err := url.Parse(m.Upstream)
@@ -902,17 +931,14 @@ func (f *fetcher) recordMappings(ctx context.Context, qs *q.Queries, prepared Pr
 		u.User, u.Fragment = nil, ""
 		if !named {
 			if def, err := rq.Adapter.UpstreamRequest(ctx, UpstreamBase{URL: f.cl.Origin()}, m.Path, ""); err == nil && def.URL.String() == u.String() {
-				if err := qs.ProxyUrlMapDelete(ctx, q.ProxyUrlMapDeleteParams{RepoID: rem.id, Path: m.Path}); err != nil {
-					return err
-				}
+				delete(put, m.Path)
+				drop = append(drop, m.Path)
 				continue
 			}
 		}
-		if err := qs.ProxyUrlMapPut(ctx, q.ProxyUrlMapPutParams{RepoID: rem.id, Path: m.Path, UpstreamUrl: u.String()}); err != nil {
-			return err
-		}
+		put[m.Path] = u.String()
 	}
-	return nil
+	return put, drop
 }
 
 // recordsRow says whether the document being filled records the URL-map row of path (take), and whether path is named by a document

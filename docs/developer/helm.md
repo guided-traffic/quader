@@ -46,7 +46,7 @@ around one document, the upstream's `index.yaml` (R-HELM-013).
 
 ```mermaid
 flowchart LR
-  F["engine: GET &lt;url&gt;index.yaml<br/>(fresh 600 s)"] --> A["AcceptResponse: Content-Length<br/>above 32 MiB → 502"]
+  F["engine: GET &lt;url&gt;index.yaml<br/>(fresh 600 s)"] --> A["AcceptResponse: Content-Length<br/>above 128 MiB → 502"]
   A --> PF["PrepareFill (no transaction):<br/>workmem.Charge 20×bytes, index.Read,<br/>entry sums vs RemoteEntrySums"]
   PF --> MP["Mappings: charts/&lt;name&gt;/&lt;archive&gt;[.prov]<br/>→ the entry's URL, changed entries only"]
   PF --> OF["OnFill (fill transaction): sums again,<br/>PutRemoteEntries, DropRemoteEntries,<br/>RaiseRevision, metadata_changed"]
@@ -61,7 +61,8 @@ flowchart LR
 - **A held version stays.** `HelmRemoteIndexRows` lists the upstream's entries joined with the remote's own `helm_versions` (the stored
   archive's digest wins) and adds the held versions the upstream dropped (R-REPO-029).
 - **The bound costs no buffer.** `AcceptResponse` refuses an announced length above `MaxDocumentBytes` before a byte is read;
-  `PrepareFill` checks the stored length before it reads, then charges the parse's work memory to the replica's guard.
+  `PrepareFill` checks the stored length before it reads, then charges 4 times the index to the replica's guard, and `index.Read` 20
+  times what it parses at once (Q-HELM-3810).
 - **The purge of a restore** (`helm-remote` of [fixup/helm.go](../../internal/backup/fixup/helm.go)) empties each remote's stored files
   through the storage delete path, then its cache entries, its entry rows and its version rows, and raises the revision.
 - **Pulled forward from HELM-5**, because the class remote does not register without them: the probe (a `HEAD` of a listed archive), the
@@ -189,7 +190,8 @@ same blocks for both, with **Images** and **Provenance** for Helm.
 | [formatdata/helm/remote_names.go](../../internal/formatdata/helm/remote_names.go) | The port's names, search and served queries ([queries/helm_remote_names.sql](../../internal/meta/postgres/queries/helm_remote_names.sql)); the job `helm-remote-index`, wired in [wire_helm_remote.go](../../internal/app/wire_helm_remote.go) |
 | [virtual.go](../../internal/formats/helm/virtual.go) | The class virtual's descriptor rows and adapter (R-HELM-017): `FirstMatch`, `Merge`, `pick`, the first member per canonical version |
 | [handlers_virtual.go](../../internal/formats/helm/handlers_virtual.go) | The virtual's `index.yaml`: members (planned anywhere in each, `WithRepositoryFill`), refresh, key, rendition with its claim lines, parts, read filter, a narrow reader's key without the revision and no rendition (Q-HELM-43); its archives and `.prov` from the member that lists them |
-| [index/read.go](../../internal/formats/helm/index/read.go) | `Read`: an upstream index as Helm reads it, bounded (32 MiB, 100,000 versions, a node budget), the entries Helm skips counted; `ReadCost` |
+| [index/read.go](../../internal/formats/helm/index/read.go) | `Read`: an upstream index as Helm reads it, bounded (128 MiB, 32 MiB parsed at once, 100,000 versions, a node budget), the entries Helm skips counted; `HoldCost` |
+| [index/pieces.go](../../internal/formats/helm/index/pieces.go) | `cut`: the index cut at its charts, so that about 1 MiB is parsed at a time; the marker that proves a cut (Q-HELM-3810) |
 | [chart/reader.go](../../internal/formats/helm/chart/reader.go) | The walk `Read` uses: maps, lists, text and an entry's fields in one pass, with the node budget's `ErrBudget` |
 | [formatdata/helm/remote.go](../../internal/formatdata/helm/remote.go) | The port over `helm_remote_entries` ([00251_helm_remote.sql](../../internal/meta/postgres/migrations/00251_helm_remote.sql), [queries/helm_remote.sql](../../internal/meta/postgres/queries/helm_remote.sql)); `PurgeRemoteCaches` |
 | [test/helmstub](../../test/helmstub/stub.go) | The counting test upstream: an index per directory, archives relative or on a second host, a huge index never held, an archive answered `429`; the e2e set's corpus ([corpus.go](../../test/helmstub/corpus.go)), its process ([cmd/helmstub](../../test/helmstub/cmd/helmstub/main.go)) with the control API ([control.go](../../test/helmstub/control.go)) |
@@ -226,8 +228,8 @@ All three cascade with their repository and are purged with a retired one (`upst
 | `TestR_HELM_012_ACopy…`, `TestR_HELM_012_ACopiedProvenance…`, `TestR_HELM_012_AnArchiveAnUploadWouldRefuse…` of `helm` ([copy_test.go](../../internal/formats/helm/copy_test.go)); the kit's check 31 | unit over the twin, keyed by repository: two repositories on one port, signed archives of about 260 bytes | under 0.01 each |
 | `TestR_HELM_012_ACopiedChartKeepsItsDigestItsProvenanceAndItsDeprecation` of helmlocal | integration, one installation, two local repositories, the signed fixture and one archive of about 250 bytes, about ten requests: the copy's SQL and the deprecation it carries | 2.7 |
 | `TestR_HELM_022_AVersionsFactsReachThePlatform` of helmlocal | integration, one installation, two archives of 900 and 300 bytes, about ten requests: the store's SQL the twin stands in for | 3.2 |
-| `TestR_HELM_013_*` of `helm/index` | unit, indexes of a few hundred bytes; 100,001 empty entries (about 500 KB); one buffer of 32 MiB and one byte | 0.06 |
-| `TestR_HELM_013_*`, `TestR_REPO_065_WhatAProbeOfHelmIs` of `helm` | unit over the twin, indexes of about 1 KB and archives of a few hundred bytes; the body of 32 MiB and one byte is a counter, never a buffer | under 0.01 each |
+| `TestR_HELM_013_*` of `helm/index` | unit, indexes of a few hundred bytes to 20 KB; 100,001 empty entries (about 500 KB); 13 seeds of a fuzz target | 0.08 |
+| `TestR_HELM_013_*`, `TestR_REPO_065_WhatAProbeOfHelmIs` of `helm` | unit over the twin, indexes of about 1 KB and archives of a few hundred bytes; the body of 128 MiB and one byte is a counter, never a buffer | under 0.01 each |
 | the kit's remote checks 4, 22, 23, 24 and 28 in `TestR_HELM_001_Conformance` ([remote_conformance_test.go](../../internal/formats/helm/remote_conformance_test.go)) | kit, the same index and archives | part of its 0.11 |
 | `TestR_HELM_014_*`, `TestR_HELM_015_*`, `TestR_HELM_016_*`, `TestR_HELM_013_ARowAnotherFillChangedIsMappedAtTheNextFill` of `helm` ([remote_names_test.go](../../internal/formats/helm/remote_names_test.go)) | unit over the twin ([remote_names_mem_test.go](../../internal/formats/helm/remote_names_mem_test.go)); an index of about 900 bytes, answers of a few hundred bytes | under 0.01 each |
 | `TestR_HELM_013_ARemoteServesAnUpstreamIndex` of [helmremote](../../test/integration/helmremote/) | integration, one installation, five remotes over the stub (one with an account, one a mirror, one a member of a virtual beside a local), eleven versions of about 300 bytes on three host names, about 45 requests | 3.4 to 3.5 warm, 10.1 on a cold first run; HELM-5's five cases 0.6 to 1.3 of it |

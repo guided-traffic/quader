@@ -823,17 +823,17 @@ func (q *Queries) ProxyRepositoryKeyShare(ctx context.Context, repoID int64) ([]
 
 const proxyUrlMapDelete = `-- name: ProxyUrlMapDelete :exec
 DELETE FROM remote_url_map
- WHERE repo_id = $1::bigint AND path = $2::text COLLATE "C"
+ WHERE repo_id = $1::bigint AND path = ANY ($2::text[] COLLATE "C")
 `
 
 type ProxyUrlMapDeleteParams struct {
 	RepoID int64
-	Path   string
+	Paths  []string
 }
 
-// A document that names the default URL again: the recorded exception is dropped.
+// A document that names the default URLs again: the recorded exceptions are dropped, one statement for a batch.
 func (q *Queries) ProxyUrlMapDelete(ctx context.Context, arg ProxyUrlMapDeleteParams) error {
-	_, err := q.db.Exec(ctx, proxyUrlMapDelete, arg.RepoID, arg.Path)
+	_, err := q.db.Exec(ctx, proxyUrlMapDelete, arg.RepoID, arg.Paths)
 	return err
 }
 
@@ -869,19 +869,20 @@ func (q *Queries) ProxyUrlMapGet(ctx context.Context, arg ProxyUrlMapGetParams) 
 
 const proxyUrlMapPut = `-- name: ProxyUrlMapPut :exec
 INSERT INTO remote_url_map (repo_id, path, upstream_url)
-VALUES ($1::bigint, $2::text, $3::text)
+SELECT $1::bigint, unnest($2::text[]), unnest($3::text[])
 ON CONFLICT (repo_id, path) DO UPDATE
    SET upstream_url = EXCLUDED.upstream_url, recorded_at = now()
  WHERE remote_url_map.upstream_url IS DISTINCT FROM EXCLUDED.upstream_url
 `
 
 type ProxyUrlMapPutParams struct {
-	RepoID      int64
-	Path        string
-	UpstreamUrl string
+	RepoID       int64
+	Paths        []string
+	UpstreamUrls []string
 }
 
+// One statement for a batch of a document's rows; paths holds no path twice.
 func (q *Queries) ProxyUrlMapPut(ctx context.Context, arg ProxyUrlMapPutParams) error {
-	_, err := q.db.Exec(ctx, proxyUrlMapPut, arg.RepoID, arg.Path, arg.UpstreamUrl)
+	_, err := q.db.Exec(ctx, proxyUrlMapPut, arg.RepoID, arg.Paths, arg.UpstreamUrls)
 	return err
 }

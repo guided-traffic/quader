@@ -120,18 +120,18 @@ func (c *countingReader) ReadAt(p []byte, _ int64) (int, error) {
 	return len(p), nil
 }
 
-// TestR_HELM_013_AnIndexAboveTheBoundIsRefusedUnread: an index that announces 32 MiB and one byte is refused before a byte is read
-// (AcceptResponse) and so is a body of that size (PrepareFill), 502 upstream_item_too_large, the body never read; 32 MiB is accepted; an
-// index Helm does not read is 502 upstream_error. Unit; the body of 32 MiB and one byte is a counter, no buffer.
+// TestR_HELM_013_AnIndexAboveTheBoundIsRefusedUnread: an index that announces 128 MiB and one byte is refused before a byte is read
+// (AcceptResponse) and so is a body of that size (PrepareFill), 502 upstream_item_too_large, the body never read; 128 MiB is accepted; an
+// index Helm does not read is 502 upstream_error. Unit; the body of 128 MiB and one byte is a counter, no buffer.
 func TestR_HELM_013_AnIndexAboveTheBoundIsRefusedUnread(t *testing.T) {
 	ra := New().Remote()
 	resp := &http.Response{StatusCode: http.StatusOK, ContentLength: MaxDocumentBytes + 1}
 	if e, ok := errs.As(ra.AcceptResponse(remoteIndexPath(), resp)); !ok || e.Code != errs.CodeUpstreamItemTooLarge || e.Kind != errs.UpstreamFailed {
-		t.Errorf("AcceptResponse of 32 MiB + 1 = %v, want 502 upstream_item_too_large", e)
+		t.Errorf("AcceptResponse of 128 MiB + 1 = %v, want 502 upstream_item_too_large", e)
 	}
 	resp.ContentLength = MaxDocumentBytes
 	if err := ra.AcceptResponse(remoteIndexPath(), resp); err != nil {
-		t.Errorf("AcceptResponse of 32 MiB = %v, want nil", err)
+		t.Errorf("AcceptResponse of 128 MiB = %v, want nil", err)
 	}
 	h := remoteHost(&formattest.MemRemote{})
 	base, _ := url.Parse(kitUpstream)
@@ -139,10 +139,10 @@ func TestR_HELM_013_AnIndexAboveTheBoundIsRefusedUnread(t *testing.T) {
 	body := &countingReader{}
 	_, err := ra.PrepareFill(context.Background(), rc, remoteIndexPath(), "", body, MaxDocumentBytes+1)
 	if e, ok := errs.As(err); !ok || e.Code != errs.CodeUpstreamItemTooLarge || body.reads.Load() != 0 {
-		t.Errorf("PrepareFill of 32 MiB + 1 = %v after %d reads, want 502 upstream_item_too_large unread", err, body.reads.Load())
+		t.Errorf("PrepareFill of 128 MiB + 1 = %v after %d reads, want 502 upstream_item_too_large unread", err, body.reads.Load())
 	}
 	if b, ok := errs.BoundOf(err); !ok || b.Limit != MaxDocumentBytes || b.Value != MaxDocumentBytes+1 {
-		t.Errorf("PrepareFill of 32 MiB + 1 carries the bound %+v (%t), want its size over %d (R-CUR-034)", b, ok, MaxDocumentBytes)
+		t.Errorf("PrepareFill of 128 MiB + 1 carries the bound %+v (%t), want its size over %d (R-CUR-034)", b, ok, MaxDocumentBytes)
 	}
 	doc := []byte("entries: {}\n")
 	_, err = ra.PrepareFill(context.Background(), rc, remoteIndexPath(), "", bytes.NewReader(doc), int64(len(doc)))

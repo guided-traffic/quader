@@ -102,11 +102,13 @@ func TestURLMap(t *testing.T) {
 }
 
 // TestURLMapFollowsTheStoredDocument is R-NPM-024 and R-REPO-043 at the engine: a fill that
-// renews the stored document and keeps it leaves the recorded URLs alone.
+// renews the stored document and keeps it leaves the recorded URLs alone. The first document names its path twice, and the later URL
+// holds: the rows are written a batch at a time, which may hold a path once.
 func TestURLMapFollowsTheStoredDocument(t *testing.T) {
 	e := newEnv(t)
 	up, cdn := e.upstream(), e.upstream()
-	up.Set("/pkg/keep", proxytest.Route{Type: "application/json", Body: []byte("{}\nmap pkg/keep/-/keep-1.tgz " + cdn.URL + "/old.tgz\n")})
+	up.Set("/pkg/keep", proxytest.Route{Type: "application/json", Body: []byte(
+		"{}\nmap pkg/keep/-/keep-1.tgz " + cdn.URL + "/first.tgz\nmap pkg/keep/-/keep-1.tgz " + cdn.URL + "/old.tgz\n")})
 	rem := e.remote("urlmapkeep", up, func(s *repository.RemoteSettings) { s.Cache.MetadataTTLSeconds = 1 })
 	r := e.newReplica("a", replicaOpts{ups: []*proxytest.Upstream{cdn}})
 	mapped := func() string {

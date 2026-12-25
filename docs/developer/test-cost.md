@@ -6311,3 +6311,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/properties` | `TestR_STOR_020_ARemovalTakesAStoredKeyAsItStands` | under 0.01 s | strings | nothing |
 
 No end-to-end case and no client. With 25 formats nothing grows: none of the four belongs to a format.
+
+## 278. What the bounds that real upstreams pass add (GAP-49, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/helm/index` | `TestR_HELM_013_ALargeIndexIsReadChartByChart`, the seeds of `FuzzR_HELM_013_PiecesReadAsTheWhole` | under 0.01 s each, 0.03 s with the race detector and coverage | texts of at most 20 KB under lowered bounds, 13 seeds of at most 1 KB; no buffer of 32 MiB any more | nothing |
+| Unit, `internal/formats/huggingface` | `TestR_HF_047_ADatasetOfManyConfigurationsShowsItsFacts` | 0.01 s | a card of 90 KB | nothing |
+| Unit, `internal/formats/nuget` | `TestR_NUGET_045_ALargeV2SearchAnswerIsRead` (the size is what is tested) | 0.1 s, 1.9 s with the race detector | 9 MB made in memory | 2 s in the job that runs `make test` |
+| Unit, `internal/formats/nuget/remote` | `TestR_NUGET_045_TheAnswersOfASearchAreReadWithinOneBudget` | under 0.01 s | two entries of bytes | nothing |
+| Integration, `proxy` | a path named twice in the document of `TestURLMapFollowsTheStoredDocument` | nothing | one line | nothing |
+
+An index of 98 MiB through a replica and the database, and the indexes of 27 to 121 MiB of formats/helm.md Q-HELM-3810, were measured once
+and are no tests. No end-to-end case and no client. With 25 formats nothing grows.

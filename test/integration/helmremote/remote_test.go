@@ -32,7 +32,7 @@ func digest(b []byte) string {
 	return hex.EncodeToString(s[:])
 }
 
-// Integration, area helmremote: one installation, five remotes over the stub (one whose upstream index is above 32 MiB, one with an
+// Integration, area helmremote: one installation, five remotes over the stub (one whose upstream index is above 128 MiB, one with an
 // account, one a mirror, one a member of a virtual repository beside a local), eleven chart versions of about 300 bytes on three hosts
 // (R-HELM-013 to R-HELM-016). The stub's counts show the index asked once per freshness period, an archive once and the account sent to
 // the index host alone; the rows show a refresh writing what changed, the shadowing check's fill, the mirror's archives and the purge
@@ -390,10 +390,10 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 		}
 	})
 
-	t.Run("an index above 32 MiB is refused unread", func(t *testing.T) {
+	t.Run("an index above 128 MiB is refused unread", func(t *testing.T) {
 		e := e.at(t)
 		a := e.get("helm-huge", "index.yaml")
-		if a.Status != http.StatusBadGateway || !strings.Contains(string(a.Body), "32 MiB") {
+		if a.Status != http.StatusBadGateway || !strings.Contains(string(a.Body), "128 MiB") {
 			t.Errorf("the huge index: %d %.300s, want 502 naming the bound", a.Status, a.Body)
 		}
 	})

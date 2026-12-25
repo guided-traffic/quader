@@ -206,16 +206,17 @@ SELECT upstream_url FROM remote_url_map
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text COLLATE "C";
 
 -- name: ProxyUrlMapPut :exec
+-- One statement for a batch of a document's rows; paths holds no path twice.
 INSERT INTO remote_url_map (repo_id, path, upstream_url)
-VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(upstream_url)::text)
+SELECT sqlc.arg(repo_id)::bigint, unnest(sqlc.arg(paths)::text[]), unnest(sqlc.arg(upstream_urls)::text[])
 ON CONFLICT (repo_id, path) DO UPDATE
    SET upstream_url = EXCLUDED.upstream_url, recorded_at = now()
  WHERE remote_url_map.upstream_url IS DISTINCT FROM EXCLUDED.upstream_url;
 
 -- name: ProxyUrlMapDelete :exec
--- A document that names the default URL again: the recorded exception is dropped.
+-- A document that names the default URLs again: the recorded exceptions are dropped, one statement for a batch.
 DELETE FROM remote_url_map
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text COLLATE "C";
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = ANY (sqlc.arg(paths)::text[] COLLATE "C");
 
 -- name: ProxyGoneList :many
 -- The documents of a repository that carry a gone mark: the gone packages of the

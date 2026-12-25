@@ -20787,10 +20787,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-48 questions on [spec/formats/helm.md](spec/formats/helm.md).
+49 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 48 questions</summary>
+<summary>Q-HELM: 49 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20842,6 +20842,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-110](spec/formats/helm.md#q-helm-110--an-uploads-form-is-held-to-the-upload-limit-as-a-whole) | An upload's form is held to the upload limit as a whole | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-HELM-900](spec/formats/helm.md#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive) | A copy holds the provenance file it brings to the archive | Decided by the development agent on 2026-12-25 | (a) The copy reads the `.prov`, at most 64 KiB, and runs the upload's check on it | — |
 | [Q-HELM-901](spec/formats/helm.md#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take) | A remote's fill reads the archive, and a copy takes only one an upload would take | Decided by the development agent on 2026-12-25 | (a) The fill reads the archive with the upload's reader; the copy takes only an archive the fill could read | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
+| [Q-HELM-3810](spec/formats/helm.md#q-helm-3810--a-remote-reads-an-index-chart-by-chart-up-to-128-mib) | A remote reads an index chart by chart, up to 128 MiB | Decided by the development agent on 2026-12-25 | (a) Cut the index at its charts, parse about 1 MiB of charts at a time, prove each cut with a marker key | — |
 
 </details>
 

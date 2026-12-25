@@ -30,14 +30,14 @@ import (
 // and every archive and provenance file lives at the address its entry names (the URL map, HELM-P1), checked against the entry's digest.
 //
 //	GET index.yaml ─▶ the stored upstream index (fresh 600 s) ─▶ <url>index.yaml
-//	                  PrepareFill: at most 32 MiB, the parse charged, the entries that changed: URL map charts/<name>/<archive>[.prov]
+//	                  PrepareFill: at most 128 MiB, read chart by chart and charged; URL map charts/<name>/<archive>[.prov] of what changed
 //	                  OnFill: their rows written, the rows of entries the upstream dropped deleted, the revision raised
 //	                  the handler: Quader's index rendered from the rows (handlers_remote.go)
 //	                  remote-cache-cleanup: DropDocumentRows takes every row with the removed index (R-STOR-045)
 //	GET charts/<name>/<archive> ─▶ BeforeArtifact: the entry's digest ─▶ the URL map's address, the bytes checked
 //	                  OnCommit: the version row (remote_fill.go)
 
-// MaxDocumentBytes bounds the upstream index a remote reads (Q-HELM-14): the descriptor's MaxDocumentBytes.
+// MaxDocumentBytes bounds the upstream index a remote reads (Q-HELM-3810): the descriptor's MaxDocumentBytes.
 const MaxDocumentBytes = index.MaxUpstreamBytes
 
 // The facts of a remote (R-HELM-001, Q-HELM-16): an index is fresh for 600 s, the max-age the measured upstreams send; an archive or a
@@ -62,7 +62,7 @@ func remoteFacts(d *formats.Descriptor) {
 	d.ChecksumAlwaysVerified, d.VerifyAnnouncedDigests = true, true
 	d.MaxDocumentBytes = MaxDocumentBytes
 	d.NotifyAreas = []string{catalog.MetadataChangedArea}
-	// A HEAD of a chart archive names one version; the index is no probe: a HEAD of it would start a fill of up to 32 MiB (Q-HELM-18).
+	// A HEAD of a chart archive names one version; the index is no probe: a HEAD of it would start a fill of up to 128 MiB (Q-HELM-18).
 	d.Probes = []formats.ProbeRoute{{Route: routeChartGet, Method: http.MethodHead, What: "a HEAD of a chart archive"}}
 	// The upstream catalogue: the lookup by exact name and the search over the rows of the stored index (R-HELM-014, catalogue.go).
 	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, Search: true, NoLevels: noLevels}
@@ -125,7 +125,7 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 	return req, nil
 }
 
-// indexTooLarge is the 502 of an index of size bytes, above the bound (Q-HELM-14, H-3304): nothing is stored, the stored index stays.
+// indexTooLarge is the 502 of an index of size bytes, above the bound (Q-HELM-3810): nothing is stored, the stored index stays.
 // It carries the bound, so a download names its numbers (remote-curation.md R-CUR-034).
 func indexTooLarge(size int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
@@ -133,7 +133,7 @@ func indexTooLarge(size int64) error {
 			"before, if any, is served.", errs.WithBound(errs.BoundHelmIndexBytes, MaxDocumentBytes, size))
 }
 
-// AcceptResponse refuses an index that announces more than MaxDocumentBytes before a byte is read (Q-HELM-14); one of unknown length is
+// AcceptResponse refuses an index that announces more than MaxDocumentBytes before a byte is read (Q-HELM-3810); one of unknown length is
 // held to the bound as it arrives, by the engine's bound of the document.
 func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	if isIndex(p) && resp.StatusCode == http.StatusOK && resp.ContentLength > MaxDocumentBytes {
@@ -175,10 +175,11 @@ type indexFill struct {
 	skipped int
 }
 
-// PrepareFill reads a fetched upstream index before anything is stored (R-HELM-013, Q-HELM-14): an index above 32 MiB, or one that is no
-// index Helm reads, is 502 and the stored index stays. The parse's work memory is charged to the replica's memory guard first. Each
-// entry becomes its row; an entry whose row changed since the stored index (or that has none) records its archive's address and the
-// `.prov` beside it in the URL map, so that a refresh that changed nothing writes nothing (HELM-P1: each row is one statement).
+// PrepareFill reads a fetched upstream index before anything is stored (R-HELM-013, Q-HELM-3810): an index above 128 MiB, or one that is
+// no index Helm reads, is 502 and the stored index stays. The work memory is charged to the replica's memory guard first: what the read
+// holds here, each parse by index.Read. Each entry becomes its row; an entry whose row changed since the stored index (or
+// that has none) records its archive's address and the `.prov` beside it in the URL map, so that a refresh that changed nothing writes
+// nothing.
 func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	if !isIndex(p) {
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "helm: a remote fills its index only")
@@ -190,12 +191,12 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 	if err != nil {
 		return formats.Prepared{}, err
 	}
-	release, err := workmem.Charge(ctx, index.ReadCost(size))
+	release, err := workmem.Charge(ctx, index.HoldCost(size))
 	if err != nil {
 		return formats.Prepared{}, err
 	}
 	defer release()
-	up, err := readUpstream(rc, body, size)
+	up, err := readUpstream(ctx, rc, body, size)
 	if err != nil {
 		return formats.Prepared{}, err
 	}
@@ -234,8 +235,8 @@ func indexRefusal(err error) []errs.Option {
 	return opts
 }
 
-// readUpstream reads and parses the fetched index against the repository's URL.
-func readUpstream(rc formats.RemoteContext, body io.ReaderAt, size int64) (*index.Upstream, error) {
+// readUpstream reads and parses the fetched index against the repository's URL; the memory guard's refusal of a parse is returned as it is.
+func readUpstream(ctx context.Context, rc formats.RemoteContext, body io.ReaderAt, size int64) (*index.Upstream, error) {
 	if rc.Upstream == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "helm: the remote has no upstream URL")
 	}
@@ -247,10 +248,13 @@ func readUpstream(rc formats.RemoteContext, body io.ReaderAt, size int64) (*inde
 	if err != nil {
 		return nil, err
 	}
-	up, err := index.Read(doc, base)
-	if err != nil {
+	up, err := index.Read(doc, base, func(n int64) (func(), error) { return workmem.Charge(ctx, n) })
+	switch {
+	case errors.Is(err, index.ErrUpstream):
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's index.yaml is no chart repository index Helm reads: "+
 			strings.TrimPrefix(err.Error(), index.ErrUpstream.Error()+": ")+".", indexRefusal(err)...)
+	case err != nil:
+		return nil, err
 	}
 	return up, nil
 }
