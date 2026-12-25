@@ -242,6 +242,7 @@ func TestR_VULN_048_EveryAnswerOfADetectionMapsToItsCodeAttemptAndWait(t *testin
 		{"another database", reportAnswer("sha256:"+strings.Repeat("0", 64), testAnalyser, "not a report"), CodeAnalyserFailed, true, 0, false},
 		{"another analyser version", reportAnswer(testDB, "0.78.0", "not a report"), CodeAnalyserFailed, true, 0, false},
 		{"a report of another schema", reportAnswer(testDB, testAnalyser, `{"SchemaVersion":3}`), CodeAnalyserFailed, true, 0, false},
+		{"a connection that breaks in the middle of the report", breaksOff(reportAnswer(testDB, testAnalyser, goodReport)), CodeScannerLost, true, 0, false},
 		{"a report of another tool", toolReportAnswer(ToolGrype, testDB, testAnalyser, goodReport, nil), CodeAnalyserFailed, true, 0, false},
 	}
 	for _, tc := range cases {

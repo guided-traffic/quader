@@ -227,13 +227,10 @@ func (c *Client) once(ctx context.Context, body []byte) (Analysis, error) {
 	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode == http.StatusOK {
 		a, err := readAnalysis(res, c.o.Tool)
-		if err != nil && ctx.Err() == nil && cctx.Err() != nil {
-			return Analysis{}, &ScanError{Code: CodeTimeout, Detail: "the call to the scanner did not end within its deadline"}
+		if err != nil {
+			return Analysis{}, brokenOff(ctx, cctx, err)
 		}
-		if err != nil && ctx.Err() != nil {
-			return Analysis{}, context.Cause(ctx)
-		}
-		return a, err
+		return a, nil
 	}
 	return Analysis{}, problemOf(res)
 }
@@ -254,6 +251,21 @@ func (c *Client) broken(ctx, cctx context.Context, wrote bool, err error) error 
 		return &ScanError{Code: CodeScannerLost, Detail: "the connection to the scanner broke after it took the call: " + err.Error()}
 	}
 	return &ScanError{Code: CodeScannerUnavailable, Defer: scannerRetryAfter, Detail: "no scanner answered: " + err.Error()}
+}
+
+// brokenOff maps the error a 200 was not read whole with: the job's own context, the call's deadline, what the worker refuses of the answer
+// (a ScanError), and a connection that broke before the answer's end, which is a scanner that was lost with the call.
+func brokenOff(ctx, cctx context.Context, err error) error {
+	var se *ScanError
+	switch {
+	case ctx.Err() != nil:
+		return context.Cause(ctx)
+	case cctx.Err() != nil:
+		return &ScanError{Code: CodeTimeout, Detail: "the call to the scanner did not end within its deadline"}
+	case errors.As(err, &se):
+		return err
+	}
+	return &ScanError{Code: CodeScannerLost, Detail: "the connection to the scanner broke in the middle of its answer: " + err.Error()}
 }
 
 // readAnalysis reads the answer of an analysis and checks it while it arrives (R-VULN-043, [keepAnalysis]). The answer must name the tool

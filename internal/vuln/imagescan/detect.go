@@ -132,19 +132,16 @@ func (c *Client) detectOnce(ctx context.Context, call DetectCall, query string) 
 		return Detection{}, detectProblemOf(res)
 	}
 	det, err := readReport(res, call, c.o.Tool)
-	switch {
-	case err != nil && ctx.Err() != nil:
-		return Detection{}, context.Cause(ctx)
-	case err != nil && cctx.Err() != nil:
-		return Detection{}, &ScanError{Code: CodeTimeout, Detail: "the detection did not end within its deadline"}
+	if err != nil {
+		return Detection{}, brokenOff(ctx, cctx, err)
 	}
-	return det, err
+	return det, nil
 }
 
 // readReport checks the answer's headers against the call before it reads a byte of the body (R-VULN-048): the report must be JSON, name
 // the installation's tool, the database and the analyser version of the call, and decode within MaxReportBytes as that tool's report
 // (ParseReport or ParseGrypeReport: one document, the bounds of an advisory, every text cleaned). An answer that differs spends an
-// attempt as analyser_failed.
+// attempt as analyser_failed; an error of the connection is returned as it is.
 func readReport(res *http.Response, call DetectCall, tool string) (Detection, error) {
 	mt, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
 	switch {
@@ -157,9 +154,13 @@ func readReport(res *http.Response, call DetectCall, tool string) (Detection, er
 	case res.Header.Get(AnalyserVersionHeader) != call.Analyser:
 		return Detection{}, &ScanError{Code: CodeAnalyserFailed, Detail: fmt.Sprintf("the scanner's report names the analyser %q, the call %s", cut(res.Header.Get(AnalyserVersionHeader), 40), call.Analyser)}
 	}
-	var r io.Reader = res.Body
+	body := &wireReader{r: res.Body}
+	var r io.Reader = body
 	if strings.EqualFold(res.Header.Get("Content-Encoding"), "gzip") {
-		zr, err := gzip.NewReader(res.Body)
+		zr, err := gzip.NewReader(body)
+		if body.err != nil {
+			return Detection{}, body.err
+		}
 		if err != nil {
 			return Detection{}, &ScanError{Code: CodeAnalyserFailed, Detail: "the scanner's report is not gzip"}
 		}
@@ -173,6 +174,8 @@ func readReport(res *http.Response, call DetectCall, tool string) (Detection, er
 	}
 	det, err := parse(counted, MaxReportBytes)
 	switch {
+	case err != nil && body.err != nil: // the parser says of it that the report is damaged
+		return Detection{}, body.err
 	case err != nil && counted.n > MaxReportBytes:
 		return Detection{}, &ScanError{Code: CodeReportTooLarge, Detail: fmt.Sprintf("the scanner's report exceeds %d bytes", MaxReportBytes)}
 	case err != nil:
@@ -185,6 +188,20 @@ func readReport(res *http.Response, call DetectCall, tool string) (Detection, er
 		det.EOSL = res.Header.Get(DistributionEOLHeader) == "true"
 	}
 	return det, nil
+}
+
+// wireReader keeps the error that ended the body before its end: the connection's.
+type wireReader struct {
+	r   io.Reader
+	err error
+}
+
+func (w *wireReader) Read(p []byte) (int, error) {
+	n, err := w.r.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		w.err = err
+	}
+	return n, err
 }
 
 // byteCounter counts what is read through it.

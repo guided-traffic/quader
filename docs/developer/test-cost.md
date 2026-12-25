@@ -6335,3 +6335,4 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 |---|---|---|---|---|
 | Unit, `internal/malware/modelcheck` | `TestR_MAL_044_ManyStringsLeaveRoomForTheImports` | 0.05 s | a pickle of 70,000 strings of 5 bytes, 560 KB, made in the test (the number is the point); fixtures it had | under 1 s in the race run |
 | Unit, `internal/malware/modelcheck` | `TestR_MAL_044_AFailedReadOfTheStoreIsNoVerdict` | under 0.01 s | fixtures it had, 1.2 KB made in the test | nothing |
+| Unit, `internal/vuln/imagescan` | a call and a detection whose connection breaks in the middle of the answer: a case each of `TestR_VULN_041_EveryAnswerOfTheScannerMapsToItsCodeAttemptAndWait` and `TestR_VULN_048_EveryAnswerOfADetectionMapsToItsCodeAttemptAndWait` | 0.01 s each | answers of 50 to 300 bytes | nothing |

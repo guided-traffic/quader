@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -63,6 +64,18 @@ func problem(status int, code string, terminal bool) func(w http.ResponseWriter,
 		w.Header().Set("Content-Type", "application/problem+json")
 		w.WriteHeader(status)
 		_ = json.NewEncoder(w).Encode(CallProblem{Code: code, Detail: "d", Terminal: terminal})
+	}
+}
+
+// breaksOff is answer whose connection breaks before the last bytes of its body.
+func breaksOff(answer func(w http.ResponseWriter, r *http.Request)) func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		rec := httptest.NewRecorder()
+		answer(rec, r)
+		maps.Copy(w.Header(), rec.Header())
+		_, _ = w.Write(rec.Body.Bytes()[:rec.Body.Len()-10])
+		_ = http.NewResponseController(w).Flush()
+		panic(http.ErrAbortHandler)
 	}
 }
 
@@ -213,6 +226,15 @@ func TestR_VULN_041_EveryAnswerOfTheScannerMapsToItsCodeAttemptAndWait(t *testin
 		_, err := s.client(t).Analyse(t.Context(), testCall())
 		var se *ScanError
 		if !errors.As(err, &se) || se.Code != CodeScannerLost || se.Defer != 0 {
+			t.Fatalf("%v", err)
+		}
+	})
+	t.Run("a connection that breaks in the middle of the analysis: scanner_lost, one attempt", func(t *testing.T) {
+		s := newScannerStub(t)
+		s.answer = breaksOff(analysis)
+		_, err := s.client(t).Analyse(t.Context(), testCall())
+		var se *ScanError
+		if !errors.As(err, &se) || se.Code != CodeScannerLost || se.Defer != 0 || se.Terminal {
 			t.Fatalf("%v", err)
 		}
 	})
