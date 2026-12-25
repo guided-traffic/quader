@@ -379,6 +379,12 @@ such a checked path. One listing can still show such a name: a remote Hugging Fa
 That file is neither served nor stored (Q-HF-184). Still admitted, because scripts and emoji need them or they reorder nothing: the
 joiners U+200C and U+200D, the zero-width space U+200B and the byte order mark U+FEFF, which can make two paths look alike.
 
+The other characters that are not displayed are admitted as well, in paths, display names, token descriptions and preset labels: the soft
+hyphen U+00AD, the word joiner and the invisible operators U+2060 to U+2064, the line and paragraph separators U+2028 and U+2029, and the tag
+characters U+E0020 to U+E007F. They reorder nothing. They can make two names look alike, as letters of another script can, and a refusal
+would close nothing: two projects may have the same display name. The key identifies a project, the username a person. A property key
+refuses them all, because it is an identifier with reserved namespaces.
+
 | Name chosen by a user or an upstream | Bidirectional controls |
 |---|---|
 | Path of any format, item path of the API, path of a mirror pass, Debian `Filename` of an upstream index | refused |
