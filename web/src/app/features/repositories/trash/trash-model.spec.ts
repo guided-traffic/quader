@@ -48,6 +48,12 @@ describe('The trash model', () => {
     expect(restoreRefusalText('nuget_package_missing')).toBe('The package of these symbols is not in the repository: restore that first.');
   });
 
+  it('R-HF-036 a refused restore of a Hugging Face model says what to do first', () => {
+    expect(restoreRefusalText('huggingface_too_many_refs')).toBe('The model or dataset would then have more than 10,000\u00a0branches and tags: delete some of them first.');
+    expect(restoreRefusalText('package_exists')).toBe('It was created again under the same name after the deletion: delete the new one first.');
+    expect(restoreRefusalText('another_formats_code')).toBe('The repository refused it.');
+  });
+
   it('R-CONAN-015 the question before a deletion says what else of a Conan revision goes', () => {
     const recipe = `hello/1.0.0/_/_/${'ab'.repeat(16)}`;
     const binary = `${recipe}/package/${'cd'.repeat(20)}/${'ef'.repeat(16)}`;

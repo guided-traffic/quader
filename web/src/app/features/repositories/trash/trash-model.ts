@@ -197,6 +197,10 @@ export function restoreRefusalText(code: string): string {
       return $localize`:@@trash.refusal.conan-recipe:The recipe revision of this binary is not in the repository: restore that first.`;
     case 'nuget_package_missing':
       return $localize`:@@trash.refusal.nuget-package:The package of these symbols is not in the repository: restore that first.`;
+    case 'huggingface_too_many_refs':
+      return $localize`:@@trash.refusal.huggingface-refs:The model or dataset would then have more than 10,000\u00a0branches and tags: delete some of them first.`;
+    case 'package_exists':
+      return $localize`:@@trash.refusal.package-exists:It was created again under the same name after the deletion: delete the new one first.`;
     default:
       return $localize`:@@trash.refusal.other:The repository refused it.`;
   }
