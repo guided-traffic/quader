@@ -140,11 +140,7 @@ func (f *Format) cutLocal(ctx context.Context, rq *formats.Request, st Store, di
 		if err != nil {
 			return nil, err
 		}
-		frame, err := openIndex(doc, family[j] != IndexV2, indexLimits, work.Add)
-		if err != nil {
-			return nil, err
-		}
-		if files[j], err = frame.decode(work.Add); err != nil {
+		if files[j], err = readOwn(doc, family[j] != IndexV2, work.Add); err != nil {
 			return nil, err
 		}
 	}
@@ -170,18 +166,14 @@ func cutStampKey(rq *formats.Request, dir string, family []string) string {
 	return strconv.FormatInt(rq.RepoRef().ID, 10) + "@" + dir + "@" + family[0] + "@" + rq.Endpoint.Name + "@" + rq.Endpoint.ExposureFingerprint
 }
 
-// readItem reads a published index of at most MaxDocumentBytes.
+// readItem reads a published index, of one above MaxDocumentBytes a byte more, which readOwn refuses.
 func readItem(ctx context.Context, h formats.Host, it formats.Item) ([]byte, error) {
 	rc, err := h.Items().Open(ctx, it)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rc.Close() }()
-	doc, err := io.ReadAll(io.LimitReader(rc, MaxDocumentBytes+1))
-	if err == nil && len(doc) > MaxDocumentBytes {
-		err = indexTooLarge()
-	}
-	return doc, err
+	return io.ReadAll(io.LimitReader(rc, MaxDocumentBytes+1))
 }
 
 // packCut is a cut as the rendition cache keeps it: the second it is dated, then each file as a length and its bytes, -1 for a file the

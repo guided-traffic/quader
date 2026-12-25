@@ -11,6 +11,72 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const apkAddToDirs = `-- name: ApkAddToDirs :many
+UPDATE apk_index_dirs d
+   SET packages = d.packages + a.packages, v2_bytes = d.v2_bytes + a.v2_bytes, v2_decoded = d.v2_decoded + a.v2_decoded,
+       v3_bytes = d.v3_bytes + a.v3_bytes, v3_decoded = d.v3_decoded + a.v3_decoded
+  FROM (SELECT unnest($2::text[]) AS dir, unnest($3::bigint[]) AS packages,
+               unnest($4::bigint[]) AS v2_bytes, unnest($5::bigint[]) AS v2_decoded,
+               unnest($6::bigint[]) AS v3_bytes, unnest($7::bigint[]) AS v3_decoded) a
+ WHERE d.repo_id = $1::bigint AND d.dir = a.dir
+RETURNING d.dir, d.packages, d.v2_bytes, d.v2_decoded, d.v3_bytes, d.v3_decoded
+`
+
+type ApkAddToDirsParams struct {
+	RepoID    int64
+	Dirs      []string
+	Packages  []int64
+	V2Bytes   []int64
+	V2Decoded []int64
+	V3Bytes   []int64
+	V3Decoded []int64
+}
+
+type ApkAddToDirsRow struct {
+	Dir       string
+	Packages  int64
+	V2Bytes   int64
+	V2Decoded int64
+	V3Bytes   int64
+	V3Decoded int64
+}
+
+// Counts the live packages that came to directories with their rows, which the raise before it holds (R-APK-009); returns the sums after.
+func (q *Queries) ApkAddToDirs(ctx context.Context, arg ApkAddToDirsParams) ([]ApkAddToDirsRow, error) {
+	rows, err := q.db.Query(ctx, apkAddToDirs,
+		arg.RepoID,
+		arg.Dirs,
+		arg.Packages,
+		arg.V2Bytes,
+		arg.V2Decoded,
+		arg.V3Bytes,
+		arg.V3Decoded,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ApkAddToDirsRow{}
+	for rows.Next() {
+		var i ApkAddToDirsRow
+		if err := rows.Scan(
+			&i.Dir,
+			&i.Packages,
+			&i.V2Bytes,
+			&i.V2Decoded,
+			&i.V3Bytes,
+			&i.V3Decoded,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const apkApplyBuild = `-- name: ApkApplyBuild :execrows
 UPDATE apk_index_dirs
    SET built_seq = $1::bigint, generation = generation + 1, published_at = to_timestamp($2::bigint),
@@ -186,6 +252,52 @@ func (q *Queries) ApkDirStates(ctx context.Context, arg ApkDirStatesParams) ([]A
 			&i.Reason,
 			&i.SignedBy,
 			&i.Packages,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const apkDirSums = `-- name: ApkDirSums :many
+SELECT packages, v2_bytes, v2_decoded, v3_bytes, v3_decoded
+  FROM apk_index_dirs
+ WHERE repo_id = $1::bigint AND dir = $2::text
+`
+
+type ApkDirSumsParams struct {
+	RepoID int64
+	Dir    string
+}
+
+type ApkDirSumsRow struct {
+	Packages  int64
+	V2Bytes   int64
+	V2Decoded int64
+	V3Bytes   int64
+	V3Decoded int64
+}
+
+// What the live packages of a directory take of its indexes, from its row (R-APK-009).
+func (q *Queries) ApkDirSums(ctx context.Context, arg ApkDirSumsParams) ([]ApkDirSumsRow, error) {
+	rows, err := q.db.Query(ctx, apkDirSums, arg.RepoID, arg.Dir)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ApkDirSumsRow{}
+	for rows.Next() {
+		var i ApkDirSumsRow
+		if err := rows.Scan(
+			&i.Packages,
+			&i.V2Bytes,
+			&i.V2Decoded,
+			&i.V3Bytes,
+			&i.V3Decoded,
 		); err != nil {
 			return nil, err
 		}
@@ -433,6 +545,62 @@ func (q *Queries) ApkRaiseDirs(ctx context.Context, arg ApkRaiseDirsParams) ([]A
 	for rows.Next() {
 		var i ApkRaiseDirsRow
 		if err := rows.Scan(&i.Dir, &i.ChangeSeq, &i.BuiltSeq); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const apkRecountDirs = `-- name: ApkRecountDirs :many
+UPDATE apk_index_dirs d
+   SET packages = c.packages, v2_bytes = c.v2_bytes, v2_decoded = c.v2_decoded, v3_bytes = c.v3_bytes, v3_decoded = c.v3_decoded
+  FROM (SELECT u.dir, count(p.dir)::bigint AS packages, COALESCE(sum(p.v2_bytes), 0)::bigint AS v2_bytes,
+               COALESCE(sum(p.v2_decoded), 0)::bigint AS v2_decoded, COALESCE(sum(p.v3_bytes), 0)::bigint AS v3_bytes,
+               COALESCE(sum(p.v3_decoded), 0)::bigint AS v3_decoded
+          FROM unnest($2::text[]) AS u(dir)
+          LEFT JOIN apk_packages p ON p.repo_id = $1::bigint AND p.dir = u.dir AND p.state = 'live'
+         GROUP BY u.dir) c
+ WHERE d.repo_id = $1::bigint AND d.dir = c.dir
+RETURNING d.dir, d.packages, d.v2_bytes, d.v2_decoded, d.v3_bytes, d.v3_decoded
+`
+
+type ApkRecountDirsParams struct {
+	RepoID int64
+	Dirs   []string
+}
+
+type ApkRecountDirsRow struct {
+	Dir       string
+	Packages  int64
+	V2Bytes   int64
+	V2Decoded int64
+	V3Bytes   int64
+	V3Decoded int64
+}
+
+// Counts the live packages of directories anew, whose rows the raise before it holds: a file removed for good has taken its row, and with
+// it what it took, before the format's hook runs (R-APK-014). It reads the index apk_packages_dir alone.
+func (q *Queries) ApkRecountDirs(ctx context.Context, arg ApkRecountDirsParams) ([]ApkRecountDirsRow, error) {
+	rows, err := q.db.Query(ctx, apkRecountDirs, arg.RepoID, arg.Dirs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ApkRecountDirsRow{}
+	for rows.Next() {
+		var i ApkRecountDirsRow
+		if err := rows.Scan(
+			&i.Dir,
+			&i.Packages,
+			&i.V2Bytes,
+			&i.V2Decoded,
+			&i.V3Bytes,
+			&i.V3Decoded,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

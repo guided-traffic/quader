@@ -83,8 +83,15 @@ func seedRPM(s *testenv.Stack) {
 		item, repo, path, digest, frame)
 }
 
+// seedAPK gives the installation a local apk repository whose one directory keeps the sums of a package.
+func seedAPK(s *testenv.Stack) {
+	s.Repository("apk-local", "local", "apk", "{}")
+	s.Exec(`INSERT INTO apk_index_dirs (repo_id, dir, packages, v2_bytes, v2_decoded, v3_bytes, v3_decoded)
+		SELECT id, 'v3.25/main/x86_64', 1, 300, 1200, 400, 1100 FROM repositories WHERE key = 'apk-local'`)
+}
+
 func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
-	src := newSource(t, 40, seedRPM)
+	src := newSource(t, 40, seedRPM, seedAPK)
 	// What the source says before the restore, for the comparisons.
 	oldKeyspace := src.stack.Text("SELECT value #>> '{}' FROM system_state WHERE key = 'keyspace_id'")
 	oldIncarnation := src.stack.Text("SELECT value #>> '{}' FROM system_state WHERE key = 'incarnation'")
@@ -123,8 +130,8 @@ func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
 			}
 		}
 		// audit_event and system_state gain rows of the restore itself; the others are as exported.
-		// So does job: the restore queues a full build of the rpm repository.
-		for _, name := range []string{"items", "blobs", "packages", "package_versions", "repositories", "job WHERE kind <> 'rpm-index'"} {
+		// So does job: the restore queues a full build of the rpm and of the apk repository.
+		for _, name := range []string{"items", "blobs", "packages", "package_versions", "repositories", "job WHERE kind NOT IN ('rpm-index', 'apk-index')"} {
 			if got, want := s.Number("SELECT count(*) FROM "+name), src.stack.Number("SELECT count(*) FROM "+name); got != want {
 				t.Errorf("%s: %d rows, the source has %d", name, got, want)
 			}
@@ -245,6 +252,13 @@ func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
 		s, src := s.For(t), src.at(t)
 		if got, want := s.Text(sums), "1 900 800 700 360 5 5 5"; got != want || src.stack.Text(sums) != want {
 			t.Errorf("the restored root's sums are %s, want %s as in the source", got, want)
+		}
+	})
+
+	t.Run("R-APK-009 the sums of an apk directory are those the source had", func(t *testing.T) {
+		s := s.For(t)
+		if got := s.Text(`SELECT concat_ws(' ', packages, v2_bytes, v2_decoded, v3_bytes, v3_decoded) FROM apk_index_dirs`); got != "1 300 1200 400 1100" {
+			t.Errorf("the restored directory's sums are %s", got)
 		}
 	})
 

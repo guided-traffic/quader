@@ -51,6 +51,8 @@ apk add hello=1.0-r0
   the package's.
 - `201` stores a new package, `200` finds the same bytes; other bytes for the same name and version in the directory answer
   `409 apk_package_exists`. The indexes `APKINDEX.tar.gz` and `Packages.adb` are built a moment later.
+- A directory holds about five times the packages of Alpine's `community`. A full one answers `409 apk_directory_full`: delete packages, or
+  publish into another directory.
 - An upload to a virtual repository goes to its **Deployment target**.
 
 **Upload package** on a local repository's page takes the `.apk` without a client. It asks for **Directory**, what your hosts' line names

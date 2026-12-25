@@ -3,6 +3,7 @@ package apk
 import (
 	"bytes"
 	"crypto"
+	"fmt"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/apk/adb"
@@ -33,9 +34,8 @@ type indexFile struct {
 	v3 *adb.Index
 }
 
-// openIndex opens an index file within lim; v3 says that it is an ADB index. The memory it holds beside doc is charged with charge, nil for
-// nobody. A file whose frame does not read is 502 upstream_error with the reader's reason (Q-APK-42): it is an upstream's or a member's
-// index Quader cannot read.
+// openIndex opens an upstream's index file within lim; v3 says that it is an ADB index. The memory it holds beside doc is charged with
+// charge, nil for nobody. A file whose frame does not read is 502 upstream_error with the reader's reason (Q-APK-42).
 func openIndex(doc []byte, v3 bool, lim untrusted.Limits, charge func(int64) error) (*indexFrame, error) {
 	f := &indexFrame{}
 	var err error
@@ -50,18 +50,46 @@ func openIndex(doc []byte, v3 bool, lim untrusted.Limits, charge func(int64) err
 	return f, nil
 }
 
-// decode decodes the entries, which build at most apkfile.MaxDecodedBytes, charged with charge as openIndex charges. An entry that does
-// not read is 502 upstream_error, and so is a v3 index whose pkgname-spec sends apk elsewhere (checkPkgnameSpec): no index is stored,
+// readOwn opens and decodes an index file Quader built for a local repository, as openIndex and decode do an upstream's: within the same
+// sizes, which the uploads into the directory are held to (R-APK-009), but by no compression ratio (Q-APK-1592). Its signatures are not
+// verified, since Quader wrote it. A file that does not read is Quader's failure (ownUnreadable).
+func readOwn(doc []byte, v3 bool, charge func(int64) error) (*indexFile, error) {
+	if len(doc) > MaxDocumentBytes {
+		return nil, ownUnreadable(untrusted.TooLarge(fmt.Sprintf("the file is larger than %d bytes", MaxDocumentBytes)))
+	}
+	f := &indexFrame{}
+	var err error
+	if v3 {
+		f.v3, err = adb.OpenOwnIndex(bytes.NewReader(doc), indexLimits, charge)
+	} else {
+		f.v2, err = apkindex.OpenOwn(doc, indexLimits)
+	}
+	if err != nil {
+		return nil, ownUnreadable(err)
+	}
+	out, err := f.entriesWith(charge)
+	if err != nil {
+		return nil, ownUnreadable(err)
+	}
+	return out, nil
+}
+
+// ownUnreadable is the 500 of an index Quader built and does not read back: no upstream has a part in it. The refusals that say nothing
+// about the index stay as they are (saysNothing).
+func ownUnreadable(err error) error {
+	if saysNothing(err) {
+		return err
+	}
+	return errs.E(errs.Internal, errs.CodeInternal, "An index Quader built for a local apk repository cannot be read back. The fault is Quader's, "+
+		"not an upstream's and not the request's. A reindex of the local repository builds its indexes again; if it stays, tell an administrator.",
+		errs.WithShownDetail(), errs.WithCause(err))
+}
+
+// decode decodes the entries of an upstream's index, which build at most apkfile.MaxDecodedBytes, charged with charge as openIndex charges.
+// An entry that does not read is 502 upstream_error, and so is a v3 index whose pkgname-spec sends apk elsewhere (checkPkgnameSpec): no index is stored,
 // merged or signed without passing here.
 func (f *indexFrame) decode(charge func(int64) error) (*indexFile, error) {
-	out := &indexFile{}
-	b := apkfile.NewBudget(apkfile.MaxDecodedBytes, charge)
-	var err error
-	if f.v3 != nil {
-		out.v3, err = f.v3.Decode(b)
-	} else {
-		out.v2, err = f.v2.Decode(b)
-	}
+	out, err := f.entriesWith(charge)
 	if err != nil {
 		return nil, unreadableIndex(err)
 	}
@@ -71,6 +99,18 @@ func (f *indexFrame) decode(charge func(int64) error) (*indexFile, error) {
 		}
 	}
 	return out, nil
+}
+
+func (f *indexFrame) entriesWith(charge func(int64) error) (*indexFile, error) {
+	out := &indexFile{}
+	b := apkfile.NewBudget(apkfile.MaxDecodedBytes, charge)
+	var err error
+	if f.v3 != nil {
+		out.v3, err = f.v3.Decode(b)
+	} else {
+		out.v2, err = f.v2.Decode(b)
+	}
+	return out, err
 }
 
 // entries are the packages the file lists, in its order.

@@ -71,6 +71,8 @@ type dataBlocks uint8
 const (
 	// noData refuses a DATA block (an index).
 	noData dataBlocks = iota
+	// ownIndex refuses a DATA block and holds the ADB block to no compression ratio (an index Quader wrote itself).
+	ownIndex
 	// readData reads each DATA block and drops its content (a package).
 	readData
 	// headOnly stops at the first DATA block: the ADB block and the signature blocks of a package, the rest unread.
@@ -78,8 +80,8 @@ const (
 )
 
 // readFile reads the blocks of an ADB file of the given schema. data tells whether DATA blocks may follow and whether they are read
-// (their content dropped) or end the read. lim bounds the ADB block (UncompressedBytes), its compression ratio and the bytes a compressed file inflates to in all
-// (StreamBytes). charge, where it is not nil, is asked for the ADB block's memory before the block is read.
+// (their content dropped) or end the read. lim bounds the ADB block (UncompressedBytes), its compression ratio, but for an own index, and
+// the bytes a compressed file inflates to in all (StreamBytes). charge, where it is not nil, is asked for the ADB block's memory before the block is read.
 func readFile(r io.Reader, schema string, data dataBlocks, lim untrusted.Limits, charge func(int64) error) (*file, error) {
 	lim = untrusted.DefaultLimits().Tighten(lim)
 	raw := &counter{br: bufio.NewReaderSize(r, 32<<10)}
@@ -148,7 +150,7 @@ func (f *file) blocks(src io.Reader, data dataBlocks, lim untrusted.Limits, infl
 			return malformed("a block is shorter than its header")
 		}
 		payload := size - 4
-		if err := f.check(n, typ, payload, data != noData, lim); err != nil {
+		if err := f.check(n, typ, payload, data == readData || data == headOnly, lim); err != nil {
 			return err
 		}
 		if typ == blockDATA && data == headOnly {
@@ -156,6 +158,9 @@ func (f *file) blocks(src io.Reader, data dataBlocks, lim untrusted.Limits, infl
 		}
 		switch typ {
 		case blockADB:
+			if data == ownIndex {
+				lim.Ratio = 0
+			}
 			if err := f.readADB(src, payload, lim, inflated); err != nil {
 				return err
 			}
@@ -206,6 +211,7 @@ func (f *file) check(n int, typ uint32, payload int64, data bool, lim untrusted.
 	return nil
 }
 
+// readADB reads the ADB block; a Ratio of zero in lim holds its compression to none.
 func (f *file) readADB(src io.Reader, payload int64, lim untrusted.Limits, inflated *inflation) error {
 	if f.charge != nil {
 		if err := f.charge(2 * payload); err != nil { // the buffer grows as the bytes come, to at most twice what it holds
@@ -216,7 +222,7 @@ func (f *file) readADB(src io.Reader, payload int64, lim untrusted.Limits, infla
 	if _, err := io.CopyN(&buf, src, payload); err != nil {
 		return shortRead(err, "the ADB block overruns the file")
 	}
-	if inflated.r != nil && inflated.n > int64(lim.Ratio)*inflated.raw.n+ratioSlack {
+	if lim.Ratio > 0 && inflated.r != nil && inflated.n > int64(lim.Ratio)*inflated.raw.n+ratioSlack {
 		return untrusted.TooLarge(fmt.Sprintf("the ADB block compresses by more than %d:1", lim.Ratio))
 	}
 	f.adb = buf.Bytes()

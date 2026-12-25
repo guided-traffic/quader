@@ -14,7 +14,7 @@ import (
 // a failed request and reads no body (R-APK-020), curl and a pipeline read the code. The codes are the format's
 //
 //	404  apk_not_found, apk_no_keys (a remote's -/keys/)
-//	409  apk_package_exists
+//	409  apk_package_exists, apk_directory_full
 //	413  payload_too_large (a bound of the readers, R-APK-003, R-APK-004)
 //	422  apk_package_invalid, apk_name_mismatch, apk_arch_mismatch
 //	503  shadow_check_unavailable

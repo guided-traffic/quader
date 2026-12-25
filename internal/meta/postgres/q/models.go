@@ -256,6 +256,11 @@ type ApkIndexDir struct {
 	State       string
 	Reason      pgtype.Text
 	SignedBy    []string
+	Packages    int64
+	V2Bytes     int64
+	V2Decoded   int64
+	V3Bytes     int64
+	V3Decoded   int64
 }
 
 type ApkPackage struct {
@@ -288,6 +293,10 @@ type ApkPackage struct {
 	Signatures       json.RawMessage
 	StoredAt         pgtype.Timestamptz
 	State            string
+	V2Bytes          int64
+	V2Decoded        int64
+	V3Bytes          int64
+	V3Decoded        int64
 }
 
 type ApkRemoteEntry struct {

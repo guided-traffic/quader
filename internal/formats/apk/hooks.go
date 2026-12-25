@@ -81,7 +81,7 @@ func (f *Format) commitPackage(ctx context.Context, tx formats.Tx, c formats.Com
 	if err := st.PutPackage(ctx, tx, in.row(c, p.ap)); err != nil {
 		return err
 	}
-	if err := st.DirsChanged(ctx, tx, c.Repo.ID, []string{p.ap.dir}, func(_ string, seq int64) { p.changeSeq = seq }); err != nil {
+	if err := st.DirGains(ctx, tx, c.Repo.ID, p.ap.dir, in.takes, func(seq int64) { p.changeSeq = seq }); err != nil {
 		return err
 	}
 	pub := rows.Published{RepoKey: p.repoKey, Name: name, Version: v, Path: c.Path.Path, Size: c.Size, Actor: c.Actor}
@@ -199,13 +199,14 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 			return err
 		}
 	}
-	dirs := dirsOf(groups)
-	if e.Repo.Class == formats.Local {
-		if err := st.DirsLeft(ctx, tx, e.Repo.ID, dirs); err != nil {
-			return err
-		}
+	if e.Repo.Class != formats.Local {
+		return nil
 	}
-	return markDirs(ctx, tx, st, e.Repo, dirs)
+	dirs := dirsOf(groups)
+	if err := st.DirsLeft(ctx, tx, e.Repo.ID, dirs); err != nil {
+		return err
+	}
+	return st.DirsLose(ctx, tx, e.Repo.ID, dirs)
 }
 
 // dropRows moves the rows of removed files to the trash with them, or drops the rows of files removed for good.
@@ -249,8 +250,8 @@ func settleVersions(ctx context.Context, tx formats.Tx, st Store, e formats.Item
 }
 
 // OnItemsRestored runs in the transaction that restored package files from the trash (R-APK-014, storage.md R-STOR-022): a restored
-// file's row is live again and a local repository's directory is marked, so the indexes list it (R-APK-009); the item store brings its
-// version back.
+// file's row is live again and a local repository's directory is marked, so the indexes list it (R-APK-009), or refuses it when it has no
+// room for it (409 apk_directory_full); the item store brings its version back.
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class == formats.Virtual {
 		return nil
@@ -263,28 +264,34 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 	if err != nil {
 		return err
 	}
+	gains := map[string]rows.Entries{}
 	for _, n := range sortedNames(groups) {
 		pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, n, n)
 		if err != nil {
 			return err
 		}
 		for _, r := range groups[n] {
-			if _, err := st.RestorePackage(ctx, tx, e.Repo.ID, r.item.ID); err != nil {
+			takes, _, err := st.RestorePackage(ctx, tx, e.Repo.ID, r.item.ID)
+			if err != nil {
 				return err
 			}
+			gains[r.dir] = gains[r.dir].Add(takes)
 		}
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
 			return err
 		}
 	}
-	return markDirs(ctx, tx, st, e.Repo, dirsOf(groups))
-}
-
-// markDirs marks the directories whose packages a removal or a restore changed, in a local repository, whose indexes Quader builds
-// (R-APK-009).
-func markDirs(ctx context.Context, tx formats.Tx, st Store, repo formats.RepoRef, dirs []string) error {
-	if repo.Class != formats.Local {
+	if e.Repo.Class != formats.Local {
 		return nil
 	}
-	return st.DirsChanged(ctx, tx, repo.ID, dirs, nil)
+	for _, dir := range sortedNames(gains) {
+		// The commit decides (DirGains); asked here, a full directory refuses the files that go there and not the whole restore.
+		if err := st.DirTakes(ctx, tx, e.Repo.ID, dir, gains[dir]); err != nil {
+			return err
+		}
+		if err := st.DirGains(ctx, tx, e.Repo.ID, dir, gains[dir], nil); err != nil {
+			return err
+		}
+	}
+	return nil
 }

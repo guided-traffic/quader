@@ -20,6 +20,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
+	"github.com/guided-traffic/quader/internal/formats/apk/version"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -339,4 +340,44 @@ func keys(t testing.TB) (a, b, c *rsa.PrivateKey) {
 		t.Fatal(keysErr)
 	}
 	return testKeys[0], testKeys[1], testKeys[2]
+}
+
+// TestR_APK_009_AnEntrysSizeIsWhatIsWrittenAndRead: what EntrySize says an entry takes is what Text writes of it and what its decode
+// spends, field by field and for the fixtures' packages. Unit tier, a few KB.
+func TestR_APK_009_AnEntrysSizeIsWhatIsWrittenAndRead(t *testing.T) {
+	deps := func(s ...string) (out []version.Dependency) {
+		for _, d := range s {
+			p, err := version.ParseDependency(d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, p)
+		}
+		return out
+	}
+	bare := apkfile.Info{Name: "a", Version: "1-r0", Arch: "noarch", Hash: bytes.Repeat([]byte{7}, 20)}
+	full := bare
+	full.Description, full.URL, full.License, full.Origin, full.Maintainer, full.Commit = "ünï", "https://a.example", "MIT", "o", "m <m@a.example>", "0a0b"
+	full.FileSize, full.InstalledSize, full.BuildTime, full.ProviderPriority = 1<<33, 1<<40, 1765960800, 5
+	full.Depends, full.Provides = deps("b", "c>=1.2-r3", "!d"), deps("so:a.so.1=1.0")
+	full.InstallIf, full.Replaces = deps("e=2", "f"), deps("g")
+	pkgs := append(packages(t), bare, full)
+	var decoded, largest int64
+	for _, p := range pkgs {
+		size, spends := EntrySize("x86_64", p)
+		text := Text("x86_64", []apkfile.Info{p})
+		if size != int64(len(text)) {
+			t.Errorf("%s: %d bytes, written are %d", p.Name, size, len(text))
+		}
+		var spent int64
+		if _, err := entry(text[:len(text)-2], apkfile.NewBudget(1<<20, func(n int64) error { spent += n; return nil })); err != nil || spent != spends {
+			t.Errorf("%s: %d bytes to decode, spent are %d: %v", p.Name, spends, spent, err)
+		}
+		decoded, largest = decoded+spends, max(largest, size)
+	}
+	var spent int64
+	b := apkfile.NewBudget(1<<20, func(n int64) error { spent += n; return nil })
+	if _, err := decodeEntries(bytes.NewReader(Text("x86_64", pkgs)), b); err != nil || spent < decoded || spent >= decoded+4*largest {
+		t.Errorf("the whole index spends %d, its entries %d and the largest is %d: %v", spent, decoded, largest, err)
+	}
 }

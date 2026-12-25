@@ -17574,10 +17574,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-74 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+77 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 74 questions</summary>
+<summary>Q-APK: 77 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17655,6 +17655,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-83](spec/formats/alpine.md#q-apk-83--what-an-index-decodes-to-stays-charged-while-its-entries-are-used) | What an index decodes to stays charged while its entries are used | Decided by the development agent on 2026-12-23 | (a) The budget's spending is charged as it is spent, and given back when the entries are no longer used | — |
 | [Q-APK-84](spec/formats/alpine.md#q-apk-84--an-index-whose-pkgname-spec-leaves-its-directory-is-refused) | An index whose `pkgname-spec` leaves its directory is refused | Decided by the development agent on 2026-12-24 | (a) The index is refused with `502 upstream_error` and the reason; the stored one stays served | — |
 | [Q-APK-120](spec/formats/alpine.md#q-apk-120--a-packages-descriptive-text-is-cleaned-where-the-package-is-read-a-relation-that-is-no-text-refuses-it) | A package's descriptive text is cleaned where the package is read, a relation that is no text refuses it | Decided by the development agent on 2026-12-24 | (a). | — |
+| [Q-APK-1590](spec/formats/alpine.md#q-apk-1590--a-local-directory-lists-no-more-than-quaders-readers-take-of-one-directorys-index) | A local directory lists no more than Quader's readers take of one directory's index | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-APK-1591](spec/formats/alpine.md#q-apk-1591--the-sums-of-a-directory-are-written-in-the-pre-commit-step-a-removal-recounts) | The sums of a directory are written in the pre-commit step, a removal recounts | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-APK-1592](spec/formats/alpine.md#q-apk-1592--quader-reads-an-index-it-wrote-itself-by-its-sizes-not-by-its-compression-ratio) | Quader reads an index it wrote itself by its sizes, not by its compression ratio | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 

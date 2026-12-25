@@ -37,28 +37,6 @@ type KeyCustody interface {
 // dirSeq is a directory's numbers after a raise.
 type dirSeq struct{ change, built int64 }
 
-// DirsChanged raises change_seq of the directories a change of their packages touched, creating a directory's row with its first
-// package, and enqueues the build that publishes the change after apk.index_delay, both in the transaction's pre-commit step on the
-// shared frame (indexjob.Raiser, R-APK-009).
-func (s *Store) DirsChanged(_ context.Context, tx meta.Tx, repoID int64, dirs []string, raised func(dir string, changeSeq int64)) error {
-	if len(dirs) == 0 {
-		return nil
-	}
-	var after indexjob.After[dirSeq]
-	if raised != nil {
-		after = func(_ context.Context, _ meta.Tx, seqs map[string]dirSeq) error {
-			for _, d := range dirs {
-				if v, ok := seqs[d]; ok {
-					raised(d, v.change)
-				}
-			}
-			return nil
-		}
-	}
-	s.raiser().Add(tx, repoID, dirs, true, after)
-	return nil
-}
-
 // DirsLeft names the directories a package file left in tx: a restore's replay withholds their indexes until the next build (Q-ARCH-1534).
 // A virtual repository stores no index and asks its members' holds, so nothing above is written.
 func (s *Store) DirsLeft(_ context.Context, tx meta.Tx, repoID int64, dirs []string) error {
@@ -66,6 +44,9 @@ func (s *Store) DirsLeft(_ context.Context, tx meta.Tx, repoID int64, dirs []str
 	return nil
 }
 
+// raiser raises change_seq of the directories a change of their packages touched, creating a directory's row with its first package, and
+// enqueues the build that publishes the change after apk.index_delay, both in the transaction's pre-commit step on the shared frame
+// (indexjob.Raiser, R-APK-009).
 func (s *Store) raiser() indexjob.Raiser[dirSeq] {
 	return indexjob.Raiser[dirSeq]{
 		Slot: "apk", Replay: s.o.Replay,

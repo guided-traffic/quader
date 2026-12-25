@@ -107,18 +107,59 @@ func writeBlock(b *bytes.Buffer, typ uint32, payload []byte) {
 // encoder appends values to an ADB block's payload. Offsets count from the payload, which starts 12 bytes into an uncompressed
 // file (the magic, the schema, the block header); alignment is to the file, as apk-tools aligns: four bytes for objects, arrays and
 // 32-bit values, eight for 64-bit ones.
+//
+// An encoder that only measures (EntrySize) keeps no byte: it counts them, and what a decoder spends beside them.
 type encoder struct {
-	p   []byte
-	err error
+	p       []byte
+	err     error
+	measure bool
+	n       int   // the payload's bytes, where measure is set
+	spent   int64 // what Decode spends on what was written, beside the payload
 }
 
 const payloadInFile = 12
 
 func newEncoder() *encoder { return &encoder{p: make([]byte, adbHeader, 4096)} }
 
+// at is the offset of the next byte.
+func (e *encoder) at() int {
+	if e.measure {
+		return e.n
+	}
+	return len(e.p)
+}
+
+func (e *encoder) put(b ...byte) {
+	if e.measure {
+		e.n += len(b)
+		return
+	}
+	e.p = append(e.p, b...)
+}
+
+func (e *encoder) text(s string) {
+	if e.measure {
+		e.n += len(s)
+		return
+	}
+	e.p = append(e.p, s...)
+}
+
+func (e *encoder) put16(v uint16) {
+	var b [2]byte
+	binary.LittleEndian.PutUint16(b[:], v)
+	e.put(b[:]...)
+}
+
+func (e *encoder) put32(v uint32) {
+	var b [4]byte
+	binary.LittleEndian.PutUint32(b[:], v)
+	e.put(b[:]...)
+}
+
 func (e *encoder) align(n int) {
-	for (len(e.p)+payloadInFile)%n != 0 {
-		e.p = append(e.p, 0)
+	for (e.at()+payloadInFile)%n != 0 {
+		e.put(0)
 	}
 }
 
@@ -136,15 +177,15 @@ func (e *encoder) blob(s string) uint32 {
 	case s == "":
 		return 0
 	case len(s) <= 0xff:
-		off := len(e.p)
-		e.p = append(e.p, byte(len(s))) //nolint:gosec // G115: the case bounds len(s) to 0xff
-		e.p = append(e.p, s...)
+		off := e.at()
+		e.put(byte(len(s))) //nolint:gosec // G115: the case bounds len(s) to 0xff
+		e.text(s)
 		return e.tag(typeBlob8, off)
 	case len(s) <= 0xffff:
 		e.align(2)
-		off := len(e.p)
-		e.p = binary.LittleEndian.AppendUint16(e.p, uint16(len(s))) //nolint:gosec // G115: the case bounds len(s) to 0xffff
-		e.p = append(e.p, s...)
+		off := e.at()
+		e.put16(uint16(len(s))) //nolint:gosec // G115: the case bounds len(s) to 0xffff
+		e.text(s)
 		return e.tag(typeBlob16, off)
 	}
 	if len(s) > blockSizeMax {
@@ -152,9 +193,9 @@ func (e *encoder) blob(s string) uint32 {
 		return 0
 	}
 	e.align(4)
-	off := len(e.p)
-	e.p = binary.LittleEndian.AppendUint32(e.p, uint32(len(s))) //nolint:gosec // G115: len(s) is at most blockSizeMax, checked above
-	e.p = append(e.p, s...)
+	off := e.at()
+	e.put32(uint32(len(s))) //nolint:gosec // G115: len(s) is at most blockSizeMax, checked above
+	e.text(s)
 	return e.tag(typeBlob32, off)
 }
 
@@ -168,13 +209,14 @@ func (e *encoder) integer(n int64) uint32 {
 		return typeInt<<28 | uint32(n)
 	case n <= 0xffffffff:
 		e.align(4)
-		off := len(e.p)
-		e.p = binary.LittleEndian.AppendUint32(e.p, uint32(n))
+		off := e.at()
+		e.put32(uint32(n))
 		return e.tag(typeInt32, off)
 	}
 	e.align(8)
-	off := len(e.p)
-	e.p = binary.LittleEndian.AppendUint64(e.p, uint64(n))
+	off := e.at()
+	e.put32(uint32(n)) //nolint:gosec // G115: the low half, then the high half
+	e.put32(uint32(n >> 32))
 	return e.tag(typeInt64, off)
 }
 
@@ -195,11 +237,12 @@ func (e *encoder) slots(typ uint32, vals []uint32) uint32 {
 		return 0
 	}
 	e.align(4)
-	off := len(e.p)
-	e.p = binary.LittleEndian.AppendUint32(e.p, uint32(len(vals)+1)) //nolint:gosec // G115: len(vals) is below blockSizeMax/4, checked above
+	off := e.at()
+	e.put32(uint32(len(vals) + 1)) //nolint:gosec // G115: len(vals) is below blockSizeMax/4, checked above
 	for _, v := range vals {
-		e.p = binary.LittleEndian.AppendUint32(e.p, v)
+		e.put32(v)
 	}
+	e.spent += slotBytes * int64(len(vals)+1)
 	return e.tag(typ, off)
 }
 
@@ -211,6 +254,7 @@ func (e *encoder) finish(root uint32) []byte {
 
 // info writes a package info object with the fields the package has; installed-size and file-size always, as apk-tools writes them.
 func (e *encoder) info(p apkfile.Info) (uint32, error) {
+	e.spent += apkfile.InfoBytes
 	var f [piTags]uint32
 	f[piName-1] = e.blob(p.Name)
 	f[piVersion-1] = e.blob(p.Version)
@@ -245,6 +289,7 @@ func (e *encoder) info(p apkfile.Info) (uint32, error) {
 		for i, t := range p.Tags {
 			tags[i] = e.blob(t)
 		}
+		e.spent += apkfile.TextBytes * int64(len(tags))
 		f[piTags-1] = e.array(tags)
 	}
 	v := e.object(f[:])
@@ -265,5 +310,21 @@ func (e *encoder) dependencies(ds []version.Dependency) uint32 {
 		}
 		items[i] = e.object(f[:])
 	}
+	e.spent += apkfile.DependencyBytes * int64(len(ds))
 	return e.array(items)
+}
+
+// slotBytes is a slot of an object or an array.
+const slotBytes = 4
+
+// EntrySize is what the entry of p takes of a v3 index at most: its bytes in the ADB block, its slot in the list of packages included, and
+// what Decode spends on it beside the block. What stands before an entry moves its padding by up to seven bytes, which are counted, so the
+// sizes of an index's entries add up to no less than WriteIndex writes. An error is one WriteIndex would end with.
+func EntrySize(p apkfile.Info) (size, decoded int64, err error) {
+	const start = 2*8 - payloadInFile // where the file, whose bytes the padding aligns, stands at a multiple of eight
+	e := &encoder{measure: true, n: start}
+	if _, err := e.info(p); err != nil {
+		return 0, 0, err
+	}
+	return int64(e.n-start) + 7 + slotBytes, e.spent + slotBytes, nil
 }

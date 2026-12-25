@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
+	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
@@ -32,7 +33,7 @@ const ID formats.ID = "apk"
 const Layout = "apk"
 
 // MaxDocumentBytes bounds an index held in memory (R-APK-001): an upstream's APKINDEX.tar.gz or Packages.adb.
-const MaxDocumentBytes = 64 << 20
+const MaxDocumentBytes = dirindex.MaxIndexBytes
 
 // Format implements formats.Format for apk.
 type Format struct {
@@ -85,7 +86,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		FileProperties:   []string{"apk.arch", "apk.path"},
 		MaxDocumentBytes: MaxDocumentBytes,
 		// The control part of a v2 package and the ADB block of a v3 package (R-APK-003, R-APK-004).
-		Limits:       untrusted.Limits{Entries: 1000, UncompressedBytes: 64 << 20, Ratio: 100, ManifestEntryBytes: 1 << 20},
+		Limits:       untrusted.Limits{Entries: 1000, UncompressedBytes: 64 << 20, Ratio: 100, ManifestEntryBytes: dirindex.MaxEntryBytes},
 		VersionFetch: formats.FetchAnyFile, // a version is one .apk per architecture directory (R-API-079)
 		DataPort:     reflect.TypeFor[Store](),
 		// Every local repository has its own RSA key, which signs both indexes; during a rotation the active and the next key co-sign
@@ -119,7 +120,7 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 	defer func() { _ = rc.Close() }()
 	p, err := readPackage(readerCtx{ctx: ctx, r: rc}, in.Limits)
 	if err == nil {
-		err = p.check(ap)
+		err = p.check(ap, in.Body.Size())
 	}
 	if err != nil {
 		if e, ok := errs.As(err); ok && e.Kind != errs.Internal && e.Kind != errs.Unavailable {

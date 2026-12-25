@@ -14,21 +14,22 @@ WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text;
 -- Records a stored package file as live (R-APK-013).
 INSERT INTO apk_packages (item_id, repo_id, path, dir, arch, name, version, package_arch, format, identity, datahash, sha256, size,
                           installed_size, description, url, license, origin, maintainer, commit, build_time, provider_priority, depends,
-                          provides, install_if, replaces, signatures)
+                          provides, install_if, replaces, signatures, v2_bytes, v2_decoded, v3_bytes, v3_decoded)
 VALUES (sqlc.arg(item_id)::bigint, sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(dir)::text, sqlc.arg(arch)::text,
         sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(package_arch)::text, sqlc.arg(format)::text,
         sqlc.arg(identity)::bytea, sqlc.narg(datahash)::bytea, sqlc.arg(sha256)::bytea, sqlc.arg(size)::bigint,
         sqlc.arg(installed_size)::bigint, sqlc.arg(description)::text, sqlc.arg(url)::text, sqlc.arg(license)::text,
         sqlc.arg(origin)::text, sqlc.arg(maintainer)::text, sqlc.arg(commit)::text, sqlc.arg(build_time)::bigint,
         sqlc.arg(provider_priority)::bigint, sqlc.arg(depends)::text[], sqlc.arg(provides)::text[], sqlc.arg(install_if)::text[],
-        sqlc.arg(replaces)::text[], sqlc.arg(signatures)::jsonb);
+        sqlc.arg(replaces)::text[], sqlc.arg(signatures)::jsonb, sqlc.arg(v2_bytes)::bigint, sqlc.arg(v2_decoded)::bigint,
+        sqlc.arg(v3_bytes)::bigint, sqlc.arg(v3_decoded)::bigint);
 
 -- name: ApkSetState :many
--- Moves the row of an item to the trash or back (R-APK-014); returns its path when it had one.
+-- Moves the row of an item to the trash or back (R-APK-014); returns what it takes of its directory's indexes when it had one.
 UPDATE apk_packages
    SET state = sqlc.arg(state)::text
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND item_id = sqlc.arg(item_id)::bigint
-RETURNING path;
+RETURNING v2_bytes, v2_decoded, v3_bytes, v3_decoded;
 
 -- name: ApkRemovePackages :exec
 -- Drops the rows of items removed for good; the items' foreign key has taken them already in the removal's transaction.

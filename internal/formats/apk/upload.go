@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/apk/adb"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
+	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/formats/apk/version"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -29,6 +30,8 @@ type incoming struct {
 	format   string
 	dataHash []byte
 	sigs     []rows.Signature
+	// takes is what the package takes of its directory's indexes, which check measures: zero for a remote's fill, which has none to build.
+	takes rows.Entries
 }
 
 // readPackage reads a package file from r within lim, telling the generation by its first bytes (R-APK-013): a gzip member is a v2
@@ -89,16 +92,21 @@ func readGeneration(r io.Reader, lim untrusted.Limits) (*incoming, error) {
 	return nil, apkfile.Invalid("the file is neither a v2 package (gzip members) nor a v3 package (an ADB file)")
 }
 
-// check holds what the package declares to the path it was uploaded to (R-APK-013): the file name is `<name>-<version>.apk` of the
-// package, and its architecture is the directory's or noarch.
-func (in *incoming) check(ap apkPath) error {
+// check holds what the package declares, a file of size bytes, to the path it was uploaded to (R-APK-013): the file name is
+// `<name>-<version>.apk` of the package, its architecture is the directory's or noarch, and its entry is one every reader of the
+// directory's indexes takes.
+func (in *incoming) check(ap apkPath, size int64) error {
 	if err := in.checkName(ap); err != nil {
 		return err
 	}
 	if in.info.Arch != ap.arch && in.info.Arch != noarch {
 		return archMismatch(in.info.Arch, ap.arch)
 	}
-	return nil
+	var err error
+	if in.takes, err = dirindex.Entry(in.format, ap.arch, size, in.info); err != nil {
+		return apkfile.Invalid("no index can list it: " + err.Error())
+	}
+	return dirindex.EntryFits(in.takes, dirindex.MaxEntryBytes)
 }
 
 // checkName holds the file name to the package: `<name>-<version>.apk` of it. A remote checks no more of the path, as an upstream's
@@ -132,6 +140,7 @@ func (in *incoming) row(c formats.CommitEvent, ap apkPath) rows.Package {
 		Description: i.Description, URL: i.URL, License: i.License, Origin: i.Origin, Maintainer: i.Maintainer, Commit: i.Commit,
 		BuildTime: i.BuildTime, ProviderPriority: i.ProviderPriority, Depends: texts(i.Depends), Provides: texts(i.Provides),
 		InstallIf: texts(i.InstallIf), Replaces: texts(i.Replaces), Signatures: in.sigs, State: rows.StateLive,
+		Takes: in.takes,
 	}
 	copy(r.SHA256[:], c.Digests.SHA256)
 	return r
@@ -214,8 +223,8 @@ var _ formats.ScreenPublisher = (*Format)(nil)
 func (f *Format) ScreenPublish() (pkg, symbols string) { return "", "" }
 
 // publish checks and stores a package file (R-APK-013): the path and deploy on it before the body is read; then the package, its name
-// against the file name and its architecture against the directory; the name and version once per directory (Q-APK-10); the shadowing
-// check of a name's first version; and the commit. What makes the commit safe runs again in OnCommit.
+// against the file name and its architecture against the directory; the name and version once per directory (Q-APK-10); the room the
+// directory's indexes have for it (409 apk_directory_full); the shadowing check of a name's first version; and the commit. What makes the commit safe runs again in OnCommit.
 func (f *Format) publish(ctx context.Context, rq *formats.Request, declared formats.Digests) (outcome, error) {
 	ap, ok := parsePath(rq.Path.Path)
 	if rq.Path.Folder || !ok || ap.kind != kindPackage {
@@ -238,7 +247,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 	if err != nil {
 		return outcome{}, err
 	}
-	if err := in.check(ap); err != nil {
+	if err := in.check(ap, sp.Size()); err != nil {
 		return outcome{}, err
 	}
 	// The file name splits at one dash only (splitFile), so a package that passed check is the one the path named and deploy on it was
@@ -247,6 +256,9 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 	repo := rq.RepoRef()
 	if o.repeat, err = admit(ctx, st, nil, repo.ID, ap, in, o.sha256); err != nil || o.repeat {
 		return o, err
+	}
+	if err := st.DirTakes(ctx, nil, repo.ID, ap.dir, in.takes); err != nil {
+		return outcome{}, err
 	}
 	live, _, err := rq.Host.Packages().Versions(ctx, repo, in.info.Name)
 	if err != nil {

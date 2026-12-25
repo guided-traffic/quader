@@ -373,7 +373,9 @@ the table `apk_index_dirs` (migration 00300, Q-APK-30), the hooks that mark a di
 `apk.index_delay` and `apk.index_wait_max` ([configuration.md](../../developer/configuration.md)), the index state (R-API-090) whose unit is a
 directory, and the restore's fix-up `apk-index`. The withheld indexes after a restore (2026-12-22, package INDEX-WAIT):
 [servecheck.go](../../../internal/formats/apk/servecheck.go), unit `TestR_APK_009_AWithheldDirectoryServesNoIndex`, integration
-`TestR_APK_009_AfterARestoreNoIndexNamesAFileThatIsNotServed` (`apkvirtual`).
+`TestR_APK_009_AfterARestoreNoIndexNamesAFileThatIsNotServed` (`apkvirtual`). A directory's size (2026-12-25, package SRF-APKROOTSUM-1):
+[dirindex/bounds.go](../../../internal/formats/apk/dirindex/bounds.go), [formatdata/apk/bounds.go](../../../internal/formatdata/apk/bounds.go),
+migration 00363.
 
 The indexes are built by the platform's index job of signed operating-system repositories, which the RPM plan specifies after Debian's
 `deb-index` ([debian.md](debian.md) R-DEB-010): coalesced per repository, enqueued in the transaction of every upload, delete and key
@@ -387,6 +389,15 @@ directory's previous pair of indexes or its new pair, never one of each. What ap
   [V-doc] (Q-APK-33).
 - **A directory without a live package** loses both indexes and its row in the build after its last package left (R-APK-006).
 - **A build never reads a package file**: everything it lists comes from the data port's rows.
+- **A directory has a size** (Q-APK-1590): its live packages take no more than Quader's own readers take of one directory's index. An upload
+  or a restore that would pass a bound is `409` `apk_directory_full` with the members `directory`, `list` (`v2`, `v3` or `decoded`) and `limit`,
+  and changes nothing. Each package's row keeps what its entries take, the directory's row the sums, written in the pre-commit step that
+  raises `change_seq` (Q-APK-1591). A restore's replay counts and refuses nothing.
+
+  | Bound of one directory | Value |
+  |---|---|
+  | The entries of `APKINDEX.tar.gz` as text; those of `Packages.adb` in its ADB block | 64 MiB each, less 64 KiB for what an index holds beside them |
+  | What reading either builds (R-APK-015) | 256 MiB, less 64 KiB |
 - **After a restore** every directory is built again in full, by `quader backup restore` and `quader admin post-restore` alike: apk 2 asks with
   the time of its last download and so keeps a newer index than the restored one ([Q-ARCH-1543](../architecture.md#q-arch-1543--post-restore-runs-every-fix-up-that-does-not-repair-the-export-the-full-index-builds-included)). Both indexes of a directory the replay took a package out of, or whose build was outstanding in the backup (Q-ARCH-1535), answer `503` until its build published
   ([Q-ARCH-1534](../architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index), Q-APK-79), and so does
@@ -402,6 +413,11 @@ Acceptance criteria:
 - Integration (`apklocal`, `TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys`): an upload is listed by both
   indexes within the bound; a delete removes it; a reindex rebuilds a directory whose generated items were removed; two uploads in one second
   yield one build.
+- Integration (`apklocal`, `TestR_APK_009_AFullDirectoryRefuses`): the sums are those of the live rows after an upload, a trash, a restore and a
+  deletion for good; an upload, one beside the write that filled the directory, and a restore past the bound are refused and leave nothing;
+  the replay brings the file back. `postgres`: the migration's step; `backup`: a restored directory keeps its sums.
+- Unit (`apkindex`, `adb`, `dirindex`, milliseconds): an entry's counted size is what the writer writes and the decoder spends; a directory at
+  its bounds, lowered, is read, one byte past them refused.
 - Unit (`internal/formats/apk`, milliseconds): an upload, a move to the trash and a restore each mark the file's directory and no other.
 - Integration (`apkvirtual`): after a restore whose replay deletes, brings back and moves packages and withholds the key, no index lists a
   package that answers `404`, before and after the builds, in the local and the virtual repository.
@@ -504,6 +520,9 @@ directories is one version of the package with one file per directory (Q-APK-26)
   each architecture directory a client reads it from, as Alpine's builders place it.
 - **A version once** (Q-APK-10): a second upload of the same name and version to the same directory answers `200` without a change when
   the file's SHA-256 is the stored one, else `409` `apk_package_exists`. Another directory is another package file.
+- **An entry has a size**: a package whose entry in either index would take more than 1 MiB is `413` `payload_too_large`, the index named. A
+  remote's fetch is not held to it: its indexes are its upstream's.
+- **A full directory** takes no further package: `409` `apk_directory_full` (R-APK-009).
 - The answer is `201` with the package's metadata, its `directory` and the directory's `changeSeq`; the indexes list it within R-APK-009's
   bound, which `GET …/index?waitFor=<directory>:<changeSeq>` waits for (R-API-090).
 - Through a virtual repository the upload goes to its deploy target (R-REPO-021), and a name's first version is checked against its remote
@@ -514,8 +533,8 @@ Acceptance criteria:
 - Integration (`apklocal`, `TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage`, about 8 s of which the stack's start is 7, packages of about
   575 bytes built in the test and Alpine's committed `libjpeg-9f-r0.apk`): the answers above; the metadata row and the properties; a package
   whose `datahash` does not match is refused and nothing is stored.
-- Unit (`internal/formats/apk`, milliseconds): the refusals, the same bytes again, another directory, a v3 package, the deploy through
-  `/files/`.
+- Unit (`internal/formats/apk`, milliseconds): the refusals, an entry above 1 MiB in either index among them, the same bytes again, another
+  directory, a v3 package, the deploy through `/files/`.
 
 ### R-APK-014 · Deleting a package
 Priority: **P2** · Covers: PKG-APK-012
@@ -525,7 +544,8 @@ row and the version without a live file, `OnItemsRestored` brings the row back; 
 the package again, R-APK-009).
 
 - A package file is deleted by the platform's delete of an item or a version (R-STOR-022): it goes to the trash can, its row leaves the
-  indexes in the next build, and a restore lists it again. A version's delete takes its file from every directory.
+  indexes in the next build, and a restore lists it again, unless its directory is full (R-APK-009): that file stays in the trash can, and the
+  answer names it with `apk_directory_full`. A version's delete takes its file from every directory.
 - A deleted package's name and version may be published again with any bytes: apk checks each package against the index that lists it,
   and a client that cached the old index fails on the new bytes until its next `apk update` (Q-APK-10).
 
@@ -728,7 +748,8 @@ same path** (Q-APK-9):
   not planned (R-AUTHZ-009). A local member contributes its generated files of the directory, a remote member its stored files: through its
   engine (fresh within its period, fetched when it is over) for a caller who may fill it, otherwise from its cache view, which never
 asks the upstream (R-REPO-032), each held to the keys of
-  `apk.upstreamKeys` now in force before an entry of it is read (Q-APK-37, Q-APK-81). A member without a file at the path contributes nothing. A remote member
+  `apk.upstreamKeys` now in force before an entry of it is read (Q-APK-37, Q-APK-81). A member without a file at the path contributes nothing. A local member's file
+  is held to the sizes and to no compression ratio, and one that does not read is `500`, Quader's failure and no upstream's (Q-APK-1592). A remote member
   whose upstream fails, whose file does not parse or sends apk elsewhere (Q-APK-84) or whose keys no longer verify it is left out: the answer carries
   `Cache-Status: quader; detail=partial` and is not kept (R-REPO-020); when every member is left out, the first failure answers.
 - **The merge** decides each name and version once for the directory's two files together: the first member that lists it in either file,
@@ -759,7 +780,7 @@ Acceptance criteria:
   a claim keeping a member's entries out, a file signed again byte for byte, an entry of another `pkgname-spec` left out, the dating;
   `TestR_APK_018_AnIndexIsSignedAgainByteForByte` in `apkindex` and `adb`;
   `TestR_APK_018_ACallerWhoMayNotFillARemoteMemberGetsWhatItStored` (0.12 s, two packages of about 600 bytes): for a caller who may not
-  fill the remote member, both indexes list only the package the member stored.
+  fill the remote member, both indexes list only the package the member stored; `TestR_APK_018_QuadersOwnIndexIsReadByItsSizeAlone`.
 
 ### R-APK-019 · Virtual: packages, claims and the deploy target
 Priority: **P2** · Covers: PKG-APK-007
@@ -1073,7 +1094,7 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
 | Unit and kit | the readers and writers, the version order, the key checks, the snippets, the adapter, the scheme, an endpoint's cut; the kit's checks; the fuzz targets' seeds (H-4154) | two real packages (1,268 and 4,751 bytes), goldens of apk-tools of at most 4 KiB each, keys of 2,048 bits generated once per test binary | about 6 |
-| Integration `apklocal` | R-APK-006, R-APK-009, R-APK-011, R-APK-013, R-APK-014, R-APK-023, R-APK-025 | packages of about 575 bytes built in the test and Alpine's 1,268-byte `libjpeg-9f-r0.apk` | about 19 [V], of which the cut's subtest 4 |
+| Integration `apklocal` | R-APK-006, R-APK-009, R-APK-011, R-APK-013, R-APK-014, R-APK-023, R-APK-025 | packages of about 575 bytes built in the test and Alpine's 1,268-byte `libjpeg-9f-r0.apk` | about 23 [V], of which the cut's subtest 4, a full directory 4 |
 | Integration `apkremote` | R-APK-015 to R-APK-017 | the counting stub `test/apkstub`: two directories, four packages, indexes signed with a test key | about 8 |
 | Integration `apkvirtual` | R-APK-018, R-APK-019, R-APK-025 | the same stub, three `apktest` packages, two imported keys of 2,048 bits | about 10 [V] |
 | Integration `signatures` | R-APK-024 | Alpine's 1,268-byte `libjpeg-9f-r0.apk` | about 1 |
@@ -2288,7 +2309,78 @@ could not store.
 | RPM: the source package's file name | Cleaned in its column; the metadata reads it as Latin-1 like the other descriptive fields (R-RPM-005) |
 | conda | Nothing of its own: a record is stored as bytes, its name, version and build are held to grammars, and the version's attributes are cleaned by the shared writer |
 
+### Q-APK-1590 · A local directory lists no more than Quader's readers take of one directory's index
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-APKROOTSUM-1) — selected from the options below; it stands until
+the owner objects. **Built:** `Bounds`, `Entry` and `EntryFits` of [dirindex/bounds.go](../../../internal/formats/apk/dirindex/bounds.go),
+`EntrySize` of [apkindex](../../../internal/formats/apk/apkindex/apkindex.go) and [adb](../../../internal/formats/apk/adb/write.go), `check` and
+`publish` of [upload.go](../../../internal/formats/apk/upload.go). R-APK-009, R-APK-013, R-APK-014.
+
+Context: a virtual repository's merge and an endpoint's cut read a local directory's published index whole, within bounds of memory. Nothing
+held the writer to them: a holder of `deploy` on the local member could take a directory past a bound, and the virtual's indexes and
+packages of that directory failed at every request, without a word to the publisher.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) What an entry takes is counted at the upload, kept with its row and summed with the directory; a write past a bound is refused (chosen)** | As decided for RPM ([Q-RPM-2900](rpm.md#q-rpm-2900--an-entry-is-held-to-its-readers-bounds-while-it-is-written), [Q-RPM-4250](rpm.md#q-rpm-4250--a-local-root-lists-no-more-than-quaders-readers-take-of-one-root)): the publisher holds the package and reads what helps. It bounds the build's memory too | A directory can be full |
+| (b) A merge and a cut that stream | No upload is refused | An index is signed over its digest and an ADB block needs every offset: a second design of the virtual, for indexes far above the largest measured |
+| (c) The merge leaves a failing local member out, as a remote | Small | A virtual that loses its own packages without a word; the cut has no member to leave out |
+| (d) Higher bounds | No upload is refused soon | Moves the number; the writer still knows nothing of it |
+
+**Choice:** (a). The bounds are the readers' whole numbers, from one source: a virtual's members share none of them, so none is halved as
+RPM's are (H-5081 has what several full members do). A package's entry is held to 1 MiB of its own.
+
+Public indexes as a local directory of Quader would hold them [V, counted 2026-12-25 with the product's `Entry` over copies fetched on
+2026-12-23]:
+
+| Index | Packages | `v2` | `v3` | Decoded, `v2` / `v3` | The nearest bound | The largest entry, `v2` / `v3` |
+|---|---|---|---|---|---|---|
+| Alpine `community`, x86_64 | 22,545 | 10,315,817 bytes | 12,721,391 | 41.7 / 48.0 MB | `v3`, 5.3 times | 89,776 / 112,683 bytes |
+| Alpine `main`, x86_64 | 6,119 | 2,424,208 | 2,931,333 | 10.1 / 11.6 MB | `v3`, 22.9 times | 13,868 / 20,255 |
+| OpenWrt 25.12.6 `packages` | 4,586 | 2,067,279 | 2,508,922 | 7.8 / 8.9 MB | `v3`, 26.7 times | 8,342 / 14,007 |
+
+At the size of `community`'s entries a directory holds about 119,000 packages. Not measured: a team's directory after years without a cleanup
+rule.
+
+### Q-APK-1591 · The sums of a directory are written in the pre-commit step, a removal recounts
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-APKROOTSUM-1) — selected from the options below; it stands until
+the owner objects. **Built:** `DirTakes`, `DirGains`, `DirsLose` and `count` of
+[formatdata/apk/bounds.go](../../../internal/formatdata/apk/bounds.go), `ApkAddToDirs` and `ApkRecountDirs`. R-APK-009.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) In the pre-commit step, after the raise that takes the directory's row (chosen)** | [Q-ARCH-1118](../architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there): a row every publish writes is taken in that step and a decision on it is made there. The row is held for the commit only, the sums are exact beside any other writer | One statement more per upload |
+| (b) Statement triggers on `apk_packages`, as RPM's root | Counts every path | Holds the row from the hook to the commit, the wait Q-ARCH-1118 measured |
+
+**Choice:** (a). What came is added; a directory that lost a package is counted anew from the index `apk_packages_dir` alone, since the item's
+foreign key has taken a purged row before the hook runs, and a recount corrects itself. The publish and the restore ask the same question
+before, without a lock, so that a full directory costs an upload no commit and a restore only the files that go there. A restore that another
+write overtakes between the two ends whole with the `409` and can be repeated.
+
+### Q-APK-1592 · Quader reads an index it wrote itself by its sizes, not by its compression ratio
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-APKROOTSUM-1) — selected from the options below; it stands until
+the owner objects. **Built:** `readOwn` and `ownUnreadable` of [merge.go](../../../internal/formats/apk/merge.go), `OpenOwn` of `apkindex`,
+`OpenOwnIndex` of `adb`. R-APK-018, R-APK-025.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) No ratio for a local member's file and the repository's own, the sizes as before (chosen)** | The ratio guards against a file whose size nobody knows; what a directory's index decompresses to is known (Q-APK-1590) | The reader has two doors |
+| (b) The ratio for every file | One door | How well a directory compresses is no sum: no upload could be told that it goes too far, and a directory within its sizes could stop its virtual |
+
+**Choice:** (a). An upstream's file keeps the ratio. An own file that does not read is `500` with a sentence that names Quader and what helps
+(a reindex), never `upstream_error` (R-UI-299); the memory guard's refusal and the end of a request stay what they are.
+
 ## What this does not cover
+
+### H-5081 · The local members of a virtual directory together may pass what one index can hold
+
+Component: the merge of a virtual repository (R-APK-018). Subject: a directory several local members hold. Each member's directory is bounded
+(Q-APK-1590), their merge is charged to the replica's memory guard and has no bound of its own: a merged `Packages.adb` past the 256 MiB an
+ADB block addresses cannot be written, and the virtual answers `500` for the directory. The members go on. Live since APK-5. What makes it
+real: a virtual over several local members whose directories of one path are nearly full, or holders of
+`deploy` on them who mean harm. What would end it: a merge that counts what it lists and refuses it by name.
 
 ### H-4192 · A client cannot tell an endpoint's cut from the whole directory by its signature
 
@@ -2466,7 +2558,7 @@ within the same second on two replicas, or clocks that differ by more than the t
 ### H-4937 · A package with a list or a description of more than 128 KiB makes its directory's v2 index unreadable for apk
 
 Component: the v2 index Quader writes (R-APK-007): a local repository's, and a virtual's merge. Subject: every client of the directory. Live
-since APK-3. Quader writes each field on one line, and a package's `.PKGINFO` may hold 1 MiB, so whoever may upload to a directory can write
-such a line. apk reads no line past 128 KiB (127 KiB read, 129 KiB not, run on 2026-12-23) [V-docker]: 3.0.12 refuses the whole index
+since APK-3. Quader writes each field on one line, and a package's entry may hold 1 MiB (R-APK-013), so whoever may upload to a directory can
+write such a line. apk reads no line past 128 KiB (127 KiB read, 129 KiB not, run on 2026-12-23) [V-docker]: 3.0.12 refuses the whole index
 ("v2 database format error"), 2.14.13 drops the package and what follows it. What makes it real: a package with some thousand provides, or
 a hostile upload. Alpine's longest list, the provides of `rocq`, is 82 KB.

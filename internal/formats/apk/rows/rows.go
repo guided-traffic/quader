@@ -49,6 +49,25 @@ type Package struct {
 	// Signatures are the package's own signatures as the file carries them (R-APK-024): a v2 package's members, a v3 package's blocks.
 	Signatures []Signature
 	State      string
+	// Takes is what the package takes of its directory's indexes; the zero value for a package a remote fetched, whose indexes are its
+	// upstream's.
+	Takes Entries
+}
+
+// Entries is what packages take of the two indexes of their directory (R-APK-009): their entries' bytes in each, and what reading each
+// builds beside them. A directory's row keeps the sum of its live packages'.
+type Entries struct {
+	Packages           int64
+	V2Bytes, V2Decoded int64
+	V3Bytes, V3Decoded int64
+}
+
+// Add is e and o together.
+func (e Entries) Add(o Entries) Entries {
+	return Entries{
+		Packages: e.Packages + o.Packages, V2Bytes: e.V2Bytes + o.V2Bytes, V2Decoded: e.V2Decoded + o.V2Decoded,
+		V3Bytes: e.V3Bytes + o.V3Bytes, V3Decoded: e.V3Decoded + o.V3Decoded,
+	}
 }
 
 // Signature is one signature a package file carries: a v2 member's type (RSA, RSA256, RSA512, DSA) and the key file name it names, or

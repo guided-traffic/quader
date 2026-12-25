@@ -1732,6 +1732,23 @@ added; `rpm_roots` and `rpm_root_files` are kept by a purge, which only takes re
 (`TestR_REPO_067_EveryTableThatReferencesARepositoryIsPurgedOrKeptByADecision`). The tables' behaviour is pinned by the integration areas
 `rpmlocal`, `rpmremote` and `rpmvirtual`.
 
+## apk tables (00297, 00300, 00363)
+
+The local class of the apk format ([apk.md](apk.md), [formats/alpine.md](../spec/formats/alpine.md) R-APK-009). Both are data of a backup.
+
+```mermaid
+flowchart LR
+  h["hooks of the item's<br/>transaction"] --> p[(apk_packages)]
+  h -- "pre-commit step:<br/>change_seq, sums" --> d[(apk_index_dirs)]
+  p -- "a removal: recount" --> d
+  d -- "due directories" --> b["job apk-index"]
+```
+
+| Table | Migration | Content |
+|---|---|---|
+| `apk_packages` | [00297_apk](../../internal/meta/postgres/migrations/00297_apk.sql), 00363 | A package file, keyed by its item: path, directory, what an index lists of it, `state`, and what it takes of its directory's indexes: `v2_bytes`, `v3_bytes` (its entry), `v2_decoded`, `v3_decoded` (what reading the entry builds beside it); zero for a package a remote fetched. `apk_packages_dir` covers the four, so a recount reads the index alone |
+| `apk_index_dirs` | [00300_apk_index](../../internal/meta/postgres/migrations/00300_apk_index.sql), [00363_apk_dir_sums](../../internal/meta/postgres/migrations/00363_apk_dir_sums.sql) | An architecture directory: `change_seq`, `built_seq` and the unit columns of R-REPO-081, `packages` and the four sums over its live packages, which hold it to the readers' bounds (Q-APK-1590, Q-APK-1591) |
+
 ## Debian tables (00060 to 00065)
 
 Five expand migrations of phase T-17 ([deb.md](deb.md)); the numbers are the next free ones, because the runner needs numbers without a gap.

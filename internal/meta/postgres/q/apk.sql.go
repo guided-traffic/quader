@@ -184,14 +184,15 @@ func (q *Queries) ApkPackage(ctx context.Context, arg ApkPackageParams) ([]ApkPa
 const apkPutPackage = `-- name: ApkPutPackage :exec
 INSERT INTO apk_packages (item_id, repo_id, path, dir, arch, name, version, package_arch, format, identity, datahash, sha256, size,
                           installed_size, description, url, license, origin, maintainer, commit, build_time, provider_priority, depends,
-                          provides, install_if, replaces, signatures)
+                          provides, install_if, replaces, signatures, v2_bytes, v2_decoded, v3_bytes, v3_decoded)
 VALUES ($1::bigint, $2::bigint, $3::text, $4::text, $5::text,
         $6::text, $7::text, $8::text, $9::text,
         $10::bytea, $11::bytea, $12::bytea, $13::bigint,
         $14::bigint, $15::text, $16::text, $17::text,
         $18::text, $19::text, $20::text, $21::bigint,
         $22::bigint, $23::text[], $24::text[], $25::text[],
-        $26::text[], $27::jsonb)
+        $26::text[], $27::jsonb, $28::bigint, $29::bigint,
+        $30::bigint, $31::bigint)
 `
 
 type ApkPutPackageParams struct {
@@ -222,6 +223,10 @@ type ApkPutPackageParams struct {
 	InstallIf        []string
 	Replaces         []string
 	Signatures       json.RawMessage
+	V2Bytes          int64
+	V2Decoded        int64
+	V3Bytes          int64
+	V3Decoded        int64
 }
 
 // Records a stored package file as live (R-APK-013).
@@ -254,6 +259,10 @@ func (q *Queries) ApkPutPackage(ctx context.Context, arg ApkPutPackageParams) er
 		arg.InstallIf,
 		arg.Replaces,
 		arg.Signatures,
+		arg.V2Bytes,
+		arg.V2Decoded,
+		arg.V3Bytes,
+		arg.V3Decoded,
 	)
 	return err
 }
@@ -277,7 +286,7 @@ const apkSetState = `-- name: ApkSetState :many
 UPDATE apk_packages
    SET state = $1::text
  WHERE repo_id = $2::bigint AND item_id = $3::bigint
-RETURNING path
+RETURNING v2_bytes, v2_decoded, v3_bytes, v3_decoded
 `
 
 type ApkSetStateParams struct {
@@ -286,20 +295,32 @@ type ApkSetStateParams struct {
 	ItemID int64
 }
 
-// Moves the row of an item to the trash or back (R-APK-014); returns its path when it had one.
-func (q *Queries) ApkSetState(ctx context.Context, arg ApkSetStateParams) ([]string, error) {
+type ApkSetStateRow struct {
+	V2Bytes   int64
+	V2Decoded int64
+	V3Bytes   int64
+	V3Decoded int64
+}
+
+// Moves the row of an item to the trash or back (R-APK-014); returns what it takes of its directory's indexes when it had one.
+func (q *Queries) ApkSetState(ctx context.Context, arg ApkSetStateParams) ([]ApkSetStateRow, error) {
 	rows, err := q.db.Query(ctx, apkSetState, arg.State, arg.RepoID, arg.ItemID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []ApkSetStateRow{}
 	for rows.Next() {
-		var path string
-		if err := rows.Scan(&path); err != nil {
+		var i ApkSetStateRow
+		if err := rows.Scan(
+			&i.V2Bytes,
+			&i.V2Decoded,
+			&i.V3Bytes,
+			&i.V3Decoded,
+		); err != nil {
 			return nil, err
 		}
-		items = append(items, path)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

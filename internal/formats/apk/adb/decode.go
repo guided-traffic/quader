@@ -106,7 +106,17 @@ type Index struct {
 // the ADB block it keeps with charge, where that is not nil. A refusal is 422 content_refused (apkfile.InvalidIndex), a crossed bound 413,
 // an error of charge or of r is returned as it is.
 func OpenIndex(r io.Reader, lim untrusted.Limits, charge func(n int64) error) (*Frame, error) {
-	f, err := readFile(r, SchemaIndex, noData, lim, charge)
+	return openIndex(r, noData, lim, charge)
+}
+
+// OpenOwnIndex is OpenIndex of an index Quader wrote itself, whose compression is held to no ratio: the ratio guards against a file whose
+// size nobody knows, and what a directory lists is bounded where it is written (formats/alpine.md R-APK-009, Q-APK-1592). lim's sizes hold.
+func OpenOwnIndex(r io.Reader, lim untrusted.Limits, charge func(n int64) error) (*Frame, error) {
+	return openIndex(r, ownIndex, lim, charge)
+}
+
+func openIndex(r io.Reader, data dataBlocks, lim untrusted.Limits, charge func(n int64) error) (*Frame, error) {
+	f, err := readFile(r, SchemaIndex, data, lim, charge)
 	if err != nil {
 		return nil, refuse(err, apkfile.InvalidIndex)
 	}

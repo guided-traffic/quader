@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/apk/adb"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
+	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/formats/apk/version"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -47,8 +48,8 @@ const (
 const ProbePath = "latest-stable/main/x86_64/" + IndexV2
 
 // indexLimits bound the reading of an upstream index (R-APK-015): 64 MiB uncompressed at most, by at most 100:1. What its entries decode
-// to has a bound of its own, apkfile.MaxDecodedBytes.
-var indexLimits = untrusted.Limits{UncompressedBytes: 64 << 20, Ratio: 100}
+// to has a bound of its own, apkfile.MaxDecodedBytes. A local directory's entries are held to them at the upload (dirindex.Bounds).
+var indexLimits = dirindex.ReadLimits
 
 // workStep is the step in which the reading of an index is charged to the replica's memory guard (workmem.Meter).
 const workStep = 256 << 10
@@ -273,13 +274,19 @@ func namedKeys(names []string) string {
 	return " (it names the key " + strings.Join(names, ", ") + ")"
 }
 
+// saysNothing reports whether a read of an index ended for a reason that is none of the index's: the memory guard's refusal, a failure of
+// Quader's, the end of the request.
+func saysNothing(err error) bool {
+	if e, ok := errs.As(err); ok && (e.Kind == errs.Internal || e.Kind == errs.Unavailable) {
+		return true
+	}
+	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+}
+
 // unreadableIndex is the 502 of an index that does not read (Q-APK-42, H-4029): the reader's refusal, named. The memory guard's refusal
 // and the end of the request say nothing about the index and stay as they are.
 func unreadableIndex(err error) error {
-	if e, ok := errs.As(err); ok && (e.Kind == errs.Internal || e.Kind == errs.Unavailable) {
-		return err
-	}
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	if saysNothing(err) {
 		return err
 	}
 	detail := err.Error()

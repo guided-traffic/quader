@@ -10,6 +10,37 @@ ON CONFLICT (repo_id, dir) DO UPDATE
    SET change_seq = apk_index_dirs.change_seq + 1, dirty_since = COALESCE(apk_index_dirs.dirty_since, now())
 RETURNING dir, change_seq, built_seq;
 
+-- name: ApkAddToDirs :many
+-- Counts the live packages that came to directories with their rows, which the raise before it holds (R-APK-009); returns the sums after.
+UPDATE apk_index_dirs d
+   SET packages = d.packages + a.packages, v2_bytes = d.v2_bytes + a.v2_bytes, v2_decoded = d.v2_decoded + a.v2_decoded,
+       v3_bytes = d.v3_bytes + a.v3_bytes, v3_decoded = d.v3_decoded + a.v3_decoded
+  FROM (SELECT unnest(sqlc.arg(dirs)::text[]) AS dir, unnest(sqlc.arg(packages)::bigint[]) AS packages,
+               unnest(sqlc.arg(v2_bytes)::bigint[]) AS v2_bytes, unnest(sqlc.arg(v2_decoded)::bigint[]) AS v2_decoded,
+               unnest(sqlc.arg(v3_bytes)::bigint[]) AS v3_bytes, unnest(sqlc.arg(v3_decoded)::bigint[]) AS v3_decoded) a
+ WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.dir = a.dir
+RETURNING d.dir, d.packages, d.v2_bytes, d.v2_decoded, d.v3_bytes, d.v3_decoded;
+
+-- name: ApkRecountDirs :many
+-- Counts the live packages of directories anew, whose rows the raise before it holds: a file removed for good has taken its row, and with
+-- it what it took, before the format's hook runs (R-APK-014). It reads the index apk_packages_dir alone.
+UPDATE apk_index_dirs d
+   SET packages = c.packages, v2_bytes = c.v2_bytes, v2_decoded = c.v2_decoded, v3_bytes = c.v3_bytes, v3_decoded = c.v3_decoded
+  FROM (SELECT u.dir, count(p.dir)::bigint AS packages, COALESCE(sum(p.v2_bytes), 0)::bigint AS v2_bytes,
+               COALESCE(sum(p.v2_decoded), 0)::bigint AS v2_decoded, COALESCE(sum(p.v3_bytes), 0)::bigint AS v3_bytes,
+               COALESCE(sum(p.v3_decoded), 0)::bigint AS v3_decoded
+          FROM unnest(sqlc.arg(dirs)::text[]) AS u(dir)
+          LEFT JOIN apk_packages p ON p.repo_id = sqlc.arg(repo_id)::bigint AND p.dir = u.dir AND p.state = 'live'
+         GROUP BY u.dir) c
+ WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.dir = c.dir
+RETURNING d.dir, d.packages, d.v2_bytes, d.v2_decoded, d.v3_bytes, d.v3_decoded;
+
+-- name: ApkDirSums :many
+-- What the live packages of a directory take of its indexes, from its row (R-APK-009).
+SELECT packages, v2_bytes, v2_decoded, v3_bytes, v3_decoded
+  FROM apk_index_dirs
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text;
+
 -- name: ApkRaiseAllDirs :execrows
 -- A change of the repository's signing keys raises change_seq of every directory, so that the next build signs with the keys now in
 -- force (R-APK-012, R-REPO-080): the format's hook of the key custody, also in a restore's replay.

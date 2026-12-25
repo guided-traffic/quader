@@ -246,7 +246,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>155 codes</summary>
+<summary>156 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -262,6 +262,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `anchor_managed` | **Trust anchor managed.** The anchor is shipped with Quader or declared in the Helm configuration: its material cannot be changed or removed through the API. A shipped anchor can only be switched off and on; an anchor of the Helm configuration changes there. |
 | `ansible_version_exists` | **Collection version exists.** The version is stored in the repository with other bytes. A version is immutable: publish the changed collection under a new version. |
 | `ansible_version_tombstoned` | **Collection version deleted.** The version was deleted and its number is not accepted again until an administrator clears its tombstone. |
+| `apk_directory_full` | **apk directory is full.** With this package the indexes of its directory would hold more than Quader itself reads of one directory. The limit is Quader's own and no setting raises it. The detail names the directory, the index and the limit: delete packages the directory no longer needs, or publish into another directory. Nothing was changed. |
 | `apk_package_exists` | **apk package exists.** The directory holds this name and version with other bytes, or has it in the trash. A package's bytes never change, since a client's index names them: publish it under a new -r\<n\>, or delete or restore the stored one. |
 | `assignment_builtin` | **Built-in rule.** A built-in rule can be changed, not deleted. |
 | `assignment_exists` | **Rule exists.** This place has a rule for this caller already; change that rule instead. |

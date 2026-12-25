@@ -80,23 +80,24 @@ func (t *twin) PutPackage(_ context.Context, _ formats.Tx, p rows.Package) error
 	return nil
 }
 
-func (t *twin) setState(repoID, itemID int64, state string) (bool, error) {
+func (t *twin) setState(repoID, itemID int64, state string) (rows.Entries, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	p, ok := t.rows[itemID]
 	if !ok || p.RepoID != repoID {
-		return false, nil
+		return rows.Entries{}, false, nil
 	}
 	p.State = state
 	t.rows[itemID] = p
-	return true, nil
+	return p.Takes, true, nil
 }
 
 func (t *twin) TrashPackage(_ context.Context, _ formats.Tx, repoID, itemID int64) (bool, error) {
-	return t.setState(repoID, itemID, rows.StateTrashed)
+	_, found, err := t.setState(repoID, itemID, rows.StateTrashed)
+	return found, err
 }
 
-func (t *twin) RestorePackage(_ context.Context, _ formats.Tx, repoID, itemID int64) (bool, error) {
+func (t *twin) RestorePackage(_ context.Context, _ formats.Tx, repoID, itemID int64) (rows.Entries, bool, error) {
 	return t.setState(repoID, itemID, rows.StateLive)
 }
 
@@ -153,15 +154,31 @@ func (t *twin) IndexHold(_ context.Context, _ int64, dir string) (bool, string, 
 	return t.held[dir], "", nil
 }
 
-func (t *twin) DirsChanged(_ context.Context, _ formats.Tx, _ int64, dirs []string, raised func(string, int64)) error {
+func (t *twin) DirTakes(_ context.Context, _ formats.Tx, repoID int64, dir string, added rows.Entries) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, p := range t.rows {
+		if p.RepoID == repoID && p.Dir == dir && p.State == rows.StateLive {
+			added = added.Add(p.Takes)
+		}
+	}
+	return dirindex.DefaultBounds().Full(dir, added)
+}
+
+func (t *twin) DirGains(_ context.Context, _ formats.Tx, _ int64, dir string, _ rows.Entries, raised func(int64)) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.changed = append(t.changed, dir)
+	if raised != nil {
+		raised(int64(slices.Index(t.changed, dir) + 1))
+	}
+	return nil
+}
+
+func (t *twin) DirsLose(_ context.Context, _ formats.Tx, _ int64, dirs []string) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.changed = append(t.changed, dirs...)
-	if raised != nil {
-		for _, d := range dirs {
-			raised(d, int64(slices.Index(t.changed, d)+1))
-		}
-	}
 	return nil
 }
 

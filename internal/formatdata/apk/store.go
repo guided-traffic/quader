@@ -139,6 +139,7 @@ func (s *Store) PutPackage(ctx context.Context, tx meta.Tx, p rows.Package) erro
 		InstalledSize: p.InstalledSize, Description: p.Description, Url: p.URL, License: p.License, Origin: p.Origin,
 		Maintainer: p.Maintainer, Commit: p.Commit, BuildTime: p.BuildTime, ProviderPriority: p.ProviderPriority,
 		Depends: texts(p.Depends), Provides: texts(p.Provides), InstallIf: texts(p.InstallIf), Replaces: texts(p.Replaces), Signatures: raw,
+		V2Bytes: p.Takes.V2Bytes, V2Decoded: p.Takes.V2Decoded, V3Bytes: p.Takes.V3Bytes, V3Decoded: p.Takes.V3Decoded,
 	}
 	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.ApkPutPackage(ctx, arg) })
 }
@@ -151,22 +152,26 @@ func texts(s []string) []string {
 	return s
 }
 
-func (s *Store) setState(ctx context.Context, tx meta.Tx, repoID, itemID int64, state string) (bool, error) {
-	var paths []string
-	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
-		paths, err = qs.ApkSetState(ctx, q.ApkSetStateParams{State: state, RepoID: repoID, ItemID: itemID})
+func (s *Store) setState(ctx context.Context, tx meta.Tx, repoID, itemID int64, state string) (takes rows.Entries, found bool, err error) {
+	err = s.run(ctx, tx, func(qs *q.Queries) error {
+		rs, err := qs.ApkSetState(ctx, q.ApkSetStateParams{State: state, RepoID: repoID, ItemID: itemID})
+		for _, r := range rs {
+			found = true
+			takes = rows.Entries{Packages: 1, V2Bytes: r.V2Bytes, V2Decoded: r.V2Decoded, V3Bytes: r.V3Bytes, V3Decoded: r.V3Decoded}
+		}
 		return err
 	})
-	return len(paths) > 0, err
+	return takes, found, err
 }
 
 // TrashPackage implements the port.
 func (s *Store) TrashPackage(ctx context.Context, tx meta.Tx, repoID, itemID int64) (bool, error) {
-	return s.setState(ctx, tx, repoID, itemID, rows.StateTrashed)
+	_, found, err := s.setState(ctx, tx, repoID, itemID, rows.StateTrashed)
+	return found, err
 }
 
 // RestorePackage implements the port.
-func (s *Store) RestorePackage(ctx context.Context, tx meta.Tx, repoID, itemID int64) (bool, error) {
+func (s *Store) RestorePackage(ctx context.Context, tx meta.Tx, repoID, itemID int64) (takes rows.Entries, found bool, err error) {
 	return s.setState(ctx, tx, repoID, itemID, rows.StateLive)
 }
 

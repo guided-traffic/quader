@@ -5,6 +5,8 @@ The answer is `201` for a new package and `200` when the identical bytes were st
 | Answer | Cause |
 |---|---|
 | `409` `apk_package_exists` | Other bytes are stored for this name and version in this directory. Delete the file first, or upload the changed package under a new release (`-r1`). |
+| `409` `apk_directory_full` | The directory lists as much as Quader's indexes take of one directory; the answer names the index. Delete packages the directory no longer needs, or publish into another one. |
+| `413` `payload_too_large` | The package's entry in an index would be above 1 MiB. Its description and its lists of dependencies are what an entry holds most of. |
 | `422` `apk_name_mismatch`, `apk_arch_mismatch` | The file name names another package or version than the package does, or the directory another architecture. |
 | `422` `apk_package_invalid` | The file is no apk package Quader reads, or a field of it is outside apk's grammar; the answer names it. |
 {{if .PublishTarget}}

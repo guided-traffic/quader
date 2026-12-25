@@ -6196,3 +6196,18 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 No end-to-end case. With 25 formats nothing grows: the rule is Debian's own. No index of real size is built: the comparison is the same at a
 few paragraphs.
+
+## 270. What the size of an apk directory adds (SRF-APKROOTSUM-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) under load [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/apk/{apkindex,adb,dirindex}` | `TestR_APK_009_AnEntrysSizeIsWhatIsWrittenAndRead`, `TestR_APK_009_AnEntrysSizeHoldsWhereverItStands`, `TestR_APK_009_ADirectoryWithinItsBoundsIsRead`, `TestR_APK_013_AnEntryAboveTheBoundIsRefused` (formats/alpine.md Q-APK-1590) | 0.13 s together, two keys of 2,048 bits | at most 30 packages of about 200 bytes and one value of 64 KB, under lowered bounds | none measurable |
+| Unit, `internal/formats/apk` | `TestR_APK_018_QuadersOwnIndexIsReadByItsSizeAlone`, `TestR_APK_013_APackageNoIndexCanListIsRefused` | 0.1 s | 4,000 small entries under a lowered ratio; 1 MB in memory | none measurable |
+| Integration, `apklocal` | `TestR_APK_009_AFullDirectoryRefuses` | 4.3 to 6.5 s, most of it the stack's start | five packages of about 575 bytes; a row's recorded size fills the directory | about 5 s in the area's shard |
+| Integration, `postgres` | `TestR_APK_009_TheStepThatAddsADirectorysSums` | 0.5 s | five rows of a few bytes, on a clone | 0.5 s in the area's shard |
+| Integration, `backup` | a subtest of `TestR_BAK_021_RestoreEndToEnd` | under 0.01 s | one row more in the backup | nothing |
+
+No end-to-end case. With 25 formats nothing grows: the rule is apk's own. No index of real size is built: the boundary is the same at some
+kilobytes. The margin of real directories was counted once and stands in the decision.

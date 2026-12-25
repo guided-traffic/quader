@@ -14,17 +14,17 @@ import (
 // internal/formatdata/apk and bound by the composition root. The hooks write through it in the item's transaction; the publish and the
 // screens read through it. Where a method takes a transaction, a nil one reads in a transaction of its own.
 //
-// The index build (R-APK-009) reads the live rows of a directory from it; the hooks name every directory a write changes (DirsChanged),
-// the unit a build marks.
+// The index build (R-APK-009) reads the live rows of a directory from it; the hooks name every directory a write changes (DirGains,
+// DirsLose), the unit a build marks.
 type Store interface {
 	// Package reads the row of a path in any state; found is false for a path that holds no package file.
 	Package(ctx context.Context, tx formats.Tx, repoID int64, path string) (p rows.Package, found bool, err error)
-	// PutPackage records a stored package file as live in tx.
+	// PutPackage records a stored package file as live in tx, with what it takes of its directory's indexes.
 	PutPackage(ctx context.Context, tx formats.Tx, p rows.Package) error
 	// TrashPackage marks the row of an item whose file went to the trash in tx; RestorePackage makes it live again. found is false for an
-	// item without a row.
+	// item without a row, takes what the package takes of its directory's indexes.
 	TrashPackage(ctx context.Context, tx formats.Tx, repoID, itemID int64) (found bool, err error)
-	RestorePackage(ctx context.Context, tx formats.Tx, repoID, itemID int64) (found bool, err error)
+	RestorePackage(ctx context.Context, tx formats.Tx, repoID, itemID int64) (takes rows.Entries, found bool, err error)
 	// RemovePackages drops the rows of items whose files were removed for good in tx. In PostgreSQL the item's foreign key has taken
 	// them already; the call states it for every store.
 	RemovePackages(ctx context.Context, tx formats.Tx, repoID int64, itemIDs []int64) error
@@ -35,10 +35,15 @@ type Store interface {
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
 	// RecordPublished records package.published of a publish in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
-	// DirsChanged marks the architecture directories whose live packages a write in tx changed: their change sequence is raised and the
-	// build that publishes their indexes is enqueued after apk.index_delay, both when tx commits (R-APK-009). raised, when not nil, is
-	// told each directory's change sequence after the raise, before the commit.
-	DirsChanged(ctx context.Context, tx formats.Tx, repoID int64, dirs []string, raised func(dir string, changeSeq int64)) error
+	// DirTakes answers 409 apk_directory_full for a directory of a local repository whose indexes would hold more than Quader's own readers
+	// take of one directory with added (dirindex.Bounds). It locks nothing: DirGains decides at the commit.
+	DirTakes(ctx context.Context, tx formats.Tx, repoID int64, dir string, added rows.Entries) error
+	// DirGains marks an architecture directory that live packages came to in tx: when tx commits, its change sequence is raised, the build
+	// that publishes its indexes is enqueued after apk.index_delay (R-APK-009), and added is counted with its row; a directory past its
+	// bounds ends tx with 409 apk_directory_full. raised, when not nil, is told the change sequence after the raise, before the commit.
+	DirGains(ctx context.Context, tx formats.Tx, repoID int64, dir string, added rows.Entries, raised func(changeSeq int64)) error
+	// DirsLose marks the architecture directories that live packages left in tx: as DirGains, but their rows are counted anew.
+	DirsLose(ctx context.Context, tx formats.Tx, repoID int64, dirs []string) error
 	// DirsLeft names the directories a package file left in tx: a restore's replay withholds their indexes until the next build published
 	// them (Q-ARCH-1534), the running system does nothing.
 	DirsLeft(ctx context.Context, tx formats.Tx, repoID int64, dirs []string) error

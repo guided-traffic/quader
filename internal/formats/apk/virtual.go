@@ -587,7 +587,7 @@ func (vm *vmerge) allFailed() error {
 	return first
 }
 
-// read reads a member's files; a remote member's are held to the keys now in force before their entries are decoded (Q-APK-37, Q-APK-81).
+// read reads a member's files: a local member's as Quader's own (readOwn); a remote member's are held to the keys now in force before their entries are decoded (Q-APK-37, Q-APK-81).
 // What it reads and builds is charged with charge, which the caller gives back when it is done with the entries.
 func (vm *vmerge) read(ctx context.Context, m *vmember, charge func(int64) error) ([]*indexFile, error) {
 	out := make([]*indexFile, len(m.files))
@@ -602,27 +602,32 @@ func (vm *vmerge) read(ctx context.Context, m *vmember, charge func(int64) error
 		if err != nil {
 			return nil, err
 		}
-		if len(doc) > MaxDocumentBytes {
-			return nil, indexTooLarge()
-		}
-		f, err := openIndex(doc, vm.family[j] != IndexV2, indexLimits, charge)
-		if err != nil {
-			return nil, err
-		}
-		if m.pm.Tier != formats.TierLocal {
-			verify := func(keys upstreamKeys) error {
-				_, err := f.verify(keys)
-				return err
-			}
-			if err := currentKeys(ctx, m.mrq, vf.path, vf.sum, verify); err != nil {
-				return nil, err
-			}
-		}
-		if out[j], err = f.decode(charge); err != nil {
+		if out[j], err = readMember(ctx, m, vf, doc, vm.family[j] != IndexV2, charge); err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
+}
+
+func readMember(ctx context.Context, m *vmember, vf vfile, doc []byte, v3 bool, charge func(int64) error) (*indexFile, error) {
+	if m.pm.Tier == formats.TierLocal {
+		return readOwn(doc, v3, charge)
+	}
+	if len(doc) > MaxDocumentBytes {
+		return nil, indexTooLarge()
+	}
+	f, err := openIndex(doc, v3, indexLimits, charge)
+	if err != nil {
+		return nil, err
+	}
+	verify := func(keys upstreamKeys) error {
+		_, err := f.verify(keys)
+		return err
+	}
+	if err := currentKeys(ctx, m.mrq, vf.path, vf.sum, verify); err != nil {
+		return nil, err
+	}
+	return f.decode(charge)
 }
 
 // keep is what a member lets into the merge: on an endpoint with exposure rules nothing its view hides (Q-APK-74); a name the claims,

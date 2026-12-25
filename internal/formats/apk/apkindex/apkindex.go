@@ -65,7 +65,13 @@ func (x *Frame) Verify(keys []*rsa.PublicKey) (int, error) {
 // at most UncompressedBytes and by at most Ratio:1 and whose tar holds DESCRIPTION and APKINDEX, APKINDEX always, neither twice and
 // nothing else. It keeps none of what the index member holds. A refusal is 422 content_refused (apkfile.InvalidIndex), a crossed bound
 // 413. The frame refers to doc.
-func Open(doc []byte, lim untrusted.Limits) (*Frame, error) {
+func Open(doc []byte, lim untrusted.Limits) (*Frame, error) { return open(doc, lim, false) }
+
+// OpenOwn is Open of an index Quader wrote itself, whose compression is held to no ratio: the ratio guards against a file whose size nobody
+// knows, and what a directory lists is bounded where it is written (formats/alpine.md R-APK-009, Q-APK-1592). lim's sizes hold.
+func OpenOwn(doc []byte, lim untrusted.Limits) (*Frame, error) { return open(doc, lim, true) }
+
+func open(doc []byte, lim untrusted.Limits, own bool) (*Frame, error) {
 	lim = untrusted.DefaultLimits().Tighten(lim)
 	m := apkfile.NewMembers(bytes.NewReader(doc))
 	x := &Frame{}
@@ -80,7 +86,10 @@ func Open(doc []byte, lim untrusted.Limits) (*Frame, error) {
 		case err != nil:
 			return nil, err
 		}
-		bounded := untrusted.Limit(&ratio{r: body, m: m, ratio: int64(lim.Ratio)}, lim.UncompressedBytes)
+		if !own {
+			body = &ratio{r: body, m: m, ratio: int64(lim.Ratio)}
+		}
+		bounded := untrusted.Limit(body, lim.UncompressedBytes)
 		tr := tar.NewReader(bounded)
 		h, err := tr.Next()
 		if err != nil {
@@ -480,40 +489,67 @@ func Text(arch string, pkgs []apkfile.Info) []byte {
 	})
 	var b bytes.Buffer
 	for _, p := range sorted {
-		line := func(k byte, v string) {
-			if v != "" {
-				b.WriteByte(k)
-				b.WriteByte(':')
-				b.WriteString(v)
-				b.WriteByte('\n')
-			}
-		}
-		num := func(k byte, n int64, always bool) {
-			if n != 0 || always {
-				line(k, strconv.FormatInt(n, 10))
-			}
-		}
-		line('C', p.Checksum())
-		line('P', p.Name)
-		line('V', p.Version)
-		line('A', arch)
-		num('S', p.FileSize, true)
-		num('I', p.InstalledSize, true)
-		line('T', p.Description)
-		line('U', p.URL)
-		line('L', p.License)
-		line('o', p.Origin)
-		line('m', p.Maintainer)
-		num('t', p.BuildTime, false)
-		line('c', p.Commit)
-		num('k', p.ProviderPriority, false)
-		line('D', joined(p.Depends))
-		line('p', joined(p.Provides))
-		line('i', joined(p.InstallIf))
-		b.WriteByte('\n')
+		writeEntry(&b, arch, p)
 	}
 	return b.Bytes()
 }
+
+// entryWriter is where writeEntry writes: a buffer, or the counter of EntrySize.
+type entryWriter interface {
+	io.ByteWriter
+	io.StringWriter
+}
+
+// writeEntry writes the entry of p with A: set to arch and the empty line that ends it.
+func writeEntry(b entryWriter, arch string, p apkfile.Info) {
+	line := func(k byte, v string) {
+		if v != "" {
+			_ = b.WriteByte(k)
+			_ = b.WriteByte(':')
+			_, _ = b.WriteString(v)
+			_ = b.WriteByte('\n')
+		}
+	}
+	num := func(k byte, n int64, always bool) {
+		if n != 0 || always {
+			line(k, strconv.FormatInt(n, 10))
+		}
+	}
+	line('C', p.Checksum())
+	line('P', p.Name)
+	line('V', p.Version)
+	line('A', arch)
+	num('S', p.FileSize, true)
+	num('I', p.InstalledSize, true)
+	line('T', p.Description)
+	line('U', p.URL)
+	line('L', p.License)
+	line('o', p.Origin)
+	line('m', p.Maintainer)
+	num('t', p.BuildTime, false)
+	line('c', p.Commit)
+	num('k', p.ProviderPriority, false)
+	line('D', joined(p.Depends))
+	line('p', joined(p.Provides))
+	line('i', joined(p.InstallIf))
+	_ = b.WriteByte('\n')
+}
+
+// EntrySize is what the entry of p takes of the index of the directory arch: its bytes in APKINDEX, the empty line included, and what
+// Decode spends on it beside the buffer all entries share, which grows by doubling to less than four times the largest entry in all.
+func EntrySize(arch string, p apkfile.Info) (size, decoded int64) {
+	var n counted
+	writeEntry(&n, arch, p)
+	deps := len(p.Depends) + len(p.Provides) + len(p.InstallIf)
+	return int64(n), int64(n) - 2 + apkfile.InfoBytes + apkfile.DependencyBytes*int64(deps) // entry gets no empty line and no last line feed
+}
+
+// counted counts what is written to it.
+type counted int64
+
+func (c *counted) WriteByte(byte) error { *c++; return nil }
+
+func (c *counted) WriteString(s string) (int, error) { *c += counted(len(s)); return len(s), nil }
 
 func joined(ds []version.Dependency) string {
 	out := make([]string, len(ds))
