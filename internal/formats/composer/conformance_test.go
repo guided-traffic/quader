@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/composer/composertest"
@@ -170,6 +171,29 @@ const readmeSample = "Hello greets the world from its README."
 // Bastion's checks, the view. About a second; archives of a few hundred bytes.
 func TestR_COMPOSER_001_Conformance(t *testing.T) {
 	formattest.Run(t, New(), conformance())
+}
+
+// TestR_STOR_022_VersionsOfOneMomentCarryOneTimeInTheDocument: what the kit's check 36 compares is stored at the Host's clock, the format's
+// rows included. Two versions stored in one second differ in no time, so the minified document names it once (R-COMPOSER-005); with a twin
+// on the wall clock it named it twice whenever a second began between the two. A few milliseconds, two archives of a few hundred bytes.
+func TestR_STOR_022_VersionsOfOneMomentCarryOneTimeInTheDocument(t *testing.T) {
+	o := hostOptions()
+	o.Now = func() time.Time { return time.Date(2026, time.January, 2, 3, 4, 5, 0, time.UTC) }
+	h := formattest.NewHost(New(), o)
+	hello := composertest.Spec{Name: "acme/hello"}
+	for _, v := range []string{"1.0.0", "1.1.0"} {
+		if err := stored(hello, v)(h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := send(h, http.MethodGet, "p2/acme/hello.json", nil)
+	if err != nil || r.Code != http.StatusOK {
+		t.Fatalf("the document: %v %d", err, r.Code)
+	}
+	const at = `"time":"2026-01-02T03:04:05+00:00"`
+	if doc := r.Body.String(); strings.Count(doc, at) != 1 || strings.Count(doc, `"time":`) != 1 {
+		t.Fatalf("the document of two versions stored at one moment names another time, or it twice: %s", doc)
+	}
 }
 
 // FuzzR_ARCH_028_Match: Match never resolves a path that is not clean and never panics.

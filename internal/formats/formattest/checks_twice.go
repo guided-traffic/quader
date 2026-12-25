@@ -196,8 +196,9 @@ type twice struct {
 }
 
 // twice starts a history. Every history's Host stores at the same time: a document may carry the checksum of another that names the publish
-// times, as the versions file of RubyGems does of each gem's info file, and [timeless] finds no time in a checksum. With the wall clock two
-// histories that end the same differed whenever a second began between them.
+// times, as the versions file of RubyGems does of each gem's info file, or leave out a time equal to the one before it, as Composer's
+// minified document does, and [timeless] finds neither. With the wall clock two histories that end the same differed whenever a second
+// began between them. A twin that keeps times takes them from the same clock ([Clocked]).
 func (r *run) twice(c twiceCase) *twice {
 	at := time.Date(2026, time.January, 2, 3, 4, 5, 0, time.UTC)
 	return &twice{h: r.hostWith(formats.Local, func(o *HostOptions) { o.Now = func() time.Time { return at } }), c: c}

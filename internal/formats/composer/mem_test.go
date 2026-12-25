@@ -34,6 +34,8 @@ type twin struct {
 	// that follows it in the same commit (pending) the row.
 	ids     map[int64]rowKey
 	pending int64
+	// now is the clock of a version's row, the Host's (formattest.Clocked).
+	now func() time.Time
 }
 
 // rowKey names a version row.
@@ -71,7 +73,14 @@ type docKey struct {
 
 var _ Store = (*twin)(nil)
 
-func newTwin() *twin { return &twin{} }
+func newTwin() *twin { return &twin{now: time.Now} }
+
+// UseClock implements formattest.Clocked.
+func (t *twin) UseClock(now func() time.Time) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.now = now
+}
 
 func (t *twin) find(repoID int64, name, normalized string) int {
 	return slices.IndexFunc(t.versions, func(v rows.Version) bool {
@@ -91,7 +100,7 @@ func (t *twin) Version(_ context.Context, _ formats.Tx, repoID int64, name, norm
 func (t *twin) PutVersion(_ context.Context, _ formats.Tx, v rows.Version) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	v.State, v.PublishedAt = rows.StateLive, time.Now().UTC().Truncate(time.Microsecond)
+	v.State, v.PublishedAt = rows.StateLive, t.now().UTC().Truncate(time.Microsecond)
 	if i := t.find(v.RepoID, v.Name, v.Normalized); i >= 0 {
 		if t.versions[i].State == rows.StateLive {
 			return fmt.Errorf("twin: %s %s is live", v.Name, v.Normalized)
@@ -187,7 +196,7 @@ func (t *twin) PutRemoteVersion(_ context.Context, _ formats.Tx, v rows.Version)
 	defer t.mu.Unlock()
 	v.State = rows.StateLive
 	if v.PublishedAt.IsZero() {
-		v.PublishedAt = time.Now().UTC().Truncate(time.Microsecond)
+		v.PublishedAt = t.now().UTC().Truncate(time.Microsecond)
 	}
 	t.bind(rowKey{v.RepoID, v.Name, v.Normalized})
 	if i := t.find(v.RepoID, v.Name, v.Normalized); i >= 0 {

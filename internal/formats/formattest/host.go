@@ -72,7 +72,7 @@ type HostOptions struct {
 	NoPageLinks bool
 	// Data is the in-memory twin of the format's data port. NewHost refuses it, as
 	// the composition root does in production, when the descriptor declares a port
-	// and Data does not implement it, or when Data is set and no port is declared.
+	// and Data does not implement it, or when Data is set and no port is declared. A twin that keeps times is [Clocked].
 	Data any
 	// Logins answers Host.Logins, the command-line login of an identity route (ADR-334); nil is formats.NoCommandLineLogins.
 	Logins formats.CommandLineLogins
@@ -338,6 +338,12 @@ type Notification struct {
 
 var _ formats.Host = (*Host)(nil)
 
+// Clocked is a twin of a data port that keeps the time of what it stores: NewHost gives it the Host's clock ([HostOptions.Now]). In
+// production one transaction gives a file, its version and the format's row one time.
+type Clocked interface {
+	UseClock(now func() time.Time)
+}
+
 // NewHost creates the in-memory Host of a format. It panics when the data port
 // binding is wrong, like the composition root refuses to start, and when an
 // endpoint's exposure rule is one the API refuses.
@@ -365,6 +371,9 @@ func NewHost(f formats.Format, o HostOptions) *Host {
 		panic(fmt.Sprintf("formattest: %q declares the data port %v and HostOptions.Data is not set", d.ID, port))
 	case port != nil && !reflect.TypeOf(o.Data).Implements(port):
 		panic(fmt.Sprintf("formattest: HostOptions.Data of type %T does not implement the data port %v of %q", o.Data, port, d.ID))
+	}
+	if t, ok := o.Data.(Clocked); ok {
+		t.UseClock(o.Now)
 	}
 	h := &Host{
 		f: f, opts: o,
