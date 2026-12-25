@@ -32,13 +32,16 @@ func (s *Store) KeptTUFRoot(ctx context.Context) ([]byte, error) {
 // signature.trust_root.updated recorded, the anchors marked narrowed whose material the refresh took something from (R-SIG-066,
 // Q-SIG-431), and the invalid verdicts made due again that the material of the shipped anchors sigstore-public and npmjs may have decided
 // (a log entry or a timestamp the previous root refuted, an npm key it replaced; R-SIG-016, Q-SIG-430). Every refresh, newer or not,
-// clears the last failure and records that the root in use was confirmed current (Q-SIG-536), and keeps the TUF root, the targets
-// metadata and npm's role it verified where their version rose. A refresh that verified an older version of a role than an earlier one or
-// than the release ships is a *shipped.RollbackError and changes nothing, the last failure included. It reports whether it stored.
+// clears the last failure and records that the root in use was confirmed current (Q-SIG-536), and keeps the TUF root, the snapshot, the
+// targets metadata and npm's role it verified where their version rose. A refresh that verified an older version of a role than an earlier
+// one or than the release ships is a *shipped.RollbackError and changes nothing, the last failure included. A kept or shipped document that
+// does not verify under the refreshed metadata any more holds nothing back (shipped.Floors): what the refresh verified replaces it, the two
+// targets with it, whatever their number, and the event names the version let go. It reports whether it stored.
 func (s *Store) StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, error) {
 	stored := false
 	err := s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {
-		// The settings row is the lock of two refreshes (R-SIG-012), so it is taken before the comparison; a refusal rolls it back.
+		// The settings row is the lock of two refreshes (R-SIG-012), so it is taken before the comparison; a refusal rolls it back, the
+		// success it records included.
 		if err := qs.SignatureTrustRootSucceeded(ctx); err != nil {
 			return err
 		}
@@ -46,17 +49,18 @@ func (s *Store) StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, 
 		if err != nil {
 			return err
 		}
-		kept := versionsKept(have)
-		if err := shipped.CheckRollback(kept, shipped.ReleaseVersions(), r.Versions()); err != nil {
+		kept, rel := rolesKept(have), shipped.Release()
+		floor, relFloor, letGo := shipped.Floors(kept, rel.Metadata, r.Roles())
+		if err := shipped.CheckRollback(floor, relFloor, r.Versions()); err != nil {
 			return err
 		}
-		if err := keepMetadata(ctx, qs, have, r); err != nil {
+		if err := keepMetadata(ctx, qs, kept, floor, r.Roles()); err != nil {
 			return err
 		}
-		if r.TUFVersion <= max(kept.Snapshot, shipped.Release().TUFVersion) {
+		if floor == kept.Versions() && !newTargets(targetsVersion(have), r.TUFVersion, rel.TUFVersion, relFloor.Snapshot) {
 			return nil
 		}
-		inUse := documentsInUse(have)
+		inUse, _ := documentsInUse(have)
 		for name, doc := range map[string][]byte{shipped.TargetTrustedRoot: r.TrustedRoot, shipped.TargetNPMKeys: r.NPMKeys} {
 			if err := qs.SignatureStoreTrustRoot(ctx, q.SignatureStoreTrustRootParams{Name: name, Document: doc, TufVersionNumber: r.TUFVersion}); err != nil {
 				return err
@@ -64,8 +68,8 @@ func (s *Store) StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, 
 		}
 		if err := s.o.Audit.RecordTx(ctx, tx, audit.Event{
 			Type: audit.EventSignatureTrustRootUpdated, Actor: SystemActor(), Outcome: audit.Success,
-			Details: details(map[string]any{
-				"tufVersion": r.TUFVersion, "targets": []string{shipped.TargetTrustedRoot, shipped.TargetNPMKeys},
+			Details: details(rootUpdated{
+				TUFVersion: r.TUFVersion, Targets: []string{shipped.TargetTrustedRoot, shipped.TargetNPMKeys}, LetGo: letGo,
 			}),
 		}); err != nil {
 			return err
@@ -85,22 +89,44 @@ func (s *Store) StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, 
 	return stored && err == nil, err
 }
 
-// versionsKept are the versions of the TUF roles earlier refreshes verified, 0 for one not kept yet; the snapshot's is the version the stored
-// targets were read at.
-func versionsKept(have map[string]StoredRoot) shipped.Versions {
-	return shipped.Versions{
-		Snapshot: max(have[shipped.TargetTrustedRoot].TUFVersion, have[shipped.TargetNPMKeys].TUFVersion),
-		Targets:  have[shipped.MetadataTargets].TUFVersion,
-		NPMRole:  have[shipped.MetadataNPMRole].TUFVersion,
+// rootUpdated is the details of signature.trust_root.updated.
+type rootUpdated struct {
+	TUFVersion int64           `json:"tufVersion"`
+	Targets    []string        `json:"targets"`
+	LetGo      []shipped.LetGo `json:"letGo,omitempty"`
+}
+
+// newTargets reports whether a refresh at the snapshot version got, which no floor refuses, brings other targets than those in use: stored
+// is the stored targets' version, release the release's, and relFloor 0 when the release's snapshot does not count any more.
+func newTargets(stored, got, release, relFloor int64) bool {
+	return got != stored && (max(stored, got) > release || relFloor == 0)
+}
+
+// targetsVersion is the snapshot's version the stored targets were read at, 0 before the first.
+func targetsVersion(have map[string]StoredRoot) int64 {
+	return max(have[shipped.TargetTrustedRoot].TUFVersion, have[shipped.TargetNPMKeys].TUFVersion)
+}
+
+// rolesKept is the TUF metadata earlier refreshes or a release brought, the zero for a role not kept yet.
+func rolesKept(have map[string]StoredRoot) shipped.Roles {
+	of := func(name string) shipped.Metadata {
+		return shipped.Metadata{Document: have[name].Document, Version: have[name].TUFVersion}
+	}
+	return shipped.Roles{
+		Root: of(shipped.MetadataRoot), Snapshot: of(shipped.MetadataSnapshot),
+		Targets: of(shipped.MetadataTargets), NPMRole: of(shipped.MetadataNPMRole),
 	}
 }
 
-// keepMetadata stores the TUF metadata of a refresh whose version is above the kept one.
-func keepMetadata(ctx context.Context, qs *q.Queries, have map[string]StoredRoot, r shipped.Refreshed) error {
-	for name, m := range map[string]shipped.Metadata{
-		shipped.MetadataRoot: r.Root, shipped.MetadataTargets: r.Targets, shipped.MetadataNPMRole: r.NPMRole,
-	} {
-		if m.Version <= have[name].TUFVersion {
+// keepMetadata stores the TUF metadata whose version is above what counts of the kept one: the kept version, or nothing once it was let go
+// (floor). The root's version always counts.
+func keepMetadata(ctx context.Context, qs *q.Queries, kept shipped.Roles, floor shipped.Versions, r shipped.Roles) error {
+	floors := map[string]int64{
+		shipped.MetadataRoot: kept.Root.Version, shipped.MetadataSnapshot: floor.Snapshot,
+		shipped.MetadataTargets: floor.Targets, shipped.MetadataNPMRole: floor.NPMRole,
+	}
+	for name, m := range r.ByName() {
+		if m.Version <= floors[name] {
 			continue
 		}
 		if err := qs.SignatureStoreTrustRoot(ctx, q.SignatureStoreTrustRootParams{Name: name, Document: m.Document, TufVersionNumber: m.Version}); err != nil {
@@ -110,21 +136,31 @@ func keepMetadata(ctx context.Context, qs *q.Queries, have map[string]StoredRoot
 	return nil
 }
 
-// documentsInUse is the trusted root and npm's keys the scopes read before a refresh: a stored target newer than the release's, else the
-// release's (TrustMaterial).
-func documentsInUse(have map[string]StoredRoot) shipped.Snapshot {
-	rel := shipped.Release()
-	if r, ok := have[shipped.TargetTrustedRoot]; ok && r.TUFVersion > rel.TUFVersion {
-		rel.TrustedRoot = r.Document
-	}
-	if r, ok := have[shipped.TargetNPMKeys]; ok && r.TUFVersion > rel.TUFVersion {
-		rel.NPMKeys = r.Document
-	}
-	return rel
+// storedInUse reports whether the stored targets are in use rather than the release's (shipped.Snapshot.Compare).
+func storedInUse(have map[string]StoredRoot, rel shipped.Snapshot) bool {
+	stored := targetsVersion(have)
+	return stored > 0 && rel.Compare(rolesKept(have), stored) < 0
 }
 
-// ApplyRelease records the release's two TUF targets in quader migrate's transaction when its TUF version is newer than every stored
-// one, and narrows as a refresh does what the documents in use before lose by it (R-SIG-017, R-SIG-066, Q-SIG-433): an upgrade whose
+// documentsInUse is the trusted root and npm's keys the scopes read: the stored targets while they are in use, which stored reports, else
+// the release's.
+func documentsInUse(have map[string]StoredRoot) (docs shipped.Snapshot, stored bool) {
+	rel := shipped.Release()
+	if !storedInUse(have, rel) {
+		return rel, false
+	}
+	if r, ok := have[shipped.TargetTrustedRoot]; ok {
+		rel.TrustedRoot = r.Document
+	}
+	if r, ok := have[shipped.TargetNPMKeys]; ok {
+		rel.NPMKeys = r.Document
+	}
+	return rel, true
+}
+
+// ApplyRelease records the release's two TUF targets, with the metadata they were verified through, in quader migrate's transaction when its
+// TUF version is newer than every stored one or the stored one's kept snapshot does not verify any more (shipped.Snapshot.Compare), and
+// narrows as a refresh does what the documents in use before lose by it (R-SIG-017, R-SIG-066, Q-SIG-433): an upgrade whose
 // snapshot dropped a log or an npm key holds back the rows of the previous documents until the trust job computed them again. Replicas
 // of the previous release read the recorded documents from the commit on, since they are newer than their own snapshot, so during a
 // rollout every trust job computes with the same root. A release older than what is stored changes nothing.
@@ -148,6 +184,10 @@ func (s *Store) ApplyRelease(ctx context.Context, tx meta.Tx, rel shipped.Snapsh
 			return fmt.Errorf("record the release's %s: %w", name, err)
 		}
 	}
+	kept := rolesKept(have)
+	if err := keepMetadata(ctx, qs, kept, rel.Floors(kept), rel.Metadata); err != nil {
+		return err
+	}
 	if !step.changed {
 		return nil
 	}
@@ -167,15 +207,11 @@ type releaseStep struct {
 	record, changed, root, npm bool
 }
 
-// releaseStepOf compares the release's snapshot with the stored documents. A snapshot no newer than a stored one is not recorded: a
-// refresh or a newer release is in use. A target stored nowhere is recorded without a comparison: there is nothing in use to narrow
-// against but the release's own snapshot.
+// releaseStepOf compares the release's snapshot with the stored documents. A snapshot no newer than a stored one that still counts is not
+// recorded: a refresh or a newer release is in use. A target stored nowhere is recorded without a comparison: there is nothing in use to
+// narrow against but the release's own snapshot.
 func releaseStepOf(have map[string]StoredRoot, rel shipped.Snapshot) releaseStep {
-	newest := int64(0)
-	for _, name := range []string{shipped.TargetTrustedRoot, shipped.TargetNPMKeys} {
-		newest = max(newest, have[name].TUFVersion)
-	}
-	if rel.TUFVersion <= newest {
+	if rel.Compare(rolesKept(have), targetsVersion(have)) <= 0 {
 		return releaseStep{}
 	}
 	out := releaseStep{record: true}

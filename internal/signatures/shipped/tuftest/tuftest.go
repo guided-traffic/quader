@@ -2,8 +2,8 @@
 // R-SIG-017): the unit tests of internal/signatures/shipped and the integration test of the task signature-trust-root refresh against
 // it. The repository uses consistent snapshots as the public Sigstore TUF repository does, one Ed25519 key signs the root and the targets
 // and another, the online key, the snapshot and the timestamp, and every role expires a week after it was signed, so that no test depends
-// on the date. TrustedRoot makes a Sigstore trusted_root.json of keys
-// made in the test, to serve as a target or to put into an anchor.
+// on the date. Delegate moves npm's keys into a delegated role with a key of its own, as the public repository does. TrustedRoot makes a
+// Sigstore trusted_root.json of keys made in the test, to serve as a target or to put into an anchor.
 package tuftest
 
 import (
@@ -36,9 +36,11 @@ type Repo struct {
 
 	t       testing.TB
 	srv     *httptest.Server
-	offline tufKey // signs the root and the targets
+	offline tufKey // signs the root
 
 	mu      sync.Mutex
+	signer  tufKey            // signs the targets; the offline key until RotateTargetsKey
+	npm     *tufKey           // signs the delegated role; nil while the targets metadata lists npm's keys itself
 	files   map[string][]byte // the served path below URL -> the document
 	root    []byte            // 1.root.json
 	online  []tufKey          // the online key of each root version, the newest last; the last one signs
@@ -51,6 +53,7 @@ type Repo struct {
 func New(t testing.TB, targets map[string][]byte) *Repo {
 	t.Helper()
 	r := &Repo{t: t, offline: newKey(t), files: map[string][]byte{}, targets: map[string]string{}}
+	r.signer = r.offline
 	r.srv = httptest.NewTLSServer(http.HandlerFunc(r.serve))
 	t.Cleanup(r.srv.Close)
 	r.URL = r.srv.URL
@@ -109,32 +112,88 @@ func (r *Repo) Publish(targets map[string][]byte) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.version++
-	now := time.Now().UTC()
-	tm := metadata.Targets(now.Add(lifetime))
-	tm.Signed.Version = r.version
+	r.publish(targets, Versions{Snapshot: r.version, Targets: r.version, NPMRole: r.version})
+}
+
+// Versions are the versions PublishAt gives the roles; NPMRole counts after Delegate.
+type Versions struct{ Snapshot, Targets, NPMRole int64 }
+
+// PublishAt is Publish with versions of the test's choice, higher or lower than those served before. The next Publish counts on from the
+// last Publish.
+func (r *Repo) PublishAt(targets map[string][]byte, v Versions) {
+	r.t.Helper()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.publish(targets, v)
+}
+
+// roleNPM is the delegated role of the public repository that signs npm's keys, the targets below the directory of its name.
+const roleNPM = "registry.npmjs.org"
+
+func (r *Repo) publish(targets map[string][]byte, v Versions) {
+	r.t.Helper()
+	expires := time.Now().UTC().Add(lifetime)
+	tm, role := metadata.Targets(expires), metadata.Targets(expires)
+	tm.Signed.Version, role.Signed.Version = v.Targets, v.NPMRole
 	r.targets = map[string]string{}
 	for name, doc := range targets {
 		tf, err := metadata.TargetFile().FromBytes(name, doc, "sha256")
 		if err != nil {
 			r.t.Fatalf("tuftest: target %s: %v", name, err)
 		}
-		tm.Signed.Targets[name] = tf
+		if r.npm != nil && strings.HasPrefix(name, roleNPM+"/") {
+			role.Signed.Targets[name] = tf
+		} else {
+			tm.Signed.Targets[name] = tf
+		}
 		served := hashedPath(name, doc)
 		r.targets[name] = served
 		r.files[served] = append([]byte(nil), doc...)
 	}
-	r.put(strconv.FormatInt(r.version, 10)+".targets.json", sign(r.t, tm, r.offline.signer))
+	sm := metadata.Snapshot(expires)
+	sm.Signed.Version = v.Snapshot
+	sm.Signed.Meta["targets.json"] = metadata.MetaFile(v.Targets)
+	if r.npm != nil {
+		id, err := r.npm.public.ID()
+		if err != nil {
+			r.t.Fatalf("tuftest: key: %v", err)
+		}
+		tm.Signed.Delegations = &metadata.Delegations{
+			Keys: map[string]*metadata.Key{id: r.npm.public},
+			Roles: []metadata.DelegatedRole{{
+				Name: roleNPM, KeyIDs: []string{id}, Threshold: 1, Terminating: true, Paths: []string{roleNPM + "/*"},
+			}},
+		}
+		sm.Signed.Meta[roleNPM+".json"] = metadata.MetaFile(v.NPMRole)
+		r.put(strconv.FormatInt(v.NPMRole, 10)+"."+roleNPM+".json", sign(r.t, role, r.npm.signer))
+	}
+	r.put(strconv.FormatInt(v.Targets, 10)+".targets.json", sign(r.t, tm, r.signer.signer))
 	online := r.online[len(r.online)-1].signer
+	r.put(strconv.FormatInt(v.Snapshot, 10)+".snapshot.json", sign(r.t, sm, online))
 
-	sm := metadata.Snapshot(now.Add(lifetime))
-	sm.Signed.Version = r.version
-	sm.Signed.Meta["targets.json"] = metadata.MetaFile(r.version)
-	r.put(strconv.FormatInt(r.version, 10)+".snapshot.json", sign(r.t, sm, online))
-
-	ts := metadata.Timestamp(now.Add(lifetime))
-	ts.Signed.Version = r.version
-	ts.Signed.Meta["snapshot.json"] = metadata.MetaFile(r.version)
+	ts := metadata.Timestamp(expires)
+	ts.Signed.Version = v.Snapshot
+	ts.Signed.Meta["snapshot.json"] = metadata.MetaFile(v.Snapshot)
 	r.put("timestamp.json", sign(r.t, ts, online))
+}
+
+// Delegate gives npm's keys to the delegated role with a new key, from the next Publish on; called again, it replaces the role's key.
+func (r *Repo) Delegate() {
+	r.t.Helper()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	key := newKey(r.t)
+	r.npm = &key
+}
+
+// RotateTargetsKey publishes the next root version with a new key for the targets, and a new online key as every root version has; the next
+// Publish signs with them.
+func (r *Repo) RotateTargetsKey() {
+	r.t.Helper()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.signer = newKey(r.t)
+	r.signRoot()
 }
 
 // Serve replaces the file of a listed target with doc without signing it: a target not signed by the chain, which a client must refuse.
@@ -171,8 +230,8 @@ func (r *Repo) WithholdNewestRoot() {
 	r.online = r.online[:len(r.online)-1]
 }
 
-// signRoot makes the next version of root.json: consistent snapshots, the offline key for the root and the targets, a new online key for
-// the snapshot and the timestamp.
+// signRoot makes the next version of root.json: consistent snapshots, the offline key for the root, the targets' key and a new online key
+// for the snapshot and the timestamp.
 func (r *Repo) signRoot() []byte {
 	r.t.Helper()
 	online := newKey(r.t)
@@ -180,7 +239,7 @@ func (r *Repo) signRoot() []byte {
 	rm := metadata.Root(time.Now().UTC().Add(lifetime))
 	rm.Signed.Version = int64(len(r.online))
 	for role, key := range map[string]tufKey{
-		metadata.ROOT: r.offline, metadata.TARGETS: r.offline, metadata.SNAPSHOT: online, metadata.TIMESTAMP: online,
+		metadata.ROOT: r.offline, metadata.TARGETS: r.signer, metadata.SNAPSHOT: online, metadata.TIMESTAMP: online,
 	} {
 		if err := rm.Signed.AddKey(key.public, role); err != nil {
 			r.t.Fatalf("tuftest: root: %v", err)

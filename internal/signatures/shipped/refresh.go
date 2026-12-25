@@ -24,8 +24,8 @@ const DefaultURL = tuf.DefaultMirror
 // snapshot, the targets and the delegated role of registry.npmjs.org, each verified by its signatures, versions and expiry at o.Now; then
 // it downloads the two targets and verifies their lengths and hashes against the targets metadata. sigstore-go's TUF client is a thin
 // wrapper of the same go-tuf updater, but it reads the wall clock and offers no reference time, so the updater is driven here directly
-// with sigstore-go's embedded root. Nothing is written to disk: the caller keeps the root, the targets metadata and npm's role that were
-// verified. TUFVersion is the snapshot's: npm's keys are a target of the delegated role registry.npmjs.org, whose change raises the
+// with sigstore-go's embedded root. Nothing is written to disk: the caller keeps the root, the snapshot, the targets metadata and npm's
+// role that were verified. TUFVersion is the snapshot's: npm's keys are a target of the delegated role registry.npmjs.org, whose change raises the
 // snapshot's version and leaves the top-level targets' as it was.
 func refresh(ctx context.Context, o RefreshOptions) (Refreshed, error) {
 	if o.Client == nil {
@@ -72,8 +72,7 @@ func refresh(ctx context.Context, o RefreshOptions) (Refreshed, error) {
 	return out, nil
 }
 
-// verified fills in what the updater trusts after the targets were read: the snapshot's version, and the root, the targets metadata and
-// npm's role as the repository served them (start is the root the chain began with, for a repository that has no newer one).
+// verified fills in what the updater trusts after the targets were read: the root, the snapshot, the targets metadata and npm's role as the repository served them (start is the root the chain began with, for a repository that has no newer one).
 func verified(out *Refreshed, up *updater.Updater, start []byte, fetched map[string][]byte) error {
 	set := up.GetTrustedMetadataSet()
 	out.TUFVersion = set.Snapshot.Signed.Version
@@ -81,11 +80,12 @@ func verified(out *Refreshed, up *updater.Updater, start []byte, fetched map[str
 	if out.Root.Document == nil {
 		out.Root.Document = start
 	}
+	out.Snapshot = served(fetched, metadata.SNAPSHOT, out.TUFVersion)
 	out.Targets = served(fetched, metadata.TARGETS, set.Targets[metadata.TARGETS].Signed.Version)
 	if role := set.Targets[roleNPM]; role != nil {
 		out.NPMRole = served(fetched, roleNPM, role.Signed.Version)
 	}
-	for name, m := range map[string]Metadata{MetadataRoot: out.Root, MetadataTargets: out.Targets, MetadataNPMRole: out.NPMRole} {
+	for name, m := range out.Roles().ByName() {
 		if len(m.Document) > maxMetadata {
 			return fmt.Errorf("shipped: TUF metadata %s is larger than %d bytes", name, maxMetadata)
 		}

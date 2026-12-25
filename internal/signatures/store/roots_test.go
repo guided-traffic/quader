@@ -46,3 +46,28 @@ func TestR_SIG_066_AnUpgradeNarrowsWhatItsSnapshotTakesAway(t *testing.T) {
 		}
 	}
 }
+
+// TestR_SIG_017_WhichRefreshBringsNewTargets: a refresh no floor refuses stores its targets when its snapshot is newer than the stored one
+// and the release's. Once the release's own snapshot does not verify any more, a lower version is stored too, and the same one only once
+// (R-SIG-017). Unit, microseconds, numbers only.
+func TestR_SIG_017_WhichRefreshBringsNewTargets(t *testing.T) {
+	for _, c := range []struct {
+		name                           string
+		stored, got, release, relFloor int64
+		want                           bool
+	}{
+		{"nothing stored, the release's version", 0, 10, 10, 10, false},
+		{"nothing stored, newer than the release", 0, 11, 10, 10, true},
+		{"the stored version", 12, 12, 10, 10, false},
+		{"newer than the stored version", 12, 13, 10, 10, true},
+		{"stored without its snapshot, the release's version", 12, 10, 10, 10, true},
+		{"the release does not count, a lower version", 0, 5, 10, 0, true},
+		{"the release does not count, the lower version stored before", 5, 5, 10, 0, false},
+		{"the release does not count, newer than the stored version", 5, 6, 10, 0, true},
+		{"the release does not count, its own version over a lower one", 5, 10, 10, 0, true},
+	} {
+		if got := newTargets(c.stored, c.got, c.release, c.relFloor); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}

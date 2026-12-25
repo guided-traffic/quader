@@ -57,6 +57,7 @@ func release() Snapshot {
 		NPMKeys:     readData(path.Join(dataTargets, TargetNPMKeys)),
 		TUFVersion:  meta.TUFVersion,
 		BuiltAt:     meta.BuiltAt,
+		Metadata:    shippedRoles(),
 	}
 }
 

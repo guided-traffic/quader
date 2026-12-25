@@ -22,7 +22,8 @@ const (
 	EventSignatureSignerBlocked = "signature.signer.blocked"
 	// EventSignatureSignerUnblocked: a block was lifted; it widens and is not journaled.
 	EventSignatureSignerUnblocked = "signature.signer.unblocked"
-	// EventSignatureTrustRootUpdated: the task signature-trust-root stored a newer public Sigstore root (R-SIG-017).
+	// EventSignatureTrustRootUpdated: the task signature-trust-root stored a newer public Sigstore root (R-SIG-017). letGo names the
+	// versions that no longer held the refresh back.
 	EventSignatureTrustRootUpdated = "signature.trust_root.updated"
 	// EventSignatureTrustRootFailed: a run of the task failed, at most once a day.
 	EventSignatureTrustRootFailed = "signature.trust_root.failed"
@@ -96,7 +97,9 @@ func init() {
 	Register(EventType{
 		Name: EventSignatureTrustRootUpdated, Category: CategorySystem, Mode: Transactional,
 		Schema: `{"type":"object","properties":{"tufVersion":{"type":"integer"},` +
-			`"targets":{"type":"array","maxItems":8,"items":{"type":"string"}}},` +
+			`"targets":{"type":"array","maxItems":8,"items":{"type":"string"}},` +
+			`"letGo":{"type":"array","maxItems":6,"items":{"type":"object","properties":{"role":{"type":"string"},"version":{"type":"integer"}},` +
+			`"required":["role","version"],"additionalProperties":false}}},` +
 			`"required":["tufVersion","targets"],"additionalProperties":false}`,
 	})
 	Register(EventType{

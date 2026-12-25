@@ -167,13 +167,15 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
    `SignatureHoldEpoch ... FOR SHARE`) and roll it back when a write raised it since the run built its scopes; the run then continues
    in a new one. The lock order this keeps is in the table below.
 4. The task `signature-trust-root` (daily) refreshes the public Sigstore root and npm's keys through TUF, from the newest root known
-   (`NewestRoot`). The store refuses older metadata than it kept or the release ships (`CheckRollback`, a failed refresh, Q-SIG-2200) and
-   keeps the root, the targets metadata and npm's role that rose (`keepMetadata`); a snapshot whose version is above
-   the stored `signature_trust_roots.tuf_version_number` and the release's is stored, raises the epoch and, as a change of the material of
+   (`NewestRoot`). The store refuses older metadata than it kept or the release ships (`CheckRollback`, a failed refresh, Q-SIG-2200), each
+   version only while its document still verifies under the refreshed metadata (`Floors`, Q-SIG-4040), and keeps the root, the snapshot, the
+   targets metadata and npm's role that rose or replace one let go (`keepMetadata`). Targets of a newer snapshot than the stored
+   `signature_trust_roots.tuf_version_number` and the release's, or of a refresh that let a kept version go, are stored, which raises the epoch and, as a change of the material of
    `sigstore-public` and `npmjs`, runs `recheckInvalid` too (Q-SIG-430). Every success, a newer root or not, sets
    `signature_settings.trust_root_checked_at`, from which the gauge `quader_signatures_trust_root_age_seconds` counts (`gaugesOf`, Q-SIG-536).
 5. `quader migrate` applies the release's shipped anchors (an administrator's `enabled` kept), records the release's snapshot of the two
-   TUF targets when it is newer than the stored ones and narrows what it takes from them (`ApplyRelease`, Q-SIG-433), and applies the
+   TUF targets with its metadata when it is newer than the stored ones, or when it verifies and the kept snapshot does not (`Compare`, which
+   also decides the documents in use), narrows what it takes from them (`ApplyRelease`, Q-SIG-433), and applies the
    anchors of `signatures.anchors`. An integration stack does not run it, so it holds no shipped anchor: a test whose gate trusts
    `sigstore-public` or `npmjs` calls `Stack.DeclareWith` ([testenv/declare.go](../../test/integration/testenv/declare.go)) before the
    stack starts, as `TestR_PYPI_029_…` of [pypiremote](../../test/integration/pypiremote/provenance_test.go) does.

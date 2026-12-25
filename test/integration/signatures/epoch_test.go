@@ -437,7 +437,7 @@ func TestR_SIG_066_AnUpgradeWhoseSnapshotDropsALogNarrowsItsAnchors(t *testing.T
 	state := func() string {
 		return e.st.Text(`SELECT (SELECT string_agg(a.key || '=' || (a.narrowed_epoch = s.anchor_epoch)::text, ',' ORDER BY a.key)
 			FROM signature_anchors a WHERE a.scope = 'shipped' AND a.key IN ('sigstore-public', 'npmjs'))
-			|| ' v' || (SELECT string_agg(r.tuf_version_number::text, ',' ORDER BY r.name) FROM signature_trust_roots r)
+			|| ' v' || (SELECT string_agg(r.tuf_version_number::text, ',' ORDER BY r.name) FROM signature_trust_roots r WHERE r.name NOT LIKE 'tuf/%')
 			FROM signature_settings s`)
 	}
 	v := strconv.FormatInt(rel.TUFVersion, 10)

@@ -46,12 +46,14 @@ type Anchor struct {
 	Material anchors.Material
 }
 
-// Snapshot is the release's snapshot of the two TUF targets: their documents, the TUF repository's version they were read at and when.
+// Snapshot is the release's snapshot of the two TUF targets: their documents, the TUF repository's version they were read at and when, and
+// the TUF metadata they were verified through.
 type Snapshot struct {
 	TrustedRoot []byte
 	NPMKeys     []byte
 	TUFVersion  int64
 	BuiltAt     time.Time
+	Metadata    Roles
 }
 
 // Anchors returns every shipped anchor with the release's material, in a stable order.
@@ -78,14 +80,14 @@ type RefreshOptions struct {
 }
 
 // Refreshed is what one refresh read: the two targets, verified through the chain of TUF metadata from the root it started at, the
-// TUF snapshot's version, and the metadata the next refresh is held to ([NewestRoot], [CheckRollback]).
+// TUF snapshot's version, and the metadata the next refresh is held to ([NewestRoot], [Floors]).
 type Refreshed struct {
 	TrustedRoot []byte
 	NPMKeys     []byte
 	TUFVersion  int64
-	// Root is the newest TUF root the chain verified, Targets the targets metadata, NPMRole the delegated role that signs npm's keys (empty
+	// Root is the newest TUF root the chain verified, Snapshot the snapshot of TUFVersion, Targets the targets metadata, NPMRole the delegated role that signs npm's keys (empty
 	// in a repository whose targets metadata lists them itself).
-	Root, Targets, NPMRole Metadata
+	Root, Snapshot, Targets, NPMRole Metadata
 }
 
 // Refresh fetches the TUF metadata from o.URL, verifies the chain from o.Root with go-tuf's updater (the one sigstore-go's TUF client

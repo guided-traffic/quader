@@ -1171,7 +1171,9 @@ unique per scope, project and key), `signature_blocks` (unique per kind, value a
 scope, `project_id` NULL for the installation's, with the epoch it was computed under) and `signature_trust_roots` (the public
 Sigstore root and npm's keys in use, refreshed or recorded from the release by `quader migrate`, with the TUF snapshot's version number;
 since [00360_signature_trust_metadata](../../internal/meta/postgres/migrations/00360_signature_trust_metadata.sql) also the TUF root, the
-targets metadata and npm's delegated role the last refresh verified, each with its own version, Q-SIG-2200). It also registers the change area `signature_anchors` in `cluster_epoch`.
+targets metadata and npm's delegated role the last refresh verified, each with its own version, Q-SIG-2200, and since
+[00365_signature_trust_snapshot](../../internal/meta/postgres/migrations/00365_signature_trust_snapshot.sql) the TUF snapshot as
+`tuf/snapshot.json`, Q-SIG-4040). It also registers the change area `signature_anchors` in `cluster_epoch`.
 No table references `repositories`. The statements are in [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql);
 `signature_trust` is `transient` (after a restore the trust job computes every row again from the restored fields), the others are `data`
 ([tables_signatures.go](../../internal/meta/postgres/tables_signatures.go)). The number 00098 follows 00097_usage_certificate.

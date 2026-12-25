@@ -25,13 +25,17 @@ func (s *Store) Settings(ctx context.Context) (signatures.Settings, error) {
 		if err != nil {
 			return err
 		}
-		out = settingsOf(r)
+		have, err := trustRoots(ctx, qs)
+		if err != nil {
+			return err
+		}
+		out = settingsOf(r, storedInUse(have, shipped.Release()))
 		return nil
 	})
 	return out, err
 }
 
-func settingsOf(r q.SignatureSettingsRow) signatures.Settings {
+func settingsOf(r q.SignatureSettingsRow, storedInUse bool) signatures.Settings {
 	out := signatures.Settings{
 		ProjectAnchors: r.ProjectAnchors, AnchorEpoch: r.AnchorEpoch, Version: r.Version,
 		UpdatedAt: timeOf(r.UpdatedAt.Valid, r.UpdatedAt.Time), UpdatedBy: r.UpdatedByName,
@@ -41,10 +45,10 @@ func settingsOf(r q.SignatureSettingsRow) signatures.Settings {
 			CheckedAt: timeOf(r.RootCheckedAt.Valid, r.RootCheckedAt.Time),
 		},
 	}
-	// A stored root no newer than the release's snapshot is the snapshot that quader migrate recorded (Q-SIG-433) or a refresh the
-	// release has overtaken: the release's snapshot is in use.
+	// A stored root that is not in use is the snapshot that quader migrate recorded (Q-SIG-433) or a refresh the release has overtaken:
+	// the release's snapshot is in use.
 	rel := shipped.Release()
-	if r.RootStored && r.RootTufVersion > rel.TUFVersion {
+	if r.RootStored && storedInUse {
 		out.TrustRoot.Source = signatures.TrustRootRefreshed
 		out.TrustRoot.FetchedAt = timeOf(r.RootFetchedAt.Valid, r.RootFetchedAt.Time)
 		out.TrustRoot.TUFVersion = r.RootTufVersion

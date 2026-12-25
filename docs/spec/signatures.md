@@ -1005,23 +1005,29 @@ together with their preset; no general list of public code-signing CAs; every sh
   [Q-SIG-536](#q-sig-536--the-roots-age-counts-from-the-last-refresh-that-confirmed-it)): Sigstore may publish no newer root for weeks. A failure keeps the previous
   document and its confirmation and records `signature.trust_root.failed` (at most once a day).
 - **Never back to older metadata** ([Q-SIG-2200](#q-sig-2200--a-refresh-of-the-public-root-never-goes-back-behind-what-quader-verified)). A
-  refresh fails when it verified an older version of a role than an earlier refresh or than the release ships; an equal one passes. It
-  stores nothing then: the failure is recorded as any other, with the role and both versions ("the update repository served older metadata
-  (targets version 13) than Quader verified before (14)"), and the root in use stays. What is kept, beside the two targets:
+  refresh fails when it verified an older version of a role than an earlier refresh or than the release ships, as long as the document of
+  that version still verifies ([Q-SIG-4040](#q-sig-4040--a-kept-version-counts-while-its-document-verifies)); an equal
+  version passes. It stores nothing then: the failure is recorded as any other, with the role and both versions ("the update repository
+  served older metadata (targets version 13) than Quader verified before (14)"), and the root in use stays. What is kept, beside the two targets:
 
   | Row of `signature_trust_roots` | Its number | What a refresh does with it |
   |---|---|---|
   | `tuf/root.json` | the root's version | starts the chain from the newest of this root, the release's newest shipped one and the one sigstore-go embeds |
-  | `tuf/targets.json` | the targets metadata's version | refuses an older one |
-  | `tuf/registry.npmjs.org.json` | the version of npm's delegated role | refuses an older one; a repository whose targets no longer delegate to the role passes |
-  | `trusted_root.json`, `registry.npmjs.org/keys.json` | the snapshot's version | refuses an older snapshot |
+  | `tuf/snapshot.json` | the snapshot's version | refuses an older one while the row verifies under the root the refresh ended at |
+  | `tuf/targets.json` | the targets metadata's version | the same |
+  | `tuf/registry.npmjs.org.json` | the version of npm's delegated role | the same, under the targets metadata the refresh verified; a repository whose targets no longer delegate to the role passes |
+  | `trusted_root.json`, `registry.npmjs.org/keys.json` | the version of the snapshot they were read at | the targets in use |
 
-  A row is written whenever its role's version rose, also when the snapshot is not newer.
+  A row is written whenever its role's version rose, also when the snapshot is not newer. A row that no longer verifies, because the project
+  replaced its key, is let go: the refresh writes what it verified over it and stores the two targets, whatever number stood there, and
+  `signature.trust_root.updated` names in `letGo` each role and version above what the refresh verified.
 - **At an upgrade.** `quader migrate` records the release's two targets in `signature_trust_roots` with the release's TUF version and build
-  time when that version is newer than every stored one, and narrows what they take from the documents stored before as a refresh does
+  time, and the metadata they were verified through, when that version is newer than every stored one, or when the release's snapshot verifies
+  under the newest root known and the kept one does not (Q-SIG-4040), and narrows what they take from the documents stored before as a refresh does
   (R-SIG-066, [Q-SIG-433](#q-sig-433--an-upgrade-records-the-releases-snapshot-and-narrows-what-it-takes-away)): an upgrade whose snapshot dropped a log or an npm key holds back what only it passed until the trust
   job computed the rows again. From the commit on, replicas of the previous release read the recorded documents too, since they are newer
-  than their own snapshot. The settings answer `trustRoot.source: release` while the stored version is not newer than the release's.
+  than their own snapshot. The settings answer `trustRoot.source: release` while the release's targets are in use by
+  the same comparison.
 - **Without internet** (`signatures.trust_root.refresh: false`): the release's snapshot holds, and it ages with the release
   ([H-1170](../security/artifact-signatures.md#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot)); an operator
   may set `signatures.trust_root.url` to a TUF mirror of your own.
@@ -1040,9 +1046,14 @@ Acceptance criteria:
   stored): a refresh that is not newer stores nothing and records its confirmation; a failure records none and keeps the last.
 - Unit (`internal/signatures/shipped`, milliseconds, a TUF repository built by the test): a refresh returns a newer trusted root; a target
   not signed by the chain is refused; a repository that withholds the newest root and signs with the key it rotated out is refused from
-  the kept root; an older snapshot, targets metadata or npm role is refused, an equal one passes.
+  the kept root; an older snapshot, targets metadata or npm role is refused, an equal one passes; a kept or shipped version of each role
+  counts until its key was replaced (`TestR_SIG_017_AKeptVersionIsAFloorWhileItsDocumentVerifies`), and so does the choice between the
+  release's documents and stored ones (`TestR_SIG_017_WhichDocumentsAReleaseReplaces`).
 - Integration in process (area `signatures`, `TestR_SIG_017_ARefreshWithOlderMetadataChangesNothing`, under a second, bytes): a refresh with
   an older targets version leaves the rows and the root in use as they were; the next good one clears the failure and keeps what rose.
+- Integration in process (area `signatures`, `TestR_SIG_017_AKeptVersionHoldsWhileItsDocumentVerifies`, under a second, a few KB): an older
+  snapshot is refused under the same key and stored once a newer root replaced it, with the event's `letGo`; an upgrade applies the
+  release's documents over a kept snapshot that does not verify.
 
 ### R-SIG-018 · Anchors declared in the Helm values
 Priority: **P1** · Covers: quader-only
@@ -2063,7 +2074,7 @@ Priority: **P1** · Covers: quader-only
 | `signature.settings.changed` | T | when switched off | the switch changed | `before`, `after` |
 | `signature.signer.blocked` | T | yes | a block was added | `id`, `kind`, `value`, `reason` |
 | `signature.signer.unblocked` | T | — | a block was lifted | `id`, `kind`, `value` |
-| `signature.trust_root.updated` | T | — | the task stored a newer public root | `tufVersion`, `targets` |
+| `signature.trust_root.updated` | T | — | the task stored a newer public root | `tufVersion`, `targets`, `letGo` (the versions that no longer held the refresh back) |
 | `signature.trust_root.failed` | A | — | the task failed, at most once a day | `code`, `detail` |
 | `signature.attestation_refused` | A | — | an upload was refused for an attestation (R-SIG-081, R-SIG-083, built) | `repository`, `path`, `attestation`, `reason`, `publisher`, `identity` |
 | `ansible.signature.added` | T | — | a signature was posted for a local Ansible version (R-SIG-031, built) | `name`, `version`, `fingerprint`, `replaced` |
@@ -9221,8 +9232,36 @@ serve metadata signed with an online key a newer root had rotated out, and one c
 settings row, which is the lock of two refreshes, is taken before the comparison, and a refusal rolls the transaction back, so the last
 failure is cleared by a good refresh alone. A restored backup brings its own older floor, and the release's holds beside it. A mirror behind
 the public repository fails until it catches up. **Applied in the spec:** R-SIG-017, R-SIG-041. Code: `CheckRollback` and `NewestRoot` of
-[rollback.go](../../internal/signatures/shipped/rollback.go), `StoreTrustRoot` of [roots.go](../../internal/signatures/store/roots.go). Gap:
-[H-5055](../security/artifact-signatures.md#h-5055--an-extreme-version-signed-with-a-stolen-online-key-stops-the-refresh-of-the-public-root).
+[rollback.go](../../internal/signatures/shipped/rollback.go), `StoreTrustRoot` of [roots.go](../../internal/signatures/store/roots.go). The
+snapshot is a fourth such row, and a kept version counts while its document verifies, since
+[Q-SIG-4040](#q-sig-4040--a-kept-version-counts-while-its-document-verifies).
+
+### Q-SIG-4040 · A kept version counts while its document verifies
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-ROOTTUF-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: Q-SIG-2200 holds a refresh to the versions Quader verified before. When the Sigstore project replaces a key, what was signed with
+the old one says nothing about the versions that follow, and TUF lets a client forget it. go-tuf does so when it reads its cache on disk
+under the newest root; Quader keeps rows in the database instead and compared their numbers alone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Keep each role's document and count its version while it verifies under the metadata the refresh verified (chosen) | One rule for the three roles, with the library's own signature check, exact for any threshold | One row more, the snapshot, and a migration for its name |
+| (b) Compare the keys of the kept root with those of the newest one | No migration | npm's role has its keys in the targets metadata and needs a second comparison; a role of several keys is judged by a count, not by what was signed |
+| (c) An administrator's action that forgets the kept versions | A remedy on a screen | A switch that turns a protection off by hand, and nobody can tell when it is right to press it |
+| (d) Document the remedy as an act on the database | Nothing to build | Every installation concerned needs the hand of its operator |
+
+**Choice:** (a). It asks what the protocol means: would this version still be accepted today? Only signatures and their threshold count, a
+kept document's expiry does not; a document that does not read keeps its version. While the key is still in the root, the refusal stays, as
+the protocol wants it. The release's own versions follow the same rule, and so does the choice between its documents and the stored ones
+(`Snapshot.Compare`), judged under the newest root known, the kept one included: judged under the release's root alone, an upgrade could
+turn back what a newer root had signed. A release whose targets metadata or npm role is older than a kept one that verifies replaces
+nothing. The version let go stands in the audit event. An installation without a kept snapshot is held to the release's version until its
+next refresh. Gap:
+[H-5089](../security/artifact-signatures.md#h-5089--after-a-partial-change-of-a-roles-keys-its-version-is-held-by-the-snapshots-signature-alone-until-the-next-refresh).
+**Applied in the spec:** R-SIG-017, R-SIG-039. Code: `Floors` and `Compare` of [rollback.go](../../internal/signatures/shipped/rollback.go),
+`StoreTrustRoot` and `ApplyRelease` of [roots.go](../../internal/signatures/store/roots.go).
 
 ## What this does not cover
 

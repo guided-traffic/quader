@@ -80,7 +80,7 @@ func (s *Store) SetHeldEpoch(ctx context.Context, tx meta.Tx, epoch int64) (bool
 }
 
 // TrustMaterial reads the material of the scopes in one transaction. The shipped anchor npmjs takes its keys from the stored
-// registry.npmjs.org/keys.json when the task stored one newer than the release's snapshot (R-SIG-017).
+// registry.npmjs.org/keys.json while the stored targets are in use rather than the release's (documentsInUse, R-SIG-017).
 func (s *Store) TrustMaterial(ctx context.Context) (TrustMaterial, error) {
 	var out TrustMaterial
 	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
@@ -93,14 +93,11 @@ func (s *Store) TrustMaterial(ctx context.Context) (TrustMaterial, error) {
 		if err != nil {
 			return err
 		}
-		rel := shipped.Release()
-		out.PublicRoot = rel.TrustedRoot
-		if r, ok := roots[shipped.TargetTrustedRoot]; ok && r.TUFVersion > rel.TUFVersion {
-			out.PublicRoot = r.Document
-		}
+		inUse, stored := documentsInUse(roots)
+		out.PublicRoot = inUse.TrustedRoot
 		var npm *anchors.PublicKeyMaterial
-		if r, ok := roots[shipped.TargetNPMKeys]; ok && r.TUFVersion > rel.TUFVersion {
-			if m, err := shipped.NPMKeys(r.Document); err == nil {
+		if stored {
+			if m, err := shipped.NPMKeys(inUse.NPMKeys); err == nil {
 				npm = m
 			}
 		}

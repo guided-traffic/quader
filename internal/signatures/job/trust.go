@@ -336,8 +336,8 @@ const codeRefreshFailed = "refresh_failed"
 
 // RunTrustRoot is the handler of signature-trust-root (R-SIG-017): skipped while signatures.trust_root.refresh is off; else it fetches
 // the TUF metadata through the outbound client, verifies the chain from the newest TUF root Quader knows (the last refresh's, the release's
-// or the embedded one), and stores the two targets when their TUF version is newer than the stored one and the release's (the store raises
-// the epoch, wakes the trust job and records signature.trust_root.updated). A failure, metadata older than what was verified before
+// or the embedded one), and stores the two targets when their TUF version is newer than the stored one and the release's, or when what was
+// kept does not verify any more (Q-SIG-4040; the store raises the epoch, wakes the trust job and records signature.trust_root.updated). A failure, metadata older than what was verified before
 // included, keeps what was there, is kept in the settings and records signature.trust_root.failed at most once a day; the run itself ends
 // without an error, so that the task is not retried before its next slot.
 func (j *Job) RunTrustRoot(ctx context.Context, run Run) error {

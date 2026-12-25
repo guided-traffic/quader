@@ -6286,3 +6286,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Chart, `test/chart` | `TestR_HA_047_TheChartRepositoryIsPublishedFromItsOwnFolder`, `TestR_HA_047_TheScanReportHoldsNothingBack` read `build.yml` | 0.01 s each | none | none measurable |
 
 With 25 formats nothing grows.
+
+## 276. What letting a kept version of the public root go adds (SRF-ROOTTUF-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/shipped` | `TestR_SIG_017_AKeptVersionIsAFloorWhileItsDocumentVerifies`, `TestR_SIG_017_WhichDocumentsAReleaseReplaces`, `TestR_SIG_017_AKeptDocumentThatDoesNotReadKeepsItsVersion` | 0.1 s, 0.02 s and under 0.01 s | seven update repositories in memory, documents of a few hundred bytes | none measurable |
+| Unit, `internal/signatures/store` | `TestR_SIG_017_WhichRefreshBringsNewTargets` | under 0.01 s | numbers only | nothing |
+| Integration, `signatures` | `TestR_SIG_017_AKeptVersionHoldsWhileItsDocumentVerifies` | 0.3 s | one update repository in memory, six rows of a few KB | under a second in the job `integration` |
+
+No end-to-end case and no client. With 25 formats nothing grows.
