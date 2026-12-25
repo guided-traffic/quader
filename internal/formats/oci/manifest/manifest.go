@@ -41,14 +41,18 @@ const (
 
 // The layer types that are not distributed through a registry (foreign layers, R-OCI-056, Q-OCI-315, Q-OCI-344).
 const (
-	MediaTypeDockerForeignLayer = "application/vnd.docker.image.rootfs.foreign.diff.tar.gzip"
-	mediaTypeOCINonDistributed  = "application/vnd.oci.image.layer.nondistributable.v1.tar"
+	MediaTypeDockerForeignLayer      = "application/vnd.docker.image.rootfs.foreign.diff.tar.gzip"
+	mediaTypeDockerForeignLayerPlain = "application/vnd.docker.image.rootfs.foreign.diff.tar"
+	mediaTypeOCINonDistributed       = "application/vnd.oci.image.layer.nondistributable.v1.tar"
 )
 
-// ForeignMediaTypes are the four media types of a foreign layer: the Docker foreign layer and the OCI non-distributable layer in its
-// three compressions.
+// ForeignMediaTypes are the five media types of a foreign layer: the Docker foreign layer, compressed and not, and the OCI
+// non-distributable layer in its three compressions.
 func ForeignMediaTypes() []string {
-	return []string{MediaTypeDockerForeignLayer, mediaTypeOCINonDistributed, mediaTypeOCINonDistributed + "+gzip", mediaTypeOCINonDistributed + "+zstd"}
+	return []string{
+		MediaTypeDockerForeignLayer, mediaTypeDockerForeignLayerPlain,
+		mediaTypeOCINonDistributed, mediaTypeOCINonDistributed + "+gzip", mediaTypeOCINonDistributed + "+zstd",
+	}
 }
 
 // ForeignLayerError is the refusal of a manifest that names a foreign layer (R-OCI-056): MANIFEST_INVALID, naming the layer and why. A

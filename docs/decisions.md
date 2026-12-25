@@ -21818,10 +21818,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-195 questions on [spec/formats/oci.md](spec/formats/oci.md).
+196 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 195 questions</summary>
+<summary>Q-OCI: 196 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22020,6 +22020,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-367](spec/formats/oci.md#q-oci-367--every-layer-type-a-runtime-unpacks-makes-an-image-erofs-and-encrypted-layers-included) | Every layer type a runtime unpacks makes an image, EROFS and encrypted layers included | Decided by the development agent on 2026-12-23 | (a) The family `application/vnd.erofs.layer.` beside the two known ones, in both functions | — |
 | [Q-OCI-920](spec/formats/oci.md#q-oci-920--the-pull-check-on-a-mounts-source-is-made-for-every-route-that-takes-a-mount) | The pull check on a mount's source is made for every route that takes a mount | Decided by the development agent on 2026-12-25 | (a) The enforcement point holds one parser of `from` per route; a route without one takes no mount | — |
 | [Q-OCI-921](spec/formats/oci.md#q-oci-921--a-cursor-of-a-quay-namespace-that-quader-did-not-write-starts-at-the-first-page) | A cursor of a Quay namespace that Quader did not write starts at the first page | Decided by the development agent on 2026-12-25 | (a) A cursor that does not read, or skips a negative number of rows, is the first page | — |
+| [Q-OCI-2590](spec/formats/oci.md#q-oci-2590--what-is-scanned-reads-as-an-image-and-the-two-exempt-configs-stay-exempt) | What is scanned reads as an image, and the two exempt configs stay exempt | Decided by the development agent on 2026-12-25 in building package SRF-OCIKIND-1 | (a) They stay exempt by their type, with a written gap | — |
 
 </details>
 

@@ -296,15 +296,15 @@ func setKind(md map[string]any, mediaType, artifactType, configMediaType string,
 }
 
 // artifactKind is the word for what a manifest holds (R-OCI-041, R-OCI-047, R-OCI-053, R-OCI-054): an image, a Helm chart, a model, a
-// build cache, a WebAssembly module, a signature, an SBOM, an attestation, or another artifact. It reads the media type, the artifact
-// type (the manifest's own, else its config's; a build cache's index records its cache config's, manifest.RowArtifactType) and the
-// config's media type ("" for an index and where it is not known): a model is known by either (Q-OCI-300), unless the row says that the
-// manifest is an image to scan (image, IsImage): then it is the image it holds, whatever it calls itself (Q-OCI-364).
+// build cache, a WebAssembly module, a signature, an SBOM, an attestation, or another artifact. What the row says is an image to scan
+// (image, IsImage) is an image, whatever type it calls itself (Q-OCI-364, Q-OCI-2590). Any other manifest is read by its media type, its
+// artifact type (its own, else its config's; a build cache's index records its cache config's, manifest.RowArtifactType) and the config's
+// media type ("" for an index and where it is not known): a model is known by either (Q-OCI-300).
 func artifactKind(mediaType, artifactType, configMediaType string, image bool) string {
+	if image {
+		return "image"
+	}
 	if manifest.PackagingOf(mediaType, artifactType, configMediaType) != "" {
-		if image {
-			return "image"
-		}
 		return kindModel
 	}
 	switch mediaType {

@@ -130,7 +130,8 @@ func attachmentIndex(m *manifest.Manifest) bool {
 // R-OCI-047), whose layers may be application/vnd.docker.ai.*. A model's config does so only while no layer is a root filesystem's
 // (rootfsLayerType), and an artifactType never does: it is the pusher's word, and no runtime reads it (Q-OCI-364). A modelcar
 // carries an image config and is an image. BuildKit's registry cache (formats/oci.md R-OCI-053, Q-OCI-311) is no image either: its layers
-// are a build's, read by BuildKit's `--cache-from` and run by no runtime, so neither its scan nor a finding stands in a cache's way.
+// are a build's, read by BuildKit's `--cache-from`, so neither its scan nor a finding stands in a cache's way. That both are
+// left out whatever the layers hold is the gap H-5086 (docs/security/image-scanning.md).
 func IsImage(m *manifest.Manifest) bool {
 	if m == nil || m.Type != manifest.TypeImage || IsAttachment(m) || manifest.BuildCache(m) {
 		return false

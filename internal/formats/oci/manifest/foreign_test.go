@@ -8,7 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
-// TestR_OCI_056_AManifestWithAForeignLayerIsRefused: a layer, a config or an index entry of one of the four non-distributable media types
+// TestR_OCI_056_AManifestWithAForeignLayerIsRefused: a layer, a config or an index entry of one of the five non-distributable media types
 // makes the manifest MANIFEST_INVALID, and the refusal names the descriptor and says why (Q-OCI-344). urls make nothing foreign: a
 // distributable layer, a config and an index entry with urls are accepted and named as references the repository must hold, their urls
 // kept as the pusher's text (Q-OCI-315).
@@ -17,6 +17,7 @@ func TestR_OCI_056_AManifestWithAForeignLayerIsRefused(t *testing.T) {
 	cfg := fmt.Sprintf(`{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":2}`, dg("c"))
 	for _, mt := range []string{
 		MediaTypeDockerForeignLayer,
+		"application/vnd.docker.image.rootfs.foreign.diff.tar",
 		"application/vnd.oci.image.layer.nondistributable.v1.tar",
 		"application/vnd.oci.image.layer.nondistributable.v1.tar+gzip",
 		"application/vnd.oci.image.layer.nondistributable.v1.tar+zstd",

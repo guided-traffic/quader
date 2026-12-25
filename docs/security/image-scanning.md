@@ -46,8 +46,8 @@ and tests:
 | Compression | gzip and Zstandard by the first bytes, anything else as a plain tar |
 | Which layers | one diff ID per layer in the image configuration, each the SHA-256 of what the layer unpacks to |
 
-So a runtime that compares the diff IDs, as the three whose sources were read do (not run), unpacks the stream the scan read or refuses the
-image ([Q-VULN-400](../spec/vulnerability-scanning.md#q-vuln-400--the-scan-reads-a-layer-as-a-runtime-does-and-checks-it-against-the-image-configuration)).
+So the scan reads a layer as the stream its diff ID names and refuses what does not agree. In a run on 2026-12-25 no runtime unpacked a layer
+as another stream than its diff ID names ([Q-VULN-400](../spec/vulnerability-scanning.md#q-vuln-400--the-scan-reads-a-layer-as-a-runtime-does-and-checks-it-against-the-image-configuration)).
 
 | A layer that | Ends the scan with |
 |---|---|
@@ -224,7 +224,7 @@ the commit (`oci_manifests.image`, [R-VULN-033](../spec/vulnerability-scanning.m
 |---|---|
 | config of an image type, or a layer a runtime unpacks (`application/vnd.oci.image.*`, `application/vnd.docker.*`, `application/vnd.erofs.layer.*`, Docker Engine's legacy types; [Q-OCI-367](../spec/formats/oci.md#q-oci-367--every-layer-type-a-runtime-unpacks-makes-an-image-erofs-and-encrypted-layers-included)) | yes, whatever `subject` or `artifactType` it carries, a model's included |
 | a model's config, no layer of a root filesystem's type (`application/vnd.oci.image.layer.*`, `application/vnd.docker.image.rootfs.*`, `application/vnd.erofs.layer.*`) | no: a model ([R-VULN-059](../spec/vulnerability-scanning.md#r-vuln-059--a-model-and-an-artifact-of-the-empty-config-are-no-image)); with such a layer yes |
-| the empty config (an ORAS artifact), or BuildKit's cache config | no: neither config is an image's |
+| the empty config (an ORAS artifact), or BuildKit's cache config | no: neither config is an image's ([H-5086](#h-5086--a-manifest-under-the-empty-or-the-cache-config-is-not-scanned-whatever-its-layers-hold)) |
 | every layer a signature, attestation or SBOM type ([R-SIG-063](../spec/signatures.md#r-sig-063--what-the-gate-judges-the-format-names-it)) | no: no runtime unpacks such a layer |
 | config and layers of other types (a Helm chart, a Flux artifact) | no: no runtime runs it |
 | an index | no: each platform image is scanned and blocked on its own |
@@ -513,14 +513,26 @@ weeks by their releases of 2026, or a change of the tool and back.
 
 Component: the walk of a layer ([layout.go](../../internal/vuln/imagescan/layout.go)) and the analyser, which read the tar stream the diff ID
 names, with Go's tar reader ([Q-VULN-400](../spec/vulnerability-scanning.md#q-vuln-400--the-scan-reads-a-layer-as-a-runtime-does-and-checks-it-against-the-image-configuration)).
-Subject: images pulled by the nodes below. No runtime was run for this list.
+Subject: images pulled by the nodes below. Of this list only the comparison in the last row was run.
 
 | Node | What it reads instead | State | What makes it real |
 |---|---|---|---|
 | A lazy-pull snapshotter | the files the layer's own table names | Live where such a node pulls from Quader | A layer of a pusher or an upstream whose table and tar stream differ (derived, not run) |
 | A node that converts a tar layer into a file system of its own | the same stream, compared with the diff ID, by a second tar reader | Live on such nodes | An archive the two readers take differently; where they differ was not surveyed |
 | A runtime whose operator configured other layer processors or layer types | whatever these make of the layer | Dormant: no default names one | The operator's configuration |
-| A runtime that compares no diff ID | what it unpacks itself, held to nothing | Dormant: none of the three read | An older version or another runtime; none was read |
+| A runtime that compares no diff ID | what it unpacks itself, held to nothing | Dormant: every runtime run on 2026-12-25 compares the diff IDs; an image whose configuration names none ends the scan with `manifest_invalid`, so it never reads as clean | An older version or another runtime |
+
+### H-5086 · A manifest under the empty or the cache config is not scanned, whatever its layers hold
+
+Component: the rule for what is scanned (`IsImage` of [signatures_gate.go](../../internal/formats/oci/signatures_gate.go)). Subject: whoever pulls
+a manifest under the empty config or BuildKit's cache config. Live. It gets no scan and passes `onMissingData: block`
+([R-VULN-059](../spec/vulnerability-scanning.md#r-vuln-059--a-model-and-an-artifact-of-the-empty-config-are-no-image)), because real artifacts
+and build caches use these configs and would fail a scan. In a run on 2026-12-25 every runtime refused such a manifest on a host that did not
+already hold its layers. Under conditions that depend on the runtime and on what a host already holds, a runtime may start one.
+
+What makes it real: a holder of `deploy` on the repository, or a remote's upstream, that serves such a manifest to be run. What would close it:
+reading the config's bytes before the exemption. A remote's config may be stored after its manifest, so what is an image could change later, and
+with it the scan, the grade and the block ([Q-OCI-2590](../spec/formats/oci.md#q-oci-2590--what-is-scanned-reads-as-an-image-and-the-two-exempt-configs-stay-exempt)).
 
 ### H-4853 · What the analyser does not find in the files it read
 

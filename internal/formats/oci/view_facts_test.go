@@ -104,6 +104,25 @@ func TestR_OCI_041_KindOfArtifact(t *testing.T) {
 			t.Errorf("%s %s: %s, want %s", tc.mediaType, tc.artifactType, got, tc.want)
 		}
 	}
+
+	// An image to scan reads as an image whatever type it names, and the same types over what no runtime runs keep their word.
+	config, layer := []byte(`{"architecture":"amd64","os":"linux"}`), []byte("busybox")
+	const unknownConfig, imageLayer = "application/vnd.example.config.v1+json", "application/vnd.oci.image.layer.v1.tar+gzip"
+	for _, tc := range []struct{ artifactType, configType, layerType, want string }{
+		{manifest.MediaTypeHelmConfig, manifest.MediaTypeImageConfig, imageLayer, "image"},
+		{"application/spdx+json", manifest.MediaTypeImageConfig, imageLayer, "image"},
+		{"application/vnd.example.thing", manifest.MediaTypeDockerConfig, imageLayer, "image"},
+		{"", unknownConfig, imageLayer, "image"},
+		{"", manifest.MediaTypeHelmConfig, imageLayer, "image"},
+		{"", manifest.MediaTypeHelmConfig, manifest.MediaTypeHelmContent, "helm-chart"},
+		{"application/spdx+json", mediaTypeEmpty, "application/spdx+json", "sbom"},
+		{"", unknownConfig, "application/vnd.example.content", "other"},
+	} {
+		row := manifestInput(1, "acme/app", parsed(t, modelManifest(t, tc.artifactType, descOf(tc.configType, config), descOf(tc.layerType, layer)), ctImage), nil)
+		if got := artifactKind(row.MediaType, row.ArtifactType, tc.configType, row.Image); got != tc.want {
+			t.Errorf("a %s layer under the config %s and the artifactType %q: %s, want %s", tc.layerType, tc.configType, tc.artifactType, got, tc.want)
+		}
+	}
 }
 
 // TestR_API_085_AChartItsChartYamlMarksDeprecatedIsDeprecated: a Helm chart whose Chart.yaml says `deprecated: true` is deprecated, that

@@ -2033,13 +2033,17 @@ Priority: **P1** · Covers: quader-only
   platform's config and its layers, in the manifest's order, with the digest cut in the middle and its copy button; the tag item's path
   (`<name>/_tags/<tag>`) is no longer shown there.
 - **The kind of artifact** is a word, with the media type as its title: an image, a Helm chart, a signature, an SBOM, an attestation or
-  another artifact (`metadata.kind`: `image`, `helm-chart`, `signature`, `sbom`, `attestation`, `other`), read from the media type and
-  the artifact type (the manifest's own, else its config's). A Helm chart's facts, README and values are R-OCI-042.
+  another artifact (`metadata.kind`: `image`, `helm-chart`, `signature`, `sbom`, `attestation`, `other`). What is scanned as an image
+  (`oci_manifests.image`) is an image, whatever type it or its config names; everything else is read from the media type and
+  the artifact type (the manifest's own, else its config's;
+  [Q-OCI-2590](#q-oci-2590--what-is-scanned-reads-as-an-image-and-the-two-exempt-configs-stay-exempt)). A Helm chart's facts, README and
+  values are R-OCI-042.
 
 Acceptance criteria:
 
 - Unit (`internal/formats/oci`, milliseconds, `TestR_OCI_041_KindOfArtifact`): the words for the media types of an image, an index, a
-  Docker image, a Helm chart, a cosign signature, an SPDX document, a Sigstore bundle and an unknown artifact.
+  Docker image, a Helm chart, a cosign signature, an SPDX document, a Sigstore bundle and an unknown artifact; an image under a chart's, an
+  SBOM's or an unknown `artifactType`, and image layers under an unknown or a chart's config, are images.
 - Integration (area `oci`, in `TestR_OCI_040_AnImagesFactsStandOnItsPageForWhoMayReadItsConfig`): a second tag of the image is the
   version's `aliases`.
 - Web unit (`image-facts.spec.ts`, milliseconds): the facts, the parts, the history matched to its layers, the hidden and the unread
@@ -2353,7 +2357,7 @@ still name, read on 2026-12-12 from each client's sources [V-live] and against t
 | Cosign, the tag scheme (`--registry-referrers-mode=legacy`, older releases) | A second signature appends a layer to `sha256-<hex>.sig` and moves the tag (R-OCI-055) | A move that keeps every layer needs `deploy` only (built) | R-OCI-055 |
 | `wkg` (the CNCF Wasm layout) | Config `application/vnd.wasm.config.v0+json`, layer `application/wasm` | Stored; kind `wasm` with its facts, `wkg` and `oras` (OC-3) | R-OCI-054 |
 | `wasm-to-oci` (unchanged since 2023-02-07) | Config `application/vnd.wasm.config.v1+json`, layer `application/vnd.wasm.content.layer.v1+wasm` | Stored; kind `wasm`, no facts (OC-3) | R-OCI-054 |
-| Docker, foreign layers | `application/vnd.docker.image.rootfs.foreign.diff.tar.gzip` with `urls` | Refused, by its media type alone (`Descriptor.Foreign`); its `urls` never fetched | R-OCI-056 |
+| Docker, foreign layers | `application/vnd.docker.image.rootfs.foreign.diff.tar.gzip`, or without `.gzip`, with `urls` | Refused, by its media type alone (`Descriptor.Foreign`); its `urls` never fetched | R-OCI-056 |
 | Endpoints with exposure rules | — | Served: tags by globs and a range over the tag order, digests by what an exposed tag reaches (Q-OCI-319) | R-OCI-057 |
 | A tag pushed again | — | The earlier manifest stays pullable by digest for the untagged retention; the tag's version page lists it with its digest in the details, the guide names `oras tag` and `docker buildx imagetools create` | R-OCI-058 |
 | Promotion | — | The copy of a version with its closure, renaming included; the guide's part "Promote an image" names it and the client-side copies through a mount | R-OCI-059, [storage.md](../storage.md) R-STOR-119 |
@@ -2527,7 +2531,7 @@ By the owner's rule (2026-12-15): no client is sent to an address outside Quader
 A client fetches a foreign layer from the `urls` of its descriptor, never from the registry, so the registry holds no such image
 ([Q-OCI-344](#q-oci-344--an-image-with-a-foreign-layer-is-refused-and-foreign-is-the-media-type)).
 
-- **Foreign** is a layer of the media type `application/vnd.docker.image.rootfs.foreign.diff.tar.gzip` or
+- **Foreign** is a layer of the media type `application/vnd.docker.image.rootfs.foreign.diff.tar` (also `.gzip`) or
   `application/vnd.oci.image.layer.nondistributable.v1.tar` (also `+gzip`, `+zstd`). `urls` alone make nothing foreign: a layer, a
   config or an index entry with `urls` and another media type is stored as every other ([Q-OCI-315](#q-oci-315--foreign-by-media-type-only-and-no-url-is-ever-fetched)).
   The image specification says so [V-live, image-spec v1.1.1 `layer.md`: "the presence of the `urls` field SHOULD NOT be used to
@@ -2555,7 +2559,7 @@ A client fetches a foreign layer from the `urls` of its descriptor, never from t
 - The version page shows no foreign layer: none is served.
 
 Acceptance criteria: unit (`internal/formats/oci/manifest`, milliseconds, documents of a few hundred bytes):
-`TestR_OCI_056_AManifestWithAForeignLayerIsRefused`, each of the four types as a layer, a config and an index entry refused, naming the
+`TestR_OCI_056_AManifestWithAForeignLayerIsRefused`, each of the five types as a layer, a config and an index entry refused, naming the
 descriptor; a distributable layer, a config and an index entry with `urls` are references the repository must hold. Unit
 (`internal/formats/oci`, milliseconds, the twin): `TestR_OCI_056_AnImageStoredWithAForeignLayerIsNotServedCopiedOrRestored`,
 `TestR_OCI_056_ARemoteServesNoStoredImageWithAForeignLayer`, `TestR_OCI_056_AMirrorPlanAndAProbeLeaveAForeignImageOutAndFetchNoURL`.
@@ -6883,6 +6887,28 @@ encrypted layer ends it with a terminal `layer_format` before a blob is pulled
 A manifest stored before keeps the flag of its row until it is deleted and stored again.
 
 **Applied in the spec:** R-OCI-047; [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-033, R-VULN-059.
+
+### Q-OCI-2590 · What is scanned reads as an image, and the two exempt configs stay exempt
+
+Status: **Decided by the development agent on 2026-12-25** in building package SRF-OCIKIND-1 — selected from the options below; it stands
+until the owner objects. Extends [Q-OCI-364](#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs)
+from a model's types to every type. Built: `artifactKind` of [view_facts.go](../../../internal/formats/oci/view_facts.go).
+
+Context: an image under a chart's or an SBOM's `artifactType` was scanned and labelled a chart or an SBOM, and image layers under a config
+Quader does not know read "other". And what a runtime makes of the two configs the scan leaves out was assumed, not run.
+
+What is scanned follows what a manifest holds; the empty config and BuildKit's cache config take it out by the config's type
+([R-VULN-059](../vulnerability-scanning.md#r-vuln-059--a-model-and-an-artifact-of-the-empty-config-are-no-image)). Run on 2026-12-25: every runtime
+refused both on a host that did not already hold the layers. What a host makes of them otherwise is the gap.
+
+| Option for the exempt configs | For | Against |
+|---|---|---|
+| (a) They stay exempt by their type, with a written gap (chosen) | Every real ORAS artifact and build cache passes untouched | [H-5086](../../security/image-scanning.md#h-5086--a-manifest-under-the-empty-or-the-cache-config-is-not-scanned-whatever-its-layers-hold) |
+| (b) Exempt only after reading the config's bytes | Closes the gap | A remote's config may not be stored when its manifest is recorded, so the flag would change later, and with it the scan, the grade and the block |
+| (c) Scan both | One rule | Every ORAS file and build cache fails its scan, the reason for Q-VULN-366 and Q-OCI-311 |
+
+**Choice:** (a). **Applied in the spec:** R-OCI-041, R-OCI-056 (Docker's uncompressed foreign layer);
+[vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-059, Q-VULN-400.
 
 ## What this does not cover
 
