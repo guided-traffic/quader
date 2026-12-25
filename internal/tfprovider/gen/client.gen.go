@@ -5444,7 +5444,8 @@ type ClientInterface interface {
 	// virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
 	// repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,
 	// and stores nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-530), as a write of claims
-	// that removes them would. The confirmed delete is a request of its own: its query differs, so the
+	// that removes them would. The delete of a virtual repository that others list asks the same way, since the claims of its
+	// members reach them through it. The confirmed delete is a request of its own: its query differs, so the
 	// `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	//
 	// Corresponds with DELETE /api/v1/projects/{projectKey}/repositories/{repoKey} (the `DeleteRepository` operationId).
@@ -6463,7 +6464,8 @@ func (c *Client) CreateProjectRepository(ctx context.Context, projectKey Project
 // virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
 // repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,
 // and stores nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-530), as a write of claims
-// that removes them would. The confirmed delete is a request of its own: its query differs, so the
+// that removes them would. The delete of a virtual repository that others list asks the same way, since the claims of its
+// members reach them through it. The confirmed delete is a request of its own: its query differs, so the
 // `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 //
 // Corresponds with DELETE /api/v1/projects/{projectKey}/repositories/{repoKey} (the `DeleteRepository` operationId).
@@ -9227,7 +9229,8 @@ type ClientWithResponsesInterface interface {
 	// virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
 	// repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,
 	// and stores nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-530), as a write of claims
-	// that removes them would. The confirmed delete is a request of its own: its query differs, so the
+	// that removes them would. The delete of a virtual repository that others list asks the same way, since the claims of its
+	// members reach them through it. The confirmed delete is a request of its own: its query differs, so the
 	// `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -14567,7 +14570,8 @@ func (c *ClientWithResponses) CreateProjectRepositoryWithResponse(ctx context.Co
 // virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
 // repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,
 // and stores nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-530), as a write of claims
-// that removes them would. The confirmed delete is a request of its own: its query differs, so the
+// that removes them would. The delete of a virtual repository that others list asks the same way, since the claims of its
+// members reach them through it. The confirmed delete is a request of its own: its query differs, so the
 // `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 //
 // Returns a wrapper object for the known response body format(s).

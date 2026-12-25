@@ -51,16 +51,16 @@ type DeleteResult struct {
 
 // Delete implements R-REPO-013. detach asks that references from virtual
 // repositories (members, pin rules, deploy targets) are removed in the same
-// transaction instead of refusing with 409 repository_referenced; virtual
-// membership arrives with R-REPO-017, so until then no repository is referenced
-// and the flag changes nothing.
+// transaction instead of refusing with 409 repository_referenced, for a
+// repository of every class: a virtual one can be a member too (R-REPO-018).
 //
 // The first transaction sets lifecycle = 'deleting': the repository is no longer
 // resolvable or addressable, its key stays taken, and the job removes the items
 // in batches and the row last. A repeated delete while the job runs answers with
 // the same job. A virtual repository has no content and is removed at once.
 //
-// The delete of a local repository whose claims decided names in virtual repositories leaves those names to the other members:
+// The delete of a local repository whose claims decided names in virtual repositories, or of a virtual one whose members' claims
+// decided names in those that list it, leaves those names to the other members:
 // without the confirmation of c it answers 409 shadowing_unconfirmed, as removing the claims would (R-REPO-048 "Configuration
 // changes", Q-REPO-530). DeleteTx is one run of it; a caller of DeleteTx runs it in WithShadowing.
 func (s *Service) Delete(ctx context.Context, c Caller, name qname.Repo, detach bool) (DeleteResult, error) {
@@ -124,13 +124,16 @@ func (s *Service) deleteLocked(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 	locked lockedDelete,
 ) (DeleteResult, error) {
 	project := name.Project
-	var res DeleteResult
 	if Class(row.Class) == Virtual {
 		if err := locked.check(row.ID); err != nil {
-			return res, err
+			return DeleteResult{}, err
 		}
-		return res, s.deleteNow(ctx, tx, qs, c, row, project, &res)
+		if err := s.deleteNow(ctx, tx, qs, c, row, project, detach, locked); err != nil {
+			return DeleteResult{}, err
+		}
+		return DeleteResult{Done: true}, nil
 	}
+	var res DeleteResult
 	if Lifecycle(row.Lifecycle) == Active {
 		// >>> M2 virtual
 		base, sc, err := s.deleteBaseline(ctx, qs, c, row)
@@ -189,8 +192,12 @@ func (s *Service) deleteLocked(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 // repository, those of scope members with its membership, as removing them would (claimsBaseline), so the names they kept to it
 // can fall to another member (R-REPO-048 "Configuration changes", Q-REPO-530). The virtual repositories that list the repository
 // are named in the scope: the detach takes it out of their member lists, so the snapshot after the delete no longer names them.
-// Nil for a write of the product, a repository without claims, or one whose claims are in effect in no virtual repository.
+// Nil for a write of the product, a repository without claims, or one whose claims are in effect in no virtual repository. A virtual
+// repository holds no claims, but those of its members reach the virtual repositories that list it through it (deleteVirtualBaseline).
 func (s *Service) deleteBaseline(ctx context.Context, qs *q.Queries, c Caller, row q.Repository) (*shadowBase, shadowScope, error) {
+	if Class(row.Class) == Virtual {
+		return s.deleteVirtualBaseline(ctx, qs, c, row)
+	}
 	if c.product.on || Class(row.Class) != Local {
 		return nil, shadowScope{}, nil
 	}
@@ -209,13 +216,46 @@ func (s *Service) deleteBaseline(ctx context.Context, qs *q.Queries, c Caller, r
 	return base, sc, nil
 }
 
+// deleteVirtualBaseline is the routing before the delete of a virtual repository that others list: the detach takes its members out of
+// each of them, as a save of their member lists would, so every name of theirs is compared. Nil for one that no other lists.
+func (s *Service) deleteVirtualBaseline(ctx context.Context, qs *q.Queries, c Caller, row q.Repository) (*shadowBase, shadowScope, error) {
+	member, err := qs.RepositoryIsMember(ctx, row.ID)
+	if err != nil || !member {
+		return nil, shadowScope{}, err
+	}
+	base, err := s.shadowBaseline(ctx, qs, c, Virtual, []string{"virtual"}, row.ID)
+	if err != nil || base == nil {
+		return nil, shadowScope{}, err
+	}
+	sc := shadowScope{changed: []int64{row.ID}, cause: causeDeleteVirtual}
+	for _, v := range base.before.containing[row.ID] {
+		sc.listed = append(sc.listed, v.rid)
+	}
+	return base, sc, nil
+}
+
 // <<< M2 virtual
 
-// deleteNow removes a repository that has no content: the row goes in the
-// transaction that decided it. project is the key of its project.
-func (s *Service) deleteNow(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, project string, res *DeleteResult) error {
+// deleteNow removes a virtual repository, which has no content: the row goes in the transaction that decided it, after the virtual
+// repositories that list it let it go (detachReferences) and the shadowing check of what they serve without it, which reads the row
+// marked for deletion. project is the key of its project.
+func (s *Service) deleteNow(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, project string, detach bool,
+	locked lockedDelete,
+) error {
+	base, sc, err := s.deleteBaseline(ctx, qs, c, row)
+	if err != nil {
+		return err
+	}
+	if err := s.detachReferences(ctx, tx, qs, c, row, project, detach, locked); err != nil {
+		return err
+	}
 	if Lifecycle(row.Lifecycle) == Active {
 		if _, err := qs.MarkRepositoryDeleting(ctx, q.MarkRepositoryDeletingParams{ID: row.ID, Actor: c.principalID()}); err != nil {
+			return err
+		}
+	}
+	if base != nil {
+		if err := s.checkShadowing(ctx, tx, qs, c, base, sc); err != nil {
 			return err
 		}
 	}
@@ -233,7 +273,6 @@ func (s *Service) deleteNow(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 	if err := s.reevaluateReach(ctx, tx, qs, reach); err != nil {
 		return err
 	}
-	res.Done = true
 	return s.recordAndNotify(ctx, tx, c, EventDeleted, r,
 		eventDetails{Class: r.Class, Format: r.Format, Changes: []string{"lifecycle"}, Phase: "completed", Project: project}, ChangeOpDeleted)
 }

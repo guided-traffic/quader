@@ -164,7 +164,7 @@ transactions of `storage.delete.batch_size`, reports progress, then removes the 
 event (`phase: completed`) in the last transaction, which frees the key. It is idempotent and resumable. The kind is
 registered in `app.jobRegistry` through `registerRepositoryJobs`; its handler finds the service at run time because the
 registry is built and frozen before the repository component is wired. A virtual repository has no content and is
-removed in the first transaction. A local or remote repository that a virtual repository lists answers 409
+removed in the first transaction. A repository of any class that a virtual repository lists answers 409
 `repository_referenced` unless `detach` is set, in which case the same transaction removes the references
 ([virtual.md](virtual.md) "Deleting a repository"). Only virtual repositories of the repository's own project can list it (the
 triggers AI006 guarantee it), so `detachReferences` edits the virtual repositories of that project and of no other; the one exception, a

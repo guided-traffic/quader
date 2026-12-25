@@ -342,10 +342,11 @@ beside 100,000 claims of other repositories.
 
 ## Deleting a repository
 
-`DeleteTx` calls `detachReferences` before it marks a repository for deletion. Without `detach` a repository that is a member, a
+`DeleteTx` calls `detachReferences` before it marks a repository for deletion, a nested virtual one included. Without `detach` a repository that is a member, a
 deploy target or a pin-rule member answers 409 `repository_referenced` naming the virtual repositories. With `detach` the same
 transaction removes the references, moves the `config_version` of each virtual repository, records `repository.updated` (`changes:
-["virtual"]`) for each and notifies `claims`. A pin rule that loses its last member stays and answers 404 for its names. The claims of a
+["virtual"]`) for each and notifies `claims`. The shadowing check then compares the routing (`deleteBaseline`: a local repository's
+claims; for a virtual one the names of the repositories that listed it). A pin rule that loses its last member stays and answers 404 for its names. The claims of a
 deleted repository stay in effect until its row goes (so a global claim keeps protecting the names while the job runs); the job's
 last transaction notifies `claims` when the repository had any, so every replica drops them within the change-log bound.
 
@@ -369,6 +370,7 @@ last transaction notifies `claims` when the repository had any, so every replica
 | [virtual_members_test.go](../../test/integration/upstream/virtual_members_test.go) | the integration area `upstream`, one test of about 3 s with the test upstream of `test/npmstub` and the issuer double of `test/oidcstub`, documents of the corpus (about 1 KiB): a create with `member_inactive`, the refused qualified names, the guard AI006, the 404 with the sentence and the explanation, the switch-on, the rows 1, 3, 5, 7 and 8 of R-AUTHZ-041 with a CI token, also one whose job requested the scope `read:web/npm-all`, a service account's token and an external user's token, the journal replay of a removed member, a move with the member |
 | [effective_test.go](../../internal/repository/effective_test.go) | R-REPO-018 on in-memory graphs, no database, about 0.3 s: the expansion with its chains, the first occurrence, a cycle that ends the walk, the cycle and depth faults of a member list (above, below, the limit 1), a write's `effectiveMembers` ignored |
 | [virtual/nested_test.go](../../test/integration/virtual/nested_test.go) | the integration area `virtual`, about 0.8 s, up to six repositories and one published version of a few hundred bytes: R-REPO-018's two acceptance cases, `effectiveMembers` with the chain, `virtual_cycle` at its member, two concurrent saves of two replicas held behind the lock that together close a cycle, exactly one committed; the inner repository's exclude pattern and pin rule through the outer one, and a version reached through it served merged |
+| [virtual/shadowing_delete_test.go](../../test/integration/virtual/shadowing_delete_test.go) | the area `virtual`, about 0.5 s each, up to seven repositories and one-version names: the shadowing check of a delete (Q-REPO-530); the delete of a virtual repository that another lists: refused by name, detached from its list and pin rule, its members' claims asked about |
 | [routing_nested_test.go](../../internal/repository/routing_nested_test.go) | the routing and `KeepsAway` through a nested virtual repository (Q-REPO-588) on the in-memory snapshot, microseconds: the effective order, the inner patterns and pins, outer pins naming the nested repository or a member below, a disabled nested repository not expanded, claims, the remote refusal |
 | [nested_gate_test.go](../../internal/authz/nested_gate_test.go), [e13_test.go](../../test/integration/authz/e13_test.go) | the gate at each level (R-AUTHZ-009 rule 2) and the reach computed once, in memory; the same gate against PostgreSQL in the area `authz` (about 2 s for the whole test) |
 | [postgres/nested_virtual_test.go](../../test/integration/postgres/nested_virtual_test.go) | the recursive queries of R-REPO-018's Built line against a nested fixture in one rolled-back transaction, about 1.6 s, no content |

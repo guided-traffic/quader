@@ -254,14 +254,16 @@ func lockMembership(ctx context.Context, tx meta.Tx) error {
 // which every change of a member list takes, so they do not change before the commit. Taking them before the row keeps the order
 // of the lock of virtual membership, which a publish waited for without holding a row the save takes.
 func lockVirtualSave(ctx context.Context, tx meta.Tx, qs *q.Queries, id int64) error {
-	return lockVirtualSaves(ctx, tx, qs, []int64{id})
+	_, err := lockVirtualSaves(ctx, tx, qs, []int64{id})
+	return err
 }
 
 // lockVirtualSaves is lockVirtualSave for several virtual repositories in one call, so their locks are taken in one ascending order.
-func lockVirtualSaves(ctx context.Context, tx meta.Tx, qs *q.Queries, ids []int64) error {
+// It returns the virtual repositories it locked: ids and those above them.
+func lockVirtualSaves(ctx context.Context, tx meta.Tx, qs *q.Queries, ids []int64) ([]int64, error) {
 	above, err := qs.VirtualsAbove(ctx, ids)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	locks := make([]cluster.RepositoryLock, 0, len(ids)+len(above))
 	for _, id := range ids {
@@ -270,7 +272,11 @@ func lockVirtualSaves(ctx context.Context, tx meta.Tx, qs *q.Queries, ids []int6
 	for _, a := range above {
 		locks = append(locks, cluster.RepositoryLock{ID: a.VirtualID, Exclusive: true})
 	}
-	return cluster.LockRepositories(ctx, tx, locks)
+	taken := make([]int64, len(locks))
+	for i, l := range locks {
+		taken[i] = l.ID
+	}
+	return taken, cluster.LockRepositories(ctx, tx, locks)
 }
 
 // lockForDelete takes, before the row of the repository name, the locks of the saves its delete stands for (Q-REPO-624): for a virtual
@@ -294,7 +300,8 @@ func lockForDelete(ctx context.Context, tx meta.Tx, qs *q.Queries, name qname.Re
 	if err := lockMembership(ctx, tx); err != nil {
 		return nil, err
 	}
-	return lockedDelete(ids), lockVirtualSaves(ctx, tx, qs, ids)
+	taken, err := lockVirtualSaves(ctx, tx, qs, ids)
+	return lockedDelete(taken), err
 }
 
 // lockedDelete are the virtual repositories whose save locks lockForDelete took.

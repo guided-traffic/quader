@@ -177,12 +177,13 @@ type shadowScope struct {
 type shadowCause uint8
 
 // The causes: a configuration write, the switch-on of well-known repositories, a write of claims that removes or narrows one, the
-// delete of a repository whose claims decided names.
+// delete of a repository whose claims decided names, the delete of a virtual repository that others list.
 const (
 	causeConfig shadowCause = iota
 	causeSwitchOn
 	causeClaims
 	causeDelete
+	causeDeleteVirtual
 )
 
 // shadowBaseline reads the routing before an update of a repository of class with these changed members; nil when the update
@@ -596,6 +597,9 @@ func shadowSentence(sc shadowScope, after *snapshot) string {
 	case causeDelete:
 		return "Deleting the repository would let the other members of the virtual repositories answer for those names, which its " +
 			"claims kept to it until now." + resend
+	case causeDeleteVirtual:
+		return "Deleting the virtual repository would let the other members of the virtual repositories that list it answer for those " +
+			"names in place of its members." + resend
 	default:
 		return "The change would let local packages replace, in a virtual repository, what a remote member or another repository's " +
 			"claim serves for those names." + resend

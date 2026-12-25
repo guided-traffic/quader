@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -123,5 +124,89 @@ func TestR_REPO_048_DeletingARepositoryWhoseClaimsDecidedNamesAsksFirst(t *testi
 			set, _, err := a.routing.ExposureSet(ctx, a.repo("sandbox"), "acme-c")
 			return err == nil && len(set) == 1 && set[0].Virtual.Name == qr("all2") && set[0].Remote.Name == qr("upstream")
 		})
+	})
+}
+
+// TestR_REPO_013_AVirtualRepositoryThatAnotherListsIsDetachedOrRefused: the delete of a virtual repository a second one lists answers
+// 409 naming it, and with detach takes the repository out of its member list and pin rules in the transaction that removes the row
+// (R-REPO-013). Its members leave the outer repository with it, their claims too, so a name one of them kept from another local member
+// is asked about first, as a save of the outer member list asks (R-REPO-048). Seven rows and two one-version names.
+func TestR_REPO_013_AVirtualRepositoryThatAnotherListsIsDetachedOrRefused(t *testing.T) {
+	e := newEnv(t)
+	rec := &shadowEvents{}
+	a := e.newReplica("virt-nest", replicaOpts{grants: standardGrants(), remote: vt.NewRemote(), recorder: rec})
+	a.create("owner", "local", `"local":{"autoClaim":false}`)
+	a.create("team", "local", `"local":{"autoClaim":false}`)
+	a.create("inner", "virtual", `"virtual":{"members":["owner"]}`)
+	a.create("plain", "virtual", `"virtual":{"members":["owner"]}`)
+	a.create("outer", "virtual", `"virtual":{"members":["inner","plain","team"],"pinning":{"rules":[{"packages":["pinned"],"members":["plain","team"]}]}}`)
+	a.create("top", "virtual", `"virtual":{"members":["outer"]}`)
+	a.publish("team", "lodash", "1.0.0")
+	if err := a.putClaims("owner", "", repository.ClaimEntry{Pattern: "lodash"}); err != nil {
+		t.Fatal(err)
+	}
+	rec.take()
+	ctx := context.Background()
+
+	t.Run("R-REPO-013 without detach the delete answers 409 and names the repository that lists it", func(t *testing.T) {
+		_, err := a.svc.Delete(ctx, caller, qr("plain"), false)
+		if ee, ok := errs.As(err); !ok || ee.Status() != 409 || ee.Code != errs.CodeRepositoryReferenced || !strings.Contains(ee.Detail, "outer") ||
+			strings.Contains(ee.Detail, "top") {
+			t.Fatalf("err = %v", err)
+		}
+	})
+	t.Run("R-REPO-013 with detach the row goes at once and the list, the pin rule and the version of the outer repository follow", func(t *testing.T) {
+		before, err := a.svc.Get(ctx, qr("outer"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// inner still brings owner's claim into outer, so nothing falls to another member.
+		if res, err := a.svc.Delete(ctx, caller, qr("plain"), true); err != nil || !res.Done {
+			t.Fatalf("delete = %+v, %v", res, err)
+		}
+		after, err := a.svc.Get(ctx, qr("outer"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		vs := after.Document.Virtual
+		if !slices.Equal(vs.Members, []string{"inner", "team"}) || len(vs.Pinning.Rules) != 1 || !slices.Equal(vs.Pinning.Rules[0].Members, []string{"team"}) ||
+			after.Repository.Version != before.Repository.Version+1 {
+			t.Fatalf("outer = %+v at version %d, before %d", vs, after.Repository.Version, before.Repository.Version)
+		}
+		if _, err := a.svc.Get(ctx, qr("plain")); err == nil {
+			t.Fatal("the deleted repository is still there")
+		}
+	})
+	t.Run("R-REPO-048 a name a claim of its members kept from the outer repository's others is asked about first", func(t *testing.T) {
+		a := a.at(t)
+		err := a.deleteRepo("inner", "")
+		if shadowed, unchecked := unconfirmed(t, err); !slices.Equal(shadowed, []string{"lodash"}) || len(unchecked) != 0 {
+			t.Fatalf("shadowed %v unchecked %v", shadowed, unchecked)
+		}
+		if d := detailOf(err); !strings.HasPrefix(d, "Deleting the virtual repository would let the other members") {
+			t.Fatalf("detail %q", d)
+		}
+		if !slices.Contains(membersOf(t, a, "outer"), "inner") || len(rec.take()) != 0 {
+			t.Fatal("the refused delete detached the repository, or audited")
+		}
+		if err := a.deleteRepo("inner", errToken(t, err)); err != nil {
+			t.Fatal(err)
+		}
+		if got := membersOf(t, a, "outer"); !slices.Equal(got, []string{"team"}) {
+			t.Fatalf("members = %v", got)
+		}
+		var in []string
+		for _, ev := range rec.take() {
+			if ev["package"] != "lodash" || ev["repository"] != "it/team" || ev["change"] != "it/inner" {
+				t.Fatalf("event %v", ev)
+			}
+			by, _ := ev["claimedBy"].([]any)
+			for _, p := range by {
+				in = append(in, p.(map[string]any)["virtual"].(string))
+			}
+		}
+		if slices.Sort(in); !slices.Equal(in, []string{"it/outer", "it/top"}) {
+			t.Fatalf("audited in %v", in)
+		}
 	})
 }
