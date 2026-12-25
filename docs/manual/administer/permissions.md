@@ -56,7 +56,7 @@ Replicas apply a change within about a second; one stale past `authz.cache.max_s
 | Service account | `sa:partner`, `sa:web/partner` | The account and its tokens; the second belongs to project `web` |
 | CI mapping | `ci:gitlab-main/release`, `ci:gitlab-main/web/release` | The CI tokens the mapping contributed to ([CI pipelines](../use/ci-pipelines.md)) |
 
-Group memberships count per request; no new token. A policy cannot name `anonymous` or `authenticated`; a renamed
+A policy cannot name `anonymous` or `authenticated`; a renamed
 user keeps its rights.
 
 ## Resources
@@ -72,7 +72,7 @@ A **global policy** names repositories with their project; a **project policy** 
 
 `*` and `?` never cross the `/`. **Package names** and **Paths** each take **Include** and **Exclude** patterns; an empty include
 is unrestricted, an exclude always wins. In package names `**` also crosses `/`. A path pattern names a package or folder, never a
-version or file: `hidden/-/hidden-2.0.0.tgz` is refused.
+version or file: `hidden/-/hidden-2.0.0.tgz` is refused. For Hugging Face, `**/*.pkl` refuses such files' transfer, not their listing.
 
 | Format | Narrow it by |
 |---|---|
@@ -110,7 +110,7 @@ A project has one level; a repository one for its **artifacts** and one for its 
 - Never more open than the container: artifacts than the project, the wiki than the artifacts.
 - An administrator sets a project's level; its Owner or a holder of `repositories:write-config` a repository's. A level never
   allows a write.
-- The project list and a project's **Settings** show its level as an icon; the switcher does not.
+- The project list and a project's **Settings** show its level as an icon.
 - **Public** needs `auth.anonymous: true` on the default endpoint (else `409 public_not_allowed`, and default **Public** means internal).
 - Anyone may fill a public remote's cache; `cacheFillAction: deploy` closes that.
 - External users: [Sign-in and identities](sign-in-and-identity.md#internal-and-external-users).

@@ -20908,10 +20908,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-121 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+122 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 121 questions</summary>
+<summary>Q-HF: 122 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21036,6 +21036,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-189](spec/formats/huggingface.md#q-hf-189--an-upstreams-document-is-counted-before-it-is-decoded-an-info-up-to-1000000-values) | An upstream's document is counted before it is decoded, an info up to 1,000,000 values | Decided by the development agent on 2026-12-24 | (a), fixed numbers without a setting. | — |
 | [Q-HF-730](spec/formats/huggingface.md#q-hf-730--a-reconstruction-names-at-most-16384-xorbs) | A reconstruction names at most 16,384 xorbs | Decided by the development agent on 2026-12-25 | (a), about 1.07 TB of a file and 13 MB of answer. | — |
 | [Q-HF-731](spec/formats/huggingface.md#q-hf-731--the-folder-deletions-of-a-commit-walk-at-most-100000000-files) | The folder deletions of a commit walk at most 100,000,000 files | Decided by the development agent on 2026-12-25 | (a) A budget of walked files, 100,000,000 a commit | — |
+| [Q-HF-732](spec/formats/huggingface.md#q-hf-732--a-commit-is-decided-on-every-file-it-changes-and-its-listing-is-not-filtered) | A commit is decided on every file it changes, and its listing is not filtered | Decided by the development agent on 2026-12-25 | (a) `deploy` on every path the operations add, replace or remove; the listing stays whole | — |
 
 </details>
 

@@ -47,10 +47,11 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 				"mirror/registry.terraform.io/hashicorp/null/**", "mirror/registry.terraform.io/**", "mirror/**",
 			},
 		},
-		// A commit's files are inside the model; the model info of api/models/ is its document.
+		// A commit's files are inside the model; the model info of api/models/ is its document. A wildcard where the commit stands is placed
+		// in no model and is taken: it decides each file it matches (Q-HF-732).
 		"huggingface": {
 			inside: []string{"models/Qwen/Qwen2.5-0.5B-Instruct/0123456789abcdef0123456789abcdef01234567/**", "models/gpt2/0123456789abcdef0123456789abcdef01234567/config.json"},
-			taken:  []string{"api/models/**", "api/models/Qwen/**", "**"},
+			taken:  []string{"api/models/**", "api/models/Qwen/**", "**", "**/*.pkl", "models/gpt2/*/*.pkl"},
 		},
 		// A name is exactly two segments: a tag, a manifest and a blob lie below its document "<name>/_tags".
 		"ollama": {

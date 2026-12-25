@@ -5817,3 +5817,19 @@ machine (`darwin/arm64`) [V].
 | Integration, `endpoints` | `TestR_AUTH_037_AClosedInstallationLetsItsPeopleSignIn`: a database, one replica, eleven requests | 2.4 s | one file of 5 bytes | about 2.4 s in the job `integration` |
 
 No end-to-end case and no client. With 25 formats nothing grows.
+
+## 244. What five bounds and checks of registry requests add (bundle BUNDLE-REGISTRY-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | `TestR_HF_034_AReconstructionNamesABoundedNumberOfXorbs`, `TestR_HF_025_TheFoldersACommitDeletesWalkABoundedNumberOfFiles`, `TestR_HF_010_AMessageCutsTheNameItRepeats`, `TestR_HF_025_ACommitIsDecidedOnEveryFileItChanges` (formats/huggingface.md Q-HF-730 to Q-HF-732) | 0.01 s each at most | rows alone, files of a few bytes, two lines of 100 KB | none measurable |
+| Unit, `internal/api/registry`, `internal/formats/ollama` | a second route in the two mount tests, `TestR_OLL_008_TheSourceOfAMountIsANameOfTheRepository` (formats/oci.md Q-OCI-920) | 0.02 s each at most | strings | none measurable |
+| Unit, `internal/formats/oci` | `TestR_CUR_009_AQuayCursorQuaderDidNotWriteStartsAtTheFirstPage` (formats/oci.md Q-OCI-921) | under 0.01 s | a canned answer of three rows | none measurable |
+| Unit, `internal/uploads` | `TestR_STOR_011_TheSessionsOfAPrincipalAreBoundedAcrossRepositories` (storage.md Q-STOR-1420) | 0.01 s | four bytes | none measurable |
+| Integration, `ollamalocal` | one step of `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost`: a mount with and without `pull` on its source | 0.18 s | one blob below 1 KiB | 0.2 s in the job `integration` |
+| Integration, `uploads` | `TestR_STOR_011_TheSessionsOfAPrincipalAreCountedAcrossRepositories` | 0.4 s | four sessions of 5 to 8 bytes | 0.4 s in the job `integration` |
+
+The time of a session's insert at 4,000 and 16,384 live sessions (Q-STOR-1420) and a push of a derived model by Ollama v0.40.22
+(Q-OCI-920) were measurements, run once; nothing of them is kept. With 25 formats nothing grows.

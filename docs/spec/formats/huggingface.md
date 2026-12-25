@@ -1091,7 +1091,7 @@ Acceptance criteria: unit: the table, a sample with its only NUL at byte 511, a 
 Priority: **P2** · Covers: PKG-HF-005
 
 Status: **Built** (FC-12): [preupload.go](../../../internal/formats/huggingface/preupload.go); unit
-`TestR_HF_024_PreuploadAnswersModesAndTheHeadsOIDs`, the integration case of R-HF-025.
+`TestR_HF_024_PreuploadAnswersModesAndTheHeadsOIDs`, `TestR_HF_025_ACommitIsDecidedOnEveryFileItChanges`, the integration case of R-HF-025.
 
 `POST api/models/{org}/{name}/preupload/{rev}` with `{"files": [{"path", "sample", "size"}], "gitIgnore", "gitAttributes"}` answers
 `{"files": [{"path", "uploadMode", "shouldIgnore", "oid"}]}`, every requested path in its order:
@@ -1101,8 +1101,11 @@ Status: **Built** (FC-12): [preupload.go](../../../internal/formats/huggingface/
 - `oid`: for a path the head of `{rev}` holds, its SHA-256 (an LFS file) or its git blob SHA-1 (a regular file), so the client leaves an
   unchanged file out [V-code]. Only for a caller who may read the model; never for another model's path.
 - The model must exist (404 `RepoNotFound`) and `{rev}` must be one of its branches (404 `RevisionNotFound`).
+- The caller needs `deploy` on the model and on every path asked about, else 403: a path the commit would refuse is refused before a byte
+  is uploaded ([Q-HF-732](#q-hf-732--a-commit-is-decided-on-every-file-it-changes-and-its-listing-is-not-filtered)).
 
-Acceptance criteria: unit: the answer's order, the `oid` of a changed and of an unchanged file, no `oid` for a caller without read; the
+Acceptance criteria: unit: the answer's order, the `oid` of a changed and of an unchanged file, no `oid` for a caller without read, 403
+for a path the caller may not deploy to; the
 integration case of R-HF-025 runs through it.
 
 ### R-HF-025 · The commit
@@ -1111,7 +1114,7 @@ Priority: **P2** · Covers: PKG-HF-005
 Status: **Built** (FC-12, FC-13 the `lfsFile` from an upload): [commit.go](../../../internal/formats/huggingface/commit.go);
 unit `TestR_HF_025_CommitReaderHoldsTheBodyToItsForm`, `TestR_HF_025_CommitWritesOnTheBranchHead`, `TestR_HF_025_AMovedHeadAnswers412`,
 `TestR_HF_028_ObjectsTravelIntoUploadSessions`, `TestR_HF_025_ACommitSpoolsEachFileOnce`,
-`TestR_HF_025_TheFoldersACommitDeletesWalkABoundedNumberOfFiles`, `FuzzR_HF_038_CommitReader`, the kit's check 9;
+`TestR_HF_025_TheFoldersACommitDeletesWalkABoundedNumberOfFiles`, `TestR_HF_025_ACommitIsDecidedOnEveryFileItChanges`, `FuzzR_HF_038_CommitReader`, the kit's check 9;
 integration
 `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes`, its LFS file seeded through the item store, and
 `TestR_HF_028_ObjectsAreUploadedByLFSAndCommitted`. An `lfsFile` takes first the caller's own upload of its SHA-256 for the model, assembled
@@ -1136,6 +1139,9 @@ branch moves meanwhile is built again on the new head ([Q-HF-95](#q-hf-95--a-com
   follows R-HF-002's rule of a name a write stores and has no segment `.git`. Each `deletedFolder` walks the listing as it stands; the
   walks of one commit are bounded together ([Q-HF-731](#q-hf-731--the-folder-deletions-of-a-commit-walk-at-most-100000000-files)), and
   the operations end with the request.
+- **Permission.** The caller needs `deploy` on the model and on the stored path of every file the commit adds, replaces or deletes, each
+  path below a deleted folder too; the first one not held answers 403 and nothing is stored. A file kept from the parent is not asked
+  ([Q-HF-732](#q-hf-732--a-commit-is-decided-on-every-file-it-changes-and-its-listing-is-not-filtered)).
 - **Summary and description** hold no control character other than tab, line feed and carriage return (R-HF-038).
 - **`parentCommit`** (Q-HF-76): 5 to 40 hexadecimal characters, as the client allows [V-code], compared without case as a prefix of the
   head of `{rev}`; another head answers 412 naming it. Without it the commit goes on the head its transaction finds, so two commits on one
@@ -1155,7 +1161,8 @@ branch moves meanwhile is built again on the new head ([Q-HF-95](#q-hf-95--a-com
 Acceptance criteria:
 
 - Unit: the reader over every kind of line; a second `header`, an unknown key, a line above its bound, a `file` above 10,000,000 bytes;
-  a stale and a five-character `parentCommit`; a commit of 200 one-byte files stages 200 bytes; a body past the upload limit answers 413,
+  a stale and a five-character `parentCommit`; a file the caller may not deploy to added, replaced, deleted, deleted with its folder and
+  sent by LFS (403 each), and kept while another changes (200); a commit of 200 one-byte files stages 200 bytes; a body past the upload limit answers 413,
   counted as it arrives or refused by its `Content-Length`.
 - Integration (`huggingfacelocal`, about 3 s with R-HF-022 and R-HF-026, files of a few KiB): `create_repo`, preupload, a commit of a
   regular file, an LFS file of R-HF-028 and a `README.md` after its check; a stale `parentCommit` refused; the second commit's listing
@@ -4389,6 +4396,28 @@ Stage: R-HF-031. The reassembly keeps four xorbs spooled; a file whose segments 
 writes a file's new chunks into one xorb after another and refers back to earlier ones for repeated content, which the four cover. Live
 since FC-15. What makes it real: a file whose repeated blocks first appeared in five or more different xorbs, interleaved; the uploader
 sets `HF_HUB_DISABLE_XET=1`.
+
+### Q-HF-732 · A commit is decided on every file it changes, and its listing is not filtered
+
+Status: **Decided by the development agent on 2026-12-25** (package SRI-HFCOMMIT-1, SR-272 of the security review) — selected from the
+options below; it stands until the owner objects. Code: `authorizeFiles` and `applyOps` of
+[commit.go](../../../internal/formats/huggingface/commit.go), `preupload` of
+[preupload.go](../../../internal/formats/huggingface/preupload.go). Test: `TestR_HF_025_ACommitIsDecidedOnEveryFileItChanges`.
+
+Context: a commit was decided on the model alone, so a grant that excludes `**/*.pkl` from `deploy` refused nothing, while the same
+pattern refuses a download. A write is decided on every file it writes or removes
+([authorization.md](../authorization.md#q-authz-256--a-write-is-decided-on-every-file-it-writes-or-removes-whether-or-not-the-file-is-there)
+Q-AUTHZ-256).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `deploy` on every path the operations add, replace or remove; the listing stays whole (chosen) | The rule of every format; `README.md` can be corrected on a model that holds an excluded file | A reader still learns an excluded file's name, size and hash from the listing |
+| (b) As (a), for every file of the new listing | Simpler to state | A commit that changes one file is refused for another it does not touch |
+| (c) As (a), and the listing, `paths-info` and the model info leave out what the caller may not read | Hides the name | A download of the model succeeds with files missing and says nothing; against the owner's Q-AUTHZ-255, by which a document lists all of a package to who may read it |
+
+**Choice:** (a). A removed path needs `deploy` and not `delete`: the commit removes nothing that is stored, the earlier commit keeps the
+file. `preupload` asks the same of its paths, so a client is refused before it uploads; the commit is the decision that counts, and it is
+made again where the branch moved meanwhile. **Applied in the spec:** R-HF-024, R-HF-025; Q-AUTHZ-256.
 
 ### H-5017 · A small shard can make a replica write a file of the largest size
 

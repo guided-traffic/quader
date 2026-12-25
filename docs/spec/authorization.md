@@ -7126,7 +7126,7 @@ answer independent of what exists. The development agent would revisit (b) if a 
 proves common for callers who delete.
 
 **Applied:** R-AUTHZ-005 (examples, acceptance), [formats/npm.md](formats/npm.md) Q-NPM-83, [formats/nuget.md](formats/nuget.md)
-Q-NUGET-121, [architecture.md](architecture.md) R-ARCH-008 (`Host.PathsAllowed`); ADR-174. Code: `internal/formats/npm/{publish.go,handlers_unpublish.go,paths.go}`,
+Q-NUGET-121, [formats/huggingface.md](formats/huggingface.md) Q-HF-732, [architecture.md](architecture.md) R-ARCH-008 (`Host.PathsAllowed`); ADR-174. Code: `internal/formats/npm/{publish.go,handlers_unpublish.go,paths.go}`,
 `internal/formats/nuget/{handlers_publish.go,handlers_delete.go}`, `internal/formathost/host.go` (`PathsAllowed`). Tests:
 `TestR_NUGET_013_ADeleteThatWouldRemoveAFileTheCallerMayNotDeleteIsRefusedWhole`,
 `TestR_AUTHZ_005_AnNpmRemovalIsRefusedWholeWhenTheCallerMayNotDeleteOneOfItsFiles`.

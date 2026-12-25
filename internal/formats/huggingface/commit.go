@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -42,6 +43,8 @@ const (
 	maxFolderWalk = 100_000_000
 	// commitAttempts bounds how often a commit without parentCommit is built again on a branch that moved meanwhile.
 	commitAttempts = 3
+	// decisionBatch is how many of a commit's files are decided at once (PathsAllowed).
+	decisionBatch = 1_000
 )
 
 // The keys of a commit's lines.
@@ -452,7 +455,35 @@ func storedLFS(ctx context.Context, rq *formats.Request, st Store, id string, op
 	return listed{file: rows.LocalFile{Size: size, SHA256: op.oid}, from: from}, nil
 }
 
-// buildCommit builds the commit on the head its branch names now and writes it; a branch that moved before the transaction answers
+// authorizeFiles decides deploy on the stored path each file of a commit has or would have, and refuses the first one the caller may not
+// deploy to (Q-HF-732).
+func authorizeFiles(ctx context.Context, rq *formats.Request, id, commit string, files []string) error {
+	for batch := range slices.Chunk(files, decisionBatch) {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		paths := make([]string, len(batch))
+		for i, p := range batch {
+			paths[i] = FilePath(id, commit, p)
+		}
+		allowed, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionDeploy, paths)
+		if err != nil {
+			return err
+		}
+		for i, p := range paths {
+			if allowed[i] {
+				continue
+			}
+			t := formats.Target{Package: id, Version: commit, Path: p, Actions: []formats.Action{formats.ActionDeploy}}
+			if err := rq.Host.Authorize(ctx, rq, t); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// buildCommit builds the commit on the head its branch names now, decides every file the commit changes (Q-HF-732) and writes it; a branch that moved before the transaction answers
 // headMoved, and 412 to a client whose parentCommit the head no longer starts with (Q-HF-76).
 func buildCommit(ctx context.Context, rq *formats.Request, st Store, pc *pendingCommit) (string, error) {
 	head, err := localBranch(ctx, st, rq.RepoRef().ID, pc.id, pc.branch, true)
@@ -463,12 +494,15 @@ func buildCommit(ctx context.Context, rq *formats.Request, st Store, pc *pending
 		return "", errs.E(errs.PreconditionFailed, errs.CodePreconditionFailed,
 			"The parent commit "+pc.header.Parent+" is not the head of "+quote(pc.branch)+", which is "+head.Commit+".")
 	}
-	listing, err := applyOps(ctx, st, pc, head)
+	listing, changed, err := applyOps(ctx, st, pc, head)
 	if err != nil {
 		return "", err
 	}
 	lc := &LocalCommit{
 		Commit: newCommitID(), Parent: head.Commit, Summary: pc.header.Summary, Description: pc.header.Description, Branch: pc.branch,
+	}
+	if err := authorizeFiles(ctx, rq, pc.id, lc.Commit, slices.Sorted(maps.Keys(changed))); err != nil {
+		return "", err
 	}
 	paths := make([]string, 0, len(listing))
 	for p := range listing {
@@ -505,51 +539,54 @@ const mediaOctet = "application/octet-stream"
 // applyOps is the head's listing with the commit's operations applied in order: a later line for a path wins, a deleted path must be
 // listed, a deleted folder must hold a path (404 EntryNotFound with the head's commit), and the result holds at most R-HF-016's entries.
 // A deleted folder walks the listing: the walks of one commit are bounded together (pc.maxWalk, Q-HF-731), and a request that has ended
-// ends them.
-func applyOps(ctx context.Context, st Store, pc *pendingCommit, head rows.LocalCommit) (map[string]listed, error) {
+// ends them. changed are the paths the operations add, replace or remove, each path below a deleted folder among them; a file the commit
+// carries over from the head is not.
+func applyOps(ctx context.Context, st Store, pc *pendingCommit, head rows.LocalCommit) (listing map[string]listed, changed map[string]bool, err error) {
 	files, err := st.LocalFiles(ctx, head.VersionID, MaxListingEntries+1)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	listing := make(map[string]listed, len(files)+len(pc.ops))
+	listing, changed = make(map[string]listed, len(files)+len(pc.ops)), make(map[string]bool, len(pc.ops))
 	for _, f := range files {
 		listing[f.Path] = listed{file: f, from: FilePath(pc.id, head.Commit, f.Path)}
 	}
 	walked := 0
 	for _, op := range pc.ops {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		switch op.kind {
 		case opFile, opLFSFile:
-			listing[op.path] = op.entry
+			listing[op.path], changed[op.path] = op.entry, true
 		case opDeleteFile:
 			if _, ok := listing[op.path]; !ok {
-				return nil, entryNotFound(head.Commit, op.path)
+				return nil, nil, entryNotFound(head.Commit, op.path)
 			}
 			delete(listing, op.path)
+			changed[op.path] = true
 		case opDeleteFolder:
 			n := len(listing)
 			if walked += n; walked > pc.maxWalk {
-				return nil, refuseCommit("its folder deletions walk more than %d files; delete fewer folders per commit", pc.maxWalk)
+				return nil, nil, refuseCommit("its folder deletions walk more than %d files; delete fewer folders per commit", pc.maxWalk)
 			}
-			deletePrefix(listing, op.path+"/")
+			deletePrefix(listing, op.path+"/", changed)
 			if len(listing) == n {
-				return nil, entryNotFound(head.Commit, op.path)
+				return nil, nil, entryNotFound(head.Commit, op.path)
 			}
 		}
 		if len(listing) > MaxListingEntries {
-			return nil, refuseCommit("its listing holds more than %d files", MaxListingEntries)
+			return nil, nil, refuseCommit("its listing holds more than %d files", MaxListingEntries)
 		}
 	}
-	return listing, nil
+	return listing, changed, nil
 }
 
-// deletePrefix deletes every path of the listing below a folder.
-func deletePrefix(listing map[string]listed, prefix string) {
+// deletePrefix deletes every path of the listing below a folder and notes it as changed.
+func deletePrefix(listing map[string]listed, prefix string, changed map[string]bool) {
 	for p := range listing {
 		if strings.HasPrefix(p, prefix) {
 			delete(listing, p)
+			changed[p] = true
 		}
 	}
 }

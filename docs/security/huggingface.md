@@ -46,6 +46,9 @@ holds them.
 | delete a model, a branch, a tag or a commit | `delete` |
 | read, the Xet read token, a reconstruction | read; anonymous on a public repository |
 
+- A commit needs `deploy` on every file it adds, replaces or deletes as well, and a preupload on every path it names: a grant that excludes
+  `**/*.pkl` refuses such a file with 403, the preupload before it is sent. A file the commit leaves alone is not asked
+  ([Q-HF-732](../spec/formats/huggingface.md#q-hf-732--a-commit-is-decided-on-every-file-it-changes-and-its-listing-is-not-filtered)).
 - A model the caller may not read answers 404 `RepoNotFound`, as a model that does not exist (R-AUTHZ-016). A remote answers 405 to every
   write.
 - Through a virtual repository a write runs on its deployment target and is decided there, as if addressed there (R-REPO-021); without
@@ -201,6 +204,7 @@ each after a conditional request that verifies that xorb's grant (Q-HF-118). A `
 - [H-3636](../spec/formats/huggingface.md#h-3636--a-later-shard-of-a-xet-upload-cannot-read-a-xorb-an-earlier-shard-read): a later shard cannot read a xorb an earlier one read.
 - [H-3637](../spec/formats/huggingface.md#h-3637--a-shard-whose-files-return-to-many-xorbs-in-turn-is-refused): a shard whose files return to many xorbs in turn is refused.
 - [H-5017](../spec/formats/huggingface.md#h-5017--a-small-shard-can-make-a-replica-write-a-file-of-the-largest-size): a small shard can make a replica write a file of the largest size.
+- [H-5061](#h-5061--a-models-listing-names-a-file-the-readers-grant-excludes): a model's listing names a file the reader's grant excludes.
 - [H-3646](#h-3646--a-xet-upload-token-works-for-whoever-holds-it-until-it-expires): a Xet upload's token works for whoever holds it for up to 900 s.
 - [H-4300](../spec/formats/huggingface.md#h-4300--load_dataset-sends-the-readers-token-to-datasets-server-and-quaders-host): the setup's
   `HF_TOKEN` reaches `datasets-server.` and Quader's host when `load_dataset` reads `main`; the guide's troubleshooting says so.
@@ -252,3 +256,11 @@ repository's commit makes the page of its copy, the oldest and without a stored 
 card comes only from a repository whose wiki the reader may read, so nothing is shown the reader could not read; what is wrong is which
 files the card describes. Cargo, npm and Ollama name content by a digest Quader computes or checks (Q-UI-2413). What makes it real: an
 upstream other than the Hub that a person configured, which answers a commit hash it does not hold.
+
+### H-5061 · A model's listing names a file the reader's grant excludes
+
+Component: the listing of a commit, `paths-info` and the model info (R-HF-005). Subject: a reader whose grant holds a path pattern that
+excludes files of a model, such as `**/*.pkl`. The pattern refuses the file's download and upload; the three answers still name the file,
+the listing with its size and hash, to who may read the model. By the owner's rule a document lists all of a package to who may read it
+([Q-HF-732](../spec/formats/huggingface.md#q-hf-732--a-commit-is-decided-on-every-file-it-changes-and-its-listing-is-not-filtered),
+Q-AUTHZ-255). Live where a grant holds such a pattern. What makes it real: a file whose name or hash alone tells something.

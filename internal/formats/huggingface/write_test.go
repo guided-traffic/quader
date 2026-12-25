@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -180,7 +181,7 @@ func TestR_HF_024_PreuploadAnswersModesAndTheHeadsOIDs(t *testing.T) {
 			{Path: "model.gguf", UploadMode: modeRegular, OID: hex.EncodeToString(lfs[:])},
 		}},
 		{"a writer who reads no file", func(tg formats.Target) error {
-			if tg.Path != InfoPath(testModel) {
+			if tg.Path != InfoPath(testModel) && slices.Contains(tg.Actions, formats.ActionRead) {
 				return errs.E(errs.Forbidden, errs.CodeForbidden, "no")
 			}
 			return nil
@@ -431,14 +432,94 @@ func TestR_HF_025_ACommitSpoolsEachFileOnce(t *testing.T) {
 	}
 }
 
+// TestR_HF_025_ACommitIsDecidedOnEveryFileItChanges: a caller who may deploy to the model but not its files *.pkl is refused a commit that
+// adds, replaces or deletes one, by its path, its folder or as an LFS file, with 403, nothing stored and the head where it was, and the
+// preupload that names one; a commit that leaves such a file alone passes, and only the files it changes are decided (R-HF-024, R-HF-025,
+// Q-HF-732). Unit tier, milliseconds; files of a few bytes.
+func TestR_HF_025_ACommitIsDecidedOnEveryFileItChanges(t *testing.T) {
+	excluded := false
+	h := formattest.NewHost(Format{}, formattest.HostOptions{
+		Class: formats.Local, Data: &memStore{}, Uploads: newMemUploads(1024, 64<<10), Resolver: proceedResolver{},
+		Allow: func(tg formats.Target) error {
+			if excluded && strings.HasSuffix(tg.Path, ".pkl") && slices.Contains(tg.Actions, formats.ActionDeploy) {
+				return errs.E(errs.Forbidden, errs.CodeForbidden, "no")
+			}
+			return nil
+		},
+	})
+	if err := seedLocal(testModel, keptCommit, refusedCommit)(h); err != nil {
+		t.Fatal(err)
+	}
+	const api = "api/models/" + testModel
+	commit := func(lines ...string) *formattest.Response {
+		t.Helper()
+		return send(t, h, http.MethodPost, api+"/commit/main", ndjson(append([]string{headerLine("")}, lines...)...))
+	}
+	head := func() string {
+		t.Helper()
+		return get(t, h, http.MethodGet, testModel+"/resolve/main/README.md").Header().Get(headerRepoCommit)
+	}
+	if resp := commit(fileLine("old/weights.pkl", "w")); resp.Code != http.StatusOK {
+		t.Fatalf("the seed: %d %s", resp.Code, resp.Body.String())
+	}
+	excluded = true
+
+	at := head()
+	lfs := sha256.Sum256(commitFiles(keptCommit)[2].data)
+	for name, lines := range map[string][]string{
+		"adds one":               {fileLine("a.txt", "a"), fileLine("new.pkl", "n")},
+		"replaces one":           {fileLine("old/weights.pkl", "x")},
+		"adds one by LFS":        {`{"key":"lfsFile","value":{"path":"lfs.pkl","algo":"sha256","oid":"` + hex.EncodeToString(lfs[:]) + `"}}`},
+		"deletes one":            {`{"key":"deletedFile","value":{"path":"old/weights.pkl"}}`},
+		"deletes its folder":     {`{"key":"deletedFolder","value":{"path":"old"}}`},
+		"adds and drops another": {fileLine("tmp.pkl", "t"), `{"key":"deletedFile","value":{"path":"tmp.pkl"}}`},
+	} {
+		if resp := commit(lines...); resp.Code != http.StatusForbidden {
+			t.Errorf("a commit that %s: %d %s, want 403", name, resp.Code, resp.Body.String())
+		}
+		if now := head(); now != at {
+			t.Fatalf("a commit that %s moved main from %s to %s", name, at, now)
+		}
+	}
+
+	if resp := commit(fileLine("README.md", "# fixed")); resp.Code != http.StatusOK {
+		t.Fatalf("a commit that leaves the excluded file alone: %d %s", resp.Code, resp.Body.String())
+	}
+	var decided []string
+	for _, d := range h.Decisions() {
+		if n, ok := parseFile(strings.TrimPrefix(d.Path, "models/")); ok {
+			decided = append(decided, n.file)
+		}
+	}
+	if !slices.Equal(decided, []string{"README.md"}) {
+		t.Errorf("the commit of README.md decided the files %v, want README.md alone", decided)
+	}
+	if tree := get(t, h, http.MethodGet, api+"/tree/main?recursive=true").Body.String(); !strings.Contains(tree, `"old/weights.pkl"`) {
+		t.Errorf("the listing lost the file the commit does not name: %s", tree)
+	}
+
+	ask := func(path string) int {
+		t.Helper()
+		return send(t, h, http.MethodPost, api+"/preupload/main", `{"files":[{"path":"a.txt","size":1},{"path":"`+path+`","size":1}]}`).Code
+	}
+	if got := ask("new.pkl"); got != http.StatusForbidden {
+		t.Errorf("a preupload that names an excluded path: %d, want 403", got)
+	}
+	if got := ask("b.txt"); got != http.StatusOK {
+		t.Errorf("a preupload of allowed paths: %d, want 200", got)
+	}
+}
+
 // TestR_HF_025_TheFoldersACommitDeletesWalkABoundedNumberOfFiles: each deletedFolder walks the whole listing, so on a model of ten files
 // in ten folders and a bound of 50 files five deletions pass, each folder filled again before the next, and the sixth is refused with the
 // bound in its message; a request that has ended ends the operations (R-HF-025, R-HF-038, Q-HF-731). Unit tier, milliseconds; no data
 // but the rows.
 func TestR_HF_025_TheFoldersACommitDeletesWalkABoundedNumberOfFiles(t *testing.T) {
 	h := localHost(t)
-	lines := []string{headerLine(""), `{"key":"deletedFile","value":{"path":"config.json"}}`, `{"key":"deletedFile","value":{"path":"README.md"}}`,
-		`{"key":"deletedFile","value":{"path":"model.gguf"}}`}
+	lines := []string{
+		headerLine(""), `{"key":"deletedFile","value":{"path":"config.json"}}`, `{"key":"deletedFile","value":{"path":"README.md"}}`,
+		`{"key":"deletedFile","value":{"path":"model.gguf"}}`,
+	}
 	for i := range 10 {
 		lines = append(lines, fileLine(fmt.Sprintf("d%d/f", i), "x"))
 	}
@@ -457,16 +538,16 @@ func TestR_HF_025_TheFoldersACommitDeletesWalkABoundedNumberOfFiles(t *testing.T
 	for range 5 {
 		turn()
 	}
-	if listing, err := applyOps(t.Context(), st, pc, head); err != nil || len(listing) != 10 {
+	if listing, _, err := applyOps(t.Context(), st, pc, head); err != nil || len(listing) != 10 {
 		t.Fatalf("five folders of ten files: %d files, %v", len(listing), err)
 	}
 	ended, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := applyOps(ended, st, pc, head); !errors.Is(err, context.Canceled) {
+	if _, _, err := applyOps(ended, st, pc, head); !errors.Is(err, context.Canceled) {
 		t.Errorf("an ended request: %v, want its context's error", err)
 	}
 	turn()
-	if _, err := applyOps(t.Context(), st, pc, head); errs.KindOf(err) != errs.Invalid || !strings.Contains(err.Error(), "more than 50 files") {
+	if _, _, err := applyOps(t.Context(), st, pc, head); errs.KindOf(err) != errs.Invalid || !strings.Contains(err.Error(), "more than 50 files") {
 		t.Errorf("the sixth folder: %v, want 400 naming the bound", err)
 	}
 }

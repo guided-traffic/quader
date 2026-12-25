@@ -101,7 +101,7 @@ func readPreupload(r io.Reader) ([]preuploadAsk, [][]byte, error) {
 
 // preupload is POST api/models/{org}/{name}/preupload/{rev} (R-HF-024): every asked path in its order, its upload mode, shouldIgnore
 // false (Quader keeps no ignore rules and reads neither gitIgnore nor gitAttributes), and the oid of a path the head of the branch
-// holds where the caller may read it.
+// holds where the caller may read it. A path the caller may not deploy to refuses the preupload.
 func (f Format) preupload(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if err := refusePullRequest(rq); err != nil {
 		return err
@@ -120,6 +120,14 @@ func (f Format) preupload(ctx context.Context, rq *formats.Request, w http.Respo
 	}
 	asks, samples, err := readPreupload(bodyOf(rq))
 	if err != nil {
+		return err
+	}
+	// The commit decides these paths again; asked here, the client is refused before it uploads a byte (Q-HF-732).
+	files := make([]string, len(asks))
+	for i, a := range asks {
+		files[i] = a.Path
+	}
+	if err := authorizeFiles(ctx, rq, id, head.Commit, files); err != nil {
 		return err
 	}
 	out := make([]preuploadFile, len(asks))
