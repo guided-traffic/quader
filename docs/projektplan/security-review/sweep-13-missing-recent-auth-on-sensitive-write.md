@@ -50,6 +50,10 @@ writes, the limits, cleanup, delivery-rule and remote-download writes and the sc
 - **Severity / CWE:** Low / CWE-306
 - **Status:** Confirmed (declarations, the one gate of the write and the three paths past it, read statically;
   nothing was run)
+- **Fixed:** 2026-12-25, by the change "moving a remote repository to another upstream, loosening a repository's gate or adding
+  a Bastion asks for a recent sign-in" (package SRL-RECENTREPO-1; R-AUTHZ-033, R-API-007, Q-AUTHZ-1300). The write asks before
+  anything is stored, and only where the document widens. A unit test and a case of the integration area `repository` hold it. A
+  remote added to a virtual repository's members, `remote.integrity` and `remote.privateAddresses` ask nothing, on purpose.
 - **Module:** Sweep: A write that mints a credential, changes what is trusted or redirects where secrets go
   carries no recent-authentication mark although its siblings do
 - **Location:** `api/openapi.yaml:12039` (`replaceRepository`), `:12111` (`updateRepository`), `:11728`
@@ -110,6 +114,9 @@ writes, the limits, cleanup, delivery-rule and remote-download writes and the sc
   callers are `authorize.go:320`, `repositories_api.go:119`, `upstream_repositories_api.go:89` and
   `bastion_registrations_api.go:373`). For the assistant: that a read tool runs with the turn's principal is
   taken from the module review of the assistant, not traced again here.
+- **Fixed:** 2026-12-25, by the change "changing the malware switch, download links, the assistant's endpoint or the trash can's
+  settings asks for a recent sign-in" (package SRL-RECENTSET-1; R-API-007, Q-API-1401). The four operations ask as whole
+  operations. A unit test holds them.
 - **Module:** Sweep: A write that mints a credential, changes what is trusted or redirects where secrets go
   carries no recent-authentication mark although its siblings do
 - **Location:** `api/openapi.yaml:23917` (`updateMalwareSettings`), `:24313` (`updateDownloadLinkSettings`),
@@ -155,10 +162,11 @@ writes, the limits, cleanup, delivery-rule and remote-download writes and the sc
 
 - **Severity / CWE:** Low / CWE-863 (with CWE-306)
 - **Status:** Confirmed (declaration, handler, domain function and the status rule read; nothing was run)
-- **Partly fixed:** 2026-12-25, the `roles:write` half, by the change "only who may bind roles makes a holder of a system role
-  external or internal through a group" (package SRL-GROUPGUARD-1; Q-AUTHZ-1180): deleting a group that marks its members
-  external is `403` without `roles:write` when a user in it holds a system role. Open: the delete asks for no recent sign-in;
-  the plan's package SRL-RECENTSET-1 takes it.
+- **Fixed:** 2026-12-25, in two halves. The recent sign-in, by the same change as SR-252 (package SRL-RECENTSET-1; R-API-007,
+  R-AUTH-044, Q-API-1401): deleting a group asks for it, and the audit event says when the group had marked its members
+  external; a case of the integration area `identity` holds the event. The `roles:write` half, by the change "only who may bind
+  roles makes a holder of a system role external or internal through a group" (package SRL-GROUPGUARD-1; Q-AUTHZ-1180): the
+  deletion is `403` without `roles:write` when a user in such a group holds a system role.
 - **Module:** Sweep: A write that mints a credential, changes what is trusted or redirects where secrets go
   carries no recent-authentication mark although its siblings do
 - **Location:** `api/openapi.yaml:4371` (`deleteGroup`, no mark); `internal/api/v1/groups_api.go:165`;
@@ -243,6 +251,10 @@ writes, the limits, cleanup, delivery-rule and remote-download writes and the sc
 - **Severity / CWE:** Low / CWE-306
 - **Status:** Confirmed for the declarations and the missing question in the handlers; the handlers' own
   permission checks were not re-read
+- **Fixed:** 2026-12-25, by the same change as SR-252 (package SRL-RECENTSET-1; R-API-007, Q-API-1401, Q-API-1402). Returning a
+  withheld key to signing asks for a recent sign-in. Promoting, signing again and retiring do not, because the next key's
+  creation asks. A release past the malware or the signature gate asks for nothing, by the package's decision: the gap H-5050 of
+  [login-and-sessions.md](../../security/login-and-sessions.md). A unit test holds the classification.
 - **Module:** Sweep: A write that mints a credential, changes what is trusted or redirects where secrets go
   carries no recent-authentication mark although its siblings do
 - **Location:** `api/openapi.yaml:24118` (`createMalwareRelease`), `:25385` (`createSignatureRelease`),
@@ -324,6 +336,9 @@ writes, the limits, cleanup, delivery-rule and remote-download writes and the sc
 
 - **Severity / CWE:** Info / CWE-306
 - **Status:** Confirmed for the declarations; the purge job itself was not read
+- **Fixed:** 2026-12-25, by the same change as SR-252 (a rider of the package SRL-RECENTSET-1; R-STOR-022, R-STOR-023,
+  Q-API-1401): emptying the trash can for the installation and changing its settings ask for a recent sign-in. Removing named
+  entries does not. A unit test holds it.
 - **Module:** Sweep: A write that mints a credential, changes what is trusted or redirects where secrets go
   carries no recent-authentication mark although its siblings do
 - **Location:** `api/openapi.yaml:17357` (`purgeTrash`), `:17229` (`deleteTrashItems`), `:20183`

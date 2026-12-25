@@ -303,6 +303,11 @@ Q-API-189.
 - **Severity / CWE:** Low / CWE-693
 - **Status:** Confirmed (policy, stored media type and served headers read; no injection point that lets a page name
   such a file was found, so this is a missing second layer, not an exploit)
+- **Fixed:** 2026-12-25, by the change "a file somebody uploaded can no longer count as one of Quader's own scripts or styles,
+  and a file of the web interface or the documentation opened by itself runs nothing" (package SRL-CSP-1; R-UI-001, R-API-054,
+  R-ARCH-039, R-BAS-117, Q-UI-3432). The pages of the interface, of `/docs` and of a Bastion admit a script or a stylesheet by
+  the response's nonce alone. Unit tests hold it. Its builder walked 54 pages in three browsers: every script and stylesheet of
+  Quader loaded, and a stored script a page was made to name was refused.
 - **Module:** Web UI and untrusted markup
 - **Location:** `internal/webui/csp.go:21-24` (`buildCSP`); `internal/api/rawfiles/handler.go:633-658` (`mediaType`,
   the deploy's `Content-Type` is stored); `internal/api/edge/content.go:90` (served as `Content-Type`);
@@ -387,6 +392,10 @@ R-ARCH-029.
 - **Severity / CWE:** Low / CWE-693
 - **Status:** Confirmed (code read; a file of another party's choosing under a hashed name needs write access to the
   database, the documented H-543)
+- **Fixed:** 2026-12-25, by the same change as SR-192 (package SRL-CSP-1; R-UI-001, Q-UI-3433). Every file below `/ui/` and
+  `/docs/_/` carries a policy under which it runs and loads nothing when it is opened by itself, which ends H-2472. A unit test
+  holds it. During a rolling upgrade a changed row of the shared asset store can still reach a page of the other release: what
+  H-543 of [ui-asset-store.md](../../security/ui-asset-store.md) keeps.
 - **Module:** Web UI and untrusted markup
 - **Location:** `internal/webui/webui.go:379-390` (`serveFile`), `:441-466` (`contentType`, falls back to
   `mime.TypeByExtension`); `internal/webui/hashed.go:23` (`hashedName`, any extension of 1 to 8 characters);
@@ -449,9 +458,12 @@ R-ARCH-029.
 - **Severity / CWE:** Low / CWE-451 (misrepresentation of information in the user interface)
 - **Status:** Confirmed for the missing second line (grep over the whole UI and the renderer); the paths by
   which a name with such a character is stored are module 19's findings and were not traced again.
-- **Partly fixed:** 2026-12-24, by the same change as SR-189 (package SRL-SNIPPET-1; R-API-030, Q-API-638): a value of a client
-  setup's request that holds a direction mark is refused with `422`. Open: a README's code still keeps the marks; the plan's
-  package SRL-READMEBIDI-1 takes it.
+- **Fixed:** 2026-12-25, by the change "a command or code sample in a README reads in the order it is copied, and a sanitized
+  page over 1 MiB is shown as its source" (package SRL-READMEBIDI-1; R-UI-008, Q-UI-3430): code and preformatted text of a
+  rendered document lose their direction marks, prose keeps them. A unit test holds it. Names are checked where they enter, as
+  before, and the screens isolate none, by the package's decision. The request's half was closed on 2026-12-24, by the same
+  change as SR-189 (package SRL-SNIPPET-1; R-API-030, Q-API-638): a value of a client setup's request that holds a direction
+  mark is refused with `422`.
 - **Module:** Web UI and untrusted markup
 - **Location:** `internal/packages/readme/render.go` (no call of `internal/bidi`; the vulnerability texts
   are filtered, `docs/security/vulnerability-scanning.md:307`), `web/src/app/shared/package-readme.ts`
@@ -491,6 +503,8 @@ R-ARCH-029.
 
 - **Severity / CWE:** Info / CWE-770
 - **Status:** Confirmed (code read; the growth factor is estimated from the strings the finisher writes, not measured)
+- **Fixed:** 2026-12-25, by the same change as SR-195 (a rider of the package SRL-READMEBIDI-1; R-UI-008, Q-UI-3431): a
+  sanitized result over 1 MiB is answered, and cached, as its escaped source. A unit test holds it.
 - **Module:** Web UI and untrusted markup
 - **Location:** `internal/packages/readme/render.go:220-228` (`SanitizeHTML`), `:234-246` (`SanitizeHTMLLinked`),
   `:251-259` (`RenderHTML`), `:508-518` (`image`, an image becomes a link with a label)

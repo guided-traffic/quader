@@ -108,6 +108,10 @@ the fills of rpm, apk, conda and huggingface were not read.
 - **Severity / CWE:** Low / CWE-345 (Insufficient Verification of Data Authenticity), CWE-424
 - **Status:** Confirmed (by reading; the effect of a name outside the grammars on the index build was
   not traced to the end, see Description)
+- **Fixed:** 2026-12-25, by the change "a Debian package an upload would refuse, and a chart's signature that belongs to another
+  chart, are no longer copied into a local repository" (package SRL-COPYREAD-1; R-DEB-006, R-DEB-037, Q-DEB-1170): the remote
+  marks such a package file, and a copy of its version is refused with the file and the reason. A unit test holds it. The state
+  before the fix was read by the builder, not run.
 - **Module:** Sweep: A second write path (copy, move, promote, import, remote fill) does not apply the rules the format's
   publish applies
 - **Location:** 
@@ -156,6 +160,11 @@ the fills of rpm, apk, conda and huggingface were not read.
 
 - **Severity / CWE:** Low / CWE-345 (Insufficient Verification of Data Authenticity), CWE-424
 - **Status:** Confirmed (by reading)
+- **Fixed:** 2026-12-25, by the changes of SR-114 and SR-235 (packages SRL-COPYMARK-1 and SRL-COPYREAD-1; R-PUB-013, R-HELM-023,
+  Q-STOR-2210, Q-HELM-900). An archive marked `pub.unread` is not copied, and a copy holds the provenance file it brings to the
+  chart beside it. Unit tests hold it; pub has no copy test of its own. Composer's half is written down and not built: a version
+  copied out of a Composer remote keeps its upstream's entry, the gap H-5049 of
+  [file-transfer.md](../../security/file-transfer.md).
 - **Module:** Sweep: A second write path (copy, move, promote, import, remote fill) does not apply the rules the format's
   publish applies
 - **Location:** 

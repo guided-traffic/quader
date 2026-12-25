@@ -13,9 +13,10 @@ SR-002 as signed backups (Ed25519 and ML-DSA-65, both required; the key in the b
 fills (`backup.signing.existingSecret`, made with `quader backup keygen`), and a backup no trusted key signed is refused from
 then on.
 
-**The owner's installation** runs v0.399.9 (chain 22, six packages of the security fixes; read on 2026-12-25 at 05:57: both
-charts ready on it). Its CI run ended without a failed job. Chain 23, five packages, is on `main` since 06:22 that day; its
-release was not confirmed when this was written. Chain 24, 15 packages, was not on `main` then: its gate was running.
+**The owner's installation** runs v0.400.1 (chain 25, 16 packages of the security fixes, with one more fix on top: the CI
+snippet of a mapping is the one of the package client chosen last; read on 2026-12-25 at 10:57: both charts ready on it). The
+release run of v0.400.0 (chain 24) had failed once, on a download from the code host in the step that scans the finished image,
+and passed when its failed jobs were started again (SRF-SCOUTRETRY-1, queued).
 **To check on it, on his word:** whether `user_identity` holds a row of the local administrator (SR-001's builder: a hit would
 mean the flaw was used or tried; the new trigger refuses new rows only). It needs a query in his database, so it is named to him
 first.
@@ -24,24 +25,25 @@ first.
 [plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49 packages (about 52
 builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds. Its queue
 runs on his word of the same day ("Option A, immer … high agenten": the free slot takes the next package, its builder at effort
-high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); one hundred and
-ninety-one packages have landed, all 49 of the Medium findings among them, and 280 of the 329 findings are fixed; five more are
-written down as gaps (SR-075, SR-082, SR-097, SR-178, SR-256). In work are 10 packages of the Low findings, in three bundles
-with a builder each. SRF-LONGPATH-1 is built and lands after one more step, a migration of its own for the status badges' check.
-SRF-BOUNDSENTENCE-1 and SRF-RATIO-2 are decided and can start. By his word of 2026-12-24 ("löse die Findings") the packages that
-close findings go first, and a follow-up only where it mends a defect people meet today; the 59 Info findings still open were
-decided that day: 45 get a fix in 31 packages ([the plan](plans/security-fixes-plan.md#the-info-findings)), twenty-eight of them
-landed, 11 ride with a package that exists (seven of them landed), 3 are closed by documentation, all written, and no question
-of them waits for him. Their options are decided before a builder starts, by his word of the same day ("Versuche die richtige
-Option für unsere Software selbstständig zu finden, wenn es nicht offensichtlich ist, komm mit den Fragen auf mich zu"): by an
-agent on the model he named for deciding, built by one on the model he named for building ([the
-decisions](plans/security-fixes-plan.md#the-decisions)); no question of the Medium findings waits for him. **The 154 Low
-findings no package took** were assessed by one agent and decided by a second on 2026-12-23, by his word of that day: 137 are
-fixed, in 92 packages of [the plan](plans/security-fixes-plan.md#the-low-findings), built as slots come free, seventy-six of
-them landed; 11 are documented (eight of them written, SRI-DOCUMENT-1 takes the other three), 5 ride with a package of the first
-queue (four of them landed) and 1 falls (SR-241). No question of them is open; his answers of 2026-12-23: SR-226 "Option b"
-(SRL-ORIGIN-1, SRL-ORIGIN-2), SR-145 "Option A passt für mich" (SRL-SIGNKEY-1), SR-186 "7 Tage für Go-Module und GitHub
-Actions", "Ja, 7 Tage auch für Go-Version und versions.env Pins" and "Option A" for the pins without a release date
+high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); two hundred and seven
+packages have landed, all 49 of the Medium findings among them, and 312 of the 329 findings are fixed. Of the other 17, 7 are in
+work (SR-145, SR-146, SR-148 and SR-226; the rests of SR-015 and SR-166, and SR-158), 8 are written down as gaps (SR-075,
+SR-082, SR-097, SR-121, SR-134, SR-140, SR-178, SR-256) and 2 do not hold (SR-099, SR-241), so the list ends at 319 fixed. In
+work are 10 packages, the last that close a finding of the report among them, in three bundles with a builder each.
+SRF-LONGPATH-1 is built and lands after one more step, a migration of its own for the status badges' check. SRF-BOUNDSENTENCE-1
+and SRF-RATIO-2 are decided and can start. By his word of 2026-12-24 ("löse die Findings") the packages that close findings go
+first, and a follow-up only where it mends a defect people meet today; the 59 Info findings still open were decided that day: 45
+get a fix in 31 packages ([the plan](plans/security-fixes-plan.md#the-info-findings)) and 11 ride with a package that exists,
+all landed, 3 are closed by documentation, all written, and no question of them waits for him. Their options are decided before
+a builder starts, by his word of the same day ("Versuche die richtige Option für unsere Software selbstständig zu finden, wenn
+es nicht offensichtlich ist, komm mit den Fragen auf mich zu"): by an agent on the model he named for deciding, built by one on
+the model he named for building ([the decisions](plans/security-fixes-plan.md#the-decisions)); no question of the Medium
+findings waits for him. **The 154 Low findings no package took** were assessed by one agent and decided by a second on
+2026-12-23, by his word of that day: 137 are fixed, in 92 packages of [the plan](plans/security-fixes-plan.md#the-low-findings),
+built as slots come free, eighty-eight of them landed and the other four in work; 11 are documented, all written, 5 ride with a
+package of the first queue (four of them landed) and 1 falls (SR-241). No question of them is open; his answers of 2026-12-23:
+SR-226 "Option b" (SRL-ORIGIN-1, SRL-ORIGIN-2), SR-145 "Option A passt für mich" (SRL-SIGNKEY-1), SR-186 "7 Tage für Go-Module
+und GitHub Actions", "Ja, 7 Tage auch für Go-Version und versions.env Pins" and "Option A" for the pins without a release date
 (SRL-RENOVATE-1, landed); he released SRL-PROJECTREAD-1's screens with "Vorschau Projektnamen freigeben" and SRF-COPY-1's dialog
 with "Vorschau Kopieren-Dialog freigeben", and on 2026-12-24, with "Vorschauen ICON-3, KEEP-1 und EROFS-2 freigeben", the icons
 of projects and repositories, SRF-KEEP-1's key fields and SRF-EROFS-2's label, with "Vorschau REPOFILTER-1 freigeben" the empty
@@ -53,6 +55,11 @@ rendered and looked at by the development agent and lands, and what is found on 
 holds for the security fixes, not for other UI work. npm's publisher is still shown after SRL-ORIGIN-1 until SRL-ORIGIN-2 lands,
 whose frame is written then. Then, in order:
 
+- **FEAT-VERSION-1, in work since 2026-12-25** (the owner, the same day): every image of the charts is named with its version
+  and its digest. He: "Das Helm Chart v0.399.10 soll also immer alles Images der Version v0.399.10 deployen. Gerne mit SHA, aber
+  die Version ist mir genau so wichtig." The tags, the charts' `appVersion` and the version Quader shows carry the `v`, the
+  chart's own version does not. The admin area shows the running version with its date and the newest one with its release date;
+  the server reads the chart repository's index once a day, on by default, with a switch ("Option A bei deiner Frage").
 - **KEY-LIST** (the owner, 2026-12-23: "KEY-LIST soll in der nächsten Session umgesetzt werden"): a backup asks only for the keys it needs.
   Read in the code on 2026-12-23:
   - The manifest's `secrets.keyIds` is the keys of the sealed values *and* of every row of `secret_key_canary` (`sealedKeyIDs`,
@@ -75,24 +82,26 @@ whose frame is written then. Then, in order:
   backup ends that for every later restore. The owner knows.
 - Then the other follow-ups of item 7.
 - **Item 9** starts only on the owner's word.
-- **Free identifiers:** the next are Q-ARCH from 1603 (1591, 1592 and 1595 are free below it; 1680 to 1683, 1710 and 1960 are
-  used), H from 5062 (5028, 5036, 5040, 5043, 5051, 4999, 5003, 5004, 5006, 5008, 5009, 5011 and 5014 are free below it), Q-HA
-  from 592 (1100 and 1101 are used), Q-BAK from 155 (190 to 192 are used), Q-NUGET from 269 (268 is free below it, 930 is used),
-  Q-OLL from 85, Q-UI from 2627 (2720 is used), Q-CUR from 347 (345 and 346 are free below it, 440 is used), Q-STOR from 875
-  (871 is free below it, 1220, 1221, 1340 to 1343, 1380, 1381 and 1420 are used), Q-REPO from 748 (810, 811, 1400, 1401 and 1440
-  are used), Q-MVN from 65, Q-TF from 123 (160 and 790 are used), Q-VULN from 405 (500 is used), Q-MAL from 180, Q-AUTH from 705
-  (750, 810 to 813, 900, 1290, 1360 and 2030 are used), Q-CI after 260 (200, 201, 250, 770 and 850 are used), Q-OPS after 551
-  (600 and 1230 are used), Q-IMP after 50, Q-BAS from 606 (850, 851 and 1480 are used), Q-AGENT from 78, Q-SIG from 543 (610,
-  620 and 1250 to 1252 are used), Q-NPM from 143 (140 is free below it, 180 and 850 are used), Q-CARGO from 69 (740 is used),
-  Q-VSX from 120 (780 is used), Q-PYPI after 112 (380 is used), Q-HEX after 170 (600 is used), Q-LIM from 316 (660 to 666 and
-  780 are used), Q-ANS from 181 (180 is free below it, 220, 250 and 251 are used), Q-DEB from 308 (304 to 307 are free below it,
-  380 is used), Q-OCI from 371 (920 and 921 are used), Q-RPM from 218 (211 is free below it, 680 is used), Q-APK from 86 (85 is
-  free below it, 120 is used), Q-GEMS from 69 (100 is used), Q-CONAN from 84 (81 is free below it), Q-CONDA from 88 (78 is free
-  below it), Q-PUB from 65 (100 and 310 are used), Q-GO from 47 (350, 780, 781 and 860 are used), Q-HELM from 47 (80 and 110 are
-  used), Q-GENERIC from 54, Q-CRAN from 124, Q-HF from 190 (730 to 732 are used), Q-API from 653 (641 to 649 are free below it,
-  1160 and 1240 are used), Q-AUTHZ from 474 (471 is free below it, 540, 541, 550, 1140 to 1142, 1180 and 1220 are used), ADR
-  from 920, migrations from 00360 (the next to land takes it). Builders at work leave a distance of tens above the highest
-  number, so a prefix can have gaps; look before taking one. What the security fixes left unused below those stands in
+- **Free identifiers:** the next are Q-ARCH from 1603 (1591, 1592 and 1595 are free below it; 1680 to 1683, 1710, 1960 and 2670
+  are used), H from 5074 (5066 is reserved for FEAT-VERSION-1; 5028, 5036, 5040, 5043, 5051, 5053, 5056, 5057, 5067, 4999, 5003,
+  5004, 5006, 5008, 5009, 5011 and 5014 are free below it), Q-HA from 592 (1100 and 1101 are used), Q-BAK from 155 (190 to 192
+  and 900 are used), Q-NUGET from 269 (268 is free below it, 930 is used), Q-OLL from 85, Q-UI from 2627 (2720, 3430 to 3433 and
+  3550 are used), Q-CUR from 347 (345 and 346 are free below it, 440 and 1350 are used), Q-STOR from 875 (871 is free below it,
+  1220, 1221, 1340 to 1343, 1380, 1381, 1420 and 2210 are used), Q-REPO from 748 (810, 811, 1400, 1401, 1440, 2270 and 2271 are
+  used), Q-MVN from 65 (850 is used), Q-TF from 123 (160 and 790 are used), Q-VULN from 405 (500 is used), Q-MAL from 180,
+  Q-AUTH from 705 (750, 810 to 813, 900, 1290, 1360 and 2030 are used), Q-CI after 260 (200, 201, 250, 770 and 850 are used),
+  Q-OPS after 551 (600 and 1230 are used), Q-IMP after 50, Q-BAS from 606 (850, 851 and 1480 are used), Q-AGENT from 78, Q-SIG
+  from 543 (610, 620, 1250 to 1252 and 2080 are used), Q-NPM from 143 (140 is free below it, 180 and 850 are used), Q-CARGO from
+  69 (740 and 1650 are used), Q-VSX from 120 (780 and 1690 are used), Q-PYPI after 112 (380 is used), Q-HEX after 170 (600 is
+  used), Q-LIM from 316 (660 to 666 and 780 are used), Q-ANS from 181 (180 is free below it, 220, 250 and 251 are used), Q-DEB
+  from 308 (304 to 307 are free below it, 380 and 1170 are used), Q-OCI from 371 (920 and 921 are used), Q-RPM from 218 (211 is
+  free below it, 680 is used), Q-APK from 86 (85 is free below it, 120 is used), Q-GEMS from 69 (100 is used), Q-CONAN from 84
+  (81 is free below it), Q-CONDA from 88 (78 is free below it), Q-PUB from 65 (100 and 310 are used), Q-GO from 47 (350, 780,
+  781, 860 and 1770 are used), Q-HELM from 47 (80, 110, 900 and 901 are used), Q-GENERIC from 54, Q-CRAN from 124, Q-HF from 190
+  (730 to 732 are used), Q-API from 653 (641 to 649 are free below it, 1160, 1240, 1400 to 1402 and 2110 are used), Q-AUTHZ from
+  474 (471 is free below it, 540, 541, 550, 1140 to 1142, 1180, 1220 and 1300 are used), ADR from 920, migrations from 00360
+  (the next to land takes it). Builders at work leave a distance of tens above the highest number, so a prefix can have gaps;
+  look before taking one. What the security fixes left unused below those stands in
   [security-fixes-plan.md](plans/security-fixes-plan.md#in-work). Unused from before: Q-ARCH-1520, 1521, 1525, 1527, 1538, 1540,
   1547, 1552 and 1553, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, H-4712, H-4713,
   H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, H-4741, H-4745, H-4746, H-4748, H-4752, Q-OCI-363, Q-UI-2549,
@@ -2571,10 +2580,7 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
   Ready, every deployment updated, the migration job complete). `integration (shard d)` failed `TestRemoteSettings` (area
   `repository`): the remote of R-REPO-024 created with only a URL reads back every member with its default, and LO-112 added
   `remote.sources` (default `null`) without the test's expected document; neither LO-112's builder nor the lander's gate ran that area.
-  The expected document now names it (chain 39). `UI layout checks (screens, part 1 of 6)` failed `admin-ci-mapping-terraform` at
-  1024 px: the snippet still showed the npm text 15 s after the walk chose Terraform (`ciSnippetTerraform`,
-  `web/e2e/renders/terraform.ts`); chain 38 changed nothing of the CI screens, the render timed out once before under load (2026-12-11),
-  and one local pass of the screen was green. To watch: a third time is a finding of the walk or of the snippet's format select.
+  The expected document now names it (chain 39).
 - **HA and Performance 49520075384, the drain sets:** `e2e (nuget-ha)` (drain variant A) failed the same way as `drain-load-pooler`
   below: its first round's `gc-full` run had already ended on the worker the drain evicts, and the run the drain met ended with it.
 - **HA and Performance 49520075384, the drain sets:** `e2e (drain-load-pooler)` failed R-STOR-046: the `gc-full` run the drain is to meet
@@ -2997,7 +3003,8 @@ For his information, nothing to decide:
   permission check with thousands of permission policies. (SRL-VSXPAGE-1) A VS Code extension remote refuses a page of versions
   that holds more entries than it asked for, before it reads them into memory. (SRL-JSONMEMBERS-1) A Cargo or npm remote decides
   a version on the same reading of the upstream's document that the client has. (SRI-ACCOUNTS-1) A project holds at most 1,000
-  service accounts, those of its repositories included.
+  service accounts, those of its repositories included. (On top) The CI snippet of a mapping is the one of the chosen package
+  client, also when an earlier answer arrives late.
 - **To know before chain 25's release, what is refused from then on; each stands until he objects:** a further host that
   receives a remote's credential is one host or a pattern below one domain, and `*.co.uk` still passes as one (Q-REPO-1401). A
   change of the scheme, host or port of an outbound proxy or of the assistant's endpoint asks for the stored password or key
@@ -3013,11 +3020,88 @@ For his information, nothing to decide:
   of a delete that uncovers another package under the key of the refused request (Q-API-1240). An npm document that names a
   member Quader reads twice is refused and the stored one stays; a line of a Cargo index that does so is left out (Q-NPM-850,
   Q-CARGO-740).
+- **Found on the way and mended with chain 25:** whoever opened the CI snippet of a mapping and chose another package client at
+  once could be shown, and copy, the first client's text under the second one's name, when the first answer came last. It dates
+  from 2026-11-02 and is what the screen `admin-ci-mapping-terraform` failed on in CI on 2026-12-11 and 2026-12-15. With the
+  first answer held back every build before shows the wrong text and the mended one the right one. While the next text loads the
+  one before still stands (SRF-SNIPPETSPINNER-1, queued).
 - **Seen on the way with chain 25:** the form of a remote repository, the page of the outbound proxies, the assistant's
   settings, the CI mapping editor and the copy dialog changed and were rendered; the development agent looked at pictures of all
   but the assistant's settings. The copy dialog says in a sentence of its own why a NuGet package was refused. On the remote
   form the refusal of a further host stands twice, at its row and below the list, as before the change (SRF-HOSTROWTWICE-1,
   queued).
+- **To know before chain 25's release:** after the upgrade a request repeated under an Idempotency-Key that the version before
+  recorded is answered `422 idempotency_key_reused` until that record expires. There is no compatibility path before the first
+  stable release. The first renders of the chain's gate stopped on that answer, on an instance the version before had filled; on
+  an emptied one they did not.
+- **For the release notes of chain 26:** (SRL-READMEBIDI-1) A command or code sample in a README reads in the order it is
+  copied, and a sanitized page over 1 MiB is shown as its source. (SRL-CSP-1) A file somebody uploaded can no longer count as
+  one of Quader's own scripts or styles, and a file of the web interface or the documentation opened by itself runs nothing.
+  (SRL-TERMINAL-1) The command line shows control characters and line breaks in foreign names as visible text, and a backup's
+  manifest may name only the files a backup writes. (SRL-RECENTTRUST-1) Adding a trust anchor, an outbound proxy or a signing
+  key asks for a recent sign-in. (SRL-RECENTREPO-1) Moving a remote repository to another upstream, loosening a repository's
+  gate or adding a Bastion asks for a recent sign-in. (SRL-RECENTSET-1) Changing the malware switch, download links, the
+  assistant's endpoint or the trash can's settings asks for a recent sign-in. (With SRL-RECENTTRUST-1) A private key pasted into
+  a certificate field is no longer kept in the browser while you sign in again. (SRL-MAVENPOLICY-1) Copying, moving or promoting
+  a version into a Maven repository that takes only releases, or only snapshots, is refused for the other kind. (SRL-COPYMARK-1)
+  A version with a file that an upload would refuse is no longer copied out of a remote repository into a local one.
+  (SRL-COPYREAD-1) A Debian package an upload would refuse, and a chart's signature that belongs to another chart, are no longer
+  copied into a local repository. (SRL-HELMFILL-1) A chart copied out of a Helm remote is listed with what its own `Chart.yaml`
+  says, and a file that is no readable chart is no longer copied.
+- **To know before chain 26's release, what asks for a recent sign-in from then on; it stands until he objects:** adding or
+  changing a trust anchor and lifting a signer's block, creating or changing an outbound proxy, a repository's next signing key
+  and the return of a withheld one (Q-API-1400); moving a remote to another address or host, loosening a repository's malware,
+  signature or vulnerability gate, adding a Bastion to it (Q-AUTHZ-1300); the malware settings, the download links, the
+  assistant's settings, the storage settings with the trash can's, emptying the trash can, allowing a project for a Bastion,
+  deleting a group (Q-API-1401). A token is never asked. Twelve screens keep what was entered across that sign-in, never a
+  password or a private key, and a field that was emptied says so. After it the malware switch, a changed visibility level and a
+  chosen Bastion are chosen again. A release of one artifact past a gate and a finding's triage ask for nothing (H-5050).
+- **To know before chain 26's release, what a copy, a move or a promotion refuses from then on; it stands until he objects:** a
+  version of an npm, PyPI, Maven, Debian or pub remote that holds a file an upload would refuse, with the file and the reason
+  (422 `upload_would_be_refused`, Q-STOR-2210); a Helm chart its remote could not read, or whose signature file belongs to
+  another chart (Q-HELM-900, Q-HELM-901); a Maven version of the kind the target does not take (Q-MVN-850). The remote serves
+  such a file as before. A file cached before this chain carries no mark until it is fetched again. The version page does not
+  say yet that a file was not read (SRF-NOFACTS-1, queued). Of an npm, Cargo or Composer version the copy keeps what the
+  upstream stated of it (H-5049). The job `helm-describe` is gone.
+- **Seen on the way with chain 26:** its builders rendered 227 pictures, and the development agent looked at some of each
+  bundle: the assistant's settings, the signing keys, the certificate dialog and the copy dialog, which has two new sentences
+  for a refused version. WebKit reports styles of the interface as refused by the page's policy, as before the chain; whether
+  Safari shows a page differently is not known (SRF-WEBKITSTYLE-1, queued). In the gate of chain 24 a picture of the
+  documentation looked out of date, because the gate's own instance held an older key (SRF-SHOTKEYAGE-1, queued).
+- **For the release notes of chain 26, its second half:** (SRI-OUTBOUND-1) A remote's client certificate is no longer offered to
+  an https outbound proxy, and the proxy's own address is no longer reachable as a target. (SRI-RESOLUTION-1) "Explain a path"
+  says when a remote repository's rules do not allow a package, and a refused file answers the same whether it is stored or not.
+  (SRI-SIGVIEW-1) A project's page no longer shows how many signatures of the whole installation a trust anchor knows, and the
+  trust anchors a repository accepts are shown only to who may see its settings. (SRI-DOCUMENT-1) The pages say which downloads
+  leave no event, that a cleanup preview tells whether content is stored elsewhere, and what still rests on RSA and SHA-1.
+  (SRL-CURSOR-1) The position marker of a paged list tells nothing about entries you may not see, and only Quader can write one.
+  (SRL-SEARCHGUARD-1) A remote repository no longer tells its upstream the name of a package its rules block or a claim protects
+  when someone searches for it.
+- **To know before chain 26's release, of outbound connections; each stands until he objects:** an outbound proxy at an https
+  address that insists on a client certificate cannot be used, because Quader gives it none (Q-REPO-2270). An upstream that
+  resolves only to a 6to4, Teredo or IPv4-translated address (`2002::/16`, `2001::/32`, `::ffff:0:0:0/96`) is refused by
+  default, and so is an address of `64:ff9b:1::/48` until its /96 stands in `nat64_prefixes`. Once a request took an https
+  proxy, a late dial fails instead of going out in clear.
+- **To know before chain 26's release, what a reader is no longer told; each stands until he objects:** who neither manages a
+  repository nor reads its settings sees that its gate is on, what it decides and why, and not which trust anchors it accepts
+  (`anchors` is `null` in the API); a project's list of the installation's anchors holds no number of signatures (Q-SIG-2080).
+  Through a virtual repository a file the remote's rules refuse answers their 403 whether it is stored or not (Q-REPO-2271), and
+  under `/files/` its checksum file in a Maven remote answers 404.
+- **To know before chain 26's release, for scripts against the API:** a list's cursor is encrypted, about 200 characters long,
+  and opens only in the list, with the filters and the sort it was issued for; everything else is `400 invalid_cursor`. When an
+  encryption key is removed, a traversal under way starts again (Q-API-2110). The usage lists and the upstream catalogue keep
+  their cursors.
+- **To know before chain 26's release, what a search answers from then on; it stands until he objects:** when one of its words
+  is a name the remote's rules do not deliver or a claim protects, the whole search stays here. The search for VS Code
+  extensions and for Ansible roles then finds nothing, Cargo and Conan answer from what the remote holds. In the mode
+  `onlyAllowed` every word that is a valid package name and that no rule allows keeps the search here. A Go branch and a
+  checksum lookup of a refused module answer the rules' 403 (Q-CUR-1350, Q-GO-1770). No real client was run for it.
+- **Seen on the way with the second half of chain 26:** "Explain a path" and the gate's block on a file's page changed; the
+  builder rendered 136 pictures, and the development agent looked at one of each. Three rests of the search guard are in work as
+  one bundle: the lookup of one Ansible role still sends its name upstream (SRF-ANSROLELOOKUP-1), a Conan range through a
+  virtual repository stays here more often than it must (SRF-CONANVIRTSTEM-1), and a Cargo search can count hits it does not
+  show (SRF-CARGOTOTAL-1). A refused certificate is never named as the cause of a failed connection, as read in the code
+  (SRF-TLSALERT-1), and a proxy's refusal is called the upstream's (SRF-PROXYALERT-1); both are queued.
 - **The red shard of chain 15's CI run held no failed test:** Docker could not stop the object store's container at the end of
   the job; since chain 16 the teardown prints which leftover processes it finds and tries once more, and if the warning appears
   in a run, its list names the holder.

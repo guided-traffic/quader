@@ -293,6 +293,11 @@ upstream metadata in HTML (PyPI simple index); Go's sumdb proxying; NuGet URLs b
   is asked before the request is sent). H-4064 records that "a remote's search is its upstream's" and that a
   miss of a name without a claim reaches the upstream; that a query is sent although a claim covers the name is
   recorded nowhere. Not verified: a test run
+- **Fixed:** 2026-12-25, by the change "a remote repository no longer tells its upstream the name of a package its rules block
+  or a claim protects when someone searches for it" (package SRL-SEARCHGUARD-1; R-CUR-002, R-CARGO-014, Q-CUR-1350,
+  Q-CARGO-1650): a search with a word a rule or a claim protects, or of more than 16 words, is answered from what the remote
+  holds, on the remote and through a virtual repository. A unit test holds it, and check 23 of the conformance kit holds every
+  format to the rule. No real client was run.
 - **Module:** Language formats
 - **Location:** `internal/formats/cargo/search.go:144` (`remoteSearch`, the query at line 148),
   `internal/formats/cargo/search_virtual.go:57` (`virtualSearch`: every remote member is asked with `q`),
@@ -390,6 +395,9 @@ upstream metadata in HTML (PyPI simple index); Go's sumdb proxying; NuGet URLs b
 
 - **Severity / CWE:** Low / CWE-424 (improper protection of an alternate path)
 - **Status:** Confirmed
+- **Fixed:** 2026-12-25, by the change "copying, moving or promoting a version into a Maven repository that takes only releases,
+  or only snapshots, is refused for the other kind" (package SRL-MAVENPOLICY-1; R-MVN-005, R-MVN-025, Q-MVN-850). A unit test
+  holds it.
 - **Module:** Language formats
 - **Location:** `internal/formats/maven/copy.go:37-93` (`OnItemsCopied`), `copy.go:97-110` (`copiedFiles`),
   `copy.go:135-180` (`copiedVersion`); the rule itself at `internal/formats/maven/upload.go:68-74` and
@@ -471,6 +479,11 @@ upstream metadata in HTML (PyPI simple index); Go's sumdb proxying; NuGet URLs b
 
 - **Severity / CWE:** Low / CWE-424, CWE-345 (insufficient verification of data authenticity)
 - **Status:** Confirmed for npm (whole path traced); PyPI, Maven and Cargo confirmed at the fill and copy hooks
+- **Fixed:** 2026-12-25, by the change "a version with a file that an upload would refuse is no longer copied out of a remote
+  repository into a local one" (package SRL-COPYMARK-1; R-STOR-019, Q-STOR-2210). The remotes of npm, PyPI and Maven mark a file
+  whose upload would be refused, and a copy of its version answers `422 upload_would_be_refused`. Unit tests and a case of the
+  integration area `npm` hold it. A version copied out of an npm or a Cargo remote still keeps the facts its upstream stated:
+  the gap H-5049 of [file-transfer.md](../../security/file-transfer.md).
 - **Module:** Language formats
 - **Location:** npm: `internal/formats/npm/copy.go:103-157` (`storeCopied`), `copy.go:198-211` (`storedCopy`),
   `internal/formatdata/npm/describe.go:141-254` (`DescribeCached`, `describedRow`), `describe.go:390-416`

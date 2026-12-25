@@ -319,6 +319,9 @@ casts behind plain-string path parameters, about a dozen formats' facts) are nam
 
 - **Severity / CWE:** Info / CWE-20
 - **Status:** Confirmed (path read; the refusal by PostgreSQL not run)
+- **Fixed:** 2026-12-25, by the same change as SR-095 (a rider of the package SRL-CURSOR-1; R-API-010, Q-API-2110): only a
+  cursor Quader sealed for the same list opens, so no value a client wrote reaches a statement. Everything else is `400
+  invalid_cursor`. A unit test holds it.
 - **Module:** Sweep: A foreign text or number reaches a PostgreSQL parameter or cast in a form the database
   refuses, so a transaction, a batch or a sweep fails instead of the input being refused
 - **Location:** `internal/api/edge/list.go` (`decodeCursor`); `internal/api/v1/jobs_api.go:148`, `:189-191`;

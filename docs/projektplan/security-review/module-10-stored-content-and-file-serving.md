@@ -169,6 +169,10 @@ hashes trusted for integrity. Every MD5, SHA-1 and asymmetric use with file and 
 
 - **Severity / CWE:** Low / CWE-203
 - **Status:** Confirmed
+- **Documented:** 2026-12-25, in the gap H-552 of [storage.md](../../spec/storage.md) (package SRI-DOCUMENT-1; R-STOR-042). No
+  code was changed, so the finding is not counted as fixed. The gap says now that a preview's `bytesFreed` gives the answer
+  exactly and repeatably, and which rights it takes. A figure of the rule's repository alone would no longer say what the store
+  regains.
 - **Module:** Stored content and file serving
 - **Location:** `internal/meta/postgres/queries/cleanup.sql:284-300` (`CleanupVersionsFreed`,
   `CleanupItemsFreed`), `:527-549` (`CleanupCachedItems`, column `shared`);
@@ -403,6 +407,9 @@ KiB preamble limit lifted at the first part, Go's 10 MiB of headers per part, no
 - **Severity / CWE:** Low / CWE-778
 - **Status:** Confirmed (traced in the shared serve function; the format routes that call it were not
   read one by one)
+- **Documented:** 2026-12-25, as the gap H-5064 of [audit.md](../../security/audit.md) (package SRI-DOCUMENT-1; R-OPS-015,
+  R-STOR-015). No code was changed, so the finding is not counted as fixed. The gap says what still records such a read. An
+  installation that must attribute every read sets `authz.audit.reads: all`, which does not depend on the range.
 - **Module:** Stored content and file serving
 - **Location:** `internal/api/edge/content.go:169-171` (`ServeItem`), `:84-89` (ETag and Repr-Digest);
   `internal/items/stats.go:224-262` (`Store.Served`); `internal/api/rawfiles/handler.go:423-431`
@@ -649,6 +656,9 @@ kept one traced to the query and the declaration; take over that on a public rep
 - **Severity / CWE:** Info / CWE-200
 - **Status:** Confirmed in code (the seal's inputs and the unkeyed cursor); what a caller gains beyond
   its own query's next page was reasoned, not measured
+- **Fixed:** 2026-12-25, by the same change as SR-095 (a rider of the package SRL-CURSOR-1; R-API-010, Q-API-2110): the position
+  of a search is inside the sealed cursor with its filters and its sort, so it opens in no other search. It is not bound to the
+  caller, on purpose: passed on, it is the place to continue the other caller's own list.
 - **Module:** Stored content and file serving
 - **Location:** `internal/items/search.go:135-136` (`searchSealScope`), `:299` (`page`), `:339-365`
   (`searchStart`); `internal/items/cursor.go:45-88` (`positionMAC`, `openPosition`);

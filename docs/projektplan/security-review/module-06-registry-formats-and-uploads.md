@@ -513,6 +513,9 @@ unbounded reads.
   opens the archive; the copy carries the row; the local index renders the row; `helm-describe` writes README
   and values only. Not verified: what a Helm client does when an archive's `Chart.yaml` differs from its index
   entry, and who may copy out of a remote in a default role model.
+- **Fixed:** 2026-12-25, by the change "a chart copied out of a Helm remote is listed with what its own Chart.yaml says, and a
+  file that is no readable chart is no longer copied" (package SRL-HELMFILL-1; R-HELM-012, R-HELM-013, R-HELM-021, Q-HELM-901).
+  The remote reads each chart as it stores it. Unit tests hold it.
 - **Module:** Registry formats and uploads
 - **Location:** `internal/formats/helm/remote_fill.go:22` (`commitFill`), `:95` (`fillFacts`),
   `internal/formats/helm/copy.go:62` (`OnItemsCopied`), `:108` (`storeCopied`),

@@ -154,6 +154,9 @@ crafted values is unverified.
 - **Severity / CWE:** Low / CWE-150
 - **Status:** Confirmed (each value traced from its source to the `Fprintf`). These files were outside what the
   module's rounds read (their "Not covered" tables name them).
+- **Fixed:** 2026-12-25, by the same change as SR-160 (package SRL-TERMINAL-1; R-BAK-003, R-BAK-019, R-IMP-006, Q-BAK-900). A
+  foreign name that is not printable is quoted on its own line, and a manifest that gives a table or the blob list another file
+  name than a backup writes is not valid. Unit tests hold it.
 - **Module:** Sweep: A caller's, a publisher's or an upstream's value is written into a served URL, document,
   command or report without the escaping of that output's language
 - **Location:** `cmd/quader/backup_verify.go:84` (`"%s %s\n", f.Kind, f.Object`) with

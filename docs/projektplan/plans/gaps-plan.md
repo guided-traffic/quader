@@ -165,7 +165,7 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-34](#gap-34--link-audit) | LINK-AUDIT | H-2878, H-3614 | 1 | — | GAP-7, GAP-8 |
 | [GAP-35](#gap-35--vsx-remote-trust) | VSX-REMOTE-TRUST | H-4511, H-4520, H-4439 | 3 | VSX-6 and VSX-7 landed (they own `signatures.go`, `filter.go` and the release age) | GAP-62, GAP-63 |
 | [GAP-36](#gap-36--cran-signatures) | CRAN-SIGNATURES | H-4506, H-4560 | 1 | CRAN-8 and CRAN-9 landed (`served.go` and the virtual's equal rule) | — |
-| [GAP-37](#gap-37--small-bounds) | SMALL-BOUNDS | H-2465, H-592, H-641, H-2472 | 2 | — | — |
+| [GAP-37](#gap-37--small-bounds) | SMALL-BOUNDS | H-2465, H-592, H-641 | 2 | — | — |
 | [GAP-38](#gap-38--dev-store-identities) | DEV-STORE-IDENTITIES | H-566, H-768 | 1 | — | — |
 | [GAP-39](#gap-39--client-certificates) | CLIENT-CERTIFICATES | H-1177, H-1178, H-1180, H-67 | 2 | — | GAP-33, GAP-50 |
 | [GAP-40](#gap-40--badges-per-endpoint) | BADGES-PER-ENDPOINT | H-2495, H-2501, H-2500 | 1.5 | — | — |
@@ -674,11 +674,11 @@ A CRAN signature does not cover hidden members, and a reader without fill gets s
 
 #### GAP-37 · SMALL-BOUNDS
 
-Small bounds: the importer's documents, anonymous upload sessions, a busy avatar decode, a sandbox for docs files.
+Small bounds: the importer's documents, anonymous upload sessions, a busy avatar decode.
 
-- **Closes:** [H-2465](../../security/import.md#h-2465--a-sources-package-document-of-up-to-256-mib-is-decoded-with-no-bound-on-its-members), [H-592](../../security/upload-sessions.md#h-592--the-sessions-of-anonymous-callers-are-one-principals-they-share-each-others-sessions-and-one-cap), [H-641](../../security/user-avatars.md#h-641--the-deadline-is-wall-time-so-a-pod-that-is-starved-of-cpu-refuses-large-images), [H-2472](../../security/documentation.md#h-2472--the-files-below-docs_-carry-no-content-security-policy).
-- **Change:** The importer decodes a source document with a depth and member bound. An anonymous upload session's scope and cap are keyed by the client address (`/64`). An avatar decode stopped by its deadline answers a code that says the server was busy. Every non-document answer below `/docs/_/` gets the public site's `default-src 'none'; frame-ancestors 'none'; sandbox`.
-- **Files:** `internal/importer/client.go`, `internal/uploads/`, `internal/avatar/process.go`, `internal/docserver/docserver.go`; security `import.md`, `upload-sessions.md`, `user-avatars.md`, `documentation.md`.
+- **Closes:** [H-2465](../../security/import.md#h-2465--a-sources-package-document-of-up-to-256-mib-is-decoded-with-no-bound-on-its-members), [H-592](../../security/upload-sessions.md#h-592--the-sessions-of-anonymous-callers-are-one-principals-they-share-each-others-sessions-and-one-cap), [H-641](../../security/user-avatars.md#h-641--the-deadline-is-wall-time-so-a-pod-that-is-starved-of-cpu-refuses-large-images).
+- **Change:** The importer decodes a source document with a depth and member bound. An anonymous upload session's scope and cap are keyed by the client address (`/64`). An avatar decode stopped by its deadline answers a code that says the server was busy.
+- **Files:** `internal/importer/client.go`, `internal/uploads/`, `internal/avatar/process.go`; security `import.md`, `upload-sessions.md`, `user-avatars.md`.
 - **Tests:** unit each (ms, KiB).
 - **What CI gains:** `make test` under 1 s.
 - **Builder-days [I]:** 2. **Depends on:** —.

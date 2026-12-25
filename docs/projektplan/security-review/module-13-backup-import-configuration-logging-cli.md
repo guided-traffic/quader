@@ -190,6 +190,10 @@ Terraform provider (sensitive attributes, token in state, TLS switches).
 - **Status:** Confirmed for the importer (source document to `Fprintf` read) and for `backup list` and
   `restore --check` (manifest field to `Fprintf` read). Not verified: `internal/importer/nuget.go` and
   `ansible.go`, which feed the same report.
+- **Fixed:** 2026-12-25, by the change "the command line shows control characters and line breaks in foreign names as visible
+  text, and a backup's manifest may name only the files a backup writes" (package SRL-TERMINAL-1; R-ARCH-001, Q-ARCH-2670). One
+  writer stands in front of what the administration and backup commands print and shows a control character as text. A version
+  of a source is held to no grammar before it is reported. Unit tests hold it.
 - **Module:** Backup, import, configuration, logging, CLI
 - **Location:** `internal/importer/npm.go:184-195,214,217,412` (version keys, names and dist-tag names of the
   source document reach `Detail`, `NotKept`, `Notes`), `cmd/quader/admin_import.go:200-215` (`writeReport`, `%s`),

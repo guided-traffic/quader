@@ -270,6 +270,10 @@ that exists today and that no other module's scope names (list the directory).
   specification says so on purpose (`docs/spec/signatures.md:1097`: "the switch with a recent authentication");
   for the others no decision was found. Round 1's table of sound defences says anchors and blocks need a recent
   sign-in; they do not.
+- **Fixed:** 2026-12-25, by the change "adding a trust anchor, an outbound proxy or a signing key asks for a recent sign-in"
+  (package SRL-RECENTTRUST-1; R-API-007, Q-API-1400). A unit test holds every marked operation. By the package's decision
+  promoting a key, removing an anchor, blocking a signer, the log levels and the support bundles ask for nothing: they add no
+  trust, or hold no secret.
 - **Module:** Management API handlers, files n to z
 - **Location:** `internal/api/v1/openapi.yaml:24765` (`createSignatureAnchor`), `:24854`, `:24912`, `:24977`
   (`createProjectSignatureAnchor`), `:25038`, `:25096`, `:25152` (`createSignatureBlock`), `:25220`, `:3152`
@@ -301,6 +305,11 @@ that exists today and that no other module's scope names (list the directory).
 - **Severity / CWE:** Low / CWE-200
 - **Status:** Confirmed (both pages and the cursor's encoding read). Not verified: how common a caller with
   read on a part of a repository is in an installation.
+- **Fixed:** 2026-12-25, by the change "the position marker of a paged list tells nothing about entries you may not see, and
+  only Quader can write one" (package SRL-CURSOR-1; R-API-010, Q-API-2110): the cursor of every list is encrypted with a key of
+  the installation's key ring and opens only in the list, with the filters and the sort it was issued for. Unit tests hold it.
+  `GET /api/v1/package-owners` had the same flaw and is closed the same way. The usage lists and the upstream catalogue keep
+  cursors of their own, unsealed: they name a row the caller was shown and the upstream's position.
 - **Module:** Management API handlers, files n to z
 - **Location:** `internal/api/v1/signatures_gate_lists.go:116-134` (`refusalsPage`),
   `internal/api/v1/signatures_gate_releases.go:185-203` (`releasesPage`), `internal/api/edge/list.go:222-225`

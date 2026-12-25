@@ -119,6 +119,9 @@ exposure matrix beyond the remote handlers, stands under Not covered.
 - **Severity / CWE:** Low / CWE-201
 - **Status:** Confirmed (read: the route to `handleSearch`, `readAccess`, `searchUpstream`, `askUpstream`,
   `remote.Query` in `internal/formathost/query.go`, and the guarded sibling for a virtual member. Not run.)
+- **Fixed:** 2026-12-25, by the same change as SR-110 (package SRL-SEARCHGUARD-1; R-CONAN-019, Q-CUR-1350): a version range is
+  judged by the recipe's exact name, a pattern by each name it spells, and what is kept here is answered from the held
+  references, marked partial. Unit tests hold it.
 - **Module:** Sweep: A read or serve gate is applied on the main route and missing on a sibling path to the same
   bytes or names
 - **Location:** `internal/formats/conan/search.go:41` (`handleSearch`, case `formats.Remote`),
@@ -151,6 +154,8 @@ exposure matrix beyond the remote handlers, stands under Not covered.
 - **Severity / CWE:** Low / CWE-201
 - **Status:** Confirmed (read: both search handlers of a directly addressed remote, `remote.Query`, and the guarded
   sibling of a virtual member. Not run.)
+- **Fixed:** 2026-12-25, by the same change as SR-110 (package SRL-SEARCHGUARD-1; R-VSX-010, R-VSX-012, R-VSX-031, Q-VSX-1690):
+  both searches ask the guard for each word, and a search kept here is an empty page. Unit tests hold it.
 - **Module:** Sweep: A read or serve gate is applied on the main route and missing on a sibling path to the same
   bytes or names
 - **Location:** `internal/formats/vsx/restsearch.go:51` (`handleSearch`), `internal/formats/vsx/gallery.go:220`
@@ -180,6 +185,9 @@ exposure matrix beyond the remote handlers, stands under Not covered.
   `remote.Query`, `remote.request` and the guarded virtual sibling). Suspicion for the weight: R-CUR-003 also says
   "a pass-through query (a search) is not refused; its results are filtered", and it was not verified whether the
   owner counts a `.info` of a branch and a checksum lookup as such a query.
+- **Fixed:** 2026-12-25, by the same change as SR-110 (package SRL-SEARCHGUARD-1; R-GO-011, R-GO-014, Q-GO-1770): a branch's
+  `.info` and a checksum lookup of what the rules refuse answer their `403` with the reason before anything is sent. A unit test
+  holds it. By the package's decision both count as queries the rules decide, which the finding had left open.
 - **Module:** Sweep: A read or serve gate is applied on the main route and missing on a sibling path to the same
   bytes or names
 - **Location:** `internal/formats/go/handlers_remote.go:92` (`handleRemoteInfo`),
@@ -269,11 +277,14 @@ exposure matrix beyond the remote handlers, stands under Not covered.
 - **Status:** Confirmed by reading for the three places (no withheld-set question on the road); Suspicion for the
   reach: who may call the explanation was not traced to the end, and for a member whose own format is generic the
   package name is empty, so the withheld set may be empty there by construction.
-- **Partly fixed:** 2026-12-25, the checksum half, by the change "a checksum file no longer tells the digest of a file that a
-  remote repository's rules refuse" (package SRI-CHECKSUM-1; R-CUR-003, R-GENERIC-025, R-GENERIC-030, R-MVN-012, R-MVN-016,
-  Q-CUR-440). It was wider than reported: a Maven remote and the generic remote itself had the same road. A Maven remote answers
-  the rules' refusal, a generic remote `404`, and a virtual repository goes on to the next member. Unit tests hold it. Open: the
-  explanation of a resolution and the answer of the cache tier; the plan's package SRI-RESOLUTION-1 takes them.
+- **Fixed:** 2026-12-25, in two halves. The explanation of a resolution and the answer of the cache tier, by the change
+  "'Explain a path' says when a remote repository's rules do not allow a package, and a refused file answers the same whether it
+  is stored or not" (package SRI-RESOLUTION-1; R-REPO-019, R-CUR-003, R-CUR-004, Q-REPO-2271, Q-UI-3550): the rules of a remote
+  member are asked before its cache is read. The checksum half, by the change "a checksum file no longer tells the digest of a
+  file that a remote repository's rules refuse" (package SRI-CHECKSUM-1; R-GENERIC-025, R-GENERIC-030, R-MVN-012, R-MVN-016,
+  Q-CUR-440), which was wider than reported: a Maven remote and the generic remote itself had the same road; since
+  SRI-RESOLUTION-1 the checksum file of a refused file under `/files/` answers `404` as well. Unit tests hold both. What stays
+  is the gap H-5065 of [remote-curation.md](../../security/remote-curation.md): a file whose name does not carry its version.
 - **Module:** Sweep: A read or serve gate is applied on the main route and missing on a sibling path to the same
   bytes or names
 - **Location:** `internal/virtual/explain.go:176` (`decide`: `Remotes.Cached` answers `DecisionHit` for a stored

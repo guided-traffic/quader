@@ -22,21 +22,23 @@ SRL-LOG-1, SRL-CITEMPLATE-1, SRL-CRYPTODOC-1, SRL-ROWTEXT-1, SRL-TFUPLOAD-1, SRL
 SRL-PATTERNFOLD-1, SRL-VISDEFAULT-1, SRL-ANSSIG-1, SRL-SECRETREF-1, SRL-FORMS-1, SRL-LIMITRULES-1, SRL-LIMITVIEW-1,
 SRL-CLEANVIEW-1, SRL-HFBOUNDS-1, SRL-MOUNT-1, SRL-QUAYCURSOR-1, SRL-UPLOADSESS-1, SRL-STORE-1, SRL-RPMFILES-1, SRL-SCIM-1,
 SRL-TFKEY-1, SRL-CONNTEST-1, SRL-PUBLISHPROBE-1, SRL-BASTIONREG-1, SRL-SSH-1, SRL-GROUPGUARD-1, SRL-OWNERORACLE-1,
-SRL-CREDHOST-1, SRL-NUGETDEPS-1, SRL-POLICYCOUNT-1, SRL-VSXPAGE-1 and SRL-JSONMEMBERS-1, and of the Info findings' packages
-SRI-AUTH-1, SRI-AUTH-2, SRI-SCRUBJSON-1, SRI-RAWDEPLOY-1, SRI-CIREPLAY-1, SRI-OSVLIMIT-1, SRI-AGENTTOOLS-1, SRI-SHELLTEXT-1,
-SRI-PENDINGLINK-1, SRI-CHECKSUM-1, SRI-AUTHZ-1, SRI-BASTIONINTAKE-1, SRI-BODYTEXT-1, SRI-PUBLISTING-1, SRI-CURATION-1,
-SRI-ITEMPATH-1, SRI-HFCOMMIT-1, SRI-GOSUMDB-1, SRI-JWK-1, SRI-BLOBWRITE-1, SRI-SQLTEXT-1, SRI-HASHKEY-1, SRI-COMPRESS-1,
-SRI-SIGREAD-1, SRI-OWNERS-1, SRI-IDEMPOTENCY-1, SRI-CIPIN-1 and SRI-ACCOUNTS-1. This plan cuts the 58 Medium findings of
-[SECURITY_REPORT.md](../SECURITY_REPORT.md) into 49 packages (10 S, 31 M, 8 L, about 52 builder-days) that also close 39 Low and
-11 Info findings lying in the same code; the builders' reports added the follow-ups at the end of [the queue](#the-queue). The
-options of every package still in the queue are [decided](#the-decisions), and no question waits for the owner
-([below](#for-the-owner)). The 154 Low findings no package took were assessed and decided on 2026-12-23; their 92 packages stand
-[below](#the-low-findings), and the three questions that reading left for the owner are answered. The 59 Info findings that were
-still open were decided on 2026-12-24: 45 get a fix in 31 packages, 11 ride with a package of the plan and 3 are closed by
-documentation ([below](#the-info-findings)). A UI change of a package of this plan is rendered and looked at by the development
-agent and lands without waiting for the owner's look, by his word of 2026-12-24 ("Alles freigegeben, jetzt und in Zukunft für
-das Security Audit. Bitte alle was du unterwegs findest bearbeiten aber auch präsentieren."): what is found on the way is worked
-on, and he is shown it.
+SRL-CREDHOST-1, SRL-NUGETDEPS-1, SRL-POLICYCOUNT-1, SRL-VSXPAGE-1, SRL-JSONMEMBERS-1, SRL-READMEBIDI-1, SRL-CSP-1,
+SRL-TERMINAL-1, SRL-RECENTTRUST-1, SRL-RECENTREPO-1, SRL-RECENTSET-1, SRL-MAVENPOLICY-1, SRL-COPYMARK-1, SRL-COPYREAD-1,
+SRL-HELMFILL-1, SRL-CURSOR-1 and SRL-SEARCHGUARD-1, and of the Info findings' packages SRI-AUTH-1, SRI-AUTH-2, SRI-SCRUBJSON-1,
+SRI-RAWDEPLOY-1, SRI-CIREPLAY-1, SRI-OSVLIMIT-1, SRI-AGENTTOOLS-1, SRI-SHELLTEXT-1, SRI-PENDINGLINK-1, SRI-CHECKSUM-1,
+SRI-AUTHZ-1, SRI-BASTIONINTAKE-1, SRI-BODYTEXT-1, SRI-PUBLISTING-1, SRI-CURATION-1, SRI-ITEMPATH-1, SRI-HFCOMMIT-1,
+SRI-GOSUMDB-1, SRI-JWK-1, SRI-BLOBWRITE-1, SRI-SQLTEXT-1, SRI-HASHKEY-1, SRI-COMPRESS-1, SRI-SIGREAD-1, SRI-OWNERS-1,
+SRI-IDEMPOTENCY-1, SRI-CIPIN-1, SRI-ACCOUNTS-1, SRI-OUTBOUND-1, SRI-RESOLUTION-1, SRI-SIGVIEW-1 and SRI-DOCUMENT-1. This plan
+cuts the 58 Medium findings of [SECURITY_REPORT.md](../SECURITY_REPORT.md) into 49 packages (10 S, 31 M, 8 L, about 52
+builder-days) that also close 39 Low and 11 Info findings lying in the same code; the builders' reports added the follow-ups at
+the end of [the queue](#the-queue). The options of every package still in the queue are [decided](#the-decisions), and no
+question waits for the owner ([below](#for-the-owner)). The 154 Low findings no package took were assessed and decided on
+2026-12-23; their 92 packages stand [below](#the-low-findings), and the three questions that reading left for the owner are
+answered. The 59 Info findings that were still open were decided on 2026-12-24: 45 get a fix in 31 packages, 11 ride with a
+package of the plan and 3 are closed by documentation ([below](#the-info-findings)). A UI change of a package of this plan is
+rendered and looked at by the development agent and lands without waiting for the owner's look, by his word of 2026-12-24
+("Alles freigegeben, jetzt und in Zukunft für das Security Audit. Bitte alle was du unterwegs findest bearbeiten aber auch
+präsentieren."): what is found on the way is worked on, and he is shown it.
 
 By the owner's word of 2026-12-23 ("Lass uns gleich die nächsten Finding-fixes planen") ten planners read the findings in ten
 groups at `089f8c4ae3`, traced each in the code and cut the packages; no code was changed, built or run. A package's frame, its
@@ -44,22 +46,23 @@ decisions with their options, its tests with tier, data and run time, its gate a
 
 ## In work
 
-A free slot takes the next package of the queues, the [Low queue](#the-low-queue) and [the Info findings](#the-info-findings)
-first; its builder runs at effort high on the model the owner named. A package's row leaves this table and the queue at its
-landing, which also marks its findings in the report. The identifiers reserved so far end at `H-5061`; a number handed out is
-checked against the built commits that have not landed as well as against `main`.
+A free slot takes the next package of the queues, one that closes a finding of the report first; its builder runs at effort high
+on the model the owner named. A package's row leaves this table and the queue at its landing, which also marks its findings in
+the report. The identifiers reserved so far end at `H-5073`, of which `H-5066` waits for FEAT-VERSION-1, a feature the owner
+asked for ([open.md](../open.md#1--next-in-this-order)); a number handed out is checked against the built commits that have not
+landed as well as against `main`.
 
 | Package | Started | Identifiers |
 |---|---|---|
 | SRF-LONGPATH-1 | 2026-12-24 | used: `Q-GENERIC-53`, `Q-STOR-870`; a migration; built, waits for one more step: a migration of its own that moves the check of `status_badge.subject` to the new bound |
-| SRL-READMEBIDI-1, SRL-CSP-1 and SRL-TERMINAL-1, with SR-303 of the Info findings | 2026-12-25 | reserved: `H-5053` |
-| SRL-RECENTTRUST-1, SRL-RECENTREPO-1 and SRL-RECENTSET-1, with SR-327 of the Info findings | 2026-12-25 | reserved: `H-5050` |
-| SRL-MAVENPOLICY-1, SRL-COPYMARK-1, SRL-COPYREAD-1 and SRL-HELMFILL-1 | 2026-12-25 | reserved: `H-5049` |
+| SRL-TUF-1, SRL-SIGNKEY-1, SRF-WEAKKEYTEXT-1, SRL-ORIGIN-1 and SRL-ORIGIN-2 | 2026-12-25 | reserved: `H-5055`, `H-5058` |
+| SRF-RPMREPO-1 and SRF-BAK-2, with the rider SR-158 | 2026-12-25 | reserved: `H-5068`, `H-5069` |
+| SRF-ANSROLELOOKUP-1, SRF-CONANVIRTSTEM-1 and SRF-CARGOTOTAL-1 | 2026-12-25 | reserved: `H-5070`, `H-5071` |
 
-Ready for the next free slots are these bundles of small packages, each with one identifier held for a gap: SRL-TUF-1,
-SRL-SIGNKEY-1 and SRF-WEAKKEYTEXT-1 (`H-5055`); SRL-CURSOR-1 (`H-5056`); SRL-SEARCHGUARD-1 (`H-5057`); SRL-ORIGIN-1 and
-SRL-ORIGIN-2 (`H-5058`). In no bundle yet: SRI-OUTBOUND-1 and SRI-RESOLUTION-1, which waited for SRL-CONNTEST-1 and
-SRL-PUBLISHPROBE-1 and are free since both landed; SRI-SIGVIEW-1, which shares files with SRL-ORIGIN-1; and SRI-DOCUMENT-1.
+Every package that closes a finding of the report has landed or is in work: SR-145, SR-146 (the signing half), SR-148 and SR-226
+in the first of the three bundles, SR-015 and SR-166 (their rests) and SR-158 in the second. The third takes three rests of one
+mechanism that SRL-SEARCHGUARD-1's builder reported. A slot that frees after them takes the follow-ups of [the
+queue](#the-queue).
 
 Free again, unused by the builders: `R-AUTHZ-047`, `R-AUTH-051`, `Q-AUTHZ-471`, `H-4760` to `H-4764` (SR-001, SRF-SCOPE-1);
 `R-MAL-048`, `Q-MAL-171`, `H-4777` to `H-4779` (SR-003-004); `Q-BAK-149` to `154`, `H-4767` to `H-4774`, `ADR-918`, `ADR-919`
@@ -90,7 +93,8 @@ SRL-CLAIMOWNERS-1); `Q-HELM-47` (SRF-REALPKG-1); `H-5003` (SRF-RPMZCKSAME-1); `Q
 (SRF-LONGPATH-1); `Q-SIG-543` (SRL-UPSTREAMADDR-1); `H-5043`, `Q-SIG-546` (SRL-ACTORNAMES-1); `H-5040` (SRI-AUTH-1, SRI-AUTH-2);
 `H-5028` (SRL-ROWTEXT-1, SRL-TFUPLOAD-1, SRL-PYPIFORM-1, SRL-NPMVER-1, SRL-HEXMEM-1, SRI-RAWDEPLOY-1); `H-5051`
 (SRL-LIMITRULES-1, SRL-LIMITVIEW-1, SRL-CLEANVIEW-1); `H-5036` (SRI-GOSUMDB-1, SRI-JWK-1, SRI-BLOBWRITE-1, SRI-SQLTEXT-1,
-SRI-HASHKEY-1, SRI-COMPRESS-1).
+SRI-HASHKEY-1, SRI-COMPRESS-1); `H-5053` (SRL-READMEBIDI-1, SRL-CSP-1, SRL-TERMINAL-1); `H-5056`, `H-5057` (SRL-CURSOR-1,
+SRL-SEARCHGUARD-1).
 
 ## The second reading
 
@@ -131,11 +135,12 @@ slot takes the first package of this order whose column "After" is met (four bui
 first what an anonymous or any signed-in caller reaches, what takes down a replica or stops a job of the whole installation, and
 what other packages build on; inside that it follows the planners' orders. On 2026-12-24 the owner released every preview that
 waited ("Alles freigegeben") and asked for the findings to be solved faster. Since then a free slot goes to a package that
-closes a finding of the report, so [the Low queue](#the-low-queue) and [the Info findings](#the-info-findings) come first; a
-follow-up of this table takes one only where it mends a defect people meet today. Small Low packages of one group go to one
-builder as a [bundle](#in-work), a commit for each and one gate for all. In work are 10 packages of the Low findings, in [three
-bundles](#in-work). SRF-LONGPATH-1 is built and lands after one more step. SRF-BOUNDSENTENCE-1 and SRF-RATIO-2 are decided, and
-nothing holds them back.
+closes a finding of the report, so what is left of [the Low queue](#the-low-queue), and SRF-RPMREPO-1 and SRF-BAK-2 of this
+table, come first; a follow-up of this table takes one only where it mends a defect people meet today. Small Low packages of one
+group go to one builder as a [bundle](#in-work), a commit for each and one gate for all. In work are 10 packages, in [three
+bundles](#in-work): the last 4 of the Low findings, and SRF-WEAKKEYTEXT-1, SRF-RPMREPO-1, SRF-BAK-2, SRF-ANSROLELOOKUP-1,
+SRF-CONANVIRTSTEM-1 and SRF-CARGOTOTAL-1 of this table. SRF-LONGPATH-1 is built and lands after one more step.
+SRF-BOUNDSENTENCE-1 and SRF-RATIO-2 are decided, and nothing holds them back.
 
 | # | Package | What is fixed | Findings | Riders | Size | After |
 |---|---|---|---|---|---|---|
@@ -225,8 +230,8 @@ nothing holds them back.
 | 145 | SRF-CONDAWINDOW-1 | The conda packages whose `info/` needs a Zstandard window above 64 MiB, conda 4.12.0 among them, can be cached and uploaded | found while SRF-CONDAINFO-1 was decided, by a run | | M |  |
 | 146 | SRF-GEMUNREAD-1 | A gem that a remote stored without reading it is reached by the block of a vulnerable version | found while SRF-GEMREFUSED-1 was decided, from reading only | | S | its decision |
 | 147 | SRF-REREAD-1 | What a remote stored unread is read again after an upgrade whose reader takes it | found while SRF-GEMREFUSED-1 was decided, from reading only | | M | its decision |
-| 148 | SRF-NPMOLD-1 | Old npm versions the registry serves and Quader's publish refuses can be published, and still be promoted once SRL-COPYMARK-1 has landed | found while SRF-NPMREMOTELINK-1 was decided, by a run | | S | its decision |
-| 149 | SRF-UNREADPAGE-1 | A version's page says that Quader could not read the file a remote stored | found while SRF-NPMREMOTELINK-1 was decided | | S | SRL-COPYMARK-1 |
+| 148 | SRF-NPMOLD-1 | Old npm versions the registry serves and Quader's publish refuses can be published, and be promoted again, which SRL-COPYMARK-1 ended | found while SRF-NPMREMOTELINK-1 was decided, by a run | | S | its decision |
+| 149 | SRF-UNREADPAGE-1 | A version's page says that Quader could not read the file a remote stored | found while SRF-NPMREMOTELINK-1 was decided | | S |  |
 | 150 | SRF-MANAGEASK-1 | Reading a page, a list or a search no longer writes a refused right to manage into the audit log | reported by SRL-CLAIMOWNERS-1's and SRF-ADDRAUDIT-1's builders, one read measured, the others read | | M |  |
 | 151 | SRF-NAMESWHY-1 | The section Names says why it is read-only when a manager's rights could not be read | reported by SRL-CLAIMOWNERS-1's builder | | S |  |
 | 152 | SRF-RPMNOLIST-1 | A virtual RPM repository says so when a member's root names no package list Quader reads | found while SRF-RPMPRIMARYDB-1 was decided, by a run | | S |  |
@@ -324,7 +329,7 @@ nothing holds them back.
 | 252 | SRF-MAVENENTRIES-1 | The version page of a very large JAR shows its Java version, and the gap H-3427 says that a remote is affected too | found by SRF-ENTRIES-3's builder, by a count of files the build host holds | | S |  |
 | 253 | SRF-RSAMAX-1 | Every RSA key an administrator enters has an upper bound of 8,192 bits | found by SRI-JWK-1's builder, from reading only | | S |  |
 | 254 | SRF-RPMREPODATA-1 | An RPM remote passes on nothing below `repodata/` that it has not read as what it is | reported by SRL-RPMFILES-1's builder; the gap H-5054 | | S |  |
-| 255 | SRF-HEXDOCS-1 | Three places say what Quader does with a key written twice in a Hex package's metadata, in Quader's own terms | found by the lander of chain 23, by a search | | S |  |
+| 255 | SRF-HEXDOCS-1 | Four places say what Quader does with a file it refuses to read, in Quader's own terms: three on a key written twice in a Hex package's metadata, one in the plan | found by the lander of chain 23, by a search | | S |  |
 | 256 | SRF-PROBEWAIT-1 | The probe tests of an OCI remote wait for the changed limit to reach the replica | the red shard of chain 21's CI run, on 2026-12-25 | | S |  |
 | 257 | SRF-COLLAPSETIME-1 | The test that no transaction stays open while an upstream answers does not fail on a busy host | the gate of chain 22, on 2026-12-25 | | S |  |
 | 258 | SRF-MANUALSPLIT-1 | The manual's pages on permissions and on sign-in can take another sentence | reported by SRL-GROUPGUARD-1's builder | | S |  |
@@ -332,6 +337,19 @@ nothing holds them back.
 | 260 | SRF-REPOCOUNT-1 | A project holds a bounded number of repositories | reported by SRI-ACCOUNTS-1's builder; [permissions.md](../../security/permissions.md) says that they are not counted | | S |  |
 | 261 | SRF-NUGETCOPYCHECK-1 | A NuGet package copied out of a remote is held to every rule of a push | reported by SRL-NUGETDEPS-1's builder, from reading only | | S |  |
 | 262 | SRF-NPMREPOURL-1 | npm reads the address of a package's repository by its member's exact name | reported by SRL-JSONMEMBERS-1's builder, from reading only | | S |  |
+| 263 | SRF-SHOTKEYAGE-1 | A docs shot does not depend on when the render instance created a key | the gate of chain 24, on 2026-12-25 | | S |  |
+| 264 | SRF-SCOUTRETRY-1 | A failed download of a scanner's own tool does not hold back a release's image and chart | the release run of v0.400.0, on 2026-12-25 | | S |  |
+| 265 | SRF-WEBKITSTYLE-1 | Safari loses no style of the interface to the page's policy | reported by SRL-CSP-1's builder; older than that package | | S |  |
+| 266 | SRF-COMPOSERTIME-1 | The conformance check of two stores of one Composer version does not depend on the second it runs in | one failure in `make test` of SRL-RECENTSET-1's builder, on 2026-12-25 | | S |  |
+| 267 | SRF-DRAFTMARKED-1 | The forms that already asked for a recent sign-in keep their entries across it too | reported by SRL-RECENTSET-1's builder | | S |  |
+| 268 | SRF-HELMINDEXDROP-1 | An index no statement uses any more is dropped | reported by SRL-HELMFILL-1's builder | | S |  |
+| 269 | SRF-TLSALERT-1 | A certificate the other side refuses is named as the cause where Quader tests or reports a connection | reported by SRI-OUTBOUND-1's builder, from reading only | | S |  |
+| 270 | SRF-PROXYALERT-1 | A failed download says that the outbound proxy ended the TLS connection, not the upstream | reported by SRI-OUTBOUND-1's builder | | S |  |
+| 271 | SRF-ANCHORHELP-1 | The help of the column Signatures of a project's own trust anchors speaks of the project | seen when the Info findings were read, and again by SRI-SIGVIEW-1's builder | | S |  |
+| 272 | SRF-ANSROLELOOKUP-1 | A lookup of one Ansible role no longer tells the upstream a name the rules or a claim protect | reported by SRL-SEARCHGUARD-1's builder | | S |  |
+| 273 | SRF-CONANVIRTSTEM-1 | A Conan version range through a virtual repository is kept here only for a name that is protected itself | reported by SRL-SEARCHGUARD-1's builder | | S |  |
+| 274 | SRF-CARGOTOTAL-1 | The number of hits of a Cargo search through a virtual repository counts no hit that is left out | reported by SRL-SEARCHGUARD-1's builder, from reading only | | S |  |
+| 275 | SRF-SNIPPETSPINNER-1 | The CI snippet of a mapping shows the spinner while another client's text loads | found while the late answer of the CI snippet was mended, on 2026-12-25 | | S |  |
 
 ## The Low findings
 
@@ -345,7 +363,7 @@ reading.
 | Verdict | Findings | What happens |
 |---|---|---|
 | fix | 137 | 92 packages (58 S, 31 M, 2 L, and SRL-ORIGIN-2, whose size comes with its frame); those not landed yet stand in [the Low queue](#the-low-queue) |
-| document | 11 | No code: the page and the gap each one gets stand in its group's file. Written: SR-064 (H-5029), SR-069 (Q-AUTH-750), SR-075 (H-394), SR-082 (H-5060), SR-097 (H-5017), SR-099 ([oci-uploads.md](../../security/oci-uploads.md)), SR-178 (H-5035) and SR-256 (H-18); SR-121, SR-134 and SR-140 are not written yet, and SRI-DOCUMENT-1 takes them |
+| document | 11 | No code: the page and the gap each one gets stand in its group's file. All are written: SR-064 (H-5029), SR-069 (Q-AUTH-750), SR-075 (H-394), SR-082 (H-5060), SR-097 (H-5017), SR-099 ([oci-uploads.md](../../security/oci-uploads.md)), SR-178 (H-5035), SR-256 (H-18), and by SRI-DOCUMENT-1 SR-121 (H-5062, H-5063), SR-134 (H-552) and SR-140 (H-5064) |
 | ride | 5 | With a package of the queue above: SR-096, SR-111, SR-188 and SR-199 landed with theirs, the fifth stands [below](#riders-the-low-findings-add-to-queued-packages) |
 | drop | 1 | SR-241 |
 
@@ -375,7 +393,12 @@ SRL-STORE-1 (SR-133, SR-138, SR-142, SR-143, and SR-278 of the Info findings), S
 SRL-TFKEY-1 (SR-118), SRL-CONNTEST-1 (SR-129), SRL-PUBLISHPROBE-1 (SR-131), SRL-BASTIONREG-1 (SR-149), SRL-SSH-1 (SR-128),
 SRL-GROUPGUARD-1 (SR-070, and the `roles:write` half of SR-253), SRL-OWNERORACLE-1 (SR-072, SR-077, SR-214, and SR-075
 documented), SRL-CREDHOST-1 (SR-126, SR-127, and SR-297 of the Info findings), SRL-NUGETDEPS-1 (SR-243), SRL-POLICYCOUNT-1
-(SR-233), SRL-VSXPAGE-1 (SR-232) and SRL-JSONMEMBERS-1 (SR-239, SR-240); the queue holds 16 packages.
+(SR-233), SRL-VSXPAGE-1 (SR-232), SRL-JSONMEMBERS-1 (SR-239, SR-240), SRL-READMEBIDI-1 (the other half of SR-195, and SR-303 of
+the Info findings), SRL-CSP-1 (SR-192, SR-193), SRL-TERMINAL-1 (SR-160, SR-244), SRL-RECENTTRUST-1 (SR-094), SRL-RECENTREPO-1
+(SR-251), SRL-RECENTSET-1 (SR-252, SR-255, the other half of SR-253, and SR-327 of the Info findings), SRL-MAVENPOLICY-1
+(SR-112), SRL-COPYMARK-1 (SR-114, and pub's part of SR-236), SRL-COPYREAD-1 (SR-235, SR-236), SRL-HELMFILL-1 (SR-102),
+SRL-CURSOR-1 (SR-095, SR-229, SR-230, and SR-280 and SR-322 of the Info findings) and SRL-SEARCHGUARD-1 (SR-110, SR-207, SR-208,
+SR-209); the queue holds 4 packages, all in work.
 
 ### The groups of the Low findings
 
@@ -418,22 +441,10 @@ work. Its frame is its section in its group's file.
 
 | # | Package | What is fixed | Findings | Size | Wave | Lands after | Shares files with |
 |---|---|---|---|---|---|---|---|
-| L2 | [SRL-CURSOR-1](security-fixes/low-api-n-z.md) | The position marker of a paged list can no longer be read or written by a client, so it reveals nothing about entries you may not see | SR-095, SR-229, SR-230 | M | 1 |  | SRL-ORIGIN-1 |
-| L16 | [SRL-SEARCHGUARD-1](security-fixes/low-sweeps-gates.md) | A remote repository no longer tells its upstream the name of a package its rules block or a claim protects when someone searches for it or asks for a branch of it, in Cargo, Conan, Go, VS Code and Ansible alike | SR-110, SR-207, SR-208, SR-209 | L | 1 |  |  |
-| L19 | [SRL-ORIGIN-1](security-fixes/low-sweeps-scope.md) | Who uploaded a file is shown only to people of the company, npm's own publisher fields apart, and Quader's signed receipt names only the kind of account that uploaded it | SR-226 | M | 1 |  | SRL-CURSOR-1 |
+| L19 | [SRL-ORIGIN-1](security-fixes/low-sweeps-scope.md) | Who uploaded a file is shown only to people of the company, npm's own publisher fields apart, and Quader's signed receipt names only the kind of account that uploaded it | SR-226 | M | 1 |  |  |
 | L20 | [SRL-ORIGIN-2](security-fixes/low-sweeps-scope.md) | The account that published a version of a local npm repository is shown only to people of the company | SR-226 (npm's publisher) | with its frame | 1 | SRL-ORIGIN-1 |  |
-| L30 | [SRL-RECENTTRUST-1](security-fixes/low-api-n-z.md) | Adding a trust anchor, lifting a signer block, changing an outbound proxy and creating or importing a signing key ask for a recent sign-in | SR-094 | M | 2 |  | SRL-RECENTREPO-1 |
-| L35 | [SRL-MAVENPOLICY-1](security-fixes/low-language.md) | A copy into a Maven repository that takes releases only, or snapshots only, is refused like an upload of the same version | SR-112 | S | 2 |  |  |
-| L46 | [SRL-CSP-1](security-fixes/low-web.md) | A file somebody uploaded can no longer count as one of Quader's own scripts or styles, and a file of the UI or the documentation opened by itself runs nothing | SR-192, SR-193 | M | 2 |  |  |
-| L47 | [SRL-READMEBIDI-1](security-fixes/low-web.md) | A command or code sample in a README reads in the order it is copied: invisible direction marks are removed from code | SR-195 | S | 2 |  |  |
-| L53 | [SRL-RECENTREPO-1](security-fixes/low-sweeps-recent-auth.md) | Moving a remote repository to another upstream, weakening a repository's malware, signature or vulnerability gate, or adding a Bastion now asks for a recent sign-in. | SR-251 | M | 2 |  | SRL-RECENTTRUST-1, SRL-RECENTSET-1 |
-| L55 | [SRL-HELMFILL-1](security-fixes/low-registry.md) | A Helm chart copied from a remote into a local repository is listed with what its own Chart.yaml says, and a file that is no readable chart is no longer copied. | SR-102 | M | 3 | SRL-COPYMARK-1 |  |
-| L56 | [SRL-COPYMARK-1](security-fixes/low-language.md) | A package file that an upload would refuse is no longer copied out of a remote repository into a local one (npm, PyPI, Maven) | SR-114 | M | 3 | SRL-MAVENPOLICY-1 |  |
 | L64 | [SRL-SIGNKEY-1](security-fixes/low-crypto-scanners.md) | Quader's own signing identity takes an ECDSA P-256 or P-384 key only; an RSA key is refused, and the message names the accepted types | SR-145, SR-146 (the signing half) | M | 3 |  | SRF-MALMEM-1 |
 | L66 | [SRL-TUF-1](security-fixes/low-crypto-scanners.md) | The update of the public Sigstore root can no longer be turned back to an older root or key list. | SR-148 | M | 3 |  |  |
-| L71 | [SRL-TERMINAL-1](security-fixes/low-backup-ci.md) | The command line shows control characters and line breaks in foreign names as visible text instead of sending them to the terminal, and a backup manifest may name only the table files a backup writes | SR-160, SR-244 | M | 3 |  | SRF-BAK-2 |
-| L73 | [SRL-COPYREAD-1](security-fixes/low-sweeps-scope.md) | A package the remote could not read, and a chart signature that belongs to another chart, can no longer be promoted into a local repository | SR-235, SR-236 | M | 3 | SRL-COPYMARK-1, SRL-HELMFILL-1 |  |
-| L76 | [SRL-RECENTSET-1](security-fixes/low-sweeps-recent-auth.md) | Changing the malware switch, the addresses of download links, the assistant's endpoint or a Bastion's projects, deleting a group, and reinstating a withheld signing key now ask for a recent sign-in. | SR-252, SR-253, SR-255 | M | 3 | SRL-RECENTTRUST-1 | SRL-RECENTREPO-1 |
 
 ### What the reading across the groups settled
 
@@ -489,9 +500,8 @@ What the queue's table cannot carry:
   with its generated copies, internal/errs/codes.go, the two locale files, the generated configuration reference, the
   documentation pages and the reserved identifiers. One package adds a database migration and takes the next free number when it
   lands: SRL-TUF-1.
-- These change the UI and need renders in both schemes, wide and narrow, before landing (hard rule 11): SRL-RECENTTRUST-1,
-  SRL-RECENTSET-1, SRL-RECENTREPO-1, SRL-MAVENPOLICY-1, SRL-COPYMARK-1, SRL-ORIGIN-1, SRL-SIGNKEY-1. None waits for the owner's
-  look (his word of 2026-12-24, at the head of this page).
+- These change the UI and need renders in both schemes, wide and narrow, before landing (hard rule 11): SRL-ORIGIN-1,
+  SRL-SIGNKEY-1. None waits for the owner's look (his word of 2026-12-24, at the head of this page).
 
 Decisions of the Low packages the owner may want to see; none blocks a package, and each stands until he objects:
 
@@ -532,8 +542,8 @@ waits for him. The verdict of every finding, the frame of every package, the rid
 
 | Verdict | Findings | What happens |
 |---|---|---|
-| fix | 45 | 31 packages (27 S, 4 M); those not landed yet stand in the table below |
-| ride | 11 | With a package of the Low queue, [below](#riders-the-info-findings-add-to-queued-packages) |
+| fix | 45 | 31 packages (27 S, 4 M), all landed |
+| ride | 11 | With a package of the Low findings, all landed; what each added stands in [info.md](security-fixes/info.md#riders) |
 | document | 3 | No code, all written: SR-292 (R-MAL-033), SR-299 ([web-ui.md](../../developer/web-ui.md)) and SR-306 (H-133). The sentences stand in [info.md](security-fixes/info.md#closed-by-documentation) |
 
 Landed: SRI-AUTH-1 (SR-261, SR-262, SR-263, SR-264), SRI-AUTH-2 (SR-324, SR-325), SRI-SCRUBJSON-1 (SR-290), SRI-RAWDEPLOY-1
@@ -542,31 +552,12 @@ SRI-PENDINGLINK-1 (SR-307), SRI-CHECKSUM-1 (the checksum half of SR-309), SRI-AU
 (SR-287, SR-288, SR-289), SRI-BODYTEXT-1 (SR-320, SR-323), SRI-PUBLISTING-1 (SR-317), SRI-CURATION-1 (SR-268), SRI-ITEMPATH-1
 (SR-305), SRI-HFCOMMIT-1 (SR-272), SRI-GOSUMDB-1 (SR-282), SRI-JWK-1 (SR-286), SRI-BLOBWRITE-1 (SR-279), SRI-SQLTEXT-1 (SR-298,
 SR-300), SRI-HASHKEY-1 (SR-301), SRI-COMPRESS-1 (SR-260), SRI-SIGREAD-1 (SR-283, SR-284, SR-285), SRI-OWNERS-1 (SR-313),
-SRI-IDEMPOTENCY-1 (SR-259), SRI-CIPIN-1 (SR-295), SRI-ACCOUNTS-1 (SR-316), and the riders SR-308 with SRL-LISTTEXT-1, SR-291
+SRI-IDEMPOTENCY-1 (SR-259), SRI-CIPIN-1 (SR-295), SRI-ACCOUNTS-1 (SR-316), SRI-OUTBOUND-1 (SR-274, SR-275, SR-276),
+SRI-RESOLUTION-1 (the other half of SR-309), SRI-SIGVIEW-1 (SR-314, SR-315), and the riders SR-308 with SRL-LISTTEXT-1, SR-291
 with SRL-IMPORT-1, SR-302 with SRL-RELEASEJOBS-1, SR-273 with SRL-PYPIFORM-1, SR-270 with SRL-LIMITVIEW-1, SR-278 with
-SRL-STORE-1 and SR-297 with SRL-CREDHOST-1; the queue holds 4 packages, one of them SRI-DOCUMENT-1, which was added on
-2026-12-25 for three Low findings. A small Info package goes to the builder of Low packages that change the same files, or into
-a [bundle](#in-work) of Info packages. The table stands in the order of the findings, not of the queue. A package lands after
-what its row names and is not built side by side with a package it shares files with. Its frame is its section in
-[info.md](security-fixes/info.md#packages).
-
-| Package | What is fixed | Findings | Size | Lands after | Not side by side with |
-|---|---|---|---|---|---|
-| [SRI-OUTBOUND-1](security-fixes/info.md) | A remote's client certificate is no longer offered to an https outbound proxy, the proxy's own address is no longer reachable as a target of a remote without private addresses, and the address policy refuses 6to4, Teredo, IPv4-translated and unlisted local-use NAT64 addresses | SR-274, SR-275, SR-276 | M |  |  |
-| [SRI-RESOLUTION-1](security-fixes/info.md) | 'Explain a path' of a virtual repository says when a remote member's rules do not allow the package, and a refused file answers the same whether Quader has stored it or not | SR-309 (the explanation and the cache tier) | M |  |  |
-| [SRI-SIGVIEW-1](security-fixes/info.md) | A project's page no longer shows how many signatures of the whole installation a trust anchor knows, and the trust anchors a repository's gate accepts are shown only to who may see its settings, also at a Bastion | SR-314, SR-315 | M |  | SRL-ORIGIN-1 |
-| [SRI-DOCUMENT-1](security-fixes/info.md) | The pages say what three Low findings without a package of their own come down to: the RSA key of an Alpine v3 index and a SHA-1 as a file's only checksum in an RPM remote, the exact `bytesFreed` of a cleanup preview, and a download in parts that leaves no download event | SR-121, SR-134, SR-140 (all Low) | S |  |  |
-
-### Riders the Info findings add to queued packages
-
-Each goes into the brief of the package it rides with; the finding is marked in the report at that package's landing. What each
-adds stands in [info.md](security-fixes/info.md#riders).
-
-| Package | Takes |
-|---|---|
-| SRL-CURSOR-1 | SR-280, SR-322 |
-| SRL-READMEBIDI-1 | SR-303 |
-| SRL-RECENTSET-1 | SR-327 |
+SRL-STORE-1, SR-297 with SRL-CREDHOST-1, SR-303 with SRL-READMEBIDI-1, SR-327 with SRL-RECENTSET-1, and SR-280 and SR-322 with
+SRL-CURSOR-1. SRI-DOCUMENT-1, added on 2026-12-25 for three Low findings, has landed too, so no package of the Info findings is
+left.
 
 ## Follow-ups the builders reported
 
@@ -742,7 +733,7 @@ the local administrator's and a provider's sign-in work now. A row whose column 
 | SRF-CONDAWINDOW-1 | The gap H-5020. Counted when SRF-CONDAINFO-1 was decided: conda 4.11.0 and 4.12.0 of Anaconda's `main` (7 files, run) and pytorch-tests from 2.12.0 of conda-forge (540 files, by their stated sizes) hold an `info/` whose Zstandard stream needs a window above 64 MiB; Q-ARCH-1598 reads up to that. The reader tries 64 MiB first and then takes what the stream needs, up to 128 MiB, so an ordinary old file is not charged for it. It concerns `internal/formats/untrusted/tar_codec.go`, the malware scanner's walk (`internal/malware/unpack`) and probably the chart's memory for the scanner's pods, which is measured. Not counted and seen beside it: `omniscidb-common` 5.6.2 holds an `include/` in its info member, and the name `__anaconda_core_depends` is no package name by conda's own rule; both stay refused. |
 | SRF-GEMUNREAD-1 | To be decided first, a decision on Q-GEMS-42. Read, not run: a gem a remote stores with `gem.unread` has no version, and `Enforcer.Decide` answers nothing for version 0, so an advisory that blocks the version does not stop the stored download. Either the name and version of the path decide, or such a gem is not served. |
 | SRF-REREAD-1 | To be decided first. A release that widens a reader leaves what a remote stored unread before as it is, until somebody removes the cached file (RubyGems, pub, npm, Debian). Nothing reads it again. The mark of the unread file names the candidates. |
-| SRF-NPMOLD-1 | To be decided first, best before SRL-COPYMARK-1, after which such a version can no longer be promoted. By run, 84 of 26,197 real tarballs are refused by the publish's reader. The ratio of 100:1 refuses 28 (16 of `jsdom`, 7 of `fast-csv`, 4 of `mongodb`, `forever` 0.9.0) and is settled by SRF-RATIO-2: 24 can be published then, the 4 of `mongodb` stay refused. The others: a `package.json` that is no JSON (35, of 2010 and 2011), a first component `.` (7 of `log4js`), a link with an absolute target (4 of `microtime`), a backslash or a control character in a name (`racer` 0.0.12, `xmldom` 0.1.0, `zombie` 2.0.0-alpha1). |
+| SRF-NPMOLD-1 | To be decided first. Since SRL-COPYMARK-1 (Q-STOR-2210) such a version can no longer be promoted either. By run, 84 of 26,197 real tarballs are refused by the publish's reader. The ratio of 100:1 refuses 28 (16 of `jsdom`, 7 of `fast-csv`, 4 of `mongodb`, `forever` 0.9.0) and is settled by SRF-RATIO-2: 24 can be published then, the 4 of `mongodb` stay refused. The others: a `package.json` that is no JSON (35, of 2010 and 2011), a first component `.` (7 of `log4js`), a link with an absolute target (4 of `microtime`), a backslash or a control character in a name (`racer` 0.0.12, `xmldom` 0.1.0, `zombie` 2.0.0-alpha1). |
 | SRF-UNREADPAGE-1 | The mark `<prefix>unread` stands among a file's properties only, for every format that sets it. The version's page says in one sentence that Quader could not read the file and what is therefore missing. A UI change: rendered, looked at, and shown to the owner before it lands. |
 | SRF-MANAGEASK-1 | Many reads under `internal/api/v1` ask for `manage` through `Decide`, which records a refusal, only to choose what they show. Measured by SRF-ADDRAUDIT-1's builder: a plain reader who opens a file of an OCI remote leaves one `authz.denied`. The audit log merges repeats within its window, the counter of refused decisions counts each. First `kept.manages` (`internal/files/kept.go`) and the package and version pages (`packages_api.go`), then the search suggestions, the vulnerability reads, the malware and signature lists, the download queue's lists and rows, the upstream tab, the mirror's failures and the delivery requests; `mayValidate` too (read only). Each takes the question that records nothing, `manages` of `internal/api/v1/upstream_address.go` (R-AUTHZ-029). A row that an operation shares needs the question for what is shown and the decision for the act. |
 | SRF-NAMESWHY-1 | Since SRL-CLAIMOWNERS-1 a manager whose rights cannot be read at that moment is answered like any reader, and the section **Names** is read-only without a word. It says that the owners are not shown and offers to load again. A UI change: rendered, looked at, and shown to the owner before it lands. |
@@ -828,7 +819,7 @@ the local administrator's and a provider's sign-in work now. A row whose column 
 | SRF-FILESTEXT-1 | Documentation. `docs/security/file-transfer.md` says that every format but generic refuses a deploy through `/files/`. A format that implements `RawDeploy` takes one at the path its own publish would store the file at, PyPI, Helm, RubyGems and pub among them. The page names which do and what they check. |
 | SRF-FORMBOUND-1 | Read, not run: where the bound falls inside the header of a part, the form loop of pub and of RubyGems probably answers `400` for a form that cannot be read, and not `413` for one that is too long. Its builder shows it by a test first. Helm's and Ansible's loops (`readError`, `readPublish`) are the pattern. |
 | SRF-READCHARGE-1 | The names, extra fields and comments of a zip and the names of a tar are bounded each (16 MiB), and no memory guard is charged for them, in the shared readers and so in every format, as Q-CONDA-86 notes for conda. By its reporter's measurement one read at PyPI's bound holds 48 MiB for a tar and 131 MiB for a zip whose comments fill their bound; at Go's bound up to 148 MiB (Q-GO-350). Its builder charges the meter of `internal/workmem` where the readers keep something. |
-| SRF-NOFACTS-1 | A version a remote fetched and could not read shows no summary, no required Python version and no README, and nothing says that the facts are missing or why. One line on the version's page says both. A UI change: rendered and looked at before it lands. |
+| SRF-NOFACTS-1 | A version a remote fetched and could not read shows no summary, no required Python version and no README, and nothing says that the facts are missing or why. One line on the version's page says both. For a chart of a Helm remote the API has the reason since SRL-HELMFILL-1 (`chartFiles.unreadable`), and for a file of another remote its mark `<prefix>unread` holds it (Q-STOR-2210), an npm tarball's included; the page reads neither (found again by SRL-HELMFILL-1's builder). SRF-UNREADPAGE-1 asks for the same line, so the two are built as one package. A UI change: rendered and looked at before it lands. |
 | SRF-TFLOGINCLOSED-1 | `terraform login` starts at the discovery document, which is a package route and answers `401` without a credential there, and so does the code grant's authorize endpoint (seen by SRF-SIGNINOPEN-1's builder). SRF-SIGNINOPEN-1 left both endpoints of the grant closed on purpose, and the manual's page on access tokens says that the login does not work there. To be decided: whether they open together, with a word on Q-REPO-724 and a test that shows the whole login. |
 | SRF-NPMSTART-1 | The table says that the start of npm's web login answers `200` on an endpoint with a `ui_base_url`. By `noCredential` of `internal/auth/stage.go` such an endpoint answers `401` while its `anonymous` is false, which is its default (seen by SRF-SIGNINOPEN-1's builder). The test of the table uses endpoints that admit anonymous requests. To be decided against R-EP-010, item 4. |
 | SRF-BASTIONLOGIN-1 | The Bastion's specification says that a Bastion answers a request without a credential with `401` itself while `anonymousReads` is false. The code was not read for it. Its builder shows by a test first what the start of such a login answers there. |
@@ -841,14 +832,27 @@ the local administrator's and a provider's sign-in work now. A row whose column 
 | SRF-MAVENENTRIES-1 | One of 1,342 real JARs holds 10,605 entries. The JAR's reader stops at 10,000: the file is stored and served, without its Java version and without its plugin prefix. H-3427 of [maven.md](../../spec/formats/maven.md) names only a publish; its text is corrected. Maven gets a bound of its own from a measurement, as Python (Q-PYPI-380) and Go (Q-GO-350) have; whether more JARs may be measured at the public registry is [a question to the owner](../open.md#4--waiting-for-the-owner). |
 | SRF-RSAMAX-1 | Two readers of a key have a minimum and no maximum: the public key of a Hex remote's upstream (`hexMinRSABits` in `internal/repository/validate_hex.go`) and the security key of the local administrator (`minSecurityKeyRSABits` in `internal/config/login.go`). Only an administrator enters either, so a mistake costs CPU and an outsider reaches neither. The same 8,192 bits as Q-CI-770; a unit test for each. A third reader stops at 16,384 bits: the public key of an Alpine remote's upstream (`maxRSABits` in `internal/formats/apk/adb/keys.go`). Q-CI-770 says the readers of apk indexes stop at 8,192, so the same change brings that key to 8,192 too, or names it as the exception. |
 | SRF-RPMREPODATA-1 | Three kinds of document of an upstream still pass unread, up to 16 MiB each: a file directly in `repodata/` that `repomd.xml` does not name, `repomd.xml.key`, and the three attached documents. A file the root's snapshot does not name is `404`; the key passes the check for key files of Q-RPM-680; what is read of the attached documents is decided with it. H-5054 of [rpm.md](../../spec/formats/rpm.md) ends or is narrowed. Integration area `rpmremote`. |
-| SRF-HEXDOCS-1 | Text only: Q-HEX-41 of [hex.md](../../spec/formats/hex.md), the comments in `internal/formats/hex/erlterm` (`erlterm.go` and `parse.go`) and one of `erlterm_test.go`. They explain the refusal by how other software reads such a file. They say what Quader does instead: a file with a key written twice is refused. No code changes. |
+| SRF-HEXDOCS-1 | Text only: Q-HEX-41 of [hex.md](../../spec/formats/hex.md), the comments in `internal/formats/hex/erlterm` (`erlterm.go` and `parse.go`) and one of `erlterm_test.go`. They explain the refusal by how other software reads such a file. They say what Quader does instead: a file with a key written twice is refused. The fourth is the section of SRL-HELMFILL-1 in [low-registry.md](security-fixes/low-registry.md): it takes the ground Q-HELM-901 gives. No code changes. |
 | SRF-PROBEWAIT-1 | Test only. `TestR_LIM_037_TheUpstreamBudgetOfTheProbesCallerDecides` (`test/integration/ociremote/probe_test.go`) changes the limit profile, sleeps 1.5 seconds and sends the probe; the event it waits for did not come within 30 seconds. Read, not proven: on a slow runner the probe can come before the change reaches the replica's index, and then no event is ever written. The tests of the file wait for the replica to hold the changed limits, in place of a fixed sleep. The job was green when it ran again. |
 | SRF-COLLAPSETIME-1 | Test only. `TestCollapse` (`test/integration/proxy/collapse_test.go`) samples the database for a connection that has been idle in a transaction for more than 250 ms. In the gate of chain 22 it saw two, on a host under load; the area was green when it ran again alone on the same commit. Not proven: a transaction got no processor for a quarter of a second. The sample should fail on what R-REPO-026 forbids, a transaction held while the upstream answers, which takes about a second in this test, and not on such a gap. |
 | SRF-MANUALSPLIT-1 | Docs only. `docs/manual/administer/permissions.md` and `docs/manual/administer/sign-in-and-identity.md` both stand at the 1,200 words a task page may hold (`internal/manual/rules.go`), so every package that adds a sentence cuts another one. One of the two, or both, is split by what a reader comes for, with the links to its headings followed. No rule is loosened. |
 | SRF-HOSTROWTWICE-1 | UI. A refused row of the further hosts says its reason at the row, and the same sentence stands again below the list. `problemsAt` of `web/src/app/shared/field-errors.ts` returns what lies below a pointer too, and `web/src/app/features/repositories/upstream-settings.ts` asks it for the row and for the whole list. Below the list stands only what belongs to the list itself, such as too many entries. A unit case of the component; the form rendered in both schemes, wide and narrow. |
 | SRF-REPOCOUNT-1 | A project's Owner creates repositories, and each adds to the authorization index that every replica holds for every project (SR-233 and SR-316 bounded the policies and the service accounts). A constant and a `409`, counted in the transaction of the create, as Q-AUTHZ-1220 and Q-AUTH-2030 do; no setting. The number is decided with the package, far above what a real project holds. What a repository that moves into the project does is decided with it: Q-AUTH-2030 lets the accounts of a moved repository pass the bound. |
-| SRF-NUGETCOPYCHECK-1 | A copy into a local repository checks the package's own ID and the frameworks of its dependency groups (`OnItemsCopied` of `internal/formats/nuget/copy.go`). The IDs and the version ranges of its dependencies, which `readLocal` checks at a push, are taken as the remote stored them. The copier asks the same functions. A unit case beside the one for the framework. Not built beside SRL-COPYMARK-1, which changes the copy hook of the format host. |
+| SRF-NUGETCOPYCHECK-1 | A copy into a local repository checks the package's own ID and the frameworks of its dependency groups (`OnItemsCopied` of `internal/formats/nuget/copy.go`). The IDs and the version ranges of its dependencies, which `readLocal` checks at a push, are taken as the remote stored them. The copier asks the same functions. A unit case beside the one for the framework. SRL-COPYMARK-1, which changed the copy hook of the format host, has landed. |
 | SRF-NPMREPOURL-1 | `RepositoryURL` of `internal/formats/npm/manifest/repository.go` decodes the member `repository` with Go's reader, which takes `url` in any letter case and the last of two. A version's provenance is held to that address. The object is read with `untrusted.JSONObject`, by exact names and each once, as Q-NPM-850 reads the rest of the document. Rows in the function's own table. |
+| SRF-SHOTKEYAGE-1 | Test only. The gate renders on the landing worktree's instance as it stands ([hack/lander/gate.sh](../../../hack/lander/gate.sh)). That instance held a Terraform repository of an earlier pass with the RSA key it got then, which SRL-TFKEY-1 keeps by design, so the shot `terraform-key-rotation` was called stale; on an instance made anew it matched. Either the render seed gives the repository a fresh key before the shot, or the gate purges the instance when a pick changes what a seed creates. The builder decides which, by what each costs a gate. |
+| SRF-SCOUTRETRY-1 | CI, to be decided first. The step "Docker Scout scan" of `.github/workflows/build.yml` could not download its tool from the code host (504, three times), after the images were pushed; the job failed, and `release-helm-gh`, which needs it, was skipped. Either the step tries longer, or the chart does not wait for the download. The scan's verdict keeps its weight, and every step of that file that fetches a tool the same way is looked at. |
+| SRF-WEBKITSTYLE-1 | UI. WebKit reports inline style attributes of the interface as refused, on the pages of the users, the security and the usage among others, as often with the policy before SRL-CSP-1. The builder looks whether a style is missing on the screen there and moves these styles into classes. The policy is not loosened. The screens are rendered in WebKit before and after. |
+| SRF-COMPOSERTIME-1 | Check 36 of the kit (`CheckTrashTwice`) failed once in `TestR_COMPOSER_001_Conformance` and passed 8 whole repeats and 60 alone. The builder read, and did not prove, that the two stores fell on either side of a second and that the served document leaves out a time equal to the version's before it. First it is judged whether the document or the check is wrong; the wrong one is mended. No repeat and no wait as a fix. |
+| SRF-DRAFTMARKED-1 | UI. Saving the switch of the signatures, the visibility of the installation or the mode of the download limits asks for a recent sign-in since before SRL-RECENTTRUST-1, and their forms come back empty of what was typed. They keep a draft with `sectionDraft` (`web/src/app/shared/section-draft.ts`), as the forms of that chain do, never a secret (R-UI-042, R-UI-043). A case in each form's spec; the forms rendered as they come back. |
+| SRF-HELMINDEXDROP-1 | The index `helm_versions_files_unread` (migration 00286) served the job `helm-describe`, which is gone since SRL-HELMFILL-1 (Q-HELM-901). It is dropped by the next migration that lands, or by one of its own, with the sentence of `docs/developer/database.md`. The builder searches the statements first. |
+| SRF-TLSALERT-1 | Three places ask an error for `tls.AlertError`: the connection test (`internal/outbound/conntest.go`), the step of a failed download (`internal/proxy/failure.go`) and the errors of Valkey (`internal/cluster/kv/valkey_errors.go`). By the source of Go's TLS library, read and not tried, only its QUIC connections return that type, so over TCP the reason "certificate" never appears. First a unit test with a listener that refuses the certificate shows it for each place; then one function reads the alert of a TCP connection, as `proxyConn` of `internal/outbound/route.go` does, and the three places use it. |
+| SRF-PROXYALERT-1 | R-UI-299 asks whose a failure was. `internal/proxy/classify.go` calls a TLS alert of an https outbound proxy the upstream's. Since Q-REPO-2270 the error names the proxy it came from, so the classification can ask for it. A row in the function's own table, with a proxy that insists on a client certificate. It shares the reading of an alert with SRF-TLSALERT-1, so the two go to one builder. |
+| SRF-ANCHORHELP-1 | UI, one text. The help of the column in `web/src/app/shared/signatures/anchor-table.ts` says "in the installation's scope" for every table; a project's own anchors count in the project's scope. The table gets the scope's sentence from the page that shows it. Rendered and looked at in both languages before it lands. |
+| SRF-ANSROLELOOKUP-1 | `GET v1/roles/?owner__username=…&name=…` of an Ansible remote is a stored document whose package is `role/<id>`, so no rule on a name sees the owner and the name it sends (`internal/formats/ansible/handlers_remote.go`, `remote_discovery.go`). It asks the search guard for `<owner>.<name>` before it asks the upstream and answers from what the remote holds, as the role search does (Q-CUR-1350). A unit case beside `TestR_ANS_056_ASearchForAProtectedNameStaysHere`. |
+| SRF-CONANVIRTSTEM-1 | On a remote addressed directly a range of one recipe is judged by its exact name; `searchMember` of `internal/formats/conan/virtual_read.go` asks `KeepsAway`, which also withholds the stem of a protected prefix. So a block of `boost-*` keeps a search for `boost` here through a virtual repository and not on the remote. Nothing leaks; more is answered from what is held, marked partial. The exact name goes the way Q-CUR-1350 gives a query about one package, and the virtual repository's claims and pin rules still count. |
+| SRF-CARGOTOTAL-1 | `virtualSearch` of `internal/formats/cargo/search_virtual.go` adds up the members' totals before it takes out the crates a claim or a rule keeps away from a member, so `meta.total` can count hits the answer does not show. The hits left out of the page read are taken off, as NuGet's search does; what lies on the upstream's later pages is not known, and Q-CARGO-14 says so. |
+| SRF-SNIPPETSPINNER-1 | UI. Whoever chooses another package client in the block **CI snippet** still sees the text of the one before until the answer arrives (`loadSnippet` of `web/src/app/features/ci/mapping-editor.ts`); R-UI-217 asks for the spinner with its sentence and never the answer of the question before. The copy button waits with it. A case in `ci-editor-screens.spec.ts`; rendered and looked at before it lands. |
 
 Left as they are: the avatar removal without the role-holder guard (cosmetic, SR-001's builder); the links and memberships of
 the local administrator from before the fix, which have no effect any more; H-4871 and what H-3060 keeps (SRF-MALWARE-1); a
@@ -919,12 +923,26 @@ credential's pattern below a public suffix of two labels, which passes as below 
 timestamp of a NuGet signature without the content-type attribute, which stays accepted (Q-SIG-1252, SRI-SIGREAD-1); the lists
 inside one entry of a VS Code extension's page, which are not counted (Q-VSX-780, SRL-VSXPAGE-1); service accounts created at
 the same moment, or brought along by a repository that moves, which can pass a project's bound (Q-AUTH-2030), and the links of a
-repository, which have none (H-5025, SRI-ACCOUNTS-1).
+repository, which have none (H-5025, SRI-ACCOUNTS-1); a version copied out of an npm, Cargo or Composer remote, which keeps the
+facts its upstream stated (H-5049, SRL-COPYMARK-1, SRL-COPYREAD-1); a release past a gate and a finding's triage, which ask for
+no recent sign-in (H-5050, SRL-RECENTSET-1); a changed row of the shared asset store, which can reach a page of the other
+release during a rolling upgrade (H-543, SRL-CSP-1); a private key pasted into another field without its first and last line,
+which the draft store does not recognise (SRL-RECENTTRUST-1); the RSA key that signs an Alpine repository's v3 index, and a file
+whose upstream names only a SHA-1 (H-5062, H-5063, SRI-DOCUMENT-1); a download that leaves out the first byte or is cut, which
+writes no download event (H-5064, SRI-DOCUMENT-1); a Debian file with a rule on versions, whose name does not carry its version
+and which still tells whether it is stored (H-5065, SRI-RESOLUTION-1); the cursors of the usage lists and of the upstream
+catalogue, which are not sealed and name nothing hidden (Q-API-2110, SRL-CURSOR-1); a traversal of a list that is under way when
+an encryption key is removed, which starts again (Q-API-2110).
 
 What the landed builders leave to packages still in the queue; each goes into that package's brief:
 
-- **SRL-HELMFILL-1:** it says what a chart gets that the rule on an archive's own links refuses (Q-ARCH-1597); the Helm remote
-  inspects no chart at its fill today. A chart it stores unread was walked to its end, the lesson of SRF-PUBWALK-1.
+- **SRF-BAK-2:** SRL-TERMINAL-1 landed before it: a name that comes from a target or a manifest is printed with
+  `termtext.Quote`, in plain output only (Q-BAK-900), and the backup commands write through the writer of
+  `cmd/quader/safewriter.go` (Q-ARCH-2670).
+- **A package that gives a remote a reader of a stored file, or changes one:** a file whose upload would be refused is marked
+  with `<prefix>unread` and the refusal's code (`formats.PropertyUnread`, `untrusted.UnreadCode`), and the platform refuses its
+  copy once for every format (Q-STOR-2210). Files cached before 2026-12-25 carry no mark until they are fetched again, which
+  SRF-REREAD-1 may end.
 - **GAP-22 of [gaps-plan.md](gaps-plan.md):** H-4051 also covers the pkg member of a `.conda`, which Quader never opens
   (SRF-TARLINK-1). Conan's `ncurses` is refused for a hard link and its `libpq` for an absolute one (H-4354).
 - **Whatever next changes `docs/spec/formats/conda.md`:** Q-CONDA-73 stands under "What this does not cover" and belongs to the
@@ -935,41 +953,41 @@ What the landed builders leave to packages still in the queue; each goes into th
   a path, by a migration of its own; with it the lines of `docs/spec/api-and-ui.md`, `docs/security/status-badges.md` and
   `docs/developer/test-cost.md` that name 4,096 or 4,097. The test of SRF-BADGEPATH-1 takes `repository.MaxPathBytes` already.
 - **SRL-ORIGIN-1:** `edge.DescribeItem` takes the decision on the upstream's address as a parameter since SRL-UPSTREAMADDR-1,
-  and a receipt names the address only for a preset upstream (Q-CUR-344).
-- **SRL-CURSOR-1:** the position marker of the malware finds and the signature lists still carries the digest and the time of a
-  last row that SRL-FINDS-1 leaves out for the reader.
+  and a receipt names the address only for a preset upstream (Q-CUR-344). SRL-CURSOR-1 and SRI-SIGVIEW-1, with which it shares
+  files, have landed.
 - **A package that changes the shared tar reader:** since SRF-TARLOCAL-1 every `Next` of the tar library goes through the one
   method of `GuardedTar` (`internal/formats/untrusted/tar_headers.go`). The guard's error stays once it is given, and it comes
   before `StopBefore` and `admit`.
 - **Whatever moves the RubyGems client of the end-to-end tests:** its RubyGems does not know content addresses yet; once it
   does, one case joins the format's own set (SRF-GEMPLATFORM-1's decision).
-- **SRI-RESOLUTION-1:** SRI-CHECKSUM-1 landed before it: `UndeliveredFile` of `internal/formats/delivery.go` is the one decision
-  whether a remote's rules deliver a file (Q-CUR-440). What it left to decide stands in the package's section of
-  [info.md](security-fixes/info.md). Since SRL-PUBLISHPROBE-1 the shadowing check asks a remote member's rules before its
-  upstream too (`vremotes.Probe`, Q-REPO-1440).
-- **SRL-RECENTSET-1:** SRL-GROUPGUARD-1 landed before it and closed the `roles:write` half of SR-253: `guardGroupExternal` of
-  `internal/auth/principal/guards.go` is asked at the delete of a group too (Q-AUTHZ-1180). What is left of SR-253 is the recent
-  sign-in.
+- **A package that adds a remote format or a query to an upstream:** `remote.Query` withholds a query about a package the rules
+  do not deliver or a claim protects; a format whose search is a free text asks `searchguard.KeepsAway` for its words. Its
+  fixture names the `Queries`, or in `NoQueries` why there are none (check 23, Q-CUR-1350).
+- **A package that answers something of a stored file of a remote member:** the member's rules are asked before its cache is
+  read (Q-REPO-2271); `UndeliveredFile` of `internal/formats/delivery.go` is the one decision whether a remote's rules deliver a
+  file (Q-CUR-440).
+- **A package that shows a part of a repository's configuration beside an artifact:** `readsRepositoryConfiguration` of
+  `internal/api/v1/claims_api.go` decides who is told it; everybody else gets `null` (Q-API-629, Q-SIG-2080).
+- **A package that adds a write that widens rights, trust or a route:** it asks for a recent sign-in and joins the table of
+  R-API-007 and the classification test (Q-API-1400, Q-API-1401); a member of a repository's document that widens gets its line
+  in `widens` of `internal/repository/widening.go` (Q-AUTHZ-1300).
+- **A package that adds a form with a draft:** the draft store empties every text that holds the first or last line of a private
+  key, `addressText` drops a user and a password from an address, and `<quader-not-kept>` says under the empty field why
+  (R-UI-043).
 - **SRF-CIGRANT-1:** SRI-CIPIN-1 landed before it, against the order its row gave, and changed `internal/ci/claims/check.go`: a
   condition that ignores case counts as no pin (`Node.exact`, Q-CI-850).
-- **SRL-COPYMARK-1:** a NuGet copy refuses a package whose dependency group names a framework with a separator
-  (`checkFramework`, Q-NUGET-930), with a sentence of its own in the copy dialog (SRL-NUGETDEPS-1).
 - **Whatever next changes `internal/meta/postgres/queries/login.sql`:** `CLILoginEnd` still sets `now()`; it takes `created_at`
   as the two statements beside it do (Q-AUTH-701; no effect on security was seen).
 - **Whatever next changes the checklist "How to add a format"** (`docs/developer/formats.md`): it lacks the sentence that a
   remote which passes a document on unchanged checks, at its fill, every member of it that can name another host (SRF-CONDA-2's
   builder).
-- **SRL-COPYMARK-1:** `gem.unread` with the reader's code exists since SRL-GEMNAMES-1, in the form point 3 of [the reading
-  across the groups](#what-the-reading-across-the-groups-settled) settled. It sets `npm.unread` and rewrites H-5019; its
-  integration case in the area `npm` also asserts the `200` of the refused tarball's download (SRF-NPMREMOTELINK-1's decision).
 - **A package that adds a remote format or changes the bound of its documents:** since SRF-PROXY-1 a remote format that declares
   no `MaxDocumentBytes` does not register, and the smallest of three limits holds (Q-REPO-742).
 - **A test that counts what a format charges** uses `formattest.WorkLedger` (`internal/formats/formattest/work.go`), which
   SRF-DECODE-2 built.
 - **A test that bounds bytes or time** is run once as `make test` runs it, with the race detector and coverage: a bound
   SRF-NUGET-1's builder had measured without the race detector failed the lander's gate.
-- **A package that adds a section to `docs/developer/test-cost.md`:** the last one is section 249 (SRL-NUGETDEPS-1 and the four
-  packages that landed with it).
+- **A package that adds a section to `docs/developer/test-cost.md`:** the last one is section 255 (SRL-SEARCHGUARD-1).
 - **Every package that reads an upstream's document in `PrepareFill`:** it charges through the meter (`workmem.NewMeter`, `Add`,
   `Release`); since SRF-MEM-1 a fill's flight holds a ticket (`MemoryGuard.Flight`), so the charge counts. `rpmfile.Read`
   already uses the meter.
@@ -986,8 +1004,10 @@ What the landed builders leave to packages still in the queue; each goes into th
   open.
 - **A format that builds a file's path from a body:** it asks `formats.CheckPath` first and refuses the path in its own words;
   the item store refuses it otherwise with `400 invalid_path` (Q-ARCH-1960, SRI-ITEMPATH-1).
-- **SRL-CURSOR-1:** SRI-CURATION-1 landed before it: the port that decides on a remote's versions is `Rules(ctx, repoID) (Rules,
-  error)`, asked once per request or step, and its error is passed on, never answered with "delivered" (Q-CUR-110).
+- **A package that adds a list to the API:** its handler takes `Services.Paging`, and `EncodeCursor` seals the last row read
+  (Q-API-2110); a list without the cursor keys answers `503`. A test takes `edgetest.Paging`.
+- **A package that decides on a remote's versions:** the port is `Rules(ctx, repoID) (Rules, error)`, asked once per request or
+  step, and its error is passed on, never answered with "delivered" (Q-CUR-110).
 - **Whatever next changes `internal/formats/hex/fill.go`:** the refusal of a tarball past a bound joins the bound's sentence and
   "It was not stored." without a full stop between them (SRF-ANSBOUNDS-1's builder, read only).
 - **Whatever next changes `test/integration/ansiblevirtual`:** the comment of the test in `wiki_test.go` still says that the

@@ -494,6 +494,9 @@ the `secretKeep` place (secrets_store.go:173-188) and the exact pointers of the 
 - **Status:** Suspicion (verified: `check` unmaps `::ffff:a.b.c.d`, refuses zones, reads the last 32 bits of the
   `nat64_prefixes`, and the default deny list holds `::/96`. Not verified: that a pod network routes any of the
   forms below; without a tunnel or translator the kernel has no route and the dial fails.)
+- **Fixed:** 2026-12-25, by the same change as SR-275 (package SRI-OUTBOUND-1; R-REPO-038, Q-REPO-10). The default deny list
+  holds `2002::/16`, `2001::/32` and `::ffff:0:0:0/96` too, and an address of `64:ff9b:1::/48` is refused while no listed prefix
+  of `nat64_prefixes` holds it. Unit tests hold it. Whether a cluster routes one of these forms was not checked.
 - **Module:** Outbound requests, proxy, mirror, virtual
 - **Location:** `internal/outbound/policy.go:64-89` (`addressPolicy.check`), `internal/outbound/policy.go:109-140`
   (`privatePrefixes`, `checkPrivate`), `internal/config/outbound.go:108-112` (defaults)
@@ -520,6 +523,11 @@ the `secretKeep` place (secrets_store.go:173-188) and the exact pointers of the 
 - **Status:** Confirmed by reading (Quader's transport and Go 1.27.5 `net/http/transport.go:1781-1790`,
   `:1920-1934`: the handshake with an https proxy is `addTLS` with a clone of `TLSClientConfig`, the same
   configuration the target's handshake uses). Not run against a proxy that requests a certificate.
+- **Fixed:** 2026-12-25, by the change "a remote's client certificate is no longer offered to an https outbound proxy, and the
+  proxy's own address is no longer reachable as a target" (package SRI-OUTBOUND-1; R-REPO-034, Q-REPO-2270). Quader makes the
+  TLS connection to an https proxy itself, with a configuration that holds no client certificate. A unit test holds it, with a
+  proxy and an upstream in process. A proxy that insists on a certificate cannot be used, and a connection test shows that as
+  the proxy's failure.
 - **Module:** Outbound requests, proxy, mirror, virtual
 - **Location:** `internal/outbound/factory.go:457-484` (`transport`: `TLSClientConfig`, `presentingFirstFit`,
   `namedCertGetter`), `internal/outbound/certificates.go:57-70` (`namedCertGetter`), `:88-101`
@@ -550,6 +558,9 @@ the `secretKeep` place (secrets_store.go:173-188) and the exact pointers of the 
 - **Severity / CWE:** Info / CWE-918
 - **Status:** Confirmed (the dial path read, and the step the earlier run left open: `checkBypass` has no rule
   that keeps a bypass pattern from matching the proxy's own host). Not run.
+- **Fixed:** 2026-12-25, by the same change as SR-275 (package SRI-OUTBOUND-1; R-REPO-037, Q-REPO-2270): the exemption belongs
+  to the connection to the proxy a request takes and no longer to its address, so the same address as a target is refused. A
+  proxy from the environment on a private address works for such a remote now. Unit tests hold it.
 - **Module:** Outbound requests, proxy, mirror, virtual
 - **Location:** `internal/outbound/factory.go:429-446` (`transport`: `seen`, `toProxy`, `dial`),
   `internal/outbound/proxies.go:166-183` (`proxyAddrs`), `:228-239` (`use`),

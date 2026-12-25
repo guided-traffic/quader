@@ -281,6 +281,8 @@ bodies) stand under "Not covered" in the result file.
 - **Severity / CWE:** Low / CWE-201
 - **Status:** Confirmed (both pages, the scope and `EncodeCursor` read). Not verified: how common a caller is who
   reads a repository in part; only such a caller meets hidden entries here.
+- **Fixed:** 2026-12-25, by the same change as SR-095 (package SRL-CURSOR-1; R-API-010, Q-API-2110). A unit test holds the seal,
+  where every list writes its cursor.
 - **Module:** Sweep: An answer, error or cursor carries fields that reach beyond what the operation's permission covers
 - **Location:** `internal/api/v1/malware_api.go:380-420` (`malwareFindsPage`, the cursor at `:400`: found time and
   the blob's SHA-256), `internal/api/v1/signatures_findings.go:100-131` (the cursor at `:120`: found time and the
@@ -312,6 +314,8 @@ bodies) stand under "Not covered" in the result file.
 - **Severity / CWE:** Low / CWE-201
 - **Status:** Confirmed (both service pages and both handlers read). Not verified: whether a restore or a removal
   by `operationId` answers for a hidden deletion as the reported finding shows for entry ids.
+- **Fixed:** 2026-12-25, by the same change as SR-095 (package SRL-CURSOR-1; R-API-010, Q-API-2110). A unit test holds the seal,
+  where every list writes its cursor.
 - **Module:** Sweep: An answer, error or cursor carries fields that reach beyond what the operation's permission covers
 - **Location:** `internal/files/trash.go:83-125` (`TrashOperations`: `out.Next = &last` at `:118-122`, the last row
   the store read), `:135-175` (`TrashEntries`: `out.Next = in.AfterID` at `:169-171`);
@@ -369,6 +373,10 @@ bodies) stand under "Not covered" in the result file.
 
 - **Severity / CWE:** Info / CWE-200
 - **Status:** Confirmed (handler, `signatureAnchorRep`, the statement `SignatureAnchors` read).
+- **Fixed:** 2026-12-25, by the change "a project's page no longer shows how many signatures of the whole installation a trust
+  anchor knows, and the trust anchors a repository accepts are shown only to who may see its settings" (package SRI-SIGVIEW-1;
+  R-SIG-021, R-SIG-037, Q-SIG-2080): the count is `null` in a project's list, and the project's page has no such column for the
+  installation's anchors. Unit tests hold it.
 - **Module:** Sweep: An answer, error or cursor carries fields that reach beyond what the operation's permission covers
 - **Location:** `internal/api/v1/signatures_api.go:155-169` (`signatureAnchorRep`: `Signatures` is set before the
   `withMaterial` cut), `:603-608` (`ListProjectSignatureAnchors`, the installation's anchors);
@@ -395,6 +403,9 @@ bodies) stand under "Not covered" in the result file.
 - **Severity / CWE:** Info / CWE-200
 - **Status:** Confirmed in code; two decisions of the specification disagree (R-SIG-073 puts `anchors` into the
   answer, Q-SIG-228 says "the anchors stay the writer's"), so which one holds is the owner's to say.
+- **Fixed:** 2026-12-25, by the same change as SR-314 (package SRI-SIGVIEW-1; R-SIG-073, R-SIG-074, Q-SIG-2080). Who manages the
+  repository or reads its configuration is told the accepted anchors; every other reader gets `null`, a Bastion included, and
+  the gate's decision with its reason as before. Unit tests and a request of the integration area `signatures` hold it.
 - **Module:** Sweep: An answer, error or cursor carries fields that reach beyond what the operation's permission covers
 - **Location:** `internal/api/v1/signatures_gate_members.go:119-152` (`gateViewRep`), `:158-190` (`gateAnchors`:
   `Ref`, `Title`, `Kind`, `Scope` of each configured anchor); callers `signatures_views.go:827` (a file's

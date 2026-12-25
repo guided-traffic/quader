@@ -959,6 +959,10 @@ RSA as a per-repository choice.
 - **Severity / CWE:** Low / CWE-327
 - **Status:** Confirmed (read: the signer of a v3 index, the key's generation bound, the checksum types of
   an RPM remote; the clients' acceptance of ECDSA is the spec's own statement, Q-APK-4)
+- **Documented:** 2026-12-25, as the gaps H-5062 of [repository-signing-keys.md](../../security/repository-signing-keys.md) and
+  H-5063 of [rpm.md](../../spec/formats/rpm.md) (package SRI-DOCUMENT-1; Q-APK-4). No code was changed, so the finding is not
+  counted as fixed. The v2 index forces an RSA key into every Alpine repository, so one key signs both indexes. RPM metadata
+  name one checksum per file, so where it is SHA-1 there is no stronger one to prefer.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/apk/adb/sign.go:101` (`sign`, the repository's key), verified side at
   line 91; `internal/repokeys/rsa.go:34` (`RSAGenerateBits` 4096, generated at line 65);
