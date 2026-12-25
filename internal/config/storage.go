@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 	"time"
@@ -190,7 +191,7 @@ type StorageConnection struct {
 	BucketFile                 string        `yaml:"bucket_file" doc:"A file whose trimmed content is the bucket; excludes bucket."`
 	Prefix                     *string       `yaml:"prefix" doc:"Default quader; fixed once the connection holds data (R-STOR-051)."`
 	ForcePathStyle             bool          `yaml:"force_path_style" doc:"True for SeaweedFS, MinIO and Ceph RGW."`
-	AllowInsecureEndpoint      bool          `yaml:"allow_insecure_endpoint"`
+	AllowInsecureEndpoint      bool          `yaml:"allow_insecure_endpoint" doc:"Allows http:// for endpoint and sts_endpoint; for development only."`
 	CAFile                     string        `yaml:"ca_file" doc:"The connection's trust anchor; empty means the outbound trust store."`
 	StorageClass               string        `yaml:"storage_class"`
 	PayloadChecksum            string        `yaml:"payload_checksum" doc:"sha256 (default), md5 or none."`
@@ -200,7 +201,7 @@ type StorageConnection struct {
 	CredentialsSource          string        `yaml:"credentials_source" doc:"default (default), webIdentity or static (R-STOR-031)."`
 	RoleARN                    string        `yaml:"role_arn"`
 	WebIdentityTokenFile       string        `yaml:"web_identity_token_file" secret:"file"`
-	STSEndpoint                string        `yaml:"sts_endpoint"`
+	STSEndpoint                string        `yaml:"sts_endpoint" doc:"The STS that exchanges the credential, an absolute https URL; http only with allow_insecure_endpoint."`
 	AccessKeyIDFile            string        `yaml:"access_key_id_file" secret:"file"`
 	SecretAccessKeyFile        string        `yaml:"secret_access_key_file" secret:"file"`
 	SessionTokenFile           string        `yaml:"session_token_file" secret:"file"`
@@ -577,19 +578,31 @@ func isKeyChar(c rune) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("!_.*'()/-", c)
 }
 
-// checkEndpointURL applies the endpoint rule of R-STOR-030 to an endpoint with its scheme: an absolute https URL, http only
-// when allowed.
-func checkEndpointURL(r *Report, key, endpoint string, allowInsecure bool) {
-	if endpoint == "" {
-		return
+// insecureSwitch is the key of a connection's element that allows http for its endpoint and its sts_endpoint.
+const insecureSwitch = "allow_insecure_endpoint"
+
+// checkEndpointURL applies the rule of R-STOR-030 and R-STOR-031 to an address of an object store with its scheme, the endpoint or
+// the STS address: an absolute https URL, http only when the switch named sw allows it.
+func checkEndpointURL(r *Report, key, address, sw string, allowInsecure bool) {
+	if msg := endpointURLIssue(address, sw, allowInsecure); msg != "" {
+		r.Add(key, "%s", msg)
 	}
-	u, err := url.Parse(endpoint)
+}
+
+// endpointURLIssue is what checkEndpointURL reports, "" for an address that is empty or follows the rule; an empty sw is an address
+// that no switch allows http for.
+func endpointURLIssue(address, sw string, allowInsecure bool) string {
+	if address == "" {
+		return ""
+	}
+	u, err := url.Parse(address)
 	switch {
-	case err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http"):
-		r.Add(key, "must be an absolute https URL (is %q)", redactUserinfo(endpoint))
+	case err != nil || u.Host == "" || (u.Scheme != "https" && (u.Scheme != "http" || sw == "")):
+		return fmt.Sprintf("must be an absolute https URL (is %q)", redactUserinfo(address))
 	case u.Scheme == "http" && !allowInsecure:
-		r.Add(key, "uses http: set allow_insecure_endpoint to allow it")
+		return "uses http: set " + sw + " to allow it"
 	}
+	return ""
 }
 
 // validateCapacityLevels checks the capacity guard's declared levels (R-STOR-029): the warning level below the refusal level when both

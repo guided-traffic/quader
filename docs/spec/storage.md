@@ -2094,7 +2094,8 @@ Priority: **P1** · Covers: STOR-032
   as a store does ([presign.go](../../internal/blob/blobtest/presign.go)).
 - **The headers of the store's answer** ([Q-STOR-287](#q-stor-287--a-links-answer-carries-the-content-type-the-file-name-and-no-store-and-the-redirect-carries-the-four-content-headers)).
   The signed query asks the store for three of the answer's headers, the only kind of header a link can ask for:
-  `response-content-type` (the content type Quader's own answer would carry: the item's), `response-content-disposition`
+  `response-content-type` (`application/octet-stream` for every link, whatever type the item records,
+  [Q-STOR-1340](#q-stor-1340--every-link-asks-for-applicationoctet-stream)), `response-content-disposition`
   (`attachment; filename*=UTF-8''<percent-encoded file name>`, as R-STOR-012) and `response-cache-control` (`private, no-store`).
   `X-Content-Type-Options`, the sandbox `Content-Security-Policy` and `Cross-Origin-Resource-Policy` of R-STOR-012 cannot be asked for;
   they guard Quader's origin, and the store's answer comes from a host that is no host of Quader (below). The object is stored as
@@ -2189,7 +2190,8 @@ encryption of [R-STOR-048](#r-stor-048--client-side-encryption-of-stored-content
   connection in the read order of stage 1 that is not encrypted, holds a copy of the blob that is not marked damaged, is not failing (its
   circuit closed) and can serve links (below). None: the download streams, read as stage 1 reads.
 - **The public address** of a connection is what a client reaches: an `https://host[:port]` origin without path, query or user
-  information, set per connection in the admin area (`publicAddresses`, R-STOR-014); without one it is the connection's endpoint. The
+  information, its host a DNS name (an international one in its `xn--` form) or an IP address
+  ([Q-STOR-1343](#q-stor-1343--the-host-of-a-public-address-is-a-dns-name-or-an-ip-address)), set per connection in the admin area (`publicAddresses`, R-STOR-014); without one it is the connection's endpoint. The
   store has to accept a request signed for that host (its own name, or a proxy in front of it that keeps the `Host` header); that is the
   operator's network work, which the test link shows.
 - **Can serve links** when the connection is not encrypted, its public address is `https`, the host of a link signed against it is no host
@@ -3788,10 +3790,11 @@ statements in [sweep.sql](../../internal/meta/postgres/queries/sweep.sql).
   rest of the run, walks on, ends with `result.paused: true` and saves no checkpoint past the last prefix it walked before the pause, so
   that a later run with `resume: true` continues there. Adoptions and marks are not deletions and continue
   ([Q-STOR-261](#q-stor-261--under-the-deletion-pause-the-sweep-walks-on-adopting-and-marking-and-a-resume-starts-where-it-stopped-deleting)).
-- Keys below `<prefix>/sha256/` that do not match the layout, and any other key below `<prefix>/` outside the families of R-STOR-059, are
-  reported (the log names the first 20 per connection, `foreignKeys` counts all) and never deleted.
-- **The staging area per connection.** The sweep also aborts multipart uploads below each connection's `<prefix>/` initiated longer than
-  `storage.orphans.multipart_max_age` ago, and deletes the objects below `_uploads/` of sessions that are aborted, done, unknown or pinned
+- Keys below `<prefix>/sha256/` that do not match the layout, and any other key below `<prefix>/` outside the families of R-STOR-059, an
+  object's or an old unfinished upload's, are reported (the log names the first 20 per connection, `foreignKeys` counts all) and never deleted.
+- **The staging area per connection.** The sweep also aborts multipart uploads below each connection's families (R-STOR-059) initiated longer than
+  `storage.orphans.multipart_max_age` ago; one that old outside them is other software's and stays, counted in `foreignKeys`
+  ([Q-STOR-1342](#q-stor-1342--the-sweep-leaves-an-unfinished-upload-outside-the-connections-families)). It deletes the objects below `_uploads/` of sessions that are aborted, done, unknown or pinned
   to another connection (R-STOR-011, R-STOR-054), and the leftover probe objects below `_probe/`, older than
   `storage.uploads.session_max_age`. An open session's multipart upload is never that old, because `session_max_age` is shorter than
   `multipart_max_age`. A store that documents no lifecycle rule to abort incomplete uploads (the owner's provider lists none, a research
@@ -4252,7 +4255,7 @@ a permitted form, this paragraph governs.
   is a host, with an optional port, and means `https://` (Q-STOR-15): `s3.eu01.example.cloud` is read
   as `https://s3.eu01.example.cloud`, as a bucket provisioner writes it. The effective configuration
   shows the URL with the scheme added, and its source is `derived`. A scheme-less host never becomes `http://`, not even with
-  `allow_insecure_endpoint`; plaintext is always written out.
+  `allow_insecure_endpoint`; plaintext is always written out. `sts_endpoint` follows R-STOR-031.
 - S3-compatible stores: `force_path_style: true` for stores without virtual-hosted addressing;
   explicit `region` (any value the store accepts); `checksums.request_calculation: when_required`
   and `checksums.response_validation: when_required` for stores that reject the SDK's default
@@ -4282,6 +4285,9 @@ Priority: **MVP** · Covers: STOR-021
 | `webIdentity` | Exchange the projected service-account token in `web_identity_token_file` for temporary credentials of `role_arn` at `sts_endpoint` (AssumeRoleWithWebIdentity). For S3-compatible stores with an STS that trusts the Kubernetes service-account issuer, and for AWS outside EKS. |
 | `static` | Access key ID and secret read from files (`access_key_id_file`, `secret_access_key_file`, optional `session_token_file`), mounted from a Kubernetes Secret. Files are re-read on change so rotated keys apply without restart. Inline values are rejected (INV-15). |
 
+- `sts_endpoint`, when set, is an absolute `https://` URL; `http://` only with the `allow_insecure_endpoint` of the connection or the backup
+  target it belongs to. An element of `backup.source.connections` or of a journal reader's credentials file has no such switch
+  ([Q-STOR-1341](#q-stor-1341--the-sts-address-follows-the-rule-of-the-endpoint-beside-it)).
 - An optional `role_arn` with `default` or `static` assumes that role on top of the base
   credentials.
 - With `default`, each connection logs once, at its first request, which provider the chain resolved (the field `provider`, the SDK's
@@ -8662,6 +8668,8 @@ content is never rendered as part of Quader's origin.
 | (c) Only the two of the earlier block | | Less to sign | A shared cache could keep a bearer link's bytes |
 
 **Choice:** (a). **Applied in the spec:** R-STOR-072, R-STOR-074 (the link check proves the store honours the three).
+*Amended on 2026-12-25:* the content type a link asks for is `application/octet-stream` and not the item's
+([Q-STOR-1340](#q-stor-1340--every-link-asks-for-applicationoctet-stream)).
 
 ### Q-STOR-288 · The links' host is no host of Quader and lies below none
 
@@ -16024,6 +16032,73 @@ them. Measured on 2026-12-25 (`EXPLAIN (ANALYZE)` of the insert, one principal, 
 member's start took about 1 ms (7.6 ms before) and a new group's 11.5 ms (7.7 ms before); with 16,384, the most it can hold, about 3 ms (27 ms before)
 and 44 ms (26 to 43 ms before). A new group asks both questions, once per upload. **Applied in the spec:** R-STOR-011, Q-STOR-176, Q-STOR-561;
 [formats/huggingface.md](formats/huggingface.md) R-HF-030, R-HF-038.
+
+### Q-STOR-1340 · Every link asks for application/octet-stream
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-STORE-1) — selected from the options below; it stands until the
+owner objects. **Built:** `ContentType` of [links.go](../../internal/downloadlinks/links.go); unit
+`TestR_STOR_074_TheConnectionOfALink`.
+
+Context: a link asked the store for the item's recorded type, which a remote takes from its upstream. The store's answer has no
+`nosniff` and no sandbox (H-1279), so only `attachment` stood between a type a browser renders and the store's origin.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `application/octet-stream` for every link (chosen) | One constant; the type an OCI blob has anyway | The link's answer differs from the streamed one in one header |
+| (b) A list of inert types passes, the rest is `application/octet-stream` | The header stays informative | A list every new format must remember, for clients that do not read the type |
+| (c) Documented, unchanged | No code | Keeps the weaker state |
+
+**Choice:** (a). A route serves links only where its clients check a digest (R-STOR-071), so they need no type. Quader's own answers keep
+the item's. That each client ignores the type is read from its digest check; it was not run per client.
+**Applied in the spec:** R-STOR-072, Q-STOR-287.
+
+### Q-STOR-1341 · The STS address follows the rule of the endpoint beside it
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-STORE-1) — selected from the options below; it stands until the
+owner objects. **Built:** `checkEndpointURL` of [storage.go](../../internal/config/storage.go), `CheckCredentialElements` of
+[backup.go](../../internal/config/backup.go); unit `TestR_STOR_031_TheSTSAddressFollowsTheEndpointsRule`.
+
+Context: the endpoint had to be `https`, the `sts_endpoint` beside it was checked for user information only. The workload's identity token
+goes there, and a credential of the store comes back.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The endpoint's rule and its switch (chosen) | One rule for the two addresses of one store; a development store on `http` works under the switch it already sets | The switch covers two addresses |
+| (b) `http` refused always | The simplest rule | Breaks that development store |
+
+**Choice:** (a). A credential element names a connection and has no switch of its own: there `http` is refused. An address without a scheme
+is refused too, not read as `https`: no provisioner writes this one. **Applied in the spec:** R-STOR-030, R-STOR-031,
+[backup-and-restore.md](backup-and-restore.md) R-BAK-026, R-BAK-030.
+
+### Q-STOR-1342 · The sweep leaves an unfinished upload outside the connection's families
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-STORE-1) — selected from the options below; it stands until the
+owner objects. **Built:** `families` and `abortUploads` of [sweep.go](../../internal/blob/sweep.go); unit
+`TestR_STOR_026_TheSweepLeavesUploadsOutsideTheFamilies`.
+
+Context: the sweep never deletes an object outside the families of R-STOR-059, but aborted every old multipart upload below the prefix, in
+the whole bucket on a connection without one. Another program's upload lost its parts.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Abort below the families only; count and log the rest as foreign keys (chosen) | Uploads follow the rule of the objects | Other software's leftovers stay, which were never Quader's to clean |
+| (b) Document that a prefix is Quader's alone | No code | Contradicts R-STOR-059, and loses data in a layout the start check accepts |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-026.
+
+### Q-STOR-1343 · The host of a public address is a DNS name or an IP address
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-STORE-1) — selected from the options below; it stands until the
+owner objects. **Built:** `ParseAddress` of [settings.go](../../internal/downloadlinks/settings.go); unit `TestR_STOR_072_TheLinksHost`.
+
+Context: the test link answers a ready shell command around a URL whose host an administrator typed, and a URL's host may hold a quote.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The host is a DNS name or an IP address, the rule of Quader's own origins ([Q-OPS-600](operations-and-observability.md#q-ops-600--the-host-of-an-origin-is-a-dns-name-or-an-ip-address)) (chosen) | One rule for hosts; nothing in the command needs quoting | A name with an underscore or a final dot is refused |
+| (b) Quote the command | Takes any host | A host that is none is still saved |
+
+**Choice:** (a). A refused host is `422` with the reason `https_origin`, at the save and at the test. **Applied in the spec:** R-STOR-074.
 
 ### Q-API-625 · A picture lives with its owner, and is neither scanned nor counted against a quota
 

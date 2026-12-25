@@ -120,7 +120,7 @@ audit downloads.
 Component: the store's answer to a link (R-STOR-072). Subject: a browser that opens a link. Dormant: live once the switch is on. A link can
 ask the store for `Content-Type`, `Content-Disposition` and `Cache-Control` only; `X-Content-Type-Options: nosniff`, the sandbox
 `Content-Security-Policy` and `Cross-Origin-Resource-Policy` of R-STOR-012 are missing. The answer comes from a host that is no host of
-Quader nor below one, carries `attachment`, and the object is stored as `application/octet-stream`; a connection whose store ignores the
+Quader nor below one, carries `attachment`, and the object is stored and asked for as `application/octet-stream`, whatever type the item records; a connection whose store ignores the
 overrides serves no link (R-STOR-074). What is left: the store's host can be the same site as Quader's (`s3.example.com` beside
 `quader.example.com`), and another site can embed the bytes while the link is valid. What makes it real: an attacker who can store bytes in
 a repository whose format declares a client's check (any blob of an OCI repository) and gets a victim's browser to a link within its life.

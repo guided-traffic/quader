@@ -95,6 +95,7 @@ func (l *Links) TestLink(ctx context.Context, conn, address string) (TestLink, e
 		return TestLink{}, fmt.Errorf("%w: the link could not be signed: %s", ErrConnectionUnavailable, storeReason(err))
 	}
 	l.after(time.Until(link.ExpiresAt), func() { l.deleteProbe(c, key) })
+	// The quotes hold: the host is a DNS name or an IP address (ParseAddress), and the signer percent-encodes the path and the query.
 	return TestLink{URL: link.URL, ExpiresAt: link.ExpiresAt, Command: "curl -fsS '" + link.URL + "'"}, nil
 }
 

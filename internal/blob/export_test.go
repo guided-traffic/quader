@@ -3,6 +3,7 @@ package blob
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/blob/object"
 )
@@ -21,4 +22,13 @@ func PlaceByRecord(ctx context.Context, conn *Connection, key string) (d Digest,
 	keys, _ := conn.sealing()
 	it, ok, err := s.placeOne(ctx, conn, keys, listed{o: object.Info{Key: key, Size: info.Size}}, info)
 	return it.d, it.keyID, it.stored, ok, err
+}
+
+// AbortUploads runs the orphan sweep's step over the unfinished multipart uploads of one connection (R-STOR-026): how many it aborted,
+// or would abort in a dry run, and how many keys outside the connection's families it left and counted.
+func AbortUploads(ctx context.Context, conn *Connection, cutoff time.Time, dryRun bool) (aborted, foreign int, err error) {
+	s := &sweep{r: &run{c: &Collector{log: slog.New(slog.DiscardHandler)}}, o: SweepOptions{DryRun: dryRun}}
+	var res SweepConnectionResult
+	err = s.abortUploads(ctx, conn, cutoff, &res)
+	return res.MultipartAborted, res.ForeignKeys, err
 }

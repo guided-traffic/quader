@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -219,6 +220,41 @@ func TestStorageConnectionUserinfo(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestR_STOR_031_TheSTSAddressFollowsTheEndpointsRule: the address the workload's token is sent to must be https, for a connection, the
+// backup target and a credential element; allow_insecure_endpoint of the connection or the target covers it too, an element has no
+// switch.
+func TestR_STOR_031_TheSTSAddressFollowsTheEndpointsRule(t *testing.T) {
+	const conn, sw = "storage:\n  connections:\n    - {bucket: a, sts_endpoint: \"%s\"%s}\n", ", allow_insecure_endpoint: true"
+	target := "storage:\n  connections:\n    - {bucket: a}\nbackup:\n  target:\n    bucket: b\n    credentials: {sts_endpoint: \"%s\"}\n%s"
+	element := "storage:\n  connections:\n    - {bucket: a}\nbackup:\n  source:\n    connections:\n      - {connection: default, sts_endpoint: \"%s\"%s}\n"
+	for _, c := range []struct{ name, yaml, address, extra, want string }{
+		{"a connection with https", conn, "https://sts.example.com", "", ""},
+		{"a connection with http", conn, "http://sts.example.com", "", "storage.connections[0] (default): sts_endpoint uses http"},
+		{"a connection with http and the switch", conn, "http://sts.example.com", sw, ""},
+		{"a connection without a scheme", conn, "sts.example.com", sw, "storage.connections[0] (default): sts_endpoint must be an absolute https URL"},
+		{"the backup target with https", target, "https://sts.example.com", "", ""},
+		{"the backup target with http", target, "http://sts.example.com", "", "backup.target.credentials.sts_endpoint uses http: set backup.target.allow_insecure_endpoint"},
+		{"the backup target with http and the switch", target, "http://sts.example.com", "    allow_insecure_endpoint: true\n", ""},
+		{"the backup target without a scheme", target, "sts.example.com", "", "backup.target.credentials.sts_endpoint must be an absolute https URL"},
+		{"a credential element with https", element, "https://sts.example.com", "", ""},
+		{"a credential element with http", element, "http://sts.example.com", "", "backup.source.connections[0] (default): sts_endpoint must be an absolute https URL"},
+		{"a credential element without a scheme", element, "sts.example.com", "", "backup.source.connections[0] (default): sts_endpoint must be an absolute https URL"},
+	} {
+		t.Run("R-STOR-031 "+c.name, func(t *testing.T) {
+			_, err := loadConnections(t, fmt.Sprintf(c.yaml, c.address, c.extra))
+			if c.want == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("want an issue containing %q, got %v", c.want, err)
+			}
+		})
+	}
 }
 
 func TestR_STOR_034_TheProxyCredentialFileNeedsAProxyURL(t *testing.T) {

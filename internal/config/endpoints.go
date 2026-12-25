@@ -323,9 +323,9 @@ func WildcardLabel(wildcard, host string) (string, bool) {
 	return label, true
 }
 
-// validHostName reports whether h is a DNS name: labels of letters, digits and
+// ValidHostName reports whether h is a DNS name: labels of letters, digits and
 // hyphens, no port, and not an IP literal.
-func validHostName(h string) bool {
+func ValidHostName(h string) bool {
 	if h == "" || len(h) > 253 || net.ParseIP(h) != nil {
 		return false
 	}
@@ -341,7 +341,7 @@ func validHostName(h string) bool {
 // in the domain (Q-EP-6).
 func validWildcardHost(w string) bool {
 	d, ok := strings.CutPrefix(w, "*.")
-	return ok && strings.Count(d, ".") >= 1 && validHostName(d)
+	return ok && strings.Count(d, ".") >= 1 && ValidHostName(d)
 }
 
 // defaultOwnedKeys maps a key the default endpoint may not set to the server key
@@ -497,7 +497,7 @@ func (s *Server) validateEndpointHosts(r *Report, base string, ep Endpoint, e Re
 		}
 	}
 	for _, h := range hostNames(ep.Hosts) {
-		if !validHostName(h) {
+		if !ValidHostName(h) {
 			r.Add(base+".hosts", "%q is not a DNS name without a port", h)
 		}
 	}

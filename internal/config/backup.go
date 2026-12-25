@@ -44,7 +44,7 @@ type BackupTarget struct {
 	Bucket                string               `yaml:"bucket" default:"" doc:"Required by every backup command."`
 	Prefix                string               `yaml:"prefix" default:"quader"`
 	ForcePathStyle        bool                 `yaml:"force_path_style" default:"false"`
-	AllowInsecureEndpoint bool                 `yaml:"allow_insecure_endpoint" default:"false"`
+	AllowInsecureEndpoint bool                 `yaml:"allow_insecure_endpoint" default:"false" doc:"Allows http:// for endpoint and credentials.sts_endpoint; for development only."`
 	CAFile                string               `yaml:"ca_file" default:"" doc:"Empty means the system trust store."`
 	StorageClass          string               `yaml:"storage_class" default:""`
 	AllowSameBucket       bool                 `yaml:"allow_same_bucket" default:"false" doc:"Allows the target on the blob store's endpoint and bucket, for single-bucket evaluation setups; the prefixes still must not contain each other (R-BAK-002)."`
@@ -75,7 +75,7 @@ type ConnectionCredentials struct {
 	CredentialsSource    string `yaml:"credentials_source" doc:"default (default), webIdentity or static (R-STOR-031)."`
 	RoleARN              string `yaml:"role_arn"`
 	WebIdentityTokenFile string `yaml:"web_identity_token_file" secret:"file"`
-	STSEndpoint          string `yaml:"sts_endpoint"`
+	STSEndpoint          string `yaml:"sts_endpoint" doc:"The STS that exchanges the credential, an absolute https URL; no switch allows http here."`
 	AccessKeyIDFile      string `yaml:"access_key_id_file" secret:"file"`
 	SecretAccessKeyFile  string `yaml:"secret_access_key_file" secret:"file"`
 	SessionTokenFile     string `yaml:"session_token_file" secret:"file"`
@@ -94,8 +94,8 @@ func (c ConnectionCredentials) Credentials() StorageS3Credentials {
 }
 
 // CheckCredentialElements applies the rules of R-STOR-031 to a list of credential elements: a valid connection id, one element
-// per connection, a known credentials_source, both key files with static, the token file with webIdentity, no user information
-// in sts_endpoint. add receives the index, the connection and the message.
+// per connection, a known credentials_source, both key files with static, the token file with webIdentity, an sts_endpoint that is
+// an absolute https URL without user information. add receives the index, the connection and the message.
 func CheckCredentialElements(elems []ConnectionCredentials, add func(i int, id, msg string)) {
 	seen := map[string]int{}
 	for i, e := range elems {
@@ -120,6 +120,9 @@ func CheckCredentialElements(elems []ConnectionCredentials, add func(i int, id, 
 		}
 		if u, err := url.Parse(c.STSEndpoint); c.STSEndpoint != "" && err == nil && u.User != nil {
 			add(i, e.Connection, "sts_endpoint must not carry user information")
+		}
+		if msg := endpointURLIssue(c.STSEndpoint, "", false); msg != "" {
+			add(i, e.Connection, "sts_endpoint "+msg)
 		}
 	}
 }
@@ -205,15 +208,9 @@ func (b *Backup) Validate(r *Report) {
 	t := b.Target
 	rejectUserinfo(r, "target.endpoint", NormalizeEndpoint(t.Endpoint), "backup.target.credentials.access_key_id_file")
 	rejectUserinfo(r, "target.credentials.sts_endpoint", t.Credentials.STSEndpoint, "")
-	if e := NormalizeEndpoint(t.Endpoint); e != "" {
-		u, err := url.Parse(e)
-		switch {
-		case err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http"):
-			r.Add("target.endpoint", "must be an absolute https URL (is %q)", redactUserinfo(e))
-		case u.Scheme == "http" && !t.AllowInsecureEndpoint:
-			r.Add("target.endpoint", "uses http: set backup.target.allow_insecure_endpoint to allow it")
-		}
-	}
+	const sw = "backup.target." + insecureSwitch
+	checkEndpointURL(r, "target.endpoint", NormalizeEndpoint(t.Endpoint), sw, t.AllowInsecureEndpoint)
+	checkEndpointURL(r, "target.credentials.sts_endpoint", t.Credentials.STSEndpoint, sw, t.AllowInsecureEndpoint)
 	if t.Credentials.Source == "static" && (t.Credentials.AccessKeyIDFile == "" || t.Credentials.SecretAccessKeyFile == "") {
 		r.Add("target.credentials", "source static needs access_key_id_file and secret_access_key_file")
 	}

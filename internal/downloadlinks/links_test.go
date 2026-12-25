@@ -47,6 +47,11 @@ func TestR_STOR_072_TheLinksHost(t *testing.T) {
 			"https://objects.example.com": true, "https://objects.example.com:8443": true, "https://objects.example.com/": true,
 			"http://objects.example.com": false, "https://objects.example.com/bucket": false, "https://u:p@objects.example.com": false,
 			"https://objects.example.com?x=1": false, "objects.example.com": false, "https://s3.quader.example.com": false,
+			// the host is a DNS name or an IP address, so the test link's command holds no character a shell reads
+			"https://192.0.2.10:9000": true, "https://[2001:db8::1]:9000": true, "https://Objects.Example.com": true,
+			"https://x';id;'": false, "https://a$(id).example.com": false, "https://a;b.example.com": false,
+			"https://[fe80::1%25eth0]": false, "https://[objects.example.com]": false, "https://objects_1.example.com": false,
+			"https://objects.example.com.": false,
 		} {
 			if err := CheckAddress(addr, rule); (err == nil) != ok {
 				t.Errorf("%s: %v", addr, err)
@@ -239,7 +244,7 @@ const linkDisposition = "attachment; filename*=UTF-8''a%201.0.0.tgz"
 
 // TestR_STOR_074_TheConnectionOfALink: the link comes from the first copy in the read order on a connection that can serve links,
 // not from an encrypted one, not from a copy marked damaged, not from a connection whose circuit is open; with none the download
-// streams; the link names the public address, the item's type, its file name and no-store, and a credential that ends within 5 s,
+// streams; the link names the public address, application/octet-stream whatever type the item records, its file name and no-store, and a credential that ends within 5 s,
 // or a signing error, streams (Q-STOR-291).
 func TestR_STOR_074_TheConnectionOfALink(t *testing.T) {
 	ctx := context.Background()
@@ -248,7 +253,9 @@ func TestR_STOR_074_TheConnectionOfALink(t *testing.T) {
 		s := r.links.Settings()
 		s.PublicAddresses = map[string]string{"plain": "https://objects.example.com"}
 		r.links.SetSettings(s)
-		link, declined := r.links.Sign(ctx, r.item(t, 64), linkDisposition, "")
+		it := r.item(t, 64)
+		it.MediaType = "text/html" // a remote's upstream chooses the recorded type; the link names it nowhere
+		link, declined := r.links.Sign(ctx, it, linkDisposition, "")
 		if declined != "" {
 			t.Fatal(declined)
 		}

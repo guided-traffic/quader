@@ -61,6 +61,10 @@ or takeover costs the others. Encryption of the stored content is stage 2 and de
   ([H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks)), now on every connection.
 - **A deleted object is found by a read** as well and restored from another connection; with versioning on a connection, also by
   `restore-versions` there ([ha-and-helm.md](../spec/ha-and-helm.md) R-HA-025).
+- **What is not Quader's is left.** The orphan sweep deletes no object and aborts no unfinished upload outside the families of R-STOR-059,
+  also in a bucket shared with other software; it counts and logs them (R-STOR-026).
+- **The credential's way is encrypted too.** The STS a connection exchanges its token at (`sts_endpoint`) must be `https`, like the
+  endpoint ([transport-encryption.md](transport-encryption.md)).
 - **No guarantee rests on a conditional write** (R-STOR-035 A7): a store that ignores `If-None-Match` cannot be made to break the commit,
   the reconciliation or collection by it.
 - **What was found is kept** (R-STOR-108 to R-STOR-110). Every copy found damaged is a finding with the reader that found it and the

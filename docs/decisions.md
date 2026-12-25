@@ -21064,10 +21064,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-LIM
 
-93 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
+94 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
 
 <details>
-<summary>Q-LIM: 93 questions</summary>
+<summary>Q-LIM: 94 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21164,6 +21164,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-LIM-664](spec/usage-and-limits.md#q-lim-664--the-blocks-of-a-place-are-refused-before-the-place-is-looked-up) | The blocks of a place are refused before the place is looked up | Decided by the development agent on 2026-12-25 | (a) The project is read from the filter's text and the caller's right to it decided first | — |
 | [Q-LIM-665](spec/usage-and-limits.md#q-lim-665--the-explanation-of-a-ci-project-follows-the-bound-of-a-users) | The explanation of a CI project follows the bound of a user's | Decided by the development agent on 2026-12-25 | (a) Without `limits:read` a CI project is explained only when it used the project's repositories in the last 24 hours, as a user and a technical token | — |
 | [Q-LIM-666](spec/usage-and-limits.md#q-lim-666--a-block-marks-a-row-of-a-narrowed-usage-list-only-at-a-place-the-rows-usage-was-counted-at) | A block marks a row of a narrowed usage list only at a place the row's usage was counted at | Decided by the development agent on 2026-12-25 | (a) In a list of a project, a repository or a place a block counts only at the places the subject's rows there recorded in the last 24 hours; the instance's list counts every block | — |
+| [Q-LIM-780](spec/usage-and-limits.md#q-lim-780--a-batch-that-comes-back-obeys-the-buffers-bound) | A batch that comes back obeys the buffer's bound | Decided by the development agent on 2026-12-25 | (a) The batch comes back by the rule of a new charge: what does not fit goes to the overflow row | — |
 
 </details>
 
@@ -23166,10 +23167,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-396 questions on [spec/storage.md](spec/storage.md).
+400 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 396 questions</summary>
+<summary>Q-STOR: 400 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23566,6 +23567,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-874](spec/storage.md#q-stor-874--who-downloaded-a-file-last-is-told-to-who-manages-the-file) | Who downloaded a file last is told to who manages the file | Decided by the development agent on 2026-12-24 | (a) The name goes to a holder of `manage` on the file or of `identities:read`; the count and the time to every reader | — |
 | [Q-STOR-1220](spec/storage.md#q-stor-1220--a-cell-of-a-cleanup-runs-report-is-never-a-formula) | A cell of a cleanup run's report is never a formula | Decided by the development agent on 2026-12-25 | (a) The report's handler passes every cell through the guard the exports of the audit log, the vulnerabilities and the usage use | — |
 | [Q-STOR-1221](spec/storage.md#q-stor-1221--a-repositorys-list-says-of-an-instance-wide-rule-what-it-does-to-that-repository) | A repository's list says of an instance-wide rule what it does to that repository | Decided by the development agent on 2026-12-25 | (a) One reduced form for every caller: no `spec.repositories`, `createdBy`, `updatedBy` and `lastRun`; `marks` and `warnings` of the listed repository | — |
+| [Q-STOR-1340](spec/storage.md#q-stor-1340--every-link-asks-for-applicationoctet-stream) | Every link asks for application/octet-stream | Decided by the development agent on 2026-12-25 | (a) `application/octet-stream` for every link | — |
+| [Q-STOR-1341](spec/storage.md#q-stor-1341--the-sts-address-follows-the-rule-of-the-endpoint-beside-it) | The STS address follows the rule of the endpoint beside it | Decided by the development agent on 2026-12-25 | (a) The endpoint's rule and its switch | — |
+| [Q-STOR-1342](spec/storage.md#q-stor-1342--the-sweep-leaves-an-unfinished-upload-outside-the-connections-families) | The sweep leaves an unfinished upload outside the connection's families | Decided by the development agent on 2026-12-25 | (a) Abort below the families only; count and log the rest as foreign keys | — |
+| [Q-STOR-1343](spec/storage.md#q-stor-1343--the-host-of-a-public-address-is-a-dns-name-or-an-ip-address) | The host of a public address is a DNS name or an IP address | Decided by the development agent on 2026-12-25 | (a) The host is a DNS name or an IP address, the rule of Quader's own origins ([Q-OPS-600](spec/operations-and-observability.md#q-ops-600--the-host-of-an-origin-is-a-dns-name-or-an-ip-address)) | — |
 | [Q-STOR-1380](spec/storage.md#q-stor-1380--a-write-from-the-spool-is-compared-with-the-upload-before-it-completes) | A write from the spool is compared with the upload before it completes | Decided by the development agent on 2026-12-25 | (a) The checksum pass also hashes the plaintext it reads; the sum is compared before the last part is sent | — |
 | [Q-STOR-1381](spec/storage.md#q-stor-1381--a-hash-that-decides-whether-two-texts-are-the-same-is-sha-256) | A hash that decides whether two texts are the same is SHA-256 | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-STOR-1420](spec/storage.md#q-stor-1420--a-principal-holds-a-bounded-number-of-live-sessions-across-every-repository) | A principal holds a bounded number of live sessions across every repository | Decided by the development agent on 2026-12-25 | (a) The statement read before a start counts the sessions too: one per 16 MiB of `max_staged_bytes`, 16,384 at least; the insert asks for a live group before it counts | [ADR-541](#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back) |

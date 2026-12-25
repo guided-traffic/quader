@@ -72,7 +72,8 @@ func validateConnection(r *Report, key string, raw, c StorageConnection) {
 	endpoint := NormalizeEndpoint(c.Endpoint)
 	rejectUserinfo(r, key+" endpoint", endpoint, "the element's access_key_id_file")
 	rejectUserinfo(r, key+" sts_endpoint", c.STSEndpoint, "")
-	checkEndpointURL(r, key+" endpoint", endpoint, c.AllowInsecureEndpoint)
+	checkEndpointURL(r, key+" endpoint", endpoint, insecureSwitch, c.AllowInsecureEndpoint)
+	checkEndpointURL(r, key+" sts_endpoint", c.STSEndpoint, insecureSwitch, c.AllowInsecureEndpoint)
 	oneOf := func(name, v string, allowed ...string) {
 		for _, a := range allowed {
 			if v == a {
@@ -250,7 +251,7 @@ func ResolveConnections(conns []StorageConnection, readFile func(string) ([]byte
 		c.Endpoint = NormalizeEndpoint(c.Endpoint)
 		if c.EndpointFile != "" {
 			var rep []Issue
-			checkEndpointURL(&Report{prefix: "", issues: &rep}, key+" endpoint (from endpoint_file)", c.Endpoint, c.AllowInsecureEndpoint)
+			checkEndpointURL(&Report{prefix: "", issues: &rep}, key+" endpoint (from endpoint_file)", c.Endpoint, insecureSwitch, c.AllowInsecureEndpoint)
 			for _, is := range rep {
 				errs = append(errs, errors.New(is.Message))
 			}

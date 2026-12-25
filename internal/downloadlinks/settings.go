@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -145,8 +146,9 @@ func escapePointer(s string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(s, "~", "~0"), "/", "~1")
 }
 
-// ParseAddress reads a public address: an https origin, https://host[:port], without user information, path, query or fragment
-// (R-STOR-074). It returns the origin as written and its host in lower case without the port.
+// ParseAddress reads a public address: an https origin, https://host[:port], without user information, path, query or fragment,
+// whose host is a DNS name or an IP address (R-STOR-074, Q-STOR-1343). It returns the origin as written and its host in lower case
+// without the port.
 func ParseAddress(s string) (origin, host string, err error) {
 	u, err := url.Parse(s)
 	switch {
@@ -158,8 +160,9 @@ func ParseAddress(s string) (origin, host string, err error) {
 		return "", "", fmt.Errorf("%q is not an origin: it has a path, a query, a fragment or user information", s)
 	}
 	h := strings.ToLower(u.Hostname())
-	if h == "" {
-		return "", "", fmt.Errorf("%q names no host", s)
+	ip := net.ParseIP(h) != nil
+	if bracketed := strings.HasPrefix(u.Host, "["); !ip && (bracketed || !config.ValidHostName(h)) {
+		return "", "", fmt.Errorf("%q is not an https origin (https://host[:port]): its host is no DNS name and no IP address", s)
 	}
 	return "https://" + u.Host, h, nil
 }

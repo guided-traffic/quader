@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -77,5 +79,38 @@ func TestR_STOR_026_TheResultsSerializeInTheShapeTheJobAPIShows(t *testing.T) {
 	g, _ := json.Marshal(blob.GCResult{CopiesReleased: 2})
 	if !strings.Contains(string(g), `"copiesReleased":2`) {
 		t.Fatalf("R-STOR-057 the collection result %s names no released copies", g)
+	}
+}
+
+// TestR_STOR_026_TheSweepLeavesUploadsOutsideTheFamilies: an unfinished multipart upload of other software below the connection's
+// prefix, or in the bucket of a connection without one, is counted among the foreign keys and stays, as an object there does
+// (R-STOR-059); one below a family of the connection is aborted. A dry run counts by the same rule. In memory, no byte uploaded.
+func TestR_STOR_026_TheSweepLeavesUploadsOutsideTheFamilies(t *testing.T) {
+	ctx := context.Background()
+	for _, prefix := range []string{"quader", ""} {
+		t.Run("R-STOR-026 prefix "+strconv.Quote(prefix), func(t *testing.T) {
+			m := blobtest.New()
+			conn := blob.NewConnection(config.StorageConnection{ID: "default", Bucket: "a", Prefix: &prefix}, m)
+			top := ""
+			if prefix != "" {
+				top = prefix + "/"
+			}
+			ours := []string{blob.Key(prefix, blob.Digest{0xab, 0xcd}), top + "_uploads/x/data", top + "_probe/x", top + "_journal/x"}
+			for _, k := range append(ours, top+"other/file", top+"sha256x") {
+				if _, err := m.CreateMultipart(ctx, k, "", nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, dry := range []bool{true, false} {
+				aborted, foreign, err := blob.AbortUploads(ctx, conn, time.Now().Add(time.Hour), dry)
+				if err != nil || aborted != len(ours) || foreign != 2 {
+					t.Fatalf("dry run %v: %d aborted and %d foreign, want %d and 2 (%v)", dry, aborted, foreign, len(ours), err)
+				}
+			}
+			left, err := m.ListMultipart(ctx, "")
+			if err != nil || len(left) != 2 {
+				t.Fatalf("%d uploads left, want the two foreign ones (%v)", len(left), err)
+			}
+		})
 	}
 }

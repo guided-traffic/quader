@@ -54,6 +54,10 @@ type ConnectionState struct {
 	LinkCheck       blob.LinkCheck
 }
 
+// ContentType is the type a link asks of the store's answer, whatever type the item records: a remote's upstream chooses that one,
+// and a link's clients check a digest and read no type (R-STOR-072, Q-STOR-1340).
+const ContentType = "application/octet-stream"
+
 // CacheControl is what a link asks of the store's answer: a shared cache keeps no bearer link's bytes (R-STOR-072, Q-STOR-287).
 const CacheControl = "private, no-store"
 
@@ -289,7 +293,7 @@ func (l *Links) unanswered() bool {
 
 // Sign is steps 12 and 13 of R-STOR-070 for a download whose earlier conditions held: the first copy in the read order on a
 // connection that can serve links (not encrypted, holding a copy not marked damaged, its circuit closed, its address and link check
-// good, Q-STOR-291), and a link to that copy's object signed against its public address for GET with the item's content type, the
+// good, Q-STOR-291), and a link to that copy's object signed against its public address for GET with ContentType, the
 // disposition the serve point's own answer would carry (attachment with the file name, which the edge layer encodes) and private,
 // no-store (R-STOR-072). requestHost is the host the client reached Quader by (the request's Host, a port allowed): a connection
 // whose link host is that host or lies below it is skipped, since the client would keep its credential on the redirect to an alias
@@ -320,7 +324,7 @@ func (l *Links) Sign(ctx context.Context, it items.Item, disposition, requestHos
 		if _, refused := alias.Refuses(LinkHost(st.PublicAddress, c.Bucket(), c.Config().ForcePathStyle)); refused {
 			continue
 		}
-		opts := object.PresignOptions{Life: set.LinkLife(), ContentType: it.MediaTypeOrDefault(), ContentDisposition: disposition, CacheControl: CacheControl}
+		opts := object.PresignOptions{Life: set.LinkLife(), ContentType: ContentType, ContentDisposition: disposition, CacheControl: CacheControl}
 		if a, ok := set.PublicAddresses[c.ID()]; ok {
 			opts.Address = a
 		}

@@ -57,14 +57,14 @@ type SweepConnectionResult struct {
 	BytesReclaimed int64 `json:"bytesReclaimed"`
 	Adopted        int   `json:"adopted"`
 	CopiesMarked   int   `json:"copiesMarked"`
-	// MultipartAborted is the multipart uploads below the connection's prefix older than storage.orphans.multipart_max_age that were
+	// MultipartAborted is the multipart uploads below the connection's families older than storage.orphans.multipart_max_age that were
 	// aborted (a dry run: that would be).
 	MultipartAborted int `json:"multipartAborted"`
 	// StagingDeleted is the staging objects of sessions that are over, unknown or pinned to another connection, and the leftover probe
 	// objects, older than storage.uploads.session_max_age, that were deleted (Q-STOR-263).
 	StagingDeleted int `json:"stagingDeleted"`
-	// ForeignKeys is the keys below the prefix outside the families of R-STOR-059 and below sha256/ outside the layout: reported in
-	// the log, never deleted.
+	// ForeignKeys is the keys below the prefix outside the families of R-STOR-059 and below sha256/ outside the layout, and the
+	// unfinished uploads outside the families older than storage.orphans.multipart_max_age: reported in the log, never deleted.
 	ForeignKeys int `json:"foreignKeys"`
 }
 
@@ -373,6 +373,17 @@ func (s *sweep) foreignMarker(ctx context.Context, conn *Connection) (bool, erro
 	return true, nil
 }
 
+// families are the key families of R-STOR-059 below the connection's prefix: the blobs' (keyed/ takes the place of sha256/ on an
+// encrypted connection with keyed names, R-STOR-086), the staging area, the probes and the journal. What lies outside them is not
+// Quader's.
+func families(conn *Connection) []string {
+	top := ""
+	if conn.Prefix() != "" {
+		top = conn.Prefix() + "/"
+	}
+	return []string{blobFamily(conn), UploadsPrefix(conn.Prefix()), probePrefix(conn.Prefix()), top + "_journal/"}
+}
+
 // foreign reports the keys at the top of the connection's prefix outside the families of R-STOR-059 and the entries of sha256/ that
 // are no two-digit prefix; it never deletes one.
 func (s *sweep) foreign(ctx context.Context, conn *Connection, res *SweepConnectionResult) error {
@@ -380,11 +391,10 @@ func (s *sweep) foreign(ctx context.Context, conn *Connection, res *SweepConnect
 	if conn.Prefix() != "" {
 		top = conn.Prefix() + "/"
 	}
-	// keyed/ takes the place of sha256/ on an encrypted connection with keyed names (R-STOR-086)
-	families := map[string]bool{blobFamily(conn): true, top + "_uploads/": true, top + "_probe/": true, top + "_journal/": true}
+	own := families(conn)
 	err := s.listAll(ctx, conn, top, "/", func(page object.ListPage) error {
 		for _, p := range page.Prefixes {
-			if !families[p] {
+			if !slices.Contains(own, p) {
 				s.foreignKey(conn, res, p)
 			}
 		}
@@ -760,7 +770,7 @@ func (c *Collector) reportDamage(d Digest, dm damage) {
 	}
 }
 
-// staging is the sweep of a connection's staging area (R-STOR-026, R-STOR-054, Q-STOR-263): the multipart uploads below its prefix
+// staging is the sweep of a connection's staging area (R-STOR-026, R-STOR-054, Q-STOR-263): the multipart uploads below its families
 // older than storage.orphans.multipart_max_age are aborted, and the objects below _uploads/ of sessions that are over, unknown or
 // pinned to another connection, and the leftover probe objects, are deleted once older than storage.uploads.session_max_age. An open
 // session's multipart upload is never that old, because session_max_age is shorter than multipart_max_age.
@@ -808,12 +818,14 @@ func (s *sweep) staging(ctx context.Context, conn *Connection, res *SweepConnect
 	return s.deleteOlder(ctx, conn, probePrefix(conn.Prefix()), cutoff, res)
 }
 
-// abortUploads aborts the multipart uploads below the connection's prefix that were initiated before cutoff.
+// abortUploads aborts the multipart uploads below the connection's families that were initiated before cutoff. An older one outside
+// them is other software's: it stays, and is counted and logged as a foreign key.
 func (s *sweep) abortUploads(ctx context.Context, conn *Connection, cutoff time.Time, res *SweepConnectionResult) error {
 	prefix := ""
 	if conn.Prefix() != "" {
 		prefix = conn.Prefix() + "/"
 	}
+	own := families(conn)
 	after := object.MultipartMarker{}
 	for {
 		ups, next, err := listUploads(ctx, conn.Objects(), prefix, after)
@@ -822,6 +834,10 @@ func (s *sweep) abortUploads(ctx context.Context, conn *Connection, cutoff time.
 		}
 		for _, up := range ups {
 			if up.Initiated.IsZero() || !up.Initiated.Before(cutoff) {
+				continue
+			}
+			if !slices.ContainsFunc(own, func(f string) bool { return strings.HasPrefix(up.Key, f) }) {
+				s.foreignKey(conn, res, up.Key)
 				continue
 			}
 			if s.deletionsOff() {

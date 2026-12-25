@@ -102,7 +102,7 @@ func checkOrigin(r *Report, key, raw string) {
 		r.Add(key, "%q must not carry a query", redactUserinfo(raw))
 	case u.Fragment != "":
 		r.Add(key, "%q must not carry a fragment", redactUserinfo(raw))
-	case !validHostName(strings.ToLower(u.Hostname())) && net.ParseIP(u.Hostname()) == nil:
+	case !ValidHostName(strings.ToLower(u.Hostname())) && net.ParseIP(u.Hostname()) == nil:
 		r.Add(key, "%q has the host %q, which is neither a DNS name nor an IP address: a DNS name has letters, digits and hyphens between its dots, no dot at its end, and its xn-- form where it is international", raw, u.Hostname())
 	}
 }

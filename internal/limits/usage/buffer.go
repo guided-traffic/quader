@@ -90,9 +90,9 @@ type Options struct {
 
 // Buffer sums the consumption of the replica per row and writes it every interval in one transaction: one upsert for the
 // rows and one for the limit events, in key order (R-LIM-028). A failed flush keeps its batch merged with what arrived
-// meanwhile; a row the store refuses for its data is set aside, so one row never holds the others; at MaxKeys a new key is merged
-// into an overflow row per repository and subject kind, so a flood of distinct addresses cannot grow the replica's memory without
-// bound.
+// meanwhile; a row the store refuses for its data is set aside, so one row never holds the others; at MaxKeys a new key, of a charge
+// or of a batch that comes back, is merged into an overflow row per repository and subject kind, so a flood of distinct addresses
+// cannot grow the replica's memory without bound.
 type Buffer struct {
 	o Options
 
@@ -163,29 +163,40 @@ func (b *Buffer) Add(d limits.UsageDelta) {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	c := b.rows[k]
-	if c == nil {
-		if len(b.rows) >= b.o.MaxKeys {
-			b.overflow.Inc()
-			k.ref, k.credential = OverflowRef, ""
-			c = b.rows[k]
-		}
-		if c == nil {
-			c = &counts{}
-			b.rows[k] = c
-		}
-	}
-	c.add(counts{requests: d.Requests, refused: d.Refused, cached: d.Cached, uncached: d.Uncached, upstream: d.Upstream, background: d.Background})
-	c.limits = d.Limits
+	k = b.putRow(k, counts{
+		requests: d.Requests, refused: d.Refused, cached: d.Cached, uncached: d.Uncached, upstream: d.Upstream, background: d.Background,
+	})
+	b.rows[k].limits = d.Limits
 	for _, ev := range d.Events {
-		ek := eventKey{start: start, kind: k.kind, ref: k.ref, place: k.place, repo: k.repo, figure: ev.Figure, mode: ev.Mode}
-		if _, ok := b.events[ek]; !ok && len(b.events) >= b.o.MaxKeys {
-			b.overflow.Inc()
-			ek.ref = OverflowRef
-		}
-		b.events[ek] = sum(b.events[ek], ev.Count)
+		b.putEvent(eventKey{start: start, kind: k.kind, ref: k.ref, place: k.place, repo: k.repo, figure: ev.Figure, mode: ev.Mode}, ev.Count)
 	}
 	b.keys.Set(float64(len(b.rows)))
+}
+
+// putRow adds c to the row of k and returns the key it went to: a key the buffer does not hold at MaxKeys goes to its overflow row
+// and is counted. A row that exists keeps its limits, a new one takes those of c. b.mu is held.
+func (b *Buffer) putRow(k key, c counts) key {
+	cur := b.rows[k]
+	if cur == nil && k.ref != OverflowRef && len(b.rows) >= b.o.MaxKeys {
+		b.overflow.Inc()
+		k.ref, k.credential = OverflowRef, ""
+		cur = b.rows[k]
+	}
+	if cur == nil {
+		cur = &counts{limits: c.limits}
+		b.rows[k] = cur
+	}
+	cur.add(c)
+	return k
+}
+
+// putEvent adds n to the limit event of k by the rule of putRow. b.mu is held.
+func (b *Buffer) putEvent(k eventKey, n int64) {
+	if _, ok := b.events[k]; !ok && k.ref != OverflowRef && len(b.events) >= b.o.MaxKeys {
+		b.overflow.Inc()
+		k.ref = OverflowRef
+	}
+	b.events[k] = sum(b.events[k], n)
 }
 
 // Start runs the flush loop until Stop or ctx ends.
@@ -282,14 +293,10 @@ func (b *Buffer) Flush(ctx context.Context) error {
 		b.failures.Inc()
 		b.mu.Lock()
 		for k, c := range rest.rows {
-			if cur := b.rows[k]; cur != nil {
-				cur.add(*c)
-			} else {
-				b.rows[k] = c
-			}
+			b.putRow(k, *c)
 		}
 		for k, n := range rest.events {
-			b.events[k] = sum(b.events[k], n)
+			b.putEvent(k, n)
 		}
 		b.keys.Set(float64(len(b.rows)))
 		b.mu.Unlock()

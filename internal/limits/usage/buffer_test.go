@@ -1,12 +1,15 @@
 package usage
 
 import (
+	"context"
+	"errors"
 	"math"
 	"strconv"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/limits"
+	"github.com/guided-traffic/quader/internal/meta"
 )
 
 // TestR_LIM_027_AWellKnownMemberThroughTwoVirtualRepositoriesIsTwoRows: via_repository_id is part of the row's key (Q-LIM-63), so the
@@ -92,5 +95,63 @@ func TestR_LIM_028_ASumHoldsAtTheLargestCountAndAFlushSplitsWithoutLoss(t *testi
 	}
 	if back := l.with(r); back.size() != p.size() {
 		t.Fatalf("the halves together hold %d of %d keys", back.size(), p.size())
+	}
+}
+
+// failingRunner is a database that takes no flush; during a flush four new addresses are charged, each with a limit event.
+type failingRunner struct {
+	charge func()
+}
+
+func (r failingRunner) InTx(context.Context, func(meta.Tx) error) error {
+	r.charge()
+	return errors.New("no connection")
+}
+
+// TestR_LIM_028_TheBoundHoldsAcrossFailedFlushes: a batch the database did not take comes back by the rule of a new charge, so the
+// buffer holds at most MaxKeys keys beside its overflow rows after any number of failed flushes, and no count is lost. Four addresses
+// per flush, no database.
+func TestR_LIM_028_TheBoundHoldsAcrossFailedFlushes(t *testing.T) {
+	const maxKeys, flushes = 4, 3
+	at := time.Unix(1_800_000_000, 0)
+	added := 0
+	var b *Buffer
+	charge := func() {
+		for range maxKeys {
+			added++
+			b.Add(limits.UsageDelta{
+				At: at, Subject: limits.Subject{Kind: limits.KindAnonymous, Ref: "203.0.113." + strconv.Itoa(added)}, Place: limits.InstancePlace(),
+				Requests: 1, Limits: limits.Figures{limits.RequestsPerHour: 7},
+				Events: []limits.EventDelta{{Figure: "requestsPerHour", Mode: limits.ModeEnforce, Count: 1}},
+			})
+		}
+	}
+	b = NewBuffer(Options{MaxKeys: maxKeys, Runner: failingRunner{charge: charge}})
+	charge()
+	for range flushes {
+		if err := b.Flush(context.Background()); err == nil {
+			t.Fatal("the flush did not fail")
+		}
+	}
+	keys, requests := 0, int64(0)
+	for k, c := range b.rows {
+		if requests += c.requests; k.ref != OverflowRef {
+			keys++
+		}
+		if c.limits[limits.RequestsPerHour] != 7 {
+			t.Errorf("the row of %s lost its limits", k.ref)
+		}
+	}
+	eventKeys, events := 0, int64(0)
+	for k, n := range b.events {
+		if events += n; k.ref != OverflowRef {
+			eventKeys++
+		}
+	}
+	if keys > maxKeys || eventKeys > maxKeys {
+		t.Errorf("%d rows and %d limit events beside the overflow rows, want at most %d", keys, eventKeys, maxKeys)
+	}
+	if requests != int64(added) || events != int64(added) {
+		t.Errorf("%d requests and %d events of %d are left", requests, events, added)
 	}
 }

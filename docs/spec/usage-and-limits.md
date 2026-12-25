@@ -1566,8 +1566,10 @@ Priority: **MVP** · Covers: BEYOND-030
   interval of usage records. The enforcing counters in Valkey are not affected by either.
 - **A failed flush** keeps its batch merged with what arrived meanwhile and retries at the next interval; the buffer holds at most
   `limits.usage.max_buffered_keys` (100,000) keys. Beyond that, a new key's counts are merged into an overflow row per repository and
-  subject kind with the subject `overflow`, counted in `quader_limits_usage_overflow_total`. A flood of distinct addresses cannot
-  grow a replica's memory without bound.
+  subject kind with the subject `overflow`, counted in `quader_limits_usage_overflow_total`. A batch that comes back follows the same
+  rule, so the bound holds through a database outage ([Q-LIM-780](#q-lim-780--a-batch-that-comes-back-obeys-the-buffers-bound)); while a
+  flush runs, its batch and the new keys together can reach twice the bound. A flood of distinct addresses cannot grow a replica's memory
+  without bound.
 - **One row never holds the others** (*added on 2026-11-30*, the security pass's D1: a Bastion's report of the largest counts made
   every flush of the replica fail with `22003` and keep every row of every place until a restart). The buffer's sums hold at the
   largest `bigint` instead of wrapping. A batch the store refuses for its data (SQLSTATE class 22 or 23) is written in halves, down
@@ -4338,6 +4340,22 @@ Context: a project's usage list marked a subject `blocked`, with the end, for a 
 
 **Choice:** (a). **Applied in the spec:** R-LIM-034. Code: `blockedUntil` in [usage_api.go](../../internal/api/v1/usage_api.go),
 `ActiveBlocks` in [store.go](../../internal/limits/store/store.go).
+
+### Q-LIM-780 · A batch that comes back obeys the buffer's bound
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-STORE-1) — selected from the options below; it stands until the
+owner objects. **Built:** `putRow` and `putEvent` of [buffer.go](../../internal/limits/usage/buffer.go); unit
+`TestR_LIM_028_TheBoundHoldsAcrossFailedFlushes`.
+
+Context: a flush that failed put its batch back beside the keys that had arrived meanwhile without asking the bound, so each failed flush
+could add another `max_buffered_keys` keys.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The batch comes back by the rule of a new charge: what does not fit goes to the overflow row (chosen) | No count is lost; one rule | In a long outage some usage stands under `overflow` instead of its address |
+| (b) Drop a batch that does not fit | Slightly simpler | Loses the counts |
+
+**Choice:** (a). The flush gets no deadline of its own: the bound does not depend on how long it runs. **Applied in the spec:** R-LIM-028.
 
 ## What this does not cover
 

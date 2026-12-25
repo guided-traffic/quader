@@ -25,7 +25,8 @@ rotation reaches a running process. The configuration keys are listed in the gen
 
 Plaintext needs an explicit switch on each of these: `database.allow_insecure` for `disable`, `allow` and `prefer`,
 `valkey.allow_insecure` for `valkey.tls.mode: disable` and `valkey.sentinel.tls: false`,
-`storage.connections[].allow_insecure_endpoint` for an `http://` object-store endpoint, `tracing.allow_insecure` for an OTLP endpoint
+`storage.connections[].allow_insecure_endpoint` and `backup.target.allow_insecure_endpoint` for an `http://` object-store endpoint and the
+`sts_endpoint` beside it (an element of `backup.source.connections` has no switch: its `sts_endpoint` is `https`), `tracing.allow_insecure` for an OTLP endpoint
 that is not `https://`. With tracing enabled, the endpoint in effect (`tracing.endpoint`, else `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`
 or `OTEL_EXPORTER_OTLP_ENDPOINT`) must be `https://`, and `OTEL_EXPORTER_OTLP_INSECURE=true` (or the `TRACES` variant) is refused,
 unless `tracing.allow_insecure` is `true`; a `tracing.ca_file` with a plaintext endpoint is refused even then, because it

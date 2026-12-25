@@ -1955,7 +1955,7 @@ the second half of the second criterion below needs the reconciliation (package 
   access_key_id_file, secret_access_key_file, session_token_file}`: the read credential of the named connection, which may only read
   (R-BAK-015's row "Source blob reader", per connection). A connection without an element is read with its own credential, which is right
   for a workload identity of the backup's ServiceAccount. An element names a connection of `storage.connections`, at most one element per
-  connection, and follows R-STOR-031's rules; a violation is a configuration error naming `backup.source.connections[<n>] (<id>):`. In the
+  connection, and follows R-STOR-031's rules (its `sts_endpoint` is `https://`, without an exception); a violation is a configuration error naming `backup.source.connections[<n>] (<id>):`. In the
   environment the list is one JSON value, `QUADER_BACKUP_SOURCE_CONNECTIONS`. The chart renders an element from each entry's
   `backupSource` ([ha-and-helm.md](ha-and-helm.md) R-HA-072) and refuses static connection credentials without one while `backup.enabled`
   ([Q-BAK-64](#q-bak-64--the-backups-read-credential-is-an-element-per-connection)).
@@ -2186,8 +2186,8 @@ Acceptance criteria:
 ### R-BAK-026 · Encryption in transit and at rest on the target
 Priority: **MVP** · Covers: OPS-033
 
-- **In transit.** The target endpoint is `https://` unless `allow_insecure_endpoint: true`
-  (R-STOR-030's rule). The source database connection follows R-HA-015's TLS settings.
+- **In transit.** The target's endpoint and its `sts_endpoint` are `https://` unless `allow_insecure_endpoint: true`
+  (the rule of R-STOR-030 and R-STOR-031). The source database connection follows R-HA-015's TLS settings.
 - **At rest.** Every `PutObject`, `CreateMultipartUpload` and `CopyObject` to the target carries the
   configured server-side encryption: `s3` (SSE-S3), or `kms` with `kms_key_id` and S3 Bucket Keys
   ([SSE-KMS](https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html)). A

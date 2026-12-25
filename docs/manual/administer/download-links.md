@@ -35,7 +35,7 @@ serve links** and **Cannot serve links**, and the switch. **Details**, closed:
 |---|---|---|
 | **Minimum size in MiB** | 1 | Smaller files are always streamed; 0 to 1,048,576 |
 | **Link valid for, in seconds** | 60 | 10 to 3,600; a link can be passed on while it is valid, so keep it short |
-| **Public address of** a connection | the connection's endpoint | The `https` origin your clients reach the store at, without a path; a Bastion's direct reads use it too |
+| **Public address of** a connection | the connection's endpoint | The `https` origin your clients reach the store at, a DNS name or an IP address without a path; a Bastion's direct reads use it too |
 
 A change is recorded as `storage.download_links.changed` and reaches every replica within two seconds. Switching off is in the restore
 journal, so a restore keeps links off.

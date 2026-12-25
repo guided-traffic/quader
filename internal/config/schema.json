@@ -1465,6 +1465,7 @@
                     "x-quader-secret": "file-only"
                   },
                   "sts_endpoint": {
+                    "description": "The STS that exchanges the credential, an absolute https URL; no switch allows http here.",
                     "type": "string"
                   },
                   "web_identity_token_file": {
@@ -1494,6 +1495,7 @@
           "properties": {
             "allow_insecure_endpoint": {
               "default": false,
+              "description": "Allows http:// for endpoint and credentials.sts_endpoint; for development only.",
               "type": "boolean",
               "x-quader-env": "QUADER_BACKUP_TARGET_ALLOW_INSECURE_ENDPOINT"
             },
@@ -5702,6 +5704,7 @@
                 "x-quader-secret": "file-only"
               },
               "allow_insecure_endpoint": {
+                "description": "Allows http:// for endpoint and sts_endpoint; for development only.",
                 "type": "boolean"
               },
               "batch_delete": {
@@ -5819,6 +5822,7 @@
                 "type": "string"
               },
               "sts_endpoint": {
+                "description": "The STS that exchanges the credential, an absolute https URL; http only with allow_insecure_endpoint.",
                 "type": "string"
               },
               "web_identity_token_file": {

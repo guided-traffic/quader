@@ -221,10 +221,10 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `backup.source.connections[].role_arn` | string |  |
 | `backup.source.connections[].secret_access_key_file` | path of a secret file |  |
 | `backup.source.connections[].session_token_file` | path of a secret file |  |
-| `backup.source.connections[].sts_endpoint` | string |  |
+| `backup.source.connections[].sts_endpoint` | string | The STS that exchanges the credential, an absolute https URL; no switch allows http here. |
 | `backup.source.connections[].web_identity_token_file` | path of a secret file |  |
 | `backup.stall_timeout` `QUADER_BACKUP_STALL_TIMEOUT` | duration, at least 1m; default `30m` | A run without progress for this long cancels itself and exits 75. |
-| `backup.target.allow_insecure_endpoint` `QUADER_BACKUP_TARGET_ALLOW_INSECURE_ENDPOINT` | boolean; default `false` |  |
+| `backup.target.allow_insecure_endpoint` `QUADER_BACKUP_TARGET_ALLOW_INSECURE_ENDPOINT` | boolean; default `false` | Allows http:// for endpoint and credentials.sts\_endpoint; for development only. |
 | `backup.target.allow_same_bucket` `QUADER_BACKUP_TARGET_ALLOW_SAME_BUCKET` | boolean; default `false` | Allows the target on the blob store's endpoint and bucket, for single-bucket evaluation setups; the prefixes still must not contain each other. |
 | `backup.target.bucket` `QUADER_BACKUP_TARGET_BUCKET` | string; default `""` | Required by every backup command. |
 | `backup.target.ca_file` `QUADER_BACKUP_TARGET_CA_FILE` | string; default `""` | Empty means the system trust store. |
@@ -971,7 +971,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `storage.capacity.warn_percent` `QUADER_STORAGE_CAPACITY_WARN_PERCENT` | integer, 0 to 100; default `0` | The warning level in percent of the stated capacity: from it Quader logs a warning, records storage.capacity.warning, shows the instance administrators a notice, and mirror passes, syncs and bulk downloads add nothing. 0 (the default) declares nothing: the administrator's setting applies, 80 until changed. |
 | `storage.connections` `QUADER_STORAGE_CONNECTIONS` | list of objects; default `[]` | The object-store connections, one to eight. The list order is the write order and the read order; every connection that is not draining holds every blob. An element without id is default, and at most one element may leave it out. In the environment the whole list is one JSON value (QUADER\_STORAGE\_CONNECTIONS). |
 | `storage.connections[].access_key_id_file` | path of a secret file |  |
-| `storage.connections[].allow_insecure_endpoint` | boolean |  |
+| `storage.connections[].allow_insecure_endpoint` | boolean | Allows http:// for endpoint and sts\_endpoint; for development only. |
 | `storage.connections[].batch_delete` | boolean | Default true; false for a store without DeleteObjects. |
 | `storage.connections[].bucket` | string | Required unless bucket\_file. |
 | `storage.connections[].bucket_file` | string | A file whose trimmed content is the bucket; excludes bucket. |
@@ -1000,7 +1000,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `storage.connections[].sse_kms_key_id` | string |  |
 | `storage.connections[].sse_mode` | string | none (default), s3 or kms. |
 | `storage.connections[].storage_class` | string |  |
-| `storage.connections[].sts_endpoint` | string |  |
+| `storage.connections[].sts_endpoint` | string | The STS that exchanges the credential, an absolute https URL; http only with allow\_insecure\_endpoint. |
 | `storage.connections[].web_identity_token_file` | path of a secret file |  |
 | `storage.delete.batch_size` `QUADER_STORAGE_DELETE_BATCH_SIZE` | integer, at least 1; default `5000` |  |
 | `storage.delete.max_sync_items` `QUADER_STORAGE_DELETE_MAX_SYNC_ITEMS` | integer, at least 1; default `10000` |  |
