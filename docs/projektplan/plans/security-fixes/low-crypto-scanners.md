@@ -222,7 +222,7 @@ the final name is:
 - **Docs:** docs/spec/ha-and-helm.md (R-HA-063's sentence on the usages and the private key, the copy of the values at lines 5445 to 5447, an amendment note at Q-HA-347); docs/decisions.md; docs/manual/reference/helm-values.md (rows 618 and 619); docs/security/transport-encryption.md (the values table at line 154 and one sentence that the chart's own certificates are ECDSA and an RSA pair can only be brought).
 - **Depends on / collides with, by its decider:** SRF-MALMEM-1 (queued) changes another block of deploy/helm/quader/values.yaml and values.schema.json: the later landing rebases. The package that follows the owner's answer on SR-145 changes the signing block of the same two files and templates/signing-certificate.yaml: it lands after this one.
 - **What a user or administrator notices:** The Helm value tls.certManager.privateKey.algorithm is gone; an installation that set it fails at helm template with the schema's message, and brings RSA pairs through tls.existingSecrets if it needs them.
-- **Shares files with** (not built side by side): SRF-MALMEM-1, SRL-BAKENC-1, SRL-ANALYSIS-1
+- **Shares files with** (not built side by side): SRL-BAKENC-1, SRL-ANALYSIS-1
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
   **SR-146** (holds differently): The chart offers RSA from 2048 bits for Quader's own TLS and signing certificates
@@ -578,7 +578,7 @@ the final name is:
     admin page shows the refusal with the sentence, and Quader signs nothing from it.
   - An installation that already holds an RSA identity: it stays listed, signs nothing more, and is replaced by hand.
 - **Lands after:** SRL-CHARTKEYS-1
-- **Shares files with** (not built side by side): SRF-MALMEM-1, SRL-BAKENC-1, SRL-ANALYSIS-1
+- **Shares files with** (not built side by side): SRL-BAKENC-1, SRL-ANALYSIS-1
 - **Decisions** (the first is the owner's; the others were made by the deciding agent and checked by a second reader; each
   becomes a decision block of the specification):
 

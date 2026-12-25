@@ -1,14 +1,15 @@
 # Item 9 · The open H gaps, planned as one effort
 
-**State: planned on 2026-12-21; GAP-48 landed with chain 71 ("Ja, GAP-48 ist freigegeben"), so 88 packages of about 171
-builder-days [I] are left. The owner released them into the current fix run on 2026-12-25; 87 are to build: GAP-49 is built and
-waits for chain 30, GAP-23 is started and not finished** ("Ist hiermit teil der aktuellen Session. Plan das also in den
-aktuellen fix lauf mit ein.", [step 4](#continue-in-a-separate-session)); a planner took the count again the same day (step 5)
-and placed them [beside the run's other packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of
-`05ce724f4` are triaged and consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages
-of 173.5 builder-days [I] (80 code packages of 163.5 days, 9 documentation packages of 10 days), **one question for the owner**
-(the parked items, [question 1](#questions-for-the-owner)). Once every package has landed about 935 headings remain [I]: the 829
-accepted limits that stay, the 90 dormant gaps, the 9 parked OWNER rows and 8 headings of other verdicts narrowed to their rest.
+**State (2026-12-25): planned on 2026-12-21; two of the 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
+freigegeben") and GAP-49 with chain 30, so 87 packages of about 169.5 builder-days [I] are left. The owner released them into
+the current fix run on 2026-12-25** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen fix lauf mit ein.",
+[step 4](#continue-in-a-separate-session)); 86 are to build, and of these GAP-23 is built and waits for the next chain. A
+planner took the count again the same day (step 5) and placed them [beside the run's other
+packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of `05ce724f4` are triaged and consolidated: 1,045
+ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages of 173.5 builder-days [I] (80 code packages of
+163.5 days, 9 documentation packages of 10 days), **one question for the owner** (the parked items, [question
+1](#questions-for-the-owner)). Once every package has landed about 935 headings remain [I]: the 829 accepted limits that stay,
+the 90 dormant gaps, the 9 parked OWNER rows and 8 headings of other verdicts narrowed to their rest.
 
 The owner, 2026-12-21: "Starte die Planung für die H-Lücken", and the same hour: "Das Ergebnis der H-Lücken muss unbedingt in einer
 seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren kann." This file and the folder
@@ -61,11 +62,12 @@ removed, none retitled [V] ([changes](#changes-since-05ce724f4)).
 A planner read this plan against `main` (`432039f96f`) and against the files of every bundle and package of [the fix
 run](security-fixes-plan.md#the-order-of-the-follow-ups). Nothing was built or tested for it; hours are estimates [I].
 
-**The count:** 1,527 open headings, 847 on spec pages and 680 on security pages, against 1,410 at the triage. 139 were added
-and 22 are gone. 58 of the added stand in [the changes](#changes-since-05ce724f4) already; 81 have no triage row. The planner
+**The count:** 1,527 open headings, 847 on spec pages and 680 on security pages, against 1,410 at the triage. 139 were added and
+22 are gone. 58 of the added stand in [the changes](#changes-since-05ce724f4) already; 81 have no triage row. The planner
 proposes 24 of them PLANNED, 19 ACCEPT, 7 DORMANT and 1 CLOSE (H-4987), and 30 are to be triaged. Three of the 30 come first,
 since each is something real that Quader refuses: H-4973 (a gem), H-4986 (an RPM repository) and H-4871 (a model that stays
-unscannable); then H-4981, H-5010 and H-4815. Chain 29 removes H-4917 and H-5059 and adds H-5081, H-5082, H-5083 and H-5085.
+unscannable); then H-4981, H-5010 and H-4815. Chain 29 removes H-4917 and H-5059 and adds H-5081, H-5082, H-5083 and H-5085;
+chain 30 removes H-4283, H-4304, H-4775 and H-5055, narrows H-3304 and adds H-5086 and H-5089.
 
 **The packages:** other work has finished none of them. GAP-47 is taken over by SRF-RANGEWAIT-1. Nine are narrower than their
 sections say (GAP-2, GAP-3, GAP-10, GAP-33, GAP-35, GAP-37, GAP-41, GAP-55 and GAP-77), 78 are unchanged. 87 are to build: 38
@@ -88,7 +90,7 @@ lane, with this plan's packages alone:
 |---|---|
 | CI and tests | GAP-38, GAP-65, GAP-64, GAP-80 |
 | Malware, models, images, advisories | GAP-26, GAP-27, GAP-29, GAP-16, GAP-30, GAP-46, GAP-28, GAP-43, GAP-77, GAP-72a, GAP-68 |
-| Single formats (only the packages of one format follow each other) | GAP-49, GAP-17a, GAP-14, GAP-23, GAP-18, GAP-17b, GAP-19, GAP-58, GAP-62, GAP-44, GAP-35, GAP-13, GAP-75, GAP-72b, GAP-71b, GAP-79 |
+| Single formats (only the packages of one format follow each other) | GAP-17a, GAP-14, GAP-23, GAP-18, GAP-17b, GAP-19, GAP-58, GAP-62, GAP-44, GAP-35, GAP-13, GAP-75, GAP-72b, GAP-71b, GAP-79 |
 | The shared readers of archives | GAP-22a, GAP-24, GAP-22b, GAP-25 |
 | Sign-in, endpoints, limits | GAP-50, GAP-10, GAP-33, GAP-9, GAP-39, GAP-45 |
 | Alpine | GAP-51a, GAP-15, GAP-21a, GAP-20, GAP-52, GAP-55, GAP-78 |
@@ -101,10 +103,11 @@ lane, with this plan's packages alone:
 | Restore, storage, files | GAP-37, GAP-12, GAP-6, GAP-1a, GAP-11, GAP-1b |
 | Documentation | GAP-81 to GAP-89 |
 
-**Free to start, no two of them share a file:** GAP-49 (built, waits for chain 30), GAP-23 (started, not finished), GAP-7 (a
-migration, and the Bastion's interface), GAP-37, GAP-10, GAP-36, GAP-41, GAP-35, GAP-74, GAP-12 and GAP-67a. The packages that
-let something real through come before them as soon as what they wait for stands in an assembled chain: GAP-22a after the bundle
-CONDAWIN, GAP-51a after APK, GAP-51b after CONDA, GAP-51c after SRF-RPMREPODATA-1, and GAP-50 after REPO and its decision.
+**Free to start, no two of them share a file:** GAP-23 (built, waits for the next chain), GAP-7 (a migration, and the Bastion's
+interface), GAP-37, GAP-10, GAP-36, GAP-41, GAP-35, GAP-74, GAP-12 and GAP-67a. The packages that let something real through
+come before them as soon as what they wait for stands in an assembled chain: GAP-22a after the bundle CONDAWIN, GAP-51a after
+APK, GAP-51b after CONDA, GAP-51c after SRF-RPMREPODATA-1, and GAP-50 after its decision (REPO, which it waited for, landed with
+chain 30).
 
 **A deciding agent settles first:** GAP-50, GAP-14, GAP-21, GAP-18, GAP-4a, GAP-39, GAP-53 (GAP-54 follows its answer) and
 GAP-73a.
@@ -251,7 +254,6 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-45](#gap-45--replica-self-protection) | REPLICA-SELF-PROTECTION | H-2543, H-323 | 1 | — | — |
 | [GAP-46](#gap-46--shared-limits) | SHARED-LIMITS | H-2260, H-2263 | 1 | — | — |
 | [GAP-47](#gap-47--followers-stream) | FOLLOWERS-STREAM | H-2927 | 3 | — | — |
-| [GAP-49](#gap-49--upstream-bounds) | UPSTREAM-BOUNDS | H-3304, H-4283, H-4304, H-4199 | 1.5 | — | — |
 | [GAP-50](#gap-50--rate-stage) | RATE-STAGE | H-650, H-4393 | 1 | — | GAP-33, GAP-39 |
 | [GAP-51](#gap-51--skip-unreadable-entry) | SKIP-UNREADABLE-ENTRY | H-4029, H-4055, H-4014 | 3 | — | — |
 | [GAP-52](#gap-52--one-clock-stamps) | ONE-CLOCK-STAMPS | H-4119, H-4218 | 2.5 | — | — |
@@ -885,18 +887,6 @@ A client waiting on another's fetch streams the leader's spool.
 - **What CI gains:** `make test` under 1 s; integration +2 s.
 - **Builder-days [I]:** 3. **Depends on:** —.
 - **From:** G4 · G4-10.
-
-#### GAP-49 · UPSTREAM-BOUNDS
-
-Bounds that real upstreams pass.
-
-- **Closes:** [H-3304](../../spec/formats/helm.md#h-3304--an-upstream-index-above-32-mib-is-refused-whole), [H-4283](../../spec/formats/nuget.md#h-4283--a-v2-search-answer-of-the-powershell-gallery-may-be-larger-than-a-remote-reads), [H-4304](../../spec/formats/huggingface.md#h-4304--a-dataset-card-whose-front-matter-passes-64-kib-shows-no-facts), [H-4199](../../spec/formats/nuget.md#h-4199--chocolateys-limits-count-against-quaders-outgoing-address).
-- **Change:** Helm's upstream index is bounded at 128 MiB under the memory guard. NuGet's v2 search answer is read streaming or at 32 MiB. A dataset card's front matter at 512 KiB. Chocolatey's preset gets an upstream budget below its limit.
-- **Files:** `internal/formats/helm/index/read.go`, `internal/formats/nuget/search_remote.go`, `internal/formats/huggingface/card.go`, `internal/formats/nuget/presets.go`; spec `formats/helm.md`, `formats/nuget.md`, `formats/huggingface.md`.
-- **Tests:** unit only (0.4 s).
-- **What CI gains:** `make test` +0.4 s.
-- **Builder-days [I]:** 1.5. **Depends on:** —.
-- **From:** G5 · G5-BOUNDS.
 
 #### GAP-50 · RATE-STAGE
 

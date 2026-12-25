@@ -210,9 +210,9 @@ the recorded decisions Q-SIG-53, Q-SIG-425, Q-SIG-426 and the earlier id SEC-026
 - **Fixed:** 2026-12-25, by the change "the public Sigstore root can no longer be turned back to an older root or key list by
   the update repository" (package SRL-TUF-1; R-SIG-017, R-SIG-041, Q-SIG-2200). Quader keeps the newest root, the targets
   metadata and npm's delegated role it verified, starts the next refresh from them and refuses an older version than those or
-  than the release ships. Unit tests and a case of the integration area `signatures` hold it. What stays is the gap H-5055 of
-  [artifact-signatures.md](../../security/artifact-signatures.md): a stolen online key of the public repository can stop the
-  refresh, and the root in use stays.
+  than the release ships. Unit tests and a case of the integration area `signatures` hold it. The gap this left, a refresh that
+  a stolen online key of the public repository could stop for good, closed with SRF-ROOTTUF-1 (Q-SIG-4040): a version Quader
+  keeps holds a refresh back only while its document still verifies.
 - **Module:** Cryptography, repo-wide, and the signing packages
 - **Location:** `internal/signatures/shipped/refresh.go:35-45` (`refresh`: `tuf.DefaultRoot()`,
   `cfg.DisableLocalCache = true`); `internal/signatures/job/trust.go:350` (the task passes no `Root`);
