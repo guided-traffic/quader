@@ -76,7 +76,7 @@ Uninstall touches neither the database, nor the buckets, nor Valkey, nor the Sec
 {{- $short := list -}}
 {{- range $u := include "quader.units" . | fromYamlArray -}}
 {{- if and (eq $u.role "worker") (not (dig "slotsMemoryCheck" true $u.r)) -}}
-{{- $m := include "quader.workerMemory" (dict "unit" $u "ratio" $ratio) | fromYaml -}}
+{{- $m := include "quader.workerMemory" (dict "root" $ "unit" $u "ratio" $ratio) | fromYaml -}}
 {{- if $m.short -}}
 {{- $by := "worker.slotsMemoryCheck" -}}
 {{- range $p := $.Values.worker.pools -}}

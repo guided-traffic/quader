@@ -150,7 +150,7 @@ than 64 requests cannot serve a handful of clients at once.
 {{- fail (printf "quader: %s.resources.limits.memory (%v) puts the heap gate's low-water mark at %d bytes, 0.7 × config.runtime.memory_limit_ratio (%v) × the limit, and the full caches (%d bytes of cache budgets) plus the replica's own %d bytes reach it: once the gate closes it never opens again and the replica answers every request 503 while it stays ready (R-ARCH-005); raise the limit to at least %d bytes or lower config.cache.rendition_bytes, config.proxy.metadata_cache_bytes, merged_metadata_cache_bytes and query_cache_bytes" $u.key $mem $lowWater $ratio $reserved $own (add1 (ceil (divf (add $reserved $own) (mulf 0.7 $ratio)) | int64))) -}}
 {{- end -}}
 {{- else -}}
-{{- include "quader.validateWorkerMemory" (dict "unit" $u "ratio" $ratio) -}}
+{{- include "quader.validateWorkerMemory" (dict "root" $ "unit" $u "ratio" $ratio) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
@@ -158,10 +158,11 @@ than 64 requests cannot serve a handful of clients at once.
 {{/*
 The memory of the long queues (Q-HA-584): what a worker holds when every slot of the long queues it claims is at its measured peak,
 against the Go limit, config.runtime.memory_limit_ratio × limits.memory. A slot count a pool sets in extraEnv is the one counted. The MiB
-per slot are measured (values.yaml, worker.slots; docs/developer/test-cost.md); 64 MiB is what a replica holds idle (Q-ARCH-1073).
-Argument: dict "unit" (an entry of quader.units) "ratio". Returns YAML: need and have in MiB, least (the smallest limit that fits, in
-MiB), parts (the slots in words) and short, true where the limit is below the need; {} for a worker without a memory limit or without a
-long queue.
+per slot are measured (values.yaml, worker.slots; docs/developer/test-cost.md); 64 MiB is what a replica holds idle (Q-ARCH-1073). The
+queue malware has no slots of its own: one worker checks model files for the whole fleet of malware scanners (Q-HA-3800).
+Argument: dict "root" "unit" (an entry of quader.units) "ratio". Returns YAML: need and have in MiB, least (the smallest limit that fits,
+in MiB), parts (the slots in words), checks (the model checks at once) and short, true where the limit is below the need; {} for a worker
+without a memory limit or without such a queue.
 */}}
 {{- define "quader.workerMemory" -}}
 {{- $u := .unit -}}
@@ -183,12 +184,36 @@ long queue.
 {{- $parts = append $parts (printf "%s %d × %d" $q $n (index $perSlot $q | int)) -}}
 {{- end -}}
 {{- end -}}
+{{- $checks := 0 -}}
+{{- if ternary (has "malware" ($u.queues | default list)) (not (has "malware" ($u.excludeQueues | default list))) (not (empty $u.queues)) -}}
+{{- $checks = include "quader.modelChecks" .root | int -}}
+{{- end -}}
+{{- if gt $checks 0 -}}
+{{- $need = add $need (mul $checks 20) -}}
+{{- $parts = append $parts (printf "malware %d × 20" $checks) -}}
+{{- end -}}
 {{- if and $limit $parts -}}
 {{- $have := divf (mulf .ratio (include "quader.quantityBytes" $limit | float64)) 1048576 | int64 -}}
-{{- dict "need" $need "have" $have "least" (ceil (divf $need .ratio) | int64) "parts" (join ", " $parts) "short" (gt (int64 $need) $have) | toYaml -}}
+{{- dict "need" $need "have" $have "least" (ceil (divf $need .ratio) | int64) "parts" (join ", " $parts) "checks" $checks "short" (gt (int64 $need) $have) | toYaml -}}
 {{- else -}}
 {}
 {{- end -}}
+{{- end -}}
+
+{{/*
+The model checks one worker runs at once (R-MAL-038, Q-MAL-163): one beside each call the scan controller has open, which are the slots of
+every malware scanner, at most config.malware.controller.max_in_flight, and as many again that outlast their call. 0 while the malware
+scanning is off. Argument: the root context.
+*/}}
+{{- define "quader.modelChecks" -}}
+{{- $m := .Values.malwareScannerClamav -}}
+{{- $checks := 0 -}}
+{{- if include "quader.malwareOn" . -}}
+{{- $replicas := ternary $m.autoscaling.maxReplicas $m.replicaCount $m.autoscaling.enabled | int -}}
+{{- $calls := mul $replicas (dig "malware" "scanner" "slots" 2 .Values.config | int) -}}
+{{- $checks = mul 2 (min $calls (dig "malware" "controller" "max_in_flight" 256 .Values.config | int)) -}}
+{{- end -}}
+{{- $checks -}}
 {{- end -}}
 
 {{/*
@@ -201,7 +226,7 @@ name the worker (quader.notes). Argument: as quader.workerMemory.
 {{- if dig "slotsMemoryCheck" true $u.r -}}
 {{- $m := include "quader.workerMemory" . | fromYaml -}}
 {{- if $m.short -}}
-{{- fail (printf "quader: %s.resources.limits.memory (%v) holds %d MiB of heap (config.runtime.memory_limit_ratio %v), and the slots of its long queues need up to %d MiB: 64 for the replica and %s MiB (Q-HA-584); raise the limit to at least %dMi, lower worker.slots, or switch this check off with %s.slotsMemoryCheck: false" $u.key $u.r.resources.limits.memory (int64 $m.have) .ratio (int64 $m.need) $m.parts (int64 $m.least) $u.key) -}}
+{{- fail (printf "quader: %s.resources.limits.memory (%v) holds %d MiB of heap (config.runtime.memory_limit_ratio %v), and the jobs of its queues need up to %d MiB: 64 for the replica and %s MiB (Q-HA-584); raise the limit to at least %dMi, lower worker.slots%s, or switch this check off with %s.slotsMemoryCheck: false" $u.key $u.r.resources.limits.memory (int64 $m.have) .ratio (int64 $m.need) $m.parts (int64 $m.least) (ternary " or the malware scanner's replicas" "" (gt (int $m.checks) 0)) $u.key) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

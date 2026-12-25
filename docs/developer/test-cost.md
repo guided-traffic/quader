@@ -6337,3 +6337,10 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/malware/modelcheck` | `TestR_MAL_044_AFailedReadOfTheStoreIsNoVerdict` | under 0.01 s | fixtures it had, 1.2 KB made in the test | nothing |
 | Unit, `internal/vuln/imagescan` | a call and a detection whose connection breaks in the middle of the answer: a case each of `TestR_VULN_041_EveryAnswerOfTheScannerMapsToItsCodeAttemptAndWait` and `TestR_VULN_048_EveryAnswerOfADetectionMapsToItsCodeAttemptAndWait` | 0.01 s each | answers of 50 to 300 bytes | nothing |
 | Unit, `internal/formats/oci` | eight manifests of image, chart, SBOM and unknown types in `TestR_OCI_041_KindOfArtifact`; one foreign type more in `TestR_OCI_056_AManifestWithAForeignLayerIsRefused` | under 0.01 s | a few hundred bytes each | nothing |
+| Chart | one subtest of `TestR_ARCH_016_WorkerSlots`: seven renders of the chart | 0.5 s | rendered manifests | the chart's job: under 1 s |
+
+Measured once, not a test [V]: the live heap of one model check at its peak, by streams that fill one kind of value each. Without a place among
+the heavy checks (Q-MAL-168) it holds at most 19.1 MiB (4,096 imports, then short texts); 17.9 MiB of short texts alone, 15.1 MiB of plain
+values, 12.2 MiB of tuples. The chart counts 20 MiB
+([Q-HA-3800](../spec/ha-and-helm.md#q-ha-3800--the-memory-check-of-a-worker-counts-the-model-checks-by-the-malware-scanners-fleet)). With 25
+formats all of it stays the same: none of these tests knows a format's client.

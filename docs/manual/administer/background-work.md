@@ -73,9 +73,11 @@ Every place needs memory while it is used, so the chart refuses a maximum that d
 | Each of `downloads` and `index` | 46 |
 | Each of `mirror` | 32 |
 | Each of `contents` | 70 |
+| Each model check of the malware scan: 2 × malware scanners × `config.malware.scanner.slots` (2) | 20 |
 | The sum is at most | `config.runtime.memory_limit_ratio` (0.85) × `worker.resources.limits.memory` |
 
-The defaults need 684 MiB and fit from a limit of 805 MiB. Raise the limit with the numbers, or add workers (`worker.replicaCount`).
+The defaults need 844 MiB and fit from a limit of 993 MiB. Raise the limit with the numbers, or add workers (`worker.replicaCount`).
+More malware scanners need more memory in the worker too: 80 MiB each, counted at `autoscaling.maxReplicas` where the autoscaler is on.
 Where image scanning runs in the worker, leave room for `config.vulnerabilities.images.memory_limit` too: the chart does not count it.
 
 The check assumes that every job is at its peak at once. `worker.slotsMemoryCheck: false` switches it off; a pool of `worker.pools` may

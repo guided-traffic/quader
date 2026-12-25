@@ -38,6 +38,9 @@ worker:
     enabled: true
     minReplicas: 2
     maxReplicas: 4
+  resources:
+    limits:
+      memory: 1280Mi                    # the default slots beside the model checks of 4 malware scanners (Q-HA-3800)
 malwareScannerClamav:
   replicaCount: 2
   autoscaling:

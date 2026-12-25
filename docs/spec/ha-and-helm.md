@@ -4915,7 +4915,8 @@ worker:
   # Slots: the most jobs of each long queue one replica runs at a time (config jobs.workers.<queue>; R-ARCH-016). An instance
   # administrator chooses from 1 to this number at run time, in the admin area under System; the number here is the choice they start from.
   # Memory: the chart refuses a maximum the limit cannot hold: 64 MiB + the sum of slots × the MiB below, of the queues a Deployment
-  # claims, must fit config.runtime.memory_limit_ratio × resources.limits.memory (the defaults need 684 of 870 MiB; Q-HA-584).
+  # claims, + 20 MiB for each model check of the queue malware, twice the malware scanners' replicas × config.malware.scanner.slots, must
+  # fit config.runtime.memory_limit_ratio × resources.limits.memory (the defaults need 844 of 870 MiB; Q-HA-584, Q-HA-3800).
   # Measured on 2026-12-21, the live heap of one slot at its peak:
   slots:
     downloads: 4                        # 46 MiB each: the index step of a remote (Fedora's primary.xml, 77,664 packages); a file is spooled and holds 1 MiB
@@ -7104,6 +7105,8 @@ The malware scanner (R-HA-068) is sized in each profile from the measurement of
 
 The calls of the scan controller follow the replicas the autoscaler runs, each with `config.malware.scanner.slots` (2), so no profile
 sets a number of calls ([malware-scanning.md](malware-scanning.md) R-MAL-038, [Q-HA-501](#q-ha-501--the-profiles-set-no-number-of-calls-the-replicas-do)).
+What the worker's model checks hold grows with those replicas, so the worker's memory limit is 1280Mi in `medium` and 1536Mi in `large`
+([Q-HA-3800](#q-ha-3800--the-memory-check-of-a-worker-counts-the-model-checks-by-the-malware-scanners-fleet)).
 
 - **After the cut into roles** (phase 6a, Q-HA-75) the `web` columns are those of the `packages` Deployment, and every
   profile adds `api` with 2 replicas (HPA 2–4 in medium and large), 500m / 512Mi requests, a 1280Mi memory limit (Q-HA-508) and a 5Gi
@@ -15212,7 +15215,8 @@ slot of `contents` (an xz dictionary of the 64 MiB the reader admits; 21 MiB for
 | (b) The worker warns at its start | Works without the chart | A warning in the log of a pod that is killed an hour later; nobody reads it in time |
 | (c) The worker lowers its slots by itself | Never above the limit | The number on the screen is not the number in the chart, for a reason nobody sees |
 
-**Choice:** (a), `quader.validateWorkerMemory`. The defaults need 684 of 870 MiB. What the check does not count: the detection of the image
+**Choice:** (a), `quader.validateWorkerMemory`. The defaults need 684 of 870 MiB, and 844 with the model checks of the queue `malware`, which
+[Q-HA-3800](#q-ha-3800--the-memory-check-of-a-worker-counts-the-model-checks-by-the-malware-scanners-fleet) added on 2026-12-25. What the check does not count: the detection of the image
 scanning, a process of its own in the same pod (`config.vulnerabilities.images.memory_limit`), and an index larger than Fedora's, which the
 parsers admit up to 256 MiB compressed.
 
@@ -15724,3 +15728,31 @@ runs although an earlier one failed, and the job is red when one did. The images
 are no longer written, since nothing read them.
 
 **Applied in the spec:** R-HA-047. Tests: `TestR_HA_047_TheScanReportHoldsNothingBack`, `TestR_HA_047_TheTokensHoldWhatTheJobsUse`.
+
+### Q-HA-3800 · The memory check of a worker counts the model checks by the malware scanner's fleet
+
+Status: **Decided by the development agent on 2026-12-25** in building package SRF-MALMEM-1 — selected from the options below; it stands
+until the owner objects. Extends [Q-HA-584](#q-ha-584--the-chart-refuses-more-slots-than-a-workers-memory-holds). Built: `quader.modelChecks`
+and `quader.workerMemory` of [_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl).
+
+Context: the worker that holds the queue `malware` checks model files for every malware scanner: one beside each call and as many again that
+outlast theirs ([malware-scanning.md](malware-scanning.md) R-MAL-038). Their number follows the scanners' replicas, and the check of the
+worker's memory left them out. Measured once on 2026-12-25 ([test-cost.md](../developer/test-cost.md), section 279): a check without a place
+among the heavy ones ([Q-MAL-168](malware-scanning.md#q-mal-168--the-checks-that-hold-much-memory-take-turns)) holds 19.1 MiB at its peak.
+
+| Malware scanners × 2 slots | Checks at once | Counted | A worker with the default slots needs | The smallest limit |
+|---|---|---|---|---|
+| 2 (default, `small`) | 8 | 160 MiB | 844 MiB | 993Mi: the default 1Gi fits |
+| 4 (`medium`) | 16 | 320 MiB | 1,004 MiB | 1182Mi: the profile sets 1280Mi |
+| 6 (`large`) | 24 | 480 MiB | 1,164 MiB | 1370Mi: the profile sets 1536Mi |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) 20 MiB for each check: 2 × min(replicas, the autoscaler's maximum where it is on, × `config.malware.scanner.slots`, `config.malware.controller.max_in_flight`) (chosen)** | Grows with the fleet, as the need does; the defaults keep their limit | The two places of the heavy checks are not in the sum |
+| (b) (a), and the two heavy checks at their bounds, up to about 130 MiB more each | The worst case in full | The defaults would need 1,104 MiB, so every installation a limit of 1299Mi or more, for files only somebody who crafts them stores |
+| (c) A bound for all light checks of the process instead | No number in the chart | An ordinary model file would wait behind crafted ones |
+
+**Choice:** (a), only for the Deployment that claims the queue, and not while `config.malware.enabled` is `false`. What it does not count: the two
+heavy checks, whose number does not follow the fleet, and one scanner more for the moment of a rollout (`maxSurge`). At the defaults they fit
+beside the other queues while those are not all at their peak. **Applied in the spec:** R-HA-031, R-HA-050. Tested by
+`TestR_ARCH_016_WorkerSlots`, and by `TestR_HA_050_SizingProfiles` for the profiles.
