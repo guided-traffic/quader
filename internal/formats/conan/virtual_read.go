@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conan/manifest"
 	"github.com/guided-traffic/quader/internal/formats/conan/refs"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -120,9 +121,10 @@ func virtualFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter
 // virtualSearch is the recipe search of a virtual repository (R-CONAN-021): each member the caller may read is searched as a request made
 // for it, a local member over its rows, a remote member through its upstream with what it holds (searchUpstream), the local members first
 // and each tier by position, and each reference is named once. A name a claim, a pin rule or a pattern of the virtual repository keeps away
-// from a member is not taken from it (R-REPO-023), and a remote member is not asked for a pattern that spells one (R-CUR-002). A remote
-// member that could not be asked leaves the answer partial. The members are planned anywhere in each (the search's PathInfo.NameFiltered): a
-// caller whose grants name packages searches a member as it would directly, and readable keeps the hits to those packages.
+// from a member is not taken from it (R-REPO-023), and a remote member is not asked for a pattern that spells one (R-CUR-002). One name, of
+// a hit or of a pattern, is judged exactly (nameKept). A remote member that could not be asked leaves the answer partial. The members are
+// planned anywhere in each (the search's PathInfo.NameFiltered): a caller whose grants name packages searches a member as it would
+// directly, and readable keeps the hits to those packages.
 func virtualSearch(ctx context.Context, rq *formats.Request, st Store, p refs.Pattern) ([]refs.Ref, bool, error) {
 	plan, err := rq.Host.Resolver().Plan(ctx, rq, rq.Path, (&Format{}).Classify(rq.Path))
 	if err != nil || !plan.Admitted || len(plan.Members) == 0 {
@@ -149,13 +151,17 @@ func virtualSearch(ctx context.Context, rq *formats.Request, st Store, p refs.Pa
 			return nil, false, err
 		}
 		partial = partial || cut
+		kept := map[string]bool{}
 		for _, r := range found {
 			if seen[r] {
 				continue
 			}
-			away, err := rq.Host.Resolver().KeepsAway(ctx, rq, m.Member, r.Name)
-			if err != nil {
-				return nil, false, err
+			away, asked := kept[r.Name]
+			if !asked {
+				if away, err = nameKept(ctx, rq, m.Member, r.Name); err != nil {
+					return nil, false, err
+				}
+				kept[r.Name] = away
 			}
 			if !away {
 				seen[r] = true
@@ -167,6 +173,11 @@ func virtualSearch(ctx context.Context, rq *formats.Request, st Store, p refs.Pa
 		}
 	}
 	return out, partial, nil
+}
+
+// nameKept reports whether the configuration in effect for the search keeps the recipes of exactly this name away from the member.
+func nameKept(ctx context.Context, rq *formats.Request, member formats.RepoRef, name string) (bool, error) {
+	return searchguard.KeepsName(ctx, rq, member, (&Format{}).Classify(rq.Path), name)
 }
 
 // searchMember is the search of one member of a virtual repository as a request made for it; partial says that a remote member answered
@@ -185,7 +196,7 @@ func searchMember(ctx context.Context, rq *formats.Request, st Store, p refs.Pat
 		return found, false, err
 	}
 	if name := oneName(p); name != "" {
-		if away, err := rq.Host.Resolver().KeepsAway(ctx, rq, m.Member, name); err != nil || away {
+		if away, err := nameKept(ctx, rq, m.Member, name); err != nil || away {
 			return nil, false, err
 		}
 	}

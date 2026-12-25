@@ -60,7 +60,7 @@ func searchUpstream(ctx context.Context, rq *formats.Request, st Store, p refs.P
 
 // keptAway reports whether the search guard keeps a pattern over several names from the member's upstream (R-CUR-002, R-CONAN-019): a word
 // it spells of a name is kept away from the member. A pattern of one name is the query's package, which the host judges exactly
-// (formats.Query.Package): a blocked boost-* keeps no version range of boost from the upstream.
+// (formats.Query.Package): a blocked boost-* keeps no search for boost from the upstream.
 func keptAway(ctx context.Context, rq *formats.Request, member formats.RepoRef, p refs.Pattern) (bool, error) {
 	if oneName(p) != "" {
 		return false, nil

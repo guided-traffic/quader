@@ -707,14 +707,17 @@ Status: **Built** (CONAN-6: [query.go](../../../internal/formats/conan/query.go)
 - An upstream that cannot answer leaves the references the remote stores: their search over the rows, marked partial
   (R-REPO-029); its failure is the answer where none matches.
 - A pattern that spells a name the rules or a claim keep from the upstream is not sent, on the remote and through a virtual repository:
-  the held references answer, marked partial ([remote-curation.md](../remote-curation.md) R-CUR-002, Q-CUR-1350).
+  the held references answer, marked partial ([remote-curation.md](../remote-curation.md) R-CUR-002, Q-CUR-1350). A pattern of one name
+  (`boost`, `boost/*`, `boost/1.86.0`) is kept here only where that name itself is protected
+  ([Q-CONAN-1190](#q-conan-1190--a-search-for-one-name-is-withheld-for-that-name-alone)).
 - Version ranges therefore resolve against the upstream's versions, the stored ones while the upstream is away.
 
 Acceptance criteria:
 
 - Integration (`conanremote`): `q=zlib/*` through the remote lists the stub's versions; the stub stopped lists the stored versions.
 - Unit (`internal/formats/conan`): under a block of `acme-*` the patterns `acme-*`, `*acme-secret*` and `acme-secret/*` ask nothing, on
-  the remote and through a virtual; under a block of `boost-*` the range `boost/*` is still asked of the remote.
+  the remote and through a virtual; under a block or a claim of `boost-*` the searches `boost/*`, `boost/1.86.0` and `boost` are still
+  asked, and `boost*`, `boost-*` and `boost-secret/1.0` are not.
 
 ### R-CONAN-020 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-CONAN-011
@@ -806,7 +809,7 @@ After claims (R-REPO-023), in the members' resolution order (tier, position, R-R
 | the binary search of a recipe revision | the union by `<pkgid>`, each binary's entry from the first member that holds it (a local's own builds beside a remote's for the same revision) |
 | a binary's `latest`, `revisions`, `files` and files | the first member that holds the binary under that revision |
 | the binary search of a version (no revision) | that of the virtual's `latest` |
-| `v2/conans/search` | the union of the members' answers, each reference once, sorted |
+| `v2/conans/search` | the union of the members' answers, each reference once, sorted; a recipe is left out of a member by its exact name (Q-CONAN-1190) |
 
 - **Claims decide first**: a name a local member holds is claimed, so no remote member is asked for it; a public recipe of the same name
   adds no revision and no binary (dependency confusion). The binaries a remote holds for a revision a claimed local also holds are not
@@ -2398,6 +2401,34 @@ Measured once on a developer machine, a query of 60,000 characters:
 
 217,793 random sets answer all of ASCII as Python 3.14's `fnmatch` does, but for one letter: Python's `re` also takes `İ` and
 `ı` (U+0130, U+0131) for a case of `i`, which Unicode's simple case folding does not. **Applied in the spec:** R-CONAN-003.
+
+### Q-CONAN-1190 · A search for one name is withheld for that name alone
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-CONANVIRTSTEM-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: the search guard also holds the stem of a protected prefix, `boost` of `boost-*`, since a typed word may be the start of a
+protected name. A virtual repository judged a pattern of one name and each hit by it too: a claim of `boost-*` kept the version range
+`boost/*` from the upstream and the recipe `boost` out of the answer, although nothing protects `boost`.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One name is judged by its own resolution, a pattern over several by the guard with its stems (chosen)** | The rule of Q-CUR-1350 for a query about one package, now through a virtual repository too | Two questions in one search |
+| (b) No stems for Conan | One question | `boost*` would tell the upstream the start of a protected name |
+| (c) As it was | Nothing to build | A dependency on `boost` with a version range fails through the virtual repository and works on the remote |
+
+**Choice:** (a), one name is judged exactly.
+
+| Under a claim or a block of `boost-*` | Sent to the upstream |
+|---|---|
+| `boost`, `boost/*`, `boost/1.86.0` | yes: Conan matches the name `boost` alone |
+| `boost-secret`, `boost-secret/*` | no |
+| `boost*`, `boost-*`, `*boost-secret*` | no |
+
+**Applied in the spec:** R-CONAN-019, R-CONAN-021. Code: `Names` of [pattern.go](../../../internal/formats/conan/refs/pattern.go), `nameKept` of
+[virtual_read.go](../../../internal/formats/conan/virtual_read.go), `KeepsName` of
+[searchguard.go](../../../internal/formats/searchguard/searchguard.go). Tested by `TestR_CONAN_019_APatternOfAProtectedNameStaysHere` and
+`TestR_CONAN_021_AHitIsJudgedByItsExactName` (unit).
 
 ## What this does not cover
 

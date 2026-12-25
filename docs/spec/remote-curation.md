@@ -7305,7 +7305,8 @@ flowchart LR
   and only the virtual repository's resolution knows it.
 - **A text's words** are the runs of characters a name of the format may hold, each as typed and without the punctuation at its ends. A
   word that is no name of the format keeps nothing away. In mode `onlyAllowed` a word no `allow` covers keeps the search here.
-- **Conan's pattern** gives every run of name characters it spells before the first `/`, not only its start: `*acme-secret*` names the
+- **Conan's pattern** of one name is a query about a package ([Q-CONAN-1190](formats/conan.md#q-conan-1190--a-search-for-one-name-is-withheld-for-that-name-alone)). Any other
+  gives every run of name characters it spells before the first `/`, not only its start: `*acme-secret*` names the
   recipe as `acme-secret*` does.
 - **Ansible's role search** gives the words of all four parameters. A search kept here finds no role: a remote keeps no role search.
 

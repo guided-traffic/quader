@@ -19518,10 +19518,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONAN
 
-77 questions on [spec/formats/conan.md](spec/formats/conan.md).
+78 questions on [spec/formats/conan.md](spec/formats/conan.md).
 
 <details>
-<summary>Q-CONAN: 77 questions</summary>
+<summary>Q-CONAN: 78 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19602,6 +19602,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-80](spec/formats/conan.md#q-conan-80--resolving-the-links-of-an-archive-draws-on-one-budget-of-work) | Resolving the links of an archive draws on one budget of work | Decided by the development agent on 2026-12-23 (package SRF-CONANLINK-1) | (a) A budget of 1 GiB per archive: the bytes of each path looked up and joined, 64 more per step; the targets of an archive's links at most 16 MiB together; the context read once per link | — |
 | [Q-CONAN-82](spec/formats/conan.md#q-conan-82--a-line-of-a-recipe-without-a-token-is-no-line) | A line of a recipe without a token is no line | Decided by the development agent on 2026-12-24 (package SRL-CONANPARSE-1) | (a) The lexer hands on only a line with a token; a fuzz target asserts that no input panics | — |
 | [Q-CONAN-83](spec/formats/conan.md#q-conan-83--a-set-of-the-searchs-pattern-is-a-table-of-ascii) | A set of the search's pattern is a table of ASCII | Decided by the development agent on 2026-12-24 (package SRL-CONANPARSE-1) | (a) A set compiled once into 128 bits, case fold and negation included | — |
+| [Q-CONAN-1190](spec/formats/conan.md#q-conan-1190--a-search-for-one-name-is-withheld-for-that-name-alone) | A search for one name is withheld for that name alone | Decided by the development agent on 2026-12-25 | (a), one name is judged exactly. | — |
 
 </details>
 

@@ -137,7 +137,7 @@ flowchart TB
   lp --> mg["Merge<br/>union per ID by rank, or the first part"]
   rp --> mg --> rn["answers.go render…"]
   f["GET …/files/&lt;file&gt;"] --> vf["virtualFile<br/>the engine's Artifact: local item,<br/>remote's stored file, a fetch"]
-  q["v2/conans/search?q="] --> vs["virtualSearch<br/>each member as a member request,<br/>KeepsAway per name"]
+  q["v2/conans/search?q="] --> vs["virtualSearch<br/>each member as a member request,<br/>nameKept per name"]
   w["PUT, DELETE"] --> wt["writeTarget<br/>the deploy target, else 405"] --> up["upload.go, delete.go<br/>as on the local"]
 ```
 
@@ -148,7 +148,7 @@ flowchart TB
 | What does the merge's cache key on? | The local members' `rev_seq` (`RevSeqs`): an upload to a local member drops the virtual's merged answers of the name |
 | A file below `metadata/`? | `FirstMatch`: the first member that has the file (Q-CONAN-68) |
 | A remote member whose upstream deleted the reference? | `goneUpstream` reads the member's `EntryState`: what it holds alone, its stored answer only where it holds nothing, as `handleDocument` answers on the remote (Q-CONAN-51) |
-| A remote member's search? | Asked as the member's own request (`searchUpstream`), not asked for a pattern that spells a name kept away from it; one that cannot be asked leaves the answer partial |
+| A remote member's search? | Asked as the member's own request (`searchUpstream`), not asked for a pattern that spells a name kept away from it; one name, of a pattern or a hit, is judged exactly (`nameKept`, Q-CONAN-1190); one that cannot be asked leaves the answer partial |
 
 ### The client through a virtual repository
 

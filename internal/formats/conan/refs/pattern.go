@@ -208,7 +208,7 @@ func indexRune(rs []rune, r rune, from, to int) int {
 
 // Names is the range of names, from from up to but without to, that holds the name of every reference the pattern matches; from equals to
 // when it matches none. A reference the pattern matches starts with the characters before its first wildcard, so a pattern that names the
-// whole name, as zlib/* does, gives that name alone.
+// whole name, as zlib and zlib/* do, gives that name alone.
 func (p Pattern) Names() (from, to string) {
 	if p.never {
 		return "", ""
@@ -217,7 +217,7 @@ func (p Pattern) Names() (from, to string) {
 	for _, t := range p.tokens {
 		// A character beyond ASCII may stand for a letter of a name by its case fold.
 		if t.kind != literal || t.r >= unicode.MaxASCII {
-			break
+			return lead.String(), lead.String() + "\x7f"
 		}
 		r := t.r
 		if p.ignoreCase {
@@ -231,7 +231,10 @@ func (p Pattern) Names() (from, to string) {
 		}
 		lead.WriteRune(r)
 	}
-	return lead.String(), lead.String() + "\x7f"
+	if p.all {
+		return "", "\x7f"
+	}
+	return lead.String(), lead.String() + "\x01"
 }
 
 // NameWords are the runs of a name's characters the pattern spells before its first "/", in lower case: what a search for it tells a

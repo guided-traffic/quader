@@ -53,9 +53,9 @@ who can make Quader download how much, and what is kept of content that no clien
 
   | What a client sends | Asked of the guard | Withheld |
   |---|---|---|
-  | a query about one package: a version range, a branch, a page of tags | the rules' decision on the package; on a remote addressed directly the global claims | answered from what the remote holds; Go answers `403` with the reason |
+  | a query about one package: a version range, a Conan pattern of one name, a branch, a page of tags | the rules' decision on the package; on a remote addressed directly the global claims | answered from what the remote holds; Go answers `403` with the reason |
   | the lookup of an Ansible role by owner and name | that name exactly: blocks, claims, pin rules ([Q-ANS-1360](../spec/formats/ansible.md#q-ans-1360--a-role-lookup-of-a-protected-name-is-not-sent)) | no role found |
-  | a free text: NuGet, VS Code, Cargo, Conan's pattern, Ansible's role search | each word that is a name of the format | what the remote holds, or an empty page |
+  | a free text: NuGet, VS Code, Cargo, Conan's pattern over several names, Ansible's role search | each word that is a name of the format | what the remote holds, or an empty page |
 
   A client's search also withholds, in mode `onlyAllowed`, every term no allowing rule covers (`Routing.KeepsAway`); the catalogue does not, since a reader finds there what is not allowed yet and asks for it (R-CUR-009). A
   download ahead's preview of a section and the check of an allow are not held back: each is a decider's explicit act for what the
