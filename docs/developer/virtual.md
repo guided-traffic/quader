@@ -542,6 +542,7 @@ One exact name is asked of [searchguard.go](../../internal/formats/searchguard/s
 | Function | The name stays where `KeepsAway` holds it and | For |
 |---|---|---|
 | `KeepsPackage` | the member's delivery rules do not deliver it, or its own plan leaves the member out | the package a request names, a search's hit, a merged index's name |
+| `Routing.KeepsPackage` ([withheld.go](../../internal/repository/withheld.go)) | the same, over the name's route | an index built without a request (Conda, RubyGems) |
 | `KeepsName` | its own plan leaves the member out | a format that holds the name to the delivery rules itself (Conan, Ansible) |
 
 `KeepsAway` refuses a member that is neither of the request's virtual repository nor the request's own repository. A term that is no name of the format

@@ -4,9 +4,11 @@ import (
 	"context"
 	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/cran/crantest"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -97,5 +99,37 @@ func TestR_REPO_065_WhatAProbeOfCRANIsThroughAVirtualRepository(t *testing.T) {
 	}
 	if on := up.ProbedOnSeen(); len(on) != 1 || on[0].Name != member.Name {
 		t.Errorf("the probe was told on %+v, want the remote member", on)
+	}
+}
+
+// TestR_CRAN_020_APackageBesideAProtectedPrefixIsListed: with a claim of acme.* the index of a virtual repository lists the remote member's
+// package acme and none below the prefix; the second round reads the kept merge, whose decisions are asked again. In-memory host, two
+// packages of a few hundred bytes.
+func TestR_CRAN_020_APackageBesideAProtectedPrefixIsListed(t *testing.T) {
+	up := &formattest.MemRemote{Docs: map[string][]byte{}, Artifacts: map[string][]byte{}}
+	var entries []string
+	for _, name := range []string{"acme", "acme.core"} {
+		s := crantest.Source(name, "1.0")
+		entries = append(entries, crantest.Entry(s, crantest.Build(s), ""))
+		up.Artifacts[dirSources+"/"+crantest.SourceFile(s)] = crantest.Build(s)
+	}
+	up.Docs[dirSources+"/"+FilePackagesGz] = crantest.Gzip(crantest.Index(entries...))
+	member := formats.RepoRef{ID: 12, Name: qname.Repo{Project: "it", Key: "cran-cloud"}, Class: formats.Remote, Format: ID}
+	o := hostOptions()
+	o.Class, o.RepoKey, o.Remote, o.Resolver = formats.Virtual, "all", up, formattest.Claimed{
+		Prefix: "acme.", Planned: []formats.PlannedMember{{Member: member, Tier: formats.TierRemote, MayFill: true}},
+	}
+	o.Members = []repository.Repository{{
+		ID: "12", Name: member.Name, Class: member.Class, Format: string(ID), Lifecycle: repository.Active, Version: 1,
+	}}
+	h := formattest.NewHost(New(), o)
+	for range 2 {
+		r, err := h.Serve(t.Context(), http.MethodGet, dirSources+"/"+FilePackages, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if body := r.Body.String(); r.Code != http.StatusOK || !strings.Contains(body, "Package: acme\n") || strings.Contains(body, "acme.core") {
+			t.Errorf("the index: %d %q, want acme alone", r.Code, body)
+		}
 	}
 }

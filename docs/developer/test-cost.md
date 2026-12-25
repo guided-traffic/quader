@@ -6111,3 +6111,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No end-to-end case and no client. No test asks the public chart repository: the test stack and the local profiles point the check at a
 closed loopback port or turn it off. With 25 formats nothing grows.
+
+## 264. What judging an exact name for itself adds (SRF-STEMNAMES-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/searchguard`, `internal/repository` | `TestR_CUR_002_AnExactNameIsKeptOnlyWhereItIsProtectedItself`, `TestR_CUR_002_AMergeKeepsAnExactNameOnlyWhereItIsProtectedItself` | under 0.01 s each | names of a few bytes | nothing |
+| Unit, `internal/formats/{npm,nuget,cargo,vsx,go,pypi,helm}` | one case each and two of NuGet, both directions: `TestR_…BesideAProtectedPrefix…` | 0.05 s (npm), at most 0.01 s each (the others) | two to five rows or an upstream answer of a few hundred bytes | nothing |
+| Unit, `internal/formats/{hex,apk,conda,cran}` | one case each, the same | 0.29 s, 0.27 s, 0.03 s, 0.02 s, with the package's shared test key where the format signs | two packages of at most a few hundred bytes | nothing |
+| Integration, `condavirtual`, `rubygemsvirtual` | one more claimed prefix beside a name the areas already ask for | none measurable | one row | nothing |
+
+A format that judges names adds one such case. With 25 formats that is under 5 s over the whole unit tier; no end-to-end leg changes.

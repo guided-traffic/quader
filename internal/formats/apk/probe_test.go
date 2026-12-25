@@ -123,3 +123,41 @@ func TestR_REPO_065_WhatAProbeOfApkIsThroughAVirtualRepository(t *testing.T) {
 		t.Errorf("the probe was told on %+v, want the remote member", on)
 	}
 }
+
+// TestR_APK_018_APackageBesideAProtectedPrefixIsServed: with a claim of acme-* a virtual repository takes the package acme from the remote
+// member, and none below the prefix; the second round reads the kept merge, whose decisions are asked again. In-memory host, two
+// packages of about 600 bytes.
+func TestR_APK_018_APackageBesideAProtectedPrefixIsServed(t *testing.T) {
+	plain, core := newRemotePkg("acme", "1.0-r0", "x86_64"), newRemotePkg("acme-core", "1.0-r0", "x86_64")
+	plainFile, coreFile := remoteDir+"/"+FileName("acme", "1.0-r0"), remoteDir+"/"+FileName("acme-core", "1.0-r0")
+	up := &formattest.MemRemote{
+		Docs: map[string][]byte{
+			remoteDir + "/" + IndexV2: indexV2("x86_64", upstreamKey(), plain, core), remoteDir + "/" + IndexV3: indexV3(upstreamKey(), plain, core),
+		},
+		Artifacts: map[string][]byte{plainFile: plain.body, coreFile: core.body},
+	}
+	config, err := json.Marshal(map[string]any{"apk": keyMember(upstreamKey())})
+	if err != nil {
+		t.Fatal(err)
+	}
+	member := formats.RepoRef{ID: 12, Name: qname.Repo{Project: "it", Key: "apk-remote"}, Class: formats.Remote, Format: ID}
+	o := hostOptions()
+	o.Class, o.RepoKey, o.Remote, o.Resolver = formats.Virtual, "all", up, formattest.Claimed{
+		Prefix: "acme-", Planned: []formats.PlannedMember{{Member: member, Tier: formats.TierRemote, MayFill: true}},
+	}
+	o.Members = []repository.Repository{{
+		ID: "12", Name: member.Name, Class: member.Class, Format: string(ID), Lifecycle: repository.Active, Version: 1, Config: config,
+	}}
+	h := formattest.NewHost(New(), o)
+	for range 2 {
+		for file, want := range map[string]int{plainFile: http.StatusOK, coreFile: http.StatusNotFound} {
+			r, err := h.Serve(t.Context(), http.MethodGet, file, nil, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.Code != want {
+				t.Errorf("%s: %d, want %d", file, r.Code, want)
+			}
+		}
+	}
+}

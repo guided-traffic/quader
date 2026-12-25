@@ -17,13 +17,14 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
 // The virtual class (formats/conda.md R-CONDA-017, R-CONDA-019). A virtual repository takes each package name of a subdir whole from one
-// member (Q-CONDA-14): after the claims, pin rules and patterns (Resolver.KeepsAway, R-REPO-023), the first member in the resolution order
+// member (Q-CONDA-14): after the claims, pin rules and patterns (searchguard.KeepsPackage, R-REPO-023), the first member in the resolution order
 // whose index of the subdir or of noarch lists the name. The core resolves no path of it: the handlers (handlers_virtual.go) plan the
 // members, read what each holds of the subdir and noarch, and keep the choice per replica, keyed by the members' states:
 //
@@ -134,7 +135,7 @@ type vchoice struct {
 	sum  [32]byte
 	// changed is the newest time of the members' states: their revisions and their upstream indexes' created_at.
 	changed time.Time
-	// decisions are the answers of the claims, pin rules and patterns the choice was made under (Resolver.KeepsAway).
+	// decisions are the answers of the claims, pin rules and patterns the choice was made under (searchguard.KeepsPackage).
 	decisions []decision
 }
 
@@ -146,7 +147,7 @@ type vpick struct {
 	hash   [32]byte
 }
 
-// decision is one answer of Resolver.KeepsAway about a name in a member: a kept choice is used only while every answer it was made
+// decision is one answer of searchguard.KeepsPackage about a name in a member: a kept choice is used only while every answer it was made
 // under is the same, since a claim set by hand changes no member's state.
 type decision struct {
 	member int
@@ -330,7 +331,7 @@ func (v *vview) valid(ctx context.Context, rq *formats.Request, c *vchoice) (boo
 		if d.member >= len(v.ms) {
 			return false, nil
 		}
-		away, err := rq.Host.Resolver().KeepsAway(ctx, rq, v.ms[d.member].pm.Member, d.name)
+		away, err := searchguard.KeepsPackage(ctx, rq, v.ms[d.member].pm.Member, d.name)
 		if err != nil {
 			return false, err
 		}
@@ -364,11 +365,11 @@ func (f *Format) choose(ctx context.Context, rq *formats.Request, v *vview, key 
 		return nil, err
 	}
 	return choice(ctx, st, v, key, func(ctx context.Context, m *vmember, name string) (bool, error) {
-		return rq.Host.Resolver().KeepsAway(ctx, rq, m.pm.Member, name)
+		return searchguard.KeepsPackage(ctx, rq, m.pm.Member, name)
 	})
 }
 
-// choice is the choice of the view's subdir with keeps as the claims, pin rules and patterns in effect (Resolver.KeepsAway): the
+// choice is the choice of the view's subdir with keeps as the claims, pin rules and patterns in effect (searchguard.KeepsPackage): the
 // request's, and the build's (build.go) with the repository model's.
 func choice(ctx context.Context, st Store, v *vview, key string, keeps func(ctx context.Context, m *vmember, name string) (bool, error)) (*vchoice, error) {
 	c := &vchoice{key: key, shards: true}

@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
 	"github.com/guided-traffic/quader/internal/formats/indexhold"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
@@ -126,7 +127,7 @@ type vmerge struct {
 	withheld error
 }
 
-// decision is one answer of Resolver.KeepsAway about a name in a member (R-REPO-023): a kept merge is served only while every answer it
+// decision is one answer of searchguard.KeepsPackage about a name in a member (R-REPO-023): a kept merge is served only while every answer it
 // was made under is the same, since a claim set by hand changes no member's file.
 type decision struct {
 	member int
@@ -654,7 +655,7 @@ func (vm *vmerge) keptAway(ctx context.Context, i int, name string) bool {
 	if away, ok := vm.asked[k]; ok {
 		return away
 	}
-	away, err := vm.rq.Host.Resolver().KeepsAway(ctx, vm.rq, vm.ms[i].pm.Member, name)
+	away, err := searchguard.KeepsPackage(ctx, vm.rq, vm.ms[i].pm.Member, name)
 	if err != nil {
 		vm.askErr = cmp.Or(vm.askErr, err)
 		return true
@@ -767,7 +768,7 @@ func (vm *vmerge) valid(ctx context.Context, text string) (bool, error) {
 		if !ok1 || !ok2 || err != nil || at < 0 || at >= len(vm.ms) {
 			return false, nil
 		}
-		away, err := vm.rq.Host.Resolver().KeepsAway(ctx, vm.rq, vm.ms[at].pm.Member, name)
+		away, err := searchguard.KeepsPackage(ctx, vm.rq, vm.ms[at].pm.Member, name)
 		if err != nil {
 			return false, err
 		}

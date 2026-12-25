@@ -2,11 +2,13 @@ package conda
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"reflect"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -97,5 +99,38 @@ func TestR_REPO_065_WhatAProbeOfCondaIsThroughAVirtualRepository(t *testing.T) {
 	}
 	if on := up.ProbedOnSeen(); len(on) != 1 || on[0].Name != member.Name {
 		t.Errorf("the probe was told on %+v, want the remote member", on)
+	}
+}
+
+// TestR_CONDA_017_APackageBesideAProtectedPrefixIsServed: with a claim of acme-* a virtual repository takes the package acme from the
+// remote member, and none below the prefix; the second round reads the kept choice, whose decisions are asked again. In-memory host, two
+// packages of a few hundred bytes.
+func TestR_CONDA_017_APackageBesideAProtectedPrefixIsServed(t *testing.T) {
+	plain := condatest.Spec{Name: "acme", Version: "1.0", Build: "py_0", Noarch: "python"}
+	core := condatest.Spec{Name: "acme-core", Version: "1.0", Build: "py_0", Noarch: "python"}
+	c := condatest.NewChannel([]condatest.Spec{plain, core}, condatest.ChannelOptions{})
+	up := &formattest.MemRemote{Docs: map[string][]byte{}, Artifacts: map[string][]byte{}}
+	maps.Copy(up.Docs, c.Docs)
+	maps.Copy(up.Artifacts, c.Shards)
+	maps.Copy(up.Artifacts, c.Files)
+	member := formats.RepoRef{ID: 12, Name: qname.Repo{Project: "it", Key: "conda-forge"}, Class: formats.Remote, Format: ID}
+	o := hostOptions()
+	o.Class, o.RepoKey, o.Remote, o.Resolver = formats.Virtual, "all", up, formattest.Claimed{
+		Prefix: "acme-", Planned: []formats.PlannedMember{{Member: member, Tier: formats.TierRemote, MayFill: true}},
+	}
+	o.Members = []repository.Repository{{
+		ID: "12", Name: member.Name, Class: member.Class, Format: string(ID), Lifecycle: repository.Active, Version: 1,
+	}}
+	h := formattest.NewHost(New(), o)
+	for range 2 {
+		for file, want := range map[string]int{noarch + "/" + condatest.FileName(plain): http.StatusOK, noarch + "/" + condatest.FileName(core): http.StatusNotFound} {
+			r, err := h.Serve(t.Context(), http.MethodGet, file, nil, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.Code != want {
+				t.Errorf("%s: %d, want %d", file, r.Code, want)
+			}
+		}
 	}
 }

@@ -107,12 +107,12 @@ func (s condaBuildSource) BuildRepository(ctx context.Context, id int64, subdir 
 		byID[m.NumericID()] = m
 		out.Members = append(out.Members, condaformat.BuildMember{Ref: condaRef(m), Version: m.Version, Rules: m.Delivery()})
 	}
-	out.KeepsAway = func(ctx context.Context, member formats.RepoRef, name string) (bool, error) {
+	out.KeepsPackage = func(ctx context.Context, member formats.RepoRef, name string) (bool, error) {
 		m, ok := byID[member.ID]
 		if !ok {
 			return true, nil
 		}
-		return routing.KeepsAway(ctx, &repo, m, name)
+		return routing.KeepsPackage(ctx, repo, m, name)
 	}
 	return out, true, nil
 }

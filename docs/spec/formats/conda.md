@@ -734,7 +734,7 @@ integration `TestR_CONDA_017_ACallerWhoReadsSomeNamesIsServedThoseNamesOfEveryMe
 unit `TestR_REPO_019_TheResolutionExplanationDescribesAPathAsTheRequestPlansIt`.
 
 A virtual repository takes each package name whole from one member (Q-CONDA-14): after the claims (R-REPO-023, a member's claim of a name
-keeps every other member away from it), the first member in the resolution order (R-REPO-019) that has the name. A member has a name in a
+keeps every other member away from it, a claimed prefix not the name beside it, [Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)), the first member in the resolution order (R-REPO-019) that has the name. A member has a name in a
 subdir when its index of that subdir or of `noarch` lists the name, so that a name in a member's `noarch` keeps another member's
 `linux-64` builds of the name away, as conda's strict channel priority does.
 

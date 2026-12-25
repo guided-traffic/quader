@@ -32,7 +32,7 @@ import (
 // one function (fingerprint) names their state.
 
 // buildRenderVersion is part of a build's fingerprint: a change of what a build writes raises it.
-const buildRenderVersion = 1
+const buildRenderVersion = 2
 
 // buildWait is how long a request without a build waits for the first one: below conda's read timeout of 60 s [V-doc].
 const buildWait = 50 * time.Second
@@ -59,9 +59,9 @@ type BuildRepo struct {
 	Members []BuildMember
 	// Rules are a remote's delivery rules, nil for none.
 	Rules *rules.Set
-	// KeepsAway is Resolver.KeepsAway of a virtual repository: whether its claims, pin rules and exclude patterns keep a name away from a
-	// member.
-	KeepsAway func(ctx context.Context, member formats.RepoRef, name string) (bool, error)
+	// KeepsPackage is repository.Routing.KeepsPackage of a virtual repository: whether its claims, pin rules and patterns or the member's
+	// delivery rules keep the package of exactly this name from a member, as searchguard.KeepsPackage answers a request.
+	KeepsPackage func(ctx context.Context, member formats.RepoRef, name string) (bool, error)
 }
 
 // BuildMember is a member of a virtual repository's build.
@@ -321,10 +321,10 @@ func virtualBuild(ctx context.Context, st Store, r BuildRepo, subdir string, sta
 		v.ms[i] = m
 	}
 	keeps := func(ctx context.Context, m *vmember, name string) (bool, error) {
-		if r.KeepsAway == nil {
+		if r.KeepsPackage == nil {
 			return false, nil
 		}
-		return r.KeepsAway(ctx, m.pm.Member, name)
+		return r.KeepsPackage(ctx, m.pm.Member, name)
 	}
 	c, err := choice(ctx, st, v, "", keeps)
 	if err != nil {

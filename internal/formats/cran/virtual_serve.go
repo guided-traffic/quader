@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/cran/rds"
 	"github.com/guided-traffic/quader/internal/formats/cran/rows"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
@@ -271,7 +272,7 @@ func (vm *vmerge) away(ctx context.Context, i int, name string) bool {
 	if a, ok := vm.asked[k]; ok {
 		return a
 	}
-	a, err := vm.rq.Host.Resolver().KeepsAway(ctx, vm.rq, vm.ms[i].pm.Member, name)
+	a, err := searchguard.KeepsPackage(ctx, vm.rq, vm.ms[i].pm.Member, name)
 	if err != nil {
 		vm.askErr = cmp.Or(vm.askErr, err)
 		return true
@@ -571,7 +572,7 @@ func (vm *vmerge) unpack(ctx context.Context, kept []byte) (body []byte, sum [32
 		if !ok1 || !ok2 || aerr != nil || at < 0 || at >= len(vm.ms) {
 			return nil, sum, false, nil
 		}
-		away, err := vm.rq.Host.Resolver().KeepsAway(ctx, vm.rq, vm.ms[at].pm.Member, name)
+		away, err := searchguard.KeepsPackage(ctx, vm.rq, vm.ms[at].pm.Member, name)
 		if err != nil || away != (bit == "1") {
 			return nil, sum, false, err
 		}

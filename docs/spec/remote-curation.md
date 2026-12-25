@@ -7339,7 +7339,7 @@ lists, and a package a rule allows inside a blocked section was too. Conan's sea
 | (b) `KeepsAway` without the stems | One question | A typed `acme` goes to the upstream, which R-NUGET-016 rules out |
 | (c) The name's resolution alone | Shorter | The resolution knows no delivery rules: a blocked name would be listed, or sent |
 
-**Choice:** (a). `searchguard.KeepsPackage` is the question of a request.
+**Choice:** (a). `searchguard.KeepsPackage` is the question of a request, `Routing.KeepsPackage` the same one of an index built without a request (Conda, RubyGems).
 
 ```mermaid
 flowchart LR
@@ -7359,22 +7359,31 @@ flowchart LR
 | Cargo, VS Code | the hits of a search | the text of a search |
 | Go | the module a checksum lookup through a virtual repository names | nothing |
 | PyPI, Hex | the names of the project list, of `names` and of `versions` | nothing |
+| Alpine, Conda, CRAN, Helm, RubyGems | the names of a merged index | nothing |
 
 - A Go lookup is private where any member that relays the database keeps the module; a member the caller may not read at all counts as one
   that keeps it, once `KeepsAway` holds the name.
+- A kept merge holds the answers for its names and is served while each is still the same, as before.
 - Who may read the member is no part of the answer for a caller who reads anything in it; the format decides that per name.
 - A name `KeepsAway` lets pass is not asked again, so mode `onlyAllowed` costs no resolution for the names no rule allows.
 
 **Applied in the spec:** R-CUR-002; [formats/nuget.md](formats/nuget.md) R-NUGET-016, R-NUGET-018; [formats/npm.md](formats/npm.md)
 R-NPM-037; [formats/cargo.md](formats/cargo.md) R-CARGO-014; [formats/vsx.md](formats/vsx.md) R-VSX-031;
-[formats/go.md](formats/go.md) R-GO-014; [formats/pypi.md](formats/pypi.md) R-PYPI-017; [formats/hex.md](formats/hex.md) R-HEX-019.
+[formats/go.md](formats/go.md) R-GO-014; [formats/pypi.md](formats/pypi.md) R-PYPI-017; [formats/hex.md](formats/hex.md) R-HEX-019;
+[formats/alpine.md](formats/alpine.md) R-APK-018; [formats/conda.md](formats/conda.md) R-CONDA-017; [formats/cran.md](formats/cran.md)
+R-CRAN-020; [formats/helm.md](formats/helm.md) R-HELM-017; [formats/rubygems.md](formats/rubygems.md) R-GEMS-019.
 Code: `KeepsPackage` of [searchguard.go](../../internal/formats/searchguard/searchguard.go), `keepsQuery` of
-[search_remote.go](../../internal/formats/nuget/search_remote.go). Tested by
-`TestR_CUR_002_AnExactNameIsKeptOnlyWhereItIsProtectedItself` and, in both directions for each format,
+[search_remote.go](../../internal/formats/nuget/search_remote.go), `KeepsPackage` of
+[withheld.go](../../internal/repository/withheld.go). Tested by
+`TestR_CUR_002_AnExactNameIsKeptOnlyWhereItIsProtectedItself`, `TestR_CUR_002_AMergeKeepsAnExactNameOnlyWhereItIsProtectedItself` and, in both directions for each format,
 `TestR_NPM_037_APackageBesideAProtectedPrefixIsListedAndLookedUp`, `TestR_NUGET_016_APackageBesideAProtectedPrefixIsAskedForAndListed`,
 `TestR_NUGET_018_APackageBesideAProtectedPrefixIsListed`, `TestR_CARGO_014_ACrateBesideAProtectedPrefixIsListed`,
 `TestR_VSX_031_AnExtensionBesideAProtectedPrefixIsListed`, `TestR_GO_014_AModuleBesideAProtectedPrefixIsLookedUp`,
-`TestR_PYPI_017_AProjectBesideAProtectedPrefixIsListed` and `TestR_HEX_019_APackageBesideAProtectedPrefixIsListed` (unit).
+`TestR_PYPI_017_AProjectBesideAProtectedPrefixIsListed`, `TestR_HEX_019_APackageBesideAProtectedPrefixIsListed`,
+`TestR_APK_018_APackageBesideAProtectedPrefixIsServed`, `TestR_CONDA_017_APackageBesideAProtectedPrefixIsServed`,
+`TestR_CRAN_020_APackageBesideAProtectedPrefixIsListed` and `TestR_HELM_017_AChartBesideAProtectedPrefixIsListed` (unit); the builds of
+Conda and RubyGems by the areas `condavirtual` and `rubygemsvirtual` (integration), where the local member claims a prefix beside a name
+the remote serves.
 
 ## What this does not cover
 

@@ -38,7 +38,7 @@ import (
 // unchanged, and zeroMD5 where the remote appends held lines or its rules remove lines, an MD5 no info file has (Q-GEMS-25).
 
 // buildRenderVersion is part of a build's configuration: a change of what a build writes raises it, and the next run builds every name.
-const buildRenderVersion = 4
+const buildRenderVersion = 5
 
 // zeroMD5 is the MD5 of a name whose served info differs from its member's upstream file (Q-GEMS-25): no file has it, so Bundler asks the
 // info on every run and gets 304 from its ETag.
@@ -67,12 +67,13 @@ type BuildRepo struct {
 	Rules *rules.Set
 	// Members are the members the build reads (buildMembers).
 	Members []BuildMember
-	// KeepsAway is Resolver.KeepsAway of a virtual repository: whether its claims, pin rules and patterns keep a name away from a member.
-	KeepsAway func(ctx context.Context, member formats.RepoRef, name string) (bool, error)
+	// KeepsPackage is repository.Routing.KeepsPackage of a virtual repository: whether its claims, pin rules and patterns or the member's
+	// delivery rules keep the package of exactly this name from a member.
+	KeepsPackage func(ctx context.Context, member formats.RepoRef, name string) (bool, error)
 }
 
 // BuildRepoOf is the repository a request addresses as its build reads it; the job's source reads it the same way, from a request of
-// the repository alone. KeepsAway is the caller's to set.
+// the repository alone. KeepsPackage is the caller's to set.
 func BuildRepoOf(rq *formats.Request) BuildRepo {
 	return BuildRepo{Ref: rq.RepoRef(), Version: rq.Repo.Version, Rules: rq.Repo.Delivery(), Members: buildMembers(rq)}
 }
@@ -212,7 +213,7 @@ func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, whol
 	case now.Sub(old.BuiltAt) < interval:
 		return st.RequestBuild(ctx, repoID)
 	}
-	b := &builder{st: st, repo: r.Ref, keepsAway: r.KeepsAway, ms: states, old: old, cfg: cfg, now: now.UTC()}
+	b := &builder{st: st, repo: r.Ref, keepsPackage: r.KeepsPackage, ms: states, old: old, cfg: cfg, now: now.UTC()}
 	nb, files, err := b.run(ctx)
 	if err != nil {
 		return failBuild(ctx, st, repoID, fp, err)
@@ -258,13 +259,13 @@ type remoteRead struct {
 
 // builder is one run of a build.
 type builder struct {
-	st        Store
-	repo      formats.RepoRef
-	keepsAway func(ctx context.Context, member formats.RepoRef, name string) (bool, error)
-	ms        []mstate
-	old       rows.Build
-	cfg       string
-	now       time.Time
+	st           Store
+	repo         formats.RepoRef
+	keepsPackage func(ctx context.Context, member formats.RepoRef, name string) (bool, error)
+	ms           []mstate
+	old          rows.Build
+	cfg          string
+	now          time.Time
 
 	pos     map[int64]int
 	locals  map[int64]map[string]index.GemState
@@ -371,8 +372,8 @@ func (b *builder) resolve(ctx context.Context, name string) (sv *servedName, nee
 	prev := b.prev[name]
 	for i, s := range b.ms {
 		m := s.m
-		if b.keepsAway != nil {
-			away, err := b.keepsAway(ctx, m.Ref, name)
+		if b.keepsPackage != nil {
+			away, err := b.keepsPackage(ctx, m.Ref, name)
 			if err != nil {
 				return nil, 0, err
 			}

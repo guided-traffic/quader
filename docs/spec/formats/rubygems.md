@@ -831,7 +831,8 @@ Status: **Built** (GEMS-9): the build's choice of a name's member, `resolve` of
 and `TestR_REPO_065_WhatAProbeOfRubyGemsIsThroughAVirtualRepository`, integration `rubygemsvirtual`.
 
 A virtual repository serves each gem name from exactly one member: the first in resolution order that holds the name, after claims and
-pins (R-REPO-019 to R-REPO-023; Q-GEMS-23). Its `info/<name>`, `quick/Marshal.4.8/…` and `gems/…` of that name come from that member, so
+pins (R-REPO-019 to R-REPO-023; Q-GEMS-23), which keep a name beside a claimed prefix from no member
+([Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)). Its `info/<name>`, `quick/Marshal.4.8/…` and `gems/…` of that name come from that member, so
 the lines, the `.rz` and the file a client reads agree, and the checksum in `Gemfile.lock` is the member's. The catalogue's "no priority
 resolution" does not apply: the compact index carries no order, and the virtual decides the member per name. The build decides it for
 `versions`, `names` and the specs files; a request for `info/<name>`, a `.rz` or a `.gem` asks the plan's members in order and takes the

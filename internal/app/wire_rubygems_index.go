@@ -58,7 +58,7 @@ type rubygemsBuildSource struct{ a *App }
 
 var _ rubygemsformat.BuildSource = rubygemsBuildSource{}
 
-// BuildRepository implements [rubygemsformat.BuildSource]; a virtual repository's KeepsAway is the routing's: the claims, the pin rules
+// BuildRepository implements [rubygemsformat.BuildSource]; a virtual repository's KeepsPackage is the routing's: the claims, the pin rules
 // and the patterns of the virtual repository for a member and a name (R-REPO-019 to R-REPO-023).
 func (s rubygemsBuildSource) BuildRepository(ctx context.Context, id int64) (rubygemsformat.BuildRepo, bool, error) {
 	rd := part[repositoryArea](s.a.parts).reader
@@ -84,10 +84,10 @@ func (s rubygemsBuildSource) BuildRepository(ctx context.Context, id int64) (rub
 		return rubygemsformat.BuildRepo{}, false, fmt.Errorf("rubygems: this replica has no routing for virtual repositories")
 	}
 	members := repo.Members()
-	out.KeepsAway = func(ctx context.Context, member formats.RepoRef, name string) (bool, error) {
+	out.KeepsPackage = func(ctx context.Context, member formats.RepoRef, name string) (bool, error) {
 		for i := range members {
 			if members[i].NumericID() == member.ID {
-				return routing.KeepsAway(ctx, &repo, members[i], name)
+				return routing.KeepsPackage(ctx, repo, members[i], name)
 			}
 		}
 		return true, nil

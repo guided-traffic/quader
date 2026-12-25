@@ -117,6 +117,43 @@ func TestR_CUR_008_TheCatalogueGuardProtectsANamespaceABlockCoversWhole(t *testi
 	}
 }
 
+// TestR_CUR_002_AMergeKeepsAnExactNameOnlyWhereItIsProtectedItself: the build of a merged index keeps a package from a member that a
+// claim, a pin rule, an exclude pattern or a delivery rule keeps from it, and not the stem of the protected prefix, which KeepsAway keeps
+// for a typed word: each name is kept exactly where its own route leaves the member out or the member's rules do not deliver it. The
+// fixture's in-memory snapshot; microseconds, no data.
+func TestR_CUR_002_AMergeKeepsAnExactNameOnlyWhereItIsProtectedItself(t *testing.T) {
+	f := newRouteFixture(t)
+	local := f.repo("local", Local, "npmlike")
+	remote, err := WithRules(f.repo("remote", Remote, "npmlike", exclude("inner-*")), rc.AllExceptBlocked, []rules.Rule{
+		{Kind: rc.KindSection, Pattern: "corp-*", Effect: rc.Block}, {Kind: rc.KindPackage, Name: "corp-open", Effect: rc.Allow},
+	}, DeliveryCanon(f.cat, "npmlike"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.repos["remote"] = remote
+	f.claim("local", "partner-*", ScopeMembers)
+	v := f.virtual("all", "npmlike", []string{"local", "remote"}, []PinRule{{Packages: []string{"vendor-*"}, Members: []string{"local"}}})
+	rt := &Routing{cat: f.cat, refusal: func() bool { return true }}
+	idx := buildClaimIndex(f.rows, slog.New(slog.DiscardHandler))
+	for name, want := range map[string]struct{ exact, typed bool }{
+		"partner-sdk": {true, true}, "partner": {false, true},
+		"vendor-sdk": {true, true}, "vendor": {false, true},
+		"inner-sdk": {true, true}, "inner": {false, true},
+		"corp-sdk": {true, true}, "corp": {false, true}, "corp-open": {false, true},
+		"left-pad": {false, false},
+	} {
+		if got := keepsPackage(rt, idx, v, remote, name); got != want.exact {
+			t.Errorf("%q is kept from the remote: %v, want %v", name, got, want.exact)
+		}
+		if got := f.keeps(&v, remote, name, true); got != want.typed {
+			t.Errorf("the typed word %q is kept from the remote: %v, want %v", name, got, want.typed)
+		}
+		if keepsPackage(rt, idx, v, local, name) {
+			t.Errorf("%q is kept from the claimant", name)
+		}
+	}
+}
+
 func TestR_REPO_023_KeepsAwayAWithheldTerm(t *testing.T) {
 	f := newRouteFixture(t)
 	local := f.repo("local", Local, "npmlike")

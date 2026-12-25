@@ -48,6 +48,8 @@ const (
 	channel = "main"
 	// claimed is the name the local member claims by hand and does not hold.
 	claimed = "acme-claimed"
+	// beside is a prefix the local member claims by hand: the remote's acme-other stands beside it and is served.
+	beside = "acme-other-*"
 )
 
 // narrowNames are the names narrow may read in the members.
@@ -99,8 +101,10 @@ func newEnv(t *testing.T, seed ...func(st *testenv.Stack)) *tenv {
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
 	}})
 	e.st.Repository(local, "local", "conda", "")
-	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, $2, 'manual', 'members' FROM repositories WHERE key = $1`,
-		local, claimed)
+	for _, pattern := range []string{claimed, beside} {
+		e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, $2, 'manual', 'members' FROM repositories WHERE key = $1`,
+			local, pattern)
+	}
 	e.st.Repository(remote, "remote", "conda", remoteConfig(t, run.URL(channel)))
 	e.st.Repository(all, "virtual", "conda", "")
 	for i, m := range []string{local, remote} {

@@ -59,7 +59,7 @@ func (fx *buildFixture) BuildRepository(_ context.Context, id int64) (BuildRepo,
 		return BuildRepo{}, false, nil
 	}
 	b := BuildRepoOf(&formats.Request{Repo: &fx.repo})
-	b.KeepsAway = func(_ context.Context, m formats.RepoRef, name string) (bool, error) {
+	b.KeepsPackage = func(_ context.Context, m formats.RepoRef, name string) (bool, error) {
 		return fx.away[name] == m.ID, nil
 	}
 	return b, true, nil

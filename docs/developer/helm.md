@@ -117,13 +117,13 @@ flowchart LR
   RF --> K{"reads every<br/>member whole?"}
   K -->|yes| RC["key: members' ids, revisions,<br/>settings, rules → rendition;<br/>a hit's claim lines checked again"]
   K -->|no| RN["render; ETag key + body digest"]
-  RC & RN --> PK["per member: IndexRows or<br/>RemoteIndexRows, KeepsAway per name,<br/>delivery rules → pick → PathsAllowed"]
+  RC & RN --> PK["per member: IndexRows or<br/>RemoteIndexRows, KeepsPackage per name,<br/>delivery rules → pick → PathsAllowed"]
   F["GET charts/&lt;name&gt;/&lt;archive&gt;[.prov]"] --> W["first member that lists the version:<br/>local Items().Serve; remote Artifact<br/>or, without the fill right, Cached"]
   U["POST api/charts, api/prov"] --> DT["dispatcher → deploy target<br/>(route of the class local)"]
   X["DELETE api/charts/…"] --> N["handleDelete: 405"]
 ```
 
-- **The claim lines.** A kept rendition starts with one line per decision of `KeepsAway` it made (`<member> <0|1> <name>`), then a NUL,
+- **The claim lines.** A kept rendition starts with one line per decision of `searchguard.KeepsPackage` it made (`<member> <0|1> <name>`), then a NUL,
   then the body. A hit asks the resolver again for each line, in memory; a claim set or dropped by hand, which raises no member's
   revision, renders anew.
 - **A failing member** is left out with its stored versions, the index carries `Cache-Status: quader; detail=partial`, and it is not kept.

@@ -12,7 +12,7 @@ import (
 )
 
 // The virtual class (formats/cran.md R-CRAN-020, R-CRAN-021, Q-CRAN-27 to Q-CRAN-29, Q-CRAN-81 to Q-CRAN-84). A virtual repository takes each name of
-// a contrib directory whole from one member: after the claims, pin rules and patterns (Resolver.KeepsAway, R-REPO-023), the first member
+// a contrib directory whole from one member: after the claims, pin rules and patterns (searchguard.KeepsPackage, R-REPO-023), the first member
 // in the resolution order whose part of the directory lists it. The core resolves no path of it; the handlers (virtual_serve.go) plan the
 // members, read their parts and keep the merge in the replica's rendition cache under the members' states:
 //

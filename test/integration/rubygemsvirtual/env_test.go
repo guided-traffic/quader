@@ -49,6 +49,8 @@ const (
 	bare   = "gems-bare"
 	// claimed is the name the local member claims by hand and does not hold.
 	claimed = "claimed"
+	// beside is a prefix the local member claims by hand: the remote's gem acme-remote stands beside it and is served.
+	beside = "acme-remote-*"
 )
 
 // customersHost is the host of the endpoint customers, which serves the packages surface on a listener of its own (R-EP-018).
@@ -113,8 +115,10 @@ func newEnv(t *testing.T, publish func(s *rubygemsstub.Server)) *tenv {
 		SELECT v.id, 0, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, bare, local)
 	st.Exec(`INSERT INTO virtual_deploy_targets (virtual_id, target_id)
 		SELECT v.id, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, all, local)
-	st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, $2, 'manual', 'members' FROM repositories WHERE key = $1`,
-		local, claimed)
+	for _, pattern := range []string{claimed, beside} {
+		st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, $2, 'manual', 'members' FROM repositories WHERE key = $1`,
+			local, pattern)
+	}
 	ops, narrow := st.User("ops"), st.User("narrow")
 	st.Bind("admin", ops)
 	e.admin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})

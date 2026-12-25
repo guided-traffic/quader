@@ -817,7 +817,8 @@ After claims (R-REPO-023), in the members' resolution order (tier, position, R-R
 | a file | the first member that holds it, after claims; a name's files from the member its index entry came from first |
 
 - **Claims decide first**: a name a local member holds is claimed, so no remote member is asked for it; a public package of the same
-  name adds no entry (dependency confusion).
+  name adds no entry (dependency confusion). A claimed prefix keeps the names below it, not the name beside it
+  ([Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)).
 - **The first member wins a name**, not the highest version: the members' order is the repository owner's choice, so a CRAN member
   before an R-universe member keeps CRAN's releases ahead of a universe's development versions (`1.0.2.9000`); a later member's newer
   version stays reachable by its path and by `Archive/` where that member archives it (H-4423).

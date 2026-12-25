@@ -187,11 +187,15 @@ type vresolver struct {
 	formattest.Resolver
 	members []formats.PlannedMember
 	away    map[string]bool // "<member key>/<chart>"
+	stem    string          // a chart away holds for a typed word alone: the stem of a protected prefix
 	narrow  bool
 }
 
-func (r *vresolver) Plan(context.Context, *formats.Request, formats.Path, formats.PathInfo) (*formats.VirtualPlan, error) {
-	return &formats.VirtualPlan{Admitted: true, Members: r.members}, nil
+func (r *vresolver) Plan(_ context.Context, _ *formats.Request, _ formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
+	n := info.RoutingName
+	return &formats.VirtualPlan{Admitted: true, Members: slices.DeleteFunc(slices.Clone(r.members), func(m formats.PlannedMember) bool {
+		return n != "" && n != r.stem && r.away[m.Member.Name.Key+"/"+n]
+	})}, nil
 }
 
 func (r *vresolver) KeepsAway(_ context.Context, _ *formats.Request, m formats.RepoRef, term string) (bool, error) {
@@ -274,6 +278,25 @@ func indexVersions(t *testing.T, r *formattest.Response) (map[string][]string, s
 func digest8(seed string) string {
 	sum := sha256.Sum256([]byte(seed))
 	return digestHex(sum)[:8]
+}
+
+// TestR_HELM_017_AChartBesideAProtectedPrefixIsListed: with a claim of acme-* the index of a virtual repository lists the remote's chart
+// acme and none below the prefix, and the kept rendition stays valid. Unit, two rows.
+func TestR_HELM_017_AChartBesideAProtectedPrefixIsListed(t *testing.T) {
+	st := &vstore{listed: map[int64][]rows.IndexRow{vRemote.ID: {vrowOf("acme", "1.0.0", "acme"), vrowOf("acme-core", "1.0.0", "core")}}, revs: map[int64]int64{}}
+	h := virtualHost(st, &vresolver{stem: "acme", away: map[string]bool{"helm-remote/acme": true, "helm-remote/acme-core": true}}, nil, nil)
+	r, err := h.Serve(t.Context(), http.MethodGet, fileIndex, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := indexVersions(t, r); len(got) != 1 || len(got["acme"]) != 1 {
+		t.Errorf("the index lists %v, want acme alone", got)
+	}
+	etag := r.Header().Get("ETag")
+	r, err = h.Serve(t.Context(), http.MethodGet, fileIndex, nil, false, func(rq *http.Request) { rq.Header.Set("If-None-Match", etag) })
+	if err != nil || r.Code != http.StatusNotModified {
+		t.Errorf("a revalidation: %v %d, want 304", err, r.Code)
+	}
 }
 
 // TestR_HELM_017_TheVirtualIndexTakesEachVersionFromTheFirstMember: the merge of the handler over fakes (Q-HELM-21). tiny 1.0.0 is in the

@@ -57,7 +57,7 @@ func newBuildFixture(t *testing.T, local []condatest.Spec, remote []condatest.Sp
 			Ref: ref(30, "all", formats.Virtual), Version: 1, Admitted: true,
 			// The remote first in the list: the build takes the local member first all the same.
 			Members: []BuildMember{{Ref: ref(20, "remote", formats.Remote), Version: 1}, {Ref: ref(10, "local", formats.Local), Version: 1}},
-			KeepsAway: func(_ context.Context, m formats.RepoRef, name string) (bool, error) {
+			KeepsPackage: func(_ context.Context, m formats.RepoRef, name string) (bool, error) {
 				return m.ID == 20 && name == fx.claimed, nil
 			},
 		},

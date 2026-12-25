@@ -732,7 +732,7 @@ asks the upstream (R-REPO-032), each held to the keys of
   `Cache-Status: quader; detail=partial` and is not kept (R-REPO-020); when every member is left out, the first failure answers.
 - **The merge** decides each name and version once for the directory's two files together: the first member that lists it in either file,
   among the entries it lets in, is the one both files list it from and whose package a client gets (Q-APK-46). A member lets in no entry of
-  a name the claims, pin rules and patterns keep away from it (R-APK-019), no version a remote member's delivery rules hold back
+  a name the claims, pin rules and patterns keep away from it (R-APK-019; that very name, [Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)), no version a remote member's delivery rules hold back
   (R-CUR-003), and for a caller who may not fill a remote member nothing that member has not stored with the identity the index names
   (Q-APK-49). The merged `Packages.adb` takes the first holder's `pkgname-spec` and drops, and counts in the log, entries of a member whose
   `pkgname-spec` differs. A file no member has answers `404`.

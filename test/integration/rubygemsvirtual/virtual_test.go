@@ -60,7 +60,8 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 	})
 
 	// R-GEMS-019: each name whole from its first member: shared from the local alone, claimed from no member (the local claims it and
-	// holds it not), rack and acme-remote from the remote, acme-other from the second local; MD5s the members'.
+	// holds it not), rack and acme-remote from the remote, although the local claims acme-remote-* (R-CUR-002), acme-other from the
+	// second local; MD5s the members'.
 	t.Run("each name is served whole from its first member", func(t *testing.T) {
 		e := e.at(t)
 		info := func(repo, name string) []byte {

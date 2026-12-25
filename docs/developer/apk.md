@@ -191,7 +191,7 @@ sequenceDiagram
   V->>R: Plan of dir/APKINDEX.tar.gz
   V->>M: per member: Stat (local) or Metadata (remote; the cache view when the caller may not fill), both files
   V->>K: Get(key of members, sums, settings, rules, keys, endpoint, fingerprint)
-  alt kept, KeepsAway answers unchanged
+  alt kept, KeepsPackage answers unchanged
     K->>V: files, winners, date
   else
     V->>M: read, parse, currentKeys (remote)

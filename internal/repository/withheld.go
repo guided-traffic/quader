@@ -40,6 +40,30 @@ func (rt *Routing) KeepsAway(ctx context.Context, via *Repository, member Reposi
 	return keepsAway(rt, idx, via, member, term, true), nil
 }
 
+// KeepsPackage reports whether the configuration in effect in the virtual repository keeps the package of exactly this name away from a
+// member: what KeepsAway keeps, without the stems of a protected prefix (`acme` of `acme-*`), which protect a typed word only. The member's
+// delivery rules and the name's own route decide, as they decide the package's request. A build of a merged index, which has no request,
+// asks it; a request asks searchguard.KeepsPackage (remote-curation.md Q-CUR-2660).
+func (rt *Routing) KeepsPackage(ctx context.Context, via, member Repository, name string) (bool, error) {
+	idx, err := rt.index(ctx)
+	if err != nil {
+		return false, err
+	}
+	return keepsPackage(rt, idx, via, member, name), nil
+}
+
+// keepsPackage is KeepsPackage on the claim index.
+func keepsPackage(rt *Routing, idx *claimIndex, via, member Repository, name string) bool {
+	if !keepsAway(rt, idx, &via, member, name, true) {
+		return false
+	}
+	if !member.delivery.Package(name).Delivered {
+		return true
+	}
+	r := routeOf(rt.cat, idx, rt.refusal(), func(int64) qname.Repo { return qname.Repo{} }, via, RouteRequest{Name: name})
+	return !r.Admitted || !slices.ContainsFunc(r.Members, func(m Repository) bool { return m.Name == member.Name })
+}
+
 // Protects reports whether the configuration in effect protects a search term from a remote's upstream: the decision of KeepsAway on
 // the repository addressed directly, without the allow list of mode onlyAllowed. The upstream catalogue's search asks it
 // (remote-curation.md R-CUR-008): the catalogue is where a person finds what no rule allows yet, and its lookup by exact name sends any

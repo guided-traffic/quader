@@ -739,7 +739,8 @@ flowchart LR
   members' rows, never a stored index's bytes: the format merges in its handler, and the strategy it declares to the platform is
   `FirstMatch` (Q-HELM-35).
 - **Claims decide first**: a chart a local member holds is claimed (R-REPO-023), so no remote member is consulted for it and a public chart
-  of the same name cannot add a higher version (dependency confusion). A chart no claim covers is merged over every member (H-3302).
+  of the same name cannot add a higher version (dependency confusion). A chart no claim covers is merged over every member (H-3302),
+  one beside a claimed prefix included ([Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)).
 - A member that cannot answer (an upstream failing, the circuit open) is left out with what it stored and the merge goes on (R-REPO-020,
   Q-REPO-494); such an index carries `Cache-Status: quader; detail=partial` and is never kept.
 - A caller who may not fill a remote member's cache sees only that member's stored versions (R-AUTHZ-008); an entry whose path the caller

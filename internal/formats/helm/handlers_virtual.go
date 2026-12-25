@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/helm/index"
 	"github.com/guided-traffic/quader/internal/formats/helm/rows"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
@@ -160,7 +161,7 @@ type virtualIndex struct {
 	newest time.Time
 }
 
-// decision is one answer of the claims, pin rules and patterns about a chart name in a member (Resolver.KeepsAway, R-REPO-023); a kept
+// decision is one answer of the claims, pin rules and patterns about a chart name in a member (searchguard.KeepsPackage, R-REPO-023); a kept
 // rendition is served only while every answer it was rendered under is the same.
 type decision struct {
 	member int
@@ -378,7 +379,7 @@ func (vi *virtualIndex) keptAway(ctx context.Context, i int, name string) (bool,
 	if away, ok := vi.asked[k]; ok {
 		return away, nil
 	}
-	away, err := vi.rq.Host.Resolver().KeepsAway(ctx, vi.rq, vi.ms[i].pm.Member, name)
+	away, err := searchguard.KeepsPackage(ctx, vi.rq, vi.ms[i].pm.Member, name)
 	if err != nil {
 		return false, err
 	}
@@ -416,7 +417,7 @@ func (vi *virtualIndex) valid(ctx context.Context, text string, ok bool) (bool, 
 		if !ok1 || !ok2 || err != nil || at < 0 || at >= len(vi.ms) {
 			return false, nil
 		}
-		away, err := vi.rq.Host.Resolver().KeepsAway(ctx, vi.rq, vi.ms[at].pm.Member, name)
+		away, err := searchguard.KeepsPackage(ctx, vi.rq, vi.ms[at].pm.Member, name)
 		if err != nil {
 			return false, err
 		}
