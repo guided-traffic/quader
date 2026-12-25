@@ -6225,5 +6225,6 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `untrusted` | `TestR_ARCH_028_WhatIsStreamedHoldsTheRatioOfTheArchive` (four rows for gzip and Zstandard), in place of a test of the option | 0.01 s | tars of at most 70 KiB | nothing |
 | Unit, `terraform`, `clamav/cvd` | `TestR_ARCH_028_AModulesRatioIsTheArchives`; one more case in `TestR_MAL_033_AContainerPastTheBoundsIsReadWithoutMembers` | 0.04 s, 0.01 s | archives under 70 KiB | nothing |
 | Unit, `npm/tarball` | `TestResourceLimits`: 80 and 48 MiB of zeros in place of 64, 16 and 4, packed at gzip's fastest level, which packs zeros as small | 4.3 s under the race detector, 7.6 s before; the memory test beside it 1.6 s, 4.5 s before | tarballs of 50 to 80 KiB | 6 s less in the job that runs `make test` |
+| Unit, `terraform` | `TestR_TF_006_AProviderShipsTheLicencesOfItsModules`; two more cases of `TestR_TF_006_ACraftedProviderZipIsRefused`, one fewer | under 0.01 s | a zip of 30 KiB | nothing |
 
 No integration case and no client. With 25 formats nothing grows.

@@ -1,10 +1,12 @@
 package terraform
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -15,13 +17,10 @@ import (
 // registry.terraform.io, measured on 2026-12-10 with a HEAD request of its zip and a range request of the zip's central directory:
 // hashicorp/aws 6.75.0, linux_amd64, a zip of 177,758,111 bytes with 2 entries, LICENSE.txt and the executable
 // terraform-provider-aws_v6.75.0_x5 of 814,387,360 bytes, deflated 4.6:1. The archive unpacks to at most 2 GiB (2.6 times that
-// executable, and the bound of every pass that keeps nothing), holds at most 64 entries, and no entry compresses by more than 100:1
-// (the default). The entries are streamed through SHA-256 and never held in memory.
-var providerZipLimits = untrusted.Limits{
-	Entries:     64,
-	StreamBytes: 2 << 30,
-	Ratio:       100,
-}
+// executable, and the bound of every pass that keeps nothing). The entries (10,000) and the ratio of each (100:1) are the defaults: a
+// provider may ship the licence of every module it is built from (ovh/ovh 2.27.0 holds 72 files, Q-TF-2420). The entries are streamed
+// through SHA-256 and never held in memory.
+var providerZipLimits = untrusted.Limits{StreamBytes: 2 << 30}
 
 // providerZipFacts is what the check of a platform's zip found.
 type providerZipFacts struct {
@@ -46,14 +45,14 @@ func inspectProviderZip(ctx context.Context, ra io.ReaderAt, size int64, typ str
 	}
 	var facts providerZipFacts
 	files := make([]h1File, 0, len(z.Entries()))
-	dirs := map[string]bool{}
+	paths := make([]entryPath, 0, len(z.Entries()))
 	exe := "terraform-provider-" + typ
 	for _, e := range z.Entries() {
 		name, err := providerEntryName(e.Name, e.Dir)
 		if err != nil {
 			return providerZipFacts{}, err
 		}
-		markParents(dirs, name)
+		paths = append(paths, entryPath{name: name, dir: e.Dir})
 		if e.Dir {
 			continue
 		}
@@ -68,10 +67,8 @@ func inspectProviderZip(ctx context.Context, ra io.ReaderAt, size int64, typ str
 			facts.Executable = name
 		}
 	}
-	for _, f := range files {
-		if dirs[f.Name] {
-			return providerZipFacts{}, untrusted.Refused(fmt.Sprintf("The zip holds entries below the file %q.", shortName(f.Name)))
-		}
+	if name, ok := fileWithEntriesBelow(paths); ok {
+		return providerZipFacts{}, untrusted.Refused(fmt.Sprintf("The zip holds entries below the file %q.", shortName(name)))
 	}
 	if facts.Executable == "" {
 		return providerZipFacts{}, untrusted.Refused(fmt.Sprintf("The zip holds no file named %s… at its root: the provider's executable.", exe))
@@ -98,9 +95,37 @@ func providerEntryName(name string, dir bool) (string, error) {
 	return n, nil
 }
 
-// markParents records every directory above name.
-func markParents(dirs map[string]bool, name string) {
-	for i := strings.LastIndexByte(name, '/'); i > 0; i = strings.LastIndexByte(name[:i], '/') {
-		dirs[name[:i]] = true
+// entryPath is the path of an entry of a zip.
+type entryPath struct {
+	name string
+	dir  bool
+}
+
+// fileWithEntriesBelow answers a file of paths that another of them lies below. It sorts paths so that what lies below an entry follows
+// it at once, and keeps nothing: a record of every folder would grow with the depth of the names.
+func fileWithEntriesBelow(paths []entryPath) (string, bool) {
+	slices.SortFunc(paths, func(a, b entryPath) int { return comparePaths(a.name, b.name) })
+	for i := 1; i < len(paths); i++ {
+		if above, below := paths[i-1], paths[i].name; !above.dir && len(below) > len(above.name) &&
+			below[len(above.name)] == '/' && strings.HasPrefix(below, above.name) {
+			return above.name, true
+		}
 	}
+	return "", false
+}
+
+// comparePaths orders two paths by their bytes, with "/" before every other.
+func comparePaths(a, b string) int {
+	for i := range min(len(a), len(b)) {
+		switch {
+		case a[i] == b[i]:
+		case a[i] == '/':
+			return -1
+		case b[i] == '/':
+			return 1
+		default:
+			return cmp.Compare(a[i], b[i])
+		}
+	}
+	return cmp.Compare(len(a), len(b))
 }

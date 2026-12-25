@@ -23671,10 +23671,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-92 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+93 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 92 questions</summary>
+<summary>Q-TF: 93 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23770,6 +23770,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-122](spec/formats/terraform.md#q-tf-122--an-archive-stored-as-served-may-hold-contained-links-an-upload-holds-none) | An archive stored as served may hold contained links; an upload holds none | Decided by the development agent on 2026-12-24 (SRF-TFSYMLINK-1) | (a) Stored as served with links that stay inside the archive, never followed by Quader and not shown on the page; an upload with a link refused with a sentence that says how to pack it | — |
 | [Q-TF-160](spec/formats/terraform.md#q-tf-160--a-publish-is-decided-before-its-body-is-kept) | A publish is decided before its body is kept | Decided by the development agent on 2026-12-24 | (a) Decide on the paths that are committed, as soon as each is known: a module's from the URL and the first four bytes, a provider's own two files from the URL, a part's from its file name | — |
 | [Q-TF-790](spec/formats/terraform.md#q-tf-790--git-over-ssh-signs-with-sha-2-only-and-an-rsa-sign-in-key-has-2048-bits-or-more) | Git over SSH signs with SHA-2 only, and an RSA sign-in key has 2048 bits or more | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-TF-2420](spec/formats/terraform.md#q-tf-2420--a-providers-zip-may-hold-10000-entries) | A provider's zip may hold 10,000 entries | Decided by the development agent on 2026-12-25 | (a) 10,000, the default of every format (R-ARCH-028) | — |
 
 </details>
 

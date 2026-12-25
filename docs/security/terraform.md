@@ -105,8 +105,8 @@ and it is wiki content (R-AUTHZ-034) like the README.
 A provider version is published in one multipart request (R-TF-006) and is sealed by it: no later request adds a platform. The parts are
 named by their file names, each checked against the release's names before its body is read; at most 64 zips, the manifest, the
 publisher's `SHA256SUMS` and its signature at most 64 KiB each, and the preamble before the first part at most 64 KiB. Each zip is read
-by the shared zip reader as it is spooled, with the bounds measured on the largest public provider: 64 entries, 2 GiB unpacked, a ratio
-of 100 per entry, 30 seconds; a regular file at the root named `terraform-provider-<type>…` is required, links and nested names are
+by the shared zip reader as it is spooled, within 10,000 entries, 2 GiB unpacked, a ratio of 100 per entry and 30 seconds
+([Q-TF-2420](../spec/formats/terraform.md#q-tf-2420--a-providers-zip-may-hold-10000-entries)); a regular file at the root named `terraform-provider-<type>…` is required, links and nested names are
 refused, and every entry is streamed through SHA-256 for the `h1:` hash and never held in memory. A publisher's `SHA256SUMS` must name
 every uploaded zip with its digest and nothing else (Q-TF-28), or the request is `422` `terraform_checksums_mismatch`.
 

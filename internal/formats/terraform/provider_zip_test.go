@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"fmt"
 	"io/fs"
 	"os"
 	"strings"
@@ -41,6 +42,25 @@ func TestR_TF_006_TheH1HashLeavesDirectoriesOutAndIgnoresTheOrder(t *testing.T) 
 	}
 	if h1Hash([]h1File{a, b}) == h1Hash([]h1File{a, b, {Name: "a"}}) {
 		t.Error("an added name does not change the hash")
+	}
+}
+
+// TestR_TF_006_AProviderShipsTheLicencesOfItsModules: a provider's zip may hold a file for each module the executable is built from, as
+// ovh/ovh 2.27.0 does with 72 files (Q-TF-2420), folders with entries of their own beside files whose names begin alike. The check that no
+// file lies below a file keeps nothing, however deep the names are. Milliseconds; a zip of 30 KiB.
+func TestR_TF_006_AProviderShipsTheLicencesOfItsModules(t *testing.T) {
+	entries := []zipEntry{{name: "terraform-provider-inventory_v0.3.0", body: "x"}, {name: "LICENSES", body: "x"}, {name: "LICENSES-go/"}}
+	for i := range 200 {
+		entries = append(entries, zipEntry{name: fmt.Sprintf("LICENSES-go/example.com/m%d/LICENSE", i), body: "x"})
+	}
+	data := craftZip(t, entries...)
+	facts, err := inspectProviderZip(context.Background(), bytes.NewReader(data), int64(len(data)), "inventory")
+	if err != nil || facts.Files != 202 {
+		t.Errorf("a provider with 200 licences: %+v, %v", facts, err)
+	}
+	deep := []entryPath{{name: strings.Repeat("a/", 2000) + "f"}, {name: strings.Repeat("b/", 2000) + "f"}}
+	if n := testing.AllocsPerRun(10, func() { fileWithEntriesBelow(deep) }); n != 0 {
+		t.Errorf("%v allocations for two deep names, want none", n)
 	}
 }
 
@@ -88,10 +108,6 @@ func declareSize(t *testing.T, data []byte, size uint32) []byte {
 
 func TestR_TF_006_ACraftedProviderZipIsRefused(t *testing.T) {
 	const exe = "terraform-provider-inventory_v0.3.0"
-	many := make([]zipEntry, 0, 65)
-	for i := range 65 {
-		many = append(many, zipEntry{name: exe + strings.Repeat("x", i)})
-	}
 	tests := []struct {
 		name string
 		data []byte
@@ -105,10 +121,11 @@ func TestR_TF_006_ACraftedProviderZipIsRefused(t *testing.T) {
 		{"an absolute name", craftZip(t, zipEntry{name: exe, body: "x"}, zipEntry{name: "/tmp/evil", body: "x"}), untrusted.IsRefused, "relative path"},
 		{"a backslash", craftZip(t, zipEntry{name: exe, body: "x"}, zipEntry{name: `..\evil`, body: "x"}), untrusted.IsRefused, "relative path"},
 		{"a file below a file", craftZip(t, zipEntry{name: exe, body: "x"}, zipEntry{name: "a", body: "x"}, zipEntry{name: "a/b", body: "x"}), untrusted.IsRefused, "below the file"},
+		{"a file far below a file, a name between them", craftZip(t, zipEntry{name: exe, body: "x"}, zipEntry{name: "a/b/c", body: "x"}, zipEntry{name: "a-b", body: "x"}, zipEntry{name: "a", body: "x"}), untrusted.IsRefused, `below the file "a"`},
+		{"a folder below a file", craftZip(t, zipEntry{name: exe, body: "x"}, zipEntry{name: "a", body: "x"}, zipEntry{name: "a/b/"}), untrusted.IsRefused, "below the file"},
 		{"the executable of another type", craftZip(t, zipEntry{name: "terraform-provider-other_v0.3.0", body: "x"}), untrusted.IsRefused, "terraform-provider-inventory"},
 		{"the executable only in a directory", craftZip(t, zipEntry{name: "bin/" + exe, body: "x"}), untrusted.IsRefused, "at its root"},
 		{"a directory named as the executable", craftZip(t, zipEntry{name: exe + "/"}, zipEntry{name: exe + "/x", body: "x"}), untrusted.IsRefused, "at its root"},
-		{"more entries than the bound", craftZip(t, many...), untrusted.IsTooLarge, "more than 64 entries"},
 		{"a declared size above the bound", declareSize(t, craftZip(t, zipEntry{name: exe, body: "x"}), 3<<30), untrusted.IsTooLarge, "unpacks to more than"},
 	}
 	for _, tc := range tests {

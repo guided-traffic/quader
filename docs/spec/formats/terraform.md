@@ -368,7 +368,8 @@ Status: **Built** (TF-4, the e2e set's provider cases TF-5, the upload through a
 
 - `<version>` in the file names is the path's version without a leading `v`; another file name answers `422`.
 - Each zip is untrusted input (`untrusted.NewZip`): a regular file at its root whose name starts with `terraform-provider-<type>` (the
-  executable Terraform looks for), no link, no absolute name, no `..`, no file below a file; at most 64 entries and 2 GiB unpacked, each
+  executable Terraform looks for), no link, no absolute name, no `..`, no file below a file; at most 10,000 entries
+  ([Q-TF-2420](#q-tf-2420--a-providers-zip-may-hold-10000-entries)) and 2 GiB unpacked, each
   entry streamed through SHA-256 and never held in memory. The largest provider of registry.terraform.io, measured on 2026-12-10, is
   hashicorp/aws 6.75.0: a linux_amd64 zip of 177,758,111 bytes holding 2 entries and an executable of 814,387,360 bytes. Quader stores
   each zip as an item and its SHA-256 (`zh:`) and its `h1:` hash: golang.org/x/mod's `dirhash.Hash1` over the unpacked regular files,
@@ -3417,6 +3418,28 @@ its length: the server owns it. A host that offers only SHA-1 fails with a sente
 key and `502 upstream_auth_failed` for the sign-in; neither counts toward the circuit of the remote's upstream, which is another host.
 
 **Applied in the spec:** R-TF-017, [Q-TF-105](#q-tf-105--git-over-ssh-with-the-remotes-key-and-a-pinned-host-key).
+
+### Q-TF-2420 · A provider's zip may hold 10,000 entries
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-TFPROVIDERZIP-1) — selected from the options below; it stands until
+the owner objects. Built: `providerZipLimits` and `fileWithEntriesBelow` of
+[provider_zip.go](../../../internal/formats/terraform/provider_zip.go); tests `TestR_TF_006_AProviderShipsTheLicencesOfItsModules`,
+`TestR_TF_006_ACraftedProviderZipIsRefused`.
+
+Context: the bound was 64 entries, set from the largest provider, whose zip holds 2. `ovh/ovh` 2.27.0 holds 72, the licence of every module
+it is built from among them, and was refused by a publish and by a remote. The `linux_amd64` zips of 299 providers of registry.terraform.io,
+each in its latest version, hold (measured on 2026-12-24 from their central directories):
+
+| Entries | 1 to 4 | 5 to 7 | 16 | 72 |
+|---|---|---|---|---|
+| Providers | 287 | 10 | 1 | 1 |
+
+| Option | For | Against |
+|---|---|---|
+| (a) 10,000, the default of every format (R-ARCH-028) (chosen) | One rule; no provider's licences reach it; the reader, the 2 GiB and the 30 seconds bound the cost | The check that no file lies below a file has to keep no record of folders, which would grow with the depth of the names; it sorts the names now |
+| (b) A bound of its own, such as 1,000 | Fourteen times the largest known | A number fitted to the providers of a day again; the record of folders would still grow with the depth of the names |
+
+**Choice:** (a). **Applied in the spec:** R-TF-006.
 
 ## What this does not cover
 
