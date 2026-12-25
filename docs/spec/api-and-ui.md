@@ -1114,12 +1114,16 @@ Priority: **MVP** · Covers: quader-only
   replica serves (R-UI-213; none from a binary without one; it names nothing the page's own script names do not). Content
   responses on `/files` carry the content headers of R-ARCH-007 instead.
 - A JSON answer (`application/json`, `+json`) of at least 1 KiB is gzip-compressed when `Accept-Encoding` accepts gzip, and every
-  JSON answer carries `Vary: Accept-Encoding`. Files, exports, images and an answer already encoded are not touched (Q-API-560).
+  JSON answer carries `Vary: Accept-Encoding`. Files, exports, images and an answer already encoded are not touched (Q-API-560): the
+  answers of the content routes and of every operation marked `x-quader-duration: transfer` leave as they were written, whatever their
+  media type, with their `Content-Length` and without that `Vary`
+  ([Q-API-1160](#q-api-1160--a-file-leaves-as-it-is-stored-and-the-check-for-a-token-sees-across-writes)).
 - An answer that carries a secret is never compressed, so that its length cannot leak the secret (the BREACH class of attack). The
   document marks the property that carries it, `x-quader-secret: true`; every operation whose success answer can reach such a property
   answers uncompressed, today the creation and rotation of tokens, technical tokens, a SCIM token, a Bastion token and an upload token,
   the device login's code and token, the CI exchange's token and a file's link at its creation and reveal (Q-API-576). An answer of an unmarked operation that holds a token
-  Quader issued (R-AUTH-022) leaves uncompressed too, and the replica logs the defect (Q-API-560).
+  Quader issued (R-AUTH-022) leaves uncompressed too, and the replica logs the defect (Q-API-560); where the token comes after compressed
+  bytes left, the answer is broken off.
 
 ```mermaid
 flowchart LR
@@ -25286,7 +25290,8 @@ operations; a list of them would miss the 18th.
 | (d) gzip and Brotli or zstd | Smaller answers | Not in the standard library; gzip is accepted by every client |
 
 **Choice:** (a). Below 1 KiB the gzip header and trailer and the work cost more than they save. The check of the bytes looks at every
-write before it is compressed; the JSON writers write an answer at once, so the whole body is seen before the status line leaves.
+write before it is compressed, and across writes (Q-API-1160); the JSON writers write an answer at once, so the whole body is seen before
+the status line leaves.
 `TestR_API_017_EveryAnswerTheDocumentSaysHoldsASecretIsMarked` holds the marks to the document's own `Cache-Control` notes.
 **Applied in the spec:** R-API-017.
 
@@ -46346,6 +46351,30 @@ tags only after a person's next lookup. Where a person sets the sync up has to s
 
 **Choice:** (a). The flag comes from the catalogue's `CatalogueCaps.ListedAtLookup`, so a later format whose list is read only at a
 lookup gets the sentence by its capability. German: "Neue Tags werden gefunden, wenn jemand das Modell nachschlägt."
+
+### Q-API-1160 · A file leaves as it is stored, and the check for a token sees across writes
+
+Status: **Decided by the development agent on 2026-12-25** (package SRI-COMPRESS-1) — selected from the options below; it stands until the
+owner objects.
+
+**Built:** `AnswerStage` passes the content routes and every transfer by the compression, and `Compress` looks for a token across the
+writes of an answer.
+
+Context: a JSON file downloaded in the UI is `application/json`, so it was compressed and lost its `Content-Length`; one that holds a token
+Quader issued behind its first piece was broken off at every download. And a token cut across two writes of a compressed answer was
+found in neither.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Leave files and exports alone, and check the end of the last writes with the next one (chosen)** | A file arrives with its size, whatever it holds; the check holds for a later handler that writes in pieces | A large JSON file is not compressed on its way to the browser |
+| (b) Only the check across writes | The smallest change | The download of such a file stays broken |
+| (c) State the cut token as a gap | No code | Nothing changes for the download |
+
+**Choice:** (a). The content routes are named besides the mark `transfer`, because the `HEAD` of a file has none: it is bounded, and it
+carries the headers of its `GET`.
+
+**Applied in the spec:** R-API-017, Q-API-560. Code: [compress.go](../../internal/httpserver/compress.go),
+[answer_marks.go](../../internal/api/v1/answer_marks.go).
 
 ## What this does not cover
 

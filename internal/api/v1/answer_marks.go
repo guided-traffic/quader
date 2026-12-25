@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/httpserver"
 )
 
@@ -16,7 +17,8 @@ import (
 //     device code). An operation whose success answer can reach such a property answers a secret and is never compressed
 //     (Q-API-560). The mark sits where the secret is, so an operation that answers an existing schema needs nothing of its own.
 //   - x-quader-duration on an operation says its data decides its time: transfer (an export, a file's download or upload) or
-//     stream (an event stream). Such an operation is exempt from the bound of a synchronous handler (Q-API-562).
+//     stream (an event stream). Such an operation is exempt from the bound of a synchronous handler (Q-API-562), and a transfer
+//     leaves as its handler wrote it, never compressed (Q-API-1160).
 
 // Durations of x-quader-duration.
 const (
@@ -181,16 +183,18 @@ func (d *Document) operationFor(r *http.Request) (Operation, bool) {
 
 // AnswerStage is the part of the chain's stage 7 that shapes how an answer of the management API leaves the replica (R-API-017):
 // the bound of a synchronous handler (timeout, api.handler_timeout; the operations of x-quader-duration are exempt) around the
-// compression of its JSON answer (never of an operation that answers a secret). It sits inside [EdgeStage], next to the router,
+// compression of its JSON answer (never of an operation that answers a secret, a file or an export). It sits inside [EdgeStage], next to the router,
 // and passes every request that is not one of the management API on as it is.
 func AnswerStage(doc *Document, timeout time.Duration) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		compressed := httpserver.Compress(next, httpserver.CompressOptions{
-			Secret: func(r *http.Request) bool {
+			Plain: func(r *http.Request) bool {
 				o, _ := doc.operationFor(r)
-				return o.SecretAnswer
+				// The content routes besides the mark: the HEAD of a file is bounded, and carries the headers of its GET.
+				return o.SecretAnswer || o.Duration == DurationTransfer || isContentPattern(r.Pattern)
 			},
-			HoldsSecret: func(b []byte) bool { return bytes.Contains(b, []byte("qdr_")) && holdsToken(string(b)) },
+			HoldsSecret:  func(b []byte) bool { return bytes.Contains(b, []byte("qdr_")) && holdsToken(string(b)) },
+			SecretLength: token.Length,
 			Undeclared: func(r *http.Request) {
 				httpserver.Logger(r.Context()).Error("an answer holds a Quader token but its operation marks no property x-quader-secret; "+
 					"it was sent uncompressed (R-API-017)", "route", r.Pattern)

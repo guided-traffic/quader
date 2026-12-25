@@ -1,9 +1,11 @@
 package v1
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -130,7 +132,7 @@ func TestR_API_017_EveryAnswerTheDocumentSaysHoldsASecretIsMarked(t *testing.T) 
 
 // TestR_API_017_TheAnswerStageReadsTheMarks: through the stage, a large JSON answer of an operation that answers a secret leaves
 // uncompressed, one of an unmarked operation compressed, one that holds a Quader token although its operation is unmarked
-// uncompressed, and a transfer runs past the bound that cuts a synchronous operation. The bound of 20 ms belongs to that last case alone:
+// uncompressed, a JSON file of the content route as it is stored, and a transfer runs past the bound that cuts a synchronous operation. The bound of 20 ms belongs to that last case alone:
 // a loaded host answered the others 503 under it. Unit, about 0.25 s (three waits of 80 ms against it), 2 KiB.
 func TestR_API_017_TheAnswerStageReadsTheMarks(t *testing.T) {
 	doc := testDocument(t)
@@ -161,6 +163,30 @@ func TestR_API_017_TheAnswerStageReadsTheMarks(t *testing.T) {
 			}
 		})
 	}
+	t.Run("R-API-017 a JSON file leaves as it is stored, whatever it holds", func(t *testing.T) {
+		const route = "/api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path...}"
+		file := `{"pad":"` + pad + `","token":"` + secret + `"}`
+		h := AnswerStage(doc, time.Minute)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Content-Length", strconv.Itoa(len(file)))
+			w.WriteHeader(http.StatusOK)
+			if r.Method != http.MethodHead {
+				_, _ = io.WriteString(w, file[:len(pad)])
+				_, _ = io.WriteString(w, file[len(pad):])
+			}
+		}))
+		for method, body := range map[string]string{http.MethodGet: file, http.MethodHead: ""} {
+			r := httptest.NewRequest(method, "/api/v1/projects/p/repositories/r/content/a.json", nil)
+			r.Header.Set("Accept-Encoding", "gzip")
+			r.Pattern = method + " " + route
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, r)
+			head := rec.Header()
+			if rec.Body.String() != body || head.Get("Content-Length") != strconv.Itoa(len(file)) || head.Get("Content-Encoding") != "" || head.Get("Vary") != "" {
+				t.Errorf("%s: %d bytes, headers %v", method, rec.Body.Len(), head)
+			}
+		}
+	})
 	t.Run("R-API-017 a synchronous operation is cut and a transfer is not", func(t *testing.T) {
 		const bound = 20 * time.Millisecond
 		if rec := serve("GET /api/v1/repositories", "/api/v1/repositories", "late", bound, 80*time.Millisecond); rec.Code != http.StatusServiceUnavailable {

@@ -86,8 +86,11 @@ BREACH class), so an answer that carries a secret is never compressed:
 | Layer | What it catches | Where |
 |---|---|---|
 | `x-quader-secret: true` on the property that carries the secret | every operation whose success answer can reach the property: 18 today, those that issue, rotate or exchange a token or a device code, and the creation and the reveal of a file's link; the list and the read of links answer a schema without the link and are compressed ([Q-API-576](../spec/api-and-ui.md#q-api-576--the-list-and-the-read-of-links-answer-a-schema-without-the-link)) | `secretFinder` in [answer_marks.go](../../internal/api/v1/answer_marks.go), Q-API-560 |
-| The bytes of the answer | a token Quader issued (`qdr_`, the length and the checksum of `token.Check`) in an answer of an unmarked operation: sent plain, the defect logged | `HoldsSecret` of `AnswerStage` |
+| The bytes of the answer | a token Quader issued (`qdr_`, the length and the checksum of `token.Check`) in an answer of an unmarked operation, also one cut across writes: sent plain, or broken off when compressed bytes left already; the defect logged | `HoldsSecret` of `AnswerStage` |
 | The document's own words | an operation whose `Cache-Control` note says its answer holds a secret but that reaches no mark | `TestR_API_017_EveryAnswerTheDocumentSaysHoldsASecretIsMarked` |
+
+A file and an export are never compressed and never searched for a token: they leave as they are stored or written, to who may read them
+([Q-API-1160](../spec/api-and-ui.md#q-api-1160--a-file-leaves-as-it-is-stored-and-the-check-for-a-token-sees-across-writes)).
 
 ## The bound of a synchronous handler
 

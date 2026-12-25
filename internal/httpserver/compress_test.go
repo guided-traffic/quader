@@ -3,6 +3,7 @@ package httpserver
 import (
 	"bytes"
 	"compress/gzip"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -24,6 +25,19 @@ func jsonBody(n int) []byte {
 	return []byte(`"` + strings.Repeat("a", max(n-2, 0)) + `"`)
 }
 
+func gunzip(t *testing.T, b []byte) []byte {
+	t.Helper()
+	zr, err := gzip.NewReader(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return plain
+}
+
 func serveCompressed(h http.Handler, o CompressOptions, method, acceptEncoding string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, "/api/v1/x", nil)
 	if acceptEncoding != "" {
@@ -43,13 +57,8 @@ func TestR_API_017_AJSONAnswerIsCompressedWhenTheClientAcceptsIt(t *testing.T) {
 		if rec.Code != http.StatusOK || rec.Header().Get("Content-Encoding") != "gzip" || rec.Header().Get("Vary") != "Accept-Encoding" {
 			t.Fatalf("status %d, Content-Encoding %q, Vary %q", rec.Code, rec.Header().Get("Content-Encoding"), rec.Header().Get("Vary"))
 		}
-		zr, err := gzip.NewReader(rec.Body)
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := io.ReadAll(zr)
-		if err != nil || !bytes.Equal(got, jsonBody(2048)) {
-			t.Fatalf("decompressed %d bytes, err %v", len(got), err)
+		if got := gunzip(t, rec.Body.Bytes()); !bytes.Equal(got, jsonBody(2048)) {
+			t.Fatalf("decompressed %d bytes", len(got))
 		}
 	})
 	t.Run("R-API-017 a problem of 2 KiB is JSON too", func(t *testing.T) {
@@ -106,10 +115,11 @@ func TestR_API_017_AJSONAnswerIsCompressedWhenTheClientAcceptsIt(t *testing.T) {
 
 // TestR_API_017_AnAnswerThatCarriesASecretIsNeverCompressed: the answer of an operation marked as answering a secret goes out plain
 // and without Vary, however large; an answer whose bytes hold a secret the replica issued goes out plain although its operation is
-// not marked, and the defect is reported. Unit, microseconds, 2 KiB.
+// not marked, and the defect is reported; one whose secret comes after compressed bytes left is broken off, also where its writes cut
+// the secret. Unit, microseconds, 2 KiB.
 func TestR_API_017_AnAnswerThatCarriesASecretIsNeverCompressed(t *testing.T) {
 	t.Run("R-API-017 a marked operation", func(t *testing.T) {
-		o := CompressOptions{Secret: func(*http.Request) bool { return true }}
+		o := CompressOptions{Plain: func(*http.Request) bool { return true }}
 		rec := serveCompressed(jsonOf(4096, http.StatusCreated), o, http.MethodPost, "gzip")
 		if rec.Header().Get("Content-Encoding") != "" || rec.Header().Get("Vary") != "" || rec.Body.Len() != 4096 {
 			t.Fatalf("Content-Encoding %q, Vary %q, %d bytes", rec.Header().Get("Content-Encoding"), rec.Header().Get("Vary"), rec.Body.Len())
@@ -130,6 +140,49 @@ func TestR_API_017_AnAnswerThatCarriesASecretIsNeverCompressed(t *testing.T) {
 			t.Fatalf("Content-Encoding %q, reported %d", rec.Header().Get("Content-Encoding"), reported)
 		}
 	})
+	// The compression runs already, so the answer that would hold the secret is broken off, wherever its writes cut the secret.
+	pad := string(jsonBody(CompressMinBytes))
+	for _, c := range []struct {
+		name   string
+		writes []string
+		broken bool
+	}{
+		{"in one write", []string{pad, "..SECRET.."}, true},
+		{"cut over two writes", []string{pad, "..SEC", "RET.."}, true},
+		{"cut over short writes", []string{pad, "S", "EC", "RE", "", "T"}, true},
+		{"cut behind the held bytes", []string{pad + "SECR", "ET"}, true},
+		{"its parts apart", []string{pad, "SEC", ".", "RET", strings.Repeat("SECRE.", 9), "T"}, false},
+	} {
+		t.Run("R-API-017 a secret after the first bytes: "+c.name, func(t *testing.T) {
+			reported := 0
+			o := CompressOptions{
+				HoldsSecret:  func(b []byte) bool { return bytes.Contains(b, []byte("SECRET")) },
+				SecretLength: len("SECRET"),
+				Undeclared:   func(*http.Request) { reported++ },
+			}
+			h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				for _, s := range c.writes {
+					_, _ = w.Write([]byte(s))
+				}
+			})
+			var rec *httptest.ResponseRecorder
+			got := func() (p any) {
+				defer func() { p = recover() }()
+				rec = serveCompressed(h, o, http.MethodGet, "gzip")
+				return nil
+			}()
+			if c.broken {
+				if err, _ := got.(error); !errors.Is(err, http.ErrAbortHandler) || reported != 1 {
+					t.Fatalf("the answer ended in %v, reported %d times", got, reported)
+				}
+				return
+			}
+			if got != nil || reported != 0 || string(gunzip(t, rec.Body.Bytes())) != strings.Join(c.writes, "") {
+				t.Fatalf("the answer ended in %v, reported %d times", got, reported)
+			}
+		})
+	}
 }
 
 // TestR_API_017_AcceptEncodingDecides: gzip is accepted by name or by *, at any quality above 0; a gzip of quality 0 refuses it

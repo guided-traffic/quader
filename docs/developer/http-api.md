@@ -491,8 +491,8 @@ they call `pre.Require()` themselves, where a resource behind the generated wrap
    - a response property that carries a secret (a token, a device code, a secret link) gets `x-quader-secret: true`: every
      operation whose success answer can reach it is never compressed (`TestR_API_017_EveryAnswerTheDocumentSaysHoldsASecretIsMarked`
      fails for a `no-store` secret note that reaches no mark);
-   - an export or a download whose size decides its time gets `x-quader-duration: transfer`, an event stream `stream`; any other
-     operation is cut off after `api.handler_timeout`.
+   - an export or a download whose size decides its time gets `x-quader-duration: transfer`, which also keeps it
+     uncompressed, an event stream `stream`; any other operation is cut off after `api.handler_timeout`.
    Run `make generate`.
 4. **Handlers** in `internal/api/v1/<resource>_api.go` (they implement the generated method; the authorization step has run):
 
@@ -645,7 +645,7 @@ Inside the limiter, `v1.AnswerStage` shapes the answer of an `/api/v1/` request 
 ```mermaid
 flowchart LR
   L[limiter] --> B["Bound (httpserver/bound.go)<br/>api.handler_timeout unless x-quader-duration"]
-  B --> C["Compress (httpserver/compress.go)<br/>gzip ≥ 1 KiB JSON unless SecretAnswer or a qdr_ token"]
+  B --> C["Compress (httpserver/compress.go)<br/>gzip ≥ 1 KiB JSON unless SecretAnswer, a transfer, a content route or a qdr_ token"]
   C --> H[handler]
 ```
 

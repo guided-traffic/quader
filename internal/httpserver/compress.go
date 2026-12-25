@@ -5,6 +5,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -15,25 +16,28 @@ const CompressMinBytes = 1024
 
 // CompressOptions configure [Compress].
 type CompressOptions struct {
-	// Secret reports whether the operation of a request answers a secret (a token's value, a link, a device code): such an answer
-	// is never compressed and carries no Vary, so that its length tells nothing about the secret (the BREACH class of attack). Nil
-	// marks none.
-	Secret func(*http.Request) bool
+	// Plain reports whether the answer of a request leaves as its handler wrote it, never compressed and without Vary: one that
+	// carries a secret (a token's value, a link, a device code), so that its length tells nothing about the secret (the BREACH class
+	// of attack), and a file or an export, whatever its media type. Nil marks none.
+	Plain func(*http.Request) bool
 	// HoldsSecret reports whether bytes of an answer hold a secret the replica issued; such an answer goes out uncompressed
 	// whatever its operation declares. Nil finds none.
 	HoldsSecret func([]byte) bool
-	// Undeclared learns every answer HoldsSecret caught on an operation Secret did not mark: a defect of the document. Nil learns
+	// SecretLength is the length of the longest secret HoldsSecret finds: a secret cut across writes is found by it. 0 looks at each
+	// write alone.
+	SecretLength int
+	// Undeclared learns every answer HoldsSecret caught on an operation Plain did not mark: a defect of the document. Nil learns
 	// nothing.
 	Undeclared func(*http.Request)
 }
 
 // Compress compresses a JSON answer of at least [CompressMinBytes] with gzip when the request's Accept-Encoding accepts it, and
 // sets Vary: Accept-Encoding on every JSON answer it could have compressed (R-API-017). It leaves alone an answer that is no JSON
-// (a file, an export, an image), one that is already encoded or ranged, a HEAD, a 204 and a 304, and every answer of an operation
-// o.Secret marks.
+// (a file, an export, an image), one that is already encoded or ranged, a HEAD, a 204 and a 304, and every answer
+// o.Plain marks.
 func Compress(next http.Handler, o CompressOptions) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if o.Secret != nil && o.Secret(r) {
+		if o.Plain != nil && o.Plain(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -97,6 +101,7 @@ type compressWriter struct {
 	hold   bool // the status line and buf wait for the decision
 	buf    []byte
 	gz     *gzip.Writer
+	tail   []byte // the last SecretLength-1 bytes given to gz: the most of a secret that the next write may end
 }
 
 // WriteHeader decides whether the answer can be compressed; only an answer that can and whose client accepts it is held.
@@ -128,11 +133,12 @@ func (w *compressWriter) Write(p []byte) (int, error) {
 	}
 	switch {
 	case w.gz != nil:
-		if w.o.HoldsSecret != nil && w.o.HoldsSecret(p) {
+		if w.holdsSecret(p) {
 			// Compressed bytes are out already: the only answer left that does not compress the secret is a broken one.
 			w.undeclared()
 			panic(http.ErrAbortHandler)
 		}
+		w.keepTail(p)
 		return w.gz.Write(p)
 	case w.hold:
 		w.buf = append(w.buf, p...)
@@ -146,11 +152,36 @@ func (w *compressWriter) Write(p []byte) (int, error) {
 	return w.ResponseWriter.Write(p)
 }
 
+// holdsSecret reports whether a secret lies in p or began in the writes before and ends in it.
+func (w *compressWriter) holdsSecret(p []byte) bool {
+	if w.o.HoldsSecret == nil {
+		return false
+	}
+	if w.o.HoldsSecret(p) {
+		return true
+	}
+	if len(w.tail) == 0 {
+		return false
+	}
+	return w.o.HoldsSecret(slices.Concat(w.tail, p[:min(len(p), w.o.SecretLength-1)]))
+}
+
+// keepTail keeps the end of what gzip got, across writes shorter than a secret too.
+func (w *compressWriter) keepTail(p []byte) {
+	if w.o.HoldsSecret == nil || w.o.SecretLength < 2 {
+		return
+	}
+	n := w.o.SecretLength - 1
+	p = p[max(len(p)-n, 0):]
+	drop := max(len(w.tail)+len(p)-n, 0)
+	w.tail = append(w.tail[:copy(w.tail, w.tail[drop:])], p...)
+}
+
 // start ends the hold: the status line goes out, compressed when compress is set and the held bytes hold no secret, and the held
 // bytes after it.
 func (w *compressWriter) start(compress bool) error {
 	w.hold = false
-	if compress && w.o.HoldsSecret != nil && w.o.HoldsSecret(w.buf) {
+	if compress && w.holdsSecret(w.buf) {
 		w.undeclared()
 		compress = false
 	}
@@ -167,6 +198,7 @@ func (w *compressWriter) start(compress bool) error {
 	w.ResponseWriter.WriteHeader(w.status)
 	w.gz = gzipWriters.Get().(*gzip.Writer)
 	w.gz.Reset(w.ResponseWriter)
+	w.keepTail(buf)
 	_, err := w.gz.Write(buf)
 	return err
 }
