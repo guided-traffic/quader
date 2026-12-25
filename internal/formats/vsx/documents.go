@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/url"
 	"slices"
 	"strconv"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/formats/vsx/names"
 	"github.com/guided-traffic/quader/internal/formats/vsx/platform"
 	"github.com/guided-traffic/quader/internal/formats/vsx/rows"
@@ -83,11 +86,11 @@ func (r *reference) UnmarshalJSON(b []byte) error {
 	return json.Unmarshal(b, (*plain)(r))
 }
 
-// upstreamPage is a page of the upstream's version list.
+// upstreamPage is a page of the upstream's version list: its members offset, totalSize and extensions.
 type upstreamPage struct {
-	Offset     int              `json:"offset"`
-	TotalSize  int              `json:"totalSize"`
-	Extensions []upstreamObject `json:"extensions"`
+	Offset     int
+	TotalSize  int
+	Extensions []upstreamObject
 }
 
 // notADocument is the 502 of an upstream answer that is no document of its kind: nothing is stored, the stored copy stays.
@@ -107,10 +110,11 @@ func readObject(e extension, doc []byte) (upstreamObject, error) {
 	return o, nil
 }
 
-// readPage reads a page of an extension's versions and holds each object to the extension and the page to its offset.
+// readPage reads a page of an extension's versions and holds each object to the extension and the page to its offset. A page of more
+// than pageSize entries, which is what a remote asks for, is refused with its bound (remote-curation.md R-CUR-034).
 func readPage(e extension, offset int, doc []byte) (upstreamPage, error) {
-	var pg upstreamPage
-	if err := json.Unmarshal(doc, &pg); err != nil {
+	pg, err := decodePage(doc)
+	if err != nil {
 		return upstreamPage{}, notADocument("list of the versions of "+e.id(), err)
 	}
 	if pg.Offset != offset || pg.TotalSize < 0 {
@@ -120,6 +124,49 @@ func readPage(e extension, offset int, doc []byte) (upstreamPage, error) {
 		if err := o.of(e); err != nil {
 			return upstreamPage{}, notADocument("list of the versions of "+e.id(), err)
 		}
+	}
+	return pg, nil
+}
+
+// decodePage reads a page's members by their exact names, each once, and its list entry by entry: an entry of three bytes is an object
+// of about 500 in memory, so entry pageSize+1 is refused before it is decoded.
+func decodePage(doc []byte) (upstreamPage, error) {
+	var pg upstreamPage
+	dec := json.NewDecoder(bytes.NewReader(doc))
+	read := map[string]bool{}
+	err := untrusted.WalkObject(dec, untrusted.DefaultLimits().JSONMembers, func(member string) error {
+		var err error
+		switch member {
+		case "offset":
+			err = dec.Decode(&pg.Offset)
+		case "totalSize":
+			err = dec.Decode(&pg.TotalSize)
+		case "extensions":
+			if bytes.HasPrefix(bytes.TrimLeft(doc[dec.InputOffset():], ": \t\r\n"), []byte("null")) {
+				break // as a page without the member: the walk passes the value
+			}
+			err = untrusted.WalkArray(dec, pageSize, func() error {
+				var o upstreamObject
+				if err := dec.Decode(&o); err != nil {
+					return err
+				}
+				pg.Extensions = append(pg.Extensions, o)
+				return nil
+			})
+		default:
+			return nil
+		}
+		if err == nil && read[member] {
+			err = untrusted.Refused("the page names " + member + " twice")
+		}
+		read[member] = true
+		return err
+	})
+	if err != nil {
+		return upstreamPage{}, err
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return upstreamPage{}, untrusted.Refused("the page holds data after its first value")
 	}
 	return pg, nil
 }

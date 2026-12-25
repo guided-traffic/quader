@@ -195,8 +195,8 @@ one, serves any version; editors keep it five minutes. A local repository's name
 
 ## Minimum release age
 
-A version the upstream published fewer days ago than **Minimum release age** (**Advanced settings**) is not offered: the editor installs and updates to the
-version before, and a download of the young version answers `404`. The upstream writes the date. **7** days is the value in the field; 0 offers every version at once.
+A version the upstream published fewer days ago than **Minimum release age** (**Advanced settings**) is not offered: the editor installs the
+version before, and a download of the young one answers `404`. The upstream writes the date. The field starts at **7** days; 0 offers every version at once.
 
 | Case | Answer |
 |---|---|
@@ -223,18 +223,18 @@ A file without a listed signature shows **No signature**; one whose key is missi
 | Malicious extensions | osv.dev's reports of OpenSSF's malicious-packages, of Open VSX's extensions and of the Marketplace's, matched by ID and version; another registry's remote, and a claimed name of a local, once `vulnerabilities.matchPublicAdvisories` is `always` ([Management API](../reference/api.md#repositories)). A malicious version is refused before it is fetched ([Vulnerabilities](../security/vulnerabilities.md)) |
 | Malware | Every `.vsix` is scanned with the files inside it. Malware refuses the `.vsix` and each file read from it ([Malware scanning](../security/malware-scanning.md)) |
 
-A remote serves a stored file also when Open VSX drops the version or cannot be reached.
+A remote also serves a stored file when Open VSX drops the version or is unreachable.
 
 ## Refusals
 
 | Code | Means |
 |---|---|
-| `unauthenticated`, `invalid_token` | no token, or one that is unknown, expired or revoked |
+| `unauthenticated`, `invalid_token` | no token, or an unknown, expired or revoked one |
 | `vsx_invalid_name`, `vsx_invalid_version`, `vsx_invalid_platform` | the path names no ID, version or target platform Open VSX accepts |
 | `not_allowed_in_repository` | the delivery rules block the extension or the version |
-| `malformed_request` | a query or search parameter Open VSX does not accept, or a query that names no extension |
+| `malformed_request` | a query or search parameter Open VSX refuses, or a query that names no extension |
 | `upstream_integrity_mismatch`, `upstream_package_mismatch`, `vsx_upstream_signature_invalid` | the upstream's file failed a check above; nothing was stored |
-| `upstream_error` | Open VSX answered with an error or not at all |
+| `upstream_error` | Open VSX answered with an error, not at all, or with more than 100 versions in one page |
 | `no_deploy_target` | publish to a local repository; the virtual one has no deployment target |
 | `shadows_remote_package` | a remote member of a virtual serves this ID |
 | `vulnerability_blocked` | a malicious-extension report names the version |

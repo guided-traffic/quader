@@ -25044,10 +25044,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-107 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+108 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 107 questions</summary>
+<summary>Q-VSX: 108 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25158,6 +25158,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-116](spec/formats/vsx.md#q-vsx-116--the-exposures-versions-wait-for-a-decision-point-that-reads-the-stored-flag) | The exposure's versions wait for a decision point that reads the stored flag | Decided by the development agent on 2026-12-22 in building package PRE-MARK | (a) `Register` refuses the flag with `Exposure.Versions` until the decision point reads the stored flag | [ADR-914](#adr-914--a-format-declares-the-pre-release-flag-of-its-data-and-the-stored-flag-is-the-one-answer) |
 | [Q-VSX-118](spec/formats/vsx.md#q-vsx-118--a-vsix-unpacks-to-the-packagejson-quader-checked) | A `.vsix` unpacks to the `package.json` Quader checked | Decided by the development agent on 2026-12-23 (package SRF-VSX-1) | (b) The two members have one spelling (Q-ARCH-1586), and an entry lands where its name says | — |
 | [Q-VSX-119](spec/formats/vsx.md#q-vsx-119--a-search-and-a-query-take-an-offset-of-at-most-2147483647) | A search and a query take an offset of at most 2,147,483,647 | Decided by the development agent on 2026-12-23 (package SRF-VSX-1) | (a) `400` "offset: parameter must not exceed 2147483647" | — |
+| [Q-VSX-780](spec/formats/vsx.md#q-vsx-780--a-page-of-an-upstreams-versions-holds-at-most-the-100-entries-asked-for) | A page of an upstream's versions holds at most the 100 entries asked for | Decided by the development agent on 2026-12-25 (package SRL-VSXPAGE-1) | (a) Read the list entry by entry and refuse entry 101 before it is decoded | — |
 
 </details>
 

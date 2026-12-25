@@ -497,7 +497,9 @@ the engine's (R-REPO-024) and was not run against a vsx upstream).
 
 - **The upstream's protocol is Open VSX's REST API** (Q-VSX-7), at the remote's URL (`https://open-vsx.org/` for the preset): the
   extension's document `api/{ns}/{ext}` and its versions `api/v2/-/query?namespaceName=<ns>&extensionName=<ext>&includeAllVersions=true`
-  (paged by `size` and `offset`, at most 50 pages of 100, a list past them refused with its bound, R-CUR-034) as documents with the metadata period (R-REPO-024), an absence with the negative period (R-REPO-028); the
+  (paged by `size` and `offset`, at most 50 pages of 100, a list past them refused with its bound, R-CUR-034; a page of more than the 100
+  entries asked for is no page: `502`, refused with its bound before entry 101 is read, the stored copy stays, Q-VSX-780) as documents with the
+  metadata period (R-REPO-024), an absence with the negative period (R-REPO-028); the
   search `api/-/search` passed through (UpstreamQuery); the files `api/{ns}/{ext}/[{tp}/]{v}/file/{name}` as content.
 - The upstream's gallery adapter (`vscode/gallery`) is never read, so no upstream that speaks only the gallery API can be a remote's
   upstream (R-VSX-016).
@@ -529,7 +531,8 @@ columns `contents` and `assets` of `vsx_files`,
 [00338_vsx_file_contents.sql](../../../internal/meta/postgres/migrations/00338_vsx_file_contents.sql) (Q-VSX-85, ADR-896), integration
 `vsxlocal`).
 
-- The remote writes rows from the upstream's documents (R-ARCH-012): per extension its ID, display name, namespace, the upstream's facts
+- The remote writes rows from the upstream's documents (R-ARCH-012), a page's in one transaction of at most 100 versions (Q-VSX-780): per extension its ID,
+  display name, namespace, the upstream's facts
   of R-VSX-025; per version and target platform its timestamp (the upstream's `timestamp`, never Quader's clock), when the remote first
   wrote the version's row (`seen_at`, read by the release age alone, Q-VSX-61), the pre-release flag, the
   engine, the dependencies and the pack, the web-extension flag, whether the upstream lists a signature, and once stored the `.vsix`'s
@@ -3163,6 +3166,24 @@ Context: `offset` had no upper bound, and its sum with `size` overflowed near th
 
 **Choice:** (a). An offset within the bound and past the end is an empty page with the total.
 **Applied in the spec:** R-VSX-010.
+
+### Q-VSX-780 · A page of an upstream's versions holds at most the 100 entries asked for
+
+Status: **Decided by the development agent** on 2026-12-25 (package SRL-VSXPAGE-1) — selected from the options below; it stands until the
+owner objects. Built: `readPage` of [documents.go](../../../internal/formats/vsx/documents.go).
+
+Context: a remote asks for 100 entries a page and took any number. An entry of three bytes is an object of about 500 in memory, and each
+entry is a statement of the page's transaction, so one answer within the byte bound could take a replica's memory (SR-232).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Read the list entry by entry and refuse entry 101 before it is decoded (chosen) | Bounds the memory and the statements at the one reader every caller uses | A registry that ignores `size` and sends all at once does not work through a remote; none is known |
+| (b) Count after the whole page is decoded | One line | The memory is spent when the count is taken |
+
+**Choice:** (a). The refusal is the `502` of an answer that is no document of its kind, with the bound `upstream_list_entries`, so a
+download names the bound as Quader's and does not retry it (R-CUR-034). `offset`, `totalSize` and `extensions` are read by their exact
+names, and one named twice makes the page unreadable. What one entry holds in its own lists is not counted.
+**Applied in the spec:** R-VSX-012, R-VSX-013.
 
 ## What this does not cover
 

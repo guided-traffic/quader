@@ -123,8 +123,8 @@ func (s *Store) MirrorExtension(ctx context.Context, tx meta.Tx, repoID int64, e
 }
 
 // MirrorPage implements the port: the extension's row where there is none, every version the page lists, then the versions the page
-// wrote before and lists no longer, held where their .vsix is stored and deleted otherwise. A page lists at most 100 versions, one
-// statement each.
+// wrote before and lists no longer, held where their .vsix is stored and deleted otherwise. A page lists at most 100 versions, which
+// readPage of the format holds the upstream to, one statement each.
 func (s *Store) MirrorPage(ctx context.Context, tx meta.Tx, repoID int64, e rows.Extension, page string, versions []rows.Version) error {
 	return s.run(ctx, tx, func(qs *q.Queries) error {
 		err := qs.VsxEnsureExtension(ctx, q.VsxEnsureExtensionParams{
