@@ -30,3 +30,30 @@ func TestR_REPO_034_AHostPatternIsCheckedByOneRule(t *testing.T) {
 		t.Error("the bound of 253 characters does not hold")
 	}
 }
+
+// TestR_REPO_024_ACredentialsPatternStaysBelowOneDomain: a pattern whose hosts receive a credential is one host, or a wildcard in front
+// of a domain of two labels at least.
+func TestR_REPO_024_ACredentialsPatternStaysBelowOneDomain(t *testing.T) {
+	for p, ok := range map[string]bool{
+		"registry.example.com":   true,
+		"registry":               true,
+		"10.0.0.7":               true,
+		"*.example.com":          true,
+		"registry-?.example.com": true,
+		"*.svc.cluster.local":    true,
+		"*.co.uk":                true,
+		"*":                      false,
+		"*.com":                  false,
+		"*.corp":                 false,
+		"*example.com":           false,
+		"registry.example.*":     false,
+		"*.example.com.":         false,
+		"*..com":                 false,
+		"10.0.0.*":               false,
+		"10.*.0.1":               false,
+	} {
+		if got := Confined(p); got != ok {
+			t.Errorf("Confined(%q) = %v, want %v", p, got, ok)
+		}
+	}
+}

@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/secrets"
 )
@@ -346,8 +347,8 @@ func set[T any](dst *T, v *T, clean func(T) T) {
 }
 
 // applyKey decides the key of a write: a new value sealed at once, a reference bound to the endpoint's host, removed, or kept. A
-// stored key is not kept across a change of the endpoint's host: it would go to another host than the one it was given for
-// (Q-REPO-503), so the write gives it again. An endpoint removed takes its key with it.
+// sealed key is kept only while the endpoint's scheme, host and port stay, because another address is another receiver (Q-AGENT-28);
+// a stored reference is bound by its folder alone. An endpoint removed takes its key with it.
 func (s *Store) applyKey(f *fields, cur stored, next *stored, endpoint *url.URL, p Patch) error {
 	switch {
 	case endpoint == nil:
@@ -362,30 +363,38 @@ func (s *Store) applyKey(f *fields, cur stored, next *stored, endpoint *url.URL,
 	case p.Key != nil:
 		return s.newKey(f, next, endpoint, *p.Key)
 	}
-	if cur.sealed == "" && cur.ref == "" {
-		return nil
-	}
-	old, _ := url.Parse(cur.endpoint)
-	if old == nil || !strings.EqualFold(old.Hostname(), endpoint.Hostname()) {
-		f.add("/apiKey", errs.ReasonValueNeeded, "the stored key was given for the host "+hostOf(old)+"; give it again for "+
-			endpoint.Hostname()+", or remove it")
-		return nil
-	}
-	if cur.ref != "" {
-		k, err := keyOf("", cur.ref)
-		if err == nil && !k.Ref.BindsHost(endpoint.Hostname()) {
+	return storedKeyGoesTo(f, cur.sealed, cur.ref, cur.endpoint, endpoint)
+}
+
+// storedKeyGoesTo refuses a stored key that would go to another receiver than it was given for: a sealed one to another scheme, host or
+// port than the stored endpoint's (value_needed), a reference to a host outside the domain of its folder (credential_host).
+func storedKeyGoesTo(f *fields, sealed, ref, stored string, endpoint *url.URL) error {
+	switch {
+	case sealed != "":
+		old, _ := url.Parse(stored)
+		if old == nil || endpoint == nil || !outbound.SameOrigin(old, endpoint) {
+			f.add("/apiKey", errs.ReasonValueNeeded, "the stored key was given for "+originOf(old)+"; give it again for "+
+				originOf(endpoint)+", or remove it")
+		}
+	case ref != "":
+		k, err := keyOf("", ref)
+		if err != nil {
+			return err
+		}
+		if endpoint == nil || !k.Ref.BindsHost(endpoint.Hostname()) {
 			f.add("/apiKey/secretRef", errs.ReasonCredentialHost, "the stored reference "+k.Ref.File+" is bound to the domain "+k.Ref.Domain()+
-				" by its folder; the endpoint's host "+endpoint.Hostname()+" is outside it")
+				" by its folder; "+originOf(endpoint)+" is outside it")
 		}
 	}
 	return nil
 }
 
-func hostOf(u *url.URL) string {
-	if u == nil || u.Hostname() == "" {
+// originOf is the scheme, host and port of an address, for a detail.
+func originOf(u *url.URL) string {
+	if u == nil || u.Host == "" {
 		return "(none)"
 	}
-	return u.Hostname()
+	return u.Scheme + "://" + u.Host
 }
 
 // newKey checks a key of a request and stores it: a value sealed, or a reference that binds the endpoint's host.
@@ -598,7 +607,8 @@ func (s *Store) Connection(ctx context.Context) (Connection, error) {
 	if s.o.DeclaredDocsSearchURL != "" {
 		c.DocsSearchURL = s.o.DeclaredDocsSearchURL
 	}
-	c.Key, err = s.keyValue(row)
+	endpoint, _ := url.Parse(row.EndpointUrl)
+	c.Key, err = s.keyValue(row, endpoint)
 	if err != nil {
 		return Connection{}, errs.E(errs.Unavailable, errs.CodeUnavailable,
 			"The assistant's key cannot be read on this replica; an administrator sets it again.", errs.WithCause(err))
@@ -606,8 +616,8 @@ func (s *Store) Connection(ctx context.Context) (Connection, error) {
 	return c, nil
 }
 
-// StoredKey is the key a test of the stored endpoint sends: the value when the tested endpoint's host is the stored one's, else the
-// 422 with the reason value_needed at /apiKey, as Q-REPO-503 refuses a remote's. No stored key is none.
+// StoredKey is the stored key for a test of endpoint, refused with a 422 where a save would not keep it (storedKeyGoesTo). No stored key
+// is none.
 func (s *Store) StoredKey(ctx context.Context, endpoint *url.URL) (observability.Secret, error) {
 	var row q.AgentSettingsRow
 	err := s.o.DB.Read(ctx, func(db q.DBTX) (err error) {
@@ -617,16 +627,18 @@ func (s *Store) StoredKey(ctx context.Context, endpoint *url.URL) (observability
 	if err != nil || (row.ApiKey == "" && row.ApiKeyRef == "") {
 		return "", err
 	}
-	old, _ := url.Parse(row.EndpointUrl)
-	if old == nil || endpoint == nil || !strings.EqualFold(old.Hostname(), endpoint.Hostname()) {
-		var f fields
-		f.add("/apiKey", errs.ReasonValueNeeded, "the stored key was given for the host "+hostOf(old)+"; give it for "+hostOf(endpoint))
-		return "", f.err()
+	var f fields
+	if err = storedKeyGoesTo(&f, row.ApiKey, row.ApiKeyRef, row.EndpointUrl, endpoint); err == nil {
+		err = f.err()
 	}
-	return s.keyValue(row)
+	if err != nil {
+		return "", err
+	}
+	return s.keyValue(row, endpoint)
 }
 
-func (s *Store) keyValue(row q.AgentSettingsRow) (observability.Secret, error) {
+// keyValue opens the stored key for a request to endpoint.
+func (s *Store) keyValue(row q.AgentSettingsRow, endpoint *url.URL) (observability.Secret, error) {
 	switch {
 	case row.ApiKey != "":
 		if s.o.Ring == nil {
@@ -642,8 +654,7 @@ func (s *Store) keyValue(row q.AgentSettingsRow) (observability.Secret, error) {
 		if err != nil {
 			return "", err
 		}
-		u, _ := url.Parse(row.EndpointUrl)
-		return s.refValue(k.Ref, u)
+		return s.refValue(k.Ref, endpoint)
 	}
 	return "", nil
 }
@@ -667,7 +678,7 @@ func (s *Store) refValue(ref *repository.SecretRef, endpoint *url.URL) (observab
 }
 
 // TestKey is the key a test of an endpoint that may not be saved sends (R-AGENT-001): a value as given, a reference's file (bound to
-// the endpoint's host), the stored key when keep ({"set": true}, only to the host it was given for), or none.
+// the endpoint's host), the stored key when keep ({"set": true}, only where a save keeps it), or none.
 func (s *Store) TestKey(ctx context.Context, endpoint *url.URL, in *SecretInput, keep bool) (observability.Secret, error) {
 	var f fields
 	switch {

@@ -156,6 +156,7 @@ var (
 	ReasonFixedValue        = Reason{"fixed_value"}         // the member takes one value only, which the detail names
 	ReasonWellKnown         = Reason{"well_known"}          // the address of a well-known registry, which has its own choice already
 	ReasonCredentialHost    = Reason{"credential_host"}     // a credential would be sent to a host the remote does not trust with it
+	ReasonCredentialPattern = Reason{"credential_pattern"}  // a pattern of hosts that receive a credential reaches beyond one domain
 	ReasonUnreadable        = Reason{"unreadable"}          // a section the request may not read or write
 	ReasonNoVersionInRange  = Reason{"no_version_in_range"} // a version range that holds no version
 	ReasonCountry           = Reason{"country"}             // a country as two capital letters (ISO 3166)
@@ -244,7 +245,7 @@ func Reasons() []Reason {
 		ReasonHeaderValue, ReasonRegexp, ReasonPublicKey, ReasonCertificate, ReasonJSONObject, ReasonCron, ReasonHost, ReasonPattern,
 		ReasonPrincipal, ReasonMediaType, ReasonNumber, ReasonPath, ReasonSyntax,
 		ReasonUnknown, ReasonNotForKind, ReasonNeedsOther, ReasonOneOfTwo, ReasonWeakKey, ReasonOwnProject, ReasonFixedValue,
-		ReasonWellKnown, ReasonCredentialHost, ReasonUnreadable, ReasonNoVersionInRange, ReasonCountry, ReasonURI, ReasonEmail,
+		ReasonWellKnown, ReasonCredentialHost, ReasonCredentialPattern, ReasonUnreadable, ReasonNoVersionInRange, ReasonCountry, ReasonURI, ReasonEmail,
 		ReasonHTTPSOrigin, ReasonQuaderHost, ReasonTrustedRoot, ReasonExpired, ReasonNoWorker, ReasonUnknownMember, ReasonSHA256,
 		ReasonReserved, ReasonTaken, ReasonVersion, ReasonPackageName, ReasonEncryptedKey, ReasonSecretMaterial, ReasonAtLeastOne,
 		ReasonValueNeeded, ReasonNoStoredValue, ReasonBastionNotAllowed, ReasonManaged, ReasonRestrictedLevel, ReasonRestrictedDefault,

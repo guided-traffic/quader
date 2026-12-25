@@ -61,6 +61,10 @@ func TestR_REPO_076_TheListIsRefusedAtThePointerOfEachProblem(t *testing.T) {
 		"a name twice":       {[]RegistryPreset{harbor, {Format: "twopreset", DisplayName: "HARBOR", URL: "https://h2.example/"}}, "/presets/1/displayName", errs.FieldDuplicate.String()},
 		"a URL twice":        {[]RegistryPreset{harbor, {Format: "twopreset", DisplayName: "Harbor 2", URL: "https://harbor.example.com"}}, "/presets/1/url", errs.FieldDuplicate.String()},
 		"an invalid pattern": {[]RegistryPreset{{Format: "twopreset", DisplayName: "x", URL: "https://x.example/", ExtraHosts: []ExtraHost{{Pattern: "x.example:443"}}}}, "/presets/0/extraHosts/0/pattern", errs.ReasonHost.String()},
+		"a credential's pattern wider than one domain": {
+			[]RegistryPreset{{Format: "twopreset", DisplayName: "x", URL: "https://x.example/", ExtraHosts: []ExtraHost{{Pattern: "*.com", SendCredentials: true}}}},
+			"/presets/0/extraHosts/0/pattern", errs.ReasonCredentialPattern.String(),
+		},
 		"a pattern twice": {
 			[]RegistryPreset{{Format: "twopreset", DisplayName: "x", URL: "https://x.example/", ExtraHosts: []ExtraHost{{Pattern: "a.example"}, {Pattern: "A.example"}}}},
 			"/presets/0/extraHosts/1/pattern", errs.FieldDuplicate.String(),

@@ -36,7 +36,7 @@ The group **Upstream** of the creation form, and the open section of the setting
 | Registries of this installation | The organization's own registries an administrator keeps ([Upstream registries](upstream-registries.md#registries-of-this-installation)); in the creation form only |
 | **Upstream URL** | `http` or `https`, without user information or a query; plain `http` is saved with a warning |
 | **Authentication** | **None**, **Username and password** or **Bearer token**; the line under the password names every host that receives it |
-| **Upstream details** | **Further hosts**, each with **Receives the credential**; **Metadata cache period in seconds**, **Negative cache period in seconds** and **Largest file in bytes**; **Start the download when a version is asked for** ([Downloads into a remote's cache](remote-downloads.md#downloads-a-client-only-asked-about)); **Outbound proxy** ([Outbound proxies](outbound-proxies.md)); on the settings page **Offline** |
+| **Upstream details** | **Further hosts**, each with **Receives the credential** (then one host or `*.example.com`, never `*.com`); **Metadata cache period in seconds**, **Negative cache period in seconds** and **Largest file in bytes**; **Start the download when a version is asked for** ([Downloads into a remote's cache](remote-downloads.md#downloads-a-client-only-asked-about)); **Outbound proxy** ([Outbound proxies](outbound-proxies.md)); on the settings page **Offline** |
 | **Offline** | The upstream is not contacted; stored content is served, anything else answers `404 not_cached_offline` |
 
 A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). Cache
@@ -45,7 +45,7 @@ Saving such an address (or one on `repo.anaconda.com`) asks you to confirm them,
 contact: add the custom header `User-Agent` *(example: `acme-build ops@acme.example`)*.
 
 **The password is write-only.** It is sealed when saved, never shown again: leave the field empty to keep it, type a new one, or
-tick **Remove the stored password**. A new URL or receiving host needs it typed again; for a new URL the field's hint says so.
+tick **Remove the stored password**. A new URL or receiving host needs it typed again.
 A change of the URL, the hosts or the credential discards the cached metadata and remembered misses; stored files stay.
 **Invalidate cache** (section **Cache**, `manage`) does this by hand, narrowed in **Advanced** to a path prefix, metadata or misses
 ([refused files](../operate/troubleshooting.md#a-remotes-file-is-refused) too).

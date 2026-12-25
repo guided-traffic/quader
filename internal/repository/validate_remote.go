@@ -34,6 +34,9 @@ const (
 	WarnUnusedRetention = "unused_cache_removed"
 )
 
+// hostPatternTooWide is the detail of an extra host that receives the credential and reaches beyond one domain (R-REPO-024).
+const hostPatternTooWide = "a host that receives the credential is one host, or a pattern below one domain such as *.example.com"
+
 // The JSON pointer of the remote section's secret field, which is also the primary-key part of its repository_secrets row, and
 // of its headers.
 const (
@@ -225,6 +228,8 @@ func (r *remoteResolver) url(s *RemoteSettings, in remoteInput) {
 		hosts[i].Pattern = hostpattern.Normalize(h.Pattern)
 		if why := hostpattern.Check(hosts[i].Pattern); why != "" {
 			r.v.add("/remote/extraHosts/"+strconv.Itoa(i)+"/pattern", errs.ReasonHost, why)
+		} else if h.SendCredentials && !hostpattern.Confined(hosts[i].Pattern) {
+			r.v.add("/remote/extraHosts/"+strconv.Itoa(i)+"/pattern", errs.ReasonCredentialPattern, hostPatternTooWide)
 		}
 	}
 	s.ExtraHosts = hosts

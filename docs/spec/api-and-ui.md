@@ -42197,7 +42197,7 @@ objects. Built: [outbound-proxies-page.ts](../../web/src/app/features/settings/o
 
 **Choice:** (a). **Default for** offers the two scopes as **Remote repositories** and **Everything else**, each with what it covers; a
 scope another proxy holds is answered with that proxy's name (Q-API-537). A proxy that repositories name lists them under **Used by**
-and is not deleted before they choose another (`409 proxy_in_use`). The password field asks again when the host changes (Q-REPO-572).
+and is not deleted before they choose another (`409 proxy_in_use`). The password field asks again when the address changes (Q-REPO-572).
 **Applied in the spec:** R-UI-003's route map; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037.
 
 ### Q-UI-2081 · A remote's proxy is a choice under Upstream details, the installation default as its value

@@ -319,7 +319,7 @@ Read-Only:
 Read-Only:
 
 - `pattern` (String) A host name pattern in lower case with the wildcards `*` and `?`, for example `*.nuget.org`. No port, no path.
-- `send_credentials` (Boolean) Send the upstream credentials to hosts that match (R-REPO-033).
+- `send_credentials` (Boolean) Send the upstream credentials to hosts that match (R-REPO-033). The pattern is then one host, or a wildcard below one domain such as `*.example.com`; `*`, `*.com` or `10.0.0.*` is refused with the reason `credential_pattern`.
 
 
 <a id="nestedatt--remote--headers"></a>

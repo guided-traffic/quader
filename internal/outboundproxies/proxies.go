@@ -183,8 +183,8 @@ func resolve(name, rawURL, username string, pw passwordWrite, bypass, defaults [
 
 // checkPassword holds a password to the rules of a secret field (R-REPO-033): a value is not empty, at most 8 KiB and without a
 // line break or NUL; a reference follows R-OPS-029 and its folder binds the proxy's host, because the password goes to the proxy
-// only (Q-REPO-493). A stored password is not kept across a change of the proxy's host: it would go to another host than the one it
-// was given for (Q-REPO-503), so the write gives it again.
+// only (Q-REPO-493). A sealed password is kept only while the proxy's scheme, host and port stay: another address is another
+// listener, or the same one without encryption, so the write gives it again (Q-REPO-572). A stored reference is bound by its folder.
 func checkPassword(f *fields, pw passwordWrite, u *url.URL, cur *Proxy) {
 	switch {
 	case pw.value != nil && pw.ref != nil:
@@ -207,9 +207,9 @@ func checkPassword(f *fields, pw passwordWrite, u *url.URL, cur *Proxy) {
 				" by its folder and goes only to that host or one below it; the proxy host "+u.Hostname()+" is neither")
 		}
 	case pw.keep && cur != nil && u != nil && cur.Password.Set:
-		if old, why := ParseURL(cur.URL); why == "" && !strings.EqualFold(old.Hostname(), u.Hostname()) {
-			f.add("/password", errs.ReasonValueNeeded, "the stored password was given for the host "+old.Hostname()+
-				"; give it again for "+u.Hostname()+", or remove it")
+		if old, why := ParseURL(cur.URL); why == "" && (old.Scheme != u.Scheme || old.Host != u.Host) {
+			f.add("/password", errs.ReasonValueNeeded, "the stored password was given for "+old.String()+
+				"; give it again for "+u.String()+", or remove it")
 		}
 	case pw.keep && cur != nil && u != nil && cur.Password.Ref != nil && !cur.Password.Ref.BindsHost(u.Hostname()):
 		f.add("/password/secretRef", errs.ReasonCredentialHost, "the stored reference "+cur.Password.Ref.File+" is bound to the domain "+

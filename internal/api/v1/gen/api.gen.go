@@ -3910,6 +3910,7 @@ const (
 	FieldReasonCertificateHost          FieldReason = "certificate_host"
 	FieldReasonCountry                  FieldReason = "country"
 	FieldReasonCredentialHost           FieldReason = "credential_host"
+	FieldReasonCredentialPattern        FieldReason = "credential_pattern"
 	FieldReasonCron                     FieldReason = "cron"
 	FieldReasonDeployTarget             FieldReason = "deploy_target"
 	FieldReasonDuration                 FieldReason = "duration"
@@ -4037,6 +4038,8 @@ func (e FieldReason) Valid() bool {
 	case FieldReasonCountry:
 		return true
 	case FieldReasonCredentialHost:
+		return true
+	case FieldReasonCredentialPattern:
 		return true
 	case FieldReasonCron:
 		return true
@@ -26968,7 +26971,8 @@ type RemoteExtraHost struct {
 	// Pattern A host name pattern in lower case with the wildcards `*` and `?`, for example `*.nuget.org`. No port, no path.
 	Pattern string `json:"pattern"`
 
-	// SendCredentials Send the upstream credentials to hosts that match (R-REPO-033).
+	// SendCredentials Send the upstream credentials to hosts that match (R-REPO-033). The pattern is then one host, or a wildcard below one domain
+	// such as `*.example.com`; `*`, `*.com` or `10.0.0.*` is refused with the reason `credential_pattern`.
 	SendCredentials *bool `json:"sendCredentials,omitempty"`
 }
 

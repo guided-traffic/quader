@@ -94,8 +94,9 @@ flowchart LR
   them (`proxyAddrs` of [proxies.go](../../internal/outbound/proxies.go)).
 - **Where the password lives.** Sealed in `outbound_proxies.password` (R-ARCH-021, re-sealed by `secrets-reencrypt`), or a reference to a
   file under `config_as_code.secrets_dir` whose folder binds the proxy's host
-  ([data-and-secret-flow.md](data-and-secret-flow.md#a-reference-goes-only-to-its-domain)). A change of the host that keeps a sealed
-  password is refused ([Q-REPO-572](../spec/repositories-and-proxy.md#q-repo-572--a-proxys-kept-password-does-not-follow-a-change-of-its-host)).
+  ([data-and-secret-flow.md](data-and-secret-flow.md#a-reference-goes-only-to-its-domain)). A change of the scheme, host or
+  port that keeps a sealed password is refused
+  ([Q-REPO-572](../spec/repositories-and-proxy.md#q-repo-572--a-proxys-kept-password-does-not-follow-a-change-of-its-address)).
   The API reads it as `{"set": true}`; the audit names the members changed, never the value.
 - **Who changes them.** `settings:write`, not a CI provisioning token
   ([Q-API-538](../spec/api-and-ui.md#q-api-538--a-ci-provisioning-token-reads-the-outbound-proxies-and-does-not-write-them)); a project
@@ -481,7 +482,8 @@ Stage: a named proxy with an `http://` URL and a password ([repositories-and-pro
 Subject: the proxy's credential, and for an `http://` target the whole request, on the path between the pod and the proxy.
 
 - **Live** for every such proxy: `Proxy-Authorization: Basic` is base64, not encryption, and travels on the plain TCP connection to the
-  proxy, as every client that speaks to an HTTP proxy sends it. An `https` target's own traffic stays inside the tunnel's TLS.
+  proxy, as every client that speaks to an HTTP proxy sends it. An `https` target's own traffic stays inside the tunnel's TLS. A sealed
+  password does not get there by a change of the address alone: `https` to `http` asks for it again (Q-REPO-572).
 - What makes it real: an observer on the pod network or between the cluster and the proxy. What ends it: an `https://` proxy URL, which
   Quader supports (the connection to the proxy is TLS, verified against the installation's trust), or a proxy without a password that
   admits the pods by address.

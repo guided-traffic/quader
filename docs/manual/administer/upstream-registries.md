@@ -150,10 +150,9 @@ and nothing offers them where you pick a repository to work with.
 
 ## Registries of this installation
 
-Your organization's own registries go into **Registries of this installation**. The
-form of a new remote repository offers each as a button in every project.
+The form of a new remote repository offers each of your organization's own registries as a button.
 
 - **Add registry** takes the format, the button's name, the upstream URL and the further hosts. Tick **Receives the credential** for the
-  registry's token service.
+  registry's token service: one host, or a domain's (`*.example.com`).
 - A preset holds no credential: each project enters its own. At most 10 per format; a well-known registry's address is refused.
 - A repository made from a preset keeps its address when the preset changes.

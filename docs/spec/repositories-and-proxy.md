@@ -2863,7 +2863,7 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
 | Member (`remote.…`) | Meaning | Default (proposed) | Range | Catalog | Spec |
 |---|---|---|---|---|---|
 | `url` | Upstream base URL (NuGet: the service index URL) | — (required) | absolute `http`/`https`, no user info, no query (not even a lone `?`), no fragment ([Q-REPO-195](#q-repo-195--no-remotes-url-carries-a-query)) | RMT-004 | here |
-| `extraHosts` | Further hosts that upstream metadata or redirects may point to: `[{"pattern": "*.nuget.org", "sendCredentials": false}]` | `[]`; a format's presets bring their hosts when `url` equals one and `extraHosts` is omitted (R-REPO-062, Q-REPO-322) | ≤ 20 | — | R-REPO-043 |
+| `extraHosts` | Further hosts that upstream metadata or redirects may point to: `[{"pattern": "*.nuget.org", "sendCredentials": false}]` | `[]`; a format's presets bring their hosts when `url` equals one and `extraHosts` is omitted (R-REPO-062, Q-REPO-322) | ≤ 20; with `sendCredentials` one host, or a wildcard below one domain of two labels at least (`*.example.com`), else 422 `credential_pattern` ([Q-REPO-1401](#q-repo-1401--a-pattern-that-receives-the-credential-stays-below-one-domain)) | — | R-REPO-043 |
 | `authMode` | `none`, `basic`, `bearer` | `none` | | RMT-005, RMT-006 | R-REPO-033 |
 | `username` | Upstream account | `""` | ≤ 256 | RMT-005 | R-REPO-033 |
 | `password` | Password or token; secret field | unset | ≤ 8 KiB | RMT-005 | R-REPO-033 |
@@ -4336,7 +4336,8 @@ Priority: **MVP** · Covers: RMT-005, RMT-006, IAM-045
   - runs no handshake for `authMode: bearer`: the stored secret is the token.
 - Credentials go only to the upstream origin and to `extraHosts` entries with `sendCredentials:
   true`; redirects follow R-REPO-039. They travel over `https` only: a hop that is not `https` gets
-  none, unless the upstream origin itself is `http` ([architecture.md](architecture.md) Q-ARCH-224).
+  none, unless the upstream origin itself is `http` ([architecture.md](architecture.md) Q-ARCH-224). A pattern with
+  `sendCredentials` names one host or stays below one domain, in a repository and in a preset of the installation (Q-REPO-1401).
   A format page MAY forbid more; neither MVP format does
   ([formats/npm.md](formats/npm.md) R-NPM-023 restates this rule, and the NuGet format proposes
   its `*.nuget.org` extra host with `sendCredentials: false`).
@@ -4358,7 +4359,7 @@ Priority: **MVP** · Covers: RMT-005, RMT-006, IAM-045
     a hop that would carry it in clear text is not sent (502 `upstream_secret_unavailable`). The port is free
     ([H-5034](../security/data-and-secret-flow.md#h-5034--a-mounted-secret-is-bound-to-its-domain-not-to-a-port)).
     A sensitive header value and a client certificate's key go where the password goes and are bound
-    the same way; an outbound proxy's password goes to the proxy only and is bound to the proxy's host. A
+    the same way; an outbound proxy's password goes to the proxy only and is bound to the proxy's address (R-REPO-037). A
     changed file takes effect on each replica within 10 s of the change, which keeps R-REPO-033's
     bound of 60 s (Q-REPO-89). The file content has its trailing line break removed and holds at most
     8 KiB.
@@ -4661,8 +4662,8 @@ Built: the table, the API, the per-request choice in the outbound factory and th
   (Q-REPO-1400). The upstream test answers the proxy it went through (`outboundProxy`).
 - The target is checked by the address rules of R-REPO-038 before the request goes to the proxy, and the proxy's own address
   is checked like every other; a remote that refuses private addresses still reaches a proxy an administrator set on one.
-- A sealed password is bound to the proxy's host: a change of the host that keeps it answers `422 secret_value_required`
-  ([Q-REPO-572](#q-repo-572--a-proxys-kept-password-does-not-follow-a-change-of-its-host)); a reference's folder binds the host
+- A sealed password is bound to the proxy's address: a change of its scheme, host or port that keeps it answers 422 `value_needed`
+  ([Q-REPO-572](#q-repo-572--a-proxys-kept-password-does-not-follow-a-change-of-its-address)); a reference's folder binds the host
   as for every secret field (Q-REPO-493).
 - NTLM proxy authentication is not supported; such proxies are used through an authenticating helper
   proxy (CNTLM, for example) configured as a plain HTTP proxy.
@@ -13345,20 +13346,24 @@ repository's write already validates in a transaction.
 answers `409 proxy_in_use` with the repositories. **Applied in the spec:** R-REPO-037; [architecture.md](architecture.md)
 Q-ARCH-191.
 
-### Q-REPO-572 · A proxy's kept password does not follow a change of its host
+### Q-REPO-572 · A proxy's kept password does not follow a change of its address
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-1) — selected from the options below; it stands until the owner
-objects. Built: `checkPassword` of [proxies.go](../../internal/outboundproxies/proxies.go).
+Status: **Decided by the development agent** on 2026-12-14 (RS-1), amended 2026-12-24 (package SRL-CREDHOST-1, SR-127: the scheme and
+the port count, not the host alone) — selected from the options below; it stands until the owner objects. **Built:** `checkPassword`
+of [proxies.go](../../internal/outboundproxies/proxies.go). Tests: `TestR_REPO_037_ADefinitionIsValidatedBeforeItIsStored`,
+`outbound-proxies.spec.ts`.
 
 Context: a proxy's password goes to the proxy only. A merge patch that changes `proxyUrl` and leaves `password` out keeps the stored
-value, which would then go to another host than the one it was given for. Q-REPO-503 rules the same for an upstream's secret.
+value, which would then go to another receiver than the one it was given for: another host, another listener of the host, or the same
+one without encryption. Q-REPO-503 rules the same for an upstream's secret.
 
 | Option | For | Against |
 |---|---|---|
-| (a) A change of the host that keeps a sealed password answers `422 secret_value_required` at `/password`; a reference stays when its folder binds the new host (chosen) | The administrator gives the password again for the new host, as for every secret field; a port or scheme change keeps it | One field more on a host change |
-| (b) Keep it | No extra step | A typo in the host sends the proxy's credential to whoever answers there |
+| **(a) A change of the scheme, host or port that keeps a sealed password answers 422 `value_needed` at `/password`; a reference stays when its folder binds the new host** | The administrator gives the password again for the new address, as for every secret field; who changes `https` to `http` decides on purpose that the password travels in clear | One field more on a change of the address |
+| (b) As (a), for a change of the host alone | No extra step for a new port | The password follows a downgrade to `http`, and to whoever listens on another port |
+| (c) Keep it | No extra step | A typo in the host sends the proxy's credential to whoever answers there |
 
-**Choice:** (a). **Applied in the spec:** R-REPO-037. The screen asks for the password again as soon as the host changes.
+**Choice:** (a). **Applied in the spec:** R-REPO-037. The screen asks for the password again as soon as the address changes.
 
 ### Q-REPO-573 · The scope `system` is every outbound client but the remotes' and the object store's
 
@@ -16004,6 +16009,25 @@ looked up all the same, so the answer also said whether it exists, and for a cer
 
 **Choice:** (a). A stored reference an Owner sends back unchanged is not refused and is checked as before. **Applied in the spec:**
 R-REPO-034, R-REPO-037.
+
+### Q-REPO-1401 · A pattern that receives the credential stays below one domain
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-CREDHOST-1, SR-126) — selected from the options below; it
+stands until the owner objects. **Built:** `Confined` of [hostpattern.go](../../internal/hostpattern/hostpattern.go), asked by the
+remote section and by the installation's registry presets. Tests: `TestR_REPO_024_ACredentialsPatternStaysBelowOneDomain`, a row each in
+`TestRemoteEnumerations` and `TestR_REPO_076_TheListIsRefusedAtThePointerOfEachProblem`.
+
+Context: an `extraHosts` entry with `sendCredentials` names who receives the upstream's credential, and the upstream names the host
+Quader asks. `*` or `*.com` handed the credential to any host the upstream names.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) With `sendCredentials`, one host, or a pattern whose last wildcard is followed by a dot and a domain of two labels at least, the last no number** | The credential stays with one operator in every usual case; one rule without data to keep; a host without the credential keeps every pattern | `*.co.uk` and a shared hosting domain pass |
+| (b) As (a), with the Public Suffix List | `*.co.uk` is refused too | A list to ship and to renew, for a mistake an administrator hardly makes |
+| (c) No pattern at all with `sendCredentials` | Nothing to judge | A registry with a host per region needs an entry each, and 20 is the bound |
+| (d) A warning | Nobody is held up | The credential still goes out |
+
+**Choice:** (a), 422 `credential_pattern` at the entry's `pattern`. **Applied in the spec:** R-REPO-024, R-REPO-033.
 
 ## What this does not cover
 

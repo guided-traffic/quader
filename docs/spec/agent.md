@@ -115,9 +115,9 @@ Built (package AG-10): who may use it, the switch and the lists in the table `ag
   changed fields, without the key. Neither write is taken from a CI token. Of the system roles only `admin` holds `settings:write`;
   `security-admin` and `auditor` read the setting
   ([Q-AGENT-32](#q-agent-32--the-setting-is-read-with-settingsread-and-written-with-settingswrite)).
-- The key goes to the endpoint's origin only, added by Quader's own client after the library's, and no redirect is followed; a stored
-  key is kept across a change of the endpoint only on the same host (else `422 secret_value_required`), and an endpoint removed takes
-  its key with it ([Q-AGENT-28](#q-agent-28--the-key-goes-to-the-endpoints-origin-only-and-follows-no-redirect)).
+- The key goes to the endpoint's origin only, added by Quader's own client after the library's, and no redirect is followed; a sealed
+  key is kept across a change of the endpoint only while its scheme, host and port stay (else 422 `value_needed`), a stored
+  `secretRef` where its folder holds the new host (else 422 `credential_host`), and an endpoint removed takes its key with it ([Q-AGENT-28](#q-agent-28--the-key-goes-to-the-endpoints-origin-only-and-follows-no-redirect)).
 - `endpointUrl` is `https`, or `http` to a loopback address; any other is refused `400 agent_endpoint_insecure`, with a key or without
   ([Q-AGENT-16](#q-agent-16--the-model-endpoint-speaks-https-or-http-to-loopback-with-a-key-or-without)).
 - Without `endpointUrl` and `model` the assistant is off: `GET /api/v1/agent` answers `{"available": false, "allowed": false}`, the UI
@@ -1410,14 +1410,16 @@ The development agent would revisit this if answers suffer from the missing earl
 
 ### Q-AGENT-28 · The key goes to the endpoint's origin only, and follows no redirect
 
-Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-16**, amended 2026-12-24 (package SRL-CREDHOST-1, SR-297: a kept key is bound to
+the scheme and the port too) — it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
-| (a) Quader's client adds `Authorization: Bearer` on the endpoint's origin only, after openai-go's checks; no redirect is followed; a stored key stays only on the same host, as Q-REPO-503 (chosen) | The key never reaches another host, a redirect's target included; the library never sees it, so its credential rules and its environment (`OPENAI_*`) play no part | A model server behind a redirect has to be entered at its final address |
+| (a) Quader's client adds `Authorization: Bearer` on the endpoint's origin only, after openai-go's checks; no redirect is followed; a sealed key stays only at the same scheme, host and port, for a save and for a test alike (chosen) | The key never reaches another host, a redirect's target included; the library never sees it, so its credential rules and its environment (`OPENAI_*`) play no part | A model server behind a redirect has to be entered at its final address |
 | (b) `option.WithAPIKey` of openai-go | Less code | The library decides where the key goes and reads environment variables |
 
-**Choice:** (a). Removing the endpoint removes the key.
+**Choice:** (a). Removing the endpoint removes the key. A stored `secretRef` is bound by its folder alone, so it stays on another port or
+host of its domain, and a test reads it for the endpoint tested.
 
 **Rationale:** the key is the administrator's spend at a third party; the rule is Quader's own. The development agent would revisit
 this if an endpoint needs another header than Bearer.

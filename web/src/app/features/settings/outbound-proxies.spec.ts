@@ -17,7 +17,7 @@ function input(root: ParentNode, selector: string, value: string): void {
 }
 
 describe('The outbound proxies of the admin area (R-REPO-037)', () => {
-  it('R-REPO-037 the draft writes a create, a patch of what changed, and asks for a sealed password again on another host', () => {
+  it('R-REPO-037 the draft writes a create, a patch of what changed, and asks for a sealed password again at another address', () => {
     const d = { ...emptyDraft(), name: 'corp', url: ' http://egress.corp.example:3128 ', password: 'pw', defaults: ['system' as const], bypass: 'A.example\n\na.example\n*.internal' };
     expect(inputOf(d)).toEqual({
       name: 'corp',
@@ -30,8 +30,10 @@ describe('The outbound proxies of the admin area (R-REPO-037)', () => {
     expect(patchOf(base, base)).toEqual({});
     expect(patchOf(base, { ...base, bypass: 'x.example' })).toEqual({ bypassHosts: ['x.example'] });
     expect(patchOf(base, { ...base, clearPassword: true })).toEqual({ password: null });
-    expect(passwordAskedAgain(base, { ...base, url: 'http://egress.corp.example:8080' })).toBe(false);
-    expect(passwordAskedAgain(base, { ...base, url: 'http://other.example:3128' })).toBe(true);
+    expect(passwordAskedAgain(base, { ...base, url: ' http://Egress.corp.example:3128 ' })).toBe(false);
+    for (const url of ['http://egress.corp.example:8080', 'https://egress.corp.example:3128', 'http://other.example:3128']) {
+      expect(passwordAskedAgain(base, { ...base, url })).toBe(true);
+    }
     expect(passwordAskedAgain(base, { ...base, url: 'http://other.example:3128', password: 'new' })).toBe(false);
     expect(draftProblems({ ...d, url: 'http://egress.corp.example' }, true).map((p) => p.kind)).toEqual(['url-port']);
     expect(draftProblems({ ...d, name: 'Corp', url: 'socks5://x:1' }, true).map((p) => p.kind)).toEqual(['name', 'url']);

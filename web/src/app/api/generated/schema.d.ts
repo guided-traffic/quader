@@ -1347,8 +1347,8 @@ export interface paths {
          * Change an outbound proxy
          * @description A JSON merge patch of the proxy (R-REPO-037), with the rules of `createOutboundProxy`; the name stays (a `name` in the body is
          *     ignored). An absent member keeps its value; `password: null` removes the password, `{"set": true}` keeps it. A change of the
-         *     proxy's host that keeps a sealed password answers `422 secret_value_required` at `/password`: the password was given for the
-         *     old host. Taking a scope another proxy is the default for answers `409 proxy_default_taken`. A change of a default takes effect
+         *     proxy's scheme, host or port that keeps a sealed password answers `422 validation_failed` with the reason `value_needed` at
+         *     `/password`: the password was given for the old address (Q-REPO-572). Taking a scope another proxy is the default for answers `409 proxy_default_taken`. A change of a default takes effect
          *     on the next request of every client without changing a repository. Writes `outbound_proxy.updated` with the members it
          *     changed; a patch that changes nothing writes none and keeps the revision. Needs `settings:write`.
          */
@@ -7889,8 +7889,9 @@ export interface paths {
          *     loopback address (`400 agent_endpoint_insecure` otherwise, with a key or without, Q-AGENT-16); `docsSearchUrl` follows the same
          *     rule. An empty `endpointUrl` or `model` turns the assistant off; an empty `endpointUrl` also removes the key. `apiKey: null`
          *     removes the key, `{"set": true}` keeps it, `value` seals a new one at once, and `secretRef` names a file under
-         *     `config_as_code.secrets_dir` whose folder binds it to the endpoint's host. A change of the endpoint's host that keeps a stored
-         *     key answers `422 secret_value_required` at `/apiKey`: the key was given for the old host (Q-REPO-503). `docsSearchUrl` while
+         *     `config_as_code.secrets_dir` whose folder binds it to the endpoint's host. A change of the endpoint's scheme, host or port that
+         *     keeps a sealed key answers `422 validation_failed` with the reason `value_needed` at `/apiKey`: the key was given for the old
+         *     address (Q-AGENT-28); a stored reference stays where its folder holds the new host (`credential_host` otherwise). `docsSearchUrl` while
          *     the configuration declares `agent.docs_search_url` answers `409 managed_by_config`. `access.allow` and `access.deny` replace a
          *     list whole with references `user:<name>` and `group:<name>` (at most 1,000 each; an unknown one answers `400` at its index with
          *     the reason `unknown`, another kind `principal_not_allowed`). `access.anonymous: true` while the default endpoint admits no request
@@ -7918,7 +7919,7 @@ export interface paths {
          *     a `5xx` fails), **authentication** (whether the endpoint wants a key, and whether the key is taken), **models** (how many, and
          *     whether `model` is among them) and **tool_call** (a streamed chat completion of a turn's shape that offers one harmless tool and
          *     passes only when the model calls it, bounded at 120 s). Nothing is saved. `apiKey` `{"set": true}` sends the stored key, which
-         *     goes only to the host it was given for (`422 secret_value_required` otherwise); a `value` is sent and dropped; neither is in the
+         *     goes only where a save would keep it (`422 validation_failed` otherwise, Q-AGENT-28); a `value` is sent and dropped; neither is in the
          *     answer. Counts against the caller's budget of upstream tests (`429` with `Retry-After`). Needs `settings:write`.
          *
          *     The answer is `text/event-stream`: `start` (a `ConnectionTestStart`), one `stage` per stage as it is decided (a
@@ -14093,7 +14094,7 @@ export interface components {
          *     whole with the problem code of the entry's `problem`.
          * @enum {string}
          */
-        FieldReason: "url" | "url_no_userinfo" | "proxy_url" | "https_required" | "duration" | "time" | "uuid" | "name" | "key" | "plain_text" | "header_value" | "regexp" | "public_key" | "certificate" | "json_object" | "cron" | "host" | "pattern" | "principal" | "media_type" | "number" | "path" | "syntax" | "unknown" | "not_for_kind" | "needs_other" | "one_of_two" | "weak_key" | "own_project" | "fixed_value" | "well_known" | "credential_host" | "unreadable" | "no_version_in_range" | "country" | "uri" | "email" | "https_origin" | "quader_host" | "trusted_root" | "expired" | "no_worker" | "unknown_member" | "sha256" | "reserved" | "taken" | "version" | "package_name" | "encrypted_key" | "secret_material" | "at_least_one" | "value_needed" | "no_stored_value" | "bastion_not_allowed" | "managed" | "restricted_level" | "restricted_default" | "not_a_member" | "project_account" | "auto_join" | "no_anonymous" | "virtual" | "admin_only" | "system_only" | "unsupported_class" | "deploy_target" | "nesting" | "certificate_host" | "network" | "every_address" | "host_bits" | "mirror_bound" | "in_use" | "secret" | "other_format" | "above_project" | "above_artifacts" | "outside_project" | "outside_repository" | "role_not_allowed" | "action_not_allowed" | "version_range" | "rule_key" | "too_frequent" | "order" | "future" | "too_far" | "bastion_name" | "must_include" | "type" | "exactly_one" | "animated_image" | "image_dimensions" | "image_complex" | "image_damaged" | "too_broad" | "itself" | "refused" | "signing_malformed" | "signing_chain_bounds" | "signing_key_type" | "signing_key_mismatch" | "signing_leaf_is_ca" | "signing_key_usage" | "signing_code_signing" | "signing_alternative_name" | "signing_validity" | "signing_remaining_validity" | "signing_chain_root" | "signing_chain_build";
+        FieldReason: "url" | "url_no_userinfo" | "proxy_url" | "https_required" | "duration" | "time" | "uuid" | "name" | "key" | "plain_text" | "header_value" | "regexp" | "public_key" | "certificate" | "json_object" | "cron" | "host" | "pattern" | "principal" | "media_type" | "number" | "path" | "syntax" | "unknown" | "not_for_kind" | "needs_other" | "one_of_two" | "weak_key" | "own_project" | "fixed_value" | "well_known" | "credential_host" | "credential_pattern" | "unreadable" | "no_version_in_range" | "country" | "uri" | "email" | "https_origin" | "quader_host" | "trusted_root" | "expired" | "no_worker" | "unknown_member" | "sha256" | "reserved" | "taken" | "version" | "package_name" | "encrypted_key" | "secret_material" | "at_least_one" | "value_needed" | "no_stored_value" | "bastion_not_allowed" | "managed" | "restricted_level" | "restricted_default" | "not_a_member" | "project_account" | "auto_join" | "no_anonymous" | "virtual" | "admin_only" | "system_only" | "unsupported_class" | "deploy_target" | "nesting" | "certificate_host" | "network" | "every_address" | "host_bits" | "mirror_bound" | "in_use" | "secret" | "other_format" | "above_project" | "above_artifacts" | "outside_project" | "outside_repository" | "role_not_allowed" | "action_not_allowed" | "version_range" | "rule_key" | "too_frequent" | "order" | "future" | "too_far" | "bastion_name" | "must_include" | "type" | "exactly_one" | "animated_image" | "image_dimensions" | "image_complex" | "image_damaged" | "too_broad" | "itself" | "refused" | "signing_malformed" | "signing_chain_bounds" | "signing_key_type" | "signing_key_mismatch" | "signing_leaf_is_ca" | "signing_key_usage" | "signing_code_signing" | "signing_alternative_name" | "signing_validity" | "signing_remaining_validity" | "signing_chain_root" | "signing_chain_build";
         ProblemType: {
             code: string;
             title: string;
@@ -23150,7 +23151,8 @@ export interface components {
             /** @description A host name pattern in lower case with the wildcards `*` and `?`, for example `*.nuget.org`. No port, no path. */
             pattern: string;
             /**
-             * @description Send the upstream credentials to hosts that match (R-REPO-033).
+             * @description Send the upstream credentials to hosts that match (R-REPO-033). The pattern is then one host, or a wildcard below one domain
+             *     such as `*.example.com`; `*`, `*.com` or `10.0.0.*` is refused with the reason `credential_pattern`.
              * @default false
              */
             sendCredentials: boolean;

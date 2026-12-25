@@ -381,7 +381,7 @@ func (f *Factory) Client(purpose string, opts ...ClientOption) *http.Client {
 	c := &http.Client{Transport: rt, Timeout: s.overall}
 	maxHops, extra := s.maxRedirects, s.redirectCheck
 	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		if credentialInBody(req) || (len(via) > 0 && redirectsWithinOrigin(req) && !sameOrigin(req.URL, via[0].URL)) {
+		if credentialInBody(req) || (len(via) > 0 && redirectsWithinOrigin(req) && !SameOrigin(req.URL, via[0].URL)) {
 			return http.ErrUseLastResponse
 		}
 		if hopOf(req) > maxHops { // the hops of the whole chain, also one FollowPastOrigin continues

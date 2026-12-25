@@ -861,7 +861,7 @@ func repositoryFields() []field {
 							name:        "send_credentials",
 							json:        "sendCredentials",
 							kind:        kindBool,
-							description: "Send the upstream credentials to hosts that match (R-REPO-033).",
+							description: "Send the upstream credentials to hosts that match (R-REPO-033). The pattern is then one host, or a wildcard below one domain such as `*.example.com`; `*`, `*.com` or `10.0.0.*` is refused with the reason `credential_pattern`.",
 							def:         "false",
 						},
 					},

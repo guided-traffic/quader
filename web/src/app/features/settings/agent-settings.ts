@@ -152,7 +152,7 @@ function whole(text: string): number | null {
             @if (askedAgain()) {
               <p class="hint warn-line" data-testid="agent-key-again">
                 <span class="material-icons inline warn" aria-hidden="true">warning</span
-                ><span i18n="@@agent.settings.key.again">The stored key was given for another host: type it again, or remove it.</span>
+                ><span i18n="@@agent.settings.key.again">The stored key was given for another address: type it again, or remove it.</span>
               </p>
             }
             @if (canWrite() && d.keyStored !== 'none' && d.key === '') {

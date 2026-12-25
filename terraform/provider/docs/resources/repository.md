@@ -404,7 +404,7 @@ Required:
 
 Optional:
 
-- `send_credentials` (Boolean) Send the upstream credentials to hosts that match (R-REPO-033). Left out: false.
+- `send_credentials` (Boolean) Send the upstream credentials to hosts that match (R-REPO-033). The pattern is then one host, or a wildcard below one domain such as `*.example.com`; `*`, `*.com` or `10.0.0.*` is refused with the reason `credential_pattern`. Left out: false.
 
 
 <a id="nestedatt--remote--headers"></a>

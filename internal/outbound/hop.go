@@ -102,7 +102,7 @@ func (p *CredentialPolicy) hostAllowed(u *url.URL, hop int) bool {
 	if !isHTTPS(u) && (p.Origin == nil || isHTTPS(p.Origin)) {
 		return false
 	}
-	if p.Origin != nil && sameOrigin(p.Origin, u) {
+	if p.Origin != nil && SameOrigin(p.Origin, u) {
 		return true
 	}
 	if HostIn(p.SendCredentials, u.Hostname()) {
@@ -123,7 +123,7 @@ func (p *CredentialPolicy) Decorate(req *http.Request, hop int) {
 	}
 	if sc, ok := req.Context().Value(sourceCredentialKey{}).(SourceCredential); ok {
 		// The source's own credential replaces the repository's: on the first hop, to the source's origin over https, and nowhere else.
-		if hop == 0 && !withoutCredentials(req) && sc.Origin != nil && sameOrigin(sc.Origin, req.URL) && isHTTPS(req.URL) && sc.Apply != nil {
+		if hop == 0 && !withoutCredentials(req) && sc.Origin != nil && SameOrigin(sc.Origin, req.URL) && isHTTPS(req.URL) && sc.Apply != nil {
 			sc.Apply(req)
 		}
 		return
@@ -138,7 +138,7 @@ func (p *CredentialPolicy) Decorate(req *http.Request, hop int) {
 	}
 	// A token from the upstream's own handshake belongs to the origin that asked for it: no other host receives it, not an
 	// extraHosts entry with sendCredentials and not a redirect target, and it replaces the repository's credential there.
-	if v, ok := req.Context().Value(authorizationKey{}).(string); ok && p.Origin != nil && sameOrigin(p.Origin, req.URL) {
+	if v, ok := req.Context().Value(authorizationKey{}).(string); ok && p.Origin != nil && SameOrigin(p.Origin, req.URL) {
 		req.Header.Set("Authorization", v)
 	}
 }
@@ -160,7 +160,8 @@ func (p *CredentialPolicy) AllowClientCertificate(req *http.Request, hop int) bo
 
 func isHTTPS(u *url.URL) bool { return strings.EqualFold(u.Scheme, "https") }
 
-func sameOrigin(a, b *url.URL) bool {
+// SameOrigin reports whether two URLs have the same scheme, host and port, a scheme's own port the same written out or not.
+func SameOrigin(a, b *url.URL) bool {
 	return strings.EqualFold(a.Scheme, b.Scheme) && strings.EqualFold(a.Hostname(), b.Hostname()) && portOf(a) == portOf(b)
 }
 

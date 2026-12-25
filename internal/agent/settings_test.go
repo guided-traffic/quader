@@ -84,7 +84,7 @@ func TestR_AGENT_001_TheEndpointIsHTTPSOrHTTPToLoopback(t *testing.T) {
 	}
 }
 
-func TestR_AGENT_001_TheKeyIsSealedAndKeptOnlyForItsHost(t *testing.T) {
+func TestR_AGENT_001_TheKeyIsSealedAndKeptOnlyForItsAddress(t *testing.T) {
 	s := NewStore(Options{Ring: testRing(t)})
 	cur := defaults()
 	key := observability.Secret("stub-" + strings.Repeat("v", 24))
@@ -95,14 +95,18 @@ func TestR_AGENT_001_TheKeyIsSealedAndKeptOnlyForItsHost(t *testing.T) {
 	if next.sealed == "" || strings.Contains(next.sealed, key.Reveal()) || strings.Join(changes, ",") != "endpointUrl,model,apiKey" {
 		t.Fatalf("sealed %q, changes %v", next.sealed, changes)
 	}
-	// Another path on the same host keeps the key.
-	if _, _, err := applied(s, next, Patch{EndpointURL: ptr("https://models.example.com/v2")}); err != nil {
-		t.Fatalf("same host: %v", err)
+	// Another path, and the scheme's port written out, keep the key.
+	for _, same := range []string{"https://models.example.com/v2", "https://models.example.com:443/v1"} {
+		if _, _, err := applied(s, next, Patch{EndpointURL: ptr(same)}); err != nil {
+			t.Fatalf("%s: %v", same, err)
+		}
 	}
-	// Another host does not (Q-REPO-503).
-	_, _, err = applied(s, next, Patch{EndpointURL: ptr("https://other.example.com/v1")})
-	if st, p, code := field(t, err); st != http.StatusUnprocessableEntity || p != "/apiKey" || code != errs.ReasonValueNeeded.String() {
-		t.Errorf("another host: %d %s %s", st, p, code)
+	// Another host or port does not (Q-AGENT-28).
+	for _, other := range []string{"https://other.example.com/v1", "https://models.example.com:8443/v1"} {
+		_, _, err = applied(s, next, Patch{EndpointURL: ptr(other)})
+		if st, p, code := field(t, err); st != http.StatusUnprocessableEntity || p != "/apiKey" || code != errs.ReasonValueNeeded.String() {
+			t.Errorf("%s: %d %s %s", other, st, p, code)
+		}
 	}
 	// An endpoint removed takes the key with it.
 	gone, _, err := applied(s, next, Patch{EndpointURL: ptr("")})
@@ -118,8 +122,19 @@ func TestR_AGENT_001_TheKeyIsSealedAndKeptOnlyForItsHost(t *testing.T) {
 	if _, p, code := field(t, err); p != "/apiKey/secretRef" || code != errs.ReasonCredentialHost.String() {
 		t.Errorf("a reference of another domain: %s %s", p, code)
 	}
-	if _, _, err := applied(s, cur, Patch{EndpointURL: ptr("https://models.example.com/v1"), Key: &SecretInput{Ref: &repository.SecretRef{File: "example.com/key"}}}); err != nil {
-		t.Errorf("a reference of the parent domain: %v", err)
+	bound, _, err := applied(s, cur, Patch{EndpointURL: ptr("https://models.example.com/v1"), Key: &SecretInput{Ref: &repository.SecretRef{File: "example.com/key"}}})
+	if err != nil {
+		t.Fatalf("a reference of the parent domain: %v", err)
+	}
+	// A stored reference is bound by its folder alone: it stays on another port and another host below its domain, and nowhere else.
+	for _, below := range []string{"https://models.example.com:8443/v1", "https://other.example.com/v1"} {
+		if next, _, err := applied(s, bound, Patch{EndpointURL: ptr(below)}); err != nil || next.ref != bound.ref {
+			t.Errorf("a stored reference on %s: %q, %v", below, next.ref, err)
+		}
+	}
+	_, _, err = applied(s, bound, Patch{EndpointURL: ptr("https://models.example.net/v1")})
+	if _, p, code := field(t, err); p != "/apiKey/secretRef" || code != errs.ReasonCredentialHost.String() {
+		t.Errorf("a stored reference outside its domain: %s %s", p, code)
 	}
 }
 

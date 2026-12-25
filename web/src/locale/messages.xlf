@@ -61785,7 +61785,7 @@
         <note category="location">src/app/features/settings/agent-settings.ts:155,157</note>
       </notes>
       <segment>
-        <source>The stored key was given for another host: type it again, or remove it.</source>
+        <source>The stored key was given for another address: type it again, or remove it.</source>
       </segment>
     </unit>
     <unit id="agent.settings.key.clear">
@@ -65043,7 +65043,7 @@
         <note category="location">src/app/features/settings/outbound-proxy-editor.ts:129,131</note>
       </notes>
       <segment>
-        <source>The stored password was given for another host: type it again, or remove it.</source>
+        <source>The stored password was given for another address: type it again, or remove it.</source>
       </segment>
     </unit>
     <unit id="proxy.password.clear">
@@ -88111,9 +88111,17 @@
         <source>The credentials would go to a host the remote does not trust. Use the address of a trusted host.</source>
       </segment>
     </unit>
-    <unit id="field.reason.unreadable">
+    <unit id="field.reason.credential-pattern">
       <notes>
         <note category="location">src/app/shared/field-words.ts:50</note>
+      </notes>
+      <segment>
+        <source>This pattern would send the credential to hosts of other operators. Enter one host, or a pattern below one domain such as *.example.com.</source>
+      </segment>
+    </unit>
+    <unit id="field.reason.unreadable">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:51</note>
       </notes>
       <segment>
         <source>You may not change this section.</source>
@@ -88121,7 +88129,7 @@
     </unit>
     <unit id="field.reason.no-version-in-range">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:51</note>
+        <note category="location">src/app/shared/field-words.ts:52</note>
       </notes>
       <segment>
         <source>The range holds no version. Set the upper bound above the lower one.</source>
@@ -88129,7 +88137,7 @@
     </unit>
     <unit id="field.reason.country">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:52</note>
+        <note category="location">src/app/shared/field-words.ts:53</note>
       </notes>
       <segment>
         <source>Enter a country as two capital letters, such as DE.</source>
@@ -88137,7 +88145,7 @@
     </unit>
     <unit id="field.reason.uri">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:53</note>
+        <note category="location">src/app/shared/field-words.ts:54</note>
       </notes>
       <segment>
         <source>Enter a full URI with a host and without a user name.</source>
@@ -88145,7 +88153,7 @@
     </unit>
     <unit id="field.reason.email">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:54</note>
+        <note category="location">src/app/shared/field-words.ts:55</note>
       </notes>
       <segment>
         <source>Enter an e-mail address.</source>
@@ -88153,7 +88161,7 @@
     </unit>
     <unit id="field.reason.https-origin">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:55</note>
+        <note category="location">src/app/shared/field-words.ts:56</note>
       </notes>
       <segment>
         <source>Enter only https:// and a host, with a port if needed.</source>
@@ -88161,7 +88169,7 @@
     </unit>
     <unit id="field.reason.quader-host">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:56</note>
+        <note category="location">src/app/shared/field-words.ts:57</note>
       </notes>
       <segment>
         <source>Use an address outside Quader&apos;s own hosts: a client&apos;s credentials would be sent there.</source>
@@ -88169,7 +88177,7 @@
     </unit>
     <unit id="field.reason.trusted-root">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:57</note>
+        <note category="location">src/app/shared/field-words.ts:58</note>
       </notes>
       <segment>
         <source>Paste a Sigstore trusted_root.json that names its certificate authorities.</source>
@@ -88177,7 +88185,7 @@
     </unit>
     <unit id="field.reason.expired">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:58</note>
+        <note category="location">src/app/shared/field-words.ts:59</note>
       </notes>
       <segment>
         <source>This has expired. Use one that is still valid.</source>
@@ -88185,7 +88193,7 @@
     </unit>
     <unit id="field.reason.no-worker">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:59</note>
+        <note category="location">src/app/shared/field-words.ts:60</note>
       </notes>
       <segment>
         <source>No worker runs this queue, so there is nothing to set.</source>
@@ -88193,7 +88201,7 @@
     </unit>
     <unit id="field.reason.unknown-member">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:60</note>
+        <note category="location">src/app/shared/field-words.ts:61</note>
       </notes>
       <segment>
         <source>This setting does not belong here. Remove it.</source>
@@ -88201,7 +88209,7 @@
     </unit>
     <unit id="field.reason.sha256">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:61</note>
+        <note category="location">src/app/shared/field-words.ts:62</note>
       </notes>
       <segment>
         <source>Enter a SHA-256 checksum: 64 hexadecimal characters.</source>
@@ -88209,7 +88217,7 @@
     </unit>
     <unit id="field.reason.reserved">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:62</note>
+        <note category="location">src/app/shared/field-words.ts:63</note>
       </notes>
       <segment>
         <source>This name is reserved. Choose another one.</source>
@@ -88217,7 +88225,7 @@
     </unit>
     <unit id="field.reason.taken">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:63</note>
+        <note category="location">src/app/shared/field-words.ts:64</note>
       </notes>
       <segment>
         <source>This is taken already. Choose another one.</source>
@@ -88225,7 +88233,7 @@
     </unit>
     <unit id="field.reason.version">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:64</note>
+        <note category="location">src/app/shared/field-words.ts:65</note>
       </notes>
       <segment>
         <source>Enter a version, not a tag such as latest or a range.</source>
@@ -88233,7 +88241,7 @@
     </unit>
     <unit id="field.reason.package-name">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:65</note>
+        <note category="location">src/app/shared/field-words.ts:66</note>
       </notes>
       <segment>
         <source>Enter a package name as the format writes it.</source>
@@ -88241,7 +88249,7 @@
     </unit>
     <unit id="field.reason.encrypted-key">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:66</note>
+        <note category="location">src/app/shared/field-words.ts:67</note>
       </notes>
       <segment>
         <source>Give the key without its password: an encrypted key cannot be read.</source>
@@ -88249,7 +88257,7 @@
     </unit>
     <unit id="field.reason.secret-material">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:67</note>
+        <note category="location">src/app/shared/field-words.ts:68</note>
       </notes>
       <segment>
         <source>Remove the private key and paste the public part only.</source>
@@ -88257,7 +88265,7 @@
     </unit>
     <unit id="field.reason.at-least-one">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:68</note>
+        <note category="location">src/app/shared/field-words.ts:69</note>
       </notes>
       <segment>
         <source>Fill in at least one of these fields.</source>
@@ -88265,7 +88273,7 @@
     </unit>
     <unit id="field.reason.value-needed">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:69</note>
+        <note category="location">src/app/shared/field-words.ts:70</note>
       </notes>
       <segment>
         <source>Enter the secret itself: it is not kept for another address or a new host, and a reference does not serve here.</source>
@@ -88273,7 +88281,7 @@
     </unit>
     <unit id="field.reason.no-stored-value">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:70</note>
+        <note category="location">src/app/shared/field-words.ts:71</note>
       </notes>
       <segment>
         <source>Enter the value: nothing is stored yet that could be kept.</source>
@@ -88281,7 +88289,7 @@
     </unit>
     <unit id="field.reason.bastion-not-allowed">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:71</note>
+        <note category="location">src/app/shared/field-words.ts:72</note>
       </notes>
       <segment>
         <source>The Bastion does not allow this project; an administrator allows it on the Bastion&apos;s card.</source>
@@ -88289,7 +88297,7 @@
     </unit>
     <unit id="field.reason.managed">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:72</note>
+        <note category="location">src/app/shared/field-words.ts:73</note>
       </notes>
       <segment>
         <source>Quader manages this setting here. Keep the value shown.</source>
@@ -88297,7 +88305,7 @@
     </unit>
     <unit id="field.reason.restricted-level">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:73</note>
+        <note category="location">src/app/shared/field-words.ts:74</note>
       </notes>
       <segment>
         <source>Only an administrator chooses this level. Choose a lower one.</source>
@@ -88305,7 +88313,7 @@
     </unit>
     <unit id="field.reason.restricted-default">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:74</note>
+        <note category="location">src/app/shared/field-words.ts:75</note>
       </notes>
       <segment>
         <source>The default level cannot be restricted. Choose another default, or lift the restriction.</source>
@@ -88313,7 +88321,7 @@
     </unit>
     <unit id="field.reason.not-a-member">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:75</note>
+        <note category="location">src/app/shared/field-words.ts:76</note>
       </notes>
       <segment>
         <source>Choose a user or a group: only they are members of a project.</source>
@@ -88321,7 +88329,7 @@
     </unit>
     <unit id="field.reason.auto-join">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:76</note>
+        <note category="location">src/app/shared/field-words.ts:77</note>
       </notes>
       <segment>
         <source>Every user is in this auto-join group, so it would reach everyone. Choose another group or a user.</source>
@@ -88329,7 +88337,7 @@
     </unit>
     <unit id="field.reason.project-account">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:77</note>
+        <note category="location">src/app/shared/field-words.ts:78</note>
       </notes>
       <segment>
         <source>Choose another account: the service account of a project joins no group.</source>
@@ -88337,7 +88345,7 @@
     </unit>
     <unit id="field.reason.no-anonymous">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:78</note>
+        <note category="location">src/app/shared/field-words.ts:79</note>
       </notes>
       <segment>
         <source>Allow anonymous access on the default endpoint first, or switch this off.</source>
@@ -88345,7 +88353,7 @@
     </unit>
     <unit id="field.reason.virtual">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:79</note>
+        <note category="location">src/app/shared/field-words.ts:80</note>
       </notes>
       <segment>
         <source>Choose a local or remote repository: a virtual one has no content of its own.</source>
@@ -88353,7 +88361,7 @@
     </unit>
     <unit id="field.reason.admin-only">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:80</note>
+        <note category="location">src/app/shared/field-words.ts:81</note>
       </notes>
       <segment>
         <source>Only an administrator of Quader changes this. Keep the value shown.</source>
@@ -88361,7 +88369,7 @@
     </unit>
     <unit id="field.reason.system-only">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:81</note>
+        <note category="location">src/app/shared/field-words.ts:82</note>
       </notes>
       <segment>
         <source>Quader provides the one repository of this format. Choose another format.</source>
@@ -88369,7 +88377,7 @@
     </unit>
     <unit id="field.reason.unsupported-class">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:82</note>
+        <note category="location">src/app/shared/field-words.ts:83</note>
       </notes>
       <segment>
         <source>This format has no repositories of this kind. Choose another kind.</source>
@@ -88377,7 +88385,7 @@
     </unit>
     <unit id="field.reason.deploy-target">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:83</note>
+        <note category="location">src/app/shared/field-words.ts:84</note>
       </notes>
       <segment>
         <source>Choose a local repository among the members as the deployment target.</source>
@@ -88385,7 +88393,7 @@
     </unit>
     <unit id="field.reason.nesting">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:84</note>
+        <note category="location">src/app/shared/field-words.ts:85</note>
       </notes>
       <segment>
         <source>Remove this member: virtual repositories would contain themselves or nest too deep.</source>
@@ -88393,7 +88401,7 @@
     </unit>
     <unit id="field.reason.certificate-host">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:85</note>
+        <note category="location">src/app/shared/field-words.ts:86</note>
       </notes>
       <segment>
         <source>This client certificate is not presented to this upstream. Choose another certificate or upstream.</source>
@@ -88401,7 +88409,7 @@
     </unit>
     <unit id="field.reason.network">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:86</note>
+        <note category="location">src/app/shared/field-words.ts:87</note>
       </notes>
       <segment>
         <source>Enter an IP address or a network such as 10.0.0.0/24.</source>
@@ -88409,7 +88417,7 @@
     </unit>
     <unit id="field.reason.every-address">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:87</note>
+        <note category="location">src/app/shared/field-words.ts:88</note>
       </notes>
       <segment>
         <source>A network of every address, such as 0.0.0.0/0, is not allowed. List the addresses that are meant.</source>
@@ -88417,7 +88425,7 @@
     </unit>
     <unit id="field.reason.host-bits">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:88</note>
+        <note category="location">src/app/shared/field-words.ts:89</note>
       </notes>
       <segment>
         <source>Bits are set beyond the network&apos;s prefix. Enter the network itself, as the details name it.</source>
@@ -88425,7 +88433,7 @@
     </unit>
     <unit id="field.reason.mirror-bound">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:89</note>
+        <note category="location">src/app/shared/field-words.ts:90</note>
       </notes>
       <segment>
         <source>Limit the mirror: name the packages it copies, or set the most it may store.</source>
@@ -88433,7 +88441,7 @@
     </unit>
     <unit id="field.reason.in-use">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:90</note>
+        <note category="location">src/app/shared/field-words.ts:91</note>
       </notes>
       <segment>
         <source>This is in use. Keep it while the repository named in the details needs it.</source>
@@ -88441,7 +88449,7 @@
     </unit>
     <unit id="field.reason.secret">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:91</note>
+        <note category="location">src/app/shared/field-words.ts:92</note>
       </notes>
       <segment>
         <source>Enter the secret as a value or as a reference to a file, not both.</source>
@@ -88449,7 +88457,7 @@
     </unit>
     <unit id="field.reason.other-format">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:92</note>
+        <note category="location">src/app/shared/field-words.ts:93</note>
       </notes>
       <segment>
         <source>Choose a repository of the right format and kind.</source>
@@ -88457,7 +88465,7 @@
     </unit>
     <unit id="field.reason.above-project">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:93</note>
+        <note category="location">src/app/shared/field-words.ts:94</note>
       </notes>
       <segment>
         <source>A repository cannot be more open than its project. Choose a lower level.</source>
@@ -88465,7 +88473,7 @@
     </unit>
     <unit id="field.reason.above-artifacts">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:94</note>
+        <note category="location">src/app/shared/field-words.ts:95</note>
       </notes>
       <segment>
         <source>The wiki cannot be more open than the artifacts. Choose a lower level.</source>
@@ -88473,7 +88481,7 @@
     </unit>
     <unit id="field.reason.outside-project">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:95</note>
+        <note category="location">src/app/shared/field-words.ts:96</note>
       </notes>
       <segment>
         <source>This belongs to another project. Choose one that belongs here.</source>
@@ -88481,7 +88489,7 @@
     </unit>
     <unit id="field.reason.outside-repository">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:96</note>
+        <note category="location">src/app/shared/field-words.ts:97</note>
       </notes>
       <segment>
         <source>This account belongs to another repository. Choose an account of this repository.</source>
@@ -88489,7 +88497,7 @@
     </unit>
     <unit id="field.reason.role-not-allowed">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:97</note>
+        <note category="location">src/app/shared/field-words.ts:98</note>
       </notes>
       <segment>
         <source>This account cannot take this role. Choose a user, a group or another account.</source>
@@ -88497,7 +88505,7 @@
     </unit>
     <unit id="field.reason.action-not-allowed">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:98</note>
+        <note category="location">src/app/shared/field-words.ts:99</note>
       </notes>
       <segment>
         <source>Remove this action: it is not allowed here.</source>
@@ -88505,7 +88513,7 @@
     </unit>
     <unit id="field.reason.version-range">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:99</note>
+        <note category="location">src/app/shared/field-words.ts:100</note>
       </notes>
       <segment>
         <source>Correct the version range: it does not follow the format&apos;s syntax.</source>
@@ -88513,7 +88521,7 @@
     </unit>
     <unit id="field.reason.rule-key">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:100</note>
+        <note category="location">src/app/shared/field-words.ts:101</note>
       </notes>
       <segment>
         <source>Use 3 to 64 letters, digits, underscores and hyphens.</source>
@@ -88521,7 +88529,7 @@
     </unit>
     <unit id="field.reason.too-frequent">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:101</note>
+        <note category="location">src/app/shared/field-words.ts:102</note>
       </notes>
       <segment>
         <source>Space the runs further apart.</source>
@@ -88529,7 +88537,7 @@
     </unit>
     <unit id="field.reason.order">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:102</note>
+        <note category="location">src/app/shared/field-words.ts:103</note>
       </notes>
       <segment>
         <source>Choose a later time or a higher bound than the one before it.</source>
@@ -88537,7 +88545,7 @@
     </unit>
     <unit id="field.reason.future">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:103</note>
+        <note category="location">src/app/shared/field-words.ts:104</note>
       </notes>
       <segment>
         <source>Choose a time in the future.</source>
@@ -88545,7 +88553,7 @@
     </unit>
     <unit id="field.reason.too-far">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:104</note>
+        <note category="location">src/app/shared/field-words.ts:105</note>
       </notes>
       <segment>
         <source>Choose a time closer ahead.</source>
@@ -88553,7 +88561,7 @@
     </unit>
     <unit id="field.reason.bastion-name">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:105</note>
+        <note category="location">src/app/shared/field-words.ts:106</note>
       </notes>
       <segment>
         <source>Start with a lower-case letter and use up to 20 lower-case letters, digits and hyphens.</source>
@@ -88561,7 +88569,7 @@
     </unit>
     <unit id="field.reason.must-include">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:106</note>
+        <note category="location">src/app/shared/field-words.ts:107</note>
       </notes>
       <segment>
         <source>Add the entry the list needs: the details name it.</source>
@@ -88569,7 +88577,7 @@
     </unit>
     <unit id="field.reason.type">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:107</note>
+        <note category="location">src/app/shared/field-words.ts:108</note>
       </notes>
       <segment>
         <source>Enter a value of the expected kind.</source>
@@ -88577,7 +88585,7 @@
     </unit>
     <unit id="field.reason.exactly-one">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:108</note>
+        <note category="location">src/app/shared/field-words.ts:109</note>
       </notes>
       <segment>
         <source>Fill in exactly one of these fields.</source>
@@ -88585,7 +88593,7 @@
     </unit>
     <unit id="field.reason.animated-image">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:109</note>
+        <note category="location">src/app/shared/field-words.ts:110</note>
       </notes>
       <segment>
         <source>Choose a still image: an animated one is not taken.</source>
@@ -88593,7 +88601,7 @@
     </unit>
     <unit id="field.reason.image-dimensions">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:110</note>
+        <note category="location">src/app/shared/field-words.ts:111</note>
       </notes>
       <segment>
         <source>Choose an image of a size that fits the bounds.</source>
@@ -88601,7 +88609,7 @@
     </unit>
     <unit id="field.reason.image-complex">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:111</note>
+        <note category="location">src/app/shared/field-words.ts:112</note>
       </notes>
       <segment>
         <source>Choose a simpler image: this one takes too long to read.</source>
@@ -88609,7 +88617,7 @@
     </unit>
     <unit id="field.reason.image-damaged">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:112</note>
+        <note category="location">src/app/shared/field-words.ts:113</note>
       </notes>
       <segment>
         <source>Choose another image: this one is damaged.</source>
@@ -88617,7 +88625,7 @@
     </unit>
     <unit id="field.reason.too-broad">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:113</note>
+        <note category="location">src/app/shared/field-words.ts:114</note>
       </notes>
       <segment>
         <source>Narrow this down: it matches more than one request reads.</source>
@@ -88625,7 +88633,7 @@
     </unit>
     <unit id="field.reason.itself">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:114</note>
+        <note category="location">src/app/shared/field-words.ts:115</note>
       </notes>
       <segment>
         <source>Choose another one: this is the one you are changing.</source>
@@ -88633,7 +88641,7 @@
     </unit>
     <unit id="field.reason.refused">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:115</note>
+        <note category="location">src/app/shared/field-words.ts:116</note>
       </notes>
       <segment>
         <source>This entry was refused.</source>
@@ -88641,7 +88649,7 @@
     </unit>
     <unit id="signing.check.malformed">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:116</note>
+        <note category="location">src/app/shared/field-words.ts:117</note>
       </notes>
       <segment>
         <source>This is not PEM, or a certificate in it does not parse.</source>
@@ -88649,7 +88657,7 @@
     </unit>
     <unit id="signing.check.chain_bounds">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:117</note>
+        <note category="location">src/app/shared/field-words.ts:118</note>
       </notes>
       <segment>
         <source>The chain is too large: it holds at most 8 certificates of 16 KiB each.</source>
@@ -88657,7 +88665,7 @@
     </unit>
     <unit id="signing.check.key_type">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:118</note>
+        <note category="location">src/app/shared/field-words.ts:119</note>
       </notes>
       <segment>
         <source>The key is of another type: a signing key is ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits.</source>
@@ -88665,7 +88673,7 @@
     </unit>
     <unit id="signing.check.key_mismatch">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:119</note>
+        <note category="location">src/app/shared/field-words.ts:120</note>
       </notes>
       <segment>
         <source>The certificate is not for this key.</source>
@@ -88673,7 +88681,7 @@
     </unit>
     <unit id="signing.check.leaf_is_ca">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:120</note>
+        <note category="location">src/app/shared/field-words.ts:121</note>
       </notes>
       <segment>
         <source>The first certificate is a CA certificate. Put Quader&apos;s own certificate first, then its intermediates.</source>
@@ -88681,7 +88689,7 @@
     </unit>
     <unit id="signing.check.key_usage">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:121</note>
+        <note category="location">src/app/shared/field-words.ts:122</note>
       </notes>
       <segment>
         <source>The certificate&apos;s key usage lacks digitalSignature.</source>
@@ -88689,7 +88697,7 @@
     </unit>
     <unit id="signing.check.code_signing">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:122</note>
+        <note category="location">src/app/shared/field-words.ts:123</note>
       </notes>
       <segment>
         <source>The certificate is not for code signing: ask the CA for the extended key usage codeSigning.</source>
@@ -88697,7 +88705,7 @@
     </unit>
     <unit id="signing.check.alternative_name">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:123</note>
+        <note category="location">src/app/shared/field-words.ts:124</note>
       </notes>
       <segment>
         <source>The certificate names no URI or e-mail address among its alternative names.</source>
@@ -88705,7 +88713,7 @@
     </unit>
     <unit id="signing.check.validity">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:124</note>
+        <note category="location">src/app/shared/field-words.ts:125</note>
       </notes>
       <segment>
         <source>The certificate is not valid now.</source>
@@ -88713,7 +88721,7 @@
     </unit>
     <unit id="signing.check.remaining_validity">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:125</note>
+        <note category="location">src/app/shared/field-words.ts:126</note>
       </notes>
       <segment>
         <source>The certificate ends in less than 24 hours.</source>
@@ -88721,7 +88729,7 @@
     </unit>
     <unit id="signing.check.chain_root">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:126</note>
+        <note category="location">src/app/shared/field-words.ts:127</note>
       </notes>
       <segment>
         <source>The chain does not end in a self-signed root. Add the root certificate last, or in the field for the root.</source>
@@ -88729,7 +88737,7 @@
     </unit>
     <unit id="signing.check.chain_build">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:127</note>
+        <note category="location">src/app/shared/field-words.ts:128</note>
       </notes>
       <segment>
         <source>The chain does not lead from the certificate to its root for code signing.</source>
@@ -88737,7 +88745,7 @@
     </unit>
     <unit id="field.required">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:153</note>
+        <note category="location">src/app/shared/field-words.ts:154</note>
       </notes>
       <segment>
         <source>Fill in this field.</source>
@@ -88745,7 +88753,7 @@
     </unit>
     <unit id="field.duplicate">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:155</note>
+        <note category="location">src/app/shared/field-words.ts:156</note>
       </notes>
       <segment>
         <source>This value is there already. Remove the second one.</source>
@@ -88753,7 +88761,7 @@
     </unit>
     <unit id="field.not-one-of.offered">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:170</note>
+        <note category="location">src/app/shared/field-words.ts:171</note>
       </notes>
       <segment>
         <source>Choose one of the values offered.</source>
@@ -88761,7 +88769,7 @@
     </unit>
     <unit id="field.not-one-of">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:173</note>
+        <note category="location">src/app/shared/field-words.ts:174</note>
       </notes>
       <segment>
         <source>Choose one of these values: <ph id="0" equiv="values" disp="values"/>.</source>
@@ -88769,7 +88777,7 @@
     </unit>
     <unit id="field.range.number">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:184</note>
+        <note category="location">src/app/shared/field-words.ts:185</note>
       </notes>
       <segment>
         <source>Enter a number from <ph id="0" equiv="min" disp="lo"/> to <ph id="1" equiv="max" disp="hi"/>.</source>
@@ -88777,7 +88785,7 @@
     </unit>
     <unit id="field.range.number-most">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:185</note>
+        <note category="location">src/app/shared/field-words.ts:186</note>
       </notes>
       <segment>
         <source>Enter a number of at most <ph id="0" equiv="max" disp="hi"/>.</source>
@@ -88785,7 +88793,7 @@
     </unit>
     <unit id="field.range.number-least">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:186</note>
+        <note category="location">src/app/shared/field-words.ts:187</note>
       </notes>
       <segment>
         <source>Enter a number of at least <ph id="0" equiv="min" disp="lo"/>.</source>
@@ -88793,7 +88801,7 @@
     </unit>
     <unit id="field.range.between">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:193</note>
+        <note category="location">src/app/shared/field-words.ts:194</note>
       </notes>
       <segment>
         <source>Enter <ph id="0" equiv="min" disp="lo"/> to <ph id="1" equiv="max" disp="hi"/>.</source>
@@ -88801,7 +88809,7 @@
     </unit>
     <unit id="field.range.most">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:197</note>
+        <note category="location">src/app/shared/field-words.ts:198</note>
       </notes>
       <segment>
         <source>Enter at most <ph id="0" equiv="max" disp="hi"/>.</source>
@@ -88809,7 +88817,7 @@
     </unit>
     <unit id="field.range.least">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:200</note>
+        <note category="location">src/app/shared/field-words.ts:201</note>
       </notes>
       <segment>
         <source>Enter at least <ph id="0" equiv="min" disp="lo"/>.</source>
@@ -88817,7 +88825,7 @@
     </unit>
     <unit id="field.unit.character">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:215</note>
+        <note category="location">src/app/shared/field-words.ts:216</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> character</source>
@@ -88825,7 +88833,7 @@
     </unit>
     <unit id="field.unit.characters">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:215</note>
+        <note category="location">src/app/shared/field-words.ts:216</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> characters</source>
@@ -88833,7 +88841,7 @@
     </unit>
     <unit id="field.unit.entry">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:220</note>
+        <note category="location">src/app/shared/field-words.ts:221</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> entry</source>
@@ -88841,7 +88849,7 @@
     </unit>
     <unit id="field.unit.entries">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:220</note>
+        <note category="location">src/app/shared/field-words.ts:221</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> entries</source>
@@ -88849,7 +88857,7 @@
     </unit>
     <unit id="field.unit.second">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:225</note>
+        <note category="location">src/app/shared/field-words.ts:226</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> second</source>
@@ -88857,7 +88865,7 @@
     </unit>
     <unit id="field.unit.seconds">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:225</note>
+        <note category="location">src/app/shared/field-words.ts:226</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> seconds</source>
@@ -88865,7 +88873,7 @@
     </unit>
     <unit id="field.unit.hour">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:229</note>
+        <note category="location">src/app/shared/field-words.ts:230</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> hour</source>
@@ -88873,7 +88881,7 @@
     </unit>
     <unit id="field.unit.hours">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:229</note>
+        <note category="location">src/app/shared/field-words.ts:230</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> hours</source>
@@ -88881,7 +88889,7 @@
     </unit>
     <unit id="field.unit.day">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:233</note>
+        <note category="location">src/app/shared/field-words.ts:234</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> day</source>
@@ -88889,7 +88897,7 @@
     </unit>
     <unit id="field.unit.days">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:233</note>
+        <note category="location">src/app/shared/field-words.ts:234</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> days</source>

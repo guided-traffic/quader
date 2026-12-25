@@ -23,8 +23,8 @@ The assistant is on once an endpoint and a model are set. Without them it is off
 
 **Test connection** tests what the form holds, with the key in the field or the stored one, before anything is saved. It shows each
 stage as it is decided: passed, failed with its reason, skipped, or not reached after a failure. A failed stage folds its last request
-and answer under **Technical details**; **Copy report** copies every stage as text for a support case. A changed endpoint on another host
-asks for the key again: Quader does not send a key given for one host to another.
+and answer under **Technical details**; **Copy report** copies every stage as text for a support case. An endpoint with another
+scheme, host or port asks for the key again: Quader does not send a key given for one address to another.
 
 | Stage | Passes when |
 |---|---|

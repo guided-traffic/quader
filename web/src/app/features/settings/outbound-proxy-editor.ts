@@ -126,7 +126,7 @@ import { FillField, agentFill, guarded } from '../../shared/agent-fill-map';
             @if (askedAgain()) {
               <p class="hint warn-line" data-testid="proxy-password-again">
                 <span class="material-icons inline warn" aria-hidden="true">warning</span
-                ><span i18n="@@proxy.password.again">The stored password was given for another host: type it again, or remove it.</span>
+                ><span i18n="@@proxy.password.again">The stored password was given for another address: type it again, or remove it.</span>
               </p>
             }
             @if (d.passwordStored !== 'none' && d.password === '') {

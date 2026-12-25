@@ -102,7 +102,7 @@ func TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting(t *testing.T) {
 		}
 	})
 
-	t.Run("R-AGENT-001 the stored key goes to the endpoint and is not kept across a change of host", func(t *testing.T) {
+	t.Run("R-AGENT-001 the stored key goes to the endpoint and is not kept across a change of host or port", func(t *testing.T) {
 		e := e.at(t)
 		e.stub.Script()
 		turn := e.turn(e.bob, ask("hello"))
@@ -117,6 +117,13 @@ func TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting(t *testing.T) {
 		e.want(a, 422, "validation_failed")
 		if !strings.Contains(string(a.Body), `"reason":"value_needed"`) {
 			t.Fatalf("%s", a.Body)
+		}
+		// Another port of the same host is another receiver: nothing reaches it.
+		other := agentstub.New(t)
+		a = e.do("POST", "/api/v1/settings/agent/test", e.admin, map[string]any{"endpointUrl": other.URL(), "apiKey": map[string]any{"set": true}})
+		e.want(a, 422, "validation_failed")
+		if !strings.Contains(string(a.Body), `"reason":"value_needed"`) || other.Calls()+other.Listings() != 0 {
+			t.Fatalf("%d calls, %d listings: %s", other.Calls(), other.Listings(), a.Body)
 		}
 	})
 

@@ -123,6 +123,8 @@ func checkPresetHosts(v *validation, at string, in []ExtraHost) []ExtraHost {
 		h.Pattern = hostpattern.Normalize(h.Pattern)
 		if why := hostpattern.Check(h.Pattern); why != "" {
 			v.add(at+"/"+strconv.Itoa(i)+"/pattern", errs.ReasonHost, why)
+		} else if h.SendCredentials && !hostpattern.Confined(h.Pattern) {
+			v.add(at+"/"+strconv.Itoa(i)+"/pattern", errs.ReasonCredentialPattern, hostPatternTooWide)
 		} else if seen[h.Pattern] {
 			v.put(errs.Duplicate(at+"/"+strconv.Itoa(i)+"/pattern", "the host is named twice"))
 		}

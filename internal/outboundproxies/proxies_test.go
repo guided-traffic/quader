@@ -54,7 +54,7 @@ func TestR_REPO_037_AProxyURLIsTheSchemeHostAndPort(t *testing.T) {
 }
 
 // TestR_REPO_037_ADefinitionIsValidatedBeforeItIsStored is the unit test of the rest of a write's rules: the username, the password's
-// value or reference bound to the proxy host, a kept password whose host changes, the bypass patterns and the scopes.
+// value or reference bound to the proxy host, a kept password whose address changes, the bypass patterns and the scopes.
 func TestR_REPO_037_ADefinitionIsValidatedBeforeItIsStored(t *testing.T) {
 	const url = "http://egress.corp.example:3128"
 	secret := func(v string) passwordWrite { s := observability.Secret(v); return passwordWrite{value: &s} }
@@ -94,6 +94,18 @@ func TestR_REPO_037_ADefinitionIsValidatedBeforeItIsStored(t *testing.T) {
 			&Proxy{URL: url, Password: Password{Set: true}}, "/password value_needed",
 		},
 		{
+			"a kept sealed password with another scheme", "https://egress.corp.example:3128", "",
+			passwordWrite{keep: true},
+			nil, nil,
+			&Proxy{URL: url, Password: Password{Set: true}}, "/password value_needed",
+		},
+		{
+			"a kept sealed password with another port", "http://egress.corp.example:8080", "",
+			passwordWrite{keep: true},
+			nil, nil,
+			&Proxy{URL: url, Password: Password{Set: true}}, "/password value_needed",
+		},
+		{
 			"a kept reference that does not bind the new host", "http://egress.elsewhere.example:3128", "",
 			passwordWrite{keep: true},
 			nil,
@@ -109,12 +121,12 @@ func TestR_REPO_037_ADefinitionIsValidatedBeforeItIsStored(t *testing.T) {
 		})
 	}
 
-	t.Run("R-REPO-037 a reference in the proxy's domain and a kept password on the same host pass", func(t *testing.T) {
+	t.Run("R-REPO-037 a reference in the proxy's domain and a kept password with an unchanged address pass", func(t *testing.T) {
 		if _, err := resolve("corp", url, "", ref("corp.example/pw"), nil, nil, nil); err != nil {
 			t.Error(err)
 		}
 		cur := &Proxy{URL: url, Password: Password{Set: true}}
-		if _, err := resolve("corp", "https://egress.corp.example:8443", "", passwordWrite{keep: true}, nil, nil, cur); err != nil {
+		if _, err := resolve("corp", "http://Egress.Corp.example:3128", "", passwordWrite{keep: true}, nil, nil, cur); err != nil {
 			t.Error(err)
 		}
 	})

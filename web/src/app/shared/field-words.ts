@@ -47,6 +47,7 @@ const reasonWordsTable = (): Readonly<Record<FieldReason, string>> => ({
   fixed_value: $localize`:@@field.reason.fixed-value:This cannot be changed here. Keep the value shown.`,
   well_known: $localize`:@@field.reason.well-known:This address has a choice of its own already. Pick it from the list instead.`,
   credential_host: $localize`:@@field.reason.credential-host:The credentials would go to a host the remote does not trust. Use the address of a trusted host.`,
+  credential_pattern: $localize`:@@field.reason.credential-pattern:This pattern would send the credential to hosts of other operators. Enter one host, or a pattern below one domain such as *.example.com.`,
   unreadable: $localize`:@@field.reason.unreadable:You may not change this section.`,
   no_version_in_range: $localize`:@@field.reason.no-version-in-range:The range holds no version. Set the upper bound above the lower one.`,
   country: $localize`:@@field.reason.country:Enter a country as two capital letters, such as DE.`,

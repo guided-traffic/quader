@@ -83,21 +83,21 @@ export function sameDraft(a: ProxyDraft, b: ProxyDraft): boolean {
   return Object.keys(patchOf(a, b)).length === 0 && a.name === b.name;
 }
 
-/** The host of a proxy address, lower case, or null when it is no URL yet. */
-export function hostOf(url: string): string | null {
+/** The scheme, host and port of a proxy address, or null when it is no URL yet. */
+function originOf(url: string): string | null {
   try {
-    return new URL(url.trim()).hostname.toLowerCase();
+    return new URL(url.trim()).origin;
   } catch {
     return null;
   }
 }
 
 /**
- * Whether the save would keep a sealed password for another host (Q-REPO-572): the server refuses it and asks for the password again,
- * so that a password given for one proxy never goes to another.
+ * Whether the save would keep a sealed password for another scheme, host or port (Q-REPO-572): the server refuses it and asks for the
+ * password again, so that a password given for one proxy never goes to another.
  */
 export function passwordAskedAgain(base: ProxyDraft, d: ProxyDraft): boolean {
-  return base.passwordStored === 'sealed' && d.password === '' && !d.clearPassword && hostOf(d.url) !== hostOf(base.url);
+  return base.passwordStored === 'sealed' && d.password === '' && !d.clearPassword && originOf(d.url) !== originOf(base.url);
 }
 
 export type ProblemKind = 'name' | 'url' | 'url-port' | 'username' | 'bypass-many';

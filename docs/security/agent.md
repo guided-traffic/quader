@@ -34,7 +34,7 @@ make it do. Every gap below says whether it is live or dormant until the require
 
 The model endpoint is reached over `https`, or `http` to a loopback address, with a key or without (Q-AGENT-16): a check of
 Quader's own at the setting. The key never passes through openai-go: Quader's client adds it to requests for the endpoint's origin
-only, follows no redirect, and keeps a stored key only while the endpoint stays on the host it was given for (Q-AGENT-28,
+only, follows no redirect, and keeps a sealed key only while the endpoint keeps the scheme, host and port it was given for (Q-AGENT-28,
 [wire_agent.go](../../internal/app/wire_agent.go), `endpointDoer` of [model.go](../../internal/agent/model.go)). The
 connection is a client of the outbound factory with the purpose `agent_model` and the address policy on ([egress.md](egress.md)); the
 docs search is one with the purpose `docs_search`, at an address under the same rule (Q-AGENT-29).
@@ -72,9 +72,10 @@ decides where every later conversation goes (H-3900).
 | A CI token, a provisioning token included | no | no: the bundle holds `settings:write`, but the operations declare no `x-quader-ci: provisioning` and stand in the guard of [ci_provisioning_test.go](../../internal/api/v1/ci_provisioning_test.go) (Q-AUTHZ-446) |
 | Every caller, signed in or not | only whether the assistant is on and whether the caller may use it (`GET /api/v1/agent`); nothing of the endpoint (Q-AGENT-60) | no |
 
-A change is audited as `settings.agent.changed` with the names of the changed fields, never the key. A stored key is kept across a
-change of the endpoint only on the same host, so a writer who repoints the endpoint to a host of their own does not receive the key
-they cannot read (Q-AGENT-28); they receive the conversations from then on, which is the trust this right carries.
+A change is audited as `settings.agent.changed` with the names of the changed fields, never the key. A sealed key is kept across a
+change of the endpoint, and sent by a test, only at the same scheme, host and port, so a writer who repoints the endpoint to a receiver
+of their own, another port of the same host included, does not receive the key they cannot read; a mounted key stays below the domain
+of its folder (Q-AGENT-28); they receive the conversations from then on, which is the trust this right carries.
 
 ## Who may use it, and visitors who are not signed in
 

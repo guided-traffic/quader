@@ -22,7 +22,7 @@ const stored = agentSettings({
 });
 
 describe("The assistant's setting of the admin area (R-AGENT-001)", () => {
-  it('R-AGENT-001 the draft patches what changed, keeps the stored key, tests with it, and asks for it again on another host', () => {
+  it('R-AGENT-001 the draft patches what changed, keeps the stored key, tests with it, and asks for it again at another address', () => {
     const base = draftOf(stored);
     expect(base.turns).toBe('200');
     expect(base.tokens).toBe('2000000');
@@ -35,6 +35,8 @@ describe("The assistant's setting of the admin area (R-AGENT-001)", () => {
     expect(testOf(base, base)).toEqual({ endpointUrl: 'https://models.example.com/v1', model: 'qwen3-coder', apiKey: { set: true } });
     expect(testOf(base, { ...base, clearKey: true })).toEqual({ endpointUrl: 'https://models.example.com/v1', model: 'qwen3-coder' });
     expect(keyAskedAgain(base, { ...base, endpoint: 'https://models.example.com/v2' })).toBe(false);
+    expect(keyAskedAgain(base, { ...base, endpoint: 'https://models.example.com:443/v1' })).toBe(false);
+    expect(keyAskedAgain(base, { ...base, endpoint: 'https://models.example.com:8443/v1' })).toBe(true);
     expect(keyAskedAgain(base, { ...base, endpoint: 'https://other.example/v1' })).toBe(true);
     expect(keyAskedAgain(base, { ...base, endpoint: 'https://other.example/v1', key: 'k' })).toBe(false);
   });

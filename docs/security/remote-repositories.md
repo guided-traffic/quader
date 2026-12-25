@@ -466,7 +466,7 @@ trust, before a byte is sent:
 | Rule | Where | Effect |
 |---|---|---|
 | The token request's host is the upstream origin or an `extraHosts` entry, an `https` upstream is never left for `http`, and the address names no user | [authenticator.go](../../internal/proxy/authenticator.go) `token` calls [upstream/client.go](../../internal/proxy/upstream/client.go) `Allowed` | `502 foreign_host_denied`, `502 insecure_redirect`; the service sees no request (`TestHandshake`, `TestR_OCI_021_RealmOnAnotherHostNeedsAnExtraHostsEntry`) |
-| The repository's credential goes to the token service only by the hop policy: to the origin and to `extraHosts` entries with `sendCredentials: true`; an entry without it is asked anonymously, and `authMode: none` sends none; the credential goes to the service's host and to no redirect target of it, also with `forwardAuthOnRedirect` | [outbound/hop.go](../../internal/outbound/hop.go) `CredentialPolicy` | the credential reaches the hosts the operator named for it and no other (`TestHandshake`) |
+| The repository's credential goes to the token service only by the hop policy: to the origin and to `extraHosts` entries with `sendCredentials: true`, each one host or a pattern below one domain (`hostpattern.Confined`, else 422 `credential_pattern`); an entry without it is asked anonymously, and `authMode: none` sends none; the credential goes to the service's host and to no redirect target of it, also with `forwardAuthOnRedirect` | [outbound/hop.go](../../internal/outbound/hop.go) `CredentialPolicy` | the credential reaches the hosts the operator named for it and no other (`TestHandshake`) |
 | The token goes to the upstream origin only, in place of the credential: not to an `extraHosts` entry (with or without `sendCredentials`), not to a redirect target, not over a downgrade to `http`; a request marked without credentials gets none | [outbound/hop.go](../../internal/outbound/hop.go) `Decorate`, `WithAuthorization` | a registry that redirects to a blob host does not hand the token on (`TestR_OCI_021_HandshakeTokenGoesToTheOriginOnly`, `TestHandshake`) |
 | At most 64 KiB of the service's answer is read; a larger one is `502 upstream_error` and nothing is kept | [authenticator.go](../../internal/proxy/authenticator.go) `requestToken` | an upstream cannot make the engine buffer an unbounded answer |
 | The `Authorization` value the format returns is non-blank, at most 8 KiB and a valid header field value (`httpguts.ValidHeaderFieldValue`: no control character, no DEL) | `requestToken` | a service cannot inject a header, and cannot cache a token the transport refuses |
@@ -552,7 +552,8 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 ### H-610 · A hostile upstream can direct the credential to every `sendCredentials` host
 
 Component: the choice of the token service by the upstream's challenge ([authenticator.go](../../internal/proxy/authenticator.go) `token`),
-bounded by `Allowed` and the hop policy ([outbound/hop.go](../../internal/outbound/hop.go)).
+bounded by `Allowed`, the hop policy ([outbound/hop.go](../../internal/outbound/hop.go)) and the rule that a `sendCredentials` pattern
+stays below one domain ([Q-REPO-1401](../spec/repositories-and-proxy.md#q-repo-1401--a-pattern-that-receives-the-credential-stays-below-one-domain)).
 
 Subject: the upstream credential of a repository with `authMode: basic` (a `bearer` repository runs no handshake) and the hosts the operator
 listed with `sendCredentials: true`.
@@ -564,7 +565,8 @@ upstream's choosing, as often as it can make Quader ask (once per token). Hosts 
 get no credential.
 
 What makes it real: an operator who lists more than one `sendCredentials` host for an upstream, one of which is not run by the upstream's
-operator, and an upstream that is compromised. Each OCI preset proposes at most one `sendCredentials` host, run by the registry's own
+operator, and an upstream that is compromised; or a pattern below a domain where anyone gets a name (a hosting provider's, `*.co.uk`), which the
+save does not recognise. Each OCI preset proposes at most one `sendCredentials` host, run by the registry's own
 operator: `auth.docker.io` (Docker Hub), `gitlab.com` (GitLab).
 
 ### H-611 · Handshake tokens sit in the memory of a replica until they expire

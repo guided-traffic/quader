@@ -111,10 +111,10 @@ export function testOf(base: AgentDraft, d: AgentDraft): AgentEndpointTestReques
   return req;
 }
 
-/** The host of an address, lower case, or null when it is no URL yet. */
-export function hostOf(url: string): string | null {
+/** The scheme, host and port of an address, or null when it is no URL yet. */
+function originOf(url: string): string | null {
   try {
-    return new URL(url.trim()).hostname.toLowerCase();
+    return new URL(url.trim()).origin;
   } catch {
     return null;
   }
@@ -143,11 +143,11 @@ export function endpointAllowed(url: string): boolean {
 }
 
 /**
- * Whether the save would keep a sealed key for another host (Q-AGENT-28): the server refuses it and asks for the key again, so that a
- * key given for one endpoint never goes to another.
+ * Whether the save would keep a sealed key for another scheme, host or port (Q-AGENT-28): the server refuses it and asks for the key again,
+ * so that a key given for one endpoint never goes to another.
  */
 export function keyAskedAgain(base: AgentDraft, d: AgentDraft): boolean {
-  return base.keyStored === 'sealed' && d.key === '' && !d.clearKey && d.endpoint.trim() !== '' && hostOf(d.endpoint) !== hostOf(base.endpoint);
+  return base.keyStored === 'sealed' && d.key === '' && !d.clearKey && d.endpoint.trim() !== '' && originOf(d.endpoint) !== originOf(base.endpoint);
 }
 
 export type Field = 'endpoint' | 'model' | 'key' | 'docs' | 'turns' | 'tokens' | 'retention' | 'anonTurns' | 'anonTokens' | 'anonAtOnce' | 'access';

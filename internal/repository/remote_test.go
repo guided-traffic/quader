@@ -306,6 +306,14 @@ func TestRemoteEnumerations(t *testing.T) {
 			t.Fatalf("fields = %v", got)
 		}
 	})
+	t.Run("R-REPO-024 a host that receives the credential is one host or a pattern below one domain", func(t *testing.T) {
+		_, v := validateRemoteDoc(t, `{"extraHosts":[{"pattern":"*","sendCredentials":true},{"pattern":"*","sendCredentials":false},`+
+			`{"pattern":"*.example.com","sendCredentials":true}]}`)
+		want := map[string]string{"/remote/extraHosts/0/pattern": errs.ReasonCredentialPattern.String()}
+		if got := fieldsOf(v.err()); !reflect.DeepEqual(got, want) {
+			t.Fatalf("fields = %v, want %v", got, want)
+		}
+	})
 	t.Run("R-REPO-024 extra host patterns are stored in lower case", func(t *testing.T) {
 		d, v := validateRemoteDoc(t, `{"extraHosts":[{"pattern":"*.CDN.Example.org","sendCredentials":true}]}`)
 		if err := v.err(); err != nil {
