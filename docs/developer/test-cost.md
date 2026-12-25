@@ -6085,3 +6085,13 @@ Measured on the development machine (`darwin/arm64`, beside other sessions' runs
 
 `TestR_REPO_041_AStreamedFillACheckRefusesReachesItsClientCut` (`vsxremote`) runs on a replica without jobs and costs what it did. With 25
 formats nothing grows.
+
+## 262. What the malware job's version of a call and a panic beside a failed call add (SRF-MALJOBDB-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/job` | `TestR_MAL_010_ARefusalNamesTheVersionOfItsCall`, one row more in `TestR_MAL_047_APanicOfTheModelCheckEndsItsRowOnly` | under 0.01 s | rows in memory | nothing |
+
+No integration case and no client. With 25 formats nothing grows.
