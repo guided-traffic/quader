@@ -4,12 +4,14 @@ package backup
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/journal"
 )
 
@@ -142,4 +144,43 @@ func TestR_NPM_047_AnUnpublishWithoutItsFilesIsServedOnNoRoute(t *testing.T) {
 			t.Errorf("tarball through npm-all %d, integrity %s, want 200 and %s", a.Status, integrityOf(a.Body), integrity)
 		}
 	})
+}
+
+// TestR_STOR_047_AReplayedUnpublishLeavesTheUsageExact: the recount of a restore runs before the journal's replay, and the replay of an
+// unpublish moves the version's tarball to the trash can, whose trigger appends a delta. No worker runs yet to fold it, so the exact
+// figures of every repository, trashed bytes included, are the folded rows plus the deltas, and the physical totals need none. The
+// replay is the platform's artifact.deleted of the tarball; one web replica, which folds nothing, and two tarballs of a few hundred bytes.
+func TestR_STOR_047_AReplayedUnpublishLeavesTheUsageExact(t *testing.T) {
+	e := newFormatsEnv(t)
+	r := e.replica("web-1")
+	e.publish(r, repoNPMLocal, npmPkg{Name: acmeUI, Version: "1.3.0"})
+	e.publish(r, repoNPMLocal, npmPkg{Name: acmeUI, Version: "1.4.0"})
+	tarball := acmeUI + "/-/ui-1.4.0.tgz"
+	size := e.st.Number(`SELECT size FROM items WHERE path = $1`, tarball)
+	digest := e.st.Text(`SELECT encode(blob_sha256, 'hex') FROM items WHERE path = $1`, tarball)
+
+	e.st.Exec(`SELECT storage_usage_recount()`)
+	entry, err := json.Marshal(items.FilesEntry{Repository: e.repoID(repoNPMLocal), Files: []items.EntryFile{{Path: tarball, SHA256: digest}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := e.st.Replay(audit.EventArtifactDeleted, string(entry)); res.Outcome != journal.Applied {
+		t.Fatalf("outcome %q, want applied: %+v", res.Outcome, res)
+	}
+
+	const usage = `SELECT coalesce(string_agg(u.repo_id || ': ' || u.logical || ' bytes, ' || u.files || ' files, ' || u.folders || ' folders, ' ||
+		u.trashed || ' trashed', '; ' ORDER BY u.repo_id), '') || ' | ' || (SELECT physical_bytes || ' bytes, ' || blobs || ' blobs' FROM storage_usage_totals)
+		FROM (SELECT repo_id, sum(logical_bytes) AS logical, sum(files) AS files, sum(folders) AS folders, sum(trashed_bytes) AS trashed
+			FROM (SELECT repo_id, logical_bytes, files, folders, trashed_bytes FROM repository_usage
+				UNION ALL SELECT repo_id, logical_bytes, files, folders, trashed_bytes FROM storage_usage_deltas WHERE repo_id IS NOT NULL) f
+			GROUP BY repo_id) u`
+	deltas := e.st.Text(`SELECT coalesce(string_agg(repo_id || ' ' || logical_bytes || ' ' || files || ' ' || trashed_bytes, '; '), '') FROM storage_usage_deltas`)
+	if want := fmt.Sprintf("%d %d -1 %d", e.repoID(repoNPMLocal), -size, size); deltas != want {
+		t.Errorf("the replay left the deltas %q, want %q: the tarball's move to the trash can and no physical delta", deltas, want)
+	}
+	got := e.st.Text(usage)
+	e.st.Exec(`SELECT storage_usage_recount()`)
+	if want := e.st.Text(usage); got != want {
+		t.Errorf("the folded rows and the deltas say\n%s\na fresh recount\n%s", got, want)
+	}
 }

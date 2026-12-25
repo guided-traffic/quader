@@ -8057,6 +8057,9 @@ leaves for storage.
 - **Restore fix-ups.** In the fix-up transaction of R-BAK-022 the restore calls
   `storage_usage_recount()` (R-STOR-003), because the `blobs` filter drops rows that the exported
   physical totals still count; the quota of R-STOR-029 would otherwise decide on wrong numbers.
+  The journal's replay (R-BAK-024) runs after it: what it moves to the trash appends deltas of its
+  repositories, which the first fold takes, so the folded rows plus the deltas stay exact
+  (`TestR_STOR_047_AReplayedUnpublishLeavesTheUsageExact`).
   Blob rows of digests the backup recorded as damaged are loaded with
   `content_status = 'missing'` (R-BAK-021 step 4), so their downloads answer `503` with
   `Retry-After` as for any missing object (R-STOR-012,

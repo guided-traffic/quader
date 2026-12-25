@@ -120,8 +120,9 @@ func TestBackupJournal(t *testing.T) {
 	t.Logf("the restore's replay:\n%s", tail(logs, 1800))
 	// what the restore left, before any replica or worker runs on it
 	usage := func() string {
-		return krSQL(t, `SELECT (SELECT blobs FROM quader.storage_usage_totals) || ' totals, ' || (SELECT count(*) FROM quader.storage_usage_deltas) || ' deltas, ' ||
-			(SELECT count(*) FROM quader.blobs WHERE state = 'live') || ' live, ' || (SELECT count(*) FROM quader.blobs) || ' rows'`)
+		return krSQL(t, `SELECT (SELECT blobs FROM quader.storage_usage_totals) || ' totals, ' || (SELECT count(*) FROM quader.storage_usage_deltas WHERE repo_id IS NULL) || ' physical deltas, ' ||
+			(SELECT count(*) FROM quader.blobs WHERE state = 'live') || ' live, ' || (SELECT count(*) FROM quader.blobs) || ' rows; ' ||
+			(SELECT count(*) FROM quader.storage_usage_deltas WHERE repo_id IS NOT NULL) || ' repository deltas'`)
 	}
 	usageBefore := usage()
 	usageFields := strings.Fields(usageBefore)
@@ -207,8 +208,10 @@ func TestBackupJournal(t *testing.T) {
 	})
 
 	t.Run("R-STOR-047 the restore recounts the usage, and the overview equals the blobs table once the roles have started", func(t *testing.T) {
-		// before any replica ran, the recount of the restore equals the table
-		if usageBefore != fmt.Sprintf("%s totals, 0 deltas, %s live, %s rows", usageFields[0], usageFields[0], usageFields[0]) {
+		// before any replica ran, the recount of the restore equals the table. The replay after it moves the unpublished npm tarball to the
+		// trash can, which leaves a delta of its repository for the first fold and none of the blobs
+		// (TestR_STOR_047_AReplayedUnpublishLeavesTheUsageExact compares the repositories' figures)
+		if want := fmt.Sprintf("%s totals, 0 physical deltas, %s live, %s rows;", usageFields[0], usageFields[0], usageFields[0]); !strings.HasPrefix(usageBefore, want) {
 			t.Errorf("after the restore the usage counters differ from the blobs table: %s", usageBefore)
 		}
 		// the replicas that start publish the blobs of the UI bundle (ui_assets is a transient table), so the counters move; the overview
