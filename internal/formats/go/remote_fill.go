@@ -13,13 +13,13 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
 )
 
-// A remote's .zip and .mod are read before they are stored (R-GO-010): the zip by the rules of a module zip within the hash pass's bounds
-// (R-GO-005, Q-GO-24), the .mod as a go.mod of the module. What the fill read reaches OnCommit (commitFill), which gives the version its
+// A remote's .zip and .mod are read before they are stored (R-GO-010): the zip by the rules the go command checks a zip it downloads with,
+// within the hash pass's bounds (Q-GO-780, Q-GO-24), the .mod as a go.mod. What the fill read reaches OnCommit (commitFill), which gives the version its
 // rows. The zip streams to the client that leads the fetch while it arrives and the hook reads the spooled whole before the engine's
 // withheld tail (the last 64 KiB) goes out, so a zip the hook refuses never completes (Q-GO-46); a .mod is held until the hook took it.
 //
 //	upstream ─▶ spool ─┬─▶ leader's client: every byte but the last 64 KiB as it arrives
-//	                   └─▶ end of the body: InspectFill (modzip.Read, h1:, checkRecorded) ─▶ accepted: the tail, the commit
+//	                   └─▶ end of the body: InspectFill (modzip.ReadServed, h1:, checkRecorded) ─▶ accepted: the tail, the commit
 //	                                                                                     ─▶ refused: the client's answer cut, 502 to the rest
 
 var (
@@ -51,11 +51,10 @@ func (remoteAdapter) StreamsFill(p formats.Path) bool {
 	return ok && c.kind == kindZip
 }
 
-// InspectFill reads the spooled file (R-GO-010). A zip the rules of R-GO-005 refuse is 502 upstream_error and nothing is stored; so is a
-// zip that holds what the go command leaves out of a module zip (folder entries, a vendor folder, a nested module), which a publish would
-// write anew (Q-GO-23): a remote stores the upstream's bytes or nothing, never a zip of another h1: hash than the one go.sum names. A
-// .mod that is no go.mod of the module is refused the same. The h1: hash of either must be the one the remote recorded of the version
-// (checkRecorded, R-GO-012).
+// InspectFill reads the spooled file (R-GO-010). A zip the go command would refuse (modzip.ReadServed) is 502 upstream_error and nothing is
+// stored, so is a .mod that is no go.mod. What a publish leaves out of a zip (Q-GO-23) stays in a remote's, which stores the upstream's
+// bytes under the h1: hash go.sum names, or nothing (Q-GO-780). The h1: hash of either must be the one the remote recorded of the
+// version (checkRecorded, R-GO-012).
 func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	c, ok := parse(p.Path)
 	if !ok || !c.canonical() {
@@ -71,16 +70,12 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	if err != nil {
 		return nil, err
 	}
-	m, err := modzip.Read(ctx, ra, sp.Size(), c.module, c.version, lim)
+	m, err := modzip.ReadServed(ctx, ra, sp.Size(), c.module, c.version, lim)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
 		return nil, upstreamRefused(c, "no module zip", refusal(err))
-	}
-	if m.Rewritten() {
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's zip of "+c.module+" "+c.version+
-			" holds what the go command leaves out of a module zip, so its h1: hash is not the version's; nothing is stored.")
 	}
 	if err := checkRecorded(ctx, rc, c, m.ZipHash); err != nil {
 		return nil, err
@@ -93,8 +88,9 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	return &formats.Inspection{Package: c.module, Version: c.version, Properties: props, Payload: &fillFile{m: m, facts: facts, props: props}}, nil
 }
 
-// inspectMod reads a fetched .mod: a go.mod of at most gomodfile.MaxBytes whose module line names the module, with the h1: hash the
-// remote recorded of the version (R-GO-012).
+// inspectMod reads a fetched .mod: a go.mod of at most gomodfile.MaxBytes, with the h1: hash the remote recorded of the version
+// (R-GO-012). Its module line may name another module: the go.mod of a fork does, which a build takes by a replace line, and whether the
+// line fits is the go command's to say, which knows the build (Q-GO-780).
 func inspectMod(ctx context.Context, rc formats.RemoteContext, c coord, sp formats.Spooled) (*formats.Inspection, error) {
 	if sp.Size() > gomodfile.MaxBytes {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's .mod of "+c.module+" "+c.version+" is larger than 16 MiB.",
@@ -112,9 +108,6 @@ func inspectMod(ctx context.Context, rc formats.RemoteContext, c coord, sp forma
 	g, err := gomodfile.Parse(data)
 	if err != nil {
 		return nil, upstreamRefused(c, "no go.mod", refusal(err))
-	}
-	if g.Module != c.module {
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's .mod of "+c.module+" "+c.version+" names the module "+g.Module+".")
 	}
 	sum, err := gomodfile.Hash(data)
 	if err != nil {

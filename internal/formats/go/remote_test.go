@@ -5,10 +5,14 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
 	"time"
+
+	"golang.org/x/mod/sumdb/dirhash"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -83,9 +87,10 @@ func TestR_REPO_065_WhatAProbeOfGoIs(t *testing.T) {
 	}
 }
 
-// TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll: a remote's zip that the go command would write anew (a folder entry) is refused
-// with 502 and nothing to store, never kept under another h1: hash than the upstream's; so are a zip of another module and a .mod whose
-// module line names another. A .mod stored first gives the version its row; the zip after it becomes the version's lead and gives it
+// TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll: a remote's zip that the go command refuses (a go.mod below the root, a zip of
+// another module) is refused with 502 and nothing to store, so is a .mod that is none; a zip with what a publish leaves out (a vendored
+// package, a folder entry) is taken under the h1: hash of the bytes as they came, and a fork's .mod and zip, whose module line names
+// another module, are. A .mod stored first gives the version its row; the zip after it becomes the version's lead and gives it
 // both hashes. The zip streams to the client that leads its fetch, the engine withholding its last 64 KiB until the hook accepted it
 // (Q-GO-46); the .mod is held until the hook took it. Milliseconds; zips of a few hundred bytes.
 func TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll(t *testing.T) {
@@ -107,18 +112,47 @@ func TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll(t *testing.T) {
 		path string
 		data []byte
 	}{
-		"a zip with a folder entry": {zip, zipOf(
-			zipEntry{name: kitModule + "@" + v + "/", modified: at},
-			zipEntry{name: kitModule + "@" + v + "/go.mod", body: "module " + kitModule + "\n", modified: at},
-		)},
-		"a zip of another module":         {zip, moduleZip("git.example.com/acme/other", v, "x", nil)},
-		"a .mod of another module":        {mod, []byte("module git.example.com/acme/other\n")},
-		"a .mod that is no go.mod at all": {mod, []byte("<html>not found</html>\n")},
+		"a zip with a go.mod below the root": {zip, moduleZip(kitModule, v, "x", map[string]string{"tools/go.mod": "module " + kitModule + "/tools\n"})},
+		"a zip of another module":            {zip, moduleZip("git.example.com/acme/other", v, "x", nil)},
+		"a .mod that is no go.mod at all":    {mod, []byte("<html>not found</html>\n")},
 	}
 	for name, c := range refused {
 		_, err := inspectFill(h, c.path, c.data)
 		if errs.KindOf(err) != errs.UpstreamFailed {
 			t.Errorf("%s: %v, want 502 upstream_error", name, err)
+		}
+	}
+	const forked = "module git.example.com/acme/original\n"
+	for name, c := range map[string]struct {
+		path string
+		data []byte
+	}{
+		"a zip with a vendored package and a folder entry": {zip, zipOf(
+			zipEntry{name: kitModule + "@" + v + "/", modified: at},
+			zipEntry{name: kitModule + "@" + v + "/go.mod", body: "module " + kitModule + "\n", modified: at},
+			zipEntry{name: kitModule + "@" + v + "/src/vendor/example.org/dep/dep.go", body: "package dep\n", modified: at},
+		)},
+		"a fork's zip":  {zip, moduleZip(kitModule, v, "x", map[string]string{"go.mod": forked})},
+		"a fork's .mod": {mod, []byte(forked)},
+	} {
+		ins, err := inspectFill(h, c.path, c.data)
+		if err != nil {
+			t.Errorf("%s: %v, want it taken", name, err)
+			continue
+		}
+		var fx rows.Facts
+		want, _ := gomodfile.Hash(c.data)
+		if c.path == zip {
+			file := filepath.Join(t.TempDir(), "m.zip")
+			if err := os.WriteFile(file, c.data, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if want, err = dirhash.HashZip(file, dirhash.Hash1); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := json.Unmarshal(ins.Payload.(*fillFile).facts, &fx); err != nil || (fx.ZipHash != want && fx.ModHash != want) || fx.Module != kitModule {
+			t.Errorf("%s: %+v (%v), want %s of %s", name, fx, err, want, kitModule)
 		}
 	}
 	// R-CUR-034: a file over Quader's bound of its size carries the bound through the fill's wrappers, so a download names it as Quader's

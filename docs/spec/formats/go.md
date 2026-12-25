@@ -233,8 +233,11 @@ the answer that names what was left out and what is kept (GO-2): the items, the 
   `<module>@<version>/` of the module and version the request names, a valid file path ([V-doc] `module.CheckFilePath`), no two equal
   under case folding, `go.mod` at the root spelt so, no link or other irregular file, at most 500 MiB compressed and uncompressed, `go.mod`
   and `LICENSE` at most 16 MiB. The hash pass is a streaming pass of R-ARCH-028 with the format's own declared bounds (Q-GO-24): at most
-  200,000 entries (Q-GO-350), the declared sizes of all files at most 500 MiB before a byte is inflated, a file's declared ratio at most 1,000:1 plus
-  128 KiB. A violation answers `400` naming the file and the rule.
+  200,000 entries (Q-GO-350), the declared sizes of all files at most 500 MiB before a byte is inflated, a file's declared ratio at most 1,032:1,
+  the most deflate packs, plus 128 KiB. A violation answers `400` naming the file and the rule.
+- **The zip a remote fetches** is read by `ReadServed` with the rules the go command checks a zip it downloads with, not those it writes one
+  with: nothing is left out, and its `go.mod` may name another module ([Q-GO-780](#q-go-780--a-remote-checks-a-zip-as-the-go-command-checks-one-it-downloads)).
+  The points below on what is left out and on the `module` line are a publish's.
 - **The files the go command leaves out** of a module zip are left out of a published one (Q-GO-4): a folder below the root that holds a
   `go.mod` of its own (another module) and the files of vendored packages, by the rule of the module's `go` line ([V-doc] x/mod `zip`,
   `checkFiles`, `isVendoredPackage`). When one is left out the zip is written anew without it and the answer names what was left out, so
@@ -457,9 +460,9 @@ sequenceDiagram
   metadata period (Q-GO-27); a version row with the first stored file of a version, the `.mod` or the `.zip`, so that the screens and the
   cleanup rules see a remote's versions as a local's; the facts of R-GO-005 from a stored `.zip` and `.mod`, and the version's `h1:`
   hashes once its zip is stored.
-- **A fill is stored as the upstream sent it or not at all**: a zip that breaks the rules of R-GO-005, that names another module or that
-  `modzip.Read` would have to write anew (a folder's entry, a file the go command leaves out) answers `502` and stores nothing, so that no
-  item carries another hash than the upstream's bytes; a `.mod` whose module line names another module likewise.
+- **A fill is stored as the upstream sent it or not at all** ([Q-GO-780](#q-go-780--a-remote-checks-a-zip-as-the-go-command-checks-one-it-downloads)):
+  a zip the go command would refuse and a `.mod` that is no `go.mod` answer `502` and store nothing. A zip with vendored packages, as the Go
+  toolchain's, or with folder entries, and a fork's `.mod` and zip, whose `module` line names another module, are stored as they came.
 - **A zip streams** to the client that leads its fetch while it arrives; its rules and its `h1:` are read from the spooled whole before
   the last 64 KiB go out, so that client's answer of a refused zip is cut and every request that waited gets the `502`. A `.mod` and a
   zip of at most 64 KiB are held until the check passed
@@ -482,7 +485,8 @@ sequenceDiagram
 Acceptance criteria:
 
 - Integration (`goremote`, the counting stub `test/gostub` serving modules of one file built in code): the list twice, one upstream
-  request; a zip once fetched and then served with no request; a `.mod` fetched alone creates the version's row without a download.
+  request; a zip once fetched and then served with no request; a zip with a vendored package stored as it came and verified; a `.mod`
+  fetched alone creates the version's row without a download.
 
 ### R-GO-011 · Remote: periods, immutables, `404` and `410`, queries
 Priority: **P1** · Covers: PKG-GO-007, PKG-GO-016
@@ -1336,7 +1340,7 @@ flowchart LR
 ### Q-GO-24 · A module zip's hash pass is a streaming pass with the format's own declared bounds
 
 Status: **Decided by the development agent** on 2026-12-13 while building GO-1, revised on 2026-12-13 after GO-4's measurement — it
-stands until the owner objects. Its bound of 10,000 entries is replaced by 200,000 (Q-GO-350).
+stands until the owner objects. Its bound of 10,000 entries is replaced by 200,000 (Q-GO-350), its ratio of 1,000:1 by 1,032:1 (Q-GO-780).
 
 Context: R-ARCH-028's limits bind what is read into memory; a format may add a streaming pass with finite limits of its own, declared
 on its spec page. The `h1:` pass over a module zip keeps nothing of what it inflates; what it reads into memory (`go.mod`, the README's
@@ -1732,8 +1736,7 @@ their size, 18 hold more [V-live]:
 | (c) The bounds of sizes and names alone | No module is refused for its files | An entry of a short name costs about 400 bytes, which no other bound holds |
 
 **Choice:** (b). The sizes (500 MiB), the ratio, the 16 MiB of names and the 30 seconds stay. Of the modules above all but two are read
-within them, the longest in 2.6 s. resource-manager has 23 MB of names and is still refused, by the bound of the names. The toolchain's
-zips pass every bound and are still refused by a remote: they hold vendored packages, which Q-GO-23 leaves out.
+within them, the longest in 2.6 s. resource-manager has 23 MB of names and is still refused, by the bound of the names.
 
 An entry costs about 400 bytes in memory, the name besides. The largest heap a read held, measured once on a development machine:
 
@@ -1748,6 +1751,49 @@ The check for names equal under case folding kept a copy of every folder of ever
 keeps nothing.
 
 **Applied in the spec:** R-GO-005, [R-ARCH-028](../architecture.md#r-arch-028--resource-limits-for-untrusted-package-content).
+
+### Q-GO-780 · A remote checks a zip as the go command checks one it downloads
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-ENTRIES-3) — selected from the options below; it stands until the
+owner objects.
+
+**Built:** `ReadServed` of [modzip.go](../../../internal/formats/go/modzip/modzip.go), `InspectFill` and `inspectMod` of
+[remote_fill.go](../../../internal/formats/go/remote_fill.go); unit `TestR_GO_010_AServedZipIsReadAsTheGoCommandChecksIt`,
+`TestR_GO_010_AServedZipIsRefusedWhereAPublishLeavesOut`, `TestR_GO_005_HostileZipsAreRefused`,
+`TestR_GO_005_NothingDeflatePacksIsPastTheRatio`, `TestR_GO_010_AFillIsStoredAsTheUpstreamSentItOrNotAtAll`; integration, a step of
+`goremote` with the checksum database.
+
+Context: the go command has two sets of rules: `zip.Create` for a zip it writes, which leaves vendored packages out, and `zip.CheckZip` for
+one it downloads, which does not ask about them [V-doc]. A remote applied the first, a publish's (Q-GO-23), to what a proxy serves. So it
+refused every zip of `golang.org/toolchain`, which holds the standard library's vendored packages: a build whose `go.mod` names a newer
+toolchain failed. It refused forks too, whose `go.mod` names the module they were forked from and which a build takes by a `replace` line.
+The client's `go.sum` and the checksum database hold the hash of the zip as the proxy serves it, so a remote cannot write one anew.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One set of rules, a publish's | One reader | The toolchain, forks and renamed modules cannot be fetched |
+| (b) A remote checks as `zip.CheckZip` does and hashes every entry as `dirhash.HashZip` does; a publish keeps the rules of `zip.Create` (chosen) | A remote takes what the go command takes, under the hash it verifies | Two rules for one file type |
+| (c) An exception for `golang.org/toolchain` | The smallest change | Forks stay refused |
+
+**Choice:** (b). What a remote still refuses, and whether that can meet a zip `zip.CheckZip` takes:
+
+| Refused | Can it meet one? |
+|---|---|
+| A path outside `<module>@<version>/`, not clean or not valid; two names equal under case folding; a `go.mod` below the root or not spelt so; more than 500 MiB; a `go.mod` or `LICENSE` above 16 MiB | No: these are `zip.CheckZip`'s rules |
+| A damaged file, one of another size than declared, a folder's entry with content | No: the go command fails on it when it hashes or unpacks the zip |
+| A file declared past 1,032:1 plus 128 KiB | No: deflate packs at most 258 bytes into two bits, which is 1,032:1. The 1,000:1 before refused 20 MiB of zeros |
+| More than 200,000 entries, 16 MiB of names, 16 MiB of extra fields and comments; a read of more than 30 seconds | Yes. They bound a replica's memory and time (Q-GO-350) |
+| A link, an encrypted entry, a folder's entry twice, a name above 4,096 bytes, headers two readers read differently | Only one made by hand: neither `zip.Create` nor Go's release tool, which packs the toolchain, writes them. Quader takes only a zip that every reader reads alike |
+
+A `.mod` is refused above 16 MiB and when it does not parse, where every build fails on it too. Its `module` line is the go command's to
+judge, which knows the build's `replace` lines. A `go.mod` in a fetched zip that does not parse leaves the version without the facts of
+R-GO-005.
+
+Measured once [V]: of the 3,896 zips in the module cache of a development machine every one is taken, each under the hash the go command
+had recorded; 27 were refused before, 20 of the toolchain and 7 of forks or renamed modules. The go command 1.27.5 fetched the toolchain
+go1.27.4 and a fork behind a `replace` line through a remote with `require`, and built with that toolchain.
+
+**Applied in the spec:** R-GO-005, R-GO-010, Q-GO-24.
 
 ## What this does not cover
 

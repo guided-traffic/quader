@@ -75,7 +75,7 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 
 	t.Run("a version the database holds is stored after one lookup", func(t *testing.T) {
 		e := e.at(t)
-		if a := e.get("go-sum", zip(gostub.Summed, "v1.0.0")); a.Status != http.StatusOK || !bytes.Equal(a.Body, gostub.Zip(gostub.Summed, "v1.0.0", false)) {
+		if a := e.get("go-sum", zip(gostub.Summed, "v1.0.0")); a.Status != http.StatusOK || !bytes.Equal(a.Body, gostub.Zip(gostub.Summed, "v1.0.0")) {
 			t.Fatalf("the zip: %d %.200q", a.Status, a.Body)
 		}
 		if a := e.get("go-sum", gostub.Summed+"/@v/v1.0.0.mod"); a.Status != http.StatusOK {
@@ -86,6 +86,22 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 		}
 		if n := e.lookups(gostub.Summed, "v1.0.0"); n != 1 {
 			t.Errorf("the version was looked up %d times, want once for its zip and its .mod", n)
+		}
+	})
+
+	t.Run("R-GO-010 a zip with a vendored package, as the Go toolchain's, is served and stored as it came", func(t *testing.T) {
+		e := e.at(t)
+		full := gostub.ZipOf(gostub.Vendored, gostub.Version{Version: "v1.0.0", Vendored: true})
+		for range 2 {
+			if a := e.get("go-sum", zip(gostub.Vendored, "v1.0.0")); a.Status != http.StatusOK || !bytes.Equal(a.Body, full) {
+				t.Fatalf("the zip: %d %.200q", a.Status, a.Body)
+			}
+		}
+		if n := e.requests(gostub.KindZip, zip(gostub.Vendored, "v1.0.0")); n != 1 {
+			t.Errorf("the stub was asked for the zip %d times, want once", n)
+		}
+		if got := e.record("go-sum", gostub.Vendored, "v1.0.0"); !strings.HasPrefix(got, "verified ") {
+			t.Errorf("the record is %q, want the database's", got)
 		}
 	})
 

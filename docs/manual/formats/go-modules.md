@@ -8,6 +8,8 @@ Fetch modules with the go command, publish a tagged version with git and curl or
 | Remote | the modules of a module proxy such as `https://proxy.golang.org/`, fetched when a client first asks | `GOPROXY` takes the repository URL |
 | Virtual | its members' modules behind one URL; a version comes from the first member that holds it, and a module a local member holds is never asked of a remote member | `GOPROXY` takes the repository URL; a publish goes to its deployment target |
 
+A remote also passes on the Go toolchain a `go.mod` asks for (`golang.org/toolchain`), and forks that a `replace` line names.
+
 A module path is a package, its semantic version a version; a version is its zip, with its `go.mod` beside it.
 
 ## Configure the client

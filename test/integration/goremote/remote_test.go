@@ -50,7 +50,7 @@ func TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream(t *testing.T)
 		e := e.at(t)
 		for _, m := range []string{gostub.Hello, gostub.Big} {
 			for range 2 {
-				if a := e.get("go-remote", m+"/@v/v1.0.0.zip"); a.Status != http.StatusOK || !bytes.Equal(a.Body, gostub.Zip(m, "v1.0.0", false)) {
+				if a := e.get("go-remote", m+"/@v/v1.0.0.zip"); a.Status != http.StatusOK || !bytes.Equal(a.Body, gostub.Zip(m, "v1.0.0")) {
 					t.Fatalf("%s's zip: %d %.200q", m, a.Status, a.Body)
 				}
 			}
@@ -132,14 +132,6 @@ func TestR_GO_010_ARemoteSpeaksTheModuleProxyProtocolToItsUpstream(t *testing.T)
 		}
 		if v := e.versions("go-remote", many); v != "v1.0.0" {
 			t.Errorf("the versions of %s: %q, want the fetched zip's", many, v)
-		}
-	})
-
-	t.Run("a zip the go command would write anew is refused, not stored", func(t *testing.T) {
-		e := e.at(t)
-		want(t, e.get("go-remote", gostub.Folders+"/@v/v1.0.0.zip"), http.StatusBadGateway, "leaves out of a module zip")
-		if v := e.versions("go-remote", gostub.Folders); v != "" {
-			t.Errorf("the versions of %s: %q, want none", gostub.Folders, v)
 		}
 	})
 

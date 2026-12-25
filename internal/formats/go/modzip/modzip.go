@@ -4,7 +4,8 @@
 // file path, no two equal under case folding, go.mod at the root spelt so, at most 500 MiB compressed and uncompressed, go.mod and
 // LICENSE at most 16 MiB; a folder that holds a go.mod of its own (another module) and the files of vendored packages are left out,
 // by the rule of the module's `go` line. It computes the `h1:` hash of the files it keeps and of the version's go.mod, and writes the
-// zip of the kept files anew (Q-GO-23), so a version's files and its hash are those `go mod download` gets from the same tree.
+// zip of the kept files anew (Q-GO-23), so a version's files and its hash are those `go mod download` gets from the same tree. Of a zip a
+// proxy serves nothing is left out: it is checked as the go command checks one it downloads (ReadServed, Q-GO-780).
 //
 // golang.org/x/mod/zip itself is not imported: it imports os/exec (for CreateFromVCS), which no package of the product may
 // (vulnerability-scanning.md R-VULN-036). Its rules are written here over internal/formats/untrusted's reader and held equal to x/mod's
@@ -50,11 +51,11 @@ const (
 // The format's own declared bounds of the hash pass (Q-GO-24), a streaming pass of R-ARCH-028 that keeps nothing of the bytes it
 // inflates: at most MaxEntries entries (Q-GO-350: a folder's entry counts; x/mod has no bound of entries, and modules of up to 127,449
 // were measured, all generated clients of cloud services) and a file's declared compression ratio of at most MaxRatio:1 plus the
-// reader's allowance (of 39 popular modules measured, klauspost/compress v1.20.2 holds a file of 121.9:1 and a small one of 799.2:1).
+// reader's allowance (Q-GO-780: deflate packs at most 258 bytes into two bits, which is this ratio, so no file is refused for it).
 // The declared sizes of all files are held to MaxZipBytes before a byte is inflated.
 const (
 	MaxEntries = 200_000
-	MaxRatio   = 1_000
+	MaxRatio   = 1_032
 )
 
 // Limits are the bounds Read reads a module zip within: the format's declared bounds over l, whose bounds of what is read into memory
@@ -108,7 +109,7 @@ type Module struct {
 	Files []File
 	// Omitted are the files the go command leaves out of a module zip, in the zip's order.
 	Omitted []Omission
-	// Folders is the number of folder entries the zip held, the root's included: a module zip has none.
+	// Folders is the number of folder entries the zip held, the root's included: the go command's zips have none.
 	Folders int
 	// GoMod is the zip's go.mod read; nil for a zip without one.
 	GoMod *gomodfile.File
@@ -119,7 +120,8 @@ type Module struct {
 	// README is the module's README at its root, `README.md` else `README`; zero for a module without one.
 	README README
 
-	z *untrusted.ZipReader
+	z      *untrusted.ZipReader
+	served bool // ReadServed's: every entry counts, none is left out
 }
 
 // File is a file the version holds.
@@ -143,9 +145,9 @@ type README struct {
 	Cut  bool
 }
 
-// Rewritten reports whether the zip Quader stores differs from the one it read in its entries: a folder entry or a file left out. The
-// hashes are those of the stored zip; WriteZip writes it.
-func (m *Module) Rewritten() bool { return m.Folders > 0 || len(m.Omitted) > 0 }
+// Rewritten reports whether the zip Quader stores differs from the one it read in its entries: a folder entry or a file left out, which
+// ReadServed never does. The hashes are those of the stored zip; WriteZip writes it.
+func (m *Module) Rewritten() bool { return !m.served && (m.Folders > 0 || len(m.Omitted) > 0) }
 
 // LeftOut is the folders and files left out, each once, in byte order: what the answer of a publish names.
 func (m *Module) LeftOut() []string {
@@ -157,11 +159,22 @@ func (m *Module) LeftOut() []string {
 	return slices.Compact(out)
 }
 
-// Read reads the zip of the module version modPath@v in ra, size bytes long, within Limits(l) (R-ARCH-028, Q-GO-24), by the rules of a
-// module zip. The
-// module path and the version are checked first (modpath.Check, version.Check). A zip that breaks a rule is an *Error; a cancelled
-// context and a failure of the source pass through.
+// Read reads the zip a publish sent of the module version modPath@v, in ra, size bytes long, within Limits(l) (R-ARCH-028, Q-GO-24), by
+// the rules the go command creates a module zip with (zip.Create): what it leaves out is left out. The module path and the version are
+// checked first (modpath.Check, version.Check). A zip that breaks a rule is an *Error; a cancelled context and a failure of the source
+// pass through.
 func Read(ctx context.Context, ra io.ReaderAt, size int64, modPath, v string, l untrusted.Limits) (*Module, error) {
+	return open(ctx, ra, size, modPath, v, l, false)
+}
+
+// ReadServed reads as Read does the zip a module proxy serves, by the rules the go command checks a zip it downloads with (zip.CheckZip,
+// Q-GO-780): every entry belongs to the version, a vendored package's file and a folder's entry too, the h1: hash is dirhash.HashZip's
+// of the zip as it is, and its go.mod may name another module (a fork's) or not parse, which leaves GoMod nil.
+func ReadServed(ctx context.Context, ra io.ReaderAt, size int64, modPath, v string, l untrusted.Limits) (*Module, error) {
+	return open(ctx, ra, size, modPath, v, l, true)
+}
+
+func open(ctx context.Context, ra io.ReaderAt, size int64, modPath, v string, l untrusted.Limits, served bool) (*Module, error) {
 	if err := modpath.Check(modPath); err != nil {
 		return nil, &Error{Rule: err.Error(), err: err}
 	}
@@ -177,7 +190,7 @@ func Read(ctx context.Context, ra io.ReaderAt, size int64, modPath, v string, l 
 	if err != nil {
 		return nil, refusal(ctx, err)
 	}
-	m := &Module{Path: modPath, Version: v, z: z}
+	m := &Module{Path: modPath, Version: v, z: z, served: served}
 	if err := m.read(ctx); err != nil {
 		return nil, refusal(ctx, err)
 	}
@@ -196,6 +209,9 @@ func (m *Module) read(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if m.served {
+		return m.readServed(ctx, cands, goMod)
+	}
 	lang := ""
 	if goMod != nil && goMod.f != nil && goMod.f.Go != "" {
 		lang = gover.Lang("go" + goMod.f.Go)
@@ -209,7 +225,29 @@ func (m *Module) read(ctx context.Context) error {
 	return m.hash(ctx)
 }
 
-// candidates splits the entries into the files below the prefix and the folders, and refuses an entry outside the prefix.
+// readServed is read's rest for a zip a proxy serves. The folders' entries stand among Files until the hash, which counts them.
+func (m *Module) readServed(ctx context.Context, cands []File, root *rootGoMod) error {
+	m.Files = cands
+	if err := m.check(); err != nil {
+		return err
+	}
+	if root != nil {
+		m.Mod, m.GoMod = root.data, root.f // no f of a go.mod that does not parse
+	} else {
+		m.Mod = gomodfile.Synthesize(m.Path)
+	}
+	if err := m.hashMod(); err != nil {
+		return err
+	}
+	if err := m.hash(ctx); err != nil {
+		return err
+	}
+	m.Files = slices.DeleteFunc(m.Files, func(f File) bool { return f.entry.Dir })
+	return nil
+}
+
+// candidates lists the files below the prefix, of a served zip the folders' entries too, counts the folders and refuses an entry outside
+// the prefix.
 func (m *Module) candidates() ([]File, error) {
 	prefix := m.prefix()
 	entries := m.z.Entries()
@@ -222,7 +260,9 @@ func (m *Module) candidates() ([]File, error) {
 		}
 		if e.Dir || name == "" {
 			m.Folders++
-			continue
+			if !m.served {
+				continue
+			}
 		}
 		out = append(out, File{Name: name, Size: e.Size, entry: e})
 	}
@@ -293,17 +333,66 @@ func (m *Module) keep(cands []File, goModDirs map[string]bool, lang string) erro
 		if strings.EqualFold(p, gomodfile.Name) && p != gomodfile.Name {
 			return invalid(p, "a go.mod file must have a lower-case name")
 		}
-		if total += c.Size; total > MaxZipBytes {
-			return invalid("", fmt.Sprintf("the files are larger than %d bytes", MaxZipBytes))
-		}
-		switch {
-		case p == gomodfile.Name && c.Size > MaxGoModBytes:
-			return invalid(p, fmt.Sprintf("larger than %d bytes", MaxGoModBytes))
-		case p == "LICENSE" && c.Size > MaxLicenseBytes:
-			return invalid(p, fmt.Sprintf("larger than %d bytes", MaxLicenseBytes))
+		if err := sizes(c, &total); err != nil {
+			return err
 		}
 		m.Files = append(m.Files, c)
 	}
+	return m.sorted()
+}
+
+// check applies the rules of zip.CheckZip to each entry in its order: a path that is not clean or that module.CheckFilePath refuses, a
+// go.mod below the root or not spelt so, two names equal under case folding, a path that is a file and a folder, a sum of sizes above
+// MaxZipBytes and a go.mod or a LICENSE above its bound are refused; so is a folder's entry with content, which dirhash.HashZip refuses.
+func (m *Module) check() error {
+	var total int64
+	for _, c := range m.Files {
+		if c.Name == "" {
+			continue // the root's own entry
+		}
+		p := strings.TrimSuffix(c.Name, "/")
+		if p != path.Clean(p) {
+			return invalid(c.Name, "the file path is not clean")
+		}
+		if err := module.CheckFilePath(p); err != nil {
+			return &Error{File: c.Name, Rule: reason(err), err: err}
+		}
+		if c.entry.Dir {
+			if c.Size != 0 {
+				return invalid(c.Name, "a folder's entry holds content")
+			}
+			continue
+		}
+		switch base := path.Base(p); {
+		case !strings.EqualFold(base, gomodfile.Name):
+		case base != p:
+			return invalid(p, "a go.mod file must be at the module's root")
+		case p != gomodfile.Name:
+			return invalid(p, "a go.mod file must have a lower-case name")
+		}
+		if err := sizes(c, &total); err != nil {
+			return err
+		}
+	}
+	return m.sorted()
+}
+
+// sizes adds a file's size to total and refuses a sum above MaxZipBytes and a go.mod or a LICENSE at the root above its bound.
+func sizes(c File, total *int64) error {
+	if *total += c.Size; *total > MaxZipBytes {
+		return invalid("", fmt.Sprintf("the files are larger than %d bytes", MaxZipBytes))
+	}
+	switch {
+	case c.Name == gomodfile.Name && c.Size > MaxGoModBytes:
+		return invalid(c.Name, fmt.Sprintf("larger than %d bytes", MaxGoModBytes))
+	case c.Name == "LICENSE" && c.Size > MaxLicenseBytes:
+		return invalid(c.Name, fmt.Sprintf("larger than %d bytes", MaxLicenseBytes))
+	}
+	return nil
+}
+
+// sorted refuses names that collide and puts the files in byte order.
+func (m *Module) sorted() error {
 	if err := collisions(m.Files); err != nil {
 		return err
 	}
@@ -329,6 +418,11 @@ func (m *Module) mod(root *rootGoMod) error {
 		}
 		m.Mod, m.GoMod = root.data, root.f
 	}
+	return m.hashMod()
+}
+
+// hashMod sets the hash of the version's go.mod.
+func (m *Module) hashMod() error {
 	h, err := gomodfile.Hash(m.Mod)
 	if err != nil {
 		return invalid(gomodfile.Name, err.Error())
@@ -337,8 +431,8 @@ func (m *Module) mod(root *rootGoMod) error {
 	return nil
 }
 
-// hash reads every kept file once: its SHA-256 for the `h1:` hash (dirhash.Hash1's lines `<sha256 hex>  <name>` in byte order) and the
-// README's first MaxReadmeBytes. The reader checks each file's ratio and that it inflates to its declared size.
+// hash reads every file of Files once: its SHA-256 for the `h1:` hash (dirhash.Hash1's lines `<sha256 hex>  <name>` in byte order) and the
+// README's first MaxReadmeBytes; a folder's entry counts as an empty file. The reader checks each file's ratio and that it inflates to its declared size.
 func (m *Module) hash(ctx context.Context) error {
 	readme := m.readmeName()
 	lines := sha256.New()
@@ -348,6 +442,10 @@ func (m *Module) hash(ctx context.Context) error {
 			return err
 		}
 		sum := sha256.New()
+		if f.entry.Dir {
+			writeLine(lines, sum, prefix+f.Name)
+			continue
+		}
 		var dst io.Writer = sum
 		var text *capped
 		if f.Name == readme {

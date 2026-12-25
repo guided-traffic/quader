@@ -136,7 +136,7 @@ func (e *goEnv) repo(key string) string { return e.base + "/api/go/" + repoRef(k
 func (e *goEnv) publish(t testing.TB, module, v string) {
 	t.Helper()
 	f := filepath.Join(t.TempDir(), "module.zip")
-	if err := os.WriteFile(f, gostub.Zip(module, v, false), 0o600); err != nil {
+	if err := os.WriteFile(f, gostub.Zip(module, v), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)

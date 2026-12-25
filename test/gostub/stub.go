@@ -67,13 +67,13 @@ type Version struct {
 	Unlisted bool
 	// Redirect answers the zip with 302 to the same path on StorageHost.
 	Redirect bool
-	// Folders writes a folder entry into the zip, which the go command's own zips never hold.
-	Folders bool
+	// Vendored writes a folder entry and the file of a vendored package into the zip, as the zips of golang.org/toolchain hold the latter.
+	Vendored bool
 	// NotInSumDB leaves the version out of the checksum database; SumLie records it there with the hashes of other files.
 	NotInSumDB bool
 	SumLie     bool
 	// Pad adds a file pad.bin of that many bytes that do not compress, so that the zip is larger than the tail a remote withholds
-	// while it streams a fill (64 KiB). The database's record covers the go.mod alone, so a padded version is set with SumLie.
+	// while it streams a fill (64 KiB).
 	Pad int
 	// Files adds that many empty files f0, f1, … to the zip, for the count of its entries alone (about 150 bytes each).
 	Files int
@@ -95,18 +95,15 @@ var fixedTime = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 // Mod is a version's go.mod: the module line and a go line.
 func Mod(path string) []byte { return []byte("module " + path + "\n\ngo 1.24\n") }
 
-// Zip is a version's module zip as the go command writes it: its go.mod below `<path>@<version>/`, and with folders a folder entry
-// before it.
-func Zip(path, v string, folders bool) []byte {
-	return ZipOf(path, Version{Version: v, Folders: folders})
-}
+// Zip is a version's module zip as the go command writes it: its go.mod below `<path>@<version>/`.
+func Zip(path, v string) []byte { return ZipOf(path, Version{Version: v}) }
 
-// ZipOf is the zip of a version as the stub serves it: Zip's, with the version's pad file and its empty files.
+// ZipOf is the zip of a version as the stub serves it: Zip's, with the version's vendored package, its pad file and its empty files.
 func ZipOf(path string, x Version) []byte {
 	var b bytes.Buffer
 	zw := zip.NewWriter(&b)
 	prefix := path + "@" + x.Version + "/"
-	if x.Folders {
+	if x.Vendored {
 		if _, err := zw.CreateHeader(&zip.FileHeader{Name: prefix, Method: zip.Store, Modified: fixedTime}); err != nil {
 			panic(err)
 		}
@@ -119,6 +116,9 @@ func ZipOf(path string, x Version) []byte {
 		_, _ = w.Write(data)
 	}
 	file("go.mod", Mod(path))
+	if x.Vendored {
+		file("src/vendor/example.org/dep/dep.go", []byte("package dep\n"))
+	}
 	if x.Pad > 0 {
 		pad := make([]byte, x.Pad)
 		_, _ = rand.NewChaCha8([32]byte{}).Read(pad)

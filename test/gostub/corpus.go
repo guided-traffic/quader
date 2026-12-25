@@ -6,8 +6,8 @@ const (
 	Hello = "gostub.example/pub/hello"
 	// Big's zip lives on the storage host: the proxy host answers it with a redirect.
 	Big = "gostub.example/pub/big"
-	// Folders's zip holds a folder entry, which a remote refuses to store.
-	Folders = "gostub.example/pub/folders"
+	// Vendored's zip holds a vendored package and a folder entry, which a publish leaves out and a remote stores as they came.
+	Vendored = "gostub.example/pub/vendored"
 	// Gone answers 410 Gone, Broken 500.
 	Gone   = "gostub.example/pub/gone"
 	Broken = "gostub.example/pub/broken"
@@ -33,7 +33,7 @@ func Corpus() []Module {
 			Queries:  map[string]string{"master": "v1.0.0"},
 		},
 		{Path: Big, Versions: []Version{{Version: "v1.0.0", Redirect: true}}},
-		{Path: Folders, Versions: []Version{{Version: "v1.0.0", Folders: true}}},
+		{Path: Vendored, Versions: []Version{{Version: "v1.0.0", Vendored: true}}},
 		{Path: Summed, Versions: []Version{{Version: "v1.0.0"}, {Version: "v1.1.0"}}},
 		{Path: Lie, Versions: []Version{{Version: "v1.0.0", SumLie: true}}},
 		{Path: Streamed, Versions: []Version{{Version: "v1.0.0", SumLie: true, Pad: 96 << 10}}},

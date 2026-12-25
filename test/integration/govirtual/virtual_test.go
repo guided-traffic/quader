@@ -24,7 +24,7 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 	t.Run("R_GO_016 a publish through the virtual repository lands in its deploy target", func(t *testing.T) {
 		e := e.at(t)
 		for _, m := range []struct{ module, v string }{{lib, "v1.0.0"}, {gostub.Hello, "v0.9.0"}} {
-			a := e.do(http.MethodPut, all, m.module+"/@v/"+m.v+".zip", e.admin, gostub.Zip(m.module, m.v, false))
+			a := e.do(http.MethodPut, all, m.module+"/@v/"+m.v+".zip", e.admin, gostub.Zip(m.module, m.v))
 			if a.Status != http.StatusCreated {
 				t.Fatalf("the publish of %s %s: %d %q", m.module, m.v, a.Status, a.Body)
 			}
@@ -32,7 +32,7 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 				t.Errorf("the deploy target holds %q of %s, want %s", got, m.module, m.v)
 			}
 		}
-		want(t, e.do(http.MethodPut, readOnly, lib+"/@v/v1.1.0.zip", e.admin, gostub.Zip(lib, "v1.1.0", false)), http.StatusMethodNotAllowed, "")
+		want(t, e.do(http.MethodPut, readOnly, lib+"/@v/v1.1.0.zip", e.admin, gostub.Zip(lib, "v1.1.0")), http.StatusMethodNotAllowed, "")
 		if got := e.versions(local, lib); got != "v1.0.0" {
 			t.Errorf("a publish without a deploy target changed the local member: %q", got)
 		}
@@ -43,7 +43,7 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 	t.Run("R_GO_013 R_REPO_048 a first publish to a local whose virtual's remote serves the module is refused", func(t *testing.T) {
 		e := e.at(t)
 		before := e.requests(gostub.KindList, gostub.Summed+"/@v/list")
-		want(t, e.do(http.MethodPut, local, gostub.Summed+"/@v/v1.2.0.zip", e.dave, gostub.Zip(gostub.Summed, "v1.2.0", false)),
+		want(t, e.do(http.MethodPut, local, gostub.Summed+"/@v/v1.2.0.zip", e.dave, gostub.Zip(gostub.Summed, "v1.2.0")),
 			http.StatusForbidden, "shadows_remote_package")
 		if n := e.requests(gostub.KindList, gostub.Summed+"/@v/list") - before; n != 1 {
 			t.Errorf("the remote member's list of %s was asked %d times, want once", gostub.Summed, n)
@@ -52,7 +52,7 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 			t.Errorf("the local member holds %q of %s, want nothing", got, gostub.Summed)
 		}
 		const own = "gostub.example/pub/own"
-		if a := e.do(http.MethodPut, local, own+"/@v/v1.0.0.zip", e.dave, gostub.Zip(own, "v1.0.0", false)); a.Status != http.StatusCreated {
+		if a := e.do(http.MethodPut, local, own+"/@v/v1.0.0.zip", e.dave, gostub.Zip(own, "v1.0.0")); a.Status != http.StatusCreated {
 			t.Errorf("a first publish of a module no member serves: %d %q, want 201", a.Status, a.Body)
 		}
 	})
@@ -95,10 +95,10 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 		if a := e.get(all, gostub.Hello+"/@v/master.info"); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"Version":"v1.0.0"`) {
 			t.Errorf("a query answered by the remote member: %d %q", a.Status, a.Body)
 		}
-		if a := e.get(all, gostub.Hello+"/@v/v0.9.0.zip"); a.Status != http.StatusOK || !bytes.Equal(a.Body, gostub.Zip(gostub.Hello, "v0.9.0", false)) {
+		if a := e.get(all, gostub.Hello+"/@v/v0.9.0.zip"); a.Status != http.StatusOK || !bytes.Equal(a.Body, gostub.Zip(gostub.Hello, "v0.9.0")) {
 			t.Errorf("the local member's zip: %d %.100q", a.Status, a.Body)
 		}
-		if a := e.get(all, gostub.Hello+"/@v/v1.0.0.zip"); a.Status != http.StatusOK || !bytes.Equal(a.Body, gostub.Zip(gostub.Hello, "v1.0.0", false)) {
+		if a := e.get(all, gostub.Hello+"/@v/v1.0.0.zip"); a.Status != http.StatusOK || !bytes.Equal(a.Body, gostub.Zip(gostub.Hello, "v1.0.0")) {
 			t.Errorf("the remote member's zip: %d %.100q", a.Status, a.Body)
 		}
 		zipHash, modHash := gostub.SumHashes(gostub.Hello, "v1.0.0")

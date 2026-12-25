@@ -1,13 +1,16 @@
 package gostub
 
 import (
+	"archive/zip"
 	"bytes"
 	"crypto/rand"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 
 	"golang.org/x/mod/sumdb"
@@ -76,7 +79,24 @@ func (r *Running) DownSumURL() string { return r.SumURL() + strings.TrimPrefix(s
 
 // SumHashes are the h1: hashes of a version's files and of its go.mod, as the database records them for a version without SumLie.
 func SumHashes(path, v string) (zipHash, modHash string) {
-	return hash1(path+"@"+v+"/go.mod", Mod(path)), hash1("go.mod", Mod(path))
+	return hashZip(Zip(path, v)), hash1("go.mod", Mod(path))
+}
+
+// hashZip is dirhash.HashZip of a zip in memory: every entry counts, a folder's as an empty file.
+func hashZip(data []byte) string {
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		panic(err)
+	}
+	files := map[string]*zip.File{}
+	for _, f := range zr.File {
+		files[f.Name] = f
+	}
+	h, err := dirhash.Hash1(slices.Collect(maps.Keys(files)), func(name string) (io.ReadCloser, error) { return files[name].Open() })
+	if err != nil {
+		panic(err)
+	}
+	return h
 }
 
 func hash1(name string, data []byte) string {
@@ -96,7 +116,7 @@ func (s *Server) gosum(path, v string) ([]byte, error) {
 	if !found || m.Status != 0 || !ok || x.NotInSumDB {
 		return nil, os.ErrNotExist
 	}
-	zipHash, modHash := SumHashes(path, v)
+	zipHash, modHash := hashZip(ZipOf(path, x)), hash1("go.mod", Mod(path))
 	if x.SumLie {
 		lie := append(Mod(path), "// other bytes\n"...)
 		zipHash, modHash = hash1(path+"@"+v+"/go.mod", lie), hash1("go.mod", lie)

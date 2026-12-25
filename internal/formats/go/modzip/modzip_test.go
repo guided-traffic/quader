@@ -138,6 +138,10 @@ func read(data []byte, modPath, v string) (*Module, error) {
 	return Read(context.Background(), bytes.NewReader(data), int64(len(data)), modPath, v, untrusted.Limits{})
 }
 
+func readServed(data []byte, modPath, v string) (*Module, error) {
+	return ReadServed(context.Background(), bytes.NewReader(data), int64(len(data)), modPath, v, untrusted.Limits{})
+}
+
 // names lists the names of a zip's entries below prefix.
 func names(t *testing.T, data []byte, prefix string) []string {
 	t.Helper()
@@ -263,6 +267,98 @@ func TestR_GO_005_TheGoCommandsOmissionsAreLeftOut(t *testing.T) {
 	}
 }
 
+// TestR_GO_010_AServedZipIsReadAsTheGoCommandChecksIt: a zip a module proxy serves is read whole, with the h1: hash the go command
+// computes of it (dirhash.HashZip), wherever zip.CheckZip takes it: with vendored packages, as the zips of golang.org/toolchain hold them,
+// with folder entries, hg's archival file, the go.mod of the module it is a fork of, a go.mod that does not parse and a go.mod under
+// `+incompatible`. What a publish leaves out is in neither its files nor its hash. Zips of a few hundred bytes.
+func TestR_GO_010_AServedZipIsReadAsTheGoCommandChecksIt(t *testing.T) {
+	const incompatible = "v3.1.0+incompatible"
+	with := func(more tree) tree {
+		files := baseTree("1.24")
+		maps.Copy(files, more)
+		return files
+	}
+	for name, c := range map[string]struct {
+		version string
+		files   tree
+		folders bool
+		goMod   string // the module the go.mod read names, "" for none read
+	}{
+		"vendored packages": {testVersion, with(tree{"src/vendor/modules.txt": "# x\n", "src/cmd/vendor/example.org/dep/dep.go": "package dep\n"}), false, testPath},
+		"folder entries":    {testVersion, with(nil), true, testPath},
+		"hg's archival":     {testVersion, with(tree{".hg_archival.txt": "repo: 0\n"}), false, testPath},
+		"a fork's go.mod":   {testVersion, with(tree{"go.mod": "module example.com/original\n"}), false, "example.com/original"},
+		"a broken go.mod":   {testVersion, with(tree{"go.mod": "module example.com/lib\nrequire (\n"}), false, ""},
+		"+incompatible":     {incompatible, with(nil), false, testPath},
+		"no go.mod":         {testVersion, tree{"lib.go": "package lib\n"}, false, ""},
+	} {
+		z := gitArchive(t, testPath, c.version, c.files)
+		if !c.folders {
+			var es []entry
+			for _, n := range slices.Sorted(maps.Keys(c.files)) {
+				es = append(es, entry{name: testPath + "@" + c.version + "/" + n, content: c.files[n]})
+			}
+			z = craft(t, es...)
+		}
+		if err := checkZip(t, z, testPath, c.version); err != nil {
+			t.Fatalf("%s: the go command refuses the zip: %v", name, err)
+		}
+		m, err := readServed(z, testPath, c.version)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if want := slices.Sorted(maps.Keys(c.files)); !slices.Equal(fileNames(m), want) || m.Rewritten() {
+			t.Errorf("%s: the files %v, rewritten %v; want %v as they are", name, fileNames(m), m.Rewritten(), want)
+		}
+		if want := hashZip(t, z); m.ZipHash != want {
+			t.Errorf("%s: %s, the go command's %s", name, m.ZipHash, want)
+		}
+		mod, held := c.files["go.mod"]
+		if !held {
+			mod = "module " + testPath + "\n"
+		}
+		read := ""
+		if m.GoMod != nil {
+			read = m.GoMod.Module
+		}
+		if want, _ := gomodfile.Hash([]byte(mod)); string(m.Mod) != mod || m.ModHash != want || read != c.goMod {
+			t.Errorf("%s: the .mod %q, %s, read as of %q; want %q, %s, %q", name, m.Mod, m.ModHash, read, mod, want, c.goMod)
+		}
+	}
+}
+
+// TestR_GO_010_AServedZipIsRefusedWhereAPublishLeavesOut: what a publish drops and writes anew without, a proxy's zip is refused for where
+// the go command refuses it: a go.mod below the root, a folder entry whose path is not clean, collides with a file or declares content.
+// Zips of a few hundred bytes.
+func TestR_GO_010_AServedZipIsRefusedWhereAPublishLeavesOut(t *testing.T) {
+	gomod := entry{name: testPrefix + "go.mod", content: "module example.com/lib\n"}
+	for name, z := range map[string][]byte{
+		"a go.mod of another module":        craft(t, gomod, entry{name: testPrefix + "tools/go.mod", content: "module example.com/lib/tools\n"}),
+		"a GO.MOD below the root":           craft(t, gomod, entry{name: testPrefix + "vendor/a/GO.MOD", content: "module a\n"}),
+		"a folder's path that is not clean": craft(t, gomod, entry{name: testPrefix + "a/../b/"}),
+		"a folder's name Windows reserves":  craft(t, gomod, entry{name: testPrefix + "con/"}),
+		"a folder and a file of one name":   craft(t, gomod, entry{name: testPrefix + "a", content: "a"}, entry{name: testPrefix + "A/"}),
+	} {
+		if _, err := read(z, testPath, testVersion); err != nil {
+			t.Errorf("%s: a publish refuses it: %v", name, err)
+		}
+		if !goRefuses(t, z, testVersion) {
+			t.Errorf("%s: the go command takes it", name)
+		}
+		if _, err := readServed(z, testPath, testVersion); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s: %v, want ErrInvalid", name, err)
+		}
+	}
+	full := bytes.ReplaceAll(craft(t, gomod, entry{name: testPrefix + "a_", content: "a"}), []byte(testPrefix+"a_"), []byte(testPrefix+"a/"))
+	if _, err := dirhash.HashZip(onDisk(t, full), dirhash.Hash1); err == nil {
+		t.Error("the go command hashes a folder entry with content")
+	}
+	if _, err := readServed(full, testPath, testVersion); !errors.Is(err, ErrInvalid) {
+		t.Errorf("a folder entry with content: %v, want ErrInvalid", err)
+	}
+}
+
 // TestR_GO_005_AZipWithoutGoModHasTheSynthesizedMod: the `.mod` of a zip without go.mod is the one the go command synthesizes; only such
 // a zip carries a version `+incompatible` (Q-GO-7).
 func TestR_GO_005_AZipWithoutGoModHasTheSynthesizedMod(t *testing.T) {
@@ -344,7 +440,7 @@ func craft(t *testing.T, entries ...entry) []byte {
 }
 
 // TestR_GO_005_HostileZipsAreRefused: every zip the go command refuses is refused (zip.CheckZip, or zip.Unzip for content that
-// inflates past its declared size), a file declared past the format's ratio of 1,000:1 among them, before a byte is inflated; Quader
+// inflates past its declared size), a file declared past the format's ratio of 1,032:1 among them, before a byte is inflated; Quader
 // refuses besides a link (the go command leaves one out of the zip it writes), a go.mod of another module and `+incompatible` with a
 // go.mod.
 func TestR_GO_005_HostileZipsAreRefused(t *testing.T) {
@@ -371,7 +467,7 @@ func TestR_GO_005_HostileZipsAreRefused(t *testing.T) {
 		{"a version that is not canonical", craft(t, entry{name: "example.com/lib@v1.4/a.go", content: "package a\n"}), "v1.4", true},
 		{"a major version the path does not carry", craft(t, entry{name: "example.com/lib@v2.0.0/a.go", content: "package a\n"}), "v2.0.0", true},
 		{"a link", craft(t, gomod, entry{name: testPrefix + "link", content: "lib.go", mode: os.ModeSymlink | 0o777}), "", false},
-		// A few bytes deflated, declared past 1,000:1 and the reader's allowance of 128 KiB: refused before a byte is inflated (Q-GO-24).
+		// A few bytes deflated, declared past 1,032:1 and the reader's allowance of 128 KiB: refused before a byte is inflated (Q-GO-24).
 		{"a file past the format's ratio", craft(t, gomod, entry{name: testPrefix + "zeros.bin", content: "\x00", declared: MaxRatio*16 + 128<<10 + 1}), "", true},
 		{"a go.mod of another module", craft(t, entry{name: testPrefix + "go.mod", content: "module example.com/other\n"}), "", false},
 		{"a go.mod that does not parse", craft(t, entry{name: testPrefix + "go.mod", content: "module example.com/lib\nrequire (\n"}), "", false},
@@ -392,6 +488,10 @@ func TestR_GO_005_HostileZipsAreRefused(t *testing.T) {
 		}
 		if got := goRefuses(t, c.zip, v); got != c.goRefuses {
 			t.Errorf("%s: the go command refuses %v, want %v", c.name, got, c.goRefuses)
+		}
+		// A zip a proxy serves is refused where the go command refuses it, and for a link besides, which the reader takes from nobody.
+		if _, err := readServed(c.zip, testPath, v); (err != nil) != (c.goRefuses || c.name == "a link") || (err != nil && !errors.Is(err, ErrInvalid)) {
+			t.Errorf("%s, served by a proxy: %v; the go command refuses it: %v", c.name, err, c.goRefuses)
 		}
 	}
 }
@@ -436,7 +536,7 @@ func TestR_GO_005_TheGoCommandLeavesALinkOut(t *testing.T) {
 }
 
 // TestR_GO_005_AFileOfAPopularModulesRatioIsTaken: a file that deflates by about 120:1, as klauspost/compress v1.20.2's
-// xpress/xpress_data_test.go does (121.9:1, Q-GO-24), past the 100:1 of R-ARCH-028's defaults and within the format's 1,000:1, is read
+// xpress/xpress_data_test.go does (121.9:1, Q-GO-24), past the 100:1 of R-ARCH-028's defaults and within the format's 1,032:1, is read
 // and hashed as the go command hashes it. 1.4 MiB inflated in the test from about 12 KiB.
 func TestR_GO_005_AFileOfAPopularModulesRatioIsTaken(t *testing.T) {
 	data := make([]byte, 1<<20+384<<10)
@@ -466,6 +566,25 @@ func TestR_GO_005_AFileOfAPopularModulesRatioIsTaken(t *testing.T) {
 	}
 	if err := checkZip(t, z, testPath, testVersion); err != nil {
 		t.Errorf("the go command refuses the zip: %v", err)
+	}
+}
+
+// TestR_GO_005_NothingDeflatePacksIsPastTheRatio: deflate packs at most 258 bytes into two bits, 1,032:1, the format's bound (Q-GO-780), so
+// a file of zeros, which the go command takes, is read; 1,000:1 refused one of 20 MiB. 20 MiB of zeros in a zip of 21 KiB.
+func TestR_GO_005_NothingDeflatePacksIsPastTheRatio(t *testing.T) {
+	z := craft(t, entry{name: testPrefix + "go.mod", content: "module example.com/lib\n"}, entry{name: testPrefix + "zeros.bin", content: strings.Repeat("\x00", 20<<20)})
+	zr, err := zip.NewReader(bytes.NewReader(z), int64(len(z)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := zr.File[1].CompressedSize64; 1_000*c+128<<10 >= 20<<20 {
+		t.Fatalf("the zeros deflate to %d bytes: the fixture is within 1,000:1", c)
+	}
+	if _, err := read(z, testPath, testVersion); err != nil {
+		t.Errorf("a publish: %v", err)
+	}
+	if m, err := readServed(z, testPath, testVersion); err != nil || m.ZipHash != hashZip(t, z) {
+		t.Errorf("a proxy's: %v", err)
 	}
 }
 

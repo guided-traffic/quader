@@ -4,7 +4,7 @@
 // against the counting test upstream of test/gostub: a list asked once per freshness period, a zip fetched once and then served with no
 // request, one that the proxy redirects to its storage host, a .mod fetched alone that gives its version a row, an absence remembered for
 // the negative period, a 410 that is an absence and a 500 that is none, the .info of a query kept per replica, a delivery rule that holds a
-// version back, a zip with a folder entry that is refused instead of stored, a restore's purge of the cache, and of R-GO-013 a mirror pass
+// version back, a zip with a vendored package that is stored as it came, a restore's purge of the cache, and of R-GO-013 a mirror pass
 // (catalogue_test.go); the shadowing check of a local's first publish is govirtual's. The parse, the fill's rows, the catalogue, the probe and the delivery checks of every document are the unit tests' and the kit's (internal/formats/go). The
 // stub runs in the test process on TLS as proxy.go.localhost and storage.go.localhost; the replica reaches them through app.Options.DialOverride, and the egress rules admit the
 // loopback address the stub listens on, as an operator would. Modules of one file, zips of about 200 bytes.

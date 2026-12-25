@@ -21,7 +21,7 @@ import (
 
 // TestTheStubSpeaksTheModuleProxyProtocol: the corpus's list names the releases and no pseudo-version, @latest the newest release, a query
 // the version it names; a zip is the go command's zip of the module (x/mod's CheckZip takes it), a redirected zip comes from the storage
-// host after a 302, and the zip with a folder entry holds one; absent, gone and broken modules answer 404, 410 and 500; every request is
+// host after a 302, and the zip of Vendored holds a folder entry and a vendored package; absent, gone and broken modules answer 404, 410 and 500; every request is
 // counted by kind and host. Milliseconds; zips of about 200 bytes.
 func TestTheStubSpeaksTheModuleProxyProtocol(t *testing.T) {
 	ss, err := stubkit.NewSelfSigned("gostub", LoopbackHosts()...)
@@ -65,7 +65,7 @@ func TestTheStubSpeaksTheModuleProxyProtocol(t *testing.T) {
 	}
 	for _, m := range []string{Hello, Big} {
 		code, b := get(m + "/@v/v1.0.0.zip")
-		if code != http.StatusOK || !bytes.Equal(b, Zip(m, "v1.0.0", false)) {
+		if code != http.StatusOK || !bytes.Equal(b, Zip(m, "v1.0.0")) {
 			t.Fatalf("%s's zip: %d, %d bytes", m, code, len(b))
 		}
 		f := filepath.Join(t.TempDir(), "m.zip")
@@ -76,10 +76,10 @@ func TestTheStubSpeaksTheModuleProxyProtocol(t *testing.T) {
 			t.Errorf("%s's zip is not the go command's: %v", m, err)
 		}
 	}
-	_, b := get(Folders + "/@v/v1.0.0.zip")
+	_, b := get(Vendored + "/@v/v1.0.0.zip")
 	zr, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
-	if err != nil || len(zr.File) != 2 || zr.File[0].Name != Folders+"@v1.0.0/" {
-		t.Errorf("the zip of Folders: %v, want a folder entry before its go.mod", err)
+	if err != nil || len(zr.File) != 3 || zr.File[0].Name != Vendored+"@v1.0.0/" || zr.File[2].Name != Vendored+"@v1.0.0/src/vendor/example.org/dep/dep.go" {
+		t.Errorf("the zip of Vendored: %v, want a folder entry, its go.mod and a vendored package", err)
 	}
 	for p, want := range map[string]int{
 		"gostub.example/pub/absent/@v/list": http.StatusNotFound, Gone + "/@v/list": http.StatusGone, Broken + "/@latest": http.StatusInternalServerError,
