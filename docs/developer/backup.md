@@ -75,7 +75,7 @@ internal/api/v1/system_deletions_api.go  GET /system/maintenance/deletions and P
 | [format/id.go](../../internal/backup/format/id.go) | `ID`, `NewID`, `ParseID`: `<yyyymmdd>T<hhmmss>Z-<4 hex>` (R-BAK-002) |
 | [format/layout.go](../../internal/backup/format/layout.go) | `Digest`, `Layout`: every key below the target prefix, `ParsePool`, `ParseBackupKey` |
 | [format/marker.go](../../internal/backup/format/marker.go) | the target marker, `Check` (exit 4), the adoption compare-and-swap |
-| [format/manifest.go](../../internal/backup/format/manifest.go) | `Manifest` and its types, `Encode`, the unexported `decodeManifest` (refuses a higher format: exit 6), `Validate` |
+| [format/manifest.go](../../internal/backup/format/manifest.go) | `Manifest` and its types, `Encode`, the unexported `decodeManifest` (refuses a higher format: exit 6), `Validate` (also the name of every file: the one a backup writes, Q-BAK-900) |
 | [format/signing.go](../../internal/backup/format/signing.go) | `SigningKey` (generate, parse, load, `SignManifest`; renders nothing), `PublicKey`, `TrustedKeys`, `OpenManifest` with the reader's `Requirement`, `Authenticity`, `AuthenticityError` (exit 6, `backup_not_authenticated`); R-BAK-033, R-BAK-034 |
 | [format/manifest.schema.json](../../internal/backup/format/manifest.schema.json) | the JSON Schema a test validates every manifest against |
 | [format/clientside.go](../../internal/backup/format/clientside.go) | `Recipients` (`backup.encryption.recipients_file`, `Encrypt`), `Identities` (`--identity-file`, `Opens`, `Open`), both of age's hybrid type only (Q-BAK-192), `ShortKeys` for a message: the one place that imports age (R-BAK-027) |

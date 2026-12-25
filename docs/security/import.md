@@ -96,6 +96,9 @@ user information (addresses are shown with the query removed). Both are written 
 the resume and never the record of what exists: the target is ([R-IMP-007](../spec/import.md)). A stale state file therefore costs
 completeness of a later run, never a duplicate, because a skipped package is not published to.
 
+A name, a version or a note of the source with a control character or a line feed is printed quoted, on its own line, so a source cannot
+rewrite the summary on the terminal ([Q-ARCH-2670](../spec/architecture.md#q-arch-2670--one-writer-keeps-terminal-controls-out-of-what-the-administration-and-backup-commands-print)).
+
 ## What this does not cover
 
 ### H-831 · A source whose digests are consistent with malicious bytes is imported

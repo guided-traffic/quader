@@ -112,6 +112,9 @@ Deployment per role (WP6a.3). What is left of phase 6a is its tests and the dev 
 | `quader admin …` | Bootstrap and recovery: local administrator ([identity-and-authentication.md](identity-and-authentication.md)), `admin config validate` ([operations-and-observability.md](operations-and-observability.md)), `admin secrets status` (R-ARCH-021; the same status is served by `GET /api/v1/system/encryption`). The local administrator commands run in an `api` pod, the only role that mounts the local administrator secret. |
 | `quader --version` | Version, commit, build date. |
 
+No `quader admin` or `quader backup` command, and no command's final `quader: <error>` line, writes a control character other than newline
+and tab, or a bidirectional control, to standard output or standard error; it is shown as `\u001b` or `\x9b` (Q-ARCH-2670).
+
 **Roles** (INV-2, Q-ARCH-294, Q-ARCH-295). A role is a set of enabled subsystems and wiring areas. Every replica of a
 role runs the same ones and is interchangeable with any other replica of that role:
 
@@ -21343,6 +21346,25 @@ held to the rule. The conformance kit's host applies it to a commit, a link and 
 fails in its own unit tests. Nothing a request could name is refused. A copy and a move write their target paths past this check
 ([H-5059](../security/repository-model.md#h-5059--a-copy-or-a-move-can-write-a-path-longer-than-a-request-may-name)); a restore brings
 back paths that were stored before. **Applied in the spec:** R-ARCH-005; [storage.md](storage.md) R-STOR-005.
+
+### Q-ARCH-2670 · One writer keeps terminal controls out of what the administration and backup commands print
+
+Status: **Decided by the development agent** on 2026-12-25 (package SRL-TERMINAL-1, finding SR-160) — selected from the options below; it
+stands until the owner objects.
+
+Context: the commands print names, versions and notes of a source registry and fields of a backup's manifest, and their errors wrap such
+texts. A terminal takes some characters in them for commands, with which a text can hide or rewrite lines of the report.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One writer in front of the commands' standard streams (chosen) | Holds for every print, every wrapped error and every later command; the `\u` form is the same character inside a JSON string, so `--json` keeps its values | It has to let a newline pass; a command that writes binary data would need the stream itself (none does) |
+| (b) A quoting function at each print | The reader of the code sees which value is foreign | About ten places today, every new one can forget it, and errors stay open |
+
+**Choice:** (a), and (b) as well where a foreign name is printed, because a newline in it would forge a line
+([Q-BAK-900](backup-and-restore.md#q-bak-900--a-foreign-name-is-quoted-where-it-is-printed-and-a-manifest-names-only-the-files-a-backup-writes)).
+`serve` and `migrate` keep the streams as they are: their log is JSON. The importers hold a version to no grammar for this; the report shows
+what the source said. **Applied in the spec:** R-ARCH-001. Built: `safeWriter` in
+[cmd/quader/safewriter.go](../../cmd/quader/safewriter.go), put in front by `run`. Test: `TestR_ARCH_001_ACommandWritesNoTerminalControl`.
 
 ## What this does not cover
 

@@ -17649,10 +17649,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-493 questions on [spec/architecture.md](spec/architecture.md).
+494 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 493 questions</summary>
+<summary>Q-ARCH: 494 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18149,6 +18149,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1683](spec/architecture.md#q-arch-1683--the-release-tooling-is-installed-without-install-scripts) | The release tooling is installed without install scripts | Decided by the development agent on 2026-12-24 | (a) `npm ci --ignore-scripts`, in the release and in the job that tests the tooling | — |
 | [Q-ARCH-1710](spec/architecture.md#q-arch-1710--a-user-agent-is-cleaned-by-the-writer-of-its-row) | A User-Agent is cleaned by the writer of its row | Decided by the development agent on 2026-12-24 | (a) Each writer stores `storedtext.Cut`: valid UTF-8, cut by characters | — |
 | [Q-ARCH-1960](spec/architecture.md#q-arch-1960--the-item-store-holds-every-path-it-writes-to-the-rules-of-a-requests-own-path) | The item store holds every path it writes to the rules of a request's own path | Decided by the development agent on 2026-12-24 | (a) The item store checks each path it writes | — |
+| [Q-ARCH-2670](spec/architecture.md#q-arch-2670--one-writer-keeps-terminal-controls-out-of-what-the-administration-and-backup-commands-print) | One writer keeps terminal controls out of what the administration and backup commands print | Decided by the development agent on 2026-12-25 (package SRL-TERMINAL-1, finding SR-160) | (a), and (b) as well where a foreign name is printed, because a newline in it would forge a line ([Q-BAK-900](spec/backup-and-restore.md#q-bak-900--a-foreign-name-is-quoted-where-it-is-printed-and-a-manifest-names-only-the-files-a-backup-writes)). | — |
 
 </details>
 
@@ -18553,10 +18554,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAK
 
-95 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
+96 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
 
 <details>
-<summary>Q-BAK: 95 questions</summary>
+<summary>Q-BAK: 96 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18655,6 +18656,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAK-190](spec/backup-and-restore.md#q-bak-190--a-table-file-is-read-up-to-the-sizes-its-manifest-names) | A table file is read up to the sizes its manifest names | Decided by the development agent on 2026-12-24 (finding SR-159) | (a), `backup.OpenTableFile` ([tablefile.go](../internal/backup/tablefile.go)). | — |
 | [Q-BAK-191](spec/backup-and-restore.md#q-bak-191--an-object-with-another-reported-checksum-is-not-taken-for-a-blob-already-copied) | An object with another reported checksum is not taken for a blob already copied | Decided by the development agent on 2026-12-24 (finding SR-165) | (a) An object of its size whose store reports no SHA-256 or the blob's | — |
 | [Q-BAK-192](spec/backup-and-restore.md#q-bak-192--a-backup-is-encrypted-to-post-quantum-age-keys-and-to-no-others) | A backup is encrypted to post-quantum age keys and to no others | Decided by the development agent on 2026-12-24 (finding SR-161) | (a) The hybrid type alone, ML-KEM-768 with X25519 | — |
+| [Q-BAK-900](spec/backup-and-restore.md#q-bak-900--a-foreign-name-is-quoted-where-it-is-printed-and-a-manifest-names-only-the-files-a-backup-writes) | A foreign name is quoted where it is printed, and a manifest names only the files a backup writes | Decided by the development agent on 2026-12-25 (package SRL-TERMINAL-1, finding SR-244) | (a) One function at the print, and the written names alone in a manifest | — |
 
 </details>
 

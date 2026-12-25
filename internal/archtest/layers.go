@@ -117,6 +117,8 @@ func layerTable() []layerRule {
 		// The bidirectional controls (R-ARCH-005): the standard library alone, a leaf so that the path rule, the formats' name rules and
 		// the display names refuse one set.
 		{"internal/bidi", layerLeaf},
+		// The one way to print a text Quader did not write in a command's plain output (R-ARCH-001, Q-BAK-900): the standard library only.
+		{"internal/termtext", layerLeaf},
 		// The charge of a request's own work memory (R-ARCH-005 step 4, Q-ARCH-1080): the standard library only, a leaf so that the
 		// formats and the avatar processor charge a parse or a decode to the memory guard of the edge through the request's context.
 		{"internal/workmem", layerLeaf},

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/buildinfo"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/secrets"
+	"github.com/guided-traffic/quader/internal/termtext"
 )
 
 // backupVerifyCmd is quader backup verify (R-BAK-019). Owned by the target work package: it replaces newVerifier.
@@ -81,11 +83,7 @@ func backupVerifyCmd(args []string, s streams) error {
 			}
 		} else {
 			for _, f := range report.Findings {
-				line := string(f.Kind) + " " + f.Object
-				if f.Kind == backup.FindingNotAuthenticated {
-					line += ": " + f.Detail // which of the reasons, and the key (R-BAK-034)
-				}
-				if _, perr := fmt.Fprintln(s.stdout, line); perr != nil {
+				if perr := writeFinding(s.stdout, f); perr != nil {
 					return perr
 				}
 			}
@@ -96,6 +94,16 @@ func backupVerifyCmd(args []string, s streams) error {
 			}
 		}
 	}
+	return err
+}
+
+// writeFinding prints one finding as one line. The object's name comes from the target.
+func writeFinding(w io.Writer, f backup.Finding) error {
+	line := string(f.Kind) + " " + termtext.Quote(f.Object)
+	if f.Kind == backup.FindingNotAuthenticated {
+		line += ": " + termtext.Quote(f.Detail) // which of the reasons, and the key (R-BAK-034)
+	}
+	_, err := fmt.Fprintln(w, line)
 	return err
 }
 

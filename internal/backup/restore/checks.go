@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/termtext"
 )
 
 // state is what the checks learn and the later steps use.
@@ -101,16 +102,16 @@ func (r *Restorer) checkFiles(ctx context.Context, st *state) error {
 		o, err := r.d.Target.Head(ctx, dir+t.File)
 		switch {
 		case errors.Is(err, target.ErrNotFound):
-			return checkFailure(1, "files", backup.CodePrecondition, fmt.Errorf("%s of the backup is missing from the target", t.File))
+			return checkFailure(1, "files", backup.CodePrecondition, fmt.Errorf("%s of the backup is missing from the target", termtext.Quote(t.File)))
 		case err != nil:
 			return err
 		case o.Size != t.CompressedBytes:
-			return checkFailure(1, "files", backup.CodePrecondition, fmt.Errorf("%s is %d bytes in the target, the manifest says %d", t.File, o.Size, t.CompressedBytes))
+			return checkFailure(1, "files", backup.CodePrecondition, fmt.Errorf("%s is %d bytes in the target, the manifest says %d", termtext.Quote(t.File), o.Size, t.CompressedBytes))
 		}
 	}
 	if _, err := r.d.Target.Head(ctx, dir+st.m.Blobs.File); err != nil {
 		if errors.Is(err, target.ErrNotFound) {
-			return checkFailure(1, "files", backup.CodePrecondition, fmt.Errorf("%s of the backup is missing from the target", st.m.Blobs.File))
+			return checkFailure(1, "files", backup.CodePrecondition, fmt.Errorf("%s of the backup is missing from the target", termtext.Quote(st.m.Blobs.File)))
 		}
 		return err
 	}
@@ -127,18 +128,18 @@ func (r *Restorer) checkSteps(st *state) error {
 	for _, s := range have {
 		byVersion[s.Version] = s
 	}
-	release := st.m.Quader.Version
+	release := termtext.Quote(st.m.Quader.Version)
 	for _, want := range st.m.Schema.Steps {
 		got, ok := byVersion[want.Step]
 		switch {
 		case !ok:
 			return checkFailure(2, "schema steps", backup.CodeSchemaStepMismatch, fmt.Errorf(
 				"the backup needs migration step %d (%s), which this binary does not embed (it embeds %d steps); restore it with Quader %s or a release that embeds the same steps",
-				want.Step, want.Name, len(have), release))
+				want.Step, termtext.Quote(want.Name), len(have), release))
 		case got.Name != want.Name || got.SHA256 != want.SHA256:
 			return checkFailure(2, "schema steps", backup.CodeSchemaStepMismatch, fmt.Errorf(
 				"migration step %d (%s) differs from the backup's (%s, SHA-256 %s against %s); restore it with Quader %s or a release that embeds the same steps",
-				want.Step, got.Name, want.Name, short(got.SHA256), short(want.SHA256), release))
+				want.Step, got.Name, termtext.Quote(want.Name), short(got.SHA256), termtext.Quote(short(want.SHA256)), release))
 		}
 	}
 	if st.m.Schema.Step > len(have) {

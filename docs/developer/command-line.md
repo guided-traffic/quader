@@ -48,6 +48,11 @@ Every `quader backup` command but `keygen`, `quader admin post-restore`, `quader
 command needs `backup.target.bucket`, the three admin commands need no target. `SIGTERM` or `SIGINT` ends a run cleanly within
 the pod's grace period: a `create` sets its run `interrupted`, releases its pins and exits `75`.
 
+**Printing foreign text.** `run` ([main.go](../../cmd/quader/main.go)) hands `admin` and `backup` streams that show every terminal control
+as visible text ([safewriter.go](../../cmd/quader/safewriter.go), Q-ARCH-2670); that is the net, and it lets a line feed pass. A new print
+of a name or a detail from a bucket, a manifest or a source registry goes through `termtext.Quote`
+([internal/termtext](../../internal/termtext/termtext.go), Q-BAK-900), in plain output only, not with `--json`.
+
 Exit status of the other commands: `0` success, `1` failed command, `2` usage error. The backup commands, `quader admin post-restore`,
 `quader admin storage verify` and `quader admin backup check` use the codes of [R-BAK-013](../spec/backup-and-restore.md#r-bak-013--exit-codes-interruption-and-resumption),
 which the chart's Jobs read as their failure policy:

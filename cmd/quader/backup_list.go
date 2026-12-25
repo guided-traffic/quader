@@ -2,11 +2,13 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/listing"
+	"github.com/guided-traffic/quader/internal/termtext"
 )
 
 // encryptionText is the encryption column of the listing: the server-side mode, "none" included (R-BAK-026), and the
@@ -67,23 +69,28 @@ func backupListCmd(args []string, s streams) error {
 		return env.printJSON(list)
 	}
 	for _, l := range list {
-		if !l.Complete {
-			state := "incomplete"
-			if l.Refused != "" {
-				state = "refused  " + l.Refused
-			}
-			if _, err := fmt.Fprintf(s.stdout, "%s  %s\n", l.BackupID, state); err != nil {
-				return err
-			}
-			continue
-		}
-		if _, err := fmt.Fprintf(s.stdout, "%s  complete  %s  quader %s  step %d  db %d B  blobs %d (%d B)  copied %d  damaged %t  keys %s  incarnation %s  encryption %s  signature %s%s\n",
-			l.BackupID, l.SnapshotAt.UTC().Format("2006-01-02T15:04:05Z"), l.QuaderVersion, l.SchemaStep, l.DatabaseBytes, l.BlobCount, l.BlobBytes,
-			l.BlobsCopied, l.Damaged, strings.Join(l.KeyIDs, ","), l.Incarnation, encryptionText(l.Encryption), signatureText(l), remoteCachesText(l.Options)); err != nil {
+		if err := writeListing(s.stdout, l); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// writeListing prints one backup as one line. The manifest's fields are whatever the target holds.
+func writeListing(w io.Writer, l backup.Listing) error {
+	if !l.Complete {
+		state := "incomplete"
+		if l.Refused != "" {
+			state = "refused  " + termtext.Quote(l.Refused)
+		}
+		_, err := fmt.Fprintf(w, "%s  %s\n", l.BackupID, state)
+		return err
+	}
+	_, err := fmt.Fprintf(w, "%s  complete  %s  quader %s  step %d  db %d B  blobs %d (%d B)  copied %d  damaged %t  keys %s  incarnation %s  encryption %s  signature %s%s\n",
+		l.BackupID, l.SnapshotAt.UTC().Format("2006-01-02T15:04:05Z"), termtext.Quote(l.QuaderVersion), l.SchemaStep, l.DatabaseBytes, l.BlobCount, l.BlobBytes,
+		l.BlobsCopied, l.Damaged, termtext.Quote(strings.Join(l.KeyIDs, ",")), termtext.Quote(l.Incarnation), termtext.Quote(encryptionText(l.Encryption)),
+		termtext.Quote(signatureText(l)), remoteCachesText(l.Options))
+	return err
 }
 
 // newLister builds the Lister over the target.

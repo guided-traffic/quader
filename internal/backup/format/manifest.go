@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"time"
 )
 
@@ -222,7 +223,11 @@ func decodeManifest(b []byte) (*Manifest, error) {
 	return &m, nil
 }
 
-// Validate checks the shape a reader relies on, not the content of the files.
+// tableName is what a table of Quader's schema is called.
+var tableName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
+
+// Validate checks the shape a reader relies on, not the content of the files. A reader joins the name of a table's file and of the blob
+// list into the key it reads, so both are the names a backup writes and no others (Q-BAK-900).
 func (m *Manifest) Validate() error {
 	var errs []error
 	if m.Format < 1 {
@@ -243,8 +248,10 @@ func (m *Manifest) Validate() error {
 	seen := map[string]bool{}
 	for _, t := range m.Tables {
 		switch {
-		case t.Name == "" || t.File == "":
-			errs = append(errs, errors.New("every table needs a name and a file"))
+		case !tableName.MatchString(t.Name):
+			errs = append(errs, fmt.Errorf("%q is not the name of a table", t.Name))
+		case t.File != TableFileName(t.Name):
+			errs = append(errs, fmt.Errorf("table %s has the file %q, a backup writes %s", t.Name, t.File, TableFileName(t.Name)))
 		case seen[t.Name]:
 			errs = append(errs, fmt.Errorf("table %s is listed twice", t.Name))
 		case t.Class != "data" && t.Class != "blobs":
@@ -258,8 +265,8 @@ func (m *Manifest) Validate() error {
 		}
 		seen[t.Name] = true
 	}
-	if m.Blobs.File == "" || len(m.Blobs.SHA256) != 64 {
-		errs = append(errs, errors.New("blobs.file and blobs.sha256 are required"))
+	if m.Blobs.File != BlobListName || len(m.Blobs.SHA256) != 64 {
+		errs = append(errs, fmt.Errorf("blobs.file must be %s and blobs.sha256 is required", BlobListName))
 	}
 	for _, d := range m.Blobs.Damaged {
 		if _, err := ParseDigest(d.SHA256); err != nil {
@@ -275,7 +282,7 @@ func (m *Manifest) Validate() error {
 		case c.ID == "" || c.Bucket == "":
 			errs = append(errs, errors.New("every source connection needs an id and a bucket"))
 		case ids[c.ID]:
-			errs = append(errs, fmt.Errorf("source connection %s is listed twice", c.ID))
+			errs = append(errs, fmt.Errorf("source connection %q is listed twice", c.ID))
 		}
 		ids[c.ID] = true
 	}

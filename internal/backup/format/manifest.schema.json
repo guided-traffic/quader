@@ -75,9 +75,9 @@
         "type": "object",
         "required": ["name", "class", "file", "columns", "rows", "bytes", "compressedBytes", "sha256"],
         "properties": {
-          "name": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,62}$"},
           "class": {"enum": ["data", "blobs"]},
-          "file": {"type": "string", "pattern": "^db/.+\\.copy\\.zst$"},
+          "file": {"type": "string", "pattern": "^db/[a-z][a-z0-9_]{0,62}\\.copy\\.zst$"},
           "columns": {
             "type": "array",
             "minItems": 1,

@@ -253,6 +253,8 @@ Priority: **MVP** · Covers: OPS-032, OPS-034
   `compressedBytes`, and fail when fewer came, naming the file and both sizes. `secret_key_canary` and `storage_keys`, which a command
   holds in memory, MUST NOT be read past 64 MiB whatever the manifest says. A negative size is refused with the manifest
   (Q-BAK-190).
+- A table's `name` MUST match `^[a-z][a-z0-9_]{0,62}$`, its `file` MUST be `db/<name>.copy.zst` and `blobs.file` MUST be `blobs.idx.zst`,
+  the names a backup writes; a manifest with another one is refused (Q-BAK-900).
 - `schema.steps` lists every applied migration step with its file SHA-256 from
   `schema_migration`, read inside the snapshot (R-BAK-023).
 - `secrets.keyIds` is the set of key IDs referenced by sealed values and by `secret_key_canary`
@@ -4351,6 +4353,26 @@ of key against that since release 1.3, and the backup's signature is post-quantu
 | (c) A documented gap | No work | The linked library has the type, so nothing forces the exception |
 
 **Choice:** (a). A message names a key by its ends, since a whole one hides the sentence around it. **Applied in the spec:** R-BAK-027.
+
+### Q-BAK-900 · A foreign name is quoted where it is printed, and a manifest names only the files a backup writes
+
+Status: **Decided by the development agent** on 2026-12-25 (package SRL-TERMINAL-1, finding SR-244) — selected from the options below; it
+stands until the owner objects.
+
+Context: `backup verify`, `backup list`, the restore's checks, `admin storage offline` and the import's report print names that come from a
+bucket, a manifest or a source registry. A line feed in one would forge a line of the output, for example a finding that is none. A
+manifest's file names are also joined into the keys `verify` and `restore` read, and any text was taken for one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One function at the print, and the written names alone in a manifest (chosen) | An ordinary name looks as before; a hostile one stays on its line and can still be read; no reader joins a foreign path into a key | A new command has to call the function ([command-line.md](../developer/command-line.md) says so) |
+| (b) The writer of [Q-ARCH-2670](architecture.md#q-arch-2670--one-writer-keeps-terminal-controls-out-of-what-the-administration-and-backup-commands-print) alone | Nothing to remember | It cannot tell a line feed in a name from the end of a line |
+| (c) A pattern for a manifest's file names instead of equality | Allows other names later | Nothing writes another name, and a pattern still takes another table's file |
+
+**Choice:** (a). The function returns a text as it is when it is valid UTF-8 and every character is printable, and as a quoted string
+otherwise; `--json` does not use it. **Applied in the spec:** R-BAK-003. Built: [internal/termtext](../../internal/termtext/termtext.go),
+`Manifest.Validate`. Tests: `TestR_BAK_019_AForeignNameForgesNoLineOfTheOutput`,
+`TestR_IMP_006_TheReportShowsAForeignVersionOnItsOwnLine`, `TestR_BAK_003_AManifestNamesOnlyTheFilesABackupWrites`.
 
 ## What this does not cover
 

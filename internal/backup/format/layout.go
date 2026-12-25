@@ -131,9 +131,10 @@ func (l Layout) BlobList(id ID) string          { return l.Dir(id) + BlobListNam
 // PendingBlobList is the key of a run's provisional blob list (R-BAK-032).
 func (l Layout) PendingBlobList(id ID) string { return l.Dir(id) + PendingBlobListName }
 
-func (l Layout) Table(id ID, table string) string {
-	return l.Dir(id) + TablesDir + "/" + table + TableSuffix
-}
+func (l Layout) Table(id ID, table string) string { return l.Dir(id) + TableFileName(table) }
+
+// TableFileName is the name of a table's file inside a backup directory, as the manifest gives it.
+func TableFileName(table string) string { return TablesDir + "/" + table + TableSuffix }
 
 // ParseBackupKey splits a key below BackupsPrefix into the backup ID and the path inside its directory. It reports false
 // for a key outside the layout.

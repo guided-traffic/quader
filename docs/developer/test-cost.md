@@ -5928,6 +5928,7 @@ Measured on the development machine (`darwin/arm64`) [V].
 |---|---|---|---|---|
 | Unit, `internal/packages/readme` | `TestR_UI_008_CodeReadsInTheOrderItIsCopied`, `TestR_UI_008_SanitizedHTMLStaysWithinTheLimit` | 0.01 s, 0.06 s (0.8 s under the race detector) | bytes; 216 KB, because the size is what is tested | 0.8 s in the job `unit` |
 | Unit, `internal/webui`, `internal/docserver`, `internal/docsite`, `internal/bastion/gui` | `TestR_UI_001_AFileOpenedByItselfRunsNothing`, three cases of `TestNewRejects`, assertions in the policy cases that exist | under 0.01 s each | bytes | none measurable |
+| Unit, `cmd/quader`, `internal/termtext`, `internal/backup/format` | five cases of the writer and the streams, `TestR_BAK_019_AForeignNameForgesNoLineOfTheOutput`, `TestR_IMP_006_TheReportShowsAForeignVersionOnItsOwnLine`, `TestR_BAK_003_AManifestNamesOnlyTheFilesABackupWrites` | 0.01 s together | bytes | none measurable |
 
 No integration and no end-to-end case. The walk of the pages in three browsers for Q-UI-3432 was a measurement, run once; every journey of `web/e2e`
 asserts that no page breaks its policy. With 25 formats nothing grows.

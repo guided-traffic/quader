@@ -22,6 +22,14 @@ type streams struct {
 	environ        []string
 }
 
+// safe returns the streams with a writer in front of stdout and stderr that lets no terminal control pass, and what writes the rest of
+// an incomplete character at the end of the command.
+func (s streams) safe() (streams, func()) {
+	out, errs := &safeWriter{w: s.stdout}, &safeWriter{w: s.stderr}
+	s.stdout, s.stderr = out, errs
+	return s, func() { out.flush(); errs.flush() }
+}
+
 // usageError makes run exit with status 2 instead of 1.
 type usageError struct{ msg string }
 
@@ -50,6 +58,10 @@ func run(args []string, s streams) int {
 		fmt.Fprint(s.stderr, usageText)
 		return 2
 	}
+	// The administration and backup commands print what a backup target, a bucket or a source registry says, and any command's error can
+	// wrap such a text. serve and migrate write their log as JSON to the streams as they are.
+	safe, flush := s.safe()
+	defer flush()
 	var err error
 	switch args[0] {
 	case "serve":
@@ -57,13 +69,13 @@ func run(args []string, s streams) int {
 	case "migrate":
 		err = migrateCmd(args[1:], s)
 	case "admin":
-		err = adminCmd(args[1:], s)
+		err = adminCmd(args[1:], safe)
 	case "version", "--version", "-version":
 		fmt.Fprintln(s.stdout, buildinfo.Get())
 	case "help", "-h", "--help":
 		fmt.Fprint(s.stdout, usageText)
 	case "backup":
-		err = backupCmd(args[1:], s)
+		err = backupCmd(args[1:], safe)
 	default:
 		err = usageError{fmt.Sprintf("unknown command %q (see quader help)", args[0])}
 	}
@@ -73,7 +85,7 @@ func run(args []string, s streams) int {
 	if errors.Is(err, flag.ErrHelp) {
 		return 0
 	}
-	fmt.Fprintf(s.stderr, "quader: %v\n", err)
+	fmt.Fprintf(safe.stderr, "quader: %v\n", err)
 	var ec interface{ ExitCode() int }
 	if errors.As(err, &ec) {
 		return ec.ExitCode()

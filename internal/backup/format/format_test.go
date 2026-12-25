@@ -238,6 +238,7 @@ func TestManifest(t *testing.T) {
 		m := sampleManifest()
 		inflated := m.Tables[0]
 		inflated.Name, inflated.Bytes = "inflated", -1
+		inflated.File = "db/inflated.copy.zst"
 		m.Tables = append(m.Tables, m.Tables[0], inflated)
 		m.Secrets.KeyIDs = nil
 		m.Blobs.Damaged[0].Status = "gone"
@@ -247,12 +248,30 @@ func TestManifest(t *testing.T) {
 			t.Fatal("no error")
 		}
 		// R-BAK-030: the source names each connection once, with its id and its bucket.
-		for _, w := range []string{"listed twice", "table inflated has a size of -1 bytes", "secrets.keyIds", "status", "source connection default is listed twice", "an id and a bucket"} {
+		for _, w := range []string{"listed twice", "table inflated has a size of -1 bytes", "secrets.keyIds", "status", `source connection "default" is listed twice`, "an id and a bucket"} {
 			if !strings.Contains(err.Error(), w) {
 				t.Errorf("error lacks %q: %v", w, err)
 			}
 		}
 	})
+}
+
+// A reader joins the names of a manifest into the keys it reads, so a manifest names the files a backup writes and no others.
+func TestR_BAK_003_AManifestNamesOnlyTheFilesABackupWrites(t *testing.T) {
+	for what, change := range map[string]func(*Manifest){
+		"another table's file":      func(m *Manifest) { m.Tables[0].File = "db/users.copy.zst" },
+		"a path out of the backup":  func(m *Manifest) { m.Tables[0].File = "db/../../20261027T020000Z-1c9e/db/items.copy.zst" },
+		"a table name with a path":  func(m *Manifest) { m.Tables[0].Name, m.Tables[0].File = "../items", "db/../items.copy.zst" },
+		"a table name with a break": func(m *Manifest) { m.Tables[0].Name, m.Tables[0].File = "a\nb", "db/a\nb.copy.zst" },
+		"no table name":             func(m *Manifest) { m.Tables[0].Name, m.Tables[0].File = "", "db/.copy.zst" },
+		"another blob list":         func(m *Manifest) { m.Blobs.File = "../20261027T020000Z-1c9e/blobs.idx.zst" },
+	} {
+		m := sampleManifest()
+		change(m)
+		if _, err := decodeManifest(mustJSON(t, m)); err == nil || strings.Contains(err.Error(), "a\nb") {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
 }
 
 // format0 is a source connection without an id or a bucket.

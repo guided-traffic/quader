@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/importer"
 	"github.com/guided-traffic/quader/internal/outbound"
+	"github.com/guided-traffic/quader/internal/termtext"
 )
 
 const importUsage = `usage: quader admin import npm|nuget|ansible --from <source address> --to <Quader repository address>
@@ -198,19 +199,20 @@ func writeReport(s streams, rep *importer.Report, path string) error {
 	}
 	sort.Strings(kinds)
 	for _, p := range rep.Packages {
+		name := termtext.Quote(p.Name) // the source's text, as the versions, the details and the notes are
 		for _, v := range p.Versions {
 			if v.Outcome == importer.OutcomeConflict || v.Outcome == importer.OutcomeFailed {
-				fmt.Fprintf(s.stdout, "%s %s@%s: %s %s\n", v.Outcome, p.Name, v.Version, v.Code, v.Detail)
+				fmt.Fprintf(s.stdout, "%s %s@%s: %s %s\n", v.Outcome, name, termtext.Quote(v.Version), v.Code, termtext.Quote(v.Detail))
 			}
 		}
 		if p.Error != "" {
-			fmt.Fprintf(s.stdout, "failed %s: %s %s\n", p.Name, p.Code, p.Error)
+			fmt.Fprintf(s.stdout, "failed %s: %s %s\n", name, p.Code, termtext.Quote(p.Error))
 		}
 		for _, n := range p.NotKept {
-			fmt.Fprintf(s.stdout, "not kept %s: %s\n", p.Name, n)
+			fmt.Fprintf(s.stdout, "not kept %s: %s\n", name, termtext.Quote(n))
 		}
 		for _, n := range p.Notes {
-			fmt.Fprintf(s.stdout, "note %s: %s\n", p.Name, n)
+			fmt.Fprintf(s.stdout, "note %s: %s\n", name, termtext.Quote(n))
 		}
 	}
 	line := fmt.Sprintf("%d packages", len(rep.Packages))
@@ -219,7 +221,7 @@ func writeReport(s streams, rep *importer.Report, path string) error {
 	}
 	fmt.Fprintf(s.stdout, "%s; %d packages need a look\n", line, problems)
 	if rep.Aborted != "" {
-		fmt.Fprintf(s.stdout, "stopped: %s\n", rep.Aborted)
+		fmt.Fprintf(s.stdout, "stopped: %s\n", termtext.Quote(rep.Aborted))
 	}
 	return nil
 }

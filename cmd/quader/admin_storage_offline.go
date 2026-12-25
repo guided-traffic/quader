@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/offline"
+	"github.com/guided-traffic/quader/internal/termtext"
 )
 
 const storageOfflineUsage = `usage: quader admin storage offline list   --keys <export.json> --key-ring <dir> (--connection-file <element.yaml> | --dir <path>) [--json]
@@ -214,9 +215,9 @@ func (o *offlineFlags) get(ctx context.Context, r *offline.Reader, w io.Writer) 
 			}
 		}
 		if res.Status == offline.StatusUnread {
-			return backup.Fail(backup.ExitTemporary, backup.CodeTemporary, fmt.Errorf("get: %s could not be read; nothing was written", name))
+			return backup.Fail(backup.ExitTemporary, backup.CodeTemporary, fmt.Errorf("get: %s could not be read; nothing was written", termtext.Quote(name)))
 		}
-		return backup.Fail(backup.ExitFindings, backup.CodeFindings, fmt.Errorf("get: %s is refused (%s); nothing was written", name, res.Status))
+		return backup.Fail(backup.ExitFindings, backup.CodeFindings, fmt.Errorf("get: %s is refused (%s); nothing was written", termtext.Quote(name), res.Status))
 	}
 	if o.json {
 		return nil
@@ -225,7 +226,7 @@ func (o *offlineFlags) get(ctx context.Context, r *offline.Reader, w io.Writer) 
 	if res.KeyID != "" {
 		key = ", key " + res.KeyID
 	}
-	_, err = fmt.Fprintf(w, "wrote %s: %d bytes, sha256 %s, from %s%s\n", o.out, *res.Size, res.SHA256, name, key)
+	_, err = fmt.Fprintf(w, "wrote %s: %d bytes, sha256 %s, from %s%s\n", o.out, *res.Size, res.SHA256, termtext.Quote(name), key)
 	return err
 }
 
@@ -238,8 +239,7 @@ func (o *offlineFlags) pull(ctx context.Context, d offlineDeps, w io.Writer) err
 		if o.json {
 			return nil
 		}
-		_, err := fmt.Fprintf(w, "pulled %s: %d bytes\n", name, size)
-		return err
+		return writePulled(w, name, size)
 	})
 	if err != nil {
 		return err
@@ -248,6 +248,11 @@ func (o *offlineFlags) pull(ctx context.Context, d offlineDeps, w io.Writer) err
 		return writeOfflineJSON(w, t)
 	}
 	_, err = fmt.Fprintf(w, "storage offline pull: %d objects, %d bytes into %s; %d objects with a name outside the layout skipped\n", t.Objects, t.Bytes, o.to, t.Skipped)
+	return err
+}
+
+func writePulled(w io.Writer, name string, size int64) error {
+	_, err := fmt.Fprintf(w, "pulled %s: %d bytes\n", termtext.Quote(name), size)
 	return err
 }
 
@@ -323,7 +328,7 @@ func (p *resultPrinter) end(t offline.Totals, walkErr error) error {
 // known, and the detail of a refusal.
 func writeResult(w io.Writer, r offline.Result) error {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s %s stored=%d", r.Status, r.Name, r.StoredSize)
+	fmt.Fprintf(&b, "%s %s stored=%d", r.Status, termtext.Quote(r.Name), r.StoredSize)
 	if r.Size != nil {
 		fmt.Fprintf(&b, " size=%d", *r.Size)
 	}
@@ -334,7 +339,7 @@ func writeResult(w io.Writer, r offline.Result) error {
 		fmt.Fprintf(&b, " key=%s", r.KeyID)
 	}
 	if r.Detail != "" {
-		fmt.Fprintf(&b, ": %s", r.Detail)
+		fmt.Fprintf(&b, ": %s", termtext.Quote(r.Detail))
 	}
 	b.WriteByte('\n')
 	_, err := io.WriteString(w, b.String())

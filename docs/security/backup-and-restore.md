@@ -473,6 +473,9 @@ flowchart LR
 - **The signing key** never leaves the backup pod's volume: a loaded key renders as `[REDACTED]`, an error names the file and not its
   content, `keygen` writes it readable by its owner only and never prints it. Quader does not refuse a key file for its mode, here as for
   its other key files: a Secret volume may be group-readable by design.
+- **What an unsigned target can make a command print or read.** A foreign name appears quoted, on its own line and without terminal
+  controls, and a manifest names only the files a backup writes, so no command reads a key the manifest made up
+  ([Q-BAK-900](../spec/backup-and-restore.md#q-bak-900--a-foreign-name-is-quoted-where-it-is-printed-and-a-manifest-names-only-the-files-a-backup-writes)).
 - **The public keys must come from the operator.** They are configuration, never read from the target.
 
 What stays checked without a signature: formats, sizes, schema steps and the key ring before anything is written, and the target marker,
