@@ -102,7 +102,8 @@ are expand steps; every table is export class `data` ([tables_deb.go](../../inte
 | Table | Rows |
 |---|---|
 | `deb_suites` | a suite of a local or virtual repository (a virtual one also `inputs` and `checked_at`, the record of its last build): `change_seq` and `built_seq` (revision columns), the published generation, its date and state, `dirty_since` (the first change no build published, Q-DEB-58) |
-| `deb_binaries`, `deb_coordinates` | a stored package file with its normalized control paragraph (detached from `items` by 00063, Q-DEB-50), and the suites and components it is listed in |
+| `deb_binaries`, `deb_coordinates` | a stored package file with its normalized control paragraph (detached from `items` by 00063, Q-DEB-50) and `index_bytes`, its length in an index, and the suites and components it is listed in |
+| `deb_index_sums` | the number and the bytes of the paragraphs the files of an architecture add to a suite's component, the trash included ([00362](../../internal/meta/postgres/migrations/00362_deb_index_sums.sql), Q-DEB-2720) |
 | `deb_generations` | the published and the retained generations of a suite, with the SHA-256 of every index file and the fingerprints that signed it |
 | `deb_contents` | what the reader of a package file's data archive kept (R-DEB-039): the changelog's newest 64 KiB, the copyright and its licences, the target of a linked documentation directory, the file list as a JSON array, or the reason of a refusal; `reader` is the reader's version (`deb.ContentsReader`); the row goes with the file's row of `deb_binaries` by its foreign key |
 | `deb_remote_releases`, `deb_remote_files`, `deb_remote_indexes`, `deb_remote_entries` | a remote's cache rows: the stored release of a directory with `verified_by` and `floor_date`, the files it lists, the parsed indexes with their live `generation` and their entries |
@@ -127,7 +128,7 @@ document.
 
 `PUT upload/<file>?distribution=&component=` ([handlers_upload.go](../../internal/formats/deb/handlers_upload.go)). The body is spooled once; the
 package is read outside any transaction; the permission, the ownership, the withheld check, the immutability check (`deb_version_exists`), the
-file-name check (`deb_filename_conflict`) and the shadowing check run before the commit. The item is committed at
+file-name check (`deb_filename_conflict`), the bounds of the suites and their indexes (`IndexTakes`) and the shadowing check run before the commit. The item is committed at
 `pool/<prefix>/<source>/<package>_<version without epoch>_<arch>.deb` with the payload `uploadCommit`; `OnCommit`
 ([hooks.go](../../internal/formats/deb/hooks.go)) writes the package and version rows, the file's row and its coordinates and the properties in the
 commit's transaction, and raises the suites (below). The same bytes uploaded again answer 200 and add the coordinates of the request.
@@ -155,11 +156,22 @@ bound, one that declares 10 GiB, 1,001 entries, a ninth member, 600 fields, 100,
 ### Coordinates
 
 `deb_suites.change_seq` is the revision of a suite: it rises with every upload, deletion, restore and change of coordinates that affects the suite, and
-a new suite starts at 1 (the schema default), so it is not raised again by the upload that creates it. The bounds (32 coordinates per file, 64 suites
-per repository, 32 components per suite) are checked in the transaction after the rows are written (`checkBounds` in
-[local_store.go](../../internal/formatdata/deb/local_store.go)), the 32 architectures of a suite in the pre-commit step, which holds the suites
-(`architecturesFit` in [bounds.go](../../internal/formatdata/deb/bounds.go)); a crossing rolls the write back. A change of a local
-repository's `architectures`, `compression`, `origin` or `label` raises its suites and passes the same check (`IndexSettingsChanged`, called by
+a new suite starts at 1 (the schema default), so it is not raised again by the upload that creates it.
+
+**Bounds** (R-DEB-009, [Q-DEB-2720](../spec/formats/debian.md#q-deb-2720--a-local-debian-repository-stores-what-its-index-build-writes-and-its-virtual-repositories-read)). A crossing rolls the write back.
+
+| Bound | Where | Answer |
+|---|---|---|
+| 32 coordinates per file, 64 suites per repository | after the rows are written: `checkBounds` of [local_store.go](../../internal/formatdata/deb/local_store.go) | 422 `out_of_range` |
+| 32 components and 32 architectures per suite | the pre-commit step: `applySums` and `suitesFit` of [bounds.go](../../internal/formatdata/deb/bounds.go); a change of the settings in `IndexSettingsChanged` | 422 `out_of_range` |
+| 500,000 paragraphs and 1 GiB per index, an architecture's with `all`'s | the same step: `indexesFit`; a restore's replay skips it | 409 `deb_index_full` |
+
+Every writer of `deb_coordinates` hands its change to `count`: `RecordUpload` (an upload, a copy), `changeCoordinates` (the API, the
+replay) and `leaveRow` with a purge. The changes wait in the transaction (they rewind with a savepoint, so a copy's refused file counts
+nothing) and are written once, when the step holds the suites' rows; a writer that skips `count` leaves the sums wrong. `IndexTakes` gives
+the same refusals before anything is stored, without a lock: the upload asks it before its commit, the copy per file.
+
+A change of a local repository's `architectures`, `compression`, `origin` or `label` raises its suites (`IndexSettingsChanged`, called by
 `debRepositoryHook`). `PUT …/deb/coordinates`
 ([deb_coordinates.go](../../internal/api/v1/deb_coordinates.go)) resolves the repository and the caller; `debCoordinates` in the composition root
 ([wire_deb_api.go](../../internal/app/wire_deb_api.go)) decides deploy and delete per side, enforces ownership and writes in one transaction, because
@@ -628,7 +640,7 @@ local part of the port ([twin_test.go](../../internal/formats/deb/twin_test.go))
 ([conformance_test.go](../../internal/formats/deb/conformance_test.go)) and the handler tests
 ([handlers_local_test.go](../../internal/formats/deb/handlers_local_test.go), [copy_test.go](../../internal/formats/deb/copy_test.go), [handlers_dists_test.go](../../internal/formats/deb/handlers_dists_test.go),
 [handlers_keys_test.go](../../internal/formats/deb/handlers_keys_test.go), [remote_test.go](../../internal/formats/deb/remote_test.go),
-[mirror_test.go](../../internal/formats/deb/mirror_test.go)), the data port ([remote_parse_test.go](../../internal/formatdata/deb/remote_parse_test.go)), the API ([index_state_test.go](../../internal/api/v1/index_state_test.go), [index_state_deb_test.go](../../internal/api/v1/index_state_deb_test.go)) and the repository rules
+[mirror_test.go](../../internal/formats/deb/mirror_test.go)), the data port ([remote_parse_test.go](../../internal/formatdata/deb/remote_parse_test.go), [bounds_test.go](../../internal/formatdata/deb/bounds_test.go)), the API ([index_state_test.go](../../internal/api/v1/index_state_test.go), [index_state_deb_test.go](../../internal/api/v1/index_state_deb_test.go)) and the repository rules
 ([validate_deb_test.go](../../internal/repository/validate_deb_test.go)).
 
 **Integration** (run each area through the slot wrapper, `go test -tags integration ./test/integration/<area>/`,
@@ -636,7 +648,7 @@ local part of the port ([twin_test.go](../../internal/formats/deb/twin_test.go))
 
 | Area | What it proves |
 |---|---|
-| [deblocal](../../test/integration/deblocal) | `local_test.go` (upload, coordinates, deletion), `replay_test.go` (`quader admin post-restore` on a copy of the database: APT's view of ten packages, here and through a virtual repository, and the 503 before the builds), `index_test.go` (a published generation, retention, reindex, `waitFor`, fault injection, co-signing), `replicas_test.go` (three replicas: fifty parallel uploads, by-hash on every replica, a deleted by-hash item written again, identical full builds), `times_test.go` (twenty key changes in five seconds, a freshly bound imported key), `delay_test.go` (`TestR_DEB_010_DelayBound` with Valkey; without Valkey and the p99 only under `QUADER_PERF_GATE=1` in `make test-performance`), `actionmap_test.go` (`TestR_AUTHZ_007_DebActionMap`), `contents_test.go` (R-DEB-038 and R-DEB-039: the relations, the contents read after the upload, the wiki rule, a refused archive, the task for files stored before), `copy_test.go` (a copied version listed and signed in the target with the target's key, a move journaled). The crafted packages of R-DEB-034 are cases of the kit's check 6 ([crafted_test.go](../../internal/formats/deb/crafted_test.go)); APT runs in the e2e set `deb` only. The replicas run with the role `all`, because the builder is a job and the role `web` claims none; the stack seeds repositories by SQL, so a test creates and promotes a key where the creation hook would have. The stack runs without Valkey unless a test asks (`envOpts.valkey`) |
+| [deblocal](../../test/integration/deblocal) | `local_test.go` (upload, coordinates, deletion), `replay_test.go` (`quader admin post-restore` on a copy of the database: APT's view of ten packages, here and through a virtual repository, and the 503 before the builds), `index_test.go` (a published generation, retention, reindex, `waitFor`, fault injection, co-signing), `replicas_test.go` (three replicas: fifty parallel uploads, by-hash on every replica, a deleted by-hash item written again, identical full builds), `times_test.go` (twenty key changes in five seconds, a freshly bound imported key), `delay_test.go` (`TestR_DEB_010_DelayBound` with Valkey; without Valkey and the p99 only under `QUADER_PERF_GATE=1` in `make test-performance`), `actionmap_test.go` (`TestR_AUTHZ_007_DebActionMap`), `contents_test.go` (R-DEB-038 and R-DEB-039: the relations, the contents read after the upload, the wiki rule, a refused archive, the task for files stored before), `copy_test.go` (a copied version listed and signed in the target with the target's key, a move journaled), `full_test.go` (R-DEB-009: a full index refuses an upload, a change of coordinates and a copy; `sumsHold` compares the sums with a recount, after the restore too). The crafted packages of R-DEB-034 are cases of the kit's check 6 ([crafted_test.go](../../internal/formats/deb/crafted_test.go)); APT runs in the e2e set `deb` only. The replicas run with the role `all`, because the builder is a job and the role `web` claims none; the stack seeds repositories by SQL, so a test creates and promotes a key where the creation hook would have. The stack runs without Valkey unless a test asks (`envOpts.valkey`) |
 | [repokeys](../../test/integration/repokeys) | production composition root, repositories created through the API: the first key and its sealing, which repositories have keys, the import rules, the rotation with the signing path of the build, the permissions, concurrent changes, the sealed column's row binding, `signing-key.asc`, the replay in every case of the security page's table, and the reindex (`reindex_test.go`) |
 | [debremote](../../test/integration/debremote) | production composition root in the role `all` against [test/debstub](../../test/debstub) on loopback: the release and its verification cases, the pair, the absent suite, `signing-key.asc`, indexes as one snapshot, by-hash, the flat directory and the flat root, pool digests and the `require` policy, the parse rows and their follow-up by pdiff, the paragraph bound, the shadowing check, also of an offline remote, the key removal with its journal entry, the replay and the purge; the cases that wait for a period take a minute or two |
 | [debvirtual](../../test/integration/debvirtual) | the virtual class: the merge and its signature, the claim, the gate and the member paths, the shadowing check through a real virtual repository, the member rules; the bound of R-DEB-026 in the nightly only ([above](#the-virtual-class)) |

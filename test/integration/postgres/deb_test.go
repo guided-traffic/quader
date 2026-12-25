@@ -14,7 +14,7 @@ import (
 )
 
 var debTables = []string{
-	"deb_suites", "deb_binaries", "deb_coordinates", "deb_generations",
+	"deb_suites", "deb_binaries", "deb_coordinates", "deb_index_sums", "deb_generations",
 	"deb_remote_releases", "deb_remote_files", "deb_remote_indexes", "deb_remote_entries", "deb_remote_coordinates",
 }
 

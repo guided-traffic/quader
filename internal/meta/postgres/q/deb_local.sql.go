@@ -12,8 +12,89 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const debAddIndexSums = `-- name: DebAddIndexSums :many
+WITH n AS (
+  SELECT unnest($2::text[]) AS suite, unnest($3::text[]) AS component,
+         unnest($4::text[]) AS architecture, unnest($5::bigint[]) AS paragraphs,
+         unnest($6::bigint[]) AS bytes
+), put AS (
+  INSERT INTO deb_index_sums (repo_id, suite, component, architecture, paragraphs, bytes)
+  SELECT $1::bigint, n.suite, n.component, n.architecture, n.paragraphs, n.bytes FROM n
+  ON CONFLICT (repo_id, suite, component, architecture)
+  DO UPDATE SET paragraphs = deb_index_sums.paragraphs + EXCLUDED.paragraphs, bytes = deb_index_sums.bytes + EXCLUDED.bytes
+  RETURNING suite, component, architecture, paragraphs, bytes
+), listed AS (
+  SELECT put.suite, put.component, put.architecture, put.paragraphs, put.bytes FROM put
+  UNION ALL
+  SELECT s.suite, s.component, s.architecture, s.paragraphs, s.bytes
+    FROM deb_index_sums s
+   WHERE s.repo_id = $1::bigint AND s.suite = ANY($7::text[])
+     AND NOT EXISTS (SELECT 1 FROM n WHERE n.suite = s.suite AND n.component = s.component AND n.architecture = s.architecture)
+)
+SELECT listed.suite::text AS suite, listed.component::text AS component, listed.architecture::text AS architecture,
+       listed.paragraphs::bigint AS paragraphs, listed.bytes::bigint AS bytes,
+       COALESCE((SELECT r.config #> '{deb,architectures}' FROM repositories r WHERE r.id = $1::bigint), 'null'::jsonb)::jsonb AS configured
+  FROM listed
+`
+
+type DebAddIndexSumsParams struct {
+	RepoID           int64
+	AddSuites        []string
+	AddComponents    []string
+	AddArchitectures []string
+	AddParagraphs    []int64
+	AddBytes         []int64
+	Suites           []string
+}
+
+type DebAddIndexSumsRow struct {
+	Suite        string
+	Component    string
+	Architecture string
+	Paragraphs   int64
+	Bytes        int64
+	Configured   json.RawMessage
+}
+
+// Adds what a transaction listed to the sums and returns those of every index of the suites with the configured architectures, in one
+// statement, because the pre-commit step holds the suites' rows meanwhile (Q-DEB-171). Each index is named once.
+func (q *Queries) DebAddIndexSums(ctx context.Context, arg DebAddIndexSumsParams) ([]DebAddIndexSumsRow, error) {
+	rows, err := q.db.Query(ctx, debAddIndexSums,
+		arg.RepoID,
+		arg.AddSuites,
+		arg.AddComponents,
+		arg.AddArchitectures,
+		arg.AddParagraphs,
+		arg.AddBytes,
+		arg.Suites,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebAddIndexSumsRow{}
+	for rows.Next() {
+		var i DebAddIndexSumsRow
+		if err := rows.Scan(
+			&i.Suite,
+			&i.Component,
+			&i.Architecture,
+			&i.Paragraphs,
+			&i.Bytes,
+			&i.Configured,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debBinaryByItem = `-- name: DebBinaryByItem :many
-SELECT b.item_id, b.repo_id, b.package, b.version, b.architecture, b.source, b.control,
+SELECT b.item_id, b.repo_id, b.package, b.version, b.architecture, b.source, b.control, b.index_bytes,
        i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, COALESCE(i.size, 0)::bigint AS size,
        (i.trashed_at IS NOT NULL)::boolean AS trashed
   FROM deb_binaries b
@@ -34,6 +115,7 @@ type DebBinaryByItemRow struct {
 	Architecture string
 	Source       string
 	Control      string
+	IndexBytes   int64
 	Path         string
 	Sha256       []byte
 	Size         int64
@@ -58,6 +140,7 @@ func (q *Queries) DebBinaryByItem(ctx context.Context, arg DebBinaryByItemParams
 			&i.Architecture,
 			&i.Source,
 			&i.Control,
+			&i.IndexBytes,
 			&i.Path,
 			&i.Sha256,
 			&i.Size,
@@ -74,7 +157,7 @@ func (q *Queries) DebBinaryByItem(ctx context.Context, arg DebBinaryByItemParams
 }
 
 const debBinaryByPath = `-- name: DebBinaryByPath :many
-SELECT b.item_id, b.repo_id, b.package, b.version, b.architecture, b.source, b.control,
+SELECT b.item_id, b.repo_id, b.package, b.version, b.architecture, b.source, b.control, b.index_bytes,
        i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, COALESCE(i.size, 0)::bigint AS size,
        false::boolean AS trashed
   FROM deb_binaries b
@@ -95,6 +178,7 @@ type DebBinaryByPathRow struct {
 	Architecture string
 	Source       string
 	Control      string
+	IndexBytes   int64
 	Path         string
 	Sha256       []byte
 	Size         int64
@@ -119,6 +203,7 @@ func (q *Queries) DebBinaryByPath(ctx context.Context, arg DebBinaryByPathParams
 			&i.Architecture,
 			&i.Source,
 			&i.Control,
+			&i.IndexBytes,
 			&i.Path,
 			&i.Sha256,
 			&i.Size,
@@ -135,7 +220,7 @@ func (q *Queries) DebBinaryByPath(ctx context.Context, arg DebBinaryByPathParams
 }
 
 const debBinaryOf = `-- name: DebBinaryOf :many
-SELECT b.item_id, b.repo_id, b.package, b.version, b.architecture, b.source, b.control,
+SELECT b.item_id, b.repo_id, b.package, b.version, b.architecture, b.source, b.control, b.index_bytes,
        i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, COALESCE(i.size, 0)::bigint AS size,
        (i.trashed_at IS NOT NULL)::boolean AS trashed
   FROM deb_binaries b
@@ -159,6 +244,7 @@ type DebBinaryOfRow struct {
 	Architecture string
 	Source       string
 	Control      string
+	IndexBytes   int64
 	Path         string
 	Sha256       []byte
 	Size         int64
@@ -188,6 +274,7 @@ func (q *Queries) DebBinaryOf(ctx context.Context, arg DebBinaryOfParams) ([]Deb
 			&i.Architecture,
 			&i.Source,
 			&i.Control,
+			&i.IndexBytes,
 			&i.Path,
 			&i.Sha256,
 			&i.Size,
@@ -204,7 +291,7 @@ func (q *Queries) DebBinaryOf(ctx context.Context, arg DebBinaryOfParams) ([]Deb
 }
 
 const debBinaryRow = `-- name: DebBinaryRow :many
-SELECT item_id, repo_id, package, version, architecture, source, control
+SELECT item_id, repo_id, package, version, architecture, index_bytes
   FROM deb_binaries
  WHERE item_id = $1::bigint AND repo_id = $2::bigint
 `
@@ -214,24 +301,32 @@ type DebBinaryRowParams struct {
 	RepoID int64
 }
 
+type DebBinaryRowRow struct {
+	ItemID       int64
+	RepoID       int64
+	Package      string
+	Version      string
+	Architecture string
+	IndexBytes   int64
+}
+
 // The row of a package file without its item, for the hook that runs after the item rows were deleted.
-func (q *Queries) DebBinaryRow(ctx context.Context, arg DebBinaryRowParams) ([]DebBinary, error) {
+func (q *Queries) DebBinaryRow(ctx context.Context, arg DebBinaryRowParams) ([]DebBinaryRowRow, error) {
 	rows, err := q.db.Query(ctx, debBinaryRow, arg.ItemID, arg.RepoID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []DebBinary{}
+	items := []DebBinaryRowRow{}
 	for rows.Next() {
-		var i DebBinary
+		var i DebBinaryRowRow
 		if err := rows.Scan(
 			&i.ItemID,
 			&i.RepoID,
 			&i.Package,
 			&i.Version,
 			&i.Architecture,
-			&i.Source,
-			&i.Control,
+			&i.IndexBytes,
 		); err != nil {
 			return nil, err
 		}
@@ -241,24 +336,6 @@ func (q *Queries) DebBinaryRow(ctx context.Context, arg DebBinaryRowParams) ([]D
 		return nil, err
 	}
 	return items, nil
-}
-
-const debComponentCount = `-- name: DebComponentCount :one
-SELECT count(DISTINCT component)::bigint FROM deb_coordinates
- WHERE repo_id = $1::bigint AND suite = $2::text
-`
-
-type DebComponentCountParams struct {
-	RepoID int64
-	Suite  string
-}
-
-// The distinct components a suite has files in, for the bound of 32 (R-DEB-009).
-func (q *Queries) DebComponentCount(ctx context.Context, arg DebComponentCountParams) (int64, error) {
-	row := q.db.QueryRow(ctx, debComponentCount, arg.RepoID, arg.Suite)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
 }
 
 const debConfiguredArchitectures = `-- name: DebConfiguredArchitectures :many
@@ -502,10 +579,58 @@ func (q *Queries) DebFindVersions(ctx context.Context, arg DebFindVersionsParams
 	return items, nil
 }
 
+const debIndexSums = `-- name: DebIndexSums :many
+SELECT suite, component, architecture, paragraphs, bytes
+  FROM deb_index_sums
+ WHERE repo_id = $1::bigint AND suite = ANY($2::text[])
+ ORDER BY suite, component, architecture
+`
+
+type DebIndexSumsParams struct {
+	RepoID int64
+	Suites []string
+}
+
+type DebIndexSumsRow struct {
+	Suite        string
+	Component    string
+	Architecture string
+	Paragraphs   int64
+	Bytes        int64
+}
+
+// What the files of each architecture add to the indexes of the suites (R-DEB-009), a file in the trash can included: at most 32
+// components with 33 architectures a suite.
+func (q *Queries) DebIndexSums(ctx context.Context, arg DebIndexSumsParams) ([]DebIndexSumsRow, error) {
+	rows, err := q.db.Query(ctx, debIndexSums, arg.RepoID, arg.Suites)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebIndexSumsRow{}
+	for rows.Next() {
+		var i DebIndexSumsRow
+		if err := rows.Scan(
+			&i.Suite,
+			&i.Component,
+			&i.Architecture,
+			&i.Paragraphs,
+			&i.Bytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debInsertBinary = `-- name: DebInsertBinary :execrows
-INSERT INTO deb_binaries (item_id, repo_id, package, version, architecture, source, control)
+INSERT INTO deb_binaries (item_id, repo_id, package, version, architecture, source, control, index_bytes)
 VALUES ($1::bigint, $2::bigint, $3::text, $4::text,
-        $5::text, $6::text, $7::text)
+        $5::text, $6::text, $7::text, $8::bigint)
 ON CONFLICT (item_id) DO NOTHING
 `
 
@@ -517,6 +642,7 @@ type DebInsertBinaryParams struct {
 	Architecture string
 	Source       string
 	Control      string
+	IndexBytes   int64
 }
 
 // The row of a package file; the file that holds the item already keeps its row.
@@ -529,6 +655,7 @@ func (q *Queries) DebInsertBinary(ctx context.Context, arg DebInsertBinaryParams
 		arg.Architecture,
 		arg.Source,
 		arg.Control,
+		arg.IndexBytes,
 	)
 	if err != nil {
 		return 0, err
@@ -613,6 +740,16 @@ func (q *Queries) DebListedVersions(ctx context.Context, arg DebListedVersionsPa
 	return items, nil
 }
 
+const debLockBinary = `-- name: DebLockBinary :exec
+SELECT 1 FROM deb_binaries WHERE item_id = $1::bigint FOR UPDATE
+`
+
+// Locks the row of a package file that is removed for good, so that no coordinate joins it between their reading and its deletion.
+func (q *Queries) DebLockBinary(ctx context.Context, itemID int64) error {
+	_, err := q.db.Exec(ctx, debLockBinary, itemID)
+	return err
+}
+
 const debRaiseSuites = `-- name: DebRaiseSuites :many
 UPDATE deb_suites SET change_seq = change_seq + 1, dirty_since = COALESCE(dirty_since, now())
  WHERE repo_id = $1::bigint AND suite = ANY($2::text[])
@@ -669,7 +806,7 @@ func (q *Queries) DebRaiseVirtualSuites(ctx context.Context, arg DebRaiseVirtual
 }
 
 const debReplayFile = `-- name: DebReplayFile :many
-SELECT b.item_id, b.package, b.version, b.architecture, b.source
+SELECT b.item_id, b.package, b.version, b.architecture, b.source, b.index_bytes
   FROM deb_binaries b
   JOIN items i ON i.id = b.item_id
  WHERE b.repo_id = $1::bigint AND i.path = $2::text AND i.blob_sha256 = $3::bytea
@@ -689,6 +826,7 @@ type DebReplayFileRow struct {
 	Version      string
 	Architecture string
 	Source       string
+	IndexBytes   int64
 }
 
 // The package file a journal entry names by its path and digest, live or in the trash can, a live one first (R-DEB-032): the replay
@@ -708,6 +846,7 @@ func (q *Queries) DebReplayFile(ctx context.Context, arg DebReplayFileParams) ([
 			&i.Version,
 			&i.Architecture,
 			&i.Source,
+			&i.IndexBytes,
 		); err != nil {
 			return nil, err
 		}
@@ -789,82 +928,6 @@ func (q *Queries) DebStoredVersions(ctx context.Context, arg DebStoredVersionsPa
 	return items, nil
 }
 
-const debSuiteArchitectures = `-- name: DebSuiteArchitectures :many
-SELECT DISTINCT c.suite, b.architecture
-  FROM deb_coordinates c
-  JOIN deb_binaries b ON b.item_id = c.item_id
- WHERE c.repo_id = $1::bigint AND c.suite = ANY($2::text[]) AND b.architecture <> 'all'
- ORDER BY c.suite, b.architecture
-`
-
-type DebSuiteArchitecturesParams struct {
-	RepoID int64
-	Suites []string
-}
-
-type DebSuiteArchitecturesRow struct {
-	Suite        string
-	Architecture string
-}
-
-// The architectures of the files each of the suites lists, all left out, for the bound of 32 (R-DEB-009).
-func (q *Queries) DebSuiteArchitectures(ctx context.Context, arg DebSuiteArchitecturesParams) ([]DebSuiteArchitecturesRow, error) {
-	rows, err := q.db.Query(ctx, debSuiteArchitectures, arg.RepoID, arg.Suites)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []DebSuiteArchitecturesRow{}
-	for rows.Next() {
-		var i DebSuiteArchitecturesRow
-		if err := rows.Scan(&i.Suite, &i.Architecture); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const debSuiteComponents = `-- name: DebSuiteComponents :many
-SELECT DISTINCT suite, component FROM deb_coordinates
- WHERE repo_id = $1::bigint AND suite = ANY($2::text[])
- ORDER BY suite, component
-`
-
-type DebSuiteComponentsParams struct {
-	RepoID int64
-	Suites []string
-}
-
-type DebSuiteComponentsRow struct {
-	Suite     string
-	Component string
-}
-
-// The components each of the suites has files in, for the replay's check of the bound of 32 before it writes (R-DEB-009).
-func (q *Queries) DebSuiteComponents(ctx context.Context, arg DebSuiteComponentsParams) ([]DebSuiteComponentsRow, error) {
-	rows, err := q.db.Query(ctx, debSuiteComponents, arg.RepoID, arg.Suites)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []DebSuiteComponentsRow{}
-	for rows.Next() {
-		var i DebSuiteComponentsRow
-		if err := rows.Scan(&i.Suite, &i.Component); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const debSuiteCount = `-- name: DebSuiteCount :one
 SELECT count(*)::bigint FROM deb_suites WHERE repo_id = $1::bigint
 `
@@ -937,6 +1000,44 @@ func (q *Queries) DebSuitesOf(ctx context.Context, repoID int64) ([]string, erro
 		return nil, err
 	}
 	return items, nil
+}
+
+const debTakeIndexSums = `-- name: DebTakeIndexSums :exec
+WITH n AS (
+  SELECT unnest($2::text[]) AS suite, unnest($3::text[]) AS component,
+         unnest($4::text[]) AS architecture, unnest($5::bigint[]) AS paragraphs,
+         unnest($6::bigint[]) AS bytes
+), gone AS (
+  DELETE FROM deb_index_sums s USING n
+   WHERE s.repo_id = $1::bigint AND s.suite = n.suite AND s.component = n.component AND s.architecture = n.architecture
+     AND s.paragraphs + n.paragraphs <= 0
+)
+UPDATE deb_index_sums s SET paragraphs = s.paragraphs + n.paragraphs, bytes = s.bytes + n.bytes
+  FROM n
+ WHERE s.repo_id = $1::bigint AND s.suite = n.suite AND s.component = n.component AND s.architecture = n.architecture
+   AND s.paragraphs + n.paragraphs > 0
+`
+
+type DebTakeIndexSumsParams struct {
+	RepoID        int64
+	Suites        []string
+	Components    []string
+	Architectures []string
+	Paragraphs    []int64
+	Bytes         []int64
+}
+
+// Takes what a transaction no longer lists from the sums; an index left without a file loses its row.
+func (q *Queries) DebTakeIndexSums(ctx context.Context, arg DebTakeIndexSumsParams) error {
+	_, err := q.db.Exec(ctx, debTakeIndexSums,
+		arg.RepoID,
+		arg.Suites,
+		arg.Components,
+		arg.Architectures,
+		arg.Paragraphs,
+		arg.Bytes,
+	)
+	return err
 }
 
 const debVersionFiles = `-- name: DebVersionFiles :one

@@ -246,7 +246,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>154 codes</summary>
+<summary>155 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -293,6 +293,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `database_repository_invalid` | **Database repository invalid.** vulnerabilities.images.database.repository names a repository that does not exist, is not of the format oci, or is virtual; every run of vuln-sync-trivy-db fails until it names a local or remote OCI repository, and the database in use stays in force. |
 | `database_repository_off` | **Database repository switched off.** The repository the image scanning's database comes from is disabled; every run of vuln-sync-trivy-db fails until it is enabled, and the database in use stays in force. |
 | `deb_filename_conflict` | **Debian file name conflict.** Another version of the package has the same file name (versions that differ only by their epoch). |
+| `deb_index_full` | **Debian index is full.** With this package an index of the suite would list more than Quader itself reads of one index: 500,000 packages or 1 GiB of control data, those of the architecture and of all together. The limit is Quader's own and no setting raises it. The detail names the suite, the component, the architecture and the limit: remove packages the suite no longer needs for good (a file in the trash still counts), or publish into another suite or component. Nothing was stored. |
 | `deb_version_exists` | **Debian package version exists.** The package, version and architecture are stored with other bytes. A package file is immutable: delete the file first, or upload the changed package under a new version. |
 | `delivered` | **Delivered.** The repository's delivery rules deliver the version, so it is not held for examination and is not discarded. Remove it as any cached item, or block it first. |
 | `endpoint_not_configured` | **Endpoint not configured.** The endpoint is not in endpoints of the Helm configuration; its exposure rules can be read and deleted, not created or replaced. |

@@ -14,7 +14,7 @@ import (
 //	403  deb_members_unreadable, not_allowed_in_repository (a remote's delivery rules, with Cache-Control: no-store; R-DEB-036)
 //	404  deb_not_in_release, deb_no_upstream_keys
 //	405  no_deploy_target
-//	409  deb_version_exists, deb_filename_conflict, generated_item, reindex_running
+//	409  deb_version_exists, deb_filename_conflict, deb_index_full, generated_item, reindex_running
 //	413  payload_too_large (the bound of R-DEB-034; Q-DEB-44)
 //	422  deb_invalid_archive, deb_invalid_control, deb_unsupported_compression, deb_upstream_keys_required (a mirror's sync); the
 //	     settings answer validation_failed: required at deb.upstreamKeys and deb.mirror.suites, needs_other at a member

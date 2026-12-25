@@ -110,11 +110,12 @@ func replayCoordinatesChanged(ctx context.Context, tx meta.Tx, _ journal.Env, o 
 		return refused(res, why), err
 	}
 	var out rows.CoordinatesChanged
-	raised, err := changeCoordinates(ctx, qs, e.Repository, f.ItemID, have, want, &out)
+	g := &group{o: Options{Jobs: jobs.DeclaredQueue{}, Replay: true}}
+	lf := listedFile{ItemID: f.ItemID, RepoID: e.Repository, Architecture: f.Architecture, Bytes: f.IndexBytes}
+	raised, err := g.changeCoordinates(ctx, tx, qs, lf, have, want, &out)
 	if err != nil {
 		return res, err
 	}
-	g := &group{o: Options{Jobs: jobs.DeclaredQueue{}, Replay: true}}
 	g.raise(tx, e.Repository, raised, true, nil)
 	g.raiser().Left(tx, e.Repository, suitesOf(out.Removed))
 	// The properties of the file, and with them the revision of its package.
@@ -156,48 +157,30 @@ func beyondBounds(ctx context.Context, qs *q.Queries, repoID int64, architecture
 	if err != nil {
 		return "", err
 	}
-	listed, err := qs.DebSuiteComponents(ctx, q.DebSuiteComponentsParams{RepoID: repoID, Suites: suites})
+	l, err := listingOf(ctx, qs, repoID, suites)
 	if err != nil {
 		return "", err
 	}
-	components := make([]rows.Coordinate, 0, len(listed))
-	for _, l := range listed {
-		components = append(components, rows.Coordinate{Suite: l.Suite, Component: l.Component})
-	}
-	if why := crossed(count+int64(len(suites)-len(known)), suites, components, want); why != "" {
-		return why, nil
-	}
-	archs, err := architecturesOf(ctx, qs, repoID, suites)
-	if err != nil {
-		return "", err
-	}
-	for _, s := range suites {
-		if archs.with(s, architecture) > index.MaxArchitectures {
-			return "the suite " + s + " would have more than 32 architectures", nil
-		}
-	}
-	return "", nil
+	return crossed(count+int64(len(suites)-len(known)), suites, l, architecture, want), nil
 }
 
-// crossed is beyondBounds's decision: the suites the repository would have, and per suite the components it lists with those of want.
-func crossed(suiteCount int64, suites []string, listed, want []rows.Coordinate) string {
+// crossed is beyondBounds's decision: the suites the repository would have, and per suite the components and the architectures of listed
+// with those of a file of the architecture at want.
+func crossed(suiteCount int64, suites []string, listed listing, architecture string, want []rows.Coordinate) string {
 	if suiteCount > maxRepoSuites {
 		return "the repository would have more than 64 suites"
 	}
+	for _, c := range want {
+		if k := (indexKey{c.Suite, c.Component, architecture}); slices.Contains(suites, c.Suite) {
+			listed.sums[k] = listed.sums[k].add(indexSum{Paragraphs: 1})
+		}
+	}
 	for _, s := range suites {
-		n := 0
-		for _, c := range listed {
-			if c.Suite == s {
-				n++
-			}
-		}
-		for _, c := range want {
-			if c.Suite == s && !slices.Contains(listed, c) {
-				n++
-			}
-		}
-		if n > maxSuiteComponents {
+		if listed.components(s) > maxSuiteComponents {
 			return "the suite " + s + " would have more than 32 components"
+		}
+		if listed.architectures(s) > index.MaxArchitectures {
+			return "the suite " + s + " would have more than 32 architectures"
 		}
 	}
 	return ""

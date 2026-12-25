@@ -989,6 +989,9 @@ const (
 	CodeDebVersionExists = "deb_version_exists"
 	// CodeDebFilenameConflict: deb_filename_conflict (Conflict).
 	CodeDebFilenameConflict = "deb_filename_conflict"
+	// CodeDebIndexFull: deb_index_full (Conflict), a write that would take an index of a local suite past what Quader's own readers take
+	// of one index (R-DEB-009).
+	CodeDebIndexFull = "deb_index_full"
 	// CodeDebInvalidArchive: deb_invalid_archive (Unprocessable).
 	CodeDebInvalidArchive = "deb_invalid_archive"
 	// CodeDebInvalidControl: deb_invalid_control (Unprocessable).
@@ -1907,6 +1910,7 @@ var registry = []CodeInfo{
 	{CodeDebNoUpstreamKeys, NotFound, "No upstream keys", "The remote Debian repository has no deb.upstreamKeys, so it has no public keys to serve."},
 	{CodeDebVersionExists, Conflict, "Debian package version exists", "The package, version and architecture are stored with other bytes. A package file is immutable: delete the file first, or upload the changed package under a new version."},
 	{CodeDebFilenameConflict, Conflict, "Debian file name conflict", "Another version of the package has the same file name (versions that differ only by their epoch)."},
+	{CodeDebIndexFull, Conflict, "Debian index is full", "With this package an index of the suite would list more than Quader itself reads of one index: 500,000 packages or 1 GiB of control data, those of the architecture and of all together. The limit is Quader's own and no setting raises it. The detail names the suite, the component, the architecture and the limit: remove packages the suite no longer needs for good (a file in the trash still counts), or publish into another suite or component. Nothing was stored."},
 	{CodeDebInvalidArchive, Unprocessable, "Invalid Debian package archive", "The upload is not an ar archive in the layout of deb(5), its control archive does not read, or a bound of the archive is crossed. The detail names what failed."},
 	{CodeDebInvalidControl, Unprocessable, "Invalid Debian control file", "The control file breaks the strict syntax Quader copies into its indexes, or a required field is missing or outside its grammar. The detail names the field."},
 	{CodeDebUnsupportedCompression, Unprocessable, "Unsupported control archive compression", "The control archive is compressed with a method other than none, gzip, xz or zstd."},

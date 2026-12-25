@@ -164,6 +164,12 @@ func (f *Format) handleUpload(ctx context.Context, rq *formats.Request, w http.R
 	} else if taken {
 		return filenameConflict(in)
 	}
+	if err := st.IndexTakes(ctx, nil, rows.Binary{
+		RepoID: repo.ID, Path: in.path, Size: sp.Size(), Package: in.name(), Version: in.version(), Architecture: in.architecture(), Control: controlText(in),
+		Coordinates: coords,
+	}); err != nil {
+		return err
+	}
 	skipped, shadow, err := f.shadowCheck(ctx, rq, in.name(), len(live))
 	if err != nil {
 		return err

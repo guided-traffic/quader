@@ -1138,6 +1138,7 @@ type DebBinary struct {
 	Architecture string
 	Source       string
 	Control      string
+	IndexBytes   int64
 }
 
 type DebContent struct {
@@ -1174,6 +1175,15 @@ type DebGeneration struct {
 	SupersededAt pgtype.Timestamptz
 	Files        json.RawMessage
 	SignedBy     []string
+}
+
+type DebIndexSum struct {
+	RepoID       int64
+	Suite        string
+	Component    string
+	Architecture string
+	Paragraphs   int64
+	Bytes        int64
 }
 
 type DebRemoteCoordinate struct {

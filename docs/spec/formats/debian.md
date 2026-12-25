@@ -272,7 +272,7 @@ APT shows the status line of a failed request and does not read bodies; other to
 | 403 | `deb_members_unreadable` | a virtual's index read by a caller who cannot read every member (R-DEB-027) |
 | 404 | `deb_not_in_release`, `deb_no_upstream_keys` | a remote index path the stored release does not list (R-DEB-021); `signing-key.asc` of a remote without keys (R-DEB-018) |
 | 405 | `no_deploy_target` | an upload through a virtual repository without a deploy target, to a caller with `read` on it (R-DEB-028, [Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)) |
-| 409 | `deb_version_exists`, `deb_filename_conflict`, `generated_item`, `reindex_running` | R-DEB-006, R-DEB-013, R-DEB-014, R-DEB-015, R-DEB-017, R-DEB-032 |
+| 409 | `deb_version_exists`, `deb_filename_conflict`, `deb_index_full`, `generated_item`, `reindex_running` | R-DEB-006, R-DEB-009, R-DEB-013, R-DEB-014, R-DEB-015, R-DEB-017, R-DEB-032 |
 | 413 | `payload_too_large` | a bound of R-DEB-034 (the code of the bounded readers, `untrusted.TooLarge`, Q-DEB-44) |
 | 507 | `quota_exceeded` | an upload to a repository or project at its storage quota, refused before the body ([storage.md](../storage.md) R-STOR-029) |
 | 422 | `deb_invalid_archive`, `deb_invalid_control`, `deb_unsupported_compression`, `deb_upstream_keys_required` | R-DEB-007, R-DEB-015, R-DEB-020, R-DEB-024 |
@@ -337,7 +337,8 @@ curl -fsS -u "ci-bot:${QUADER_TOKEN}" --upload-file ./hello_2.10-3_amd64.deb \
 
 - **Refusals.** Other bytes for a stored package, version and architecture answer 409 `deb_version_exists`, also for a holder of
   `overwrite`: delete the file first (R-DEB-013). Another version whose file name is the same (versions that differ only by
-  their epoch) answers 409 `deb_filename_conflict`.
+  their epoch) answers 409 `deb_filename_conflict`. An index the file would be listed in that is full answers 409 `deb_index_full`
+  (R-DEB-009).
 - **No wait.** The answer is sent when the commit is durable and never waits for the index (R-ARCH-012 rule 3, Q-DEB-25). A
   client that must see the package in the index waits with the index state read of R-DEB-014, using `changeSeq` from the
   answer.
@@ -366,6 +367,7 @@ curl -fsS -u "ci-bot:${QUADER_TOKEN}" --upload-file ./hello_2.10-3_amd64.deb \
   | the file, same bytes | `unchanged`; it gains the source's coordinates (Q-DEB-4) |
   | the package, version and architecture, other bytes or in the trash can | `deb_version_exists`, also with `overwrite` |
   | another version's file at the path | `deb_filename_conflict` |
+  | an index the file would be listed in, full | `deb_index_full`, and the copy's other files go on (R-DEB-009) |
   | nothing of the name | the first version, auto-claimed for the caller (R-REPO-023) |
 
   A source file listed in no distribution (a remote's whose index is not read yet) is refused with `deb_distribution_required`, a remote's
@@ -463,6 +465,7 @@ CREATE TABLE deb_binaries (                 -- one row per stored package file o
   architecture   text COLLATE "C" NOT NULL,
   source         text COLLATE "C" NOT NULL,
   control        text NOT NULL CHECK (octet_length(control) <= 1048576),  -- the normalized paragraph (R-DEB-007)
+  index_bytes    bigint NOT NULL DEFAULT 0 CHECK (index_bytes >= 0),       -- its length as an index writes it, with the line after it; 0 for a remote's
   UNIQUE (repo_id, package, version, architecture)
 );
 CREATE INDEX deb_binaries_source ON deb_binaries (source);  -- the binaries of a source package an advisory names (Q-DEB-149)
@@ -476,6 +479,17 @@ CREATE TABLE deb_coordinates (              -- the suites and components a file 
   FOREIGN KEY (repo_id, suite) REFERENCES deb_suites (repo_id, suite) ON DELETE CASCADE
 );
 CREATE INDEX deb_coordinates_suite ON deb_coordinates (repo_id, suite, component);
+
+CREATE TABLE deb_index_sums (               -- what the files of an architecture add to a component's indexes, trash included (R-DEB-009)
+  repo_id       bigint NOT NULL,
+  suite         text COLLATE "C" NOT NULL,
+  component     text COLLATE "C" NOT NULL,
+  architecture  text COLLATE "C" NOT NULL,
+  paragraphs    bigint NOT NULL CHECK (paragraphs >= 0),
+  bytes         bigint NOT NULL CHECK (bytes >= 0),
+  PRIMARY KEY (repo_id, suite, component, architecture),
+  FOREIGN KEY (repo_id, suite) REFERENCES deb_suites (repo_id, suite) ON DELETE CASCADE
+);
 
 CREATE TABLE deb_generations (              -- the published and the retained generations of a suite (R-DEB-012)
   repo_id        bigint NOT NULL,
@@ -521,8 +535,9 @@ Acceptance criteria:
 ### R-DEB-009 · Coordinates: suites and components of a package file
 Priority: **P2** · Covers: PKG-DEB-005, PKG-DEB-006
 
-Built (2026-12-25, package SRF-DEBROOTSUM-1): the bound of a suite's architectures at every write, `architecturesFit` of
-[bounds.go](../../../internal/formatdata/deb/bounds.go).
+Built (2026-12-25, package SRF-DEBROOTSUM-1): the bound of a suite's architectures and the size of an index at every write,
+[bounds.go](../../../internal/formatdata/deb/bounds.go), migration
+[00362_deb_index_sums.sql](../../../internal/meta/postgres/migrations/00362_deb_index_sums.sql).
 
 - A file is listed in the `Packages` index of every suite and component it has as a coordinate, under its architecture. A file
   of architecture `all` is listed under every architecture of the suite and in the suite's `binary-all` index.
@@ -542,6 +557,17 @@ Built (2026-12-25, package SRF-DEBROOTSUM-1): the bound of a suite's architectur
   suite past its bound the same at `/deb/architectures`. A request's coordinates are counted as sent, a repeated one included, before
   they are read ([Q-ARCH-1585](../architecture.md#q-arch-1585--an-upstreams-yank-reason-is-cleaned-where-the-page-is-parsed-a-debian-coordinate-list-is-counted-before-its-loop));
   the bounds of the repository and of a suite are checked in the transaction after the rows are written, so a crossing rolls the change back.
+- **An index has a size** ([Q-DEB-2720](#q-deb-2720--a-local-debian-repository-stores-what-its-index-build-writes-and-its-virtual-repositories-read)): what a virtual repository's merge reads of one member's index.
+
+  | Per index: a suite, a component, an architecture with the `all` files | At most |
+  |---|---|
+  | packages | 500,000, half of what a merged index keeps |
+  | `Packages`, uncompressed | 1 GiB |
+
+  A write that would take an index past one (an upload, a copy, a change of coordinates) answers 409 `deb_index_full` and stores nothing.
+  Its extensions are `suite`, `component`, `architecture`, `bound` (`paragraphs` or `bytes`) and `limit`; the sentence says that the limit
+  is Quader's own and what helps. A file in the trash can counts until it is removed for good, so a restore from the trash is never
+  refused. `deb_index_sums` keeps the numbers; no upload counts the suite's files.
 - A suite stays while a file is listed in it; a suite without files keeps its last generation with empty indexes until a
   reindex drops it (R-DEB-014).
 
@@ -554,6 +580,9 @@ Acceptance criteria:
 - A principal with `deploy` but not `delete` adds `stable/contrib` to a file and gets 403 removing `stable/main`.
 - An upload, and a change of the settings, that would give a suite a 33rd architecture answers 422, stores nothing, and the suite's index
   builds on (`TestR_DEB_009_ASuitesArchitecturesAreBounded`).
+- An upload, a copy and a change of coordinates into a full index answer 409 `deb_index_full` with the extensions and store nothing; a
+  removal for good makes room (`TestR_DEB_009_AFullIndexRefuses`). Of two uploads for the last place one is stored
+  (`TestR_DEB_009_TheSumsOfAnIndex`).
 
 ### R-DEB-010 · Index builds: a job, a consistent snapshot, a delay bound
 Priority: **P2** · Covers: PKG-DEB-008
@@ -714,8 +743,8 @@ Priority: **P2** · Covers: PKG-DEB-006
 - `DELETE <repo URL>/pool/<path>` (format route), `DELETE /files/<projectKey>/<repoKey>/pool/<path>` and the item API (R-STOR-018)
   remove a package file; it goes to the trash can (R-STOR-022) unless purged. The removal hook raises `change_seq` of every suite
   the file is listed in and enqueues the build; the rows stay while the item is in the trash can (a build lists files that are not
-  trashed) and go with its permanent removal. A restore from the trash can (R-STOR-023, the `ItemsRestorer` hook) raises the
-  suites' `change_seq` again. An upload of a package, version and architecture whose file is in the trash can is refused with
+  trashed) and go with its permanent removal, which makes room in a full index (R-DEB-009). A restore from the trash can (R-STOR-023, the
+  `ItemsRestorer` hook) raises the suites' `change_seq` again. An upload of a package, version and architecture whose file is in the trash can is refused with
   409 `deb_version_exists` ("is in the trash; restore it, or upload the package under a new version"), as Go and Helm refuse it.
 - The deletion writes the audit event `deb.package.deleted` in its transaction; so does a move to another repository, whose removal
   takes the file out of every suite of the source. The journal entry is the file's own event's (R-DEB-032)
@@ -1920,7 +1949,7 @@ Priority: **P2** · Covers: quader-only
   | stored a file the backup does not hold | leaves it missing: the backup has no row of it, as for every format |
 
   A `deb.coordinates.changed` entry acts only on a file the repository holds at that path with that digest, and only within the grammar
-  and the bounds of R-DEB-009; any other is `skipped` or `subject unknown`. A file in the trash can is seen, restored and purged there; until
+  and the bounds of R-DEB-009, the size of an index excepted; any other is `skipped` or `subject unknown`. A file in the trash can is seen, restored and purged there; until
   then an upload of its package, version and architecture answers 409 `deb_version_exists` (R-DEB-013).
 - **No index names a file the repository does not serve** ([architecture.md](../architecture.md)
   [Q-ARCH-1526](../architecture.md#q-arch-1526--an-index-a-replay-left-behind-answers-503-until-its-build),
@@ -2010,7 +2039,7 @@ format reads it through `internal/formats/untrusted` with these bounds, which on
 | Control archive | 16 MiB compressed, 64 MiB decompressed, a dictionary or window of 64 MiB ([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)), 1,000 entries, a ratio of 100:1, `control` at most 1 MiB, no link in place of `control` |
 | deb822 paragraphs (control, `Release`, `Packages`, `Sources`) | 512 fields per paragraph, 508 of them for an uploaded package's (R-DEB-007), 1 MiB per field, field names and continuation lines as R-DEB-007 |
 | Release documents | 16 MiB, 100,000 checksum lines; one cleartext message; a `Hash` armor header, when present, matches its signatures |
-| `Packages` and `Sources` of a remote; a member index a virtual build merges | R-DEB-023: 1 GiB decompressed, a dictionary or window of 64 MiB, 1,000,000 paragraphs |
+| `Packages` and `Sources` of a remote; a member index a virtual build merges | R-DEB-023: 1 GiB decompressed, a dictionary or window of 64 MiB, 1,000,000 paragraphs; a local repository's own index holds at most 1 GiB and 500,000 (R-DEB-009) |
 | OpenPGP input | `deb.upstreamKeys`: 256 KiB, 32 certificates; an imported secret key: 64 KiB; 32 signatures per document |
 | Every pass | the 30 s deadline of R-ARCH-028, except the parse job (its own timeout of 10 minutes) and the reading of a data archive (2 minutes per file) |
 
@@ -3343,7 +3372,7 @@ such code; `out_of_range` is a field error code under `validation_failed` (repos
 without parsing the fields.
 
 **Applied in the spec:** R-DEB-009, R-DEB-006. Code: `OutOfRange` in `internal/formats/deb/answer.go`, `checkBounds` in
-`internal/formatdata/deb/local_store.go`.
+`internal/formatdata/deb/local_store.go`, `suitesFit` in `internal/formatdata/deb/bounds.go`.
 ### Q-DEB-50 · The rows of a package file are detached from the item, and the removal hook deletes them
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -5548,7 +5577,77 @@ and a signature that does not verify before the weak key. The field's sentence n
 trust, by its type or its length."; the server's `detail` holds the rule that refused it. **Applied in the spec:** R-DEB-020, Q-DEB-72;
 [rpm.md](rpm.md) R-RPM-017; [signatures.md](../signatures.md) R-SIG-015.
 
+### Q-DEB-2720 · A local Debian repository stores what its index build writes and its virtual repositories read
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-DEBROOTSUM-1) — selected from the options below; it stands until
+the owner objects.
+
+**Built:** `Listed` and `MaxStoredFields` of [control.go](../../../internal/formats/deb/control/control.go), `Paragraph` of
+[packages.go](../../../internal/formats/deb/index/packages.go), [bounds.go](../../../internal/formatdata/deb/bounds.go), migration
+[00362_deb_index_sums.sql](../../../internal/meta/postgres/migrations/00362_deb_index_sums.sql). Tests: R-DEB-007, R-DEB-009, R-DEB-032.
+
+Context: the build validates what it writes, and a virtual's merge holds what it reads to bounds of memory and time. Nothing held the
+writes to either: a holder of `deploy` could store what the suite's build or a virtual above it then refused. The suite kept its last
+generation (H-722), and the publisher was told nothing.
+
+**What holds the writes to the readers**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A paragraph is held at the upload, a suite's architectures and an index's sums at every write that adds to them (chosen)** | Who can act is told; no reader changes; the rule of RPM ([Q-RPM-4250](rpm.md#q-rpm-4250--a-local-root-lists-no-more-than-quaders-readers-take-of-one-root)) | An index can be full |
+| (b) The merge drops the byte bound for a local member | It reads a stream, so the bytes cost it no memory | It keeps every package's hash, so the count stays bounded; the publisher still learns nothing |
+| (c) The build leaves out what it cannot write | No suite stops | A stored file missing from its index without a word |
+
+**The numbers** are the merge's: all of the bytes it reads of a member's index (`maxIndexRead`, 1 GiB), half of the packages it keeps for
+all members (`index.MaxMergedParagraphs`), so that one full member leaves the others as much room. The main index of a large distribution stands far below
+[V, measured 2026-12-25 with the upload's code over a copy of its `Packages`]:
+
+| What is counted | The index | The bound | Factor |
+|---|---|---|---|
+| Packages, 33,694 of them `all` | 68,829 | 500,000 | 7.3 |
+| Bytes | 53,193,434 | 1,073,741,824 | 20.2 |
+| Most fields of a stored paragraph | 24 | 508 | 21 |
+
+Not measured: an index that keeps every version of its packages.
+
+**Where the sums are written**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) In the pre-commit step that raises the suites, in Go (chosen)** | The suites' rows serialize the writers, so the sums are exact; the rows are held for the commit only (Q-DEB-157) | One statement more while they are held |
+| (b) A trigger on `deb_coordinates` | No writer can forget it | Holds the row of the sums from the hook to the commit, what Q-DEB-157 ended for the suites |
+| (c) A count at each write | No column, no table | Reads every file of the suite per upload |
+
+The components and the architectures of a suite are counted from the same rows. The upload and the copy ask once more before anything is
+stored, without a lock.
+
+**What the sums count**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The rows, live or in the trash can (chosen)** | One truth; a restore from the trash changes no number and is never refused | A deleted file counts until it is removed for good, which the refusal says |
+| (b) Live files | A deletion helps at once | The hook of a permanent removal runs after the item is gone and cannot tell which it was: a second mark of liveness, which can drift from the item's |
+
+**The answers:** a full index is `409` `deb_index_full`, the state of the repository, ended by a removal. The architectures answer 422
+like the suites and the components beside them (Q-DEB-49).
+
+**Choice:** (a) in each.
+
+- **The replay of a restore** adds to the sums and is not held to the size of an index: it repeats what the source took, in an order that
+  may pass it on the way.
+- **A change of `deb.architectures`** is held to the suite's bound too, and like one of `compression`, `origin` or `label` raises every
+  suite, so the indexes follow the settings (R-DEB-008).
+
+**Applied in the spec:** R-DEB-005, R-DEB-006, R-DEB-007, R-DEB-008, R-DEB-009, R-DEB-013, R-DEB-032, R-DEB-034, H-722, H-5083.
+
 ## What this does not cover
+
+### H-5083 · The build of a local suite holds its indexes in memory
+
+Component: the job `deb-index` of a local repository (R-DEB-010): the snapshot's rows and the rendered index files. Subject: a replica that
+claims jobs. A build holds the paragraphs of the suites it renders and their index files until the publication. The size of one index is
+bounded (R-DEB-009), their sum is not, and the memory guard does not count it. Live; real for a repository with large suites in many
+components and architectures.
 
 ### H-2170 · A package's maintainer scripts are not read, so its page cannot say that it runs code on install
 
@@ -5660,11 +5759,11 @@ for at least the keep time. Live today for local repositories; an operator short
 
 ### H-722 · A repository whose builds fail keeps serving its last generation
 
-A build that fails (no usable key, a row that does not render, a signing failure) publishes nothing: the suite keeps its previous signed
+A build that fails (no usable key, a signing failure) publishes nothing: the suite keeps its previous signed
 generation and the state read says `failed` with the reason (R-DEB-010). Clients keep getting the old index, so a change that was meant
 to take a package away (a deletion, a moved coordinate) does not reach them until a build succeeds. Nothing but the state read, the job
-list and the metric shows it. Live whenever a key is withheld or retired without a replacement (R-DEB-032, H-622) and for a suite whose
-rows no longer render.
+list and the metric shows it. Live whenever a key is withheld or retired without a replacement (R-DEB-032, H-622). What an upload stores,
+the build can write (Q-DEB-2720).
 
 ### H-2093 · A refused package file shows the index row's facts only
 

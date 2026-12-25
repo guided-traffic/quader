@@ -33,7 +33,8 @@ type history struct{ name, before, after, want string }
 // suite that lost a file answer 503 in both repositories, those of a suite that lost none are served, and no index ever names a file
 // that is not served (Q-ARCH-1534). The same holds for a file deleted before the restore point whose build was still outstanding
 // there, in the repository or only in the virtual one above it (Q-ARCH-1535). The restore point is a copy of the installation's database,
-// the command the binary, the view a replica's on the copy. One installation, 17 packages of a few hundred bytes.
+// the command the binary, the view a replica's on the copy. The sums of the indexes are a recount of the files' rows at the source and on
+// the copy (R-DEB-009). One installation, 17 packages of a few hundred bytes.
 func TestR_DEB_032_APostRestoreListsEveryPackageFileAsTheSourceDid(t *testing.T) {
 	e := newEnvOpts(t, envOpts{env: []string{"QUADER_BACKUP_REVOCATION_JOURNAL_SHIP_INTERVAL=1s", "QUADER_JOBS_POLL_INTERVAL=200ms"}, seed: func(e *env) {
 		e.st.Repository(repoAbove, "virtual", "deb", `{"deb":{"suites":["stable","testing","untouched","late","behind"],"components":["main"],"architectures":["amd64"]}}`)
@@ -83,7 +84,9 @@ func TestR_DEB_032_APostRestoreListsEveryPackageFileAsTheSourceDid(t *testing.T)
 	if got := e.shown(repo, packages); !slices.Equal(got, want) {
 		t.Fatalf("the source shows\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
+	e.sumsHold("every kind of write", e.st.Database())
 	out := e.st.PostRestore(t, database, at)
+	e.sumsHold("the replay", database)
 	if err := e.r.Stop(); err != nil {
 		t.Fatal(err)
 	}

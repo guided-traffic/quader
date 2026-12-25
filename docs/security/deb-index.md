@@ -30,7 +30,9 @@ the settings and the digests of the files this build made, never from the upload
 
 **What a manager can steer.** A principal with `deploy` decides the text of the fields of its own package (its description, dependencies, maintainer)
 and which suites and components list it. Another package's paragraph is not reachable by it (ownership, R-AUTHZ-018). A principal with `delete` can take
-a file out of an index.
+a file out of an index. What a holder of `deploy` stores, the build can write and a virtual repository can read: a paragraph, a suite's
+architectures and an index past their bounds are refused at the write
+([Q-DEB-2720](../spec/formats/debian.md#q-deb-2720--a-local-debian-repository-stores-what-its-index-build-writes-and-its-virtual-repositories-read)).
 
 **Keys.** The build asks the key store for the opened secrets once, parses them, clears the byte slices at once, and holds the parsed keys for the
 length of the build only. They are not logged (a `Key` prints as its fingerprint) and are not passed to the publication port. A build with no usable
@@ -85,6 +87,7 @@ usable key for example, stays at 503 rather than show the backup's list. The rep
 - [H-721](../spec/formats/debian.md#h-721--the-index-of-a-deleted-package-stays-fetchable-by-hash-for-the-keep-time): the index of a deleted package stays fetchable by hash for the keep time.
 - [H-4751](backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies): whoever holds the key ring can sign a journal entry that lists a stored package file in another suite at the next restore.
 - [H-722](../spec/formats/debian.md#h-722--a-repository-whose-builds-fail-keeps-serving-its-last-generation): a repository whose builds fail keeps serving its last generation.
+- [H-5083](../spec/formats/debian.md#h-5083--the-build-of-a-local-suite-holds-its-indexes-in-memory): the build of a local suite holds its indexes in memory.
 
 ### H-5010 · A reader can hold a request while a unit's build is outstanding
 

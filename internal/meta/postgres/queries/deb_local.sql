@@ -25,9 +25,9 @@ SELECT suite, change_seq, built_seq
 
 -- name: DebInsertBinary :execrows
 -- The row of a package file; the file that holds the item already keeps its row.
-INSERT INTO deb_binaries (item_id, repo_id, package, version, architecture, source, control)
+INSERT INTO deb_binaries (item_id, repo_id, package, version, architecture, source, control, index_bytes)
 VALUES (sqlc.arg(item_id)::bigint, sqlc.arg(repo_id)::bigint, sqlc.arg(package)::text, sqlc.arg(version)::text,
-        sqlc.arg(architecture)::text, sqlc.arg(source)::text, sqlc.arg(control)::text)
+        sqlc.arg(architecture)::text, sqlc.arg(source)::text, sqlc.arg(control)::text, sqlc.arg(index_bytes)::bigint)
 ON CONFLICT (item_id) DO NOTHING;
 
 -- name: DebInsertCoordinate :execrows
@@ -44,7 +44,7 @@ SELECT suite, component FROM deb_coordinates WHERE item_id = sqlc.arg(item_id)::
 
 -- name: DebBinaryByItem :many
 -- The row of a package file with its item: path, digest, size and whether the item is in the trash can.
-SELECT b.item_id, b.repo_id, b.package, b.version, b.architecture, b.source, b.control,
+SELECT b.item_id, b.repo_id, b.package, b.version, b.architecture, b.source, b.control, b.index_bytes,
        i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, COALESCE(i.size, 0)::bigint AS size,
        (i.trashed_at IS NOT NULL)::boolean AS trashed
   FROM deb_binaries b
@@ -53,13 +53,17 @@ SELECT b.item_id, b.repo_id, b.package, b.version, b.architecture, b.source, b.c
 
 -- name: DebBinaryRow :many
 -- The row of a package file without its item, for the hook that runs after the item rows were deleted.
-SELECT item_id, repo_id, package, version, architecture, source, control
+SELECT item_id, repo_id, package, version, architecture, index_bytes
   FROM deb_binaries
  WHERE item_id = sqlc.arg(item_id)::bigint AND repo_id = sqlc.arg(repo_id)::bigint;
 
+-- name: DebLockBinary :exec
+-- Locks the row of a package file that is removed for good, so that no coordinate joins it between their reading and its deletion.
+SELECT 1 FROM deb_binaries WHERE item_id = sqlc.arg(item_id)::bigint FOR UPDATE;
+
 -- name: DebBinaryByPath :many
 -- The row of the live package file at a canonical path.
-SELECT b.item_id, b.repo_id, b.package, b.version, b.architecture, b.source, b.control,
+SELECT b.item_id, b.repo_id, b.package, b.version, b.architecture, b.source, b.control, b.index_bytes,
        i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, COALESCE(i.size, 0)::bigint AS size,
        false::boolean AS trashed
   FROM deb_binaries b
@@ -68,7 +72,7 @@ SELECT b.item_id, b.repo_id, b.package, b.version, b.architecture, b.source, b.c
 
 -- name: DebBinaryOf :many
 -- The row stored for a package, version and architecture, live or in the trash can.
-SELECT b.item_id, b.repo_id, b.package, b.version, b.architecture, b.source, b.control,
+SELECT b.item_id, b.repo_id, b.package, b.version, b.architecture, b.source, b.control, b.index_bytes,
        i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, COALESCE(i.size, 0)::bigint AS size,
        (i.trashed_at IS NOT NULL)::boolean AS trashed
   FROM deb_binaries b
@@ -97,18 +101,12 @@ SELECT r.id, (p.key || '/' || r.key)::text AS ref
 -- name: DebReplayFile :many
 -- The package file a journal entry names by its path and digest, live or in the trash can, a live one first (R-DEB-032): the replay
 -- changes the coordinates of exactly these bytes.
-SELECT b.item_id, b.package, b.version, b.architecture, b.source
+SELECT b.item_id, b.package, b.version, b.architecture, b.source, b.index_bytes
   FROM deb_binaries b
   JOIN items i ON i.id = b.item_id
  WHERE b.repo_id = sqlc.arg(repo_id)::bigint AND i.path = sqlc.arg(path)::text AND i.blob_sha256 = sqlc.arg(sha256)::bytea
  ORDER BY i.trashed_at IS NOT NULL, i.trashed_at DESC, b.item_id DESC
  LIMIT 1;
-
--- name: DebSuiteComponents :many
--- The components each of the suites has files in, for the replay's check of the bound of 32 before it writes (R-DEB-009).
-SELECT DISTINCT suite, component FROM deb_coordinates
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND suite = ANY(sqlc.arg(suites)::text[])
- ORDER BY suite, component;
 
 -- name: DebRaiseVirtualSuites :exec
 -- Raises change_seq of the suites the virtual repositories have: a restore's replay withholds their merged index with the member's, and
@@ -171,22 +169,59 @@ SELECT DISTINCT i.version_id
 -- The suites of a repository, for the bound of 64 (R-DEB-009).
 SELECT count(*)::bigint FROM deb_suites WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
--- name: DebComponentCount :one
--- The distinct components a suite has files in, for the bound of 32 (R-DEB-009).
-SELECT count(DISTINCT component)::bigint FROM deb_coordinates
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND suite = sqlc.arg(suite)::text;
-
 -- name: DebConfiguredArchitectures :many
 -- The architectures the settings of a repository name, null where they name none (R-DEB-008).
 SELECT COALESCE(config #> '{deb,architectures}', 'null'::jsonb)::jsonb AS architectures FROM repositories WHERE id = sqlc.arg(repo_id)::bigint;
 
--- name: DebSuiteArchitectures :many
--- The architectures of the files each of the suites lists, all left out, for the bound of 32 (R-DEB-009).
-SELECT DISTINCT c.suite, b.architecture
-  FROM deb_coordinates c
-  JOIN deb_binaries b ON b.item_id = c.item_id
- WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.suite = ANY(sqlc.arg(suites)::text[]) AND b.architecture <> 'all'
- ORDER BY c.suite, b.architecture;
+-- name: DebIndexSums :many
+-- What the files of each architecture add to the indexes of the suites (R-DEB-009), a file in the trash can included: at most 32
+-- components with 33 architectures a suite.
+SELECT suite, component, architecture, paragraphs, bytes
+  FROM deb_index_sums
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND suite = ANY(sqlc.arg(suites)::text[])
+ ORDER BY suite, component, architecture;
+
+-- name: DebAddIndexSums :many
+-- Adds what a transaction listed to the sums and returns those of every index of the suites with the configured architectures, in one
+-- statement, because the pre-commit step holds the suites' rows meanwhile (Q-DEB-171). Each index is named once.
+WITH n AS (
+  SELECT unnest(sqlc.arg(add_suites)::text[]) AS suite, unnest(sqlc.arg(add_components)::text[]) AS component,
+         unnest(sqlc.arg(add_architectures)::text[]) AS architecture, unnest(sqlc.arg(add_paragraphs)::bigint[]) AS paragraphs,
+         unnest(sqlc.arg(add_bytes)::bigint[]) AS bytes
+), put AS (
+  INSERT INTO deb_index_sums (repo_id, suite, component, architecture, paragraphs, bytes)
+  SELECT sqlc.arg(repo_id)::bigint, n.suite, n.component, n.architecture, n.paragraphs, n.bytes FROM n
+  ON CONFLICT (repo_id, suite, component, architecture)
+  DO UPDATE SET paragraphs = deb_index_sums.paragraphs + EXCLUDED.paragraphs, bytes = deb_index_sums.bytes + EXCLUDED.bytes
+  RETURNING suite, component, architecture, paragraphs, bytes
+), listed AS (
+  SELECT put.suite, put.component, put.architecture, put.paragraphs, put.bytes FROM put
+  UNION ALL
+  SELECT s.suite, s.component, s.architecture, s.paragraphs, s.bytes
+    FROM deb_index_sums s
+   WHERE s.repo_id = sqlc.arg(repo_id)::bigint AND s.suite = ANY(sqlc.arg(suites)::text[])
+     AND NOT EXISTS (SELECT 1 FROM n WHERE n.suite = s.suite AND n.component = s.component AND n.architecture = s.architecture)
+)
+SELECT listed.suite::text AS suite, listed.component::text AS component, listed.architecture::text AS architecture,
+       listed.paragraphs::bigint AS paragraphs, listed.bytes::bigint AS bytes,
+       COALESCE((SELECT r.config #> '{deb,architectures}' FROM repositories r WHERE r.id = sqlc.arg(repo_id)::bigint), 'null'::jsonb)::jsonb AS configured
+  FROM listed;
+
+-- name: DebTakeIndexSums :exec
+-- Takes what a transaction no longer lists from the sums; an index left without a file loses its row.
+WITH n AS (
+  SELECT unnest(sqlc.arg(suites)::text[]) AS suite, unnest(sqlc.arg(components)::text[]) AS component,
+         unnest(sqlc.arg(architectures)::text[]) AS architecture, unnest(sqlc.arg(paragraphs)::bigint[]) AS paragraphs,
+         unnest(sqlc.arg(bytes)::bigint[]) AS bytes
+), gone AS (
+  DELETE FROM deb_index_sums s USING n
+   WHERE s.repo_id = sqlc.arg(repo_id)::bigint AND s.suite = n.suite AND s.component = n.component AND s.architecture = n.architecture
+     AND s.paragraphs + n.paragraphs <= 0
+)
+UPDATE deb_index_sums s SET paragraphs = s.paragraphs + n.paragraphs, bytes = s.bytes + n.bytes
+  FROM n
+ WHERE s.repo_id = sqlc.arg(repo_id)::bigint AND s.suite = n.suite AND s.component = n.component AND s.architecture = n.architecture
+   AND s.paragraphs + n.paragraphs > 0;
 
 -- name: DebSuitesOf :many
 SELECT suite FROM deb_suites WHERE repo_id = sqlc.arg(repo_id)::bigint ORDER BY suite;

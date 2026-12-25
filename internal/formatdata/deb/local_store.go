@@ -136,8 +136,13 @@ func (s localStore) RecordUpload(ctx context.Context, tx meta.Tx, in rows.Upload
 	if err != nil {
 		return nil, err
 	}
+	bytes, err := indexBytes(in.Binary)
+	if err != nil {
+		return nil, err
+	}
 	n, err := qs.DebInsertBinary(ctx, q.DebInsertBinaryParams{
 		ItemID: in.ItemID, RepoID: in.RepoID, Package: in.Package, Version: in.Version, Architecture: in.Architecture, Source: in.Source, Control: in.Control,
+		IndexBytes: bytes,
 	})
 	if err != nil {
 		if postgres.IsState(err, "23505") {
@@ -147,7 +152,16 @@ func (s localStore) RecordUpload(ctx context.Context, tx meta.Tx, in rows.Upload
 		return nil, err
 	}
 	res.Created = n == 1
-	if res.Created {
+	if !res.Created {
+		// The row stays as the first upload wrote it, and its size with it.
+		stored, err := qs.DebBinaryRow(ctx, q.DebBinaryRowParams{ItemID: in.ItemID, RepoID: in.RepoID})
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range stored {
+			bytes = r.IndexBytes
+		}
+	} else {
 		// Who depends on what (R-API-086): the version's relations with this file's.
 		if err := putDependencies(ctx, qs, in.ItemID); err != nil {
 			return nil, err
@@ -180,14 +194,12 @@ func (s localStore) RecordUpload(ctx context.Context, tx meta.Tx, in rows.Upload
 	if err != nil {
 		return nil, err
 	}
-	if err := checkBounds(ctx, qs, in.RepoID, len(all), suitesOf(res.Added)); err != nil {
+	if err := checkBounds(ctx, qs, in.RepoID, len(all)); err != nil {
 		return nil, err
 	}
 	res.Coordinates = toCoords(all)
+	s.count(tx, in.RepoID, in.Architecture, bytes, res.Added, false)
 	s.raise(tx, in.RepoID, mapKeys(touched), len(res.Added) > 0, func(ctx context.Context, qs *q.Queries, raised map[string]rows.SuiteSeq) (err error) {
-		if err := architecturesFit(ctx, qs, in.RepoID, suitesOf(res.Added), "/coordinates"); err != nil {
-			return err
-		}
 		res.Suites, err = seqsOf(ctx, qs, in.RepoID, suitesOf(res.Coordinates), raised)
 		return err
 	})
@@ -228,33 +240,42 @@ func (s localStore) SetCoordinates(ctx context.Context, tx meta.Tx, in rows.Coor
 	if err != nil {
 		return nil, err
 	}
-	raised, err := changeCoordinates(ctx, qs, in.RepoID, b.ItemID, toCoords(current), in.Coordinates, out)
+	f := listedFile{ItemID: b.ItemID, RepoID: in.RepoID, Architecture: b.Architecture, Bytes: b.IndexBytes}
+	raised, err := s.changeCoordinates(ctx, tx, qs, f, toCoords(current), in.Coordinates, out)
 	if err != nil {
 		return nil, err
 	}
-	if err := checkBounds(ctx, qs, in.RepoID, len(in.Coordinates), suitesOf(out.Added)); err != nil {
+	if err := checkBounds(ctx, qs, in.RepoID, len(in.Coordinates)); err != nil {
 		return nil, err
 	}
 	s.raise(tx, in.RepoID, raised, len(out.Added)+len(out.Removed) > 0, func(ctx context.Context, qs *q.Queries, raised map[string]rows.SuiteSeq) (err error) {
-		if err := architecturesFit(ctx, qs, in.RepoID, suitesOf(out.Added), "/coordinates"); err != nil {
-			return err
-		}
 		out.Suites, err = seqsOf(ctx, qs, in.RepoID, suitesOf(in.Coordinates), raised)
 		return err
 	})
 	return out, nil
 }
 
+// listedFile is what of a package file's row its coordinates and the sums of their indexes need.
+type listedFile struct {
+	ItemID, RepoID int64
+	Architecture   string
+	Bytes          int64
+}
+
 // changeCoordinates writes the rows that turn the coordinates have of a file into want, a suite want names first created, and records
-// both sides in out. It returns the suites to raise: every suite that gained or lost the file, without the ones it created, which start
-// at change_seq 1.
-func changeCoordinates(ctx context.Context, qs *q.Queries, repoID, itemID int64, have, want []rows.Coordinate, out *rows.CoordinatesChanged) ([]string, error) {
+// both sides in out and in the sums of the indexes. It returns the suites to raise: every suite that gained or lost the file, without the
+// ones it created, which start at change_seq 1.
+func (g *group) changeCoordinates(ctx context.Context, tx meta.Tx, qs *q.Queries, f listedFile, have, want []rows.Coordinate, out *rows.CoordinatesChanged) ([]string, error) {
 	touched := map[string]bool{}
 	fresh := map[string]bool{}
 	for _, c := range have {
 		if !slices.Contains(want, c) {
-			if _, err := qs.DebDeleteCoordinate(ctx, q.DebDeleteCoordinateParams{ItemID: itemID, Suite: c.Suite, Component: c.Component}); err != nil {
+			n, err := qs.DebDeleteCoordinate(ctx, q.DebDeleteCoordinateParams{ItemID: f.ItemID, Suite: c.Suite, Component: c.Component})
+			if err != nil {
 				return nil, err
+			}
+			if n == 1 {
+				g.count(tx, f.RepoID, f.Architecture, f.Bytes, []rows.Coordinate{c}, true)
 			}
 			out.Removed = append(out.Removed, c)
 			touched[c.Suite] = true
@@ -264,15 +285,19 @@ func changeCoordinates(ctx context.Context, qs *q.Queries, repoID, itemID int64,
 		if slices.Contains(have, c) {
 			continue
 		}
-		made, err := qs.DebEnsureSuite(ctx, q.DebEnsureSuiteParams{RepoID: repoID, Suite: c.Suite})
+		made, err := qs.DebEnsureSuite(ctx, q.DebEnsureSuiteParams{RepoID: f.RepoID, Suite: c.Suite})
 		if err != nil {
 			return nil, err
 		}
 		if made == 1 {
 			fresh[c.Suite] = true
 		}
-		if _, err := qs.DebInsertCoordinate(ctx, q.DebInsertCoordinateParams{ItemID: itemID, RepoID: repoID, Suite: c.Suite, Component: c.Component}); err != nil {
+		n, err := qs.DebInsertCoordinate(ctx, q.DebInsertCoordinateParams{ItemID: f.ItemID, RepoID: f.RepoID, Suite: c.Suite, Component: c.Component})
+		if err != nil {
 			return nil, err
+		}
+		if n == 1 {
+			g.count(tx, f.RepoID, f.Architecture, f.Bytes, []rows.Coordinate{c}, false)
 		}
 		out.Added = append(out.Added, c)
 		touched[c.Suite] = !fresh[c.Suite]
@@ -280,9 +305,9 @@ func changeCoordinates(ctx context.Context, qs *q.Queries, repoID, itemID int64,
 	return mapKeys(touched), nil
 }
 
-// The bounds of R-DEB-009: 32 coordinates per file, 64 suites per repository, 32 components per suite. They are read after the rows
-// are written, in the transaction, so a crossing rolls the change back. The architectures of a suite are held in the pre-commit step
-// (architecturesFit).
+// The bounds of R-DEB-009: 32 coordinates per file and 64 suites per repository are read after the rows are written, in the transaction,
+// so a crossing rolls the change back; the components and the architectures of a suite and the size of its indexes are held in the
+// pre-commit step (applySums).
 const (
 	maxFileCoordinates = 32
 	maxRepoSuites      = 64
@@ -293,7 +318,7 @@ func outOfRange(pointer string, most int64, detail string) error {
 	return errs.E(errs.Invalid, errs.CodeValidation, detail, errs.WithFields(errs.AtMost(pointer, most, errs.UnitEntries).Saying(detail)))
 }
 
-func checkBounds(ctx context.Context, qs *q.Queries, repoID int64, fileCoordinates int, touched []string) error {
+func checkBounds(ctx context.Context, qs *q.Queries, repoID int64, fileCoordinates int) error {
 	if fileCoordinates > maxFileCoordinates {
 		return outOfRange("/coordinates", maxFileCoordinates, "A file has at most 32 coordinates.")
 	}
@@ -303,15 +328,6 @@ func checkBounds(ctx context.Context, qs *q.Queries, repoID int64, fileCoordinat
 	}
 	if n > maxRepoSuites {
 		return outOfRange("/coordinates", maxRepoSuites, "A repository has at most 64 suites.")
-	}
-	for _, suite := range touched {
-		c, err := qs.DebComponentCount(ctx, q.DebComponentCountParams{RepoID: repoID, Suite: suite})
-		if err != nil {
-			return err
-		}
-		if c > maxSuiteComponents {
-			return outOfRange("/coordinates", maxSuiteComponents, "A suite has at most 32 components.")
-		}
 	}
 	return nil
 }
@@ -330,7 +346,7 @@ func (s localStore) Removed(ctx context.Context, tx meta.Tx, repoID, itemID int6
 		return out, false, err
 	}
 	b := list[0]
-	return s.leaveRow(ctx, tx, qs, repoID, itemID, purge, rows.RemovedFile{
+	return s.leaveRow(ctx, tx, qs, repoID, b.IndexBytes, purge, rows.RemovedFile{
 		ItemID: itemID, Path: path, SHA256: sha256, Package: b.Package, Version: b.Version, Architecture: b.Architecture,
 	})
 }
@@ -363,9 +379,15 @@ func (s localStore) RewriteDependencies(ctx context.Context, tx meta.Tx, version
 	return rewriteDependencies(ctx, qs, versionID)
 }
 
-// leaveRow raises the suites of a file that leaves, deletes its rows for a permanent removal and counts the files of its
-// version that remain.
-func (s localStore) leaveRow(ctx context.Context, tx meta.Tx, qs *q.Queries, repoID, itemID int64, purge bool, out rows.RemovedFile) (rows.RemovedFile, bool, error) {
+// leaveRow raises the suites of a file that leaves, deletes its rows for a permanent removal, taking them from the sums of the indexes,
+// and counts the files of its version that remain.
+func (s localStore) leaveRow(ctx context.Context, tx meta.Tx, qs *q.Queries, repoID, bytes int64, purge bool, out rows.RemovedFile) (rows.RemovedFile, bool, error) {
+	itemID := out.ItemID
+	if purge {
+		if err := qs.DebLockBinary(ctx, itemID); err != nil {
+			return out, false, err
+		}
+	}
 	cs, err := qs.DebCoordinatesOf(ctx, itemID)
 	if err != nil {
 		return out, false, err
@@ -374,8 +396,12 @@ func (s localStore) leaveRow(ctx context.Context, tx meta.Tx, qs *q.Queries, rep
 	s.raise(tx, repoID, out.Suites, len(out.Suites) > 0, nil)
 	s.raiser().Left(tx, repoID, out.Suites)
 	if purge {
-		if _, err := qs.DebDeleteBinary(ctx, itemID); err != nil {
+		n, err := qs.DebDeleteBinary(ctx, itemID)
+		if err != nil {
 			return out, false, err
+		}
+		if n == 1 {
+			s.count(tx, repoID, out.Architecture, bytes, toCoords(cs), true)
 		}
 	}
 	left, err := qs.DebVersionFiles(ctx, q.DebVersionFilesParams{RepoID: repoID, Package: out.Package, Version: out.Version, ExceptItem: itemID})

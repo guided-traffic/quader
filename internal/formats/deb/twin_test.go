@@ -28,6 +28,8 @@ type twinStore struct {
 	arrival  []int64
 	// rewritten are the versions whose dependency rows were written again.
 	rewritten []int64
+	// full is what IndexTakes answers.
+	full error
 	// Events are the recorded events in the order they were written: the audit event type and its path.
 	Events []string
 	// Changed are the entries of deb.coordinates.changed, which the replay after a restore reads (R-DEB-032).
@@ -291,6 +293,9 @@ func (t *twinStore) BinaryOf(_ context.Context, _ formats.Tx, repoID int64, pkg,
 	}
 	return rows.Binary{}, false, nil
 }
+
+// IndexTakes refuses with full, the bound of an index the test fills.
+func (t *twinStore) IndexTakes(context.Context, formats.Tx, rows.Binary) error { return t.full }
 
 // CopyFiles lists the files of a version by their rows, as the SQL lists a local repository's (every file has its row there).
 func (t *twinStore) CopyFiles(_ context.Context, repoID int64, pkg, version string) ([]rows.CopyFile, error) {

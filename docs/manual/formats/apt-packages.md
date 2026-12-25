@@ -42,9 +42,10 @@ sudo apt-get update && sudo apt-get install hello=2.10-3
 ```
 
 - `distribution` is required, `component` defaults to `main`; each may name up to 16, and the file is listed in every combination.
-- Name, version and architecture come from the package's control file, never from the request; Quader names the pool path itself.
+- Name, version and architecture come from the package's control file; Quader names the pool path.
 - `201` stores a new file, `200` finds the same bytes and only adds the suites. Other bytes for the same name, version and architecture answer `409 deb_version_exists`.
-- A job builds the index seconds after the answer. A script waits with `GET …/index?waitFor=<suite>:<changeSeq>`, the upload's number ([API](../reference/api.md#repositories)); a higher one is answered at once.
+- An index holds at most 500,000 packages and 1 GiB. A full one answers `409 deb_index_full`: remove packages for good (the trash counts), or publish into another suite or component.
+- A job builds the index seconds after the answer. A script waits with `GET …/index?waitFor=<suite>:<changeSeq>`, the upload's number ([API](../reference/api.md#repositories)).
 - Uploading needs deploy, deleting (`DELETE` of the pool path) delete, both with the package's ownership; the first upload of a name makes you its owner.
 
 **Upload package** in the toolbar of a local repository, or of a virtual one with a deployment target, uploads one `.deb` with the same checks:
@@ -54,9 +55,9 @@ sudo apt-get update && sudo apt-get install hello=2.10-3
 | Suite | the suite published last; `stable` in an empty repository | the repository's suites; type a new name to start a suite |
 | Component | `main` | the components the chosen suites list |
 
-Separate several suites or components by commas. The result lists where the package is listed and links to the version; a refusal says why.
+Commas separate several names. The result shows the suites and links to the version; a refusal says why.
 
-A stored file's suites and components change through the API without a new upload, to move a package from `testing` to `stable`. A repository holds at most 64 suites; a suite exists while a file is listed in it. A package of architecture `all` is listed under every architecture.
+The API changes a stored file's suites and components, to move a package from `testing` to `stable`. A repository holds at most 64 suites; a suite exists while a file is listed in it. A package of architecture `all` is listed under every architecture.
 
 ## Remote or virtual: who signs, what is listed
 
@@ -110,7 +111,7 @@ Quader cannot tell which clients replaced their key file: announce promotions. A
 
 **Who:** the project's Owner, and holders of `repositories:write-config`; **Signing keys** and **Indexes** need manage on the repository, also without reading its configuration
 
-A local or virtual repository gets its first key when it is created. Its sections **Signing keys** and **Indexes** show the keys and each suite's state: **current**, **pending** or **failed** with a reason, such as `no_signing_key` after a restore. **End of life** names the release of Debian or Ubuntu a suite such as `bookworm` names, and whether it is supported. **Rebuild all indexes** rebuilds every suite from the stored rows. The format's own settings are in **Debian (APT) settings**:
+A local or virtual repository gets its first key when it is created. Its sections **Signing keys** and **Indexes** show the keys and each suite's state: **current**, **pending** or **failed** with a reason, such as `no_signing_key` after a restore. **End of life** says whether the release a suite such as `bookworm` names is supported. **Rebuild all indexes** rebuilds every suite from the stored rows. The format's own settings are in **Debian (APT) settings**:
 
 | Class | Setting | Default | What it does |
 |---|---|---|---|
@@ -126,11 +127,11 @@ A remote offers **Debian** (the default), **Debian security updates**, **Ubuntu*
 gpg --no-default-keyring --keyring /usr/share/keyrings/example-archive-keyring.gpg --export --armor > archive.asc   # example: the archive's keyring
 ```
 
-A new file with one valid key replaces the stored ones; **Remove the keys** removes them.
+A new file with one valid key replaces the stored ones.
 
 ![Settings of a Debian remote: Upstream keys, each key named by its user ID and created date, Remove the keys and the fold Replace the keys](../shots/deb-remote-keys.light.webp)
 
-Compare each key's fingerprint, behind its button, with the archive's. When the archive adds a signing key, replace the keys with its new keyring first: a release no key verifies answers `502`. The cache periods are 600 seconds for metadata and 300 for "not found".
+Compare each key's fingerprint with the archive's. When the archive adds a signing key, replace the keys with its new keyring first: a release no key verifies answers `502`. The cache periods are 600 seconds for metadata and 300 for "not found".
 
 In the mode **Mirror** ([Mirror](../administer/remote-repositories.md#mirror)) a remote copies the named suites, components and architectures, so `apt-get` works while the archive is away. Name what clients need: `Contents`, `dep11`, installer indexes and `.udeb` files stay pull-through. An interrupted pass continues where it stopped. A mirror of `deb.debian.org` needs patterns starting with a literal part, or a storage limit. The timings are keys of [`deb`](../reference/configuration.md#deb).
 

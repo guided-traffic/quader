@@ -6180,3 +6180,19 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Web unit (Vitest) | the load of a newly chosen client's CI snippet (`ci-editor-screens.spec.ts`), a refused host and header said once (`upstream-settings.spec.ts`), the help of the anchors' column **Signatures** (`signature-settings.spec.ts`); steps added to a case of `format-settings.spec.ts` and one of `signature-settings.spec.ts` | 0.05 s, 0.02 s and 0.07 s; the longer cases 0.10 s and 0.02 s in all | the fakes' answers of bytes | under 0.3 s in the job that runs `make web-test` |
 
 No render screen, no integration case and no client. With 25 formats nothing grows.
+
+## 269. What the bounds of a Debian index add (SRF-DEBROOTSUM-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/deb/debfile` | `TestR_DEB_007_WhatIsStoredTheIndexCanList` | under 0.01 s | two packages of some kilobytes | none measurable |
+| Unit, `internal/formatdata/deb` | the five `TestR_DEB_009_…` of `bounds_test.go`, a case of the replay's test | under 0.01 s | paragraphs of a hundred bytes, under lowered bounds | none measurable |
+| Integration, `deblocal` | `TestR_DEB_009_ASuitesArchitecturesAreBounded` | 6.0 s | three packages of a few hundred bytes | 6 s in the area's shard |
+| Integration, `deblocal` | `TestR_DEB_009_AFullIndexRefuses` | 3.5 s | five package files of a few hundred bytes; the index's row of the sums says it is full | 3.5 s in the area's shard |
+| Integration, `deblocal` | the recount of the sums in `TestR_DEB_032_APostRestoreListsEveryPackageFileAsTheSourceDid` | under 0.01 s | two reads | nothing |
+| Integration, `postgres` | `TestR_DEB_009_TheSumsOfAnIndex` | 0.4 s | a handful of rows of some hundred bytes, on a clone | 0.4 s in the area's shard |
+
+No end-to-end case. With 25 formats nothing grows: the rule is Debian's own. No index of real size is built: the comparison is the same at a
+few paragraphs.

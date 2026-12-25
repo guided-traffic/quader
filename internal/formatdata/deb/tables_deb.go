@@ -6,9 +6,8 @@ import (
 )
 
 // Registrations of the tables the migrations 00060_deb, 00062_deb_remote, 00064_deb_remote_files, 00114_remote_curation
-// (deb_remote_descriptions, the long descriptions the search of R-DEB-036 reads) and 00334_deb_remote_index_generations create, so that
-// every table
-// carries its export class from its migration on (R-BAK-004).
+// (deb_remote_descriptions, the long descriptions the search of R-DEB-036 reads), 00334_deb_remote_index_generations and
+// 00362_deb_index_sums create, so that every table carries its export class from its migration on (R-BAK-004).
 //
 // Every table is data (R-DEB-032): a restore brings back the suites with their sequence numbers, the stored files' rows and
 // coordinates, and the generations that by-hash retention reads; the signing keys are the custody's
@@ -21,7 +20,7 @@ import (
 // composition root and by cmd/quader/registry.go, which `quader migrate` needs to check the migrated schema against the registry.
 func init() {
 	for _, t := range []string{
-		"deb_suites", "deb_binaries", "deb_coordinates", "deb_generations",
+		"deb_suites", "deb_binaries", "deb_coordinates", "deb_index_sums", "deb_generations",
 		"deb_remote_releases", "deb_remote_files", "deb_remote_indexes", "deb_remote_entries", "deb_remote_descriptions",
 		"deb_remote_coordinates",
 	} {

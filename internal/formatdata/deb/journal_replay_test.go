@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/formats/deb/index"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/journal"
 )
@@ -54,7 +55,7 @@ func TestR_DEB_032_OnlyTheCoordinatesOfAFileAreReplayed(t *testing.T) {
 }
 
 // TestR_DEB_032_AReplayedChangeKeepsTheBoundsOfARepository: coordinates that would give the restored repository more suites, or a suite
-// more components, than an upload may are refused; those a suite lists already count once.
+// more components or architectures, than an upload may are refused; those a suite lists already count once.
 func TestR_DEB_032_AReplayedChangeKeepsTheBoundsOfARepository(t *testing.T) {
 	full := make([]rows.Coordinate, 0, maxSuiteComponents)
 	for i := range maxSuiteComponents {
@@ -62,6 +63,17 @@ func TestR_DEB_032_AReplayedChangeKeepsTheBoundsOfARepository(t *testing.T) {
 	}
 	want := func(suite, component string) []rows.Coordinate {
 		return []rows.Coordinate{{Suite: suite, Component: component}}
+	}
+	// listedAt lists a file of amd64 at each coordinate, and one of each further architecture a suite may have in the component archs.
+	listedAt := func(at []rows.Coordinate) listing {
+		l := newListing()
+		for _, c := range at {
+			l.sums[indexKey{c.Suite, c.Component, "amd64"}] = indexSum{Paragraphs: 1}
+			for i := len(l.configured); c.Component == "archs" && i < index.MaxArchitectures; i++ {
+				l.sums[indexKey{c.Suite, c.Component, fmt.Sprintf("arch%d", i)}] = indexSum{Paragraphs: 1}
+			}
+		}
+		return l
 	}
 	for _, c := range []struct {
 		name   string
@@ -75,23 +87,10 @@ func TestR_DEB_032_AReplayedChangeKeepsTheBoundsOfARepository(t *testing.T) {
 		{"a component the full suite lists", 1, full, want("stable", "c3"), false},
 		{"one component too many", 1, full, want("stable", "main"), true},
 		{"the last component", 1, full[1:], want("stable", "main"), false},
+		{"one architecture too many", 1, []rows.Coordinate{{Suite: "stable", Component: "archs"}}, want("stable", "main"), true},
 	} {
-		if why := crossed(c.suites, []string{"stable"}, c.listed, c.want); (why != "") != c.refuse {
+		if why := crossed(c.suites, []string{"stable"}, listedAt(c.listed), "s390x", c.want); (why != "") != c.refuse {
 			t.Errorf("%s: %q, want refused %t", c.name, why, c.refuse)
 		}
-	}
-}
-
-// TestR_DEB_009_ASuitesArchitecturesAreCountedOnce: a suite lists the configured architectures and those of its files, each once, and
-// all is none of them.
-func TestR_DEB_009_ASuitesArchitecturesAreCountedOnce(t *testing.T) {
-	archs := suiteArchitectures{configured: []string{"amd64", "arm64"}, files: map[string][]string{"stable": {"amd64", "riscv64"}}}
-	for arch, want := range map[string]int{"amd64": 3, "all": 3, "riscv64": 3, "s390x": 4} {
-		if got := archs.with("stable", arch); got != want {
-			t.Errorf("with a file of %s the suite lists %d, want %d", arch, got, want)
-		}
-	}
-	if got := archs.with("testing", "s390x"); got != 3 {
-		t.Errorf("a new suite lists %d, want 3", got)
 	}
 }

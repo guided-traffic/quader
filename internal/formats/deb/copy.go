@@ -2,6 +2,7 @@ package deb
 
 import (
 	"context"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -211,13 +212,17 @@ func (w *copyWrite) store(ctx context.Context, tx formats.Tx, c copiedFile) erro
 			return err
 		}
 	}
-	res, err := w.st.RecordUpload(ctx, tx, rows.UploadInput{
-		Binary: rows.Binary{
-			ItemID: c.it.Target.ID, RepoID: e.Target.ID, Path: c.it.Target.Path, SHA256: sum, Size: c.it.Size, Package: b.Package,
-			Version: b.Version, Architecture: b.Architecture, Source: b.Source, Control: b.Control, Coordinates: b.Coordinates,
-		},
-		Actor: e.Actor,
-	})
+	file := rows.Binary{
+		ItemID: c.it.Target.ID, RepoID: e.Target.ID, Path: c.it.Target.Path, SHA256: sum, Size: c.it.Size, Package: b.Package,
+		Version: b.Version, Architecture: b.Architecture, Source: b.Source, Control: b.Control, Coordinates: b.Coordinates,
+	}
+	// Asked here, so that a full index refuses this unit of a copy and not the whole of it at the commit.
+	added := file
+	added.Coordinates = slices.DeleteFunc(slices.Clone(b.Coordinates), func(at rows.Coordinate) bool { return slices.Contains(existing.Coordinates, at) })
+	if err := w.st.IndexTakes(ctx, tx, added); err != nil {
+		return err
+	}
+	res, err := w.st.RecordUpload(ctx, tx, rows.UploadInput{Binary: file, Actor: e.Actor})
 	if err != nil {
 		return err
 	}

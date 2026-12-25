@@ -2373,6 +2373,7 @@ const (
 	CopyCodeCranVersionExists         CopyCode = "cran_version_exists"
 	CopyCodeDebDistributionRequired   CopyCode = "deb_distribution_required"
 	CopyCodeDebFilenameConflict       CopyCode = "deb_filename_conflict"
+	CopyCodeDebIndexFull              CopyCode = "deb_index_full"
 	CopyCodeDebVersionExists          CopyCode = "deb_version_exists"
 	CopyCodeExists                    CopyCode = "exists"
 	CopyCodeForbidden                 CopyCode = "forbidden"
@@ -2474,6 +2475,8 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeDebDistributionRequired:
 		return true
 	case CopyCodeDebFilenameConflict:
+		return true
+	case CopyCodeDebIndexFull:
 		return true
 	case CopyCodeDebVersionExists:
 		return true
