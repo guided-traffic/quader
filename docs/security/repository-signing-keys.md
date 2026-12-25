@@ -195,6 +195,14 @@ withheld key is published after it; the restore's process holds no job registry 
 - [H-627](../spec/formats/debian.md#h-627--an-imported-signing-key-stays-known-to-whoever-imported-it): an imported signing key stays known to whoever imported it.
 - [H-4751](backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies): whoever holds the key ring can sign a journal entry that withholds a repository's signing key at the next restore, until an administrator acts.
 
+### H-5062 · An Alpine repository's v3 index is signed with its RSA key
+
+Component: the signature of the v3 index ([Q-APK-4](../spec/formats/alpine.md#q-apk-4--an-rsa-4096-key-per-repository-signs-both-indexes)).
+Subject: every Alpine repository that signs an index. Live. apk 3 and OpenWrt's apk would also take ECDSA P-256 there; Quader signs both
+indexes with the repository's one RSA key, because the v2 index takes no curve. RSA 4096 over SHA-512 has no known weakness, and what
+breaks RSA breaks the v2 index of the same repository anyway. What makes it real: a policy that forbids RSA for new signatures; nothing in
+Quader switches it off for apk.
+
 ### H-735 · The secret key of an import and its passphrase stay in process memory until the collector frees them
 
 An import arrives as a JSON string. The handler wipes the byte copy it hands to the store, and the store wipes the armored secret it

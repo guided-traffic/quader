@@ -2506,7 +2506,8 @@ Priority: **P1** · Covers: ART-029
 
 - A download counts when Quader answers `200` with the full content, `206` for a range starting
   at byte 0, or issues a presigned redirect; `HEAD`, `304`, sidecars and requests with
-  `?stats=false` do not count.
+  `?stats=false` do not count, nor do a range that starts later and a body the client cuts
+  ([H-5064](../security/audit.md#h-5064--a-download-that-leaves-out-the-first-byte-or-is-cut-writes-no-download-event)).
 - A request of the system subject `system:vuln-scanner-trivy` (a scan token on the scan listener, [formats/oci.md](formats/oci.md) R-OCI-037)
   counts no download and moves no `last_download_at`: the image scanning reads the image for the installation's findings and delivers
   nothing to a consumer ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-042). Neither do the worker's reads of the image
@@ -7714,7 +7715,8 @@ Priority: **P1** · Covers: RET-020, RET-021
 - A run's row keeps the rule as it ran, its kind, trigger, the person who asked, its status (`queued`, `running`, `stopping`,
   `completed`, `completed-with-errors`, `stopped`, `stopped-limit`, `failed`), its times, its error code and detail, and the counts
   `evaluated`, `selected`, `marked`, `unmarked`, `removed`, `unmatched`, `kept` (of it `keptUnlisted`, without a row), `failed`, `bytes`
-  (logical size) and `bytesFreed` (of it, the content no other item held, which collection frees after its grace).
+  (logical size) and `bytesFreed` (of it, the content no other item of the whole installation held,
+  [H-552](#h-552--a-deduplication-hit-across-projects-can-be-told-apart-by-its-timing), which collection frees after its grace).
 - Each version a run selected, marked, unmarked, removed, found no longer matching, kept or failed on is a row of `cleanup_run_items`
   (repository, package, version, path, size, bytes freed, created, last download, status, message, reasons), kept for
   `cleanup.item_detail_retention`; the runs for `cleanup.history_retention`. The dispatch removes both in bounded batches. A repository
@@ -16324,6 +16326,12 @@ in any project, holds the same bytes. Live wherever content is uploaded; what ma
 presence elsewhere is itself confidential, not a public package. Accepted by the owner on 2026-11-06: the caller needs the exact
 bytes already, and padding a hit to the time of a write would only narrow the signal. Revisit when an operator has to keep
 confidential files of projects apart; closing it then means answering a hit no sooner than a write of the same size would take.
+
+The same answer comes exactly, and can be asked again, from a cleanup rule's preview and run report: `bytesFreed` (R-STOR-042) counts an
+item's content only when no other item of the installation holds it. A holder of `manage` and `delete` on a repository who stores bytes it
+has and previews a rule over them reads 0 while another repository holds them. It needs the exact bytes and more rights than the upload;
+it was not decided separately. Closing it means counting within the rule's repository, and the figure would then no longer say what the
+store regains.
 
 ### H-2578 · An instance-wide cleanup rule reaches a repository created again under an included name
 

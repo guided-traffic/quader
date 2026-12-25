@@ -2402,7 +2402,9 @@ Audit events are stored in PostgreSQL and copied to the log stream (INV-16).
   yields at most n first events and n summaries per window, and the sum of `details.count` stays
   exact ([authorization.md](authorization.md) R-AUTHZ-029).
 - **Successful downloads** are recorded only with `audit.record_downloads: true`, as asynchronous
-  `artifact.downloaded` events, one per item served, each naming the unit it belongs to (R-OPS-054); the audit log's screen shows
+  `artifact.downloaded` events, one per item served, a range only when it starts at byte 0, and none for a body the client cuts
+  ([H-5064](../security/audit.md#h-5064--a-download-that-leaves-out-the-first-byte-or-is-cut-writes-no-download-event)), each naming the unit it
+  belongs to (R-OPS-054); the audit log's screen shows
   the items of one download as one row (R-OPS-055). A body a remote delivers whole without storing it (a pass-through, a commit the
   object store refused) is one too, with its path, digest and size, and counts on no item
   ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-605). The request log holds them in every case.

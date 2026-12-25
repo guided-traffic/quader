@@ -164,6 +164,23 @@ The check of a Bastion writes `token.rejected` with the caller's address and the
 
 - [H-23](../spec/authorization.md#h-23--allowed-downloads-are-not-attributable-by-default): allowed downloads are not attributable by default.
 
+### H-5064 · A download that leaves out the first byte or is cut writes no download event
+
+Component: `ServeItem` ([content.go](../../internal/api/edge/content.go)), which reports a download only after a body from byte 0 was written
+whole (R-STOR-015). Subject: whoever may read a file. Live with `audit.record_downloads: true`.
+
+| What records a read | Whole file, or a range from byte 0 | A later range, or a body the client cuts |
+|---|---|---|
+| `artifact.downloaded` (`audit.record_downloads`) | yes | no |
+| Download count, last download (a cleanup rule's `notDownloadedForDays`), the use of a link | yes | no |
+| `authz.read.allowed` (`authz.audit.reads: all`), at the decision, before the range is read | yes | yes |
+| The request log: caller, path, status, bytes sent; not which range | yes | yes, a later range as `206` |
+| The usage store: the reader's bytes per repository | yes | yes |
+
+What makes it real: an installation that audits downloads but not reads, and a reader who wants a copy unseen; also an interrupted download
+that resumes. An installation that must attribute every read sets `authz.audit.reads: all`
+([H-23](../spec/authorization.md#h-23--allowed-downloads-are-not-attributable-by-default)).
+
 ### H-39 · Audit records are not tamper-evident
 
 In two-role mode, Quader's runtime role can only insert and read audit events, and it cannot shorten

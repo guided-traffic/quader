@@ -3798,6 +3798,14 @@ second is checked at the fill but not after a later parse. Live since RPM-6. Wha
 `primary` and a package within the first seconds of a new `repomd.xml`, against a forged upstream; the client's own check of the
 package's checksum against `primary` refuses it.
 
+### H-5063 · A file whose upstream names only a SHA-1 checksum is held to SHA-1
+
+Component: the digests of a remote (R-RPM-016, [Q-RPM-38](#q-rpm-38--upstream-metadata-are-read-element-by-element-and-merged-byte-for-byte)).
+Subject: remotes of repositories written by an older createrepo, whose `repomd.xml` or `primary` names files by `sha` or `sha1`. Live for
+such an upstream. The metadata name one checksum per file, so there is no stronger one beside it to prefer; Quader takes SHA-1 because dnf
+and yum read those repositories, and refuses MD5. What makes it real: somebody between the upstream and Quader who can make a second file
+with the SHA-1 of one the upstream published (a second preimage), for which no attack is known; an HTTPS upstream takes that position away.
+
 ### H-4127 · The connection test of a tree's top that is no preset fails
 
 Component: the connection test (R-RPM-018, Q-RPM-63). Subject: a remote whose URL is the top of a tree that no preset names, such as a

@@ -35,8 +35,8 @@ A copy row in Quader's database names the object; the provider does not see the 
 ## What this does not cover
 
 - [H-13](../spec/storage.md#h-13--deduplication-reveals-the-existence-of-known-content-through-upload-timing) and
-  [H-552](../spec/storage.md#h-552--a-deduplication-hit-across-projects-can-be-told-apart-by-its-timing): the timing of a deduplication hit tells
-  a client that content exists; encryption at the store changes nothing there.
+  [H-552](../spec/storage.md#h-552--a-deduplication-hit-across-projects-can-be-told-apart-by-its-timing): the timing of a deduplication hit and,
+  exactly, a cleanup preview's `bytesFreed` tell a client that content exists; encryption at the store changes nothing there.
 - [H-48](../spec/backup-and-restore.md#h-48--database-files-are-readable-to-every-reader-of-the-target-without-recipients): the database files of a
   backup without age recipients are readable to the target's readers.
 

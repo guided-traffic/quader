@@ -101,7 +101,8 @@ Component: the downloads' count of the links (R-STOR-113). Subject: the publishe
 counted per replica and written every 30 seconds; a replica that ends without its flush loses its last count, and a Bastion's downloads from
 its cache arrive with its batches of download events, which it drops when its buffer is full (R-BAS-039, R-BAS-139). Who downloaded is in the audit's
 downloads (with `audit.record_downloads`) and the request log, by client address, which only an auditor and an operator read. What makes it
-real: a publisher who must know whether a link leaked; he revokes and creates a new one.
+real: a publisher who must know whether a link leaked; he revokes and creates a new one. A download that leaves out the file's first byte,
+or one the client cuts, counts as no use ([H-5064](audit.md#h-5064--a-download-that-leaves-out-the-first-byte-or-is-cut-writes-no-download-event)).
 
 ### H-2502 · A Bastion that cannot reach the main installation serves a link revoked meanwhile until its grace ends
 

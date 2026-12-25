@@ -1203,6 +1203,11 @@ an RSA-4096 `RSA256` and v3 signature are accepted by apk 2.14.13, 3.0.12 and Op
 
 **Choice:** (a). **Applied in the spec:** R-APK-007, R-APK-008, R-APK-010.
 
+**Weighed again on 2026-12-25 (SR-121)** against the rule that Quader signs with RSA only where the ecosystem forces it: it does here. The
+v2 index puts an RSA key into every Alpine repository, so (c) would not take RSA out of the repository; it would give the administrator two
+keys and two rotations and the client two key files. One key signs both indexes
+([H-5062](../../security/repository-signing-keys.md#h-5062--an-alpine-repositorys-v3-index-is-signed-with-its-rsa-key)).
+
 ### Q-APK-5 · The key file is `<repository key>-<8 hex digits>.rsa.pub`, below `-/keys/`
 
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
