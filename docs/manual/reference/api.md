@@ -146,7 +146,7 @@ The stored content itself - the blobs whose copies are damaged, and a check of o
 | Read the installation's retention of untagged images | `GET` `/api/v1/settings/oci` | `settings:read` |
 | Set the installation's retention of untagged images | `PUT` `/api/v1/settings/oci` | `settings:write` |
 | Read the installation's storage settings | `GET` `/api/v1/settings/storage` | `settings:read` |
-| Replace the installation's storage settings | `PUT` `/api/v1/settings/storage` | `settings:write` |
+| Replace the installation's storage settings | `PUT` `/api/v1/settings/storage` | `settings:write`; a recent sign-in |
 
 </details>
 
@@ -192,7 +192,7 @@ Groups and their memberships.
 | Create a group | `POST` `/api/v1/groups` | `identities:write` |
 | Read a group | `GET` `/api/v1/groups/{name}` | `identities:read` |
 | Change a group | `PATCH` `/api/v1/groups/{name}` | `identities:write`; a recent sign-in |
-| Delete a group | `DELETE` `/api/v1/groups/{name}` | `identities:write` |
+| Delete a group | `DELETE` `/api/v1/groups/{name}` | `identities:write`; a recent sign-in |
 | List the members of a group | `GET` `/api/v1/groups/{name}/members` | `identities:read` |
 | Add and remove members of a group | `PATCH` `/api/v1/groups/{name}/members` | `identities:write`; a recent sign-in |
 
@@ -656,7 +656,7 @@ Repository configuration (create, read, update, list, delete) and the format cat
 | Create the next signing key of a repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys` | `manage` on the repository; a recent sign-in |
 | Make the next signing key the primary one | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/promote` | `manage` on the repository |
 | Retire the next signing key, or confirm the retirement of a withheld one | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}` | `manage` on the repository |
-| Return a withheld signing key to the repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}/reinstate` | `manage` on the repository |
+| Return a withheld signing key to the repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}/reinstate` | `manage` on the repository; a recent sign-in |
 | Read which stored upstream signatures of a remote repository no key checks | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-signatures` | `repositories:read-config`, or Owner of the project |
 | Read the state of a repository's index | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/index` | `read` on the repository |
 | Read the newest reindex of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | `manage` on the repository |
@@ -946,7 +946,7 @@ The deletions and files of the repositories' trash can, their restore and their 
 | List the files in the trash can | `GET` `/api/v1/trash-can/items` | Signed in |
 | Remove files from the trash can for good | `DELETE` `/api/v1/trash-can/items` | Signed in |
 | Restore files from the trash can | `POST` `/api/v1/trash-can/restorations` | Signed in |
-| Empty the trash can of every repository | `POST` `/api/v1/trash-can/purge` | Administrator |
+| Empty the trash can of every repository | `POST` `/api/v1/trash-can/purge` | Administrator; a recent sign-in |
 | Read whether a deletion goes to the trash can | `GET` `/api/v1/trash-can/settings` | Signed in |
 
 </details>
@@ -1041,7 +1041,7 @@ Registrations of Bastions on the main installation and their tokens: the princip
 | Issue a Bastion token | `POST` `/api/v1/bastions/{name}/tokens` | `endpoints:write`; a recent sign-in |
 | Revoke a Bastion token | `DELETE` `/api/v1/bastions/{name}/tokens/{id}` | Signed in |
 | List the projects a Bastion allows | `GET` `/api/v1/bastions/{name}/projects` | `endpoints:read` |
-| Allow a project for a Bastion | `PUT` `/api/v1/bastions/{name}/projects/{projectKey}` | `endpoints:write` |
+| Allow a project for a Bastion | `PUT` `/api/v1/bastions/{name}/projects/{projectKey}` | `endpoints:write`; a recent sign-in |
 | Take a project off a Bastion's list | `DELETE` `/api/v1/bastions/{name}/projects/{projectKey}` | `endpoints:write` |
 
 </details>
@@ -1105,7 +1105,7 @@ Malware scanning: the installation's switch Only checked artifacts can be downlo
 | Whether the scanning is on and only checked artifacts can be downloaded | `GET` `/api/v1/malware/switch` | Signed in |
 | Today's signatures of the malware scan | `GET` `/api/v1/malware/signatures` | Anyone |
 | Read the switch and the state of the malware scanning | `GET` `/api/v1/malware/settings` | `settings:read` |
-| Switch Only checked artifacts can be downloaded on or off, and set the rescans | `PATCH` `/api/v1/malware/settings` | `settings:write` |
+| Switch Only checked artifacts can be downloaded on or off, and set the rescans | `PATCH` `/api/v1/malware/settings` | `settings:write`; a recent sign-in |
 | Read what the scan controller sees | `GET` `/api/v1/malware/controller` | `settings:read` |
 | Read how current the malware checks are | `GET` `/api/v1/malware/coverage` | `content:metadata-read` |
 | List the blobs the malware scan found or could not check | `GET` `/api/v1/malware/finds` | Signed in |
@@ -1126,7 +1126,7 @@ Delivery by signed links of the object store: the installation's switch and its 
 | Summary | Operation | Permission |
 |---|---|---|
 | Read the switch of the signed links, its details and each connection's state | `GET` `/api/v1/download-links/settings` | `settings:read` |
-| Change the switch of the signed links or its details | `PATCH` `/api/v1/download-links/settings` | `settings:write` |
+| Change the switch of the signed links or its details | `PATCH` `/api/v1/download-links/settings` | `settings:write`; a recent sign-in |
 | Make a test link to a probe, signed against a public address as typed | `POST` `/api/v1/download-links/test` | `settings:write` |
 | Whether the signed links are on, and the formats they can reach | `GET` `/api/v1/download-links/switch` | Signed in |
 
@@ -1204,7 +1204,7 @@ The assistant - its model endpoint, whether it is on, and a turn of a conversati
 | Summary | Operation | Permission |
 |---|---|---|
 | Read the assistant's model endpoint | `GET` `/api/v1/settings/agent` | `settings:read` |
-| Change the assistant's model endpoint | `PATCH` `/api/v1/settings/agent` | `settings:write` |
+| Change the assistant's model endpoint | `PATCH` `/api/v1/settings/agent` | `settings:write`; a recent sign-in |
 | Test a model endpoint before it is saved, stage by stage | `POST` `/api/v1/settings/agent/test` | `settings:write` |
 | Whether the assistant is on for the caller | `GET` `/api/v1/agent` | Anyone |
 | Take a turn of the assistant | `POST` `/api/v1/agent/turns` | Anyone |

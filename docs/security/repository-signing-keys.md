@@ -48,7 +48,7 @@ flowchart LR
 | Promote | `manage` | the next key becomes primary; the old primary is retired and its private key erased | `repository.signing_key.promoted` (journaled) |
 | Retire the next key | `manage` | the next key is retired, its private key erased | `repository.signing_key.retired` (journaled) |
 | Confirm the retirement of a withheld key | `manage` | the withheld key is retired, its private key erased | `repository.signing_key.retired` (journaled) |
-| Reinstate a withheld key | `manage` | to `primary` when there is none, else to `next` when there is none | `repository.signing_key.reinstated` |
+| Reinstate a withheld key | `manage`; a session after a recent sign-in (R-API-007) | to `primary` when there is none, else to `next` when there is none | `repository.signing_key.reinstated` |
 
 The permissions are declared in [api/openapi.yaml](../../api/openapi.yaml) and enforced before the handler runs; a reader or developer of
 the project is refused with 403 on every change (integration test `TestR_API_089_ReadAndManagePermissions`). Only a local or virtual

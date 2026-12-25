@@ -210,7 +210,7 @@ is a member of, what a policy grants and what is **Public**. A user is external 
 
 ## Users, groups and service accounts
 
-**Who:** holders of `identities:write` change, what grants after a recent sign-in; `identities:read` reads
+**Who:** `identities:write` changes; granting or deleting a group needs a recent sign-in; `identities:read` reads
 
 | Screen | What you do |
 |---|---|

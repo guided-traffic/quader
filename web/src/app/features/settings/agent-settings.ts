@@ -11,6 +11,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { formatCount } from '../../shared/format-count';
 import { ErrorSummary, SummaryItem, fieldMessage } from '../../shared/field-errors';
 import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
+import { sectionDraft } from '../../shared/section-draft';
 import { HasUnsavedChanges } from '../../shared/unsaved-guard';
 import { Busy } from '../../shared/ui/busy';
 import { Checkbox } from '../../shared/ui/checkbox';
@@ -28,6 +29,7 @@ import {
   AgentDraft,
   DraftProblem,
   Field,
+  KeptAgentDraft,
   RETENTION_MAX,
   RETENTION_MIN,
   TOKENS_MAX,
@@ -36,6 +38,7 @@ import {
   TURNS_MIN,
   draftOf,
   draftProblems,
+  keptOf,
   keyAskedAgain,
   patchOf,
   sameDraft,
@@ -73,7 +76,8 @@ function whole(text: string): number | null {
  * the deny list folded under it while it is empty, a list few installations need; the box of the visitors who are not signed in, which
  * the Helm configuration holds off while the default endpoint admits no anonymous request. **Advanced** holds the docs search's address,
  * the daily limits of each user, the usage's retention and the visitors' limits, values in their fields. A holder of `usage:read` finds
- * the link to what each user used. Without an endpoint and a model the assistant is off, and the page says so. A reader without
+ * the link to what each user used. A save needs a recent sign-in, across which the unsaved values are kept, the key never (R-API-007,
+ * R-UI-042, R-UI-043). Without an endpoint and a model the assistant is off, and the page says so. A reader without
  * `settings:write` sees it read only.
  */
 @Component({
@@ -149,7 +153,12 @@ function whole(text: string): number | null {
               (valueChange)="set({ key: $event })"
               [error]="ownProblem('key')" [refusal]="saveFailure()" [pointer]="pointerOf.key"
             />
-            @if (askedAgain()) {
+            @if (keyLost() && d.key === '' && !d.clearKey) {
+              <p class="hint warn-line" data-testid="agent-key-lost">
+                <span class="material-icons inline warn" aria-hidden="true">warning</span
+                ><span i18n="@@agent.settings.key.lost">The key you typed was not kept while you signed in again: type it again.</span>
+              </p>
+            } @else if (askedAgain()) {
               <p class="hint warn-line" data-testid="agent-key-again">
                 <span class="material-icons inline warn" aria-hidden="true">warning</span
                 ><span i18n="@@agent.settings.key.again">The stored key was given for another address: type it again, or remove it.</span>
@@ -483,6 +492,8 @@ export class AgentSettingsPage implements HasUnsavedChanges {
   protected readonly denyOpen = signal(false);
   protected readonly busy = signal(false);
   protected readonly tried = signal(false);
+  /** The draft kept across the sign-in had a typed key, which no draft holds: it is typed again. */
+  protected readonly keyLost = signal(false);
   protected readonly testing = signal(false);
   /** The endpoint test as it runs (R-UI-288): its stages arrive one by one. */
   protected readonly testRun = signal<ConnectionTestRun>(NO_RUN);
@@ -495,6 +506,10 @@ export class AgentSettingsPage implements HasUnsavedChanges {
   constructor() {
     // A test still running when the page is left is cancelled: its stream ends with the request.
     inject(DestroyRef).onDestroy(() => this.testAbort?.abort());
+    let kept = sectionDraft<KeptAgentDraft>('assistant', () => {
+      const b = this.base();
+      return b === null ? null : keptOf(b, this.draft());
+    });
     effect(() => {
       const l = valueOf(this.load);
       if (!l) return;
@@ -504,6 +519,8 @@ export class AgentSettingsPage implements HasUnsavedChanges {
         this.etag = l.etag;
         this.draft.set(d);
         this.loaded$(l.settings);
+        if (kept) this.restore(kept);
+        kept = null;
       });
     });
     // A problem of a field behind Advanced opens it.
@@ -712,6 +729,14 @@ export class AgentSettingsPage implements HasUnsavedChanges {
     }
   }
 
+  /** The values kept across a recent sign-in, back in their fields with what holds them open. */
+  private restore({ keyTyped, ...values }: KeptAgentDraft): void {
+    this.set(values);
+    this.keyLost.set(keyTyped === true);
+    if (ADVANCED_FIELDS.some((f) => f in values)) this.advancedOpen.set(true);
+    if (values.deny) this.denyOpen.set(true);
+  }
+
   /** What the page shows of a setting the server answered, beside the draft. */
   private loaded$(settings: AgentSettingsOf): void {
     this.available.set(settings.available);
@@ -785,6 +810,7 @@ export class AgentSettingsPage implements HasUnsavedChanges {
       // The top bar's button follows the setting at once (R-AGENT-013).
       void this.agentStatus.refresh();
       this.tried.set(false);
+      this.keyLost.set(false);
       this.notifier.status($localize`:@@agent.settings.saved:The assistant's setting is saved.`);
     } catch (e) {
       this.saveFailure.set(asApiError(e));

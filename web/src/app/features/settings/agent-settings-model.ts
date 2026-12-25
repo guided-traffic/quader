@@ -1,4 +1,5 @@
 import type { AgentEndpointTestRequest, AgentSettings, AgentSettingsPatch } from '../../api/agent-settings-api';
+import { changedMembers } from '../../shared/section-draft';
 
 /*
  * The assistant's setting (agent.md R-AGENT-001) as a draft: the endpoint, the model, the key (write-only: what was typed here, and
@@ -100,6 +101,15 @@ export function patchOf(base: AgentDraft, d: AgentDraft, docsDeclared: boolean):
 
 export function sameDraft(a: AgentDraft, b: AgentDraft): boolean {
   return Object.keys(patchOf(a, b, false)).length === 0;
+}
+
+/** What a recent sign-in keeps of an unsaved draft (R-UI-042): the members that changed; of a typed key only that there was one (R-UI-043). */
+export type KeptAgentDraft = Partial<Omit<AgentDraft, 'key' | 'keyStored'>> & { readonly keyTyped?: true };
+
+/** The draft to keep across a recent sign-in, null for nothing unsaved. */
+export function keptOf(base: AgentDraft, d: AgentDraft): KeptAgentDraft | null {
+  const changed = changedMembers(base, { ...d, key: '', keyStored: base.keyStored });
+  return d.key === '' ? changed : { ...changed, keyTyped: true };
 }
 
 /** The endpoint test of what the form holds: the typed key, or the stored one (`{"set": true}`) while nothing else was asked. */

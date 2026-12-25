@@ -90,13 +90,13 @@ the Bastion on its host, and **Set up client** offers the Bastion; without it th
 
 ## Choose what it distributes
 
-**Who:** administrators allow projects (`endpoints:write`); the project's Owner chooses repositories
+**Who:** `endpoints:write` allows projects, after a recent sign-in; the Owner chooses repositories
 
 1. On the card, open **Projects**, type into **Allow a project**, choose it and **Allow**. A new Bastion allows none.
 2. The project's Owner ticks the Bastion in a repository's **Settings › Visibility › Bastions**
    ([Distribute a repository](../use/repositories.md#distribute-a-repository-through-a-bastion)); **Distributed here** lists it.
 
-**Remove** takes a project off with its Owners' choices. A repository moved to another project loses its choices. For ClamAV
+**Remove** takes a project off with its Owners' choices. A repository moved elsewhere loses its choices. For ClamAV
 updates through the Bastion, allow `upstream` and distribute `upstream/clamav`.
 
 ## Install the chart

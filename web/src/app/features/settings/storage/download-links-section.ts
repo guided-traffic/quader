@@ -21,6 +21,7 @@ import { ErrorNotice } from '../../../shared/error-notice';
 import { fieldErrorAt } from '../../../shared/field-errors';
 import { linkCheckClause } from '../../../shared/link-check';
 import { asApiError, valueOf, readAgainWhileFailed } from '../../../shared/paged-resource';
+import { changedMembers, sectionDraft } from '../../../shared/section-draft';
 import { Checkbox } from '../../../shared/ui/checkbox';
 import { Disclosure } from '../../../shared/ui/disclosure';
 import { Help } from '../../../shared/ui/help';
@@ -111,6 +112,24 @@ interface TestOutcome {
   readonly invalid?: string;
 }
 
+/** The section's fields; `addresses` by the connection's name. */
+interface LinkFields {
+  readonly enabled: boolean;
+  readonly minSize: string;
+  readonly linkLife: string;
+  readonly addresses: Readonly<Record<string, string>>;
+}
+
+/** The fields as the stored settings fill them. */
+function fieldsOf(s: DownloadLinkSettings): LinkFields {
+  return {
+    enabled: s.enabled,
+    minSize: mibOf(s.minSize),
+    linkLife: String(s.linkLifeSeconds),
+    addresses: Object.fromEntries(s.connections.map((c) => [c.name, c.publicAddress ?? c.endpoint])),
+  };
+}
+
 /**
  * The section **Download links** of Admin area › Settings › Storage (R-UI-200, a section of R-UI-262 since W-37, Q-UI-1590; moved
  * unchanged from the page it was built as, Q-UI-950): the installation's switch of the delivery
@@ -120,7 +139,8 @@ interface TestOutcome {
  * Q-UI-990), and the downloads the switch reaches are details on demand
  * behind **Details**, which the fragment `details` opens. The formats the status names are the settings'
  * `routes`, so a format that declares later appears without a change of this page. A holder of `settings:read` without
- * `settings:write` (the auditor) reads the state as text and is offered no action.
+ * `settings:write` (the auditor) reads the state as text and is offered no action. A save needs a recent sign-in, across which the
+ * unsaved values are kept (R-API-007, R-UI-042).
  */
 @Component({
   selector: 'quader-storage-download-links',
@@ -270,7 +290,17 @@ export class DownloadLinksSection {
   protected readonly switchHelp = $localize`:@@links.help:A client fetches the file from the object store by a short-lived link; Quader still decides who may download. No speed limit slows the download; its size counts against the caller's budgets.`;
   private readonly addressInvalidText = $localize`:@@links.address.invalid:Enter an https address without a path, such as https://objects.example.com.`;
 
+  /** The unsaved values kept across a recent sign-in, until the first read has filled the fields. */
+  private kept: Partial<LinkFields> | null = null;
+
   constructor() {
+    this.kept = sectionDraft<Partial<LinkFields>>('download-links', () => {
+      const s = this.settings();
+      if (!s || !this.dirty()) return null;
+      const stored = fieldsOf(s);
+      const changed = changedMembers(stored, { enabled: this.enabled(), minSize: this.minSize(), linkLife: this.linkLife(), addresses: this.addresses() });
+      return changed?.addresses ? { ...changed, addresses: { ...changedMembers(stored.addresses, changed.addresses) } as LinkFields['addresses'] } : changed;
+    });
     // A read beside the page's own that failed reads again by itself (R-UI-216).
     readAgainWhileFailed(this.formats);
     // The Bastions screen links here with the fragment `details` (R-BAS-071): the public addresses and their test links are in Details.
@@ -347,10 +377,14 @@ export class DownloadLinksSection {
     this.marks.clear();
     const s = loaded.settings;
     this.loaded.set(loaded);
-    this.enabled.set(s.enabled);
-    this.minSize.set(mibOf(s.minSize));
-    this.linkLife.set(String(s.linkLifeSeconds));
-    this.addresses.set(Object.fromEntries(s.connections.map((c) => [c.name, c.publicAddress ?? c.endpoint])));
+    const stored = fieldsOf(s);
+    const f = { ...stored, ...this.kept, addresses: { ...stored.addresses, ...this.kept?.addresses } };
+    if (this.kept && Object.keys(this.kept).some((k) => k !== 'enabled')) this.detailsOpen.set(true);
+    this.kept = null;
+    this.enabled.set(f.enabled);
+    this.minSize.set(f.minSize);
+    this.linkLife.set(f.linkLife);
+    this.addresses.set(f.addresses);
     this.attempted.set(false);
     this.switchStore.adopt(s.enabled, s.routes.map((r) => r.format));
     this.settingsChange.emit(s);

@@ -291,6 +291,42 @@ func TestR_AUTH_044_AGroupMarksItsMembersExternal(t *testing.T) {
 	})
 }
 
+// TestR_AUTH_044_DeletingAMarkedGroupSaysSo: the deletion of a group that marks its members external makes them internal, and the
+// event group.deleted says so; the deletion of any other group carries no such member.
+func TestR_AUTH_044_DeletingAMarkedGroupSaysSo(t *testing.T) {
+	e := newEnv(t)
+	a := e.newReplica("a", replicaOpts{valkey: vkDead})
+	ctx := context.Background()
+	a.user("alice")
+	for name, marked := range map[string]bool{"partners": true, "devs": false} {
+		if _, err := a.manager.CreateGroup(ctx, admin, principal.NewGroup{Name: name}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.manager.PatchMembers(ctx, admin, name, "", []string{"alice"}, nil); err != nil {
+			t.Fatal(err)
+		}
+		if marked {
+			if _, err := a.manager.UpdateGroup(ctx, admin, name, principal.GroupPatch{Expected: errs.AnyRevision, MembersExternal: ptr(true)}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := a.manager.DeleteGroup(ctx, admin, name); err != nil {
+			t.Fatal(err)
+		}
+		evs := a.rec.named(audit.EventGroupDeleted)
+		var d map[string]any
+		if err := json.Unmarshal(evs[len(evs)-1].Details, &d); err != nil {
+			t.Fatal(err)
+		}
+		if got, ok := d["membersExternal"]; ok != marked || marked && got != true || d["membershipsDeleted"] != 1.0 {
+			t.Errorf("%s, marked %v: details %s", name, marked, evs[len(evs)-1].Details)
+		}
+	}
+	if u, err := a.manager.GetUser(ctx, "alice"); err != nil || u.IsExternal {
+		t.Errorf("alice after the deletion: external %v, %v", u.IsExternal, err)
+	}
+}
+
 // TestR_AUTH_044_TheBreakGlassAccountIsInNoMarkedGroup: whatever group the break-glass account would be in, it is never external.
 func TestR_AUTH_044_TheBreakGlassAccountIsInNoMarkedGroup(t *testing.T) {
 	e := newEnv(t)

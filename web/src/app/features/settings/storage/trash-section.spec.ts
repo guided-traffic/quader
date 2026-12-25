@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { StorageSettings, StorageSettingsApi } from '../../../api/storage-settings-api';
 import { FakeStorageSettingsApi } from '../../../api/testing/fakes-storage';
-import { answerOf, button, expectAccessible, renderScreen, text } from '../../../testing/screen';
+import { SessionStore } from '../../../core/session-store';
+import { answerOf, browserStorage, button, expectAccessible, renderScreen, text } from '../../../testing/screen';
 import { TrashSection } from './trash-section';
 
 // The section Trash of Settings › Storage (storage.md R-STOR-022, Q-STOR-749; api-and-ui.md R-UI-014): on and 14 days as values in their
@@ -41,5 +42,28 @@ describe('The storage settings\' trash (R-STOR-022)', () => {
     await answerOf(fixture, () => button(root, /Save changes/).click());
     expect(fake(get).puts).toEqual([]);
     expect(text(root)).toContain('Enter a whole number of days from 0 to 365.');
+  });
+});
+
+describe('The trash section after a recent sign-in (R-API-007, R-UI-042)', () => {
+  it('R-UI-042 keeps the value that changed under its own key and fills it in again, once, beside what another administrator saved', async () => {
+    browserStorage.clear('session');
+    const keys = (): string[] => browserStorage.entries('session').map(([k]) => k).filter((k) => k.startsWith('quader.draft:'));
+    const first = await renderScreen(TrashSection, { inputs: { settings: SETTINGS, etag: '"7"' } });
+    const days = first.root.querySelector<HTMLInputElement>('input[name="trash-days"]')!;
+    days.value = '30';
+    await answerOf(first.fixture, () => days.dispatchEvent(new Event('input')));
+    await answerOf(first.fixture, () => first.get(SessionStore).markReauthRequired());
+    expect(keys()).toEqual(['quader.draft:/#trash']);
+
+    const again = await renderScreen(TrashSection, { inputs: { settings: { ...SETTINGS, trash: { enabled: false, retentionDays: 14 } }, etag: '"8"' } });
+    expect(again.root.querySelector<HTMLInputElement>('input[name="trash-days"]')!.value).toBe('30');
+    expect(again.root.querySelector<HTMLInputElement>('[data-testid="trash-enabled"] input')!.checked).toBe(false);
+    expect(keys()).toEqual([]);
+
+    // A section without an edit keeps nothing: another section's save asked for the sign-in.
+    const untouched = await renderScreen(TrashSection, { inputs: { settings: SETTINGS, etag: '"7"' } });
+    await answerOf(untouched.fixture, () => untouched.get(SessionStore).markReauthRequired());
+    expect(keys()).toEqual([]);
   });
 });

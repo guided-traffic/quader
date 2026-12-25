@@ -1820,6 +1820,7 @@ flowchart LR
 | The user's `external` | `PATCH /api/v1/users/{username}`, `POST /api/v1/users` (`identities:write`) | yes, for every `PATCH` (R-API-007) | `user.external_changed` |
 | The group's `membersExternal` | `PATCH /api/v1/groups/{name}` (`identities:write`), on a group of any origin (`admin`, `oidc`, `scim`) | yes, for every `PATCH` (R-API-007) | `group.external_changed`; the members are not each logged |
 | Membership of a marked group | every membership source (manual, auto-join, group synchronization, SCIM) | as the membership | the membership's event, with `membersExternal: true` or `externalAdded: true` |
+| The deletion of a marked group | `DELETE /api/v1/groups/{name}` (`identities:write`) | yes (R-API-007) | `group.deleted` with `membersExternal: true` |
 
 - **A role holder's status needs `roles:write`.** Each act of the table that changes the status of a user who holds a system role, and
   the delete of a marked group with one in it, answers `403` without `roles:write`
@@ -1988,7 +1989,7 @@ API (administrator; read operations also accept `identities:read`):
 | `GET /api/v1/groups?q=&origin=&sort=&limit=&cursor=` | — | Page of groups with member counts, by `name` or `-name` | 200 |
 | `GET /api/v1/groups/{name}` | — | Group, including `roles` (read-only) | 200, 404 |
 | `PATCH /api/v1/groups/{name}` | Any of `description`, `autoJoin`, `name` (rename), `membersExternal` (R-AUTH-044); recent authentication (R-API-007), `syncDetached` (only `false`) | Group | 200, 400, 401, 404, 409, 412, 422, 428 |
-| `DELETE /api/v1/groups/{name}` | — | — | 204, 404, 409 (`managed_by_scim`) |
+| `DELETE /api/v1/groups/{name}` | —; recent authentication (R-API-007) | — | 204, 401, 404, 409 (`managed_by_scim`) |
 | `GET /api/v1/groups/{name}/members?source=&limit=&cursor=` | — | `{"items": [{"principal": "alice", "kind": "user", "sources": ["manual", "oidc:corp"]}]}`, by kind, then by the name shown | 200, 404 |
 | `PATCH /api/v1/groups/{name}/members` | `{"add": ["bob"], "remove": ["sa:old-bot"]}`; recent authentication (R-API-007) | Resulting member page | 200, 404 (unknown member; nothing applied), 409 |
 
@@ -4501,7 +4502,7 @@ or authorization codes.
 | `user.groups.claim_missing` | R-AUTH-008, with provider, reason (`absent`, `wrong_type`, `overage`), the previous reason when the reason changed, and `onMissingClaim`; outcome `warning` | yes, once per change of the identity's state to missing or to another reason (Q-AUTH-400), not at every login; the metric counts every login |
 | `user.groups.claim_returned` | R-AUTH-008, with provider, the reason the claim was missing for, `missingSince` and `onMissingClaim`; outcome `success` | yes, once when a login of an identity whose claim was missing delivers it again (Q-AUTH-401) |
 | `user.groups.result_skipped` | R-AUTH-008, with provider, `skipped` (at most 20 results of the group rules that are no group name, each cut to 128 characters) and `count`; outcome `warning`, reason `invalid_group_name` | yes, once per change of the identity's set of skipped results to another set that is not empty ([Q-AUTH-422](#q-auth-422--a-skipped-result-of-a-group-rule-is-an-event-of-its-own-recorded-when-the-identitys-set-of-them-changes)), not at every login |
-| `group.created`, `group.updated`, `group.deleted`, `group.members.changed` | R-AUTH-018, R-AUTH-039; `group.members.changed` carries `membersExternal: true` for a group that marks its members external, `user.groups.synced` `externalAdded: true` when the user joined one (R-AUTH-044) | yes |
+| `group.created`, `group.updated`, `group.deleted`, `group.members.changed` | R-AUTH-018, R-AUTH-039; `group.members.changed` and `group.deleted` carry `membersExternal: true` for a group that marks its members external, `user.groups.synced` `externalAdded: true` when the user joined one (R-AUTH-044) | yes |
 | `serviceaccount.created`, `serviceaccount.updated`, `serviceaccount.disabled`, `serviceaccount.deleted` | R-AUTH-020, R-AUTH-046; `details.level` (`instance`, `project`, `repository`), `details.repository` for a repository's account, `details.actions` on a change of its rights, `details.moved` with the old and new name when its repository moved | yes |
 | `technicaltoken.created`, `technicaltoken.updated`, `technicaltoken.deleted` | R-AUTH-045: the account, the token's ID and name; `token.created` and `token.revoked` of its secrets carry `technicalToken` | yes |
 | `bastion.created`, `bastion.updated`, `bastion.disabled`, `bastion.enabled`, `bastion.deleted` | R-BAS-004 ([bastion.md](bastion.md)); the token events of a Bastion token (`token.created`, `token.revoked`) carry `resource_type` `bastion` | yes; `bastion.disabled` and `bastion.deleted` carry a journal entry (Q-BAS-145, R-BAS-133), `bastion.updated` one when it removed networks (R-BAS-017) |

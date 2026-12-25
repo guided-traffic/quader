@@ -17274,10 +17274,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-278 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+280 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 278 questions</summary>
+<summary>Q-API: 280 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17559,6 +17559,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-1160](spec/api-and-ui.md#q-api-1160--a-file-leaves-as-it-is-stored-and-the-check-for-a-token-sees-across-writes) | A file leaves as it is stored, and the check for a token sees across writes | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-API-1240](spec/api-and-ui.md#q-api-1240--a-repeated-request-has-the-same-query-and-precondition-too) | A repeated request has the same query and precondition too | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-API-1400](spec/api-and-ui.md#q-api-1400--a-write-that-adds-trust-a-route-or-a-key-asks-for-a-recent-sign-in-a-write-that-takes-one-away-does-not) | A write that adds trust, a route or a key asks for a recent sign-in, a write that takes one away does not | Decided by the development agent | (a) Mark what adds trust, a route or a key: anchors created or changed, a block lifted, a proxy created or changed, the next signing key | — |
+| [Q-API-1401](spec/api-and-ui.md#q-api-1401--settings-that-open-the-installation-a-groups-deletion-and-the-trash-can-ask-for-a-recent-sign-in-as-whole-operations) | Settings that open the installation, a group's deletion and the trash can ask for a recent sign-in as whole operations | Decided by the development agent | (a) Mark the eight operations whole | — |
+| [Q-API-1402](spec/api-and-ui.md#q-api-1402--a-decision-about-one-artifact-asks-for-no-recent-sign-in) | A decision about one artifact asks for no recent sign-in | Decided by the development agent | (a) No question for a release or a triage status | — |
 
 </details>
 

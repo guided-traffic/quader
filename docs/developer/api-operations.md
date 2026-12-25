@@ -119,7 +119,7 @@ operation in this one table.
 | `GET /api/v1/settings/oci` | `getOciSettings` | `settings:read`; the installation's retention of untagged images in days and `declared` while `oci.untagged_manifest_retention` sets it ([R-OCI-018](../spec/formats/oci.md)) |
 | `PUT /api/v1/settings/oci` | `putOciSettings` | `settings:write`; `untaggedManifestRetentionDays` 1 to 3650 (`422` otherwise), `409 managed_by_config` while the configuration declares it; audited as `oci.settings.changed` |
 | `GET /api/v1/settings/storage` | `getStorageSettings` | `settings:read`; one document with its revision as `ETag` (no `304`, Q-API-531): the capacity guard (its two levels in percent, `declared` per level, the answering replica's stated capacity, the stored bytes and the state `none`, `ok`, `warning`, `limit`, [R-STOR-029](../spec/storage.md)) and `trash` (`enabled`, `retentionDays`, R-STOR-022) |
-| `PUT /api/v1/settings/storage` | `putStorageSettings` | `settings:write`; `If-Match` required (428, 412 with `currentEtag`, `*`); both members required; `capacity.warnPercent` and `capacity.limitPercent` 1 to 100, the warning below the refusal, `trash.retentionDays` 0 to 365 (`422` otherwise), `409 managed_by_config` for a declared level the body changes; one transaction (`items.Store.SetStorageSettings` with `quota.Service.SetLevelsTx`); audited as `storage.capacity.changed` and `storage.trash.changed` |
+| `PUT /api/v1/settings/storage` | `putStorageSettings` | `settings:write` · recent sign-in; `If-Match` required (428, 412 with `currentEtag`, `*`); both members required; `capacity.warnPercent` and `capacity.limitPercent` 1 to 100, the warning below the refusal, `trash.retentionDays` 0 to 365 (`422` otherwise), `409 managed_by_config` for a declared level the body changes; one transaction (`items.Store.SetStorageSettings` with `quota.Service.SetLevelsTx`); audited as `storage.capacity.changed` and `storage.trash.changed` |
 
 **users**
 
@@ -150,7 +150,7 @@ operation in this one table.
 | `GET /api/v1/groups` | `listGroups` | `identities:read` |
 | `POST /api/v1/groups` | `createGroup` | `identities:write` |
 | `GET /api/v1/groups/{name}` | `getGroup` | `identities:read` |
-| `DELETE /api/v1/groups/{name}` | `deleteGroup` | `identities:write` |
+| `DELETE /api/v1/groups/{name}` | `deleteGroup` | `identities:write` · recent sign-in |
 | `PATCH /api/v1/groups/{name}` | `updateGroup` | `identities:write` · recent sign-in |
 | `GET /api/v1/groups/{name}/members` | `listGroupMembers` | `identities:read` |
 | `PATCH /api/v1/groups/{name}/members` | `patchGroupMembers` | `identities:write` · recent sign-in |
@@ -517,7 +517,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys` | `createNextSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` · recent sign-in |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/promote` | `promoteSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}` | `retireSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
-| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}/reinstate` | `reinstateSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}/reinstate` | `reinstateSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` · recent sign-in |
 
 **deb**
 
@@ -711,7 +711,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/trash-can/items` | `listTrashItems` | authenticated; each entry listed where the caller holds `deploy` or `manage` on its path |
 | `DELETE /api/v1/trash-can/items` | `deleteTrashItems` | authenticated; `delete` or `manage` on every entry's path, else 403 and nothing removed |
 | `POST /api/v1/trash-can/restorations` | `restoreTrash` | authenticated; `deploy` and `delete` on every entry's path, else 403 and nothing restored |
-| `POST /api/v1/trash-can/purge` | `purgeTrash` | role `admin` |
+| `POST /api/v1/trash-can/purge` | `purgeTrash` | role `admin` · recent sign-in |
 | `GET /api/v1/trash-can/settings` | `getTrashSettings` | authenticated; the installation's two trash settings, the same for every caller (Q-API-539) |
 
 **endpoints**
@@ -778,7 +778,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `POST /api/v1/bastions/{name}/tokens` | `createBastionToken` | `endpoints:write` · recent sign-in · idempotent · the secret once |
 | `DELETE /api/v1/bastions/{name}/tokens/{id}` | `revokeBastionToken` | authenticated; `endpoints:write` or `tokens:revoke`, decided in the handler |
 | `GET /api/v1/bastions/{name}/projects` | `listBastionProjects` | `endpoints:read` |
-| `PUT /api/v1/bastions/{name}/projects/{projectKey}` | `allowBastionProject` | `endpoints:write` |
+| `PUT /api/v1/bastions/{name}/projects/{projectKey}` | `allowBastionProject` | `endpoints:write` · recent sign-in |
 | `DELETE /api/v1/bastions/{name}/projects/{projectKey}` | `removeBastionProject` | `endpoints:write` |
 
 **bastion**
@@ -825,7 +825,7 @@ The operations of the malware scanning ([docs/developer/malware.md](malware.md#t
 | `GET /api/v1/malware/switch` | `getMalwareSwitch` | authenticated; `enabled` and `onlyChecked` only |
 | `GET /api/v1/malware/signatures` | `getMalwareSignatures` | public, an anonymous caller where the endpoint admits one; today's set, the unit, the engine the ready scanners state, the bounds (R-MAL-040) |
 | `GET /api/v1/malware/settings` | `getMalwareSettings` | `settings:read` |
-| `PATCH /api/v1/malware/settings` | `updateMalwareSettings` | `settings:write` · `If-Match`; a JSON merge patch with `onlyChecked`, journaled when it turns on |
+| `PATCH /api/v1/malware/settings` | `updateMalwareSettings` | `settings:write` · recent sign-in · `If-Match`; a JSON merge patch with `onlyChecked`, journaled when it turns on |
 | `GET /api/v1/malware/controller` | `getMalwareController` | `settings:read`; read what the scan controller sees |
 | `GET /api/v1/malware/coverage` | `getMalwareCoverage` | `content:metadata-read`; read how current the malware checks are |
 | `GET /api/v1/malware/finds` | `listMalwareFinds` | authenticated; the items the caller may read, every item for a holder of `content:metadata-read` |
@@ -842,7 +842,7 @@ The operations of the delivery by signed links of the object store ([docs/develo
 | Method and path | Operation | Permission |
 |---|---|---|
 | `GET /api/v1/download-links/settings` | `getDownloadLinkSettings` | `settings:read`; the switch, `minSize`, `linkLifeSeconds`, each connection with `usable` and `reasons` (`encrypted`, `not_https`, `quader_host`, `link_check_failed`) of the answering replica, its saved `publicAddress` or `null`, and the `routes` whose clients check a digest |
-| `PATCH /api/v1/download-links/settings` | `updateDownloadLinkSettings` | `settings:write` · `If-Match`; a JSON merge patch of `enabled`, `minSize`, `linkLifeSeconds` and `publicAddresses` (`null` returns a connection to its endpoint); `422 invalid_value` at the pointer; journaled when it switches off |
+| `PATCH /api/v1/download-links/settings` | `updateDownloadLinkSettings` | `settings:write` · recent sign-in · `If-Match`; a JSON merge patch of `enabled`, `minSize`, `linkLifeSeconds` and `publicAddresses` (`null` returns a connection to its endpoint); `422 invalid_value` at the pointer; journaled when it switches off |
 | `POST /api/v1/download-links/test` | `testDownloadLink` | `settings:write`; `{"connection", "publicAddress"}`, a link to a probe valid for 60 s with its `curl` command; `422` for an address a save refuses, `409 connection_unavailable` for a failing connection |
 | `GET /api/v1/download-links/switch` | `getDownloadLinkSwitch` | authenticated; `enabled` and the `formats` it reaches only |
 
@@ -899,7 +899,7 @@ The operations of the delivery by signed links of the object store ([docs/develo
 | Method and path | Operation | Permission |
 |---|---|---|
 | `GET /api/v1/settings/agent` | `getAgentSettings` | `settings:read`; the model endpoint, the model, the key as `{"set": true}` or its reference (never the value), the docs address, the daily limits, the retention of the usage, who may use the assistant (the switch of the signed-in users, the allow and deny lists of users and groups, the switch of the anonymous visitors) and the anonymous visitors' limits; `ETag` |
-| `PATCH /api/v1/settings/agent` | `updateAgentSettings` | `settings:write` · `If-Match`; a JSON merge patch; `400 agent_endpoint_insecure` for an endpoint that is neither https nor http on loopback; `409 managed_by_config` for the docs address the configuration declares; `409 agent_anonymous_unavailable` for the anonymous switch while the default endpoint admits no anonymous request; a list's entry is a ref `user:<name>` or `group:<name>`; audited as `settings.agent.changed` with the changed fields; never on a CI token |
+| `PATCH /api/v1/settings/agent` | `updateAgentSettings` | `settings:write` · recent sign-in · `If-Match`; a JSON merge patch; `400 agent_endpoint_insecure` for an endpoint that is neither https nor http on loopback; `409 managed_by_config` for the docs address the configuration declares; `409 agent_anonymous_unavailable` for the anonymous switch while the default endpoint admits no anonymous request; a list's entry is a ref `user:<name>` or `group:<name>`; audited as `settings.agent.changed` with the changed fields; never on a CI token |
 | `POST /api/v1/settings/agent/test` | `testAgentEndpoint` | `settings:write`; tests the typed endpoint and model with the typed or the stored key in the stages of R-UI-288, streamed as `text/event-stream` (`x-quader-duration: stream`), nothing stored; allowed in maintenance mode; never on a CI token |
 | `GET /api/v1/agent` | `getAgentStatus` | public; whether the assistant is on (`available`) and whether the caller may use it (`allowed`) |
 | `POST /api/v1/agent/turns` | `createAgentTurn` | public; a UI session or a caller without a credential, never a token (`403 session_required`); `403 agent_not_allowed` for a caller the setting keeps out; one turn as `text/event-stream`; `409 agent_off`, `429 agent_limit_reached` with `Retry-After`, `409 agent_turn_running` while the user's previous turn, or as many anonymous turns as the setting allows, run on any replica; read tools run with the caller's rights |

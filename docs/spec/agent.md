@@ -112,7 +112,8 @@ Built (package AG-10): who may use it, the switch and the lists in the table `ag
   endpoint: `endpointUrl` (an OpenAI-compatible base URL), `model` (the name the endpoint takes), `apiKey` (a `SecretField`: sealed
   with the key ring or a `secretRef` bound to the endpoint's host, answered as `{"set": true}` or the reference, never returned), the
   docs search of R-AGENT-020 and the limits of R-AGENT-009. A change is audited as `settings.agent.changed` with the names of the
-  changed fields, without the key. Neither write is taken from a CI token. Of the system roles only `admin` holds `settings:write`;
+  changed fields, without the key; a session needs a recent sign-in for it ([api-and-ui.md](api-and-ui.md) R-API-007), and the form keeps
+  its unsaved values but the key. Neither write is taken from a CI token. Of the system roles only `admin` holds `settings:write`;
   `security-admin` and `auditor` read the setting
   ([Q-AGENT-32](#q-agent-32--the-setting-is-read-with-settingsread-and-written-with-settingswrite)).
 - The key goes to the endpoint's origin only, added by Quader's own client after the library's, and no redirect is followed; a sealed

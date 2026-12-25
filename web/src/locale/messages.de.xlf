@@ -38930,7 +38930,7 @@
         <note category="location">src/app/features/settings/signature-settings.ts:251</note>
         <note category="location">src/app/features/settings/signing-identity.ts:269</note>
         <note category="location">src/app/features/settings/signing-identity.ts:272</note>
-        <note category="location">src/app/shared/section-draft.ts:25</note>
+        <note category="location">src/app/shared/section-draft.ts:26</note>
       </notes>
       <segment>
         <source>Your entries were restored. Send them again.</source>
@@ -69387,7 +69387,7 @@
     </unit>
     <unit id="agent.settings.loading">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:88,90</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:92,94</note>
       </notes>
       <segment>
         <source>Loading the assistant&apos;s setting.</source>
@@ -69396,7 +69396,7 @@
     </unit>
     <unit id="agent.settings.off">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:94,95</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:98,99</note>
       </notes>
       <segment>
         <source>The assistant is off: it needs an endpoint and a model.</source>
@@ -69405,7 +69405,7 @@
     </unit>
     <unit id="agent.settings.on">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:96,98</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:100,102</note>
       </notes>
       <segment>
         <source>The assistant is on for every signed-in user.</source>
@@ -69414,7 +69414,7 @@
     </unit>
     <unit id="agent.settings.on-listed">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:98,101</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:102,105</note>
       </notes>
       <segment>
         <source>The assistant is on for the users and groups on its list.</source>
@@ -69423,16 +69423,25 @@
     </unit>
     <unit id="agent.settings.lead">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:102,105</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:106,109</note>
       </notes>
       <segment>
         <source> The assistant answers in the user interface with a model you run or rent. Quader sends it the conversation and what the user may read, and keeps neither. </source>
         <target> Der Assistent antwortet in der Oberfläche mit einem Modell, das Sie betreiben oder mieten. Quader schickt ihm das Gespräch und das, was der Benutzer lesen darf, und behält nichts davon. </target>
       </segment>
     </unit>
+    <unit id="agent.settings.key.lost">
+      <notes>
+        <note category="location">src/app/features/settings/agent-settings.ts:159,161</note>
+      </notes>
+      <segment>
+        <source>The key you typed was not kept while you signed in again: type it again.</source>
+        <target>Der eingegebene Schlüssel wurde während der erneuten Anmeldung nicht behalten: Geben Sie ihn noch einmal ein.</target>
+      </segment>
+    </unit>
     <unit id="agent.settings.key.again">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:155,157</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:164,166</note>
       </notes>
       <segment>
         <source>The stored key was given for another address: type it again, or remove it.</source>
@@ -69441,7 +69450,7 @@
     </unit>
     <unit id="agent.settings.key.clear">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:161,163</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:170,172</note>
       </notes>
       <segment>
         <source>Remove the stored key</source>
@@ -69450,7 +69459,7 @@
     </unit>
     <unit id="agent.settings.test">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:177,178</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:186,187</note>
       </notes>
       <segment>
         <source> Test connection </source>
@@ -69459,7 +69468,7 @@
     </unit>
     <unit id="agent.settings.access">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:195,196</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:204,205</note>
       </notes>
       <segment>
         <source>Who may use it</source>
@@ -69468,7 +69477,7 @@
     </unit>
     <unit id="agent.settings.usage-link">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:248,252</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:257,261</note>
       </notes>
       <segment>
         <source>What each user used</source>
@@ -69477,7 +69486,7 @@
     </unit>
     <unit id="agent.settings.advanced">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:252</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:261</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -69486,7 +69495,7 @@
     </unit>
     <unit id="agent.settings.anonymous-limits">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:308,310</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:317,319</note>
       </notes>
       <segment>
         <source>Visitors who are not signed in</source>
@@ -69495,7 +69504,7 @@
     </unit>
     <unit id="agent.settings.save">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:357,358</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:366,367</note>
       </notes>
       <segment>
         <source> Save changes </source>
@@ -69504,7 +69513,7 @@
     </unit>
     <unit id="agent.settings.title">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:450</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:459</note>
       </notes>
       <segment>
         <source>Assistant</source>
@@ -69513,7 +69522,7 @@
     </unit>
     <unit id="agent.settings.endpoint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:615</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:632</note>
       </notes>
       <segment>
         <source>Endpoint</source>
@@ -69522,7 +69531,7 @@
     </unit>
     <unit id="agent.settings.endpoint-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:616</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:633</note>
       </notes>
       <segment>
         <source>The base address of an OpenAI-compatible API, such as https://models.example.com/v1.</source>
@@ -69531,7 +69540,7 @@
     </unit>
     <unit id="agent.settings.endpoint-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:617</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:634</note>
       </notes>
       <segment>
         <source>Plain http only to the machine itself. Empty switches the assistant off and removes the key.</source>
@@ -69540,7 +69549,7 @@
     </unit>
     <unit id="agent.settings.model">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:618</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:635</note>
       </notes>
       <segment>
         <source>Model</source>
@@ -69549,7 +69558,7 @@
     </unit>
     <unit id="agent.settings.model-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:619</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:636</note>
       </notes>
       <segment>
         <source>The model&apos;s name as the endpoint lists it.</source>
@@ -69558,7 +69567,7 @@
     </unit>
     <unit id="agent.settings.key">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:620</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:637</note>
       </notes>
       <segment>
         <source>API key</source>
@@ -69567,7 +69576,7 @@
     </unit>
     <unit id="agent.settings.key-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:621</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:638</note>
       </notes>
       <segment>
         <source>Sent to the endpoint alone, as a bearer token. Quader seals it and never shows it again. Empty for an endpoint that asks for none.</source>
@@ -69576,7 +69585,7 @@
     </unit>
     <unit id="agent.settings.docs">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:622</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:639</note>
       </notes>
       <segment>
         <source>Documentation search</source>
@@ -69585,7 +69594,7 @@
     </unit>
     <unit id="agent.settings.docs-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:623</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:640</note>
       </notes>
       <segment>
         <source>The address of the manual&apos;s search service. Empty: the assistant does not search the manual.</source>
@@ -69594,7 +69603,7 @@
     </unit>
     <unit id="agent.settings.docs-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:624</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:641</note>
       </notes>
       <segment>
         <source>With it the assistant looks up how Quader works before it answers.</source>
@@ -69603,7 +69612,7 @@
     </unit>
     <unit id="agent.settings.docs-declared">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:625</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:642</note>
       </notes>
       <segment>
         <source>From the Helm configuration: docsSearch.enabled sets config.agent.docs_search_url.</source>
@@ -69612,7 +69621,7 @@
     </unit>
     <unit id="agent.settings.turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:626</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:643</note>
       </notes>
       <segment>
         <source>Questions per user and day</source>
@@ -69621,7 +69630,7 @@
     </unit>
     <unit id="agent.settings.turns-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:627</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:644</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TURNS_MAX)"/>.</source>
@@ -69630,7 +69639,7 @@
     </unit>
     <unit id="agent.settings.tokens">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:628</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:645</note>
       </notes>
       <segment>
         <source>Tokens per user and day</source>
@@ -69639,7 +69648,7 @@
     </unit>
     <unit id="agent.settings.tokens-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:629</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:646</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(TOKENS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TOKENS_MAX)"/>.</source>
@@ -69648,7 +69657,7 @@
     </unit>
     <unit id="agent.settings.tokens-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:630</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:647</note>
       </notes>
       <segment>
         <source>What the model reads and writes for one user in a day, counted as the endpoint reports it. The day ends at midnight UTC.</source>
@@ -69657,7 +69666,7 @@
     </unit>
     <unit id="agent.settings.retention">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:631</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:648</note>
       </notes>
       <segment>
         <source>Keep the usage for (days)</source>
@@ -69666,7 +69675,7 @@
     </unit>
     <unit id="agent.settings.retention-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:632</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:649</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(RETENTION_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(RETENTION_MAX)"/>.</source>
@@ -69675,7 +69684,7 @@
     </unit>
     <unit id="agent.settings.retention-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:633</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:650</note>
       </notes>
       <segment>
         <source>How long each user&apos;s questions and tokens of a day are kept for the usage page. Older days are deleted at night.</source>
@@ -69684,7 +69693,7 @@
     </unit>
     <unit id="agent.settings.signed-in">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:634</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:651</note>
       </notes>
       <segment>
         <source>Every signed-in user</source>
@@ -69693,7 +69702,7 @@
     </unit>
     <unit id="agent.settings.signed-in-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:635</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:652</note>
       </notes>
       <segment>
         <source>Off, only the users and groups you list may use the assistant.</source>
@@ -69702,7 +69711,7 @@
     </unit>
     <unit id="agent.settings.allow">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:636</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:653</note>
       </notes>
       <segment>
         <source>Only these users and groups</source>
@@ -69711,7 +69720,7 @@
     </unit>
     <unit id="agent.settings.allow-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:637</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:654</note>
       </notes>
       <segment>
         <source>A member of a listed group counts as listed.</source>
@@ -69720,7 +69729,7 @@
     </unit>
     <unit id="agent.settings.deny">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:638</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:655</note>
       </notes>
       <segment>
         <source>Users and groups kept out</source>
@@ -69729,7 +69738,7 @@
     </unit>
     <unit id="agent.settings.deny-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:639</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:656</note>
       </notes>
       <segment>
         <source>Kept out even when they are on the other list.</source>
@@ -69738,7 +69747,7 @@
     </unit>
     <unit id="agent.settings.anonymous">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:640</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:657</note>
       </notes>
       <segment>
         <source>Visitors who are not signed in</source>
@@ -69747,7 +69756,7 @@
     </unit>
     <unit id="agent.settings.anonymous-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:641</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:658</note>
       </notes>
       <segment>
         <source>They get help with what is public, such as finding a public repository and setting up a client. They read nothing else, and share the limits under Advanced.</source>
@@ -69756,7 +69765,7 @@
     </unit>
     <unit id="agent.settings.anonymous-unavailable">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:642</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:659</note>
       </notes>
       <segment>
         <source>From the Helm configuration: endpoints.default.auth.anonymous is off, so no visitor reaches Quader without signing in.</source>
@@ -69765,7 +69774,7 @@
     </unit>
     <unit id="agent.settings.anon-turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:643</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:660</note>
       </notes>
       <segment>
         <source>Questions per address and hour</source>
@@ -69774,7 +69783,7 @@
     </unit>
     <unit id="agent.settings.anon-turns-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:644</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:661</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(ANON_TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(ANON_TURNS_MAX)"/>.</source>
@@ -69783,7 +69792,7 @@
     </unit>
     <unit id="agent.settings.anon-turns-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:645</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:662</note>
       </notes>
       <segment>
         <source>Counted for each client address; a whole network behind one address shares them.</source>
@@ -69792,7 +69801,7 @@
     </unit>
     <unit id="agent.settings.anon-tokens">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:646</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:663</note>
       </notes>
       <segment>
         <source>Tokens per day, all visitors together</source>
@@ -69801,7 +69810,7 @@
     </unit>
     <unit id="agent.settings.anon-tokens-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:647</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:664</note>
       </notes>
       <segment>
         <source>One budget every visitor who is not signed in shares. Once it is spent, visitors wait for midnight UTC; signed-in users keep their own.</source>
@@ -69810,7 +69819,7 @@
     </unit>
     <unit id="agent.settings.anon-at-once">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:648</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:665</note>
       </notes>
       <segment>
         <source>Visitors answered at once</source>
@@ -69819,7 +69828,7 @@
     </unit>
     <unit id="agent.settings.anon-at-once-hint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:649</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:666</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="min" disp="formatCount(AT_ONCE_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(AT_ONCE_MAX)"/>.</source>
@@ -69828,7 +69837,7 @@
     </unit>
     <unit id="agent.settings.anon-at-once-help">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:650</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:667</note>
       </notes>
       <segment>
         <source>How many answers to visitors run at the same time on every server together.</source>
@@ -69837,7 +69846,7 @@
     </unit>
     <unit id="agent.settings.deny-heading">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:664</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:681</note>
       </notes>
       <segment>
         <source>Keep users or groups out</source>
@@ -69846,7 +69855,7 @@
     </unit>
     <unit id="agent.settings.deny-heading-count">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:665</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:682</note>
       </notes>
       <segment>
         <source>Kept out (<ph id="0" equiv="count" disp="formatCount(n)"/>)</source>
@@ -69855,7 +69864,7 @@
     </unit>
     <unit id="agent.settings.key.stored">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:672</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:689</note>
       </notes>
       <segment>
         <source>A key is stored. Type a new one to replace it.</source>
@@ -69864,7 +69873,7 @@
     </unit>
     <unit id="agent.settings.key.stored-read">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:673</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:690</note>
       </notes>
       <segment>
         <source>A key is stored.</source>
@@ -69873,7 +69882,7 @@
     </unit>
     <unit id="agent.settings.key.reference">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:675</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:692</note>
       </notes>
       <segment>
         <source>The key is read from a file of the installation. Type one to store it instead.</source>
@@ -69882,7 +69891,7 @@
     </unit>
     <unit id="agent.settings.saved">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:788</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:814</note>
       </notes>
       <segment>
         <source>The assistant&apos;s setting is saved.</source>
@@ -69891,7 +69900,7 @@
     </unit>
     <unit id="agent.problem.endpoint">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:817</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:843</note>
       </notes>
       <segment>
         <source>Enter an https:// address, or http:// to the machine itself, without a query.</source>
@@ -69900,7 +69909,7 @@
     </unit>
     <unit id="agent.problem.docs">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:819</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:845</note>
       </notes>
       <segment>
         <source>Enter an https:// address, or http:// to the machine itself, without a query.</source>
@@ -69909,7 +69918,7 @@
     </unit>
     <unit id="agent.problem.turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:821</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:847</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TURNS_MAX)"/>.</source>
@@ -69918,7 +69927,7 @@
     </unit>
     <unit id="agent.problem.tokens">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:823</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:849</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(TOKENS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(TOKENS_MAX)"/>.</source>
@@ -69927,7 +69936,7 @@
     </unit>
     <unit id="agent.problem.retention">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:825</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:851</note>
       </notes>
       <segment>
         <source>Enter a whole number of days from <ph id="0" equiv="min" disp="formatCount(RETENTION_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(RETENTION_MAX)"/>.</source>
@@ -69936,7 +69945,7 @@
     </unit>
     <unit id="agent.problem.anon-turns">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:827</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:853</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(ANON_TURNS_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(ANON_TURNS_MAX)"/>.</source>
@@ -69945,7 +69954,7 @@
     </unit>
     <unit id="agent.problem.at-once">
       <notes>
-        <note category="location">src/app/features/settings/agent-settings.ts:829</note>
+        <note category="location">src/app/features/settings/agent-settings.ts:855</note>
       </notes>
       <segment>
         <source>Enter a whole number from <ph id="0" equiv="min" disp="formatCount(AT_ONCE_MIN)"/> to <ph id="1" equiv="max" disp="formatCount(AT_ONCE_MAX)"/>.</source>
@@ -72317,7 +72326,7 @@
     </unit>
     <unit id="malware.rescans.heading">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:72</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:74</note>
       </notes>
       <segment>
         <source>Rescans</source>
@@ -72326,7 +72335,7 @@
     </unit>
     <unit id="malware.rescans.hint">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:73,75</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:75,77</note>
       </notes>
       <segment>
         <source>When a checked artifact is checked again, in days.</source>
@@ -72335,8 +72344,8 @@
     </unit>
     <unit id="malware.rescans.cycle">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:85,87</note>
-        <note category="location">src/app/features/settings/malware-rescans.ts:343</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:87,89</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:353</note>
       </notes>
       <segment>
         <source>Check again at the latest after</source>
@@ -72345,7 +72354,7 @@
     </unit>
     <unit id="malware.rescans.cycle-hint">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:94,96</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:96,98</note>
       </notes>
       <segment>
         <source>Days; 30 by default. Sooner the more an artifact is downloaded.</source>
@@ -72354,8 +72363,8 @@
     </unit>
     <unit id="malware.rescans.shortest">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:100,102</note>
-        <note category="location">src/app/features/settings/malware-rescans.ts:345</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:102,104</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:355</note>
       </notes>
       <segment>
         <source>Check the most downloaded again after</source>
@@ -72364,7 +72373,7 @@
     </unit>
     <unit id="malware.rescans.shortest-hint">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:109,111</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:111,113</note>
       </notes>
       <segment>
         <source>Days; 1 by default.</source>
@@ -72373,8 +72382,8 @@
     </unit>
     <unit id="malware.rescans.step">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:115,117</note>
-        <note category="location">src/app/features/settings/malware-rescans.ts:347</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:117,119</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:357</note>
       </notes>
       <segment>
         <source>Each doubling of the downloads brings the check forward by</source>
@@ -72383,7 +72392,7 @@
     </unit>
     <unit id="malware.rescans.step-hint">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:124,126</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:126,128</note>
       </notes>
       <segment>
         <source>Days; 6 by default. 0 ignores downloads.</source>
@@ -72392,8 +72401,8 @@
     </unit>
     <unit id="malware.rescans.overdue">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:130,132</note>
-        <note category="location">src/app/features/settings/malware-rescans.ts:349</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:132,134</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:359</note>
       </notes>
       <segment>
         <source>A due check is overdue after</source>
@@ -72402,7 +72411,7 @@
     </unit>
     <unit id="malware.rescans.overdue-hint">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:139,141</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:141,143</note>
       </notes>
       <segment>
         <source>Days; 7 by default.</source>
@@ -72411,8 +72420,8 @@
     </unit>
     <unit id="malware.rescans.recent">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:145,147</note>
-        <note category="location">src/app/features/settings/malware-rescans.ts:351</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:147,149</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:361</note>
       </notes>
       <segment>
         <source>At every new signature set, check again what was downloaded within</source>
@@ -72421,7 +72430,7 @@
     </unit>
     <unit id="malware.rescans.recent-hint">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:154,156</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:156,158</note>
       </notes>
       <segment>
         <source>Days; 7 by default. 0 switches it off. It costs the most checks.</source>
@@ -72430,7 +72439,7 @@
     </unit>
     <unit id="malware.settings.save">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:160,161</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:162,163</note>
         <note category="location">src/app/features/settings/malware-settings.html:52,53</note>
       </notes>
       <segment>
@@ -72440,7 +72449,7 @@
     </unit>
     <unit id="malware.rescans.save-for">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:161,164</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:163,166</note>
       </notes>
       <segment>
         <source> (rescans)</source>
@@ -72449,7 +72458,7 @@
     </unit>
     <unit id="malware.rescans.not-a-number">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:281</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:291</note>
       </notes>
       <segment>
         <source>Enter a number of days, 0 or more.</source>
@@ -72458,7 +72467,7 @@
     </unit>
     <unit id="malware.rescans.saved">
       <notes>
-        <note category="location">src/app/features/settings/malware-rescans.ts:306</note>
+        <note category="location">src/app/features/settings/malware-rescans.ts:316</note>
       </notes>
       <segment>
         <source>The rescan settings are saved.</source>
@@ -75862,8 +75871,8 @@
     </unit>
     <unit id="storage.capacity.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:33</note>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:153</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:41</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:161</note>
       </notes>
       <segment>
         <source>Capacity</source>
@@ -75872,7 +75881,7 @@
     </unit>
     <unit id="storage.capacity.use">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:43,44</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:51,52</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ size(used) }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ size(cap) }}"/></source>
@@ -75881,7 +75890,7 @@
     </unit>
     <unit id="storage.capacity.state.limit">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:48,50</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:56,58</note>
       </notes>
       <segment>
         <source>Uploads refused</source>
@@ -75890,7 +75899,7 @@
     </unit>
     <unit id="storage.capacity.state.warning">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:53,55</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:61,63</note>
       </notes>
       <segment>
         <source>Nearly full</source>
@@ -75899,7 +75908,7 @@
     </unit>
     <unit id="storage.capacity.none">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:58,60</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:66,68</note>
       </notes>
       <segment>
         <source>No connection states a capacity, so nothing is guarded.</source>
@@ -75908,7 +75917,7 @@
     </unit>
     <unit id="storage.capacity.not-stated">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:68,70</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:76,78</note>
       </notes>
       <segment>
         <source>not stated</source>
@@ -75917,7 +75926,7 @@
     </unit>
     <unit id="storage.capacity.save">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:120,121</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:128,129</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -75926,7 +75935,7 @@
     </unit>
     <unit id="storage.capacity.save-for">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:121,123</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:129,131</note>
       </notes>
       <segment>
         <source> (capacity)</source>
@@ -75935,7 +75944,7 @@
     </unit>
     <unit id="storage.capacity.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:127,129</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:135,137</note>
       </notes>
       <segment>
         <source>Loading the capacity.</source>
@@ -75944,7 +75953,7 @@
     </unit>
     <unit id="storage.capacity.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:154</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:162</note>
       </notes>
       <segment>
         <source>Each connection&apos;s capacity is set in the Helm configuration; the smallest of the connections without drain counts.</source>
@@ -75953,7 +75962,7 @@
     </unit>
     <unit id="storage.capacity.warn">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:155</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:163</note>
       </notes>
       <segment>
         <source>Warn at (%)</source>
@@ -75962,7 +75971,7 @@
     </unit>
     <unit id="storage.capacity.warn.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:156</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:164</note>
       </notes>
       <segment>
         <source>From this share administrators see a notice, and mirrors, syncs and bulk downloads add nothing.</source>
@@ -75971,7 +75980,7 @@
     </unit>
     <unit id="storage.capacity.limit">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:157</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:165</note>
       </notes>
       <segment>
         <source>Refuse uploads at (%)</source>
@@ -75980,7 +75989,7 @@
     </unit>
     <unit id="storage.capacity.limit.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:158</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:166</note>
       </notes>
       <segment>
         <source>From this share every upload and every new download into a cache is refused. What is stored stays readable.</source>
@@ -75989,7 +75998,7 @@
     </unit>
     <unit id="storage.capacity.warn.declared">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:159</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:167</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.storage.capacity.warn_percent).</source>
@@ -75998,7 +76007,7 @@
     </unit>
     <unit id="storage.capacity.limit.declared">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:160</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:168</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.storage.capacity.limit_percent).</source>
@@ -76007,7 +76016,7 @@
     </unit>
     <unit id="storage.capacity.use-label">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:166</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:174</note>
       </notes>
       <segment>
         <source>Stored bytes of the capacity</source>
@@ -76016,7 +76025,7 @@
     </unit>
     <unit id="storage.capacity.order">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:185</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:193</note>
       </notes>
       <segment>
         <source>Warn below the share at which uploads are refused.</source>
@@ -76025,7 +76034,7 @@
     </unit>
     <unit id="storage.capacity.saved">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:246</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:261</note>
       </notes>
       <segment>
         <source>The levels of the capacity are saved.</source>
@@ -76034,7 +76043,7 @@
     </unit>
     <unit id="storage.capacity.range">
       <notes>
-        <note category="location">src/app/features/settings/storage/capacity-section.ts:263</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:278</note>
       </notes>
       <segment>
         <source>Enter a whole number of percent from 1 to 100.</source>
@@ -77016,8 +77025,8 @@
     <unit id="links.switch">
       <notes>
         <note category="location">src/app/features/settings/storage/download-links-section.html:62,63</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:268</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:488</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:288</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:522</note>
       </notes>
       <segment>
         <source>Deliver large downloads by signed links of the object store</source>
@@ -77090,7 +77099,7 @@
     <unit id="links.min-size">
       <notes>
         <note category="location">src/app/features/settings/storage/download-links-section.html:94,95</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:490</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:524</note>
       </notes>
       <segment>
         <source>Minimum size in MiB</source>
@@ -77109,7 +77118,7 @@
     <unit id="links.life">
       <notes>
         <note category="location">src/app/features/settings/storage/download-links-section.html:116,117</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:492</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:526</note>
       </notes>
       <segment>
         <source>Link valid for, in seconds</source>
@@ -77262,7 +77271,7 @@
     </unit>
     <unit id="links.reason.encrypted">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:47</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:48</note>
       </notes>
       <segment>
         <source>The connection <ph id="0" equiv="name" disp="name"/> is encrypted. Quader delivers its content to clients itself.</source>
@@ -77271,7 +77280,7 @@
     </unit>
     <unit id="links.reason.not-https">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:49</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:50</note>
       </notes>
       <segment>
         <source>The address of <ph id="0" equiv="name" disp="name"/> does not use https. Links need https.</source>
@@ -77280,7 +77289,7 @@
     </unit>
     <unit id="links.reason.quader-host">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:53</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:54</note>
       </notes>
       <segment>
         <source>The address of <ph id="0" equiv="name" disp="name"/> lies under <ph id="1" equiv="host" disp="host"/>, an address of Quader. Image clients would send their credentials to it, and the object store refuses such a link.</source>
@@ -77289,7 +77298,7 @@
     </unit>
     <unit id="links.reason.link-check">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:58</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:59</note>
       </notes>
       <segment>
         <source>The object store of <ph id="0" equiv="name" disp="name"/> did not answer a test link as expected: <ph id="1" equiv="detail" disp="detail"/>. Quader delivers its content itself.</source>
@@ -77298,7 +77307,7 @@
     </unit>
     <unit id="links.reason.quader-host-bastion">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:71</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:72</note>
       </notes>
       <segment>
         <source>The address of <ph id="0" equiv="name" disp="name"/> lies under <ph id="1" equiv="host" disp="host"/>, an address of Quader. A Bastion refuses a link there.</source>
@@ -77307,7 +77316,7 @@
     </unit>
     <unit id="links.min-size.invalid">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:230</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:250</note>
       </notes>
       <segment>
         <source>Enter a size from 0 to 1,048,576 MiB.</source>
@@ -77316,7 +77325,7 @@
     </unit>
     <unit id="links.life.invalid">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:237</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:257</note>
       </notes>
       <segment>
         <source>Enter a number of seconds from 10 to 3,600.</source>
@@ -77325,7 +77334,7 @@
     </unit>
     <unit id="links.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:270</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:290</note>
       </notes>
       <segment>
         <source>A client fetches the file from the object store by a short-lived link; Quader still decides who may download. No speed limit slows the download; its size counts against the caller&apos;s budgets.</source>
@@ -77334,7 +77343,7 @@
     </unit>
     <unit id="links.address.invalid">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:271</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:291</note>
       </notes>
       <segment>
         <source>Enter an https address without a path, such as https://objects.example.com.</source>
@@ -77343,7 +77352,7 @@
     </unit>
     <unit id="links.saved">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:442</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:476</note>
       </notes>
       <segment>
         <source>Download link settings saved.</source>
@@ -77352,7 +77361,7 @@
     </unit>
     <unit id="conflict.links.address">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:495</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:529</note>
       </notes>
       <segment>
         <source>Public address of <ph id="0" equiv="connection" disp="c.name"/></source>
@@ -80214,8 +80223,8 @@
     </unit>
     <unit id="storage.trash.heading">
       <notes>
-        <note category="location">src/app/features/settings/storage/trash-section.ts:36</note>
-        <note category="location">src/app/features/settings/storage/trash-section.ts:100</note>
+        <note category="location">src/app/features/settings/storage/trash-section.ts:44</note>
+        <note category="location">src/app/features/settings/storage/trash-section.ts:108</note>
       </notes>
       <segment>
         <source>Trash</source>
@@ -80224,7 +80233,7 @@
     </unit>
     <unit id="storage.trash.enabled">
       <notes>
-        <note category="location">src/app/features/settings/storage/trash-section.ts:46,47</note>
+        <note category="location">src/app/features/settings/storage/trash-section.ts:54,55</note>
       </notes>
       <segment>
         <source>Keep deletions in the trash can</source>
@@ -80233,7 +80242,7 @@
     </unit>
     <unit id="storage.trash.save">
       <notes>
-        <note category="location">src/app/features/settings/storage/trash-section.ts:66,67</note>
+        <note category="location">src/app/features/settings/storage/trash-section.ts:74,75</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -80242,7 +80251,7 @@
     </unit>
     <unit id="storage.trash.save-for">
       <notes>
-        <note category="location">src/app/features/settings/storage/trash-section.ts:67,69</note>
+        <note category="location">src/app/features/settings/storage/trash-section.ts:75,77</note>
       </notes>
       <segment>
         <source> (trash)</source>
@@ -80251,7 +80260,7 @@
     </unit>
     <unit id="storage.trash.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/trash-section.ts:73,75</note>
+        <note category="location">src/app/features/settings/storage/trash-section.ts:81,83</note>
       </notes>
       <segment>
         <source>Loading the trash settings.</source>
@@ -80260,7 +80269,7 @@
     </unit>
     <unit id="storage.trash.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/trash-section.ts:101</note>
+        <note category="location">src/app/features/settings/storage/trash-section.ts:109</note>
       </notes>
       <segment>
         <source>A deletion in a local repository goes to its trash can, where whoever may publish there restores it. A remote&apos;s cache is never kept.</source>
@@ -80269,7 +80278,7 @@
     </unit>
     <unit id="storage.trash.days">
       <notes>
-        <note category="location">src/app/features/settings/storage/trash-section.ts:102</note>
+        <note category="location">src/app/features/settings/storage/trash-section.ts:110</note>
       </notes>
       <segment>
         <source>Keep for (days)</source>
@@ -80278,7 +80287,7 @@
     </unit>
     <unit id="storage.trash.days.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/trash-section.ts:103</note>
+        <note category="location">src/app/features/settings/storage/trash-section.ts:111</note>
       </notes>
       <segment>
         <source>After these days the next cleanup removes a deletion for good; at 0 the next cleanup removes it. A change applies to what the trash can holds already.</source>
@@ -80287,7 +80296,7 @@
     </unit>
     <unit id="storage.trash.saved">
       <notes>
-        <note category="location">src/app/features/settings/storage/trash-section.ts:167</note>
+        <note category="location">src/app/features/settings/storage/trash-section.ts:180</note>
       </notes>
       <segment>
         <source>The trash settings are saved.</source>
@@ -80296,7 +80305,7 @@
     </unit>
     <unit id="storage.trash.range">
       <notes>
-        <note category="location">src/app/features/settings/storage/trash-section.ts:184</note>
+        <note category="location">src/app/features/settings/storage/trash-section.ts:197</note>
       </notes>
       <segment>
         <source>Enter a whole number of days from 0 to 365.</source>

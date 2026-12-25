@@ -25,7 +25,7 @@ A new installation has the switch off.
 
 ## The settings page
 
-**Who:** holders of `settings:read` see the page; `settings:write` changes it and makes test links
+**Who:** holders of `settings:read` see the page; `settings:write` changes it after a recent sign-in and makes test links
 **Where:** **Admin area › Settings › Storage**, section **Download links**
 
 The section shows the state (**Off**, **On** with the formats reached, or **On, but no link is issued**), the connections that **Can

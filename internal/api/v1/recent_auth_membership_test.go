@@ -12,7 +12,7 @@ import (
 // answered.
 var rightsFamilies = map[string]bool{
 	"identities:write": true, "roles:write": true, "policies:write": true, "projects:write": true, "ci:write": true,
-	"security-settings:write": true,
+	"security-settings:write": true, "endpoints:write": true,
 }
 
 // rightsPaths are the paths whose writes are classified too, because their capability guards much that decides nothing of the kind:
@@ -34,9 +34,10 @@ func classifiedWrite(op Operation) bool {
 }
 
 // rightsWidening are the writes that hand a principal more than it had (a role, a group that may carry a role or a project
-// membership, a system capability, a token, an account that acts again, a project's ownership, a package's ownership), and those that
-// make Quader or its clients trust a signer or a key they did not trust, or name the host the remotes' traffic goes through. Each asks
-// a session for a recent sign-in (R-API-007: a stolen or forgotten-open session must not be enough to widen permissions or trust).
+// membership, a system capability, a token, an account that acts again, a project's ownership, a package's ownership), those that
+// make Quader or its clients trust a signer or a key they did not trust, or name the host the remotes' traffic goes through, and those
+// that open the installation (a gate, an address, an endpoint) or remove what only the trash can still holds. Each asks a session for
+// a recent sign-in (R-API-007: a stolen or forgotten-open session must not be enough to widen permissions or trust).
 var rightsWidening = map[string]string{
 	"bindRole":                                           "binds a system role",
 	"patchGroupMembers":                                  "adds a member to a group that may carry a role or a project membership",
@@ -96,10 +97,22 @@ var rightsWidening = map[string]string{
 	"updateOutboundProxy":                                "changes the host the remotes' traffic goes through",
 	"createNextSigningKey":                               "hands a repository's clients a key to trust, which the caller may hold",
 	"createTerraformSigningKey":                          "hands a repository's clients a key to trust, which the caller may hold",
+	"reinstateSigningKey":                                "a withheld key signs, or is announced, again",
+	"deleteGroup":                                        "deleting a group that marks its members external makes them internal",
+	"createExposureRule":                                 "exposes a repository's packages on an endpoint",
+	"replaceExposureRule":                                "changes what an endpoint exposes",
+	"patchExposureRule":                                  "changes what an endpoint exposes",
+	"deleteExposureRule":                                 "takes exposure; R-EP-016 asks for every write of a rule",
+	"allowBastionProject":                                "lets a project's repositories out through a Bastion",
+	"updateMalwareSettings":                              "lets artifacts no scan has checked be downloaded",
+	"updateDownloadLinkSettings":                         "names the address the clients fetch signed links from",
+	"updateAgentSettings":                                "names the endpoint the assistant's requests go to, and who may use it",
+	"putStorageSettings":                                 "keeps deletions for a shorter time, or not at all",
+	"purgeTrash":                                         "removes every deleted file of the installation for good",
 }
 
 // rightsNotWidening are the other writes of rightsFamilies and rightsPaths, each with the reason it hands nobody anything, and those
-// beside them that ask for no recent sign-in on purpose (Q-API-1400).
+// beside them that ask for no recent sign-in on purpose (Q-API-1400, Q-API-1401).
 var rightsNotWidening = map[string]string{
 	"testCiIssuer":                                 "fetches an unsaved issuer's keys and stores nothing",
 	"unbindRole":                                   "takes a role",
@@ -129,7 +142,6 @@ var rightsNotWidening = map[string]string{
 	"removeProjectAvatar":                          "the picture only",
 	"deleteUser":                                   "takes the user",
 	"disableUser":                                  "stops the user",
-	"deleteGroup":                                  "takes the group",
 	"deleteServiceAccount":                         "takes the account",
 	"disableServiceAccount":                        "stops the account",
 	"deleteProjectServiceAccount":                  "takes the account",
@@ -147,6 +159,18 @@ var rightsNotWidening = map[string]string{
 	"retireSigningIdentity":                        "takes a previous signing identity",
 	"deleteOutboundProxy":                          "refused while a remote names the proxy; what used it as a default takes the configured path again",
 	"promoteSigningKey":                            "the next key is served, or signs, since its create, which asks",
+	"promoteTerraformSigningKey":                   "the next key is served, or signs, since its create, which asks",
+	"retireSigningKey":                             "takes a key",
+	"retireTerraformSigningKey":                    "takes a key",
+	"resignTerraformSigningKey":                    "repeats a job that signs with the key in place",
+	"createMalwareRelease":                         "a decision about one artifact, like a triage status: it names its reason and its withdrawal takes it back",
+	"createSignatureRelease":                       "a decision about one artifact, like a triage status: it names its reason and its withdrawal takes it back",
+	"deleteMalwareRelease":                         "takes a release back",
+	"deleteSignatureRelease":                       "takes a release back",
+	"deleteTrashItems":                             "removes named entries on paths the caller may delete anyway, recorded per file",
+	"createBastion":                                "a new Bastion allows no project and has no token",
+	"deleteBastion":                                "takes the Bastion",
+	"removeBastionProject":                         "takes a project from the Bastion",
 	"putLogLevelOverride":                          "ends by itself, and is needed during a fault",
 	"deleteLogLevelOverride":                       "ends an override",
 	"createSupportBundle":                          "collects what the administrator reads anyway, redacted",

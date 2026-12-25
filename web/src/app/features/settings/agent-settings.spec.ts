@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { AgentSettingsApi } from '../../api/agent-settings-api';
 import { FakeAgentSettingsApi, agentSettings } from '../../api/testing/fakes-agent-settings';
-import { button, renderScreen, settle, text } from '../../testing/screen';
+import { SessionStore } from '../../core/session-store';
+import { browserStorage, button, renderScreen, settle, text } from '../../testing/screen';
 import { AgentSettingsPage } from './agent-settings';
 import { draftOf, draftProblems, endpointAllowed, keyAskedAgain, patchOf, testOf } from './agent-settings-model';
 
@@ -204,5 +205,31 @@ describe('Who may use the assistant (R-AGENT-001, R-AGENT-002)', () => {
     expect(reader.root.querySelector('[data-testid="agent-usage-link"]')).not.toBeNull();
     const other = await renderScreen(AgentSettingsPage, { capabilities: ['settings:read'] });
     expect(other.root.querySelector('[data-testid="agent-usage-link"]')).toBeNull();
+  });
+});
+
+describe("The assistant's setting after a recent sign-in (R-API-007, R-UI-042)", () => {
+  it('R-UI-042 R-UI-043 keeps what changed without the typed key, fills it in again, once, and says that the key is typed again', async () => {
+    browserStorage.clear('session');
+    const drafts = (): string[][] => browserStorage.entries('session').filter(([k]) => k.startsWith('quader.draft:'));
+    const open = () =>
+      renderScreen(AgentSettingsPage, { capabilities: ['settings:read', 'settings:write'], setup: (get) => (fake(get).settings = stored) });
+    const first = await open();
+    input(first.root, 'input[name="endpointUrl"]', 'https://other.example/v1');
+    input(first.root, 'input[name="turnsPerDay"]', '50');
+    input(first.root, 'input[name="apiKey"]', 'secret-key');
+    await settle(first.fixture);
+    first.get(SessionStore).markReauthRequired();
+    await settle(first.fixture);
+    expect(drafts().map(([k, v]) => [k, JSON.parse(v!)])).toEqual([
+      ['quader.draft:/#assistant', { endpoint: 'https://other.example/v1', turns: '50', keyTyped: true }],
+    ]);
+
+    const { root } = await open();
+    const value = (name: string): string => root.querySelector<HTMLInputElement>(`input[name="${name}"]`)!.value;
+    expect(['endpointUrl', 'model', 'turnsPerDay', 'apiKey'].map(value)).toEqual(['https://other.example/v1', 'qwen3-coder', '50', '']);
+    expect(text(root.querySelector('[data-testid="agent-key-lost"]')!)).toContain('type it again');
+    expect(root.querySelector('.agent-advanced button')!.getAttribute('aria-expanded')).toBe('true');
+    expect(drafts()).toEqual([]);
   });
 });

@@ -139,8 +139,9 @@ func init() {
 	// replay, and a producer that always supplies the entry cannot drop the
 	// narrowing by a bug (Q-AUTH-198, as Q-AUTH-18 for the anonymous switch).
 	ident(EventGroupUpdated, JournalRevocation, `{"type":"object","properties":{"fields":`+eventSchemaNames+`}}`)
-	ident(EventGroupDeleted, JournalRevocation, `{"type":"object","properties":{"membershipsDeleted":{"type":"integer"}}}`)
-	// membersExternal is present and true when the group marks its members external (R-AUTH-044): an addition then narrows too.
+	// membersExternal is present and true when the group marks its members external (R-AUTH-044): an addition then narrows too, and the
+	// deletion makes them internal.
+	ident(EventGroupDeleted, JournalRevocation, `{"type":"object","properties":{"membershipsDeleted":{"type":"integer"},"membersExternal":{"type":"boolean"}}}`)
 	ident(EventGroupMembersChanged, JournalRevocation, `{"type":"object","properties":{`+
 		`"added":`+eventSchemaMemberships+`,"removed":`+eventSchemaMemberships+`,"membersExternal":{"type":"boolean"}}}`)
 	ident(EventGroupExternalChanged, JournalRevocation, `{"type":"object","properties":{"before":{"type":"boolean"},"after":{"type":"boolean"}},"required":["before","after"]}`)

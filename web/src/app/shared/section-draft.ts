@@ -1,4 +1,4 @@
-import { ElementRef, afterNextRender, effect, inject, untracked } from '@angular/core';
+import { DestroyRef, ElementRef, afterNextRender, effect, inject, untracked } from '@angular/core';
 import { Notifier } from '../core/notifier';
 import { SessionStore } from '../core/session-store';
 import { DraftStore } from './drafts';
@@ -12,6 +12,7 @@ export function sectionDraft<T>(section: string, edited: () => T | null): T | nu
   const drafts = inject(DraftStore);
   const session = inject(SessionStore);
   const notifier = inject(Notifier);
+  const destroyed = inject(DestroyRef);
   const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   effect(() => {
     if (!session.reauthRequired()) return;
@@ -21,8 +22,38 @@ export function sectionDraft<T>(section: string, edited: () => T | null): T | nu
   const kept = drafts.take<T>(section);
   if (kept === null) return null;
   afterNextRender(() => {
-    host.scrollIntoView?.({ block: 'start' });
+    destroyed.onDestroy(holdInView(host));
     notifier.status($localize`:@@signing.draft-restored:Your entries were restored. Send them again.`);
   });
   return kept;
+}
+
+/** How long a page may still grow above the section after it was restored. */
+const SETTLE_MS = 3000;
+
+/**
+ * Brings an element to the top and keeps it there while what stands above it still loads and pushes it down, until the reader scrolls,
+ * types or clicks, or the page has had its time. Returns what ends it.
+ */
+function holdInView(el: HTMLElement): () => void {
+  const show = (): void => el.scrollIntoView?.({ block: 'start' });
+  show();
+  if (typeof ResizeObserver === 'undefined') return () => undefined; // a test without layout
+  const grown = new ResizeObserver(show);
+  const acts = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+  const end = (): void => {
+    grown.disconnect();
+    clearTimeout(timer);
+    for (const act of acts) removeEventListener(act, end, true);
+  };
+  const timer = setTimeout(end, SETTLE_MS);
+  for (const act of acts) addEventListener(act, end, { capture: true, passive: true });
+  grown.observe(document.body);
+  return end;
+}
+
+/** The members of `now` that differ from `base`, null for none: a draft of these leaves what someone else saved meanwhile as it is. */
+export function changedMembers<T extends object>(base: T, now: T): Partial<T> | null {
+  const keys = (Object.keys(now) as (keyof T)[]).filter((k) => JSON.stringify(now[k]) !== JSON.stringify(base[k]));
+  return keys.length === 0 ? null : (Object.fromEntries(keys.map((k) => [k, now[k]])) as Partial<T>);
 }

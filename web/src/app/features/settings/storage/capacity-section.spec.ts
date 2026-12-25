@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { StorageSettings, StorageSettingsApi } from '../../../api/storage-settings-api';
 import { FakeStorageSettingsApi } from '../../../api/testing/fakes-storage';
-import { answerOf, button, renderScreen, text, unavailableReason } from '../../../testing/screen';
+import { SessionStore } from '../../../core/session-store';
+import { answerOf, browserStorage, button, renderScreen, text, unavailableReason } from '../../../testing/screen';
 import { CapacityNotice } from '../../../shared/capacity-notice';
 import { CapacitySection } from './capacity-section';
 
@@ -102,5 +103,23 @@ describe('The administrators\' notice of the capacity (R-STOR-029)', () => {
       setup: (get) => (fake(get).current = guard({ usedBytes: 4.9 * TIB, state: 'limit' })),
     });
     expect(r.root.querySelector('.banner')).toBeNull();
+  });
+});
+
+describe('The capacity section after a recent sign-in (R-API-007, R-UI-042)', () => {
+  it('R-UI-042 keeps the level that changed under its own key and fills it in again, once', async () => {
+    browserStorage.clear('session');
+    const keys = (): string[] => browserStorage.entries('session').map(([k]) => k).filter((k) => k.startsWith('quader.draft:'));
+    const first = await renderScreen(CapacitySection, { inputs: { settings: guard({}), etag: '"4"' } });
+    const warn = first.root.querySelector<HTMLInputElement>('input[name="capacity-warn"]')!;
+    warn.value = '70';
+    await answerOf(first.fixture, () => warn.dispatchEvent(new Event('input')));
+    await answerOf(first.fixture, () => first.get(SessionStore).markReauthRequired());
+    expect(keys()).toEqual(['quader.draft:/#capacity']);
+
+    const again = await renderScreen(CapacitySection, { inputs: { settings: guard({ limitPercent: 92 }), etag: '"5"' } });
+    expect(again.root.querySelector<HTMLInputElement>('input[name="capacity-warn"]')!.value).toBe('70');
+    expect(again.root.querySelector<HTMLInputElement>('input[name="capacity-limit"]')!.value).toBe('92');
+    expect(keys()).toEqual([]);
   });
 });

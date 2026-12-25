@@ -6,6 +6,7 @@ import { Notifier } from '../../../core/notifier';
 import { SessionStore } from '../../../core/session-store';
 import { TextField } from '../../../shared/access/fields';
 import { ErrorNotice } from '../../../shared/error-notice';
+import { changedMembers, sectionDraft } from '../../../shared/section-draft';
 import { Busy } from '../../../shared/ui/busy';
 import { Help } from '../../../shared/ui/help';
 import { Loading } from '../../../shared/ui/loading';
@@ -15,12 +16,19 @@ import { capacityTone, percentOf, shownConnections } from './storage-model';
 import { AgentMark, AgentMarks, FillOutcome, lacks } from '../../../shared/agent-fill';
 import { fillFields, guarded, whole } from '../../../shared/agent-fill-map';
 
+/** The section's two fields. */
+interface LevelFields {
+  readonly warn: string;
+  readonly limit: string;
+}
+
 /**
  * The section **Capacity** of the storage settings (storage.md R-STOR-029, the plan's P7 and P8 of #68): the stored bytes against the
  * capacity the connections state in the Helm values (the smallest of the connections without drain counts), each connection's
  * statement, and the guard's two levels: **Warn at** and **Refuse uploads at**, in percent, as values in their fields (80 and 95 until
  * an administrator changes them). A level the Helm configuration declares is read only with where it is set (the values file rules
  * what it declares). Without a stated capacity nothing is guarded; the levels can still be set.
+ * A save needs a recent sign-in, across which the unsaved levels are kept (R-API-007, R-UI-042).
  */
 @Component({
   selector: 'quader-storage-capacity',
@@ -217,6 +225,12 @@ export class CapacitySection {
   }
 
   constructor() {
+    let kept = sectionDraft<Partial<LevelFields>>('capacity', () => {
+      const c = this.settings()?.capacity;
+      return c
+        ? changedMembers<LevelFields>({ warn: String(c.warnPercent), limit: String(c.limitPercent) }, { warn: this.warn().trim(), limit: this.limit().trim() })
+        : null;
+    });
     // The fields take the stored levels when they change, as the trash section's do: the page reads the document again while it is
     // seen (R-UI-213) and after the trash section's save, and a read that brings the same levels leaves what the administrator types.
     let shown: string | null = null;
@@ -225,8 +239,9 @@ export class CapacitySection {
       if (!c || `${c.warnPercent}/${c.limitPercent}` === shown) return;
       shown = `${c.warnPercent}/${c.limitPercent}`;
       untracked(() => {
-        this.warn.set(String(c.warnPercent));
-        this.limit.set(String(c.limitPercent));
+        this.warn.set(kept?.warn ?? String(c.warnPercent));
+        this.limit.set(kept?.limit ?? String(c.limitPercent));
+        kept = null;
       });
     });
   }

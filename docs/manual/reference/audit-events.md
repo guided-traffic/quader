@@ -91,7 +91,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `ci_account.provider_revocation` | after the request | `accountId`, `by`, `call`, `count`, `how`, `login`, `object`, `outcome`, `provider`, `providerAccountId`, `status`, `trigger` |
 | `ci_account.used` | after the request | `accountId`, `by`, `call`, `count`, `how`, `login`, `object`, `outcome`, `provider`, `providerAccountId`, `status`, `trigger` |
 | `group.created` | with the change | `autoJoin`, `members`, `origin` |
-| `group.deleted` | with the change | `membershipsDeleted` |
+| `group.deleted` | with the change | `membersExternal`, `membershipsDeleted` |
 | `group.external_changed` | with the change | `after`, `before` |
 | `group.members.changed` | with the change | `added`, `membersExternal`, `removed` |
 | `group.updated` | with the change | `fields` |

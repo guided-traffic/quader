@@ -461,10 +461,14 @@ func (m *Manager) DeleteGroup(ctx context.Context, c Caller, name string) error 
 		if err := NotifyPrincipals(m.notify, tx, ChangeGroup, g.ID); err != nil {
 			return err
 		}
+		d := map[string]any{"membershipsDeleted": g.MemberCount}
+		if g.MembersExternal {
+			d["membersExternal"] = true
+		}
 		return m.record(ctx, tx, audit.Event{
 			Type: audit.EventGroupDeleted, Outcome: audit.Success, Actor: c.Actor, Source: c.Source,
 			Subject: audit.Subject{Kind: "group", ID: g.ID, Name: name},
-			Details: details(map[string]any{"membershipsDeleted": g.MemberCount}),
+			Details: details(d),
 			Journal: details(map[string]string{"principalId": g.ID, "name": name}),
 		})
 	})

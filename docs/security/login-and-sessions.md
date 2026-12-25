@@ -197,10 +197,12 @@ Tested by `TestR_AUTH_014_NoLoginProviderReachesTheLocalAdministrator`, which pl
   every session, an administrator's end and a disable also end the command-line logins the person approved and no tool collected
   ([command-line-login.md](command-line-login.md#what-binds-the-token-to-the-person-who-started-the-login)).
 
-**What an open session cannot do alone.** An operation that mints a credential, widens rights, or adds trust, an outbound route or a signing
-key asks a session for a sign-in within `auth.sessions.recent_auth_window` (`401 reauthentication_required`, the shared authorization step;
+**What an open session cannot do alone.** An operation that mints a credential, widens rights, adds trust, an outbound route or a signing
+key, opens the installation (the malware gate, the addresses of signed links, the assistant's endpoint, a Bastion's projects) or empties
+the trash can asks a session for a sign-in within `auth.sessions.recent_auth_window` (`401 reauthentication_required`, the shared authorization step;
 the table of [R-API-007](../spec/api-and-ui.md#r-api-007--recent-authentication-for-sensitive-actions)). What only takes away does not ask, so
-that nothing delays the answer to an incident. A token is bounded by its scope instead.
+that nothing delays the answer to an incident; nor does a decision about one artifact
+([H-5050](#h-5050--a-decision-about-one-artifact-or-finding-asks-for-no-recent-sign-in)). A token is bounded by its scope instead.
 
 ## What answers without a credential on a closed installation
 
@@ -471,3 +473,12 @@ project: the guard of Q-AUTHZ-550 begins with the first linked identity
 ([permissions.md](permissions.md)). Live wherever a security administrator or a token with `identities:write` alone exists and people get
 their rights before their first sign-in. `user.updated` names the identity that was added. What closes it for one user: the subject given
 at the creation.
+
+### H-5050 · A decision about one artifact or finding asks for no recent sign-in
+
+Stage: the shared authorization step, which asks only where the operation declares it
+([Q-API-1402](../spec/api-and-ui.md#q-api-1402--a-decision-about-one-artifact-asks-for-no-recent-sign-in)). Subject: a finding's triage
+status, which can lift a download block, and a release past the malware or the signature gate. Who can use it: whoever has an open session
+of a holder of `vulnerabilities:triage`. Live wherever a gate or a vulnerability block is on. What makes it real: an unattended screen, and
+an artifact the gates refuse and someone wants delivered. Each decision names its reason, is audited and can be taken back; the gate's own
+switch asks.

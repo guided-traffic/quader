@@ -585,7 +585,7 @@ its Owner chooses the repository.
 
 | Who | Changes what | With |
 |---|---|---|
-| An administrator (`endpoints:write`) | the projects a Bastion allows; a new Bastion allows none | `PUT`/`DELETE /api/v1/bastions/{name}/projects/{projectKey}` |
+| An administrator (`endpoints:write`) | the projects a Bastion allows; a new Bastion allows none; a session allows one after a recent sign-in (R-API-007) | `PUT`/`DELETE /api/v1/bastions/{name}/projects/{projectKey}` |
 | The project's Owner, or `repositories:write-config` | the Bastions among those that allow the project that distribute a repository; never a Maintainer; a session adds one after a recent sign-in ([Q-AUTHZ-1300](../spec/authorization.md#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write)) | the repository document's member `bastions` |
 | Nobody around the API | a choice whose project the Bastion does not allow: the database refuses it (`AI011`), deletes the choices with a project taken off a list and with a repository's move | migration `00159` |
 

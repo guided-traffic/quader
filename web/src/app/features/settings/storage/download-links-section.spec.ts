@@ -5,8 +5,9 @@ import { RepositoriesApi } from '../../../api/repositories-api';
 import { ANSIBLE_FORMAT, FakeRepositoriesApi, OCI_FORMAT } from '../../../api/testing/fakes-catalog';
 import { FakeDownloadLinksApi, downloadLinkSettings, linkConnection } from '../../../api/testing/fakes-download-links';
 import { DownloadLinksSwitchStore } from '../../../core/download-links-switch';
+import { SessionStore } from '../../../core/session-store';
 import { Navigation, areaItems } from '../../../core/navigation';
-import { addressValues, button, expectAccessible, helpSigns, renderScreen, settle, text } from '../../../testing/screen';
+import { addressValues, browserStorage, button, expectAccessible, helpSigns, renderScreen, settle, text } from '../../../testing/screen';
 import { DownloadLinksSection, isHttpsOrigin } from './download-links-section';
 
 const ADMIN = ['settings:read', 'settings:write'];
@@ -315,5 +316,27 @@ describe('Admin area › Settings › Storage: the section Download links (R-UI-
     ] as const) {
       expect(isHttpsOrigin(value), value).toBe(ok);
     }
+  });
+});
+
+describe('The section Download links after a recent sign-in (R-API-007, R-UI-042)', () => {
+  it('R-UI-042 keeps the address that changed under its own key and opens Details with it again, once', async () => {
+    browserStorage.clear('session');
+    const drafts = (): string[][] => browserStorage.entries('session').filter(([k]) => k.startsWith('quader.draft:'));
+    const first = await render(ADMIN, mixed);
+    type(field(first.root, 'links-address-default'), 'https://objects.example.com');
+    await settle(first.fixture);
+    first.get(SessionStore).markReauthRequired();
+    await settle(first.fixture);
+    expect(drafts().map(([k, v]) => [k, JSON.parse(v!)])).toEqual([
+      ['quader.draft:/#download-links', { addresses: { default: 'https://objects.example.com' } }],
+    ]);
+
+    const again = await render(ADMIN, mixed);
+    expect(again.root.querySelector('quader-disclosure button')!.getAttribute('aria-expanded')).toBe('true');
+    expect(field(again.root, 'links-address-default').value).toBe('https://objects.example.com');
+    expect(field(again.root, 'links-address-eu-backup').value).toBe('https://objects.backup.example.net');
+    expect(box(again.root)?.checked).toBe(true);
+    expect(drafts()).toEqual([]);
   });
 });

@@ -6786,7 +6786,7 @@ stateDiagram-v2
   R-DEB-017) or `announce` (the next key is served with the primary in the public block, the index is signed by the primary alone,
   RPM's R-RPM-008). The operations are the same for both, Debian's of today: create the next key (generated or imported), promote it,
   retire the next key or a withheld one, reinstate a withheld one. A key is withheld only by the journal's replay after a restore.
-  Creating the next key through a session needs a recent authentication, promoting it does not ([api-and-ui.md](api-and-ui.md) R-API-007).
+  Creating the next key and reinstating a withheld one through a session need a recent authentication, promoting one does not ([api-and-ui.md](api-and-ui.md) R-API-007).
 - **The format's data port signs** ([Q-ARCH-1503](architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key)):
   the custody opens a key for the port alone, and the format's code gets a signature (RPM's `SignRepoMD`, Hex's `SignRegistry`) or, where
   its own writer takes a `crypto.Signer` (apk), a signer that shows its public part and signs and is no key type

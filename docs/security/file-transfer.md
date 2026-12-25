@@ -358,7 +358,7 @@ flowchart LR
   R --> A["patterns, quota, shadowing check;<br/>one savepoint per unit"]
   L --> X["removal: delete or manage<br/>on every path, else 403"]
   X --> P["purged; blob to the collection"]
-  E["POST /trash-can/purge"] -- "admin role" --> P
+  E["POST /trash-can/purge"] -- "admin role, a session after a recent sign-in" --> P
 ```
 
 The trash can's routes decide on the path of every entry as if the item were live (storage.md R-STOR-023, Q-STOR-768,

@@ -363,17 +363,18 @@ operations that require it when called with a session; the OpenAPI document mark
 | Tokens | Creating and rotating personal and service-account tokens (R-API-032); registering an Ollama key ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-049, `createOllamaKey`); issuing a Bastion token ([bastion.md](bastion.md) R-BAS-004, `createBastionToken`); issuing the SCIM connector's token ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-039, `issueScimToken`) |
 | Command-line login | Approving or denying an `npm login`, a device-code login or a `terraform login` (`approveCliLogin`, `denyCliLogin`; R-AUTH-034, R-AUTH-036) |
 | Permissions | Creating, replacing and deleting permission policies; binding and unbinding system roles (R-API-033) |
-| Identities | Adding and removing members of a group or groups of a user (`patchGroupMembers`, `patchUserGroups`); changing a user (pending links, `external`) or a group (rename, return to synchronization, `membersExternal`); enabling a user or a service account of any tier; changing the actions of a repository's service account ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-016, R-AUTH-018, R-AUTH-020, R-AUTH-044, R-AUTH-046) |
+| Identities | Adding and removing members of a group or groups of a user (`patchGroupMembers`, `patchUserGroups`); changing a user (pending links, `external`) or a group (rename, return to synchronization, `membersExternal`); deleting a group, which makes the members it marks external internal again (`deleteGroup`); enabling a user or a service account of any tier; changing the actions of a repository's service account ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-016, R-AUTH-018, R-AUTH-020, R-AUTH-044, R-AUTH-046) |
 | Projects | Creating, replacing and deleting a project, adding a member, changing a member's role and removing a member ([authorization.md](authorization.md) R-AUTHZ-026); moving a repository to another project ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-060) |
 | Visibility | Setting a project's level, a repository write that raises a level, changing the installation's visibility settings ([authorization.md](authorization.md) R-AUTHZ-033, R-AUTHZ-037, R-API-056, R-API-057, R-API-075) |
 | Package ownership | Adding and removing package owners, releasing a name ([authorization.md](authorization.md) R-AUTHZ-019, Q-AUTHZ-157); writing a repository's claims, whose reservations decide who starts a name (`putRepositoryClaims`, R-AUTHZ-018 rule 1, Q-AUTHZ-344) |
 | CI identity | Creating, replacing and deleting CI issuers, identity mappings and delegations (R-API-035) |
-| Settings | Changing authentication settings (R-API-037); changing the mode or the block time of the download limits (`updateLimitSettings`, [usage-and-limits.md](usage-and-limits.md) R-LIM-026: the whole operation is marked, the block time with the mode, [Q-API-350](#q-api-350--the-settings-of-the-download-limits-need-recent-authentication-as-one-operation)) |
+| Settings | Changing authentication settings (R-API-037); changing the mode or the block time of the download limits (`updateLimitSettings`, [usage-and-limits.md](usage-and-limits.md) R-LIM-026: the whole operation is marked, the block time with the mode, [Q-API-350](#q-api-350--the-settings-of-the-download-limits-need-recent-authentication-as-one-operation)); as whole operations too, the malware scanning's settings (`updateMalwareSettings`, [malware-scanning.md](malware-scanning.md) R-MAL-019), the download links' (`updateDownloadLinkSettings`, [storage.md](storage.md) R-STOR-014) and the assistant's (`updateAgentSettings`, [agent.md](agent.md) R-AGENT-001) |
+| Trash can | Changing whether and how long deletions are kept, with the capacity's levels of the same document (`putStorageSettings`, [storage.md](storage.md) R-STOR-022); emptying it for the installation (`purgeTrash`, R-STOR-023) |
 | Signatures | Adding or changing a trust anchor of the installation or of a project, lifting a block of a signer, the switch for project anchors ([signatures.md](signatures.md) R-SIG-021); the signing identity's writes (R-SIG-056) |
 | Outbound proxies | Creating and changing a named outbound proxy ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037) |
-| Signing keys | Creating or importing a repository's next signing key (`createNextSigningKey`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-080; `createTerraformSigningKey`, [formats/terraform.md](formats/terraform.md) R-TF-021) |
+| Signing keys | Creating or importing a repository's next signing key (`createNextSigningKey`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-080; `createTerraformSigningKey`, [formats/terraform.md](formats/terraform.md) R-TF-021); reinstating a withheld key (`reinstateSigningKey`, R-REPO-080) |
 | Repositories | Deleting a repository (R-API-022), one or several (`batchDeleteRepositories`, R-API-023); setting and resetting the address and setting and removing the account of a well-known repository, and raising its level ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-073, R-API-083); inside the write of any repository, an update that moves a remote to another url or a further host, weakens the signature, malware or vulnerability gate, or adds a Bastion, and a create that names a Bastion ([authorization.md](authorization.md) R-AUTHZ-033 rule 4) |
-| Endpoints | Creating, replacing, changing and deleting exposure rules ([endpoints.md](endpoints.md) R-EP-016) |
+| Endpoints | Creating, replacing, changing and deleting exposure rules ([endpoints.md](endpoints.md) R-EP-016); allowing a project for a Bastion (`allowBastionProject`, [bastion.md](bastion.md) R-BAS-134) |
 | Links | Making a link and showing it again (`createFileLink`, `revealFileLink`; R-API-088, [storage.md](storage.md) R-STOR-112) |
 | Configuration | Applying configuration as code (R-API-044) |
 
@@ -383,9 +384,13 @@ The mark is on the whole operation: a write that can widen asks also when this r
 A write that only takes away, repeats, or acts on what a recent sign-in made is not marked: removing an anchor or a proxy, blocking a
 signer, promoting or retiring a signing key; nor are the log levels and the support bundle, which hold no secret
 ([Q-API-1400](#q-api-1400--a-write-that-adds-trust-a-route-or-a-key-asks-for-a-recent-sign-in-a-write-that-takes-one-away-does-not)).
+A decision about one artifact is not marked either: a release past the malware or the signature gate (`createMalwareRelease`,
+`createSignatureRelease`) and its withdrawal, and a finding's triage status
+([Q-API-1402](#q-api-1402--a-decision-about-one-artifact-asks-for-no-recent-sign-in)); nor is the permanent removal of named entries of the
+trash can (`deleteTrashItems`), which its caller may delete anyway and which is recorded per file.
 
-Every write guarded by `identities:write`, `roles:write`, `policies:write`, `projects:write`, `ci:write` or `security-settings:write`, and
-every write under `/system/outbound-proxies`, is classified as widening what a principal may do or what the installation trusts, or not,
+Every write guarded by `identities:write`, `roles:write`, `policies:write`, `projects:write`, `ci:write`, `security-settings:write` or
+`endpoints:write`, and every write under `/system/outbound-proxies`, is classified as widening what a principal may do or what the installation trusts, or not,
 with its reason; a widening one declares the mark, and a new operation of these capabilities fails the
 test until it is classified (`TestR_API_007_EveryWriteThatWidensAPrincipalsRightsAsksForARecentSignIn`, unit,
 [recent_auth_membership_test.go](../../internal/api/v1/recent_auth_membership_test.go)).
@@ -45425,6 +45430,53 @@ the sign-in as R-UI-042 says; a password, a private key and a passphrase are nev
 question whether unsaved entries may be lost is not asked on the way to a sign-in that keeps them.
 **Applied in the spec:** R-API-007, [signatures.md](signatures.md) R-SIG-021, [repositories-and-proxy.md](repositories-and-proxy.md)
 R-REPO-037 and R-REPO-080, [formats/terraform.md](formats/terraform.md) R-TF-021.
+
+### Q-API-1401 · Settings that open the installation, a group's deletion and the trash can ask for a recent sign-in as whole operations
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Built: the marks of
+[openapi.yaml](../../api/openapi.yaml); the drafts of
+[agent-settings.ts](../../web/src/app/features/settings/agent-settings.ts),
+[malware-rescans.ts](../../web/src/app/features/settings/malware-rescans.ts),
+[download-links-section.ts](../../web/src/app/features/settings/storage/download-links-section.ts),
+[trash-section.ts](../../web/src/app/features/settings/storage/trash-section.ts) and
+[capacity-section.ts](../../web/src/app/features/settings/storage/capacity-section.ts). Tests:
+`TestR_API_007_EveryWriteThatWidensAPrincipalsRightsAsksForARecentSignIn` (unit), a case in each form's spec.
+
+Context: a session left open could switch the malware gate off, send signed links or the assistant's requests to another address, allow a
+project for a Bastion, delete a group that marks its members external, return a withheld key to signing, or empty the trash can, while the
+settings beside them asked for a recent sign-in (SR-252, SR-253, SR-255, SR-327).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Mark the eight operations whole (chosen) | The document is what runs (Q-API-40), as the download limits' settings do ([Q-API-350](#q-api-350--the-settings-of-the-download-limits-need-recent-authentication-as-one-operation)) | A rescan figure, a daily limit of the assistant or a capacity level asks too |
+| (b) Ask inside the write, only where the dangerous member changes | The fewest questions | A condition by hand per operation that a new member can miss, for screens an administrator saves rarely |
+| (c) Leave them and say so on the security pages | No change for an administrator | The limits' mode asks and the malware gate does not |
+
+**Choice:** (a). The forms keep the values that changed across the sign-in, and only those, so that what another administrator saved
+meanwhile stays; the assistant's key is never kept, and the form says that it must be typed again. The malware switch, a Bastion's project,
+a group's deletion, a key's return and emptying the trash can are single acts: the reader is back on the same screen and repeats the act.
+`group.deleted` carries `membersExternal: true` for a group that marked its members.
+**Applied in the spec:** R-API-007, [malware-scanning.md](malware-scanning.md) R-MAL-019, [storage.md](storage.md) R-STOR-014, R-STOR-022
+and R-STOR-023, [agent.md](agent.md) R-AGENT-001, [bastion.md](bastion.md) R-BAS-134,
+[identity-and-authentication.md](identity-and-authentication.md) R-AUTH-018 and R-AUTH-044,
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-080.
+
+### Q-API-1402 · A decision about one artifact asks for no recent sign-in
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Built: no mark. Test:
+the reasons of `rightsNotWidening` in
+[recent_auth_membership_test.go](../../internal/api/v1/recent_auth_membership_test.go).
+
+Context: a release lets one refused artifact past the malware or the signature gate, as a triage status lifts a finding's block. None of
+them asks for a recent sign-in (SR-255).
+
+| Option | For | Against |
+|---|---|---|
+| (a) No question for a release or a triage status (chosen) | One rule for every decision about one artifact; it names its reason, is audited, and its withdrawal takes it back | An open session of a triager can release refused content ([H-5050](../security/login-and-sessions.md#h-5050--a-decision-about-one-artifact-or-finding-asks-for-no-recent-sign-in)) |
+| (b) Mark the two releases | The way past a gate asks as the gate's switch does | A triager confirms the sign-in about once an hour, and a triage status that lifts the same block still asks for nothing |
+| (c) Mark the releases and every triage write | No difference to explain | The daily work of the role is interrupted every hour |
+
+**Choice:** (a). The switch of a gate opens it for every artifact and asks; a release concerns one. **Applied in the spec:** R-API-007.
 
 ### Q-UI-2371 · The form says why a format refuses a key in the reader's language
 

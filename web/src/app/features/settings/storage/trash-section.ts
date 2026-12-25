@@ -6,6 +6,7 @@ import { SessionStore } from '../../../core/session-store';
 import { TextField } from '../../../shared/access/fields';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { noticeBeside } from '../../../shared/field-errors';
+import { changedMembers, sectionDraft } from '../../../shared/section-draft';
 import { Busy } from '../../../shared/ui/busy';
 import { Checkbox } from '../../../shared/ui/checkbox';
 import { Help } from '../../../shared/ui/help';
@@ -16,6 +17,12 @@ import { fillFields, flag, whole } from '../../../shared/agent-fill-map';
 /** The longest retention the server takes (storage.md Q-STOR-749). */
 export const MAX_RETENTION_DAYS = 365;
 
+/** The section's fields. */
+interface TrashFields {
+  readonly enabled: boolean;
+  readonly days: string;
+}
+
 /** The members of the trash's save that stand at a field of the form. */
 export const TRASH_FIELDS: readonly string[] = ['/trash/retentionDays'];
 
@@ -24,6 +31,7 @@ export const TRASH_FIELDS: readonly string[] = ['/trash/retentionDays'];
  * overwrite and a cleanup rule's removal in a local repository go to its trash can, and the days an entry stays there, as values in their
  * fields (on, 14, until an administrator changes them). The section writes the storage settings' one document as the capacity section does:
  * the trash as entered and the capacity's levels as they were read, under the page's `ETag` (R-API-012), so that neither undoes the other.
+ * A save needs a recent sign-in, across which the unsaved values are kept (R-API-007, R-UI-042).
  */
 @Component({
   selector: 'quader-storage-trash',
@@ -137,6 +145,10 @@ export class TrashSection {
   }
 
   constructor() {
+    let kept = sectionDraft<Partial<TrashFields>>('trash', () => {
+      const t = this.settings()?.trash;
+      return t ? changedMembers<TrashFields>({ enabled: t.enabled, days: String(t.retentionDays) }, { enabled: this.enabled(), days: this.days().trim() }) : null;
+    });
     // The fields take the stored values when they change: the page reads the document again while it is seen (R-UI-213), and a read
     // that brings the same values leaves what the administrator is typing.
     let shown: string | null = null;
@@ -145,8 +157,9 @@ export class TrashSection {
       if (!t || `${t.enabled}/${t.retentionDays}` === shown) return;
       shown = `${t.enabled}/${t.retentionDays}`;
       untracked(() => {
-        this.enabled.set(t.enabled);
-        this.days.set(String(t.retentionDays));
+        this.enabled.set(kept?.enabled ?? t.enabled);
+        this.days.set(kept?.days ?? String(t.retentionDays));
+        kept = null;
       });
     });
   }

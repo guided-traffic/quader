@@ -28,15 +28,15 @@ repository's patterns or its storage quota.
 
 ## Settings and the whole installation
 
-**Admin area › Settings › Storage**, section **Trash**:
+**Admin area › Settings › Storage**, section **Trash**; a change needs a recent sign-in:
 
 | Setting | Starts at | What it does |
 |---|---|---|
 | **Keep deletions in the trash can** | On | Off: every deletion is final; what the trash can holds stays until its days run out |
 | **Keep for (days)** | 14 | 0 to 365; the next cleanup after these days removes a deletion for good, 0 at the next cleanup. A change applies to what the trash can holds already |
 
-**Admin area › Trash can** lists every repository's deletions with their repository. **Empty trash can** asks you to type `empty`,
-removes every deletion for good and shows the job's progress.
+**Admin area › Trash can** lists every repository's deletions with their repository. **Empty trash can** asks you to type `empty`, needs a
+recent sign-in, removes every deletion for good and shows the job's progress.
 
 A deletion Quader cannot remove for good stays and keeps no other. A notice above the list counts these, **Show only these** lists them, and
 each says when the next attempt is; **Technical details** has the reason, for a report. Quader tries again by itself, at least once a day.

@@ -8,8 +8,8 @@ declaration that its clients check a digest (`formats.Route.ClientDigest`, R-STO
 `ansible.artifact.get`, `terraform.provider.zip`, `cargo.crate.get`, `composer.archive.get`, `pub.archive.get` and `hex.tarball.get`; the serve point that reads it ([download_links.go](../../internal/formathost/download_links.go),
 `edge.ServeItem`'s `307`), the row of the switch with its store, audit event and snapshot, the host rule, each connection's link check and
 state, and the signing ([internal/downloadlinks](../../internal/downloadlinks/)); the operations of the management API
-([download_links_api.go](../../internal/api/v1/download_links_api.go): the settings for `settings:read`, their change and the test link for
-`settings:write`, the switch's facts for every signed-in caller), the settings page `/admin/settings/storage` and the repository's section
+([download_links_api.go](../../internal/api/v1/download_links_api.go): the settings for `settings:read`, their change, which a session makes after a
+recent sign-in (R-API-007), and the test link for `settings:write`, the switch's facts for every signed-in caller), the settings page `/admin/settings/storage` and the repository's section
 **Download links** (R-UI-200, R-UI-201). A new installation keeps the switch off, so every gap below is dormant until an administrator
 switches it on; the sections describe what then holds.
 

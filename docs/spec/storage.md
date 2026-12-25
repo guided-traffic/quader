@@ -1824,7 +1824,8 @@ switched per Bastion registration ([bastion.md](bastion.md) R-BAS-071).
   backup like every settings row.
 - **Read and changed** through the operations below (tag `download-links`,
   [Q-API-400](api-and-ui.md#q-api-400--the-signed-links-have-operations-of-their-own-under-apiv1download-links)). A change needs
-  `If-Match` (`428` without, `412` stale) and records `storage.download_links.changed` with `before` and `after`. A change that switches
+  `If-Match` (`428` without, `412` stale) and, from a session, a recent sign-in ([api-and-ui.md](api-and-ui.md) R-API-007), for the public
+  addresses of R-STOR-074 as for the switch, and records `storage.download_links.changed` with `before` and `after`. A change that switches
   the delivery off carries the journal flag ([authorization.md](authorization.md) R-AUTHZ-031), so a restore to an earlier point keeps
   links off; switching on and the details are not journaled.
 
@@ -3229,7 +3230,8 @@ flowchart LR
   and requires `If-Match` ([api-and-ui.md](api-and-ui.md) R-API-012, Q-API-2): 428
   `precondition_required` without it, 412 `precondition_failed` when stale, `If-Match: *` for a
   deliberate blind write. Without the guard, a stale `PUT` that changes the trash retention would
-  silently reset a capacity level another administrator had just set, and the reverse.
+  silently reset a capacity level another administrator had just set, and the reverse. A session
+  needs a recent sign-in for it ([api-and-ui.md](api-and-ui.md) R-API-007).
 - With the trash can enabled, deletions of items in **local** repositories set `trashed_at`,
   `trashed_by` and a `trash_operation` id on every affected item (and version row) instead of
   removing them, and record the deletion as one row of `trash_operations`
@@ -3356,7 +3358,7 @@ flowchart LR
 | `GET` | `/api/v1/trash-can/items` | `operationId` or `repository` + `path` (prefix), `cursor`, `limit` | entries `{id, repository, path, kind, size, sha256, trashedAt, trashedBy, operationId, expiresAt}` | visibility rule of R-STOR-022 |
 | `POST` | `/api/v1/trash-can/restorations` | `{"operationId": "…"}` or `{"ids": [..]}` or `{"source": {"repository": "web/generic-local", "path": "…"}}`; `"overwrite": false` | `200 {"restored": n, "skipped": n, "messages": [..]}`; `202` with job URL above `storage.delete.max_sync_items` | `deploy` and `delete` on each item's original path |
 | `DELETE` | `/api/v1/trash-can/items` | `operationId`, `ids` or `repository` + `path` | `204` | `delete` or `manage` on the original path |
-| `POST` | `/api/v1/trash-can/purge` | — | `202` | system administrator |
+| `POST` | `/api/v1/trash-can/purge` | — | `202` | system administrator; a session after a recent sign-in ([api-and-ui.md](api-and-ui.md) R-API-007) |
 | `GET` | `/api/v1/trash-can/settings` | — | `{"enabled": true, "retentionDays": 14}`, the two settings of R-STOR-022 | signed in ([api-and-ui.md](api-and-ui.md) Q-API-539) |
 
 - A restore brings each entry back where it was, never elsewhere

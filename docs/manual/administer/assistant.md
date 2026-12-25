@@ -6,10 +6,11 @@ Connect the web interface's assistant to a model you run or rent, choose who may
 
 ## The settings page
 
-**Who:** holders of `settings:read` see the page; `settings:write` changes the setting and tests the endpoint
+**Who:** holders of `settings:read` see the page; `settings:write` changes the setting after a recent sign-in and tests the endpoint
 **Where:** **Admin area › Settings › Assistant**
 
-The assistant is on once an endpoint and a model are set. Without them it is off, and the page says so.
+The assistant is on once an endpoint and a model are set. Without them it is off, and the page says so. If Quader asks you to sign in
+first, the form keeps your entries but the key.
 
 | Field | Value of a new installation | What it does |
 |---|---|---|

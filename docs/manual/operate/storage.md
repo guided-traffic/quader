@@ -84,8 +84,8 @@ An object store reports no free space, so Quader guards the `capacity` you state
 | **Warn at** | 80 % | Administrators see a notice on every screen; mirrors, syncs and bulk downloads add nothing; `storage.capacity.warning` is audited |
 | **Refuse uploads at** | 95 % | Every upload and every new download into a remote's cache answers `507 quota_exceeded`; what is stored stays readable |
 
-Change them in the section, or declare `config.storage.capacity.warn_percent` and `limit_percent` in the values, which then win
-and are read-only. The gauge `quader_storage_quota_used_ratio` carries the share for alerts.
+Change them in the section (after a recent sign-in), or declare `config.storage.capacity.warn_percent` and `limit_percent`: the values
+win, read-only. The gauge `quader_storage_quota_used_ratio` carries the share for alerts.
 
 ## Large files
 

@@ -62,7 +62,8 @@ within 10 s of use.
 
 The setting is read with `settings:read` and written with `settings:write`
 ([Q-AGENT-32](../spec/agent.md#q-agent-32--the-setting-is-read-with-settingsread-and-written-with-settingswrite)); whoever writes it
-decides where every later conversation goes (H-3900).
+decides where every later conversation goes (H-3900), so a session needs a recent sign-in for it
+([R-API-007](../spec/api-and-ui.md#r-api-007--recent-authentication-for-sensitive-actions)).
 
 | Principal | Reads the setting | Changes endpoint, model, key, docs address, limits; runs the endpoint test |
 |---|---|---|

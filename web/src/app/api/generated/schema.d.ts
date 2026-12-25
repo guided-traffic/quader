@@ -1786,7 +1786,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a group
-         * @description Deletes the group with its memberships and role bindings. A SCIM-owned group answers `409 managed_by_scim` (R-AUTH-018). A principal that `authz.role_bindings` binds to a role answers `409 role_binding_managed_by_configuration`: remove the entry there first (Q-AUTHZ-170).
+         * @description Deletes the group with its memberships and role bindings. A SCIM-owned group answers `409 managed_by_scim` (R-AUTH-018). A principal that `authz.role_bindings` binds to a role answers `409 role_binding_managed_by_configuration`: remove the entry there first (Q-AUTHZ-170). Deleting a group that marks its members external makes them internal, and `group.deleted` says so with `membersExternal`; a session must have signed in recently (R-API-007).
          */
         delete: operations["deleteGroup"];
         options?: never;
@@ -6698,7 +6698,7 @@ export interface paths {
          *     expiry's purge removes one (storage.md R-STOR-023, Q-STOR-760): the system's removal, counted in the job's result and not
          *     recorded per file. A format's version tombstones stay. The same request while the job runs answers with that job. The job's
          *     result is `{"purged": <files>, "failed": <deletions>}`: a deletion that could not be removed stays, says why (`purgeFailure`) and
-         *     keeps no other (Q-STOR-859).
+         *     keeps no other (Q-STOR-859). A session must have signed in recently (R-API-007).
          */
         post: operations["purgeTrash"];
         delete?: never;
@@ -7869,7 +7869,8 @@ export interface paths {
          *     otherwise). A level the configuration declares answers `409 managed_by_config` when the body changes it; sent back unchanged it
          *     passes. A level left out keeps its value. The levels take effect at the next upload of every replica. Writes
          *     `storage.capacity.changed` with each level before and after, only when one changed. `declared`, `capacityBytes`, `usedBytes`
-         *     and `state` in the body are read-only and ignored. Refused in read-only maintenance mode like every other write.
+         *     and `state` in the body are read-only and ignored. Refused in read-only maintenance mode like every other write. A session must
+         *     have signed in recently (R-API-007).
          */
         put: operations["putStorageSettings"];
         post?: never;
@@ -7914,7 +7915,8 @@ export interface paths {
          *     list whole with references `user:<name>` and `group:<name>` (at most 1,000 each; an unknown one answers `400` at its index with
          *     the reason `unknown`, another kind `principal_not_allowed`). `access.anonymous: true` while the default endpoint admits no request
          *     without a credential answers `409 agent_anonymous_unavailable`. Writes `settings.agent.changed` with the members it changed,
-         *     never the key; a patch that changes nothing writes none and keeps the revision. Needs `settings:write`.
+         *     never the key; a patch that changes nothing writes none and keeps the revision. Needs `settings:write`; a session must have
+         *     signed in recently (R-API-007).
          */
         patch: operations["updateAgentSettings"];
         trace?: never;
@@ -8938,7 +8940,7 @@ export interface paths {
          * @description Allows the project's repositories to be distributed through the Bastion (R-BAS-134): the project's Owner may then choose the
          *     Bastion for each repository (the repository's member `bastions`). It distributes nothing by itself. Idempotent: a project
          *     allowed already answers `204` and records nothing; otherwise records `bastion.project.allowed`. `404` for a registration or a
-         *     project that does not exist.
+         *     project that does not exist. A session must have signed in recently (R-API-007).
          */
         put: operations["allowBastionProject"];
         post?: never;
@@ -9611,7 +9613,7 @@ export interface paths {
          *     `after`; switching the switch on carries the journal flag, so a restore to an earlier point keeps it on, and nothing else is
          *     journaled (H-2400). A change of the rescan settings wakes the scan controller in the same transaction, which ranks the verdicts
          *     again before it works (Q-MAL-137). Every replica follows within the bound of R-ARCH-018. The answer is the settings after the
-         *     change.
+         *     change. Needs `settings:write`; a session must have signed in recently (R-API-007).
          */
         patch: operations["updateMalwareSettings"];
         trace?: never;
@@ -9820,7 +9822,7 @@ export interface paths {
          *     nor below one, for a connection the installation has; a violation answers `422 invalid_value` at its pointer. A change
          *     records `storage.download_links.changed` with `before` and `after`; switching the delivery off carries the journal flag, so
          *     a restore to an earlier point keeps links off. Every replica follows within the bound of R-ARCH-018. The answer is the
-         *     settings after the change.
+         *     settings after the change. Needs `settings:write`; a session must have signed in recently (R-API-007).
          */
         patch: operations["updateDownloadLinkSettings"];
         trace?: never;
@@ -11462,7 +11464,8 @@ export interface paths {
         /**
          * Return a withheld signing key to the repository
          * @description Returns a key the journal replay withheld (R-REPO-080): to `primary` when the repository has none, else to `next` when it has
-         *     none, else `409 signing_key_state`. Writes `repository.signing_key.reinstated`. Needs `manage`.
+         *     none, else `409 signing_key_state`. Writes `repository.signing_key.reinstated`. Needs `manage`; a session must have signed in
+         *     recently (R-API-007).
          */
         post: operations["reinstateSigningKey"];
         delete?: never;
