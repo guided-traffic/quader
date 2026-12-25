@@ -29,16 +29,27 @@ func TestR_DEB_020_ADSAKeyBelow2048BitsVerifiesNothing(t *testing.T) {
 	armored, sig := readTestdata(t, "dsa1024.asc"), readTestdata(t, "dsa1024.sig.asc")
 
 	_, err := ParseCertificates(armored, base, Limits{})
-	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "has a DSA key below 2048 bits") {
+	if !errors.Is(err, ErrInvalid) || !errors.Is(err, ErrWeakKey) || !strings.Contains(err.Error(), "has a DSA key below 2048 bits") {
 		t.Errorf("saving the certificate: %v, want the refusal that names the key's size", err)
 	}
-	// A set saved earlier is read without the check of its strength; the key still verifies nothing.
+	// A set saved earlier is read without the check of its strength; the key still verifies nothing, and the refusal says why by the key's
+	// name.
 	certs, err := ParseStoredCertificates(armored, Limits{})
 	if err != nil || len(certs) != 1 {
 		t.Fatalf("ParseStoredCertificates: %d certificates, %v", len(certs), err)
 	}
-	if signer, err := VerifyDetached([]byte(dsaDocument), sig, certs, base, Limits{}); !errors.Is(err, ErrVerify) {
-		t.Errorf("the signature verified by %q (%v), want a refusal", signer, err)
+	signer, err := VerifyDetached([]byte(dsaDocument), sig, certs, base, Limits{})
+	want := `the key "` + certs[0].UserID + `" is too weak to trust: it is a DSA key below 2048 bits`
+	if ve := (*VerifyError)(nil); !errors.As(err, &ve) || ve.Reason != ReasonWeakKey || ve.Detail != want || certs[0].UserID == "" {
+		t.Errorf("the signature verified by %q (%v), want the reason %s and %q", signer, err, ReasonWeakKey, want)
+	}
+	// Beside a key that is not configured at all the reason stays unknown_key.
+	other, err := ParseCertificates(readTestdata(t, "dsa2048.asc"), base, Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := VerifyDetached([]byte(dsaDocument), sig, other, base, Limits{}); Reason(err) != ReasonUnknownKey {
+		t.Errorf("a set without the key: %v, want %s", err, ReasonUnknownKey)
 	}
 }
 

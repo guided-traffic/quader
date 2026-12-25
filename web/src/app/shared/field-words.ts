@@ -42,7 +42,7 @@ const reasonWordsTable = (): Readonly<Record<FieldReason, string>> => ({
   not_for_kind: $localize`:@@field.reason.not-for-kind:This does not apply to your choice. Leave it empty.`,
   needs_other: $localize`:@@field.reason.needs-other:This needs another setting as well. Fill in the related field.`,
   one_of_two: $localize`:@@field.reason.one-of-two:Choose at least one of the two.`,
-  weak_key: $localize`:@@field.reason.weak-key:Use a stronger key: an RSA key needs at least 2048\u00a0bits.`,
+  weak_key: $localize`:@@field.reason.weak-key:Use a stronger key: this one is too weak to trust, by its type or its length.`,
   own_project: $localize`:@@field.reason.own-project:Choose this project only: a project's choice administers its own project.`,
   fixed_value: $localize`:@@field.reason.fixed-value:This cannot be changed here. Keep the value shown.`,
   well_known: $localize`:@@field.reason.well-known:This address has a choice of its own already. Pick it from the list instead.`,

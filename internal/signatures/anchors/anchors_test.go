@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 
@@ -138,6 +139,10 @@ func TestR_SIG_015_OpenPGPAnchor(t *testing.T) {
 	one, secret, fp := pgpKey(t, "Release signing", -30)
 	two, _, _ := pgpKey(t, "Nightly signing", -30)
 	future, _, _ := pgpKey(t, "Future signing", 30)
+	weak, err := os.ReadFile("../../openpgp/testdata/dsa1024.asc")
+	if err != nil {
+		t.Fatal(err)
+	}
 	var thirtyThree strings.Builder
 	for range maxOpenPGPCerts + 1 {
 		k, _, _ := pgpKey(t, "Many", -1)
@@ -154,6 +159,7 @@ func TestR_SIG_015_OpenPGPAnchor(t *testing.T) {
 		{"more than 256 KiB", one + strings.Repeat("\n", maxOpenPGPBytes), refused},
 		{"not yet valid at save", future, refused},
 		{"a secret key", secret, errs.ReasonSecretMaterial.String()},
+		{"a key too weak to trust", string(weak), errs.ReasonWeakKey.String()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p, err := Validate(KindOpenPGP, Material{OpenPGP: &OpenPGPMaterial{Keys: tc.keys}}, now)

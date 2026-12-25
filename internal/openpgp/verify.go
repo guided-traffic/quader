@@ -22,6 +22,7 @@ const (
 	ReasonNoSignature  = "no_signature" // the document carries no signature packet
 	ReasonTooMany      = "too_many"     // more signatures than Limits.MaxSignatures, or a document over Limits.MaxMessageBytes
 	ReasonUnknownKey   = "unknown_key"  // no signature names a configured certificate
+	ReasonWeakKey      = "weak_key"     // the configured key that made the signature is too weak to trust (Q-DEB-380)
 	ReasonKeyInvalid   = "key_invalid"  // the key is expired, revoked, or was created after the signature
 	ReasonFuture       = "future"       // the signature time is more than ClockSkew after now
 	ReasonExpiredSig   = "signature_expired"
@@ -47,12 +48,14 @@ func reasonRank(reason string) int {
 		return 5
 	case ReasonExpiredSig:
 		return 6
-	case ReasonKeyInvalid:
+	case ReasonWeakKey:
 		return 7
-	case ReasonBadSignature:
+	case ReasonKeyInvalid:
 		return 8
+	case ReasonBadSignature:
+		return 9
 	}
-	return 9
+	return 10
 }
 
 // VerifyError is the error of a failed verification: ErrVerify with the strongest reason found.
@@ -287,9 +290,14 @@ func verifySignatures(sigs []*packet.Signature, certs []Certificate, now time.Ti
 				return c.Fingerprint, nil
 			}
 		}
-		if !matched {
-			f.add(ReasonUnknownKey, "a signature names no configured key")
+		if matched {
+			continue
 		}
+		if weak := weakSigner(certs, sig); weak != "" {
+			f.add(ReasonWeakKey, "%s", weak)
+			continue
+		}
+		f.add(ReasonUnknownKey, "a signature names no configured key")
 	}
 	return "", f.err()
 }

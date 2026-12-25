@@ -99033,8 +99033,8 @@
         <note category="location">src/app/shared/field-words.ts:45</note>
       </notes>
       <segment>
-        <source>Use a stronger key: an RSA key needs at least 2048 bits.</source>
-        <target>Verwenden Sie einen stärkeren Schlüssel: Ein RSA-Schlüssel braucht mindestens 2048 Bit.</target>
+        <source>Use a stronger key: this one is too weak to trust, by its type or its length.</source>
+        <target>Verwenden Sie einen stärkeren Schlüssel: Dieser ist nach Typ oder Länge zu schwach, um ihm zu vertrauen.</target>
       </segment>
     </unit>
     <unit id="field.reason.own-project">

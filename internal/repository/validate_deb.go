@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"time"
 
@@ -46,8 +47,8 @@ func stripDebReadOnly(info catalog.Entry, d *Document) {
 }
 
 // validateDeb checks deb.upstreamKeys of a remote repository and derives deb.upstreamKeyList (R-DEB-020). A block that does
-// not parse, holds secret key material, or holds a revoked, expired or non-signing key or an RSA key below 2048 bits answers
-// invalid_value at /deb/upstreamKeys with the reason; the keys of a mirror are required (required at the same pointer).
+// not parse, holds secret key material, or holds a revoked, expired or non-signing key answers invalid_value at /deb/upstreamKeys with
+// the reason public_key, a key too weak to trust the reason weak_key (Q-DEB-1320); the keys of a mirror are required (required at the same pointer).
 func validateDeb(v *validation, info catalog.Entry, d *Document) {
 	if string(info.ID) != debFormat || d.Class != Remote {
 		return
@@ -60,7 +61,11 @@ func validateDeb(v *validation, info catalog.Entry, d *Document) {
 	if keys != "" {
 		certs, err := openpgp.ParseCertificates([]byte(keys), time.Now(), openpgp.Limits{})
 		if err != nil {
-			v.put(errs.InvalidValue(debKeysPointer, errs.ReasonPublicKey, err.Error()))
+			reason := errs.ReasonPublicKey
+			if errors.Is(err, openpgp.ErrWeakKey) {
+				reason = errs.ReasonWeakKey
+			}
+			v.put(errs.InvalidValue(debKeysPointer, reason, err.Error()))
 			return
 		}
 		m[debKeyList] = debKeyListOf(certs)

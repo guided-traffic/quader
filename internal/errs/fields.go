@@ -151,7 +151,7 @@ var (
 	ReasonNotForKind        = Reason{"not_for_kind"}        // the member does not apply to the kind or mode the request chose
 	ReasonNeedsOther        = Reason{"needs_other"}         // the value needs another member set, which the detail names
 	ReasonOneOfTwo          = Reason{"one_of_two"}          // at least one of two members must be set or true
-	ReasonWeakKey           = Reason{"weak_key"}            // a key too weak to be trusted: RSA below 2048 bits
+	ReasonWeakKey           = Reason{"weak_key"}            // a key that reads and whose type or length is too weak to trust
 	ReasonOwnProject        = Reason{"own_project"}         // a project's provisioning choice names its own project only
 	ReasonFixedValue        = Reason{"fixed_value"}         // the member takes one value only, which the detail names
 	ReasonWellKnown         = Reason{"well_known"}          // the address of a well-known registry, which has its own choice already

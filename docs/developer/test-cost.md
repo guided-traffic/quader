@@ -6027,3 +6027,19 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `rpmlocal` | the subtest of a stopped build waits for the retry, up to a minute | as before | as before | nothing |
 
 No new integration case and no end-to-end case. With 25 formats nothing grows: the rule is RPM's own.
+
+## 258. What the root's rollback check, the identity's key types and the weak key's reason add (SRL-TUF-1, SRL-SIGNKEY-1 and SRF-WEAKKEYTEXT-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/shipped`, `internal/signatures/job` | the versions a refresh is held to and what a refused one leaves, against an update repository in memory | under 0.1 s | metadata of a few KB, keys made by the test | none measurable |
+| Integration, `signatures` | `TestR_SIG_017_ARefreshWithOlderMetadataChangesNothing` | 0.17 s | six rows of a few KB | 0.2 s in the job `integration` |
+| Unit, `internal/signing` with `key`, `bundle` and `job` | the refusal of RSA keys in place of the cases that took them; a leaf under a CA with RSA keys | 0.02 s each at most | 2.9 KiB of keys, 0.9 KiB less than before | nothing |
+| Chart, `TestR_HA_071` | one render and two refusals in place of three | 0.3 s | none | nothing |
+| Integration, `signing` | `TestR_SIG_046`: the pair without npm is P-384, the refused one RSA 3072 | as before, the area 32.6 s | certificates of 1 KB | nothing |
+| Unit, web | the key type's two choices in cases that exist | nothing more | none | nothing |
+| Unit, `internal/openpgp`, `internal/repository`, `internal/signatures/anchors`, `internal/formats/deb` | a weak key's reason and name: assertions in four existing tests | under 0.01 s | a key of 1 KB that exists | nothing |
+
+No end-to-end case and no client. With 25 formats nothing grows.

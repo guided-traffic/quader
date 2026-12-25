@@ -2,6 +2,7 @@ package repository
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -67,6 +68,17 @@ func TestR_DEB_020_ValidateDebChecksTheKeysAndListsThem(t *testing.T) {
 	validateDeb(v, debEntry(), debDoc(Remote, map[string]any{"upstreamKeys": "not a key"}, ""))
 	if len(v.fields) != 1 || v.fields[0].Pointer != "/deb/upstreamKeys" || v.fields[0].Code != errs.FieldInvalid {
 		t.Errorf("a block that is no key: %+v", v.fields)
+	}
+
+	// A key that reads and is too weak to trust is refused for that, not as a key that does not read (Q-DEB-1320).
+	weak, err := os.ReadFile("../openpgp/testdata/dsa1024.asc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v = &validation{}
+	validateDeb(v, debEntry(), debDoc(Remote, map[string]any{"upstreamKeys": string(weak)}, ""))
+	if len(v.fields) != 1 || v.fields[0].Reason != errs.ReasonWeakKey {
+		t.Errorf("a key too weak to trust: %+v", v.fields)
 	}
 }
 

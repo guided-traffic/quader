@@ -181,6 +181,11 @@ func TestPrepareFillChecksAReleaseBeforeItIsStored(t *testing.T) {
 	if codeOf(err) != errs.CodeDebUpstreamSignatureInvalid || release.SignatureReason(err) == "" {
 		t.Errorf("foreign key: %v (reason %q)", err, release.SignatureReason(err))
 	}
+	// A key of the set that is too weak to trust is named in the answer (Q-DEB-1320).
+	weak := releaseError(&openpgp.VerifyError{Reason: openpgp.ReasonWeakKey, Detail: `the key "Old" is too weak`}, true)
+	if codeOf(weak) != errs.CodeDebUpstreamSignatureInvalid || !strings.Contains(weak.Error(), `the key "Old" is too weak`) || release.SignatureReason(weak) != "weak_key" {
+		t.Errorf("a weak key of the set: %v", weak)
+	}
 	// Without keys the structure is read and nothing is verified: the foreign signature is stored.
 	if p, err = prepare(t, "", "dists/stable/InRelease", good); err != nil || p.Data.(*releaseFill).signer != "" {
 		t.Errorf("without keys: %v", err)

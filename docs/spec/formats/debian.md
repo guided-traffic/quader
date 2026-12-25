@@ -1002,16 +1002,17 @@ Priority: **P2** · Covers: PKG-DEB-021
 
 - **`deb.upstreamKeys`** holds the upstream archive's public certificates, ASCII-armored (1 to 32, at most 256 KiB: Debian 13's
   archive keyring holds 9 certificates in 75,839 bytes, verified), checked on save: a block that does not parse, holds secret key
-  material, or holds a revoked, expired or non-signing key or a signing key too weak to trust (RSA or DSA below 2048 bits,
-  [Q-DEB-380](#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)) answers 422 `invalid_value` with the
-  reason. The repository document lists them read-only in `deb.upstreamKeyList`, each with its fingerprint, its user ID and its
+  material, or holds a revoked, expired or non-signing key answers 422 `invalid_value` with the reason `public_key`, a signing key too
+  weak to trust (RSA or DSA below 2048 bits,
+  [Q-DEB-380](#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)) with the reason `weak_key`. The repository document lists them read-only in `deb.upstreamKeyList`, each with its fingerprint, its user ID and its
   creation time ([api-and-ui.md](../api-and-ui.md) Q-UI-2064). `deb.upstreamKeys: null` removes them; the remote's settings offer it as
   **Remove the keys**, asked first with every key named ([api-and-ui.md](../api-and-ui.md) Q-UI-2097).
 - **With keys**, a release document is stored only when at least one of its signatures verifies with a key of the set that is
   valid **now** (not expired, not revoked) and was valid at the signature's creation time, whose creation time lies before the
   signature's, with a signature creation time no more than 10 minutes after the PostgreSQL time, and a hash of SHA-256 or
   stronger (Q-DEB-35); signatures by other keys are ignored while one verifies, and a key too weak to trust verifies nothing, whenever
-  it was saved (Q-DEB-380). A signature with a notation its signer marked critical is not read, with keys or without
+  it was saved (Q-DEB-380): the refusal then calls that key weak, by its user ID
+  ([Q-DEB-1320](#q-deb-1320--a-signature-of-a-configured-key-too-weak-to-trust-says-so-by-the-keys-name)). A signature with a notation its signer marked critical is not read, with keys or without
   ([Q-SIG-1250](../signatures.md#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)): another signature of the
   document counts, and a document that carries no other is refused. A key the operator left in the set after it
   expired can therefore not sign a backdated release. The verifying key's fingerprint is recorded with the release (R-DEB-023).
@@ -3727,7 +3728,7 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) A header that does not match every signature rejects the message | Strict reading of R-DEB-034 | Simplest to state | One mislabelled co-signature blocks a rotation window |
 | (c) The module's default reader (skips unreadable certificates, first armor block only) | Less code | | A damaged key is silently dropped and the remote runs on fewer keys than configured |
 
-**Choice:** (a). `Reason(err)` returns the strongest reason found (`bad_signature` over `key_invalid`, `signature_expired`, `future`,
+**Choice:** (a). `Reason(err)` returns the strongest reason found (`bad_signature` over `key_invalid`, `weak_key`, `signature_expired`, `future`,
 `weak_hash`, `hash_header`, `unknown_key`, `malformed`, `no_signature`; `too_many` for a bound) for the metric label of R-DEB-020.
 
 **Rationale:** R-DEB-034 says a `Hash` header, when present, "matches its signatures"; this reads it as a property of each signature
@@ -5508,6 +5509,27 @@ Context: a remote stores and serves a package file whose control archive Quader'
 row the describe job has not written still answers `not_described_yet` first.
 
 **Applied in the spec:** R-DEB-006, R-DEB-037, Q-DEB-158, H-2093.
+
+### Q-DEB-1320 · A signature of a configured key too weak to trust says so, by the key's name
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-WEAKKEYTEXT-1) — selected from the options below; it stands until the
+owner objects. **Built:** `weakSigner` of [certs.go](../../../internal/openpgp/certs.go), `ReasonWeakKey` of
+[verify.go](../../../internal/openpgp/verify.go); unit `TestR_DEB_020_ADSAKeyBelow2048BitsVerifiesNothing`.
+
+Context: the floor of [Q-DEB-380](#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa) also holds for keys that are already
+stored. A signature of such a key read "a signature names no configured key", while the key stood in the settings; and a save refused it with
+the words for a text that is no key.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A reason of its own, `weak_key`: at a verification with the key's user ID and what is wrong with it, at a save as the field's reason (chosen) | The administrator reads which key to replace and why; one word for one rule | One more value of the metric's label |
+| (b) `key_invalid`, as for an expired key | No new value | An expired key and a weak one need different acts |
+| (c) A warning on the repository while its set holds a weak key | Seen before a release fails | A state and a screen for sets saved before the rule |
+
+**Choice:** (a). A key without a user ID is named by its fingerprint. A verification that meets several failures names an expired or revoked key
+and a signature that does not verify before the weak key. The field's sentence names no algorithm: "Use a stronger key: this one is too weak to
+trust, by its type or its length."; the server's `detail` holds the rule that refused it. **Applied in the spec:** R-DEB-020, Q-DEB-72;
+[rpm.md](rpm.md) R-RPM-017; [signatures.md](../signatures.md) R-SIG-015.
 
 ## What this does not cover
 

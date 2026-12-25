@@ -855,8 +855,9 @@ unit `TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-18, package PGP-V3): ve
   (Q-RPM-89): RSA over a binary or text document, a hash version 4 accepts, the hash's first two octets equal to the packet's before the
   RSA check, made by a version 4 key or subkey whose key ID it names and that could sign, unexpired and unrevoked, at the signature's
   time. A version 3 key is not read, and Quader never makes a version 3 signature.
-- A signing key too weak to trust (RSA or DSA below 2048 bits) is refused at the save with the reason and verifies nothing
-  ([debian.md Q-DEB-380](debian.md#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)).
+- A signing key too weak to trust (RSA or DSA below 2048 bits) verifies nothing: the `502` names it by its user ID and says that it
+  is too weak ([debian.md Q-DEB-380](debian.md#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa),
+  [Q-DEB-1320](debian.md#q-deb-1320--a-signature-of-a-configured-key-too-weak-to-trust-says-so-by-the-keys-name)).
 - `signing-key.asc` of a remote serves `rpm.upstreamKeys`, so a client's setup takes the distribution's keys from the same place as a
   local's (R-RPM-025).
 - A key the upstream adds later (a new release's key) is added to the setting by an administrator; the refusal names the fingerprint the

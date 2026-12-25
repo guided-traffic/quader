@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"time"
 
 	pgp "github.com/ProtonMail/go-crypto/openpgp"
@@ -15,7 +16,7 @@ import (
 // ParseCertificates reads the armored public certificates of an upstream archive (deb.upstreamKeys, R-DEB-020): one or more
 // armor blocks holding 1 to Limits.MaxCertificates certificates, in at most Limits.MaxCertificateBytes. A block that does not
 // parse, holds secret key material, or holds a certificate that is revoked, expired or not yet valid at now, cannot sign, or has a
-// signing key too weak to trust (tooWeak: RSA or DSA below 2048 bits) answers ErrInvalid with the reason. A certificate listed twice
+// signing key too weak to trust (tooWeak: RSA or DSA below 2048 bits; ErrWeakKey) answers ErrInvalid with the reason. A certificate listed twice
 // is kept once.
 func ParseCertificates(armored []byte, now time.Time, lim Limits) ([]Certificate, error) {
 	return parseCertificates(armored, now, lim, true)
@@ -100,7 +101,7 @@ func checkCertificateAs(e *pgp.Entity, now time.Time, strict bool) error {
 	keys := markedSigningKeys(e)
 	for _, k := range keys {
 		if why := tooWeak(k.pub); why != "" {
-			return invalid("certificate %s has %s", name, why)
+			return weakKey{invalid("certificate %s has %s", name, why)}
 		}
 	}
 	if len(keys) == 0 {
@@ -139,9 +140,37 @@ type signerKey struct {
 }
 
 // signingKeys are the keys of a certificate a signature may verify with: those marked for signing and not too weak. Every verification
-// takes its keys from here, so the floor holds for a set saved earlier too.
+// takes its keys from here, so the floor holds for a set saved earlier too; weakSigner names the key it left out.
 func signingKeys(e *pgp.Entity) []signerKey {
 	return slices.DeleteFunc(markedSigningKeys(e), func(k signerKey) bool { return tooWeak(k.pub) != "" })
+}
+
+// weakSigner says which key too weak to trust issued the signature: the certificate's name and what is wrong with the key, or "" when no
+// such key of the certificates did. The verification then answers that the key is weak instead of unknown (Q-DEB-1320).
+func weakSigner(certs []Certificate, sig *packet.Signature) string {
+	for _, c := range certs {
+		if c.entity == nil {
+			continue
+		}
+		for _, k := range markedSigningKeys(c.entity) {
+			if why := tooWeak(k.pub); why != "" && Issued(sig, k.pub) {
+				return fmt.Sprintf("the key %s is too weak to trust: it is %s", c.name(), why)
+			}
+		}
+	}
+	return ""
+}
+
+// maxNameRunes bounds a user ID in a sentence: OpenPGP bounds it by its packet alone.
+const maxNameRunes = 200
+
+// name is what a person recognises the certificate by: its user ID, quoted, or its fingerprint without one, the one name it has.
+func (c Certificate) name() string {
+	if c.UserID == "" {
+		return c.Fingerprint
+	}
+	id := []rune(c.UserID)
+	return strconv.Quote(string(id[:min(len(id), maxNameRunes)]))
 }
 
 // markedSigningKeys are the keys a certificate marks for data signatures, whatever their strength.

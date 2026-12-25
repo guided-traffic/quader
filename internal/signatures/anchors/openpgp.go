@@ -46,11 +46,15 @@ func checkOpenPGP(m *OpenPGPMaterial, c checking) (*Parsed, error) {
 	return out, nil
 }
 
-// openPGPRefusal turns an error of internal/openpgp into a refusal; secret key material answers secret_material.
+// openPGPRefusal turns an error of internal/openpgp into a refusal; secret key material answers secret_material, a key too weak to trust
+// weak_key.
 func openPGPRefusal(err error) *Invalid {
 	reason := strings.TrimPrefix(err.Error(), openpgp.ErrInvalid.Error()+": ")
 	if errors.Is(err, openpgp.ErrInvalid) && strings.Contains(reason, "secret key material") {
 		return secretMaterial("/openpgp/keys", "the keys hold secret key material; an anchor holds public material only")
+	}
+	if errors.Is(err, openpgp.ErrWeakKey) {
+		return refuse("/openpgp/keys", errs.ReasonWeakKey, reason)
 	}
 	return refuse("/openpgp/keys", errs.ReasonPublicKey, reason)
 }

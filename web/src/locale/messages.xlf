@@ -88175,7 +88175,7 @@
         <note category="location">src/app/shared/field-words.ts:45</note>
       </notes>
       <segment>
-        <source>Use a stronger key: an RSA key needs at least 2048 bits.</source>
+        <source>Use a stronger key: this one is too weak to trust, by its type or its length.</source>
       </segment>
     </unit>
     <unit id="field.reason.own-project">

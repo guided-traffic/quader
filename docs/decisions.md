@@ -20004,10 +20004,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-150 questions on [spec/formats/debian.md](spec/formats/debian.md).
+151 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 150 questions</summary>
+<summary>Q-DEB: 151 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20161,6 +20161,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-303](spec/formats/debian.md#q-deb-303--debian-journals-every-stored-package-file) | Debian journals every stored package file | Decided by the development agent on 2026-12-22 | (a) `StoredJournal` | — |
 | [Q-DEB-380](spec/formats/debian.md#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa) | A DSA key below 2048 bits verifies nothing, the floor of RSA | Decided by the development agent on 2026-12-24 | (a) The floor of RSA for every signing key: RSA and DSA from 2048 bits, a DSA subgroup from 224 bits, never ElGamal; checked at the save with the reason and at every verification | — |
 | [Q-DEB-1170](spec/formats/debian.md#q-deb-1170--a-package-file-the-upload-refuses-is-marked-at-its-fill-and-stays-in-the-remote) | A package file the upload refuses is marked at its fill and stays in the remote | Decided by the development agent on 2026-12-25 | (a) The fill, which runs the upload's reader anyway, marks the file `deb.unread` with the refusal's code; the platform refuses its copy | — |
+| [Q-DEB-1320](spec/formats/debian.md#q-deb-1320--a-signature-of-a-configured-key-too-weak-to-trust-says-so-by-the-keys-name) | A signature of a configured key too weak to trust says so, by the key's name | Decided by the development agent on 2026-12-25 | (a) A reason of its own, `weak_key`: at a verification with the key's user ID and what is wrong with it, at a save as the field's reason | — |
 
 </details>
 

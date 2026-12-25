@@ -14,7 +14,8 @@ var (
 	ErrSSHKeyWeak       = errors.New("is an RSA key of fewer than 2048 bits: use an Ed25519 key, or RSA from 2048 bits")
 )
 
-// minSSHRSABits is the shortest RSA key Quader signs in with, the floor of every RSA key it takes ([errs.ReasonWeakKey]).
+// minSSHRSABits is the shortest RSA key Quader signs in with, the floor of every RSA key it takes; a shorter one is refused with
+// [errs.ReasonWeakKey].
 const minSSHRSABits = 2048
 
 // ParseSSHKey reads a private key Quader signs in with over SSH, a remote's own or a location's (formats/terraform.md Q-TF-790): Ed25519,

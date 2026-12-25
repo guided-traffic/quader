@@ -120,6 +120,8 @@ var (
 	// ErrInvalid reports input that does not parse as what it should be, is too large, holds secret material where only public
 	// material is allowed, or needs a passphrase that was not given.
 	ErrInvalid = errors.New("openpgp: invalid input")
+	// ErrWeakKey reports, beside ErrInvalid, a certificate that reads and is refused for a signing key too weak to trust (Q-DEB-380).
+	ErrWeakKey = errors.New("openpgp: key too weak to trust")
 	// ErrUnsupportedKey reports a secret key that parses but breaks the import rules of R-DEB-015.
 	ErrUnsupportedKey = errors.New("openpgp: unsupported key")
 	// ErrTooEarly reports a signature time before the keys can sign (Q-DEB-40).
@@ -131,6 +133,12 @@ var (
 func invalid(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, args...))
 }
+
+// weakKey is an ErrInvalid that is ErrWeakKey too, with the text of the first alone.
+type weakKey struct{ error }
+
+func (e weakKey) Unwrap() error        { return e.error }
+func (e weakKey) Is(target error) bool { return target == ErrWeakKey }
 
 func unsupported(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrUnsupportedKey, fmt.Sprintf(format, args...))
