@@ -1046,8 +1046,8 @@ Priority: **P2** · Covers: PKG-DEB-021
 
 - **`deb.upstreamKeys`** holds the upstream archive's public certificates, ASCII-armored (1 to 32, at most 256 KiB: Debian 13's
   archive keyring holds 9 certificates in 75,839 bytes, verified). A change of them is checked
-  ([Q-RPM-1870](rpm.md#q-rpm-1870--a-remotes-upstream-keys-are-checked-on-save-as-debians-are)): one valid key is needed; keys that are
-  expired, revoked or not yet valid and text around the armored blocks are passed over and stay in the stored text. 422 `invalid_value`
+  ([Q-RPM-1870](rpm.md#q-rpm-1870--a-remotes-upstream-keys-are-checked-on-save-as-debians-are)): one key that can verify a
+  signature now is needed ([Q-RPM-1872](rpm.md#q-rpm-1872--a-key-that-can-verify-no-signature-now-is-no-valid-key-at-a-save)); keys that are expired, revoked or not yet valid and text around the armored blocks are passed over and stay in the stored text. 422 `invalid_value`
   answers a file whose keys have expired with the reason `expired` and their user IDs in `names`; a signing key too weak to trust (RSA or
   DSA below 2048 bits, [Q-DEB-380](#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)) with `weak_key`; a block that
   does not parse, secret key material, a non-signing key and more than 32 keys with `public_key`. The detail names the key by its user ID,

@@ -83,7 +83,7 @@ engine could not store the document because the object store is unavailable: an 
 
 ## Keys: saving, rotating, removing
 
-- **Saving.** A change of `deb.upstreamKeys` is checked: a file without a valid key, a block that does not parse, secret key material, a
+- **Saving.** A change of `deb.upstreamKeys` is checked: a file without a key that can verify a signature now, a block that does not parse, secret key material, a
   non-signing key, or a signing key of RSA or DSA below 2048 bits answers 422 `invalid_value` at `/deb/upstreamKeys` with the reason.
   Expired and revoked keys beside a valid one are taken and verify nothing
   ([Q-RPM-1870](../spec/formats/rpm.md#q-rpm-1870--a-remotes-upstream-keys-are-checked-on-save-as-debians-are)). A weak key

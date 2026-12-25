@@ -341,7 +341,7 @@ of every verification, and `weakSigner` names it when it made the signature (`we
 without the validity check, so a key that expired after it was saved does not break the verification by the others (Q-DEB-89). Debian 13's archive
 keyring (9 certificates, 55,918 bytes binary, 75,803 armored) is a test fixture. `deb.upstreamKeys` and `rpm.upstreamKeys` are read by
 `ParseArchiveKeys` on save and `ParseStoredArchiveKeys` afterwards ([archive.go](../../internal/openpgp/archive.go), Q-RPM-1870): the same
-rules, but text around the blocks is passed over, and one valid certificate is enough beside expired, revoked and not yet valid ones; a
+rules, but text around the blocks is passed over, and one certificate that can verify a signature now (`signersNow`) is enough beside expired, revoked and not yet valid ones; a
 file whose keys have expired is an `ExpiredKeysError` with their names.
 
 **Verified with the real clients** (2026-11-08, `apt-get update --error-on=any` against `file:` repositories on `debian:13`, `debian:12`, `ubuntu:24.04`,

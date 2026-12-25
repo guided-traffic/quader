@@ -874,12 +874,12 @@ unit `TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-18, package PGP-V3): ve
 `TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-25, package SRF-RPMKEYSAVE-1): the keys' checks on save,
 [validate_rpm.go](../../../internal/repository/validate_rpm.go) (Q-RPM-1870); unit
 `TestR_RPM_017_ARemotesUpstreamKeysAreCheckedOnSave`, `TestR_RPM_017_R_DEB_020_ARemotesUpstreamKeysAreTakenAsPublished`,
-`TestR_DEB_020_AnUpstreamsKeyFileIsTakenAsItIsPublished`.
+`TestR_DEB_020_AnUpstreamsKeyFileIsTakenAsItIsPublished`, `TestR_DEB_020_AKeyWhoseSigningSubkeyHasEndedCountsAsExpired` (Q-RPM-1872).
 
 - **`rpm.upstreamKeys`** of a remote holds the OpenPGP keys that sign its upstream's `repomd.xml` (the key file as the upstream publishes
   it: armoured, 1 to 32 keys, at most 64 KiB, a details setting). A change of them is checked as one of `deb.upstreamKeys` is
   ([debian.md](debian.md) R-DEB-020, [Q-RPM-1870](#q-rpm-1870--a-remotes-upstream-keys-are-checked-on-save-as-debians-are)). With one valid
-  key the text is saved as pasted: text around the armoured blocks is passed over, and so is a key that is expired, revoked or not yet
+  key, one that can verify a signature now ([Q-RPM-1872](#q-rpm-1872--a-key-that-can-verify-no-signature-now-is-no-valid-key-at-a-save)), the text is saved as pasted: text around the armoured blocks is passed over, and so is a key that is expired, revoked or not yet
   valid. A refusal is a 422 `invalid_value` at `/rpm/upstreamKeys`, the detail naming the key by its user ID, then its fingerprint.
 
   | The text holds | Reason |
@@ -3901,6 +3901,26 @@ with `404` ([Q-RPM-680](#q-rpm-680--of-the-other-files-of-a-tree-a-remote-serves
 published files of Q-RPM-1870; Red Hat's loses its three lines. The `ETag` is of the bytes served. A file that begins with `#!` is a
 program and stays `404`. A Debian remote needs nothing of this: a key file beside its archive is content, scanned and served byte for byte
 (R-DEB-003). **Applied in the spec:** R-RPM-015, Q-RPM-680.
+
+### Q-RPM-1872 · A key that can verify no signature now is no valid key at a save
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-EXPSUBKEY-1) — selected from the options below; it stands until the
+owner objects. **Built:** `signersNow` of [archive.go](../../../internal/openpgp/archive.go), for `rpm.upstreamKeys` and `deb.upstreamKeys`.
+Test: `TestR_DEB_020_AKeyWhoseSigningSubkeyHasEndedCountsAsExpired`.
+
+Context: a certificate may leave the signing to a subkey. The save looked at the primary key's validity alone, so a certificate whose signing
+subkeys had all expired was saved and every fetch then answered `502`; one whose signing subkey is revoked was refused as unable to sign,
+also beside a valid key.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A key is valid when one of its signing keys can verify a signature now, by the rules of the fetch; else it counts as expired (chosen) | The save says what the fetch would; such a key beside a valid one refuses nothing | The sentence says "expired" of a revoked subkey too |
+| (b) The primary key's validity decides | Nothing to build | A remote is saved that answers nothing |
+| (c) A reason of its own | Exact | One more sentence for a mistake with the same remedy: the current key |
+
+**Choice:** (a). Only a signing key that is valid now is judged for its strength (Q-DEB-380): an expired weak subkey beside a valid one refuses
+nothing. A certificate that never had a signing key stays `public_key`. None of the 20 published files of Q-RPM-1870 changes its result.
+A trust anchor keeps its own rules (R-SIG-015). **Applied in the spec:** R-RPM-017, R-DEB-020.
 
 ## What this does not cover
 

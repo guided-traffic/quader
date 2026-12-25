@@ -93,7 +93,7 @@ func checkCertificateAs(e *pgp.Entity, now time.Time, strict bool) error {
 	if err := checkCurrent(e, now); err != nil {
 		return err
 	}
-	return checkSigning(e)
+	return checkSigning(e, markedSigningKeys(e))
 }
 
 // checkPublic refuses a certificate that holds secret key material.
@@ -116,9 +116,8 @@ func checkCurrent(e *pgp.Entity, now time.Time) error {
 	return nil
 }
 
-// checkSigning refuses a certificate with a signing key too weak to trust, and one that cannot sign.
-func checkSigning(e *pgp.Entity) error {
-	keys := markedSigningKeys(e)
+// checkSigning refuses a certificate one of whose signing keys keys is too weak to trust, and one that cannot sign.
+func checkSigning(e *pgp.Entity, keys []signerKey) error {
 	for _, k := range keys {
 		if why := tooWeak(k.pub); why != "" {
 			return weakKey{invalid("certificate %s has %s", newCertificate(e).label(), why)}
