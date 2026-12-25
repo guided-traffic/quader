@@ -3712,7 +3712,10 @@ PostgreSQL advisory lock. The protocol:
    missing. With `notFoundTtlSeconds: 0` nothing records the miss, and that is what happens.
    - Waiting is bounded by `proxy.fetch_wait_timeout_seconds`. When the bound ends without a valid
      entry, the leader fetches without the cross-replica lock instead of failing, counted in
-     `quader_flight_lock_bypass_total{reason="wait_timeout"}`.
+     `quader_flight_lock_bypass_total{reason="wait_timeout"}`. Before it does, and before it fetches because Valkey gave the wait
+     up, it repeats the checks once more: the holder may have stored the entry and released the flight in the moment the wait ended,
+     and then the entry is served and no bypass is counted
+     (`TestR_REPO_026_AWaitThatEndsAsTheHolderStoresFetchesNothing`, `internal/proxy`).
    - For expired metadata, the refresh timeout of R-REPO-027 ends the client's wait earlier: the
      client is served the stale entry. The flight keeps waiting, detached like a fetch, until
      `proxy.fetch_wait_timeout_seconds`, and then refreshes without the lock (`wait_timeout`). A
@@ -3744,8 +3747,8 @@ PostgreSQL advisory lock. The protocol:
   flight. No request fails because Valkey failed (INV-12).
   - A call given up on at `valkey.command_timeout` counts the same, for that call only: a leader
     whose `Acquire` is given up on fetches without the lock while other replicas find no flight to
-    wait for, and a waiter whose `Wait` is given up on fetches itself, a draining replica's waiter
-    included. A slow Valkey therefore turns a collapsed miss into one fetch per replica, never into
+    wait for, and a waiter whose `Wait` is given up on fetches itself when the checks of step 4 still decide nothing, a draining
+    replica's waiter included. A slow Valkey therefore turns a collapsed miss into one fetch per replica, never into
     a failed request. A `SET` that the server applied after the client gave up on it leaves a lock
     nobody extends or releases; waiters keep waiting until it expires after
     `cluster.flight_lock_ttl` or until `proxy.fetch_wait_timeout_seconds` ends, whichever comes

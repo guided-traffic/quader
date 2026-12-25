@@ -409,6 +409,8 @@ func (e *Engine) lead(ctx context.Context, f kv.FlightKey, rq Request, st *reqSt
 	var (
 		hold   *kv.FlightHold
 		bypass string
+		// waited says that a wait for the holder ended without its outcome: what the holder stored since, nobody looked at yet.
+		waited bool
 	)
 	// The checks of step 4 to 8 once more under the flight, for a flight that began
 	// after another one committed.
@@ -429,7 +431,7 @@ loop:
 			}
 			bypass = bypassDraining
 			if stop != "" {
-				bypass = stop
+				bypass, waited = stop, true
 			}
 			break loop
 		}
@@ -462,7 +464,7 @@ loop:
 			continue
 		}
 		if stop != "" {
-			bypass = stop
+			bypass, waited = stop, true
 			break loop
 		}
 		if ctx.Err() != nil {
@@ -475,13 +477,18 @@ loop:
 		// The hold is given back on every way out from here, a panic included (R-ARCH-028 contains it further up): a hold left
 		// behind would be extended until the Valkey client closes, and every later fetch of the item would wait for it (R-ARCH-033).
 		defer func() { e.releaseFlight(hold, outcome) }()
+	}
+	if hold != nil || waited {
+		// A holder may have stored the entry and released the flight before this one took it, or while the wait for it ended: only a
+		// wait that ends without a valid entry fetches without the lock (R-REPO-026 step 4).
 		if res, ok, err := e.recheck(ctx, rq, st); err != nil {
 			return flightResult{err: err}
 		} else if ok {
-			outcome = kv.OutcomeStored
+			outcome, st.collapsed = kv.OutcomeStored, st.collapsed || waited
 			return res
 		}
-	} else {
+	}
+	if hold == nil {
 		e.m.bypass.WithLabelValues(bypass).Inc()
 	}
 	res := e.contained(func() flightResult { return e.fetch(ctx, rq, st, fl) }) // a panic releases the lock as failed
@@ -493,7 +500,8 @@ loop:
 
 // waitOnce waits for the holder of the flight once (R-REPO-026 step 4) and repeats
 // the checks. decided says that they answer the request. stop is the bypass reason
-// when the wait cannot go on: Valkey is unavailable or the wait bound is spent.
+// when the wait cannot go on: Valkey is unavailable or the wait bound is spent. The
+// checks are not repeated then; lead does before it fetches without the lock.
 func (e *Engine) waitOnce(ctx context.Context, f kv.FlightKey, rq Request, st *reqState, until time.Time) (res flightResult, decided bool, stop string) {
 	remaining := time.Until(until)
 	if remaining <= 0 {
