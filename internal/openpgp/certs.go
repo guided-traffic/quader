@@ -13,8 +13,8 @@ import (
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 )
 
-// ParseCertificates reads the armored public certificates of an upstream archive (deb.upstreamKeys, R-DEB-020): one or more
-// armor blocks holding 1 to Limits.MaxCertificates certificates, in at most Limits.MaxCertificateBytes. A block that does not
+// ParseCertificates reads armored public certificates each of which has to be good today (a trust anchor, a repository's own keys; the
+// keys of a remote, which are taken as their upstream publishes them, are read by ParseArchiveKeys): one or more armor blocks holding 1 to Limits.MaxCertificates certificates, in at most Limits.MaxCertificateBytes. A block that does not
 // parse, holds secret key material, or holds a certificate that is revoked, expired or not yet valid at now, cannot sign, or has a
 // signing key too weak to trust (tooWeak: RSA or DSA below 2048 bits; ErrWeakKey) answers ErrInvalid with the reason. A certificate listed twice
 // is kept once.
@@ -22,7 +22,7 @@ func ParseCertificates(armored []byte, now time.Time, lim Limits) ([]Certificate
 	return parseCertificates(armored, now, lim, true)
 }
 
-// ParseStoredCertificates reads the certificates of an upstream archive that were checked when they were saved: the structure, the
+// ParseStoredCertificates reads certificates that were checked when they were saved: the structure, the
 // bounds and the absence of secret key material are checked again, the validity of each certificate is not. A key that expired after
 // it was saved stays in the set, and the verification judges it by the time of the signature and by now (Q-DEB-35): a certificate
 // that is expired or revoked then verifies no signature, while the others still do. Nor does a key too weak to trust (signingKeys).
@@ -31,11 +31,17 @@ func ParseStoredCertificates(armored []byte, lim Limits) ([]Certificate, error) 
 }
 
 func parseCertificates(armored []byte, now time.Time, lim Limits, strict bool) ([]Certificate, error) {
+	return readCertificates(armored, lim, splitArmor, func(e *pgp.Entity) error { return checkCertificateAs(e, now, strict) })
+}
+
+// readCertificates reads the certificates of the armored blocks split cuts the text into, within the bounds; a certificate that check
+// refuses refuses the text, and one listed twice is kept once.
+func readCertificates(armored []byte, lim Limits, split func([]byte) ([][]byte, error), check func(*pgp.Entity) error) ([]Certificate, error) {
 	lim = lim.withDefaults()
 	if len(armored) > lim.MaxCertificateBytes {
 		return nil, invalid("the keys are at most %d bytes", lim.MaxCertificateBytes)
 	}
-	blocks, err := splitArmor(armored)
+	blocks, err := split(armored)
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +55,7 @@ func parseCertificates(armored []byte, now time.Time, lim Limits, strict bool) (
 	)
 	for _, block := range blocks {
 		if bytes.HasPrefix(block, []byte("-----BEGIN PGP PRIVATE KEY BLOCK-----")) {
-			return nil, invalid("the block holds secret key material")
+			return nil, errSecretBlock()
 		}
 		body, err := armorDecode(block, typePublicKey, lim.MaxCertificateBytes)
 		if err != nil {
@@ -61,7 +67,7 @@ func parseCertificates(armored []byte, now time.Time, lim Limits, strict bool) (
 		}
 		count += len(ents)
 		for _, e := range ents {
-			if err := checkCertificateAs(e, now, strict); err != nil {
+			if err := check(e); err != nil {
 				return nil, err
 			}
 			c := newCertificate(e)
@@ -75,37 +81,51 @@ func parseCertificates(armored []byte, now time.Time, lim Limits, strict bool) (
 	return certs, nil
 }
 
+func errSecretBlock() error { return invalid("the block holds secret key material") }
+
 // checkCertificateAs checks a certificate; strict adds the checks of its validity and strength, which a saved set is not judged by
 // again (ParseStoredCertificates). A certificate one of whose signing keys is too weak is refused whole, with that reason and not with
 // "cannot sign".
 func checkCertificateAs(e *pgp.Entity, now time.Time, strict bool) error {
-	name := newCertificate(e).label()
-	if e.PrivateKey != nil {
-		return invalid("certificate %s holds secret key material", name)
+	if err := checkPublic(e); err != nil || !strict {
+		return err
 	}
-	for _, s := range e.Subkeys {
-		if s.PrivateKey != nil {
-			return invalid("certificate %s holds secret key material", name)
-		}
+	if err := checkCurrent(e, now); err != nil {
+		return err
 	}
-	if !strict {
-		return nil
+	return checkSigning(e)
+}
+
+// checkPublic refuses a certificate that holds secret key material.
+func checkPublic(e *pgp.Entity) error {
+	secret := e.PrivateKey != nil || slices.ContainsFunc(e.Subkeys, func(s pgp.Subkey) bool { return s.PrivateKey != nil })
+	if secret {
+		return invalid("certificate %s holds secret key material", newCertificate(e).label())
 	}
+	return nil
+}
+
+// checkCurrent refuses a certificate that verifies nothing at now, whatever its keys are: revoked, expired or not yet valid.
+func checkCurrent(e *pgp.Entity, now time.Time) error {
 	if e.Revoked(now) {
-		return invalid("certificate %s is revoked", name)
+		return invalid("certificate %s is revoked", newCertificate(e).label())
 	}
-	self, _ := e.PrimarySelfSignature()
-	if self != nil && e.PrimaryKey.KeyExpired(self, now) {
-		return invalid("certificate %s is expired or not yet valid", name)
+	if self, _ := e.PrimarySelfSignature(); self != nil && e.PrimaryKey.KeyExpired(self, now) {
+		return invalid("certificate %s is expired or not yet valid", newCertificate(e).label())
 	}
+	return nil
+}
+
+// checkSigning refuses a certificate with a signing key too weak to trust, and one that cannot sign.
+func checkSigning(e *pgp.Entity) error {
 	keys := markedSigningKeys(e)
 	for _, k := range keys {
 		if why := tooWeak(k.pub); why != "" {
-			return weakKey{invalid("certificate %s has %s", name, why)}
+			return weakKey{invalid("certificate %s has %s", newCertificate(e).label(), why)}
 		}
 	}
 	if len(keys) == 0 {
-		return invalid("certificate %s cannot sign", name)
+		return invalid("certificate %s cannot sign", newCertificate(e).label())
 	}
 	return nil
 }

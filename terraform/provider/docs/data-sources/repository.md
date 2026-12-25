@@ -115,7 +115,7 @@ Read-Only:
 - `mirror` (Attributes) Remote (R-DEB-024, Q-DEB-17). What a mirror of an APT archive keeps; present in both modes and effective in mode `mirror`. A caller without `repositories:write-config` on the project cannot change it on a mirror (R-REPO-050, `422 admin_only`). (see [below for nested schema](#nestedatt--deb--mirror))
 - `origin` (String) Local and virtual. The `Origin` field of every `Release`; printable ASCII without `:`, 1 to 64 characters.
 - `suites` (List of String) Virtual. Suites served besides those of the local members.
-- `upstream_keys` (String) Remote. ASCII-armored OpenPGP public keys of the upstream, one block of 1 to 32 certificates and at most 256 KiB: the remote verifies the signatures of its upstream's release documents against them (R-DEB-020). `null` leaves the remote unverified; a mirror needs them (`422 required`), and a member of a virtual repository too (the reason `needs_other` at the member).
+- `upstream_keys` (String) Remote. ASCII-armored OpenPGP public keys of the upstream, its key file of 1 to 32 certificates and at most 256 KiB: the remote verifies the signatures of its upstream's release documents against them (R-DEB-020). A change of them is checked: text around the blocks is passed over, and so are expired and revoked keys beside a valid one. 422 `invalid_value` answers a file whose keys have expired with the reason `expired` and their `names`, a key too weak to trust with `weak_key`, and a text without a key Quader takes with `public_key`. `null` leaves the remote unverified; a mirror needs them (`422 required`), and a member of a virtual repository too (the reason `needs_other` at the member).
 
 <a id="nestedatt--deb--mirror"></a>
 ### Nested Schema for `deb.mirror`
@@ -433,7 +433,7 @@ Read-Only:
 
 - `depth` (Number) Local repositories (R-RPM-002). How many folder levels below the repository are a metadata root, the folder a client's `baseurl` names: with 0 the repository is one root, with 2 every folder two levels down (`el10/x86_64`) is one. A package is uploaded at this depth or below it; a path above it answers 422 `rpm_path_depth`.
 - `paths` (List of String) Virtual repositories (R-RPM-019). The roots of the remote members that the virtual repository serves; the roots of its local members are always served.
-- `upstream_keys` (String) Remote repositories (R-RPM-017). The OpenPGP keys that sign the upstream's `repomd.xml`, one armored block of 1 to 32 keys; with them the remote stores only metadata one of them verifies. They are checked as `deb.upstreamKeys` is: a text that is no public key and a key that is revoked or expired answer 422 `invalid_value` with the reason `public_key`, a key too weak to trust with `weak_key`.
+- `upstream_keys` (String) Remote repositories (R-RPM-017). The OpenPGP keys that sign the upstream's `repomd.xml`, one key file of 1 to 32 keys; with them the remote stores only metadata one of them verifies. They are checked as `deb.upstreamKeys` is.
 
 
 <a id="nestedatt--signatures"></a>

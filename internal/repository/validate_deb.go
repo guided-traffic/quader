@@ -57,7 +57,7 @@ func validateDeb(v *validation, info catalog.Entry, d *Document) {
 	}
 	keys := debKeysOf(m)
 	if keys != "" {
-		certs, ok := archiveCertificates(v, debKeysPointer, keys)
+		certs, ok := archiveCertificates(v, d, debKeysPointer, keys)
 		if !ok {
 			return
 		}
@@ -176,7 +176,7 @@ func debFingerprintsOf(member json.RawMessage) []string {
 	if keys == "" {
 		return nil
 	}
-	certs, err := openpgp.ParseStoredCertificates([]byte(keys), openpgp.Limits{})
+	certs, err := openpgp.ParseStoredArchiveKeys([]byte(keys), openpgp.Limits{})
 	if err != nil {
 		return nil
 	}

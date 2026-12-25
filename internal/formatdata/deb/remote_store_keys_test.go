@@ -21,7 +21,7 @@ func publicKey(t *testing.T) (armored, fingerprint string) {
 }
 
 // Q-DEB-133: a verification recorded after it was made (the remote job's re-verification) holds only while its signer is a key of the
-// set the recording transaction reads.
+// set the recording transaction reads; the text around the blocks of a published key file is passed over (Q-RPM-1870).
 func TestR_DEB_020_ASignerHoldsWhileItsKeyIsInTheSet(t *testing.T) {
 	a, fa := publicKey(t)
 	b, fb := publicKey(t)
@@ -29,7 +29,7 @@ func TestR_DEB_020_ASignerHoldsWhileItsKeyIsInTheSet(t *testing.T) {
 		keys, signer string
 		want         bool
 	}{
-		{a, fa, true}, {a + "\n" + b, fb, true}, {b, fa, false}, {"", fa, false}, {"", "", true}, {b, "", true}, {"not a key", fa, false},
+		{a, fa, true}, {a + "\n" + b, fb, true}, {"pub   vendor\n" + a + "uid   vendor\n" + b, fb, true}, {b, fa, false}, {"", fa, false}, {"", "", true}, {b, "", true}, {"not a key", fa, false},
 	} {
 		if got := signerIsCurrent(c.keys, c.signer); got != c.want {
 			t.Errorf("signer %q under %d bytes of keys = %v, want %v", c.signer, len(c.keys), got, c.want)

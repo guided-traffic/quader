@@ -797,6 +797,7 @@ func (s *Service) checkUpdate(cur, nd Document) (Document, *validation) {
 		}
 	}
 	nd.Project, nd.Key, nd.Class, nd.Format = cur.Project, cur.Key, cur.Class, cur.Format
+	nd.keysStand = sameArchiveKeys(&cur, &nd)
 	_, v := validate(s.cat, &nd, false)
 	v.fields = append(imm, v.fields...)
 	return nd, v

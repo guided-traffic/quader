@@ -116,6 +116,9 @@ type Settings struct {
 	// probeOnly marks the document of an unsaved upstream test (UpstreamTestUnsaved): a format's rule that only a saved repository
 	// needs (apk's required upstream keys) leaves it to the test's stages to say what is missing.
 	probeOnly bool
+	// keysStand marks an update that leaves deb.upstreamKeys and rpm.upstreamKeys as they are stored (sameArchiveKeys): they were checked
+	// when they were saved and are not checked again (Q-RPM-1870).
+	keysStand bool
 }
 
 // MalwareSettings is the member `malware` of a document (R-MAL-020): onlyChecked serves only checked artifacts from the

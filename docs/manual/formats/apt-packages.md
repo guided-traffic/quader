@@ -76,7 +76,7 @@ A virtual repository's guide says how the system's own sources (`debian.sources`
 
 ## Search the upstream
 
-The tab **Upstream** of a remote searches the indexes the remote holds, as `apt search` does: every word must occur in the name,
+The tab **Upstream** of a remote searches the indexes it holds, as `apt search` does: every word must occur in the name,
 `Provides` or the short or long description; **Names only** searches name and `Provides`. A suite is searchable once a client ran
 `apt update` through the remote, or after **Read the index** at a suite, component or architecture, also one the tab does not list yet.
 The read verifies the release with the **Upstream keys** and fetches the
@@ -86,7 +86,7 @@ the preset's (`stable`, Ubuntu's LTS); one from a link offers it.
 
 ## Keys and clocks
 
-Every `Release` is dated a minute behind the database's clock, so a client whose clock trails by a minute or more fails with `not valid yet` or a failed signature check: keep clients' time synchronized.
+Every `Release` is dated a minute behind the database's clock, so a client trailing a minute or more fails with `not valid yet` or a failed signature check: keep clients' time synchronized.
 
 APT cannot learn a new key from a repository, so a rotation has an overlap:
 
@@ -126,7 +126,7 @@ A remote offers **Debian** (the default), **Debian security updates**, **Ubuntu*
 gpg --no-default-keyring --keyring /usr/share/keyrings/example-archive-keyring.gpg --export --armor > archive.asc   # example: the archive's keyring
 ```
 
-A new block replaces the stored keys; **Remove the keys** removes them.
+A new file with one valid key replaces the stored ones; **Remove the keys** removes them.
 
 ![Settings of a Debian remote: Upstream keys, each key named by its user ID and created date, Remove the keys and the fold Replace the keys](../shots/deb-remote-keys.light.webp)
 

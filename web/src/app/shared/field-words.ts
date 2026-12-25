@@ -160,10 +160,18 @@ export function fieldWords(problem: FieldProblem): string | null {
       // A range without a bound names nothing to enter: the generic sentence of fieldMessage says it.
       return problem.min === undefined && problem.max === undefined ? null : rangeWords(problem.min, problem.max, problem.unit);
     case 'invalid_value':
-      return reasonWords(problem.reason);
+      return problem.reason === 'expired' && problem.names?.length ? expiredKeysWords(problem.names) : reasonWords(problem.reason);
     default:
       return null;
   }
+}
+
+/** The refusal of an upstream's key file no key of which is valid (Q-RPM-1870): the expired keys by their user IDs, and what helps. */
+function expiredKeysWords(names: readonly string[]): string {
+  const keys = names.join(', ');
+  return names.length === 1
+    ? $localize`:@@field.reason.expired-key:This key has expired: ${keys}:key:. Paste the distribution's current key.`
+    : $localize`:@@field.reason.expired-keys:These keys have expired: ${keys}:keys:. Paste the distribution's current key.`;
 }
 
 function notOneOfWords(allowed: readonly string[]): string {

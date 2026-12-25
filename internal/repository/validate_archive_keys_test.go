@@ -1,0 +1,107 @@
+package repository
+
+import (
+	"encoding/json"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
+)
+
+// TestR_RPM_017_R_DEB_020_ARemotesUpstreamKeysAreTakenAsPublished: a remote of either format takes the key file its upstream publishes
+// (Q-RPM-1870): an expired key beside the current one and the text around the block refuse nothing, the text is stored as it was pasted
+// and read again; a file whose every key has expired answers the reason expired with the keys' user IDs. An update that leaves the keys as
+// they are does not check them again, one that changes them checks the new text whole. Unit, about 10 ms, keys of 1 KB made by the test.
+func TestR_RPM_017_R_DEB_020_ARemotesUpstreamKeysAreTakenAsPublished(t *testing.T) {
+	now := time.Now()
+	current := openpgptest.PublicOf(t, "Vendor current", "keys@example.com", now.Add(-48*time.Hour), 0)
+	expired := openpgptest.PublicOf(t, "Vendor 2022", "keys@example.com", now.Add(-1000*24*time.Hour), 365*24*time.Hour)
+	older := openpgptest.PublicOf(t, "Vendor 2020", "keys@example.com", now.Add(-2000*24*time.Hour), 365*24*time.Hour)
+	listing := "pub   4096R/FD431D51 2022-10-22\nuid                  Vendor <keys@example.com>\n\n"
+
+	for _, format := range []string{rpmFormat, debFormat} {
+		t.Run(format, func(t *testing.T) {
+			s := &Service{cat: archiveCatalog(t, format)}
+			doc := func(keys, note string) Document {
+				member, err := json.Marshal(map[string]string{"upstreamKeys": keys})
+				if err != nil {
+					t.Fatal(err)
+				}
+				d, err := DecodeDocument([]byte(`{"key":"vendor","class":"remote","format":"` + format + `","description":"` + note +
+					`","remote":{"url":"https://packages.example.com/"},"` + format + `":` + string(member) + `}`))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return d
+			}
+			for name, c := range map[string]struct {
+				keys string
+				read int
+			}{
+				"an expired key beside the current one": {expired + current, 2},
+				"text around the block":                 {listing + current + "\nCompare the fingerprint.\n", 1},
+			} {
+				d := doc(c.keys, "")
+				if _, v := validate(s.cat, &d, true); len(v.fields) != 0 {
+					t.Errorf("%s: refused: %+v", name, v.fields)
+				}
+				raw := d.RPM
+				if format == debFormat {
+					raw = d.Deb
+					if got := len(debFingerprintsOf(raw)); got != c.read {
+						t.Errorf("%s: %d fingerprints read from the stored text, want %d", name, got, c.read)
+					}
+				}
+				if got := debKeysOf(debMemberMap(raw)); got != strings.TrimSpace(c.keys) {
+					t.Errorf("%s: the stored text is not the pasted one", name)
+				}
+			}
+
+			wantExpired := func(name string, v *validation, names ...string) {
+				t.Helper()
+				if len(v.fields) != 1 || v.fields[0].Pointer != "/"+format+"/upstreamKeys" || v.fields[0].Code != errs.FieldInvalid ||
+					v.fields[0].Reason != errs.ReasonExpired || !slices.Equal(v.fields[0].Names, names) ||
+					!strings.HasPrefix(v.fields[0].Detail, "the key") || !strings.Contains(v.fields[0].Detail, "the distribution's current key") {
+					t.Errorf("%s: %+v, want the reason expired with the names %q", name, v.fields, names)
+				}
+			}
+			d := doc(older+expired, "")
+			_, v := validate(s.cat, &d, true)
+			wantExpired("a new repository", v, "Vendor 2020 <keys@example.com>", "Vendor 2022 <keys@example.com>")
+
+			// The stored key has expired since it was saved.
+			stored := doc(expired, "before")
+			if nd, v := s.checkUpdate(stored, doc(expired+"\n", "after")); len(v.fields) != 0 {
+				t.Errorf("an update of another setting: refused: %+v", v.fields)
+			} else if format == debFormat && !strings.Contains(string(nd.Deb), `"userId":"Vendor 2022 <keys@example.com>"`) &&
+				!strings.Contains(string(nd.Deb), `"userId":"Vendor 2022 \u003ckeys@example.com\u003e"`) {
+				t.Errorf("an update of another setting: the list of the keys is gone: %s", nd.Deb)
+			}
+			_, v = s.checkUpdate(stored, doc(expired+older, "before"))
+			wantExpired("an update of the keys", v, "Vendor 2022 <keys@example.com>", "Vendor 2020 <keys@example.com>")
+			if _, v = s.checkUpdate(stored, doc(expired+current, "before")); len(v.fields) != 0 {
+				t.Errorf("the current key added: refused: %+v", v.fields)
+			}
+		})
+	}
+}
+
+// archiveCatalog is the catalog of the tests with the format's own settings schema.
+func archiveCatalog(t *testing.T, format string) *catalog.Registry {
+	t.Helper()
+	schema, err := os.ReadFile("../formats/" + format + "/settings.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat := testCatalog()
+	cat.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: catalog.ID(format), Classes: []Class{Local, Remote}, Layout: format, ProtocolBasePath: "/api/" + format + "/{project}/{key}/",
+		PatternSubject: SubjectPath, SettingsSchema: schema,
+	}})
+	return cat
+}

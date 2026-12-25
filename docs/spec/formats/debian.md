@@ -1001,11 +1001,13 @@ Acceptance criteria (integration, the counting stub of R-DEB-035):
 Priority: **P2** · Covers: PKG-DEB-021
 
 - **`deb.upstreamKeys`** holds the upstream archive's public certificates, ASCII-armored (1 to 32, at most 256 KiB: Debian 13's
-  archive keyring holds 9 certificates in 75,839 bytes, verified), checked on save: a block that does not parse, holds secret key
-  material, or holds a revoked, expired or non-signing key answers 422 `invalid_value` with the reason `public_key`, a signing key too
-  weak to trust (RSA or DSA below 2048 bits,
-  [Q-DEB-380](#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)) with the reason `weak_key`; the detail
-  names the key by its user ID, then its fingerprint. The repository document lists them read-only in `deb.upstreamKeyList`, each with its fingerprint, its user ID and its
+  archive keyring holds 9 certificates in 75,839 bytes, verified). A change of them is checked
+  ([Q-RPM-1870](rpm.md#q-rpm-1870--a-remotes-upstream-keys-are-checked-on-save-as-debians-are)): one valid key is needed; keys that are
+  expired, revoked or not yet valid and text around the armored blocks are passed over and stay in the stored text. 422 `invalid_value`
+  answers a file whose keys have expired with the reason `expired` and their user IDs in `names`; a signing key too weak to trust (RSA or
+  DSA below 2048 bits, [Q-DEB-380](#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)) with `weak_key`; a block that
+  does not parse, secret key material, a non-signing key and more than 32 keys with `public_key`. The detail names the key by its user ID,
+  then its fingerprint. The repository document lists them read-only in `deb.upstreamKeyList`, each with its fingerprint, its user ID and its
   creation time ([api-and-ui.md](../api-and-ui.md) Q-UI-2064). `deb.upstreamKeys: null` removes them; the remote's settings offer it as
   **Remove the keys**, asked first with every key named ([api-and-ui.md](../api-and-ui.md) Q-UI-2097).
 - **With keys**, a release document is stored only when at least one of its signatures verifies with a key of the set that is
@@ -4019,15 +4021,15 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Saving checks validity (`ParseCertificates`); verifying reads the set without it and judges each key by the time of the signature and by now (chosen) | An expired key does not break the verification by the others | R-DEB-020: a key left in the set after it expired cannot sign a backdated release | A stored set can hold a certificate that is no longer valid |
-| (b) Read the set with `ParseCertificates` every time | One function | Simple | One expired certificate would make every release of the remote fail |
+| (a) Saving checks validity (`ParseArchiveKeys`: one valid key at least, Q-RPM-1870); verifying reads the set without it and judges each key by the time of the signature and by now (chosen) | An expired key does not break the verification by the others | R-DEB-020: a key left in the set after it expired cannot sign a backdated release | A stored set can hold a certificate that is no longer valid |
+| (b) Judge the set as a save does every time | One function | Simple | A set whose last key expired would no longer read at all |
 | (c) Drop an expired key from the set | Clean | No dead key | It rewrites an operator's document |
 
 **Choice:** (a).
 
 **Rationale:** The key library already judges validity at signature time and now (Q-DEB-35).
 
-**Applied in the spec:** R-DEB-020. Code: [certs.go](../../../internal/openpgp/certs.go) `ParseStoredCertificates`.
+**Applied in the spec:** R-DEB-020. Code: [archive.go](../../../internal/openpgp/archive.go) `ParseStoredArchiveKeys`.
 
 ### Q-DEB-90 · A Sources index is parsed when a job asks for it; the fill of a Packages index enqueues its parse
 

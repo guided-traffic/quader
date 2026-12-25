@@ -53,7 +53,7 @@ func keysOf(member json.RawMessage) (upstreamKeys, error) {
 	if text == "" {
 		return out, nil
 	}
-	certs, err := openpgp.ParseStoredCertificates([]byte(text), openpgp.Limits{})
+	certs, err := openpgp.ParseStoredArchiveKeys([]byte(text), openpgp.Limits{})
 	if err != nil {
 		return upstreamKeys{}, errs.E(errs.Internal, errs.CodeInternal, "The upstream keys of the repository do not read.", errs.WithCause(err))
 	}

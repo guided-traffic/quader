@@ -54,11 +54,11 @@ A next key needs a recent sign-in. Clients refetch the key file before the promo
 folder's `repomd.xml` and checks its signature. A virtual asks its **Members**, **Paths of remote members** once a remote member is
 chosen, and its **Deployment target**.
 
-What the stage **Signature** of **Test connection** says of a remote that is no preset:
+The stage **Signature** of **Test connection**, for any other remote:
 
 | The upstream | **Upstream keys** (in **Advanced settings**) | The stage |
 |---|---|---|
-| signs its `repomd.xml` | empty | fails: the metadata would be checked by TLS alone. Where the upstream publishes its key beside the signature, the stage shows the key, its fingerprint and its date; compare the fingerprint with the one the vendor publishes, then **Use this key** puts it in the field and tests again. **Enter the keys yourself** opens the field |
+| signs its `repomd.xml` | empty | fails: the metadata would be checked by TLS alone. Where the upstream publishes its key beside the signature, the stage shows it with fingerprint and date; compare the fingerprint with the vendor's, then **Use this key** puts it in the field and tests again. **Enter the keys yourself** opens the field |
 | signs its `repomd.xml` | a key that verifies it | passes and names the key |
 | signs nothing | empty | passes |
 
@@ -68,15 +68,15 @@ checked it; openSUSE's own file holds an expired copy.
 A remote answers `502` for metadata that send dnf to another server, as `createrepo_c --baseurl` writes them, and for a package list
 whose zchunk form is another list than the plain one.
 
-A remote passes on, unread, the SQLite databases some upstreams offer; only `dnf reposync --download-metadata` copies them. The yum of
-Enterprise Linux 7 and older is not supported.
+A remote passes on, unread, the SQLite databases some upstreams offer. The yum of Enterprise Linux 7 and older is not supported.
 
 Of a tree's other files a remote serves key files, `.treeinfo` and `.discinfo`. Fetch the rest, such as boot images, through a
 [generic](files-remote-and-virtual.md) remote of the same address.
 
 A saved remote without **Upstream keys** whose upstream signs says so in its settings under **Upstream** once it fetched a folder's
 metadata: **Test the connection** offers the key.
-Saving refuses expired, revoked and weak keys (RSA, DSA below 2048 bits).
+Paste the vendor's key file as published: one valid key is enough, expired ones are passed over. Weak keys (RSA, DSA below 2048 bits)
+are refused.
 
 The tab **Upstream** lists the folders a lookup reads (a preset's, such as Rocky's BaseOS, AppStream, CRB and extras, else the address),
 with **Read the index** beside each unread one. A typed lookup reads them in turn until one lists the package, charged to you.

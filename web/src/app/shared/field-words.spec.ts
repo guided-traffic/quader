@@ -20,6 +20,15 @@ describe('The words of a refused field (R-UI-044)', () => {
       [{ code: 'out_of_range', min: 1, max: 1000000, unit: 'number' }, 'Enter a number from 1 to 1,000,000.'],
       [{ code: 'out_of_range', max: 100, unit: 'percent' }, 'Enter at most 100\u00a0%.'],
       [{ code: 'invalid_value', reason: 'url' }, 'Enter a full address that starts with https:// or http://.'],
+      [{ code: 'invalid_value', reason: 'expired' }, 'This has expired. Use one that is still valid.'],
+      [
+        { code: 'invalid_value', reason: 'expired', names: ['Vendor 2020 <keys@example.com>'] },
+        "This key has expired: Vendor 2020 <keys@example.com>. Paste the distribution's current key.",
+      ],
+      [
+        { code: 'invalid_value', reason: 'expired', names: ['Vendor 2020', 'Vendor 2022'] },
+        "These keys have expired: Vendor 2020, Vendor 2022. Paste the distribution's current key.",
+      ],
       [{ code: 'invalid_value', reason: 'signing_validity' }, 'The certificate is not valid now.'],
     ];
     for (const [p, want] of cases) {

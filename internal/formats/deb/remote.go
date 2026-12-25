@@ -267,7 +267,7 @@ func checkRelease(rp remotePath, doc []byte, keys string) (*releaseFill, error) 
 		err   error
 	)
 	if keys != "" {
-		if certs, err = openpgp.ParseStoredCertificates([]byte(keys), openpgp.Limits{}); err != nil {
+		if certs, err = openpgp.ParseStoredArchiveKeys([]byte(keys), openpgp.Limits{}); err != nil {
 			return nil, errs.E(errs.Internal, errs.CodeInternal, "The upstream keys of the repository do not read.", errs.WithCause(err))
 		}
 	}

@@ -11,8 +11,8 @@ import (
 )
 
 // TestR_RPM_017_ARemotesUpstreamKeysAreCheckedOnSave: rpm.upstreamKeys passes the checks of deb.upstreamKeys when the document is written
-// (R-DEB-020): a text that is no key, a key that expired and more than 32 keys answer invalid_value at the member with the reason
-// public_key, a key too weak to trust weak_key, its detail naming the key by its user ID before its fingerprint; valid keys and none are
+// (R-DEB-020): a text that is no key and more than 32 keys answer invalid_value at the member with the reason public_key, a key too weak
+// to trust weak_key, a file whose every key has expired expired, its detail naming the key by its user ID before its fingerprint; valid keys and none are
 // taken, and a local repository is told that the member is a remote's. Unit, about 10 ms, keys of 1 KB made by the test and two public ones of the tree.
 func TestR_RPM_017_ARemotesUpstreamKeysAreCheckedOnSave(t *testing.T) {
 	read := func(name string) string {
@@ -62,12 +62,12 @@ func TestR_RPM_017_ARemotesUpstreamKeysAreCheckedOnSave(t *testing.T) {
 		text, detail string
 		reason       errs.Reason
 	}{
-		"a text that is no key": {"not a key", "outside an armored block", errs.ReasonPublicKey},
+		"a text that is no key": {"not a key", "no armored block", errs.ReasonPublicKey},
 		"more than 32 keys":     {many.String(), "33 keys, at most 32", errs.ReasonPublicKey},
 		// Leap 15.6's own key file, which openSUSE signed for a time that has passed.
 		"a key that expired": {
 			read("../formats/rpm/keys/testdata/leap-15.6-repomd.xml.key"),
-			`"openSUSE Project Signing Key <opensuse@opensuse.org>" (AD485664E901B867051AB15F35A2F86E29B700A4) is expired`, errs.ReasonPublicKey,
+			`"openSUSE Project Signing Key <opensuse@opensuse.org>" (AD485664E901B867051AB15F35A2F86E29B700A4) has expired; paste the distribution's current key`, errs.ReasonExpired,
 		},
 		"a key too weak to trust": {a + read("../openpgp/testdata/dsa1024.asc"), "(6AC3ABD8416BF364C5C484901788FD3BCF9A3DAF) has a DSA key below 2048 bits", errs.ReasonWeakKey},
 	} {

@@ -194,8 +194,11 @@ func TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered(t *testing
 		}
 	}
 
-	// The key beside the signature verifies it: offered, alone and armored again, with what a person compares.
-	v := ra.ProbeVerify(answer(signed, keyFile(http.StatusOK, otherKey().public+"\n"+upstreamKey().public, false)), nil)
+	// The key beside the signature verifies it: offered, alone and armored again, with what a person compares; an expired key and the text
+	// around the blocks of the key file are passed over (Q-RPM-1870).
+	published := "pub   vendor\n" + openpgptest.PublicOf(t, "Vendor 2020", "", time.Now().Add(-1000*24*time.Hour), 24*time.Hour) +
+		otherKey().public + "\n" + upstreamKey().public
+	v := ra.ProbeVerify(answer(signed, keyFile(http.StatusOK, published, false)), nil)
 	if v.Code != probeKeysMissing || !strings.Contains(v.Message, "rpm.upstreamKeys holds no key") || v.Offer == nil || v.Offer.Setting != "/rpm/upstreamKeys" {
 		t.Fatalf("a signing upstream with its key beside it: %+v", v)
 	}
@@ -215,8 +218,10 @@ func TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered(t *testing
 		t.Errorf("the sentence does not name the offered key's fingerprint: %s", v.Message)
 	}
 	// The offered key verifies what the remote then fetches.
-	if p := ra.ProbeVerify(answer(signed, nil), keyMember(testKey{public: v.Offer.Value})); p.Code != "" {
-		t.Errorf("the offered key in rpm.upstreamKeys: %+v", p)
+	for name, text := range map[string]string{"the offered key": v.Offer.Value, "the published file": published} {
+		if p := ra.ProbeVerify(answer(signed, nil), keyMember(testKey{public: text})); p.Code != "" {
+			t.Errorf("%s in rpm.upstreamKeys: %+v", name, p)
+		}
 	}
 
 	for name, c := range map[string]struct {

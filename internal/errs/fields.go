@@ -362,6 +362,12 @@ func (f FieldError) OfRepository(repo string) FieldError {
 	return f
 }
 
+// Naming is the entry with the names of the keys it refuses, by which a person recognises them (formats/rpm.md Q-RPM-1870).
+func (f FieldError) Naming(names []string) FieldError {
+	f.Names = names
+	return f
+}
+
 // Answering is the entry of a refusal whose own problem code the contract names (reserved_name, secret_value_required …): a validator
 // that collects entries answers with that code at the top instead of validation_failed ([FieldError.Answers]). The code is not part of
 // the entry's JSON.

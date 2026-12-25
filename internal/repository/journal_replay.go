@@ -983,7 +983,7 @@ func (r *replayer) debUpstreamKeysRemoved(remove []string) error {
 	keys := debKeysOf(m)
 	left := 0
 	if keys != "" {
-		certs, perr := openpgp.ParseStoredCertificates([]byte(keys), openpgp.Limits{})
+		certs, perr := openpgp.ParseStoredArchiveKeys([]byte(keys), openpgp.Limits{})
 		if perr != nil {
 			// Keys that do not read verify nothing: the repository fails closed.
 			r.suspend(partDebUpstreamKeysRemoved)

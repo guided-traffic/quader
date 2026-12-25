@@ -44,11 +44,18 @@ func seedKeys(f *testing.F) (secret, public []byte) {
 func FuzzParseCertificates(f *testing.F) {
 	_, public := seedKeys(f)
 	f.Add(public)
+	f.Add(append([]byte("pub   vendor\n"), public...))
 	f.Add([]byte("-----BEGIN PGP PUBLIC KEY BLOCK-----\n\n=\n-----END PGP PUBLIC KEY BLOCK-----\n"))
 	f.Fuzz(func(t *testing.T, in []byte) {
 		certs, err := ParseCertificates(in, base, Limits{})
 		if err == nil && len(certs) == 0 {
 			t.Fatal("success with no certificate")
+		}
+		// What is taken as a remote's keys reads again from the stored text, whatever stands around the blocks (Q-RPM-1870).
+		if keys, err := ParseArchiveKeys(in, base, Limits{}); err == nil {
+			if stored, err := ParseStoredArchiveKeys(in, Limits{}); err != nil || len(keys) == 0 || len(stored) != len(keys) {
+				t.Fatalf("%d keys taken, %d read again: %v", len(keys), len(stored), err)
+			}
 		}
 	})
 }

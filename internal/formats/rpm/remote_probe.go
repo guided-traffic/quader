@@ -192,7 +192,7 @@ func keyOffer(a formats.ProbeAnswer) (*formats.ProbeOffer, string) {
 		return nil, k.Address + " is larger than the 64 KiB the test reads: no key is offered."
 	}
 	now := time.Now()
-	certs, err := openpgp.ParseCertificates(k.Body, now, openpgp.Limits{MaxCertificateBytes: 64 << 10})
+	certs, err := openpgp.ParseArchiveKeys(k.Body, now, openpgp.Limits{MaxCertificateBytes: 64 << 10})
 	if err != nil {
 		return nil, k.Address + " holds no key Quader takes (" + detailOf(err) + "): no key is offered."
 	}

@@ -14132,6 +14132,11 @@ export interface components {
              *     (R-API-009, Q-ARCH-1499). Absent on every other entry.
              */
             problem?: string;
+            /**
+             * @description On an entry of `invalid_value` with the reason `expired` that refuses a remote's key file because its keys have expired: the
+             *     user IDs of those keys, each once (R-API-009, Q-RPM-1870). Absent on every other entry.
+             */
+            names?: string[];
         };
         /**
          * @description The code of a field error, one of five, each of which a screen words in its reader's language from the entry's own members
@@ -28689,9 +28694,8 @@ export interface components {
             depth: number;
             /**
              * @description Remote repositories (R-RPM-017). The OpenPGP keys that sign the upstream's `repomd.xml`, one
-             *     armored block of 1 to 32 keys; with them the remote stores only metadata one of them verifies. They are checked as
-             *     `deb.upstreamKeys` is: a text that is no public key and a key that is revoked or expired answer 422 `invalid_value` with the
-             *     reason `public_key`, a key too weak to trust with `weak_key`.
+             *     key file of 1 to 32 keys; with them the remote stores only metadata one of them verifies. They are checked as
+             *     `deb.upstreamKeys` is.
              * @default null
              */
             upstreamKeys: string | null;
@@ -28942,8 +28946,11 @@ export interface components {
              */
             components: string[];
             /**
-             * @description Remote. ASCII-armored OpenPGP public keys of the upstream, one block of 1 to 32 certificates and at most 256 KiB: the
-             *     remote verifies the signatures of its upstream's release documents against them (R-DEB-020). `null` leaves the remote
+             * @description Remote. ASCII-armored OpenPGP public keys of the upstream, its key file of 1 to 32 certificates and at most 256 KiB: the
+             *     remote verifies the signatures of its upstream's release documents against them (R-DEB-020). A change of them is checked:
+             *     text around the blocks is passed over, and so are expired and revoked keys beside a valid one. 422 `invalid_value` answers a
+             *     file whose keys have expired with the reason `expired` and their `names`, a key too weak to trust with `weak_key`, and a text
+             *     without a key Quader takes with `public_key`. `null` leaves the remote
              *     unverified; a mirror needs them (`422 required`), and a member of a virtual repository too (the reason `needs_other` at the member).
              * @default null
              */

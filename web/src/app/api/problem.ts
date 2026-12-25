@@ -23,6 +23,8 @@ export interface FieldProblem {
   readonly reason?: Schema<'FieldReason'>;
   /** On `invalid_value` with the reason `refused`: the problem code the member was refused with as a whole, worded as that problem. */
   readonly problem?: string;
+  /** On `invalid_value` with the reason `expired`, for a key file whose every key has expired: the keys' user IDs (Q-RPM-1870). */
+  readonly names?: readonly string[];
 }
 
 /**

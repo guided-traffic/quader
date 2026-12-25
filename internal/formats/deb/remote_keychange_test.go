@@ -82,7 +82,7 @@ func TestR_DEB_020_AFillIsRecordedUnderTheKeysItsTransactionReads(t *testing.T) 
 	}
 
 	// The keys did not change: the signer of the fetch is recorded.
-	st, err := fill(byA, a.public, a.public)
+	st, err := fill(byA, "pub   vendor\n"+a.public, a.public) // a key file as it is published, with text before the block (Q-RPM-1870)
 	if err != nil || len(st.recorded) != 1 || st.recorded[0].VerifiedBy != a.fpr {
 		t.Fatalf("unchanged keys: %v, %+v", err, st.recorded)
 	}

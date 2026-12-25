@@ -44,6 +44,9 @@ func TestR_API_009_AFieldErrorCarriesWhatAScreenWordsIt(t *testing.T) {
 		{"invalid_value", InvalidValue("/url", ReasonURL, "is an absolute URL"), wire{
 			"pointer": "/url", "code": "invalid_value", "detail": "is an absolute URL", "reason": "url",
 		}},
+		{"naming", InvalidValue("/rpm/upstreamKeys", ReasonExpired, "has expired").Naming([]string{"Vendor 2020", "Vendor 2022"}), wire{
+			"pointer": "/rpm/upstreamKeys", "code": "invalid_value", "detail": "has expired", "reason": "expired", "names": []any{"Vendor 2020", "Vendor 2022"},
+		}},
 		{"saying", AtMost("/files", 32, UnitEntries).Saying("A file has at most 32 coordinates.").WithPointer("/coordinates"), wire{
 			"pointer": "/coordinates", "code": "out_of_range", "detail": "A file has at most 32 coordinates.", "max": 32.0, "unit": "entries",
 		}},

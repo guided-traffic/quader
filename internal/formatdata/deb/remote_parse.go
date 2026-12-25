@@ -149,7 +149,7 @@ func (r repoInfo) certs() ([]openpgp.Certificate, error) {
 	if r.Keys == "" {
 		return nil, nil
 	}
-	return openpgp.ParseStoredCertificates([]byte(r.Keys), openpgp.Limits{})
+	return openpgp.ParseStoredArchiveKeys([]byte(r.Keys), openpgp.Limits{})
 }
 
 // document reads a metadata document of the remote through the engine (up.Document) for a job. A release the fill refused because no

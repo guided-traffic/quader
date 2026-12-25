@@ -278,7 +278,7 @@ no log line, no state.
 |---|---|
 | [openpgp.go](../../internal/openpgp/openpgp.go) | `Limits` and `DefaultLimits`, the error classes, `Key` and `Certificate` (with `BoundSince`, and the primary identity's `UserID` and the key's `Expires` that the well-known repositories list and the archive keys' test reads) |
 | [secret.go](../../internal/openpgp/secret.go) | `Generate`, `GenerateECDSA` (P-256, a Terraform repository's key, Q-TF-9), `ParseSecret` and the import rules of R-DEB-015 for the kinds of key `Limits.Keys` names (`PackageKeys` by default, `ProviderKeys` for Terraform), `Key.SecretArmored` |
-| [certs.go](../../internal/openpgp/certs.go) | `ParseCertificates` (the rules of `deb.upstreamKeys`), `ParseStoredCertificates`, `ArmorCertificates`, `Certificate.KeyID` (the `key_id` of R-TF-007) |
+| [certs.go](../../internal/openpgp/certs.go) | `ParseCertificates` (every certificate valid: trust anchors, a repository's own keys), `ParseStoredCertificates`, `ArmorCertificates`, `Certificate.KeyID` (the `key_id` of R-TF-007) |
 | [sign.go](../../internal/openpgp/sign.go) | `ClearSign`, `DetachSign`, `DetachSignBinary` (the unarmored `SHA256SUMS.sig` of R-TF-007), `Key.EarliestSignature` (Q-DEB-40) |
 | [verify.go](../../internal/openpgp/verify.go) | `VerifyClear`, `VerifyDetached`, `ClearText`, the failure reasons |
 | [packets.go](../../internal/openpgp/packets.go) | `ReadSignature` (one signature packet: versions 4 and 6 by the module, version 3 here), `Issued` (the packet names this key), `VerifyDigest` (the hash tag, then the signature, over a digest computed before), which the OpenPGP check of artifacts reads too ([formats/rpm.md](../spec/formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key) Q-RPM-89) |
@@ -324,7 +324,10 @@ most 256 KiB. It refuses a block that does not parse (the module's own reader wo
 expired or not yet valid at `now`, cannot sign, or has a signing key of RSA or DSA below 2048 bits (`tooWeak`, Q-DEB-380), as `ErrInvalid`, the last also as `ErrWeakKey`; `signingKeys` leaves such a key out
 of every verification, and `weakSigner` names it when it made the signature (`weak_key`, Q-DEB-1320). `ParseStoredCertificates` reads a stored set
 without the validity check, so a key that expired after it was saved does not break the verification by the others (Q-DEB-89). Debian 13's archive
-keyring (9 certificates, 55,918 bytes binary, 75,803 armored) is a test fixture.
+keyring (9 certificates, 55,918 bytes binary, 75,803 armored) is a test fixture. `deb.upstreamKeys` and `rpm.upstreamKeys` are read by
+`ParseArchiveKeys` on save and `ParseStoredArchiveKeys` afterwards ([archive.go](../../internal/openpgp/archive.go), Q-RPM-1870): the same
+rules, but text around the blocks is passed over, and one valid certificate is enough beside expired, revoked and not yet valid ones; a
+file whose keys have expired is an `ExpiredKeysError` with their names.
 
 **Verified with the real clients** (2026-11-08, `apt-get update --error-on=any` against `file:` repositories on `debian:13`, `debian:12`, `ubuntu:24.04`,
 `ubuntu:22.04`): `InRelease` and `Release.gpg` alone by one key; co-signed by two keys with a keyring of either; an imported key whose only

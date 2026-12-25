@@ -114,6 +114,9 @@ type FieldError struct {
 	// Problem is the problem code of a member refused as a whole, on an entry of invalid_value with the reason refused ([Refused]);
 	// absent on every other entry.
 	Problem string `json:"problem,omitempty"`
+	// Names are the user IDs of the keys that have expired, on an entry of invalid_value with the reason expired that refuses a key file
+	// ([FieldError.Naming]); absent on every other entry.
+	Names []string `json:"names,omitempty"`
 	// answers is the problem code a validator answers with when this entry is among its refusals ([FieldError.Answering]).
 	answers string
 }

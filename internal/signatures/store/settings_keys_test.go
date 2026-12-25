@@ -7,6 +7,7 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
+	"os"
 	"strings"
 	"testing"
 
@@ -63,6 +64,15 @@ func TestR_SIG_006_AnRPMRemotesUpstreamKeysAreReadAsDebiansAre(t *testing.T) {
 	got := armoredKeys(string(openpgptest.RSAPublicArmored(t)))
 	if len(got) != 1 || !strings.EqualFold(got[0].Fingerprint, openpgptest.RSAFingerprint) {
 		t.Fatalf("keys read: %+v, want the one RSA key %s", got, openpgptest.RSAFingerprint)
+	}
+	// A key file as it is published (Q-RPM-1870): the text around the block and a key no anchor takes leave the other keys.
+	dsa, err := os.ReadFile("../../openpgp/testdata/dsa1024.asc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = armoredKeys("pub   vendor\n" + string(dsa) + string(openpgptest.RSAPublicArmored(t)))
+	if len(got) != 1 || !strings.EqualFold(got[0].Fingerprint, openpgptest.RSAFingerprint) {
+		t.Errorf("keys of a published file: %+v, want the one RSA key", got)
 	}
 	for _, text := range []string{"", "not a key"} {
 		if got := armoredKeys(text); got != nil {

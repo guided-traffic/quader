@@ -48,20 +48,51 @@ func splitArmor(data []byte) ([][]byte, error) {
 		if !bytes.HasPrefix(rest, []byte(armorBegin)) {
 			return nil, invalid("text outside an armored block")
 		}
-		i := bytes.Index(rest, []byte(armorEnd))
-		if i < 0 {
-			return nil, invalid("an armored block is not closed")
+		block, after, err := cutBlock(rest)
+		if err != nil {
+			return nil, err
 		}
-		end := len(rest)
-		if j := bytes.IndexByte(rest[i+1:], '\n'); j >= 0 {
-			end = i + 1 + j
-		}
-		if line := bytes.TrimRight(rest[i+1:end], " \t\r"); !bytes.HasSuffix(line, []byte("-----")) {
-			return nil, invalid("text after the end of an armored block")
-		}
-		blocks = append(blocks, rest[:end])
-		rest = rest[end:]
+		blocks, rest = append(blocks, block), after
 	}
+}
+
+// cutBlock cuts the armor block text starts with from what follows its end line.
+func cutBlock(text []byte) (block, after []byte, err error) {
+	i := bytes.Index(text, []byte(armorEnd))
+	if i < 0 {
+		return nil, nil, invalid("an armored block is not closed")
+	}
+	end := len(text)
+	if j := bytes.IndexByte(text[i+1:], '\n'); j >= 0 {
+		end = i + 1 + j
+	}
+	if line := bytes.TrimRight(text[i+1:end], " \t\r"); !bytes.HasSuffix(line, []byte("-----")) {
+		return nil, nil, invalid("text after the end of an armored block")
+	}
+	return text[:end], text[end:], nil
+}
+
+// splitPasted cuts a published key file into its armor blocks and passes over the text around them, as every OpenPGP reader does: a
+// distribution puts a listing of the key before the block. A block begins at the start of a line. A secret key around the blocks is
+// refused, because the text is stored as it was pasted.
+func splitPasted(data []byte) ([][]byte, error) {
+	var blocks [][]byte
+	for rest := data; len(rest) > 0; {
+		line, after, _ := bytes.Cut(rest, []byte("\n"))
+		if begin := bytes.TrimLeft(rest, " \t"); bytes.HasPrefix(begin, []byte(armorBegin)) {
+			block, behind, err := cutBlock(begin)
+			if err != nil {
+				return nil, err
+			}
+			blocks, rest = append(blocks, block), behind
+			continue
+		}
+		if bytes.Contains(line, []byte("PRIVATE KEY-----")) || bytes.Contains(line, []byte("PRIVATE KEY BLOCK-----")) {
+			return nil, errSecretBlock()
+		}
+		rest = after
+	}
+	return blocks, nil
 }
 
 // armorDecode decodes one armor block of the wanted type to its binary packets, at most max bytes of them.

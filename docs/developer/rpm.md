@@ -193,8 +193,10 @@ plan of R-REPO-019 admitted it, from a local member's items, a remote member's c
 
 `validateRPM` of [validate_rpm.go](../../internal/repository/validate_rpm.go) checks `rpm.upstreamKeys` when the document is written and when
 an unsaved connection test is asked, with `archiveCertificates`, which `deb.upstreamKeys` passes too
-([Q-RPM-1870](../spec/formats/rpm.md#q-rpm-1870--a-remotes-upstream-keys-are-checked-on-save-as-debians-are)). A remote reads the saved text with
-`ParseStoredCertificates`, so a key that expires later does not break the others.
+([Q-RPM-1870](../spec/formats/rpm.md#q-rpm-1870--a-remotes-upstream-keys-are-checked-on-save-as-debians-are)). `ParseArchiveKeys` of
+[archive.go](../../internal/openpgp/archive.go) takes the key file as published: one valid key is enough, and text around the blocks is
+passed over. An update that leaves the keys as they are does not check them again (`keysStand`, set by `checkUpdate`). A remote reads the
+saved text with `ParseStoredArchiveKeys`; no reader of the setting may use the strict `ParseCertificates` or `ParseStoredCertificates`.
 
 ## A remote without keys
 

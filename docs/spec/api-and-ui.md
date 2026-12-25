@@ -515,7 +515,7 @@ one violation. The pages name an entry by its rule: the `reason` of an `invalid_
 | `not_one_of` | `allowed`: the values the member takes | `{"pointer": "/mode", "code": "not_one_of", "allowed": ["normal", "read_only"], "detail": "…"}` |
 | `out_of_range` | `min`, `max` (either may be absent) and `unit`: `number`, `characters`, `bytes`, `entries`, `milliseconds`, `seconds`, `hours`, `days`, `percent` | `{"pointer": "/description", "code": "out_of_range", "max": 2000, "unit": "characters", "detail": "…"}` |
 | `duplicate` | none | `{"pointer": "/hosts/1", "code": "duplicate", "detail": "…"}` |
-| `invalid_value` | `reason`: the rule the value breaks, one of `FieldReason` (`url`, `duration`, `regexp`, `unknown`, `not_for_kind`, …; a setting's own rule has a reason of its own) | `{"pointer": "/url", "code": "invalid_value", "reason": "url", "detail": "…"}` |
+| `invalid_value` | `reason`: the rule the value breaks, one of `FieldReason` (`url`, `duration`, `regexp`, `unknown`, `not_for_kind`, …; a setting's own rule has a reason of its own); `names` with `expired` where a remote's key file is refused for its expired keys: their user IDs ([Q-RPM-1870](formats/rpm.md#q-rpm-1870--a-remotes-upstream-keys-are-checked-on-save-as-debians-are)) | `{"pointer": "/url", "code": "invalid_value", "reason": "url", "detail": "…"}` |
 
 ```json
 {

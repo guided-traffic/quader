@@ -74,10 +74,12 @@ func (e *denv) verifiedBy(key string) string {
 
 func TestR_DEB_020_TheKeysAreCheckedWhenTheyAreSavedAndTheirFingerprintsShown(t *testing.T) {
 	e := newEnv(t)
-	ring, err := e.stub.Keyring("a", "b")
+	// The file as an archive publishes it: text before the block, an expired key beside the current ones (Q-RPM-1870).
+	ring, err := e.stub.Keyring("a", "b", "d")
 	if err != nil {
 		t.Fatal(err)
 	}
+	ring = append([]byte("pub   vendor\n"), ring...)
 	st, doc, raw := e.api(http.MethodPost, reposPath, map[string]any{
 		"key": "keys-ok", "class": "remote", "format": "deb", "remote": map[string]any{"url": e.srv.URL + "/debian/"},
 		"deb": map[string]any{"upstreamKeys": string(ring)},
@@ -88,22 +90,22 @@ func TestR_DEB_020_TheKeysAreCheckedWhenTheyAreSavedAndTheirFingerprintsShown(t 
 	// Each key listed read-only with its fingerprint, its user ID and its creation time, in the block's order (Q-UI-2064).
 	list, _ := doc["deb"].(map[string]any)["upstreamKeyList"].([]any)
 	fp := func(i int) any { k, _ := list[i].(map[string]any); return k["fingerprint"] }
-	if len(list) != 2 || fp(0) != e.fingerprint("a") || fp(1) != e.fingerprint("b") {
+	if len(list) != 3 || fp(0) != e.fingerprint("a") || fp(1) != e.fingerprint("b") || fp(2) != e.fingerprint("d") {
 		t.Errorf("keys = %v", list)
 	} else if k, _ := list[0].(map[string]any); k["userId"] == "" || k["created"] == nil {
 		t.Errorf("the first key names no user ID or creation time: %v", k)
 	}
-	// A block that is no key, and a key that has expired, answer 422 with the reason at the keys' pointer.
+	// A block that is no key, and a file whose only key has expired, answer 422 with the reason at the keys' pointer.
 	expired, err := e.stub.Keyring("d")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range []string{"not a key", string(expired)} {
+	for bad, reason := range map[string]string{"not a key": "public_key", string(expired): "expired"} {
 		st, _, raw := e.api(http.MethodPost, reposPath, map[string]any{
 			"key": "keys-bad", "class": "remote", "format": "deb", "remote": map[string]any{"url": e.srv.URL + "/debian/"},
 			"deb": map[string]any{"upstreamKeys": bad},
 		})
-		if st != http.StatusUnprocessableEntity || !strings.Contains(string(raw), "/deb/upstreamKeys") {
+		if st != http.StatusUnprocessableEntity || !strings.Contains(string(raw), "/deb/upstreamKeys") || !strings.Contains(string(raw), `"`+reason+`"`) {
 			t.Errorf("%.20q: %d %s", bad, st, raw)
 		}
 	}

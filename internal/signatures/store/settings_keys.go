@@ -4,6 +4,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 
+	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
 )
 
@@ -14,17 +15,25 @@ import (
 // only a row written around it holds more.
 const maxPEMKeys = 32
 
-// armoredKeys parses the armored OpenPGP certificates of deb.upstreamKeys or rpm.upstreamKeys by the rules of an OpenPGP anchor; a text
-// that does not parse names none.
+// armoredKeys parses the armored OpenPGP certificates of deb.upstreamKeys or rpm.upstreamKeys, the key file as the upstream publishes it
+// (Q-RPM-1870), by the rules of an OpenPGP anchor, one by one, so that a key no anchor takes (an expired DSA key beside the current one)
+// leaves the others; a text that does not parse names none.
 func armoredKeys(text string) []anchors.OpenPGPCertificate {
 	if text == "" {
 		return nil
 	}
-	p, err := anchors.Parse(anchors.KindOpenPGP, anchors.Material{OpenPGP: &anchors.OpenPGPMaterial{Keys: text}})
+	certs, err := openpgp.ParseStoredArchiveKeys([]byte(text), openpgp.Limits{})
 	if err != nil {
 		return nil
 	}
-	return p.OpenPGP
+	var out []anchors.OpenPGPCertificate
+	for _, c := range certs {
+		m := anchors.Material{OpenPGP: &anchors.OpenPGPMaterial{Keys: string(openpgp.ArmorCertificates(c))}}
+		if p, err := anchors.Parse(anchors.KindOpenPGP, m); err == nil {
+			out = append(out, p.OpenPGP...)
+		}
+	}
+	return out
 }
 
 // pemKeys parses the PEM public keys of apk.upstreamKeys (formats/alpine.md R-APK-016): each block `PUBLIC KEY` (SubjectPublicKeyInfo)

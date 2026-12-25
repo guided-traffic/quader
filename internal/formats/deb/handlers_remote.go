@@ -98,7 +98,7 @@ func certsOf(set Settings) ([]openpgp.Certificate, error) {
 	if set.UpstreamKeys == "" {
 		return nil, nil
 	}
-	certs, err := openpgp.ParseStoredCertificates([]byte(set.UpstreamKeys), openpgp.Limits{})
+	certs, err := openpgp.ParseStoredArchiveKeys([]byte(set.UpstreamKeys), openpgp.Limits{})
 	if err != nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "The upstream keys of the repository do not read.", errs.WithCause(err))
 	}

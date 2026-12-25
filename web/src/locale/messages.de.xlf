@@ -100076,9 +100076,27 @@
         <target>Dieser Wert ist bereits vorhanden. Entfernen Sie den zweiten.</target>
       </segment>
     </unit>
+    <unit id="field.reason.expired-key">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:173</note>
+      </notes>
+      <segment>
+        <source>This key has expired: <ph id="0" equiv="key" disp="keys"/>. Paste the distribution&apos;s current key.</source>
+        <target>Dieser Schlüssel ist abgelaufen: <ph id="0" equiv="key" disp="keys"/>. Fügen Sie den aktuellen Schlüssel der Distribution ein.</target>
+      </segment>
+    </unit>
+    <unit id="field.reason.expired-keys">
+      <notes>
+        <note category="location">src/app/shared/field-words.ts:174</note>
+      </notes>
+      <segment>
+        <source>These keys have expired: <ph id="0" equiv="keys" disp="keys"/>. Paste the distribution&apos;s current key.</source>
+        <target>Diese Schlüssel sind abgelaufen: <ph id="0" equiv="keys" disp="keys"/>. Fügen Sie den aktuellen Schlüssel der Distribution ein.</target>
+      </segment>
+    </unit>
     <unit id="field.not-one-of.offered">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:171</note>
+        <note category="location">src/app/shared/field-words.ts:179</note>
       </notes>
       <segment>
         <source>Choose one of the values offered.</source>
@@ -100087,7 +100105,7 @@
     </unit>
     <unit id="field.not-one-of">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:174</note>
+        <note category="location">src/app/shared/field-words.ts:182</note>
       </notes>
       <segment>
         <source>Choose one of these values: <ph id="0" equiv="values" disp="values"/>.</source>
@@ -100096,7 +100114,7 @@
     </unit>
     <unit id="field.range.number">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:185</note>
+        <note category="location">src/app/shared/field-words.ts:193</note>
       </notes>
       <segment>
         <source>Enter a number from <ph id="0" equiv="min" disp="lo"/> to <ph id="1" equiv="max" disp="hi"/>.</source>
@@ -100105,7 +100123,7 @@
     </unit>
     <unit id="field.range.number-most">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:186</note>
+        <note category="location">src/app/shared/field-words.ts:194</note>
       </notes>
       <segment>
         <source>Enter a number of at most <ph id="0" equiv="max" disp="hi"/>.</source>
@@ -100114,7 +100132,7 @@
     </unit>
     <unit id="field.range.number-least">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:187</note>
+        <note category="location">src/app/shared/field-words.ts:195</note>
       </notes>
       <segment>
         <source>Enter a number of at least <ph id="0" equiv="min" disp="lo"/>.</source>
@@ -100123,7 +100141,7 @@
     </unit>
     <unit id="field.range.between">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:194</note>
+        <note category="location">src/app/shared/field-words.ts:202</note>
       </notes>
       <segment>
         <source>Enter <ph id="0" equiv="min" disp="lo"/> to <ph id="1" equiv="max" disp="hi"/>.</source>
@@ -100132,7 +100150,7 @@
     </unit>
     <unit id="field.range.most">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:198</note>
+        <note category="location">src/app/shared/field-words.ts:206</note>
       </notes>
       <segment>
         <source>Enter at most <ph id="0" equiv="max" disp="hi"/>.</source>
@@ -100141,7 +100159,7 @@
     </unit>
     <unit id="field.range.least">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:201</note>
+        <note category="location">src/app/shared/field-words.ts:209</note>
       </notes>
       <segment>
         <source>Enter at least <ph id="0" equiv="min" disp="lo"/>.</source>
@@ -100150,7 +100168,7 @@
     </unit>
     <unit id="field.unit.character">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:216</note>
+        <note category="location">src/app/shared/field-words.ts:224</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> character</source>
@@ -100159,7 +100177,7 @@
     </unit>
     <unit id="field.unit.characters">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:216</note>
+        <note category="location">src/app/shared/field-words.ts:224</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> characters</source>
@@ -100168,7 +100186,7 @@
     </unit>
     <unit id="field.unit.entry">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:221</note>
+        <note category="location">src/app/shared/field-words.ts:229</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> entry</source>
@@ -100177,7 +100195,7 @@
     </unit>
     <unit id="field.unit.entries">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:221</note>
+        <note category="location">src/app/shared/field-words.ts:229</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> entries</source>
@@ -100186,7 +100204,7 @@
     </unit>
     <unit id="field.unit.second">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:226</note>
+        <note category="location">src/app/shared/field-words.ts:234</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> second</source>
@@ -100195,7 +100213,7 @@
     </unit>
     <unit id="field.unit.seconds">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:226</note>
+        <note category="location">src/app/shared/field-words.ts:234</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> seconds</source>
@@ -100204,7 +100222,7 @@
     </unit>
     <unit id="field.unit.hour">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:230</note>
+        <note category="location">src/app/shared/field-words.ts:238</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> hour</source>
@@ -100213,7 +100231,7 @@
     </unit>
     <unit id="field.unit.hours">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:230</note>
+        <note category="location">src/app/shared/field-words.ts:238</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> hours</source>
@@ -100222,7 +100240,7 @@
     </unit>
     <unit id="field.unit.day">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:234</note>
+        <note category="location">src/app/shared/field-words.ts:242</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> day</source>
@@ -100231,7 +100249,7 @@
     </unit>
     <unit id="field.unit.days">
       <notes>
-        <note category="location">src/app/shared/field-words.ts:234</note>
+        <note category="location">src/app/shared/field-words.ts:242</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c"/> days</source>
