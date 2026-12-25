@@ -156,6 +156,7 @@ RUN for _ in 1 2 3; do go mod download && exit 0; sleep 10; done; exit 1
 COPY cmd/quader-docs-search cmd/quader-docs-search
 COPY docs/manual docs/manual
 COPY hack/docs-search-eval hack/docs-search-eval
+COPY internal/bidi internal/bidi
 COPY internal/buildinfo internal/buildinfo
 COPY internal/docssearch internal/docssearch
 COPY internal/manual internal/manual

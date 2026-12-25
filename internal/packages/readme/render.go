@@ -24,13 +24,15 @@ import (
 	mdhtml "github.com/yuin/goldmark/renderer/html"
 	xhtml "golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+
+	"github.com/guided-traffic/quader/internal/bidi"
 )
 
 // Version is the renderer version. It is part of the ETag of a README answer
 // (R-API-029) and is raised whenever Quader's own renderer code or the sanitizer
 // policy changes what a source renders to; a library upgrade changes PolicyHash
 // by itself.
-const Version = 3
+const Version = 4
 
 // The limits of R-UI-008 that are not configuration.
 const (
@@ -216,15 +218,13 @@ func (r *Renderer) Render(source string) Result {
 
 // SanitizeHTML applies the allowlist and the link and image rules of the policy to HTML that somebody else wrote, such as the
 // documentation an upstream Ansible Galaxy sends (ADR-196, R-ANS-039). It does no Markdown: the input is HTML, and what the policy does
-// not allow is removed. An input above [MaxHTMLBytes] is not parsed; it comes back as escaped text, cut as the fallback of a rendering is.
+// not allow is removed. An input above [MaxHTMLBytes] is not parsed; it comes back as escaped text, cut as the fallback of a rendering is,
+// and so does one whose result is above it.
 func (r *Renderer) SanitizeHTML(src string) string {
 	if len(src) > MaxHTMLBytes {
 		return plain(src)
 	}
-	return r.work.cached(key(kindSanitize, r.hash, src), func() Result {
-		out, _ := r.finish(r.policy.SanitizeBytes([]byte(src)), resolve{})
-		return Result{HTML: out}
-	}).HTML
+	return r.work.cached(key(kindSanitize, r.hash, src), func() Result { return r.sanitize(src, resolve{}) }).HTML
 }
 
 // SanitizeHTMLLinked is [Renderer.SanitizeHTML] for HTML whose relative links point at pages the caller knows, such as the links the
@@ -235,10 +235,7 @@ func (r *Renderer) SanitizeHTMLLinked(src string, links Links, rule string) stri
 	if len(src) > MaxHTMLBytes {
 		return plain(src)
 	}
-	job := func() Result {
-		out, _ := r.finish(r.policy.SanitizeBytes([]byte(src)), resolve{links: links})
-		return Result{HTML: out}
-	}
+	job := func() Result { return r.sanitize(src, resolve{links: links}) }
 	if rule == "" {
 		return job().HTML
 	}
@@ -246,16 +243,23 @@ func (r *Renderer) SanitizeHTMLLinked(src string, links Links, rule string) stri
 }
 
 // RenderHTML sanitizes HTML an upstream rendered (an Ansible role's readme_html, R-ANS-039): the allowlist, the link rules and the image
-// rules of a rendered Markdown source, with the count of the external images it replaced. A source above MaxHTMLBytes is shown as its
-// escaped text, cut, with Truncated set.
+// rules of a rendered Markdown source, with the count of the external images it replaced. A source or a result above MaxHTMLBytes is shown
+// as the source's escaped text, cut, with Truncated set.
 func (r *Renderer) RenderHTML(src string) Result {
 	if len(src) > MaxHTMLBytes {
 		return Result{HTML: plain(cutRunes(src, MaxHTMLBytes)), Truncated: true}
 	}
-	return r.work.cached(key(kindHTML, r.hash, src), func() Result {
-		out, blocked := r.finish(r.policy.SanitizeBytes([]byte(src)), resolve{})
-		return Result{HTML: out, ExternalImagesBlocked: blocked}
-	})
+	return r.work.cached(key(kindHTML, r.hash, src), func() Result { return r.sanitize(src, resolve{}) })
+}
+
+// sanitize is the job of the three HTML entries. A dropped image becomes a link several times its size, so the result is measured too:
+// one above MaxHTMLBytes is the escaped source, which is what the caller gets and what the Store keeps (Q-UI-3431).
+func (r *Renderer) sanitize(src string, rs resolve) Result {
+	out, blocked := r.finish(r.policy.SanitizeBytes([]byte(src)), rs)
+	if len(out) > MaxHTMLBytes {
+		return Result{HTML: plain(src), Truncated: true}
+	}
+	return Result{HTML: out, ExternalImagesBlocked: blocked}
 }
 
 // RenderText shows a source in a markup Quader does not render (a PyPI description of reStructuredText or plain text, formats/pypi.md
@@ -334,9 +338,9 @@ func (r *Renderer) pipeline(source string, rs resolve) Result {
 
 // plain is the fallback: the source as escaped text, cut so that the escaped text fits
 // the limit for the rendered document. Escaping grows a character by at most a factor
-// of six (&#34;), so a source of a sixth of the limit always fits.
+// of six (&#34;), so a source of a sixth of the limit always fits. It is preformatted text, so it holds no bidirectional control (codeOrder).
 func plain(source string) string {
-	return "<pre>" + html.EscapeString(cutRunes(source, MaxHTMLBytes/6-16)) + "</pre>"
+	return "<pre>" + html.EscapeString(bidi.Strip(cutRunes(source, MaxHTMLBytes/6-16))) + "</pre>"
 }
 
 func cutRunes(s string, n int) string {
@@ -393,6 +397,7 @@ func (r *Renderer) finish(clean []byte, rs resolve) (string, int32) {
 	}
 	f := &finisher{r: r, links: rs.links, images: rs.images, seen: map[string]int{}}
 	f.walk(root)
+	codeOrder(root, false)
 	var out bytes.Buffer
 	for c := root.FirstChild; c != nil; c = c.NextSibling {
 		if err := xhtml.Render(&out, c); err != nil {
@@ -420,6 +425,25 @@ func (f *finisher) walk(n *xhtml.Node) {
 			f.element(c)
 		}
 		c = next
+	}
+}
+
+// codeOrder removes the bidirectional controls from every text inside code and preformatted text, so that a command reads in the order it
+// is copied. Prose keeps them, because right-to-left scripts need them (Q-UI-3430). It runs over the finished tree, once, so that the label
+// of a dropped image is covered and nested elements cost nothing extra.
+func codeOrder(n *xhtml.Node, code bool) {
+	if n.Type == xhtml.TextNode {
+		if code {
+			n.Data = bidi.Strip(n.Data)
+		}
+		return
+	}
+	switch n.DataAtom {
+	case atom.Pre, atom.Code, atom.Kbd, atom.Samp:
+		code = true
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		codeOrder(c, code)
 	}
 }
 

@@ -395,7 +395,7 @@ refuses them all, because it is an identifier with reserved namespaces.
 | Property key | refused, with every other character that is not displayed ([item-properties.md](item-properties.md#bounds)) |
 | User display name sent by the identity provider | taken out |
 | Keys, user, group and account names, OCI names and tags, npm dist-tags, NuGet IDs, Ansible and Debian names | cannot hold them (ASCII or letter-only grammars) |
-| Descriptions, administrator notes, package metadata and documentation | admitted: prose in a right-to-left script uses the marks; the screen shows it as text |
+| Descriptions, administrator notes, package metadata and documentation | admitted: prose in a right-to-left script uses the marks; the screen shows it as text. A rendered document's code and preformatted text lose them ([untrusted-markup.md](untrusted-markup.md#what-it-can-make-a-browser-do)) |
 
 ### H-4397 · A public Ollama model without `latest` is claimed by the first push of another tag
 

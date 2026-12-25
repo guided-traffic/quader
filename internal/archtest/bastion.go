@@ -50,6 +50,8 @@ func bastionAllowed() []string {
 		"internal/syncwrite",
 		// The one case fold of text: the catalogue's search folds as the main installation's does (ha-and-helm.md Q-HA-511).
 		"internal/textfold",
+		// The set of the bidirectional controls, which the README renderer removes from code; it imports nothing (R-UI-008).
+		"internal/bidi",
 		// The one way to start a goroutine in the request path, the standard library only: a panic in a fill or a refresh
 		// of the engine is logged and contained, not the end of the role (architecture.md R-ARCH-028).
 		"internal/panics",
@@ -69,7 +71,7 @@ func bastionAllowed() []string {
 //     (its own test holds that);
 //   - internal/packages/readme and internal/legaltext: the README renderer's sanitizer and the choice of a legal page's
 //     language, which render the Bastion's own imprint and privacy notice at start (R-BAS-100, Q-BAS-341), for
-//     internal/bastion/legal only. Neither imports a package of this module but internal/panics (the renderer is goldmark,
+//     internal/bastion/legal only. Neither imports a package of this module but internal/panics and internal/bidi (the renderer is goldmark,
 //     bluemonday and x/net/html; legaltext the standard library);
 //   - internal/webui and internal/statusbadge: the handler of an embedded Angular build (the locales, the hashed files, the
 //     nonce of a page's policy) and the badge renderer, for internal/bastion/gui only, which serves the Bastion's own bundle

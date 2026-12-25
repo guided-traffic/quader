@@ -23752,10 +23752,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1283 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1285 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1283 questions</summary>
+<summary>Q-UI: 1285 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25042,6 +25042,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2625](spec/api-and-ui.md#q-ui-2625--a-file-its-upstream-names-by-a-content-address-is-named-by-what-it-is-built-for) | A file its upstream names by a content address is named by what it is built for | Decided by the development agent on 2026-12-24 | (a) and (a). | — |
 | [Q-UI-2626](spec/api-and-ui.md#q-ui-2626--a-search-field-cuts-a-longer-text-at-the-servers-bound-and-says-so) | A search field cuts a longer text at the server's bound and says so | Decided by the development agent on 2026-12-24 (package SRL-LISTTEXT-1) | (a) and (a). | — |
 | [Q-UI-2720](spec/api-and-ui.md#q-ui-2720--a-shown-curl-command-quotes-every-value-and-is-shown-for-any-project) | A shown curl command quotes every value, and is shown for any project | Decided by the development agent on 2026-12-24 (package SRI-SHELLTEXT-1, SR-318) | (a). | — |
+| [Q-UI-3430](spec/api-and-ui.md#q-ui-3430--code-in-a-rendered-document-loses-its-direction-marks) | Code in a rendered document loses its direction marks | Decided by the development agent on 2026-12-25 (package SRL-READMEBIDI-1, SR-195) | (a). | — |
+| [Q-UI-3431](spec/api-and-ui.md#q-ui-3431--sanitized-html-over-the-size-limit-is-shown-as-its-source) | Sanitized HTML over the size limit is shown as its source | Decided by the development agent on 2026-12-25 (package SRL-READMEBIDI-1, SR-303) | (a). | — |
 
 </details>
 

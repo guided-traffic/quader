@@ -7008,8 +7008,9 @@ Hauptinstanz" and "Je kleiner der Footprint, desto besser".
   also while the replica holds no catalogue yet, and links them in its footer's legal bar, each opening its drawer (api-and-ui.md R-UI-226,
   the owner's redesign of 2026-12-02).
 - **Imports.** `internal/bastion/legal` imports `internal/packages/readme` and `internal/legaltext` by a scoped allowance of the
-  architecture test ([Q-BAS-341](#q-bas-341--the-bastion-renders-with-the-readme-renderer-through-a-scoped-allowance)); neither
-  imports a package of this module, so they bring nothing of the main installation into the role (R-BAS-001).
+  architecture test ([Q-BAS-341](#q-bas-341--the-bastion-renders-with-the-readme-renderer-through-a-scoped-allowance)); of this
+  module they import only the leaves `internal/panics` and `internal/bidi`, so they bring nothing of the main installation into the role
+  (R-BAS-001).
 
 Acceptance criteria:
 
@@ -14928,8 +14929,8 @@ Context: R-BAS-100. The owner's words put the texts into the Bastion's chart; R-
 Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-BAS-100. An operator's Markdown is not trusted more than a package author's; the README renderer
-(`internal/packages/readme`) is the one sanitizer of R-UI-008 and imports goldmark, bluemonday and `golang.org/x/net/html`, no package
-of this module (verified by its imports and by the archtest's closure).
+(`internal/packages/readme`) is the one sanitizer of R-UI-008 and imports goldmark, bluemonday and `golang.org/x/net/html`, and of
+this module only the leaves `internal/panics` and `internal/bidi` (held by the archtest's closure).
 
 | Option | What it means | For | Against |
 |---|---|---|---|

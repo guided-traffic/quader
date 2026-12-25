@@ -64,7 +64,7 @@ deploy to, for [formats with **Copy and move**](../reference/formats.md#packages
 
 | Tab | Shows |
 |---|---|
-| **README** | The version's README, rendered without anything that could run; external images only from allowed sites; a long one shortened |
+| **README** | The version's README, rendered without anything that could run, its code without invisible direction marks; external images only from allowed sites; a long one shortened |
 | **Vulnerabilities** | Per repository, the grade card and the open findings, worst first ([Vulnerabilities](../security/vulnerabilities.md)) |
 | **Files** | Each file with its size, its SHA-256 and SHA-1 behind the fingerprint button (each with its copy), malware scan state and **Download** |
 | **Signatures** | The version's signatures and whether they verify ([Signatures](../security/signatures.md)) |

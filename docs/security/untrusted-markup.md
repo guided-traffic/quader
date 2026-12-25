@@ -31,6 +31,14 @@ That route reads stored items only and never asks an upstream, so the request is
 commit, a file not stored or one the reader may not read is the image's alternative text. The UI binds the result through Angular's sanitizer and the Trusted Types policy
 of R-UI-001.
 
+A text can hold bidirectional controls, invisible characters that change the order in which it is displayed
+([internal/bidi](../../internal/bidi/bidi.go)):
+
+| Where | What the renderer does | Why |
+|---|---|---|
+| `pre`, `code`, `kbd`, `samp`, and every text shown as escaped source or plain text | Removes them, also one written as a character reference | A command reads in the order it is copied |
+| Prose | Keeps them | Right-to-left scripts use them ([H-133](repository-model.md#h-133--paths-are-compared-byte-for-byte-without-unicode-normalisation)) |
+
 ## What it can make a replica do
 
 goldmark cannot be stopped once it runs, and some shapes cost it time that grows with their square: at 512 KiB, `[a](` repeated took
@@ -64,7 +72,8 @@ The cache answers only a caller who already holds the input's bytes, because the
 answers the escaped source in a `pre` element, as a README over its size does; the reader sees the text and the notice that it was cut.
 
 Sanitizing HTML (an upstream's, or the Ansible converter's output) takes no slot and no time limit: bluemonday and the finisher are
-linear, at most about 80 ms for the 1 MiB HTML bound in the deepest nesting tried, and the result is cached like a rendering. HTML whose
+linear, at most about 80 ms for the 1 MiB HTML bound in the deepest nesting tried, and the result is cached like a rendering. A result over
+1 MiB (an image that becomes a link grows several times) is answered, and cached, as the escaped source. HTML whose
 relative links go through a caller's rule is cached only when the caller names the rule (the Ansible prose's page links,
 `SanitizeHTMLLinked`); the name and its version are part of the key.
 

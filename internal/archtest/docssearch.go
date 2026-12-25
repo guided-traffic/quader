@@ -7,12 +7,12 @@ const (
 )
 
 // docsSearchAllowed is the whole of this module that the docs search's binary may hold: the search and its model, the manual it
-// indexes (internal/manual with the embedded sources docs/manual, its README sanitizer and internal/panics), the TLS reloader and the
+// indexes (internal/manual with the embedded sources docs/manual, its README sanitizer, internal/panics and internal/bidi), the TLS reloader and the
 // version. No configuration of the product, no store of it, no outbound client.
 func docsSearchAllowed() []string {
 	return []string{
-		docsSearchCmd, "internal/manual", "docs/manual", "internal/packages/readme", "internal/panics", "internal/tlsfiles",
-		"internal/buildinfo",
+		docsSearchCmd, "internal/manual", "docs/manual", "internal/packages/readme", "internal/panics", "internal/bidi",
+		"internal/tlsfiles", "internal/buildinfo",
 	}
 }
 

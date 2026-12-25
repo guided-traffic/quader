@@ -5288,6 +5288,8 @@ client.
 | Table attributes | `align` with `left`, `center`, `right`; `colspan`, `rowspan` |
 | `open` on `details` | Kept |
 
+  Text inside `pre`, `code`, `kbd` and `samp`, and every text shown as escaped source, holds no bidirectional
+  control; prose keeps them ([Q-UI-3430](#q-ui-3430--code-in-a-rendered-document-loses-its-direction-marks)).
   Everything else is removed: `script`, `style`, `iframe`, `object`, `embed`, `form`, `input` (except
   the checkboxes above), `svg`, `math`, `base`, `meta`, `link`, `style` attributes, event-handler
   attributes, and `javascript:`, `vbscript:` and `data:` URLs.
@@ -5308,7 +5310,9 @@ client.
     input's digest, and concurrent callers of one input share one rendering. The fallback of an abandoned
     rendering is replaced by its result when goldmark returns;
   - sanitizing HTML takes no slot and no time limit: bluemonday and the finisher are linear (at most about
-    80 ms at the 1 MiB bound in the deepest nesting tried), and the result is kept in the same cache; HTML
+    80 ms at the 1 MiB bound in the deepest nesting tried), and the result is kept in the same cache. A result
+    over 1 MiB is answered as the escaped source
+    ([Q-UI-3431](#q-ui-3431--sanitized-html-over-the-size-limit-is-shown-as-its-source)); HTML
     whose relative links go through the caller's rule is kept only when the caller names the rule, and the
     name is part of the key.
   - `PolicyHash` names the renderer version (Quader's own code, raised by hand beside it), the versions of the rendering
@@ -48830,6 +48834,41 @@ which nothing holds to the form of a project key.
 | (b) Also no command while the project is no project key | A command for an impossible project helps nobody | One more state to word and to render, with nothing left to defend |
 
 **Choice:** (a). **Applied in the spec:** R-UI-080.
+
+### Q-UI-3430 · Code in a rendered document loses its direction marks
+
+Status: **Decided by the development agent** on 2026-12-25 (package SRL-READMEBIDI-1, SR-195) — selected from the options below; it stands
+until the owner objects. Built: `codeOrder` and `plain` of [render.go](../../internal/packages/readme/render.go). Test:
+`TestR_UI_008_CodeReadsInTheOrderItIsCopied` (unit).
+
+Context: a README keeps the invisible characters that change the display order (the set of [internal/bidi](../../internal/bidi/bidi.go)),
+because right-to-left prose uses them. In a code block they let a command read otherwise than the text a reader copies.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Remove them from `pre`, `code`, `kbd`, `samp` and the escaped-text fallback; prose keeps them (chosen)** | Closes the one place where the order decides what a person runs, in the one renderer of READMEs, advisories, Ansible documentation and Bastion pages | A sample that shows such a character on purpose loses it, without a word |
+| (b) Show a visible sign in their place | A reader sees the attempt | The sign is copied into the shell with the command; advisory texts drop them already |
+| (c) As (a), and isolate every name the UI shows | A second line behind the server's check of names | Many templates; an override inside a name still works |
+
+**Choice:** (a). Names keep their rule: they are checked where they enter
+([repository-model.md](../security/repository-model.md#h-133--paths-are-compared-byte-for-byte-without-unicode-normalisation)). The renderer
+version went to 4, so every document is rendered again. **Applied in the spec:** R-UI-008.
+
+### Q-UI-3431 · Sanitized HTML over the size limit is shown as its source
+
+Status: **Decided by the development agent** on 2026-12-25 (package SRL-READMEBIDI-1, SR-303) — selected from the options below; it stands
+until the owner objects. Built: `sanitize` of [render.go](../../internal/packages/readme/render.go). Test:
+`TestR_UI_008_SanitizedHTMLStaysWithinTheLimit` (unit).
+
+Context: the 1 MiB of a rendered document bounded a Markdown rendering, and of HTML only the input. An image that becomes a link grows
+several times, so an answer and its cache entry could be several MiB.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A result over the limit is the escaped source, cut, as for an input over it (chosen)** | One rule for input and result; the cache never holds more either | The reader sees source text for such a page |
+| (b) Cut the source and sanitize again until it fits | The page keeps its form | Up to eight parses of a crafted text outside the rendering slots, for a page no real role has |
+
+**Choice:** (a). `RenderHTML` marks it truncated and counts no blocked image. **Applied in the spec:** R-UI-008.
 
 ### Q-API-640 · A search text holds at most 256 characters in every list
 

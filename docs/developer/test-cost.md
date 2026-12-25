@@ -5919,3 +5919,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `identity` | a subtest of `TestR_AUTH_046_RepositoryAccountsAndTheirTokens` | 0.2 s | 998 accounts of a few bytes, written by two statements: the count is the point | 0.2 s in the job `integration` |
 
 No e2e leg. With 25 formats nothing grows: every case is one format's or the core's.
+
+## 250. What the README, page policy and command line fixes add (SRL-READMEBIDI-1, SRL-CSP-1 and SRL-TERMINAL-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/packages/readme` | `TestR_UI_008_CodeReadsInTheOrderItIsCopied`, `TestR_UI_008_SanitizedHTMLStaysWithinTheLimit` | 0.01 s, 0.06 s (0.8 s under the race detector) | bytes; 216 KB, because the size is what is tested | 0.8 s in the job `unit` |
+
+No integration and no end-to-end case. With 25 formats nothing grows.
