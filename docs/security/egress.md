@@ -312,7 +312,15 @@ part and a Basic password, each also query-escaped, path-escaped and in Base64-U
 [probe_body.go](../../internal/proxy/upstream/probe_body.go)) is replaced in the
 URL, the head, the body and the error's sentence ([H-3925](#h-3925--a-connection-tests-exchange-hides-a-secret-only-in-the-forms-it-knows)).
 A body cut at the 1 KiB mark that ends in the start of such a value loses that start. The `200` of a token service, which holds the token,
-shows its head only.
+shows its head only. An address the server handed back can be a credential itself (a signed download), issued to an account whose secret
+the caller may not read ([Q-OPS-1230](../spec/operations-and-observability.md#q-ops-1230--a-failed-stage-shows-a-handed-back-address-without-the-values-of-its-query)):
+
+| Where a failed stage could show it | What it shows |
+|---|---|
+| `Location`, `Content-Location` | host, path and the names of the query, every value `[REDACTED]`; `[redacted]` for text that is no address |
+| `WWW-Authenticate`, `Proxy-Authenticate` | as sent: a challenge holds no credential |
+| every other header, the body, the error's sentence | the text after the installation's scrubber ([R-OPS-013](../spec/operations-and-observability.md#r-ops-013--secret-redaction)) |
+| the body of a redirect | nothing: it repeats the target |
 
 ```mermaid
 flowchart LR
@@ -513,8 +521,8 @@ purpose `agent_model`, and over https only through `oidc_discovery` and `jwks`.
 Stage: the exchange of a failed stage (`Exchange` of [conntest.go](../../internal/outbound/conntest.go)). Subject: a credential an
 endpoint echoes back in its answer.
 
-- **Live, unlikely:** the exchange replaces the values the test was handed (`WithSecrets`) as they are, and the values of the headers
-  named in [The connection tests](#the-connection-tests). An endpoint that echoes the key in another form (base64, cut, in a header of
-  another name) shows that form to the test's caller, who typed or stored the key and holds `settings:write`. The request's own headers
-  are never part of the exchange.
+- **Live, unlikely:** the exchange replaces the values the test was handed (`WithSecrets`) as they are, the values of the headers named
+  in [The connection tests](#the-connection-tests), the values of a handed-back address and what the scrubber knows. An endpoint that
+  echoes the key in another form (base64, cut, in a header of another name), or writes a relative signed address into the body of an
+  error answer, shows that form to the test's caller. The request's own headers are never part of the exchange.
 

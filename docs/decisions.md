@@ -22028,10 +22028,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-158 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+159 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 158 questions</summary>
+<summary>Q-OPS: 159 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22193,6 +22193,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-550](spec/operations-and-observability.md#q-ops-550--the-request-log-and-the-log-copy-of-the-audit-trail-follow-no-level) | The request log and the log copy of the audit trail follow no level | Decided by the development agent on 2026-12-24 (finding SR-157) | (a). | — |
 | [Q-OPS-551](spec/operations-and-observability.md#q-ops-551--the-scrubber-reads-the-decoded-strings-of-a-stored-record-and-nothing-decides-before-it) | The scrubber reads the decoded strings of a stored record, and nothing decides before it | Decided by the development agent on 2026-12-24 (finding SR-290) | (a). | — |
 | [Q-OPS-600](spec/operations-and-observability.md#q-ops-600--the-host-of-an-origin-is-a-dns-name-or-an-ip-address) | The host of an origin is a DNS name or an IP address | Decided by the development agent on 2026-12-24 | (a). | — |
+| [Q-OPS-1230](spec/operations-and-observability.md#q-ops-1230--a-failed-stage-shows-a-handed-back-address-without-the-values-of-its-query) | A failed stage shows a handed-back address without the values of its query | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 

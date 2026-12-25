@@ -9,9 +9,14 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
+	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 // A connection test shows its stages (api-and-ui.md R-UI-288): every test an administrator starts records them with a
@@ -57,7 +62,9 @@ type Fact struct {
 
 // Exchange is a failed stage's last request and its answer: the method, the URL without the values of its query, the status (0 when
 // no answer came), the answer's head with the value of every credential or session header replaced by Redacted, and the first
-// ExchangeBodyLimit bytes of its body as the test read them.
+// ExchangeBodyLimit bytes of its body as the test read them, none of a redirect. An address the server handed back keeps no value of
+// its query, in Location and Content-Location and wherever it stands in text, and the text passes the installation's scrubber
+// (R-OPS-013); a challenge (WWW-Authenticate, Proxy-Authenticate) stays as it was sent.
 type Exchange struct {
 	Method  string
 	URL     string
@@ -332,15 +339,67 @@ func (t *ConnectionTest) exchangeOf(p *probe) *Exchange {
 	}
 	ex := *p.exchange
 	ex.URL = t.redact(ex.URL)
-	ex.Header = make([]Fact, len(p.exchange.Header))
-	for i, h := range p.exchange.Header {
-		ex.Header[i] = Fact{Name: h.Name, Value: t.redact(h.Value)}
-	}
+	ex.Header = headFacts(p.exchangeHead, t.headerValue)
 	ex.Body, ex.BodyCut = t.redact(string(p.exchangeBody)), p.exchangeBodyCut
 	if ex.BodyCut {
 		ex.Body = t.cutSecretStart(ex.Body)
 	}
+	ex.Body = t.scrubbed(ex.Body)
 	return &ex
+}
+
+// headerValue is one value of an answer's header as an exchange shows it: the target of Location and Content-Location as a handed-back
+// address, a challenge without the test's own secrets only (the scrubber would take its scheme and first parameter for a bearer token,
+// and a challenge holds no credential), any other value scrubbed.
+func (t *ConnectionTest) headerValue(name, value string) string {
+	switch name {
+	case "Location", "Content-Location":
+		return t.handed(value)
+	case "Www-Authenticate", "Proxy-Authenticate":
+		return t.redact(value)
+	}
+	return t.scrubbed(value)
+}
+
+// scrubbed is text without the test's own secrets, then scrubbed by the installation's rules (R-OPS-013). The secrets go first: they
+// stand whole only in the text as it was received.
+func (t *ConnectionTest) scrubbed(s string) string {
+	s = t.redact(s)
+	if t.rt == nil {
+		return observability.Scrub(s)
+	}
+	return t.rt.f.scrub.String(s)
+}
+
+// handed is an address the server handed back, a relative one too, without the values of its query (R-OPS-013 rule 7), and Redacted
+// for text that is no address.
+func (t *ConnectionTest) handed(raw string) string {
+	u, err := url.Parse(t.redact(raw))
+	switch {
+	case err != nil:
+		return Redacted
+	case t.rt == nil:
+		return observability.ScrubHandedURL(u)
+	}
+	return t.rt.f.scrub.HandedURL(u)
+}
+
+// quoted is a text an error quotes with %q.
+var quoted = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
+
+// sentence is the text of err. Go's client quotes the target of a redirect it refuses as the server sent it, and a relative one is no
+// address the scrubber finds in text: it is written through handed.
+func sentence(err error, handed func(string) string) string {
+	return quoted.ReplaceAllStringFunc(err.Error(), func(m string) string {
+		text, uerr := strconv.Unquote(m)
+		if uerr != nil || !strings.Contains(text, "?") {
+			return m
+		}
+		if u, perr := url.Parse(text); perr == nil && u.IsAbs() {
+			return m
+		}
+		return strconv.Quote(handed(text))
+	})
 }
 
 // cutSecretStart drops the end of a body cut at ExchangeBodyLimit where it is the start of a secret the cut left whole neither in nor
@@ -392,11 +451,7 @@ func (t *ConnectionTest) reasonOf(err error, bound time.Duration) (string, strin
 	case errors.As(err, &se):
 		return se.Reason, t.redact(se.Detail)
 	}
-	detail := err.Error()
-	if t.rt != nil {
-		detail = t.rt.f.scrub.Error(err)
-	}
-	detail = t.redact(detail)
+	detail := t.scrubbed(sentence(err, t.handed))
 	var dns *net.DNSError
 	switch {
 	case errors.Is(err, ErrEgressDenied):

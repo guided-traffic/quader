@@ -2259,7 +2259,8 @@ delivery-log entry or an error message. These rules are mandatory, and code revi
    object store's listing; `ProductQueryParams` of [redact.go](../../internal/observability/redact.go)) and only when Quader
    built the address; every value of an address an upstream handed back (a redirect's target, a `Location`) reads
    `[REDACTED]` on every host, since a signed address carries its credential there. A name that does not look like one is
-   redacted whole. An absolute address in free text gets the same treatment, the list's values kept. A record whose
+   redacted whole. An absolute address in free text gets the same treatment, the list's values kept. The exchange of a failed
+   connection test follows this rule in its head, its body and its sentence (Q-OPS-1230). A record whose
    screen says that it shows no query keeps the stricter form without the query (the failure of a download, Q-CUR-20; the
    connection test, Q-REPO-489). The functions of `internal/observability` build every such address
    (`ScrubURL`, `ScrubHandedURL`, `ScrubRequestURL`, `ScrubURLPath`), and a log field `url` takes its value from one of
@@ -8909,6 +8910,28 @@ client anyway. An endpoint that checks its hosts refuses an IP address too ([end
 reported once.
 
 **Applied in the spec:** R-OPS-005.
+
+### Q-OPS-1230 · A failed stage shows a handed-back address without the values of its query
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-CONNTEST-1, SR-129) — selected from the options below; it stands
+until the owner objects. Built: `exchangeOf`, `headerValue` and `sentence` of [conntest.go](../../internal/outbound/conntest.go).
+
+Context: the last exchange of a failed connection test (R-UI-288) showed a redirect's `Location` as it was sent, and the redirect's body and
+the client's error repeat it. A signed address is a credential, issued to an account whose secret the caller may not read. Rule 7 of
+R-OPS-013 was only not applied here.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The rule holds in the head, the body and the error's sentence (chosen)** | Every place that repeats the address; the installation's redaction list holds here too | Other token-like text of an error page reads `[REDACTED]` as well, which is wanted |
+| (b) The header alone | The smallest change | The body and the sentence still show the address |
+
+**Choice:** (a). `Location` and `Content-Location` keep host, path and the names of their query, relative ones too; text that is no address
+reads `[redacted]`. A redirect's body is not shown: it repeats the target, and a relative one is no address the scrubber finds in text.
+Everything else passes the scrubber, after the test's own secrets are replaced, which stand whole only in the text as it was received.
+`WWW-Authenticate` and `Proxy-Authenticate` stay as sent. **Rationale:** the failed stage still says where the server redirected to. The
+scrubber would take a challenge's scheme and first parameter for a bearer token, and a challenge holds no credential.
+
+**Applied in the spec:** R-OPS-013 (rule 7), R-UI-288; [security/egress.md](../security/egress.md#the-connection-tests).
 
 ### Q-API-627 · A picture has events of its own for each kind of owner
 

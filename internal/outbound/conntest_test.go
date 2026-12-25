@@ -400,3 +400,82 @@ func TestR_UI_288_TheStagesOfAConnection(t *testing.T) {
 		}
 	})
 }
+
+// TestR_OPS_013_AFailedStageShowsNoValueOfAHandedAddress: an address the server handed back stands in a failed stage without the values
+// of its query, in the answer's head, its body and the error's sentence, and a challenge stays as it was sent. Unit tier, bytes, a few
+// milliseconds.
+func TestR_OPS_013_AFailedStageShowsNoValueOfAHandedAddress(t *testing.T) {
+	const signed = "/blob/a.tgz?X-Amz-Signature=s3cr3t&X-Amz-Expires=60&sas=s3cr3t"
+	headOf := func(ex *Exchange, name string) string { return factOf(Stage{Facts: ex.Header}, name) }
+	failed := func(t *testing.T, client *http.Client, u string) (Stage, *Exchange) {
+		t.Helper()
+		s := stageOf(t, runGet(t, client, u, 5*time.Second), "http")
+		if s.State != StageFailed || s.Exchange == nil {
+			t.Fatalf("%+v", s)
+		}
+		shown := s.Detail + " " + s.Exchange.URL + " " + s.Exchange.Body
+		for _, h := range s.Exchange.Header {
+			shown += " " + h.Value
+		}
+		if strings.Contains(shown, "s3cr3t") {
+			t.Fatalf("the stage shows a signed value: %+v %+v", s, s.Exchange)
+		}
+		return s, s.Exchange
+	}
+
+	t.Run("an absolute target the client refuses", func(t *testing.T) {
+		ca := tlstest.NewCA(t, "test ca")
+		srv, _ := tlsServer(t, ca)
+		srv.Config.Handler = http.RedirectHandler("http://store.example"+signed, http.StatusFound)
+		cfg := allowLoopback()
+		cfg.TLS.CAFiles = []string{ca.WriteCA(t, t.TempDir(), "ca.crt")}
+		_, ex := failed(t, New(cfg).Client(PurposeRemote), srv.URL)
+		want := "http://store.example/blob/a.tgz?X-Amz-Signature=[REDACTED]&X-Amz-Expires=[REDACTED]&sas=[REDACTED]"
+		if got := headOf(ex, "Location"); got != want || ex.Body != "" || ex.BodyCut {
+			t.Fatalf("location %q, body %q", got, ex.Body)
+		}
+	})
+
+	t.Run("a relative target past the redirect limit", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Location", signed)
+			w.WriteHeader(http.StatusFound)
+			_, _ = io.WriteString(w, `<a href="`+signed+`">Found</a>`)
+		}))
+		t.Cleanup(srv.Close)
+		s, ex := failed(t, New(allowLoopback()).Client(PurposeRemote, WithMaxRedirects(1)), srv.URL)
+		if got := headOf(ex, "Location"); !strings.HasPrefix(got, "/blob/a.tgz?X-Amz-Signature=[REDACTED]") || ex.Body != "" ||
+			!strings.Contains(s.Detail, "/blob/a.tgz?") {
+			t.Fatalf("location %q, body %q, detail %q", got, ex.Body, s.Detail)
+		}
+	})
+
+	t.Run("a target that is no address", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Location", "/%zz"+signed)
+			w.WriteHeader(http.StatusFound)
+		}))
+		t.Cleanup(srv.Close)
+		if _, ex := failed(t, New(allowLoopback()).Client(PurposeRemote), srv.URL); headOf(ex, "Location") != Redacted {
+			t.Fatalf("%+v", ex)
+		}
+	})
+
+	t.Run("an error answer keeps its challenge and loses the values in its text", func(t *testing.T) {
+		const challenge = `Bearer realm="https://auth.example/token",service="x"`
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("WWW-Authenticate", challenge)
+			w.Header().Set("Content-Location", "%zz?sas=s3cr3t")
+			w.Header().Set("Link", "<https://store.example"+signed+">; rel=next")
+			w.WriteHeader(http.StatusBadGateway)
+			_, _ = io.WriteString(w, "no answer from https://store.example"+signed+" in time")
+		}))
+		t.Cleanup(srv.Close)
+		_, ex := failed(t, New(allowLoopback()).Client(PurposeRemote), srv.URL)
+		if headOf(ex, "Www-Authenticate") != challenge || headOf(ex, "Content-Location") != Redacted ||
+			!strings.Contains(headOf(ex, "Link"), "https://store.example/blob/a.tgz?") ||
+			!strings.HasPrefix(ex.Body, "no answer from https://store.example/blob/a.tgz?") || !strings.HasSuffix(ex.Body, " in time") {
+			t.Fatalf("%+v", ex)
+		}
+	})
+}

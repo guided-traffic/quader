@@ -15863,8 +15863,8 @@ bei jedem Verbindungstest den ein Admin wählen kann pflicht sein ohne dass ich 
   certificate's names, issuer and end, the trust store that verified it, a client certificate presented), then the stages of the
   protocol tested. A row says passed, failed, skipped (with why) or not reached, what the stage learned and how long it took.
 - **A failed stage** names its reason in words with the facts beside it, carries its last request and answer folded (method, URL,
-  status, the answer's head and the first KiB of its body; never a key, a password or a token), and marks every stage after it as not
-  reached. **Copy report** copies every stage as text.
+  status, the answer's head and the first KiB of its body; never a key, a password, a token or a value of the query of an address the
+  server redirected to), and marks every stage after it as not reached. **Copy report** copies every stage as text.
 - **The stages fit the connection**: a remote repository's upstream ends with its credential and the format's probe, a CI issuer with
   its discovery document and its keys, a language model with its models list and a real request to the model that offers one harmless
   tool and passes only when the model answers with a call of it.

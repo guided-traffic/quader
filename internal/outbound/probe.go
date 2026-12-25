@@ -49,6 +49,7 @@ type probe struct {
 	clientCert         string // the subject of the client certificate a handshake presented
 	clientCertAsked    bool
 	exchange           *Exchange
+	exchangeHead       http.Header // as it was sent; exchangeOf shows it
 	exchangeBody       []byte
 	exchangeBodyCut    bool
 	firstByte, written time.Time
@@ -196,19 +197,20 @@ func (p *probe) sent(req *http.Request, shown string) {
 		p.target = &u
 	}
 	p.exchange = &Exchange{Method: req.Method, URL: shown}
-	p.exchangeBody, p.exchangeBodyCut = nil, false
+	p.exchangeHead, p.exchangeBody, p.exchangeBodyCut = nil, nil, false
 }
 
-// answered records the answer's head and wraps its body so that the first ExchangeBodyLimit bytes the caller reads are kept.
+// answered records the answer's head and wraps its body so that the first ExchangeBodyLimit bytes the caller reads are kept. A
+// redirect's body is not kept: it only repeats the target the head names, a relative one in a form no scrubber finds in text.
 func (p *probe) answered(resp *http.Response) {
 	p.mu.Lock()
 	ex := p.exchange
 	if ex != nil {
 		ex.Status = resp.StatusCode
-		ex.Header = headFacts(resp.Header)
+		p.exchangeHead = resp.Header.Clone()
 	}
 	p.mu.Unlock()
-	if ex != nil && resp.Body != nil {
+	if ex != nil && resp.Body != nil && resp.StatusCode/100 != 3 {
 		resp.Body = &keptBody{ReadCloser: resp.Body, p: p, ex: ex}
 	}
 }
@@ -258,7 +260,8 @@ func sensitiveHeader(name string) bool {
 // Redacted stands for the value of a sensitive header and for a secret found in an exchange.
 const Redacted = "[redacted]"
 
-func headFacts(h http.Header) []Fact {
+// headFacts is an answer's head as an exchange shows it, each value through shown.
+func headFacts(h http.Header, shown func(name, value string) string) []Fact {
 	names := make([]string, 0, len(h))
 	for k := range h {
 		names = append(names, k)
@@ -266,11 +269,15 @@ func headFacts(h http.Header) []Fact {
 	slices.Sort(names)
 	out := make([]Fact, 0, len(names))
 	for _, k := range names {
-		v := strings.Join(h.Values(k), ", ")
 		if sensitiveHeader(k) {
-			v = Redacted
+			out = append(out, Fact{Name: k, Value: Redacted})
+			continue
 		}
-		out = append(out, Fact{Name: k, Value: v})
+		values := make([]string, 0, len(h[k]))
+		for _, v := range h[k] {
+			values = append(values, shown(k, v))
+		}
+		out = append(out, Fact{Name: k, Value: strings.Join(values, ", ")})
 	}
 	return out
 }
