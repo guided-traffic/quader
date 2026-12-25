@@ -962,7 +962,7 @@ No egress value exists: the chart renders no egress rule and no policy for pods 
 | `probes.readiness.path` | `/readyz` |
 | `probes.readiness.periodSeconds` | `5` |
 | `probes.readiness.timeoutSeconds` | `3` |
-| `probes.readiness.failureThreshold` | `1`; debouncing happens in the process (health.failure\_threshold) |
+| `probes.readiness.failureThreshold` | `2`; the process debounces its checks (health.failure\_threshold); the second failure covers a probe lost on the way |
 | `probes.readiness.successThreshold` | `1` |
 | `probes.readiness.custom` | `{}` |
 
@@ -1452,7 +1452,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `probes.readiness.path` | `/readyz` |
 | `probes.readiness.periodSeconds` | `5` |
 | `probes.readiness.timeoutSeconds` | `3` |
-| `probes.readiness.failureThreshold` | `1` |
+| `probes.readiness.failureThreshold` | `2`; the process debounces its checks (health.failure\_threshold); the second failure covers a probe lost on the way |
 | `probes.readiness.successThreshold` | `1` |
 
 </details>

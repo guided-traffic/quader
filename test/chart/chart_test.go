@@ -1105,7 +1105,7 @@ func TestChart(t *testing.T) {
 			want := map[string][4]any{ // path, period, timeout, threshold
 				"startupProbe":   {"/healthz", 2, 2, 60},
 				"livenessProbe":  {"/healthz", 10, 3, 6},
-				"readinessProbe": {"/readyz", 5, 3, 1},
+				"readinessProbe": {"/readyz", 5, 3, 2},
 			}
 			for probe, w := range want {
 				if str(c, probe, "httpGet", "path") != w[0] || str(c, probe, "httpGet", "port") != "ops" ||

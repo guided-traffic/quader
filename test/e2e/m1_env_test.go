@@ -1500,9 +1500,9 @@ func packagesForwardsEvery(t testing.TB) ([]string, func()) {
 
 // podForwardsEvery is podForwardsOf for a test that has to reach every replica: it waits, two minutes at most, until as many pods of
 // the selector are ready as the Deployment asks for and opens a forward to each. podForwardsOf takes the pods that are ready at the
-// moment it lists them, and one readiness probe that misses its 3 s takes a pod out of that list for a probe period (failureThreshold
-// 1): right after Valkey came back on a busy kind node, one of the three api pods was out, the round robin had two forwards, and the
-// break-glass lockout's answers came from two replicas (run 47448394935, 2026-12-05). A test that waits for something on every
+// moment it lists them, and a pod can be out of that list for a while: right after Valkey came back on a busy kind node, one of the
+// three api pods was out, the round robin had two forwards, and the break-glass lockout's answers came from two replicas (run
+// 47448394935, 2026-12-05; one lost readiness probe was enough then, two in a row are now, R-HA-034). A test that waits for something on every
 // replica would pass by such a pod unchecked instead. The bound covers a pod that a test before deleted and whose replacement still
 // starts. A forward reaches its pod whatever the pod's readiness says afterwards.
 func podForwardsEvery(t testing.TB, selector, deployment string, port int) ([]string, func()) {

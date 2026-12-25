@@ -203,7 +203,8 @@ selector labels are immutable) and `quader/serve: "true"` (what the ops Service 
 - `enableServiceLinks: false`, `automountServiceAccountToken: false`.
 - Container: restricted-PSS security context, UID/GID 65532, read-only root file system.
 - Probes (R-HA-034) on the named port `ops`: startup and liveness `GET /healthz`, readiness
-  `GET /readyz`; each can be disabled or replaced (`probes.<name>.custom`).
+  `GET /readyz`; a replica leaves after two failed readiness probes in a row. Each can be disabled or
+  replaced (`probes.<name>.custom`).
 - No `preStop` hook: the drain delay lives in the process (R-HA-011).
 - Tolerations for `not-ready` and `unreachable` with `nodeFailureTolerationSeconds` (60).
 - Topology spread (R-HA-032): `kubernetes.io/hostname` (`DoNotSchedule`) and

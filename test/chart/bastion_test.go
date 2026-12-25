@@ -927,6 +927,9 @@ func TestR_BAS_043_PodDisruptionBudgetAndSpreading(t *testing.T) {
 		if str(c, "readinessProbe", "httpGet", "path") != "/readyz" || str(c, "livenessProbe", "httpGet", "path") != "/healthz" {
 			t.Error("probe paths are not /readyz and /healthz")
 		}
+		if r := at(c, "readinessProbe"); at(r, "periodSeconds") != 5 || at(r, "timeoutSeconds") != 3 || at(r, "failureThreshold") != 2 || at(r, "successThreshold") != 1 {
+			t.Errorf("readinessProbe = %v, want 5 s / 3 s / 2 failures / 1 success (R-HA-034)", r)
+		}
 	})
 }
 

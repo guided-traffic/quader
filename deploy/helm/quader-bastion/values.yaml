@@ -268,7 +268,7 @@ probes:
     path: /readyz
     periodSeconds: 5
     timeoutSeconds: 3
-    failureThreshold: 1
+    failureThreshold: 2                 # the process debounces its checks (health.failure_threshold); the second failure covers a probe lost on the way
     successThreshold: 1
 
 # ── Exposure ───────────────────────────────────────────────────────────────

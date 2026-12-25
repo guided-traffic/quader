@@ -1431,9 +1431,11 @@ the check thresholds and the chart's probe settings (R-HA-034) must satisfy toge
   dependency outage must never restart replicas, because restarts do not repair a shared
   dependency and they discard warm caches and in-flight work. The chart's liveness probe uses
   `/healthz` only.
-- Readiness MUST become false within about 15 s (`health.check_interval` × `health.failure_threshold`
-  + one probe period) when the replica cannot reach PostgreSQL, and MUST become true again without
-  a restart.
+- A replica whose gating check fails MUST leave its Service within about 20 s (`health.check_interval` ×
+  `health.failure_threshold`, then two probe periods until the second failed probe, R-HA-034), and MUST
+  return without a restart. When it cannot reach PostgreSQL, the grace of the switchover rule below comes
+  first. The *readiness window* other pages name is about 15 s: the process's part and the first of the
+  two probe periods.
 - Readiness and the retry budget interact. During a PostgreSQL switchover shorter than the
   readiness window, replicas stay ready and requests ride out the switchover in their retry loop
   (R-HA-009). A longer outage removes all replicas from the Service, so the edge proxy answers
@@ -1486,7 +1488,7 @@ the check thresholds and the chart's probe settings (R-HA-034) must satisfy toge
   `database.retry.max_elapsed`) once a replica has been ready, and show `degraded` meanwhile
   ([operations-and-observability.md](operations-and-observability.md) R-OPS-001, Q-OPS-31). A
   CloudNativePG switchover of up to 15 s therefore never flips readiness, while an outage of 30 s
-  does, about 20 to 25 s in.
+  does, about 20 to 25 s in; the edge follows within two probe periods.
 - **No check undercuts the PostgreSQL window.** The `invalidation` check of
   [architecture.md](architecture.md) R-ARCH-018 also depends on PostgreSQL, through the change-log
   poll. It MUST NOT turn a replica unready sooner than the `database` check does. Its evaluations
@@ -5733,7 +5735,7 @@ probes:
     path: /readyz
     periodSeconds: 5
     timeoutSeconds: 3
-    failureThreshold: 1                 # debouncing happens in the process (health.failure_threshold)
+    failureThreshold: 2                 # the process debounces its checks (health.failure_threshold); the second failure covers a probe lost on the way
     successThreshold: 1
     custom: {}
 
@@ -6072,7 +6074,7 @@ Priority: **MVP** · Covers: HA-046
 |---|---|---|---|
 | startup | `GET :8081/healthz` | 2 s / 2 s / 60 | Holds off liveness until the listeners are bound. Startup work that takes longer (waiting for the schema) keeps the process alive and reports not ready instead |
 | liveness | `GET :8081/healthz` | 10 s / 3 s / 6 | One minute of a stuck process before a restart; never tied to dependencies (R-HA-008) |
-| readiness | `GET :8081/readyz` | 5 s / 3 s / 1 | The process debounces its checks (`health.failure_threshold`), so the probe removes a pod as soon as the process says so, which matters most for the drain |
+| readiness | `GET :8081/readyz` | 5 s / 3 s / 2 | The process says when a replica is unready and debounces its checks itself (`health.failure_threshold`); the second failure says that the kubelet heard it right. A replica that answers `503` leaves after the second one, at most two periods later; one lost probe changes nothing ([Q-HA-4960](#q-ha-4960--a-replica-leaves-its-service-after-two-failed-readiness-probes-in-a-row)). A drain does not wait for the probe: the endpoint is terminating from the pod's deletion on (Q-HA-113) |
 
 - Each probe can be disabled or replaced (`probes.<name>.custom`).
 - Probes use HTTPS on the operations port when `tls.enabled` is `true` (R-HA-063); plain HTTP only when it is `false`. The port is not exposed through Ingress or Gateway
@@ -12758,7 +12760,7 @@ So the answer of a start during an ordinary failover comes at most one retry aft
 with 11.5 s to spare. Against the chart's probes ([values.yaml](../../deploy/helm/quader/values.yaml) `probes`): the startup and
 liveness probes read `/healthz`, which never reads readiness (R-OPS-001) and is served from step 2 on, before the wait, so the
 startup probe's budget (2 s × 60 = 120 s) and the liveness probe's (10 s × 6 = 60 s) are not spent by it; the readiness probe
-(5 s, failure threshold 1) only keeps the pod out of the Service. A Deployment's progress deadline (Kubernetes' default 600 s, the
+(every 5 s) only keeps the pod out of the Service. A Deployment's progress deadline (Kubernetes' default 600 s, the
 chart sets none) is far above the bound; `minReadySeconds: 10` comes after it.
 
 | Option | What it means | For | Against |
@@ -15756,3 +15758,47 @@ among the heavy ones ([Q-MAL-168](malware-scanning.md#q-mal-168--the-checks-that
 heavy checks, whose number does not follow the fleet, and one scanner more for the moment of a rollout (`maxSurge`). At the defaults they fit
 beside the other queues while those are not all at their peak. **Applied in the spec:** R-HA-031, R-HA-050. Tested by
 `TestR_ARCH_016_WorkerSlots`, and by `TestR_HA_050_SizingProfiles` for the profiles.
+
+### Q-HA-4960 · A replica leaves its Service after two failed readiness probes in a row
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-READYTHRESHOLD-1) — selected from the options below; it stands
+until the owner objects.
+
+**Built:** `probes.readiness.failureThreshold: 2` in the charts quader and quader-bastion, as the charts quader-docs and
+quader-docs-search have it already. Period 5 s, timeout 3 s and `successThreshold: 1` stay.
+
+Context: a readiness probe that got no answer within 3 s took its replica out of the edge until the next probe passed, five seconds
+later, although the replica answered clients in milliseconds. With one replica of a role the edge answered `503` for those seconds. The
+probe carries the process's answer to the kubelet; the process debounces its checks, but nothing debounced the carrier.
+
+| Measured in the cluster events that four nightly runs kept (2026-12-21, 12-22, 12-24, 12-25) | Count |
+|---|---|
+| Probes that ended by their deadline | 23: 16 readiness and 6 liveness probes of Quader's pods, 1 readiness probe of the Valkey pod |
+| Pairs of the same probe of one pod within 11 s | 0 |
+
+`/healthz` reads no check, `/readyz` answers from cached results (R-OPS-001) and the Valkey pod is not Quader's: no check of a replica
+held these probes up. Why the runners' kind clusters lose them is not known.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Two failures, period and timeout unchanged (chosen)** | Absorbs every loss measured, however long one lasts; the four charts agree | A replica that turns unready by itself, or hangs, leaves up to 5 s later |
+| (b) One failure, a longer timeout | A `503` still removes the replica at the first probe | How long a loss lasts is not known; a hung listener is found later all the same |
+| (c) One failure, as before | Nothing changes | A healthy replica leaves the edge for one lost probe |
+| (d) Two failures, period 3 s | An unready replica leaves almost as fast as before | Nothing shows that the next probe passes after 3 s; two thirds more probes, each a TLS handshake |
+| (e) Three failures, Kubernetes' default | A wider margin | 5 s more for every real exit, for a case never seen |
+
+**Choice:** (a). **Rationale:** two is the smallest number that absorbs what was measured. The reason for one failure was the drain, and
+the edge follows the pod's deletion, not its probe (Q-HA-113). What the second failure costs, computed from the period and the timeout:
+
+| Case | One failure | Two failures |
+|---|---|---|
+| Drain by deletion or eviction | the endpoint is terminating at the deletion | the same |
+| The process answers `503` while it runs | out within 5 s | within 10 s; requests meanwhile get what the seconds before gave them |
+| The listener does not answer at all | out after 3 to 8 s | after 8 to 13 s |
+| `SIGTERM` without a deletion (the liveness probe restarts the container) | within 5 s, a race with the drain delay of 5 s | the listener closes first: new requests fail until the container is gone |
+| `worker` | no Service routes to it; it claims by its own state (Q-OPS-12) | the same |
+
+The development agent would revisit this when two probes in a row are seen lost on a healthy pod.
+
+**Applied in the spec:** R-HA-034, R-HA-008, the values blocks of this page and of [bastion.md](bastion.md). Tests: `TestChart`
+(R-HA-034), `TestR_BAS_043_PodDisruptionBudgetAndSpreading`.

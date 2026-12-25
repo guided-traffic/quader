@@ -6344,3 +6344,11 @@ the heavy checks (Q-MAL-168) it holds at most 19.1 MiB (4,096 imports, then shor
 values, 12.2 MiB of tuples. The chart counts 20 MiB
 ([Q-HA-3800](../spec/ha-and-helm.md#q-ha-3800--the-memory-check-of-a-worker-counts-the-model-checks-by-the-malware-scanners-fleet)). With 25
 formats all of it stays the same: none of these tests knows a format's client.
+
+## 280. What the second failed readiness probe adds (SRF-READYTHRESHOLD-1, 2026-12-25)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Chart, `test/chart` | the readiness numbers in `TestChart` (R-HA-034) and one assertion more in `TestR_BAS_043_PodDisruptionBudgetAndSpreading` | nothing measurable: both read a render that was made already | none | nothing |
+
+No test waits for a kubelet. With 25 formats nothing grows.

@@ -20458,10 +20458,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-318 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+319 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 318 questions</summary>
+<summary>Q-HA: 319 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20783,6 +20783,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-2131](spec/ha-and-helm.md#q-ha-2131--an-image-tag-is-the-release-tag-with-its-v-and-a-charts-version-is-the-number-alone) | An image tag is the release tag with its v, and a chart's version is the number alone | Decided by the owner on 2026-12-25 | (a). | — |
 | [Q-HA-3800](spec/ha-and-helm.md#q-ha-3800--the-memory-check-of-a-worker-counts-the-model-checks-by-the-malware-scanners-fleet) | The memory check of a worker counts the model checks by the malware scanner's fleet | Decided by the development agent on 2026-12-25 in building package SRF-MALMEM-1 | (a), only for the Deployment that claims the queue, and not while `config.malware.enabled` is `false`. | — |
 | [Q-HA-4320](spec/ha-and-helm.md#q-ha-4320--the-docker-scout-report-of-a-release-is-a-job-nothing-waits-for) | The Docker Scout report of a release is a job nothing waits for | Decided by the development agent on 2026-12-25 | (b). | — |
+| [Q-HA-4960](spec/ha-and-helm.md#q-ha-4960--a-replica-leaves-its-service-after-two-failed-readiness-probes-in-a-row) | A replica leaves its Service after two failed readiness probes in a row | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 
