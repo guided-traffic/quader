@@ -367,6 +367,43 @@ func (q *Queries) RpmLockForDepth(ctx context.Context, id int64) error {
 	return err
 }
 
+const rpmPrimaryFrames = `-- name: RpmPrimaryFrames :many
+SELECT item_id, primary_xml
+  FROM rpm_packages
+ WHERE repo_id = $1::bigint AND item_id = ANY($2::bigint[])
+`
+
+type RpmPrimaryFramesParams struct {
+	RepoID  int64
+	ItemIds []int64
+}
+
+type RpmPrimaryFramesRow struct {
+	ItemID     int64
+	PrimaryXml []byte
+}
+
+// The primary frames of the packages given.
+func (q *Queries) RpmPrimaryFrames(ctx context.Context, arg RpmPrimaryFramesParams) ([]RpmPrimaryFramesRow, error) {
+	rows, err := q.db.Query(ctx, rpmPrimaryFrames, arg.RepoID, arg.ItemIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RpmPrimaryFramesRow{}
+	for rows.Next() {
+		var i RpmPrimaryFramesRow
+		if err := rows.Scan(&i.ItemID, &i.PrimaryXml); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rpmPutDocument = `-- name: RpmPutDocument :one
 INSERT INTO rpm_root_files AS f (repo_id, root, name, body, sha256)
 VALUES ($1::bigint, $2::text, $3::text, $4::bytea, $5::bytea)
@@ -429,23 +466,23 @@ func (q *Queries) RpmReroot(ctx context.Context, arg RpmRerootParams) error {
 }
 
 const rpmRerootRows = `-- name: RpmRerootRows :many
-SELECT item_id, path, root, nevra, state, primary_xml, kept_bytes
+SELECT item_id, path, root, nevra, state, kept_bytes
   FROM rpm_packages
  WHERE repo_id = $1::bigint
  ORDER BY path
 `
 
 type RpmRerootRowsRow struct {
-	ItemID     int64
-	Path       string
-	Root       string
-	Nevra      string
-	State      string
-	PrimaryXml []byte
-	KeptBytes  int64
+	ItemID    int64
+	Path      string
+	Root      string
+	Nevra     string
+	State     string
+	KeptBytes int64
 }
 
-// Every package row of a repository, live and in the trash, with its primary frame: what a change of the folder depth moves.
+// Every package row of a repository, live and in the trash: what a change of the folder depth checks and moves. Their frames are read a
+// batch at a time (RpmPrimaryFrames).
 func (q *Queries) RpmRerootRows(ctx context.Context, repoID int64) ([]RpmRerootRowsRow, error) {
 	rows, err := q.db.Query(ctx, rpmRerootRows, repoID)
 	if err != nil {
@@ -461,7 +498,6 @@ func (q *Queries) RpmRerootRows(ctx context.Context, repoID int64) ([]RpmRerootR
 			&i.Root,
 			&i.Nevra,
 			&i.State,
-			&i.PrimaryXml,
 			&i.KeptBytes,
 		); err != nil {
 			return nil, err

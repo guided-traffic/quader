@@ -6131,8 +6131,9 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/formats/rpm/repodata` | `TestR_RPM_009_TheBoundsOfARootAreTheReaders`, `TestR_RPM_009_TwoFullRootsMerge` (formats/rpm.md Q-RPM-4250) | 0.03 s | at most 60 packages, 130 KB, under lowered bounds | none measurable |
+| Unit, `internal/formats/rpm/repodata` | `TestR_RPM_009_TheBoundsOfARootAreTheReaders`, `TestR_RPM_009_TwoFullRootsMerge` (formats/rpm.md Q-RPM-4250) | 0.03 s, 0.8 to 2.2 s with the race detector and coverage | at most 60 packages, 130 KB, under lowered bounds | 2 s in the job that runs `make test` |
 | Unit, `internal/formats/rpm`, `internal/formatdata/rpm` | `TestR_RPM_009_AFullFolderTakesNoPackage`, `TestR_RPM_009_AFullFolderSaysWhatHelps`, `TestR_RPM_021_AListTooLargeToMergeFailsUnderAName` | under 0.01 s each | packages and lists of a few hundred bytes | none measurable |
+| Unit, `internal/formatdata/rpm` | `TestR_RPM_002_ADepthChangeHoldsOneBatchOfFrames` | 0.01 s, 0.8 s with the race detector and coverage | 501 rows that share one frame of a few hundred bytes | 1 s in the job that runs `make test` |
 | Integration, `rpmlocal` | `TestR_RPM_009_AFullFolderRefuses` | 3.3 s | five packages of a few hundred bytes; a row's recorded size fills the folder | 3.3 s in the area's shard |
 | Integration, `postgres` | `TestR_RPM_012_TheSumsOfARoot` | 0.3 s | a dozen rows of a few bytes, on a clone | 0.3 s in the area's shard |
 | Integration, `backup` | a subtest of `TestR_BAK_021_RestoreEndToEnd` | under 0.01 s | one row more in the backup | nothing |

@@ -154,11 +154,18 @@ SELECT COALESCE(CASE WHEN (config #>> '{rpm,depth}') ~ '^[0-9]{1,4}$' THEN (conf
 SELECT id FROM repositories WHERE id = sqlc.arg(id)::bigint FOR UPDATE;
 
 -- name: RpmRerootRows :many
--- Every package row of a repository, live and in the trash, with its primary frame: what a change of the folder depth moves.
-SELECT item_id, path, root, nevra, state, primary_xml, kept_bytes
+-- Every package row of a repository, live and in the trash: what a change of the folder depth checks and moves. Their frames are read a
+-- batch at a time (RpmPrimaryFrames).
+SELECT item_id, path, root, nevra, state, kept_bytes
   FROM rpm_packages
  WHERE repo_id = sqlc.arg(repo_id)::bigint
  ORDER BY path;
+
+-- name: RpmPrimaryFrames :many
+-- The primary frames of the packages given.
+SELECT item_id, primary_xml
+  FROM rpm_packages
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND item_id = ANY(sqlc.arg(item_ids)::bigint[]);
 
 -- name: RpmDocumentCount :one
 -- The attached documents of a repository: each lies at a root of the depth it was uploaded at, so a change of the depth leaves them

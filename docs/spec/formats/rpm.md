@@ -178,7 +178,7 @@ integration `TestR_RPM_002_AChangeOfTheFolderDepth`. Built (2026-12-17, package 
   refused with `409` `rpm_depth_conflict` naming how many do not and the first of them. It is refused as well while a root holds an attached
   document (R-RPM-011), which belongs to the root it was uploaded at, when two live packages of one `<NEVRA>` would share a new root
   (R-RPM-010), and when the packages of a new root would pass a root's bounds (R-RPM-009). A taken change moves every package's row to its new root with the location of its `primary` entry rewritten (no package file
-  is read, no entry held uncompressed), builds every new root at once and retires the old roots: their files stay served for
+  is read, no entry held uncompressed, the entries of 500 packages held at a time), builds every new root at once and retires the old roots: their files stay served for
   `rpm.metadata_keep` and then go (Q-RPM-46). An upload that read the old depth and commits after the change answers `409`
   `rpm_depth_conflict` and is uploaded again (Q-RPM-45). Clients then need their `baseurl` changed; the settings page says so before it
   saves (R-RPM-026).
@@ -197,7 +197,8 @@ Acceptance criteria:
   `PUT el10/hello-1.0-1.noarch.rpm` answers `422` `rpm_path_depth`.
 - Unit (`formatdata/rpm`, `TestR_RPM_002_ADepthChangeIsChecked`; `rpm/repodata`, `TestR_RPM_002_RelocatePrimary`): a package above the
   new depth and two live packages of one `<NEVRA>` that would share a root refuse the change; a taken change moves live and trashed rows
-  to their new root, and a relocated entry is the one `Render` writes for the new `href` and counts as many bytes.
+  to their new root, and a relocated entry is the one `Render` writes for the new `href` and counts as many bytes. The entries of a
+  second batch are read once the first is written (`TestR_RPM_002_ADepthChangeHoldsOneBatchOfFrames`).
 - Integration `rpmlocal` (`TestR_RPM_002_AChangeOfTheFolderDepth`): both packages are listed in `el10/x86_64/repodata/`; a change to
   depth 3 answers `409` naming 1 package; a change to depth 1 builds `el10/repodata/`, whose `primary` names `x86_64/…`; the old root's
   `repomd.xml` answers `200` until the retention passed and `404` after it, and the index state lists `el10` alone.
@@ -3904,10 +3905,11 @@ with `409 rpm_depth_conflict` (Q-RPM-45).
 ### H-4012 · A change of the folder depth holds the repository while it moves every row
 
 Component: the change of the depth (R-RPM-002, Q-RPM-45). Subject: a local repository with many packages whose `rpm.depth` changes. The
-update's transaction rewrites every package's row, 500 per statement with each `primary` entry decompressed and compressed again, while
-it holds the repository's row `FOR UPDATE`: uploads to the repository wait for it, and a statement that outlasts the request's
-statement timeout rolls the whole update back, which then changes nothing. Live since RPM-5. Not measured; a few thousand rows take seconds [I]. What makes it real: a
-change of the depth on a repository of tens of thousands of packages while a CI uploads into it.
+update's transaction rewrites every package's row, 500 per statement with each `primary` entry decompressed and compressed again. In
+memory it holds one such batch of entries and a line per package. Meanwhile it holds the repository's row `FOR UPDATE`: uploads to the
+repository wait for it, and a statement that outlasts the request's statement timeout rolls the whole update back, which then changes
+nothing. Live since RPM-5. Not measured; a few thousand rows take seconds [I]. What makes it real: a change of the depth on a repository of
+tens of thousands of packages while a CI uploads into it.
 
 ### H-4013 · Weak dependencies in rpm's form before 4.12 are not read
 
