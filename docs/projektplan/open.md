@@ -16,22 +16,27 @@ then on.
 **Chain 31 lands twelve packages:** GAP-23, which closes three gaps of the Cargo publish; the bundle CONDAWIN
 (SRF-CONDAWINDOW-1, SRF-CONDAPLACE-1 and SRF-CONDASIZE-1); the bundle APK (SRF-APKLINE-1, SRF-APKV3MERGE-1, SRF-APKTAR-1 and
 SRF-APKDIGEST-1); and the bundle HF (SRF-HFLISTING-1, SRF-HFTREE-1, SRF-HFBIDI-1 and SRF-TRASHTEXT-1). It stands on chain 30,
-which is on `main` since 23:26 on 2026-12-25 with its thirteen packages. After it come, in this order:
+which is on `main` since 23:26 on 2026-12-25 with its thirteen packages and was released as v0.401.3. After it come, in this
+order:
 
-1. chain 32: SRF-TOOLCHAINLOCAL-1, SRF-COPYCLAIM-1 and SRF-EXEMPTCONFIG-1 are built; SRF-COPYFIRSTPUBLISH-1, the second half of
-   the option the owner chose on 2026-12-25
-   ([decisions.md](decisions.md#2026-12-25--a-version-copied-out-of-a-remote-claims-no-name)), is in work. The two halves land
-   in one chain, since H-3048 is open at the default between them. SRF-EXEMPTCONFIG-1 closes H-5086 when it lands; until then
-   that gap is live;
-2. SRF-UPSTREAMPACE-1, whose first commit is in work and whose second follows it, and SRF-JOURNALSCRUBNAME-1, in work (both
-   decided without him in the night, section 4);
+1. chain 32, all of it built by 00:30 on 2026-12-26 and waiting for its lander: SRF-TOOLCHAINLOCAL-1, SRF-COPYCLAIM-1 and
+   SRF-COPYFIRSTPUBLISH-1, the two halves of the option the owner chose on 2026-12-25
+   ([decisions.md](decisions.md#2026-12-25--a-version-copied-out-of-a-remote-claims-no-name)), which land in one chain, since
+   H-3048 is open at the default between them; SRF-EXEMPTCONFIG-1, which closes H-5086 when it lands (until then that gap is
+   live); SRF-JOURNALSCRUBNAME-1; SRF-UPSTREAMPACE-1's first commit (its second, the pace of Chocolatey's preset, is in work);
+   and SRF-MODELHEAVYCOUNT-1. The last one raises the worker's memory the chart asks for: his installation sets 1Gi itself
+   and gets 1536Mi in his deployment repository before that chain is pushed, since the chart refuses the old value;
+2. in work: SRF-MISSINGDATAPROBE-1 and GAP-50, both decided in the night. Decided in the night and waiting for a builder:
+   GAP-14, GAP-21 (three packages) and GAP-4a. What each chose, and what is his to reverse, comes into section 4 with the
+   chain that lands it;
 3. [the order of the plan](plans/security-fixes-plan.md#the-order-of-the-follow-ups).
 
-**The owner's installation** runs v0.401.2 (chain 29, 19 packages; on `main` since 19:48 on 2026-12-25, released without a red
-job, read on the installation at 20:36: both charts at 0.401.2, deployed and ready): **319 of the 329 findings are fixed
-there.** Setting `image.tag` alone on a released chart changes only the name; the digest still decides what is pulled. How the
-card "Version" looks on his dashboard only he can see. **To check on it, on his word:** whether `user_identity` holds a row of
-the local administrator (SR-001's builder: a hit would mean the flaw was used or tried; the new trigger refuses new rows only).
+**The owner's installation** runs v0.401.3 (chain 30, thirteen packages; on `main` since 23:26 on 2026-12-25, released without
+a red job in either run, read on the installation at 00:00 on 2026-12-26: both charts at 0.401.3, deployed and ready, every
+pod running): **319 of the 329 findings are fixed there.** Setting `image.tag` alone on a released chart changes only the
+name; the digest still decides what is pulled. How the card "Version" looks on his dashboard only he can see. **To check on
+it, on his word:** whether `user_identity` holds a row of the local administrator (SR-001's builder: a hit would mean the flaw
+was used or tried; the new trigger refuses new rows only).
 It needs a query in his database, so it is named to him first.
 
 **What waits for his installation:** with chain 31 the malware scanner's own container takes the new default limit of 1Gi, since
@@ -3346,7 +3351,7 @@ For his information, nothing to decide:
   full (SRF-FULLWORDS-1, queued). The development agent looked at renders of the connection test, the Debian dialogs and the
   long-path sentence. The last were made with the real dialogs over stubbed answers. Not run again for the long paths: the
   corpus of real paths, the real clients, a Bastion and the migration over old long rows.
-- **For the release notes of chain 30:** (SRF-ROOTTUF-1) The refresh of the public Sigstore root goes on by itself after the
+- **For the release notes of v0.401.3:** (SRF-ROOTTUF-1) The refresh of the public Sigstore root goes on by itself after the
   project that publishes it replaced a signing key. (SRF-VIRTDELETE-1) A virtual repository that another virtual repository
   lists can be deleted, or the refusal names the one that lists it. (SRF-TOKENCASE-1) A download limit rule for a technical
   token applies however the token's ID was typed. (SRF-TOKENTYPES-1) The chart's values take every kind of token an endpoint
@@ -3360,12 +3365,12 @@ For his information, nothing to decide:
   (SRF-READYTHRESHOLD-1) A healthy replica stays reachable when one of its readiness probes is lost. (SRF-NGBUILDSEGV-1) The web
   interface in a release's image is built with the same tools as the one that was checked before the release. (SRF-CLAIMAUDIT-1)
   Saving very many or very long claimed names of a repository works and is recorded in full.
-- **To know before chain 30's release, of the chart; nothing to decide:** an installation whose worker has 1 GiB and three
+- **To know, since v0.401.3 (chain 30), of the chart; nothing to decide:** an installation whose worker has 1 GiB and three
   malware scanners on is refused at the rendering now; it gets a higher limit, or `worker.slotsMemoryCheck: false`. His own
   installation renders with the new chart as before (checked on 2026-12-25). The profiles `medium` and `large` give the worker
   1280Mi and 1536Mi. A readiness probe may fail once before a replica leaves its Service; the price is that a replica which
   turns unready by itself, or hangs, leaves up to five seconds later than before.
-- **To know before chain 30's release, of the audit log; nothing to decide:** one very large save of claimed names shows as
+- **To know, since v0.401.3 (chain 30), of the audit log; nothing to decide:** one very large save of claimed names shows as
   several entries, each marked as a part of one change. The time such a save takes is not closed; it is a row of its own
   (SRF-CLAIMWRITETIME-1). After the Sigstore project replaced a signing key, the audit event of the new root names the kept
   version Quader let go; until now such a refresh stayed refused.
