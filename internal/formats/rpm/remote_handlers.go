@@ -80,9 +80,9 @@ func (f *Format) serveRemoteArtifact(ctx context.Context, rq *formats.Request, w
 	return nil
 }
 
-// serveRemoteDocument answers any other file of the tree, a document of the remote's period (Q-RPM-19, Q-RPM-34): an older upstream's
-// metadata file without a digest in its name, held to its snapshot's checksum when it was filled (PrepareFill); a key file, .treeinfo,
-// comps.xml beside the packages. A file the upstream does not have is the 404 of a negative entry.
+// serveRemoteDocument answers a document of the remote's period (Q-RPM-19): an older upstream's metadata file without a digest in its
+// name, held to its snapshot's checksum when it was filled (PrepareFill); comps.xml beside the packages; a key file or .treeinfo, under
+// the media type Quader read it as (remote_files.go). A file the upstream does not have is the 404 of a negative entry.
 func serveRemoteDocument(ctx context.Context, rq *formats.Request, w http.ResponseWriter, rp rpmPath) error {
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, rq.Path, "")
 	if err == nil && doc.Status.Negative {
@@ -96,7 +96,10 @@ func serveRemoteDocument(ctx context.Context, rq *formats.Request, w http.Respon
 		return err
 	}
 	media := doc.MediaType
-	if media == "" || isMetadataFile(rp) {
+	switch {
+	case rp.kind == kindOther:
+		media = treeFileMedia(rp.file)
+	case media == "" || isMetadataFile(rp):
 		media = "application/octet-stream"
 	}
 	return writeDoc(rq, w, doc.Digest, doc.FetchedAt, doc.Status.Header, body, media)

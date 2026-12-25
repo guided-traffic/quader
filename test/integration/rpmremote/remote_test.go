@@ -236,6 +236,9 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 				t.Fatalf("GET %s: %d %.200s", p, a.Status, a.Body)
 			}
 		}
+		if a := e.get("rpm-a", rpmstub.Root+"/"+rpmstub.Image); a.Status != http.StatusNotFound || !strings.HasPrefix(string(a.Body), "rpm_not_found: An RPM remote serves") {
+			t.Errorf("a file that is none of a remote's: %d %.200s, want 404 rpm_not_found naming what a remote serves", a.Status, a.Body)
+		}
 		if n, m := e.gets(repoMD), e.gets(libfoo.File()); n != 1 || m != 1 {
 			t.Errorf("the stub served repomd.xml %d and the package %d times, want once each", n, m)
 		}

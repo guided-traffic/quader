@@ -274,7 +274,7 @@ func TestR_RPM_014_ErrorsAreOneLineAndA401OffersBasic(t *testing.T) {
 			t.Errorf("Match(GET %s) = %v; want 404 rpm_not_found", p, err)
 		}
 	}
-	// zypper's media.1/media is a file of a remote's tree (Q-RPM-34); a local repository holds none.
+	// zypper's media.1/media is no file any class serves (Q-RPM-680).
 	mustServe(t, formattest.NewHost(New(), hostOptions()), http.MethodGet, "media.1/media", nil, http.StatusNotFound, errs.CodeRPMNotFound)
 }
 

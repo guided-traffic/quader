@@ -125,7 +125,8 @@ func (f *Format) buildRoutes() []formats.Route {
 			Match:    matchKind(nil, kindMember), Handler: f.handleMember,
 		},
 		{
-			// Every class: a local answers a path that is none of its own (zypper's media.1/media) with the format's 404 (R-RPM-014).
+			// Every class: a remote's key files, .treeinfo and .discinfo (Q-RPM-680); any other path, and every one of a local, is the
+			// format's 404 (zypper's media.1/media, R-RPM-014).
 			Name: routeFileGet, Method: http.MethodGet, Template: "/{path...}", Action: read, Kind: formats.Metadata,
 			Examples: []string{"RPM-GPG-KEY-Rocky-10", "10/BaseOS/x86_64/os/.treeinfo"}, Match: matchKind(nil, kindOther), Handler: f.handleFile,
 		},
@@ -170,7 +171,7 @@ func (f *Format) Match(method, escapedPath string) (*formats.Route, formats.Para
 // repomd.xml and its signature are documents of the root, generated in a local and a virtual repository and fetched with the remote's
 // period otherwise (R-RPM-016); a metadata file whose name carries its SHA-256 is content; the keys are Quader's own; an attached
 // document (R-RPM-011) is a document a new upload replaces; a member path is what the member's path is; any other file of a remote's
-// tree is a document of the period (Q-RPM-34).
+// tree is a document of the period (Q-RPM-680).
 func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	if p.Folder {
 		return formats.PathInfo{Kind: formats.PathMetadata}

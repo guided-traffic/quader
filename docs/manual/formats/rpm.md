@@ -16,8 +16,8 @@ many levels below the repository have an index of their own: with 2, `el10/x86_6
 
 **Set up client** has two tabs: **DNF** for dnf and yum, which read the same `.repo` file, and **zypper**. **Folder** offers the
 repository's folders, the one published last in the field; any other can be typed with dnf's variables (`$releasever`, `$basearch`). The
-snippet fetches the repository's key once into `/etc/pki/rpm-gpg/` (zypper's makes the folder first: openSUSE has none), writes the `.repo` file readable by root alone, and adds the token
-from `QUADER_TOKEN` without a command line ever showing it.
+snippet fetches the repository's key once into `/etc/pki/rpm-gpg/` (zypper's makes the folder first), writes the `.repo` file readable by root alone, and adds the
+token from `QUADER_TOKEN` without a command line ever showing it.
 
 ![Set up client of a local RPM repository: the folder el10/aarch64 chosen, the key fetched into a file and the .repo file that names the folder](../shots/setup-rpm.light.webp)
 
@@ -62,14 +62,17 @@ What the stage **Signature** of **Test connection** says of a remote that is no 
 | signs its `repomd.xml` | a key that verifies it | passes and names the key |
 | signs nothing | empty | passes |
 
-Where Quader ships the key of a well-known registry, the stage offers it, and says so, before the key published beside the signature:
-Quader checked it; openSUSE's own file holds an expired copy.
+Where Quader ships the key of a well-known registry, the stage offers it before the key published beside the signature: Quader
+checked it; openSUSE's own file holds an expired copy.
 
 A remote answers `502` for metadata that send dnf to another server, as `createrepo_c --baseurl` writes them, and for a package list
 whose zchunk form is another list than the plain one.
 
-A remote passes on, unread, the SQLite databases some upstreams offer beside their package lists. dnf and zypper do not use them;
-`dnf reposync --download-metadata` copies them. The yum of Enterprise Linux 7 and older is not supported.
+A remote passes on, unread, the SQLite databases some upstreams offer; only `dnf reposync --download-metadata` copies them. The yum of
+Enterprise Linux 7 and older is not supported.
+
+Of a tree's other files a remote serves key files, `.treeinfo` and `.discinfo`. Fetch the rest, such as boot images, through a
+[generic](files-remote-and-virtual.md) remote of the same address.
 
 A saved remote without **Upstream keys** whose upstream signs says so in its settings under **Upstream** once it fetched a folder's
 metadata: **Test the connection** offers the key.
@@ -100,8 +103,8 @@ versions it exposes, signed with the repository's key, so the `.repo` file and t
 - Versions compare as rpm compares them: `<2.0` hides every release of 2.0, `>=1:0` keeps epoch 1 and above.
 - A hidden package answers `404`. Groups, advisories and modules are not served there: `dnf group list` and `dnf updateinfo` find none.
 - A remote is exposed whole: a rule on it takes no names or versions. To offer part of a distribution, narrow a virtual repository over it.
-- Without cache fill (the default of a further endpoint) a virtual repository lists only the remote packages its cache holds, so dnf
-  installs what it lists. A package fetched once through the default endpoint shows up within the virtual repository's
+- Without cache fill (the default of a further endpoint) a virtual repository lists only the remote packages its cache holds.
+  A package fetched once through the default endpoint shows up within the virtual repository's
   `virtual.mergedMetadataTtlSeconds`, at most an hour, at dnf's next metadata refresh.
 
 On any endpoint, a reader who may not fill a remote member (`remote.cacheFillAction: deploy` without Deploy on it) gets metadata that list
@@ -120,16 +123,16 @@ largest cut file (measured on 2026-12-18, every package kept):
 | EPEL 9 | 26,820 | `filelists`, 17.6 MB | about 141 MB |
 
 The default of 256 MiB keeps all three. Every format and endpoint shares it, so leave room. More needs a larger
-`packages.resources.limits.memory`; the chart refuses a limit the caches would fill. A cut of EPEL's size holds up to about 150 MiB of heap
-while it runs. Several at once can close the memory guard, and clients see `503 server_busy`: add `packages` replicas or memory
+`packages.resources.limits.memory`; the chart refuses a limit the caches would fill. A cut of EPEL's size holds about 150 MiB of heap.
+Several at once can close the memory guard, and clients see `503 server_busy`: add `packages` replicas or memory
 ([Scale the roles](../operate/maintenance.md#scale-the-roles)).
 
 ## Vulnerabilities and cleanup
 
 A remote of **Rocky Linux** (`dl.rockylinux.org`) is checked against Rocky Linux's advisories, one of **AlmaLinux**
 (`repo.almalinux.org`) against AlmaLinux's, each package in the major release its release names: `kernel-core` `5.14.0-503.el9` is
-checked in release 9. Every other repository reads **Not scanned**: other distributions publish no advisories Quader reads, and a
-local repository's packages are your own. Findings, grades and the download block: [Vulnerabilities](../security/vulnerabilities.md).
+checked in release 9. Every other repository reads **Not scanned**: Quader reads no other distribution's advisories, and a local
+repository's packages are your own. Findings, grades and the download block: [Vulnerabilities](../security/vulnerabilities.md).
 
 A cleanup rule by release line reads a version's epoch as its line and the first three numbers of its version: `1:2.4.1-3.el9` is 2.4.1
 in line 1.

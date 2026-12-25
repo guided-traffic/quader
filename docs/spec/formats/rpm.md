@@ -638,9 +638,10 @@ unit `TestR_REPO_065_WhatAProbeOfRPMIsThroughAVirtualRepository` and the kit's, 
 | `<root>/comps.xml`, `modules.yaml`, `updateinfo.xml` | all; `PUT` and `DELETE` local | `Metadata`; `Upload`, `Delete` | the attached files (R-RPM-011, Q-RPM-44); `Cache-Control: private, no-cache` |
 | `<root>/members/<memberKey>/<href>` | virtual | `Download` | a member's package `<root>/<href>`, by the path the merged `primary` names (R-RPM-019, Q-RPM-66) |
 | `signing-key.asc` | all | `Computed` | local and virtual: the repository's keys; remote: `rpm.upstreamKeys`, `404` without |
-| any other path | all; `404` on a local | `Metadata` | a remote passes its upstream's file (a key file at the tree's top, `.treeinfo`, installer images); a virtual answers from its first member that has it (Q-RPM-71) |
+| any other path | all; `404` on a local | `Metadata` | a remote passes its upstream's key files, `.treeinfo` and `.discinfo`, anything else is `404` ([Q-RPM-680](#q-rpm-680--of-the-other-files-of-a-tree-a-remote-serves-only-what-quader-has-read-as-what-it-is)); a virtual answers from its first member that has it (Q-RPM-71) |
 
-- `HEAD` is answered for every `GET`; `media.1/media`, which zypper asks first, answers `404` on a local and a virtual [V-run].
+- `HEAD` is answered for every `GET`; `media.1/media`, which zypper asks first, answers `404` in every class; zypper goes on after it
+  [V-run on a local and a virtual].
 - **Errors** are one line of `text/plain`; a `401` carries `WWW-Authenticate: Basic realm="quader"` (R-AUTH-002), which zypper needs
   before it sends credentials [V-run]. dnf prints the status and the URL, not the body [V-run].
 
@@ -661,6 +662,8 @@ Priority: **P2** · Covers: PKG-RPM-014
 Built (2026-12-17, package RPM-6): the adapter of [remote.go](../../../internal/formats/rpm/remote.go) and the reads of
 [remote_handlers.go](../../../internal/formats/rpm/remote_handlers.go); unit `TestR_RPM_015_ARemotePassesTheTreeThrough` and the kit's
 remote checks (`TestR_RPM_001_Conformance`), integration `TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRowsVouchFor`.
+Built (2026-12-25, package SRL-RPMFILES-1): the other files of a tree, [remote_files.go](../../../internal/formats/rpm/remote_files.go);
+unit `TestR_RPM_015_ARemoteServesOfOtherFilesOnlyKeysAndTheTwoTextFiles`, `TestR_RPM_015_TheTypeOfATreesFileIsQuaders`.
 
 ```mermaid
 flowchart LR
@@ -727,6 +730,14 @@ as named; unit `TestR_RPM_016_TheSQLiteFormOfAListIsPassedOnAsNamed`.
 - **Periods** (Q-RPM-19): `repomd.xml` and its `.asc` are metadata of the remote's period (600 s); a metadata file whose name carries
   its SHA-256 and every package are immutable; any other file (a metadata file of an older upstream without hashes in its name, a key
   file, `.treeinfo`) is metadata of the period. Not found is remembered 300 s.
+- **Other files of the tree** ([Q-RPM-680](#q-rpm-680--of-the-other-files-of-a-tree-a-remote-serves-only-what-quader-has-read-as-what-it-is)).
+  Of what is neither a package, nor below `repodata/`, nor an attached document, a remote serves what Quader has read as what it is:
+
+  | File | Served when | Media type |
+  |---|---|---|
+  | `.treeinfo`, `.discinfo` | UTF-8 without NUL, at most 256 KiB | `text/plain; charset=utf-8` |
+  | any other name | one or more armored OpenPGP public key blocks and nothing beside them, no secret key material, at most 256 KiB; the key's validity is the client's to judge | `application/pgp-keys` |
+  | everything else | never: `404` `rpm_not_found`, nothing stored; a generic remote of the same tree serves it | – |
 - **One snapshot** (Q-RPM-55). `repomd.xml` and its `.asc` are fetched and stored together, as the root's row in `rpm_remote_roots`, and
   served from it; a metadata file a stored `repomd.xml` names is held to the `checksum` it names, a hashed one also to its name's
   SHA-256, or SHA-512 as openSUSE names its files (`502` `upstream_integrity_mismatch` and nothing stored otherwise, Q-RPM-56,
@@ -1967,6 +1978,8 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 ### Q-RPM-34 · A remote passes every file of its tree
 
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+Its choice for the files that are neither packages nor metadata is replaced by
+[Q-RPM-680](#q-rpm-680--of-the-other-files-of-a-tree-a-remote-serves-only-what-quader-has-read-as-what-it-is).
 
 Context: a distribution tree holds key files at its top (`RPM-GPG-KEY-Rocky-10`, `RPM-GPG-KEY-EPEL-10` [V-live]), `.treeinfo` and
 installer images beside its roots.
@@ -2257,7 +2270,7 @@ letter, a digit or `_`, so `.treeinfo` was no path.
 
 | Option | For | Against |
 |---|---|---|
-| (a) A last segment of a dot and a valid segment, not ending in `.rpm`, not below `repodata/` or `members/`, is any other file (chosen) | Installers read `.treeinfo` and `.discinfo` [I]; no directory and no generated path can be hidden | A local repository answers `404` for them as for any other unknown file |
+| (a) A last segment of a dot and a valid segment, not ending in `.rpm`, not below `repodata/` or `members/`, is any other file (chosen) | Installers read `.treeinfo` and `.discinfo` [I]; no directory and no generated path can be hidden | A local repository answers `404` for them as for any other unknown file; a remote serves two of them, and a key file (Q-RPM-680) |
 | (b) Allow a leading dot in every segment | One rule | Hidden directories and `repodata/.x` become paths; `..` needs its own refusal |
 | (c) Keep the grammar | Nothing changes | A remote cannot serve the file an installer reads first |
 
@@ -2553,7 +2566,7 @@ beforehand, so they cannot be served as an artifact of a member.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The resolver's first match over the members' documents: a local member's attached document, a remote member's file of its period (chosen) | The platform's resolution, the members' order and rules | A file above the document bound fails, as at the remote (H-4019) |
+| (a) The resolver's first match over the members' documents: a local member's attached document, a remote member's file of its period (chosen) | The platform's resolution, the members' order and rules | A file a remote does not serve (Q-RPM-680) is a `404` here too |
 | (b) Stream it as an artifact | No bound | An artifact needs a digest; none is known for these files |
 
 **Choice:** (a). **Applied in the spec:** R-RPM-014.
@@ -3571,6 +3584,30 @@ What each client made a remote store, run once on 2026-12-24 through Quader agai
 
 **Applied in the spec:** R-RPM-016, R-RPM-023, Q-RPM-215.
 
+### Q-RPM-680 · Of the other files of a tree a remote serves only what Quader has read as what it is
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-RPMFILES-1) — selected from the options below; it stands until the
+owner objects. **Built:** [remote_files.go](../../../internal/formats/rpm/remote_files.go), called by `AcceptResponse` and `PrepareFill` of
+[remote.go](../../../internal/formats/rpm/remote.go); unit `TestR_RPM_015_ARemoteServesOfOtherFilesOnlyKeysAndTheTwoTextFiles`,
+`TestR_RPM_015_TheTypeOfATreesFileIsQuaders`; integration, the first subtest of `rpmremote` and one of `rpmvirtual`.
+
+Context: Q-RPM-34 let a remote pass every file of its tree. Such a file is a document, and the malware gate asks about downloads
+([malware-scanning.md](../malware-scanning.md) R-MAL-013), so it reached a client unscanned, also where only checked content is served. An
+installer's image, the reason given for it, does not come through: a document ends at 16 MiB.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Key files known by their content, `.treeinfo` and `.discinfo` by their name; the rest is `404` (chosen)** | One rule whatever the gate's setting, at the one place a remote's route and a virtual's read of a remote member both pass; no key file a client asks for is refused for its name | A key file in the binary form or with text beside the block is refused |
+| (b) The same, the key files by a list of names | Decided before the upstream is asked | Vendors name them freely (`gpg`, `GPG-KEY-elasticsearch`); any small file under such a name passes |
+| (c) Refuse the other files only where the gate is strict | Nothing changes elsewhere | They stay unscanned everywhere else; a mark in the contract for one format |
+| (d) Store them as scanned items | Everything stays reachable | These files change under their name; an item never does |
+
+**Choice:** (a). The `404` names the generic remote, which serves any file of the tree, scanned and gated. 28 published files of
+distributions and vendors were read with this rule on 2026-12-25 [V]: the 27 armored ones pass, one binary keyring of a project's website,
+which lies in no tree, does not; the four `.treeinfo` and `.discinfo` of Rocky Linux, AlmaLinux and CentOS (45 bytes to 3.2 KB) pass. The
+engine remembers a refusal only of a `502`, so each request of a refused path asks the upstream again and reads at most 256 KiB.
+**Applied in the spec:** R-RPM-014, R-RPM-016, Q-RPM-34, Q-RPM-54, Q-RPM-71.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -3737,12 +3774,13 @@ the root; no API and no screen shows that row, so an administrator learns of it 
 or from packages that stop being updated. The same holds for a new `repomd.xml` that sends clients to another server (Q-RPM-212). Live
 since RPM-6. What makes it real: a distribution's new release key before an administrator adds it. The index state (R-API-090) answers for local and virtual repositories only.
 
-### H-4019 · A file of a tree above the metadata bound cannot be fetched
+### H-5054 · A remote passes a few of its upstream's documents on without a scan and without reading what they are
 
-Component: the remote (R-RPM-015, Q-RPM-19). Subject: a file of the route "any other path" (an installer image of `images/`, an ISO).
-It is a document of the remote's period, bounded as a metadata document, and a larger one fails; through a virtual the same
-(Q-RPM-71). Live since RPM-6. What makes it real:
-an installation that boots hosts from a remote's tree; dnf and zypper themselves read no such file.
+Component: the remote (R-RPM-016) and the malware gate, which asks about stored artifacts. Subject: a file directly in a `repodata/` whose
+name carries no digest and that the root's `repomd.xml` does not name, the upstream's `repomd.xml.key`, and the three attached documents
+(R-RPM-011), each at most 16 MiB. A list Quader can read is examined for foreign addresses; what is no XML passes as it came. Live since
+RPM-6, also where only checked content is served. What makes it real: a person who fetches such a path by hand from a remote of an
+upstream that serves something else there; dnf and zypper read these paths as metadata and keys alone.
 
 ### H-4137 · A virtual's build holds a member's file and the merged files in memory
 

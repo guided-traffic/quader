@@ -1,15 +1,15 @@
 // Package rpmstub is a counting upstream RPM tree for the integration tests of an rpm remote (formats/rpm.md R-RPM-015 to R-RPM-017):
 // one root of Rocky Linux's layout with three packages of a few hundred bytes, its repodata/ as createrepo_c writes it (primary,
 // filelists and other as zstd, named by their SHA-256, an advisory and a module file), repomd.xml signed with the stub's key a in
-// repomd.xml.asc, the signing key's public part in repomd.xml.key, as openSUSE's trees publish it (formats/rpm.md Q-RPM-95), and a
-// .treeinfo.
+// repomd.xml.asc, the signing key's public part in repomd.xml.key, as openSUSE's trees publish it (formats/rpm.md Q-RPM-95), a
+// .treeinfo and a file no client of the format reads.
 // Every request is counted. A test turns the stub to sign with its key b or with none, to serve packages whose bytes differ from what
 // primary lists, or to publish a new repomd.xml that lists a fourth package. The keys are made when the stub is, so no key is kept in the
 // repository.
 //
 //	/10/BaseOS/x86_64/os/repodata/repomd.xml, repomd.xml.asc, repomd.xml.key, <sha256>-primary.xml.zst, …
 //	/10/BaseOS/x86_64/os/Packages/libfoo-1.0-1.el10.x86_64.rpm, libbar-1.0-1.el10.x86_64.rpm, tool-2.0-1.el10.noarch.rpm
-//	/10/BaseOS/x86_64/os/.treeinfo
+//	/10/BaseOS/x86_64/os/.treeinfo, images/boot.iso
 //
 // [NewE2E] is the stub of the e2e set rpm (cmd/rpmstub): one root, [E2ERoot], with the one installable package of e2e.go, and the
 // control API of control.go.
@@ -33,6 +33,8 @@ import (
 // Root is the tree's one root; the kinds the counter sorts requests into.
 const (
 	Root = "10/BaseOS/x86_64/os"
+	// Image is a file of the tree no remote serves (Q-RPM-680), below the root.
+	Image = "images/boot.iso"
 
 	KindRepoMD   = "repomd"
 	KindMetadata = "metadata"
@@ -197,7 +199,10 @@ func (s *Server) build() error {
 	if err != nil {
 		return fmt.Errorf("rpmstub: %w", err)
 	}
-	files := map[string][]byte{s.root + "/.treeinfo": []byte("[general]\nfamily = rpmstub\nversion = 10\n")}
+	files := map[string][]byte{
+		s.root + "/.treeinfo": []byte("[general]\nfamily = rpmstub\nversion = 10\n"),
+		s.root + "/" + Image:  []byte("no boot image\n"),
+	}
 	for p, b := range r.Files {
 		files[s.root+"/"+p] = b
 	}

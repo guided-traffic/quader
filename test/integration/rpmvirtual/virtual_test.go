@@ -123,6 +123,10 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 			t.Errorf("libbar by its member path: %d", a.Status)
 		}
 		status(t, e.get(rVirtual, shared+"/members/rpm-other/"+strings.TrimPrefix(libbar.File(), shared+"/"), e.admin), http.StatusNotFound, "rpm_not_found")
+		if a := e.get(rVirtual, shared+"/.treeinfo", e.admin); a.Status != http.StatusOK || a.Header.Get("Content-Type") != "text/plain; charset=utf-8" {
+			t.Errorf(".treeinfo of the remote member: %d %q", a.Status, a.Header.Get("Content-Type"))
+		}
+		status(t, e.get(rVirtual, shared+"/"+rpmstub.Image, e.admin), http.StatusNotFound, "")
 		// The gate: carol reads the virtual repository and the local member, not the remote member.
 		status(t, e.get(rVirtual, shared+"/repodata/repomd.xml", e.carol), http.StatusForbidden, "rpm_members_unreadable")
 		status(t, e.get(rVirtual, shared+"/repodata/repomd.xml", e.alice), http.StatusOK, "")

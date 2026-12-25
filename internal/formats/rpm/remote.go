@@ -20,7 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
-// The remote class (R-RPM-015 to R-RPM-018, Q-RPM-18 to Q-RPM-22, Q-RPM-34, Q-RPM-54 to Q-RPM-60). The remote engine owns the request
+// The remote class (R-RPM-015 to R-RPM-018, Q-RPM-18 to Q-RPM-22, Q-RPM-54 to Q-RPM-60, Q-RPM-680). The remote engine owns the request
 // path, the freshness, the collapsing of fetches, the negative cache and the circuit (repositories-and-proxy.md R-REPO-025 to
 // R-REPO-031); this file is what RPM adds to it. Every path below remote.url is the same path upstream, and every file is passed
 // through byte for byte: a remote signs nothing (Q-RPM-18).
@@ -34,7 +34,8 @@ import (
 //	                                             primary that is not the list (remote_addresses.go)
 //	GET <path>/<file>.rpm                     ─▶ an artifact, held to the checksum the parsed rows name (BeforeArtifact); one no row
 //	                                             names yet is checked by the parse that names it (internal/formatdata/rpm)
-//	GET any other file (.treeinfo, a key file, comps.xml) ─▶ a document of the period
+//	GET comps.xml, modules.yaml, updateinfo.xml ─▶ a document of the period
+//	GET any other file ─▶ a document of the period when it is a key file, .treeinfo or .discinfo, else 404 (remote_files.go)
 //	GET signing-key.asc                       ─▶ rpm.upstreamKeys, 404 without (R-RPM-017)
 
 // remoteAdapter embeds the defaults of the contract: RPM passes no query through to an upstream.
@@ -91,10 +92,18 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 	return req, nil
 }
 
-// AcceptResponse refuses a repomd.xml above MaxDocumentBytes before a byte is read; the engine bounds every other document itself.
+// AcceptResponse refuses a repomd.xml above MaxDocumentBytes and an other file of the tree above maxTreeFileBytes before a byte is read,
+// and bounds the body of an other file whose length is not announced; the engine bounds every other document itself.
 func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
-	if rp, ok := parsePath(p.Path); ok && isRepoMD(rp) && resp.StatusCode == http.StatusOK && resp.ContentLength > MaxDocumentBytes {
+	rp, ok := parsePath(p.Path)
+	switch {
+	case !ok:
+	case isRepoMD(rp) && resp.StatusCode == http.StatusOK && resp.ContentLength > MaxDocumentBytes:
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream's "+rp.file+" is larger than 16 MiB.")
+	case rp.kind == kindOther && resp.ContentLength > maxTreeFileBytes:
+		return noTreeFile()
+	case rp.kind == kindOther:
+		resp.Body = &treeFileBody{ReadCloser: resp.Body, left: maxTreeFileBytes}
 	}
 	return nil
 }
@@ -113,10 +122,13 @@ func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 // PrepareFill holds a metadata file whose name carries no digest to the checksum the root's snapshot names for it (R-RPM-016): an older
 // upstream's repodata/primary.xml.gz is a document of the period, and a fetched copy that is not the file the stored repomd.xml names
 // is not stored (502 upstream_integrity_mismatch). It then examines the file as InspectFill does one whose name carries its digest
-// (checkAddresses). Every document outside repodata/ is stored as it came; repomd.xml and its signature are checked when the snapshot
-// takes them (remote_snapshot.go).
+// (checkAddresses). An other file of the tree is a key file or one of the two texts, or it is not stored (checkTreeFile). An attached
+// document (comps.xml) is stored as it came; repomd.xml and its signature are checked when the snapshot takes them (remote_snapshot.go).
 func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	rp, ok := parsePath(p.Path)
+	if ok && rp.kind == kindOther {
+		return formats.Prepared{}, checkTreeFile(rp.file, body, size)
+	}
 	if !ok || !isMetadataFile(rp) || hashedName(rp.file) {
 		return formats.Prepared{}, nil
 	}

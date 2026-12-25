@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"net/http"
+	"path"
 	"strconv"
 	"strings"
 
@@ -168,8 +169,9 @@ func (w cacheWriter) WriteHeader(code int) {
 
 func (w cacheWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-// handleFile is GET and HEAD of any other file (R-RPM-014, Q-RPM-34): a remote passes its upstream's file through (serveRemote); a
-// virtual answers it from its first member that has it; a local repository holds none (zypper's media.1/media answers 404).
+// handleFile is GET and HEAD of any other file (R-RPM-014, Q-RPM-680): a remote passes its upstream's key files, .treeinfo and
+// .discinfo through and answers 404 for the rest (remote_files.go); a virtual answers from its first member that has the file; a local
+// repository holds none. zypper's media.1/media is a 404 everywhere.
 func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	switch {
 	case rq.Repo.Class == formats.Remote:
@@ -177,7 +179,7 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 	case rq.Repo.Class == formats.Virtual && rq.Endpoint.Exposure == nil:
 		// On an endpoint with rules a virtual repository serves no file of its members' trees, as it serves no attached document: such a
 		// file is no metadata cut to what the endpoint exposes (Q-RPM-93).
-		return f.serveVirtualFile(ctx, rq, w, "application/octet-stream")
+		return f.serveVirtualFile(ctx, rq, w, treeFileMedia(path.Base(rq.Path.Path)))
 	}
 	return errs.E(errs.NotFound, errs.CodeRPMNotFound, "The path is not one of this RPM repository.")
 }
