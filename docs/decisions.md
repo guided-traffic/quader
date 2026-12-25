@@ -18653,10 +18653,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-509 questions on [spec/bastion.md](spec/bastion.md).
+510 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 509 questions</summary>
+<summary>Q-BAS: 510 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19169,6 +19169,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-605](spec/bastion.md#q-bas-605--a-rejection-is-usable-from-the-start-of-the-feed-history) | A rejection is usable from the start of the feed history | Decided by the development agent on 2026-12-24 (SRF-BASTIONREPEAT-1) | (a) A credential answer that says `invalid` is usable when it was obtained at or after the start of the history; every other answer keeps the 15 s | — |
 | [Q-BAS-850](spec/bastion.md#q-bas-850--a-feed-cursor-is-checked-by-the-installation-that-wrote-it) | A feed cursor is checked by the installation that wrote it | Decided by the development agent on 2026-12-24 (SRI-BASTIONINTAKE-1) | (a) `Feed.Read` of the main installation refuses an entry's ID that is no lower-case UUID and a time outside the years 1 to 9999 | — |
 | [Q-BAS-851](spec/bastion.md#q-bas-851--a-reports-block-names-one-of-the-three-known-reasons-and-a-xorbs-number-is-digits-alone) | A report's block names one of the three known reasons, and a xorb's number is digits alone | Decided by the development agent on 2026-12-24 (SRI-BASTIONINTAKE-1) | (a) `ReplicaStatus.Validate` holds the reason to the list; the xorb's reader takes the digits 0 to 9 | — |
+| [Q-BAS-1480](spec/bastion.md#q-bas-1480--the-permission-of-a-registrations-patch-is-decided-on-what-the-patch-writes) | The permission of a registration's patch is decided on what the patch writes | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 

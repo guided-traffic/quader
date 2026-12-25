@@ -19655,6 +19655,25 @@ which the main installation's route refuses; no such request was answered.
 [version8_test.go](../../internal/bastion/iface/version8_test.go), [blocking_test.go](../../internal/bastion/guard/blocking_test.go),
 [xet_test.go](../../internal/bastion/engine/xet_test.go), unit.
 
+### Q-BAS-1480 · The permission of a registration's patch is decided on what the patch writes
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-BASTIONREG-1, SR-149) — selected from the options below; it stands
+until the owner objects. Built: `ChangesLimits` and `ChangesBeyondLimits` of [registrations.go](../../internal/bastionmain/registrations.go),
+`bastionPatchAllowed` of [bastion_registrations_api.go](../../internal/api/v1/bastion_registrations_api.go).
+
+Context: the members a patch changes were read from its raw JSON, where a null counted as absent. The description's null clears it, so a
+caller with `limits:write` alone cleared a Bastion's description beside a change of the limits ([Q-BAS-325](#q-bas-325--the-limit-members-of-a-registration-need-limitswrite-the-others-endpointswrite)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Decide on the parsed patch, named beside its struct (chosen)** | The permission and the write read the same values, whatever a parser makes of a null; a test holds every member of the patch to it | None found |
+| (b) Count the description's null as present in the raw reading | One condition | The two readings stay two, and the next member with a null of its own splits them again |
+
+**Choice:** (a). A null that changes nothing (`"egress": null`) still asks for no further permission, and a patch that changes nothing needs
+`endpoints:write`.
+
+**Applied in the spec:** Q-BAS-325's rule is unchanged.
+
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 
 Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects.

@@ -363,7 +363,7 @@ func (s *Server) UpdateBastion(w http.ResponseWriter, r *http.Request, name stri
 		patch.Preset, patch.Limits, err = bastionLimitsPatch(in.Limits)
 	}
 	if err == nil {
-		err = s.bastionPatchAllowed(r.Context(), in, patch)
+		err = s.bastionPatchAllowed(r.Context(), patch)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -405,16 +405,15 @@ func patchSwitches(raw json.RawMessage, patch *bastionmain.Patch) error {
 }
 
 // bastionPatchAllowed holds a patch to the capabilities of Q-BAS-325: limits:write for the member limits, endpoints:write for every
-// other member a patch changes. A patch of read-only members alone needs endpoints:write, as before.
-func (s *Server) bastionPatchAllowed(ctx context.Context, in bastionPatchBody, p bastionmain.Patch) error {
-	present := func(raw json.RawMessage) bool { return raw != nil && string(bytes.TrimSpace(raw)) != "null" }
-	limitsOnly := present(in.Limits) && !present(in.Description) && p.Disable == nil && !present(in.Switches) && !present(in.Egress)
-	if present(in.Limits) || p.Preset != nil {
+// other member a patch changes. It decides on the parsed patch, on what will be written: a null clears the description and changes
+// nothing of the other members. A patch that changes nothing needs endpoints:write.
+func (s *Server) bastionPatchAllowed(ctx context.Context, p bastionmain.Patch) error {
+	if p.ChangesLimits() {
 		if ok, err := s.holds(ctx, capabilityLimitsWrite); err != nil || !ok {
 			return firstErr(err, errs.E(errs.Forbidden, errs.CodeForbidden, "The permission limits:write is required to change a Bastion's limits."))
 		}
 	}
-	if limitsOnly {
+	if p.ChangesLimits() && !p.ChangesBeyondLimits() {
 		return nil
 	}
 	if ok, err := s.holds(ctx, capabilityEndpointsWrite); err != nil || !ok {

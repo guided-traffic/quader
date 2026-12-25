@@ -171,6 +171,16 @@ type Patch struct {
 	ModeChange func() error
 }
 
+// ChangesLimits reports whether the patch writes the Bastion's limits.
+func (p Patch) ChangesLimits() bool { return p.Limits != nil || p.Preset != nil }
+
+// ChangesBeyondLimits reports whether the patch writes anything but the Bastion's limits. The API decides on it which permission a
+// patch needs (Q-BAS-325), so a member added to Patch is added here.
+func (p Patch) ChangesBeyondLimits() bool {
+	return p.Description != nil || p.Disable != nil || p.Handover != nil || p.GUI != nil || p.Docs != nil || p.HideRepositories != nil ||
+		p.Egress != nil
+}
+
 // RegistrationOptions configure [NewRegistrations].
 type RegistrationOptions struct {
 	DB       principal.DB

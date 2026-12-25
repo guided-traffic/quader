@@ -34,8 +34,9 @@ func (h holdsOnly) Require(_ context.Context, c string) error {
 func (holdsOnly) RequireAction(context.Context, authz.Coordinate) error { return nil }
 
 // TestR_BAS_093_ThePatchOfTheLimitsNeedsLimitsWrite (Q-BAS-325): a patch of limits with endpoints:write alone answers 403, a patch of
-// another member with limits:write alone 403, an unknown preset 422 and limits that are no object 400, each before the service
-// writes. Milliseconds, no database.
+// another member with limits:write alone 403, also of a description a null clears beside the limits, while a null that changes nothing
+// asks for no further permission, an unknown preset 422 and limits that are no object 400, each before the service writes.
+// Milliseconds, no database.
 func TestR_BAS_093_ThePatchOfTheLimitsNeedsLimitsWrite(t *testing.T) {
 	regs := bastionmain.NewRegistrations(bastionmain.RegistrationOptions{Max: 4}) // no database: every answer below comes before it
 	patch := func(access Access, body string) *httptest.ResponseRecorder {
@@ -46,6 +47,10 @@ func TestR_BAS_093_ThePatchOfTheLimitsNeedsLimitsWrite(t *testing.T) {
 	problem(t, patch(holdsOnly{"endpoints:write": true}, `{"limits":{"preset":"internal"}}`), http.StatusForbidden, errs.CodeForbidden)
 	problem(t, patch(holdsOnly{"limits:write": true}, `{"description":"x"}`), http.StatusForbidden, errs.CodeForbidden)
 	problem(t, patch(holdsOnly{"limits:write": true}, `{"limits":{"mode":"audit"},"switches":{"gui":true}}`), http.StatusForbidden, errs.CodeForbidden)
+	problem(t, patch(holdsOnly{"limits:write": true}, `{"limits":{"mode":"audit"},"description":null}`), http.StatusForbidden, errs.CodeForbidden)
+	if w := patch(holdsOnly{"limits:write": true}, `{"limits":{"preset":"fast"},"egress":null,"switches":{"gui":null}}`); w.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("nulls that change nothing beside the limits: %d %s", w.Code, w.Body)
+	}
 	if w := patch(allowAll{}, `{"limits":{"preset":"fast"}}`); w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("an unknown preset: %d %s", w.Code, w.Body)
 	}
