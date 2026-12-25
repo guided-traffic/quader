@@ -43,11 +43,19 @@ const (
 	remote   = "go-remote"
 	all      = "go-all"
 	readOnly = "go-ro"
+	// kept and release are local repositories at their defaults, so with local.autoClaim on; keptAll is a virtual repository over both and
+	// the remote member.
+	kept    = "go-kept"
+	release = "go-release"
+	keptAll = "go-kept-all"
 	// lib is the local member's module, which it claims by a pattern of its prefix; the stub serves a version v9.9.9 of the same path.
 	lib = "gostub.example/acme/lib"
 	// untagged is a module of the stub without a release: its list is empty, its one pseudo-version only @latest names.
 	untagged = "gostub.example/pub/untagged"
 	pseudo   = "v0.0.0-20261201100000-0123456789ab"
+	// toolchain is the module of the Go toolchains, of which the stub serves two versions.
+	toolchain                       = "golang.org/toolchain"
+	toolchainCopied, toolchainOther = "v0.0.1-go1.27.4.linux-amd64", "v0.0.1-go1.27.3.linux-amd64"
 )
 
 // tenv is one installation with one replica, the stub with its checksum database, an administrator's token, carol's, who reads every
@@ -86,7 +94,8 @@ func newEnv(t *testing.T) *tenv {
 	e := &tenv{t: t, stub: gostub.New()}
 	e.stub.Set(gostub.Corpus()...)
 	e.stub.Set(gostub.Module{Path: lib, Versions: []gostub.Version{{Version: "v9.9.9"}}},
-		gostub.Module{Path: untagged, Versions: []gostub.Version{{Version: pseudo, Unlisted: true}}})
+		gostub.Module{Path: untagged, Versions: []gostub.Version{{Version: pseudo, Unlisted: true}}},
+		gostub.Module{Path: toolchain, Versions: []gostub.Version{{Version: toolchainOther}, {Version: toolchainCopied}}})
 	skey, vkey, err := note.GenerateKey(rand.Reader, gostub.SumHost)
 	if err != nil {
 		t.Fatal(err)
@@ -112,11 +121,17 @@ func newEnv(t *testing.T) *tenv {
 	ops, carol, dave, erin := e.st.User("ops"), e.st.User("carol"), e.st.User("dave"), e.st.User("erin")
 	e.st.Bind("admin", ops)
 	e.admin = e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})
-	for _, v := range []string{all, readOnly} {
-		e.st.Repository(v, "virtual", "go", "")
-		for i, m := range []string{local, remote} {
+	for _, l := range []string{kept, release} {
+		e.st.Repository(l, "local", "go", "")
+	}
+	for _, v := range []struct {
+		key     string
+		members []string
+	}{{all, []string{local, remote}}, {readOnly, []string{local, remote}}, {keptAll, []string{release, kept, remote}}} {
+		e.st.Repository(v.key, "virtual", "go", "")
+		for i, m := range v.members {
 			e.st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
-				SELECT v.id, $3, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, v, m, i)
+				SELECT v.id, $3, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, v.key, m, i)
 		}
 	}
 	e.st.Exec(`INSERT INTO virtual_deploy_targets (virtual_id, target_id)
@@ -172,6 +187,23 @@ func (e *tenv) do(method, repo, p, token string, body []byte) testenv.Answer {
 func (e *tenv) get(repo, p string) testenv.Answer {
 	e.t.Helper()
 	return e.do(http.MethodGet, repo, p, e.admin, nil)
+}
+
+// copy copies a version of a module into a local repository through the version route, as the administrator (R-STOR-119).
+func (e *tenv) copy(from, module, v, to string) {
+	e.t.Helper()
+	a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/"+from+"/packages/"+strings.ReplaceAll(module, "/", "%2F")+"/versions/"+v+"/copy",
+		e.admin, map[string]any{"target": project + "/" + to})
+	if a.Status != http.StatusOK || e.versions(to, module) != v {
+		e.t.Fatalf("the copy of %s %s from %s: %d %s; %s holds %q", module, v, from, a.Status, a.Body, to, e.versions(to, module))
+	}
+}
+
+// claims are the names a repository claims, by their rows.
+func (e *tenv) claims(repo string) string {
+	e.t.Helper()
+	return e.st.Text(`SELECT coalesce(string_agg(c.pattern, ' ' ORDER BY c.pattern), '') FROM namespace_claims c
+		JOIN repositories r ON r.id = c.repo_id WHERE r.key = $1`, repo)
 }
 
 // requests counts the stub's requests of a kind for paths that end in suffix.

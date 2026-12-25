@@ -163,7 +163,7 @@ A virtual repository merges the members' tags ([R-NPM-031](../spec/formats/npm.m
 default, `highest-semver`, `newest-published`); a tag pointing to a version absent from the merge is dropped. Each version entry of the
 merged document comes whole from the one member tier resolution picks for it, never combined from two
 ([R-NPM-030](../spec/formats/npm.md#r-npm-030--merged-package-document)), and a version two members hold with different integrity is
-counted in `quader_npm_virtual_version_conflicts_total`. With automatic namespace claims (`local.autoClaim`), a name a local member holds
+counted in `quader_npm_virtual_version_conflicts_total`. With automatic namespace claims (`local.autoClaim`), a name first published into a local member
 never mixes with upstream versions ([repository-model.md](repository-model.md#virtual-repositories-members-claims-and-pin-rules)), so a
 public version of an internal name cannot become its `latest`.
 

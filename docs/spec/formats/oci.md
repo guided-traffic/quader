@@ -2706,7 +2706,7 @@ flowchart LR
   signature still holds.
 - **In the target** the copy is decided as a push: `deploy` on each target path, `overwrite` for a tag that names another digest, the
   shadowing check of a fresh name, the target's patterns, the claim and the
-  first version's auto claim, `package.published` with `copiedFrom`, and a tag that named another image records it (R-OCI-058). The rows
+  first version's auto claim (none for a version a remote fetched that keeps its name and tag, R-REPO-023), `package.published` with `copiedFrom`, and a tag that named another image records it (R-OCI-058). The rows
   of each manifest are the source's under the target's repository and name ([Q-OCI-337](#q-oci-337--a-copied-manifests-rows-are-the-sources-under-the-target-name)).
   A target name or tag a push would refuse answers `oci_name_invalid` or `oci_tag_invalid`; an attachment tag is no version and is copied
   only with its subject ([Q-OCI-338](#q-oci-338--the-target-name-and-tag-are-checked-as-a-push-checks-them)).

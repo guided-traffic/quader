@@ -18,13 +18,14 @@ import (
 
 // fakeAutoClaim records the auto claims it is asked for.
 type fakeAutoClaim struct {
-	repo repository.Repository
-	name string
-	by   repository.Caller
+	repo   repository.Repository
+	name   string
+	origin repository.NameOrigin
+	by     repository.Caller
 }
 
-func (a *fakeAutoClaim) AutoClaimTx(_ context.Context, _ meta.Tx, repo repository.Repository, name string, by repository.Caller, _ repository.ShadowBasis) (repository.AutoClaimResult, error) {
-	a.repo, a.name, a.by = repo, name, by
+func (a *fakeAutoClaim) AutoClaimTx(_ context.Context, _ meta.Tx, repo repository.Repository, name string, origin repository.NameOrigin, by repository.Caller, _ repository.ShadowBasis) (repository.AutoClaimResult, error) {
+	a.repo, a.name, a.origin, a.by = repo, name, origin, by
 	return repository.AutoClaimResult{}, nil
 }
 
@@ -66,6 +67,48 @@ func TestR_STOR_019_ACopyDecidesPackageOwnershipForItsCaller(t *testing.T) {
 	}
 	if _, err := bare.AutoClaim(t.Context(), "@acme/ui"); errs.KindOf(err) != errs.Internal {
 		t.Errorf("no auto claim bound: %v", err)
+	}
+}
+
+// TestR_REPO_023_ACopyOfAFetchedVersionAsksForNoClaimOfItsName: a version out of a remote, and one an earlier copy brought from a remote,
+// that keeps its name and version hands the auto claim the origin of a fetched name; one that was uploaded, a copy under another name or
+// version, a unit that is no version and every other name the copier claims are the target's own. Microseconds, no data.
+func TestR_REPO_023_ACopyOfAFetchedVersionAsksForNoClaimOfItsName(t *testing.T) {
+	kept := &items.CopyVersion{Package: "my-pkg", Version: "1.0.0", TargetPackage: "my-pkg", TargetVersion: "1.0.0"}
+	uploaded, fetched := &items.VersionRow{}, &items.VersionRow{Fetched: true}
+	for _, c := range []struct {
+		name   string
+		source repository.Class
+		row    *items.VersionRow
+		v      *items.CopyVersion
+		want   bool
+	}{
+		{name: "out of a remote", source: repository.Remote, row: fetched, v: kept, want: true},
+		{name: "out of a remote, no row read", source: repository.Remote, v: kept, want: true},
+		{name: "copied on from a local repository", source: repository.Local, row: fetched, v: kept, want: true},
+		{name: "uploaded into a local repository", source: repository.Local, row: uploaded, v: kept},
+		{name: "no row read of a local repository", source: repository.Local, v: kept},
+		{name: "under another name", source: repository.Remote, row: fetched, v: &items.CopyVersion{Package: "library/nginx", Version: "1", TargetPackage: "acme/nginx", TargetVersion: "1"}},
+		{name: "under another version", source: repository.Remote, row: fetched, v: &items.CopyVersion{Package: "nginx", Version: "1", TargetPackage: "nginx", TargetVersion: "acme"}},
+		{name: "no version", source: repository.Remote},
+	} {
+		if got := fetchedUnderItsName(c.source, c.row, c.v); got != c.want {
+			t.Errorf("%s: %t, want %t", c.name, got, c.want)
+		}
+	}
+
+	b := &files.CopyBinding{Target: repository.Repository{ID: "7", Name: qr("release"), Class: repository.Local, Format: "pypi"}}
+	for _, c := range []struct {
+		fetched, asked string
+		want           repository.NameOrigin
+	}{
+		{"my-pkg", "my-pkg", repository.FetchedName}, {"my-pkg", "other", repository.OwnName}, {"", "my-pkg", repository.OwnName},
+	} {
+		auto := &fakeAutoClaim{}
+		w := &copyWriter{writer: &writer{d: writerDeps{auto: auto}}, b: b, fetched: c.fetched}
+		if _, err := w.AutoClaim(t.Context(), c.asked); err != nil || auto.name != c.asked || auto.origin != c.want {
+			t.Errorf("the claim of %q beside the fetched name %q: origin %d, %v; want %d", c.asked, c.fetched, auto.origin, err, c.want)
+		}
 	}
 }
 

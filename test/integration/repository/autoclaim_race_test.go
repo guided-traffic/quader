@@ -50,7 +50,7 @@ func (r *replica) holdAutoClaim(repoKey, name string, release <-chan struct{}) *
 				return err
 			}
 			var err error
-			h.res, err = r.routing.AutoClaim(ctx, tx, repo, name, caller, checked)
+			h.res, err = r.routing.AutoClaim(ctx, tx, repo, name, repository.OwnName, caller, checked)
 			once.Do(func() { close(h.decided) })
 			if err != nil {
 				return err
@@ -116,7 +116,7 @@ func (r *replica) holdPastChecks(repoKey, name string) *heldPastChecks {
 				return err
 			}
 			var err error
-			if h.res, err = r.routing.AutoClaim(ctx, tx, repo, name, caller, checked); err != nil {
+			if h.res, err = r.routing.AutoClaim(ctx, tx, repo, name, repository.OwnName, caller, checked); err != nil {
 				return err
 			}
 			tx.Before(func(context.Context, meta.Tx) error { // after the step AutoClaim registered, before the raise
@@ -425,7 +425,7 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 		err = a.db.InTx(ctx, func(tx meta.Tx) error {
 			got = got[:0]
 			for _, name := range []string{"twice", "twice", "once"} {
-				res, err := a.routing.AutoClaim(ctx, tx, repo, name, caller, a.checked(repo, name))
+				res, err := a.routing.AutoClaim(ctx, tx, repo, name, repository.OwnName, caller, a.checked(repo, name))
 				if err != nil {
 					return err
 				}
@@ -460,7 +460,7 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 		}
 		errAbort := errs.E(errs.Conflict, errs.CodeConflict, "the publish failed after the claim")
 		err = a.db.InTx(ctx, func(tx meta.Tx) error {
-			if res, err := a.routing.AutoClaim(ctx, tx, repo, "never-published", caller, a.checked(repo, "never-published")); err != nil || !res.Created {
+			if res, err := a.routing.AutoClaim(ctx, tx, repo, "never-published", repository.OwnName, caller, a.checked(repo, "never-published")); err != nil || !res.Created {
 				t.Fatalf("result = %+v, %v", res, err)
 			}
 			return errAbort

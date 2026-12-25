@@ -233,7 +233,7 @@ A remote member that serves modules (R-TF-017) composes through the same paths, 
 | Download answer | Its `download` handler on `rq.Member`; `ownArchive` rewrites the location when it is the member's own archive address of the version, to the virtual repository's address with `qdr_member=<project>/<key>` and a fresh grant (`archiveLocation`), keeping a remote member's `//<dir>`; any other location is refused with `502 terraform_module_source_refused`, never handed on (Q-TF-100) |
 | Archive | `virtualArchive`: the member `qdr_member` names, if the plan admits it, answers through its own `archive` handler on `rq.Member` (its cache, else the fetch its adapter maps to codeload by the stored download answer); stored without the top directory (Q-TF-61). No member, or one the plan does not admit: 404 (Q-TF-87) |
 | Shadowing check | `Engine.Probe` asks the upstream's version list of the name: a first version of a name it serves needs `manage`. "Not served" without a request (Q-REPO-538) only when the upstream names no modules.v1 |
-| Same name in a local member | Merges with the remote's versions only while no claim takes the name (`local.autoClaim` off, no manual claim); otherwise the local member's first version claims the name and the remote's versions leave the virtual repository |
+| Same name in a local member | Merges with the remote's versions only while no claim takes the name (`local.autoClaim` off, no manual claim); otherwise the local member's first published version claims the name and the remote's versions leave the virtual repository |
 
 ## The signing key
 

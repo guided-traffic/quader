@@ -170,12 +170,7 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 				t.Fatalf("the fill of %s: %d %q", f, a.Status, a.Body)
 			}
 		}
-		escaped := strings.ReplaceAll(gostub.Summed, "/", "%2F")
-		c := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/"+remote+"/packages/"+escaped+"/versions/v1.0.0/copy",
-			e.admin, map[string]any{"target": project + "/" + local})
-		if c.Status != http.StatusOK {
-			t.Fatalf("the copy: %d %s", c.Status, c.Body)
-		}
+		e.copy(remote, gostub.Summed, "v1.0.0", local)
 		zipHash, modHash := gostub.SumHashes(gostub.Summed, "v1.0.0")
 		if got, want := e.record(local, gostub.Summed, "v1.0.0"), "verified "+zipHash+" "+modHash; got != want {
 			t.Fatalf("the local member's record of the copy is %q, want %q", got, want)
@@ -184,6 +179,38 @@ func TestR_GO_015_R_GO_016_R_GO_014_AVirtualRepositoryMergesItsMembersTakesPubli
 			!strings.Contains(string(a.Body), gostub.Summed+" v1.0.0 "+zipHash) {
 			t.Errorf("the lookup of the copied version: %d %q, want the database's record", a.Status, a.Body)
 		}
+	})
+
+	// The members claim by themselves here, as a repository does at its defaults: a Go toolchain the remote member fetched and verified is
+	// copied into the first and from there into the second, and neither claims its name, so the virtual repository still answers its other
+	// versions and every lookup from the remote member.
+	t.Run("R_REPO_023 R_GO_014 a copy of a fetched version leaves its module's other versions and lookups to the remote member", func(t *testing.T) {
+		e := e.at(t)
+		served := func(when string) {
+			t.Helper()
+			for _, v := range []string{toolchainCopied, toolchainOther} {
+				if a := e.get(keptAll, toolchain+"/@v/"+v+".zip"); a.Status != http.StatusOK || !bytes.Equal(a.Body, gostub.Zip(toolchain, v)) {
+					t.Errorf("%s, the zip of %s: %d %.100q", when, v, a.Status, a.Body)
+				}
+				zipHash, _ := gostub.SumHashes(toolchain, v)
+				if a := e.get(keptAll, sumdb+"lookup/"+toolchain+"@"+v); a.Status != http.StatusOK || !strings.Contains(string(a.Body), " "+v+" "+zipHash) {
+					t.Errorf("%s, the lookup of %s: %d %q", when, v, a.Status, a.Body)
+				}
+			}
+			if got := e.claims(kept) + e.claims(release); got != "" {
+				t.Errorf("%s, the local members claim %q", when, got)
+			}
+		}
+		for _, f := range []string{".mod", ".zip"} {
+			if a := e.get(remote, toolchain+"/@v/"+toolchainCopied+f); a.Status != http.StatusOK {
+				t.Fatalf("the fill of %s: %d %q", f, a.Status, a.Body)
+			}
+		}
+		e.get(remote, sumdb+"lookup/"+toolchain+"@"+toolchainCopied)
+		e.copy(remote, toolchain, toolchainCopied, kept)
+		served("copied from the remote member")
+		e.copy(kept, toolchain, toolchainCopied, release)
+		served("copied on")
 	})
 
 	// The hint reaches a caller who may read the module; erin, who reads the remote member and not the local one, reads the answer of a

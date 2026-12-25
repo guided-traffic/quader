@@ -651,7 +651,7 @@ provider version (TF-9); copy and move to another local repository (M8-11).
   | the version with other files | `terraform_version_exists` |
   | a tombstone of the number | `terraform_version_deleted` |
   | the name, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |
-  | nothing of the name | the first version, auto-claimed for the caller (R-REPO-023) |
+  | nothing of the name | the first version; auto-claimed for the caller unless a remote fetched it (R-REPO-023) |
 
   A provider version's `SHA256SUMS` is signed in the target with the target's keys: the copy leaves the publish's `…_SHA256SUMS.sig` out,
   renders `SHA256SUMS` from the copied zips' digests, checks it against the copied `SHA256SUMS` and stores each signature as a row

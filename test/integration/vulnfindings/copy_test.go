@@ -39,3 +39,28 @@ func TestR_VULN_011_ACopyIsJudgedByTheTargetsPolicy(t *testing.T) {
 		t.Errorf("the source's download answers %d, want 200", got)
 	}
 }
+
+// TestR_VULN_010_ACopyOfAFetchedVersionKeepsItsPublicFindings: npm-local claims names by itself, and a version a remote fetched that is
+// copied into it claims none, so the version is matched against the public advisories there as it is in the remote (R-REPO-023). The
+// source is npm-noclaim with a published version whose rows are set to what a copy out of a remote leaves, since no upstream runs here;
+// the area npm copies out of a remote. One replica, one tarball of a few hundred bytes, about 1 s past the stack.
+func TestR_VULN_010_ACopyOfAFetchedVersionKeepsItsPublicFindings(t *testing.T) {
+	e := newEnv(t)
+	const name = "quader-test-fetched"
+	e.setComplete("npm", true)
+	e.addAdvisory("npm", "GHSA-aaaa-aaaa-5092", "", "vulnerability", "high")
+	e.addAffected("npm", "GHSA-aaaa-aaaa-5092", 0, name, everyVersionRange, nil, true, nil)
+	e.publish("npm-noclaim", name, "1.0.0")
+	e.st.Exec(`UPDATE package_versions v SET arrived_by = 'copy' FROM packages p WHERE p.id = v.package_id AND p.name = $1`, name)
+	e.st.Exec(`UPDATE items i SET upstream_url = 'https://registry.npmjs.org/' || i.path FROM package_versions v JOIN packages p ON p.id = v.package_id
+		WHERE i.id = v.lead_item_id AND p.name = $1`, name)
+
+	a := e.st.Do(e.rep, http.MethodPost, "/api/v1/projects/it/repositories/npm-noclaim/packages/"+name+"/versions/1.0.0/copy", e.adm,
+		map[string]any{"target": "it/npm-local"})
+	if a.Status != http.StatusOK {
+		t.Fatalf("the copy: %d %s", a.Status, a.Body)
+	}
+	if n := e.findings("npm-local", name, "1.0.0", "GHSA-aaaa-aaaa-5092"); n != 1 {
+		t.Errorf("%d findings of the public advisory in the target after the copy, want 1", n)
+	}
+}

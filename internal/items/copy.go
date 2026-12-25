@@ -225,6 +225,9 @@ type VersionRow struct {
 	CreatedBy           string
 	Package, PackageDis string
 	PackageAttributes   json.RawMessage
+	// Fetched says that a remote repository fetched the version from its upstream: it is the remote's own row, or a copy brought it here
+	// with the bytes a remote had fetched, also over several copies.
+	Fetched bool
 }
 
 // PlanCopy reads the units of a copy of the subtree at spec.Path (Q-STOR-742).
@@ -1093,7 +1096,7 @@ func (s *Store) copied(ctx context.Context, tx meta.Tx, qs *q.Queries, ev Copied
 		ev.SourceVersion = &VersionRow{
 			ID: r.ID, PackageID: r.PackageID, Version: r.Version, Display: r.DisplayVersion, LeadItem: r.LeadItemID,
 			Attributes: r.Attributes, CreatedAt: r.CreatedAt.Time, CreatedBy: r.CreatedBy, Package: r.Name, PackageDis: r.DisplayName,
-			PackageAttributes: r.PackageAttributes,
+			PackageAttributes: r.PackageAttributes, Fetched: r.Fetched,
 		}
 	}
 	err := h.OnItemsCopied(ctx, tx, ev)

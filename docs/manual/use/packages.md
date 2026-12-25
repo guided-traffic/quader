@@ -39,34 +39,35 @@ The table lists the versions you may see, highest first, 50 at a time. **Filter 
 | **Version** (**Tag** for an image) | Opens the version; npm tags and **Pre-release** as badges; under it the size (beside an image's digest), **≥** where an image's platforms are fetched in part, a dash before any |
 | **Security** | The [grade](../security/vulnerabilities.md#grades) with the open findings and how many have a fix, and under it the [malware scan](../security/malware-scanning.md); a [format without grades](../security/vulnerabilities.md#what-quader-checks) shows **Malware scan** |
 | **Published** (an image's **Pushed**, **Copied**, **Fetched**) | When; point at it for the exact time |
-| **Last download** | When and how often a client fetched the version's installable file (tarball, package, image manifest), not its metadata |
+| **Last download** | When and how often clients fetched the version's installable file (tarball, package, image manifest), not its metadata |
 | **Repositories** | Which hold it, where rows differ |
 
-An image's row is one image with all its tags (a version, its short forms, `latest`, a commit tag), led by the highest version, and
+An image's row is one image with its tags (a version, its short forms, `latest`, a commit tag), led by the highest version, and
 its signature badge.
 
 **Details** at the end name the package's owners in each local repository that checks package ownership: only they and whoever
-manages the repository publish its next version. An owner who may publish, or a manager, adds or removes an owner; only a manager
+manages the repository publish its next version. An owner who may publish, or a manager, adds or removes owners; only a manager
 releases the last. They also open **Who may publish the next version**: each person,
 group, account and CI mapping with the right, and why. A namespace's page names a reservation's owners and lists who may start a new name.
 
 ## A version's page
 
-`…/<name>@<version>` points at exactly this version.
+`…/<name>@<version>` points at this version.
 
 ![An npm version's page: the head with its facts and links, the tabs, the README](../shots/package-version.light.webp)
 
 The head holds the version switch and **Install** or **Pull**; where no client can install it, a sentence says why. Under the name
-stand the facts (grade, published, size, last download, licences) and the declared links, which open in a new tab. The head also says
+stand the facts (grade, published, size, last download, licences) and the declared links, opening in a new tab. It also says
 **Runs a script of the package when it is installed** (npm), **Deprecated.**, **Blocked in** a repository, or **Malware found in** a
-file, each with its reason. Its menu offers **Copy to…**: the whole version, if you could download it, into another repository you may
-deploy to, for [formats with **Copy and move**](../reference/formats.md#packages-and-versions).
+file, each with its reason. Its menu offers **Copy to…**: the version, if you could download it, into another repository you may
+deploy to, for [formats with **Copy and move**](../reference/formats.md#packages-and-versions). Copying out of a remote
+hides none of the package's other versions.
 
 | Tab | Shows |
 |---|---|
-| **README** | The version's README, rendered without anything that could run, its code without invisible direction marks; external images only from allowed sites; a long one shortened |
+| **README** | The version's README, rendered without anything runnable, its code without invisible direction marks; external images only from allowed sites; long ones shortened |
 | **Vulnerabilities** | Per repository, the grade card and the open findings, worst first ([Vulnerabilities](../security/vulnerabilities.md)) |
-| **Files** | Each file with its size, its SHA-256 and SHA-1 behind the fingerprint button (each with its copy), malware scan state and **Download** |
+| **Files** | Each file with its size, its SHA-256 and SHA-1 behind the fingerprint button (each copyable), malware scan state and **Download** |
 | **Signatures** | The version's signatures and whether they verify ([Signatures](../security/signatures.md)) |
 | **Details** | Description, keywords, dependencies, **Used by**, an image's platforms, the format's own facts, authors, and the repositories that hold it |
 

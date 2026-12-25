@@ -307,7 +307,8 @@ type OwnershipWrite struct {
 
 // AutoClaimResult is the outcome of the namespace auto claim (R-REPO-023): Created
 // with the claim's Pattern, or the Reason nothing was created ("disabled",
-// "covered", "skipped", "limit").
+// "covered", "skipped", "limit", and "fetched" for a copy of a version a remote
+// fetched, which the host decides: a copier asks for every first version).
 type AutoClaimResult = repository.AutoClaimResult
 
 // PackageWriter writes the generic package rows inside a storage transaction

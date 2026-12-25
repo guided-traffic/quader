@@ -579,7 +579,7 @@ size, spool, one-pass SHA-256, SHA-1, MD5 and SHA-512, commit). That covers prot
   | the version, another symbol package | `nuget_symbol_package_exists` |
   | a tombstone of the number | `nuget_version_deleted`; a `reserved` one admits only its bytes, else `nuget_version_reserved` |
   | the ID, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |
-  | nothing of the ID | the first version, auto-claimed for the caller (R-REPO-023) |
+  | nothing of the ID | the first version; auto-claimed for the caller unless a remote fetched it (R-REPO-023) |
 
   The version keeps its listing state and its deprecation
   ([Q-NUGET-188](#q-nuget-188--a-copied-version-keeps-its-listing-and-its-deprecation)) and its symbol rows: a key the source serves the

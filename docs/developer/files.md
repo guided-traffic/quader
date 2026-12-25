@@ -308,7 +308,7 @@ flowchart TD
 - Into a format with claims `shadowUnits` runs R-REPO-048's check once per target package name through `CopyShadowing.CopyShadowCheck`
   (the host's `FilesSeam`, the publish's own check) and refuses a name's units per item (Q-STOR-761). A `CopyBinding` (the caller's index,
   subject, actor, source and the check's basis per name) travels through `CopySpec.Binding` to the host, whose `copyWriter` decides
-  `Claim` and `AutoClaim` for the caller (Q-STOR-762) and which asks `Claim` itself where the format's hook did not and a file arrived
+  `Claim` and `AutoClaim` for the caller (Q-STOR-762; no claim for a version a remote fetched, Q-REPO-5380) and which asks `Claim` itself where the format's hook did not and a file arrived
   (Q-STOR-861).
 - `inUnit` of items/copy.go marks the transaction's hooks and values at each unit's savepoint (`TxState.Mark`) and discards back to the
   mark when the unit is refused, so a refused unit's claim, audit record or notification never runs at the commit (Q-STOR-763); a value

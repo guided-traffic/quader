@@ -6,7 +6,7 @@ Fetch modules with the go command, publish a tagged version with git and curl or
 |---|---|---|
 | Local | the module zips you upload | `GOPROXY` takes the repository URL; publish to `<repository URL><module>/@v/<version>.zip` |
 | Remote | the modules of a module proxy such as `https://proxy.golang.org/`, fetched when a client first asks | `GOPROXY` takes the repository URL |
-| Virtual | its members' modules behind one URL; a version comes from the first member that holds it, and a module a local member holds is never asked of a remote member | `GOPROXY` takes the repository URL; a publish goes to its deployment target |
+| Virtual | its members' modules behind one URL; a version comes from the first member that holds it, and a module published into a local member is never asked of a remote member | `GOPROXY` takes the repository URL; a publish goes to its deployment target |
 
 A remote also passes on the [Go toolchain](#go-toolchains) a `go.mod` asks for, and forks that a `replace` line names.
 
@@ -49,7 +49,7 @@ database, whatever `GOSUMDB` and `GONOSUMDB` say. A local repository passes no d
 | Your site | How it gets toolchains |
 |---|---|
 | Quader reaches the public proxy and sum.golang.org | Through a remote made with **Go module mirror**, alone or in a virtual repository |
-| The same, and you keep chosen versions yourself | Copy a version the remote fetched and shows as **Verified** (**Copy to…**; any other is refused with `conflict`) into a local repository, and put both into a virtual one. Take a local repository for toolchains alone and set its [`local.autoClaim`](../administer/repositories.md#settings-that-are-set-through-the-api) to `false` before the first copy: a claimed name is never asked of the remote, neither its other versions nor the checksum database |
+| The same, and you keep chosen versions yourself | Copy a version the remote fetched and shows as **Verified** (**Copy to…**; any other is refused with `conflict`) into a local repository, and put both into a virtual one |
 | No internet | Not through the go command: it takes no toolchain it cannot check. Install Go on the machines, for instance from an archive in a [files repository](files.md), and set `GOTOOLCHAIN=local`, so that the go command uses the installed one |
 
 ## A version's page

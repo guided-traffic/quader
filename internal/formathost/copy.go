@@ -80,11 +80,23 @@ func (h *Hooks) OnItemsCopied(ctx context.Context, tx meta.Tx, e items.CopiedEve
 	return h.attestationsArrived(ctx, tx, f, ids, false)
 }
 
+// fetchedUnderItsName reports whether a copy's unit is a version a remote repository fetched from its upstream that keeps its name and
+// version in the target: the name is then the upstream's, not the target's own (R-REPO-023, Q-REPO-5380). source is the class of the
+// repository copied from, row the version's row there, nil where none was read, and v names the version in both repositories, nil for a
+// unit that is no version. A copy under another name or version (Descriptor.CopyRenames) is no version of the upstream's.
+func fetchedUnderItsName(source repository.Class, row *items.VersionRow, v *items.CopyVersion) bool {
+	if v == nil || v.TargetPackage != v.Package || v.TargetVersion != v.Version {
+		return false
+	}
+	return source == repository.Remote || row != nil && row.Fetched
+}
+
 func (h *Hooks) formatCopied(ctx context.Context, tx meta.Tx, f formats.Format, e items.CopiedEvent) error {
 	c := formats.CapabilitiesOf(f).ItemsCopier
 	if c == nil {
 		return nil
 	}
+	fetched := fetchedUnderItsName(repository.Class(e.Source.Class), e.SourceVersion, e.Version)
 	pw, err := h.d.writerForCopy(tx, refOf(e.Target), e.Target.Format)
 	if err != nil {
 		return err
@@ -97,6 +109,9 @@ func (h *Hooks) formatCopied(ctx context.Context, tx meta.Tx, f formats.Format, 
 	var config []byte
 	if b, ok := e.Binding.(*files.CopyBinding); ok && b != nil {
 		w.b, config = b, b.Target.Config
+	}
+	if fetched {
+		w.fetched = w.normalized(e.Version.TargetPackage)
 	}
 	ev := formats.CopyEvent{
 		Source: refOf(e.Source), Target: refOf(e.Target), Actor: e.Actor, TargetConfig: config, Data: h.d.Bindings.Get(f.Descriptor().ID),
@@ -208,6 +223,8 @@ type copyWriter struct {
 	// (refuseUnread).
 	unread string
 	marks  func(ctx context.Context, key string, items []int64) (map[int64]string, error)
+	// fetched is the normalized name of a unit that fetchedUnderItsName, "" for every other: AutoClaim leaves it unclaimed.
+	fetched string
 }
 
 // normalized is a package name as the target's format normalizes it, the name itself where the rule refuses it.
@@ -248,7 +265,8 @@ func (w *copyWriter) Claim(ctx context.Context, t formats.Target, ow formats.Own
 
 // AutoClaim implements [formats.PackageWriter]: the auto claim of the copy's target as the caller, confirmed at the commit against the
 // membership the copy's check of the name read (the zero one when the check asked nothing, which the step confirms as a check that
-// read no virtual repository: fail closed).
+// read no virtual repository: fail closed). The name of a version a remote fetched is not the target's own, and the routing claims
+// none for it (fetchedUnderItsName); any other name the copier hands in is claimed as a publish's.
 func (w *copyWriter) AutoClaim(ctx context.Context, name string) (formats.AutoClaimResult, error) {
 	if w.b == nil {
 		return w.writer.AutoClaim(ctx, name)
@@ -258,7 +276,11 @@ func (w *copyWriter) AutoClaim(ctx context.Context, name string) (formats.AutoCl
 	}
 	repo := w.b.Target
 	by := repository.Caller{Actor: w.b.Actor, Source: w.b.Source, Endpoint: w.b.Subject.Endpoint}
-	return w.d.auto.AutoClaimTx(ctx, w.tx, repo, name, by, w.b.Bases[w.normalized(name)])
+	norm, origin := w.normalized(name), repository.OwnName
+	if w.fetched != "" && norm == w.fetched {
+		origin = repository.FetchedName
+	}
+	return w.d.auto.AutoClaimTx(ctx, w.tx, repo, name, origin, by, w.b.Bases[norm])
 }
 
 // CopyShadowCheck implements [files.CopyShadowing]: the shadowing check a publish of the target's format runs (resolver.shadowCheck,

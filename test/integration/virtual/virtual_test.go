@@ -188,7 +188,7 @@ func TestR_REPO_023_AVirtualRepositoryOfTheFilesProtocolPutsNoClaimInEffect(t *t
 	a.createOf(vt.FilesFormat, "files-all", "virtual", `"virtual":{"members":["team-local","sandbox"]}`)
 	for _, name := range []string{"acme-util", "corp-util"} {
 		if err := a.db.InTx(ctx, func(tx meta.Tx) error {
-			res, err := a.routing.AutoClaim(ctx, tx, a.repo("sandbox"), name, caller, a.checked("sandbox", name))
+			res, err := a.routing.AutoClaim(ctx, tx, a.repo("sandbox"), name, repository.OwnName, caller, a.checked("sandbox", name))
 			if err == nil && !res.Created {
 				t.Errorf("the first publish of %s through no virtual repository of its format: %v, want its exact claim", name, res)
 			}

@@ -121,7 +121,9 @@ func (q *Queries) CopySignatureAttachments(ctx context.Context, arg CopySignatur
 const copyVersionByID = `-- name: CopyVersionByID :many
 SELECT v.id, v.version, v.display_version, COALESCE(v.lead_item_id, 0)::bigint AS lead_item_id, v.attributes, v.created_at,
        COALESCE(v.created_by::text, '')::text AS created_by, p.id AS package_id, p.name, p.display_name,
-       p.attributes AS package_attributes
+       p.attributes AS package_attributes,
+       (v.arrived_by = 'fetch' OR (v.arrived_by = 'copy'
+        AND EXISTS (SELECT 1 FROM items l WHERE l.id = v.lead_item_id AND l.upstream_url IS NOT NULL)))::boolean AS fetched
   FROM package_versions v
   JOIN packages p ON p.id = v.package_id
  WHERE v.id = $1::bigint AND v.trashed_at IS NULL
@@ -139,9 +141,12 @@ type CopyVersionByIDRow struct {
 	Name              string
 	DisplayName       string
 	PackageAttributes json.RawMessage
+	Fetched           bool
 }
 
-// A live version and its package by the version's id: what the target's format reads of the source's version.
+// A live version and its package by the version's id: what the target's format reads of the source's version. fetched is a version a
+// remote fetched from its upstream: a remote's own, or one a copy brought whose lead file still carries the address a remote fetched it
+// from, which InsertCopiedFile and ReplaceWithCopy carry along and an upload over the file clears (R-REPO-023, Q-REPO-5380).
 func (q *Queries) CopyVersionByID(ctx context.Context, id int64) ([]CopyVersionByIDRow, error) {
 	rows, err := q.db.Query(ctx, copyVersionByID, id)
 	if err != nil {
@@ -163,6 +168,7 @@ func (q *Queries) CopyVersionByID(ctx context.Context, id int64) ([]CopyVersionB
 			&i.Name,
 			&i.DisplayName,
 			&i.PackageAttributes,
+			&i.Fetched,
 		); err != nil {
 			return nil, err
 		}

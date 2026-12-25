@@ -706,7 +706,7 @@ Priority: **MVP** · Covers: PKG-NPM-016
   | the version, other bytes of the tarball or the bundle | `npm_version_exists`, also with `overwrite` (Q-STOR-862) |
   | a tombstone of the number | `npm_version_unpublished` |
   | the package, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |
-  | nothing of the name | the first version, auto-claimed for the caller (R-REPO-023) |
+  | nothing of the name | the first version; auto-claimed for the caller unless a remote fetched it (R-REPO-023) |
 
   The source is a local or a remote repository: a remote's version is copied with its row of R-NPM-050, its README's text included
   (R-NPM-051); one whose row is not written yet is refused with `not_described_yet`

@@ -2994,7 +2994,8 @@ Content-Type: application/json
   Copied items get the caller and the current time as creator. `stopOnError` defaults to false
   ([Q-STOR-754](#q-stor-754--a-copy-goes-on-after-a-refused-unit-and-a-formats-namespace-travels-with-its-version)).
 - The target format's `OnItemsCopied` (`formats.ItemsCopier`) runs in the same transaction and decides each unit as a publish of the
-  same bytes in the target: its tombstones, claims, ownership and quota (Q-STOR-741). A format with package names without it answers
+  same bytes in the target: its tombstones, claims, ownership and quota (Q-STOR-741). One thing differs: a version a remote fetched that
+  keeps its name and version creates no automatic claim (R-REPO-023, Q-REPO-5380). A format with package names without it answers
   `422 copy_not_supported`.
 - **A unit that changes a version the target holds** (another platform's file, a provenance, a documentation) needs the package's
   ownership as the publish of that file does, else `package_owned_by_other_owner`; one whose files are all `unchanged` asks nothing
@@ -14505,7 +14506,9 @@ format with package owners could copy (R-AUTHZ-018). The move's removal check al
 where the hook asked no `Claim`, the host asks it
 ([Q-STOR-861](#q-stor-861--the-host-asks-a-copys-package-ownership-where-the-formats-hook-did-not)), as a publish. The uploads of Hex
 documentation and of a Helm provenance file ask the same rule without a publish, so one thing differs: a holder of `manage` who copies such a
-file into a version of a name without owners becomes its owner ([authorization.md](authorization.md) R-AUTHZ-018 rule 3).
+file into a version of a name without owners becomes its owner ([authorization.md](authorization.md) R-AUTHZ-018 rule 3). Extended on
+2026-12-25: `AutoClaim` creates no claim for a version a remote fetched that keeps its name and version
+([Q-REPO-5380](repositories-and-proxy.md#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name)).
 
 ### Q-STOR-763 · A refused unit takes what its hooks registered for the commit with its savepoint
 

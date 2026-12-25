@@ -117,7 +117,8 @@ therefore which source a client's `npm install` trusts. It has four properties t
 - **Every name a local repository takes can be claimed.** A first publish claims its name whatever its length (Q-REPO-746), so no long
   private name is left open to a public package of the same name; only a repository at its 10,000 automatic claims goes on without
   ([H-5045](#h-5045--a-name-first-published-at-the-bound-of-the-automatic-claims-is-not-claimed)). A claim by hand has a bound of its own, 1,000, so the remedy
-  is never refused for the number of automatic ones (Q-REPO-747).
+  is never refused for the number of automatic ones (Q-REPO-747). A copy of a version a remote fetched claims nothing: the name is the
+  upstream's (Q-REPO-5380).
 - **An automatic claim cannot take a name.** The exact claim of a first publish is skipped when another repository's claim is in
   effect in a virtual repository that contains the publisher, and the deploy records `autoClaim: skipped`; the claim of a repository
   being deleted keeps no name, as its delete asked for the names it leaves (Q-REPO-530); taking a name over is

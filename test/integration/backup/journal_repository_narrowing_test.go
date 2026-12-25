@@ -619,7 +619,7 @@ func firstPublish(t *testing.T, s *twinSide, rt *repository.Routing, reader *rep
 	}
 	var res repository.AutoClaimResult
 	if err := s.db.InTx(ctx, func(tx meta.Tx) (err error) {
-		res, err = rt.AutoClaim(ctx, tx, r, name, repoCaller, checked)
+		res, err = rt.AutoClaim(ctx, tx, r, name, repository.OwnName, repoCaller, checked)
 		return err
 	}); err != nil {
 		t.Fatal(err)

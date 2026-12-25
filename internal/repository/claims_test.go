@@ -152,7 +152,7 @@ func TestR_REPO_023_ANameNoClaimHoldsIsRefusedWithItsReason(t *testing.T) {
 	for _, autoClaim := range []bool{true, false} {
 		local := Repository{Format: "npmlike", Class: Local, autoClaim: autoClaim}
 		for _, name := range []string{strings.Repeat("a", 1025), strings.Repeat("*", 513)} {
-			_, err := rt.AutoClaim(t.Context(), nil, local, name, Caller{}, ShadowBasis{})
+			_, err := rt.AutoClaim(t.Context(), nil, local, name, OwnName, Caller{}, ShadowBasis{})
 			e, ok := errs.As(err)
 			if !ok || e.Kind != errs.Invalid || !strings.Contains(e.Detail, "at most 1024 bytes") {
 				t.Errorf("autoClaim %v, a name of %d bytes: %v, want an invalid name and the bound", autoClaim, len(name), err)

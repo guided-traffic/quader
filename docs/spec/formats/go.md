@@ -408,7 +408,7 @@ check 31, integration `TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRela
   | the version, other files, or its tombstone of other hashes | `go_version_exists`, also with `overwrite` |
   | a module path that differs only by case | `go_path_confused` (Q-GO-2) |
   | the module, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |
-  | nothing of the path | the first version, auto-claimed for the copy's caller (R-REPO-023) |
+  | nothing of the path | the first version; auto-claimed for the copy's caller unless a remote fetched it (R-REPO-023) |
   | — (the source is a remote that cached only the `.zip` or only the `.mod`) | `go_not_cached` |
   | — (a version of `golang.org/toolchain` without the source's `verified` record of its own two hashes) | `conflict` (Q-GO-3600) |
 
@@ -723,7 +723,8 @@ Acceptance criteria:
   `go_sumdb_not_relayed` on a local, on a remote without one and for a caller who may not fill; a lookup and a tile relayed once and
   then from the replica's cache; a lookup of a module the virtual's local member holds answered `404` with no request to the stub's
   database, with the hint for a reader of the local member and as a missing module for a caller who reads only the remote member; a
-  version copied from the remote member into the local one carries the record and is still looked up.
+  version copied from the remote member into the local one carries the record and is still looked up, with `local.autoClaim` on, and the
+  remote member keeps answering the module's other versions.
 - e2e (`go`): R-GO-023's case verifies a remote module through the virtual with `GOSUMDB` in the snippet's form, the stub's database at
   the virtual repository, a name the runner cannot resolve.
 
@@ -749,7 +750,7 @@ flowchart LR
 ```
 
 - **`@v/list`** is the union of the members' lists (strategy `Merge`, R-REPO-019), oldest first, after claims (Q-GO-16).
-- **Claims decide first** (R-REPO-023): a module path a local member holds is claimed, so no remote member is asked for it, and a public
+- **Claims decide first** (R-REPO-023): a module path first published into a local member is claimed, so no remote member is asked for it, and a public
   module of the same path cannot add a higher version (dependency confusion). A manual claim `git.example.com/acme/**` keeps every path
   below the prefix from the remote members, the go command's prefix probes included (H-3383).
 - **A canonical `.info`, `.mod` or `.zip`** comes from the first member in the resolution order (tier, position) that has the version;
@@ -1620,7 +1621,9 @@ flowchart LR
 | (b) The copy takes the source's `verified` record along (`GomodCopySumRecord`); the relay counts a local member's module as public when every live version it holds is proved by a record of the relayed database with its own hashes (`GomodHoldsUnverified`) (chosen) | Closes H-3545; one row per copied version; a published version, a fork with other bytes or a record of another database still keeps the module private | The target's screens show the record the source's fetch made |
 | (c) A local repository relays the database itself | — | A local repository that sends lookups out, against R-GO-014 |
 
-**Choice:** (b). **Applied in the spec:** R-GO-009, R-GO-014.
+**Choice:** (b). **Applied in the spec:** R-GO-009, R-GO-014. It holds with `local.autoClaim` on, the default, since a copy of a fetched
+version claims no name ([Q-REPO-5380](../repositories-and-proxy.md#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name)); before, the
+claim kept the relaying remote from the module.
 
 ### Q-GO-43 · The setup names the checksum database at the repository
 
@@ -1904,7 +1907,7 @@ no go command takes: it checks a toolchain against the checksum database whateve
 | Site | Its toolchains |
 |---|---|
 | Quader reaches the public proxy and its database | through a remote (Q-GO-780), alone or in a virtual |
-| The same, with versions of its own choice kept | a copy of a version the remote verified, in a local member beside that remote. The first copy claims the name as any first version does (R-REPO-023), and a claimed name is asked of no remote member, its lookups included (R-GO-014): the local member needs `local.autoClaim` off |
+| The same, with versions of its own choice kept | a copy of a version the remote verified, in a local member beside that remote; the copy claims no name (R-REPO-023), so the remote keeps answering the other versions and the lookups |
 | No internet | installed on the machines, `GOTOOLCHAIN=local` |
 
 **Applied in the spec:** R-GO-005, R-GO-006, R-GO-009. Code: `publish` of [upload.go](../../../internal/formats/go/upload.go),

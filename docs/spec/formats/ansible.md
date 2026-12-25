@@ -617,7 +617,7 @@ Priority: **P1** · Covers: PKG-ANSIBLE-006
   | the version with the same archive | `unchanged` |
   | the version with other bytes | `ansible_version_exists`, also with `overwrite` |
   | a tombstone of the number, whatever its bytes | `ansible_version_tombstoned` ([Q-ANS-156](#q-ans-156--a-targets-tombstone-holds-against-a-copy-as-against-a-publish)) |
-  | nothing of the name | the first version, auto-claimed for the caller (R-REPO-023) |
+  | nothing of the name | the first version; auto-claimed for the caller unless a remote fetched it (R-REPO-023) |
 
 Acceptance criteria:
 

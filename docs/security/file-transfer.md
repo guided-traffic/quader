@@ -295,7 +295,8 @@ Into a format with claims (`catalog.Facts.PinsAndClaims`: every format but gener
 - **Shadowing.** Before the transaction, R-REPO-048's check runs once per package name with the caller in the publisher's place; a name it
   refuses is reported per item with `shadows_remote_package` or `shadow_check_unavailable` (Q-STOR-761).
 - **Ownership and claims.** In the transaction the target's writer is bound to the caller's index and subject: `Claim` decides the package
-  ownership of R-AUTHZ-018 and `AutoClaim` claims a first version for the caller, confirmed at the commit against the membership the check
+  ownership of R-AUTHZ-018 and `AutoClaim` claims a first version for the caller, except one a remote fetched that keeps its name and
+  version (Q-REPO-5380), confirmed at the commit against the membership the check
   read (Q-STOR-762). Where the format's hook asked no `Claim` and a file arrived, the host asks it, so a file added to a version others
   own is refused as its upload is, in every format (Q-STOR-861). A move asks the ownership of the source's packages as a delete does
   (Q-AUTHZ-161).

@@ -37,7 +37,7 @@ are reserved.
 | **Administrator notes** | empty | Only for the project's Owner and holders of `repositories:read-config`, at most 8,000 characters |
 | **Include patterns**, **Exclude patterns** | empty: everything | What a local or virtual repository admits; an exclude wins. Up to 100 each; **Pattern syntax** explains `*`, `**`, `?` and `\` |
 | **Hide existence from callers without access** | the installation's setting | `404` instead of `403` to a refused read |
-| **Names** (local, not generic) | none | Claimed names and prefixes; only managers and those **Reserved for** names (hidden from plain readers) start new ones. First publishes claim up to 10,000 names; then a prefix protects new ones |
+| **Names** (local, not generic) | none | Claimed names and prefixes; only managers and those **Reserved for** names (hidden from plain readers) start new ones. First publishes claim up to 10,000 names, copies of fetched versions none; then a prefix protects new ones |
 | **Download links** | on | Off streams every download through Quader ([Download links](download-links.md#a-repositorys-opt-out)) |
 | **Disable repository**, in **Advanced** | off | Serves and accepts nothing, keeps its content; virtual repositories skip it |
 
@@ -80,7 +80,7 @@ own level ([Upstream registries](upstream-registries.md#who-reads-a-registry)).
 
 ## Protection against dependency confusion
 
-In a virtual repository, a public package could stand in for an internal one of the same name.
+In a virtual repository, a public package could replace an internal one of the same name.
 
 | Defence | What it does |
 |---|---|
@@ -104,8 +104,8 @@ the closed section **API** with `PATCH` and `If-Match` ([Management API](../refe
 | `local.packageOwnership` | `enforce` (default with package names): after the first publish only owners, `manage` holders and administrators change a name |
 | `local.autoClaim` | Whether a first publish claims the name; on with package names |
 | `priorityMember` | A local or remote member asked first in every virtual repository |
-| `virtual.mergedMetadataTtlSeconds` | How long merged package documents are kept |
-| `remote.connectTimeoutMs`, `readTimeoutMs` | Timeouts of upstream requests |
+| `virtual.mergedMetadataTtlSeconds` | How long merged documents are kept |
+| `remote.connectTimeoutMs`, `readTimeoutMs` | Upstream request timeouts |
 | `remote.cacheFillAction` | What filling the cache needs besides `read`: nothing, or `deploy` |
 | `remote.cache.maxStaleSeconds`, `availability.failureThreshold`, `circuitOpenSeconds` | Expired metadata served while the upstream fails; when it counts as down |
 | `remote.integrity`, `remote.limits`, `remote.sourceNetwork` | Checksum and content-type policy, size (but the largest file) and concurrency bounds, the source address |

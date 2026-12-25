@@ -671,3 +671,8 @@ asks for `manage` only before the first version of a name its upstream serves, s
 upstream also has replaces the upstream's archive for every client of the virtual repository.
 The owner decided on 2026-12-11 to leave it so: `local.autoClaim`, on by default, is the protection
 ([decisions.md](../projektplan/decisions.md#2026-12-11--five-answers-the-model-check-llamacpps-token-the-release-tag-a-windows-job-a-modules-bytes)).
+
+Since [Q-REPO-5380](../spec/repositories-and-proxy.md#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name) it is open at that default
+too, in every format with claims, for a name whose versions in the local member are all copies of versions a remote fetched: such a copy
+claims nothing, and a later publish under the name is not checked for shadowing. Where a remote member beside serves the name, its entry
+into the local member is the decision of a holder of `manage`. A claim by hand or a pin rule closes it.

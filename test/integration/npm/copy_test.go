@@ -124,6 +124,64 @@ func TestR_STOR_119_ANpmVersionIsCopiedDecidedAsAPublish(t *testing.T) {
 	if n := r.versions(rClaims, internal.Name); n != 1 {
 		t.Errorf("%d versions after the manage holder's copy", n)
 	}
+	// A version published here is the repository's own, so its copy claims the name as a publish does.
+	if n := r.claims(rClaims, internal.Name); n != 1 {
+		t.Errorf("%d claims of the copied name of an own package, want 1", n)
+	}
+
+	// A version the remote fetched is the upstream's: its copy claims nothing, and the virtual repository over both still answers the
+	// name's other version from the remote.
+	t.Run("R_REPO_023 a copy of a fetched version claims no name", func(t *testing.T) {
+		r := r.at(t)
+		const name = "acme-fetched"
+		r.st.Start(t, testenv.ReplicaOptions{Name: "worker", Role: "worker"})
+		r.copiedBeside(rep, name, "1.0.0", "2.0.0")
+		if n := r.claims(rClaims, name); n != 0 {
+			t.Errorf("%d claims of a fetched version's name", n)
+		}
+		if n := r.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'npm.publish' AND repository = $1 AND path = $2 AND details->>'claim' = 'fetched'`,
+			"it/"+rClaims, name); n != 1 {
+			t.Errorf("%d npm.publish events that say why nothing was claimed", n)
+		}
+		doc := r.view(rep, rClaimed, name, r.tokL)
+		if vs := versionsOf(t, doc); doc.Status != http.StatusOK || len(vs) != 2 {
+			t.Fatalf("the virtual repository's document after the copy: %d %v", doc.Status, vs)
+		}
+		for v, address := range tarballsOf(t, doc) {
+			if tgz := r.install(rep, address, r.tokL); tgz.Status != http.StatusOK {
+				t.Errorf("%s %s through the virtual repository: %d %.300s", name, v, tgz.Status, tgz.Body)
+			}
+		}
+	})
+}
+
+// copiedBeside leaves npm-claims, a local repository at its default that claims names, with a version of a package as its only one that
+// npm-remote, its neighbour in npm-claimed-all, fetched from the upstream and the manage holder copied; the upstream serves the package
+// with the copied version and the others. A worker of the caller's describes the fetched tarball, which a copy waits for.
+func (r *renv) copiedBeside(rep *testenv.Replica, name, copied string, others ...string) {
+	r.t.Helper()
+	for _, v := range append([]string{copied}, others...) {
+		if err := r.stub.Publish(name, v, nil); err != nil {
+			r.t.Fatal(err)
+		}
+	}
+	doc := r.view(rep, rRemote, name, r.tokL)
+	if tgz := r.install(rep, tarballsOf(r.t, doc)[copied], r.tokL); tgz.Status != http.StatusOK {
+		r.t.Fatalf("the fill of %s %s: %d %.300s", name, copied, tgz.Status, tgz.Body)
+	}
+	testenv.WaitFor(r.t, "the copy of a tarball the worker read", 30*time.Second, func() bool {
+		a, res := r.copyVersion(rep, r.tokL, rRemote, name, copied, rClaims, false)
+		if codes := errorCodes(res); a.Status != http.StatusOK || len(codes) != 0 && codes[0] != "not_described_yet" {
+			r.t.Fatalf("the copy of %s %s: %d %s", name, copied, a.Status, a.Body)
+		}
+		return res.Files == 1 && r.versions(rClaims, name) == 1
+	})
+}
+
+// claims counts the claims of a repository with a pattern.
+func (r *renv) claims(repo, pattern string) int64 {
+	r.t.Helper()
+	return r.st.Number(`SELECT count(*) FROM namespace_claims c JOIN repositories r ON r.id = c.repo_id WHERE r.key = $1 AND c.pattern = $2`, repo, pattern)
 }
 
 // TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied: a remote serves a tarball the reader of a publish refuses, here by the

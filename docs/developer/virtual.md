@@ -208,16 +208,18 @@ virtual repository (R-REPO-072: measured 0.3 s with a poll interval of 300 ms in
 
 `AutoClaim` is called inside the publish transaction of a local repository whose format supports claims, after the package row
 is locked and the ownership claim has been made. It returns an error only for a name the format rejects or a database failure,
-never to refuse a publish; its result is for the deploy's audit event. The spec fixes only `autoClaim: skipped`
-([R-REPO-023](../spec/repositories-and-proxy.md)); the other values of the last column are the ones this page proposes:
+never to refuse a publish. Its result is the detail `claim` of the deploy's audit event (`PublishGuards` of
+[publish_guards.go](../../internal/audit/publish_guards.go)). Its `origin` says whose name it is: `OwnName`, or `FetchedName` for a copy
+of a version a remote fetched (`fetchedUnderItsName` of [formathost/copy.go](../../internal/formathost/copy.go), Q-REPO-5380).
 
-| `Reason` | Meaning | `autoClaim` in the deploy event |
+| `Reason` | Meaning | `claim` in the deploy event |
 |---|---|---|
-| (`Created` is true) | the exact claim `Pattern` was inserted, `claims_version` moved, `repository.claims_changed` (source `auto`) recorded, `claims` notified | `autoClaim: created` |
-| `disabled` | `local.autoClaim` is false, or the format has no claims | `autoClaim: off` |
-| `covered` | a claim of the repository, of either scope, already covers the name (also a concurrent first publish that inserted it) | none |
-| `skipped` | a claim of another repository is in effect in a virtual repository that contains this one: a `members` claim of a repository that shares a virtual repository with it, or a `global` claim while it is a member of any virtual repository | `autoClaim: skipped` |
-| `limit` | the repository holds `MaxAutoClaims` (10,000) automatic claims; the manual ones count apart (`MaxClaims`, 1,000; Q-REPO-747) | `autoClaim: limit` |
+| (`Created` is true) | the exact claim `Pattern` was inserted, `claims_version` moved, `repository.claims_changed` (source `auto`) recorded, `claims` notified | `created "<pattern>"` |
+| `disabled` | `local.autoClaim` is false, or the format has no claims | `disabled` |
+| `covered` | a claim of the repository, of either scope, already covers the name (also a concurrent first publish that inserted it) | `covered` |
+| `skipped` | a claim of another repository is in effect in a virtual repository that contains this one: a `members` claim of a repository that shares a virtual repository with it, or a `global` claim while it is a member of any virtual repository | `skipped` |
+| `limit` | the repository holds `MaxAutoClaims` (10,000) automatic claims; the manual ones count apart (`MaxClaims`, 1,000; Q-REPO-747) | `limit` |
+| `fetched` | the claim would have been created, and the name is a fetched version's (`FetchedName`): nothing is written, and the exposure is confirmed as for every first publish | `fetched` |
 
 The decision reads the committed claims in `tx` with no lock (`AutoClaimState`, and for a virtual member the other repositories'
 claims); a claim the transaction decided earlier counts as the repository's own. A `Created` claim is written by a pre-commit step
@@ -384,8 +386,8 @@ last transaction notifies `claims` when the repository had any, so every replica
 ## How to
 
 **Call the auto claim from a format's publish.** In the publish transaction, after the version row and the ownership claim: look the
-local repository up with `Reader.ByName`, call `Routing.AutoClaim(ctx, tx, repo, name, caller)` with the normalized name, put the result
-in the deploy's audit event (`autoClaim`), and do nothing else with it. Do not call it for a later version of a name the repository holds.
+local repository up with `Reader.ByName`, call `Routing.AutoClaim(ctx, tx, repo, name, OwnName, caller, checked)` with the normalized name, put the
+result in the deploy's audit event (`claim`), and do nothing else with it. Do not call it for a later version of a name the repository holds.
 
 **Add a new pin or claim form.** Do not: both are limited to the forms for which `rank()` is total. A new form needs a new total order,
 a new case of `ClaimPattern.Match` and a change of R-REPO-023.

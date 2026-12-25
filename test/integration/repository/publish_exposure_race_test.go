@@ -35,6 +35,12 @@ type heldPublish struct {
 
 func (r *replica) holdPublish(repoKey, name string, release, committing <-chan struct{}) *heldPublish {
 	r.t.Helper()
+	return r.holdFirst(repoKey, name, repository.OwnName, release, committing)
+}
+
+// holdFirst is holdPublish for a first version whose name has the origin: a copy's of a version a remote fetched is FetchedName.
+func (r *replica) holdFirst(repoKey, name string, origin repository.NameOrigin, release, committing <-chan struct{}) *heldPublish {
+	r.t.Helper()
 	h := &heldPublish{bodyDone: make(chan struct{}), committed: make(chan struct{}), done: make(chan struct{})}
 	ctx := context.Background()
 	repo, err := r.reader.ByName(ctx, qr(repoKey))
@@ -57,7 +63,7 @@ func (r *replica) holdPublish(repoKey, name string, release, committing <-chan s
 			        INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease) SELECT id, '1.0.0', '1.0.0', '\x01'::bytea, false FROM p`, repoKey, name); err != nil {
 				return err
 			}
-			if _, err := r.routing.AutoClaim(ctx, tx, repo, name, caller, checked); err != nil {
+			if _, err := r.routing.AutoClaim(ctx, tx, repo, name, origin, caller, checked); err != nil {
 				return err
 			}
 			if committing != nil {
@@ -149,6 +155,28 @@ func TestR_REPO_048_FirstPublishMeetsAMembershipChange(t *testing.T) {
 		<-retry.done
 		if retry.err != nil || heldPackages(e, "exp-join", "exp-pkg") != 1 {
 			t.Fatalf("the retry checked as a member: %v", retry.err)
+		}
+	})
+
+	t.Run("R-REPO-048 the first copy of a fetched version, which claims nothing, is confirmed as a publish without an auto claim is", func(t *testing.T) {
+		e := e.at(t)
+		a := a.at(t)
+		a.mustCreate("exp-copy", "local", "pkgfmt", "")
+		a.mustCreate("exp-copy-v", "virtual", "pkgfmt", `"virtual":{"members":["exp-remote"]}`)
+		release := make(chan struct{})
+		var once sync.Once
+		releaseOnce := func() { once.Do(func() { close(release) }) }
+		t.Cleanup(releaseOnce) // a failure below must not leave the held transaction open
+		h := a.holdFirst("exp-copy", "exp-copy-pkg", repository.FetchedName, release, nil)
+		<-h.bodyDone
+		if _, err := a.svc.Patch(ctx, caller, qr("exp-copy-v"), repository.MatchAny(), mergePatch(`{"virtual":{"members":["exp-remote","exp-copy"]}}`)); err != nil {
+			t.Fatalf("the membership change while the copy is open: %v", err)
+		}
+		releaseOnce()
+		<-h.done
+		unanswered(t, h)
+		if n := heldPackages(e, "exp-copy", "exp-copy-pkg"); n != 0 {
+			t.Fatalf("%d versions stored: the copy shadows the remote member without a check", n)
 		}
 	})
 
@@ -374,7 +402,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 			        INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease) SELECT id, '1.0.0', '1.0.0', '\x01'::bytea, false FROM p`, "cfg-own-local", "cfg-own-pkg"); err != nil {
 				return err
 			}
-			_, err := a.routing.AutoClaim(ctx, tx, repo, "cfg-own-pkg", caller, checked)
+			_, err := a.routing.AutoClaim(ctx, tx, repo, "cfg-own-pkg", repository.OwnName, caller, checked)
 			return err
 		})
 		refused(t, &heldPublish{err: err, attempts: 1}, "cfg-own-local", "cfg-own-pkg")

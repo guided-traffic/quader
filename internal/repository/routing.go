@@ -876,8 +876,9 @@ type AutoClaimResult struct {
 	// the format has no claims), "covered" (a claim of the repository already
 	// covers the name), "skipped" (another repository's claim is in effect in a
 	// virtual repository that contains this one; the audit event of the deploy
-	// records autoClaim: skipped) or "limit" (the repository holds MaxAutoClaims
-	// automatic claims). Empty when Created.
+	// records autoClaim: skipped), "limit" (the repository holds MaxAutoClaims
+	// automatic claims) or "fetched" (the name is the upstream's: FetchedName).
+	// Empty when Created.
 	Reason string
 }
 
@@ -887,6 +888,19 @@ const (
 	AutoClaimCovered  = "covered"
 	AutoClaimSkipped  = "skipped"
 	AutoClaimLimit    = "limit"
+	AutoClaimFetched  = "fetched"
+)
+
+// NameOrigin is whose name a first version brings into a local repository, which decides whether the repository claims it by itself
+// (R-REPO-023, Q-REPO-5380).
+type NameOrigin uint8
+
+// The origins. OwnName is a name that is the repository's own: its version was published or uploaded, here or where it was copied from,
+// or copied under another name or version than its source's. FetchedName is the name of a version a remote repository fetched from its
+// upstream that a copy brought under its own name and version, however many copies lie between: the name is the upstream's.
+const (
+	OwnName NameOrigin = iota
+	FetchedName
 )
 
 // AutoClaim creates the exact claim of a first publish (R-REPO-023), in the
@@ -910,12 +924,15 @@ const (
 // virtual repository insert one claim, and a repository does not pass MaxAutoClaims.
 // A rolled-back publish leaves no claim.
 //
+// A name whose origin is FetchedName is not claimed where the claim would be created: the claim marks a name as the repository's own, and
+// it would keep the remote members of the virtual repositories above from every other version of the name (Q-REPO-5380).
+//
 // A name whose exact claim no pattern holds is refused before any statement, also with local.autoClaim off (claimable).
 //
 // checked is what the publish's shadowing check read (ExposureSet). Every first publish confirms it in its pre-commit step, under the
 // configuration locks and the repository's row (writeAutoClaim, confirmExposure), also with local.autoClaim off; one that does not hold
 // any more still commits when a claim of the repository covers the name then.
-func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, name string, by Caller, checked ShadowBasis) (AutoClaimResult, error) {
+func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, name string, origin NameOrigin, by Caller, checked ShadowBasis) (AutoClaimResult, error) {
 	info, ok := rt.cat.Lookup(local.Format)
 	if !ok || local.Class != Local || !info.PinsAndClaims || !info.PackageNames {
 		return AutoClaimResult{Reason: AutoClaimDisabled}, nil
@@ -953,6 +970,9 @@ func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, 
 	res, err := decideAutoClaim(ctx, qs, local, norm, st)
 	if err != nil {
 		return res, err
+	}
+	if res.Created && origin == FetchedName {
+		res = AutoClaimResult{Reason: AutoClaimFetched}
 	}
 	if !res.Created {
 		// Also a claim of the repository that covers the name now: it may be removed before the commit, which the step's

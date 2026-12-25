@@ -181,7 +181,7 @@ func TestR_REPO_048_ConfigurationChangesThatShadowAskFirst(t *testing.T) {
 		a.create("claimed-local", "local", `"local":{"autoClaim":true}`)
 		a.publish("claimed-local", "lodash", "2.0.0")
 		if err := a.db.InTx(context.Background(), func(tx meta.Tx) error {
-			_, err := a.routing.AutoClaim(context.Background(), tx, a.repo("claimed-local"), "lodash", caller, a.checked("claimed-local", "lodash"))
+			_, err := a.routing.AutoClaim(context.Background(), tx, a.repo("claimed-local"), "lodash", repository.OwnName, caller, a.checked("claimed-local", "lodash"))
 			return err
 		}); err != nil {
 			t.Fatal(err)
@@ -277,7 +277,7 @@ func TestR_REPO_048_ConfigurationChangesThatShadowAskFirst(t *testing.T) {
 		a.publish("sandbox", "acme-util", "1.0.0")
 		// The first publish into a repository in no virtual repository claims the name exactly (R-REPO-023).
 		if err := a.db.InTx(context.Background(), func(tx meta.Tx) error {
-			res, err := a.routing.AutoClaim(context.Background(), tx, a.repo("sandbox"), "acme-util", caller, a.checked("sandbox", "acme-util"))
+			res, err := a.routing.AutoClaim(context.Background(), tx, a.repo("sandbox"), "acme-util", repository.OwnName, caller, a.checked("sandbox", "acme-util"))
 			if err == nil && !res.Created {
 				t.Errorf("auto claim: %v", res)
 			}

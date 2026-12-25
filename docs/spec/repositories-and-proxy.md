@@ -1660,6 +1660,12 @@ patterns.
   ([Q-REPO-747](#q-repo-747--automatic-claims-have-a-bound-of-their-own-and-reaching-it-is-shown-where-claims-are-edited)).
   A name's length never skips its claim: no format's name is longer than a pattern may be, and a publish of one that were is refused
   with that reason ([Q-REPO-746](#q-repo-746--every-name-a-local-repository-takes-fits-a-claim-whose-pattern-has-up-to-1024-bytes)).
+- **A copy of a version that a remote fetched creates no automatic claim** where it keeps its name and version, in any format and however
+  many copies lie between: the name is the upstream's, not the repository's own. The virtual repositories above keep asking their remote
+  members for the name's other versions, and the copy keeps its public findings (R-VULN-010). The copy's audit event records
+  `claim: fetched`. A version that was published or uploaded, or that is copied under another name or tag, claims as a deploy does. Whoever wants
+  only the copied versions served claims the name by hand
+  ([Q-REPO-5380](#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name)).
 - An auto claim MUST NOT take a name from another repository. When a claim of another repository
   that is in effect in a virtual repository containing the deploying repository (directly or
   through nesting) covers the name, the deploy proceeds without creating the auto claim, and its
@@ -1880,6 +1886,8 @@ Acceptance criteria (counting stub upstream behind `npm-remote` and `nuget-remot
   `npm install left-pad --registry …/api/npm/web/npm-all/` installs `1.0.0`. After the local package is
   deleted, the install fails with `E404` instead of installing `2.0.0`. A user with `read` on
   `npm-all` but not on `npm-local` gets `E404`, not `2.0.0`.
+- `autoClaim: true` and one version copied from `npm-remote` to `npm-local`: no claim is created, `npm-all` still lists and serves the
+  package's other versions, and a copy of that copy into a further local repository claims nothing either.
 - `nuget-local` claims `Acme.*` with scope `global`: `dotnet add package Acme.Internal` against
   `nuget-remote` directly fails with a not-found error, and the stub records no request.
 - `npm-sandbox` (local, `autoClaim: true`, member of no virtual repository) receives a publish of
@@ -1934,6 +1942,9 @@ without one refuses the publish (Q-ARCH-230).
 Later versions of a name L already holds or claims are never checked, so a public package that
 someone registers after an internal name's first publish cannot block the internal team's
 releases. With `autoClaim: true` the check therefore runs once per name and repository.
+
+A copy of a version that a remote fetched is checked like any other, although it claims nothing (R-REPO-023): L holds the name from then
+on, so the entry of a name that a remote member beside L serves stays the decision of a `manage` holder.
 
 **Exposure set.** The pairs (V, R) where V is an active virtual repository of L's format whose effective member
 list contains L (R-REPO-018; a virtual repository that lists L as a member of another format merges no document and routes by no
@@ -16164,6 +16175,50 @@ Quader asks. `*` or `*.com` handed the credential to any host the upstream names
 
 **Choice:** (a), 422 `credential_pattern` at the entry's `pattern`. **Applied in the spec:** R-REPO-024, R-REPO-033.
 
+### Q-REPO-5380 · A copy of a fetched version claims no name
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-COPYCLAIM-1) — selected from the options below; it stands until
+the owner objects. **Built:** `AutoClaim` of [routing.go](../../internal/repository/routing.go) with the name's `NameOrigin`,
+`fetchedUnderItsName` of [copy.go](../../internal/formathost/copy.go), `CopyVersionByID` of
+[copy.sql](../../internal/meta/postgres/queries/copy.sql). Tests: `TestR_REPO_023_ACopyOfAFetchedVersionAsksForNoClaimOfItsName` (unit);
+integration, a subtest each in `repository` (`TestAutoClaim`, `TestR_REPO_048_FirstPublishMeetsAMembershipChange`), `govirtual`
+and `npm`, and `TestR_VULN_010_ACopyOfAFetchedVersionKeepsItsPublicFindings`.
+
+Context: the copy of one version out of a remote claimed the name in the target, as a first publish does. A claimed name is asked of no
+remote member, so every other version of the package answered `404` through a virtual repository over both, a go command could not check
+even the copied module, and the copy lost its public findings (R-VULN-010).
+
+| Option | For | Against |
+|---|---|---|
+| (a) An exception for `golang.org/toolchain` | Smallest reach | Every other public module, and every other format, stays broken; the format contract grows for one path |
+| **(b) A version a remote fetched, copied under its name and version, claims nothing, in any format (chosen)** | One rule in the host; no copier changes; the copy changes nothing a client of the virtual repository sees | The name is no longer frozen to the copied versions as a side effect |
+| (c) Keep the claim; the manual says to switch `local.autoClaim` off first | No code | The plain path fails at the default |
+| (d) Go alone: a module with a verified record claims nothing | Provably public | As (a) for the other formats |
+
+What each name does afterwards:
+
+| First version of a name in a local repository | Automatic claim |
+|---|---|
+| Published or uploaded there | as before |
+| Copied from a local repository it was uploaded to | as before |
+| Copied out of a remote under another name or tag (OCI, Ollama) | as before |
+| Copied out of a remote under its name and version, or copied on from such a copy | none; a claim by hand or a pin rule keeps the name to the repository |
+
+A name held only as such copies has no claim, which widens [H-3048](../security/terraform.md#h-3048--without-a-claim-a-later-publish-into-an-earlier-member-changes-a-module-versions-bytes-through-a-virtual-repository):
+
+| Option | For | Against |
+|---|---|---|
+| **(i) State the class there (chosen)** | The defect ends now | That gap is open at the default for these names |
+| (ii) Treat the first own version of such a name as its first publish | Closes the gap for them | Changes what a first version is in the check and in every format's publish |
+| (iii) Keep the claim until (ii) is built | Nothing narrows | The defect stays |
+
+**Choice:** (b) and (i). **Rationale:** the claim keeps a public registry from answering a name that is the repository's own. A version a
+remote fetched is that registry's own answer. The host knows it by the version's arrival and by the address stored with its lead file,
+which a copy carries along and an upload clears.
+
+**Applied in the spec:** R-REPO-023, R-REPO-048, H-10; [storage.md](storage.md) R-STOR-019; [formats/go.md](formats/go.md) R-GO-009,
+R-GO-014, R-GO-015; [vulnerability-scanning.md](vulnerability-scanning.md) H-313.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -16222,7 +16277,8 @@ Component: virtual resolution (R-REPO-019, tier order), auto claims (R-REPO-023)
 check (R-REPO-048). Subject: clients of virtual repositories that contain a local repository next
 to remote members. Local members form the first resolution tier, and the first publish of a name
 claims it, so a local `lodash@4.17.22` replaces the public `lodash` for every client of those
-virtual repositories and hides the versions that exist only upstream.
+virtual repositories and hides the versions that exist only upstream. A copy of a version the remote
+fetched claims nothing and hides none of them (Q-REPO-5380).
 
 Narrowed in the MVP by R-REPO-048 (Q-REPO-6). The first publish of a name that a remote member
 serves needs `manage` or a prior manual claim, and the check fails closed while the upstream cannot

@@ -53,12 +53,12 @@ type Ownership interface {
 // AutoClaimer is the seam to the namespace auto claim of R-REPO-023 (C-15): it
 // claims the package name for the repository's owner in the publish transaction
 // when a claim rule asks for it, and returns what it did, which the audit event
-// of the publish records. by is the caller of the request, the actor of the claim's
+// of the publish records. origin says whose name it is (repository.NameOrigin). by is the caller of the request, the actor of the claim's
 // own event; checked is the membership the request's shadowing check of the name read
 // (R-REPO-048), which the publish's pre-commit step confirms. The composition root binds
 // it over repository.Routing.AutoClaim. Unbound, AutoClaim refuses (fail closed).
 type AutoClaimer interface {
-	AutoClaimTx(ctx context.Context, tx meta.Tx, repo repository.Repository, name string, by repository.Caller, checked repository.ShadowBasis) (repository.AutoClaimResult, error)
+	AutoClaimTx(ctx context.Context, tx meta.Tx, repo repository.Repository, name string, origin repository.NameOrigin, by repository.Caller, checked repository.ShadowBasis) (repository.AutoClaimResult, error)
 }
 
 // RemoteRefuser decides the remote refusal of R-REPO-023: a remote repository answers
@@ -229,7 +229,7 @@ func (w *writer) AutoClaim(ctx context.Context, name string) (formats.AutoClaimR
 	by := repository.Caller{
 		Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx), Endpoint: w.req.Subject.Endpoint,
 	}
-	return w.d.auto.AutoClaimTx(ctx, w.tx, *w.req.Repo, name, by, stateOf(w.req).shadowBasis(*w.req.Repo, name))
+	return w.d.auto.AutoClaimTx(ctx, w.tx, *w.req.Repo, name, repository.OwnName, by, stateOf(w.req).shadowBasis(*w.req.Repo, name))
 }
 
 // DeleteItems removes the files at the canonical paths of a repository in this

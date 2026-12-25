@@ -6442,3 +6442,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/formats/go` | `TestR_GO_006_AToolchainIsNotPublished`, `TestR_GO_009_AToolchainIsCopiedOnlyWithItsVerifiedRecord` | under 0.01 s each | zips below a kilobyte built in the test, none of a real toolchain | nothing |
 
 No integration case, no end-to-end case and no client. With 25 formats nothing grows.
+
+## 288. What the copy of a fetched version that claims no name adds (SRF-COPYCLAIM-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | `TestR_REPO_023_ACopyOfAFetchedVersionAsksForNoClaimOfItsName` | under 0.01 s | none | nothing |
+| Integration, `repository` | a subtest each of `TestAutoClaim` and `TestR_REPO_048_FirstPublishMeetsAMembershipChange` | 0.03 s and 0.08 s | rows | 0.1 s on the shard of the area |
+| Integration, `govirtual` | a subtest of the area's one test: two copies at the default, the other version and both lookups through the virtual | 0.5 s | zips of about 200 bytes | 0.5 s on the shard of the area |
+| Integration, `npm` | a subtest of `TestR_STOR_119_ANpmVersionIsCopiedDecidedAsAPublish`, with a worker that reads the fetched tarball | 2.5 s | two tarballs below a kilobyte | 2.5 s on the shard of the area |
+| Integration, `vulnfindings` | `TestR_VULN_010_ACopyOfAFetchedVersionKeepsItsPublicFindings` | 1.0 s | one tarball below a kilobyte, one advisory | 1 s on the shard of the area |
+
+No end-to-end case and no client. The rule is the host's, so no format adds a test: with 25 formats nothing grows.

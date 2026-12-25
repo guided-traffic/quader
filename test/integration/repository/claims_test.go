@@ -26,6 +26,12 @@ func refuseGlobal(context.Context) error {
 
 func (r *replica) autoClaim(repoKey, name string) (repository.AutoClaimResult, error) {
 	r.t.Helper()
+	return r.autoClaimOf(repoKey, name, repository.OwnName)
+}
+
+// autoClaimOf is autoClaim for a first version whose name has the origin.
+func (r *replica) autoClaimOf(repoKey, name string, origin repository.NameOrigin) (repository.AutoClaimResult, error) {
+	r.t.Helper()
 	ctx := context.Background()
 	repo, err := r.reader.ByName(ctx, qr(repoKey))
 	if err != nil {
@@ -34,7 +40,7 @@ func (r *replica) autoClaim(repoKey, name string) (repository.AutoClaimResult, e
 	var res repository.AutoClaimResult
 	err = r.db.InTx(ctx, func(tx meta.Tx) error {
 		var err error
-		res, err = r.routing.AutoClaim(ctx, tx, repo, name, caller, r.checked(repo, name))
+		res, err = r.routing.AutoClaim(ctx, tx, repo, name, origin, caller, r.checked(repo, name))
 		return err
 	})
 	return res, err
@@ -368,6 +374,25 @@ func TestAutoClaim(t *testing.T) {
 		}
 		if n := e.scalar(`SELECT count(*) FROM namespace_claims c JOIN repositories r ON r.id = c.repo_id WHERE r.key = 'team-b' AND c.pattern = '@acme/util'`); n != 0 {
 			t.Fatal("the claim was created")
+		}
+	})
+
+	t.Run("R-REPO-023 the name of a fetched version is not claimed, and every other reason stands before that one", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
+		before, n := claimsVersion(e, "team-b"), len(a.rec.types())
+		for name, want := range map[string]string{
+			"axios": repository.AutoClaimFetched, "left-pad": repository.AutoClaimCovered, "@acme/util": repository.AutoClaimSkipped,
+		} {
+			if res, err := a.autoClaimOf("team-b", name, repository.FetchedName); err != nil || res.Created || res.Reason != want {
+				t.Errorf("%s: %+v, %v; want %s", name, res, err, want)
+			}
+		}
+		if res, err := a.autoClaimOf("manual", "axios", repository.FetchedName); err != nil || res.Reason != repository.AutoClaimDisabled {
+			t.Errorf("a repository that claims nothing by itself: %+v, %v", res, err)
+		}
+		if claimsVersion(e, "team-b") != before || len(a.rec.types()) != n {
+			t.Error("a fetched version's name wrote a version of the claims or an event")
 		}
 	})
 
