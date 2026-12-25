@@ -219,7 +219,7 @@ func NewRateLimit(o RateLimitOptions) (func(http.Handler) http.Handler, error) {
 				next.ServeHTTP(w, r)
 				return
 			}
-			giveBackEndpointClass(r.Context())
+			httplimit.GiveBackEndpointClass(r.Context())
 			c.limited.Inc()
 			httpserver.Problem(w, r, classRefusal(v))
 		})
@@ -313,7 +313,7 @@ func (s protocolStage) serve(w http.ResponseWriter, r *http.Request, next http.H
 	st := s.o.Limits.Check(ctx, charge, received, check)
 	httplimit.SetPolicies(w.Header(), st.Policies)
 	if st.Err != nil {
-		giveBackEndpointClass(ctx)
+		httplimit.GiveBackEndpointClass(ctx)
 		httplimit.SetRefusalPolicy(w.Header(), charge)
 		httplimit.Log(ctx, charge)
 		s.o.Limits.Finish(charge)
@@ -331,10 +331,11 @@ func (s protocolStage) serve(w http.ResponseWriter, r *http.Request, next http.H
 
 // packageClass is the class of R-API-016 in force for a protocol request: package_write for an unsafe method in enforce until
 // the upload figures exist (Q-LIM-27); none in audit, which refuses and slows nothing on a protocol path (Q-LIM-4), and none
-// for a safe method, which the figures count.
+// for a safe method, which the figures count. The class counts what publishes, so a step of a blob's upload on a registry path and
+// the registry's token request are in none either: the manifest's PUT is the publish, and the figures count every one of them.
 func packageClass(r *http.Request, mode limits.Mode) string {
 	safe := r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions
-	if mode != limits.ModeEnforce || safe {
+	if mode != limits.ModeEnforce || safe || r.URL.Path == httplimit.TokenPath || httplimit.UploadStep(r.URL.EscapedPath()) {
 		return ""
 	}
 	return LimiterPackageWrite

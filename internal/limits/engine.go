@@ -394,6 +394,12 @@ func addWindow(take *kv.LimitOp, ctr, bucket string, w time.Duration, at time.Ti
 // figures refuse is not a refused request of R-LIM-008 (Q-LIM-58). In enforce the block and the request figures refuse; in audit
 // they are recorded as would_limit and nothing refuses (Q-LIM-4: no class is in force).
 func (e *Engine) Check(ctx context.Context, c *Charge, at time.Time, class ClassCheck) Stage {
+	return e.check(ctx, c, at, class, false)
+}
+
+// check is Check; blockKnown says that stage 7 decided the block of this budget key already for the same request (retarget), so
+// that audit, which lets it on, records its would_limit once.
+func (e *Engine) check(ctx context.Context, c *Charge, at time.Time, class ClassCheck, blockKnown bool) Stage {
 	if c != nil && c.Subject.Kind == KindSystem {
 		// The image scanning's pull is system work: counted in the usage store, checked against nothing (Q-LIM-66).
 		return Stage{}
@@ -439,7 +445,9 @@ func (e *Engine) Check(ctx context.Context, c *Charge, at time.Time, class Class
 			}
 		}
 	}
-	e.checkBlock(ctx, c, r.Value, &st, c.Mode == ModeEnforce)
+	if enforce := c.Mode == ModeEnforce; enforce || !blockKnown {
+		e.checkBlock(ctx, c, r.Value, &st, enforce)
+	}
 	for _, w := range []window{rb, rh} {
 		if w.i >= 0 {
 			e.checkWindow(ctx, c, at, w, r.Windows[w.i], local, &st)
@@ -1078,16 +1086,25 @@ func (e *Engine) FailedCredential(caller Caller, repo qname.Repo) {
 	c.finished.Store(true)
 }
 
-// retarget moves a token request to the subject its handler authenticated (R-LIM-003): the request is counted in the new budget
-// key's request windows at once, and the usage store records the charge's one request under the new subject once it has ended.
-func (e *Engine) retarget(ctx context.Context, c *Charge, s Subject) {
+// retarget moves a token request to the subject its handler authenticated (R-LIM-003) and decides it there as stage 7 decides every
+// request; the usage store records the charge's one request under the new subject once it has ended.
+func (e *Engine) retarget(ctx context.Context, c *Charge, s Subject, at time.Time) Stage {
 	res, key, mode := e.resolve(s, c.Addressed)
 	c.mu.Lock()
+	blockKnown := key == c.Key
+	if !blockKnown {
+		c.events, c.outcome = nil, "" // what stage 7 recorded in audit is the address's, not this subject's
+	}
 	c.Subject, c.Resolution, c.Key, c.Mode = s, res, key, mode
 	c.mu.Unlock()
-	f := res.Figures
+	return e.check(ctx, c, at, nil, blockKnown)
+}
+
+// countDeferred adds a request that is answered already to the request windows of its budget key, whether it fits or not.
+func (e *Engine) countDeferred(ctx context.Context, c *Charge) {
+	f := c.Resolution.Figures
 	var b kv.LimitBatch
-	bucket := kv.LimitBucket(key)
+	bucket := kv.LimitBucket(c.Key)
 	now := e.now()
 	if bw := burstWindow(f); bw > 0 {
 		idx, _ := kv.WindowIndex(now, bw)

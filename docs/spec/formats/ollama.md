@@ -1677,7 +1677,7 @@ What multiplies by the bound, and what holds it:
 | The fill of a small blob asks whether it is a list's child | one read of an index; before, every reference of every manifest that names the blob | `OllamaIsChild` |
 | A removal asks which manifests name each blob | one statement for all targets; before, one per blob | `OllamaReferencedByAny` |
 | A removal takes the items of a model, each with its event | 3.8 ms a layer, all in one transaction under the model's lock | none; measured below |
-| A client's pull and push | two reads of a layer (H-3111), a `HEAD` and two writes of one | the endpoint's rate class ([H-4393](#h-4393--a-model-of-thousands-of-layers-can-run-into-the-endpoints-rate-class)) |
+| A client's pull and push | two reads of a layer (H-3111), a `HEAD` and two writes of one | the caller's request figures ([H-4393](#h-4393--a-model-of-thousands-of-layers-can-run-into-the-endpoints-rate-class)) |
 | The run of a download | one request per file, 30 minutes per attempt, the files stored before are not asked again | 10,000 files, then the row ends `bounded` |
 | The row of a download | the files of its probe, read by the run alone; a list of rows comes without them | `RemoteDownloadList` |
 | The version's page | the first 100 layers and the number of the others | `maxViewLayers` |
@@ -2120,13 +2120,16 @@ reaches it at the next lookup. What makes it real: a redesign of ollama.com; the
 
 ### H-4393 · A model of thousands of layers can run into the endpoint's rate class
 
-Component: the rate class of a further endpoint (R-EP-015), `external` by default: 50 requests a second, a burst of 200 for one caller; for
-a push also `api.rate_limits.package_write`, 10 a second, a burst of 1,600. Subject: a person who pulls or pushes a model in safetensors
-through a host-bound endpoint. Live. Ollama asks for up to 64 layers at a time, two requests each (H-3111), and gives a layer six attempts
-within about a second whatever `Retry-After` says [V-code `transfer/transfer.go`, 2026-12-20]: a `429` that lasts longer ends the pull or
-the push. What makes it real: layers that arrive faster than 25 a second, so a fast network or many small tensors; a push of more than 800
-layers within a few minutes. Measured: the push of 1,531 tiny layers was refused with `429` under the defaults. Until the defaults
-change, the operator gives the endpoint a larger class (`server.endpoint_rate_limits`, `rateLimitClass`) and raises `package_write`.
+Component: the request figures of a caller's profile ([usage-and-limits.md](../usage-and-limits.md) R-LIM-010) and the class of a further
+endpoint (R-EP-015), which has Standard's by default. Subject: a person who pulls or pushes a model in safetensors. Live. A pull is two
+requests a layer (H-3111), a push up to four. They pass at any speed up to the burst (4,000 for Standard, 1,000 without a credential) and
+then at the figure's rate (200 and 50 a second). Ollama asks for up to 64 layers at a time and gives a layer six attempts within about a
+second whatever `Retry-After` says [V-code `transfer/transfer.go`, 2026-12-20], so a longer `429` ends the command; a second push goes on
+with what is stored. What makes it real: more than about 2,000 layers that arrive faster than a hundred a second for 20 s, a pull without a
+credential faster than 25 layers a second, or a pull right after a push by the same caller, since both count in one window of 20 s.
+Measured on 2026-12-26 with tiny layers under Standard: a push of 1,531, its second run and a pull of them by another person finish; the
+pull right after the push by the same person got a `429` after 2,929 requests. `package_write` counts no blob upload
+([Q-LIM-4170](../usage-and-limits.md#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload)).
 
 ### H-4394 · A listed tag the lookup did not read may hold two formats
 

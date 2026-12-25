@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -931,7 +933,8 @@ func TestR_LIM_025_HoldsSeesTheBlockAndTheRequestFiguresAndCountsNothing(t *test
 }
 
 // TestR_LIM_003_ATokenRequestIsRecordedOnceUnderTheSubjectItsHandlerAuthenticated: the registry's token service is anonymous at
-// stage 7 and charged to the subject its handler authenticated (Retarget). The usage store records the token request once, under
+// stage 7 and charged to the subject its handler authenticated (Retarget), or to the address when its credential failed
+// (CountDeferred). The usage store records the token request once, under
 // that subject and never under the address, whether or not a flush of the charge buffer fell between stage 7 and the handler; a
 // token request whose credential failed is one request and one refused request of the address; and no charge is left in the
 // buffer after the request ended.
@@ -962,8 +965,10 @@ func TestR_LIM_003_ATokenRequestIsRecordedOnceUnderTheSubjectItsHandlerAuthentic
 			}
 			if tc.refused {
 				c.MarkRefused()
+				c.CountDeferred(ctx)
+			} else if st := c.Retarget(ctx, tc.caller, time.Time{}); st.Err != nil {
+				t.Fatal(st.Err)
 			}
-			c.Retarget(ctx, tc.caller)
 			c.AddCached(920)
 			r.e.Finish(c)
 			r.e.Flush(ctx)
@@ -981,6 +986,127 @@ func TestR_LIM_003_ATokenRequestIsRecordedOnceUnderTheSubjectItsHandlerAuthentic
 			}
 		})
 	}
+}
+
+// TestR_LIM_003_ATokenRequestIsDecidedForTheSubjectItsHandlerAuthenticated: the take of the token service is the one of stage 7. In
+// enforce a full request window and a block of the authenticated subject refuse the token request; in audit both are recorded, once,
+// and refuse nothing; a request without a credential is taken at the address; and what the address's own token requests did does
+// not reach the subject.
+func TestR_LIM_003_ATokenRequestIsDecidedForTheSubjectItsHandlerAuthenticated(t *testing.T) {
+	ctx := context.Background()
+	const addr = "198.51.100.31"
+	person := Caller{Kind: CallerUser, PrincipalID: "u-1", Client: netip.MustParseAddr(addr)}
+	// ask is a token request: stage 7 without the request windows, then the handler's take for caller.
+	ask := func(t *testing.T, r *rig, caller Caller) error {
+		t.Helper()
+		c := r.e.Begin(anonCaller(addr), qname.Repo{})
+		c.DeferRequestFigures()
+		if st := r.e.Check(ctx, c, time.Time{}, nil); st.Err != nil || len(st.Policies) != 0 {
+			t.Fatalf("stage 7 decided a figure of the address: %v %v", st.Err, st.Policies)
+		}
+		st := c.Retarget(ctx, caller, time.Time{})
+		r.e.Finish(c)
+		return st.Err
+	}
+	// decide makes r decide in mode with the built-in rules and the one figure at v in every profile.
+	decide := func(r *rig, mode Mode, fig Figure, v int64) {
+		s := builtinSnapshot()
+		for i := range s.Profiles {
+			s.Profiles[i].Figures[fig] = v
+			if fig == RequestsPerSecond {
+				s.Profiles[i].Figures[RequestsBurst] = v
+			}
+		}
+		s.Settings.Mode = mode
+		x := NewIndex(s)
+		r.e.o.Index = func() *Index { return x }
+	}
+	rigWith := func(t *testing.T, mode Mode, fig Figure, v int64) *rig {
+		t.Helper()
+		r := newRig(t, mode, BuiltinProfiles()[ProfileAnonymous])
+		decide(r, mode, fig, v)
+		return r
+	}
+	for _, fig := range []Figure{RequestsPerSecond, RequestsPerHour} {
+		t.Run("in enforce past "+fig.String()+" of the subject", func(t *testing.T) {
+			r := rigWith(t, ModeEnforce, fig, 2)
+			for range 2 {
+				if err := ask(t, r, person); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := ask(t, r, person)
+			if e, ok := errs.As(err); !ok || e.Code != errs.CodeRateLimited || e.RetryAfter <= 0 {
+				t.Fatalf("the third: %v, want rate_limited with a wait", err)
+			}
+			if err := ask(t, r, anonCaller(addr)); err != nil {
+				t.Fatalf("the address, which sent nothing of its own: %v", err)
+			}
+		})
+	}
+	block := func(t *testing.T, r *rig, caller Caller) {
+		t.Helper()
+		for range 3 {
+			c := r.e.Begin(caller, qname.Repo{})
+			c.MarkRefused()
+			r.e.Finish(c)
+		}
+		r.e.Flush(ctx)
+		r.e.Flush(ctx)
+		r.usage.d = nil
+	}
+	t.Run("in enforce a blocked subject", func(t *testing.T) {
+		r := rigWith(t, ModeEnforce, RefusedPerHour, 2)
+		block(t, r, person)
+		if err := ask(t, r, person); codeOf(err) != CodeCallerBlocked {
+			t.Fatalf("%v, want %s", err, CodeCallerBlocked)
+		}
+		if err := ask(t, r, anonCaller(addr)); err != nil {
+			t.Fatalf("the address: %v", err)
+		}
+	})
+	for _, tc := range []struct {
+		name   string
+		caller Caller
+	}{{"a subject", person}, {"the address", anonCaller(addr)}} {
+		t.Run("in audit nothing refuses and each figure is recorded once: "+tc.name, func(t *testing.T) {
+			r := rigWith(t, ModeAudit, RequestsPerHour, 1)
+			if err := ask(t, r, tc.caller); err != nil {
+				t.Fatal(err)
+			}
+			if err := ask(t, r, tc.caller); err != nil {
+				t.Fatalf("audit refused: %v", err)
+			}
+			// A block set in enforce is still read after the switch to audit.
+			r = rigWith(t, ModeEnforce, RefusedPerHour, 2)
+			block(t, r, tc.caller)
+			decide(r, ModeAudit, RefusedPerHour, 2)
+			reg := prometheus.NewRegistry()
+			r.e.m = NewMetrics(reg)
+			if err := ask(t, r, tc.caller); err != nil {
+				t.Fatalf("audit refused a blocked caller: %v", err)
+			}
+			r.e.Flush(ctx)
+			if req, _, _, _, _, events := r.usage.sum(); req != 1 || events["audit:refusedPerHour"] != 1 {
+				t.Fatalf("%d requests, events %v; want one of each", req, events)
+			}
+			if n := decisionsOf(t, reg, RefusedPerHour.String()); n != 1 {
+				t.Fatalf("quader_limits_decisions_total counts the one block %v times", n)
+			}
+		})
+	}
+	t.Run("in audit a block of the address is not recorded for the subject", func(t *testing.T) {
+		r := rigWith(t, ModeEnforce, RefusedPerHour, 2)
+		block(t, r, anonCaller(addr))
+		decide(r, ModeAudit, RefusedPerHour, 2)
+		if err := ask(t, r, person); err != nil {
+			t.Fatal(err)
+		}
+		r.e.Flush(ctx)
+		if req, _, _, _, _, events := r.usage.sum(); req != 1 || len(events) != 0 {
+			t.Fatalf("%d requests, events %v; want the subject's one request and no event", req, events)
+		}
+	})
 }
 
 func TestR_LIM_023_Pacing(t *testing.T) {

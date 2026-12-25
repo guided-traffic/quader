@@ -208,7 +208,8 @@ The registry uses the token flow of the Docker registry token authentication spe
 4. It grants per scope entry the actions the caller may perform (R-OCI-006) and answers 200 with
    `{"token": "<registry token>", "access_token": "<the same>", "expires_in": <seconds>, "issued_at": "<RFC 3339>"}`. A
    partial or empty grant is not an error. No refresh token is issued, whatever `offline_token` says, so Docker stores the
-   Quader token itself as it does for any registry without refresh tokens.
+   Quader token itself as it does for any registry without refresh tokens. A caller whose budget is spent (the endpoint's class, a
+   request figure, a block) gets 429 with `Retry-After` instead ([usage-and-limits.md](../usage-and-limits.md) R-LIM-003).
 5. The client repeats the request with `Authorization: Bearer <registry token>`.
 
 - **Direct credentials.** A Quader token is also accepted directly on every `/v2/` route, as `Basic` with any user name or as
@@ -3926,7 +3927,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `/v2/_token` is a route whose credential the chain does not evaluate; the token service takes the one credential of the request (the `Authorization` header of a `GET`, the password of the form of a `POST`) and hands it to the stage (`AuthenticateTokenRequest`), which applies every rule of R-AUTH-001 and of the endpoint (chosen) | One path for both request forms; the stage stays the one place that checks a credential; the handler never reads a secret, it holds an opaque value whose hash binds the registry token | The form of a `POST` needs no body read in the stage | The chain's request log records the token request as anonymous unless the composition root records the caller the token service authenticated; a rate-limit class keyed by principal counts every token request in the bucket of its address, because the chain sees it as anonymous |
+| (a) `/v2/_token` is a route whose credential the chain does not evaluate; the token service takes the one credential of the request (the `Authorization` header of a `GET`, the password of the form of a `POST`) and hands it to the stage (`AuthenticateTokenRequest`), which applies every rule of R-AUTH-001 and of the endpoint (chosen) | One path for both request forms; the stage stays the one place that checks a credential; the handler never reads a secret, it holds an opaque value whose hash binds the registry token | The form of a `POST` needs no body read in the stage | The chain's request log records the token request as anonymous unless the composition root records the caller the token service authenticated; a rate-limit class keyed by principal takes a token request from the bucket of its address, because the chain sees it as anonymous, until the token service moves it to the caller's (Q-EP-6670) |
 | (b) The chain authenticates the `GET` as every route; the handler re-reads the header to bind the token | No new stage entry point | The chain logs the caller | The handler parses a credential (against R-AUTH-001), and a `POST` on an endpoint without anonymous requests is refused before its form is read |
 | (c) The stage reads the form of a `POST /v2/_token` | Everything in the chain | One authentication per request | A body read before the rate limits of step 7 and before routing |
 

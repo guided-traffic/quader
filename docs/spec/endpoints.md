@@ -198,7 +198,7 @@ server:
   #     rate_limit_class: ""              # default (proposed): no endpoint class
   #     replica_header: authenticated     # default (proposed): the value of server.replica_header (R-OPS-002)
   endpoint_rate_limits:                   # R-EP-015
-    external: {requests_per_second: 50, burst: 200, key: principal}   # default (proposed)
+    external: {requests_per_second: 200, burst: 4000, key: principal}   # default (proposed): the request figures of the profile Standard (Q-EP-6670)
 ```
 
 The keys belong to the section `server` and are owned by this page
@@ -1322,13 +1322,20 @@ Priority: **MVP** · Covers: BEYOND-030
 - `server.endpoint_rate_limits` defines classes: `requests_per_second`, `burst` and `key`, which is
   `principal` (the token ID, or the client address for an anonymous request or a link) or `address` (the client
   address of R-ARCH-006). An address is the prefix of an anonymous subject ([usage-and-limits.md](usage-and-limits.md)
-  R-LIM-002): an IPv4 address, an IPv6 client's `/64`. An endpoint's `rate_limit_class` names one; empty means none.
+  R-LIM-002): an IPv4 address, an IPv6 client's `/64`. An endpoint's `rate_limit_class` names one; empty means none. The default is
+  one class, `external`, with the request figures of the profile Standard
+  ([Q-EP-6670](#q-ep-6670--a-further-endpoints-class-has-the-request-figures-of-standard-by-default-and-follows-the-token-services-caller)).
 - The endpoint limiter runs at middleware step 7 of R-ARCH-005 for every request on the endpoint,
   package protocols included, before the classes of R-API-016 and R-AUTH-038, which still apply.
   A request it admits and the stage after it refuses (a class of R-API-016; on a protocol path a request figure or the block of the
   download limits) is given back to the class, so the class counts the requests stage 7 lets on and a client that retries after a
   429 of stage 7 does not fill its endpoint budget ([usage-and-limits.md](usage-and-limits.md#q-lim-110--an-upstream-request-step-9a-refuses-is-counted-nowhere-and-a-request-stage-7-refuses-is-given-back-to-the-endpoints-class)
   Q-LIM-110, `TestR_EP_015_ARequestStage7RefusesIsGivenBackToTheEndpointsClass`).
+- The registry's token service (`/v2/_token`) authenticates its caller after this step. The class takes a token request from the
+  address's bucket and, once the credential holds, moves it to the caller's: one from the caller's bucket, the address's unit given
+  back, whether the caller's bucket has room or not. A full one answers the class's `429` before a name is looked up or a token is
+  issued. A token request the caller's block or request figures refuse is given back to the class too. Without a credential, with a
+  failed one and with the key `address` the request stays the address's (Q-EP-6670).
 - On a protocol path the download limits of [usage-and-limits.md](usage-and-limits.md) apply as well: a request must fit the
   endpoint's class **and** its subject's budget and the remote's ceiling; neither replaces the other (R-LIM-005). The endpoint's class
   keys on the token ID, the limits on the subject (a user with all its tokens), so the two count different things.
@@ -1345,12 +1352,15 @@ Priority: **MVP** · Covers: BEYOND-030
 
 Acceptance criteria:
 
-- With the default class `external`, a loop of 400 `npm view` with one bound token on `customers`
+- With a class `external` of 50 requests a second and a burst of 200, a loop of 400 `npm view` with one bound token on `customers`
   receives `429` answers after the burst, each with `Retry-After`; a second bound token is not slowed
   down, and the first token's requests to another endpoint that accepts it are not either.
-- In the `scatter` profile, 1,000 requests with one token on `customers` within 2 s are admitted at
+- In the `scatter` profile, which sets the class to the same numbers, 1,000 requests with one token on `customers` within 2 s are admitted at
   most 300 times, also with Valkey stopped, and `quader_ratelimit_fallback{limiter="endpoint_external"}`
   is 1 on every replica that serves `customers` while Valkey is stopped.
+- Token requests of two tokens from one address are counted in two buckets and none stays in the address's; one past its token's bucket
+  answers `429` with `Retry-After` and issues nothing (`TestR_EP_015_ATokenRequestIsChargedToTheCallerItAuthenticated`).
+- The default class equals the request figures of Standard (`TestR_EP_015_TheDefaultClassIsTheRequestFiguresOfStandard`).
 
 ### R-EP-016 · Endpoint and exposure management API
 Priority: **MVP** · Covers: quader-only
@@ -3474,6 +3484,47 @@ format compares the answer with the repository of its request and names no other
 Code: `RepositoryAt` of [links.go](../../internal/formathost/links.go), `AnswersAt` of [endpoint.go](../../internal/httpserver/endpoint.go),
 `endpointOrigins` of [wire_endpoints.go](../../internal/app/wire_endpoints.go). Tested by `TestR_EP_003_TheRepositoryARegistrysAddressNames`,
 `TestR_EP_003_TheOriginsAnEndpointAnswersAt` and `TestR_EP_003_TheOriginsOfEveryEndpoint`.
+
+### Q-EP-6670 · A further endpoint's class has the request figures of Standard by default and follows the token service's caller
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-50) — selected from the options below; it stands until the owner
+objects.
+
+Context: the class `external` had a proposed default of 50 requests a second and a burst of 200 for one token, set without a measurement.
+The request figures of the profiles were set from one, so that normal use never reaches them
+([Q-LIM-59](usage-and-limits.md#q-lim-59--the-built-in-profiles-request-figures-are-set-from-a-measurement-of-real-clients)). An `npm ci`
+of 475 packages and the pull of a model with a layer per tensor (two requests a layer) are more than 200 requests at once. And the class
+counted a token request at the address, since the token service authenticates its caller after the class.
+
+**1. The default class**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The request figures of Standard: 200 a second, a burst of 4,000 (chosen)** | A rule and numbers that exist; a token on a further endpoint has what a person has on the default one. Holds 1,998 layers at any speed and 100 a second after | One token may send 4,000 requests at once where it sent 200 |
+| (b) A blob request that a manifest admitted costs a fraction | Counts a pull as one model | Needs a set of digests per caller in Valkey, written at every manifest and read at every blob; does nothing for a push, whose manifest comes last |
+| (c) 50 a second, a burst of 5,000 | The sustained rate stays | A window of 100 s: the next model waits; installs in a row are refused |
+| (d) A burst for the largest model a format accepts (20,003) | Every model at any speed | The same burst for every token of every format |
+| (e) No class by default | Nothing to tune | In `audit` a further endpoint has no other request limit |
+
+**2. Whose bucket a token request is in**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The caller's once it is authenticated; the address's gets its unit back, also when the caller's is full (chosen)** | A token request counts where the caller's other requests count; what one caller sends too much leaves its neighbours' bucket alone, as a refused request counts nowhere (Q-LIM-110) | A refusal costs one credential check, which every other path pays before its class as well |
+| (b) The address's | No code | Clients behind one address share a bucket for their tokens, whatever the class's key says |
+
+**Choice:** (a) in both. The administrator's own class is untouched; the old numbers are
+`external: {requests_per_second: 50, burst: 200, key: principal}`. The development agent would revisit the default when Standard's figures
+change (a test holds the two equal).
+
+Measured once on 2026-12-26 on the integration stack through a further endpoint with the default class: the pull of 1,531 tiny layers (3,064
+requests, 14 s) and their push (3,063 requests) finish; with the old default a pull of 300 layers got a `429` after 182 requests.
+
+**Applied in the spec:** R-EP-001, R-EP-015; [usage-and-limits.md](usage-and-limits.md) R-LIM-003;
+[formats/ollama.md](formats/ollama.md) H-4393. Code: `endpointTake` of
+[endpoint_ratelimit.go](../../internal/api/v1/endpoint_ratelimit.go), `EndpointClass` of
+[httplimit.go](../../internal/limits/httplimit/httplimit.go), `Token.charge` of [token.go](../../internal/api/registry/token.go), the
+default in [server.go](../../internal/config/server.go).
 
 ## What this does not cover
 

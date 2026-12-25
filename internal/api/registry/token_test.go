@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -49,9 +50,14 @@ var (
 type decider struct {
 	authz.Decider
 	allow map[string]bool
+	// begun counts the grants the token service asked for.
+	begun *int
 }
 
 func (d decider) Begin(context.Context, authz.Subject, ...qname.Repo) (*authz.Index, error) {
+	if d.begun != nil {
+		*d.begun++
+	}
 	return authz.BuildIndex(&authz.Snapshot{}, nil, nil), nil
 }
 
@@ -98,11 +104,14 @@ func (c *recorder) Record(_ context.Context, ev audit.Event) {
 	c.mu.Unlock()
 }
 
-// writeError renders the status, the challenge and the code, as the format's writer would.
+// writeError renders the status, the challenge, the wait and the code, as the format's writer would.
 func writeError(w http.ResponseWriter, _ *http.Request, err error) {
 	_, e := errs.ProblemOf(err, "", "")
 	if e.Challenge != "" {
 		w.Header().Set("WWW-Authenticate", e.Challenge)
+	}
+	if e.RetryAfter > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(int(e.RetryAfter/time.Second)))
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(e.Status())
@@ -110,8 +119,11 @@ func writeError(w http.ResponseWriter, _ *http.Request, err error) {
 }
 
 type fixture struct {
-	signer  *registrytoken.Signer
-	pat     string
+	signer *registrytoken.Signer
+	// pat is alice's token, bob the one of a second user.
+	pat, bob string
+	// begun counts the grants the token service asked for: 0 when it looked no name up.
+	begun   int
 	expires time.Time
 	rec     *recorder
 	reg     *prometheus.Registry
@@ -122,7 +134,10 @@ type fixture struct {
 	boundFormat formats.Format
 }
 
-const aliceID = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10"
+const (
+	aliceID = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10"
+	bobID   = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a11"
+)
 
 func newFixture(t *testing.T, anonymous bool) *fixture {
 	t.Helper()
@@ -143,6 +158,9 @@ func newFixture(t *testing.T, anonymous bool) *fixture {
 	if f.pat, err = token.Generate(token.TypePAT); err != nil {
 		t.Fatal(err)
 	}
+	if f.bob, err = token.Generate(token.TypePAT); err != nil {
+		t.Fatal(err)
+	}
 	metrics, err := registrytoken.NewMetrics(f.reg)
 	if err != nil {
 		t.Fatal(err)
@@ -160,11 +178,15 @@ func newFixture(t *testing.T, anonymous bool) *fixture {
 			return caller.Principal{Kind: caller.KindUser, ID: aliceID, Name: "alice", Credential: caller.Credential{
 				Method: caller.MethodBasic, TokenID: "t1", TokenType: caller.TokenPAT, ExpiresAt: &exp,
 			}}, nil
+		case c.SecretSHA256() == token.Hash(f.bob):
+			return caller.Principal{Kind: caller.KindUser, ID: bobID, Name: "bob", Credential: caller.Credential{
+				Method: caller.MethodBasic, TokenID: "t2", TokenType: caller.TokenPAT,
+			}}, nil
 		}
 		return caller.Principal{}, errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "x", errs.WithChallenge(`Basic realm="quader"`))
 	}
 	f.h, err = NewToken(TokenOptions{
-		Authenticate: authenticate, Signer: f.signer, Decider: decider{allow: f.allow}, Format: "oci", ValidName: nameRE.MatchString, Documents: NewDocuments(oci.New()),
+		Authenticate: authenticate, Signer: f.signer, Decider: decider{allow: f.allow, begun: &f.begun}, Format: "oci", ValidName: nameRE.MatchString, Documents: NewDocuments(oci.New()),
 		Repos: repos{
 			local: {Format: "oci", Lifecycle: repository.Active}, hub: {Format: "oci", Lifecycle: repository.Active},
 			{Project: "web", Key: "npm-local"}: {Format: "npm", Lifecycle: repository.Active},

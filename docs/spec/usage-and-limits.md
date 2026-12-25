@@ -233,11 +233,15 @@ Priority: **MVP** · Covers: BEYOND-030
   request windows or a block (it never reaches stage 7); the failed-credential throttle of R-AUTH-038 bounds such requests per
   address. It is never charged to the subject the credential names, so a wrong or revoked token does not spend the budget of the
   token's owner.
-- **The registry's token service.** `GET /v2/_token` authenticates its own Basic credential in its handler
-  ([formats/oci.md](formats/oci.md) R-OCI-005, Q-OCI-51), so stage 7 sees it as anonymous. Its request figures are charged after
-  the handler authenticated: to the subject of the presented Quader token when it was valid, to the address when there was none or
-  it failed. The handler calls `limits.Charge.Retarget` before it answers; a token request that is refused by the handler's own
-  checks is a refused request of the address.
+- **The registry's token service.** `/v2/_token` authenticates its own credential in its handler
+  ([formats/oci.md](formats/oci.md) R-OCI-004, Q-OCI-51), so stage 7 sees it as anonymous and leaves its request figures to the
+  handler. That takes them as stage 7 does for every other request, before a name is looked up: for the subject of the presented
+  Quader token, or for the address when there was none. In `enforce` a full figure answers 429 `rate_limited`, a block
+  `caller_blocked`, both with `Retry-After`, and no token is issued; in `audit` both are recorded
+  ([Q-LIM-4171](#q-lim-4171--a-token-request-is-taken-for-the-caller-the-token-service-authenticated-and-can-be-refused-there)).
+  On an endpoint with a class of R-EP-015 the class comes first and follows the same caller; a token request it refuses counts in no
+  figure. A request the handler refuses before it knows a caller (unreadable, a failed credential) is answered as that and counted at
+  the address afterwards; a failed credential is a refused request of the address.
 - **A Bastion's forwarded request.** As R-LIM-001: the caller's credential decides the subject; an anonymous one is the forwarded
   client's address.
 
@@ -247,6 +251,8 @@ Acceptance criteria:
   and 100 refused requests on `198.51.100.7`.
 - `docker login` and a pull through a public OCI remote: the token request and the pull with the registry token are charged to the
   user, not to the address.
+- In `enforce`, a token request past its subject's burst or hour, or of a blocked subject, answers 429 with `Retry-After`, issues nothing
+  and counts in no window (`TestR_LIM_003_ATokenRequestIsDecidedForTheSubjectItsHandlerAuthenticated`).
 
 ## Figures
 
@@ -296,16 +302,20 @@ Priority: **MVP** · Covers: BEYOND-030
   whose artifacts are not `public`; and a write without a credential on the registry's paths at any repository the index holds,
   public or not, [formats/oci.md](formats/oci.md#q-oci-225--a-push-without-a-credential-into-public-artifacts-is-answered-with-the-challenge-and-is-no-request)
   Q-OCI-225);
-  a `OPTIONS` preflight; a request refused before stage 7 (`421`, `503 server_busy`, the endpoint's class of R-EP-015), except a
-  failed credential, which R-LIM-003 records.
+  a `OPTIONS` preflight; a request refused before stage 7 (`421`, `503 server_busy`, the endpoint's class of R-EP-015, a token request
+  that class refuses at the token service included), except a failed credential, which R-LIM-003 records.
 - **The management API** (`/api/v1/…`), `/auth/…`, `/ui/…` and the host-root exchange routes are not protocol paths. They keep the
   classes `read`, `write` and `anonymous` of [api-and-ui.md](api-and-ui.md) R-API-016 and are counted by nothing on this page, but
   for the UI's download above. The CI exchange keeps R-CI-021, login and token validation R-AUTH-038.
 - **The package classes of R-API-016** change ([Q-LIM-3](#q-lim-3--protocol-paths-are-counted-by-the-figures-the-management-api-keeps-its-classes),
   [Q-LIM-4](#q-lim-4--in-audit-nothing-on-a-protocol-path-is-refused-or-slowed-the-package-classes-of-r-api-016-included)): the request figures of the profiles count every protocol path (`/v2/` and `/files/`
-  included), and the classes `package_read` and `package_anonymous` are gone. `package_write` applies to unsafe methods on every
-  protocol path, keyed by the subject of R-LIM-001, in `enforce` only, until the upload figures (Later) replace it
-  ([Q-LIM-27](#q-lim-27--uploads-stay-under-package_write-in-enforce-until-the-upload-figures-exist)). In `audit` nothing on a protocol path is refused or slowed by a request limit.
+  included), and the classes `package_read` and `package_anonymous` are gone. `package_write` counts what publishes: the unsafe methods
+  on every protocol path, but for the token request and the steps of a blob's upload on a registry path (below `/v2/`, a path that ends
+  in `/blobs/uploads/` or `/blobs/uploads/<session>`), whose manifest is the publish
+  ([Q-LIM-4170](#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload)). It is keyed
+  by the subject of R-LIM-001 and holds in `enforce` only, until the upload figures (Later) replace it
+  ([Q-LIM-27](#q-lim-27--uploads-stay-under-package_write-in-enforce-until-the-upload-figures-exist)). The request figures count every
+  one of these requests. In `audit` nothing on a protocol path is refused or slowed by a request limit.
 - **The endpoint's class** (R-EP-015) runs first at stage 7 and still holds: a request on a further endpoint must fit the endpoint's
   class and the figures of this page.
 - **Which repository a request names** is read through the one parser of repository addresses (`qname.ParseAddress`, R-ARCH-005),
@@ -320,6 +330,9 @@ Acceptance criteria:
   would-have-been-limited for `requestsPerSecond`.
 - 300 `GET <feed>/v3/flatcontainer/<id>/index.json` without a credential on a NuGet repository whose artifacts are `internal` are
   all answered 401 and none is counted as a request or a refused request of the address.
+- In `enforce` with `package_write` at a burst of 3, a push of an image of five blobs passes and the fourth manifest within the window
+  answers 429 (`TestR_LIM_005_APushSpendsAUnitPerManifestAndATokenRequestMeetsItsCallersFigure`,
+  `TestR_LIM_005_TheClassOfWritesCountsPublishes`).
 - A `GET` of the content route with Alice's session reaches the files handler with her charge (subject `user`, credential `session`,
   the content route's repository) and its body's bytes are counted as cached bytes, whether the classes of R-API-016 are on or off
   (`TestR_LIM_005_AContentRouteDownloadIsChargedAsAFilesDownload`).
@@ -444,7 +457,8 @@ Priority: **MVP** · Covers: BEYOND-030
 
 Every format counts by R-LIM-005 to R-LIM-008 through the core; no format counts itself. The tables say what the protocol's requests
 are and how each counts, read from the format pages (2026-11-19). "Document" and "Download" are the route kinds of R-LIM-007; "Write"
-is a route of the kind `Upload`, `Delete` or `Admin`, which counts as a request and under `package_write` only.
+is a route of the kind `Upload`, `Delete` or `Admin`, which counts as a request and, but for a step of a registry's blob upload, under
+`package_write` only.
 
 <details>
 <summary>npm (<a href="formats/npm.md">formats/npm.md</a>)</summary>
@@ -486,7 +500,7 @@ A NuGet client's first attempt without its credentials is not counted (R-LIM-005
 | Protocol request | Counts as | Upstream request on a miss |
 |---|---|---|
 | `GET /v2/` version check, `GET /v2/_catalog` | Document, instance place | — |
-| `GET /v2/_token` | Document, charged after the handler authenticated (R-LIM-003) | — |
+| `/v2/_token` (`GET`, `POST`) | Document, taken after the handler authenticated (R-LIM-003) | — |
 | `GET` manifest by tag | Document (route kind `Metadata`) | the fetch or the `HEAD` revalidation of the tag |
 | `GET` manifest by digest | Download (route kind `Download`) | the manifest's fetch |
 | `HEAD` manifest | request only | a `HEAD` to the upstream for a tag that must be revalidated or is not held |
@@ -923,7 +937,8 @@ so the family's longest time to live is 48 hours.
 
 | Request | Round trips on its path |
 |---|---|
-| Every request on a protocol path | 1 at stage 7: the take of the request windows of its budget key with its block marker and, in `enforce` for an unsafe method, the window of `package_write`, in one `MULTI` (after a lost script cache the first take of a replica costs one more, below) |
+| Every request on a protocol path | 1 at stage 7: the take of the request windows of its budget key with its block marker and, in `enforce` for a write the class counts (R-LIM-005), the window of `package_write`, in one `MULTI` (after a lost script cache the first take of a replica costs one more, below) |
+| A token request (`/v2/_token`) | +1 at the token service: the take of the caller it authenticated (R-LIM-003) |
 | A download from the cache | +1 in `edge.ServeItem` before the status line: the hour and day byte windows, the parallel lease |
 | A miss (document or artifact) that would contact the upstream | +1 at step 9a: upstream requests and uncached bytes of the budget key and of the ceiling, and for an artifact `GET` the parallel lease |
 | The end of a download, the bytes, refused requests | none on the request: the replica's buffer carries them to the next flush |
@@ -2383,7 +2398,8 @@ whose `Valid-Until` has passed is refused by APT itself; the client cannot use w
 
 Not part of this step, named by the owner on 2026-11-19 or by this page:
 
-- **Uploads** as figures (bytes and requests of writes); until then `package_write` of R-API-016 bounds writes on protocol paths.
+- **Uploads** as figures (bytes and requests of writes); until then `package_write` of R-API-016 bounds publishes on protocol paths, and
+  the request figures the steps of a registry's blob upload.
 - **The storage quota** of a repository and of a project ([storage.md](storage.md) R-STOR-029, R-STOR-049). *Taken up by the owner on 2026-12-06 (#68) and built there; it is no figure of a profile here.*
 - **The Bastion's own limits**: what a Bastion serves from its cache is not counted on the main installation; the Bastion keeps its
   blocking stages ([bastion.md](bastion.md)). *Taken up by the owner on 2026-11-26 (decisions 24 to 28) and specified in [A Bastion as a place](#a-bastion-as-a-place),
@@ -2836,7 +2852,8 @@ Status: **Decided by the development agent** — selected from the options below
 ### Q-LIM-27 · Uploads stay under package_write in Enforce until the upload figures exist
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Narrowed
-to `enforce` by the owner's Q-LIM-4 (2026-11-19): in `audit` nothing on a protocol path is refused, a publish included.
+to `enforce` by the owner's Q-LIM-4 (2026-11-19): in `audit` nothing on a protocol path is refused, a publish included. Narrowed to what
+publishes by [Q-LIM-4170](#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload) (2026-12-26).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2970,12 +2987,13 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-LIM-48 · The token request's request figures are counted once, after its handler
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — it stands until the owner objects. Revised on 2026-12-26 by
+[Q-LIM-4171](#q-lim-4171--a-token-request-is-taken-for-the-caller-the-token-service-authenticated-and-can-be-refused-there):
+the handler takes the figures and can refuse; until then it only counted them, and the caller's next request met the full window.
 
-**Choice:** Stage 7 checks the block and the class of `GET /v2/_token` and defers its request windows (`limits.Charge.DeferRequestFigures`); the
-handler's `Retarget` counts them once: under the subject of a valid Quader token, else under the address. A presented credential
-that failed is a refused request of the address. **Applied in the spec:** R-LIM-003.
-
+**Choice:** Stage 7 checks the block of `/v2/_token` and defers its request windows (`limits.Charge.DeferRequestFigures`); the
+handler's `Retarget` takes them once: for the subject of a valid Quader token, for the address without a credential. A presented
+credential that failed is a refused request of the address. **Applied in the spec:** R-LIM-003.
 
 ### Q-LIM-49 · A deleted technical token's rules and blocks go with the daily task; its usage stays
 
@@ -3120,7 +3138,10 @@ found to treat one figure's refusal differently from another's.
 ### Q-LIM-56 · The burst of package_write holds the push of the largest image
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The class
-holds on the registry's paths in Enforce by Q-LIM-27 and the owner's Q-LIM-4; its numbers are the development agent's estimates.
+holds on the registry's paths in Enforce by Q-LIM-27 and the owner's Q-LIM-4; its numbers are the development agent's estimates. Option
+(b) came back wider with [Q-LIM-4170](#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload)
+(2026-12-26): the class counts no step of a blob's upload and no token request, so the counts below are what a push sends, not what it
+spends.
 
 Context: measured on the kind cluster on 2026-11-20 (`linux/arm64`, the profile `scatter`): `docker push` of an image of 40 layers of a
 few bytes each sends three unsafe requests per layer (the upload session's `POST`, `PATCH` and `PUT`) and the manifest's `PUT`, five
@@ -3723,7 +3744,9 @@ against `Retry-After`, `retryAfterSeconds` and the RateLimit policy (unit, micro
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It changes the
 default of Q-LIM-56, a number of the development agent's; the upload figures stay Later by the owner's decision (Q-LIM-27), and this is
-not one of them.
+not one of them. Its case to revisit came: a model with a layer per tensor. Since
+[Q-LIM-4170](#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload) (2026-12-26) a push
+spends one unit per manifest; the number 1,600 stays, and the counts below are what a push sends.
 
 Context: Q-LIM-56 set the burst to 400 so that it holds the push of the largest image docker builds (127 layers, 385 unsafe requests)
 and computed, without measuring, that a push of two platforms with more than about 65 distinct layers each would meet it. Measured on
@@ -3755,7 +3778,7 @@ steps (a loop of publishes of large packages).
 
 **Applied in the spec:** [api-and-ui.md](api-and-ui.md) R-API-016's configuration; Q-LIM-27, Q-LIM-56, Q-LIM-59. Code:
 `APIRateLimitPackageWrite` in [m1.go](../../internal/config/m1.go). Test: `TestAPISection` "R-API-016 the default burst of package_write
-holds a push of the largest image on four platforms" ([api_test.go](../../internal/config/api_test.go), unit).
+holds a hundred pushes of an image on four platforms at once" ([api_test.go](../../internal/config/api_test.go), unit).
 
 ### Q-LIM-293 · The limit counts transfers and is named parallel transfers
 
@@ -4366,10 +4389,57 @@ could add another `max_buffered_keys` keys.
 
 **Choice:** (a). The flush gets no deadline of its own: the bound does not depend on how long it runs. **Applied in the spec:** R-LIM-028.
 
+### Q-LIM-4170 · The class of writes counts what publishes, not the steps of a blob's upload
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-50) — selected from the options below; it stands until the owner
+objects. What Q-LIM-59 says of `package_write` (a pull spends one unit, which pushes the burst holds) held until this decision; the
+profiles' figures, which the owner decided there, are unchanged.
+
+Context: the burst was sized twice by the largest push of an image (Q-LIM-56, Q-LIM-292). A model with a layer per tensor has thousands of
+layers, up to 10,000 ([formats/ollama.md](formats/ollama.md) Q-OLL-71), each with two or three unsafe requests, and a second run asks again
+for each held layer with one. Measured once on 2026-12-26 on the integration stack: the push of 1,531 tiny layers met `package_write` after
+about 1,574 requests, and its second run at the first.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The steps of a blob's upload and the token request are in no class; the manifest is the publish (chosen)** | One unit per push, whatever its layers, and a second run finishes; no number changes, so no other format gets a larger burst | A rule for the registry's routes in the request path; the steps are bounded by the request figures instead (H-5099 of [security/usage-and-limits.md](../security/usage-and-limits.md#h-5099--a-registrys-blob-uploads-have-no-figure-of-their-own)) |
+| (b) A burst of 8,000 | One number, as twice before | 8,000 writes at once on every format; the next larger model fails again |
+| (c) One unit per blob, its `POST` | Counts a push as layers | A model of more than 1,600 layers fails; a second run spends a unit per held layer |
+| (d) No `package_write` | One system | A publish loop of every format gets the request figures; the upload figures are Later |
+
+**Choice:** (a). After it the same push finishes (3,063 requests, 25 s and 34 s), and so does its second run (1,532 requests, 1.7 s).
+Whether the burst goes back towards 400 is open: another format's publish of many files was not measured.
+
+**Applied in the spec:** R-LIM-005, Q-LIM-27, Q-LIM-56, Q-LIM-292; [api-and-ui.md](api-and-ui.md) R-API-016;
+[formats/ollama.md](formats/ollama.md) H-4393. Code: `packageClass` of [ratelimit.go](../../internal/api/v1/ratelimit.go), `UploadStep` of
+[httplimit.go](../../internal/limits/httplimit/httplimit.go).
+
+### Q-LIM-4171 · A token request is taken for the caller the token service authenticated, and can be refused there
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-50) — selected from the options below; it stands until the owner
+objects. It revises Q-LIM-48.
+
+Context: the token service counted a token request for its caller and left the decision to the caller's next request (Q-LIM-48). With
+Q-LIM-4170 a token request is in no class of R-API-016 either.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The take of stage 7, run by the token service for the caller it authenticated (chosen)** | A token request is limited as every other request, on every endpoint, before a name is looked up; a client over its figure failed at its next request anyway | A second decision on one charge: what stage 7 recorded of the address is dropped, and a block it decided is recorded once |
+| (b) Counted only | No change | The figure decides one request late |
+| (c) Stage 7 reads the address's windows and refuses when they are full | Refuses before the credential is checked | Decides a token's request by the budget of its address |
+
+**Choice:** (a). A request the handler refuses before it knows a caller is counted at the address after its answer (`CountDeferred`); one the
+endpoint's class refuses counts nowhere (`Dismiss`). A refusal of a limit is not counted as `denied` in
+`quader_oci_registry_tokens_total`, which counts refused credentials.
+
+**Applied in the spec:** R-LIM-003, R-LIM-005, Q-LIM-48; [endpoints.md](endpoints.md) R-EP-015. Code: `Retarget`, `CountDeferred`, `Dismiss`
+of [charge.go](../../internal/limits/charge.go), `Engine.check` of [engine.go](../../internal/limits/engine.go), `Token.charge` of
+[token.go](../../internal/api/registry/token.go).
+
 ## What this does not cover
 
 - The protocol gaps for the owner: [Gaps of the protocols](#gaps-of-the-protocols).
-- The perspective and its own gaps (H-1010 to H-1012, H-1014, H-1015; for a Bastion's budgets H-2286, H-2287 and
+- The perspective and its own gaps (H-1010 to H-1012, H-1014, H-1015, H-5099; for a Bastion's budgets H-2286, H-2287 and
   H-2369): [security/usage-and-limits.md](../security/usage-and-limits.md).
 
 ### H-1005 · Counters lost in a Valkey outage or failover give a subject up to one more window of every budget

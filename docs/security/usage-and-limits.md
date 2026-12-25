@@ -28,7 +28,7 @@ refused with 429 or slowed; it is never given a 403 or a 404 by a limit, so a li
 |---|---|---|
 | 6, authentication | the principal and the credential; a failed credential is anonymous | the token store and caches of R-AUTH-023 |
 | 7, the limits stage | the subject of [R-LIM-001](../spec/usage-and-limits.md#r-lim-001--the-subject-a-request-is-charged-to): a user with all its sessions and personal tokens, a technical token, a CI project, an anonymous address prefix | for an anonymous subject, the client address of R-ARCH-006 |
-| `/v2/_token` | the token service's own authentication of its Basic credential, after the handler ran ([R-LIM-003](../spec/usage-and-limits.md#r-lim-003--a-failed-credential-the-registrys-token-service-and-the-bastion)) | the same token store |
+| `/v2/_token` | the token service's own authentication of its credential; the request is then taken for that caller, in the endpoint's class and the request figures, and refused when one is spent ([R-LIM-003](../spec/usage-and-limits.md#r-lim-003--a-failed-credential-the-registrys-token-service-and-the-bastion)) | the same token store |
 
 - A wrong or revoked token spends its client address's budget, never the budget of the token's owner.
 - A registry token spends the budget of the Quader token it was issued for.
@@ -240,6 +240,15 @@ Component: the block of [R-LIM-025](../spec/usage-and-limits.md#r-lim-025--the-b
 key blocked in `enforce` shortly before an administrator switched to `audit`. Dormant: stage 7 in `audit` records the marker as
 `would_limit` and refuses nothing (R-LIM-026), and the overview shows the block as active until its end. What makes it real: a switch
 back to `enforce` within the block time refuses the key again for the rest of it, without a new refused request.
+
+### H-5099 · A registry's blob uploads have no figure of their own
+
+Component: the class `package_write`, which counts a push by its manifest
+([Q-LIM-4170](../spec/usage-and-limits.md#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload)),
+and the upload figures, which are Later. Subject: a caller with `deploy` on an OCI or Ollama repository. Live. The steps of a blob's upload
+are bounded by the caller's request figures, by its share of a replica's spool (`storage.spool.max_principal_percent`), by the bytes its
+open sessions stage (`storage.uploads.max_staged_bytes`), and by a project's storage quota where one is set. What makes it real: an
+installation that wants a caller's uploads held tighter than its downloads; a rule with smaller request figures holds both.
 
 ### H-2286 · Without Valkey a Bastion's budgets hold per replica, and a restart forgets them
 

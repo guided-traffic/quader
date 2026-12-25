@@ -14,7 +14,7 @@ A model is a package, each tag of it a version.
 
 Ollama reads a registry only at the root of a host, the one a model's name starts with. A repository therefore answers Ollama on a host the installation binds to it (`endpoints.<name>.hostRoots` of the installation's values). **Set up client** names that host, or says that none is bound yet and shows no command. A remote, or a virtual repository with a remote member, fetches a model it does not hold yet only when that endpoint has `cacheFill: true`. A further endpoint has `false` by default; its host then serves only what is already stored.
 
-A model for Ollama's MLX runner has a file for each tensor, often more than a thousand, up to 10,000. Ollama asks for many at once, so an endpoint with the default rate class can answer `429` and end the pull: ask your operator for a larger class on that endpoint (`server.endpoint_rate_limits`, `rateLimitClass`).
+A model for Ollama's MLX runner has a file for each tensor, often more than a thousand, up to 10,000. The default limits hold about 2,000 files at any speed for a signed-in user, about 500 without a registered key. If a larger model's pull or push ends with `429`, run it again after 20 seconds. If that does not help, ask your operator for more requests: a larger profile ([Download limits](../administer/download-limits.md)) and, on a further endpoint, a larger class (`server.endpoint_rate_limits`, `rateLimitClass`).
 
 A model named without a host (`llama3.2:3b`) comes from the Ollama library past Quader; through a virtual repository with a remote of the library it is `<host>/library/llama3.2:3b`, as that repository's guide says.
 

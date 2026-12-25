@@ -38,8 +38,9 @@ type Server struct {
 	// default endpoint (R-EP-001). The map is one key; in the environment it is
 	// JSON (QUADER_SERVER_ENDPOINTS).
 	Endpoints map[string]Endpoint `yaml:"endpoints" default:"{}" doc:"Further endpoints by name (R-EP-001): each needs listen and base_url. The entry default may set only hosts, wildcard_host, host_roots, surface, auth, exposure, cache_fill, rate_limit_class and replica_header."`
-	// EndpointRateLimits are the classes an endpoint's rate_limit_class names (R-EP-015).
-	EndpointRateLimits map[string]EndpointRateLimit `yaml:"endpoint_rate_limits" default:"{\"external\":{\"requests_per_second\":50,\"burst\":200,\"key\":\"principal\"}}" doc:"Rate-limit classes by name (R-EP-015)."`
+	// EndpointRateLimits are the classes an endpoint's rate_limit_class names (R-EP-015). The default external is what the profile
+	// Standard gives a person on the default endpoint (R-LIM-010, limits.BuiltinProfiles; Q-EP-6670).
+	EndpointRateLimits map[string]EndpointRateLimit `yaml:"endpoint_rate_limits" default:"{\"external\":{\"requests_per_second\":200,\"burst\":4000,\"key\":\"principal\"}}" doc:"Rate-limit classes by name (R-EP-015)."`
 }
 
 // Validate checks the cross-field rules of the section.

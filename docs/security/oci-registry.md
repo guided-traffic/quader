@@ -20,7 +20,7 @@ the enforcement point [internal/api/registry/enforce.go](../../internal/api/regi
 
 | Route | Credentials the stage accepts | Session cookie | Challenge of a 401 |
 |---|---|---|---|
-| `/v2/_token` (`GET`, `POST`) | Not evaluated by the chain. The token service takes the one credential of the request - the `Authorization` header of a `GET` (a Quader token as `Basic` with any user name or as `Bearer`), or the `password` of the OAuth 2.0 form of a `POST` - and hands it to `Stage.AuthenticateTokenRequest`, which applies every rule of R-AUTH-001 and of the endpoint to it. A `POST` with a header and a form is refused (400). | ignored | `Basic realm="quader"` |
+| `/v2/_token` (`GET`, `POST`) | Not evaluated by the chain. The token service takes the one credential of the request - the `Authorization` header of a `GET` (a Quader token as `Basic` with any user name or as `Bearer`), or the `password` of the OAuth 2.0 form of a `POST` - and hands it to `Stage.AuthenticateTokenRequest`, which applies every rule of R-AUTH-001 and of the endpoint to it. The request is then charged to that caller, before a name is looked up: the endpoint's class, the block and the request figures, each of which can refuse it with 429 ([usage-and-limits.md](usage-and-limits.md#whose-budget-a-request-spends)). A `POST` with a header and a form is refused (400). | ignored | `Basic realm="quader"` |
 | every other path below `/v2/` | A Quader token as `Basic` or `Bearer` (direct credentials, R-OCI-004), or a registry token as `Bearer`, when both the escaped and the unescaped path lie below `/v2/`. | ignored, for every method (`sessionAllowed`) | `Bearer realm="<base>/v2/_token",service="<host>"`, with `error="invalid_token"` after a rejected credential |
 | every path outside `/v2/` | Unchanged; a value with the prefix `qdr_rgt_` is no Quader token and is refused at the syntax step without a query. | unchanged | unchanged |
 
@@ -312,21 +312,6 @@ image the principal can read, though it cannot pull them with that token.
 What makes it real: a registry token handed to a component that should see one image (a build step) and a principal who reads many.
 The token cannot read the images it lists, only learn their names; a scope on the Quader token itself narrows the list.
 
-### H-650 · Token requests count in the bucket of the client address, whatever the principal's rate-limit class
-
-Stage: the chain's rate-limit stage and the token service, which authenticates its credential itself (Q-OCI-51).
-
-Subject: a rate-limit class keyed by principal on an endpoint that serves the registry; every client of the token service behind one
-address.
-
-Live. The chain does not authenticate `/v2/_token`, so the rate-limit stage sees every token request as anonymous and counts it in the
-bucket of the client address. A class that limits by principal limits the other routes of the registry per principal and the token
-requests per address: many clients behind one NAT or one proxy share the bucket, and one principal's loop of token requests uses the
-bucket of everyone behind its address. The throttle of failed credentials (R-AUTH-038) still counts a wrong secret against the address.
-
-What makes it real: a CI farm behind one egress address that pulls with many service accounts, on an endpoint whose class is tuned for
-per-principal limits.
-
 ### H-750 · The OCI client pods of the e2e tier are privileged, and the dev CA is added to a node's containerd
 
 Stage: the dev and CI clusters of the e2e sets `oci*` ([oci-clients.yaml](../../deploy/dev/oci-clients.yaml), `oci_node_setup` in [e2e.sh](../../deploy/dev/e2e.sh)). Not an installation of Quader.
@@ -358,6 +343,6 @@ Stage: the token service's grant ([token.go](../../internal/api/registry/token.g
 of a key its index lacks ([catchup.go](../../internal/authz/catchup.go)). Subject: the database and the replica that serves `/v2/_token`.
 Live. Every scope entry names a repository, and one the index does not hold is a lookup until the negative cache keeps it
 (`cache.unknown_repo_keys`, 10,000 per replica by default): 16 new names per request cost 16 lookups where every other route costs one
-([H-155](file-transfer.md#h-155--the-first-request-for-an-unknown-repository-key-costs-a-query-that-a-known-key-does-not)). Bounded by the
-anonymous rate-limit class and the address's bucket ([H-650](#h-650--token-requests-count-in-the-bucket-of-the-client-address-whatever-the-principals-rate-limit-class)).
+([H-155](file-transfer.md#h-155--the-first-request-for-an-unknown-repository-key-costs-a-query-that-a-known-key-does-not)). Bounded in
+`enforce` by the address's request figures, taken before a name is looked up, and on a further endpoint by its class as well.
 What makes it real: an anonymous client that sends token requests with random names from many addresses.

@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
+	"github.com/guided-traffic/quader/internal/limits/httplimit"
 )
 
 // The rate-limit class of an endpoint (R-EP-015): a cluster-scoped limiter of
@@ -21,7 +22,9 @@ import (
 // holds the endpoint name, so two endpoints that share a class have separate
 // budgets. A request the stage after it refuses (a class of R-API-016, the
 // request windows or the block of the download limits) is given back to the
-// class (Q-LIM-110).
+// class (Q-LIM-110). The registry's token service authenticates its caller itself,
+// after this stage: it moves the request from the address's bucket to that
+// caller's (httplimit.MoveEndpointClass).
 
 // EndpointLimiterName is the limiter of a class: endpoint_<class>, with the
 // hyphens of a class name as underscores, because a limiter name is lower-case
@@ -48,53 +51,77 @@ type EndpointRateLimitOptions struct {
 // or the client address of an anonymous request (key principal), or always the
 // client address (key address); an address is the prefix of usage-and-limits.md R-LIM-002.
 func NewEndpointRateLimit(o EndpointRateLimitOptions) func(http.Handler) http.Handler {
-	class := "endpoint:" + o.Class
-	w := int64(o.Limiter.Window() / 1e9)
-	policy := `"` + class + `";q=` + strconv.Itoa(o.Limiter.Burst()) + ";w=" + strconv.FormatInt(w, 10)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-			v := o.Limiter.TakeAt(r.Context(), o.Endpoint+"\x00"+endpointBucket(r, o.Limit.Key), httpserver.InfoFrom(r.Context()).Received)
-			p := policy
-			if v.Mode != kv.ModeCluster {
-				p = `"` + class + `";q=` + strconv.Itoa(v.Limit) + ";w=" + strconv.FormatInt(int64(v.Window/1e9), 10)
-			}
-			t := int64((v.Reset + 999_999_999) / 1e9)
-			rw.Header().Add("RateLimit-Policy", p)
-			rw.Header().Add("RateLimit", `"`+class+`";r=`+strconv.Itoa(v.Remaining)+";t="+strconv.FormatInt(t, 10))
-			if v.Allowed {
-				next.ServeHTTP(rw, r.WithContext(context.WithValue(r.Context(), endpointTakeKey{}, endpointTake{o.Limiter, v})))
+			ctx := r.Context()
+			t := &endpointTake{o: o}
+			if err := t.take(ctx, rw.Header(), endpointBucket(ctx, httpcaller.PrincipalFrom(ctx), o.Limit.Key)); err != nil {
+				httpserver.Problem(rw, r, err)
 				return
 			}
-			httpserver.Problem(rw, r, errs.E(errs.RateLimited, errs.CodeRateLimited,
-				"Too many requests on this endpoint; retry after the period in the Retry-After header.", errs.WithRetryAfter(v.RetryAfter)))
+			next.ServeHTTP(rw, r.WithContext(httplimit.WithEndpointClass(ctx, t)))
 		})
 	}
 }
 
-// endpointTake is what the endpoint's class admitted for the request, so that stage 7 can give it back.
+// endpointTake is what the endpoint's class took for one request ([httplimit.EndpointClass]): stage 7 gives it back, and the
+// registry's token service moves it to the caller it authenticated.
 type endpointTake struct {
-	l *kv.Limiter
-	v kv.Verdict
+	o      EndpointRateLimitOptions
+	bucket string
+	v      kv.Verdict
 }
 
-type endpointTakeKey struct{}
-
-// giveBackEndpointClass gives the request back to the endpoint's class that admitted it, when stage 7 refuses it after the class
-// (Q-LIM-110): the class counts the requests stage 7 lets on, as the request windows do, and a client that retries after a 429
-// of stage 7 does not fill the endpoint's budget. Without a class nothing happens.
-func giveBackEndpointClass(ctx context.Context) {
-	if t, ok := ctx.Value(endpointTakeKey{}).(endpointTake); ok {
-		t.l.GiveBack(ctx, t.v)
+// take takes one from bucket for the request of ctx and writes the class's RateLimit fields; the error is the class's refusal.
+func (t *endpointTake) take(ctx context.Context, h http.Header, bucket string) error {
+	v := t.o.Limiter.TakeAt(ctx, t.o.Endpoint+"\x00"+bucket, httpserver.InfoFrom(ctx).Received)
+	t.bucket, t.v = bucket, v
+	class := `"endpoint:` + t.o.Class + `"`
+	setMember(h, "RateLimit-Policy", class, ";q="+strconv.Itoa(v.Limit)+";w="+strconv.FormatInt(int64(v.Window/1e9), 10))
+	setMember(h, "RateLimit", class, ";r="+strconv.Itoa(v.Remaining)+";t="+strconv.FormatInt(int64((v.Reset+999_999_999)/1e9), 10))
+	if v.Allowed {
+		return nil
 	}
+	return errs.E(errs.RateLimited, errs.CodeRateLimited,
+		"Too many requests on this endpoint; retry after the period in the Retry-After header.", errs.WithRetryAfter(v.RetryAfter))
 }
 
-// endpointBucket is the bucket of a request under the class's key.
-func endpointBucket(r *http.Request, key string) string {
-	p := httpcaller.PrincipalFrom(r.Context())
+// Move implements [httplimit.EndpointClass]: the caller's bucket takes the request before the bucket it was in gives it back.
+func (t *endpointTake) Move(ctx context.Context, h http.Header, p httpcaller.Principal) error {
+	bucket := endpointBucket(ctx, p, t.o.Limit.Key)
+	if bucket == t.bucket {
+		return nil
+	}
+	before := t.v
+	err := t.take(ctx, h, bucket)
+	t.o.Limiter.GiveBack(ctx, before)
+	return err
+}
+
+// GiveBack implements [httplimit.EndpointClass].
+func (t *endpointTake) GiveBack(ctx context.Context) {
+	t.o.Limiter.GiveBack(ctx, t.v)
+	t.v = kv.Verdict{}
+}
+
+// setMember sets the member of a structured list that begins with name, beside the members of the other limits: in its place when
+// the response has one, else added.
+func setMember(h http.Header, field, name, params string) {
+	for i, v := range h.Values(field) {
+		if strings.HasPrefix(v, name+";") {
+			h.Values(field)[i] = name + params
+			return
+		}
+	}
+	h.Add(field, name+params)
+}
+
+// endpointBucket is the bucket of a caller's request under the class's key.
+func endpointBucket(ctx context.Context, p httpcaller.Principal, key string) string {
 	if key == "address" || p.Anonymous || p.Kind == httpcaller.KindLink {
 		// A link names a file, not a person: its downloads count at the client address, as an anonymous caller's (R-STOR-113). The
 		// address is the anonymous subject's of R-LIM-002, an IPv6 client's /64.
-		return "addr:" + limits.AddressPrefix(httpserver.InfoFrom(r.Context()).Client)
+		return "addr:" + limits.AddressPrefix(httpserver.InfoFrom(ctx).Client)
 	}
 	switch {
 	case p.Kind == httpcaller.KindCertificate:

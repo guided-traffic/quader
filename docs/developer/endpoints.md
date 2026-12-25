@@ -76,7 +76,7 @@ server:
     default:                           # optional; hosts, wildcard_host, host_roots, surface, auth,
       hosts: [quader.example.com]       #   exposure, cache_fill, rate_limit_class, replica_header only
   endpoint_rate_limits:                # default: the class below
-    external: {requests_per_second: 50, burst: 200, key: principal}   # default
+    external: {requests_per_second: 200, burst: 4000, key: principal}   # default: the request figures of Standard
 ```
 
 `Server.validateEndpoints` reports every violation in one pass, each naming the key: a name outside the syntax, more

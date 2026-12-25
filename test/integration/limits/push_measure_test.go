@@ -34,7 +34,8 @@ import (
 // The value is one or more <platforms>x<layers per platform>. For each it pushes four times, each as a user of its own (the class's
 // bucket is the subject): with docker push's requests per blob (HEAD, POST, PATCH, PUT) and with buildx's (HEAD, POST, PUT with the
 // body), each once as a client that ends at the first 429 (docker exits 1 there, measured on the kind cluster on 2026-11-20,
-// Q-LIM-56) and once as a client that waits the Retry-After of every 429 and sends the request again.
+// Q-LIM-56) and once as a client that waits the Retry-After of every 429 and sends the request again. Since Q-LIM-4170 the class counts
+// a push by its manifests, so a run now shows that no push of this kind meets it.
 func TestMeasurePackageWriteUnderAMultiPlatformPush(t *testing.T) {
 	spec := os.Getenv("QUADER_TEST_MEASURE_PUSH")
 	if spec == "" {

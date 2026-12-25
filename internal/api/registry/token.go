@@ -137,16 +137,10 @@ type tokenAnswer struct {
 // per scope entry, sign. The chain's stage did not evaluate the credential of this route; this handler presents it.
 func (h *Token) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set(APIVersionHeader, APIVersion)
-	// Stage 7 saw the request as anonymous: its request figures are charged here, after the handler authenticated, to the
-	// subject of the presented Quader token when it was valid, to the address otherwise (R-LIM-003).
+	// Stage 7 saw the request as anonymous and left its request figures to this handler: they are taken for the caller it
+	// authenticates (h.charge). A request it refuses before it knows one is counted at the address, after the answer (R-LIM-003).
 	charge := limits.FromContext(r.Context())
-	anonymous := httplimit.CallerOf(r, caller.AnonymousPrincipal(), false)
-	charged := false
-	defer func() {
-		if !charged {
-			charge.Retarget(r.Context(), anonymous)
-		}
-	}()
+	defer charge.CountDeferred(r.Context())
 	// Through a Bastion the marking learns the route before the form is read or the credential authenticated: the probe of
 	// a POST is answered 204 there, and the real request follows with its form (R-BAS-051).
 	if handled, err := tellRoute(w, r, h.o.Format, route.NameToken, http.MethodGet, http.MethodPost); err != nil || handled {
@@ -186,11 +180,12 @@ func (h *Token) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.denied(w, r, tr, err)
 		return
 	}
-	charged = true
 	// The chain did not authenticate this route; through a Bastion the marking states the caller the service accepted.
 	bastionmark.NoteCaller(r.Context(), p)
-	admin := h.o.IsAdministrator != nil && h.o.IsAdministrator(r, p)
-	charge.Retarget(r.Context(), httplimit.CallerOf(r, p, admin))
+	if err := h.charge(w, r, p, charge); err != nil {
+		h.o.WriteError(w, r, err)
+		return
+	}
 	r = r.WithContext(caller.WithPrincipal(r.Context(), p))
 	grant, err := h.grant(r, names.grantor, scopes)
 	if err != nil {
@@ -198,6 +193,25 @@ func (h *Token) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.issue(w, r, p, tr, grant)
+}
+
+// charge charges the request to the caller the service authenticated, in the limits every other request of that caller meets at stage
+// 7 and in their order (R-EP-015, R-LIM-003): the class of the endpoint, then the caller's block and request figures. The error is
+// the refusal of one of them, before a name is looked up or a token is issued. A request the class refuses counts in no figure, and
+// one the figures refuse is given back to the class (Q-LIM-110). A request without a credential stays the address's.
+func (h *Token) charge(w http.ResponseWriter, r *http.Request, p caller.Principal, c *limits.Charge) error {
+	ctx := r.Context()
+	if err := httplimit.MoveEndpointClass(ctx, w.Header(), p); err != nil {
+		c.Dismiss()
+		return err
+	}
+	admin := h.o.IsAdministrator != nil && h.o.IsAdministrator(r, p)
+	st := c.Retarget(ctx, httplimit.CallerOf(r, p, admin), httpserver.InfoFrom(ctx).Received)
+	httplimit.SetPolicies(w.Header(), st.Policies)
+	if st.Err != nil {
+		httplimit.GiveBackEndpointClass(ctx)
+	}
+	return st.Err
 }
 
 // read takes the request apart: GET reads the query and the Authorization header; POST reads the OAuth 2.0 form of the

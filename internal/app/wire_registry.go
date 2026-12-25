@@ -121,8 +121,8 @@ func (a *App) registryTokenMetrics() (*registrytoken.Metrics, error) {
 // registryTokenAuth runs the one credential of a token request through the authentication stage with the rules of the endpoint
 // (R-OCI-004 step 3, Q-OCI-51) and converts the result to the caller the chain stores, as the chain's stage does: the minimum
 // epoch of the request is read into the principal (R-AUTHZ-032), and the caller is recorded for the request log, so a token
-// request the service authenticated names its caller there. The chain does not authenticate this route, so a rate-limit class
-// keyed by principal sees a token request as anonymous and counts it in the bucket of the client address.
+// request the service authenticated names its caller there. The chain does not authenticate this route, so the endpoint's class and
+// stage 7 see the client address; the token service charges the caller this returns itself (registry.Token, R-EP-015, R-LIM-003).
 func (a *App) registryTokenAuth(rt *endpointRuntime, stage *auth.Stage) func(*http.Request, auth.Presented) (caller.Principal, error) {
 	rules := a.credentialRules(rt)
 	return func(r *http.Request, c auth.Presented) (caller.Principal, error) {

@@ -305,25 +305,46 @@ func (c *Charge) note(figure string, limited bool) {
 }
 
 // DeferRequestFigures marks a request whose subject its handler decides (the registry's token service, R-LIM-003): stage 7
-// checks its block and class but counts its request windows only when the handler calls Retarget.
+// checks the block of the address, and the handler's Retarget takes the request windows of the subject it authenticated.
 func (c *Charge) DeferRequestFigures() {
 	if c != nil {
 		c.deferred.Store(true)
 	}
 }
 
-// Retarget charges the request figures of a token request to the subject the registry's token service authenticated
-// (R-LIM-003): the subject of the presented Quader token when it was valid, the address when there was none or it failed
-// (an anonymous caller). The usage store records the request under that subject. It counts once.
-func (c *Charge) Retarget(ctx context.Context, caller Caller) {
+// Retarget charges a token request to the caller the registry's token service authenticated (R-LIM-003): the subject of the
+// presented Quader token, the address when there was none. It decides what stage 7 decides for every other request, the block and
+// the request windows of that subject, for a request that arrived at at: the result's Err is the refusal to answer, its Policies
+// the RateLimit fields. The usage store records the request under that subject. It takes once.
+func (c *Charge) Retarget(ctx context.Context, caller Caller, at time.Time) Stage {
 	if c == nil || c.e == nil {
-		return
+		return Stage{}
 	}
 	s, _ := SubjectOf(caller)
 	if !c.deferred.Swap(false) && s.String() == c.Subject.String() {
-		return
+		return Stage{}
 	}
-	c.e.retarget(ctx, c, s)
+	return c.e.retarget(ctx, c, s, at)
+}
+
+// CountDeferred counts a token request its handler refused before it knew a caller, an unreadable one or one whose credential
+// failed, in the request windows of the address (R-LIM-003): the answer is decided, so nothing is checked. It counts nothing for a
+// request that was charged or dismissed.
+func (c *Charge) CountDeferred(ctx context.Context) {
+	if c != nil && c.e != nil && c.deferred.Swap(false) {
+		c.e.countDeferred(ctx, c)
+	}
+}
+
+// Dismiss takes a token request out of the limits: the class of the endpoint refused the caller its handler authenticated (R-EP-015),
+// and a request that class refuses is no request of a subject (R-LIM-005). It counts in no window, and neither the request nor the
+// bytes of its answer reach the usage store.
+func (c *Charge) Dismiss() {
+	if c != nil {
+		c.deferred.Store(false)
+		c.pendRequests.Store(0)
+		c.noDownload = func() bool { return true }
+	}
 }
 
 // Background returns the charge of a background download decided on this request (R-LIM-037), for the repository repo that

@@ -88,6 +88,8 @@ func newEnv(t *testing.T, valkey bool) *env {
 func newEnvWith(t *testing.T, o testenv.StackOptions) *env {
 	t.Helper()
 	o.Name = "ep"
+	// The class external at a burst a test empties in 200 requests, not the default's 4,000 (R-EP-001).
+	o.Env = append(o.Env, `QUADER_SERVER_ENDPOINT_RATE_LIMITS={"external":{"requests_per_second":50,"burst":200,"key":"principal"}}`)
 	s := testenv.NewStack(t, o)
 	e := &env{next: new(atomic.Int64), t: t, name: s.Database(), stack: s, val: s.Validator()}
 	e.seed()

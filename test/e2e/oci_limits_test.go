@@ -178,9 +178,10 @@ func TestOCIProbe_R_REPO_065_ManifestInspectThroughAVirtualRepositoryDownloadsTh
 	}
 }
 
-// TestOCILimits_R_API_016_APushOfManyTinyLayersMeetsTheWriteClass measures what decides package_write on the registry's paths (F-161,
-// "Open, for the owner"): the unsafe requests of a push. docker and podman push an image of 40 layers of a few bytes each in Enforce;
-// the request log of the packages replicas gives the unsafe requests per second at the peak and the answers 429 of the class.
+// TestOCILimits_R_API_016_APushOfManyTinyLayersMeetsTheWriteClass: docker and podman push an image of 40 layers of a few bytes each in
+// Enforce, and no limit refuses one of the push's requests. The class package_write counts the manifest only (R-LIM-005), the request
+// figures every request. The request log of the packages replicas gives the push's unsafe requests, those of its busiest second, and
+// the answers 429.
 func TestOCILimits_R_API_016_APushOfManyTinyLayersMeetsTheWriteClass(t *testing.T) {
 	fx := ociFx(t)
 	host := ociRegistryHost(t)

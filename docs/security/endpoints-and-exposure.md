@@ -207,7 +207,9 @@ have no write operation. Updated and deleted rules carry a revocation-journal en
 ## Rate limit of an endpoint
 
 The class of `server.endpoint_rate_limits` an endpoint names is a cluster limiter per class, bucketed per endpoint and
-token (or client address), in front of the management API's classes. While Valkey is unavailable each replica admits its
+token (or client address), in front of the management API's classes. The default, `external`, has the request figures of the profile
+Standard. A token request of the registry is moved from the address's bucket to the token's once its credential holds, and is refused
+there when that bucket is empty ([Q-EP-6670](../spec/endpoints.md#q-ep-6670--a-further-endpoints-class-has-the-request-figures-of-standard-by-default-and-follows-the-token-services-caller)). While Valkey is unavailable each replica admits its
 share, the budget divided by the live replicas of its pool, so the cluster stays within the budget.
 
 ## What this does not cover

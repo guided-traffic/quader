@@ -49,7 +49,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `api.rate_limits.exempt_admins` `QUADER_API_RATE_LIMITS_EXEMPT_ADMINS` | boolean; default `false` | Callers who hold the admin capability bypass the limits. |
 | `api.rate_limits.image.burst` `QUADER_API_RATE_LIMITS_IMAGE_BURST` | integer, at least 1; default `400` | Most pictures one window admits: a page of a list asks for one per row, and a browser keeps each. |
 | `api.rate_limits.image.requests_per_second` `QUADER_API_RATE_LIMITS_IMAGE_REQUESTS_PER_SECOND` | number, at least 0.001; default `50` |  |
-| `api.rate_limits.package_write.burst` `QUADER_API_RATE_LIMITS_PACKAGE_WRITE_BURST` | integer, at least 1; default `1600` | Most writes one window admits: a registry push sends three per blob, an image has at most 127 layers per platform, and the default holds four platforms. |
+| `api.rate_limits.package_write.burst` `QUADER_API_RATE_LIMITS_PACKAGE_WRITE_BURST` | integer, at least 1; default `1600` | Most writes one window admits. It counts what publishes: a registry push is one per manifest, the uploads of its blobs are not counted. |
 | `api.rate_limits.package_write.requests_per_second` `QUADER_API_RATE_LIMITS_PACKAGE_WRITE_REQUESTS_PER_SECOND` | number, at least 0.001; default `10` |  |
 | `api.rate_limits.read.burst` `QUADER_API_RATE_LIMITS_READ_BURST` | integer, at least 1; default `200` | Most requests one window admits. |
 | `api.rate_limits.read.requests_per_second` `QUADER_API_RATE_LIMITS_READ_REQUESTS_PER_SECOND` | number, at least 0.001; default `50` | Sustained rate; the window is burst divided by this, at least 1s. |
@@ -875,7 +875,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `server.content_base_url` `QUADER_SERVER_CONTENT_BASE_URL` | string; default `""` | Separate content origin (P1); empty means one origin. |
 | `server.content_url_ttl` `QUADER_SERVER_CONTENT_URL_TTL` | duration; default `5m` | Lifetime of a signed content URL. |
 | `server.download_grant_ttl` `QUADER_SERVER_DOWNLOAD_GRANT_TTL` | duration, 1s to 1h; default `5m` | Lifetime of a download grant, the query of a URL a client fetches without its credential (Terraform's archives and checksum files); never longer than its token's. |
-| `server.endpoint_rate_limits` `QUADER_SERVER_ENDPOINT_RATE_LIMITS` | map; default `{"external":{"burst":200,"key":"principal","requests_per_second":50}}` | Rate-limit classes by name. |
+| `server.endpoint_rate_limits` `QUADER_SERVER_ENDPOINT_RATE_LIMITS` | map; default `{"external":{"burst":4000,"key":"principal","requests_per_second":200}}` | Rate-limit classes by name. |
 | `server.endpoints` `QUADER_SERVER_ENDPOINTS` | map; default `{}` | Further endpoints by name: each needs listen and base\_url. The entry default may set only hosts, wildcard\_host, host\_roots, surface, auth, exposure, cache\_fill, rate\_limit\_class and replica\_header. |
 | `server.forwarded_header` `QUADER_SERVER_FORWARDED_HEADER` | one of `x-forwarded-for`, `forwarded`; default `x-forwarded-for` | The one header family the edge rewrites: X-Forwarded-\* or Forwarded (RFC 7239). The other is never read. |
 | `server.idle_timeout` `QUADER_SERVER_IDLE_TIMEOUT` | duration; default `2m` |  |

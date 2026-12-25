@@ -3,6 +3,7 @@ package v1
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -113,6 +114,30 @@ func TestR_EP_015_EndpointRateLimitClass(t *testing.T) {
 			t.Fatalf("%d admitted with a burst of 3 shared by 3 replicas, want 1", admitted)
 		}
 	})
+}
+
+// R-EP-001, R-EP-015: the default class of a further endpoint holds for one token what the built-in profile Standard holds for a person
+// on the default endpoint, so the pull of a model of 1,531 layers, two reads a layer beside the challenge, the token and the manifest,
+// is one burst of it. Unit tier, milliseconds, no data.
+func TestR_EP_015_TheDefaultClassIsTheRequestFiguresOfStandard(t *testing.T) {
+	l, err := config.Load(config.Options{
+		ReadFile: func(string) ([]byte, error) { return nil, os.ErrNotExist },
+		Environ: []string{
+			"QUADER_DATABASE_HOST=db.invalid", "QUADER_DATABASE_NAME=quader", `QUADER_STORAGE_CONNECTIONS=[{"bucket":"blobs"}]`,
+			"QUADER_STORAGE_SPOOL_DIR=" + t.TempDir(),
+		},
+		Command: config.CommandMigrate,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, std := l.Config.Server.EndpointRateLimits["external"], limits.BuiltinProfiles()[limits.ProfileStandard]
+	if c.Key != "principal" || c.RequestsPerSecond != float64(std[limits.RequestsPerSecond]) || int64(c.Burst) != std[limits.RequestsBurst] {
+		t.Fatalf("the class external is %+v, want Standard's %d a second with a burst of %d per principal", c, std[limits.RequestsPerSecond], std[limits.RequestsBurst])
+	}
+	if pull := 2*1531 + 3; c.Burst < pull {
+		t.Fatalf("the burst %d does not hold the %d requests of the pull", c.Burst, pull)
+	}
 }
 
 // R-EP-015, Q-LIM-110: a request the endpoint's class admits and stage 7 refuses after it (the request figure of the download

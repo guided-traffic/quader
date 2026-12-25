@@ -389,7 +389,8 @@ func TestE1_14Exposure(t *testing.T) {
 		ensureRule(t, adm, boundSAT.Token)
 
 		a := customersAPI(t, both.Token)
-		// until the class refuses, whatever the runner's speed: the class external is 50 a second with a burst of 200
+		// until the class refuses, whatever the runner's speed: the class external is pinned to 50 a second with a burst of 200
+		// (deploy/dev/values-dev.yaml), the read class's figures
 		rs, dur := burstUntilRefused(a, 2000, 64, time.Minute, func(int) (string, string, any, []string) { return http.MethodGet, appZip1, nil, nil })
 		classBurst(t, "reads on customers with one token", rs, dur, readBurst, readRate)
 		for _, r := range rs {

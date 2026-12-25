@@ -652,9 +652,9 @@ flowchart LR
   C --> H[handler]
 ```
 
-The classes are `api_read`, `api_write` and `api_anonymous` for `/api/v1/`, and `api_package_write` for the unsafe methods of
-every protocol path (`/api/<format>/`, `/files/`, `/v2/`) in mode `enforce` only ([ratelimit.go](../../internal/api/v1/ratelimit.go)
-`protocolStage`, `packageClass`; Q-API-344). A protocol path is otherwise limited by the download limits
+The classes are `api_read`, `api_write` and `api_anonymous` for `/api/v1/`, and `api_package_write` for what publishes on
+every protocol path (`/api/<format>/`, `/files/`, `/v2/`; the unsafe methods, but for `/v2/_token` and `httplimit.UploadStep`) in mode `enforce` only ([ratelimit.go](../../internal/api/v1/ratelimit.go)
+`protocolStage`, `packageClass`; Q-API-344, Q-LIM-4170). A protocol path is otherwise limited by the download limits
 ([usage-and-limits.md](usage-and-limits.md)), in `enforce` only: in `audit` nothing there is refused or slowed (Q-LIM-4); a
 protocol request without the engine of the download limits (a test of the management API's classes alone) is limited by nothing.
 `api_package_write` has a budget and buckets of its own (`api.rate_limits.package_write`), keyed by the caller's subject, so a

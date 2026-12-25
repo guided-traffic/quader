@@ -6560,3 +6560,20 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 Measured once, no test [V]: the statement that looks for late layers, over 10,000 failed rows of ten layers
 ([Q-VULN-3850](../spec/vulnerability-scanning.md#q-vuln-3850--a-scan-that-ended-for-missing-layers-is-due-again-once-the-layers-are-stored)). No
 end-to-end case. With 25 formats nothing grows: only OCI has an image scan.
+
+## 295. What the limits of a token request and of a push add (GAP-50, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/registry` | `TestR_EP_015_ATokenRequestIsChargedToTheCallerItAuthenticated`: five cases through the endpoint's class, stage 7 and the token service | 0.01 s | counters in memory | none measurable |
+| Unit, `internal/limits` | `TestR_LIM_003_ATokenRequestIsDecidedForTheSubjectItsHandlerAuthenticated` | under 0.01 s | counters in memory | none measurable |
+| Unit, `internal/api/v1` | `TestR_LIM_005_TheClassOfWritesCountsPublishes` over the route tables of the two registry formats; `TestR_EP_015_TheDefaultClassIsTheRequestFiguresOfStandard` | under 0.01 s | none | none measurable |
+| Integration, `limits` | `TestR_LIM_005_APushSpendsAUnitPerManifestAndATokenRequestMeetsItsCallersFigure`, a replica of its own | 3.4 s | five blobs and four manifests, a few hundred bytes | 3.4 s in the area's shard |
+
+The integration area `endpoints` and the dev profile set the class `external` to 50 requests a second and a burst of 200, so the cases of
+the class's mechanism send as many requests as before. No end-to-end case and no client. With 25 formats nothing grows: the rule is
+about the routes of a registry, and a format on that protocol adds its route table to the one unit test.
+
+Measured once, no test: a push and a pull of 1,531 tiny layers through a further endpoint, 25 s and 14 s.

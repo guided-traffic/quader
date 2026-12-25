@@ -965,13 +965,16 @@ protocol path is refused or slowed by a request limit ([Q-LIM-4](usage-and-limit
 | `write` | Unsafe methods on `/api/v1/` | Principal | `api_write` | always |
 | `anonymous` | Requests without credentials on `/api/v1/` but the image reads | Client address (R-ARCH-006, R-OPS-005) as the prefix of an anonymous subject ([usage-and-limits.md](usage-and-limits.md) R-LIM-002): an IPv4 address, an IPv6 client's `/64`, which it holds whole | `api_anonymous` | always |
 | `image` | The three image reads of R-API-055, so that a list of pictures does not use up the reads ([Q-API-621](#q-api-621--the-reads-of-pictures-have-a-rate-class-of-their-own)) | Principal, or the prefix of the client address without credentials | `api_image` | always |
-| `package_write` | Unsafe methods on a protocol path | The subject of [usage-and-limits.md](usage-and-limits.md) R-LIM-001 | `api_package_write` | in mode `enforce`, until the upload figures replace it (Later on [usage-and-limits.md](usage-and-limits.md), Q-LIM-27) |
+| `package_write` | What publishes on a protocol path: the unsafe methods, but for a registry's token request and the steps of its blob uploads | The subject of [usage-and-limits.md](usage-and-limits.md) R-LIM-001 | `api_package_write` | in mode `enforce`, until the upload figures replace it (Later on [usage-and-limits.md](usage-and-limits.md), Q-LIM-27) |
 
 - Reads on a protocol path, with or without a credential, are limited by the request figures of the profiles
   ([usage-and-limits.md](usage-and-limits.md) R-LIM-004) in mode `enforce` and by nothing in mode `audit`. The classes
   `package_read` and `package_anonymous` are removed (Q-LIM-4): in `audit` they would have refused, which the owner's decision
   excludes, and in `enforce` the figures had already taken their place.
-- `package_write` covers `/v2/` and `/files/` as every other protocol path. `/files/` is not limited by `read`, `write` and
+- `package_write` covers `/v2/` and `/files/` as every other protocol path. A registry's push spends one unit per manifest: its token
+  request and the steps of a blob's upload (`…/blobs/uploads/…`) are counted by the request figures only
+  ([Q-LIM-4170](usage-and-limits.md#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload)).
+  `/files/` is not limited by `read`, `write` and
   `anonymous`. In mode `audit` finding F-155 is open: a protocol path has no request limit there (H-1015 of
   [docs/security/usage-and-limits.md](../security/usage-and-limits.md)).
 - `package_write` is keyed by the subject of R-LIM-001: a personal access token has no bucket of its own; it shares its user's. A
@@ -1044,7 +1047,7 @@ api:
     write:     {requests_per_second: 10, burst: 50}      # default (proposed)
     anonymous: {requests_per_second: 5,  burst: 20}      # default (proposed)
     image:     {requests_per_second: 50, burst: 400}     # default (proposed)
-    package_write: {requests_per_second: 10, burst: 1600} # default (proposed); in force while the mode is enforce; the burst holds an image push on four platforms (Q-LIM-56, Q-LIM-292)
+    package_write: {requests_per_second: 10, burst: 1600} # default (proposed); in force while the mode is enforce; counts what publishes, a registry push one per manifest (Q-LIM-4170)
 ```
 
 Acceptance criteria:

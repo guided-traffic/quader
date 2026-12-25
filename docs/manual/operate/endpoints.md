@@ -17,14 +17,14 @@ endpoint is another listener of the same processes, or of its own pool. A reques
 | Accepted credentials | Token types, tokens bound to it, anonymous reads | Service-account tokens bound to it |
 | Exposure | `rules`: only what its rules expose; `all`: no ceiling | `rules` |
 | Cache fill | Whether a request may make a remote repository contact its upstream | Off |
-| Rate limit, replica header, concurrency | A class of `server.endpoint_rate_limits`, `X-Quader-Replica`, requests in flight | `external`, `never`, 1,024 |
+| Rate limit, replica header, concurrency | A class of `server.endpoint_rate_limits`, `X-Quader-Replica`, requests in flight | `external` (200 a second per token, burst 4,000), `never`, 1,024 |
 
 The default endpoint serves every family, accepts every token type unbound and anonymous reads, exposes `all` and fills caches;
 `endpoints.default` tunes it. Once a further endpoint exists, the chart makes the default endpoint answer only the hosts of
-`config.server.base_url` and `additional_base_urls`; add other names, such as the in-cluster Service, to `endpoints.default.hosts`.
+`config.server.base_url` and `additional_base_urls`; add others, such as the in-cluster Service, to `endpoints.default.hosts`.
 
 A further endpoint's answers link people to pages of the UI (a refusal's reason, npm's browser login). Set `uiBaseUrl` to the UI's
-address its users reach, or `""` to keep the UI out of its answers: no page links, no browser login.
+address its users reach, or `""` for no page links and no browser login.
 
 ## Configure endpoints with the Helm chart
 

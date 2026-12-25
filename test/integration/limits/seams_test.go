@@ -258,3 +258,39 @@ func TestR_LIM_033_AProjectsFirstMaximumTakesNoIfMatch(t *testing.T) {
 		t.Fatalf("the maximum read back: %d %s (ETag %q)", read.Status, read.Body, read.Header.Get("ETag"))
 	}
 }
+
+// R-LIM-005, R-LIM-003: package_write counts what publishes, so with room for three a push of five layers spends two, its manifest and
+// its index, and the next one ends at its second manifest, not at a layer; and a token request is refused where its caller's request
+// figure is spent. One stack, a few hundred bytes.
+func TestR_LIM_005_APushSpendsAUnitPerManifestAndATokenRequestMeetsItsCallersFigure(t *testing.T) {
+	const repo = "images"
+	var token string
+	// The stack turns the classes of R-API-016 off; this test needs package_write.
+	e := newEnvWith(t, envOptions{valkey: true, env: []string{
+		"QUADER_API_RATE_LIMITS_ENABLED=true",
+		"QUADER_API_RATE_LIMITS_PACKAGE_WRITE_REQUESTS_PER_SECOND=0.01", "QUADER_API_RATE_LIMITS_PACKAGE_WRITE_BURST=3",
+	}, seed: func(st *testenv.Stack) {
+		st.Repository(repo, "local", "oci", "{}")
+		pusher := st.User("pusher")
+		st.Policy("pushers", []string{"read", "deploy"}, []string{repo}, pusher)
+		token = st.Token(pusher, scope.Default())
+	}})
+	push := func(image string) pushResult {
+		c := &registryClient{t: t, base: e.st.Origin(e.r.Addr("default")), shape: shapeDockerPush, workers: 5}
+		return c.push(repo, image, token, "pusher", 1, 5)
+	}
+	if r := push("one"); !r.finished || r.unsafe < 20 {
+		t.Fatalf("the first push: %s", r)
+	}
+	if r := push("two"); r.finished || r.refused != 1 || !strings.Contains(r.first429, "PUT v1)") || !strings.Contains(r.first429, "package_write") {
+		t.Fatalf("the second push should end at its index, the fourth manifest: %s", r)
+	}
+	e.setStandard(t, map[string]any{"requestsPerHour": 1})
+	e.st.AwaitLimits(t)
+	a := e.st.Do(e.r, "GET", "/v2/_token?service="+testenv.DefaultHost, "", nil,
+		"Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte("pusher:"+token)))
+	if a.Status != 429 || a.Header.Get("Retry-After") == "" || !strings.HasPrefix(string(a.Body), `{"errors":[{"code":"TOOMANYREQUESTS"`) ||
+		!strings.Contains(strings.Join(a.Header.Values("RateLimit"), ", "), `"requests-hour";r=0`) {
+		t.Fatalf("a token request past the hour: %d %v %s", a.Status, a.Header, a.Body)
+	}
+}

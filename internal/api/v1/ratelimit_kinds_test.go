@@ -9,6 +9,9 @@ import (
 
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/oci"
+	"github.com/guided-traffic/quader/internal/formats/ollama"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
@@ -102,7 +105,7 @@ func TestR_API_016_EveryCredentialKindLandsInItsClass(t *testing.T) {
 		{"key address: a token by the address prefix", "address", pat, v6a, "addr:2001:db8:1:2::/64"},
 	} {
 		t.Run("R-EP-015 "+tc.name, func(t *testing.T) {
-			if b := endpointBucket(at("GET", "/files/-/x/y", tc.p, tc.client), tc.key); b != tc.bucket {
+			if b := endpointBucket(at("GET", "/files/-/x/y", tc.p, tc.client).Context(), tc.p, tc.key); b != tc.bucket {
 				t.Fatalf("endpointBucket = %s, want %s", b, tc.bucket)
 			}
 		})
@@ -127,5 +130,51 @@ func TestR_API_016_EveryCredentialKindLandsInItsClass(t *testing.T) {
 				t.Fatalf("subject = %s, want %s", got, tc.subject)
 			}
 		})
+	}
+}
+
+// R-LIM-005, R-API-016: package_write counts what publishes. On the registry paths neither the token request nor a step of a blob's
+// upload is in it, whatever its method, on the default host and on a bound one; every other unsafe route of the two formats served
+// there is, and so is another format's publish. The routes are the formats' own tables, so a new step of an upload is asked here.
+// Unit tier, microseconds, no data.
+func TestR_LIM_005_TheClassOfWritesCountsPublishes(t *testing.T) {
+	class := func(method, path string) string {
+		return packageClass(httptest.NewRequest(method, path, nil), limits.ModeEnforce)
+	}
+	steps, publishes := 0, 0
+	for _, f := range []struct {
+		format formats.Format
+		base   string
+	}{{oci.New(), "/v2/web/docker-local/"}, {oci.New(), "/v2/"}, {ollama.New(), "/"}} {
+		for _, rt := range f.format.Routes() {
+			for _, ex := range rt.Examples {
+				want := LimiterPackageWrite
+				switch {
+				case rt.Method == http.MethodGet || rt.Method == http.MethodHead:
+					want = ""
+				case strings.Contains(rt.Template, "/blobs/uploads/"):
+					want = ""
+					steps++
+				default:
+					publishes++
+				}
+				if got := class(rt.Method, f.base+ex); got != want {
+					t.Errorf("%s %s%s (%s) is in the class %q, want %q", rt.Method, f.base, ex, rt.Name, got, want)
+				}
+			}
+		}
+	}
+	if steps == 0 || publishes == 0 {
+		t.Fatalf("the route tables gave %d steps of an upload and %d other writes", steps, publishes)
+	}
+	for _, tc := range []struct{ method, path, want string }{
+		{"POST", "/v2/_token", ""},
+		{"PUT", "/api/npm/web/npm-local/left-pad", LimiterPackageWrite},
+		{"PUT", "/files/web/generic-local/blobs/uploads/a.bin", LimiterPackageWrite},
+		{"PUT", "/v2/web/docker-local/app/manifests/a%2Fblobs%2Fuploads%2Fb", LimiterPackageWrite},
+	} {
+		if got := class(tc.method, tc.path); got != tc.want {
+			t.Errorf("%s %s is in the class %q, want %q", tc.method, tc.path, got, tc.want)
+		}
 	}
 }

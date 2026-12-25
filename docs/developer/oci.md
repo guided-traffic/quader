@@ -194,8 +194,11 @@ What has to be in your head:
 | [m1_convert.go](../../internal/app/m1_convert.go) | `registryGrant`: `auth.Credential.Registry` to `caller.Credential.Registry` (`RegistryGrant.Allows`), for anonymous registry tokens too |
 | [wire_identity.go](../../internal/app/wire_identity.go) | `wireAuth` builds the `Signer` from the key ring and `oci.token_lifetime` and gives it and `registryRealm` to the stage; `authArea.registry` holds the signer for the token service; `credentialRules(rt)` are the endpoint's rules for the chain's stage and the token service |
 
-Rate limits: the chain sees every token request as anonymous, so a rate-limit class keyed by principal counts token requests in the
-bucket of the client address (Q-OCI-51, H-650).
+Rate limits: the chain sees every token request as anonymous (Q-OCI-51). `Token.charge` charges it to the caller the service
+authenticated, before `grant`: `httplimit.MoveEndpointClass` moves the endpoint's class (Q-EP-6670), `Charge.Retarget` takes the block and
+the request figures (Q-LIM-4171), and a refusal of the figures gives the class its unit back. `Charge.CountDeferred` counts a request
+refused before a caller is known at the address. The error a limit returns is rendered in the registry's shape and is no `denied` in the
+token metric.
 
 ## Manifests, pulls and the push path
 

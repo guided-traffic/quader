@@ -46,3 +46,26 @@ func TestR_LIM_030_EveryRoundOfTheChargeBufferThatEndedIsCounted(t *testing.T) {
 		t.Fatalf("after two rounds, one of them empty: %v, want 2", got)
 	}
 }
+
+// decisionsOf is quader_limits_decisions_total of a figure, over its modes and outcomes.
+func decisionsOf(t *testing.T, reg *prometheus.Registry, figure string) float64 {
+	t.Helper()
+	mfs, err := reg.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0.0
+	for _, mf := range mfs {
+		if mf.GetName() != "quader_limits_decisions_total" {
+			continue
+		}
+		for _, m := range mf.GetMetric() {
+			for _, l := range m.GetLabel() {
+				if l.GetName() == "figure" && l.GetValue() == figure {
+					n += m.GetCounter().GetValue()
+				}
+			}
+		}
+	}
+	return n
+}

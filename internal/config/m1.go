@@ -140,12 +140,12 @@ type APIRateLimitImage struct {
 }
 
 // APIRateLimitPackageWrite is the class of unsafe methods on the package protocols
-// (R-API-016, limiter api_package_write): publish, unpublish, dist-tags, a registry push; in
-// enforce only (Q-LIM-4). The burst holds the push of the largest image a client builds on
-// four platforms: 127 layers per platform, three unsafe requests per blob (Q-LIM-56, Q-LIM-292).
+// (R-API-016, limiter api_package_write): publish, unpublish, dist-tags, a registry's manifest; in
+// enforce only (Q-LIM-4). It counts what publishes: the steps of a blob's upload on a registry path and
+// the registry's token request are not counted, so a push costs a unit per manifest (R-LIM-005).
 type APIRateLimitPackageWrite struct {
 	RequestsPerSecond float64 `yaml:"requests_per_second" default:"10" validate:"min=0.001"`
-	Burst             int     `yaml:"burst" default:"1600" validate:"min=1" doc:"Most writes one window admits: a registry push sends three per blob, an image has at most 127 layers per platform, and the default holds four platforms."`
+	Burst             int     `yaml:"burst" default:"1600" validate:"min=1" doc:"Most writes one window admits. It counts what publishes: a registry push is one per manifest, the uploads of its blobs are not counted."`
 }
 
 // Repositories is the repositories section (R-REPO-009 to R-REPO-015): the batch

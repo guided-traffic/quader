@@ -20238,10 +20238,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-73 questions on [spec/endpoints.md](spec/endpoints.md).
+74 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 73 questions</summary>
+<summary>Q-EP: 74 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20318,6 +20318,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-118](spec/endpoints.md#q-ep-118--a-path-that-names-nothing-the-repository-holds-is-decided-on-the-repository) | A path that names nothing the repository holds is decided on the repository | Decided by the development agent on 2026-12-18 (package EP-FIX) | (a) A predicate of the exposure adapter, `ExposureDimensions.RepositoryPaths`, carried into `catalog.Exposure`: the ceiling decides a path without a package it names as the repository's | [ADR-726](#adr-726--the-format-contract-gains-the-paths-an-endpoint-decides-on-the-repository) |
 | [Q-EP-119](spec/endpoints.md#q-ep-119--a-file-stored-under-a-digest-is-exposed-as-the-format-exposes-the-digest) | A file stored under a digest is exposed as the format exposes the digest | Decided by the development agent on 2026-12-23 (package SRF-FILES-1, SR-013) | (a) The files layer asks the format, with the endpoint's view, which of the admitted paths it does not expose | — |
 | [Q-EP-3280](spec/endpoints.md#q-ep-3280--the-link-builder-reads-the-repository-a-registrys-address-names-on-every-endpoint) | The link builder reads the repository a registry's address names, on every endpoint | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-EP-6670](spec/endpoints.md#q-ep-6670--a-further-endpoints-class-has-the-request-figures-of-standard-by-default-and-follows-the-token-services-caller) | A further endpoint's class has the request figures of Standard by default and follows the token service's caller | Decided by the development agent on 2026-12-26 | (a) in both. | — |
 
 </details>
 
@@ -21180,10 +21181,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-LIM
 
-94 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
+96 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
 
 <details>
-<summary>Q-LIM: 94 questions</summary>
+<summary>Q-LIM: 96 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21222,7 +21223,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-LIM-45](spec/usage-and-limits.md#q-lim-45--the-overviews-utilisation-state-and-order-are-computed-by-the-api-from-one-aggregation-per-scope) | The overview's utilisation, state and order are computed by the API from one aggregation per scope | Decided by the development agent | (a) SQL aggregates per subject and place (hour and day sums with the limits the rows recorded); the ratio, the state, the filter and the order in the API; a cursor of the last row's place | — |
 | [Q-LIM-46](spec/usage-and-limits.md#q-lim-46--the-usage-list-names-its-cursor-nextcursor-as-every-list) | The usage list names its cursor nextCursor, as every list | Decided by the development agent | `nextCursor` (the general rule); R-LIM-034 is corrected. | — |
 | [Q-LIM-47](spec/usage-and-limits.md#q-lim-47--a-delete-of-the-limits-honours-if-match-when-sent) | A delete of the limits honours If-Match when sent | Decided by the development agent | (a) `DELETE` of a profile, a rule or a maximum takes `If-Match` when sent (`412` for a stale one), as every delete of the API does (`IfMatchOptional`) | — |
-| [Q-LIM-48](spec/usage-and-limits.md#q-lim-48--the-token-requests-request-figures-are-counted-once-after-its-handler) | The token request's request figures are counted once, after its handler | Decided by the development agent | Stage 7 checks the block and the class of `GET /v2/_token` and defers its request windows (`limits.Charge.DeferRequestFigures`); the handler's `Retarget` counts them once: under the subject of a valid Quader token, else under the address. | — |
+| [Q-LIM-48](spec/usage-and-limits.md#q-lim-48--the-token-requests-request-figures-are-counted-once-after-its-handler) | The token request's request figures are counted once, after its handler | Decided by the development agent | Stage 7 checks the block of `/v2/_token` and defers its request windows (`limits.Charge.DeferRequestFigures`); the handler's `Retarget` takes them once: for the subject of a valid Quader token, for the address without a credential. | — |
 | [Q-LIM-49](spec/usage-and-limits.md#q-lim-49--a-deleted-technical-tokens-rules-and-blocks-go-with-the-daily-task-its-usage-stays) | A deleted technical token's rules and blocks go with the daily task; its usage stays | Decided by the development agent | (a) `limits-cleanup` deletes the rules and blocks of a technical token that no longer exists; its usage rows stay until their retention, named as a deleted token | — |
 | [Q-LIM-50](spec/usage-and-limits.md#q-lim-50--the-rule-dialog-suggests-every-technical-token-by-name-and-the-ci-projects-tokens-were-issued-for) | The rule dialog suggests every technical token by name, and the CI projects tokens were issued for | Decided by the development agent | (a) Technical tokens from the identity tables by the token's or the account's name; with `project=` the accounts of that project and its repositories. CI projects from the CI issuances by path or ID; for an Owner, who names its project, the CI projects that downloaded from the project's repositories in 30 days | — |
 | [Q-LIM-51](spec/usage-and-limits.md#q-lim-51--the-request-logs-limit_mode-of-a-refusal-is-the-counters-mode-as-for-every-limiter) | The request log's limit_mode of a refusal is the counter's mode, as for every limiter | Decided by the development agent | (a) `limit_mode` is `cluster` or `fallback`; the mode is read from `limits_outcome` (`limited:` or `would_limit:`) | — |
@@ -21281,6 +21282,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-LIM-665](spec/usage-and-limits.md#q-lim-665--the-explanation-of-a-ci-project-follows-the-bound-of-a-users) | The explanation of a CI project follows the bound of a user's | Decided by the development agent on 2026-12-25 | (a) Without `limits:read` a CI project is explained only when it used the project's repositories in the last 24 hours, as a user and a technical token | — |
 | [Q-LIM-666](spec/usage-and-limits.md#q-lim-666--a-block-marks-a-row-of-a-narrowed-usage-list-only-at-a-place-the-rows-usage-was-counted-at) | A block marks a row of a narrowed usage list only at a place the row's usage was counted at | Decided by the development agent on 2026-12-25 | (a) In a list of a project, a repository or a place a block counts only at the places the subject's rows there recorded in the last 24 hours; the instance's list counts every block | — |
 | [Q-LIM-780](spec/usage-and-limits.md#q-lim-780--a-batch-that-comes-back-obeys-the-buffers-bound) | A batch that comes back obeys the buffer's bound | Decided by the development agent on 2026-12-25 | (a) The batch comes back by the rule of a new charge: what does not fit goes to the overflow row | — |
+| [Q-LIM-4170](spec/usage-and-limits.md#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload) | The class of writes counts what publishes, not the steps of a blob's upload | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-LIM-4171](spec/usage-and-limits.md#q-lim-4171--a-token-request-is-taken-for-the-caller-the-token-service-authenticated-and-can-be-refused-there) | A token request is taken for the caller the token service authenticated, and can be refused there | Decided by the development agent on 2026-12-26 | (a). | — |
 
 </details>
 
