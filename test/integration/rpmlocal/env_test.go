@@ -18,7 +18,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
@@ -92,7 +91,7 @@ func (e *env) customers(token, p string, kv ...string) testenv.Answer {
 	for i := 0; i+1 < len(kv); i += 2 {
 		req.Header.Set(kv[i], kv[i+1])
 	}
-	res, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	res, err := (&http.Client{}).Do(req)
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -102,7 +101,9 @@ func (e *env) customers(token, p string, kv ...string) testenv.Answer {
 }
 
 // send sends a request to the replica with Basic credentials as dnf sends a repository's username and password, any user name and the
-// token as the password ("" for none).
+// token as the password ("" for none). The client gives up nothing by itself: no requirement bounds how long an answer takes, and the
+// last of fifty uploads in parallel waits for the commits of the forty-nine before it, which a starved host stretches past any bound
+// chosen here. What ends a request that cannot succeed is the replica's own database budget of newEnv.
 func (e *env) send(method, path, token string, body []byte) testenv.Answer {
 	e.t.Helper()
 	var rd io.Reader
@@ -118,7 +119,7 @@ func (e *env) send(method, path, token string, body []byte) testenv.Answer {
 	if token != "" {
 		req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte("ci:"+token)))
 	}
-	c := &http.Client{Timeout: 10 * time.Second}
+	c := &http.Client{}
 	if strings.HasPrefix(origin, "https:") {
 		c.Transport = &http.Transport{TLSClientConfig: testenv.TLSConfig(e.t)}
 	}
