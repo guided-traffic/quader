@@ -114,6 +114,10 @@ code called those names "not in the dump"; the description changed, the measurem
 values before and after do not compare
 ([Q-VULN-384](../docs/spec/vulnerability-scanning.md#q-vuln-384--the-commit-hook-writes-the-claimed-name-matches-with-its-reads-and-takes-them-back-where-the-claims-rule-decides-otherwise)).
 
+From 2026-12-25 V-4 discards a warm-up round before its three, and V-5a is the median of three rounds in place of one round's value.
+The first round had been the slowest every night, so V-4 reads lower than before for the same code: compare it with the
+second and third round in an older run's note.
+
 ## The npm load scripts
 
 [k6/npm.js](k6/npm.js) runs five k6 scenarios one after the other against one `web` pod's listener, from inside the cluster: P-1 (time

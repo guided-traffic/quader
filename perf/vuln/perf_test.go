@@ -389,8 +389,9 @@ func TestR_VULN_028_PerformanceRun(t *testing.T) {
 	// histogram of the trigger publish observes each evaluation once, inside the publish; scraped before and after every
 	// publish, its _sum and _count move by that one call's duration, so the p99 is read from 300 exact samples and not from
 	// a bucket (F-43). The histogram stays what production reads; its bucket bound is noted beside the exact value. The publishes
-	// run in three rounds of 300, each of new versions, and the value is the median of the three rounds' p99 (Q-VULN-284):
-	// a neighbour on the shared runner that loads one round lifts one p99, not the value. Every name is one the npm dump holds,
+	// run in rounds of 300, each of new versions: the first warms the replica and the database up and is discarded, for it was the
+	// slowest on every night, and the value is the median of the p99 of the three after it (Q-VULN-284): a neighbour on the shared
+	// runner that loads one round lifts one p99, not the value. Every name is one the npm dump holds,
 	// in the evaluation's two shapes (Q-VULN-382): nine in ten are the first publish of a name, which the publish's own auto
 	// claim makes internal, so the evaluation records the dump's advisory of the name as a claimed-name match in the round
 	// trip of its reads (Q-VULN-82, Q-VULN-384); one in ten is the next version of a stored package, a public name whose
@@ -398,12 +399,13 @@ func TestR_VULN_028_PerformanceRun(t *testing.T) {
 	rep.scenario(t, "V-4 evaluation on publish", []string{"V-4"}, evaluated, func(t *testing.T) {
 		const metric, series = "quader_vuln_evaluation_duration_seconds", `trigger="publish"`
 		sum, count, _ := histogramTotals(web.Metrics(t), metric, series)
-		if firstPublished+publishRounds*publishes > npmFiller {
+		if firstPublished+(1+publishRounds)*publishes > npmFiller {
 			t.Fatalf("the names from quader-test-filler-%d on are not all in the npm dump of %d records", firstPublished, npmFiller)
 		}
 		var samples, p99s []time.Duration
 		repeated := 0
-		for r := range publishRounds {
+		var warmUp time.Duration
+		for r := range 1 + publishRounds {
 			var round []time.Duration
 			for i := range publishes {
 				n := r*publishes + i
@@ -414,13 +416,17 @@ func TestR_VULN_028_PerformanceRun(t *testing.T) {
 				publish(t, in, web, repoNPMLocal, name, fmt.Sprintf("1.%d.0", 20+n))
 				nextSum, nextCount, ok := histogramTotals(web.Metrics(t), metric, series)
 				if !ok || nextCount == count {
-					t.Fatalf("publish %d of round %d was not evaluated: %s{%s} did not move", i, r+1, metric, series)
+					t.Fatalf("publish %d of round %d was not evaluated: %s{%s} did not move", i, r, metric, series)
 				}
 				if nextCount-count > 1 {
 					repeated++ // a transaction that ran again observed more than once: its sample is the sum of the runs
 				}
 				round = append(round, time.Duration((nextSum-sum)*float64(time.Second)))
 				sum, count = nextSum, nextCount
+			}
+			if r == 0 {
+				warmUp = testenv.Percentile(round, 0.99)
+				continue
 			}
 			p99s = append(p99s, testenv.Percentile(round, 0.99))
 			samples = append(samples, round...)
@@ -431,15 +437,16 @@ func TestR_VULN_028_PerformanceRun(t *testing.T) {
 		}
 		bound := histogramBound(web.Metrics(t), metric, series, 0.99)
 		rep.record("V-4", ms(testenv.Percentile(p99s, 0.5)),
-			fmt.Sprintf("%d rounds of %d publishes, p99 per round %s ms, median %.2f ms, max %.2f ms, %d evaluated more than once, histogram bucket bound of the p99 %.0f ms",
-				publishRounds, publishes, strings.Join(rounds, ", "), ms(testenv.Percentile(samples, 0.5)), ms(testenv.Percentile(samples, 1)), repeated, bound*1000))
+			fmt.Sprintf("%d rounds of %d publishes, p99 per round %s ms after a warm-up round of %.2f ms, median %.2f ms, max %.2f ms, %d evaluated more than once, histogram bucket bound of the p99 %.0f ms",
+				publishRounds, publishes, strings.Join(rounds, ", "), ms(warmUp), ms(testenv.Percentile(samples, 0.5)), ms(testenv.Percentile(samples, 1)), repeated, bound*1000))
 	})
 
 	// V-5: the block check of a download of a stored item. One replica has the scanning on, one off; the same stored
-	// item is requested alternately from both, so that the latency difference is the block check (V-5a). V-5b is what each
-	// download ran in the database, counted in its replica by its request ID (Q-VULN-98), after the refills R-ARCH-027
-	// exempts are taken out (refills): its statements without the transaction control, or its transactions where they are
-	// more, must be exactly 1 for every download of both replicas, and the value is the largest (Q-VULN-99). The database-wide
+	// item is requested alternately from both, so that the latency difference is the block check (V-5a): the median of three
+	// rounds' differences, each of two p99 values several times the bound, which one loaded round would move past it. V-5b is
+	// what each download of the first round ran in the database, counted in its replica by its request ID (Q-VULN-98), after the
+	// refills R-ARCH-027 exempts are taken out (refills): its statements without the transaction control, or its transactions where
+	// they are more, must be exactly 1 for every download of both replicas, and the value is the largest (Q-VULN-99). The database-wide
 	// count of earlier runs (the commits over the window minus an idle window) stays in the note: it moves with the
 	// background of the database and with when PostgreSQL publishes its counters, so it is not the value, but it also sees
 	// work a download would leave to a context without its request ID.
@@ -465,15 +472,23 @@ func TestR_VULN_028_PerformanceRun(t *testing.T) {
 		xacts := func() int64 {
 			return in.st.Number(`SELECT xact_commit + xact_rollback FROM pg_stat_database WHERE datname = current_database()`)
 		}
-		var on, offS []time.Duration
-		var onIDs, offIDs []string
-		x0, began := xacts(), time.Now()
-		for range cachedDownloads {
-			d, id := get(web)
-			on, onIDs = append(on, d), append(onIDs, id)
-			d, id = get(off)
-			offS, offIDs = append(offS, d), append(offIDs, id)
+		var added []time.Duration
+		var p99s []string
+		round := func() (onIDs, offIDs []string) {
+			var on, offS []time.Duration
+			for range cachedDownloads {
+				d, id := get(web)
+				on, onIDs = append(on, d), append(onIDs, id)
+				d, id = get(off)
+				offS, offIDs = append(offS, d), append(offIDs, id)
+			}
+			onP99, offP99 := testenv.Percentile(on, 0.99), testenv.Percentile(offS, 0.99)
+			added = append(added, onP99-offP99)
+			p99s = append(p99s, fmt.Sprintf("%.2f and %.2f", ms(onP99), ms(offP99)))
+			return onIDs, offIDs
 		}
+		x0, began := xacts(), time.Now()
+		onIDs, offIDs := round()
 		x1, loaded := xacts(), time.Since(began)
 		// The idle rate: the same wall time without requests.
 		idle0 := xacts()
@@ -483,8 +498,11 @@ func TestR_VULN_028_PerformanceRun(t *testing.T) {
 		database := float64((x1-x0)-(idle1-idle0)) / float64(2*cachedDownloads)
 		onCost := in.downloadCosts(t, web.Name+" (scanning on)", loaded, onIDs)
 		offCost := in.downloadCosts(t, off.Name+" (scanning off)", loaded, offIDs)
-		rep.record("V-5a", ms(testenv.Percentile(on, 0.99))-ms(testenv.Percentile(offS, 0.99)),
-			fmt.Sprintf("p99 on %.2f ms, off %.2f ms", ms(testenv.Percentile(on, 0.99)), ms(testenv.Percentile(offS, 0.99))))
+		for range downloadRounds - 1 {
+			round()
+		}
+		rep.record("V-5a", ms(testenv.Percentile(added, 0.5)),
+			fmt.Sprintf("%d rounds of %d downloads of each replica, p99 on and off per round %s ms", downloadRounds, cachedDownloads, strings.Join(p99s, ", ")))
 		rep.recordCount("V-5b", float64(max(onCost.largest(), offCost.largest())), append(onCost.misses(), offCost.misses()...),
 			fmt.Sprintf("%s; %s; database-wide over the window, background included: %.3f transactions per download", onCost, offCost, database))
 	})

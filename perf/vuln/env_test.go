@@ -42,8 +42,9 @@ const (
 	changedRecords   = 500    // V-3
 	publishes        = 300    // V-4, per round
 	firstPublished   = 100000 // V-4: the number of the first name published for the first time, inside the npm dump
-	publishRounds    = 3      // V-4: the value is the median of the rounds' p99
-	cachedDownloads  = 2000   // V-5
+	publishRounds    = 3      // V-4: the value is the median of the rounds' p99, after a round that is discarded
+	cachedDownloads  = 2000   // V-5, per round and replica
+	downloadRounds   = 3      // V-5a: the value is the median of the rounds' differences; V-5b counts the first
 	auditPackages    = 1000   // V-6
 	auditRepeats     = 60
 	listRepeats      = 100
@@ -62,8 +63,8 @@ var rows = map[string]row{
 	"V-1":  {"full import of the npm archive into empty tables", "min", 15},
 	"V-2":  {"full evaluation of the 100,000 versions", "min", 5},
 	"V-3":  {"incremental sync with 500 changed records and their evaluation", "min", 2},
-	"V-4":  {"evaluation added to a publish commit, p99 (exact, per call; the median of three rounds)", "ms", 5},
-	"V-5a": {"latency added by the block check on a cached download, p99", "ms", 1},
+	"V-4":  {"evaluation added to a publish commit, p99 (exact, per call; the median of three rounds after a warm-up)", "ms", 5},
+	"V-5a": {"latency added by the block check on a cached download, p99 (the median of three rounds)", "ms", 1},
 	"V-5b": {"database statements of every cached download after the cache refills R-ARCH-027 exempts, the largest (both replicas, counted per request; each must be exactly 1)", "statements", 1.0},
 	"V-6":  {"npm local audit of a 1,000-package lockfile, p99", "ms", 500},
 	"V-7a": {"first page of the findings list for an admin, p99", "ms", 300},
