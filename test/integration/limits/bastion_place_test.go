@@ -5,7 +5,6 @@ package limits
 import (
 	"encoding/json"
 	"testing"
-	"time"
 )
 
 // TestR_LIM_043_TheRulesOfABastionsPlace: a registration's place holds the five kind rules of the preset Internet (migration 00147's
@@ -73,7 +72,7 @@ func TestR_LIM_043_TheRulesOfABastionsPlace(t *testing.T) {
 	// A row a Bastion reported and one the main installation counted (the replica's own download above).
 	st.Exec(`INSERT INTO usage_bucket (granularity, bucket_start, subject_kind, subject_ref, place, requests)
 	         VALUES ('5m', date_trunc('hour', now()), 'anonymous', '198.51.100.7', $1, 7)`, "bastion:"+bid)
-	time.Sleep(1500 * time.Millisecond) // the usage buffer's flush interval of the stack, so the upload above is a row too
+	e.awaitRows(t, "the upload of the env in the usage store", `SELECT count(*) FROM usage_bucket WHERE place = 'instance'`)
 	subjects := func(placeFilter string) map[string]int64 {
 		a := st.Do(r, "GET", "/api/v1/usage?place="+placeFilter, e.admin, nil)
 		if a.Status != 200 {

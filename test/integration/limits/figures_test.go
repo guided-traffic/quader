@@ -216,7 +216,7 @@ func TestR_LIM_025_RefusedRequestsBlockTheBudgetKeyAndNothingElse(t *testing.T) 
 				t.Fatalf("a miss: %d", a.Status)
 			}
 		}
-		e.awaitFlush(t) // had the misses counted, the flush would have passed the limit
+		e.awaitBlock(t) // had the misses counted, the reader would be blocked now
 		if a := e.st.Do(e.r, "GET", e.filePath, e.reader, nil); a.Status != 200 {
 			t.Fatalf("the reader after five misses: %d %s", a.Status, a.Body)
 		}
@@ -230,7 +230,7 @@ func TestR_LIM_025_RefusedRequestsBlockTheBudgetKeyAndNothingElse(t *testing.T) 
 				t.Fatalf("write %d of a reader: %d %s", i, a.Status, a.Body)
 			}
 		}
-		e.awaitFlush(t) // the flush passes the limit and sets the marker
+		e.awaitBlock(t)
 		a := e.st.Do(e.r, "GET", e.filePath, prober, nil)
 		refusal(t, a, "the blocked token's read", "caller_blocked", "")
 		if s, _ := strconv.Atoi(a.Header.Get("Retry-After")); s > 900 {
@@ -287,7 +287,7 @@ func TestR_LIM_025_RefusedRequestsBlockTheBudgetKeyAndNothingElse(t *testing.T) 
 				t.Fatalf("a wrong token: %d", a.Status)
 			}
 		}
-		e.awaitFlush(t)
+		e.awaitBlock(t)
 		refusal(t, e.st.Do(e.r, "GET", "/files/it/open/x", "", nil, from("198.51.100.20")...), "an anonymous read from the blocked address", "caller_blocked", "")
 		if a := e.st.Do(e.r, "GET", "/files/it/open/x", e.reader, nil, from("198.51.100.20")...); a.Status != 404 {
 			t.Fatalf("a valid credential from the same address: %d %s, want the 404 of a missing file", a.Status, a.Body)
@@ -300,6 +300,8 @@ func TestR_LIM_025_RefusedRequestsBlockTheBudgetKeyAndNothingElse(t *testing.T) 
 
 	t.Run("R-LIM-033 lifting the block ends it", func(t *testing.T) {
 		e := e.at(t)
+		// the record of a block is written after its marker, on its own
+		e.awaitRows(t, "the record of the token's block", `SELECT count(*) FROM limit_block WHERE subject_kind = 'technical_token'`)
 		a := e.st.Do(e.r, "GET", "/api/v1/limits/blocks?place=repository:it/"+rFiles, e.admin, nil)
 		items, _ := a.JSON(t)["items"].([]any)
 		lifted := 0
@@ -328,7 +330,7 @@ func TestR_LIM_025_RefusedRequestsBlockTheBudgetKeyAndNothingElse(t *testing.T) 
 		for i := range 5 {
 			e.st.Do(e.r, "PUT", "/files/it/"+rFiles+"/q"+strconv.Itoa(i)+".bin", prober2, []byte("x"), "Content-Type", "application/octet-stream")
 		}
-		e.awaitFlush(t) // in enforce the flush would set the block
+		e.awaitBlock(t) // in enforce the block would be set now
 		if a := e.st.Do(e.r, "GET", e.filePath, prober2, nil); a.Status != 200 {
 			t.Fatalf("audit blocked: %d %s", a.Status, a.Body)
 		}
@@ -405,7 +407,7 @@ func TestR_LIM_017_ARefusedRequestFillsNoRequestWindowAndAHammeringCallerIsNotBl
 		if admitted < 1 || admitted > 4 || limited < 20 {
 			t.Fatalf("3 s of hammering at one request a second: %d admitted, %d refused", admitted, limited)
 		}
-		e.awaitFlush(t) // had the refusals counted, the flush would have set the block
+		e.awaitBlock(t) // had the refusals counted, the token would be blocked now
 		a := e.st.Do(e.r, "GET", e.filePath, hammer, nil)
 		if a.Status == 429 {
 			if a.Code(t) == "caller_blocked" {

@@ -109,16 +109,29 @@ func (e *env) setMode(t *testing.T, mode string) {
 	}
 }
 
-// awaitFlush waits until every replica of the stack ended two rounds of its charge buffer after the call (Q-LIM-112): a round that
-// began before a request may leave it out, the round after it has it, so what the requests before the call counted is in Valkey (or on
-// the replica's share while Valkey cannot be used) and the markers it passes are set. The bound is far above the 200 ms interval of
-// the env; the e2e cases wait the same way (awaitFlush of test/e2e).
+// awaitFlush waits until what the requests before the call counted is in Valkey, or on the replica's share while Valkey cannot be used
+// (Q-LIM-112): two rounds of the charge buffer, since a round that began before a request may leave it out and the round after it has
+// it. A block is not set yet then: awaitBlock. The e2e cases wait the same way (awaitFlush of test/e2e).
 func (e *env) awaitFlush(t *testing.T) {
+	t.Helper()
+	e.awaitRounds(t, 2)
+}
+
+// awaitBlock waits until the block that the refused requests before the call are due is set, or would be if they were due one
+// (R-LIM-025): the round that counts them finds the block due and the round after it sets the marker, one more than awaitFlush.
+func (e *env) awaitBlock(t *testing.T) {
+	t.Helper()
+	e.awaitRounds(t, 3)
+}
+
+// awaitRounds waits until every replica of the stack ended n rounds of its charge buffer after the call. The bound is far above the
+// 200 ms interval of the env.
+func (e *env) awaitRounds(t *testing.T, n int) {
 	t.Helper()
 	for _, r := range e.st.Replicas() {
 		since := testenv.MetricValue(r.Metrics(t), "quader_limits_flushes_total")
-		testenv.WaitFor(t, r.Name+" to end two rounds of its charge buffer", 10*time.Second, func() bool {
-			return testenv.MetricValue(r.Metrics(t), "quader_limits_flushes_total") >= since+2
+		testenv.WaitFor(t, r.Name+" to end "+strconv.Itoa(n)+" rounds of its charge buffer", 10*time.Second, func() bool {
+			return testenv.MetricValue(r.Metrics(t), "quader_limits_flushes_total") >= since+float64(n)
 		})
 	}
 }

@@ -911,7 +911,7 @@ read on a request ([Q-LIM-10](#q-lim-10--the-enforcing-counters-live-in-valkey-t
 | Uncached bytes per hour of a budget key and of a ceiling | Valkey, sliding window in bytes | `GET` in the take of step 9a; `INCRBY` at the flush | at the flush after the bytes were read |
 | Upstream requests per hour of a budget key and of a ceiling | Valkey, sliding window | the take of step 9a (the script of stage 7); a give-back after a parallel lease refused (Q-LIM-110) | at step 9a, in the same step as the decision, and only when the upstream request is admitted |
 | Parallel transfers of a budget key | Valkey, a sorted set of leases | `ZADD`, `ZREMRANGEBYSCORE`, `ZCARD`, `ZREM` | at the start and the end of a download |
-| Refused requests per hour of a budget key, and its block | Valkey, sliding window and a marker | `INCRBY` at the flush; `SET NX EX`, `GET`, `DELIFEQ` | at the flush; the block at the flush that passes the limit |
+| Refused requests per hour of a budget key, and its block | Valkey, sliding window and a marker | `INCRBY` at the flush; `SET NX EX`, `GET`, `DELIFEQ` | at the flush; the block at the flush after the one that passes the limit (R-LIM-025) |
 | Bytes per second (pacing) | the replica's memory, with the cluster's count of the key's downloads | `ZCARD` in the flush | continuously |
 
 **Keys.** The family `lim` (`quader:<ks>:lim:v1:<figure>:<b>:<window index>`, `…:lim:v1:par:<b>`, `…:lim:v1:blk:<b>`), with `<b>`
@@ -1373,10 +1373,12 @@ Acceptance criteria:
 ### R-LIM-025 · The block after refused requests
 Priority: **MVP** · Covers: BEYOND-030
 
-- When the flush finds a budget key's refused requests per hour above `refusedPerHour`, it sets the block marker (`SET <blk key>
-  <block ID> NX EX <block seconds>`); the block time is the instance setting `blockSeconds` (900 s by default, an estimate;
-  60 to 86,400). While the marker exists, stage 7 answers every request charged to that budget key with 429 `caller_blocked` and a
-  `Retry-After` of the remaining time, before the handler.
+- When a flush finds a budget key's refused requests per hour above `refusedPerHour`, the next flush sets the block marker
+  (`SET <blk key> <block ID> NX EX <block seconds>`) in its one round trip (R-LIM-017): the block begins up to two
+  `limits.flush_interval` and a round trip after the refusal that passed the limit, and a request before it is served. The block
+  time is the instance setting `blockSeconds` (900 s by default, an estimate; 60 to 86,400). While the marker exists, stage 7
+  answers every request charged to that budget key with 429 `caller_blocked` and a `Retry-After` of the remaining time, before the
+  handler.
 - **The brake against a caller that keeps sending** is its request figure, not the block (the owner's decision 22,
   [Q-LIM-58](#q-lim-58--a-429-of-a-request-figure-is-not-a-refused-request)): a request refused by a request figure counts in no
   request window (R-LIM-017) and is not a refused request (R-LIM-008), so a caller that sends faster than its figure gets its
@@ -3683,10 +3685,13 @@ archive through where the case expected the 429, and a fast one waited for nothi
 
 **Choice:** (a). **Rationale:** a count of what happened needs no clock and no knowledge of the keys; the cost is one counter. The
 development agent would revisit it if a round were ever split across goroutines, which would make "ended" mean less than it says.
+A block takes one round more than the bytes, three after the last refused request: the round that counts it finds the block due, the
+next one sets the marker (R-LIM-025).
 
 **Applied in the spec:** R-LIM-030 (the metric). Code: `Engine.Flush` in [flush.go](../../internal/limits/flush.go),
-[metrics.go](../../internal/limits/metrics.go); the wait `awaitFlush` in
-[limits_clients_env_test.go](../../test/e2e/limits_clients_env_test.go). Test: `TestR_LIM_030_EveryRoundOfTheChargeBufferThatEndedIsCounted`
+[metrics.go](../../internal/limits/metrics.go); the waits `awaitFlush` in
+[limits_clients_env_test.go](../../test/e2e/limits_clients_env_test.go), and `awaitFlush` and `awaitBlock` in
+[limits_test.go](../../test/integration/limits/limits_test.go). Test: `TestR_LIM_030_EveryRoundOfTheChargeBufferThatEndedIsCounted`
 ([metrics_test.go](../../internal/limits/metrics_test.go)).
 
 ### Q-LIM-291 · A refusal names one wait, in the unit its text names it in
