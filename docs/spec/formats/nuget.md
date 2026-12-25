@@ -579,7 +579,7 @@ size, spool, one-pass SHA-256, SHA-1, MD5 and SHA-512, commit). That covers prot
   | the version, another symbol package | `nuget_symbol_package_exists` |
   | a tombstone of the number | `nuget_version_deleted`; a `reserved` one admits only its bytes, else `nuget_version_reserved` |
   | the ID, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |
-  | nothing of the ID | the first version; auto-claimed for the caller unless a remote fetched it (R-REPO-023) |
+  | nothing of the ID, or only copies of fetched versions | the first own version; auto-claimed for the caller; a version a remote fetched claims nothing (R-REPO-023) |
 
   The version keeps its listing state and its deprecation
   ([Q-NUGET-188](#q-nuget-188--a-copied-version-keeps-its-listing-and-its-deprecation)) and its symbol rows: a key the source serves the
@@ -774,8 +774,8 @@ API ([package publish](https://learn.microsoft.com/en-us/nuget/api/package-publi
   (above) and the deletion of the whole repository remove one, as for npm (R-NPM-008). Every
   backup exports the tombstones (R-NUGET-033).
 - **Shadowing check** ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-048,
-  Q-REPO-6). The first push of an ID into a local repository that holds no version of it and no
-  claim covering it runs the check, whether the push is addressed to the repository or to a
+  Q-REPO-6). The first push of an ID into a local repository that holds no version of it, or only copies of versions a remote
+  fetched, and no claim covering it runs the check, whether the push is addressed to the repository or to a
   virtual repository that deploys into it. When a remote member of a containing virtual
   repository serves the ID, a caller without `manage` on the ID (or `content:bypass`) gets 403
   `shadows_remote_package`; when no member serves it but at least one cannot be asked, 503
@@ -788,7 +788,7 @@ API ([package publish](https://learn.microsoft.com/en-us/nuget/api/package-publi
   `dotnet nuget push` and `nuget push` report them as status code and reason phrase
   (`403 (Forbidden)`, `503 (Service Unavailable)`), because a failed push prints no response body;
   the code is in the one-line body of R-NUGET-002 for `curl` and in the audit event
-  (`deny.shadowing`). A symbol push never runs the check, because it needs the version to exist
+  (`deny.shadowing`). A symbol push runs the check only for an ID held as such copies alone (R-NUGET-020), because it needs the version to exist
   already (R-NUGET-020).
 - Concurrent pushes of the same version, on the same or different replicas, create exactly one
   version (unique index in the commit transaction): the first to commit answers 201, later pushes
@@ -1907,6 +1907,9 @@ an API-key endpoint (R-NUGET-012):
   dedicated symbol push address for nuget.exe older than 3.5 is not offered.
 - NuGet clients push a `.snupkg` lying next to the pushed `.nupkg` automatically, the package first;
   each push hits its own resource.
+- Symbols for a version that is a copy of one a remote fetched make that version the repository's own: where it holds no other own
+  version of the ID, the push is the ID's first publish, with the shadowing check, the claim and `package.published`
+  ([Q-REPO-8610](../repositories-and-proxy.md#q-repo-8610--the-first-version-that-is-no-upstreams-is-a-names-first-publish)).
 - Symbol packages are removed with their package version (R-NUGET-005, R-NUGET-007).
 - One deleted alone goes to the trash can with its extracted PDBs, their keys answer 404 at once, and the next push is accepted, of the
   same bytes or of others. Each symbol package has its own rows, so several of one version lie side by side

@@ -137,7 +137,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, reg registrie
 	if repeat, err := in.admit(ctx, st, nil, repo.ID); err != nil || repeat {
 		return in, repeat, err
 	}
-	shadow, skipped, err := shadowCheck(ctx, rq, in.canonical, len(live))
+	shadow, skipped, err := shadowCheck(ctx, rq, in.canonical, formats.OwnVersions(live))
 	if err != nil {
 		return nil, false, err
 	}

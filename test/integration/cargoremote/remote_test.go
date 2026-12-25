@@ -95,6 +95,7 @@ func TestR_CARGO_015_To_R_CARGO_017_ARemoteReadsASparseIndex(t *testing.T) {
 		if n := e.st.Number(`SELECT count(*) FROM cargo_versions WHERE repo_id = $1 AND name = 'hello' AND state = 'live'`, e.repoID("cargo-remote")); n != 2 {
 			t.Errorf("%d version rows of hello, want the two fetched .crate files'", n)
 		}
+		e.st.CopiedOut(e.r, e.admin, "cargo", "cargo-remote", "hello", h100.Version)
 	})
 
 	t.Run("a held-back version, one its index file lacks and a mismatching .crate ask no file and store nothing", func(t *testing.T) {

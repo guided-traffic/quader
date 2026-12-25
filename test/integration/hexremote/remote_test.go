@@ -93,6 +93,7 @@ func TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository(t *testing.T) {
 		if n := e.st.Number(`SELECT count(*) FROM package_versions v JOIN packages p ON p.id = v.package_id WHERE p.repo_id = $1`, e.repoID(remote)); n != 1 {
 			t.Errorf("%d versions of the remote, want the one fetched", n)
 		}
+		e.st.CopiedOut(e.r, e.admin, "hex", remote, "acme_tiny", "0.1.0")
 	})
 
 	t.Run("a tarball that is not the release's is refused and not stored", func(t *testing.T) {

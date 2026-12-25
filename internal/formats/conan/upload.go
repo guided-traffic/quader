@@ -95,7 +95,7 @@ func (f *Format) newUpload(ctx context.Context, rq *formats.Request) (*uploading
 }
 
 // admit refuses before the body is read what no body could make good: a binary whose recipe revision the repository does not hold
-// (Q-CONAN-15), a name another owner holds, and, at the first file of a name the repository has no version of, a name a remote serves
+// (Q-CONAN-15), a name another owner holds, and, at the first file of a name the repository has no own version of, a name a remote serves
 // (R-REPO-048). The shadowing check runs again with the manifest, whose commit records what it found.
 func (u *uploading) admit(ctx context.Context) error {
 	if !u.l.isRecipe() {
@@ -109,7 +109,7 @@ func (u *uploading) admit(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := u.owned(ctx, live); err != nil || len(live) > 0 || u.kind == fileManifest {
+	if err := u.owned(ctx, live); err != nil || formats.OwnVersions(live) > 0 || u.kind == fileManifest {
 		return err
 	}
 	if _, started, err := u.st.Revision(ctx, nil, u.key()); err != nil || started {
@@ -196,10 +196,10 @@ type shadowing struct {
 	shadowed     []rows.ShadowPair
 }
 
-// shadowCheck is the shadowing check of a package's first version (R-REPO-048). It runs with no transaction open. skipped says that the
-// repository held a live version, so nothing was asked: the commit must not find the upload to be the first one then.
+// shadowCheck is the shadowing check of a package's first own version (R-REPO-048). It runs with no transaction open. skipped says that
+// the repository held one, so nothing was asked: the commit must not find the upload to be the first one then.
 func (u *uploading) shadowCheck(ctx context.Context, live []formats.VersionRow) (found shadowing, skipped bool, err error) {
-	if len(live) > 0 {
+	if formats.OwnVersions(live) > 0 {
 		return shadowing{}, true, nil
 	}
 	out, err := u.rq.Host.Resolver().ShadowCheck(ctx, u.rq, u.l.ref.Name)

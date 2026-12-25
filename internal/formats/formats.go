@@ -99,7 +99,7 @@ import (
 // Version 34 is the model whose files follow the journal (architecture.md Q-ARCH-1539): [ItemLinker.PointsAt] answers a [PointedFile], which
 // can name a second path that holds the target's bytes. [WalkNamed] is an addition.
 // Version 35 is one journal of removals (architecture.md Q-ARCH-1546): Descriptor.RemovalJournal goes, since every format's files follow
-// the platform's journal.
+// the platform's journal. [OwnVersions] and the mark of an upstream's version ([VersionRow].Upstream) are additions.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
 const ContractVersion = 35
 

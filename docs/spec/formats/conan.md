@@ -516,7 +516,8 @@ CONAN-4: the listing in `files`; CONAN-5: a deleted revision uploaded again, uni
   Conan makes itself.
 - **A `metadata/…` file** of a complete revision is added with `deploy` and replaced with `deploy` and `overwrite` (R-AUTHZ-006), without a
   new revision, as Conan uploads it [V-doc, V-run]; the revision's `files` lists it at once; its path is at most 1,024 bytes and holds no
-  `..` segment. It is a change of the package: the ownership of R-AUTHZ-018 is asked before the body and in the commit.
+  `..` segment. It is a change of the package: the ownership of R-AUTHZ-018 is asked before the body and in the commit. It is no publish,
+  so it is no first version of a name (R-REPO-048) and claims no package without an owner.
 - **A deleted revision** may be uploaded again: its identity is its content (R-CONAN-012), so the same `<rrev>` names the same files. It is
   checked like any upload and takes the time of its new completion (Q-CONAN-53).
 
@@ -524,6 +525,7 @@ Acceptance criteria:
 
 - Integration (`conanlocal`): the same bytes again `201`, other bytes `400`; `metadata/logs/build.log` added, replaced only with
   `overwrite`, listed in `files`; a revision deleted and uploaded again.
+- Unit: a metadata file of a copied revision asks no shadowing check and no claim (`TestR_CONAN_013_AMetadataFileIsNoPublish`).
 
 ### R-CONAN-014 · Unfinished revisions
 Priority: **P2** · Covers: PKG-CONAN-006

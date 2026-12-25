@@ -83,9 +83,9 @@ func (f *Format) commitZip(ctx context.Context, tx formats.Tx, c formats.CommitE
 			return versionExists(in.module(), in.version())
 		}
 	}
-	first := len(live) == 0
-	if first && p.shadowSkipped {
-		// The last version went away between the shadowing check and this commit: R-REPO-048 has not been asked.
+	first, ownFirst := len(live) == 0, formats.OwnVersions(live) == 0
+	if ownFirst && p.shadowSkipped {
+		// The last own version went away between the shadowing check and this commit: R-REPO-048 has not been asked.
 		return retryLater(in.module())
 	}
 	target := formats.Target{Package: in.module(), Version: in.version(), Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
@@ -93,7 +93,7 @@ func (f *Format) commitZip(ctx context.Context, tx formats.Tx, c formats.CommitE
 		return err
 	}
 	claim := ""
-	if first {
+	if ownFirst {
 		res, err := c.Packages.AutoClaim(ctx, in.module())
 		if err != nil {
 			return err
@@ -127,7 +127,7 @@ func (f *Format) commitZip(ctx context.Context, tx formats.Tx, c formats.CommitE
 		SHA256: sum32(c.Digests.SHA256), Size: c.Size, ModSHA256: sha256.Sum256(m.Mod), ModSize: int64(len(m.Mod)),
 		ZipHash: m.ZipHash, ModHash: m.ModHash, LeftOut: m.LeftOut(), Actor: c.Actor,
 	}
-	if first {
+	if ownFirst {
 		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = claim, p.shadowing.undetermined, p.shadowing.shadowed
 	}
 	return st.RecordPublished(ctx, tx, pub)

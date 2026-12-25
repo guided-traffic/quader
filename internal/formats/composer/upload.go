@@ -260,7 +260,7 @@ func (f *Format) upload(ctx context.Context, rq *formats.Request, name, v string
 	if len(live) >= MaxVersions {
 		return outcome{}, tooManyVersions(name)
 	}
-	shadow, skipped, err := shadowCheck(ctx, rq, name, len(live))
+	shadow, skipped, err := shadowCheck(ctx, rq, name, formats.OwnVersions(live))
 	if err != nil {
 		return outcome{}, err
 	}

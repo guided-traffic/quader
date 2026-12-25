@@ -428,14 +428,14 @@ func (f *Format) commitError(ctx context.Context, rq *formats.Request, rep *repl
 // It runs with no transaction open. A refusal is the 403 or 503 the check built, which
 // names the package and the virtual repositories the caller can read and no remote
 // member; a write that proceeds hands the commit what the check found, for the audit
-// events of the transaction. skipped says that the repository held a live version, so
+// events of the transaction. skipped says that the repository held an own version, so
 // that nothing was asked: the commit must not find the publish to be the first one then.
 func (f *Format) shadowCheck(ctx context.Context, rq *formats.Request, pkg string) (found rows.Shadowing, skipped bool, err error) {
 	live, _, err := rq.Host.Packages().Versions(ctx, rq.RepoRef(), pkg)
 	if err != nil {
 		return rows.Shadowing{}, false, err
 	}
-	if len(live) > 0 {
+	if formats.OwnVersions(live) > 0 {
 		return rows.Shadowing{}, true, nil
 	}
 	out, err := rq.Host.Resolver().ShadowCheck(ctx, rq, pkg)

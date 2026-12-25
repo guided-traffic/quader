@@ -102,9 +102,9 @@ func (f *Format) commitVersion(ctx context.Context, tx formats.Tx, c formats.Com
 			return versionExists(name, a.Version)
 		}
 	}
-	first := len(live) == 0
-	if first && p.shadowSkipped {
-		// The last version went away between the shadowing check and this commit: the publish gives the repository its first version of
+	first, ownFirst := len(live) == 0, formats.OwnVersions(live) == 0
+	if ownFirst && p.shadowSkipped {
+		// The last own version went away between the shadowing check and this commit: the publish gives the repository its first version of
 		// the name, and R-REPO-048 has not been asked. The client retries, and the check then runs.
 		return errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
 			name+" lost its last version while this publish ran; try again.", errs.WithRetryAfter(time.Second))
@@ -113,7 +113,7 @@ func (f *Format) commitVersion(ctx context.Context, tx formats.Tx, c formats.Com
 	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
 		return err
 	}
-	if first {
+	if ownFirst {
 		res, err := c.Packages.AutoClaim(ctx, name)
 		if err != nil {
 			return err

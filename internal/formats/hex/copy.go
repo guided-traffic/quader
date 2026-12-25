@@ -68,7 +68,8 @@ func storeCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEve
 	if err != nil {
 		return err
 	}
-	claim, err := claimRelease(ctx, e.Packages, name, version, len(live) == 0)
+	first := len(live) == 0
+	claim, err := claimRelease(ctx, e.Packages, name, version, first, first)
 	if err != nil {
 		return err
 	}

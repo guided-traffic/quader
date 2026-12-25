@@ -98,8 +98,8 @@ type gate struct {
 
 // decide asks what is not decided yet for the file filename of a project: deploy on its path, on a wheel's core metadata's and, with
 // provenance, on the provenance's, then the ownership of the project. A companion is a file of its own, decided on its own path (as
-// NuGet's .nuspec, Q-NUGET-121). live is the number of the project's live versions.
-func (g *gate) decide(ctx context.Context, rq *formats.Request, file dist.File, filename string, provenance bool) (live int, err error) {
+// NuGet's .nuspec, Q-NUGET-121). own is the number of the project's own versions.
+func (g *gate) decide(ctx context.Context, rq *formats.Request, file dist.File, filename string, provenance bool) (own int, err error) {
 	target := formats.Target{
 		Package: file.Project, Version: file.Version.Canonical(), Path: FilePath(file.Project, filename), Actions: []formats.Action{formats.ActionDeploy},
 	}
@@ -131,7 +131,7 @@ func (g *gate) decide(ctx context.Context, rq *formats.Request, file dist.File, 
 		}
 		g.owned = true
 	}
-	return len(versions), nil
+	return formats.OwnVersions(versions), nil
 }
 
 // handleUpload is POST <repo> (R-PYPI-009): Twine's, uv's and Poetry's upload. The form is read once; its content is streamed into the
@@ -432,7 +432,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 	if err != nil {
 		return false, err
 	}
-	live, err := in.gate.decide(ctx, rq, in.file, in.filename, len(in.attestations) > 0)
+	own, err := in.gate.decide(ctx, rq, in.file, in.filename, len(in.attestations) > 0)
 	if err != nil {
 		return false, err
 	}
@@ -444,7 +444,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 	if same, err := nameTaken(ctx, st, nil, repo.ID, in); same || err != nil {
 		return false, err
 	}
-	shadow, skipped, err := shadowCheck(ctx, rq, in.project(), live)
+	shadow, skipped, err := shadowCheck(ctx, rq, in.project(), own)
 	if err != nil {
 		return false, err
 	}

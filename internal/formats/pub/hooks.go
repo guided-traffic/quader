@@ -70,7 +70,7 @@ func (f *Format) commitArchive(ctx context.Context, tx formats.Tx, c formats.Com
 			return err
 		}
 	}
-	claim, first, id, err := createVersion(ctx, c, p, pkg, len(live) == 0)
+	claim, id, err := createVersion(ctx, c, p, pkg, live)
 	if err != nil {
 		return err
 	}
@@ -96,29 +96,30 @@ func (f *Format) commitArchive(ctx context.Context, tx formats.Tx, c formats.Com
 	pub := rows.Published{
 		RepoKey: p.repoKey, Name: in.name(), Version: in.version(), Path: c.Path.Path, SHA256: in.a.SHA256, Size: c.Size, Actor: c.Actor,
 	}
-	if first {
+	if formats.OwnVersions(live) == 0 {
 		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = claim, p.shadowing.undetermined, p.shadowing.shadowed
 	}
 	return st.RecordPublished(ctx, tx, pub)
 }
 
 // createVersion creates the version with the archive as its lead and the search's attributes of its pubspec: a version holds one archive
-// (R-PUB-007). For the package's first version the claim and the namespace auto claim run (R-REPO-023).
-func createVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg formats.PackageRef, first bool) (claim string, _ bool, _ formats.VersionID, err error) {
+// (R-PUB-007). The claim runs for it, and for the package's first own version the namespace auto claim (R-REPO-023).
+func createVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg formats.PackageRef, live []formats.VersionRow) (claim string, _ formats.VersionID, err error) {
 	in := p.in
-	if first && p.shadowSkipped {
-		// The last version went away between the shadowing check and this commit: R-REPO-048 has not been asked. The client retries.
-		return "", false, 0, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
+	first, ownFirst := len(live) == 0, formats.OwnVersions(live) == 0
+	if ownFirst && p.shadowSkipped {
+		// The last own version went away between the shadowing check and this commit: R-REPO-048 has not been asked. The client retries.
+		return "", 0, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
 			in.name()+" lost its last version while this publish ran; try again.", errs.WithRetryAfter(time.Second))
 	}
 	target := formats.Target{Package: in.name(), Version: in.version(), Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
 	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
-		return "", false, 0, err
+		return "", 0, err
 	}
-	if first {
+	if ownFirst {
 		res, err := c.Packages.AutoClaim(ctx, in.name())
 		if err != nil {
-			return "", false, 0, err
+			return "", 0, err
 		}
 		claim = res.String()
 	}
@@ -126,7 +127,7 @@ func createVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg fo
 		Version: in.version(), DisplayVersion: in.version(), LeadItem: &c.Item, Attributes: versionAttributes(in.a.Pubspec.JSON),
 		CreatedBy: c.Actor,
 	})
-	return claim, first, id, err
+	return claim, id, err
 }
 
 // text is a text kept of the archive as the rows keep it.

@@ -29,6 +29,8 @@ type Rows struct {
 type row struct {
 	rev      int64
 	versions []string
+	// copies are the versions of an upstream's among them (PublishCopy).
+	copies map[string]bool
 }
 
 var _ virtual.Locals = (*Rows)(nil)
@@ -55,6 +57,18 @@ func (r *Rows) Publish(repo int64, pkg, version string) {
 	p := r.get(repo, pkg)
 	p.versions = append(p.versions, version)
 	p.rev++
+}
+
+// PublishCopy is Publish of a version of an upstream's that a copy brought (packages.Version.Upstream).
+func (r *Rows) PublishCopy(repo int64, pkg, version string) {
+	r.Publish(repo, pkg, version)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p := r.get(repo, pkg)
+	if p.copies == nil {
+		p.copies = map[string]bool{}
+	}
+	p.copies[version] = true
 }
 
 // Unpublish removes a version and bumps the revision; the package row stays.
@@ -122,7 +136,8 @@ func (r *Rows) RevSeqs(_ context.Context, ids []int64, name string) (map[int64]i
 func (r *Rows) Holds(_ context.Context, m repository.Repository, d virtual.Descriptor) (bool, error) {
 	id := idOf(m)
 	if d.Package != "" && d.Kind == "metadata" {
-		return r.HoldsVersion(context.Background(), m, d.Package)
+		held, _, err := r.HoldsVersion(context.Background(), m, d.Package)
+		return held, err
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -130,11 +145,15 @@ func (r *Rows) Holds(_ context.Context, m repository.Repository, d virtual.Descr
 }
 
 // HoldsVersion implements virtual.Locals.
-func (r *Rows) HoldsVersion(_ context.Context, m repository.Repository, name string) (bool, error) {
+func (r *Rows) HoldsVersion(_ context.Context, m repository.Repository, name string) (held, own bool, err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	p := r.pkgs[idOf(m)][name]
-	return p != nil && len(p.versions) > 0, nil
+	if p == nil {
+		return false, false, nil
+	}
+	own = slices.ContainsFunc(p.versions, func(v string) bool { return !p.copies[v] })
+	return len(p.versions) > 0, own, nil
 }
 
 func idOf(m repository.Repository) int64 {

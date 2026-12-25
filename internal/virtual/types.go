@@ -319,8 +319,9 @@ type Locals interface {
 	// Holds reports whether the member holds the path of the descriptor: the package for a
 	// metadata path, the stored item for an artifact.
 	Holds(ctx context.Context, m repository.Repository, d Descriptor) (bool, error)
-	// HoldsVersion reports whether the member holds a live version of the package.
-	HoldsVersion(ctx context.Context, m repository.Repository, name string) (bool, error)
+	// HoldsVersion reports whether the member holds a live version of the package, and whether one of them is its own, no version of an
+	// upstream's a copy brought (packages.Version.Upstream).
+	HoldsVersion(ctx context.Context, m repository.Repository, name string) (held, own bool, err error)
 }
 
 // RemoteCall names one request to the remote engine.

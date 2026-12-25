@@ -876,7 +876,7 @@ type AutoClaimResult struct {
 	// the format has no claims), "covered" (a claim of the repository already
 	// covers the name), "skipped" (another repository's claim is in effect in a
 	// virtual repository that contains this one; the audit event of the deploy
-	// records autoClaim: skipped), "limit" (the repository holds MaxAutoClaims
+	// records claim: skipped), "limit" (the repository holds MaxAutoClaims
 	// automatic claims) or "fetched" (the name is the upstream's: FetchedName).
 	// Empty when Created.
 	Reason string

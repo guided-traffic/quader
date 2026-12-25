@@ -107,6 +107,7 @@ type fakeEngine struct {
 	shadowed virtual.ShadowOutcome
 	local    repository.Repository
 	docPath  string
+	origin   repository.NameOrigin
 	target   repository.Repository
 	targetOK bool
 	// plans, when set, is the plan Plan answers.
@@ -186,8 +187,8 @@ func (e *fakeEngine) DeployTarget(v repository.Repository) (repository.Repositor
 	return e.target, nil
 }
 
-func (e *fakeEngine) ShadowCheck(_ context.Context, c virtual.Caller, local repository.Repository, name, docPath string) (virtual.ShadowOutcome, error) {
-	e.caller, e.local, e.docPath = c, local, docPath
+func (e *fakeEngine) ShadowCheck(_ context.Context, c virtual.Caller, local repository.Repository, name, docPath string, origin repository.NameOrigin) (virtual.ShadowOutcome, error) {
+	e.caller, e.local, e.docPath, e.origin = c, local, docPath, origin
 	e.shadowed.Proceed = false
 	return e.shadowed, nil
 }
@@ -464,7 +465,7 @@ func TestR_REPO_048_BridgeShadowCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b.eng.local.Name != qr("team-local") || b.eng.docPath != "lodash" {
+	if b.eng.local.Name != qr("team-local") || b.eng.docPath != "lodash" || b.eng.origin != repository.OwnName {
 		t.Fatalf("the check ran for %q on %q: a deploy through a virtual repository is checked for its target", b.eng.local.Name, b.eng.docPath)
 	}
 	if out.Proceed || out.Code != errs.CodeShadowsRemotePackage || !out.Undetermined || out.RetryAfter != time.Second {

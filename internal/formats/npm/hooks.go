@@ -163,9 +163,9 @@ func (f *Format) commitVersion(ctx context.Context, tx formats.Tx, c formats.Com
 			return errs.E(errs.Conflict, errs.CodeNPMVersionExists, pkgName+"@"+p.version+" is published already; a version is never accepted again with other bytes.")
 		}
 	}
-	first := len(live) == 0
-	if first && p.shadowSkipped {
-		// The last version went away (an unpublish) between the shadowing check and this commit:
+	first, ownFirst := len(live) == 0, formats.OwnVersions(live) == 0
+	if ownFirst && p.shadowSkipped {
+		// The last own version went away (an unpublish) between the shadowing check and this commit:
 		// the publish gives the repository its first version of the name, and R-REPO-048 has not
 		// been asked. The client retries, and the check then runs.
 		return errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
@@ -175,7 +175,7 @@ func (f *Format) commitVersion(ctx context.Context, tx formats.Tx, c formats.Com
 		return err
 	}
 	claim := ""
-	if first {
+	if ownFirst {
 		res, err := c.Packages.AutoClaim(ctx, pkgName)
 		if err != nil {
 			return err
@@ -216,7 +216,7 @@ func (f *Format) commitVersion(ctx context.Context, tx formats.Tx, c formats.Com
 		HasInstallScript: p.installScript, HasShrinkwrap: p.res.HasShrinkwrap,
 		Readme: p.res.Readme, ReadmeFilename: p.res.ReadmeFilename,
 		Tag: p.tag, Tags: tags, LatestKept: kept, At: at, PublishedBy: c.Actor, Claim: claim, Audit: p.audit,
-		Shadowing: shadowingOf(first, p.shadowing),
+		Shadowing: shadowingOf(ownFirst, p.shadowing),
 	})
 	if err != nil {
 		return err
@@ -226,9 +226,9 @@ func (f *Format) commitVersion(ctx context.Context, tx formats.Tx, c formats.Com
 }
 
 // shadowingOf is what the commit records of the shadowing check: only the publish that
-// gives the repository its first version of a name is a shadowing one.
-func shadowingOf(first bool, s rows.Shadowing) rows.Shadowing {
-	if !first {
+// gives the repository its first own version of a name is a shadowing one.
+func shadowingOf(ownFirst bool, s rows.Shadowing) rows.Shadowing {
+	if !ownFirst {
 		return rows.Shadowing{}
 	}
 	return s

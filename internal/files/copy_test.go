@@ -100,10 +100,13 @@ func TestR_STOR_019_ARefusedItemRefusesItsWholeUnit(t *testing.T) {
 type shadowSeam struct {
 	copySeam
 	asked map[string]int
+	// kinds are the origins asked about, in order.
+	kinds []repository.NameOrigin
 }
 
-func (s *shadowSeam) CopyShadowCheck(_ context.Context, _ repository.Repository, _ *authz.Index, _ authz.Subject, name string) (ShadowResult, error) {
+func (s *shadowSeam) CopyShadowCheck(_ context.Context, _ repository.Repository, _ *authz.Index, _ authz.Subject, name string, origin repository.NameOrigin) (ShadowResult, error) {
 	s.asked[name]++
+	s.kinds = append(s.kinds, origin)
 	switch name {
 	case "lodash":
 		return ShadowResult{Refusal: errs.E(errs.Forbidden, errs.CodeShadowsRemotePackage, "shadows")}, nil
@@ -150,6 +153,16 @@ func TestR_STOR_019_TheShadowingCheckRunsOncePerNameAndRefusesItsUnits(t *testin
 	}
 	if _, ok := b.Bases["@acme/ui"]; !ok || len(b.Bases) != 2 {
 		t.Errorf("the binding's bases: %v", b.Bases)
+	}
+	// A name is asked once per origin: its own versions and those of an upstream's a copy brings are two questions (R-REPO-048), and the
+	// auto claim confirms the membership the own one read.
+	up := unit("vue", "3.0.0", "vue/-/vue-3.0.0.tgz")
+	up.Upstream = true
+	kinds := &shadowSeam{asked: map[string]int{}}
+	mixed := []items.CopyUnit{up, unit("vue", "3.1.0", "vue/-/vue-3.1.0.tgz"), up}
+	if got, _, err := (&Service{formats: kinds}).shadowUnits(t.Context(), c, copyOp{}, mixed, &CopyBinding{}); err != nil || len(got) != 3 ||
+		!slices.Equal(kinds.kinds, []repository.NameOrigin{repository.FetchedName, repository.OwnName}) {
+		t.Errorf("an upstream's version beside an own one: %d units, asked %v, %v", len(got), kinds.kinds, err)
 	}
 	// Under stopOnError the units after the first refused one are not run.
 	allowed, _, err = s.shadowUnits(t.Context(), c, copyOp{req: CopyRequest{StopOnError: true}}, units, &CopyBinding{})

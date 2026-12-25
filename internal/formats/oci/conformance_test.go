@@ -215,6 +215,7 @@ func conformance() formattest.Fixture {
 			}},
 		},
 		Actions: map[string]formattest.RouteAction{
+			routeManifestPut: {Extra: []formats.Action{formats.ActionOverwrite}, Why: "a tag that names another digest is replaced (R-OCI-006)"},
 			routeUploadPut: {Refused: http.StatusNotFound, Why: "a finish whose deploy is refused is a session the caller may not continue: " +
 				"404 BLOB_UPLOAD_UNKNOWN, as the host answers a chunk whose deploy is gone, so that a session id tells nothing of the name's " +
 				"grants or owners (handleUploadPut, R-OCI-011)"},
@@ -241,6 +242,30 @@ func conformance() formattest.Fixture {
 				},
 				Do: func(_ context.Context, h *formattest.Host) error {
 					return pushManifest(h, "app/manifests/"+seedDigest, seedManifest)
+				},
+			},
+			{
+				Name: "push a second tag", Package: "app", Seed: func(h *formattest.Host) error {
+					bind(h)
+					for _, b := range [][]byte{seedConfig, seedLayer, deliveredLayer} {
+						h.PutItem(BlobPath("app", sha(b)), "application/octet-stream", b)
+					}
+					return pushManifest(h, "app/manifests/1", seedManifest)
+				},
+				Do: func(_ context.Context, h *formattest.Host) error {
+					return pushManifest(h, "app/manifests/2", deliveredManifest)
+				},
+			},
+			{
+				Name: "move a tag", Package: "app", Seed: func(h *formattest.Host) error {
+					bind(h)
+					for _, b := range [][]byte{seedConfig, seedLayer, deliveredLayer} {
+						h.PutItem(BlobPath("app", sha(b)), "application/octet-stream", b)
+					}
+					return pushManifest(h, "app/manifests/1", seedManifest)
+				},
+				Do: func(_ context.Context, h *formattest.Host) error {
+					return pushManifest(h, "app/manifests/1", deliveredManifest)
 				},
 			},
 		}...),

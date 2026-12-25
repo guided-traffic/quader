@@ -61,6 +61,7 @@ func TestR_VSX_012_To_R_VSX_016_ARemoteReadsAnOpenVSXRegistry(t *testing.T) {
 		if n := e.st.Number(`SELECT count(*) FROM vsx_versions WHERE repo_id = $1 AND folded = 'acme.core' AND page <> ''`, e.repoID(remote)); n != 3 {
 			t.Errorf("the page wrote %d versions and platforms, want 3", n)
 		}
+		e.st.CopiedOut(e.r, e.admin, "vsx", remote, "acme.core", signed.Version)
 	})
 
 	t.Run("the store checks the fill's signature with the key the remote stored: valid, untrusted, by Open VSX's key ID", func(t *testing.T) {

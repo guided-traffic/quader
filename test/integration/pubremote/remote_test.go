@@ -111,6 +111,7 @@ func TestR_PUB_014_To_R_PUB_017_ARemoteReadsAPubRepository(t *testing.T) {
 		if v, _ := l.version("1.1.0"); v.ArchiveSHA256 == nil || *v.ArchiveSHA256 != sha(c110.Body) {
 			t.Errorf("1.1.0's archive_sha256 %v, want the stored archive's", v.ArchiveSHA256)
 		}
+		e.st.CopiedOut(e.r, e.admin, "pub", remote, "acme_core", "1.0.0")
 	})
 
 	t.Run("a version the listing does not name, a mismatching archive and a foreign archive store nothing", func(t *testing.T) {

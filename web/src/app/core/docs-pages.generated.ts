@@ -41,7 +41,8 @@ export interface DocPages {
     | 'a-versions-page'
     | 'deprecated-yanked-and-unlisted-versions'
     | 'the-command-of-a-version'
-    | 'the-packages-list';
+    | 'the-packages-list'
+    | 'your-own-version-of-a-copied-package';
   'use/trash-can': 'restore-a-deletion' | 'settings-and-the-whole-installation';
   'use/properties':
     | 'find-files-by-a-property'

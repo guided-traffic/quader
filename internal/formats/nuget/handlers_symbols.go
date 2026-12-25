@@ -103,13 +103,21 @@ func (f *Format) handleSymbolPush(ctx context.Context, rq *formats.Request, w ht
 	if done, err := f.symbolsStored(ctx, rq, w, in, sp.Digests().SHA256); done || err != nil {
 		return err
 	}
+	live, _, err := rq.Host.Packages().Versions(ctx, repo, in.lowerID)
+	if err != nil {
+		return err
+	}
+	shadow, skipped, err := f.shadowCheck(ctx, rq, in.lowerID, formats.OwnVersions(live))
+	if err != nil {
+		return err
+	}
 	insp := &formats.Inspection{
 		Package: in.lowerID, Version: in.lowerVersion,
 		Properties: map[string]string{"nuget.id": in.lowerID, "nuget.version": in.lowerVersion},
 	}
 	_, err = rq.Host.Ingest().Commit(ctx, rq, sp, formats.Commit{
 		Path: formats.Path{Path: in.path()}, MediaType: "application/octet-stream", Inspection: insp,
-		Payload: &symbolCommit{in: in},
+		Payload: &symbolCommit{in: in, audit: auditOf(rq), shadowing: shadow, shadowSkipped: skipped},
 	})
 	if err != nil {
 		e, ok := errs.As(err)
@@ -144,12 +152,19 @@ func (f *Format) symbolsStored(ctx context.Context, rq *formats.Request, w http.
 
 // symbolCommit travels from the symbol push to OnCommit as the payload of the commit of the
 // .snupkg.
-type symbolCommit struct{ in *incomingSymbols }
+type symbolCommit struct {
+	in    *incomingSymbols
+	audit rows.Audit
+	// shadowing is what the shadowing check found, shadowSkipped that the repository held an own version of the ID when it ran.
+	shadowing     rows.Shadowing
+	shadowSkipped bool
+}
 
 // commitSymbols runs in the transaction that stored the .snupkg: it takes the package row
 // lock, finds the live version the symbols belong to, links the item to it (so that the
 // removal of the version takes the symbol package with it, R-NUGET-007) and records the
-// symbol package, which enqueues its indexing job (Q-NUGET-11). A version that is gone by
+// symbol package, which enqueues its indexing job (Q-NUGET-11). Symbols pushed for an ID held only as copies of an
+// upstream's versions are its first own file: the shadowing check ran for them and the auto claim runs (R-REPO-023). A version that is gone by
 // now is a 404 and rolls the item back.
 func (f *Format) commitSymbols(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *symbolCommit) error {
 	st, err := storeOf(c.Data)
@@ -169,9 +184,24 @@ func (f *Format) commitSymbols(ctx context.Context, tx formats.Tx, c formats.Com
 		if v.Version != in.lowerVersion {
 			continue
 		}
+		ownFirst := formats.OwnVersions(live) == 0
+		if ownFirst && p.shadowSkipped {
+			return lostLast(in.lowerID)
+		}
 		if err := c.Packages.Claim(ctx, formats.Target{Package: in.lowerID, Version: in.lowerVersion, Path: SnupkgPath(in.lowerID, in.lowerVersion), Actions: []formats.Action{formats.ActionDeploy}},
 			formats.OwnershipWrite{Publish: true}); err != nil {
 			return err
+		}
+		var own *rows.FirstSymbols
+		if ownFirst {
+			res, err := c.Packages.AutoClaim(ctx, in.lowerID)
+			if err != nil {
+				return err
+			}
+			own = &rows.FirstSymbols{
+				LowerID: in.lowerID, LowerVersion: in.lowerVersion, Audit: p.audit, Claim: res.String(), Shadowing: p.shadowing,
+				File: rows.File{Path: c.Path.Path, SHA256: hexOf(c.Digests.SHA256), Size: c.Size},
+			}
 		}
 		if err := c.Packages.LinkItem(ctx, c.Item, v.ID, false); err != nil {
 			return err
@@ -180,7 +210,7 @@ func (f *Format) commitSymbols(ctx context.Context, tx formats.Tx, c formats.Com
 			return err
 		}
 		return st.InsertSymbolPackage(ctx, tx, rows.SymbolPackageInput{
-			VersionID: int64(v.ID), ItemID: c.Item.ID, RepositoryID: c.Repo.ID,
+			VersionID: int64(v.ID), ItemID: c.Item.ID, RepositoryID: c.Repo.ID, First: own,
 		})
 	}
 	return noPackageForSymbols(in)

@@ -185,7 +185,7 @@ func (f Format) providerUpload(ctx context.Context, rq *formats.Request, w http.
 		}
 		return versionExists(pr.Display(), ver)
 	}
-	guard, err := checkShadowing(ctx, rq, pkg, len(live))
+	guard, err := checkShadowing(ctx, rq, pkg, formats.OwnVersions(live))
 	if err != nil {
 		return err
 	}

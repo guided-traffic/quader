@@ -51,9 +51,7 @@ func TestR_VULN_010_ACopyOfAFetchedVersionKeepsItsPublicFindings(t *testing.T) {
 	e.addAdvisory("npm", "GHSA-aaaa-aaaa-5092", "", "vulnerability", "high")
 	e.addAffected("npm", "GHSA-aaaa-aaaa-5092", 0, name, everyVersionRange, nil, true, nil)
 	e.publish("npm-noclaim", name, "1.0.0")
-	e.st.Exec(`UPDATE package_versions v SET arrived_by = 'copy' FROM packages p WHERE p.id = v.package_id AND p.name = $1`, name)
-	e.st.Exec(`UPDATE items i SET upstream_url = 'https://registry.npmjs.org/' || i.path FROM package_versions v JOIN packages p ON p.id = v.package_id
-		WHERE i.id = v.lead_item_id AND p.name = $1`, name)
+	e.st.Exec(`UPDATE package_versions v SET arrived_by = 'copy', upstream = true FROM packages p WHERE p.id = v.package_id AND p.name = $1`, name)
 
 	a := e.st.Do(e.rep, http.MethodPost, "/api/v1/projects/it/repositories/npm-noclaim/packages/"+name+"/versions/1.0.0/copy", e.adm,
 		map[string]any{"target": "it/npm-local"})

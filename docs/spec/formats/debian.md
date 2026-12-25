@@ -368,7 +368,7 @@ curl -fsS -u "ci-bot:${QUADER_TOKEN}" --upload-file ./hello_2.10-3_amd64.deb \
   | the package, version and architecture, other bytes or in the trash can | `deb_version_exists`, also with `overwrite` |
   | another version's file at the path | `deb_filename_conflict` |
   | an index the file would be listed in, full | `deb_index_full`, and the copy's other files go on (R-DEB-009) |
-  | nothing of the name | the first version; auto-claimed for the caller unless a remote fetched it (R-REPO-023) |
+  | nothing of the name, or only copies of fetched versions | the first own version; auto-claimed for the caller; a version a remote fetched claims nothing (R-REPO-023) |
 
   A source file listed in no distribution (a remote's whose index is not read yet) is refused with `deb_distribution_required`, a remote's
   file whose control data the describe job has not read yet with `not_described_yet` (R-DEB-037), and a remote's file an upload would refuse

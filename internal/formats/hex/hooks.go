@@ -52,12 +52,12 @@ func (f *Format) commitRelease(ctx context.Context, tx formats.Tx, c formats.Com
 	if err != nil {
 		return err
 	}
-	first := len(live) == 0
-	if first && p.shadowSkipped {
-		// The last version went away between the shadowing check and this commit: R-REPO-048 has not been asked.
+	first, ownFirst := len(live) == 0, formats.OwnVersions(live) == 0
+	if ownFirst && p.shadowSkipped {
+		// The last own version went away between the shadowing check and this commit: R-REPO-048 has not been asked.
 		return retryLater(r.Name)
 	}
-	claim, err := claimRelease(ctx, c.Packages, r.Name, r.Version, first)
+	claim, err := claimRelease(ctx, c.Packages, r.Name, r.Version, first, ownFirst)
 	if err != nil {
 		return err
 	}
@@ -75,17 +75,17 @@ func (f *Format) commitRelease(ctx context.Context, tx formats.Tx, c formats.Com
 	}
 	pub := rows.Published{RepoKey: p.repoKey, Name: r.Name, Version: r.Version, Path: c.Path.Path, Size: c.Size, Actor: c.Actor}
 	copy(pub.SHA256[:], c.Digests.SHA256)
-	if first {
+	if ownFirst {
 		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = claim, p.shadowing.undetermined, p.shadowing.shadowed
 	}
 	return st.RecordPublished(ctx, tx, pub)
 }
 
-// claimRelease decides the write of a release as a publish: the package's ownership and, for its first release, the auto claim, whose
-// outcome it returns, "" for a later one.
-func claimRelease(ctx context.Context, pw formats.PackageWriter, name, version string, first bool) (string, error) {
+// claimRelease decides the write of a release as a publish: the package's ownership and, for its first own release, the auto claim,
+// whose outcome it returns, "" for a later one.
+func claimRelease(ctx context.Context, pw formats.PackageWriter, name, version string, first, ownFirst bool) (string, error) {
 	target := formats.Target{Package: name, Version: version, Path: TarballPath(name, version), Actions: []formats.Action{formats.ActionDeploy}}
-	if err := pw.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil || !first {
+	if err := pw.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil || !ownFirst {
 		return "", err
 	}
 	res, err := pw.AutoClaim(ctx, name)

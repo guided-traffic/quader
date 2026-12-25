@@ -49,6 +49,7 @@ func TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph(t *testing
 		md, _ = a.JSON(t)["metadata"].(map[string]any)
 		return md["maintainer"] != nil
 	})
+	e.st.CopiedOut(e.r, e.admin, "deb", repo, "quader-hello", version)
 	// The package's description is its newest version's: the first line of the cached file's Description.
 	if p := e.st.Do(apiRep, "GET", "/api/v1/packages/"+id, e.admin, nil).JSON(t); p["description"] != "prints a fixed line" {
 		t.Errorf("description %v, want the paragraph's first line", p["description"])

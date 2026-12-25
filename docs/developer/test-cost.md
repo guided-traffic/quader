@@ -6456,3 +6456,21 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `vulnfindings` | `TestR_VULN_010_ACopyOfAFetchedVersionKeepsItsPublicFindings` | 1.0 s | one tarball below a kilobyte, one advisory | 1 s on the shard of the area |
 
 No end-to-end case and no client. The rule is the host's, so no format adds a test: with 25 formats nothing grows.
+
+## 289. What the first own version of a copied name adds (SRF-COPYFIRSTPUBLISH-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats`, `internal/formathost`, `internal/virtual`, `internal/items`, `internal/files` | `TestR_REPO_023_OnlyVersionsThatAreNoUpstreamsCountAsOwn`, `TestR_REPO_023_TheHostClaimsTheNameAnOwnCopyMakesTheTargets`, a subtest of `TestR_REPO_048_Outcomes`, rows of the cases that stood | under 0.01 s each | none | nothing |
+| Unit, the contract's kit | check 27 runs each publish case once more over a name held as a copy; two cases of its own test | 0.02 s and 0.01 s | the fixtures the formats had | nothing measurable |
+| Unit, `conan`, `nuget`, `oci`, `ollama` | one small test each of what only that format's push does beside a copied version | under 0.01 s each | packages, manifests and layers of bytes | nothing |
+| Integration, `packages` | `TestR_REPO_048_TheMarkOfAnUpstreamsVersion`: who sets the mark, who ends it, what keeps it | 1.7 s, nearly all of it the area's stack | rows | 2 s on the shard of the area |
+| Integration, `npm` | `TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish`: a publish, a copy, a publish without automatic claims, a restore | 16.2 s with its stack and worker, 9.3 s the four cases | tarballs below a kilobyte | 16 s on the shard of the area |
+| Integration, `pypivirtual` | `TestR_REPO_048_AFileUploadedIntoACopiedReleaseMakesItTheRepositorysOwn` | 3.1 s | two files below a kilobyte | 3 s on the shard of the area |
+| Integration, eleven `…remote` areas | one call of `testenv.CopiedOut` on a version the area had fetched: the copy, its mark, no claim | about 0.1 s each | the file the area had | 1 s over all shards |
+| Render, the states of the Ansible upload | the refusal of a name a remote serves | 1.6 s a language, both schemes and two widths | the fakes' answers of bytes | 3 s in the job that renders |
+
+No end-to-end case and no client. A new format with a copier adds one line in its `…remote` area and the kit's repeated cases: with 25
+formats about 2.5 s over all shards.

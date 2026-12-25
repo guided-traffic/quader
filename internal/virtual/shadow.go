@@ -35,13 +35,17 @@ type ShadowOutcome struct {
 	Virtuals []string
 	// Outcome is the label of quader_shadow_checks_total; empty when the check did not run.
 	Outcome string
+	// Copies says that the local repository holds the name and only as copies of versions a remote repository fetched, and AutoClaims that
+	// it claims a name by itself (local.autoClaim): what Err tells a refused writer.
+	Copies, AutoClaims bool
 	// Basis is the membership the exposure set was read from, which the publish's pre-commit step confirms
 	// (repository.Routing.AutoClaim); the zero basis when the check read none.
 	Basis repository.ShadowBasis
 }
 
 // Err is the refusal of an outcome that does not proceed: 403 shadows_remote_package naming the
-// package and the virtual repositories the caller can read, or 503 shadow_check_unavailable with
+// package and the virtual repositories the caller can read, with what a version of its own changes
+// for a name the repository holds only as copies, or 503 shadow_check_unavailable with
 // Retry-After. It is nil for an outcome that proceeds.
 func (o ShadowOutcome) Err(pkg string) error {
 	if o.Proceed {
@@ -52,8 +56,16 @@ func (o ShadowOutcome) Err(pkg string) error {
 			"Whether a remote repository already serves the package "+pkg+" could not be determined; retry later.",
 			errs.WithRetryAfter(o.RetryAfter))
 	}
-	return errs.E(errs.Forbidden, errs.CodeShadowsRemotePackage,
-		"Publishing the package "+pkg+" would replace a package that a remote repository serves for the clients of the virtual repositories that contain this repository; a holder of manage decides that, or claims the name first.",
+	detail := "Publishing the package " + pkg + " would replace a package that a remote repository serves for the clients of the virtual repositories that contain this repository; a holder of manage decides that, or claims the name first."
+	if o.Copies {
+		detail = "This repository holds " + pkg + " only as copies of versions a remote repository fetched. A version published here is the repository's own: " +
+			"the clients of the virtual repositories that contain this repository get it in front of the remote repository's versions"
+		if o.AutoClaims {
+			detail += ", and with the automatic claim only the versions stored here"
+		}
+		detail += ". A holder of manage decides that, or claims the name first."
+	}
+	return errs.E(errs.Forbidden, errs.CodeShadowsRemotePackage, detail,
 		errs.WithExtension("package", pkg), errs.WithExtension("virtualRepositories", o.Virtuals))
 }
 
@@ -73,22 +85,24 @@ type shadowResult struct {
 
 // ShadowCheck is the shadowing check of R-REPO-048 for a write that would give the local repository
 // a version of the package name. docPath is the canonical path of the package's document upstream
-// (Format.PackageDocumentPath). It runs after the write was authorized and before the commit, and
+// (Format.PackageDocumentPath). origin says whether the version is the repository's own or an
+// upstream's a copy brings under its name. It runs after the write was authorized and before the commit, and
 // it holds no transaction: every read it makes is its own, and the probes run concurrently.
 //
-// The check does nothing when the local repository already holds a version or a claim of its own
-// covers the name. Otherwise it asks each remote repository of the exposure set once, however many
+// The check does nothing when the local repository already holds an own version, or any version while an
+// upstream's arrives, or when a claim of its own covers the name. Otherwise it asks each remote repository of the exposure set once, however many
 // virtual repositories contain it: stored state first (a stored document that is not gone serves the
 // name), then the engine's probe. A docPath of "" is a format without a package document: the pair is then asked of Options.Names in
 // the scope of its virtual repository (Q-REPO-270), once per pair of the exposure set. A negative entry is never read, and nothing is stored: a probe
 // that stored the document would advertise versions on behalf of a publisher who need not hold the
 // cache-fill action.
-func (r *Resolver) ShadowCheck(ctx context.Context, c Caller, local repository.Repository, name, docPath string) (ShadowOutcome, error) {
+func (r *Resolver) ShadowCheck(ctx context.Context, c Caller, local repository.Repository, name, docPath string, origin repository.NameOrigin) (ShadowOutcome, error) {
 	proceed := ShadowOutcome{Proceed: true}
 	if local.Class != repository.Local {
 		return proceed, nil
 	}
-	if held, err := r.o.Locals.HoldsVersion(ctx, local, name); err != nil || held {
+	held, own, err := r.o.Locals.HoldsVersion(ctx, local, name)
+	if err != nil || own || held && origin == repository.FetchedName {
 		return proceed, err
 	}
 	covered, err := r.o.Router.CoveredByOwnClaim(ctx, local, name)
@@ -170,7 +184,7 @@ func (r *Resolver) ShadowCheck(ctx context.Context, c Caller, local repository.R
 	}
 
 	manage := r.holdsManage(c, local, name)
-	out := ShadowOutcome{Basis: basis}
+	out := ShadowOutcome{Basis: basis, Copies: held, AutoClaims: local.AutoClaim()}
 	switch {
 	case served:
 		for _, x := range set {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -62,6 +63,8 @@ type TrashFile struct {
 	Size      int64
 	Version   int64
 	Generated bool
+	// OwnVersion says that the file belongs to a version that is no upstream's (package_versions.upstream).
+	OwnVersion bool
 	// Operation is the deletion the file lies in: the unit's, but for a unit the replay completed from others (withNamed).
 	Operation string
 }
@@ -76,6 +79,11 @@ type TrashUnit struct {
 	// Package is the package the files belong to, "" for a file of no package.
 	Package string
 	Files   []TrashFile
+}
+
+// RestoresOwn reports whether the unit brings back a version that is the repository's own, no upstream's a copy had brought (R-REPO-048).
+func (u TrashUnit) RestoresOwn() bool {
+	return slices.ContainsFunc(u.Files, func(f TrashFile) bool { return f.OwnVersion })
 }
 
 // TrashPlan is a request's units in the order of their deletion and path.
@@ -171,7 +179,7 @@ func (s *Store) cutUnits(files []q.TrashedFilesOfOperationsRow, repoOf map[strin
 			plan.Units = append(plan.Units, TrashUnit{Key: key, Repo: repo, Operation: f.Operation, Package: pkg})
 		}
 		plan.Units[i].Files = append(plan.Units[i].Files, TrashFile{
-			ID: f.ID, Path: f.Path, SHA256: f.BlobSha256, Size: f.Size, Version: f.VersionID, Generated: f.Generated, Operation: f.Operation,
+			ID: f.ID, Path: f.Path, SHA256: f.BlobSha256, Size: f.Size, Version: f.VersionID, Generated: f.Generated, OwnVersion: f.OwnVersion, Operation: f.Operation,
 		})
 		if seeds == nil || seeds[f.ID] {
 			taken[key] = true
@@ -758,17 +766,20 @@ func (s *Store) TrashEntries(ctx context.Context, in TrashEntriesQuery) ([]Trash
 	return out, err
 }
 
-// LivePackages returns the names among names that hold a live version in the repository: a restore of a unit of any other name gives
-// the repository the name's first version again, which the shadowing check decides (R-STOR-023).
-func (s *Store) LivePackages(ctx context.Context, repoID int64, names []string) (map[string]bool, error) {
-	out := map[string]bool{}
+// LiveVersions is what a repository holds of a package name: Held a live version, Own one that is no upstream's (R-REPO-048).
+type LiveVersions struct{ Held, Own bool }
+
+// LivePackages returns what the repository holds of the names, the zero value for one without a live version: a restore that gives the
+// repository the name's first version again, or its first own one, is decided by the shadowing check (R-STOR-023).
+func (s *Store) LivePackages(ctx context.Context, repoID int64, names []string) (map[string]LiveVersions, error) {
+	out := map[string]LiveVersions{}
 	if len(names) == 0 {
 		return out, nil
 	}
 	err := s.read(ctx, func(qs *q.Queries) error {
 		rows, err := qs.LivePackagesOf(ctx, q.LivePackagesOfParams{RepoID: repoID, Names: names})
-		for _, n := range rows {
-			out[n] = true
+		for _, r := range rows {
+			out[r.Name] = LiveVersions{Held: true, Own: r.Own}
 		}
 		return err
 	})

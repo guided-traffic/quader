@@ -72,7 +72,7 @@ func (f *Format) handlePush(ctx context.Context, rq *formats.Request, w http.Res
 	if done, err := f.numberTaken(ctx, rq, w, rep, st, in, sum); done || err != nil {
 		return err
 	}
-	shadow, skipped, err := f.shadowCheck(ctx, rq, in.lowerID, len(live))
+	shadow, skipped, err := f.shadowCheck(ctx, rq, in.lowerID, formats.OwnVersions(live))
 	if err != nil {
 		return err
 	}

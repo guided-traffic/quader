@@ -89,6 +89,16 @@ func (q *Queries) DeletePackageVersion(ctx context.Context, id int64) ([]int64, 
 	return items, nil
 }
 
+const endUpstreamVersion = `-- name: EndUpstreamVersion :exec
+UPDATE package_versions SET upstream = false WHERE id = $1::bigint
+`
+
+// The version holds a file of the repository's own from now on: it is no upstream's any more (repositories-and-proxy.md R-REPO-023).
+func (q *Queries) EndUpstreamVersion(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, endUpstreamVersion, id)
+	return err
+}
+
 const getItemPackage = `-- name: GetItemPackage :many
 SELECT v.package_id
   FROM items i
@@ -269,7 +279,7 @@ WITH cleared AS (
      WHERE g.package_id = $1::bigint AND g.version = $2::text
 )
 INSERT INTO package_versions (package_id, version, display_version, lead_item_id, attributes, created_by, sort_key, prerelease, document_sha256,
-                              arrived_by)
+                              arrived_by, upstream)
 VALUES ($1::bigint, $2::text, $3::text,
         NULLIF($4::bigint, 0), $5::text::jsonb,
         NULLIF($6::text, '')::uuid, $7::bytea, $8::boolean,
@@ -277,7 +287,8 @@ VALUES ($1::bigint, $2::text, $3::text,
         CASE WHEN $10::boolean THEN 'copy'
              WHEN (SELECT r.class FROM packages p JOIN repositories r ON r.id = p.repo_id WHERE p.id = $1::bigint) = 'remote'
              THEN 'fetch'
-             ELSE 'upload' END)
+             ELSE 'upload' END,
+        $10::boolean AND $11::boolean)
 ON CONFLICT (package_id, version) WHERE trashed_at IS NULL DO NOTHING
 RETURNING id
 `
@@ -293,12 +304,14 @@ type InsertPackageVersionParams struct {
 	Prerelease     bool
 	Document       bool
 	Copied         bool
+	Upstream       bool
 }
 
 // A live version of the same name is left as it is and nothing comes back. sort_key and prerelease are the format's (R-API-029,
 // Q-API-429); with document the version names its lead item's content, whose digest it stores (Q-API-432, ADR-280). arrived_by is how
 // the version came to its repository (storage.md Q-STOR-810): copy for a copy's writer, else fetch in a remote and upload in a local
-// repository, the only writes a remote and a local repository take besides a copy. A remote's row written anew clears the mark that
+// repository, the only writes a remote and a local repository take besides a copy. upstream says that a copy brought a version a remote
+// fetched under its name and its version (R-REPO-023, Q-STOR-810); it is false for every other insert. A remote's row written anew clears the mark that
 // its upstream no longer offered the version (R-REPO-079): the remote fetched it from an upstream that had it.
 func (q *Queries) InsertPackageVersion(ctx context.Context, arg InsertPackageVersionParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, insertPackageVersion,
@@ -312,6 +325,7 @@ func (q *Queries) InsertPackageVersion(ctx context.Context, arg InsertPackageVer
 		arg.Prerelease,
 		arg.Document,
 		arg.Copied,
+		arg.Upstream,
 	)
 	if err != nil {
 		return nil, err
@@ -375,7 +389,7 @@ UPDATE items i SET version_id = v.id
   JOIN packages p ON p.id = v.package_id
  WHERE i.id = $1::bigint AND v.id = $2::bigint
    AND i.repo_id = p.repo_id AND i.trashed_at IS NULL
-RETURNING v.package_id
+RETURNING v.package_id, p.name, v.upstream
 `
 
 type LinkItemToVersionParams struct {
@@ -383,21 +397,28 @@ type LinkItemToVersionParams struct {
 	VersionID int64
 }
 
+type LinkItemToVersionRow struct {
+	PackageID int64
+	Name      string
+	Upstream  bool
+}
+
 // Attaches a live item to a version of the repository; nothing comes back when
-// either does not exist or they belong to different repositories.
-func (q *Queries) LinkItemToVersion(ctx context.Context, arg LinkItemToVersionParams) ([]int64, error) {
+// either does not exist or they belong to different repositories. The version's
+// package and its upstream mark come back: an own file ends it (EndUpstreamVersion).
+func (q *Queries) LinkItemToVersion(ctx context.Context, arg LinkItemToVersionParams) ([]LinkItemToVersionRow, error) {
 	rows, err := q.db.Query(ctx, linkItemToVersion, arg.ItemID, arg.VersionID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []LinkItemToVersionRow{}
 	for rows.Next() {
-		var package_id int64
-		if err := rows.Scan(&package_id); err != nil {
+		var i LinkItemToVersionRow
+		if err := rows.Scan(&i.PackageID, &i.Name, &i.Upstream); err != nil {
 			return nil, err
 		}
-		items = append(items, package_id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -407,7 +428,7 @@ func (q *Queries) LinkItemToVersion(ctx context.Context, arg LinkItemToVersionPa
 
 const listLiveVersions = `-- name: ListLiveVersions :many
 SELECT id, version, display_version, COALESCE(lead_item_id, 0)::bigint AS lead_item_id, attributes,
-       created_at, COALESCE(created_by::text, '')::text AS created_by
+       created_at, COALESCE(created_by::text, '')::text AS created_by, upstream
   FROM package_versions
  WHERE package_id = $1::bigint AND trashed_at IS NULL
  ORDER BY id
@@ -421,6 +442,7 @@ type ListLiveVersionsRow struct {
 	Attributes     json.RawMessage
 	CreatedAt      pgtype.Timestamptz
 	CreatedBy      string
+	Upstream       bool
 }
 
 func (q *Queries) ListLiveVersions(ctx context.Context, packageID int64) ([]ListLiveVersionsRow, error) {
@@ -440,6 +462,7 @@ func (q *Queries) ListLiveVersions(ctx context.Context, packageID int64) ([]List
 			&i.Attributes,
 			&i.CreatedAt,
 			&i.CreatedBy,
+			&i.Upstream,
 		); err != nil {
 			return nil, err
 		}
@@ -454,7 +477,8 @@ func (q *Queries) ListLiveVersions(ctx context.Context, packageID int64) ([]List
 const listLiveVersionsByName = `-- name: ListLiveVersionsByName :many
 SELECT p.rev_seq, COALESCE(pv.id, 0)::bigint AS id, COALESCE(pv.version, '')::text AS version,
        COALESCE(pv.display_version, '')::text AS display_version, COALESCE(pv.lead_item_id, 0)::bigint AS lead_item_id,
-       COALESCE(pv.attributes, '{}'::jsonb) AS attributes, pv.created_at, COALESCE(pv.created_by::text, '')::text AS created_by
+       COALESCE(pv.attributes, '{}'::jsonb) AS attributes, pv.created_at, COALESCE(pv.created_by::text, '')::text AS created_by,
+       COALESCE(pv.upstream, false)::boolean AS upstream
   FROM packages p
   LEFT JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
  WHERE p.repo_id = $1::bigint AND p.name = $2::text
@@ -475,6 +499,7 @@ type ListLiveVersionsByNameRow struct {
 	Attributes     json.RawMessage
 	CreatedAt      pgtype.Timestamptz
 	CreatedBy      string
+	Upstream       bool
 }
 
 // The revision of a package by name with its live versions, in one statement and so in one snapshot: under READ
@@ -499,6 +524,7 @@ func (q *Queries) ListLiveVersionsByName(ctx context.Context, arg ListLiveVersio
 			&i.Attributes,
 			&i.CreatedAt,
 			&i.CreatedBy,
+			&i.Upstream,
 		); err != nil {
 			return nil, err
 		}

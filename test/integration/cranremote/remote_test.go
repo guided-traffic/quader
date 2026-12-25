@@ -164,6 +164,7 @@ func TestR_CRAN_015_ARemoteServesAnUpstreamRepository(t *testing.T) {
 		if n, m := e.stored("cran-remote", p), e.rows("cran-remote", src, crantest.SourceFile(hello11)); n != 1 || m != 1 {
 			t.Errorf("%d items and %d rows of the file, want one each", n, m)
 		}
+		e.st.CopiedOut(e.r, e.admin, "cran", "cran-remote", hello11.Name, hello11.Version)
 	})
 
 	t.Run("R-CRAN-017 a file whose bytes miss its entry's MD5sum or SHA256 is 502 and not stored", func(t *testing.T) {

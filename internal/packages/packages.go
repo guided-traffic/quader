@@ -63,6 +63,9 @@ type Version struct {
 	CreatedAt      time.Time
 	// CreatedBy is a principal id, "" for none.
 	CreatedBy string
+	// Upstream marks a version of a local repository that is an upstream's: a copy brought it under its name and its version as a remote
+	// repository had fetched it, and no file of the repository's own was stored in it since (repositories-and-proxy.md R-REPO-023).
+	Upstream bool
 }
 
 // NewVersion is a version to insert. LeadItem is 0 for none.
@@ -133,7 +136,7 @@ func (s *Store) Versions(ctx context.Context, repoID int64, name string) (vs []V
 			}
 			vs = append(vs, Version{
 				ID: r.ID, Version: r.Version, DisplayVersion: r.DisplayVersion, LeadItem: r.LeadItemID,
-				Attributes: r.Attributes, CreatedAt: r.CreatedAt.Time, CreatedBy: r.CreatedBy,
+				Attributes: r.Attributes, CreatedAt: r.CreatedAt.Time, CreatedBy: r.CreatedBy, Upstream: r.Upstream,
 			})
 		}
 		return nil

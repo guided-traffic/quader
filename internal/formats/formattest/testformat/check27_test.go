@@ -14,7 +14,7 @@ import (
 
 // TestR_AUTHZ_018_KitCheck27: a write the ownership rule refuses, or the shadowing check refuses or cannot decide, is answered with that
 // refusal in the format's error shape and stores nothing (authorization.md R-AUTHZ-018, repositories-and-proxy.md R-REPO-048). The test
-// format passes check 27 with and without the shadowing check, each of the eleven defects fails it and no other check, and a fixture whose
+// format passes check 27 with and without the shadowing check, each of the twelve defects fails it and no other check, and a fixture whose
 // change cases ask nothing a refusal could stop fails it. The run as the fixture states it holds what a write tells the ownership rule
 // (a publish, a first version) and the namespace auto claim to what the name held before it (R-AUTHZ-018 rules 1 and 3, R-REPO-023). That npm, NuGet, OCI, Debian and Ansible Galaxy pass it, and that generic and
 // the ClamAV definitions skip it, is each format's TestR_ARCH_010_Conformance.
@@ -78,6 +78,10 @@ func TestR_AUTHZ_018_KitCheck27(t *testing.T) {
 			"R-REPO-023 a first version stored when the namespace auto claim fails", testformat.IgnoresAutoClaimError,
 			`change "publish through the route (OnCommit)" with the auto claim failing: route "tf.tarball.put" answers 201: the client is told the write succeeded, and the refusal is 503 database_unavailable`,
 		},
+		{
+			"R-REPO-023 a publish that counts the copies of an upstream's versions as the repository's own", testformat.CountsCopiesAsOwn,
+			`change "second version of a package (OnCommit)" with the versions of its seed copied from an upstream: route "tf.tarball.put" published into "left-pad", which held only an upstream's versions, without Resolver.ShadowCheck`,
+		},
 	} {
 		t.Run(c.name+" fails check 27 and no other check", func(t *testing.T) {
 			rep := formattest.EvaluateChecks(testformat.With(c.defect), base, notInspect...)
@@ -109,6 +113,12 @@ func TestR_AUTHZ_018_KitCheck27(t *testing.T) {
 	t.Run("R-REPO-048 a fixture of a format that takes claims and never publishes a new name fails check 27", func(t *testing.T) {
 		got := check27(testformat.With(testformat.ChecksShadowing), without("publish through the route (OnCommit)"))
 		if !strings.Contains(got, "no change case asked Resolver.ShadowCheck") {
+			t.Fatalf("check 27 does not say so:\n%s", got)
+		}
+	})
+	t.Run("R-REPO-023 a fixture that never publishes a further version fails check 27", func(t *testing.T) {
+		got := check27(testformat.With(testformat.ChecksShadowing), without("second version of a package (OnCommit)"))
+		if !strings.Contains(got, "no change case publishes a further version or file") {
 			t.Fatalf("check 27 does not say so:\n%s", got)
 		}
 	})

@@ -157,7 +157,7 @@ func (rt *Routing) CoveredByOwnClaim(ctx context.Context, local Repository, name
 func (rt *Routing) ClaimsFor(ctx context.Context, format, name string) ([]ClaimMatch, error) // most specific first
 func MostSpecificClaims(matches []ClaimMatch) []ClaimMatch
 func (rt *Routing) ExposureSet(ctx context.Context, local Repository, name string) ([]Exposure, ShadowBasis, error) // R-REPO-048 pairs (V, R), what they were read from
-func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, name string, by Caller, checked ShadowBasis) (AutoClaimResult, error)
+func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, name string, origin NameOrigin, by Caller, checked ShadowBasis) (AutoClaimResult, error)
 
 func (r Repository) Virtual() (VirtualSettings, bool)   // members (keys), deploy target key, merged TTL, pin rules
 func (r Repository) Members() []Repository              // the member repositories in list order
@@ -210,7 +210,7 @@ virtual repository (R-REPO-072: measured 0.3 s with a poll interval of 300 ms in
 is locked and the ownership claim has been made. It returns an error only for a name the format rejects or a database failure,
 never to refuse a publish. Its result is the detail `claim` of the deploy's audit event (`PublishGuards` of
 [publish_guards.go](../../internal/audit/publish_guards.go)). Its `origin` says whose name it is: `OwnName`, or `FetchedName` for a copy
-of a version a remote fetched (`fetchedUnderItsName` of [formathost/copy.go](../../internal/formathost/copy.go), Q-REPO-5380).
+of a version a remote fetched (`IsUpstreams` of [items/copy.go](../../internal/items/copy.go), Q-REPO-5380).
 
 | `Reason` | Meaning | `claim` in the deploy event |
 |---|---|---|
@@ -387,7 +387,8 @@ last transaction notifies `claims` when the repository had any, so every replica
 
 **Call the auto claim from a format's publish.** In the publish transaction, after the version row and the ownership claim: look the
 local repository up with `Reader.ByName`, call `Routing.AutoClaim(ctx, tx, repo, name, OwnName, caller, checked)` with the normalized name, put the
-result in the deploy's audit event (`claim`), and do nothing else with it. Do not call it for a later version of a name the repository holds.
+result in the deploy's audit event (`claim`), and do nothing else with it. Do not call it for a later version of a name of which the repository holds an own version
+(`formats.OwnVersions`, Q-REPO-8610).
 
 **Add a new pin or claim form.** Do not: both are limited to the forms for which `rank()` is total. A new form needs a new total order,
 a new case of `ClaimPattern.Match` and a change of R-REPO-023.
@@ -558,13 +559,15 @@ cache key follow the member ([proxy.md](proxy.md)).
 
 ### The shadowing check
 
-`ShadowCheck(ctx, caller, local, name, docPath)` runs after the write was authorized and before the commit, in no transaction: it does nothing when
-`Locals.HoldsVersion` or `Router.CoveredByOwnClaim` says the check does not apply, asks `Router.ExposureSet`, then each distinct remote repository
+`ShadowCheck(ctx, caller, local, name, docPath, origin)` runs after the write was authorized and before the commit, in no transaction: it does nothing when
+the local repository holds an own version of the name, any version for the origin `FetchedName` (`Locals.HoldsVersion`), or
+`Router.CoveredByOwnClaim` says so, asks `Router.ExposureSet`, then each distinct remote repository
 **once** and concurrently: `Remotes.EntryState` (a stored document serves the name, also one the upstream deleted, R-REPO-029; `Negative` is never
 read) and, with nothing stored, `Remotes.Probe` with the call of the publisher without the populate check. The outcome follows the table of R-REPO-048;
 `manage` is `Decider.CheckOn`, which audits nothing. `ShadowOutcome.Err(name)` is the 403 or 503; the formats see it as `formats.ShadowOutcome.Refusal`,
 with the pairs in `Shadowed` for the audit event of the commit transaction. The codes are registered in `errs` (`shadows_remote_package`,
-`shadow_check_unavailable`). A format calls `Host.Resolver().ShadowCheck(ctx, rq, name)` for a first version of a name and answers `Refusal` when
+`shadow_check_unavailable`); the 403 says so where the repository held the name as copies alone (`ShadowOutcome.Copies`). A format calls
+`Host.Resolver().ShadowCheck(ctx, rq, name)` for a first own version of a name and answers `Refusal` when
 `Proceed` is false. `Basis` is what the exposure set was read from (`ShadowBasis`); the host keeps it for the commit's `AutoClaim`, whose pre-commit step
 confirms it (above).
 
@@ -621,7 +624,7 @@ type Decider interface {
 type Locals interface {
 	RevSeqs(ctx, repoIDs []int64, name string) (map[int64]int64, error)
 	Holds(ctx, m repository.Repository, d Descriptor) (bool, error)
-	HoldsVersion(ctx, m repository.Repository, name string) (bool, error)
+	HoldsVersion(ctx, m repository.Repository, name string) (held, own bool, err error) // own: one that is no upstream's
 }
 ```
 

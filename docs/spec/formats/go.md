@@ -408,7 +408,7 @@ check 31, integration `TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRela
   | the version, other files, or its tombstone of other hashes | `go_version_exists`, also with `overwrite` |
   | a module path that differs only by case | `go_path_confused` (Q-GO-2) |
   | the module, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |
-  | nothing of the path | the first version; auto-claimed for the copy's caller unless a remote fetched it (R-REPO-023) |
+  | nothing of the path, or only copies of fetched versions | the first own version; auto-claimed for the copy's caller; a version a remote fetched claims nothing (R-REPO-023) |
   | — (the source is a remote that cached only the `.zip` or only the `.mod`) | `go_not_cached` |
   | — (a version of `golang.org/toolchain` without the source's `verified` record of its own two hashes) | `conflict` (Q-GO-3600) |
 
@@ -724,7 +724,8 @@ Acceptance criteria:
   then from the replica's cache; a lookup of a module the virtual's local member holds answered `404` with no request to the stub's
   database, with the hint for a reader of the local member and as a missing module for a caller who reads only the remote member; a
   version copied from the remote member into the local one carries the record and is still looked up, with `local.autoClaim` on, and the
-  remote member keeps answering the module's other versions.
+  remote member keeps answering the module's other versions. The first version published into the local member claims the path; the relay
+  then answers no lookup of it, the copied versions' neither, and a client names the path in `GONOSUMDB`.
 - e2e (`go`): R-GO-023's case verifies a remote module through the virtual with `GOSUMDB` in the snippet's form, the stub's database at
   the virtual repository, a name the runner cannot resolve.
 
@@ -750,7 +751,8 @@ flowchart LR
 ```
 
 - **`@v/list`** is the union of the members' lists (strategy `Merge`, R-REPO-019), oldest first, after claims (Q-GO-16).
-- **Claims decide first** (R-REPO-023): a module path first published into a local member is claimed, so no remote member is asked for it, and a public
+- **Claims decide first** (R-REPO-023): a module path first published into a local member is claimed, one it held as copies of a remote's
+  versions too, so no remote member is asked for it, and a public
   module of the same path cannot add a higher version (dependency confusion). A manual claim `git.example.com/acme/**` keeps every path
   below the prefix from the remote members, the go command's prefix probes included (H-3383).
 - **A canonical `.info`, `.mod` or `.zip`** comes from the first member in the resolution order (tier, position) that has the version;

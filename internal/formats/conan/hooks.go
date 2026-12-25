@@ -86,7 +86,8 @@ func commitMetadata(ctx context.Context, tx formats.Tx, st Store, c formats.Comm
 	target := formats.Target{
 		Package: l.ref.Name, Version: l.ref.VersionText(), Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy},
 	}
-	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true}); err != nil {
+	// A metadata file is a write by an owner or a writer, no publish: a copy of an upstream's version stays the upstream's beside it.
+	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{}); err != nil {
 		return err
 	}
 	if err := st.PutFile(ctx, tx, r.ID, c.Item.ID, l.file); err != nil {
@@ -195,11 +196,11 @@ func sameFiles(files []rows.File, checked map[string][32]byte) bool {
 }
 
 // joinVersion links the files of a completed revision to the version of its reference, which the first recipe revision creates, and notes
-// in pub what guarded a package's first version.
+// in pub what guarded a package's first own version.
 func joinVersion(ch *change, c formats.CommitEvent, p *completion, live []formats.VersionRow, pub *rows.Published) (formats.VersionID, error) {
-	ctx, first := ch.ctx, len(live) == 0
-	if first && p.shadowSkipped {
-		// The last version went away between the shadowing check and this commit: R-REPO-048 has not been asked. The client retries.
+	ctx, first, ownFirst := ch.ctx, len(live) == 0, formats.OwnVersions(live) == 0
+	if ownFirst && p.shadowSkipped {
+		// The last own version went away between the shadowing check and this commit: R-REPO-048 has not been asked. The client retries.
 		return 0, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
 			p.l.ref.Name+" lost its last version while this upload ran; try again.", errs.WithRetryAfter(time.Second))
 	}
@@ -209,7 +210,7 @@ func joinVersion(ch *change, c formats.CommitEvent, p *completion, live []format
 	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
 		return 0, err
 	}
-	if first {
+	if ownFirst {
 		res, err := c.Packages.AutoClaim(ctx, p.l.ref.Name)
 		if err != nil {
 			return 0, err

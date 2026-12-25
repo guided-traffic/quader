@@ -1007,6 +1007,7 @@ formats.VersionRow: field CreatedBy string
 formats.VersionRow: field DisplayVersion string
 formats.VersionRow: field ID VersionID
 formats.VersionRow: field LeadItem int64
+formats.VersionRow: field Upstream bool
 formats.VersionRow: field Version string
 formats.ViewAdapter: method Compare(string, string) int
 formats.ViewAdapter: method Describe(context.Context, DataPorts, []ViewVersion, ViewFields, func(string) bool) (map[VersionID]ViewData, error)
@@ -1119,6 +1120,7 @@ formats.NoTrustedPublishing: func() TrustedPublishing
 formats.NoUploadGrants: func() UploadGrants
 formats.NoVulnerabilityData: func() VulnerabilityData
 formats.NoXetTokens: func() XetTokens
+formats.OwnVersions: func([]VersionRow) int
 formats.PrereleaseRuleOf: func(string) discover.PrereleaseRule
 formats.ProbeFiles: func(Probe) []discover.Item
 formats.ProbeFromPlan: func(discover.Plan, string) (Probe, bool)

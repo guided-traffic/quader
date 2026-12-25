@@ -106,6 +106,15 @@ const states: Readonly<Record<string, readonly [(api: FakeAnsibleApi) => void, {
       )),
     { upload: true },
   ],
+  'ansible-upload-refused-shadowed': [
+    (api) =>
+      void (api.published = refusal(
+        403,
+        'shadows_remote_package',
+        "This repository holds platform_engineering.kubernetes_infrastructure_operators only as copies of versions a remote repository fetched. A version published here is the repository's own: the clients of the virtual repositories that contain this repository get it in front of the remote repository's versions, and with the automatic claim only the versions stored here. A holder of manage decides that, or claims the name first.",
+      )),
+    { upload: true },
+  ],
   'ansible-upload-refused-exists': [
     (api) =>
       void (api.published = refusal(409, 'ansible_version_exists', 'platform_engineering.kubernetes_infrastructure_operators 18.6.0-rc.12 is stored with other bytes; a version is immutable.')),

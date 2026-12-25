@@ -405,6 +405,31 @@ func TestR_NUGET_006_TheShadowingCheckAsksOnlyForAFirstVersion(t *testing.T) {
 	}
 }
 
+// TestR_REPO_048_SymbolsForACopiedPackage: the symbols of a package held only as a copy of an upstream's version are the first own file of
+// its ID (R-REPO-048, R-REPO-023): the shadowing check runs for them, and the record carries what it found and the claim's outcome; a
+// second symbol package asks nothing. Milliseconds.
+func TestR_REPO_048_SymbolsForACopiedPackage(t *testing.T) {
+	asked := 0
+	res := &countingResolver{asked: &asked, out: formats.ShadowOutcome{Proceed: true, Shadowed: []formats.ShadowPair{{Virtual: "nuget-all", Remote: "nuget-org"}}}}
+	h := newWriteHost(t, formattest.HostOptions{Resolver: res})
+	h.mustPush(t, "Acme.Widgets", "1.0.0")
+	h.mustPush(t, "Acme.Widgets", "1.1.0")
+	h.MarkUpstream()
+	asked = 0
+	for _, v := range []string{"1.0.0", "1.1.0"} {
+		if r := h.pushSymbols(t, defaultSnupkg(t, v)); r.Code != http.StatusCreated {
+			t.Fatalf("the symbols of %s: %d %s", v, r.Code, r.Body)
+		}
+	}
+	if asked != 1 {
+		t.Errorf("the check was asked %d times, want 1 (the first own file)", asked)
+	}
+	first, second := h.st.SymbolJobs[0].First, h.st.SymbolJobs[1].First
+	if first == nil || first.Claim != "disabled" || len(first.Shadowing.Shadowed) != 1 || first.File.Path != "acme.widgets/1.0.0/acme.widgets.1.0.0.snupkg" || second != nil {
+		t.Errorf("recorded %+v and %+v", first, second)
+	}
+}
+
 type countingResolver struct {
 	formattest.Resolver
 	asked *int

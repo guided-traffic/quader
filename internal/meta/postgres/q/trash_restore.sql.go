@@ -226,7 +226,8 @@ func (q *Queries) ListTrashedItems(ctx context.Context, arg ListTrashedItemsPara
 }
 
 const livePackagesOf = `-- name: LivePackagesOf :many
-SELECT p.name::text AS name
+SELECT p.name::text AS name,
+       EXISTS (SELECT 1 FROM package_versions v WHERE v.package_id = p.id AND v.trashed_at IS NULL AND NOT v.upstream) AS own
   FROM packages p
  WHERE p.repo_id = $1::bigint AND p.name = ANY($2::text[])
    AND EXISTS (SELECT 1 FROM package_versions v WHERE v.package_id = p.id AND v.trashed_at IS NULL)
@@ -237,21 +238,26 @@ type LivePackagesOfParams struct {
 	Names  []string
 }
 
-// The packages of a repository among the names that hold a live version: a restore that gives a name its first version again runs the
-// shadowing check (R-STOR-023, R-REPO-048).
-func (q *Queries) LivePackagesOf(ctx context.Context, arg LivePackagesOfParams) ([]string, error) {
+type LivePackagesOfRow struct {
+	Name string
+	Own  bool
+}
+
+// The packages of a repository among the names that hold a live version, and whether one of them is the repository's own, no
+// upstream's: a restore that gives a name its first such version again runs the shadowing check (R-STOR-023, R-REPO-048).
+func (q *Queries) LivePackagesOf(ctx context.Context, arg LivePackagesOfParams) ([]LivePackagesOfRow, error) {
 	rows, err := q.db.Query(ctx, livePackagesOf, arg.RepoID, arg.Names)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []LivePackagesOfRow{}
 	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
+		var i LivePackagesOfRow
+		if err := rows.Scan(&i.Name, &i.Own); err != nil {
 			return nil, err
 		}
-		items = append(items, name)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -353,7 +359,8 @@ func (q *Queries) TrashOperationRepos(ctx context.Context, ids []string) ([]Tras
 
 const trashedFilesOfOperations = `-- name: TrashedFilesOfOperations :many
 SELECT i.id, i.repo_id, i.trash_operation::text AS operation, (i.path COLLATE "C")::text AS path, i.blob_sha256,
-       COALESCE(i.size, 0)::bigint AS size, COALESCE(i.version_id, 0)::bigint AS version_id, i.generated
+       COALESCE(i.size, 0)::bigint AS size, COALESCE(i.version_id, 0)::bigint AS version_id, i.generated,
+       EXISTS (SELECT 1 FROM package_versions v WHERE v.id = i.version_id AND NOT v.upstream) AS own_version
   FROM items i
  WHERE i.trash_operation = ANY($1::text[]::uuid[]) AND i.trashed_at IS NOT NULL AND i.kind = 'file'
  ORDER BY i.trash_operation, i.generated, i.path COLLATE "C", i.id
@@ -368,11 +375,13 @@ type TrashedFilesOfOperationsRow struct {
 	Size       int64
 	VersionID  int64
 	Generated  bool
+	OwnVersion bool
 }
 
 // Every trashed file of the operations: what a restore or a permanent removal cuts into units. In path order, what Quader generated
 // after what it was generated from: a restore that replaces a file clears that file's path first, whose removal takes the generated files
-// beside it along (NuGet's PDBs, Q-NUGET-262). trash: reads the trashed rows.
+// beside it along (NuGet's PDBs, Q-NUGET-262). own_version says that the file belongs to a version that is no upstream's
+// (R-REPO-048). trash: reads the trashed rows.
 func (q *Queries) TrashedFilesOfOperations(ctx context.Context, ids []string) ([]TrashedFilesOfOperationsRow, error) {
 	rows, err := q.db.Query(ctx, trashedFilesOfOperations, ids)
 	if err != nil {
@@ -391,6 +400,7 @@ func (q *Queries) TrashedFilesOfOperations(ctx context.Context, ids []string) ([
 			&i.Size,
 			&i.VersionID,
 			&i.Generated,
+			&i.OwnVersion,
 		); err != nil {
 			return nil, err
 		}

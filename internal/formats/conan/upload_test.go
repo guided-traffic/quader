@@ -260,6 +260,31 @@ func TestR_CONAN_012_ACompletedRevisionJoinsItsVersion(t *testing.T) {
 	}
 }
 
+// TestR_CONAN_013_AMetadataFileIsNoPublish: a metadata file added to a copy of an upstream's version publishes nothing: no shadowing check
+// is asked and the version stays the upstream's, while the first own recipe revision is checked (R-REPO-048). Milliseconds.
+func TestR_CONAN_013_AMetadataFileIsNoPublish(t *testing.T) {
+	asked := 0
+	o := hostOptions()
+	o.Resolver = meddling{run: func() error { asked++; return nil }}
+	one, two := conantest.Recipe("acme-core/1.0.0", "one"), conantest.Recipe("acme-core/1.0.0", "two")
+	h, _ := newHost(t, o, uploaded(one))
+	h.MarkUpstream()
+	for _, s := range []struct {
+		rev      conantest.Revision
+		upstream bool
+		asks     bool
+	}{{one.Just("metadata/logs/build.log", []byte("ok\n")), true, false}, {two, false, true}} {
+		asked = 0
+		if err := uploaded(s.rev)(h); err != nil {
+			t.Fatal(err)
+		}
+		live, _, err := h.Packages().Versions(t.Context(), h.Ref(), "acme-core")
+		if err != nil || len(live) != 1 || live[0].Upstream != s.upstream || asked > 0 != s.asks {
+			t.Fatalf("the versions are %+v after %d checks, %v", live, asked, err)
+		}
+	}
+}
+
 // meddling is a resolver whose shadowing check at the manifest runs another upload first, as another replica may.
 type meddling struct {
 	proceedResolver

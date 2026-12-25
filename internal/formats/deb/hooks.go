@@ -215,9 +215,9 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	first := len(live) == 0
-	if first && p.shadowSkipped {
-		// The last version went away between the shadowing check and this commit: the upload gives the repository its first version
+	first, ownFirst := len(live) == 0, formats.OwnVersions(live) == 0
+	if ownFirst && p.shadowSkipped {
+		// The last own version went away between the shadowing check and this commit: the upload gives the repository its first version
 		// of the name, and R-REPO-048 has not been asked. The client retries, and the check then runs.
 		return errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
 			in.name()+" lost its last version while this upload ran; try again.", errs.WithRetryAfter(time.Second))
@@ -227,7 +227,7 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 		return err
 	}
 	var claim string
-	if first {
+	if ownFirst {
 		res, err := c.Packages.AutoClaim(ctx, in.name())
 		if err != nil {
 			return err
@@ -273,7 +273,7 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 			pub.Unit = info.Package + "@" + info.Version
 		}
 		copy(pub.SHA256[:], c.Digests.SHA256)
-		if first {
+		if ownFirst {
 			pub.ShadowUndetermined = p.shadow.Undetermined
 			for _, x := range p.shadow.Shadowed {
 				pub.Shadowed = append(pub.Shadowed, rows.ShadowPair{Virtual: x.Virtual, Remote: x.Remote})

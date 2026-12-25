@@ -18,7 +18,8 @@ A module path is a package, its semantic version a version; a version is its zip
 from `~/.netrc` for the repository's host, and curl from its configuration on standard input. `GOSUMDB` names sum.golang.org at the
 repository, so the go command checks modules through Quader or not at all, never by a connection of its own. On a local or virtual
 repository, `GONOSUMDB` names the prefixes of the modules it or its local members hold (up to five), so the go command checks them
-against `go.sum` alone. The guide below the snippets says what is left out and why.
+against `go.sum` alone. A version you publish of a module the repository held only as copies out of a remote makes the module path
+your own: add it to `GONOSUMDB`. The guide below the snippets says what is left out and why.
 
 ![Set up client of a local Go repository: the token in ~/.netrc, GOPROXY, GOSUMDB at the repository, GONOSUMDB with the repository's module prefix, go get and the publish by git archive and curl](../shots/setup-go.light.webp)
 

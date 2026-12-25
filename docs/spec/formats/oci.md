@@ -338,7 +338,7 @@ The coordinate of every request is the repository, the image name as the package
 | Manifest or blob `GET`/`HEAD`, tags list, referrers | name (and tag) | `read`; a remote fill also its `cacheFillAction` (R-AUTHZ-008) | `pull` |
 | Start, continue, finish, query or cancel a blob upload | name | `deploy` | `push` |
 | Mount a blob from another name | target name; source repository and name | `deploy` on the target, `read` on the source | `push` on the target, `pull` on the source |
-| Push a manifest by digest, or under a tag that does not exist or already points at the same digest | name, tag | `deploy`; for the first version of the name in the repository also the shadowing check (R-REPO-048) | `push` |
+| Push a manifest by digest, or under a tag that does not exist or already points at the same digest | name, tag | `deploy`; for the first own version of the name in the repository also the shadowing check (R-REPO-048; the same manifest again under a copied tag is none) | `push` |
 | Push a manifest under a tag that points at another digest | name, tag | `deploy` and `overwrite`; an attachment tag whose new manifest extends the old, `deploy` (R-OCI-055) | `push` |
 | `DELETE` a tag, a manifest or a blob | name | `delete` | `delete` |
 

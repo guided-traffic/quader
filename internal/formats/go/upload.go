@@ -203,7 +203,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, module, v str
 	if o.repeat, err = in.admit(ctx, st, nil, repo.ID); err != nil || o.repeat {
 		return o, err
 	}
-	shadow, skipped, err := shadowCheck(ctx, rq, module, len(live))
+	shadow, skipped, err := shadowCheck(ctx, rq, module, formats.OwnVersions(live))
 	if err != nil {
 		return outcome{}, err
 	}

@@ -121,9 +121,7 @@ func (q *Queries) CopySignatureAttachments(ctx context.Context, arg CopySignatur
 const copyVersionByID = `-- name: CopyVersionByID :many
 SELECT v.id, v.version, v.display_version, COALESCE(v.lead_item_id, 0)::bigint AS lead_item_id, v.attributes, v.created_at,
        COALESCE(v.created_by::text, '')::text AS created_by, p.id AS package_id, p.name, p.display_name,
-       p.attributes AS package_attributes,
-       (v.arrived_by = 'fetch' OR (v.arrived_by = 'copy'
-        AND EXISTS (SELECT 1 FROM items l WHERE l.id = v.lead_item_id AND l.upstream_url IS NOT NULL)))::boolean AS fetched
+       p.attributes AS package_attributes, v.upstream
   FROM package_versions v
   JOIN packages p ON p.id = v.package_id
  WHERE v.id = $1::bigint AND v.trashed_at IS NULL
@@ -141,12 +139,11 @@ type CopyVersionByIDRow struct {
 	Name              string
 	DisplayName       string
 	PackageAttributes json.RawMessage
-	Fetched           bool
+	Upstream          bool
 }
 
-// A live version and its package by the version's id: what the target's format reads of the source's version. fetched is a version a
-// remote fetched from its upstream: a remote's own, or one a copy brought whose lead file still carries the address a remote fetched it
-// from, which InsertCopiedFile and ReplaceWithCopy carry along and an upload over the file clears (R-REPO-023, Q-REPO-5380).
+// A live version and its package by the version's id: what the target's format reads of the source's version. upstream is the mark
+// of a version a copy brought out of a remote (R-REPO-023, Q-STOR-810); a remote's own rows do not carry it.
 func (q *Queries) CopyVersionByID(ctx context.Context, id int64) ([]CopyVersionByIDRow, error) {
 	rows, err := q.db.Query(ctx, copyVersionByID, id)
 	if err != nil {
@@ -168,7 +165,7 @@ func (q *Queries) CopyVersionByID(ctx context.Context, id int64) ([]CopyVersionB
 			&i.Name,
 			&i.DisplayName,
 			&i.PackageAttributes,
-			&i.Fetched,
+			&i.Upstream,
 		); err != nil {
 			return nil, err
 		}
@@ -203,7 +200,7 @@ func (q *Queries) DeleteCopiedProperties(ctx context.Context, arg DeleteCopiedPr
 const findCopyVersion = `-- name: FindCopyVersion :many
 SELECT v.id, v.version, v.display_version, COALESCE(v.lead_item_id, 0)::bigint AS lead_item_id, v.attributes, v.created_at,
        COALESCE(v.created_by::text, '')::text AS created_by, p.id AS package_id, p.name, p.display_name,
-       p.attributes AS package_attributes
+       p.attributes AS package_attributes, v.upstream
   FROM package_versions v
   JOIN packages p ON p.id = v.package_id
  WHERE p.repo_id = $1::bigint AND p.name = $2::text AND v.version = $3::text
@@ -228,6 +225,7 @@ type FindCopyVersionRow struct {
 	Name              string
 	DisplayName       string
 	PackageAttributes json.RawMessage
+	Upstream          bool
 }
 
 // The live version of a package of a repository by its normalized name and version, with its package's row.
@@ -252,6 +250,7 @@ func (q *Queries) FindCopyVersion(ctx context.Context, arg FindCopyVersionParams
 			&i.Name,
 			&i.DisplayName,
 			&i.PackageAttributes,
+			&i.Upstream,
 		); err != nil {
 			return nil, err
 		}
@@ -367,7 +366,7 @@ const listCopyItems = `-- name: ListCopyItems :many
 
 SELECT i.id, i.path, i.kind, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size, i.generated,
        COALESCE(i.version_id, 0)::bigint AS version_id, COALESCE(p.name, '')::text AS package,
-       COALESCE(v.version, '')::text AS version
+       COALESCE(v.version, '')::text AS version, COALESCE(v.upstream, false)::boolean AS upstream
   FROM items i
   LEFT JOIN package_versions v ON v.id = i.version_id AND v.trashed_at IS NULL
   LEFT JOIN packages p ON p.id = v.package_id
@@ -398,13 +397,14 @@ type ListCopyItemsRow struct {
 	VersionID  int64
 	Package    string
 	Version    string
+	Upstream   bool
 }
 
 // The copy and the move of items between repositories (storage.md R-STOR-019, R-STOR-119): the units are read here, the target's
 // rows are inserted on the source's blobs (the guard trigger of 00002 holds each blob live), and every unit runs in a savepoint of
 // its own.
 // A keyset batch of the live files and explicit folders at a path and below it, in path order, with the version each file belongs
-// to: the units of a copy are cut from it (Q-STOR-742).
+// to and that version's upstream mark: the units of a copy are cut from it (Q-STOR-742).
 func (q *Queries) ListCopyItems(ctx context.Context, arg ListCopyItemsParams) ([]ListCopyItemsRow, error) {
 	rows, err := q.db.Query(ctx, listCopyItems,
 		arg.RepoID,
@@ -431,6 +431,7 @@ func (q *Queries) ListCopyItems(ctx context.Context, arg ListCopyItemsParams) ([
 			&i.VersionID,
 			&i.Package,
 			&i.Version,
+			&i.Upstream,
 		); err != nil {
 			return nil, err
 		}

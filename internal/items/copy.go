@@ -59,6 +59,15 @@ type CopyVersion struct {
 	Target                       RepoRef `json:"-"`
 }
 
+// IsUpstreams reports whether a copy of v out of a repository of the class source brings the target a version of an upstream's
+// (repositories-and-proxy.md R-REPO-023, Q-REPO-5380): one a remote repository fetched, or one its source holds with the upstream mark
+// (marked, package_versions.upstream), under its own name and its own version. The name is then the upstream's, not the target's own.
+// A copy under another name or another version (Descriptor.CopyRenames) is no version of the upstream's, and neither is a unit that is no
+// version (nil).
+func (v *CopyVersion) IsUpstreams(source string, marked bool) bool {
+	return v != nil && v.TargetPackage == v.Package && v.TargetVersion == v.Version && (source == string(repository.Remote) || marked)
+}
+
 // CopyUnit is what a copy takes whole or not at all (Q-STOR-742): a version with its closure, or one file (or explicit folder) of a
 // copy that is no version's.
 type CopyUnit struct {
@@ -75,6 +84,8 @@ type CopyUnit struct {
 	// Unread marks a version whose every row the caller may not read (SightUnread): Files are those rows alone, its format was not asked
 	// for its closure, and it is counted, never named and never run.
 	Unread bool
+	// Upstream is the source version's upstream mark (package_versions.upstream), which CopyVersion.IsUpstreams reads.
+	Upstream bool
 }
 
 // ShadowNote is the outcome of a shadowing check that let a unit pass (Q-STOR-761): the pairs (virtual, remote) in which a remote
@@ -225,9 +236,9 @@ type VersionRow struct {
 	CreatedBy           string
 	Package, PackageDis string
 	PackageAttributes   json.RawMessage
-	// Fetched says that a remote repository fetched the version from its upstream: it is the remote's own row, or a copy brought it here
-	// with the bytes a remote had fetched, also over several copies.
-	Fetched bool
+	// Upstream is the version's mark (package_versions.upstream): a copy brought it here as a remote repository had fetched it, also over
+	// several copies. A remote's own row does not carry it.
+	Upstream bool
 }
 
 // PlanCopy reads the units of a copy of the subtree at spec.Path (Q-STOR-742).
@@ -429,7 +440,7 @@ func (s *Store) planVersions(ctx context.Context, spec PlanSpec, rows []sourceRo
 			p.Items += len(unread[id])
 			continue
 		}
-		u, refused, err := s.versionUnit(ctx, spec.Repo, v)
+		u, refused, err := s.versionUnit(ctx, spec.Repo, v, r.Upstream)
 		if err != nil {
 			return CopyPlan{}, err
 		}
@@ -474,10 +485,11 @@ func (s *Store) PlanVersion(ctx context.Context, repo RepoRef, v CopyVersion) (C
 	}); err != nil {
 		return CopyPlan{}, err
 	}
+	marked := false
 	if len(found) > 0 {
-		v.ID = found[0].ID
+		v.ID, marked = found[0].ID, found[0].Upstream
 	}
-	u, refused, err := s.versionUnit(ctx, repo, v)
+	u, refused, err := s.versionUnit(ctx, repo, v, marked)
 	if err != nil {
 		return CopyPlan{}, err
 	}
@@ -490,9 +502,9 @@ func (s *Store) PlanVersion(ctx context.Context, repo RepoRef, v CopyVersion) (C
 // versionUnit reads a version's closure: the one its format names (formats.VersionCopier), else the files of its row at their own
 // paths. A format without a closure renames nothing (422 rename_not_supported) and copies no version without a row (404). refused are
 // the messages of a unit whose closure the format refused an item of: the refused items with their codes, every other item as not
-// copied; the unit then names the version and holds no file.
-func (s *Store) versionUnit(ctx context.Context, repo RepoRef, v CopyVersion) (CopyUnit, []CopyMessage, error) {
-	u := CopyUnit{Key: versionKey(v), Version: &v}
+// copied; the unit then names the version and holds no file. marked is the upstream mark of the version's row.
+func (s *Store) versionUnit(ctx context.Context, repo RepoRef, v CopyVersion, marked bool) (CopyUnit, []CopyMessage, error) {
+	u := CopyUnit{Key: versionKey(v), Version: &v, Upstream: marked}
 	var closure []ClosurePath
 	named := false
 	if h, ok := s.hooks.(CopyHooks); ok {
@@ -1096,7 +1108,7 @@ func (s *Store) copied(ctx context.Context, tx meta.Tx, qs *q.Queries, ev Copied
 		ev.SourceVersion = &VersionRow{
 			ID: r.ID, PackageID: r.PackageID, Version: r.Version, Display: r.DisplayVersion, LeadItem: r.LeadItemID,
 			Attributes: r.Attributes, CreatedAt: r.CreatedAt.Time, CreatedBy: r.CreatedBy, Package: r.Name, PackageDis: r.DisplayName,
-			PackageAttributes: r.PackageAttributes, Fetched: r.Fetched,
+			PackageAttributes: r.PackageAttributes, Upstream: r.Upstream,
 		}
 	}
 	err := h.OnItemsCopied(ctx, tx, ev)

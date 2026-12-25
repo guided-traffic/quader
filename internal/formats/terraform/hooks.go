@@ -65,22 +65,23 @@ func (f Format) commitModule(ctx context.Context, tx formats.Tx, st Store, c for
 		RepoID: c.Repo.ID, Package: pkgName, Version: p.version, Actor: c.Actor,
 		Files: []rows.PublishedFile{{Path: c.Path.Path, SHA256: sum, Size: c.Size}},
 	}
-	p.guard.guards(&pub, ins.claim, ins.first)
+	p.guard.guards(&pub, ins.claim, ins.ownFirst)
 	return st.RecordPublished(ctx, tx, pub)
 }
 
 // inserted is what insertVersion stored: the generic version, the time of the package's new revision, and for a name's first version
 // the auto claim's outcome.
 type inserted struct {
-	id    formats.VersionID
-	at    time.Time
-	first bool
-	claim string
+	id formats.VersionID
+	at time.Time
+	// ownFirst says that the version is the first of the name that is no upstream's.
+	ownFirst bool
+	claim    string
 }
 
 // insertVersion stores the generic version of a publish's lead under the package row lock (R-TF-003): the lock first, so that the
 // number and tombstone checks read after it and a publish racing a deletion of the same number sees the version or its tombstone, never
-// neither; then the ownership claim of the name, for a first version the namespace auto claim (R-REPO-023, R-TF-020), the version with
+// neither; then the ownership claim of the name, for its first own version the namespace auto claim (R-REPO-023, R-TF-020), the version with
 // its attributes, and the package's new revision.
 func insertVersion(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, g publishGuard, pkgName, display, ver string, attributes any) (inserted, error) {
 	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, pkgName, display)
@@ -102,16 +103,16 @@ func insertVersion(ctx context.Context, tx formats.Tx, st Store, c formats.Commi
 			return inserted{}, versionExists(display, ver)
 		}
 	}
-	first, err := g.firstVersion(len(live), display)
+	ownFirst, err := g.firstVersion(formats.OwnVersions(live), display)
 	if err != nil {
 		return inserted{}, err
 	}
 	target := formats.Target{Package: pkgName, Version: ver, Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
-	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
+	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
 		return inserted{}, err
 	}
-	out := inserted{first: first}
-	if first {
+	out := inserted{ownFirst: ownFirst}
+	if ownFirst {
 		res, err := c.Packages.AutoClaim(ctx, pkgName)
 		if err != nil {
 			return inserted{}, err
@@ -164,7 +165,7 @@ func (f Format) commitProvider(ctx context.Context, tx formats.Tx, st Store, c f
 		files = append(files, rows.PublishedFile{Path: f.path, SHA256: f.sum, Size: f.size})
 	}
 	pub := rows.Published{RepoID: c.Repo.ID, Package: pkgName, Version: p.version, Actor: c.Actor, Files: files}
-	p.guard.guards(&pub, ins.claim, ins.first)
+	p.guard.guards(&pub, ins.claim, ins.ownFirst)
 	return st.RecordPublished(ctx, tx, pub)
 }
 

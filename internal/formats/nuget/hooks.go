@@ -113,20 +113,19 @@ func (f *Format) commitVersion(ctx context.Context, tx formats.Tx, c formats.Com
 	if err != nil {
 		return err
 	}
-	first := len(live) == 0
-	if first && p.shadowSkipped {
-		// The last version went away (a hard delete) between the shadowing check and this
+	first, ownFirst := len(live) == 0, formats.OwnVersions(live) == 0
+	if ownFirst && p.shadowSkipped {
+		// The last own version went away (a hard delete) between the shadowing check and this
 		// commit: the push gives the repository its first version of the ID, and R-REPO-048
 		// has not been asked. The client retries, and the check then runs.
-		return errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
-			in.lowerID+" lost its last version while this push ran; try again.", errs.WithRetryAfter(time.Second))
+		return lostLast(in.lowerID)
 	}
 	if err := c.Packages.Claim(ctx, formats.Target{Package: in.lowerID, Version: in.lowerVersion, Path: NupkgPath(in.lowerID, in.lowerVersion), Actions: []formats.Action{formats.ActionDeploy}},
 		formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
 		return err
 	}
 	claim := ""
-	if first {
+	if ownFirst {
 		res, err := c.Packages.AutoClaim(ctx, in.lowerID)
 		if err != nil {
 			return err
@@ -152,7 +151,7 @@ func (f *Format) commitVersion(ctx context.Context, tx formats.Tx, c formats.Com
 		return err
 	}
 	vi.PublishedAt, vi.Claim = at, claim
-	if !first {
+	if !ownFirst {
 		vi.Shadowing = rows.Shadowing{}
 	}
 	if err := st.InsertVersion(ctx, tx, vi); err != nil {
@@ -171,6 +170,12 @@ func (f *Format) commitVersion(ctx context.Context, tx formats.Tx, c formats.Com
 	}
 	p.rev = rev
 	return nil
+}
+
+// lostLast is the answer to a push that turned out to give the ID its first own version after the shadowing check was skipped.
+func lostLast(lowerID string) error {
+	return errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
+		lowerID+" lost its last version while this push ran; try again.", errs.WithRetryAfter(time.Second))
 }
 
 // number is the identity of a version a write decides on: the ID as the package declares it, the package name and the URL form.

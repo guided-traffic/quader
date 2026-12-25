@@ -498,7 +498,7 @@ R-HELM-012).
   | the version, other bytes, or its tombstone of other bytes | `helm_version_exists`, also with `overwrite` |
   | a chart whose name differs only by case | `helm_name_confused` (Q-HELM-3) |
   | the chart, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |
-  | nothing of the name | the first version; auto-claimed for the copy's caller unless a remote fetched it (R-REPO-023) |
+  | nothing of the name, or only copies of fetched versions | the first own version; auto-claimed for the copy's caller; a version a remote fetched claims nothing (R-REPO-023) |
 
   A **move** is the copy and the source's permanent removal: the source keeps the version's tombstone, which takes back only the same
   archive (R-HELM-010).

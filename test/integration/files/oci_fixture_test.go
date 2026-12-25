@@ -72,7 +72,7 @@ func (proceedResolver) ShadowCheck(context.Context, *formats.Request, string) (f
 // repository exists here.
 type ociSeam struct{ *formathost.FilesSeam }
 
-func (ociSeam) CopyShadowCheck(context.Context, repository.Repository, *authz.Index, authz.Subject, string) (files.ShadowResult, error) {
+func (ociSeam) CopyShadowCheck(context.Context, repository.Repository, *authz.Index, authz.Subject, string, repository.NameOrigin) (files.ShadowResult, error) {
 	return files.ShadowResult{Proceed: true}, nil
 }
 

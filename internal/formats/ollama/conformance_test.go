@@ -78,9 +78,13 @@ func conformance() formattest.Fixture {
 			{Name: "blob, HEAD", Method: http.MethodHead, Path: "v2/team/llama/blobs/" + cfg.digest(), Seed: seed("latest")},
 			{Name: "blob of an unknown digest", Path: "v2/team/llama/blobs/" + digestZero, Status: http.StatusNotFound},
 		},
+		Actions: map[string]formattest.RouteAction{
+			routeManifestPut: {Extra: []formats.Action{formats.ActionOverwrite}, Why: "a tag that names another digest is replaced (R-OLL-003)"},
+		},
 		Changes: []formattest.ChangeCase{
 			{Name: "a first push (OnCommit)", Package: name, Do: do(seed("latest"))},
 			{Name: "a second tag (OnCommit)", Package: name, Seed: seed("latest"), Do: do(seed("3b"))},
+			{Name: "a moved tag (OnCommit)", Package: name, Seed: seed("latest"), Do: do(pushModel(name, "latest", "another"))},
 			{
 				Name: "the removal of a tag (OnItemsRemoved)", Package: name, Seed: seed("latest", "3b"),
 				Do: func(ctx context.Context, h *formattest.Host) error {

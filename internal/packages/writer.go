@@ -63,9 +63,11 @@ func WithRaised(fn Raised) Option { return func(w *Writer) { w.raised = fn } }
 func WithDocuments() Option { return func(w *Writer) { w.documents = true } }
 
 // Copying makes the writer a copy's: a version it inserts arrived in its repository by a copy, a promotion or a move
-// (package_versions.arrived_by copy, storage.md Q-STOR-810). Any other writer's version is a fetch in a remote repository and an
-// upload in a local one.
-func Copying() Option { return func(w *Writer) { w.copying = true } }
+// (package_versions.arrived_by copy, storage.md Q-STOR-810). upstream marks such a version as an upstream's (Version.Upstream). Any
+// other writer's version is a fetch in a remote repository and an upload in a local one, and carries no mark.
+func Copying(upstream bool) Option {
+	return func(w *Writer) { w.copying, w.upstream = true, upstream }
+}
 
 // Writer writes the package rows inside one transaction. Writers made for the same
 // transaction share the record of which revisions were raised, so a revision is
@@ -78,8 +80,10 @@ type Writer struct {
 	raised Raised
 	// documents says that a version names its lead item's content (WithDocuments).
 	documents bool
-	// copying says that the writer is a copy's (Copying).
-	copying bool
+	// copying says that the writer is a copy's, and upstream that the version it brings is an upstream's (Copying).
+	copying, upstream bool
+	// own are the packages the writer stores files of the repository's own in, by normalized name (Publishes).
+	own map[string]bool
 }
 
 // NewWriter binds a writer to tx. propertyPrefix is the namespace SetProperties
@@ -176,6 +180,16 @@ func (w *Writer) EnsureLocked(ctx context.Context, repoID int64, name, displayNa
 	return ref, created, nil
 }
 
+// Held locks the package row of (repository, normalized name) and lists its live versions; a name without a row holds none, and no row
+// is made for it.
+func (w *Writer) Held(ctx context.Context, repoID int64, name string) ([]Version, error) {
+	rows, err := w.qs.LockPackage(ctx, q.LockPackageParams{RepoID: repoID, Name: name})
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	return w.Versions(ctx, Ref{ID: rows[0].ID, RepoID: repoID, Name: name})
+}
+
 // Versions lists the live versions of a package.
 func (w *Writer) Versions(ctx context.Context, pkg Ref) ([]Version, error) {
 	rows, err := w.qs.ListLiveVersions(ctx, pkg.ID)
@@ -186,7 +200,7 @@ func (w *Writer) Versions(ctx context.Context, pkg Ref) ([]Version, error) {
 	for i, r := range rows {
 		out[i] = Version{
 			ID: r.ID, Version: r.Version, DisplayVersion: r.DisplayVersion, LeadItem: r.LeadItemID,
-			Attributes: r.Attributes, CreatedAt: r.CreatedAt.Time, CreatedBy: r.CreatedBy,
+			Attributes: r.Attributes, CreatedAt: r.CreatedAt.Time, CreatedBy: r.CreatedBy, Upstream: r.Upstream,
 		}
 	}
 	return out, nil
@@ -208,7 +222,7 @@ func (w *Writer) InsertVersion(ctx context.Context, pkg Ref, v NewVersion) (int6
 	ids, err := w.qs.InsertPackageVersion(ctx, q.InsertPackageVersionParams{
 		PackageID: pkg.ID, Version: v.Version, DisplayVersion: v.DisplayVersion, LeadItemID: v.LeadItem,
 		Attributes: attrs, CreatedBy: v.CreatedBy, SortKey: v.SortKey, Prerelease: v.Prerelease, Document: w.documents,
-		Copied: w.copying,
+		Copied: w.copying, Upstream: w.upstream,
 	})
 	if err != nil {
 		return 0, err
@@ -289,22 +303,37 @@ func (w *Writer) SetVersionAttributes(ctx context.Context, version int64, attrs 
 	return w.touch(ctx, pkgs[0])
 }
 
+// Publishes says that the writer stores files of the repository's own in the package of the normalized name: a version an item is linked
+// to afterwards is no upstream's any more (Version.Upstream). A signature or a generated file is none, and its writer says nothing.
+func (w *Writer) Publishes(name string) {
+	if w.own == nil {
+		w.own = map[string]bool{}
+	}
+	w.own[name] = true
+}
+
 // LinkItem attaches a live item to a version of its repository; lead makes it the
-// version's lead item.
+// version's lead item. It ends the upstream mark of the version of a package the
+// writer Publishes in.
 func (w *Writer) LinkItem(ctx context.Context, item, version int64, lead bool) error {
-	pkgs, err := w.qs.LinkItemToVersion(ctx, q.LinkItemToVersionParams{ItemID: item, VersionID: version})
+	linked, err := w.qs.LinkItemToVersion(ctx, q.LinkItemToVersionParams{ItemID: item, VersionID: version})
 	if err != nil {
 		return err
 	}
-	if len(pkgs) != 1 {
+	if len(linked) != 1 {
 		return errs.E(errs.NotFound, errs.CodeNotFound, "The item or the version does not exist in the repository.")
+	}
+	if linked[0].Upstream && w.own[linked[0].Name] {
+		if err := w.qs.EndUpstreamVersion(ctx, version); err != nil {
+			return err
+		}
 	}
 	if lead {
 		if _, err := w.qs.SetLeadItem(ctx, q.SetLeadItemParams{ItemID: item, VersionID: version, Document: w.documents}); err != nil {
 			return err
 		}
 	}
-	return w.touch(ctx, pkgs[0])
+	return w.touch(ctx, linked[0].PackageID)
 }
 
 // ItemsWithProperty returns the value of the property key of each of the items that carries it, by item: a read of any namespace, which a

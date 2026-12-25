@@ -135,3 +135,43 @@ func TestR_REPO_048_AModelWithoutLatestIsSeenByThePushedTag(t *testing.T) {
 		}
 	}
 }
+
+// switchedResolver refuses every shadowing check once refuse is set.
+type switchedResolver struct {
+	proceedResolver
+	refuse bool
+}
+
+func (r *switchedResolver) ShadowCheck(context.Context, *formats.Request, string) (formats.ShadowOutcome, error) {
+	if !r.refuse {
+		return formats.ShadowOutcome{Proceed: true}, nil
+	}
+	return formats.ShadowOutcome{Refusal: errs.E(errs.Forbidden, errs.CodeShadowsRemotePackage, "The name is served by a remote member.")}, nil
+}
+
+// TestR_REPO_048_AModelBesideACopiedOne: a name held only as a copy of an upstream's tag (R-REPO-048): the same model pushed again asks no
+// shadowing check; a new tag and another model under the copied tag are its first own version and are refused where the check refuses;
+// the moved tag that passes ends the copy's mark, and the next push asks nothing. Milliseconds; models of a few bytes.
+func TestR_REPO_048_AModelBesideACopiedOne(t *testing.T) {
+	res := &switchedResolver{}
+	o := hostOptions()
+	o.Resolver = res
+	h := formattest.NewHost(New(), o)
+	const name = "team/llama"
+	if err := pushModel(name, "latest", "copied")(h); err != nil {
+		t.Fatal(err)
+	}
+	h.MarkUpstream()
+	push := func(refuse bool, tag, seed string, passes bool) {
+		t.Helper()
+		res.refuse = refuse
+		if err := pushModel(name, tag, seed)(h); (err == nil) != passes || err != nil && !strings.Contains(err.Error(), ": 403 ") {
+			t.Fatalf("the push of %s as %s: %v, passes: %t", seed, tag, err, passes)
+		}
+	}
+	push(true, "latest", "copied", true)
+	push(true, "3b", "own", false)
+	push(true, "latest", "own", false)
+	push(false, "latest", "own", true)
+	push(true, "3b", "own", true)
+}

@@ -1,0 +1,132 @@
+//go:build integration
+
+package npm
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/test/integration/testenv"
+)
+
+// ownedByToo makes alice, who holds deploy and no manage, an owner of a package beside the manage holder who copied it.
+func (r *renv) ownedByToo(rep *testenv.Replica, repo, name string) {
+	r.t.Helper()
+	path := "/api/v1/projects/it/repositories/" + repo + "/packages/" + escapeName(name) + "/owners"
+	if a := r.st.Do(rep, http.MethodPost, path, r.tokL, map[string]any{"owner": "user:alice"}); a.Status >= 300 {
+		r.t.Fatalf("alice becomes an owner of %s: %d %s", name, a.Status, a.Body)
+	}
+}
+
+// TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish: a name a local repository holds only as copies of versions the remote
+// beside it fetched is not its own yet, so its first version that is none runs the shadowing check and claims the name as a first publish
+// does, a publish as well as the copy of a version published elsewhere, which the target's copier does not see, and the restore of an own one; further copies of fetched
+// versions pass as before, and a name with an own version is not checked again (R-REPO-023). The refusal says so. One web and one worker
+// replica, about a dozen tarballs of a few hundred bytes, about 3 s past the stack.
+func TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish(t *testing.T) {
+	r := newRemoteEnv(t, remoteOptions{})
+	rep := r.start(1)[0]
+	r.st.Start(t, testenv.ReplicaOptions{Name: "worker", Role: "worker"})
+	const held = "only as copies of versions a remote repository fetched"
+	const follows = "with the automatic claim only the versions stored here"
+
+	t.Run("R_REPO_023 a publish", func(t *testing.T) {
+		r := r.at(t)
+		const name = "acme-patched"
+		r.copiedBeside(rep, name, "1.0.0", "2.0.0", "3.0.0")
+		r.ownedByToo(rep, rClaims, name)
+		r.copyFetched(rep, r.tokA, name, "2.0.0", rClaims)
+
+		a := r.publish(rep, rClaims, r.tokA, pkg{Name: name, Version: "1.0.1"})
+		if a.Status != http.StatusForbidden || code(t, a) != "shadows_remote_package" || !strings.Contains(string(a.Body), held) || !strings.Contains(string(a.Body), follows) {
+			t.Fatalf("a deploy holder: %d %s", a.Status, a.Body)
+		}
+		if v, c, i := r.versions(rClaims, name), r.claims(rClaims, name), r.itemCount(rClaims, name+"/-/"+name+"-1.0.1.tgz"); v != 2 || c != 0 || i != 0 {
+			t.Fatalf("the refused publish left %d versions, %d claims and %d tarballs", v, c, i)
+		}
+		shadowed := r.events("repository.remote_package_shadowed", name, "")
+		r.publishTo(rep, rClaims, r.tokL, pkg{Name: name, Version: "1.0.1"})
+		if n := r.claims(rClaims, name); n != 1 {
+			t.Errorf("%d claims after the manage holder's publish, want 1", n)
+		}
+		if n := r.events("repository.remote_package_shadowed", name, "") - shadowed; n != 1 {
+			t.Errorf("%d repository.remote_package_shadowed events of the publish", n)
+		}
+		if n := r.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'npm.publish' AND path = $1 AND details->>'claim' LIKE 'created %'`, name); n != 1 {
+			t.Errorf("%d npm.publish events name the claim", n)
+		}
+		doc := r.view(rep, rClaimed, name, r.tokL)
+		if vs := versionsOf(t, doc); !slices.Equal(slices.Sorted(slices.Values(vs)), []string{"1.0.0", "1.0.1", "2.0.0"}) {
+			t.Errorf("the virtual repository lists %v, want what the local member holds", vs)
+		}
+		if tgz := r.tarball(rep, rClaimed, name, "3.0.0", r.tokL); tgz.Status != http.StatusNotFound {
+			t.Errorf("the upstream's other version through the virtual repository: %d %.300s", tgz.Status, tgz.Body)
+		}
+		r.publishTo(rep, rClaims, r.tokA, pkg{Name: name, Version: "1.0.2"})
+	})
+
+	t.Run("R_STOR_019 a copy of a version published elsewhere", func(t *testing.T) {
+		r := r.at(t)
+		const name = "acme-promoted"
+		r.copiedBeside(rep, name, "1.0.0")
+		r.ownedByToo(rep, rClaims, name)
+		r.publishTo(rep, rLocal3, r.tokA, pkg{Name: name, Version: "1.0.1"})
+		_, res := r.copyVersion(rep, r.tokA, rLocal3, name, "1.0.1", rClaims, false)
+		if codes := errorCodes(res); !slices.Equal(codes, []string{"shadows_remote_package"}) || r.versions(rClaims, name) != 1 || r.claims(rClaims, name) != 0 {
+			t.Fatalf("a deploy holder's copy: %+v, %d versions, %d claims", res, r.versions(rClaims, name), r.claims(rClaims, name))
+		}
+		_, res = r.copyVersion(rep, r.tokL, rLocal3, name, "1.0.1", rClaims, false)
+		if len(errorCodes(res)) != 0 || r.versions(rClaims, name) != 2 || r.claims(rClaims, name) != 1 {
+			t.Fatalf("a manage holder's copy: %+v, %d versions, %d claims", res, r.versions(rClaims, name), r.claims(rClaims, name))
+		}
+	})
+
+	t.Run("R_REPO_023 a publish where the repository claims nothing by itself", func(t *testing.T) {
+		r := r.at(t)
+		const name = "acme-unclaimed"
+		r.copiedInto(rep, rLocal, name, "1.0.0")
+		r.ownedByToo(rep, rLocal, name)
+		a := r.publish(rep, rLocal, r.tokA, pkg{Name: name, Version: "1.0.1"})
+		if a.Status != http.StatusForbidden || code(t, a) != "shadows_remote_package" || !strings.Contains(string(a.Body), held) || strings.Contains(string(a.Body), follows) {
+			t.Fatalf("a deploy holder: %d %s", a.Status, a.Body)
+		}
+		r.publishTo(rep, rLocal, r.tokL, pkg{Name: name, Version: "1.0.1"})
+		if n := r.claims(rLocal, name); n != 0 {
+			t.Errorf("%d claims in a repository that claims nothing by itself", n)
+		}
+		r.publishTo(rep, rLocal, r.tokA, pkg{Name: name, Version: "1.0.2"})
+	})
+
+	t.Run("R_STOR_023 a restore of an own version", func(t *testing.T) {
+		r := r.at(t)
+		const name = "acme-restored"
+		for _, v := range []string{"1.0.0", "2.0.0"} {
+			if err := r.stub.Publish(name, v, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r.publishTo(rep, rLocal, r.tokL, pkg{Name: name, Version: "1.0.1"})
+		r.ownedByToo(rep, rLocal, name)
+		tgz := name + "/-/" + name + "-1.0.1.tgz"
+		if a := r.st.Do(rep, http.MethodDelete, "/files/it/"+rLocal+"/"+tgz, r.tokL, nil); a.Status != http.StatusNoContent {
+			t.Fatalf("the deletion: %d %s", a.Status, a.Body)
+		}
+		r.copyFetched(rep, r.tokL, name, "1.0.0", rLocal)
+		restore := func(token string) string {
+			t.Helper()
+			a := r.st.Do(rep, http.MethodPost, "/api/v1/trash-can/restorations", token, map[string]any{"source": map[string]any{"repository": "it/" + rLocal, "path": tgz}})
+			if a.Status != http.StatusOK {
+				t.Fatalf("the restore: %d %s", a.Status, a.Body)
+			}
+			return string(a.Body)
+		}
+		if body := restore(r.tokA); !strings.Contains(body, "shadows_remote_package") || r.versions(rLocal, name) != 1 {
+			t.Fatalf("a deploy holder's restore: %s, %d versions", body, r.versions(rLocal, name))
+		}
+		if body := restore(r.tokL); strings.Contains(body, "shadows_remote_package") || r.versions(rLocal, name) != 2 {
+			t.Fatalf("a manage holder's restore: %s, %d versions", body, r.versions(rLocal, name))
+		}
+	})
+}

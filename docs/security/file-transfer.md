@@ -296,7 +296,7 @@ Into a format with claims (`catalog.Facts.PinsAndClaims`: every format but gener
   refuses is reported per item with `shadows_remote_package` or `shadow_check_unavailable` (Q-STOR-761).
 - **Ownership and claims.** In the transaction the target's writer is bound to the caller's index and subject: `Claim` decides the package
   ownership of R-AUTHZ-018 and `AutoClaim` claims a first version for the caller, except one a remote fetched that keeps its name and
-  version (Q-REPO-5380), confirmed at the commit against the membership the check
+  version (Q-REPO-5380) and stays marked as the upstream's (Q-REPO-8610), confirmed at the commit against the membership the check
   read (Q-STOR-762). Where the format's hook asked no `Claim` and a file arrived, the host asks it, so a file added to a version others
   own is refused as its upload is, in every format (Q-STOR-861). A move asks the ownership of the source's packages as a delete does
   (Q-AUTHZ-161).
@@ -380,8 +380,8 @@ removal `delete` or `manage`, before anything changes: one refused path answers 
 a request never learns which entry it may not touch. A repository the caller cannot see is a missing one: by its name the `404`, and an
 entry or a deletion in it, named by id, is left out as an unknown id is, with the same `404` when nothing is left
 ([Q-STOR-868](../spec/storage.md#q-stor-868--what-lies-in-a-repository-the-caller-cannot-see-is-not-in-the-trash-can-for-it)). A restore is admitted as an upload is: the repository's
-patterns, its quota, and in a format with claims the shadowing check of a first version, with the caller as publisher (Q-STOR-769); an
-occupant replaced with `overwrite` goes to the trash itself. The job `trash-restore` decides every batch again on the subject's standing
+patterns, its quota, and in a format with claims the shadowing check of a first version that is no
+upstream's, with the caller as publisher (Q-STOR-769); an occupant replaced with `overwrite` goes to the trash itself. The job `trash-restore` decides every batch again on the subject's standing
 and holds its credential, as the copy job does. Emptying the whole trash can is the system administrator's (`role: admin`) and records no
 per-file event. The restore is journaled as the deletion was, so a backup's replay brings the same bytes back and never admits others
 (storage.md Q-STOR-777, Q-STOR-792).

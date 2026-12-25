@@ -161,3 +161,49 @@ func TestR_PYPI_017_AVirtualRepositoryMergesItsMembers(t *testing.T) {
 		}
 	})
 }
+
+// TestR_REPO_048_AFileUploadedIntoACopiedReleaseMakesItTheRepositorysOwn: a release of a name a local repository holds only as a copy of
+// what the remote beside it fetched takes an sdist from a manage holder as a first publish: the shadowing check decides, the name is
+// claimed (R-REPO-023), and the release is an upstream's no longer, so its copy into a second local repository claims the name there
+// too, which the copy out of the remote did not. One replica, three files of about 300 bytes, about 1 s past the stack.
+func TestR_REPO_048_AFileUploadedIntoACopiedReleaseMakesItTheRepositorysOwn(t *testing.T) {
+	e := newEnv(t)
+	const name = "acme-joined"
+	up := upstreamFiles(t, name, "1.2")
+	e.stub.SetProject(name, up...)
+	copyInto := func(from, to string) {
+		t.Helper()
+		a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/"+from+"/packages/"+name+"/versions/1.2/copy", e.admin,
+			map[string]any{"target": project + "/" + to})
+		if a.Status != http.StatusOK || strings.Contains(string(a.Body), `"level":"error"`) {
+			t.Fatalf("the copy from %s into %s: %d %s", from, to, a.Status, a.Body)
+		}
+	}
+	holds := func(repo string, upstreams, claims int64) {
+		t.Helper()
+		v := e.st.Number(`SELECT count(*) FROM package_versions v JOIN packages p ON p.id = v.package_id JOIN repositories r ON r.id = p.repo_id
+			WHERE r.key = $1 AND p.name = $2 AND v.trashed_at IS NULL AND v.upstream`, repo, name)
+		c := e.st.Number(`SELECT count(*) FROM namespace_claims c JOIN repositories r ON r.id = c.repo_id WHERE r.key = $1 AND c.pattern = $2`, repo, name)
+		if v != upstreams || c != claims {
+			t.Errorf("%s holds %d releases of an upstream and %d claims, want %d and %d", repo, v, c, upstreams, claims)
+		}
+	}
+	if a := e.get(e.admin, remote, "packages/"+name+"/"+up[0].Name); a.Status != http.StatusOK {
+		t.Fatalf("the remote's wheel: %d %s", a.Status, a.Body)
+	}
+	copyInto(remote, claiming)
+	holds(claiming, 1, 0)
+	shadowed := func() int64 {
+		return e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'repository.remote_package_shadowed' AND repository = $1 AND path = $2`, project+"/"+claiming, name)
+	}
+	before := shadowed()
+	if a := e.upload(claiming, name, "1.2", "acme_joined-1.2.tar.gz", sdist(t, name, "1.2", "local")); a.Status != http.StatusOK {
+		t.Fatalf("the upload: %d %s", a.Status, a.Body)
+	}
+	holds(claiming, 0, 1)
+	if n := shadowed() - before; n != 1 {
+		t.Errorf("%d repository.remote_package_shadowed events of the upload, want one", n)
+	}
+	copyInto(claiming, second)
+	holds(second, 0, 1)
+}

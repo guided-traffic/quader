@@ -16,13 +16,12 @@ Classes, keys and addresses: [Repositories](../use/repositories.md). A remote's 
 **Who:** the project's Owner, and in every project holders of `repositories:write-config` (admin, repository-admin)
 
 1. In the project's **Repositories**, select **New repository**, choose **One repository** and pick the format's tile.
-2. Choose the **Class**: **Local**, **Remote** or **Virtual**. A class the format lacks is unavailable, with its reason.
+2. Choose the **Class**: **Local**, **Remote** or **Virtual**. A class the format lacks says why.
 3. Keep or change the suggested **Key**, part of every address. Key, class and format never change.
 4. A remote repository adds its **Upstream**, a virtual one its **Members** and **Deployment target**.
 5. Select **Create repository**, or **Show as API request** for JSON and curl.
 
-**Repository set** adds a remote and a virtual repository over the local one (`<format>-local`, `-remote`,
-`-virtual`).
+**Repository set** creates three: `<format>-local`, `-remote` and `-virtual` over both.
 
 **Advanced settings** hold the rest, defaults filled in. A key is unique in its project until a deleted
 repository is gone; `batch-create`, `batch-update`, `batch-get`, `batch-delete` and `quick-setup`
@@ -37,7 +36,7 @@ are reserved.
 | **Administrator notes** | empty | Only for the project's Owner and holders of `repositories:read-config`, at most 8,000 characters |
 | **Include patterns**, **Exclude patterns** | empty: everything | What a local or virtual repository admits; an exclude wins. Up to 100 each; **Pattern syntax** explains `*`, `**`, `?` and `\` |
 | **Hide existence from callers without access** | the installation's setting | `404` instead of `403` to a refused read |
-| **Names** (local, not generic) | none | Claimed names and prefixes; only managers and those **Reserved for** names (hidden from plain readers) start new ones. First publishes claim up to 10,000 names, copies of fetched versions none; then a prefix protects new ones |
+| **Names** (local, not generic) | none | Claimed names and prefixes; only managers and those **Reserved for** names (hidden from plain readers) start new ones. First publishes claim up to 10,000 names, fetched copies none; then a prefix protects new ones |
 | **Download links** | on | Off streams every download through Quader ([Download links](download-links.md#a-repositorys-opt-out)) |
 | **Disable repository**, in **Advanced** | off | Serves and accepts nothing, keeps its content; virtual repositories skip it |
 
@@ -85,7 +84,7 @@ In a virtual repository, a public package could replace an internal one of the s
 | Defence | What it does |
 |---|---|
 | Namespace claim of a local repository | A claimed name resolves only from the claimant: in the virtual repositories containing it, or in all of the format and refused at its remotes, stored files included |
-| Shadowing check | A first publish of a name a remote member serves needs a claim or `manage` (`403 shadows_remote_package`). A change, switch-on, claim removal or delete that shadows lists the names first, audited |
+| Shadowing check | A first publish of a name a remote member serves needs a claim or `manage` (`403 shadows_remote_package`), also of a name held only as fetched copies. A change, switch-on, claim removal or delete that shadows lists the names first, audited |
 | Pin rule of a virtual repository | Names come only from the listed members |
 
 A virtual repository with local and remote members, no pin rule, no claim and the first-publish claim off warns

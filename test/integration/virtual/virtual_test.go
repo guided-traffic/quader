@@ -294,7 +294,7 @@ func TestR_REPO_048_ShadowingCheckAgainstTheRealExposureSet(t *testing.T) {
 	}
 	check := func(who, local, name string) virtual.ShadowOutcome {
 		t.Helper()
-		out, err := a.engine.ShadowCheck(context.Background(), virtual.Caller{Subject: subject(who)}, a.repo(local), name, name)
+		out, err := a.engine.ShadowCheck(context.Background(), virtual.Caller{Subject: subject(who)}, a.repo(local), name, name, repository.OwnName)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -53,7 +53,7 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 	} else if found && row.SHA256 != sum {
 		return fileExists(p, true)
 	}
-	claim, first, err := f.joinVersion(ctx, tx, st, c, pkg, up)
+	claim, ownFirst, err := f.joinVersion(ctx, tx, st, c, pkg, up)
 	if err != nil {
 		return err
 	}
@@ -86,16 +86,17 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 	pub := rows.Published{
 		RepoKey: up.repoKey, Package: file.Package(), Version: file.Version, Path: p, SHA256: sum, Size: c.Size, Actor: c.Actor,
 	}
-	if first {
+	if ownFirst {
 		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = claim, up.shadowing.undetermined, up.shadowing.shadowed
 	}
 	return st.RecordPublished(ctx, tx, pub)
 }
 
 // joinVersion links the committed file to its version, writing the version with its first file (R-MVN-006): the package's first
-// version claims it (R-AUTHZ-018) and asks the auto claim (R-REPO-023), whose outcome it returns. A POM becomes the version's lead and
+// version claims it (R-AUTHZ-018), and its first own version, a file that joins a copy of an upstream's version included, asks the auto
+// claim (R-REPO-023), whose outcome it returns. A POM becomes the version's lead and
 // its facts the version's attributes when the version has no lead yet or the POM is a newer build's (R-MVN-008).
-func (f *Format) joinVersion(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, pkg formats.PackageRef, up *upload) (claim string, first bool, err error) {
+func (f *Format) joinVersion(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, pkg formats.PackageRef, up *upload) (claim string, ownFirst bool, err error) {
 	file := up.file.File
 	live, err := c.Packages.Versions(ctx, pkg)
 	if err != nil {
@@ -107,26 +108,27 @@ func (f *Format) joinVersion(ctx context.Context, tx formats.Tx, st Store, c for
 			cur = &live[i]
 		}
 	}
-	first = len(live) == 0
-	if first && up.shadowSkipped {
-		// The last version went away between the shadowing check and this commit: R-REPO-048 has not been asked.
+	first := len(live) == 0
+	ownFirst = formats.OwnVersions(live) == 0
+	if ownFirst && up.shadowSkipped {
+		// The last own version went away between the shadowing check and this commit: R-REPO-048 has not been asked.
 		return "", false, retryLater(file.Package())
 	}
 	target := formats.Target{Package: file.Package(), Version: file.Version, Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
 	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
 		return "", false, err
 	}
-	if cur != nil {
-		return "", false, joinLive(ctx, tx, st, c, cur, up)
-	}
-	if first {
+	if ownFirst {
 		res, err := c.Packages.AutoClaim(ctx, file.Package())
 		if err != nil {
 			return "", false, err
 		}
 		claim = res.String()
 	}
-	return claim, first, newVersion(ctx, tx, st, c, pkg, up)
+	if cur != nil {
+		return claim, ownFirst, joinLive(ctx, tx, st, c, cur, up)
+	}
+	return claim, ownFirst, newVersion(ctx, tx, st, c, pkg, up)
 }
 
 // newVersion writes the version of a file whose version the repository does not hold: a POM is its lead with its facts, a main JAR's

@@ -160,21 +160,36 @@ func TestR_STOR_119_ANpmVersionIsCopiedDecidedAsAPublish(t *testing.T) {
 // with the copied version and the others. A worker of the caller's describes the fetched tarball, which a copy waits for.
 func (r *renv) copiedBeside(rep *testenv.Replica, name, copied string, others ...string) {
 	r.t.Helper()
+	r.copiedInto(rep, rClaims, name, copied, others...)
+}
+
+// copiedInto is copiedBeside for another local repository beside npm-remote.
+func (r *renv) copiedInto(rep *testenv.Replica, to, name, copied string, others ...string) {
+	r.t.Helper()
 	for _, v := range append([]string{copied}, others...) {
 		if err := r.stub.Publish(name, v, nil); err != nil {
 			r.t.Fatal(err)
 		}
 	}
-	doc := r.view(rep, rRemote, name, r.tokL)
-	if tgz := r.install(rep, tarballsOf(r.t, doc)[copied], r.tokL); tgz.Status != http.StatusOK {
-		r.t.Fatalf("the fill of %s %s: %d %.300s", name, copied, tgz.Status, tgz.Body)
+	r.copyFetched(rep, r.tokL, name, copied, to)
+	if n := r.versions(to, name); n != 1 {
+		r.t.Fatalf("%s holds %d versions of %s after the copy", to, n, name)
+	}
+}
+
+// copyFetched fetches a version through npm-remote and copies it into a local repository as the token's holder.
+func (r *renv) copyFetched(rep *testenv.Replica, token, name, version, to string) {
+	r.t.Helper()
+	doc := r.view(rep, rRemote, name, token)
+	if tgz := r.install(rep, tarballsOf(r.t, doc)[version], token); tgz.Status != http.StatusOK {
+		r.t.Fatalf("the fill of %s %s: %d %.300s", name, version, tgz.Status, tgz.Body)
 	}
 	testenv.WaitFor(r.t, "the copy of a tarball the worker read", 30*time.Second, func() bool {
-		a, res := r.copyVersion(rep, r.tokL, rRemote, name, copied, rClaims, false)
+		a, res := r.copyVersion(rep, token, rRemote, name, version, to, false)
 		if codes := errorCodes(res); a.Status != http.StatusOK || len(codes) != 0 && codes[0] != "not_described_yet" {
-			r.t.Fatalf("the copy of %s %s: %d %s", name, copied, a.Status, a.Body)
+			r.t.Fatalf("the copy of %s %s: %d %s", name, version, a.Status, a.Body)
 		}
-		return res.Files == 1 && r.versions(rClaims, name) == 1
+		return res.Files == 1
 	})
 }
 

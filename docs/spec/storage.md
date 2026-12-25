@@ -2970,7 +2970,8 @@ Content-Type: application/json
   that is tombstoned there (`nuget_version_deleted`); a version the target holds with identical
   bytes counts as `unchanged` ([formats/nuget.md](formats/nuget.md) R-NUGET-005, R-NUGET-006).
 - **Shadowing check.** An item may give a local target repository L, whose format supports claims
-  (`pinsAndClaims`, R-REPO-003), its first version of a package name n outside L's claims. L is the
+  (`pinsAndClaims`, R-REPO-003), its first version of a package name n outside L's claims: the first of its own, or, for a unit that
+  brings an upstream's version, the first of all (R-REPO-048). L is the
   deployment target when the target is a virtual repository. For each such item, the shadowing
   check of [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048 runs after the item's
   permission checks and before the operation's transaction, with the caller in the publisher's
@@ -2995,7 +2996,8 @@ Content-Type: application/json
   ([Q-STOR-754](#q-stor-754--a-copy-goes-on-after-a-refused-unit-and-a-formats-namespace-travels-with-its-version)).
 - The target format's `OnItemsCopied` (`formats.ItemsCopier`) runs in the same transaction and decides each unit as a publish of the
   same bytes in the target: its tombstones, claims, ownership and quota (Q-STOR-741). One thing differs: a version a remote fetched that
-  keeps its name and version creates no automatic claim (R-REPO-023, Q-REPO-5380). A format with package names without it answers
+  keeps its name and version creates no automatic claim (R-REPO-023, Q-REPO-5380) and is stored with the mark of an upstream's version,
+  which a further copy reads. A format with package names without it answers
   `422 copy_not_supported`.
 - **A unit that changes a version the target holds** (another platform's file, a provenance, a documentation) needs the package's
   ownership as the publish of that file does, else `package_owned_by_other_owner`; one whose files are all `unchanged` asks nothing
@@ -3429,7 +3431,7 @@ flowchart LR
   (R-STOR-022).
 - **Shadowing check.** An entry may give its local repository L, whose format supports claims
   (`pinsAndClaims`), its first version of a package name n outside L's claims (a claim removed while
-  the version was in the trash). For each such entry, the shadowing check of
+  the version was in the trash): the first of its own, or of all where every version of the unit is an upstream's (R-REPO-048). For each such entry, the shadowing check of
   [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048 runs after the permission
   checks and before the restore transaction, with the caller in the publisher's place.
   - A refused entry is reported in `messages` with `shadows_remote_package` or
@@ -14508,7 +14510,10 @@ where the hook asked no `Claim`, the host asks it
 documentation and of a Helm provenance file ask the same rule without a publish, so one thing differs: a holder of `manage` who copies such a
 file into a version of a name without owners becomes its owner ([authorization.md](authorization.md) R-AUTHZ-018 rule 3). Extended on
 2026-12-25: `AutoClaim` creates no claim for a version a remote fetched that keeps its name and version
-([Q-REPO-5380](repositories-and-proxy.md#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name)).
+([Q-REPO-5380](repositories-and-proxy.md#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name)), and the host asks it itself, as it asks
+`Claim`, for a unit that brings the target's first own version of a name the target held only as copies of fetched ones
+([Q-REPO-8610](repositories-and-proxy.md#q-repo-8610--the-first-version-that-is-no-upstreams-is-a-names-first-publish)): a copier sees
+versions there and calls none the first.
 
 ### Q-STOR-763 · A refused unit takes what its hooks registered for the commit with its savepoint
 
@@ -15435,6 +15440,10 @@ repository (api-and-ui.md Q-UI-2140): Pushed, Copied or Fetched. A version row i
 | A move | local | `copy` | As a copy; see the options |
 | A restore from the trash can, a backup's restore, a journal's replay | the row's own | unchanged | The row lives again with its date; no new row is written |
 
+Beside the arrival a local repository's row says whether the version is an upstream's (`package_versions.upstream`): true for a copy or a
+move of a fetched version under its name and version, false for every other write, and ended by the first file a publish adds. No screen
+shows it ([Q-REPO-8610](repositories-and-proxy.md#q-repo-8610--the-first-version-that-is-no-upstreams-is-a-names-first-publish)).
+
 Only a copy writes into a local repository from another repository; a target is always local (`writtenTo` of
 [files/deploy.go](../../internal/files/deploy.go)), and a move takes from a local repository only.
 
@@ -15858,7 +15867,8 @@ holder of `deploy` whose push of a further platform's gem into another team's ve
 | (b) The host asks after the hook, when an item arrived and the hook claimed nothing for the package (chosen) | One place for every format, tested once; a hook that claims a first version keeps its own answer | A refusal comes after the links were written and costs the rollback of one unit |
 | (c) The host asks before the hook | The refusal comes first | The host needs the lock, the name and the live versions each hook reads itself, and asks for a copy that changes nothing |
 
-**Choice:** (b), as a publish that is not the first: a name that has versions and no owner needs `manage` (R-AUTHZ-018 rule 3).
+**Choice:** (b), as a publish that is not the first: a name that has versions and no owner needs `manage` (R-AUTHZ-018 rule 3). The host
+asks the automatic claim beside it where the unit brings the first own version of a name (Q-STOR-762).
 **Applied in the spec:** R-STOR-019; [authorization.md](authorization.md) R-AUTHZ-018.
 
 ### Q-STOR-862 · A copy does not exchange a file that belongs to a stored one

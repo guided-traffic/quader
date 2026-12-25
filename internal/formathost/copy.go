@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
@@ -80,24 +81,13 @@ func (h *Hooks) OnItemsCopied(ctx context.Context, tx meta.Tx, e items.CopiedEve
 	return h.attestationsArrived(ctx, tx, f, ids, false)
 }
 
-// fetchedUnderItsName reports whether a copy's unit is a version a remote repository fetched from its upstream that keeps its name and
-// version in the target: the name is then the upstream's, not the target's own (R-REPO-023, Q-REPO-5380). source is the class of the
-// repository copied from, row the version's row there, nil where none was read, and v names the version in both repositories, nil for a
-// unit that is no version. A copy under another name or version (Descriptor.CopyRenames) is no version of the upstream's.
-func fetchedUnderItsName(source repository.Class, row *items.VersionRow, v *items.CopyVersion) bool {
-	if v == nil || v.TargetPackage != v.Package || v.TargetVersion != v.Version {
-		return false
-	}
-	return source == repository.Remote || row != nil && row.Fetched
-}
-
 func (h *Hooks) formatCopied(ctx context.Context, tx meta.Tx, f formats.Format, e items.CopiedEvent) error {
 	c := formats.CapabilitiesOf(f).ItemsCopier
 	if c == nil {
 		return nil
 	}
-	fetched := fetchedUnderItsName(repository.Class(e.Source.Class), e.SourceVersion, e.Version)
-	pw, err := h.d.writerForCopy(tx, refOf(e.Target), e.Target.Format)
+	upstreams := e.Version.IsUpstreams(e.Source.Class, e.SourceVersion != nil && e.SourceVersion.Upstream)
+	pw, err := h.d.writerForCopy(tx, refOf(e.Target), e.Target.Format, upstreams)
 	if err != nil {
 		return err
 	}
@@ -105,13 +95,17 @@ func (h *Hooks) formatCopied(ctx context.Context, tx meta.Tx, f formats.Format, 
 	if !ok {
 		return errs.E(errs.Internal, errs.CodeInternal, "The writer of a copy's target is not the host's; the copy is refused.")
 	}
-	w := &copyWriter{writer: bound, unread: h.d.unreadKey(e.Source.Format), marks: bound.w.ItemsWithProperty}
+	w := &copyWriter{writer: bound, unread: h.d.unreadKey(e.Source.Format), marks: bound.w.ItemsWithProperty, held: bound.w.Held}
 	var config []byte
 	if b, ok := e.Binding.(*files.CopyBinding); ok && b != nil {
 		w.b, config = b, b.Target.Config
 	}
-	if fetched {
+	switch {
+	case e.Version == nil:
+	case upstreams:
 		w.fetched = w.normalized(e.Version.TargetPackage)
+	case slices.ContainsFunc(e.Items, func(it items.CopiedItem) bool { return !it.Unchanged }):
+		bound.w.Publishes(w.normalized(e.Version.TargetPackage))
 	}
 	ev := formats.CopyEvent{
 		Source: refOf(e.Source), Target: refOf(e.Target), Actor: e.Actor, TargetConfig: config, Data: h.d.Bindings.Get(f.Descriptor().ID),
@@ -124,7 +118,7 @@ func (h *Hooks) formatCopied(ctx context.Context, tx meta.Tx, f formats.Format, 
 		ev.SourcePackage = formats.PackageRow{Ref: pkg, DisplayName: r.PackageDis, Attributes: r.PackageAttributes}
 		ev.SourceVersion = formats.VersionRow{
 			ID: formats.VersionID(r.ID), Version: r.Version, DisplayVersion: r.Display, LeadItem: r.LeadItem,
-			Attributes: r.Attributes, CreatedAt: r.CreatedAt, CreatedBy: r.CreatedBy,
+			Attributes: r.Attributes, CreatedAt: r.CreatedAt, CreatedBy: r.CreatedBy, Upstream: r.Upstream,
 		}
 	}
 	ev.Items = make([]formats.CopiedItem, len(e.Items))
@@ -172,27 +166,51 @@ func (w *copyWriter) refuseUnread(ctx context.Context, e formats.CopyEvent) erro
 	return nil
 }
 
-// copied refuses a unit with a file its remote could not read (refuseUnread), runs the target's copier and decides the ownership of a copy whose copier did not (R-AUTHZ-018, Q-STOR-861): a version's unit
-// that brought or replaced a file in the target is a write of the target's package, also where the copier only linked the file to a
-// version the target holds. The question comes after the copier, under the package row's lock the copier took, and its refusal is the
-// unit's: the savepoint takes back what the copy linked. It is a further publish's question: a copier that stores a name's first version
-// claims it itself. A copy that changed nothing asks nothing, as a repeated publish.
+// copied refuses a unit with a file its remote could not read (refuseUnread), runs the target's copier and decides what the copier did
+// not (Q-STOR-861). A version's unit that brought or replaced a file in the target is a write of the target's package, also where the
+// copier only linked the file to a version the target holds: its ownership is decided (R-AUTHZ-018) as a further publish's, a copier that
+// stores a name's first version claims it itself. A version that is no upstream's makes a name the target held only as an upstream's
+// versions its own, which a copier does not see: the namespace auto claim is asked for it (R-REPO-023). The questions come after the
+// copier, under the lock of the package row, and a refusal is the unit's: the savepoint takes back what the copy linked. A copy that
+// changed nothing asks nothing, as a repeated publish.
 func (w *copyWriter) copied(ctx context.Context, tx formats.Tx, c formats.ItemsCopier, e formats.CopyEvent) error {
 	e.Packages = w
 	if err := w.refuseUnread(ctx, e); err != nil {
 		return err
 	}
+	name := w.normalized(e.TargetPackage)
+	i := slices.IndexFunc(e.Items, func(it formats.CopiedItem) bool { return !it.Unchanged })
+	stores, copies := e.Version != "" && i >= 0, false
+	if stores && w.fetched == "" && w.b != nil {
+		var err error
+		if copies, err = w.holdsOnlyCopies(ctx, e.Target.ID, name); err != nil {
+			return err
+		}
+	}
 	if err := c.OnItemsCopied(ctx, tx, e); err != nil {
 		return err
 	}
-	name := w.normalized(e.TargetPackage)
-	i := slices.IndexFunc(e.Items, func(it formats.CopiedItem) bool { return !it.Unchanged })
-	if e.Version == "" || i < 0 || w.claimed[name] {
+	if !stores {
 		return nil
 	}
-	return w.Claim(ctx, formats.Target{
-		Package: name, Version: e.TargetVersion, Path: e.Items[i].Target.Path, Actions: []formats.Action{formats.ActionDeploy},
-	}, formats.OwnershipWrite{Publish: true})
+	if !w.claimed[name] {
+		if err := w.Claim(ctx, formats.Target{
+			Package: name, Version: e.TargetVersion, Path: e.Items[i].Target.Path, Actions: []formats.Action{formats.ActionDeploy},
+		}, formats.OwnershipWrite{Publish: true}); err != nil {
+			return err
+		}
+	}
+	if !copies || w.autoClaimed[name] {
+		return nil
+	}
+	_, err := w.AutoClaim(ctx, name)
+	return err
+}
+
+// holdsOnlyCopies reports whether the target holds the name and only as versions of an upstream's, read under the package row's lock.
+func (w *copyWriter) holdsOnlyCopies(ctx context.Context, repo int64, name string) (bool, error) {
+	held, err := w.held(ctx, repo, name)
+	return len(held) > 0 && formats.OwnVersions(versionRows(held)) == 0, err
 }
 
 // CopyFacts implements [files.Copiers]: what the repository's format says about a copy into it and out of it.
@@ -219,11 +237,16 @@ type copyWriter struct {
 	b *files.CopyBinding
 	// claimed are the packages a Claim passed for, by normalized name (copied).
 	claimed map[string]bool
+	// autoClaimed are the packages the auto claim was asked for, by normalized name (copied).
+	autoClaimed map[string]bool
 	// unread is the property that marks a file of the source its remote could not read, and marks reads it of a list of items
 	// (refuseUnread).
 	unread string
 	marks  func(ctx context.Context, key string, items []int64) (map[int64]string, error)
-	// fetched is the normalized name of a unit that fetchedUnderItsName, "" for every other: AutoClaim leaves it unclaimed.
+	// held locks a package of a repository and reads its live versions (holdsOnlyCopies).
+	held func(ctx context.Context, repo int64, name string) ([]packages.Version, error)
+	// fetched is the normalized name of a unit that is an upstream's version (items.CopyVersion.IsUpstreams), "" for every other: AutoClaim
+	// leaves it unclaimed.
 	fetched string
 }
 
@@ -232,10 +255,7 @@ func (w *copyWriter) normalized(name string) string {
 	if w.b == nil {
 		return name
 	}
-	if n, ok := catalog.Default().NormalizeName(w.b.Target.Format, name); ok {
-		return n
-	}
-	return name
+	return normalizedName(w.b.Target.Format, name)
 }
 
 // Claim implements [formats.PackageWriter]: the ownership check and claim of a write into the copy's target, as a publish's.
@@ -266,7 +286,7 @@ func (w *copyWriter) Claim(ctx context.Context, t formats.Target, ow formats.Own
 // AutoClaim implements [formats.PackageWriter]: the auto claim of the copy's target as the caller, confirmed at the commit against the
 // membership the copy's check of the name read (the zero one when the check asked nothing, which the step confirms as a check that
 // read no virtual repository: fail closed). The name of a version a remote fetched is not the target's own, and the routing claims
-// none for it (fetchedUnderItsName); any other name the copier hands in is claimed as a publish's.
+// none for it (items.CopyVersion.IsUpstreams); any other name the copier hands in is claimed as a publish's.
 func (w *copyWriter) AutoClaim(ctx context.Context, name string) (formats.AutoClaimResult, error) {
 	if w.b == nil {
 		return w.writer.AutoClaim(ctx, name)
@@ -280,12 +300,16 @@ func (w *copyWriter) AutoClaim(ctx context.Context, name string) (formats.AutoCl
 	if w.fetched != "" && norm == w.fetched {
 		origin = repository.FetchedName
 	}
+	if w.autoClaimed == nil {
+		w.autoClaimed = map[string]bool{}
+	}
+	w.autoClaimed[norm] = true
 	return w.d.auto.AutoClaimTx(ctx, w.tx, repo, name, origin, by, w.b.Bases[norm])
 }
 
 // CopyShadowCheck implements [files.CopyShadowing]: the shadowing check a publish of the target's format runs (resolver.shadowCheck,
-// R-REPO-048), for the caller of a copy (Q-STOR-761). A replica without the virtual engine cannot check and refuses the copy.
-func (s *FilesSeam) CopyShadowCheck(ctx context.Context, target repository.Repository, idx *authz.Index, sub authz.Subject, name string) (files.ShadowResult, error) {
+// R-REPO-048), for the caller of a copy (Q-STOR-761); origin says whose version the copy brings. A replica without the virtual engine cannot check and refuses the copy.
+func (s *FilesSeam) CopyShadowCheck(ctx context.Context, target repository.Repository, idx *authz.Index, sub authz.Subject, name string, origin repository.NameOrigin) (files.ShadowResult, error) {
 	unwired := errs.E(errs.Internal, errs.CodeInternal, "The shadowing check of a copy is not wired on this replica; the copy is refused.")
 	h, err := s.host()
 	if err != nil {
@@ -298,7 +322,7 @@ func (s *FilesSeam) CopyShadowCheck(ctx context.Context, target repository.Repos
 	if !ok {
 		return files.ShadowResult{}, unwired
 	}
-	_, out, err := r.shadowCheck(ctx, virtual.Caller{Subject: sub, Index: idx}, target, name)
+	_, out, err := r.shadowCheck(ctx, virtual.Caller{Subject: sub, Index: idx}, target, name, origin)
 	if err != nil {
 		return files.ShadowResult{}, err
 	}

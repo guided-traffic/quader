@@ -2173,6 +2173,7 @@ type PackageVersion struct {
 	Prerelease     bool
 	DocumentSha256 []byte
 	ArrivedBy      string
+	Upstream       bool
 }
 
 type PackageVersionListing struct {

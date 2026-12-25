@@ -41,7 +41,7 @@ SELECT id, repo_id, name
 
 -- name: ListLiveVersions :many
 SELECT id, version, display_version, COALESCE(lead_item_id, 0)::bigint AS lead_item_id, attributes,
-       created_at, COALESCE(created_by::text, '')::text AS created_by
+       created_at, COALESCE(created_by::text, '')::text AS created_by, upstream
   FROM package_versions
  WHERE package_id = sqlc.arg(package_id)::bigint AND trashed_at IS NULL
  ORDER BY id;
@@ -53,7 +53,8 @@ SELECT id, version, display_version, COALESCE(lead_item_id, 0)::bigint AS lead_i
 -- version id is 0; a name without a package answers none.
 SELECT p.rev_seq, COALESCE(pv.id, 0)::bigint AS id, COALESCE(pv.version, '')::text AS version,
        COALESCE(pv.display_version, '')::text AS display_version, COALESCE(pv.lead_item_id, 0)::bigint AS lead_item_id,
-       COALESCE(pv.attributes, '{}'::jsonb) AS attributes, pv.created_at, COALESCE(pv.created_by::text, '')::text AS created_by
+       COALESCE(pv.attributes, '{}'::jsonb) AS attributes, pv.created_at, COALESCE(pv.created_by::text, '')::text AS created_by,
+       COALESCE(pv.upstream, false)::boolean AS upstream
   FROM packages p
   LEFT JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
  WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(name)::text
@@ -109,14 +110,15 @@ UPDATE packages SET attributes = sqlc.arg(attributes)::text::jsonb
 -- A live version of the same name is left as it is and nothing comes back. sort_key and prerelease are the format's (R-API-029,
 -- Q-API-429); with document the version names its lead item's content, whose digest it stores (Q-API-432, ADR-280). arrived_by is how
 -- the version came to its repository (storage.md Q-STOR-810): copy for a copy's writer, else fetch in a remote and upload in a local
--- repository, the only writes a remote and a local repository take besides a copy. A remote's row written anew clears the mark that
+-- repository, the only writes a remote and a local repository take besides a copy. upstream says that a copy brought a version a remote
+-- fetched under its name and its version (R-REPO-023, Q-STOR-810); it is false for every other insert. A remote's row written anew clears the mark that
 -- its upstream no longer offered the version (R-REPO-079): the remote fetched it from an upstream that had it.
 WITH cleared AS (
     DELETE FROM version_upstream_gone g
      WHERE g.package_id = sqlc.arg(package_id)::bigint AND g.version = sqlc.arg(version)::text
 )
 INSERT INTO package_versions (package_id, version, display_version, lead_item_id, attributes, created_by, sort_key, prerelease, document_sha256,
-                              arrived_by)
+                              arrived_by, upstream)
 VALUES (sqlc.arg(package_id)::bigint, sqlc.arg(version)::text, sqlc.arg(display_version)::text,
         NULLIF(sqlc.arg(lead_item_id)::bigint, 0), sqlc.arg(attributes)::text::jsonb,
         NULLIF(sqlc.arg(created_by)::text, '')::uuid, sqlc.arg(sort_key)::bytea, sqlc.arg(prerelease)::boolean,
@@ -124,7 +126,8 @@ VALUES (sqlc.arg(package_id)::bigint, sqlc.arg(version)::text, sqlc.arg(display_
         CASE WHEN sqlc.arg(copied)::boolean THEN 'copy'
              WHEN (SELECT r.class FROM packages p JOIN repositories r ON r.id = p.repo_id WHERE p.id = sqlc.arg(package_id)::bigint) = 'remote'
              THEN 'fetch'
-             ELSE 'upload' END)
+             ELSE 'upload' END,
+        sqlc.arg(copied)::boolean AND sqlc.arg(upstream)::boolean)
 ON CONFLICT (package_id, version) WHERE trashed_at IS NULL DO NOTHING
 RETURNING id;
 
@@ -155,13 +158,18 @@ RETURNING package_id;
 
 -- name: LinkItemToVersion :many
 -- Attaches a live item to a version of the repository; nothing comes back when
--- either does not exist or they belong to different repositories.
+-- either does not exist or they belong to different repositories. The version's
+-- package and its upstream mark come back: an own file ends it (EndUpstreamVersion).
 UPDATE items i SET version_id = v.id
   FROM package_versions v
   JOIN packages p ON p.id = v.package_id
  WHERE i.id = sqlc.arg(item_id)::bigint AND v.id = sqlc.arg(version_id)::bigint
    AND i.repo_id = p.repo_id AND i.trashed_at IS NULL
-RETURNING v.package_id;
+RETURNING v.package_id, p.name, v.upstream;
+
+-- name: EndUpstreamVersion :exec
+-- The version holds a file of the repository's own from now on: it is no upstream's any more (repositories-and-proxy.md R-REPO-023).
+UPDATE package_versions SET upstream = false WHERE id = sqlc.arg(id)::bigint;
 
 -- name: SetLeadItem :many
 -- With document the version names its new lead item's content (Q-API-432); without, a stored digest stays as it is.

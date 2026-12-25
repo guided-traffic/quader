@@ -356,7 +356,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 	if err := admissible(ctx, st, nil, repo.ID, in.name(), in.version(), in.sp.Digests().SHA256); err != nil {
 		return false, err
 	}
-	shadow, skipped, err := shadowCheck(ctx, rq, in.name(), len(live))
+	shadow, skipped, err := shadowCheck(ctx, rq, in.name(), formats.OwnVersions(live))
 	if err != nil {
 		return false, err
 	}

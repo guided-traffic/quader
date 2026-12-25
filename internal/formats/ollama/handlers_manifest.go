@@ -137,10 +137,12 @@ type pushed struct {
 	linked bool
 	// replay says a backup's replay links the tag again (CommitEvent.Replay): nothing is claimed or published.
 	replay bool
-	// shadowSkipped says that the shadowing check asked nothing because the name held a live version; a commit that finds the push
-	// to be the name's first version then asks the client to retry (R-REPO-048).
+	// shadowSkipped says that the shadowing check asked nothing because the name held an own version; a commit that finds the push
+	// to be the name's first own version then asks the client to retry (R-REPO-048).
 	shadowSkipped bool
 	shadow        formats.ShadowOutcome
+	// again says that the tag named this very manifest when the push was checked: it gives the name nothing new.
+	again bool
 }
 
 // tagCommit is the payload of the tag item, the lead of a push by tag; manifestCommit the payload of the manifest item, the companion of
@@ -242,11 +244,22 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 	if byDigest {
 		probed = ref
 	}
-	skipped, shadow, err := shadowCheck(ctx, rq, name, probed, len(live))
+	own, again := formats.OwnVersions(live), false
+	if own == 0 && len(live) > 0 {
+		// The push of what a copy of the upstream's model brought stores nothing: it is no first version.
+		it, found, err := rq.Host.Items().Stat(ctx, repo, formats.Path{Path: path})
+		if err != nil {
+			return err
+		}
+		if again = found && !it.Folder && bytes.Equal(it.Digests.SHA256, m.Sum[:]); again {
+			own = len(live)
+		}
+	}
+	skipped, shadow, err := shadowCheck(ctx, rq, name, probed, own)
 	if err != nil {
 		return err
 	}
-	p := &pushed{name: name, tag: tag, m: m, contents: c, shadowSkipped: skipped, shadow: shadow}
+	p := &pushed{name: name, tag: tag, m: m, contents: c, shadowSkipped: skipped, shadow: shadow, again: again && !byDigest}
 	if byDigest {
 		var done formats.Committed
 		done, err = rq.Host.Ingest().Commit(ctx, rq, sp, formats.Commit{Path: formats.Path{Path: path}, MediaType: m.MediaType, Payload: &manifestCommit{p}})
@@ -414,13 +427,13 @@ func readItem(ctx context.Context, rq *formats.Request, it formats.Item) ([]byte
 	return untrusted.ReadAll(r, MaxManifestBytes)
 }
 
-// shadowCheck is the shadowing check of the first version of a name (R-REPO-048), with no transaction open. No registry lists a name's
+// shadowCheck is the shadowing check of the first own version of a name (R-REPO-048), with no transaction open. No registry lists a name's
 // tags, so a remote member is asked for the tag or the digest the push names (ref) and, while that is not served, for `latest`
 // (Q-OLL-51), whose round at the preset `ollama` also reads the model's tags page (Q-OLL-69): the name is served when any of them serves
-// it. A check that a holder of manage passes on a served or undetermined name decides. skipped says that the repository held a live
+// it. A check that a holder of manage passes on a served or undetermined name decides. skipped says that the repository held an own
 // version, so nothing was asked.
-func shadowCheck(ctx context.Context, rq *formats.Request, name, ref string, live int) (skipped bool, out formats.ShadowOutcome, err error) {
-	if live > 0 {
+func shadowCheck(ctx context.Context, rq *formats.Request, name, ref string, own int) (skipped bool, out formats.ShadowOutcome, err error) {
+	if own > 0 {
 		return true, formats.ShadowOutcome{}, nil
 	}
 	refs := []string{ref}

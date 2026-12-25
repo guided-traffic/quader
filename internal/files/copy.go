@@ -40,9 +40,11 @@ type Copiers interface {
 
 // CopyShadowing is an optional interface of [Formats]: the shadowing check of repositories-and-proxy.md R-REPO-048 for a copy into a
 // local repository of a format with claims (R-STOR-019, Q-STOR-761), the same check a publish of the format runs, with the caller in
-// the publisher's place. A target with claims on a seam without it refuses the copy (fail closed).
+// the publisher's place. origin says whether the version that arrives is the target's own or an upstream's under its name, which decides
+// what the target must hold already for the check to let it pass unasked (R-REPO-048). A target with claims on a seam without it refuses
+// the copy (fail closed).
 type CopyShadowing interface {
-	CopyShadowCheck(ctx context.Context, target repository.Repository, idx *authz.Index, sub authz.Subject, name string) (ShadowResult, error)
+	CopyShadowCheck(ctx context.Context, target repository.Repository, idx *authz.Index, sub authz.Subject, name string, origin repository.NameOrigin) (ShadowResult, error)
 }
 
 // CopyFetching is an optional interface of [Formats]: the files a copy of versions out of a remote repository fetches through the remote
@@ -69,7 +71,8 @@ type ShadowResult struct {
 
 // CopyBinding binds the writer of a copy's target to the caller (Q-STOR-762): the index and the subject the target's format decides
 // package ownership on (PackageWriter.Claim, R-AUTHZ-018), the actor and source of its auto claim, the target repository, and the
-// membership each name's shadowing check read (Bases, by normalized name). The item store hands it to the formats' seam untouched.
+// membership each name's shadowing check read (Bases, by normalized name; where the name was checked for an own version and for an
+// upstream's, the own one's, which the auto claim confirms). The item store hands it to the formats' seam untouched.
 type CopyBinding struct {
 	Index   *authz.Index
 	Subject authz.Subject
@@ -395,7 +398,7 @@ func refusedVersions(units, allowed []items.CopyUnit, msgs []items.CopyMessage) 
 	return out
 }
 
-// shadowUnits runs the shadowing check of R-REPO-048 once per package name of the units, after their permission checks and before the
+// shadowUnits runs the shadowing check of R-REPO-048 once per package name and origin of the units (nameOrigin), after their permission checks and before the
 // transaction (R-STOR-019, Q-STOR-761), with the caller in the publisher's place: a name the check refuses refuses every unit of it,
 // reported per item with the check's code; a unit that passes carries what the copy records, and the binding the membership the
 // check read. Under stopOnError the units after the first refused one are not run. An error of the check itself ends the copy.
@@ -404,7 +407,7 @@ func (s *Service) shadowUnits(ctx context.Context, c Caller, op copyOp, units []
 	if !ok {
 		return nil, nil, errs.E(errs.Internal, errs.CodeInternal, "The shadowing check of a copy is not wired on this replica; the copy is refused.")
 	}
-	checked := map[string]ShadowResult{}
+	checked := map[nameOf]ShadowResult{}
 	b.Bases = map[string]repository.ShadowBasis{}
 	var allowed []items.CopyUnit
 	var msgs []items.CopyMessage
@@ -414,14 +417,17 @@ func (s *Service) shadowUnits(ctx context.Context, c Caller, op copyOp, units []
 			continue
 		}
 		name := u.Version.TargetPackage
-		res, ok := checked[name]
+		key := nameOf{name: name, origin: nameOrigin(u.Version.IsUpstreams(string(op.source.Class), u.Upstream))}
+		res, ok := checked[key]
 		if !ok {
 			var err error
-			if res, err = seam.CopyShadowCheck(ctx, op.target, c.Access.Index(), c.Subject, name); err != nil {
+			if res, err = seam.CopyShadowCheck(ctx, op.target, c.Access.Index(), c.Subject, name, key.origin); err != nil {
 				return nil, nil, err
 			}
-			checked[name] = res
-			b.Bases[name] = res.Basis
+			checked[key] = res
+			if _, known := b.Bases[name]; !known || key.origin == repository.OwnName {
+				b.Bases[name] = res.Basis
+			}
 		}
 		if !res.Proceed {
 			msgs = append(msgs, shadowRefused(u, name, res.Refusal)...)
@@ -434,6 +440,20 @@ func (s *Service) shadowUnits(ctx context.Context, c Caller, op copyOp, units []
 		allowed = append(allowed, u)
 	}
 	return allowed, msgs, nil
+}
+
+// nameOf is a package name with the origin of the version that arrives under it: one question of the shadowing check.
+type nameOf struct {
+	name   string
+	origin repository.NameOrigin
+}
+
+// nameOrigin is the origin of a version's name: an upstream's, or the repository's own.
+func nameOrigin(upstreams bool) repository.NameOrigin {
+	if upstreams {
+		return repository.FetchedName
+	}
+	return repository.OwnName
 }
 
 // shadowRefused reports a unit whose package name the shadowing check refused, per item with the check's code.

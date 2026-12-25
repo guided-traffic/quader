@@ -34,7 +34,7 @@ type VirtualEngine interface {
 	Metadata(ctx context.Context, c virtual.Caller, p *virtual.Plan, m virtual.Merger) (*virtual.Merged, error)
 	DeployTarget(v repository.Repository) (repository.Repository, error)
 	RemoteRefused(ctx context.Context, remote repository.Repository, name string) (bool, error)
-	ShadowCheck(ctx context.Context, c virtual.Caller, local repository.Repository, name, docPath string) (virtual.ShadowOutcome, error)
+	ShadowCheck(ctx context.Context, c virtual.Caller, local repository.Repository, name, docPath string, origin repository.NameOrigin) (virtual.ShadowOutcome, error)
 	KeepsAway(ctx context.Context, v *repository.Repository, member repository.Repository, term string) (bool, error)
 	Resolved(repo qname.Repo, source string)
 }
@@ -300,7 +300,7 @@ func (r *resolver) DeployTarget(_ context.Context, rq *formats.Request) (*reposi
 // ShadowCheck implements [formats.Resolver]: the check for the local repository the write goes to,
 // which is the deploy target when the request was addressed to a virtual repository. A format
 // without package names has nothing to shadow. An outcome that does not proceed carries the
-// refusal to answer.
+// refusal to answer. What a format publishes is the repository's own version of the name.
 // Resolved counts a resolution a format walked itself through the request's virtual repository; a request to another class counts
 // nothing.
 func (r *resolver) Resolved(rq *formats.Request, source formats.ResolutionSource) {
@@ -311,7 +311,7 @@ func (r *resolver) Resolved(rq *formats.Request, source formats.ResolutionSource
 }
 
 func (r *resolver) ShadowCheck(ctx context.Context, rq *formats.Request, name string) (formats.ShadowOutcome, error) {
-	local, out, err := r.shadowCheck(ctx, callerOf(rq), *rq.Repo, name)
+	local, out, err := r.shadowCheck(ctx, callerOf(rq), *rq.Repo, name, repository.OwnName)
 	if err != nil {
 		return formats.ShadowOutcome{}, err
 	}
@@ -326,9 +326,9 @@ func (r *resolver) ShadowCheck(ctx context.Context, rq *formats.Request, name st
 }
 
 // shadowCheck is the shadowing check of R-REPO-048 for a write of the package name into repo, for the caller c: a publish's
-// (ShadowCheck) and a copy's (FilesSeam.CopyShadowCheck, Q-STOR-761) alike. It returns the local repository the write goes to (the
+// (ShadowCheck) and a copy's (FilesSeam.CopyShadowCheck, Q-STOR-761) alike, origin saying whose version arrives. It returns the local repository the write goes to (the
 // deploy target of a virtual repository) and the engine's outcome; a format without package names has nothing to shadow.
-func (r *resolver) shadowCheck(ctx context.Context, c virtual.Caller, repo repository.Repository, name string) (repository.Repository, virtual.ShadowOutcome, error) {
+func (r *resolver) shadowCheck(ctx context.Context, c virtual.Caller, repo repository.Repository, name string, origin repository.NameOrigin) (repository.Repository, virtual.ShadowOutcome, error) {
 	f, ok := r.find(repo.Format)
 	if !ok {
 		return repo, virtual.ShadowOutcome{}, errs.E(errs.Internal, errs.CodeInternal, "The format of the repository is not registered.")
@@ -346,7 +346,7 @@ func (r *resolver) shadowCheck(ctx context.Context, c virtual.Caller, repo repos
 	}
 	// A format without a package document and with a NameServer is checked per pair of the exposure set in the scope of the
 	// virtual repository (an empty document path, R-REPO-048, Q-REPO-270).
-	out, err := r.e.ShadowCheck(ctx, c, local, name, doc.Path)
+	out, err := r.e.ShadowCheck(ctx, c, local, name, doc.Path, origin)
 	return local, out, err
 }
 
@@ -635,16 +635,17 @@ func (l virtualLocals) RevSeqs(ctx context.Context, ids []int64, name string) (m
 
 func (l virtualLocals) Holds(ctx context.Context, m repository.Repository, d virtual.Descriptor) (bool, error) {
 	if d.Kind == formats.KindMetadata && d.Package != "" {
-		return l.HoldsVersion(ctx, m, d.Package)
+		held, _, err := l.HoldsVersion(ctx, m, d.Package)
+		return held, err
 	}
 	it, found, err := l.items.Live(ctx, items.RepoOf(m), d.Path)
 	return found && it.Kind != items.KindFolder, err
 }
 
-func (l virtualLocals) HoldsVersion(ctx context.Context, m repository.Repository, name string) (bool, error) {
+func (l virtualLocals) HoldsVersion(ctx context.Context, m repository.Repository, name string) (held, own bool, err error) {
 	id := items.RepoOf(m).ID
 	vs, _, err := l.pkgs.Versions(ctx, id, name)
-	return len(vs) > 0, err
+	return len(vs) > 0, formats.OwnVersions(versionRows(vs)) > 0, err
 }
 
 // ShadowSpellings is the Spellings of the virtual engine (virtual.Options): the further paths of a package document that a remote

@@ -153,6 +153,19 @@ type SymbolPackageInput struct {
 	// RepositoryID is the repository that holds the version; the indexing job's arguments
 	// name it (Q-NUGET-11).
 	RepositoryID int64
+	// First is set for the symbols that make an ID held only as copies of an upstream's versions the repository's own: what
+	// package.published and repository.remote_package_shadowed record of them, nil for every other symbol package.
+	First *FirstSymbols
+}
+
+// FirstSymbols is the publish of a symbol package that is the first own file of its ID (R-REPO-023).
+type FirstSymbols struct {
+	LowerID, LowerVersion string
+	File                  File
+	Audit                 Audit
+	// Claim is the outcome of the namespace auto claim, and Shadowing what the shadowing check found.
+	Claim     string
+	Shadowing Shadowing
 }
 
 // CopySource is what a copy decides on of the source's version (storage.md R-STOR-019, R-NUGET-005): the ID and the version as its

@@ -4343,6 +4343,9 @@ type UploadSession struct {
 // Q-ARCH-1502, formats/vsx.md R-VSX-027, R-VSX-034). It is an addition: ContractVersion stays 29.
 // TrustedPublishing loses Audience, which no format names since ovsx's api/version is a constant answer, and Descriptor gains
 // QueryCredential (ADR-912, Q-ARCH-1505, formats/vsx.md Q-VSX-110, Q-VSX-112): a removal, so ContractVersion rises to 30.
+// VersionRow gains Upstream, and OwnVersions(live []VersionRow) int counts the rows without it (ADR-918, repositories-and-proxy.md
+// R-REPO-048): a format asks ShadowCheck and AutoClaim for a name of which it counts none before the write, and says
+// OwnershipWrite.FirstVersion for one without any live version. It is an addition: ContractVersion stays 35.
 
 type PackageStore interface {
 	Package(ctx context.Context, repo RepoRef, name string) (PackageRow, bool, error)
@@ -4379,7 +4382,7 @@ type PackageWriter interface {
 	// format declared in Descriptor.NotifyAreas (R-ARCH-018) for a change that raised no package row. EnsureLocked and
 	// DeleteItems refuse a repository other than the one the writer is bound to (Q-ARCH-260).
 	Claim(ctx context.Context, t Target, w OwnershipWrite) error
-	AutoClaim(ctx context.Context, name string) (AutoClaimResult, error) // Created, Pattern; or the Reason: disabled, covered, skipped, limit
+	AutoClaim(ctx context.Context, name string) (AutoClaimResult, error) // Created, Pattern; or the Reason: disabled, covered, skipped, limit, fetched
 	Notify(area string, payload any) error
 	// DeleteItems removes the files at the paths permanently (R-STOR-018), in this transaction and as the
 	// actor of the request; OnItemsRemoved runs for them in it (npm: formats/npm.md Q-NPM-27).
@@ -4713,8 +4716,12 @@ Check 27 is specified with the ownership rule and the shadowing check ([authoriz
     shadow_check_unavailable` with the capped `Retry-After`, and `PackageWriter.AutoClaim` failing is answered as a refusal. Every
     case's ownership calls: a `Claim` or `CheckOwnership` with `FirstVersion` names a name that held no live version (neither trashed
     nor deleted) before the request, a publish of a name without one asks with `FirstVersion`, and in a format that takes claims a
-    first version's claim comes with `AutoClaim` in the same request and no `AutoClaim` is asked for a name with a live version
-    ([Q-ARCH-1102](#q-arch-1102--check-27-holds-the-ownership-calls-of-every-case-to-the-hosts-live-versions)). In process, bytes,
+    first version's claim comes with `AutoClaim` in the same request and no `AutoClaim` is asked for a name with a live version of the
+    repository's own. For a format with a copier that takes claims, every case that stores a further version or file of a name runs again
+    with the seed's versions of that name marked as an upstream's (`VersionRow.Upstream`): the request asks `ShadowCheck`, and
+    `AutoClaim` with a `Claim` that does not say `FirstVersion`; a fixture without such a case fails
+    ([ADR-918](../decisions.md#adr-918--the-format-contract-gains-the-mark-of-an-upstreams-version-and-the-count-of-own-versions),
+    [Q-ARCH-1102](#q-arch-1102--check-27-holds-the-ownership-calls-of-every-case-to-the-hosts-live-versions)). In process, bytes,
     milliseconds.
 
 Check 28 is specified with the download ahead, the mirror pass and the probes ([remote-curation.md](remote-curation.md) R-CUR-011,
@@ -4915,8 +4922,8 @@ Acceptance criteria:
 - A test format whose tag route stores what a refused claim refused, answers a refused claim `200` or outside its declared error
   shape, or whose tarball route stores a first version the shadowing check refuses or fails on, or answers an undetermined check
   without its wait, fails kit check 27 and no other check; a fixture whose change cases never claim, or, for a format that takes
-  claims, never publish a new name, fails it, and so does a change that commits past a refusal it met outside a request
-  (`TestR_AUTHZ_018_KitCheck27`).
+  claims, never publish a new name, fails it, and so does a change that commits past a refusal it met outside a request, and a test
+  format that counts copies of an upstream's versions as its own (`TestR_AUTHZ_018_KitCheck27`).
 - A test format whose download ahead names the files of every version, whose plan reads another version's file, whose fill lists no
   version, or whose GET of a file hands the host a probe fails kit check 28 and no other check; an `UnsentProbes` entry for a request
   the format does not declare as a probe, a `Probes` request that matches no route and a `Download` request the plans did not store fail

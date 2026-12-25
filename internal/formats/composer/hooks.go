@@ -63,9 +63,9 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 	if len(live) >= MaxVersions {
 		return tooManyVersions(in.name)
 	}
-	first := len(live) == 0
-	if first && p.shadowSkipped {
-		// The last version went away between the shadowing check and this commit: R-REPO-048 has not been asked.
+	first, ownFirst := len(live) == 0, formats.OwnVersions(live) == 0
+	if ownFirst && p.shadowSkipped {
+		// The last own version went away between the shadowing check and this commit: R-REPO-048 has not been asked.
 		return retryLater(in.name)
 	}
 	target := formats.Target{Package: in.name, Version: in.version, Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
@@ -73,7 +73,7 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 		return err
 	}
 	claim := ""
-	if first {
+	if ownFirst {
 		res, err := c.Packages.AutoClaim(ctx, in.name)
 		if err != nil {
 			return err
@@ -102,7 +102,7 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 	pub := rows.Published{
 		RepoKey: p.repoKey, Name: in.name, Version: in.version, Path: c.Path.Path, SHA256: in.sha256, Size: c.Size, Actor: c.Actor,
 	}
-	if first {
+	if ownFirst {
 		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = claim, p.shadowing.undetermined, p.shadowing.shadowed
 	}
 	return st.RecordPublished(ctx, tx, pub)

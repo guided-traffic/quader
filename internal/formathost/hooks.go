@@ -39,9 +39,10 @@ func (d Deps) writerForEvent(tx meta.Tx, repo formats.RepoRef, format string) (f
 	return d.newWriter(tx, nil, &repo, format)
 }
 
-// writerForCopy is writerForEvent's writer for a copy's target: the versions it inserts arrived by a copy (storage.md Q-STOR-810).
-func (d Deps) writerForCopy(tx meta.Tx, repo formats.RepoRef, format string) (formats.PackageWriter, error) {
-	return d.newWriter(tx, nil, &repo, format, packages.Copying())
+// writerForCopy is writerForEvent's writer for a copy's target: the versions it inserts arrived by a copy, marked as an upstream's
+// where upstream says so (storage.md Q-STOR-810).
+func (d Deps) writerForCopy(tx meta.Tx, repo formats.RepoRef, format string, upstream bool) (formats.PackageWriter, error) {
+	return d.newWriter(tx, nil, &repo, format, packages.Copying(upstream))
 }
 
 // newWriter builds the writer. The writer may write properties below the format's

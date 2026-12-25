@@ -109,8 +109,8 @@ func (f *Format) memberManifest(ctx context.Context, rq *formats.Request, name, 
 // member), when the caller may read it there, before the reference check of R-OCI-013 step 4. The source is the virtual repository by
 // name: the host resolves it as a read of the virtual repository is resolved (the routing of the name, the per-member read check, the
 // claims, the finding block), so a link can never reach what a pull could not. What cannot be linked is left to the reference check,
-// which answers MANIFEST_BLOB_UNKNOWN. live is the number of live versions of the name in the target.
-func (f *Format) linkFromMembers(ctx context.Context, orq, trq *formats.Request, st Store, name string, live int, m *manifest.Manifest, depth int) error {
+// which answers MANIFEST_BLOB_UNKNOWN. live are the live versions of the name in the target.
+func (f *Format) linkFromMembers(ctx context.Context, orq, trq *formats.Request, st Store, name string, live []formats.VersionRow, m *manifest.Manifest, depth int) error {
 	if depth >= maxLinkDepth {
 		return nil
 	}
@@ -145,7 +145,7 @@ func (f *Format) linkFromMembers(ctx context.Context, orq, trq *formats.Request,
 
 // linkManifest links a manifest the target lacks, after the blobs and manifests it names: it is read from the members, parsed and checked
 // against its digest, and committed with the payload of a push by digest, so that the hook records its row and its references.
-func (f *Format) linkManifest(ctx context.Context, orq, trq *formats.Request, st Store, name string, live int, digest string, depth int) error {
+func (f *Format) linkManifest(ctx context.Context, orq, trq *formats.Request, st Store, name string, live []formats.VersionRow, digest string, depth int) error {
 	data, mt, ok, err := f.memberManifest(ctx, orq, name, digest)
 	if err != nil || !ok {
 		return err
@@ -157,7 +157,7 @@ func (f *Format) linkManifest(ctx context.Context, orq, trq *formats.Request, st
 	if err := f.linkFromMembers(ctx, orq, trq, st, name, live, child, depth+1); err != nil {
 		return err
 	}
-	skipped, shadow, err := f.shadowCheck(ctx, trq, name, live)
+	skipped, shadow, err := f.shadowCheck(ctx, trq, name, ownVersions(live, "", child))
 	if err != nil {
 		return err
 	}

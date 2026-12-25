@@ -47,6 +47,10 @@ const (
 	remote   = "py-remote"
 	all      = "py-all"
 	readOnly = "py-ro"
+	// claiming is a local repository at its default, which claims names, beside remote in claimed; second is another one.
+	claiming = "py-claiming"
+	claimed  = "py-claimed"
+	second   = "py-second"
 )
 
 // tenv is one installation with one replica, the stub, an administrator's token and carol's, whose grant excludes the files of
@@ -93,9 +97,11 @@ func newEnv(t *testing.T) *tenv {
 	e.st.Repository(local, "local", "pypi", `{"local":{"autoClaim":false}}`)
 	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, 'acme-tools', 'manual', 'members' FROM repositories WHERE key = $1`, local)
 	e.st.Repository(remote, "remote", "pypi", remoteConfig(t, run.IndexURL))
-	for _, v := range []string{all, readOnly} {
+	e.st.Repository(claiming, "local", "pypi", "")
+	e.st.Repository(second, "local", "pypi", "")
+	for v, member := range map[string]string{all: local, readOnly: local, claimed: claiming} {
 		e.st.Repository(v, "virtual", "pypi", "")
-		for i, m := range []string{local, remote} {
+		for i, m := range []string{member, remote} {
 			e.st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
 				SELECT v.id, $3, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, v, m, i)
 		}

@@ -139,12 +139,12 @@ func (f *Format) store(ctx context.Context, rq *formats.Request, lp layout.Path,
 	return f.commit(ctx, rq, in, &upload{file: lp, repoKey: rq.Repo.Name.String()})
 }
 
-// admitted is a deploy's file past the checks its path's build does not change: the data port, how many live versions the package
-// had, and the spooled body.
+// admitted is a deploy's file past the checks its path's build does not change: the data port, how many own versions the package
+// had (formats.OwnVersions), and the spooled body.
 type admitted struct {
-	st   Store
-	live int
-	sp   formats.Spooled
+	st  Store
+	own int
+	sp  formats.Spooled
 }
 
 // admit decides deploy on lp's path and the ownership of its package, then spools the body (R-MVN-006, R-STOR-004).
@@ -169,7 +169,7 @@ func (f *Format) admit(ctx context.Context, rq *formats.Request, lp layout.Path,
 	if err != nil {
 		return admitted{}, refusal(err)
 	}
-	return admitted{st: st, live: len(live), sp: sp}, nil
+	return admitted{st: st, own: formats.OwnVersions(live), sp: sp}, nil
 }
 
 // commit stores the admitted body at up.file: a POM's coordinates (R-MVN-007), the bytes the path held once (Q-MVN-6), the shadowing
@@ -196,7 +196,7 @@ func (f *Format) commit(ctx context.Context, rq *formats.Request, in admitted, u
 	if same, err := held(ctx, rq, in.st, p, sum); err != nil || same {
 		return false, taken(up, err)
 	}
-	if up.shadowing, up.shadowSkipped, err = shadowCheck(ctx, rq, file.Package(), in.live); err != nil {
+	if up.shadowing, up.shadowSkipped, err = shadowCheck(ctx, rq, file.Package(), in.own); err != nil {
 		return false, err
 	}
 	c := formats.Commit{

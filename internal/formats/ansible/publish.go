@@ -99,7 +99,7 @@ func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.
 	if done, err := f.numberTaken(ctx, rq, w, rep, st, pc, live, sp); done || err != nil {
 		return err
 	}
-	shadow, skipped, err := f.shadowCheck(ctx, rq, name, len(live))
+	shadow, skipped, err := f.shadowCheck(ctx, rq, name, formats.OwnVersions(live))
 	if err != nil {
 		return err
 	}

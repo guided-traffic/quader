@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -22,10 +23,12 @@ type fakeAutoClaim struct {
 	name   string
 	origin repository.NameOrigin
 	by     repository.Caller
+	asked  int
 }
 
 func (a *fakeAutoClaim) AutoClaimTx(_ context.Context, _ meta.Tx, repo repository.Repository, name string, origin repository.NameOrigin, by repository.Caller, _ repository.ShadowBasis) (repository.AutoClaimResult, error) {
 	a.repo, a.name, a.origin, a.by = repo, name, origin, by
+	a.asked++
 	return repository.AutoClaimResult{}, nil
 }
 
@@ -75,24 +78,22 @@ func TestR_STOR_019_ACopyDecidesPackageOwnershipForItsCaller(t *testing.T) {
 // version, a unit that is no version and every other name the copier claims are the target's own. Microseconds, no data.
 func TestR_REPO_023_ACopyOfAFetchedVersionAsksForNoClaimOfItsName(t *testing.T) {
 	kept := &items.CopyVersion{Package: "my-pkg", Version: "1.0.0", TargetPackage: "my-pkg", TargetVersion: "1.0.0"}
-	uploaded, fetched := &items.VersionRow{}, &items.VersionRow{Fetched: true}
+	const uploaded, marked = false, true
 	for _, c := range []struct {
 		name   string
 		source repository.Class
-		row    *items.VersionRow
+		marked bool
 		v      *items.CopyVersion
 		want   bool
 	}{
-		{name: "out of a remote", source: repository.Remote, row: fetched, v: kept, want: true},
-		{name: "out of a remote, no row read", source: repository.Remote, v: kept, want: true},
-		{name: "copied on from a local repository", source: repository.Local, row: fetched, v: kept, want: true},
-		{name: "uploaded into a local repository", source: repository.Local, row: uploaded, v: kept},
-		{name: "no row read of a local repository", source: repository.Local, v: kept},
-		{name: "under another name", source: repository.Remote, row: fetched, v: &items.CopyVersion{Package: "library/nginx", Version: "1", TargetPackage: "acme/nginx", TargetVersion: "1"}},
-		{name: "under another version", source: repository.Remote, row: fetched, v: &items.CopyVersion{Package: "nginx", Version: "1", TargetPackage: "nginx", TargetVersion: "acme"}},
+		{name: "out of a remote", source: repository.Remote, v: kept, want: true},
+		{name: "copied on from a local repository", source: repository.Local, marked: marked, v: kept, want: true},
+		{name: "uploaded into a local repository", source: repository.Local, marked: uploaded, v: kept},
+		{name: "under another name", source: repository.Local, marked: marked, v: &items.CopyVersion{Package: "library/nginx", Version: "1", TargetPackage: "acme/nginx", TargetVersion: "1"}},
+		{name: "under another version", source: repository.Remote, v: &items.CopyVersion{Package: "nginx", Version: "1", TargetPackage: "nginx", TargetVersion: "acme"}},
 		{name: "no version", source: repository.Remote},
 	} {
-		if got := fetchedUnderItsName(c.source, c.row, c.v); got != c.want {
+		if got := c.v.IsUpstreams(string(c.source), c.marked); got != c.want {
 			t.Errorf("%s: %t, want %t", c.name, got, c.want)
 		}
 	}
@@ -112,10 +113,15 @@ func TestR_REPO_023_ACopyOfAFetchedVersionAsksForNoClaimOfItsName(t *testing.T) 
 	}
 }
 
-// stubCopier is a copier that claims the packages of its list and returns its error.
+// stubCopier is a copier that claims the packages of its list, asks the auto claim for the names of the other and returns its error.
 type stubCopier struct {
-	claims []string
-	err    error
+	claims, autoClaims []string
+	err                error
+}
+
+// heldVersions is what the target of a copy holds of a name (copyWriter.held).
+func heldVersions(vs []packages.Version, err error) func(context.Context, int64, string) ([]packages.Version, error) {
+	return func(context.Context, int64, string) ([]packages.Version, error) { return vs, err }
 }
 
 func (c stubCopier) OnItemsCopied(ctx context.Context, _ formats.Tx, e formats.CopyEvent) error {
@@ -125,7 +131,57 @@ func (c stubCopier) OnItemsCopied(ctx context.Context, _ formats.Tx, e formats.C
 			return err
 		}
 	}
+	for _, name := range c.autoClaims {
+		if _, err := e.Packages.AutoClaim(ctx, name); err != nil {
+			return err
+		}
+	}
 	return c.err
+}
+
+// TestR_REPO_023_TheHostClaimsTheNameAnOwnCopyMakesTheTargets: a version that is no upstream's, copied into a target that holds the name
+// only as an upstream's versions, asks the auto claim as the copy's caller where the copier did not; an upstream's version, a name the
+// target holds an own version of or no version, a copier that asked and a copy that changed nothing ask nothing more. A read of the
+// target's versions that fails ends the unit before the copier runs. Microseconds, no data.
+func TestR_REPO_023_TheHostClaimsTheNameAnOwnCopyMakesTheTargets(t *testing.T) {
+	brought := formats.CopiedItem{Target: formats.ItemRef{ID: 2, Path: "my.pkg/2.0.0/my.pkg.2.0.0.nupkg"}}
+	same := formats.CopiedItem{Target: formats.ItemRef{ID: 2, Path: "my.pkg/2.0.0/my.pkg.2.0.0.nupkg"}, Unchanged: true}
+	copies := []packages.Version{{ID: 1, Version: "1.0.0", Upstream: true}}
+	down := errs.E(errs.Unavailable, errs.CodeUnavailable, "down")
+	for _, c := range []struct {
+		name    string
+		fetched string
+		held    []packages.Version
+		err     error
+		copier  stubCopier
+		item    formats.CopiedItem
+		want    int
+	}{
+		{name: "its first own version", held: copies, item: brought, want: 1},
+		{name: "the copier asked", held: copies, copier: stubCopier{autoClaims: []string{"my.pkg"}}, item: brought, want: 1},
+		{name: "beside an own version", held: append([]packages.Version{{ID: 2, Version: "1.1.0"}}, copies...), item: brought},
+		{name: "a name the copier meets no version of", item: brought},
+		{name: "a further upstream's version", fetched: "my.pkg", held: copies, item: brought},
+		{name: "nothing changed", held: copies, item: same},
+		{name: "the versions cannot be read", err: down, item: brought},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			auto := &fakeAutoClaim{}
+			w := &copyWriter{
+				writer: &writer{d: writerDeps{own: &fakeOwnership{allow: true}, auto: auto}}, held: heldVersions(c.held, c.err), fetched: c.fetched,
+				b: &files.CopyBinding{Actor: audit.Actor{Name: "ci-bot"}, Target: repository.Repository{ID: "7", Name: qr("release"), Class: repository.Local, Format: "nuget"}},
+			}
+			err := w.copied(t.Context(), nil, c.copier, formats.CopyEvent{
+				Version: "2.0.0", TargetPackage: "my.pkg", TargetVersion: "2.0.0", Items: []formats.CopiedItem{c.item},
+			})
+			if errs.KindOf(err) != errs.KindOf(c.err) || (err != nil) != (c.err != nil) || auto.asked != c.want {
+				t.Fatalf("the copy ends with %v after %d auto claims, want %v after %d", err, auto.asked, c.err, c.want)
+			}
+			if c.want > 0 && (auto.name != "my.pkg" || auto.origin != repository.OwnName || auto.by.Actor.Name != "ci-bot") {
+				t.Errorf("the host asked for %+v", auto)
+			}
+		})
+	}
 }
 
 // TestR_STOR_019_TheHostDecidesTheOwnershipACopierDidNot: a copy that brought or replaced a file of a version asks the ownership of the
@@ -162,7 +218,7 @@ func TestR_STOR_019_TheHostDecidesTheOwnershipACopierDidNot(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			own := &fakeOwnership{allow: c.allow}
-			w := &copyWriter{writer: &writer{d: writerDeps{own: own}}}
+			w := &copyWriter{writer: &writer{d: writerDeps{own: own}}, held: heldVersions(nil, nil)}
 			if !c.unbound {
 				w.b = &files.CopyBinding{Target: repository.Repository{ID: "7", Name: qr("release"), Class: repository.Local, Format: "nuget"}}
 			}

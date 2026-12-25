@@ -203,12 +203,14 @@ type pushed struct {
 	linked bool
 	// replay says that a backup's replay links the tag again (formats.CommitEvent.Replay, Q-OCI-358).
 	replay bool
-	// shadowSkipped says that the shadowing check asked nothing because the name held a live version when it ran; a commit that
-	// then finds the push to be the name's first version asks the client to retry, so that the check runs (R-REPO-048).
+	// shadowSkipped says that the shadowing check asked nothing because the name held an own version when it ran; a commit that
+	// then finds the push to be the name's first own version asks the client to retry, so that the check runs (R-REPO-048).
 	shadowSkipped bool
 	// shadow is what the shadowing check found when it asked (R-REPO-048): undetermined, or the remote members a first version
 	// shadows on the strength of manage. The commit records it with the first version.
 	shadow formats.ShadowOutcome
+	// again says that the tag named this very manifest when the push was checked: it gives the name nothing new.
+	again bool
 	// config is the JSON of what the reader read of an image's configuration before the commit (R-OCI-040); nil when the manifest is
 	// no image or its config could not be opened, which the next fetch of the config completes.
 	config []byte
@@ -317,19 +319,23 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 		return errDigestInvalid("The digest of the manifest is " + m.Digest + ", not the one in the request.")
 	}
 	if addr.Repo.Class == formats.Virtual {
-		if err := f.linkFromMembers(ctx, addr, rq, st, name, len(live), m, 0); err != nil {
+		if err := f.linkFromMembers(ctx, addr, rq, st, name, live, m, 0); err != nil {
 			return err
 		}
 	}
 	if err := checkReferences(ctx, st, nil, repo.ID, name, m); err != nil {
 		return err
 	}
-	skipped, shadow, err := f.shadowCheck(ctx, rq, name, len(live))
+	own, again, err := ownBefore(ctx, rq, path, tag, live, m)
+	if err != nil {
+		return err
+	}
+	skipped, shadow, err := f.shadowCheck(ctx, rq, name, own)
 	if err != nil {
 		return err
 	}
 	p := &pushed{
-		name: name, tag: tag, m: m, shadowSkipped: skipped, shadow: shadow,
+		name: name, tag: tag, m: m, shadowSkipped: skipped, shadow: shadow, again: again && !byDigest,
 		config: readStoredConfig(ctx, rq, name, m), chart: readStoredChart(ctx, rq, name, m),
 	}
 	if byDigest {
@@ -546,11 +552,33 @@ func checkReferences(ctx context.Context, st Store, tx formats.Tx, repoID int64,
 	return nil
 }
 
-// shadowCheck is the shadowing check of the first version of a name (R-OCI-006, R-REPO-048). It runs with no transaction open.
-// skipped says that the repository held a live version, so nothing was asked: the commit must not find the push to be the first one
+// ownVersions is how many versions of its own the repository holds for a push of m, tag "" for one by digest (formats.OwnVersions). An
+// attachment pushed beside an image, a signature or an SBOM, is a write to the name and no version of it: what it counts is every version.
+func ownVersions(live []formats.VersionRow, tag string, m *manifest.Manifest) int {
+	if IsAttachmentTag(tag) || tag == "" && IsAttachment(m) {
+		return len(live)
+	}
+	return formats.OwnVersions(live)
+}
+
+// ownBefore is ownVersions for a push of m to path. The push of what a copy of the upstream's image brought (again) stores nothing, so it
+// is no first version: there every version counts.
+func ownBefore(ctx context.Context, rq *formats.Request, path, tag string, live []formats.VersionRow, m *manifest.Manifest) (own int, again bool, err error) {
+	if own = ownVersions(live, tag, m); own > 0 || len(live) == 0 {
+		return own, false, nil
+	}
+	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: path})
+	if err != nil || !found || it.Folder || !bytes.Equal(it.Digests.SHA256, m.Sum[:]) {
+		return 0, false, err
+	}
+	return len(live), true, nil
+}
+
+// shadowCheck is the shadowing check of the first own version of a name (R-OCI-006, R-REPO-048). It runs with no transaction open.
+// skipped says that the repository held an own version, so nothing was asked: the commit must not find the push to be the first one
 // then.
-func (f *Format) shadowCheck(ctx context.Context, rq *formats.Request, name string, live int) (skipped bool, out formats.ShadowOutcome, err error) {
-	if live > 0 {
+func (f *Format) shadowCheck(ctx context.Context, rq *formats.Request, name string, own int) (skipped bool, out formats.ShadowOutcome, err error) {
+	if own > 0 {
 		return true, formats.ShadowOutcome{}, nil
 	}
 	out, err = rq.Host.Resolver().ShadowCheck(ctx, rq, name)

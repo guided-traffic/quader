@@ -205,29 +205,33 @@ func (s *Store) InsertVersion(ctx context.Context, tx meta.Tx, in rows.VersionIn
 	if in.Origin == rows.OriginCache {
 		return nil
 	}
-	// The unit is the version's, as its files' events name it, so that the audit log shows the push as one row (R-OPS-056).
-	details := audit.Published{
-		Package: in.LowerID, Version: in.LowerVersion, Files: publishedFiles(in.Files), Format: "nuget", Unit: in.LowerID + "@" + in.LowerVersion,
-	}
-	details.Guards(in.Claim, in.Shadowing.Undetermined)
 	journal, err := journalEntry(in.RepoID, in.LowerID, in.LowerVersion, in.SHA512)
 	if err != nil {
 		return err
 	}
-	if err := s.record(ctx, tx, audit.EventPackagePublished, in.Audit, in.LowerID, in.LowerVersion, details, journal); err != nil {
+	return s.recordPublished(ctx, tx, in.Audit, in.LowerID, in.LowerVersion, in.Files, in.Claim, in.Shadowing, journal)
+}
+
+// recordPublished records package.published of the files of a version with the guards of its ID's first own one, and the security event
+// repository.remote_package_shadowed when they shadow an ID a remote member serves on the strength of manage (R-REPO-048).
+func (s *Store) recordPublished(ctx context.Context, tx meta.Tx, a rows.Audit, lowerID, lowerVersion string, files []rows.File, claim string, sh rows.Shadowing, journal []byte) error {
+	// The unit is the version's, as its files' events name it, so that the audit log shows the push as one row (R-OPS-056).
+	details := audit.Published{
+		Package: lowerID, Version: lowerVersion, Files: publishedFiles(files), Format: "nuget", Unit: lowerID + "@" + lowerVersion,
+	}
+	details.Guards(claim, sh.Undetermined)
+	if err := s.record(ctx, tx, audit.EventPackagePublished, a, lowerID, lowerVersion, details, journal); err != nil {
 		return err
 	}
-	if len(in.Shadowing.Shadowed) == 0 {
+	if len(sh.Shadowed) == 0 {
 		return nil
 	}
-	// A first version of an ID a remote member serves, published on the strength of
-	// manage: the security event of R-REPO-048, in the commit transaction.
-	exposure := make([]map[string]string, len(in.Shadowing.Shadowed))
-	for i, p := range in.Shadowing.Shadowed {
+	exposure := make([]map[string]string, len(sh.Shadowed))
+	for i, p := range sh.Shadowed {
 		exposure[i] = map[string]string{"virtual": p.Virtual, "remote": p.Remote}
 	}
-	return s.record(ctx, tx, audit.EventRepositoryRemotePackageShadowed, in.Audit, in.LowerID, "",
-		map[string]any{"package": in.LowerID, "exposure": exposure}, nil)
+	return s.record(ctx, tx, audit.EventRepositoryRemotePackageShadowed, a, lowerID, "",
+		map[string]any{"package": lowerID, "exposure": exposure}, nil)
 }
 
 // journalEntry is the entry of R-NUGET-033 a restore's replay applies: the repository, the
@@ -429,8 +433,11 @@ func (s *Store) InsertSymbolPackage(ctx context.Context, tx meta.Tx, in rows.Sym
 		return err
 	}
 	// The job exists exactly if the symbol package commits (Q-NUGET-11).
-	_, err = s.enqueueIndex(ctx, tx, in.ItemID, in.RepositoryID, 0)
-	return err
+	if _, err := s.enqueueIndex(ctx, tx, in.ItemID, in.RepositoryID, 0); err != nil || in.First == nil {
+		return err
+	}
+	own := in.First
+	return s.recordPublished(ctx, tx, own.Audit, own.LowerID, own.LowerVersion, []rows.File{own.File}, own.Claim, own.Shadowing, nil)
 }
 
 // RestoreSymbolPackage takes back a symbol package a restore brought from the trash can (Q-NUGET-262): its row and those of its PDBs

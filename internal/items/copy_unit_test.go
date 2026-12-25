@@ -166,12 +166,12 @@ func (closureHooks) KeptByMove(context.Context, meta.Tx, RepoRef, []string) ([]s
 // names a closure (VersionCopier); otherwise 422 rename_not_supported, before a row is read. Microseconds, no data.
 func TestR_STOR_119_OnlyAFormatThatNamesAClosureRenamesAVersion(t *testing.T) {
 	s := &Store{hooks: closureHooks{named: false}}
-	_, _, err := s.versionUnit(t.Context(), RepoRef{ID: 1}, CopyVersion{ID: 7, Package: "app", Version: "1.0", TargetPackage: "app", TargetVersion: "2.0"})
+	_, _, err := s.versionUnit(t.Context(), RepoRef{ID: 1}, CopyVersion{ID: 7, Package: "app", Version: "1.0", TargetPackage: "app", TargetVersion: "2.0"}, false)
 	if e, ok := errs.As(err); !ok || e.Code != errs.CodeRenameNotSupported {
 		t.Fatalf("a rename without a closure: %v", err)
 	}
 	// A version the source keeps no row of is found only by a format's closure (an OCI remote's tag): without one it is a 404.
-	_, _, err = s.versionUnit(t.Context(), RepoRef{ID: 1}, CopyVersion{Package: "app", Version: "1.0", TargetPackage: "app", TargetVersion: "1.0"})
+	_, _, err = s.versionUnit(t.Context(), RepoRef{ID: 1}, CopyVersion{Package: "app", Version: "1.0", TargetPackage: "app", TargetVersion: "1.0"}, false)
 	if e, ok := errs.As(err); !ok || e.Kind != errs.NotFound {
 		t.Fatalf("a version without a row and without a closure: %v", err)
 	}
@@ -187,7 +187,7 @@ func TestR_OCI_059_AClosureItemTheSourceCannotGiveRefusesTheVersionPerItem(t *te
 		{Source: "app/_manifests/sha256:m", Target: "app/_manifests/sha256:m"},
 		{Source: "app/_blobs/sha256:l", Target: "app/_blobs/sha256:l", Refusal: notCached},
 	}}}
-	u, msgs, err := s.versionUnit(t.Context(), RepoRef{ID: 1, Class: "remote"}, CopyVersion{Package: "app", Version: "1.0", TargetPackage: "app", TargetVersion: "1.0"})
+	u, msgs, err := s.versionUnit(t.Context(), RepoRef{ID: 1, Class: "remote"}, CopyVersion{Package: "app", Version: "1.0", TargetPackage: "app", TargetVersion: "1.0"}, false)
 	if err != nil || len(u.Files) != 0 {
 		t.Fatalf("a refused closure: unit %+v, err %v", u, err)
 	}

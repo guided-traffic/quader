@@ -150,7 +150,7 @@ func versionRows(vs []packages.Version) []formats.VersionRow {
 	for i, v := range vs {
 		out[i] = formats.VersionRow{
 			ID: formats.VersionID(v.ID), Version: v.Version, DisplayVersion: v.DisplayVersion, LeadItem: v.LeadItem,
-			Attributes: v.Attributes, CreatedAt: v.CreatedAt, CreatedBy: v.CreatedBy,
+			Attributes: v.Attributes, CreatedAt: v.CreatedAt, CreatedBy: v.CreatedBy, Upstream: v.Upstream,
 		}
 	}
 	return out
@@ -202,7 +202,8 @@ func (w *writer) BumpRevision(ctx context.Context, pkg formats.PackageRef) (form
 
 // Claim decides ownership for the request this writer is bound to. A writer of no
 // request - a fill, a job - decides none and refuses, as does a host with no
-// ownership rule bound.
+// ownership rule bound. What a publish links afterwards is a file of the repository's
+// own: the version it joins is no upstream's any more (R-REPO-023).
 func (w *writer) Claim(ctx context.Context, t formats.Target, ow formats.OwnershipWrite) error {
 	if w.req == nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "Package ownership is decided for a request; this writer has none.")
@@ -210,9 +211,23 @@ func (w *writer) Claim(ctx context.Context, t formats.Target, ow formats.Ownersh
 	if w.d.own == nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "Package ownership is not wired on this replica; the write is refused.")
 	}
-	return w.d.own.EnforceTx(ctx, w.tx, OwnershipCheck{
+	if err := w.d.own.EnforceTx(ctx, w.tx, OwnershipCheck{
 		Index: w.req.Index, Subject: w.req.Subject, Coordinate: coordinate(w.req, t), Write: ow,
-	})
+	}); err != nil {
+		return err
+	}
+	if ow.Publish && w.w != nil {
+		w.w.Publishes(normalizedName(w.req.Repo.Format, t.Package))
+	}
+	return nil
+}
+
+// normalizedName is a package name as the format normalizes it, the name itself where the rule refuses it.
+func normalizedName(format, name string) string {
+	if n, ok := catalog.Default().NormalizeName(format, name); ok {
+		return n
+	}
+	return name
 }
 
 // AutoClaim applies the namespace auto claim of the request's repository, as the

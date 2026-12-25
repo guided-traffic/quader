@@ -75,6 +75,7 @@ func TestR_OLL_018_ARemotesFetchedTagsAreVersionsWithTheModelPage(t *testing.T) 
 	if md["kind"] != "model" || manifest["digest"] != m.Digest || !strings.Contains(string(facts), `"134.52M"`) || !strings.Contains(string(texts), "named SmolLM") {
 		t.Fatalf("the model's page: kind %v, manifest %v, modelFacts %s, texts %s", md["kind"], manifest, facts, texts)
 	}
+	e.st.CopiedOut(e.r, e.admin, "ollama", "reg", ollamastub.ModelSmol, ollamastub.TagSmol)
 	// A claimed size and the manifest's own can add up past the largest number: the list then answers that number, not an error (formats/ollama.md Q-OLL-84).
 	t.Run("R-OLL-018 the size of a model whose manifest claims the largest number is answered", func(t *testing.T) {
 		e := e.at(t)

@@ -1138,12 +1138,12 @@ write also needs `manage` on the coordinate, `content:bypass`, or a manual names
 local repository that covers the name (R-REPO-023); otherwise it gets 403 `shadows_remote_package`
 (audit reason `deny.shadowing`, R-AUTHZ-029), and nothing is stored. While a remote member cannot
 be asked, a caller without `manage` or `content:bypass` gets 503 `shadow_check_unavailable`
-instead. Later versions of a name the repository already holds, and names any namespace claim of
+instead. Later versions of a name of which the repository already holds a version of its own, no copy of a fetched one, and names any namespace claim of
 the repository covers, are never checked. A namespace claim is not package ownership:
 pre-assigning owners (R-AUTHZ-019) does not satisfy the check. From P1 the same applies to copy,
 move and trash-can restore targets ([storage.md](storage.md) R-STOR-019, R-STOR-023); those
-operations report a refusal per item. A symbol package push never runs the check, because its
-version must already exist ([formats/nuget.md](formats/nuget.md) R-NUGET-020).
+operations report a refusal per item. A symbol package push runs the check only for a version that is a copy of a fetched one, because
+its version must already exist ([formats/nuget.md](formats/nuget.md) R-NUGET-020).
 
 Raw file access through `/files/<projectKey>/<repoKey>/<path>` maps `GET`/`HEAD` to `read`, `PUT` to `deploy`
 (plus `overwrite` when the path exists with different content) and `DELETE` to `delete`. In a
@@ -2152,7 +2152,8 @@ When ownership is checked:
 - The check reads rows, so it runs in the writer's commit transaction, after the actions were
   decided and under the writer's package row lock, never in the decision of the actions
   (R-AUTHZ-015 `OwnershipCheckTx`, Q-AUTHZ-154). The writer states whether the operation publishes
-  a version and whether the package held a stored version before it.
+  a version and whether the package held a stored version before it. That first is the package's: copies of versions a remote fetched
+  count, unlike in the first publish of a name ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048).
 
 Owner identities:
 

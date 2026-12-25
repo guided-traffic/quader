@@ -372,6 +372,9 @@ const (
 	// IgnoresAutoClaimError stores a first version when the namespace auto claim fails. Check 27 (R-REPO-023). It implies
 	// ChecksShadowing.
 	IgnoresAutoClaimError Defect = "ignores-auto-claim-error"
+	// CountsCopiesAsOwn counts an upstream's versions among the package's own: the first own version beside a copy is neither checked for
+	// shadowing nor claimed. Check 27 (R-REPO-023, R-REPO-048). It implies ChecksShadowing.
+	CountsCopiesAsOwn Defect = "counts-copies-as-own"
 	// JoinsWithoutClaim publishes a further version of a package without asking PackageWriter.Claim: the owners of the name are asked for
 	// its first version alone. Check 27 (authorization.md R-AUTHZ-018).
 	JoinsWithoutClaim Defect = "joins-without-claim"
@@ -1179,7 +1182,7 @@ func (f Format) OnCommit(ctx context.Context, _ formats.Tx, c formats.CommitEven
 }
 
 // claimPublish decides the ownership of a published version in the commit (authorization.md R-AUTHZ-018): a publish, the first
-// version when the package held no live version; a repository that takes claims claims the first version's namespace as well
+// version when the package held no live version; a repository that takes claims claims the first own version's namespace as well
 // (repositories-and-proxy.md R-REPO-023).
 func (f Format) claimPublish(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef) error {
 	live, err := c.Packages.Versions(ctx, pkg)
@@ -1194,7 +1197,7 @@ func (f Format) claimPublish(ctx context.Context, c formats.CommitEvent, pkg for
 	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first || f.has(string(TellsEveryVersionFirst))}); err != nil {
 		return err
 	}
-	if !first || !f.checksShadowing() || f.has(string(ClaimsWithoutAutoClaim)) {
+	if f.own(live) > 0 || !f.checksShadowing() || f.has(string(ClaimsWithoutAutoClaim)) {
 		return nil
 	}
 	if _, err := c.Packages.AutoClaim(ctx, pkg.Name); err != nil && !f.has(string(IgnoresAutoClaimError)) {
@@ -1784,17 +1787,25 @@ func (f Format) tarballPut(ctx context.Context, rq *formats.Request, w http.Resp
 func (f Format) checksShadowing() bool {
 	return f.has(string(ChecksShadowing)) || f.has(string(IgnoresShadowRefusal)) || f.has(string(IgnoresShadowCheckError)) ||
 		f.has(string(ShadowWithoutRetryAfter)) || f.has(string(ProceedsWithoutRefusal)) || f.has(string(ClaimsWithoutAutoClaim)) ||
-		f.has(string(IgnoresAutoClaimError))
+		f.has(string(IgnoresAutoClaimError)) || f.has(string(CountsCopiesAsOwn))
 }
 
-// shadowCheck is the shadowing check of a first version with ChecksShadowing (R-REPO-048): a name the repository holds no live version
+// own is how many of a package's live versions are the repository's own (formats.OwnVersions).
+func (f Format) own(live []formats.VersionRow) int {
+	if f.has(string(CountsCopiesAsOwn)) {
+		return len(live)
+	}
+	return formats.OwnVersions(live)
+}
+
+// shadowCheck is the shadowing check of a first version with ChecksShadowing (R-REPO-048): a name the repository holds no own version
 // of is asked about before it is stored, and a refusal is returned as it is.
 func (f Format) shadowCheck(ctx context.Context, rq *formats.Request, name string) error {
 	if !f.checksShadowing() {
 		return nil
 	}
 	live, _, err := rq.Host.Packages().Versions(ctx, rq.RepoRef(), name)
-	if err != nil || len(live) > 0 {
+	if err != nil || f.own(live) > 0 {
 		return err
 	}
 	out, err := rq.Host.Resolver().ShadowCheck(ctx, rq, name)

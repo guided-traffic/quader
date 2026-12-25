@@ -2186,6 +2186,14 @@ icon changes; a project's version and a repository's `config_version` stay (Q-AP
 ([Q-REPO-746](../spec/repositories-and-proxy.md#q-repo-746--every-name-a-local-repository-takes-fits-a-claim-whose-pattern-has-up-to-1024-bytes)).
 `namespace_claim_owners.pattern` follows by its foreign key.
 
+## A version row says whether it is an upstream's (00366)
+
+[00366_version_upstream](../../internal/meta/postgres/migrations/00366_version_upstream.sql) adds `package_versions.upstream`: a copy brought
+the version into a local repository under its name and version as a remote had fetched it
+([Q-REPO-8610](../spec/repositories-and-proxy.md#q-repo-8610--the-first-version-that-is-no-upstreams-is-a-names-first-publish)).
+`InsertPackageVersion` writes it for the writer `packages.Copying(true)`; `EndUpstreamVersion` clears it when a writer that publishes in the
+package links a file to the version (`Writer.Publishes`, `LinkItem`). A fixture that inserts such a row by SQL sets it; the default is false.
+
 ## Keys over a text are SHA-256 (00357)
 
 [00357_text_keys_sha256](../../internal/meta/postgres/migrations/00357_text_keys_sha256.sql) takes MD5 out of the two places where a hash

@@ -498,9 +498,9 @@ A virtual repository holds no key, no file and no row of its own; every answer i
   request for `registry.terraform.io/<ns>/<type>` therefore reaches only the remote of that registry, never a local provider of the
   same `<ns>/<type>`.
 - **A first version asks the remotes.** A first publish of a name into a local member asks the shadowing check of every virtual that
-  lists the member. A remote whose upstream serves modules is asked for a module's name, so a first version of a name its upstream
-  serves needs `manage`; a remote names no upstream address for a provider without a host, nor for a module when its upstream names no
-  modules.v1, so for those the check answers "not served" without a request ([Q-REPO-538](../spec/repositories-and-proxy.md#q-repo-538--a-path-without-an-upstream-address-is-not-served)).
+  lists the member; versions the member holds only as copies of a remote's do not count (Q-REPO-8610). A remote whose upstream serves
+  modules is asked for a module's name, so a first version of a name its upstream serves needs `manage`; a remote names no upstream
+  address for a provider without a host, nor for a module when its upstream names no modules.v1, so for those the check answers "not served" without a request ([Q-REPO-538](../spec/repositories-and-proxy.md#q-repo-538--a-path-without-an-upstream-address-is-not-served)).
   The publish then claims the name exactly, so the virtual answers that name from that member alone.
 
 ## What this does not cover
@@ -661,18 +661,18 @@ every install.
 
 ### H-3048 · Without a claim, a later publish into an earlier member changes a module version's bytes through a virtual repository
 
-Live with R-TF-020 (TF-8), real for members whose `local.autoClaim` is off and whose name no manual claim covers. The version list
+Live with R-TF-020 (TF-8), real only for members whose `local.autoClaim` is off and whose name no manual claim covers. The version list
 takes each version from the first member in the resolution order, so a version number that a later member already served and an
 earlier member publishes afterwards is served from the earlier member from then on, with other bytes. A provider's lock file holds its
 hashes, so the client refuses the other zips; a module has no lock file entry, and Terraform and OpenTofu install the other archive
 under the same version. With `local.autoClaim` on, the default, the first version claims the name for its member and the virtual
 repository answers that name from that member alone. A remote member that serves modules is such a later member: the shadowing check
-asks for `manage` only before the first version of a name its upstream serves, so a later version published into the local member that the
+asks for `manage` only before the member's first own version of a name its upstream serves, so a later version published into the local member that the
 upstream also has replaces the upstream's archive for every client of the virtual repository.
 The owner decided on 2026-12-11 to leave it so: `local.autoClaim`, on by default, is the protection
 ([decisions.md](../projektplan/decisions.md#2026-12-11--five-answers-the-model-check-llamacpps-token-the-release-tag-a-windows-job-a-modules-bytes)).
 
-Since [Q-REPO-5380](../spec/repositories-and-proxy.md#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name) it is open at that default
-too, in every format with claims, for a name whose versions in the local member are all copies of versions a remote fetched: such a copy
-claims nothing, and a later publish under the name is not checked for shadowing. Where a remote member beside serves the name, its entry
-into the local member is the decision of a holder of `manage`. A claim by hand or a pin rule closes it.
+A name the local member holds only as copies of versions a remote fetched is no exception, in every format with claims: the copies claim
+nothing, and the member's first own version of the name is checked and claims it
+([Q-REPO-8610](../spec/repositories-and-proxy.md#q-repo-8610--the-first-version-that-is-no-upstreams-is-a-names-first-publish)).
+What stays is `local.autoClaim` off; there a claim by hand or a pin rule closes it.

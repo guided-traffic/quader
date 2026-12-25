@@ -44,9 +44,16 @@ const CheckWriteRefusals Check = 27
 //   - a Claim of a publish (Publish) of a package that held no live version before the request says FirstVersion: else a holder of
 //     the action who may claim the name is refused its first publish;
 //   - in a format whose local repositories take claims (pinsAndClaims), a first version's publish asks PackageWriter.AutoClaim for its
-//     name in the same request, and no request asks it for a name that held a live version;
+//     name in the same request, and no request asks it for a name that held an own live version, one that is no upstream's;
 //   - on a local repository a request that changes what a package holds asks Claim for that package, a file that joins a version the
 //     repository holds included, and a package a case asked CheckOwnership for is claimed in the case (judgeOmittedClaims).
+//
+// And where a copy brings an upstream's versions, in a format with a copier whose local repositories take claims, each case that stores a
+// version or a file under a name its seed holds runs once more with the seed's versions marked as an upstream's (judgeFirstOwn):
+//
+//   - a request whose Claim says a publish and that stores a version or a file of a name held only as an upstream's versions asks
+//     Resolver.ShadowCheck and PackageWriter.AutoClaim for the name, as for a new one (formats.OwnVersions), and says no FirstVersion;
+//   - the fixture has such a case.
 
 // writeRefusal is one way check 27 refuses a write once the case's seed is stored.
 type writeRefusal struct {
@@ -63,8 +70,8 @@ type writeRefusal struct {
 // asked counts what a change case asked once its seed was stored.
 type asked struct{ claims, prechecks, shadows, autoClaims int }
 
-// ownershipCall is a Claim ("claim"), a CheckOwnership ("precheck") or an AutoClaim ("autoclaim", with the name in t.Package) a run's
-// requests asked, with the request it ran in (0: outside a request).
+// ownershipCall is a Claim ("claim"), a CheckOwnership ("precheck"), an AutoClaim ("autoclaim") or a ShadowCheck ("shadow", both with
+// the name in t.Package) a run's requests asked, with the request it ran in (0: outside a request).
 type ownershipCall struct {
 	seq  int
 	kind string
@@ -140,13 +147,15 @@ var writeRefusalCases = [...]writeRefusal{
 // refusalRun is one run of a change case under check 27: what it asked once armed, and the refusals it met, each with the request
 // it met it in (0: outside a request).
 type refusalRun struct {
-	mu    sync.Mutex
-	h     *Host
-	r     writeRefusal // the zero writeRefusal is the run as the fixture states it
-	armed bool
-	asked asked
-	met   []metRefusal
-	calls []ownershipCall
+	mu sync.Mutex
+	h  *Host
+	r  writeRefusal // the zero writeRefusal is the run as the fixture states it
+	// copied runs the case with the versions its seed stored marked as an upstream's.
+	copied bool
+	armed  bool
+	asked  asked
+	met    []metRefusal
+	calls  []ownershipCall
 }
 
 // metRefusal is a refusal a run handed the format: the request it ran in and the error the answer must carry.
@@ -155,12 +164,12 @@ type metRefusal struct {
 	want *errs.Error
 }
 
-// ask notes a call of kind ("claim", "precheck", "autoclaim" or "shadow") and, armed with a refusal of it, records where it was met.
-func (rr *refusalRun) ask(kind string, refuse bool, want *errs.Error) bool {
-	return rr.call(ownershipCall{kind: kind}, refuse, want)
+// ask is call for a shadowing check of the name.
+func (rr *refusalRun) ask(name string, refuse bool, want *errs.Error) bool {
+	return rr.call(ownershipCall{kind: "shadow", t: formats.Target{Package: name}}, refuse, want)
 }
 
-// call is ask with what the call named, which an ownership call keeps for the rules of the run as the fixture states it.
+// call notes a call and, armed with a refusal of it, records where it was met.
 func (rr *refusalRun) call(c ownershipCall, refuse bool, want *errs.Error) bool {
 	seq := rr.h.runningRequest()
 	rr.mu.Lock()
@@ -178,10 +187,8 @@ func (rr *refusalRun) call(c ownershipCall, refuse bool, want *errs.Error) bool 
 	case "shadow":
 		rr.asked.shadows++
 	}
-	if c.kind != "shadow" {
-		c.seq = seq
-		rr.calls = append(rr.calls, c)
-	}
+	c.seq = seq
+	rr.calls = append(rr.calls, c)
 	if refuse {
 		rr.met = append(rr.met, metRefusal{seq: seq, want: want})
 	}
@@ -196,7 +203,7 @@ type refusingResolver struct {
 
 func (s refusingResolver) ShadowCheck(ctx context.Context, rq *formats.Request, name string) (formats.ShadowOutcome, error) {
 	if s.rr.r.shadow == nil {
-		s.rr.ask("shadow", false, nil)
+		s.rr.ask(name, false, nil)
 		return s.Resolver.ShadowCheck(ctx, rq, name)
 	}
 	out, err := s.rr.r.shadow(name)
@@ -208,7 +215,7 @@ func (s refusingResolver) ShadowCheck(ctx context.Context, rq *formats.Request, 
 		// No refusal of its own: the format answers the wait in its own words (an empty detail is not compared).
 		want = errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable, "", errs.WithRetryAfter(out.RetryAfter))
 	}
-	if s.rr.ask("shadow", true, want) {
+	if s.rr.ask(name, true, want) {
 		return out, err
 	}
 	return s.Resolver.ShadowCheck(ctx, rq, name)
@@ -263,6 +270,7 @@ func (r *run) refusalHost(rr *refusalRun) *Host {
 // writeRefusals is check 27.
 func (r *run) writeRefusals() {
 	var total asked
+	joins, firstOwn := r.d.PinsAndClaims && formats.CapabilitiesOf(r.f).ItemsCopier != nil, 0
 	for _, c := range r.fx.Changes {
 		if c.Do == nil {
 			continue // check 9 reports a case without a Do
@@ -274,6 +282,9 @@ func (r *run) writeRefusals() {
 		}
 		r.judgeOwnershipCalls(c, h, before, base.calls)
 		r.judgeOmittedClaims(c, h, base.calls)
+		if joins {
+			firstOwn += r.judgeFirstOwn(c)
+		}
 		total.claims += base.asked.claims
 		total.prechecks += base.asked.prechecks
 		total.shadows += base.asked.shadows
@@ -292,6 +303,8 @@ func (r *run) writeRefusals() {
 		r.failf("no change case asked PackageWriter.Claim: a format with package names decides the ownership of each write in its commit (R-AUTHZ-018); a change case whose write claims, or a skip with the reason")
 	case total.shadows == 0 && r.d.PackageNames && r.d.PinsAndClaims:
 		r.failf("no change case asked Resolver.ShadowCheck: the first version of a name in a repository that takes claims is checked for shadowing before it is stored (R-REPO-048); a change case that publishes a name the repository does not hold")
+	case joins && firstOwn == 0:
+		r.failf("no change case publishes a further version or file of a name its seed holds: after a copy of an upstream's version that publish is the name's first own one, checked for shadowing and claimed (R-REPO-023, R-REPO-048)")
 	}
 }
 
@@ -309,6 +322,9 @@ func (r *run) refusalCase(c ChangeCase, rr *refusalRun) (*Host, heldState, error
 		if err := c.Seed(h); err != nil {
 			return nil, heldState{}, err
 		}
+	}
+	if rr.copied {
+		h.MarkUpstream()
 	}
 	h.forgetTargets()
 	h.mu.Lock()
@@ -426,6 +442,8 @@ type heldState struct {
 	items    map[string]string
 	packages map[string]formats.RevSeq
 	versions map[string]string
+	// upstream are the versions marked as an upstream's.
+	upstream map[string]bool
 	// holds is what each package holds: its versions with their state and the items linked to them with their content.
 	holds    map[string]map[string]string
 	notified int
@@ -434,7 +452,7 @@ type heldState struct {
 // stateLocked reads the Host's state; the caller holds the lock.
 func (h *Host) stateLocked() heldState {
 	s := heldState{
-		items: map[string]string{}, packages: map[string]formats.RevSeq{}, versions: map[string]string{},
+		items: map[string]string{}, packages: map[string]formats.RevSeq{}, versions: map[string]string{}, upstream: map[string]bool{},
 		holds: map[string]map[string]string{}, notified: len(h.notified),
 	}
 	names := map[formats.PackageID]string{}
@@ -445,7 +463,7 @@ func (h *Host) stateLocked() heldState {
 	}
 	for _, v := range h.vers {
 		state := fmt.Sprintf("trashed %t deleted %t", v.trashed, v.deleted)
-		s.versions[names[v.pkg]+"@"+v.version] = state
+		s.versions[names[v.pkg]+"@"+v.version], s.upstream[names[v.pkg]+"@"+v.version] = state, v.upstream
 		if holds := s.holds[names[v.pkg]]; holds != nil {
 			holds["the version "+v.version] = state
 		}
@@ -519,12 +537,13 @@ func (r *run) judgeOwnershipCalls(c ChangeCase, h *Host, before heldState, calls
 	what := fmt.Sprintf("change %q", c.Name)
 	for _, call := range calls {
 		name, live := call.t.Package, held(call.seq).live(call.t.Package)
+		own := held(call.seq).own(call.t.Package)
 		asked := map[string]string{"claim": "PackageWriter.Claim", "precheck": "Host.CheckOwnership", "autoclaim": "PackageWriter.AutoClaim"}[call.kind]
 		switch {
-		case call.kind == "autoclaim" && live:
-			r.failf("%s: %s asked %s for %q, which held a live version before the request: the namespace auto claim belongs to a name's first version (R-REPO-023)",
+		case call.kind == "autoclaim" && own:
+			r.failf("%s: %s asked %s for %q, which held an own live version before the request: the namespace auto claim belongs to a name's first own version (R-REPO-023)",
 				what, where(call.seq), asked, name)
-		case call.kind == "autoclaim":
+		case call.kind == "autoclaim", call.kind == "shadow":
 		case call.w.FirstVersion && live:
 			r.failf("%s: %s asked %s with FirstVersion for %q, which held a live version before the request: any holder of the action passes an unclaimed name's first version, and a name with versions needs manage (R-AUTHZ-018 rules 1 and 3)",
 				what, where(call.seq), asked, name)
@@ -542,6 +561,61 @@ func (r *run) judgeOwnershipCalls(c ChangeCase, h *Host, before heldState, calls
 func (s heldState) live(name string) bool {
 	for v, state := range s.versions {
 		if strings.HasPrefix(v, name+"@") && state == "trashed false deleted false" {
+			return true
+		}
+	}
+	return false
+}
+
+// own says whether the package held an own live version, one that is no upstream's, in the state.
+func (s heldState) own(name string) bool {
+	for v, state := range s.versions {
+		if strings.HasPrefix(v, name+"@") && state == "trashed false deleted false" && !s.upstream[v] {
+			return true
+		}
+	}
+	return false
+}
+
+// judgeFirstOwn runs a change case with the versions its seed stored marked as an upstream's, as a copy out of a remote repository leaves
+// them, and holds each request that publishes into such a name to what a name's first own version asks. It returns how many it judged.
+func (r *run) judgeFirstOwn(c ChangeCase) (judged int) {
+	rr := &refusalRun{copied: true}
+	h, before, err := r.refusalCase(c, rr)
+	what := fmt.Sprintf("change %q with the versions of its seed copied from an upstream", c.Name)
+	if err != nil {
+		r.failf("%s: %v, and it passes with versions of the repository's own: a write asks more for a copy of an upstream's version and does not fail on it (R-REPO-048)", what, err)
+		return 0
+	}
+	r.judgeOwnershipCalls(ChangeCase{Name: c.Name + " (copied seed)"}, h, before, rr.calls)
+	asked := map[string]bool{}
+	for _, call := range rr.calls {
+		asked[fmt.Sprint(call.kind, " ", call.seq, " ", call.t.Package)] = true
+	}
+	seen := map[string]bool{}
+	for _, call := range rr.calls {
+		a, ok := h.answerOf(call.seq)
+		name := call.t.Package
+		key := fmt.Sprint(call.seq, " ", name)
+		if !ok || call.kind != "claim" || !call.w.Publish || seen[key] || !a.before.live(name) || a.before.own(name) || !a.before.stores(a.after, name) {
+			continue
+		}
+		seen[key] = true
+		judged++
+		for _, q := range [...]struct{ kind, method string }{{"shadow", "Resolver.ShadowCheck"}, {"autoclaim", "PackageWriter.AutoClaim"}} {
+			if !asked[fmt.Sprint(q.kind, " ", call.seq, " ", name)] {
+				r.failf("%s: route %q published into %q, which held only an upstream's versions, without %s in the same request: the first own version of a name is checked for shadowing and claimed, and a copy of an upstream's is none (formats.OwnVersions, R-REPO-023, R-REPO-048)",
+					what, a.route, name, q.method)
+			}
+		}
+	}
+	return judged
+}
+
+// stores says whether the package holds a version or an item in after that it did not hold so in the state s.
+func (s heldState) stores(after heldState, name string) bool {
+	for k, v := range after.holds[name] {
+		if s.holds[name][k] != v {
 			return true
 		}
 	}

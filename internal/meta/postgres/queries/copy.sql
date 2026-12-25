@@ -4,10 +4,10 @@
 
 -- name: ListCopyItems :many
 -- A keyset batch of the live files and explicit folders at a path and below it, in path order, with the version each file belongs
--- to: the units of a copy are cut from it (Q-STOR-742).
+-- to and that version's upstream mark: the units of a copy are cut from it (Q-STOR-742).
 SELECT i.id, i.path, i.kind, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size, i.generated,
        COALESCE(i.version_id, 0)::bigint AS version_id, COALESCE(p.name, '')::text AS package,
-       COALESCE(v.version, '')::text AS version
+       COALESCE(v.version, '')::text AS version, COALESCE(v.upstream, false)::boolean AS upstream
   FROM items i
   LEFT JOIN package_versions v ON v.id = i.version_id AND v.trashed_at IS NULL
   LEFT JOIN packages p ON p.id = v.package_id
@@ -30,21 +30,18 @@ SELECT i.id, i.path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS size, i.gener
 -- The live version of a package of a repository by its normalized name and version, with its package's row.
 SELECT v.id, v.version, v.display_version, COALESCE(v.lead_item_id, 0)::bigint AS lead_item_id, v.attributes, v.created_at,
        COALESCE(v.created_by::text, '')::text AS created_by, p.id AS package_id, p.name, p.display_name,
-       p.attributes AS package_attributes
+       p.attributes AS package_attributes, v.upstream
   FROM package_versions v
   JOIN packages p ON p.id = v.package_id
  WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(name)::text AND v.version = sqlc.arg(version)::text
    AND v.trashed_at IS NULL;
 
 -- name: CopyVersionByID :many
--- A live version and its package by the version's id: what the target's format reads of the source's version. fetched is a version a
--- remote fetched from its upstream: a remote's own, or one a copy brought whose lead file still carries the address a remote fetched it
--- from, which InsertCopiedFile and ReplaceWithCopy carry along and an upload over the file clears (R-REPO-023, Q-REPO-5380).
+-- A live version and its package by the version's id: what the target's format reads of the source's version. upstream is the mark
+-- of a version a copy brought out of a remote (R-REPO-023, Q-STOR-810); a remote's own rows do not carry it.
 SELECT v.id, v.version, v.display_version, COALESCE(v.lead_item_id, 0)::bigint AS lead_item_id, v.attributes, v.created_at,
        COALESCE(v.created_by::text, '')::text AS created_by, p.id AS package_id, p.name, p.display_name,
-       p.attributes AS package_attributes,
-       (v.arrived_by = 'fetch' OR (v.arrived_by = 'copy'
-        AND EXISTS (SELECT 1 FROM items l WHERE l.id = v.lead_item_id AND l.upstream_url IS NOT NULL)))::boolean AS fetched
+       p.attributes AS package_attributes, v.upstream
   FROM package_versions v
   JOIN packages p ON p.id = v.package_id
  WHERE v.id = sqlc.arg(id)::bigint AND v.trashed_at IS NULL;

@@ -33,7 +33,7 @@ type TrashStore interface {
 	PurgeTrash(ctx context.Context, spec items.PurgeSpec) (int, error)
 	TrashOperations(ctx context.Context, in items.TrashOperationsQuery) ([]items.TrashOperation, error)
 	TrashEntries(ctx context.Context, in items.TrashEntriesQuery) ([]items.TrashEntry, error)
-	LivePackages(ctx context.Context, repoID int64, names []string) (map[string]bool, error)
+	LivePackages(ctx context.Context, repoID int64, names []string) (map[string]items.LiveVersions, error)
 	MaxSyncItems() int
 	BatchSize() int
 	EnqueueJob(ctx context.Context, e jobs.EnqueueSpec) (items.DeleteResult, error)
@@ -512,8 +512,9 @@ func (s *Service) admitTrash(ctx context.Context, units []items.TrashUnit) ([]it
 }
 
 // shadowTrash runs the shadowing check of R-REPO-048 for every unit that gives its local repository, whose format holds claims, the
-// first version of a package name again (R-STOR-023), once per name, with the caller in the publisher's place: a name the check refuses
-// skips its units; a unit that passes carries what the restore records.
+// first version of a package name again, or the first one that is the repository's own while it holds none but an upstream's
+// (R-STOR-023), once per name and origin, with the caller in the publisher's place: a name the check refuses skips its units; a unit that
+// passes carries what the restore records.
 func (s *Service) shadowTrash(ctx context.Context, c Caller, store TrashStore, units []items.TrashUnit) (
 	[]items.TrashUnit, map[string]items.ShadowNote, []items.CopyMessage, error,
 ) {
@@ -541,7 +542,7 @@ func (s *Service) shadowTrash(ctx context.Context, c Caller, store TrashStore, u
 	if !ok {
 		return nil, nil, nil, errs.E(errs.Internal, errs.CodeInternal, "The shadowing check of a restore is not wired on this replica; the restore is refused.")
 	}
-	live := map[int64]map[string]bool{}
+	live := map[int64]map[string]items.LiveVersions{}
 	for id, ns := range names {
 		l, err := store.LivePackages(ctx, id, ns)
 		if err != nil {
@@ -549,21 +550,22 @@ func (s *Service) shadowTrash(ctx context.Context, c Caller, store TrashStore, u
 		}
 		live[id] = l
 	}
-	checked := map[string]ShadowResult{}
+	checked := map[nameOf]ShadowResult{}
 	shadow := map[string]items.ShadowNote{}
 	var allowed []items.TrashUnit
 	var msgs []items.CopyMessage
 	for _, u := range units {
 		repo, claims := repos[u.Repo.ID]
-		if !claims || u.Package == "" || live[u.Repo.ID][u.Package] || !s.facts(repo).Claims {
+		held, own := live[u.Repo.ID][u.Package], u.RestoresOwn()
+		if !claims || u.Package == "" || held.Own || held.Held && !own || !s.facts(repo).Claims {
 			allowed = append(allowed, u)
 			continue
 		}
-		key := u.Repo.Name.String() + "/" + u.Package
+		key := nameOf{name: u.Repo.Name.String() + "/" + u.Package, origin: nameOrigin(!own)}
 		res, ok := checked[key]
 		if !ok {
 			var err error
-			if res, err = seam.CopyShadowCheck(ctx, repo, c.Access.Index(), c.Subject, u.Package); err != nil {
+			if res, err = seam.CopyShadowCheck(ctx, repo, c.Access.Index(), c.Subject, u.Package, key.origin); err != nil {
 				return nil, nil, nil, err
 			}
 			checked[key] = res

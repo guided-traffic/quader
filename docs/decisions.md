@@ -17032,6 +17032,32 @@ commit, blind with the trash can off). The format journals its publish itself (i
 [formats/ansible.md](spec/formats/ansible.md) Q-ANS-172; [formats/oci.md](spec/formats/oci.md) Q-OCI-358;
 [formats/ollama.md](spec/formats/ollama.md) Q-OLL-77.
 
+### ADR-918 · The format contract gains the mark of an upstream's version and the count of own versions
+
+**Status:** Decided by the development agent on 2026-12-25, building package SRF-COPYFIRSTPUBLISH-1
+([Q-REPO-8610](spec/repositories-and-proxy.md#q-repo-8610--the-first-version-that-is-no-upstreams-is-a-names-first-publish)); it stands
+until the owner objects. An addition: `ContractVersion` stays 35.
+
+**Context.** A copy of a version a remote fetched claims no name (Q-REPO-5380). Each format took a name's first publish for the write that
+finds no live version, so it did not see that a name held only as such copies is not the repository's own yet.
+
+**Decision.**
+
+- `VersionRow.Upstream`: the host marks a version a copy brought under its name and version as a remote had fetched it, and ends the mark
+  with the first file a publish links to it. A format reads it and never writes it.
+- `OwnVersions(live)` counts the rows without the mark. A format asks `Resolver.ShadowCheck` and `PackageWriter.AutoClaim` where it counts
+  none; `OwnershipWrite.FirstVersion` keeps meaning no live version at all.
+- Kit check 27 runs each case that adds to a name again over a marked seed.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the field and the function. The publish of each format with a copier and
+claims changes by the number it counts; no copier changes. A new format uses the function and is held to it by the kit.
+
+**Alternatives considered.** The host alone (it learns a name from the authorization, which nothing holds equal to the name a hook claims).
+No mark (a renamed copy cannot be told from one kept under its name).
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-023, R-REPO-048, Q-REPO-8610;
+[architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-010 check 27; [storage.md](spec/storage.md) Q-STOR-810.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -22418,10 +22444,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-389 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+390 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 389 questions</summary>
+<summary>Q-REPO: 390 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22813,7 +22839,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-2270](spec/repositories-and-proxy.md#q-repo-2270--quader-makes-the-tls-connection-to-an-https-proxy-itself-and-the-proxys-role-decides-what-a-dial-may-reach) | Quader makes the TLS connection to an https proxy itself, and the proxy's role decides what a dial may reach | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-REPO-2271](spec/repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read) | A remote member's delivery rules answer before its cache is read | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-REPO-5220](spec/repositories-and-proxy.md#q-repo-5220--a-change-of-claims-is-recorded-whatever-its-size-in-as-many-events-as-it-needs) | A change of claims is recorded whatever its size, in as many events as it needs | Decided by the development agent on 2026-12-25 | (a) in each: several events, each with an entry applied alone, the owners complete and by pattern. | — |
-| [Q-REPO-5380](spec/repositories-and-proxy.md#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name) | A copy of a fetched version claims no name | Decided by the development agent on 2026-12-25 | (b) and (i). | — |
+| [Q-REPO-5380](spec/repositories-and-proxy.md#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name) | A copy of a fetched version claims no name | Decided by the owner | (A). | [ADR-918](#adr-918--the-format-contract-gains-the-mark-of-an-upstreams-version-and-the-count-of-own-versions) |
+| [Q-REPO-8610](spec/repositories-and-proxy.md#q-repo-8610--the-first-version-that-is-no-upstreams-is-a-names-first-publish) | The first version that is no upstream's is a name's first publish | Decided by the development agent on 2026-12-25 | — | [ADR-918](#adr-918--the-format-contract-gains-the-mark-of-an-upstreams-version-and-the-count-of-own-versions) |
 
 </details>
 
@@ -23657,7 +23684,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-806](spec/storage.md#q-stor-806--a-removal-the-restored-database-holds-replays-as-already-in-effect) | A removal the restored database holds replays as already in effect | Superseded on 2026-12-22 by [Q-ARCH-1524](spec/architecture.md#q-arch-1524--a-replay-leaves-an-act-the-restored-database-holds) | (a), for every entry the item store withholds (a removal's, an overwrite's, each part of a move's). | — |
 | [Q-STOR-807](spec/storage.md#q-stor-807--the-format-kit-holds-that-a-move-journals-its-removal-in-a-formats-own-journal) | The format kit holds that a move journals its removal in a format's own journal | Decided by the development agent on 2026-12-15 (package LO-40) | (a) Check 9 compares what the format's own journal holds after each change case's removal for the reasons `delete` and `move`; the fixture shows the kit that journal | — |
 | [Q-STOR-808](spec/storage.md#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction) | A copy out of a remote fetches what its format names through the remote, as the caller's read, before the transaction | Decided by the owner on 2026-12-15 ("(b) .prov vorher holen") as to the fetch before the transaction | (a), in `fetchUnits` of [files/copy.go](../internal/files/copy.go) and `FilesSeam.CopyFetch` of [formathost/copy.go](../internal/formathost/copy.go): | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs), [ADR-628](#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction) |
-| [Q-STOR-810](spec/storage.md#q-stor-810--a-copy-a-promotion-and-a-move-store-the-arrival-copy-a-restore-keeps-the-one-the-row-had) | A copy, a promotion and a move store the arrival copy; a restore keeps the one the row had | Decided by the development agent on 2026-12-15 (package LO-47) | (a) for the move; the rest of the table follows from what happened at the row's date. | — |
+| [Q-STOR-810](spec/storage.md#q-stor-810--a-copy-a-promotion-and-a-move-store-the-arrival-copy-a-restore-keeps-the-one-the-row-had) | A copy, a promotion and a move store the arrival copy; a restore keeps the one the row had | Decided by the development agent on 2026-12-15 (package LO-47) | (a) for the move; the rest of the table follows from what happened at the row's date. | [ADR-918](#adr-918--the-format-contract-gains-the-mark-of-an-upstreams-version-and-the-count-of-own-versions) |
 | [Q-STOR-815](spec/storage.md#q-stor-815--a-file-carries-its-versions-mark-only-where-the-versions-removal-takes-it) | A file carries its version's mark only where the version's removal takes it | Decided by the development agent on 2026-12-15 (package LO-48) | (a) The join of Q-STOR-803 gives the candidates; a version's mark stays on a file only when the execution's own statement names the file for the version | — |
 | [Q-STOR-816](spec/storage.md#q-stor-816--a-run-lists-its-kept-versions-up-to-a-bound-of-their-own-and-counts-the-rest) | A run lists its kept versions up to a bound of their own and counts the rest | Decided by the development agent on 2026-12-15 (package LO-48) | (a) A key of its own, `cleanup.max_kept_items_per_run` (default 10,000): the rows stop there, `kept` counts every one and `keptUnlisted` the ones past it | — |
 | [Q-STOR-829](spec/storage.md#q-stor-829--a-run-reads-the-formats-protections-once-per-page-of-packages) | A run reads the format's protections once per page of packages | Decided by the development agent on 2026-12-16 (package LO-58) | (b) One read of the format's protections per page of packages, for every package the rule matches a version of | [ADR-681](#adr-681--a-cleanup-run-reads-the-formats-protections-of-a-page-at-once-and-the-format-contract-rises-to-26) |

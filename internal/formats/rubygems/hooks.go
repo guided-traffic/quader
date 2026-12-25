@@ -72,7 +72,7 @@ func (f *Format) commitGem(ctx context.Context, tx formats.Tx, c formats.CommitE
 	if err != nil {
 		return err
 	}
-	vid, claim, first, err := joinVersion(ctx, c, p, pkg, live)
+	vid, claim, ownFirst, err := joinVersion(ctx, c, p, pkg, live)
 	if err != nil {
 		return err
 	}
@@ -107,7 +107,7 @@ func (f *Format) commitGem(ctx context.Context, tx formats.Tx, c formats.CommitE
 		RepoKey: p.repoKey, Name: in.name(), Version: in.version(), Platform: in.spec.Platform, Path: c.Path.Path,
 		SHA256: in.gem.SHA256, Size: c.Size, Actor: c.Actor,
 	}
-	if first {
+	if ownFirst {
 		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = claim, p.shadowing.undetermined, p.shadowing.shadowed
 	}
 	return st.RecordPublished(ctx, tx, pub)
@@ -120,13 +120,14 @@ func infoLine(in *incoming, at time.Time) string {
 }
 
 // joinVersion links the .gem to the live version of its string, or creates the version with the .gem as its lead: a version holds one
-// file per platform (R-GEMS-003). Either is a write of the gem its owners may do (R-AUTHZ-018); for the gem's first version the namespace
-// auto claim runs (R-REPO-023). It returns the version.
-func joinVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg formats.PackageRef, live []formats.VersionRow) (vid formats.VersionID, claim string, first bool, err error) {
+// file per platform (R-GEMS-003). Either is a write of the gem its owners may do (R-AUTHZ-018); for the gem's first own version, a file that
+// joins a copy of an upstream's version included, the namespace auto claim runs (R-REPO-023). It returns the version.
+func joinVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg formats.PackageRef, live []formats.VersionRow) (vid formats.VersionID, claim string, ownFirst bool, err error) {
 	in := p.in
-	first = len(live) == 0
-	if first && p.shadowSkipped {
-		// The last version went away between the shadowing check and this commit: R-REPO-048 has not been asked. The client retries.
+	first := len(live) == 0
+	ownFirst = formats.OwnVersions(live) == 0
+	if ownFirst && p.shadowSkipped {
+		// The last own version went away between the shadowing check and this commit: R-REPO-048 has not been asked. The client retries.
 		return 0, "", false, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
 			in.name()+" lost its last version while this push ran; try again.", errs.WithRetryAfter(time.Second))
 	}
@@ -134,20 +135,20 @@ func joinVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg form
 	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
 		return 0, "", false, err
 	}
-	for _, v := range live {
-		if v.Version == in.version() {
-			return v.ID, "", false, c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
-		}
-	}
-	if first {
+	if ownFirst {
 		res, err := c.Packages.AutoClaim(ctx, in.name())
 		if err != nil {
 			return 0, "", false, err
 		}
 		claim = res.String()
 	}
+	for _, v := range live {
+		if v.Version == in.version() {
+			return v.ID, claim, ownFirst, c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
+		}
+	}
 	vid, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
 		Version: in.version(), DisplayVersion: in.version(), LeadItem: &c.Item, CreatedBy: c.Actor,
 	})
-	return vid, claim, first, err
+	return vid, claim, ownFirst, err
 }

@@ -114,7 +114,7 @@ func (f *Format) store(ctx context.Context, rq *formats.Request, st Store, sp fo
 	if err := rq.Host.CheckOwnership(ctx, rq, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
 		return err
 	}
-	shadow, skipped, err := shadowCheck(ctx, rq, id, len(live))
+	shadow, skipped, err := shadowCheck(ctx, rq, id, formats.OwnVersions(live))
 	if err != nil {
 		return err
 	}

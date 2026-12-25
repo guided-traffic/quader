@@ -633,7 +633,7 @@ flowchart LR
   write answers 405 `UNSUPPORTED` (`no_deploy_target`) to a caller with `read` on the virtual repository, on the bound host too, whose
   token service grants `push` for it ([Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)). A manifest whose blobs the deploy target lacks links them from the member that holds
   them before it is checked, so `ollama push` of a model it pulled through the virtual repository sends only the manifest: its `HEAD` of
-  each blob is answered by the member (R-OCI-028's link step). The first version of a name is the shadowing check's (R-REPO-048): a
+  each blob is answered by the member (R-OCI-028's link step). The first own version of a name is the shadowing check's (R-REPO-048; the same manifest again under a copied tag is none): a
   remote member that stores a tag of the name serves it, read from the cache without an upstream request (Q-OLL-63); otherwise the probe
   asks the upstream for the tag or digest the push names and, while that is not served, for `latest` (Q-OLL-51). It reads no page of
   ollama.com (Q-OLL-75), so a public model the upstream serves under neither is not seen ([H-4397](../../security/repository-model.md#h-4397--a-public-ollama-model-without-latest-is-claimed-by-the-first-push-of-another-tag)).

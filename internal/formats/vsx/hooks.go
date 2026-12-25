@@ -50,15 +50,15 @@ func commitPublish(ctx context.Context, tx formats.Tx, c formats.CommitEvent, up
 	if err != nil {
 		return err
 	}
-	first := len(live) == 0
-	if first && up.shadowSkipped {
+	first, ownFirst := len(live) == 0, formats.OwnVersions(live) == 0
+	if ownFirst && up.shadowSkipped {
 		return retryLater(id)
 	}
 	if err := c.Packages.Claim(ctx, deployTarget(up.loc), formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
 		return err
 	}
 	pub := rows.Published{RepoKey: up.repoKey, Name: id, Version: up.loc.version, Path: c.Path.Path, SHA256: sum, Size: c.Size, Actor: c.Actor}
-	if first {
+	if ownFirst {
 		res, err := c.Packages.AutoClaim(ctx, id)
 		if err != nil {
 			return err

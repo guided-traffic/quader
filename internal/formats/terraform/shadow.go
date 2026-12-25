@@ -16,15 +16,15 @@ import (
 
 // publishGuard is what the request of a publish found before its commit.
 type publishGuard struct {
-	// checked says that the repository held no live version of the name and the shadowing check ran.
+	// checked says that the repository held no own version of the name and the shadowing check ran.
 	checked bool
 	shadow  formats.ShadowOutcome
 }
 
-// checkShadowing is the shadowing check of a first publish of a name; live is the number of live versions the request read. A refusal
-// is the 403 shadows_remote_package or the 503 the check built.
-func checkShadowing(ctx context.Context, rq *formats.Request, name string, live int) (publishGuard, error) {
-	if live > 0 {
+// checkShadowing is the shadowing check of a first publish of a name; own is the number of own versions the
+// request read (formats.OwnVersions). A refusal is the 403 shadows_remote_package or the 503 the check built.
+func checkShadowing(ctx context.Context, rq *formats.Request, name string, own int) (publishGuard, error) {
+	if own > 0 {
 		return publishGuard{}, nil
 	}
 	out, err := rq.Host.Resolver().ShadowCheck(ctx, rq, name)
@@ -41,10 +41,10 @@ func checkShadowing(ctx context.Context, rq *formats.Request, name string, live 
 	return publishGuard{checked: true, shadow: out}, nil
 }
 
-// firstVersion decides, under the package row lock of the commit, whether the version is the name's first; a name that lost its last
-// version after the request read it was not checked, and the client's next attempt runs the check.
-func (g publishGuard) firstVersion(live int, display string) (bool, error) {
-	if live > 0 {
+// firstVersion decides, under the package row lock of the commit, whether the version is the name's first own one; a name that lost
+// its last own version after the request read it was not checked, and the client's next attempt runs the check.
+func (g publishGuard) firstVersion(own int, display string) (bool, error) {
+	if own > 0 {
 		return false, nil
 	}
 	if !g.checked {

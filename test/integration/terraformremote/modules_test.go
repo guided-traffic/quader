@@ -232,6 +232,7 @@ func fetchedOnce(t *testing.T, e *modEnv, repo string) {
 	if n := e.stub.Counts().OfKind(terraformstub.KindModuleDownload, ""); n != before {
 		t.Errorf("the download answer of a held version asked the upstream (%d requests, %d before)", n, before)
 	}
+	e.st.CopiedOut(e.r, e.admin, "terraform", repo, modName, "1.0.0")
 }
 
 // refusedArchive: an archive with a file at its root beside the top directory is refused with 502 upstream_failed naming the rule; no

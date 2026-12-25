@@ -38,11 +38,16 @@ func shadowWorld(t *testing.T) *world {
 
 func (w *world) shadow(sub authz.Subject, name string) (virtual.ShadowOutcome, error) {
 	w.t.Helper()
+	return w.shadowOf(sub, name, repository.OwnName)
+}
+
+func (w *world) shadowOf(sub authz.Subject, name string, origin repository.NameOrigin) (virtual.ShadowOutcome, error) {
+	w.t.Helper()
 	idx, err := w.authz.Begin(w.t.Context(), sub, qr("npm-local"), qr("npm-all"))
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	return w.r.ShadowCheck(w.t.Context(), virtual.Caller{Subject: sub, Index: idx}, local, name, name)
+	return w.r.ShadowCheck(w.t.Context(), virtual.Caller{Subject: sub, Index: idx}, local, name, name, origin)
 }
 
 func shadowCount(t *testing.T, w *world, outcome string) float64 {
@@ -76,6 +81,42 @@ func TestR_REPO_048_Outcomes(t *testing.T) {
 		out, err := w.shadow(ciBot, "lodash")
 		if err != nil || out.Proceed {
 			t.Fatalf("out %+v err %v", out, err)
+		}
+	})
+
+	t.Run("R-REPO-048 a name held only as copies of an upstream's versions is checked for an own version and not for a further copy", func(t *testing.T) {
+		w := shadowWorld(t)
+		w.rows.PublishCopy(idLocal, "lodash", "1.0.0")
+		w.remote.SetProbe("npm-remote", virtual.ProbeResult{Outcome: virtual.Served})
+		out, err := w.shadowOf(ciBot, "lodash", repository.FetchedName)
+		if err != nil || !out.Proceed || len(w.remote.Calls()) != 0 {
+			t.Fatalf("a further copy: out %+v err %v calls %v", out, err, w.remote.Calls())
+		}
+		out, err = w.shadow(ciBot, "lodash")
+		if err != nil || out.Proceed || out.Code != errs.CodeShadowsRemotePackage || !out.Copies {
+			t.Fatalf("an own version by a deploy holder: out %+v err %v", out, err)
+		}
+		// The refusal says what the name holds and what follows, the claim only where the repository claims by itself.
+		out.AutoClaims = false
+		plain, _ := errs.As(out.Err("lodash"))
+		out.AutoClaims = true
+		claims, _ := errs.As(out.Err("lodash"))
+		const held, follows = "This repository holds lodash only as copies of versions a remote repository fetched.", "with the automatic claim only the versions stored here"
+		if plain == nil || claims == nil || !containsAny(plain.Detail, held) || !containsAny(claims.Detail, held) ||
+			containsAny(plain.Detail, follows) || !containsAny(claims.Detail, follows) || containsAny(claims.Detail, "npm-remote") {
+			t.Fatalf("the refusals: %v; %v", plain, claims)
+		}
+		if out, err = w.shadow(lead, "lodash"); err != nil || !out.Proceed || out.Outcome != virtual.OutcomeShadowingApproved || len(out.Shadowed) != 1 {
+			t.Fatalf("an own version by a manage holder: out %+v err %v", out, err)
+		}
+		w.router.Covered = map[string]bool{"npm-local/lodash": true}
+		if out, err = w.shadow(ciBot, "lodash"); err != nil || !out.Proceed {
+			t.Fatalf("under a claim of the repository: out %+v err %v", out, err)
+		}
+		w.router.Covered = nil
+		w.rows.Publish(idLocal, "lodash", "2.0.0")
+		if out, err = w.shadow(ciBot, "lodash"); err != nil || !out.Proceed || out.Outcome != "" {
+			t.Fatalf("beside an own version: out %+v err %v", out, err)
 		}
 	})
 
@@ -213,7 +254,7 @@ func TestR_REPO_048_Outcomes(t *testing.T) {
 			t.Fatal(err)
 		}
 		idx, _ := w.authz.Begin(t.Context(), ciBot, qr("npm-local"))
-		out, err := r.ShadowCheck(t.Context(), virtual.Caller{Subject: ciBot, Index: idx}, local, "x", "x")
+		out, err := r.ShadowCheck(t.Context(), virtual.Caller{Subject: ciBot, Index: idx}, local, "x", "x", repository.OwnName)
 		if err != nil || out.Proceed || out.Code != errs.CodeShadowCheckUnavailable {
 			t.Fatalf("out %+v err %v", out, err)
 		}
@@ -222,7 +263,7 @@ func TestR_REPO_048_Outcomes(t *testing.T) {
 	t.Run("R-REPO-048 a repository that is not local is not checked", func(t *testing.T) {
 		w := shadowWorld(t)
 		idx, _ := w.authz.Begin(t.Context(), ciBot, qr("npm-all"))
-		out, err := w.r.ShadowCheck(t.Context(), virtual.Caller{Subject: ciBot, Index: idx}, remote, "x", "x")
+		out, err := w.r.ShadowCheck(t.Context(), virtual.Caller{Subject: ciBot, Index: idx}, remote, "x", "x", repository.OwnName)
 		if err != nil || !out.Proceed {
 			t.Fatalf("out %+v err %v", out, err)
 		}
@@ -266,7 +307,7 @@ func TestR_REPO_048_OneProbePerPublish(t *testing.T) {
 		var got virtual.RemoteCall
 		w.remote.OnProbe = func(rc virtual.RemoteCall) { got = rc }
 		idx, _ := w.authz.Begin(t.Context(), ciBot, qr("npm-local"))
-		_, err := w.r.ShadowCheck(t.Context(), virtual.Caller{Subject: ciBot, Index: idx}, local, "@acme/util", "@acme/util")
+		_, err := w.r.ShadowCheck(t.Context(), virtual.Caller{Subject: ciBot, Index: idx}, local, "@acme/util", "@acme/util", repository.OwnName)
 		if err != nil || got.Path != "@acme/util" || got.Package != "@acme/util" || got.MayFill || got.Subject.ID != ciBot.ID {
 			t.Fatalf("probe call %+v err %v", got, err)
 		}
@@ -317,7 +358,7 @@ func TestNameServersAnswerTheCheckOfAFormatWithoutADocument(t *testing.T) {
 			t.Fatal(err)
 		}
 		idx, _ := w.authz.Begin(t.Context(), ciBot, qr("npm-local"), qr("npm-all"))
-		return r.ShadowCheck(t.Context(), virtual.Caller{Subject: ciBot, Index: idx}, local, "acme-tool", "")
+		return r.ShadowCheck(t.Context(), virtual.Caller{Subject: ciBot, Index: idx}, local, "acme-tool", "", repository.OwnName)
 	}
 	t.Run("a pair is asked once per virtual repository and a served name is refused", func(t *testing.T) {
 		w := shadowWorld(t)
@@ -381,7 +422,7 @@ func TestR_REPO_048_TheFurtherSpellingsOfADocumentAreReadAndProbed(t *testing.T)
 			t.Fatal(err)
 		}
 		idx, _ := w.authz.Begin(t.Context(), ciBot, qr("npm-local"), qr("npm-all"))
-		return r.ShadowCheck(t.Context(), virtual.Caller{Subject: ciBot, Index: idx}, local, "acme_core", doc)
+		return r.ShadowCheck(t.Context(), virtual.Caller{Subject: ciBot, Index: idx}, local, "acme_core", doc, repository.OwnName)
 	}
 	t.Run("R-REPO-048 the upstream's document under the other spelling serves the name", func(t *testing.T) {
 		w := shadowWorld(t)

@@ -233,7 +233,7 @@ func (h *Host) VersionRows(pkg, version string) (formats.PackageRow, formats.Ver
 	row := formats.PackageRow{Ref: formats.PackageRef{ID: p.id, Repo: h.ref, Name: p.name, RevSeq: p.rev}, DisplayName: p.display, Attributes: p.attrs}
 	for _, v := range h.vers {
 		if v.pkg == p.id && v.version == version && !v.trashed && !v.deleted {
-			return row, formats.VersionRow{ID: v.id, Version: v.version, DisplayVersion: v.display, LeadItem: v.lead, Attributes: v.attrs, CreatedAt: v.at, CreatedBy: v.by}, true
+			return row, v.row(), true
 		}
 	}
 	return row, formats.VersionRow{}, false

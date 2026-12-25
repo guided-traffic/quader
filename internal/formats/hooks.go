@@ -279,6 +279,10 @@ type VersionRow struct {
 	Attributes json.RawMessage
 	CreatedAt  time.Time
 	CreatedBy  string
+	// Upstream marks a version of a local repository that is an upstream's: a copy brought it under its name and its version as a remote
+	// repository had fetched it, and no publish stored a file in it since. The host writes the mark; a format counts the others with
+	// [OwnVersions].
+	Upstream bool
 }
 
 // NewVersion is a version to insert.

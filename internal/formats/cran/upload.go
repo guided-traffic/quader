@@ -122,7 +122,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 	if err := rq.Host.CheckOwnership(ctx, rq, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
 		return outcome{}, err
 	}
-	shadow, skipped, err := shadowCheck(ctx, rq, p.Name, len(live))
+	shadow, skipped, err := shadowCheck(ctx, rq, p.Name, formats.OwnVersions(live))
 	if err != nil {
 		return outcome{}, err
 	}

@@ -88,8 +88,8 @@ func (f *Format) commitTagItem(ctx context.Context, tx formats.Tx, c formats.Com
 	if err != nil {
 		return err
 	}
-	first := len(live) == 0
-	if first && p.shadowSkipped && !p.replay {
+	first, ownFirst := len(live) == 0, formats.OwnVersions(live) == 0
+	if ownFirst && p.shadowSkipped && !p.replay {
 		return retryShadow(p.name)
 	}
 	var existing *formats.VersionRow
@@ -115,26 +115,34 @@ func (f *Format) commitTagItem(ctx context.Context, tx formats.Tx, c formats.Com
 		_, _, err = c.Packages.BumpRevision(ctx, pkg)
 		return err
 	}
-	// A tag that moved is a change by an owner or a writer and never a claim; a new tag publishes a version.
+	// A tag that moved is a change by an owner or a writer and never a claim; a new tag publishes a version, and so does a push over a
+	// copy of the upstream's tag, whose version is the repository's own from then on (R-REPO-023).
+	copied := existing != nil && existing.Upstream
 	target := formats.Target{Package: p.name, Version: p.tag, Path: TagPath(p.name, p.tag), Actions: []formats.Action{formats.ActionDeploy}}
-	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: existing == nil, FirstVersion: first}); err != nil {
+	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: existing == nil || copied, FirstVersion: first}); err != nil {
 		return err
 	}
-	if existing == nil {
-		var claim string
-		if first {
-			res, err := c.Packages.AutoClaim(ctx, p.name)
-			if err != nil {
-				return err
-			}
-			claim = res.String()
-		}
-		if _, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
-			Version: p.tag, DisplayVersion: p.tag, LeadItem: &c.Item, CreatedBy: c.Actor,
-		}); err != nil {
+	var claim string
+	if ownFirst {
+		res, err := c.Packages.AutoClaim(ctx, p.name)
+		if err != nil {
 			return err
 		}
-		if err := recordPublished(ctx, tx, c, p, p.tag, claim, first); err != nil {
+		claim = res.String()
+	}
+	switch {
+	case copied:
+		err = c.Packages.LinkItem(ctx, c.Item, existing.ID, true)
+	case existing == nil:
+		_, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
+			Version: p.tag, DisplayVersion: p.tag, LeadItem: &c.Item, CreatedBy: c.Actor,
+		})
+	}
+	if err != nil {
+		return err
+	}
+	if existing == nil || ownFirst {
+		if err := recordPublished(ctx, tx, c, p, p.tag, claim, ownFirst); err != nil {
 			return err
 		}
 	}
@@ -181,15 +189,16 @@ func (f *Format) commitManifestItem(ctx context.Context, tx formats.Tx, c format
 		if err != nil {
 			return err
 		}
-		first := len(live) == 0
-		if first && p.shadowSkipped {
+		// The tag names this manifest already and only its item was gone (commitTag): the push gives the name nothing new.
+		first, ownFirst := len(live) == 0, !p.again && formats.OwnVersions(live) == 0
+		if ownFirst && p.shadowSkipped {
 			return retryShadow(p.name)
 		}
 		if err := c.Packages.Claim(ctx, formats.Target{Package: p.name, Path: ManifestPath(p.name, p.m.Digest), Actions: []formats.Action{formats.ActionDeploy}},
 			formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
 			return err
 		}
-		if first {
+		if ownFirst {
 			if _, err := c.Packages.AutoClaim(ctx, p.name); err != nil {
 				return err
 			}

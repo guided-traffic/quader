@@ -81,9 +81,11 @@ SELECT i.id, i.repo_id, i.trash_operation::text AS operation, (i.path COLLATE "C
 -- name: TrashedFilesOfOperations :many
 -- Every trashed file of the operations: what a restore or a permanent removal cuts into units. In path order, what Quader generated
 -- after what it was generated from: a restore that replaces a file clears that file's path first, whose removal takes the generated files
--- beside it along (NuGet's PDBs, Q-NUGET-262). trash: reads the trashed rows.
+-- beside it along (NuGet's PDBs, Q-NUGET-262). own_version says that the file belongs to a version that is no upstream's
+-- (R-REPO-048). trash: reads the trashed rows.
 SELECT i.id, i.repo_id, i.trash_operation::text AS operation, (i.path COLLATE "C")::text AS path, i.blob_sha256,
-       COALESCE(i.size, 0)::bigint AS size, COALESCE(i.version_id, 0)::bigint AS version_id, i.generated
+       COALESCE(i.size, 0)::bigint AS size, COALESCE(i.version_id, 0)::bigint AS version_id, i.generated,
+       EXISTS (SELECT 1 FROM package_versions v WHERE v.id = i.version_id AND NOT v.upstream) AS own_version
   FROM items i
  WHERE i.trash_operation = ANY(sqlc.arg(ids)::text[]::uuid[]) AND i.trashed_at IS NOT NULL AND i.kind = 'file'
  ORDER BY i.trash_operation, i.generated, i.path COLLATE "C", i.id;
@@ -120,9 +122,10 @@ UPDATE trash_operations
  WHERE id = sqlc.arg(id)::text::uuid;
 
 -- name: LivePackagesOf :many
--- The packages of a repository among the names that hold a live version: a restore that gives a name its first version again runs the
--- shadowing check (R-STOR-023, R-REPO-048).
-SELECT p.name::text AS name
+-- The packages of a repository among the names that hold a live version, and whether one of them is the repository's own, no
+-- upstream's: a restore that gives a name its first such version again runs the shadowing check (R-STOR-023, R-REPO-048).
+SELECT p.name::text AS name,
+       EXISTS (SELECT 1 FROM package_versions v WHERE v.package_id = p.id AND v.trashed_at IS NULL AND NOT v.upstream) AS own
   FROM packages p
  WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = ANY(sqlc.arg(names)::text[])
    AND EXISTS (SELECT 1 FROM package_versions v WHERE v.package_id = p.id AND v.trashed_at IS NULL);

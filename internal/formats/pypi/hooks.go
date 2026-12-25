@@ -70,7 +70,7 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	claim, first, err := f.joinVersion(ctx, tx, c, p, pkg, live)
+	claim, ownFirst, err := f.joinVersion(ctx, tx, c, p, pkg, live)
 	if err != nil {
 		return err
 	}
@@ -99,7 +99,7 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 	pub := rows.Published{
 		RepoKey: p.repoKey, Project: in.project(), Version: in.version(), Path: c.Path.Path, SHA256: sum, Size: c.Size, Actor: c.Actor,
 	}
-	if first {
+	if ownFirst {
 		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = claim, p.shadowing.undetermined, p.shadowing.shadowed
 	}
 	return st.RecordPublished(ctx, tx, pub)
@@ -108,12 +108,13 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 // joinVersion links the file to the live version of its canonical form, or creates the version with the file as its lead: a version is
 // open for files (R-PYPI-010), to who may write the project (R-AUTHZ-018). The version's first file names it as the client spelled it
 // (DisplayVersion) and gives it its facts, with the rows of the runtime and the dependencies it declares (R-PYPI-021, R-PYPI-023); for
-// the project's first version the namespace auto claim runs (R-REPO-023).
-func (f *Format) joinVersion(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *upload, pkg formats.PackageRef, live []formats.VersionRow) (claim string, first bool, err error) {
+// the project's first own version, a file that joins a copy of an upstream's release included, the namespace auto claim runs (R-REPO-023).
+func (f *Format) joinVersion(ctx context.Context, tx formats.Tx, c formats.CommitEvent, p *upload, pkg formats.PackageRef, live []formats.VersionRow) (claim string, ownFirst bool, err error) {
 	in := p.in
-	first = len(live) == 0
-	if first && p.shadowSkipped {
-		// The last version went away between the shadowing check and this commit: the upload gives the repository its first version of
+	first := len(live) == 0
+	ownFirst = formats.OwnVersions(live) == 0
+	if ownFirst && p.shadowSkipped {
+		// The last own version went away between the shadowing check and this commit: the upload gives the repository its first version of
 		// the project, and R-REPO-048 has not been asked. The client retries, and the check then runs.
 		return "", false, errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable,
 			in.project()+" lost its last version while this upload ran; try again.", errs.WithRetryAfter(time.Second))
@@ -122,17 +123,17 @@ func (f *Format) joinVersion(ctx context.Context, tx formats.Tx, c formats.Commi
 	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first}); err != nil {
 		return "", false, err
 	}
-	for _, v := range live {
-		if v.Version == in.version() {
-			return "", false, c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
-		}
-	}
-	if first {
+	if ownFirst {
 		res, err := c.Packages.AutoClaim(ctx, in.project())
 		if err != nil {
 			return "", false, err
 		}
 		claim = res.String()
+	}
+	for _, v := range live {
+		if v.Version == in.version() {
+			return claim, ownFirst, c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
+		}
 	}
 	facts := attributesOf(in.meta)
 	attrs, err := json.Marshal(facts)
@@ -150,7 +151,7 @@ func (f *Format) joinVersion(ctx context.Context, tx formats.Tx, c formats.Commi
 	if err != nil {
 		return "", false, err
 	}
-	return claim, first, st.PutVersionFacts(ctx, tx, int64(id), facts.RequiresPython, facts.RequiresDist)
+	return claim, ownFirst, st.PutVersionFacts(ctx, tx, int64(id), facts.RequiresPython, facts.RequiresDist)
 }
 
 // removedFile is a distribution file among the items of a removal or a restore.

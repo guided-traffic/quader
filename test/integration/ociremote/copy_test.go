@@ -98,6 +98,7 @@ func TestR_OCI_059_ARemoteCopiesWhatItCachedAndRefusesWhatNoClientPulled(t *test
 	if n := grades(); n != 1 {
 		t.Errorf("%d queued vuln-grade jobs after the promotion, want the copy's wake-up", n)
 	}
+	e.st.CopiedOut(copier, e.admin, "oci", rAnon, "acme/a", "1.0")
 }
 
 // copyResult is the answer of a copy (R-STOR-019).

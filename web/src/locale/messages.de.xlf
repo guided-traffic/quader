@@ -1339,8 +1339,8 @@
         <note category="location">src/app/core/http/problem-messages-ansible.ts:18</note>
       </notes>
       <segment>
-        <source>A remote repository serves a package of this name to the same clients. Its first version here needs someone who manages the repository.</source>
-        <target>Ein Remote-Repository liefert denselben Clients ein Paket dieses Namens. Seine erste Version hier braucht jemanden, der das Repository verwaltet.</target>
+        <source>A remote repository serves a package of this name to the same clients. A version published here is served to them in front of the remote repository&apos;s; that needs someone who manages the repository.</source>
+        <target>Ein Remote-Repository liefert denselben Clients ein Paket dieses Namens. Eine hier veröffentlichte Version bekommen sie vor denen des Remote-Repositorys; das braucht jemanden, der das Repository verwaltet.</target>
       </segment>
     </unit>
     <unit id="problem.signature_invalid">

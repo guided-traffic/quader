@@ -54,6 +54,24 @@ type verRec struct {
 	// pre is the stored pre-release flag, as the host writes it: the view adapter's answer or the flag of the version's data
 	// (formats.NewVersion.Prerelease, Q-ARCH-1507).
 	pre bool
+	// upstream marks an upstream's version, as the host marks a copied one (formats.VersionRow.Upstream): MarkUpstream.
+	upstream bool
+}
+
+// row is the version as the package store returns it.
+func (v *verRec) row() formats.VersionRow {
+	return formats.VersionRow{
+		ID: v.id, Version: v.version, DisplayVersion: v.display, LeadItem: v.lead, Attributes: v.attrs, CreatedAt: v.at, CreatedBy: v.by, Upstream: v.upstream,
+	}
+}
+
+// MarkUpstream marks every live version as an upstream's, as if a copy out of a remote repository had brought it.
+func (h *Host) MarkUpstream() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, v := range h.vers {
+		v.upstream = !v.trashed && !v.deleted
+	}
 }
 
 // memTx is the transaction of the in-memory Host: opaque to the format (it is a
@@ -227,6 +245,8 @@ type writer struct {
 	tx     *memTx
 	rq     *formats.Request
 	prefix string
+	// own are the packages a publish's Claim passed for: a version an item is linked to afterwards is no upstream's any more.
+	own map[string]bool
 }
 
 var _ formats.PackageWriter = (*writer)(nil)
@@ -296,7 +316,7 @@ func (w *writer) live(p *pkgRec) []formats.VersionRow {
 	var out []formats.VersionRow
 	for _, v := range w.h.vers {
 		if v.pkg == p.id && !v.trashed && !v.deleted {
-			out = append(out, formats.VersionRow{ID: v.id, Version: v.version, DisplayVersion: v.display, LeadItem: v.lead, Attributes: v.attrs, CreatedAt: v.at, CreatedBy: v.by})
+			out = append(out, v.row())
 		}
 	}
 	slices.SortFunc(out, func(a, b formats.VersionRow) int { return int(a.ID - b.ID) })
@@ -509,6 +529,10 @@ func (w *writer) LinkItem(_ context.Context, it formats.ItemRef, v formats.Versi
 		return errs.E(errs.NotFound, errs.CodeNotFound, "The item or the version does not exist in the repository.")
 	}
 	w.link(it.ID, v)
+	if rec.upstream && w.own[w.h.pkgByID[rec.pkg].name] {
+		rec.upstream = false
+		w.tx.undo = append(w.tx.undo, func() { rec.upstream = true })
+	}
 	if lead {
 		old := rec.lead
 		rec.lead = it.ID
@@ -573,7 +597,15 @@ func (w *writer) Claim(_ context.Context, t formats.Target, ow formats.Ownership
 	w.h.claims = append(w.h.claims, ClaimCall{Target: t, Write: ow})
 	w.h.mu.Unlock()
 	if w.h.opts.Claim != nil {
-		return w.h.opts.Claim(t, ow)
+		if err := w.h.opts.Claim(t, ow); err != nil {
+			return err
+		}
+	}
+	if ow.Publish {
+		if w.own == nil {
+			w.own = map[string]bool{}
+		}
+		w.own[t.Package] = true
 	}
 	return nil
 }

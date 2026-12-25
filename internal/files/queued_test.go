@@ -167,7 +167,7 @@ func (*trashFake) TrashEntries(context.Context, items.TrashEntriesQuery) ([]item
 	return nil, nil
 }
 
-func (*trashFake) LivePackages(context.Context, int64, []string) (map[string]bool, error) {
+func (*trashFake) LivePackages(context.Context, int64, []string) (map[string]items.LiveVersions, error) {
 	return nil, nil
 }
 

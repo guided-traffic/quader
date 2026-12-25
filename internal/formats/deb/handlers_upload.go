@@ -170,7 +170,7 @@ func (f *Format) handleUpload(ctx context.Context, rq *formats.Request, w http.R
 	}); err != nil {
 		return err
 	}
-	skipped, shadow, err := f.shadowCheck(ctx, rq, in.name(), len(live))
+	skipped, shadow, err := f.shadowCheck(ctx, rq, in.name(), formats.OwnVersions(live))
 	if err != nil {
 		return err
 	}

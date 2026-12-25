@@ -15,7 +15,7 @@ export function describeAnsibleProblem(code: string | null): string | null {
     case 'ansible_invalid_request':
       return $localize`:@@problem.ansible_invalid_request:The server could not read the upload as a collection archive.`;
     case 'shadows_remote_package':
-      return $localize`:@@problem.shadows_remote_package:A remote repository serves a package of this name to the same clients. Its first version here needs someone who manages the repository.`;
+      return $localize`:@@problem.shadows_remote_package:A remote repository serves a package of this name to the same clients. A version published here is served to them in front of the remote repository's; that needs someone who manages the repository.`;
     case 'signature_invalid':
       return $localize`:@@problem.signature_invalid:The file is not a signature of this version: Quader takes one ASCII-armored OpenPGP signature of the collection's MANIFEST.json.`;
     case 'signature_limit_reached':

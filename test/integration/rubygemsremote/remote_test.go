@@ -87,6 +87,7 @@ func TestR_GEMS_015_ARemoteOfRubygemsOrg(t *testing.T) {
 		                      WHERE r.key = $1 AND i.path = $2 AND p.key = 'gem.unchecked'`, remote, gemPath("acme", "1.0.0")); n != 0 {
 			t.Errorf("the .gem held to its line carries gem.unchecked")
 		}
+		e.st.CopiedOut(e.r, e.admin, "rubygems", remote, "acme", "1.0.0")
 	})
 
 	// R-GEMS-025: a .gem's fill writes what its version declares as a push does, from the specification the fill read: the rows of

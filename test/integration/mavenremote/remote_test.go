@@ -84,6 +84,7 @@ func TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout(t *testing.T) {
 		if v, f := e.versions("maven-remote", lib), e.files("maven-remote"); v != "1.0" || f != jar+" "+pom {
 			t.Errorf("rows: versions %q, files %q; want 1.0 with its JAR and POM", v, f)
 		}
+		e.st.CopiedOut(e.r, e.admin, "maven", "maven-remote", lib, "1.0")
 	})
 
 	t.Run("a document is revalidated with the upstream's ETag once its period ends", func(t *testing.T) {
