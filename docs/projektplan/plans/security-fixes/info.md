@@ -1337,4 +1337,4 @@ decision blocks take the next free numbers when a package starts. SRI-GOSUMDB-1 
 - The check of an answer's bytes looks for Quader's own spelling of a token and not for the one of the Hugging Face routes.
   Whether any answer of the management API carries that one was not checked.
 - The help text of the column "Signatures" speaks of the installation's scope also for a project's own anchors: the follow-up
-  SRF-ANCHORHELP-1 takes it.
+  SRF-ANCHORHELP-1 mended it.

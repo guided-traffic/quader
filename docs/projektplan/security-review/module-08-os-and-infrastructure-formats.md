@@ -60,8 +60,9 @@ authorization on upload and delete.
   longer fills the server's memory when it is uploaded" (package SRF-RPMREPO-1; R-RPM-005, Q-RPM-1750): each entry is written
   straight into its compressed form, so what rendering holds no longer grows with it. The builder measured two entries of 40
   MiB: 274 MiB allocated before, 6 MiB now. Unit tests hold both. What stays is the gap H-5068 of
-  [rpm.md](../../spec/formats/rpm.md): the lists of a local root together are not held to the bounds of Quader's own readers.
-  The entry of one package is, by the follow-up SRF-RPMSELFREAD-1 (Q-RPM-2900).
+  [rpm.md](../../spec/formats/rpm.md): the members of a virtual repository's root together may pass the bounds of its merge. The
+  entry of one package is held to the bounds of Quader's own readers by the follow-up SRF-RPMSELFREAD-1 (Q-RPM-2900), the lists
+  of one local root by SRF-RPMROOTSUM-1 (Q-RPM-4250).
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/rpm/rpmfile/rpmfile.go:451` (`readFiles`, line 487), bounds at
   `internal/formats/rpm/rpmfile/rpmfile.go:19`; callers `internal/formats/rpm/upload.go:238` (`read`),
