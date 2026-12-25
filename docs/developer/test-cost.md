@@ -6261,3 +6261,17 @@ Every path within the bound is storable (generic.md Q-GENERIC-53, storage.md Q-S
 The kit's check 2 sends the same two inputs, half as long, and the badge's test one upload and two requests fewer. The plans, the migration
 over long rows, a registry client's tag pages and a Bastion's pages of long paths were run once; nothing of them is kept. With 25 formats
 nothing grows: a format that adds a table with a path adds one insert.
+
+## 274. What the repairs of the nightly's red legs add (SRF-NIGHTRECOUNT-1 to SRF-NIGHTTOKEN-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V], derived from the nightly's own times [A],
+not run before the nightly [N].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `backup` | `TestR_STOR_047_AReplayedUnpublishLeavesTheUsageExact` | 3.2 s and 7.5 s in two runs, the start of its replica included [V] | two tarballs of 181 bytes | the same on the shard that runs `backup` |
+| Unit, `test/e2e/journeylog` | `TestR_HA_020_OnlyAChangedNetworkIsNoFailureOfTheUpgrade` | under 0.01 s [V] | lines of text | nothing |
+| End to end, E1.8 | requests that wait until the edge reaches each replica; the burst once more only after a replica left the edge | a few seconds [N] | answers of `whoami` | the same on the leg that runs E1.8 |
+| Performance run, nightly | a warm-up round of 300 publishes (V-4), two more rounds of 2,000 downloads per replica (V-5a) | about 14 s and 40 s [A] | tarballs of the run's own size | under a minute on the nightly's job, nothing on a push |
+
+The upgrade's journey and the loads' token file add no run time. With 25 formats nothing grows.
