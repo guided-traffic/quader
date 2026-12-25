@@ -77,3 +77,24 @@ func TestR_LIM_011_ACIProjectsIDInARuleHasTheFormOfACITokens(t *testing.T) {
 		}
 	}
 }
+
+// R-LIM-011: the ID of a technical token in a rule, and in the subject of an explanation or a usage page, is the one its caller is
+// counted under, however it is typed: a rule stored with the ID in upper case never applied. Anything but a UUID is 422 invalid_who.
+// Microseconds.
+func TestR_LIM_011_ATechnicalTokensIDIsTheOneItsCallerIsCountedUnder(t *testing.T) {
+	const id = "0198a000-0000-7000-8000-00000000abcd"
+	s, l := &Server{}, LimitsServices{}
+	for _, typed := range []string{id, strings.ToUpper(id), "0198A000-0000-7000-8000-00000000abcd"} {
+		kind, ref, err := s.whoOf(context.Background(), l, limits.InstancePlace(), map[string]any{"kind": "technicalToken", "technicalToken": typed})
+		if err != nil || kind != limits.WhoTechnicalToken || ref != id {
+			t.Errorf("a rule for %q names %q %q, %v", typed, kind, ref, err)
+		}
+		if subj, err := s.subjectOfParam(context.Background(), l, "technicalToken", typed); err != nil || subj.Ref != id {
+			t.Errorf("the subject of %q is %q, %v", typed, subj.Ref, err)
+		}
+	}
+	for _, typed := range []string{"", "nightly-mirror", id + "0"} {
+		_, _, err := s.whoOf(context.Background(), l, limits.InstancePlace(), map[string]any{"kind": "technicalToken", "technicalToken": typed})
+		wantRefusal(t, err, 422, errs.CodeInvalidWho)
+	}
+}

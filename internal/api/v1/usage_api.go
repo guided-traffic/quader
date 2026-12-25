@@ -333,6 +333,9 @@ func (s *Server) subjectOfParam(ctx context.Context, l LimitsServices, kind, id 
 	case limits.KindSystem:
 		return limits.System(), nil
 	case limits.KindTechnicalToken:
+		if u, err := openapiUUID(id); err == nil {
+			id = u.String() // the form the usage and the rules hold, however it was typed
+		}
 		return s.tokenSubject(ctx, l, id), nil
 	}
 	return limits.Subject{Kind: k, Ref: id}, nil

@@ -658,6 +658,7 @@ An assignment (a rule) gives a profile to a "who" at a place, with optional over
   "who".
 - `every` `administrator` exists at the instance only: administrators are decided there (R-LIM-012), so a project or repository
   rule for it answers 422 `invalid_who`.
+- A technical token's ID is stored in lower case, the form its caller is counted under, however it is typed.
 - A CI project's ID is 1 to 256 visible ASCII characters, as in a CI token: a number, a UUID or a URL. Anything else is 422
   `invalid_who`.
 - A project and its repositories hold at most 1,000 rules together; the next is 409 `assignment_limit_reached`

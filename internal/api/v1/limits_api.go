@@ -509,11 +509,12 @@ func (s *Server) whoOf(ctx context.Context, l LimitsServices, place limits.Place
 		}
 		return limits.WhoUser, p.ID, nil
 	case "technicalToken":
-		id := whoField(who, "technicalToken")
-		if _, err := openapiUUID(id); err != nil {
+		id, err := openapiUUID(whoField(who, "technicalToken"))
+		if err != nil {
 			return "", "", invalidWho(errs.InvalidValue("/who", errs.ReasonUUID, "technicalToken must be the ID of a technical token."))
 		}
-		return limits.WhoTechnicalToken, id, nil
+		// The form the database gives, in lower case: the caller is counted under it, and an ID stored as typed matches no caller.
+		return limits.WhoTechnicalToken, id.String(), nil
 	case "ciProject":
 		issuer, project := whoField(who, "issuer"), whoField(who, "projectId")
 		if issuer == "" || project == "" || l.CI == nil {
