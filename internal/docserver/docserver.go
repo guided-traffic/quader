@@ -396,8 +396,8 @@ func (h *Handler) serveShared(w http.ResponseWriter, r *http.Request, name, cach
 	}
 }
 
-// serveFile writes a file with its type, nosniff, and immutable caching for a hashed name, revalidation for any other; a
-// Cache-Control the caller set stands.
+// serveFile writes a file with its type, nosniff, the policy of a file (webui.FileCSP), and immutable caching for a hashed name,
+// revalidation for any other; a Cache-Control the caller set stands.
 func serveFile(w http.ResponseWriter, r *http.Request, name string, data []byte) {
 	hd := w.Header()
 	ct := mime.TypeByExtension(path.Ext(name))
@@ -418,6 +418,7 @@ func serveFile(w http.ResponseWriter, r *http.Request, name string, data []byte)
 	}
 	hd.Set("Content-Type", ct)
 	hd.Set("X-Content-Type-Options", "nosniff")
+	hd.Set("Content-Security-Policy", webui.FileCSP)
 	switch {
 	case hd.Get("Cache-Control") != "":
 	case webui.IsHashed(name):

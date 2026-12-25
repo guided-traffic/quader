@@ -15,7 +15,7 @@ root's [wire_docs.go](../../internal/app/wire_docs.go) and the session path rule
 |---|---|---|
 | `/docs/`, `/docs/<section>/`, `/docs/<section>/<page>` | a caller with a credential; an anonymous one while the endpoint shows public content (R-AUTH-037) | the binary's own pages, the same for every reader |
 | the same, any other caller | everyone | the sign-in page (`401`): the header, a title and a link to `/ui/`; no navigation, no page title; for the cookie of an ended session the title says the session has ended |
-| `/docs/_/<file>` | everyone | the site's stylesheet, script, fonts and their notices, and the screenshots' pictures (`shots/<id>.<scheme>-<hash>.webp`): the binary's own files, no secret; served with `nosniff` and no Content-Security-Policy ([H-2472](#h-2472--the-files-below-docs_-carry-no-content-security-policy)) |
+| `/docs/_/<file>` | everyone | the site's stylesheet, script, fonts and their notices, and the screenshots' pictures (`shots/<id>.<scheme>-<hash>.webp`): the binary's own files, no secret; served with `nosniff` and a policy under which a file opened by itself runs and loads nothing (`webui.FileCSP`) |
 | `/docs/_/search-<hash>.json` | as the pages; any other caller gets `401` without a body | the search index: the pages' text, so it stands behind their gate and is cached `private` |
 
 The text is the binary's own, rendered from `docs/manual` at the first request; no request, setting or database row changes it, and no
@@ -63,11 +63,13 @@ Both are part of the entity tag, so a cached answer of one variant is never reva
 Each document carries its own Content-Security-Policy with a fresh nonce:
 
 ```text
-default-src 'self'; script-src 'self'; style-src 'self' 'nonce-…'; img-src 'self' data:; font-src 'self'; connect-src 'self';
+default-src 'self'; script-src 'nonce-…'; style-src 'nonce-…'; img-src 'self' data:; font-src 'self'; connect-src 'self';
 object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'
 ```
 
-- The document names its nonce in `<meta name="csp-nonce">`, and every diagram's one `<style>` carries it (R-UI-276): the server
+- The nonce alone admits a script or a stylesheet, so a file somebody uploaded, which comes from the same origin, is neither
+  ([Q-UI-3432](../spec/api-and-ui.md#q-ui-3432--a-page-runs-a-script-by-its-nonce-never-by-its-origin)).
+- The document names its nonce in `<meta name="csp-nonce">`; its script, its stylesheet and every diagram's one `<style>` carry it (R-UI-276): the server
   writes the response's nonce into each slot the layout and the diagrams hold, and a page's text that holds the slot's name stops the
   render, so no text of a page gets the nonce. A `304` carries no CSP, so the browser keeps the stored policy with the stored document
   and its nonce.
@@ -106,7 +108,7 @@ reader ──HTTPS (the edge's public certificate)──► Ingress / Gateway �
 | What it exposes | The release's pages, the search index, the styles, script, fonts, diagrams and screenshots, `sitemap.xml`, `robots.txt`, `llms.txt` (the pages' list for language models, with the MCP endpoint's address where `mcp.service` routes one), a 404 page, and the operator's `/imprint` and `/privacy`: text that is public anyway, no gate. No page names an installation, a user or a setting; the generated reference shows built-in defaults only |
 | What it holds | The binary's embedded pages, rendered once at start, and its TLS key. No session, no database, no other secret; it writes nothing (read-only root, no writable volume) and dials nothing |
 | What it may link | Only the site, its renderer, the README sanitizer, the TLS reloader and the version of this module; never the product's configuration, listeners, stores or outbound client (`CheckDocsSiteImports`, [internal/archtest](../../internal/archtest/docsite.go)) |
-| Headers | A document: the CSP above as a header with a fresh nonce per response, `frame-ancestors 'none'` included. Any other answer: `default-src 'none'; frame-ancestors 'none'; sandbox`. Every answer: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`; `GET` and `HEAD` only |
+| Headers | A document: the CSP above as a header with a fresh nonce per response, `frame-ancestors 'none'` included. Any other answer: `default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox`. Every answer: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`; `GET` and `HEAD` only |
 | What it keeps of a reader | Nothing: no cookie, no third-party request (an image in a legal text becomes a link), and a log line of method, path without query, status, duration and bytes; no address, forwarded header, agent or referrer, and net/http's own lines lose the peer's address (`TestR_ARCH_039_TheRequestLogKeepsNoClientAddress`) |
 | The legal texts | The operator's Markdown from the chart's values, rendered under the README sanitizer of R-UI-225 (no raw HTML the policy refuses, no external image) |
 | TLS | Both listeners serve the mounted pair, reloaded by content every 10 s (R-ARCH-035); TLS 1.2 at least; plain HTTP only with `--plain-http`. The pod admits the site's port from the edge's pods and the ops port from the probe peers only; ingress rules only (ADR-154) |
@@ -130,13 +132,3 @@ reader ──HTTPS (the edge's public certificate)──► Ingress / Gateway �
 Live where anonymous readers may read `/docs` (`publicContent: true`) and `system.public_version` is off: the reference's operations, keys
 and error codes differ between releases, as `/api/v1/openapi.json` does without sign-in. The switch hides the version label only. Closing it
 would put both behind a credential on such an installation.
-
-### H-2472 · The files below `/docs/_/` carry no Content-Security-Policy
-
-Stage: `serveFile` of [docserver.go](../../internal/docserver/docserver.go). Subject: the browsers of an installation's readers. Live, with
-nothing to exploit today: the files are the build's styles, script, fonts and pictures (diagrams are inlined), and a file from the shared
-store is held to its digest. A file is served with its type and `nosniff`, while the public site gives every answer that is no document
-`default-src 'none'; frame-ancestors 'none'; sandbox` ([handler.go](../../internal/docsite/handler.go)). What makes it real: a file of an
-attacker's choosing under a hashed name, which a writer of the database can place
-([H-543](ui-asset-store.md#h-543--a-writer-of-the-database-can-make-every-ui-replica-serve-a-script-of-its-choosing)); an SVG or an HTML
-file opened at its own address then runs on the installation's origin without the policy the public site would give it.

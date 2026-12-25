@@ -237,7 +237,7 @@ func TestR_API_054_ETagAndCSP(t *testing.T) {
 	if w.Code != 200 || !strings.HasPrefix(etag, `"`) || cc != "private, no-cache" || w.Header().Get("Content-Type") != "text/html; charset=utf-8" {
 		t.Fatalf("%d etag %q cache %q type %q", w.Code, etag, cc, w.Header().Get("Content-Type"))
 	}
-	for _, want := range []string{"script-src 'self';", "style-src 'self' 'nonce-", "require-trusted-types-for 'script'", "frame-ancestors 'none'", "object-src 'none'"} {
+	for _, want := range []string{"require-trusted-types-for 'script'", "frame-ancestors 'none'", "object-src 'none'"} {
 		if !strings.Contains(csp, want) {
 			t.Errorf("CSP %q lacks %q", csp, want)
 		}
@@ -249,6 +249,15 @@ func TestR_API_054_ETagAndCSP(t *testing.T) {
 	nonce = nonce[:strings.Index(nonce, "'")]
 	if !strings.Contains(w.Body.String(), `<meta name="csp-nonce" content="`+nonce+`">`) {
 		t.Error("the document does not name the nonce of its CSP")
+	}
+	// The nonce alone admits a script or a stylesheet, and the layout's two tags carry it (Q-UI-3432).
+	if !strings.Contains(csp, "; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; ") {
+		t.Errorf("a script or a stylesheet needs more or less than the nonce: %q", csp)
+	}
+	for _, tag := range []string{`<link rel="stylesheet" href="/docs/_/docs-ABCDEFGH.css" nonce="` + nonce + `">`, `<script src="/docs/_/main-ABCDEFGH.js" nonce="` + nonce + `">`} {
+		if !strings.Contains(w.Body.String(), tag) {
+			t.Errorf("the document lacks %s", tag)
+		}
 	}
 	if w := get(h, "/docs/use/start", "If-None-Match", etag); w.Code != http.StatusNotModified || w.Body.Len() != 0 || w.Header().Get("Content-Security-Policy") != "" {
 		t.Errorf("If-None-Match: %d, CSP %q", w.Code, w.Header().Get("Content-Security-Policy"))
@@ -266,8 +275,8 @@ func TestR_API_054_ETagAndCSP(t *testing.T) {
 	if b := forged.Body.String(); strings.Contains(b, "onload") || !strings.Contains(b, `data-theme=""`) {
 		t.Errorf("a forged look reached the page: %s", b[:200])
 	}
-	if w := get(h, "/docs/_/media/font-ABCDEFGH.woff2"); w.Code != 200 || w.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" || w.Header().Get("Content-Type") != "font/woff2" {
-		t.Errorf("hashed file: %d %q %q", w.Code, w.Header().Get("Cache-Control"), w.Header().Get("Content-Type"))
+	if w := get(h, "/docs/_/media/font-ABCDEFGH.woff2"); w.Code != 200 || w.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" || w.Header().Get("Content-Type") != "font/woff2" || w.Header().Get("Content-Security-Policy") != webui.FileCSP {
+		t.Errorf("hashed file: %d %v", w.Code, w.Header())
 	}
 	if w := get(h, "/docs/_/3rdpartylicenses.txt"); w.Code != 200 || w.Header().Get("Cache-Control") != "no-cache" {
 		t.Errorf("notices: %d %q", w.Code, w.Header().Get("Cache-Control"))

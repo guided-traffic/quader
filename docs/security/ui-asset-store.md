@@ -39,9 +39,9 @@ stays. It describes [internal/webui/shared.go](../../internal/webui/shared.go) a
 
 - A `GET` or `HEAD` of `/ui/<locale>/<path>` whose path matches the hashed pattern and is missing from the replica's own build
   asks the store for `(locale, path)`; nothing else under `/ui/` does, `index.html` and the client-side routes included.
-- The answer has the headers of the replica's own files: the content type by extension, `X-Content-Type-Options: nosniff` and
-  `Cache-Control: public, max-age=31536000, immutable`. The page that loads the file still has the CSP of the `index.html` it came
-  from (R-UI-001): `script-src 'self'` admits the file because it comes from Quader's origin.
+- The answer has the headers of the replica's own files: the content type by extension, `X-Content-Type-Options: nosniff`,
+  `Cache-Control: public, max-age=31536000, immutable` and the policy of a file (R-UI-001), under which it runs and loads nothing when
+  opened by itself. A page loads it only from a tag with the nonce of its `index.html` or from a script that has it.
 - A name no release published is `404`; a store that cannot be asked (PostgreSQL or the object store away, 10 s at most) is `503`
   with `Retry-After: 1` and `Cache-Control: no-store`, and the replica logs it
   ([Q-UI-141](../spec/api-and-ui.md#q-ui-141--what-a-replica-answers-for-a-hashed-file-of-another-release)).
@@ -84,8 +84,9 @@ Stage: the lookup of a hashed file in `ui_assets` and the blob it names ([shared
 Dormant: live only for a principal who can write Quader's PostgreSQL schema. Such a writer can insert a row
 `(locale, path, blob)` for a hashed name no build has and point it at any live blob, for instance the content of a package file an
 uploader stored; every replica that serves the UI then serves that blob as a script of Quader's origin to any browser that asks
-for the name. Subject: the browsers of Quader's users, whose sessions run on that origin. A page loads such a script only if
-something names it: an `index.html` of Quader never does, so the writer still needs a way to make a browser load it.
+for the name. Subject: the browsers of Quader's users, whose sessions run on that origin. Opened at its address the file runs nothing
+(the policy of a file, R-UI-001). A page runs it only when a tag with the page's nonce or a script that has it names it. No page names an
+invented name; a page of another release names that release's files, so a changed row of such a file reaches it during a rolling upgrade.
 
 What makes it real: write access to the database, which already decides every role binding and token of the installation
 ([roles-and-trust-boundaries.md](roles-and-trust-boundaries.md)): the store adds a path from that access into the browser. The

@@ -7475,7 +7475,7 @@ flowchart LR
   `--tls-reload-interval` (10 s by default) by the reloader of R-ARCH-035, so a renewed certificate serves new handshakes without a
   restart. Plain HTTP only with `--plain-http` (a local run; the chart's `tls.enabled: false`). TLS 1.2 at least.
 - **Headers.** A document gets the CSP of R-API-054 as a header with a fresh nonce per response, `frame-ancestors 'none'` included; every
-  other answer `default-src 'none'; frame-ancestors 'none'; sandbox`. Every answer carries `X-Content-Type-Options: nosniff`,
+  other answer the policy of a file (R-UI-001). Every answer carries `X-Content-Type-Options: nosniff`,
   `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`.
   A document is `Cache-Control: no-cache` with a strong entity tag, a hashed file immutable for a year; a text file is sent with gzip to a
   client that takes it. Only `GET` and `HEAD`; another method answers `405`.
@@ -21419,6 +21419,10 @@ tests them (Q-ARCH-10). Uploaded content still becomes script running on the UI'
 case:
 - a proxy in front of Quader strips the headers;
 - a browser ignores both `attachment` and CSP `sandbox`.
+
+An uploaded file is no script or stylesheet of a page of the UI, of `/docs` or of a Bastion: those pages admit
+both by the response's nonce alone
+([Q-UI-3432](api-and-ui.md#q-ui-3432--a-page-runs-a-script-by-its-nonce-never-by-its-origin)).
 
 The content origin that removes the session cookie from that path is optional and P1 (R-ARCH-029,
 Q-ARCH-10). A content origin on the UI's registrable domain keeps the cookies out only because every

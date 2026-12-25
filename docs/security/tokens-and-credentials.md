@@ -504,8 +504,8 @@ that maps such names onto a bound group.
 ### H-297 · A token on the setup page is readable by anything that runs in the page until the page is left
 
 A created token is shown in the page (once, with a copy button) and a pasted one sits in a password field; both are in the document
-until the user leaves the route or changes the repository or the client. The protection is the document's policy (no inline script, Trusted Types,
-`script-src 'self'`, [internal/webui/csp.go](../../internal/webui/csp.go)) and the component-local handling above. A browser extension,
+until the user leaves the route or changes the repository or the client. The protection is the document's policy (no script without the response's
+nonce, Trusted Types, [internal/webui/csp.go](../../internal/webui/csp.go)) and the component-local handling above. A browser extension,
 a script that the policy lets through, and a shoulder surfer are outside it. Creating the token with the narrow scope and the short
 lifetime of the page limits what such a reader gets.
 

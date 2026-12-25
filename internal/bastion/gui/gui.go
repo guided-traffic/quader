@@ -65,9 +65,10 @@ func Bundle() fs.FS {
 	return sub
 }
 
-// CSP is the Content-Security-Policy of a page (R-BAS-117, W-35's B.7): nothing but the Bastion's own origin, no form, no frame,
-// Trusted Types; %s is the nonce of the page's styles.
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'nonce-%s'; img-src 'self' data:; font-src 'self'; " +
+// CSP is the Content-Security-Policy of a page (R-BAS-117, W-35's B.7): scripts and styles by the page's nonce alone (%[1]s), because a
+// Bastion serves packages' files from the same origin (Q-UI-3432), images, fonts and requests of its own origin, no form, no frame,
+// Trusted Types.
+const CSP = "default-src 'none'; script-src 'nonce-%[1]s'; style-src 'nonce-%[1]s'; img-src 'self' data:; font-src 'self'; " +
 	"connect-src 'self'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; " +
 	"require-trusted-types-for 'script'; trusted-types angular angular#bundler"
 
@@ -260,8 +261,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// secure sets the headers every answer of the web interface carries (R-BAS-117, W-35's B.7); a page replaces the policy with its
-// own.
+// secure sets the headers every answer of the web interface carries (R-BAS-117, W-35's B.7); a page and a file of the bundle
+// (webui.FileCSP) replace the policy with their own.
 func secure(hd http.Header) {
 	hd.Set("Content-Security-Policy", dataCSP)
 	hd.Set("X-Content-Type-Options", "nosniff")

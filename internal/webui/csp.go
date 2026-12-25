@@ -6,8 +6,14 @@ import (
 	"strings"
 )
 
-// buildCSP returns the Content-Security-Policy of UI documents with a %s slot for the per-response
-// nonce (R-UI-001). Each image origin is preceded by a space; no wildcard is ever emitted.
+// FileCSP is the policy of every answer of the UI, the Bastion's pages and the documentation that is a file and no page (R-UI-001,
+// Q-UI-3433): a file opened by itself runs and loads nothing, whatever its type. It does not touch what a page loads, because a page's own
+// policy governs its scripts, styles, fonts and images. style-src keeps the styles inside an SVG.
+const FileCSP = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox"
+
+// buildCSP returns the Content-Security-Policy of UI documents with %[1]s wherever the per-response nonce goes (R-UI-001). The nonce
+// alone admits a script or a stylesheet, never the origin, because the files people upload come from this origin too (Q-UI-3432); what a
+// script imports inherits its nonce. Each image origin is preceded by a space; no wildcard is ever emitted.
 func buildCSP(imageOrigins []string) (string, error) {
 	var img strings.Builder
 	for _, origin := range imageOrigins {
@@ -17,7 +23,7 @@ func buildCSP(imageOrigins []string) (string, error) {
 		img.WriteString(" ")
 		img.WriteString(origin)
 	}
-	return "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-%s'; " +
+	return "default-src 'self'; script-src 'nonce-%[1]s'; style-src 'nonce-%[1]s'; " +
 		"img-src 'self' data:" + img.String() + "; font-src 'self'; connect-src 'self'; " +
 		"object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; " +
 		"require-trusted-types-for 'script'; trusted-types angular angular#bundler", nil

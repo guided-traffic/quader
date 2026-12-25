@@ -444,7 +444,7 @@ func TestR_BAS_123_APageOverTheLimitIsAPageInTheBastionsShape(t *testing.T) {
 		nonce := regexp.MustCompile(`'nonce-([A-Za-z0-9]+)'`).FindStringSubmatch(csp)
 		if rec.Code != 429 || rec.Header().Get("Retry-After") != "2" || rec.Header().Get("RateLimit-Policy") != `"pages";q=100;w=5` ||
 			rec.Header().Get("Content-Type") != "text/html; charset=utf-8" || rec.Header().Get("Cache-Control") != "no-store" ||
-			nonce == nil || !strings.HasPrefix(csp, "default-src 'none'; script-src 'self';") || !strings.Contains(body, `<style nonce="`+nonce[1]+`">`) ||
+			nonce == nil || !strings.HasPrefix(csp, "default-src 'none'; script-src 'nonce-"+nonce[1]+"'; style-src 'nonce-"+nonce[1]+"'; ") || !strings.Contains(body, `<style nonce="`+nonce[1]+`">`) ||
 			!strings.Contains(body, `<html lang="`+c.locale+`" data-theme="warm">`) || !strings.Contains(body, c.text) ||
 			!strings.Contains(body, `<meta http-equiv="refresh" content="2">`) || !strings.Contains(body, `<meta name="robots" content="noindex">`) ||
 			strings.Contains(body, "<script") || strings.Contains(body, "<link") {

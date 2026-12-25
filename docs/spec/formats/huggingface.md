@@ -3833,7 +3833,7 @@ umgesetzt werden"). The deploy dialog of R-UI-012 hashed up to 256 MiB for the s
 |---|---|---|---|
 | (a) An incremental SHA-256 in TypeScript over slices of 64 MiB, on the page, yielding to the browser every 4 MiB (chosen) | [sha256-stream.ts](../../../web/src/app/shared/sha256-stream.ts), used by both uploads | No dependency, no build change; one slice in memory; the progress and **Cancel** stay live | Slower than native: 250 MB/s measured in Node 26 on the development machine, so about 40 s for 10 GB (derived) |
 | (b) The same in a Web Worker | — | The page's thread stays free | The web build has no worker set up, and the UI's `require-trusted-types-for 'script'` asks a policy for a worker's address; the yields already keep the page responsive |
-| (c) A WebAssembly hash from a dependency | — | Faster | A new dependency, and the UI's `script-src 'self'` (`internal/webui/csp.go`) refuses to compile WebAssembly |
+| (c) A WebAssembly hash from a dependency | — | Faster | A new dependency, and the UI's `script-src` (`internal/webui/csp.go`) refuses to compile WebAssembly |
 | (d) Keep the bounds | — | Nothing to build | Most model files only by `hf upload` |
 
 **Choice:** (a). The progress counts a file by LFS twice, once hashed and once sent, and its label says both; a line under it names the file

@@ -14,7 +14,8 @@ import (
 )
 
 const indexHTML = `<!doctype html><html lang="en" data-theme="QUADER_THEME"><head><base href="/ui/en/">` +
-	`<link rel="stylesheet" href="styles-ABCD1234.css" nonce="QUADER_CSP_NONCE"></head>` +
+	`<link rel="icon" href="favicon.ico"><link rel="stylesheet" href="styles-ABCD1234.css" nonce="QUADER_CSP_NONCE">` +
+	`<link rel="modulepreload" href="chunk-ABCD1234.js" nonce="QUADER_CSP_NONCE"></head>` +
 	`<body><quader-root ngcspnonce="QUADER_CSP_NONCE"></quader-root>` +
 	`<script src="main-ABCD1234.js" type="module" nonce="QUADER_CSP_NONCE"></script></body></html>`
 
@@ -81,8 +82,8 @@ func TestIndexNonce(t *testing.T) {
 		if strings.Contains(body, NoncePlaceholder) {
 			t.Fatalf("placeholder left in body: %s", body)
 		}
-		if got := strings.Count(body, `"`+n+`"`); got != 3 {
-			t.Fatalf("nonce appears %d times in body, want 3 (style link, root element, script): %s", got, body)
+		if got := strings.Count(body, `"`+n+`"`); got != 4 {
+			t.Fatalf("nonce appears %d times in body, want 4 (style link, preload, root element, script): %s", got, body)
 		}
 		if !strings.Contains(body, `ngcspnonce="`+n+`"`) {
 			t.Fatalf("root element lacks the nonce: %s", body)
@@ -105,7 +106,7 @@ func TestIndexNonce(t *testing.T) {
 		}
 		csp := rec.Header().Get("Content-Security-Policy")
 		for _, part := range []string{
-			"default-src 'self'", "script-src 'self'", "img-src 'self' data:;", "font-src 'self'",
+			"default-src 'self'", "img-src 'self' data:;", "font-src 'self'",
 			"connect-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'",
 			"frame-ancestors 'none'", "require-trusted-types-for 'script'",
 			"trusted-types angular angular#bundler",
@@ -113,6 +114,11 @@ func TestIndexNonce(t *testing.T) {
 			if !strings.Contains(csp, part) {
 				t.Errorf("CSP lacks %q: %s", part, csp)
 			}
+		}
+		// The nonce alone admits a script or a stylesheet: a file somebody stored under this origin is none of the page's (Q-UI-3432).
+		n := nonceInCSP.FindStringSubmatch(csp)[1]
+		if !strings.Contains(csp, "; script-src 'nonce-"+n+"'; style-src 'nonce-"+n+"'; ") {
+			t.Errorf("a script or a stylesheet needs more or less than the nonce: %s", csp)
 		}
 	})
 
@@ -244,6 +250,20 @@ func TestCacheRules(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestR_UI_001_AFileOpenedByItselfRunsNothing: every file, of the bundle or of the shared store and whatever its extension, carries the
+// policy of a document that runs and loads nothing (Q-UI-3433).
+func TestR_UI_001_AFileOpenedByItselfRunsNothing(t *testing.T) {
+	h := newHandler(t, builtFS(), func(o *Options) {
+		o.Shared = &fakeShared{files: map[string][]byte{"en/x-ABCDEFGH.html": []byte("<script>1</script>")}}
+	})
+	for _, p := range []string{"/ui/en/x-ABCDEFGH.html", "/ui/en/main-ABCD1234.js", "/ui/en/favicon.svg"} {
+		rec := do(h, "GET", p)
+		if got := rec.Header().Get("Content-Security-Policy"); rec.Code != 200 || got != "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox" {
+			t.Errorf("%s: %d, policy %q", p, rec.Code, got)
+		}
+	}
 }
 
 func TestUnknownAssets(t *testing.T) {
@@ -384,6 +404,11 @@ func TestPlaceholder(t *testing.T) {
 	})
 }
 
+// indexWithout is a tree whose index lacks the nonce of the tag that ends in attrs.
+func indexWithout(attrs string) fstest.MapFS {
+	return fstest.MapFS{"en/index.html": {Data: []byte(strings.Replace(indexHTML, attrs+` nonce="QUADER_CSP_NONCE"`, attrs, 1))}}
+}
+
 func TestNewRejects(t *testing.T) {
 	cases := []struct {
 		name string
@@ -402,6 +427,9 @@ func TestNewRejects(t *testing.T) {
 		{"R-ARCH-003 empty tree", fstest.MapFS{}, Options{Locales: []string{"en"}, DefaultLocale: "en"}, "placeholder"},
 		{"R-ARCH-004 half-built UI", fstest.MapFS{"index.html": builtFS()["index.html"], "en/index.html": builtFS()["en/index.html"]}, Options{Locales: []string{"en", "de"}, DefaultLocale: "en"}, "lacks configured locale"},
 		{"R-UI-001 index without nonce placeholder", fstest.MapFS{"en/index.html": {Data: []byte("<html></html>")}}, Options{Locales: []string{"en"}, DefaultLocale: "en"}, NoncePlaceholder},
+		{"R-UI-001 a script without the nonce", indexWithout(`"main-ABCD1234.js" type="module"`), Options{Locales: []string{"en"}, DefaultLocale: "en"}, `<script src="main-ABCD1234.js"`},
+		{"R-UI-001 a stylesheet without the nonce", indexWithout(`"styles-ABCD1234.css"`), Options{Locales: []string{"en"}, DefaultLocale: "en"}, `<link rel="stylesheet"`},
+		{"R-UI-001 a module preload without the nonce", indexWithout(`"chunk-ABCD1234.js"`), Options{Locales: []string{"en"}, DefaultLocale: "en"}, `<link rel="modulepreload"`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

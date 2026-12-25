@@ -26,6 +26,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/legal"
 	"github.com/guided-traffic/quader/internal/bastion/settings"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/webui"
 )
 
 // The web interface's handler against a reader of the catalogue in memory and a build of three files per locale: every case runs
@@ -375,11 +376,15 @@ func TestR_BAS_117_EveryAnswerCarriesTheHeadersAndNoCookie(t *testing.T) {
 			csp := hd.Get("Content-Security-Policy")
 			if strings.HasPrefix(hd.Get("Content-Type"), "text/html") && rec.Code != http.StatusFound {
 				n := nonce.FindStringSubmatch(csp)
-				if n == nil || !strings.HasPrefix(csp, "default-src 'none'; script-src 'self';") || !strings.Contains(csp, "form-action 'none'") ||
+				if n == nil || !strings.HasPrefix(csp, "default-src 'none'; script-src 'nonce-"+n[1]+"'; style-src 'nonce-"+n[1]+"'; ") || !strings.Contains(csp, "form-action 'none'") ||
 					!strings.Contains(csp, "frame-ancestors 'none'") || !strings.Contains(csp, "require-trusted-types-for 'script'") {
 					t.Errorf("%s %s: page policy %q", m, a, csp)
 				} else if m == http.MethodGet && !strings.Contains(rec.Body.String(), n[1]) {
 					t.Errorf("%s %s: the nonce is not in the page", m, a)
+				}
+			} else if strings.HasSuffix(a, ".js") && rec.Code == http.StatusOK {
+				if csp != webui.FileCSP {
+					t.Errorf("%s %s: a file's policy %q", m, a, csp)
 				}
 			} else if csp != "default-src 'none'; frame-ancestors 'none'" {
 				t.Errorf("%s %s: policy %q", m, a, csp)

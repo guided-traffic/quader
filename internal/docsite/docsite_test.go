@@ -14,6 +14,7 @@ import (
 	docs "github.com/guided-traffic/quader/docs/manual"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/manual"
+	"github.com/guided-traffic/quader/internal/webui"
 )
 
 func page(title, body string) *fstest.MapFile {
@@ -254,13 +255,17 @@ func TestR_ARCH_039_TheHandlersAnswers(t *testing.T) {
 	t.Run("a document", func(t *testing.T) {
 		w := check(get(s, "/use/tokens"))
 		csp := w.Header().Get("Content-Security-Policy")
-		if w.Code != 200 || !strings.Contains(csp, "frame-ancestors 'none'") || !strings.Contains(csp, "script-src 'self';") ||
+		if w.Code != 200 || !strings.Contains(csp, "frame-ancestors 'none'") ||
 			!strings.Contains(csp, "require-trusted-types-for 'script'") {
 			t.Fatalf("%d, CSP %q", w.Code, csp)
 		}
-		nonce := csp[strings.Index(csp, "'nonce-")+7 : strings.Index(csp, "'; img-src")]
+		nonce := csp[strings.Index(csp, "'nonce-")+7 : strings.Index(csp, "'; style-src")]
 		if !strings.Contains(w.Body.String(), `<meta name="csp-nonce" content="`+nonce+`">`) || strings.Contains(w.Body.String(), manual.NonceSlot) {
 			t.Error("the document does not carry the response's nonce")
+		}
+		if !strings.Contains(csp, "; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; ") ||
+			!strings.Contains(w.Body.String(), `.js" nonce="`+nonce+`"></script>`) || !strings.Contains(w.Body.String(), `.css" nonce="`+nonce+`">`) {
+			t.Errorf("the nonce alone admits a script or a stylesheet, and the layout's tags carry it: %q", csp)
 		}
 		if again := get(s, "/use/tokens").Header().Get("Content-Security-Policy"); again == csp {
 			t.Error("two responses share a nonce")
@@ -286,7 +291,7 @@ func TestR_ARCH_039_TheHandlersAnswers(t *testing.T) {
 	t.Run("files", func(t *testing.T) {
 		w := check(get(s, "/_/docs-ABCDEFGH.css"))
 		if w.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" || w.Header().Get("Content-Type") != "text/css; charset=utf-8" ||
-			w.Header().Get("Content-Security-Policy") != fileCSP {
+			w.Header().Get("Content-Security-Policy") != webui.FileCSP {
 			t.Errorf("a hashed file: %v", w.Header())
 		}
 		if f := check(get(s, "/_/"+manual.Favicon)); f.Code != 200 || f.Header().Get("Cache-Control") != "no-cache" {

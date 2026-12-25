@@ -7825,9 +7825,11 @@ Priority: **P1** · Covers: quader-only
   `Cross-Origin-Resource-Policy: same-origin` and `Referrer-Policy: no-referrer`; a status badge alone (R-BAS-118's `badges`,
   [api-and-ui.md](api-and-ui.md) R-API-087) carries `cross-origin`, `Access-Control-Allow-Origin: *` and a public `Cache-Control`, and
   answers its "not found" picture also while `gui` is off or the replica is not ready. A page carries the policy
-  `default-src 'none'; script-src 'self'; style-src 'self' 'nonce-…'; img-src 'self' data:; font-src 'self'; connect-src 'self';
+  `default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src 'self' data:; font-src 'self'; connect-src 'self';
   base-uri 'self'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types angular angular#bundler`
-  with a nonce of its own; every other answer `default-src 'none'; frame-ancestors 'none'`. No answer sets a cookie or carries a `Server`
+  with a nonce of its own, which every script and stylesheet of the page carries
+  ([Q-UI-3432](api-and-ui.md#q-ui-3432--a-page-runs-a-script-by-its-nonce-never-by-its-origin));
+  a file of the bundle the policy of a file (R-UI-001); every other answer `default-src 'none'; frame-ancestors 'none'`. No answer sets a cookie or carries a `Server`
   header or a header of the product's own (`Quader-…`, the chain's `ReplicaNever`).
 - **Problems** (Q-BAS-321). Every problem of the web interface is problem details of type `about:blank` with `Cache-Control: no-store`,
   its texts name no party: `not_found`, `not_ready`, `method_not_allowed` ("This address only reads: it answers GET and HEAD."), the

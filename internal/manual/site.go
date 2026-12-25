@@ -15,8 +15,8 @@ import (
 
 // The slots of a document that the server fills per request (R-API-054, Q-UI-1676, R-UI-293): the version of the binary where the
 // caller may read it, the scheme stored in the caller's account, the theme (the caller's, else the installation's), and the nonce of
-// the response's CSP. A document holds the version, the scheme and the theme exactly once, the nonce once in its meta element and once
-// more in every diagram it inlines.
+// the response's CSP. A document holds the version, the scheme and the theme exactly once, the nonce in its meta element, in the tags of
+// its script and stylesheet, and in every diagram it inlines.
 const (
 	// VersionSlot is replaced by the version label of the header, or by nothing.
 	VersionSlot = "<!--QUADER_DOCS_VERSION-->"
@@ -25,7 +25,7 @@ const (
 	// ThemeSlot is the value of the root element's data-theme: "cold", "warm" or empty (the tokens' own theme, Cold).
 	ThemeSlot = "QUADER_DOCS_THEME"
 	// NonceSlot is the nonce of the response's CSP: the value of the meta element csp-nonce, which a style the page adds
-	// carries, and of the nonce attribute of a diagram's style element (R-UI-276).
+	// carries, and of the nonce attribute of the script, of the stylesheet and of a diagram's style element (R-UI-276).
 	NonceSlot = "QUADER_CSP_NONCE"
 )
 
@@ -35,10 +35,11 @@ const AssetDir = "_/"
 // Favicon is the name below AssetDir of the site's icon, which `npm run build:embed` copies from the UI's beside the build.
 const Favicon = "favicon.svg"
 
-// csp is the policy of a document, with a slot for the nonce (R-API-054, R-ARCH-039). The documents hold no inline script and
-// no style attribute; the nonce, which the document names in its meta element csp-nonce, is for the style element of each
-// diagram the page inlines (R-UI-276) and for one a tool adds. An installation's /docs/ and the public site send it alike.
-const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-%s'; img-src 'self' data:; font-src 'self'; " +
+// csp is the policy of a document, with %[1]s wherever the nonce goes (R-API-054, R-ARCH-039). The documents hold no inline script and
+// no style attribute. The nonce alone admits a script or a stylesheet, never the origin, because an installation serves the files people
+// upload from the same one (Q-UI-3432): the layout's two tags carry it, the style element of each diagram the page inlines (R-UI-276), and
+// one a tool adds, which finds it in the meta element csp-nonce. An installation's /docs/ and the public site send it alike.
+const csp = "default-src 'self'; script-src 'nonce-%[1]s'; style-src 'nonce-%[1]s'; img-src 'self' data:; font-src 'self'; " +
 	"connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; " +
 	"require-trusted-types-for 'script'; trusted-types 'none'"
 

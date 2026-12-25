@@ -2541,9 +2541,10 @@ with the tree in `nav.yaml`, embedded into the binary, so an installation serves
   such a site never passes CI.
 - **Headers.** A document carries an entity tag of the site and the caller's variant (version shown or not, mode, theme) and
   `Cache-Control: private, no-cache`; a matching `If-None-Match` answers `304`, without a CSP, so the stored one stays with the stored
-  document. Its own CSP has a fresh nonce, which the document names in `<meta name="csp-nonce">`, `script-src 'self'`,
-  `style-src 'self' 'nonce-…'`, `frame-ancestors 'none'`, `require-trusted-types-for 'script'` and `trusted-types 'none'`
-  ([documentation.md](../security/documentation.md)).
+  document. Its own CSP has a fresh nonce, which the document names in `<meta name="csp-nonce">` and on its script and stylesheet,
+  `script-src 'nonce-…'`, `style-src 'nonce-…'` ([Q-UI-3432](#q-ui-3432--a-page-runs-a-script-by-its-nonce-never-by-its-origin)),
+  `frame-ancestors 'none'`, `require-trusted-types-for 'script'` and `trusted-types 'none'`; a file below `/docs/_/` carries the policy of
+  a file (R-UI-001) ([documentation.md](../security/documentation.md)).
 - **Rolling upgrade.** The replicas publish the site's hashed files to the UI's shared asset store under the directory `docs`, the
   search index once their site is rendered; a hashed file the build lacks is read from there ([ha-and-helm.md](ha-and-helm.md) R-HA-020).
 - The text is English, the frame too ([Q-UI-1680](#q-ui-1680--the-site-is-english-its-frame-too)).
@@ -4630,16 +4631,19 @@ Priority: **MVP** · Covers: UI-058
     any `/ui/<route>` without a locale redirects to the same route under the locale R-UI-045 chooses, so
     links such as `/ui/login?auto_sign_in=false` of [identity-and-authentication.md](identity-and-authentication.md)
     keep working;
-  - `index.html` gets a per-response CSP nonce as the `ngCspNonce` attribute of the root element,
-    which Angular applies to the styles it inserts;
+  - `index.html` gets a per-response CSP nonce on every script, stylesheet and module preload, and as the
+    `ngCspNonce` attribute of the root element, which Angular applies to the styles it inserts; a build whose
+    `index.html` has such a tag without the nonce stops the start;
   - the notices of the bundled software, `3rdpartylicenses.txt` in every locale directory
     (`/ui/<locale>/3rdpartylicenses.txt`, Q-UI-144): an unhashed text file, `text/plain; charset=utf-8`, revalidated like
     `index.html`. The shared asset store takes only hashed files, so it never holds the notices, and every replica serves the
     notices of its own build.
 - Headers for UI documents:
-  `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'nonce-<n>'; img-src 'self' data:<image origins>; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types angular angular#bundler`,
+  `Content-Security-Policy: default-src 'self'; script-src 'nonce-<n>'; style-src 'nonce-<n>'; img-src 'self' data:<image origins>; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types angular angular#bundler`,
   `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`,
-  `Cross-Origin-Opener-Policy: same-origin`. `<image origins>` is empty by default. It holds the
+  `Cross-Origin-Opener-Policy: same-origin`. The nonce alone admits a script or a stylesheet, because the files
+  people upload come from the same origin ([Q-UI-3432](#q-ui-3432--a-page-runs-a-script-by-its-nonce-never-by-its-origin)).
+  `<image origins>` is empty by default. It holds the
   exact origins of `ui.readme.external_image_origins` (R-UI-008, Q-UI-6) and, when
   `server.content_base_url` is set (P1, R-ARCH-029 in [architecture.md](architecture.md)), that
   content origin, because README images that the renderer generates for package files are
@@ -4650,6 +4654,10 @@ Priority: **MVP** · Covers: UI-058
   ([Angular security guide](https://angular.dev/best-practices/security)), and without
   `angular#components` the CDK cannot insert SVG markup. Sign-in navigates to
   `/auth/…` and the identity provider by top-level navigation, which `form-action` does not govern.
+- Every file under `/ui/` that is no document carries `X-Content-Type-Options: nosniff` and
+  `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox`, so
+  opened by itself it runs and loads nothing
+  ([Q-UI-3433](#q-ui-3433--a-file-of-the-ui-or-the-documentation-opened-by-itself-runs-nothing)).
 - The UI's own code and assets come from nothing but Quader's origin (fonts and icons self-hosted,
   no analytics, no CDN), so it works in air-gapped installations; the only foreign requests are
   README images from origins an operator listed (R-UI-008). From P1, with `server.content_base_url`
@@ -48429,8 +48437,8 @@ after the first paint: a visitor who chose dark on a light system saw a light pa
 
 | Option | For | Against |
 |---|---|---|
-| (a) A file of a few lines in the head, loaded before the paint; the build gives it a hashed name, so a browser fetches it once (chosen) | No flash; the policy stays `script-src 'self'` | One small request more at the first visit |
-| (b) An inline script with the page's nonce or its hash | No request | A policy that admits inline script, which R-BAS-117's does not |
+| (a) A file of a few lines in the head, loaded before the paint; the build gives it a hashed name, so a browser fetches it once (chosen) | No flash; the page still holds no inline script | One small request more at the first visit |
+| (b) An inline script with the page's nonce or its hash | No request | Script in the document, sent again with every page |
 | (c) A cookie the server reads | The page is right without script | A cookie, against R-BAS-117 |
 
 **Choice:** (a). The page of a refusal (R-BAS-123) runs no script and follows the system. **Applied in the spec:** R-UI-227,
@@ -48869,6 +48877,48 @@ several times, so an answer and its cache entry could be several MiB.
 | (b) Cut the source and sanitize again until it fits | The page keeps its form | Up to eight parses of a crafted text outside the rendering slots, for a page no real role has |
 
 **Choice:** (a). `RenderHTML` marks it truncated and counts no blocked image. **Applied in the spec:** R-UI-008.
+
+### Q-UI-3432 · A page runs a script by its nonce, never by its origin
+
+Status: **Decided by the development agent** on 2026-12-25 (package SRL-CSP-1, SR-192) — selected from the options below; it stands
+until the owner objects. Built: `buildCSP` of [csp.go](../../internal/webui/csp.go), `checkIndex` of
+[webui.go](../../internal/webui/webui.go), `csp` of [site.go](../../internal/manual/site.go) with
+[layout.html](../../internal/manual/layout.html), `CSP` of [gui.go](../../internal/bastion/gui/gui.go). Tests (unit): `TestIndexNonce`,
+`TestNewRejects`, `TestR_API_054_ETagAndCSP`, `TestR_ARCH_039_TheHandlersAnswers`, `TestR_BAS_117_EveryAnswerCarriesTheHeadersAndNoCookie`.
+
+Context: the pages of the UI, of `/docs` and of a Bastion admitted scripts and styles of their origin (`'self'`). The files people upload
+are served from the same origin with the type the upload named, so one of them could have served as a script of a page that names it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `script-src 'nonce-…'` and `style-src 'nonce-…'` alone, the nonce each document has already (chosen)** | No uploaded file is a script or a stylesheet of a page, whatever its type; what a script imports inherits its nonce; no setting | A build that writes a tag without the nonce breaks the page, so the start checks `index.html` |
+| (b) As (a) with `'strict-dynamic'` | Holds for a browser that does not hand the nonce to imports | Admits more, and no browser tried needs it |
+| (c) Refuse a stored file that a page requests as a script or a style | Covers every page at once | Breaks a team's page that loads its own file from a public generic repository |
+| (d) A content origin of its own (R-ARCH-029) | Closes the rest of [H-3](architecture.md#h-3--ui-and-package-content-share-one-origin) too | A second host name and certificate; off by default |
+
+**Choice:** (a). Run once in Chromium 156, Firefox 157 and WebKit 27.2 against the built binaries [V-run]: 54 pages of the UI, the
+documentation (diagrams, search) and a Bastion, navigations inside the UI among them, load all of their 371 scripts and their stylesheets;
+a stored script and a stored stylesheet that a page was made to name are refused, where `'self'` let both in. **Applied in the spec:** R-UI-001, R-API-054,
+[bastion.md](bastion.md) R-BAS-117.
+
+### Q-UI-3433 · A file of the UI or the documentation opened by itself runs nothing
+
+Status: **Decided by the development agent** on 2026-12-25 (package SRL-CSP-1, SR-193) — selected from the options below; it stands
+until the owner objects. Built: `FileCSP` of [csp.go](../../internal/webui/csp.go), set by `serveFile` of
+[webui.go](../../internal/webui/webui.go) and of [docserver.go](../../internal/docserver/docserver.go) and by
+[internal/docsite](../../internal/docsite/handler.go). Test: `TestR_UI_001_AFileOpenedByItselfRunsNothing` (unit).
+
+Context: a file under `/ui/` or `/docs/_/` was served with the type of its extension and no policy, so an HTML or SVG file under a hashed
+name would have run in the installation's origin when opened at its address.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One policy on every file: `default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox` (chosen)** | Holds whatever the extension; a page's scripts, styles, fonts and images are not touched by it | `'unsafe-inline'` for styles, which a document that loads nothing gains nothing from; the logos' SVGs hold styles |
+| (b) Serve only the extensions the builds write | An HTML name is never served | A second list to keep equal in Go and in the build; adds little beside (a) |
+| (c) Document the gap | No code | The fix is one header |
+
+**Choice:** (a). The logos show as before in the three browsers [V-run]. **Applied in the spec:** R-UI-001, R-API-054,
+[bastion.md](bastion.md) R-BAS-117, [architecture.md](architecture.md) R-ARCH-039.
 
 ### Q-API-640 · A search text holds at most 256 characters in every list
 

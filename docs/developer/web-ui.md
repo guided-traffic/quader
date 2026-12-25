@@ -1092,10 +1092,10 @@ The second application is the Bastion's read-only web interface ([The Bastion's 
 
 **Nonce.** `New` reads each `index.html` once. Per response it draws 128 bits from `crypto/rand`
 (`rand.Text()`), replaces every `QUADER_CSP_NONCE` with it, and puts the same value in
-`style-src 'nonce-…'`. The Angular build copies the placeholder into the `nonce` attribute of the
+`script-src 'nonce-…'` and `style-src 'nonce-…'`, which admit nothing else. The Angular build copies the placeholder into the `nonce` attribute of the
 script, modulepreload and stylesheet tags and keeps `ngcspnonce` on the root element, from which
 Angular reads the nonce for styles it inserts. `New` refuses an `index.html` without the
-placeholder. The CSP is the one of R-UI-001; image origins come from `Options.ImageOrigins` and
+placeholder, or with a script, style, stylesheet or modulepreload tag that lacks it (`checkIndex`). A file gets `webui.FileCSP`. The CSP is the one of R-UI-001; image origins come from `Options.ImageOrigins` and
 must be exact `https://host[:port]` values.
 
 **Caching.** Hashed files get `Cache-Control: public, max-age=31536000, immutable`: a last segment

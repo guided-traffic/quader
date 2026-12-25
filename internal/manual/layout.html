@@ -11,10 +11,10 @@
 {{- end}}
 <link rel="icon" href="{{.Favicon}}" type="image/svg+xml">
 {{- if .Stylesheet}}
-<link rel="stylesheet" href="{{.Stylesheet}}">
+<link rel="stylesheet" href="{{.Stylesheet}}" nonce="{{.NonceSlot}}">
 {{- end}}
 {{- if .Script}}
-<script src="{{.Script}}"></script>
+<script src="{{.Script}}" nonce="{{.NonceSlot}}"></script>
 {{- end}}
 </head>
 <body class="docs-{{.Kind}}">

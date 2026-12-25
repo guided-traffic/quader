@@ -11,15 +11,13 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/manual"
+	"github.com/guided-traffic/quader/internal/webui"
 )
 
-// fileCSP is the policy of every answer that is not a document: a file is never a page, so it may run nothing and be framed by
-// nothing, an SVG opened on its own included.
-const fileCSP = "default-src 'none'; frame-ancestors 'none'; sandbox"
-
 // ServeHTTP answers GET and HEAD with the site: a document with its nonce and policy, a file of `_/`, the crawlers' files, a
-// section's address without its slash redirected, and every other address the 404 page in the layout. It sets no cookie and reads
-// nothing of the request but its method, path and the headers of caching and compression.
+// section's address without its slash redirected, and every other address the 404 page in the layout. Every answer that is no document
+// has the policy webui.FileCSP. It sets no cookie and reads nothing of the request but its method, path and the headers of caching and
+// compression.
 func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	hd := w.Header()
 	// The headers of every answer, as an installation sends them for /docs/ (R-API-054), and the framing guard of the Bastion's
@@ -31,7 +29,7 @@ func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	hd.Set("Cross-Origin-Resource-Policy", "same-origin")
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		hd.Set("Allow", "GET, HEAD")
-		hd.Set("Content-Security-Policy", fileCSP)
+		hd.Set("Content-Security-Policy", webui.FileCSP)
 		hd.Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		_, _ = io.WriteString(w, "Method Not Allowed\n")
@@ -45,7 +43,7 @@ func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if f == nil {
 		// A section's address without its slash: the redirect names the section of the site, never the request's text.
 		if target, ok := s.sections[rest]; inside && ok {
-			hd.Set("Content-Security-Policy", fileCSP)
+			hd.Set("Content-Security-Policy", webui.FileCSP)
 			hd.Set("Location", target)
 			w.WriteHeader(http.StatusMovedPermanently)
 			return
@@ -87,7 +85,7 @@ func (s *Site) write(w http.ResponseWriter, r *http.Request, f *file) {
 		hd.Set("Content-Security-Policy", manual.ContentSecurityPolicy(nonce))
 		body = bytes.ReplaceAll(body, []byte(manual.NonceSlot), []byte(nonce))
 	} else {
-		hd.Set("Content-Security-Policy", fileCSP)
+		hd.Set("Content-Security-Policy", webui.FileCSP)
 	}
 	hd.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(f.status)

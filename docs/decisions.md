@@ -23752,10 +23752,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1285 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1287 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1285 questions</summary>
+<summary>Q-UI: 1287 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25044,6 +25044,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2720](spec/api-and-ui.md#q-ui-2720--a-shown-curl-command-quotes-every-value-and-is-shown-for-any-project) | A shown curl command quotes every value, and is shown for any project | Decided by the development agent on 2026-12-24 (package SRI-SHELLTEXT-1, SR-318) | (a). | — |
 | [Q-UI-3430](spec/api-and-ui.md#q-ui-3430--code-in-a-rendered-document-loses-its-direction-marks) | Code in a rendered document loses its direction marks | Decided by the development agent on 2026-12-25 (package SRL-READMEBIDI-1, SR-195) | (a). | — |
 | [Q-UI-3431](spec/api-and-ui.md#q-ui-3431--sanitized-html-over-the-size-limit-is-shown-as-its-source) | Sanitized HTML over the size limit is shown as its source | Decided by the development agent on 2026-12-25 (package SRL-READMEBIDI-1, SR-303) | (a). | — |
+| [Q-UI-3432](spec/api-and-ui.md#q-ui-3432--a-page-runs-a-script-by-its-nonce-never-by-its-origin) | A page runs a script by its nonce, never by its origin | Decided by the development agent on 2026-12-25 (package SRL-CSP-1, SR-192) | (a). | — |
+| [Q-UI-3433](spec/api-and-ui.md#q-ui-3433--a-file-of-the-ui-or-the-documentation-opened-by-itself-runs-nothing) | A file of the UI or the documentation opened by itself runs nothing | Decided by the development agent on 2026-12-25 (package SRL-CSP-1, SR-193) | (a). | — |
 
 </details>
 

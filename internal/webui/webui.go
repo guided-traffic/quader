@@ -83,7 +83,7 @@ type Options struct {
 	// index.html as placeholder. Required: the main installation passes its build (internal/webui/dist), the Bastion its own
 	// (internal/bastion/gui, R-BAS-116), and tests a tree of their own.
 	Assets fs.FS
-	// CSP replaces the Content-Security-Policy of the documents (R-UI-001): a policy with one %s slot for the per-response nonce.
+	// CSP replaces the Content-Security-Policy of the documents (R-UI-001): a policy with %[1]s wherever the per-response nonce goes.
 	// ImageOrigins is then not used. Optional; the Bastion's web interface sets its stricter policy (R-BAS-117).
 	CSP string
 	// ReferrerPolicy replaces the Referrer-Policy of the documents, same-origin by default. Optional.
@@ -166,8 +166,8 @@ func New(opts Options) (*Handler, error) {
 		if csp, err = buildCSP(opts.ImageOrigins); err != nil {
 			return nil, err
 		}
-	} else if strings.Count(csp, "%s") != 1 || strings.ContainsAny(csp, "\r\n") {
-		return nil, errors.New("webui: the CSP holds exactly one %s slot for the nonce and no line break")
+	} else if rest := strings.ReplaceAll(csp, "%[1]s", ""); rest == csp || strings.ContainsAny(rest, "%\r\n") {
+		return nil, errors.New("webui: the CSP holds the slot %[1]s for the nonce, no other verb and no line break")
 	}
 	root := opts.Assets
 	if root == nil {
@@ -237,9 +237,26 @@ func New(opts Options) (*Handler, error) {
 	return h, nil
 }
 
+// loadingTag matches the tags of an index.html that the policy admits by their nonce alone; loadingRel tells a link that loads a stylesheet or
+// a script from any other.
+var (
+	loadingTag = regexp.MustCompile(`(?i)<(?:script|style|link)\b[^>]*>`)
+	loadingRel = regexp.MustCompile(`(?i)^<link\b[^>]*\brel=["']?(?:stylesheet|modulepreload)\b`)
+)
+
+// checkIndex fails for a document whose script, stylesheet or module preload lacks the nonce placeholder, so that such a build stops the
+// start and not the page in a browser, whose policy would refuse the file (Q-UI-3432).
 func checkIndex(name string, index []byte) error {
 	if !bytes.Contains(index, []byte(NoncePlaceholder)) {
 		return fmt.Errorf("webui: %s index.html lacks the %s placeholder", name, NoncePlaceholder)
+	}
+	for _, tag := range loadingTag.FindAll(index, -1) {
+		if bytes.HasPrefix(bytes.ToLower(tag), []byte("<link")) && !loadingRel.Match(tag) {
+			continue
+		}
+		if !bytes.Contains(tag, []byte(`nonce="`+NoncePlaceholder+`"`)) {
+			return fmt.Errorf("webui: %s index.html holds a tag without the %s placeholder in its nonce: %s", name, NoncePlaceholder, tag)
+		}
 	}
 	return nil
 }
@@ -375,12 +392,13 @@ func (h *Handler) serveFrom(w http.ResponseWriter, r *http.Request, assets fs.FS
 }
 
 // serveFile writes a file of a bundle or of the shared store with the headers of R-UI-001: its
-// content type, nosniff, and immutable caching for a hashed name, revalidation for any other.
+// content type, nosniff, the policy of a file (FileCSP), and immutable caching for a hashed name, revalidation for any other.
 func serveFile(w http.ResponseWriter, r *http.Request, tail string, rs io.ReadSeeker) {
 	last := tail[strings.LastIndexByte(tail, '/')+1:]
 	hd := w.Header()
 	hd.Set("Content-Type", contentType(tail))
 	hd.Set("X-Content-Type-Options", "nosniff")
+	hd.Set("Content-Security-Policy", FileCSP)
 	if IsHashed(tail) {
 		hd.Set("Cache-Control", "public, max-age=31536000, immutable")
 	} else {
