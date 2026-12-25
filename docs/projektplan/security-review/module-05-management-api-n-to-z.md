@@ -200,6 +200,10 @@ that exists today and that no other module's scope names (list the directory).
 - **Status:** Confirmed for `place=repository:<project>/<key>` (lookup before the ownership check, both
   answers read in the code). Suspicion for `place=project:<key>`: `ownerPlaces` calls `l.Projects` before the
   ownership check as well, but the error of an unknown project key was not traced.
+- **Fixed:** 2026-12-25, by the change "a project's Owner reads in the download limits and the usage only what concerns the own
+  project" (package SRL-LIMITVIEW-1; R-LIM-033, Q-LIM-664). The project is read from the filter's text and the caller's right to
+  it decided before anything is looked up: a place outside the caller's projects is one `403`, whether it exists or not, for
+  `project:` as for `repository:`. A unit test holds it.
 - **Module:** Management API handlers, files n to z
 - **Location:** `internal/api/v1/usage_api.go:146-164` (`placeParam`), `internal/api/v1/usage_api.go:179-195`
   (`ListLimitBlocks`)
@@ -227,6 +231,9 @@ that exists today and that no other module's scope names (list the directory).
 - **Status:** Confirmed (handler traced from the path values to the answer; `Principals.ByName` was not read:
   whether it also answers disabled users and the local administrator is not verified). Round 1 saw this and wrote
   it into its notes as no finding; the trace below is why it is one.
+- **Fixed:** 2026-12-25, by the same change as SR-092 (package SRL-LIMITVIEW-1; R-LIM-034, Q-LIM-662). Without `usage:read` an
+  Owner opens itself and a subject of any kind that the project's usage of the last 30 days shows, the longest period of its
+  list; everything else is one `404`. A unit test and cases of the integration area `limits` hold it.
 - **Module:** Management API handlers, files n to z
 - **Location:** `internal/api/v1/usage_api.go:1401-1412` (`GetProjectUsageSubject`), `:1421-1441`
   (`subjectDetail`, the last parameter is an unused `_ bool`), `:283-330` (`subjectOfParam`), `:1189-1281`
@@ -393,6 +400,10 @@ that exists today and that no other module's scope names (list the directory).
 
 - **Severity / CWE:** Info / CWE-200
 - **Status:** Confirmed (the read of the blocks is not narrowed by the list's scope)
+- **Fixed:** 2026-12-25, by the same change as SR-092 (a rider of the package SRL-LIMITVIEW-1; R-LIM-034, Q-LIM-666). In the
+  list of a project, a repository or a place a block marks a row only at a place the subject's rows there recorded in the last
+  24 hours, the instance's budget included; the list of the whole installation counts every block. The blocks are read without
+  the cap of 10,000. A unit test and a case of the integration area `limits` hold it.
 - **Module:** Management API handlers, files n to z
 - **Location:** `internal/api/v1/usage_api.go:829-839`, `:854-867` (`usageRows`), reached from
   `ListProjectUsage` (`:1150-1162`) and `ExportProjectUsage` (`:1165-1176`)

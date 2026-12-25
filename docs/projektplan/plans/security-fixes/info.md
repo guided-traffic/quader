@@ -5,11 +5,11 @@ package had fixed. The [review](../../SECURITY_REPORT.md) left 71 Info findings;
 decided, and those stand here. Landed since, on 2026-12-24 and 2026-12-25: SRI-AUTH-1, SRI-AUTH-2, SRI-SCRUBJSON-1,
 SRI-RAWDEPLOY-1, SRI-CIREPLAY-1, SRI-OSVLIMIT-1, SRI-AGENTTOOLS-1, SRI-SHELLTEXT-1, SRI-PENDINGLINK-1, SRI-CHECKSUM-1,
 SRI-AUTHZ-1, SRI-BASTIONINTAKE-1, SRI-BODYTEXT-1, SRI-PUBLISTING-1, SRI-CURATION-1 and SRI-ITEMPATH-1, the sentences of SR-292,
-SR-299 and SR-306, and four riders, SR-308 with SRL-LISTTEXT-1, SR-291 with SRL-IMPORT-1, SR-302 with SRL-RELEASEJOBS-1 and
-SR-273 with SRL-PYPIFORM-1. SRL-UPSTREAMADDR-1, SRL-ACTORNAMES-1, SRL-FILEDETAIL-1, SRL-AUTOCLAIM-1, SRF-PUBWALK-1,
-SRF-PUBRATIO-1, SRF-GEMSHA1-1, SRL-AGENT-1, SRF-AGENTEVENT-1, SRL-PGP-1, SRL-LOG-1, SRL-CITEMPLATE-1, SRL-CRYPTODOC-1 and
-SRL-IDLINK-1, which some packages below wait for or share files with, have landed too; where this page and the plan differ, the
-plan holds.
+SR-299 and SR-306, and five riders, SR-308 with SRL-LISTTEXT-1, SR-291 with SRL-IMPORT-1, SR-302 with SRL-RELEASEJOBS-1, SR-273
+with SRL-PYPIFORM-1 and SR-270 with SRL-LIMITVIEW-1. SRL-UPSTREAMADDR-1, SRL-ACTORNAMES-1, SRL-FILEDETAIL-1, SRL-AUTOCLAIM-1,
+SRF-PUBWALK-1, SRF-PUBRATIO-1, SRF-GEMSHA1-1, SRL-AGENT-1, SRF-AGENTEVENT-1, SRL-PGP-1, SRL-LOG-1, SRL-CITEMPLATE-1,
+SRL-CRYPTODOC-1, SRL-IDLINK-1, SRL-LIMITRULES-1 and SRL-LIMITVIEW-1, which some packages below wait for or share files with,
+have landed too; where this page and the plan differ, the plan holds.
 
 They were decided on 2026-12-24 at main `7ea550aa7d`, in eleven groups by the review's modules and sweeps. For each group a
 first reader assessed every finding and wrote its options; the development agent's deciding agent checked the facts again in the
@@ -40,7 +40,7 @@ names the difference.
 | [SR-266](../../security-review/module-03-authorization-core.md#sr-266) | A CI subject without a bundle reads internal, and a repository document that does not parse fails open | holds differently | fixed by SRI-AUTHZ-1 | the decision point fails closed on its own |
 | [SR-267](../../security-review/module-03-authorization-core.md#sr-267) | A virtual repository's route matches include and exclude patterns on the name as passed | holds as reported | fixed by SRI-AUTHZ-1 | one line makes the function independent of its callers |
 | [SR-268](../../security-review/module-03-authorization-core.md#sr-268) | The delivery decider over the snapshot answers delivered when the repository cannot be read | holds differently | fixed by SRI-CURATION-1 | a failed lookup is neither a yes nor a no, so it is answered as a failure |
-| [SR-270](../../security-review/module-05-management-api-n-to-z.md#sr-270) | A project's usage list marks a subject as blocked for a block at a place of another project | holds as reported | rides with SRL-LIMITVIEW-1 | the same file and the same rule: an Owner learns only what concerns the own project |
+| [SR-270](../../security-review/module-05-management-api-n-to-z.md#sr-270) | A project's usage list marks a subject as blocked for a block at a place of another project | holds as reported | fixed with SRL-LIMITVIEW-1 | the same file and the same rule: an Owner learns only what concerns the own project |
 | [SR-272](../../security-review/module-06-registry-formats-and-uploads.md#sr-272) | A Hugging Face commit and a commit's file listing are decided on the model's document path, not on each file's path | holds differently | fix in SRI-HFCOMMIT-1 | a write is decided on every file it changes, a standing rule this format missed |
 | [SR-273](../../security-review/module-07-language-formats.md#sr-273) | A PyPI upload spools the file before the permission on its project is decided | holds as reported | fixed with SRL-PYPIFORM-1 | the same loop, and the early refusal needs that package's bounded drain |
 | [SR-274](../../security-review/module-09-outbound-proxy-mirror-virtual.md#sr-274) | The address policy reads an embedded IPv4 address only from IPv4-mapped and configured NAT64 forms | holds as reported | fix in SRI-OUTBOUND-1 | no package registry lives on these address forms, and a listed prefix is judged as before |
@@ -139,6 +139,7 @@ names the difference.
 
 ### SRI-COMPRESS-1: A JSON file downloaded in the web interface arrives exactly as stored, with its size, and a token split across two parts of a compressed answer is now caught
 
+- **State:** in work since 2026-12-25.
 - **Findings:** SR-260
 - **Size:** S (half a day)
 - **What is built:** Compression touches only the management API's own JSON answers. The check of an answer's bytes for a Quader
@@ -326,6 +327,7 @@ names the difference.
 
 ### SRI-HFCOMMIT-1: A Hugging Face upload of a file at a path your permission excludes is refused, before the file is sent
 
+- **State:** in work since 2026-12-25.
 - **Findings:** SR-272
 - **Size:** S (half a day)
 - **What is built:**
@@ -357,6 +359,7 @@ names the difference.
 
 ### SRI-BLOBWRITE-1: A large or encrypted upload whose temporary copy on the server was damaged before it reached the object store now fails and can be repeated, instead of being stored as a verified file
 
+- **State:** in work since 2026-12-25.
 - **Findings:** SR-279
 - **Size:** S (half a day)
 - **What is built:** A copy written from the spool with a payload checksum is completed only when the plaintext read in the
@@ -390,6 +393,7 @@ names the difference.
 
 ### SRI-GOSUMDB-1: A Go remote stores a module only when the checksum database's answer carries both signatures of sum.golang.org, the post-quantum one included
 
+- **State:** in work since 2026-12-25.
 - **Findings:** SR-282
 - **Size:** S (half a day)
 - **What is built:**
@@ -460,6 +464,7 @@ names the difference.
 
 ### SRI-JWK-1: A login provider's or CI issuer's RSA key above 8192 bits is ignored and named in the key status, so it can no longer cost CPU at every login or token exchange
 
+- **State:** in work since 2026-12-25.
 - **Findings:** SR-286
 - **Size:** S (half a day)
 - **What is built:**
@@ -652,6 +657,7 @@ names the difference.
 
 ### SRI-SQLTEXT-1: The token suggestions for a project's download limits compare the project key literally, and a package name with a control character is refused wherever a package is stored
 
+- **State:** in work since 2026-12-25.
 - **Findings:** SR-298, SR-300
 - **Size:** S (half a day)
 - **What is built:**
@@ -683,6 +689,7 @@ names the difference.
 
 ### SRI-HASHKEY-1: Two different values of a property on a file are always both kept, and the audit log's rows are no longer grouped by an MD5
 
+- **State:** in work since 2026-12-25.
 - **Findings:** SR-301
 - **Size:** S (half a day)
 - **What is built:** Where Quader itself chose a hash to decide whether two texts are the same, it is SHA-256.

@@ -210,6 +210,9 @@ bodies) stand under "Not covered" in the result file.
 - **Severity / CWE:** Low / CWE-200
 - **Status:** Confirmed (declaration, `projectRoleAdmits` without a project, both handlers, `profileRep`,
   `LimitProfileUsage` read).
+- **Fixed:** 2026-12-25, by the change "a project's Owner reads in the download limits and the usage only what concerns the own
+  project" (package SRL-LIMITVIEW-1; R-LIM-031, Q-LIM-663). `usedBy`, `createdBy` and `updatedBy` of a profile are `null` for a
+  caller without `limits:read`. A unit test and a case of the integration area `limits` hold it.
 - **Module:** Sweep: An answer, error or cursor carries fields that reach beyond what the operation's permission covers
 - **Location:** `internal/api/v1/limits_api.go:149-156` (`profileRep`: `usedBy`, `createdBy`, `updatedBy`), `:172`
   (`ListLimitProfiles`), `:256-286` (`answerProfile`, `GetLimitProfile`);
@@ -242,6 +245,9 @@ bodies) stand under "Not covered" in the result file.
 - **Status:** Confirmed (`ExplainLimits`, `ownerSeesSubject`, `subjectOfParam`, `explain`, `subjectRep`,
   `Store.Names` and `LimitCIProjects` read). Not verified: how dense the repository IDs of a given issuer are;
   GitLab's and GitHub's are sequential numbers.
+- **Fixed:** 2026-12-25, by the same change as SR-227 (package SRL-LIMITVIEW-1; R-LIM-035, Q-LIM-665). A CI project is explained
+  to an Owner only when it used the project's repositories in the last 24 hours, like a user and a technical token; everything
+  else is the same `404`. A unit test and a case of the integration area `limits` hold it.
 - **Module:** Sweep: An answer, error or cursor carries fields that reach beyond what the operation's permission covers
 - **Location:** `internal/api/v1/usage_api.go:438-476` (`ExplainLimits`), `:489-492` (`ownerSeesSubject` returns nil
   for every kind but user and technical token), `:307-316` (`subjectOfParam`, kind `ci`), `:359-378` (`explain`

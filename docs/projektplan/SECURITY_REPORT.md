@@ -116,22 +116,23 @@ in its text what is left and the package that takes it. Fixed from 2026-12-23 to
 57 Medium (SR-005, SR-006, SR-007, SR-008, SR-009, SR-010, SR-011, SR-012, SR-013, SR-014, SR-016, SR-017, SR-018, SR-019,
 SR-020, SR-021, SR-022, SR-023, SR-024, SR-025, SR-026, SR-027, SR-028, SR-029, SR-030, SR-031, SR-032, SR-033, SR-034, SR-035,
 SR-036, SR-037, SR-038, SR-039, SR-040, SR-041, SR-042, SR-043, SR-044, SR-045, SR-046, SR-047, SR-048, SR-049, SR-050, SR-051,
-SR-052, SR-053, SR-054, SR-055, SR-056, SR-057, SR-058, SR-059, SR-060, SR-061 and SR-062) and 166 Low and Info (SR-063, SR-064,
-SR-065, SR-066, SR-067, SR-068, SR-069, SR-071, SR-073, SR-074, SR-076, SR-078, SR-079, SR-081, SR-083, SR-084, SR-086, SR-089,
-SR-090, SR-091, SR-096, SR-098, SR-106, SR-107, SR-108, SR-109, SR-111, SR-113, SR-115, SR-116, SR-117, SR-119, SR-120, SR-122,
-SR-123, SR-124, SR-125, SR-130, SR-132, SR-135, SR-136, SR-137, SR-139, SR-141, SR-144, SR-147, SR-150, SR-151, SR-152, SR-153,
-SR-154, SR-155, SR-156, SR-157, SR-159, SR-161, SR-162, SR-163, SR-164, SR-165, SR-167, SR-168, SR-169, SR-170, SR-171, SR-173,
-SR-174, SR-175, SR-176, SR-177, SR-179, SR-180, SR-181, SR-182, SR-183, SR-185, SR-186, SR-187, SR-188, SR-189, SR-190, SR-191,
-SR-194, SR-196, SR-197, SR-198, SR-199, SR-200, SR-201, SR-202, SR-203, SR-204, SR-205, SR-206, SR-210, SR-211, SR-212, SR-213,
-SR-215, SR-216, SR-217, SR-218, SR-219, SR-220, SR-221, SR-222, SR-223, SR-224, SR-225, SR-231, SR-234, SR-237, SR-238, SR-242,
-SR-245, SR-246, SR-247, SR-248, SR-249, SR-250, SR-254, SR-257, SR-258, SR-261, SR-262, SR-263, SR-264, SR-265, SR-266, SR-267,
-SR-268, SR-269, SR-271, SR-273, SR-277, SR-281, SR-287, SR-288, SR-289, SR-290, SR-291, SR-292, SR-293, SR-294, SR-296, SR-299,
-SR-302, SR-304, SR-305, SR-306, SR-307, SR-308, SR-310, SR-311, SR-312, SR-317, SR-318, SR-319, SR-320, SR-321, SR-323, SR-324,
-SR-325, SR-326, SR-328 and SR-329). Partly fixed: SR-015 (its reader is bounded, the metadata renderer is not), SR-146 (the TLS
-certificates of the chart are ECDSA only, the signing certificate is not), SR-166, SR-195 (a request's values are checked, a
-README's code is not) and SR-309 (the checksum files ask the rules, the explanation and the cache tier do not). Written down as
-a gap and not counted as fixed, their rows unchanged: SR-082 (H-5060), SR-178 (H-5035) and SR-256 (H-18). The plan of the fixes
-is [plans/security-fixes-plan.md](plans/security-fixes-plan.md).
+SR-052, SR-053, SR-054, SR-055, SR-056, SR-057, SR-058, SR-059, SR-060, SR-061 and SR-062) and 175 Low and Info (SR-063, SR-064,
+SR-065, SR-066, SR-067, SR-068, SR-069, SR-071, SR-073, SR-074, SR-076, SR-078, SR-079, SR-080, SR-081, SR-083, SR-084, SR-085,
+SR-086, SR-087, SR-088, SR-089, SR-090, SR-091, SR-092, SR-093, SR-096, SR-098, SR-106, SR-107, SR-108, SR-109, SR-111, SR-113,
+SR-115, SR-116, SR-117, SR-119, SR-120, SR-122, SR-123, SR-124, SR-125, SR-130, SR-132, SR-135, SR-136, SR-137, SR-139, SR-141,
+SR-144, SR-147, SR-150, SR-151, SR-152, SR-153, SR-154, SR-155, SR-156, SR-157, SR-159, SR-161, SR-162, SR-163, SR-164, SR-165,
+SR-167, SR-168, SR-169, SR-170, SR-171, SR-173, SR-174, SR-175, SR-176, SR-177, SR-179, SR-180, SR-181, SR-182, SR-183, SR-185,
+SR-186, SR-187, SR-188, SR-189, SR-190, SR-191, SR-194, SR-196, SR-197, SR-198, SR-199, SR-200, SR-201, SR-202, SR-203, SR-204,
+SR-205, SR-206, SR-210, SR-211, SR-212, SR-213, SR-215, SR-216, SR-217, SR-218, SR-219, SR-220, SR-221, SR-222, SR-223, SR-224,
+SR-225, SR-227, SR-228, SR-231, SR-234, SR-237, SR-238, SR-242, SR-245, SR-246, SR-247, SR-248, SR-249, SR-250, SR-254, SR-257,
+SR-258, SR-261, SR-262, SR-263, SR-264, SR-265, SR-266, SR-267, SR-268, SR-269, SR-270, SR-271, SR-273, SR-277, SR-281, SR-287,
+SR-288, SR-289, SR-290, SR-291, SR-292, SR-293, SR-294, SR-296, SR-299, SR-302, SR-304, SR-305, SR-306, SR-307, SR-308, SR-310,
+SR-311, SR-312, SR-317, SR-318, SR-319, SR-320, SR-321, SR-323, SR-324, SR-325, SR-326, SR-328 and SR-329). Partly fixed: SR-015
+(its reader is bounded, the metadata renderer is not), SR-146 (the TLS certificates of the chart are ECDSA only, the signing
+certificate is not), SR-166, SR-195 (a request's values are checked, a README's code is not) and SR-309 (the checksum files ask
+the rules, the explanation and the cache tier do not). Written down as a gap and not counted as fixed, their rows unchanged:
+SR-082 (H-5060), SR-178 (H-5035) and SR-256 (H-18). The plan of the fixes is
+[plans/security-fixes-plan.md](plans/security-fixes-plan.md).
 
 ## Second readings
 
@@ -230,20 +231,20 @@ group files name each.
 | [SR-077](security-review/module-03-authorization-core.md#sr-077) | Low | Confirmed | An Owner's remote write tells the names of client certificates and outbound proxies, and a certificate's hosts | 3 | `internal/repository/outbound_proxy.go` |
 | [SR-078](security-review/module-03-authorization-core.md#sr-078) | Low | Fixed | An Ansible name pattern with an upper-case letter is not folded and matches no name | 3 | `internal/formats/ansible/names.go` |
 | [SR-079](security-review/module-03-authorization-core.md#sr-079) | Low | Fixed | An anonymous caller reads the Owner references and the creator of every public project | 3 | `internal/api/v1/projects_api.go` |
-| [SR-080](security-review/module-04-management-api-a-to-m.md#sr-080) | Low | Confirmed | The cleanup run report (CSV) is written without formula protection | 4 | `internal/api/v1/cleanup_api.go` |
+| [SR-080](security-review/module-04-management-api-a-to-m.md#sr-080) | Low | Fixed | The cleanup run report (CSV) is written without formula protection | 4 | `internal/api/v1/cleanup_api.go` |
 | [SR-081](security-review/module-04-management-api-a-to-m.md#sr-081) | Low | Fixed | Posting or removing an Ansible version's signature skips the package ownership rule | 4 | `internal/api/v1/ansible_signatures.go` |
 | [SR-082](security-review/module-04-management-api-a-to-m.md#sr-082) | Low | Confirmed | One Ansible import task of a virtual repository's deployment target is read without a read decision on the target | 4 | `internal/api/v1/ansible_upload.go` |
 | [SR-083](security-review/module-04-management-api-a-to-m.md#sr-083) | Low | Fixed | The repository filter of the malware finds tells an existing hidden repository from a missing one | 4 | `internal/api/v1/malware_api.go` |
 | [SR-084](security-review/module-04-management-api-a-to-m.md#sr-084) | Low | Fixed | The latest-version lookup of a generic repository lists every version folder without a bound | 4 | `internal/api/v1/generic_latest.go` |
-| [SR-085](security-review/module-04-management-api-a-to-m.md#sr-085) | Low | Confirmed | A limit rule's `who` resolves technical tokens and CI projects of other projects for a project Owner | 4 | `internal/api/v1/limits_api.go` |
+| [SR-085](security-review/module-04-management-api-a-to-m.md#sr-085) | Low | Fixed | A limit rule's `who` resolves technical tokens and CI projects of other projects for a project Owner | 4 | `internal/api/v1/limits_api.go` |
 | [SR-086](security-review/module-04-management-api-a-to-m.md#sr-086) | Low | Fixed | The claims of a repository name a reservation's owners and who added them to every reader | 4 | `internal/api/v1/claims_api.go` |
-| [SR-087](security-review/module-04-management-api-a-to-m.md#sr-087) | Low | Confirmed | A project Owner creates limit rules without a bound on their number, and every limits call loads all of them | 4 | `internal/api/v1/limits_api.go` |
-| [SR-088](security-review/module-04-management-api-a-to-m.md#sr-088) | Low | Confirmed | The rule list of a repository shows an instance-wide cleanup rule whole, with its selectors and totals | 4 | `internal/api/v1/cleanup_api.go` |
+| [SR-087](security-review/module-04-management-api-a-to-m.md#sr-087) | Low | Fixed | A project Owner creates limit rules without a bound on their number, and every limits call loads all of them | 4 | `internal/api/v1/limits_api.go` |
+| [SR-088](security-review/module-04-management-api-a-to-m.md#sr-088) | Low | Fixed | The rule list of a repository shows an instance-wide cleanup rule whole, with its selectors and totals | 4 | `internal/api/v1/cleanup_api.go` |
 | [SR-089](security-review/module-04-management-api-a-to-m.md#sr-089) | Low | Fixed | The index state wait takes a change number the unit never reaches, so any reader holds a request and polls | 4 | `internal/api/v1/index_state.go` |
 | [SR-090](security-review/module-05-management-api-n-to-z.md#sr-090) | Low | Fixed | The verify snippet of the client setup writes the package name unquoted into a shell command | 5 | `internal/api/v1/setup_verify.go` |
 | [SR-091](security-review/module-05-management-api-n-to-z.md#sr-091) | Low | Fixed | Signature list filters tell any signed-in caller whether a repository exists | 5 | `internal/api/v1/signatures_findings.go` |
-| [SR-092](security-review/module-05-management-api-n-to-z.md#sr-092) | Low | Confirmed | The place filter of the limit blocks tells a project Owner whether a repository of another project exists | 5 | `internal/api/v1/usage_api.go` |
-| [SR-093](security-review/module-05-management-api-n-to-z.md#sr-093) | Low | Confirmed | A project Owner tells users of the instance from missing ones through the project's usage subject detail | 5 | `internal/api/v1/usage_api.go` |
+| [SR-092](security-review/module-05-management-api-n-to-z.md#sr-092) | Low | Fixed | The place filter of the limit blocks tells a project Owner whether a repository of another project exists | 5 | `internal/api/v1/usage_api.go` |
+| [SR-093](security-review/module-05-management-api-n-to-z.md#sr-093) | Low | Fixed | A project Owner tells users of the instance from missing ones through the project's usage subject detail | 5 | `internal/api/v1/usage_api.go` |
 | [SR-094](security-review/module-05-management-api-n-to-z.md#sr-094) | Low | Confirmed | Trust anchors, signer blocks, outbound proxies, repository signing keys and support bundles need no recent sign-in | 5 | `internal/api/v1/openapi.yaml` |
 | [SR-095](security-review/module-05-management-api-n-to-z.md#sr-095) | Low | Confirmed | The cursors of the signature refusal and release lists carry the digest of an entry the caller is not shown | 5 | `internal/api/v1/signatures_gate_lists.go` |
 | [SR-096](security-review/module-05-management-api-n-to-z.md#sr-096) | Low | Fixed | A download start stores the package name and the version without a check of length or characters | 5 | `internal/api/v1/remote_downloads_api.go` |
@@ -377,8 +378,8 @@ group files name each.
 | [SR-224](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-224) | Low | Fixed | The signing key list of a repository names who created, promoted and retired each key to every reader | sweep 6 | `internal/api/v1/signing_keys.go` |
 | [SR-225](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-225) | Low | Fixed | The malware member and the release lists name who released an artifact to every reader and to anonymous | sweep 6 | `internal/api/edge/malware.go` |
 | [SR-226](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-226) | Low | Confirmed | The description of a file and the origin of its signatures name the uploader to every reader | sweep 6 | `internal/api/edge/links.go` |
-| [SR-227](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-227) | Low | Confirmed | The profiles of the download limits show a project Owner installation-wide use counts and administrators | sweep 6 | `internal/api/v1/limits_api.go` |
-| [SR-228](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-228) | Low | Confirmed | The limits explanation resolves the path of any CI project for a project Owner | sweep 6 | `internal/api/v1/usage_api.go` |
+| [SR-227](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-227) | Low | Fixed | The profiles of the download limits show a project Owner installation-wide use counts and administrators | sweep 6 | `internal/api/v1/limits_api.go` |
+| [SR-228](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-228) | Low | Fixed | The limits explanation resolves the path of any CI project for a project Owner | sweep 6 | `internal/api/v1/usage_api.go` |
 | [SR-229](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-229) | Low | Confirmed | The cursors of the malware finds and of the signature findings carry the position of a hidden entry | sweep 6 | `internal/api/v1/malware_api.go` |
 | [SR-230](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-230) | Low | Confirmed | The cursors of the trash lists carry the id and time of a deletion the caller is not shown | sweep 6 | `internal/files/trash.go` |
 | [SR-231](security-review/sweep-07-per-item-bound-without-sum-bound.md#sr-231) | Low | Fixed | The status badge's refusal cache on the main installation counts entries, and its key holds a version of any length | sweep 7 | `internal/api/v1/status_badges_api.go` |
@@ -420,7 +421,7 @@ group files name each.
 | [SR-267](security-review/module-03-authorization-core.md#sr-267) | Info | Fixed | A virtual repository's route matches include and exclude patterns on the name as passed | 3 | `internal/repository/routing.go` |
 | [SR-268](security-review/module-03-authorization-core.md#sr-268) | Info | Fixed | The delivery decider over the snapshot answers delivered when the repository cannot be read | 3 | `internal/repository/delivery.go` |
 | [SR-269](security-review/module-05-management-api-n-to-z.md#sr-269) | Info | Fixed | The client setup accepts the token placeholder in request values | 5 | `internal/api/v1/packages_api.go` |
-| [SR-270](security-review/module-05-management-api-n-to-z.md#sr-270) | Info | Confirmed | A project's usage list marks a subject as blocked for a block at a place of another project | 5 | `internal/api/v1/usage_api.go` |
+| [SR-270](security-review/module-05-management-api-n-to-z.md#sr-270) | Info | Fixed | A project's usage list marks a subject as blocked for a block at a place of another project | 5 | `internal/api/v1/usage_api.go` |
 | [SR-271](security-review/module-05-management-api-n-to-z.md#sr-271) | Info | Fixed | The 409 of an already queued download shows a queue row hidden from the caller | 5 | `internal/api/v1/remote_downloads_api.go` |
 | [SR-272](security-review/module-06-registry-formats-and-uploads.md#sr-272) | Info | Suspicion | A Hugging Face commit and a commit's file listing are decided on the model's document path, not on each file's path | 6 | `internal/formats/huggingface/commit.go` |
 | [SR-273](security-review/module-07-language-formats.md#sr-273) | Info | Fixed | A PyPI upload spools the file before the permission on its project is decided | 7 | `internal/formats/pypi/upload.go` |

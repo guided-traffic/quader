@@ -44,6 +44,10 @@ that exists today and that no other module's scope names (list the directory).
 - **Severity / CWE:** Low / CWE-1236
 - **Status:** Confirmed (handler and `Service.Report` read whole; no `csvSafe` or equivalent on the path; the
   other three CSV exports of the package apply `csvSafe`)
+- **Fixed:** 2026-12-25, by the change "a cleanup run's CSV report holds no spreadsheet formula, and a repository's cleanup tab
+  shows of an instance-wide rule only what it does there" (package SRL-CLEANVIEW-1; R-STOR-042, Q-STOR-1220). Every cell of a
+  data row passes the guard the other three exports use. A unit test holds it. An npm scope therefore reads `'@acme/ui` in the
+  report, as in the other exports.
 - **Module:** Management API handlers, files a to m
 - **Location:** `internal/api/v1/cleanup_api.go:934` (`GetCleanupRunReport`),
   `internal/cleanup/run.go:1272` (`Service.Report`); the helper that is missing: `internal/api/v1/audit_api.go:537`
@@ -243,6 +247,12 @@ characters.
 - **Status:** Confirmed (declaration, `whoOf`, `whoRep`, `nameRefs.rule`, `Store.Names` and both queries read
   whole: no check that the subject belongs to the place's project). Not verified: how an Owner learns a
   technical token's UUID (the branch needs one; the CI branch needs only an issuer name and a project ID).
+- **Fixed:** 2026-12-25, by the change "a project's Owner can write download limit rules only for tokens and CI projects the
+  project knows, and a project holds at most 1,000 rules" (package SRL-LIMITRULES-1; R-LIM-032, Q-LIM-660, Q-LIM-50 amended). A
+  caller without `limits:read` and `limits:write` names only a technical token of the project's own accounts, or a token or CI
+  project that used the project's repositories in the last 30 days. Everything else, an unknown token or issuer included, is one
+  `404`. An integration test of the area `limits` holds it. A rule stored before keeps its caller's names for every reader of
+  the place.
 - **Module:** Management API handlers, files a to m
 - **Location:** `internal/api/v1/limits_api.go:488` (`whoOf`, branch `technicalToken`), `:494` (branch
   `ciProject`), `:556` and `:561` (`whoRep`), `:782` (`ruleBody`); `internal/api/v1/limits_names.go:30`
@@ -329,6 +339,10 @@ characters.
   `Store.CreateRuleTx`, `Store.Snapshot`, `NewIndex`, `resolveAt` and the table's constraints read).
   Suspicion for the size of the effect: the request rate limit in front of the POST and the memory of a
   large index were not measured.
+- **Fixed:** 2026-12-25, by the same change as SR-085 (package SRL-LIMITRULES-1; R-LIM-011, Q-LIM-661). A project and its
+  repositories hold at most 1,000 rules together, for every writer; the next is `409 assignment_limit_reached`. A CI project's
+  ID in a rule is 1 to 256 visible ASCII characters. Unit tests hold both. Creates at the same moment may pass the bound by a
+  few. The list of rules has no pages, because the bound holds it.
 - **Module:** Management API handlers, files a to m
 - **Location:** `internal/api/v1/limits_api.go:693` (`createRuleLimit`), `:744` (`checkRule`), `:89`
   (`snapshot`), `:622` (`listRulesLimit`, no page), `:765` (`answerRule`);
@@ -368,6 +382,10 @@ characters.
 - **Status:** Confirmed (`cleanupListRules`, `cleanupRuleRep`, `cleanupRunRep`, `Service.List`, `reaches`,
   `selects` and `MarkCount` read). The listing itself is specified (`docs/spec/storage.md:7291`); what the
   specification does not say is that the selectors and the totals go with it.
+- **Fixed:** 2026-12-25, by the same change as SR-080 (package SRL-CLEANVIEW-1; R-STOR-037, R-UI-282, Q-STOR-1221). A
+  repository's list gives an instance-wide rule in one reduced form, to an administrator too: without the selectors, the authors
+  and the last run, and with the marks and warnings of this repository. A unit test and a case of the integration area `cleanup`
+  hold it. The tab was rendered before and after and looked at.
 - **Module:** Management API handlers, files a to m
 - **Location:** `internal/api/v1/cleanup_api.go:325` (`cleanupListRules`, `:357`), `:247`
   (`cleanupRuleRep`: `Spec`, `Marks`, `LastRun`, `CreatedBy`), `:226` (`cleanupRunRep`: the counters and

@@ -6,7 +6,7 @@ record of what was built is in the git history of the former `promt.md` and in t
 
 | File | What is open |
 |---|---|
-| [security-fixes-plan.md](security-fixes-plan.md), [security-fixes/](security-fixes/) | The fixes of the security review: the 58 Medium findings in 49 packages with 50 Low and Info findings as riders, the 154 Low findings no package took (137 fixed in 92 packages), the 59 Info findings still open on 2026-12-24 (45 fixed in 31 packages), and the follow-ups the builders reported; the queues run since 2026-12-23, 155 packages have landed, all 49 of the Medium findings among them; no question for the owner |
+| [security-fixes-plan.md](security-fixes-plan.md), [security-fixes/](security-fixes/) | The fixes of the security review: the 58 Medium findings in 49 packages with 50 Low and Info findings as riders, the 154 Low findings no package took (137 fixed in 92 packages), the 59 Info findings still open on 2026-12-24 (45 fixed in 31 packages), and the follow-ups the builders reported; the queues run since 2026-12-23, 160 packages have landed, all 49 of the Medium findings among them; no question for the owner |
 | [w42-plan.md](w42-plan.md), [w42-p0-results.md](w42-p0-results.md), [w42-p0/](w42-p0/) | Microsoft updates for isolated Windows Servers: the build plan (19 packages, 57.5 builder-days) and the full record of its proof P0 of 2026-12-23. Parked until the security fixes are through, then built by the plan (the owner, 2026-12-24); three questions for him, asked when it leaves parking |
 | [decisions-queue.md](decisions-queue.md) | The decision queue of the class B gaps; its decided positions are built |
 | [decisions-13-plus.md](decisions-13-plus.md) | The screen of positions #13 to #53: ten parked features |
