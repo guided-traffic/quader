@@ -285,8 +285,6 @@ type App struct {
 	// cranIndexFill is the handler of the job cran-remote-index, which fills a CRAN remote's source index for the shadowing check
 	// (formats/cran.md R-CRAN-019, wire_cran_remote.go).
 	cranIndexFill late[jobs.Handler]
-	// helmDescribe is the handler of the job helm-describe, which reads a stored chart version's README and values (wire_remote_describe.go).
-	helmDescribe late[jobs.Handler]
 	// ociDescribe is the handler of the job oci-describe (wire_remote_describe.go).
 	ociDescribe late[jobs.Handler]
 	// remoteDescribe is the task describe (wire_remote_describe.go).

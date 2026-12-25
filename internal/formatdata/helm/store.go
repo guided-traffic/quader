@@ -41,13 +41,15 @@ type Options struct {
 	// Source describes the request of an event; Actor its principal.
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
-	// Blobs opens a stored archive by its digest, verified as it is read: the README and values the job helm-describe reads
-	// (describe.go, formats/helm.md Q-HELM-42), and a provenance file a copy brings (StoredProvenance). Nil opens none: the job then fails
-	// for good, and so does the copy.
+	// Blobs opens the provenance file a copy brings (StoredProvenance, formats/helm.md Q-HELM-900); nil opens none, and the copy fails.
 	Blobs BlobOpener
-	// Jobs queues the fill of a remote's index that the shadowing check asks for (remote_names.go) and the job helm-describe; nil queues
-	// none.
+	// Jobs queues the fill of a remote's index that the shadowing check asks for (remote_names.go); nil queues none.
 	Jobs Jobs
+}
+
+// BlobOpener opens a stored blob by its SHA-256 and size, verified as it is read.
+type BlobOpener interface {
+	Open(ctx context.Context, sha256 [32]byte, size int64) (io.ReadCloser, error)
 }
 
 // StoredProvenance implements the port: the whole file from the blob store, verified as it is read.
@@ -140,6 +142,21 @@ func (s *Store) PutVersion(ctx context.Context, tx meta.Tx, v rows.Version) erro
 		Sha256: v.SHA256[:], Size: v.Size, Chart: v.Chart, ChartFiles: v.Files,
 	}
 	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.HelmPutVersion(ctx, p) })
+}
+
+// ArchiveRead implements the port.
+func (s *Store) ArchiveRead(ctx context.Context, tx meta.Tx, repoID int64, name, version string) (rows.ArchiveRead, bool, error) {
+	var out rows.ArchiveRead
+	var found bool
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		out, found = rows.ArchiveRead{}, false
+		rs, err := qs.HelmArchiveRead(ctx, q.HelmArchiveReadParams{RepoID: repoID, Name: name, Version: version})
+		if len(rs) > 0 {
+			out, found = rows.ArchiveRead{Done: rs[0].Done, Unreadable: rs[0].Unreadable}, true
+		}
+		return err
+	})
+	return out, found, err
 }
 
 // CopyVersion implements the port.

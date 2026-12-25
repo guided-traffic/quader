@@ -56,8 +56,10 @@ func (*Format) CopyFetchFailed(path string, cause error) error {
 //     back its own archive only, and a name that differs from a held chart's only by case (Q-HELM-3), by the upload's own check;
 //   - the chart's ownership and, for its first version, the auto claim, as the caller of the copy (storage.md Q-STOR-762);
 //   - the version with the archive as its lead and the provenance file linked to it, the facts the index writes and the README and values
-//     copied from the source's row (the platform's deprecation included; an unread row's read queued, Q-HELM-42), and package.published
-//     with the source repository.
+//     copied from the source's row (the platform's deprecation included), and package.published with the source repository.
+//
+// A version whose archive its remote did not read as an upload reads it is refused before a row of the target is written
+// (checkCopiedChart, Q-HELM-901).
 //
 // The provenance file the copy brings is held to the archive as an upload's is, whatever class the source has (checkCopiedProv,
 // Q-HELM-900). It signs the archive's bytes and file name, which the copy keeps, so it verifies in the target as in the source. A version the target holds with the same archive is the same copy again: it takes a provenance file it lacked, and refuses another
@@ -73,6 +75,9 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	lead, prov := copiedChart(e)
 	if lead == nil {
 		return errs.E(errs.Conflict, errs.CodeConflict, e.Package+" "+e.Version+" brought no chart archive; it is not copied.")
+	}
+	if err := checkCopiedChart(ctx, tx, st, e, lead); err != nil {
+		return err
 	}
 	if err := checkCopiedProv(ctx, st, e, lead, prov); err != nil {
 		return err
@@ -101,6 +106,31 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 			name+" "+e.SourceVersion.DisplayVersion+" is published; a published chart version is never replaced. Publish a new version.")
 	}
 	return storeCopied(ctx, tx, st, e, copiedVersion{pkg: pkg, first: len(live) == 0, lead: lead, prov: prov})
+}
+
+// checkCopiedChart refuses a version whose archive an upload would refuse (storage.md Q-STOR-741, Q-HELM-901): the source's row says so
+// since the fill read the archive, so the copy reads no byte of it.
+func checkCopiedChart(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, lead *formats.CopiedItem) error {
+	r, found, err := st.ArchiveRead(ctx, tx, e.Source.ID, e.Package, e.Version)
+	file := pathBase(lead.Target.Path)
+	switch {
+	case err != nil:
+		return err
+	case !found:
+		return undescribed(e)
+	case !r.Done:
+		return untrusted.UploadRefusedBecause(file, "The remote "+e.Source.Name.String()+" holds the archive without having read it.")
+	case r.Unreadable == chartarchive.UnreadableTooLarge:
+		return untrusted.UploadRefusedBecause(file, "It is past a bound of what Quader reads of a chart, such as 256 MiB unpacked or 10,000 files.")
+	case r.Unreadable != "":
+		return untrusted.UploadWouldBeRefused(file, errs.CodeInvalidChart)
+	}
+	return nil
+}
+
+// undescribed is the refusal of a version the source holds no live row of.
+func undescribed(e formats.CopyEvent) error {
+	return errs.E(errs.Conflict, errs.CodeConflict, e.Package+" "+e.Version+" is not described in the source; it is not copied.")
 }
 
 // checkCopiedProv holds a provenance file the copy brings to the archive beside it, as an upload does (R-HELM-023, Q-HELM-900): it signs
@@ -174,11 +204,7 @@ func storeCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEve
 		return err
 	}
 	if !found {
-		return errs.E(errs.Conflict, errs.CodeConflict, e.Package+" "+e.Version+" is not described in the source; it is not copied.")
-	}
-	// The README and values come with the row; a row the source holds unread is read in the target (Q-HELM-42).
-	if err := st.QueueDescribe(ctx, tx, e.Target.ID, e.Package, e.Version); err != nil {
-		return err
+		return undescribed(e)
 	}
 	return st.RecordPublished(ctx, tx, rows.Published{
 		RepoKey: e.Target.Name.String(), Name: name, Version: ver, Path: c.lead.Target.Path, SHA256: sum32(c.lead.SHA256), Size: c.lead.Size,

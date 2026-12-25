@@ -6,7 +6,6 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
@@ -17,9 +16,8 @@ import (
 
 // TestR_HELM_022_AVersionsFactsReachThePlatform: an upload writes the rows the platform reads of a chart version, its Kubernetes
 // range (package_runtimes) and its dependencies (who uses a chart in "Used by"), the version's page reads its Chart.yaml and images
-// from the row and its README and values from the text the upload kept with the row (Q-HELM-42), a version left unread is read by the
-// task describe, and the platform's deprecation is the flag in the facts the index writes, which raises the
-// index's revision, reaches index.yaml and is refused a message (R-HELM-007, R-HELM-012, R-HELM-021, R-HELM-022). The unit tests
+// from the row and its README and values from the text the upload kept with the row (Q-HELM-42), and the platform's deprecation is the
+// flag in the facts the index writes, which raises the index's revision, reaches index.yaml and is refused a message (R-HELM-007, R-HELM-012, R-HELM-021, R-HELM-022). The unit tests
 // run the same through the twin; this case runs the store's SQL (the version's facts, its archive, the deprecation's update). One
 // installation, two archives of about 900 and 300 bytes, about a dozen requests.
 func TestR_HELM_022_AVersionsFactsReachThePlatform(t *testing.T) {
@@ -60,34 +58,10 @@ func TestR_HELM_022_AVersionsFactsReachThePlatform(t *testing.T) {
 		t.Fatalf("the values kept with the row: %q", got)
 	}
 	e.st.Exec(`UPDATE helm_versions SET chart_files = jsonb_set(chart_files, '{values}', '"replicaCount: 7\n"') WHERE name = 'gateway'`)
-	values := func() any {
-		t.Helper()
-		a := e.st.Do(e.r, http.MethodGet, page, e.tokC, nil)
-		files, _ := a.JSON(t)["metadata"].(map[string]any)["chartFiles"].(map[string]any)
-		return files["values"]
-	}
-	if got := values(); got != "replicaCount: 7\n" {
+	a := e.st.Do(e.r, http.MethodGet, page, e.tokC, nil)
+	files, _ := a.JSON(t)["metadata"].(map[string]any)["chartFiles"].(map[string]any)
+	if got := files["values"]; got != "replicaCount: 7\n" {
 		t.Errorf("the page read the archive, not the row: %v", got)
-	}
-	// A version whose README and values were not read (a row from before they were kept, a job that ended after its attempts) shows
-	// neither; the task describe queues the job helm-describe, which reads them from the stored archive.
-	e.st.Exec(`UPDATE helm_versions SET chart_files = NULL WHERE name = 'gateway'`)
-	if got := values(); got != nil {
-		t.Fatalf("a version not read shows values: %v", got)
-	}
-	run := e.st.Do(e.r, http.MethodPost, "/api/v1/system/tasks/describe/run", e.tokAdmin, nil)
-	ref, _ := run.JSON(t)["job"].(map[string]any)
-	jobID, _ := ref["id"].(string)
-	if run.Status != http.StatusAccepted || jobID == "" {
-		t.Fatalf("the run of describe: %d %s", run.Status, run.Body)
-	}
-	var res struct{ Queued int }
-	if end := e.st.WaitJob(t, jobID); json.Unmarshal([]byte(end.Result), &res) != nil || res.Queued != 1 {
-		t.Fatalf("the run of describe: %s, want one job helm-describe", end.Result)
-	}
-	e.st.WaitJobsOfKind(t, "helm-describe")
-	if got := values(); got != "replicaCount: 2\n" {
-		t.Errorf("the values read from the stored archive: %v", got)
 	}
 
 	if l := e.st.Do(e.r, http.MethodGet, "/api/v1/packages?format=helm&q=ingress+gateway", e.tokC, nil); !strings.Contains(string(l.Body), `"name":"gateway"`) {

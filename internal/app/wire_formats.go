@@ -325,7 +325,6 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	nugetdata.RegisterReindexJob(r, a.nugetReindex.handler("NuGet reindex", runLate))
 	helmdata.RegisterIndexFillJob(r, a.helmIndexFill.handler("Helm remote index fill", runLate))
 	crandata.RegisterIndexFillJob(r, a.cranIndexFill.handler("CRAN remote index fill", runLate))
-	helmdata.RegisterDescribeJob(r, a.helmDescribe.handler("Helm describe", runLate))
 	r.Register(condadata.IndexKind, a.condaIndex.handler("Conda index build", runLate))
 	r.Register(rubygemsdata.IndexKind, a.rubygemsIndex.handler("RubyGems index build", runLate))
 	a.registerRemoteDescribeTask(r)
@@ -593,8 +592,8 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: pypi data port: %w", err)
 	}
-	// An upload is recorded as package.published in its transaction (formats/helm.md R-HELM-009); a version's page reads its README and
-	// values from the stored archive (R-HELM-021), a copy the provenance file it brings (R-HELM-023); the shadowing check queues the fill of a remote's index (R-HELM-015).
+	// An upload is recorded as package.published in its transaction (formats/helm.md R-HELM-009); a copy reads the provenance file it
+	// brings (R-HELM-023); the shadowing check queues the fill of a remote's index (R-HELM-015).
 	helm, err := helmdata.New(helmdata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: chartBlobs(blobs), Jobs: queue,
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },

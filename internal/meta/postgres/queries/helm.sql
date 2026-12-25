@@ -21,23 +21,27 @@ LIMIT 1;
 -- name: HelmPutVersion :exec
 -- Records a stored version. A row of the version that is a tombstone holds the same digest (the format checked it under the revision
 -- row) and becomes live again with the new upload's facts. chart_files is the archive's README and values the upload read (Q-HELM-42),
--- NULL from a remote's fill, which queues their read: a row that holds them for the same archive keeps them.
+-- or a remote's fill read, with why an archive was not taken (Q-HELM-901).
 INSERT INTO helm_versions (repo_id, name, name_folded, version, display_version, sha256, size, chart, chart_files)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(name_folded)::text, sqlc.arg(version)::text,
         sqlc.arg(display_version)::text, sqlc.arg(sha256)::bytea, sqlc.arg(size)::bigint, sqlc.arg(chart)::jsonb,
         sqlc.narg(chart_files)::jsonb)
 ON CONFLICT (repo_id, name, version) DO UPDATE
    SET name_folded = EXCLUDED.name_folded, display_version = EXCLUDED.display_version, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
-       chart = EXCLUDED.chart, uploaded_at = now(), state = 'live', removed_at = NULL,
-       chart_files = COALESCE(EXCLUDED.chart_files,
-                              CASE WHEN helm_versions.sha256 = EXCLUDED.sha256 THEN helm_versions.chart_files END);
+       chart = EXCLUDED.chart, uploaded_at = now(), state = 'live', removed_at = NULL, chart_files = EXCLUDED.chart_files;
+
+-- name: HelmArchiveRead :many
+-- Whether the archive of a live version was read (chart_files) and why an upload would refuse it, '' for one an upload takes: what a copy
+-- asks of its source before it writes a row (Q-HELM-901).
+SELECT (chart_files IS NOT NULL)::boolean AS done, COALESCE(chart_files ->> 'unreadable', '')::text AS unreadable
+FROM helm_versions
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text AND state = 'live';
 
 -- name: HelmCopyVersion :execrows
 -- Records a version a copy stored in the target repository (R-HELM-012, Q-HELM-38): the source's live row as its index writes it, the
 -- platform's deprecation included, under the target; a tombstone of the version in the target holds the same digest (the format checked
 -- it under the target's revision row) and becomes live again. No row is written when the source holds no live row of the version. The
--- README and values the source read go with the row (Q-HELM-42); a row the source holds unread is read in the target by the job
--- the copier queues.
+-- README and values the source read go with the row (Q-HELM-42).
 INSERT INTO helm_versions (repo_id, name, name_folded, version, display_version, sha256, size, chart, chart_files)
 SELECT sqlc.arg(to_repo_id)::bigint, s.name, s.name_folded, s.version, s.display_version, s.sha256, s.size, s.chart, s.chart_files
 FROM helm_versions s
@@ -45,9 +49,7 @@ WHERE s.repo_id = sqlc.arg(from_repo_id)::bigint AND s.name = sqlc.arg(name)::te
   AND s.state = 'live'
 ON CONFLICT (repo_id, name, version) DO UPDATE
    SET name_folded = EXCLUDED.name_folded, display_version = EXCLUDED.display_version, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
-       chart = EXCLUDED.chart, uploaded_at = now(), state = 'live', removed_at = NULL,
-       chart_files = COALESCE(EXCLUDED.chart_files,
-                              CASE WHEN helm_versions.sha256 = EXCLUDED.sha256 THEN helm_versions.chart_files END);
+       chart = EXCLUDED.chart, uploaded_at = now(), state = 'live', removed_at = NULL, chart_files = EXCLUDED.chart_files;
 
 -- name: HelmRemoveVersion :execrows
 -- Moves a version's row to the trash or to its tombstone; a row that is a tombstone already stays one.

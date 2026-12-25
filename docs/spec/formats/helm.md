@@ -492,6 +492,7 @@ R-HELM-012).
 
   | Target holds | Outcome |
   |---|---|
+  | anything, and the source is a remote whose archive an upload would refuse: no chart archive Quader reads, no `Chart.yaml`, another chart's or version's | `upload_would_be_refused` with the file and the reason ([Q-HELM-901](#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take)) |
   | anything, and the copy brings a `.prov` that is no signed message of at most 64 KiB, signs another archive or names another SHA-256 | `upload_would_be_refused` with the upload's reason, whatever class the source has ([Q-HELM-900](#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive)) |
   | the version, same archive | `unchanged`; a `.prov` it lacked is added, another one refused `helm_provenance_exists` ([Q-HELM-39](#q-helm-39--a-copy-adds-a-missing-provenance-file-to-the-same-version-and-refuses-another)) |
   | the version, other bytes, or its tombstone of other bytes | `helm_version_exists`, also with `overwrite` |
@@ -510,6 +511,8 @@ Acceptance criteria:
   and `deprecated: true`, its `.prov` byte for byte; a moved version leaves the source a tombstone that refuses other bytes.
 - Integration (`helmremote`): a chart a remote holds without its `.prov` is copied into a local repository with the `.prov`, which the
   upstream is asked for once; a second copy is `unchanged`; an unsigned chart, whose `.prov` the upstream answers 404, is copied alone.
+- Unit (`helm`): a chart copied out of a remote states its own `Chart.yaml`, not the upstream's entry, in both indexes, and keeps the
+  entry's `deprecated: true`; an archive an upload would refuse stays in the remote.
 
 ## The remote class
 
@@ -569,6 +572,10 @@ sequenceDiagram
   is asked (R-REPO-043); the presets carry the hosts they need. Redirects follow R-REPO-039, the credential to no other origin.
 - **Digests bind**: the entry's `digest` is the expected SHA-256 of the archive; a mismatch answers `502` and stores nothing. An entry
   without a digest leaves its archive unverified (H-3300).
+- **A stored archive is read once, at its fill** ([Q-HELM-901](#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take)), as an upload reads it, while its first client gets it streamed. The
+  version and Quader's index then state the archive's own `Chart.yaml` instead of the upstream's entry, and keep the entry's `deprecated:
+  true`; the README and values are kept with the row. An archive an upload would refuse is stored and served as it came: its version has the
+  entry's facts, its data say why the archive was not read (`chartFiles.unreadable`), and it is not copied into a local repository.
 - **Quader's index of the remote** is rendered from the rows as R-HELM-006 renders a local one (relative URLs, the streaming writer, a
   rendition per revision of the rows), without `serverInfo`. A version the upstream no longer lists stays in it while its archive is
   stored (R-REPO-029). A stored archive is served as stored, and its entry states the stored archive's digest. A caller whose grants name
@@ -861,9 +868,8 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   OCI chart's `chart`, R-OCI-042, the annotations a list of `name` and `value`), `digest` (`sha256:<hex>` of the archive), `size` (its bytes), `homepage`,
   `repositoryUrl` (the first source), `images` (`list` of `name` and `image`, `omitted`, `invalid`) and `chartFiles` (`hasValues`, `values`,
   `valuesCut`, `readmeCut`, `unreadable`), the last with the README for a details read only, read from the row: an upload's one walk of
-  the archive reads them beside `Chart.yaml` and keeps them with the version (`helm_versions.chart_files`), a remote's fill queues the
-  job `helm-describe`, which reads them from the stored archive, and a copy carries them; a view never opens the archive, and a version
-  not read yet shows neither until the job or the task `describe` reads it
+  the archive reads them beside `Chart.yaml` and keeps them with the version (`helm_versions.chart_files`), a remote's fill reads them the
+  same way ([Q-HELM-901](#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take)), and a copy carries them; a view never opens the archive
   ([Q-HELM-42](#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row)).
   The licence is the annotation `artifacthub.io/license`.
 - Package lists, the search and the suggestions find charts by name, description and keywords (R-API-062).
@@ -894,7 +900,7 @@ flowchart LR
   F --> R[package_runtimes: kubernetes kubeVersion]
   F --> D[package_dependencies: name, range]
   V[version's page] --> C[Chart.yaml facts: chart, images]
-  V --> A[stored archive: README, values]
+  V --> A[the row's chart_files: README, values]
 ```
 
 - **Advisories**: none. OSV names no ecosystem of Helm charts [I], and a chart's vulnerabilities are its images'. A version's grade is N/A,
@@ -909,7 +915,7 @@ flowchart LR
   `DependencyRanges` answers by Helm's constraint check (Masterminds) for one candidate, `RangeUnknown` for a range the library does not
   read. A dependency's `repository` is shown as written; one at `oci://` or `file://` links to nothing and is no row: it names no chart of
   a chart repository, so "Used by" of a Helm chart of its name would be wrong. The rows are written in the transaction that creates the
-  version, by the upload's hook and by a remote's fill from the index entry's chart fields (R-HELM-013), and by the task `describe` for a
+  version, by the upload's hook and by a remote's fill (R-HELM-013), and by the task `describe` for a
   version without them.
 - **Images** (Q-HELM-23): the annotation `artifacthub.io/images` (a YAML list of `name` and `image`, at most 64 entries of 512 bytes),
   shown as text on the version's page. It is read out of the stored annotations when the version is described: entries beyond 64, without
@@ -1499,7 +1505,9 @@ Context: R-STOR-019 has the target's format decide a copied version as a publish
 Q-STOR-741). An upload stores the facts the index writes in `helm_versions.chart`, read from `Chart.yaml`, and the platform's deprecation
 lives in the same column (Q-HELM-32) [V, `commitArchive` of [hooks.go](../../../internal/formats/helm/hooks.go)]. A `.prov` names the
 archive's file name and SHA-256 and no repository [V, `ParseProvenance` of
-[provenance.go](../../../internal/formats/chartarchive/provenance.go)].
+[provenance.go](../../../internal/formats/chartarchive/provenance.go)]. Corrected on 2026-12-25: a remote's row held the facts of the
+upstream's index entry, not of `Chart.yaml`, so a copy out of a remote carried what no upload had checked. Since
+[Q-HELM-901](#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take) the remote's fill reads the archive, and the ground holds for both classes.
 
 | Option | For | Against |
 |---|---|---|
@@ -1573,7 +1581,9 @@ the spec:** R-HELM-012.
 Status: **Decided by the development agent on 2026-12-15** (package LO-49, [oci-image-facts.md](../../security/oci-image-facts.md)
 H-3677 closed) — selected from the options below; it stands until the owner objects. **Built.** R-HELM-021,
 [ADR-670](../../decisions.md#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache), replaces
-[Q-HELM-40](#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills).
+[Q-HELM-40](#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills). Amended on 2026-12-25 by
+[Q-HELM-901](#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take): a remote's fill reads the
+archive itself, as option (b), and the job `helm-describe` is gone.
 
 Context: Q-HELM-40 read a version's README and values through the replica cache of the OCI format; past its size a reader who requested
 pages in turn cost an inflation per view (H-3677). An upload walks the whole archive anyway, to read `Chart.yaml` and to check it to its
@@ -1585,21 +1595,14 @@ end (R-HELM-021).
 | (b) A remote's fill reads them inline as it stores the archive | No job | The fill's streaming path would have to tee the archive into a second reader, and a fill that fails the read would fail the client's download |
 | (c) The column shared with OCI by a table keyed by the archive's SHA-256 | One row per content | A table and its removal for a few KiB per version |
 
-**Choice:** (a). `HelmPutVersion` writes the column, and keeps the text of the row it replaces when the archive is the same
-(`sha256`); `HelmCopyVersion` copies it, and a copy the source had not read queues the target's read (`QueueDescribe`). The job
-(`helm-describe`, queue `index`, coalesced by repository, name and version, five attempts) reads the archive the version names and writes
-only a row that still names it and is still unread (`HelmPutChartFiles`); the task `describe` queues it for every live version left
-unread, so a version stored before this change is read by the worker's first run, never by its page (as
-[Q-OCI-349](oci.md#q-oci-349--a-chart-stored-before-its-text-was-kept-is-read-by-the-task-describe-not-by-its-page)). A trashed
+**Choice:** (a), its job replaced by the fill's own read. `HelmPutVersion` writes the column and `HelmCopyVersion` copies it. A trashed
 version keeps its row, so its restore keeps the text. **Applied:** `readChart` of [upload.go](../../../internal/formats/helm/upload.go),
 `chartFiles` of [view.go](../../../internal/formats/helm/view.go), `commitFill` of [remote_fill.go](../../../internal/formats/helm/remote_fill.go),
-`storeCopied` of [copy.go](../../../internal/formats/helm/copy.go), [describe.go](../../../internal/formatdata/helm/describe.go),
-[helm_describe.sql](../../../internal/meta/postgres/queries/helm_describe.sql), migration
+`storeCopied` of [copy.go](../../../internal/formats/helm/copy.go), migration
 [00286](../../../internal/meta/postgres/migrations/00286_chart_files.sql). Tests:
-`TestR_HELM_021_AnUploadKeepsItsReadmeAndValuesAndTheViewReadsTheRow` and `TestR_HELM_021_ARemotesArchiveIsReadByTheJobItsFillQueues`
+`TestR_HELM_021_AnUploadKeepsItsReadmeAndValuesAndTheViewReadsTheRow` and `TestR_HELM_021_ARemotesArchiveIsReadByItsFill`
 (unit, milliseconds, archives of up to 70 KiB), `TestR_HELM_022_AVersionsFactsReachThePlatform` (integration, area `helmlocal`: the row
-is what the page shows, and the task reads a row left unread), `TestR_HELM_013_ARemoteServesAnUpstreamIndex` (integration, area
-`helmremote`: three fills, three rows read by the job).
+is what the page shows), `TestR_HELM_013_ARemoteServesAnUpstreamIndex` (integration, area `helmremote`: three fills, three rows read).
 
 ### Q-HELM-43 · A caller whose grants name charts reads the index of those charts
 
@@ -1791,6 +1794,39 @@ the copy as itself. Composer's half of the finding is written down instead
 the entry is the upstream's by R-COMPOSER-013, and an upstream that means harm ships a matching `composer.json`.
 
 **Applied in the spec:** R-HELM-012, R-HELM-023.
+
+### Q-HELM-901 · A remote's fill reads the archive, and a copy takes only one an upload would take
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-HELMFILL-1, SR-102 of the security review) — selected from the
+options below; it stands until the owner objects. Amends
+[Q-HELM-42](#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row).
+
+**Built:** `InspectFill`, `StreamsFill` and `commitFill` of [remote_fill.go](../../../internal/formats/helm/remote_fill.go) over
+`walkChart` and `chartIn` of [upload.go](../../../internal/formats/helm/upload.go), `checkCopiedChart` of
+[copy.go](../../../internal/formats/helm/copy.go) over `ArchiveRead` of [store.go](../../../internal/formatdata/helm/store.go). Tests (unit,
+milliseconds, archives of a few hundred bytes): `TestR_HELM_012_ACopyOutOfARemoteStatesWhatTheArchiveSays`,
+`TestR_HELM_012_AnArchiveAnUploadWouldRefuseStaysInTheRemote`, `TestR_HELM_021_ARemotesArchiveIsReadByItsFill`.
+
+Context: a remote took a version's facts from the upstream's index and read the archive later, in a job, for its README and values alone.
+A copy carried those facts, so a local repository could list a chart with dependencies or a description its archive does not have, or
+list a file that is no chart.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The fill reads the archive with the upload's reader; the copy takes only an archive the fill could read (chosen) | The copy reads no byte of the archive; one walk instead of the job's second one; the first client still gets the archive streamed | A walk of the archive in the first client's request |
+| (b) The job also reads `Chart.yaml` and corrects the facts | No change of the fill | A copy made right after a download fails, or lists wrong facts first |
+| (c) A documented gap | No code | A local repository lists what its upload refuses |
+
+**Choice:** (a). The row says what the read decided: `chart_files.unreadable` is `invalid` or `too-large` for an archive an upload would
+refuse, another chart's or another version's included. Such an archive is stored and served as it came: a remote serves what its upstream
+serves, and refusing it would break installs that work against the upstream. The walk ends at the first rule or bound the archive breaks, so
+nothing of such an archive is taken for its facts: the version keeps those of the upstream's entry, and the README and values met until then
+are shown with the mark. A read past the reader's deadline is `too-large`; a spool that fails, or a fetch that ended, fails the fill. The
+entry's `deprecated: true` stands in the index alone, where the platform's deprecation of a local version stands, so it can be cleared in
+the target of a copy. The job `helm-describe` and Helm's part of the task `describe` are gone.
+
+**Applied in the spec:** R-HELM-012, R-HELM-013, R-HELM-021, Q-HELM-38, Q-HELM-42, [storage.md](../storage.md) Q-STOR-741,
+[architecture.md](../architecture.md) Q-ARCH-1597.
 
 ## What this does not cover
 

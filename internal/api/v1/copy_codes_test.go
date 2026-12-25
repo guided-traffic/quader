@@ -193,6 +193,10 @@ func reachedCodes(t *testing.T, file string) []string {
 						codes = append(codes, c)
 					}
 				case *ast.CallExpr:
+					if sel, ok := x.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "UploadWouldBeRefused" {
+						// The code of an upload's refusal, which the copy's own code words (untrusted.UploadWouldBeRefused).
+						return false
+					}
 					callee := ""
 					switch fn := x.Fun.(type) {
 					case *ast.Ident:

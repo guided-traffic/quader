@@ -169,8 +169,7 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 		if n := e.count("helm_versions", "helm-remote"); n != 3 {
 			t.Errorf("%d version rows, want the three fetched archives'", n)
 		}
-		// Q-HELM-42: each fill queued the job helm-describe, which reads the stored archive's README and values into the row.
-		e.st.WaitJobsOfKind(t, "helm-describe")
+		// Q-HELM-901: each fill read its archive's README and values into the row, in the fill's own transaction.
 		if n := e.st.Number(`SELECT count(*) FROM helm_versions WHERE repo_id = $1 AND chart_files->>'values' LIKE '%replicaCount: 1%'`,
 			e.repoID("helm-remote")); n != 3 {
 			t.Errorf("%d version rows with their values read, want the three fetched archives'", n)

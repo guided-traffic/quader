@@ -40,9 +40,6 @@ type Facts interface {
 	// SetDeprecation sets or clears the platform's deprecation of a live version in tx, `deprecated` of what the index writes of it
 	// (Q-HELM-32), and records package.metadata_changed; changed is false when the version held it already.
 	SetDeprecation(ctx context.Context, tx formats.Tx, c rows.DeprecationChange) (changed bool, err error)
-	// QueueDescribe queues in tx the read of the README and values of a live version whose row holds none (the job helm-describe,
-	// Q-HELM-42): a remote's fill and a copy of an unread row ask for it.
-	QueueDescribe(ctx context.Context, tx formats.Tx, repoID int64, name, version string) error
 }
 
 // View is the format's part of the package screens.

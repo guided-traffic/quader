@@ -228,12 +228,13 @@ is the format's `InspectFill`, its paths `InspectsFill` and `StreamsFill` in `in
 |---|---|---|---|
 | `ansible` | a collection's or a role's archive: identity | – | – |
 | `apk` | – | a package: identity against its signed index | – |
-| `cargo`, `composer`, `generic`, `helm` | – | – (no hook; the digest alone) | – |
+| `cargo`, `composer`, `generic` | – | – (no hook; the digest alone) | – |
 | `conan` | a revision's manifest: against its revision; its other files: against the manifest | an archive: against the manifest | an archive past the check's bounds ([H-4391](../spec/formats/conan.md#h-4391--a-remotes-archive-past-the-bounds-of-the-check-is-not-compared-with-its-manifest)) |
 | `conda` | a shard: the name its index gives it, no address for a file | a package file: against its record | a file no record lists ([H-4042](../spec/formats/conda.md#h-4042--a-remote-stores-a-file-its-upstreams-index-does-not-list-without-checking-it)) |
 | `cran` | – | a package file: its DESCRIPTION against its path | an archived file ([H-4559](../spec/formats/cran.md#h-4559--a-remotes-file-without-an-entry-is-stored-unchecked)) |
 | `deb` | – | `.deb`, `.udeb`, `.ddeb`: read; the commit refuses one its index row contradicts and marks one an upload would refuse `deb.unread` | – |
 | `go` | a `.mod`: against the checksum database | a `.zip`: its rules and `h1:` against the checksum database | without `checksumDatabase` ([H-3386](../spec/formats/go.md#h-3386--a-remote-of-another-upstream-checks-nothing-until-its-database-is-set)) |
+| `helm` | – | a chart archive: read, nothing refused; one an upload would refuse is marked in the chart's row | a `.prov`, until a copy brings it ([Q-HELM-900](../spec/formats/helm.md#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive)) |
 | `hex` | a tarball: inner checksum, name, version | – | – |
 | `huggingface` | – | every file: its size, a file in git its blob SHA-1 | – |
 | `maven` | a POM: read, nothing refused; one a deploy would refuse is marked `maven.unread` | a main JAR: read, nothing refused | – |

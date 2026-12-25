@@ -199,7 +199,7 @@ type HelmViewVersionsRow struct {
 
 // What the screens show of the given versions: the facts of Chart.yaml, the archive (the lead item while it is not in the trash),
 // whether the index writes the version deprecated (the version's row) and, with with_files, the README and values read from the archive
-// once (the row's chart_files, Q-HELM-42; NULL while unread): a version's page asks for them, a list does not.
+// once (the row's chart_files, Q-HELM-42): a version's page asks for them, a list does not.
 func (q *Queries) HelmViewVersions(ctx context.Context, arg HelmViewVersionsParams) ([]HelmViewVersionsRow, error) {
 	rows, err := q.db.Query(ctx, helmViewVersions, arg.WithFiles, arg.Ids)
 	if err != nil {

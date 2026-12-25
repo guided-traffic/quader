@@ -1480,8 +1480,8 @@ cut at 64 KiB and why an archive was not read to its end; NULL while unread; a C
 `oci_manifests.chart_layer` (the digest of a chart's content layer, NULL for every other manifest), and fills `chart_layer` of the chart
 manifests stored before from their `blobs` ([formats/oci.md](../spec/formats/oci.md) Q-OCI-348, Q-OCI-349;
 [formats/helm.md](../spec/formats/helm.md) Q-HELM-42). The partial indexes `oci_manifests_chart_unread` (asked by the commit of a blob,
-`OCIChartWaiting`, and walked by the task `describe`) and `helm_versions_files_unread` (live versions still to be read) empty as the jobs
-`oci-describe` and `helm-describe` read the stored archives. A view reads the column and never the archive. Expand phase only.
+`OCIChartWaiting`, and walked by the task `describe`) empties as the job `oci-describe` reads the stored archives. No statement asks
+`helm_versions_files_unread` since an upload and a remote's fill read every chart themselves (Q-HELM-901). A view reads the column and never the archive. Expand phase only.
 
 ## A version the upstream no longer offers (00289)
 

@@ -32,9 +32,18 @@ type Version struct {
 	State string
 	// UploadedAt is when the archive was stored, the entry's `created`; a write sets it to the transaction's time.
 	UploadedAt time.Time
-	// Files is the JSON of the README and values read from the archive (chartarchive.Docs, R-HELM-021, Q-HELM-42); nil while they are
-	// not read: a remote's fill writes none and queues their read, and a row that holds them for the same archive keeps them.
+	// Files is the JSON of the README and values read from the archive (chartarchive.Docs, R-HELM-021, Q-HELM-42); written by
+	// an upload and by a remote's fill, with why the archive was not taken where an upload would refuse it (Q-HELM-901); nil where nothing
+	// read it.
 	Files []byte
+}
+
+// ArchiveRead says whether a version's archive was read as an upload reads it (formats/helm.md Q-HELM-901), from what the row keeps of it.
+type ArchiveRead struct {
+	// Done is false for a row that holds no README and values: nothing read its archive.
+	Done bool
+	// Unreadable is why the read did not take the archive (chartarchive.Docs.Unreadable), "" for a chart an upload takes.
+	Unreadable string
 }
 
 // Revision is the repository's index revision (R-HELM-006): raised in every transaction that changes the repository's versions, so that

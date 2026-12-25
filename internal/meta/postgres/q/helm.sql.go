@@ -12,6 +12,45 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const helmArchiveRead = `-- name: HelmArchiveRead :many
+SELECT (chart_files IS NOT NULL)::boolean AS done, COALESCE(chart_files ->> 'unreadable', '')::text AS unreadable
+FROM helm_versions
+WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text AND state = 'live'
+`
+
+type HelmArchiveReadParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+type HelmArchiveReadRow struct {
+	Done       bool
+	Unreadable string
+}
+
+// Whether the archive of a live version was read (chart_files) and why an upload would refuse it, ” for one an upload takes: what a copy
+// asks of its source before it writes a row (Q-HELM-901).
+func (q *Queries) HelmArchiveRead(ctx context.Context, arg HelmArchiveReadParams) ([]HelmArchiveReadRow, error) {
+	rows, err := q.db.Query(ctx, helmArchiveRead, arg.RepoID, arg.Name, arg.Version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HelmArchiveReadRow{}
+	for rows.Next() {
+		var i HelmArchiveReadRow
+		if err := rows.Scan(&i.Done, &i.Unreadable); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const helmConfused = `-- name: HelmConfused :many
 SELECT name
 FROM helm_versions
@@ -56,9 +95,7 @@ WHERE s.repo_id = $2::bigint AND s.name = $3::text AND s.version = $4::text
   AND s.state = 'live'
 ON CONFLICT (repo_id, name, version) DO UPDATE
    SET name_folded = EXCLUDED.name_folded, display_version = EXCLUDED.display_version, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
-       chart = EXCLUDED.chart, uploaded_at = now(), state = 'live', removed_at = NULL,
-       chart_files = COALESCE(EXCLUDED.chart_files,
-                              CASE WHEN helm_versions.sha256 = EXCLUDED.sha256 THEN helm_versions.chart_files END)
+       chart = EXCLUDED.chart, uploaded_at = now(), state = 'live', removed_at = NULL, chart_files = EXCLUDED.chart_files
 `
 
 type HelmCopyVersionParams struct {
@@ -71,8 +108,7 @@ type HelmCopyVersionParams struct {
 // Records a version a copy stored in the target repository (R-HELM-012, Q-HELM-38): the source's live row as its index writes it, the
 // platform's deprecation included, under the target; a tombstone of the version in the target holds the same digest (the format checked
 // it under the target's revision row) and becomes live again. No row is written when the source holds no live row of the version. The
-// README and values the source read go with the row (Q-HELM-42); a row the source holds unread is read in the target by the job
-// the copier queues.
+// README and values the source read go with the row (Q-HELM-42).
 func (q *Queries) HelmCopyVersion(ctx context.Context, arg HelmCopyVersionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, helmCopyVersion,
 		arg.ToRepoID,
@@ -145,9 +181,7 @@ VALUES ($1::bigint, $2::text, $3::text, $4::text,
         $9::jsonb)
 ON CONFLICT (repo_id, name, version) DO UPDATE
    SET name_folded = EXCLUDED.name_folded, display_version = EXCLUDED.display_version, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
-       chart = EXCLUDED.chart, uploaded_at = now(), state = 'live', removed_at = NULL,
-       chart_files = COALESCE(EXCLUDED.chart_files,
-                              CASE WHEN helm_versions.sha256 = EXCLUDED.sha256 THEN helm_versions.chart_files END)
+       chart = EXCLUDED.chart, uploaded_at = now(), state = 'live', removed_at = NULL, chart_files = EXCLUDED.chart_files
 `
 
 type HelmPutVersionParams struct {
@@ -164,7 +198,7 @@ type HelmPutVersionParams struct {
 
 // Records a stored version. A row of the version that is a tombstone holds the same digest (the format checked it under the revision
 // row) and becomes live again with the new upload's facts. chart_files is the archive's README and values the upload read (Q-HELM-42),
-// NULL from a remote's fill, which queues their read: a row that holds them for the same archive keeps them.
+// or a remote's fill read, with why an archive was not taken (Q-HELM-901).
 func (q *Queries) HelmPutVersion(ctx context.Context, arg HelmPutVersionParams) error {
 	_, err := q.db.Exec(ctx, helmPutVersion,
 		arg.RepoID,

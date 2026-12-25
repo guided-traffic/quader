@@ -10,8 +10,8 @@ import (
 )
 
 // Docs is what a chart's page shows of its README and values.yaml (formats/oci.md R-OCI-042, formats/helm.md R-HELM-021): read once, at
-// the push or by the data port's job once the archive is stored, and kept as JSON with the chart's row (helm_versions.chart_files,
-// oci_manifests.chart_files), so that a view reads the row and never the archive (Q-OCI-348). A text is at most MaxFileBytes of the
+// the push, at a Helm remote's fill, or by OCI's job once the archive is stored, and kept as JSON with the chart's row
+// (helm_versions.chart_files, oci_manifests.chart_files), so that a view reads the row and never the archive (Q-OCI-348). A text is at most MaxFileBytes of the
 // archive's bytes; invalid UTF-8 becomes U+FFFD and JSON escapes a control character in six bytes, so a stored document stays below
 // MaxDocsJSON, the bound of the columns' CHECK.
 type Docs struct {
@@ -71,15 +71,25 @@ func ParseDocs(raw []byte) (Docs, bool) {
 // of the chart: the caller keeps no result then and reads again. Anything the archive's content decides (a bound crossed, a structure
 // refused, a broken gzip stream) is a Docs that says so.
 func ReadDocs(ctx context.Context, r io.Reader) (Docs, error) {
-	src := &source{r: r}
-	f := Read(ctx, src, Readme|Values)
-	if src.err != nil {
-		return Docs{}, src.err
-	}
-	if err := ctx.Err(); err != nil {
+	f, err := ReadStored(ctx, r, Readme|Values)
+	if err != nil {
 		return Docs{}, err
 	}
 	return DocsOf(f), nil
+}
+
+// ReadStored is [Read] of an archive in a spool or a blob store: err is a failure of r itself or of ctx, which says nothing of the
+// chart, and Files.Err what the archive's content decides.
+func ReadStored(ctx context.Context, r io.Reader, want Member) (Files, error) {
+	src := &source{r: r}
+	f := Read(ctx, src, want)
+	if src.err != nil {
+		return Files{}, src.err
+	}
+	if err := ctx.Err(); err != nil {
+		return Files{}, err
+	}
+	return f, nil
 }
 
 // source notes a failure of the stored blob's stream, which says nothing of the chart's content.

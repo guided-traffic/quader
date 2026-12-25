@@ -1,7 +1,6 @@
 package helm
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -16,14 +15,12 @@ import (
 )
 
 // twinFacts are the twin's rows of the facts of the port (view.go): the facts of a version by its id, the platform's deprecations by
-// chart and canonical version, the archives a test lets the twin's job read, and the versions whose read of the README and values was
-// queued (QueueDescribe).
+// chart and canonical version, and the stored files a test lets the twin read (holdBlob).
 type twinFacts struct {
 	charts       map[int64][]byte
 	keys         map[int64][2]string
 	deprecations map[vkey]bool
 	blobs        map[[32]byte][]byte
-	described    []vkey
 }
 
 func (t *twin) PutVersionFacts(_ context.Context, _ formats.Tx, versionID int64, facts []byte) error {
@@ -60,7 +57,7 @@ func (t *twin) ViewVersions(_ context.Context, ids []int64, withFiles bool) (map
 			}
 		}
 		// The index's facts say deprecated for a Chart.yaml that does and for the platform's flag (Q-HELM-32).
-		v.Deprecated = (ok && t.facts.deprecations[rk]) || chartDeprecated(c)
+		v.Deprecated = (ok && (t.facts.deprecations[rk] || chartDeprecated(row.Chart))) || chartDeprecated(c)
 		out[id] = v
 	}
 	return out, nil
@@ -114,39 +111,16 @@ func (t *twin) SetDeprecation(_ context.Context, _ formats.Tx, c rows.Deprecatio
 	return true, nil
 }
 
-// QueueDescribe records the read of a live version's README and values while its row holds none, as the job's queue would hold it.
-func (t *twin) QueueDescribe(_ context.Context, _ formats.Tx, repoID int64, name, version string) error {
+// ArchiveRead reads what the row keeps of its archive, as HelmArchiveRead does.
+func (t *twin) ArchiveRead(_ context.Context, _ formats.Tx, repoID int64, name, version string) (rows.ArchiveRead, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	k := vkey{repoID, name, version}
-	if v, ok := t.versions[k]; ok && v.State == rows.StateLive && v.Files == nil {
-		t.facts.described = append(t.facts.described, k)
+	v, ok := t.versions[vkey{repoID, name, version}]
+	if !ok || v.State != rows.StateLive {
+		return rows.ArchiveRead{}, false, nil
 	}
-	return nil
-}
-
-// runDescribes runs the queued reads as the job helm-describe runs them: the archive the twin holds by the row's digest, read by
-// chartarchive.ReadDocs into the row that still lacks them. It returns the archives it opened.
-func (t *twin) runDescribes(ctx context.Context) int {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	opened := 0
-	for _, k := range t.facts.described {
-		v, ok := t.versions[k]
-		b, held := t.facts.blobs[v.SHA256]
-		if !ok || !held || v.Files != nil {
-			continue
-		}
-		opened++
-		docs, err := chartarchive.ReadDocs(ctx, bytes.NewReader(b))
-		if err != nil {
-			continue
-		}
-		v.Files = docs.JSON()
-		t.versions[k] = v
-	}
-	t.facts.described = nil
-	return opened
+	d, done := chartarchive.ParseDocs(v.Files)
+	return rows.ArchiveRead{Done: done, Unreadable: d.Unreadable}, true, nil
 }
 
 // StoredProvenance reads the bytes a test let the twin hold (holdBlob).

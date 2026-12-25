@@ -84,6 +84,8 @@ type remoteAdapter struct {
 
 var (
 	_ formats.RemoteAdapter          = remoteAdapter{}
+	_ formats.FillInspector          = remoteAdapter{}
+	_ formats.FillStreamer           = remoteAdapter{}
 	_ formats.DocumentNamedArtifacts = remoteAdapter{}
 )
 

@@ -254,6 +254,20 @@ type opener interface {
 // archive is 400 invalid_chart naming the file and the field. The one walk reads the README and the values too, bounded as a chart's page
 // shows them (R-HELM-021): an archive is inflated once, at its upload, and never by a view.
 func readChart(ctx context.Context, src opener, filename string, lim untrusted.Limits) (*chart.Metadata, chartarchive.Docs, error) {
+	files, err := walkChart(ctx, src, lim)
+	if err != nil {
+		return nil, chartarchive.Docs{}, err
+	}
+	m, err := chartIn(files, filename)
+	if err != nil {
+		return nil, chartarchive.Docs{}, err
+	}
+	return m, chartarchive.DocsOf(files), nil
+}
+
+// walkChart is readChart's one walk of the archive. An error is the spool's or the context's, the reader's deadline included; what the
+// archive's content decides is Files.Err.
+func walkChart(ctx context.Context, src opener, lim untrusted.Limits) (chartarchive.Files, error) {
 	if lim.Deadline > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, lim.Deadline)
@@ -261,27 +275,28 @@ func readChart(ctx context.Context, src opener, filename string, lim untrusted.L
 	}
 	r, err := src.Open()
 	if err != nil {
-		return nil, chartarchive.Docs{}, err
+		return chartarchive.Files{}, err
 	}
 	defer r.Close()
-	files := chartarchive.Read(ctx, r, chartarchive.ChartYAML|chartarchive.Requirements|chartarchive.Readme|chartarchive.Values)
+	return chartarchive.ReadStored(ctx, r, chartarchive.ChartYAML|chartarchive.Requirements|chartarchive.Readme|chartarchive.Values)
+}
+
+// chartIn validates what the walk read as Helm does: the chart of the archive, or the refusal 400 invalid_chart.
+func chartIn(files chartarchive.Files, filename string) (*chart.Metadata, error) {
 	if files.Err != nil {
-		if cerr := ctx.Err(); cerr != nil {
-			return nil, chartarchive.Docs{}, cerr
-		}
-		return nil, chartarchive.Docs{}, invalidChart("The archive is no chart archive Quader reads: " + refusalWords(files.Err))
+		return nil, invalidChart("The archive is no chart archive Quader reads: " + refusalWords(files.Err))
 	}
 	if files.ChartYAML == nil {
-		return nil, chartarchive.Docs{}, invalidChart("The archive holds no Chart.yaml in its chart's directory; helm package writes one.")
+		return nil, invalidChart("The archive holds no Chart.yaml in its chart's directory; helm package writes one.")
 	}
 	m, err := chart.Load(files.ChartYAML, files.RequirementsYAML)
 	if err == nil && filename != "" {
 		err = m.CheckFileName(filename)
 	}
 	if err != nil {
-		return nil, chartarchive.Docs{}, invalidChart("The chart is refused: " + err.Error() + ".")
+		return nil, invalidChart("The chart is refused: " + err.Error() + ".")
 	}
-	return m, chartarchive.DocsOf(files), nil
+	return m, nil
 }
 
 // refusalWords are the reader's refusal as sentences, without its code. A file held twice with other content each time gets what helps

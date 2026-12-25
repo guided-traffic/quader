@@ -1,10 +1,13 @@
 package helm
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io"
 	"net/http"
 	"slices"
@@ -222,6 +225,101 @@ func TestR_HELM_023_ACopiedProvenanceFileSignsTheArchiveBesideIt(t *testing.T) {
 			}
 		}
 	}
+}
+
+// remotePair is a remote over an upstream index and a local repository over one data port.
+func remotePair(t *testing.T, doc []byte) (src, dst *formattest.Host) {
+	t.Helper()
+	o := hostOptions()
+	o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, &formattest.MemRemote{Docs: map[string][]byte{fileIndex: doc}}
+	src = formattest.NewHost(New(), o)
+	if err := src.FillUpstream(context.Background(), fileIndex); err != nil {
+		t.Fatal(err)
+	}
+	o = formattest.HostOptions{Data: o.Data, Resolver: o.Resolver, RepoKey: "helm-release", RepoID: 2, FirstID: 1 << 20}
+	return src, formattest.NewHost(New(), o)
+}
+
+// TestR_HELM_012_ACopyOutOfARemoteStatesWhatTheArchiveSays: the upstream's index names a description and a dependency the chart's
+// Chart.yaml lacks. Once the remote stored the archive, its version, its index and the version copied into a local repository state the
+// archive's; `deprecated: true` of the entry, which another Quader writes for a deprecation of its platform, stays in both indexes and
+// not among the facts of the chart (Q-HELM-901, Q-HELM-32). Milliseconds; an index of one entry, an archive of a few hundred bytes.
+func TestR_HELM_012_ACopyOutOfARemoteStatesWhatTheArchiveSays(t *testing.T) {
+	e := upstreamEntry{kitChart, kitKept, chartOf(kitChart, kitKept, "facts")}
+	src, dst := remotePair(t, bytes.Replace(upstreamIndex(e), []byte("description: A chart of the kit\n"), []byte(
+		"description: What the index claims\n    deprecated: true\n    dependencies:\n    - name: claimed\n      version: 1.0.0\n      repository: https://charts.kit.test\n"), 1))
+	fetch(t, src, e.name, e.version, e.archive)
+	if err := copyChart(t, src, dst, e.name, e.version); err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range []*formattest.Host{src, dst} {
+		_, v, ok := h.VersionRows(e.name, e.version)
+		if facts := string(v.Attributes); !ok || !strings.Contains(facts, "A Helm chart for Kubernetes") || strings.Contains(facts, "claim") ||
+			strings.Contains(facts, "deprecated") {
+			t.Errorf("%s: the version's facts %s, want its Chart.yaml's", h.Ref().Name, facts)
+		}
+		row, _, _ := twinOf(h).Version(context.Background(), nil, h.Ref().ID, e.name, e.version)
+		if index := string(row.Chart); !strings.Contains(index, "A Helm chart for Kubernetes") || strings.Contains(index, "claim") ||
+			!strings.Contains(index, `"deprecated":true`) {
+			t.Errorf("%s: the index writes %s, want the archive's facts and the entry's deprecation", h.Ref().Name, index)
+		}
+	}
+}
+
+// TestR_HELM_012_AnArchiveAnUploadWouldRefuseStaysInTheRemote: a remote stores an archive that is another chart, one that is no chart and
+// one that holds an entry below one of its links as they came, with the facts of its index's entry, and its row says that the archive was
+// not taken; their copy is refused with upload_would_be_refused, the file and the reason, and the target gets no row (Q-HELM-901).
+// Milliseconds; archives of a few hundred bytes.
+func TestR_HELM_012_AnArchiveAnUploadWouldRefuseStaysInTheRemote(t *testing.T) {
+	linked := linkedChart(t, kitChart, kitKept)
+	for name, archive := range map[string][]byte{
+		"another chart": chartOf(kitOther, kitKept, "x"), "another version": chartOf(kitChart, kitRefused, "x"),
+		"no Chart.yaml": tarOf(kitChart, map[string]string{"values.yaml": "a: 1\n"}), "no archive": []byte("not found"),
+		"an entry below a link": linked,
+	} {
+		src, dst := remotePair(t, upstreamIndex(upstreamEntry{kitChart, kitKept, archive}))
+		fetch(t, src, kitChart, kitKept, archive)
+		_, v, ok := src.VersionRows(kitChart, kitKept)
+		docs, read := rowDocs(t, twinOf(src), src.Ref().ID, kitChart, kitKept)
+		if !ok || !strings.Contains(string(v.Attributes), "A chart of the kit") || !read || docs.Unreadable != chartarchive.UnreadableInvalid {
+			t.Errorf("%s: the remote's version %v %s, its row %v %+v; want the entry's facts and invalid", name, ok, v.Attributes, read, docs)
+		}
+		err := copyChart(t, src, dst, kitChart, kitKept)
+		if e, ok := errs.As(err); !ok || e.Code != errs.CodeUploadWouldBeRefused ||
+			!strings.HasPrefix(e.Detail, "An upload of podinfo-1.2.0.tgz would be refused: The archive is not a chart Quader stores: ") {
+			t.Errorf("%s: the copy %v, want the upload's refusal", name, err)
+		}
+		if _, _, ok := dst.VersionRows(kitChart, kitKept); ok {
+			t.Errorf("%s: the refused copy stored the version", name)
+		}
+	}
+}
+
+// linkedChart is a chart whose archive holds a file below one of its own links, which Quader's reader refuses (Q-ARCH-1597).
+func linkedChart(t *testing.T, name, version string) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	gw := gzip.NewWriter(&b)
+	tw := tar.NewWriter(gw)
+	for _, h := range []tar.Header{
+		{Name: name + "/Chart.yaml", Typeflag: tar.TypeReg},
+		{Name: name + "/alias", Typeflag: tar.TypeSymlink, Linkname: "templates"},
+		{Name: name + "/alias/x.yaml", Typeflag: tar.TypeReg},
+	} {
+		body := ""
+		if h.Name == name+"/Chart.yaml" {
+			body = chartYAML(name, version)
+		}
+		h.Mode, h.Size = 0o644, int64(len(body))
+		if err := tw.WriteHeader(&h); err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.WriteString(tw, body)
+	}
+	if err := errors.Join(tw.Close(), gw.Close()); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
 }
 
 // TestR_HELM_012_ACopyOutOfARemoteFetchesTheProvenanceFileItLacks: of the paths a version unit holds, the format names the .prov beside

@@ -13,8 +13,8 @@ type ViewVersion struct {
 	Size   int64
 	// Deprecated says that the index writes the version `deprecated: true`: its Chart.yaml says so or the platform set it (Q-HELM-32).
 	Deprecated bool
-	// Files is the JSON of the README and values read from the archive once (chartarchive.Docs, Q-HELM-42), when asked for; nil while
-	// they are not read.
+	// Files is the JSON of the README and values read from the archive once (chartarchive.Docs, Q-HELM-42), when asked for; nil where
+	// nothing read them.
 	Files []byte
 }
 

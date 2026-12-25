@@ -313,9 +313,10 @@ one that names another package or version. Its own read marks such a file with `
 and a copy or a promotion of a version with a marked file is refused with `upload_would_be_refused` before the format's hook runs
 ([Q-STOR-2210](../spec/storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
 So a local repository lists no version whose file its upload refuses. The remotes that mark: npm, PyPI, Maven (the POM), Debian, pub and
-RubyGems; Conan refuses an archive past its check's bounds by its own mark. A Helm copy reads the provenance file it brings and refuses one
-that does not sign the archive beside it ([Q-HELM-900](../spec/formats/helm.md#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive)).
- What the marks do not see is H-5049.
+RubyGems; Conan refuses an archive past its check's bounds by its own mark. Helm's remote keeps the same in the chart's row: a copy takes
+only an archive that its fill read as an upload reads it ([Q-HELM-901](../spec/formats/helm.md#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take)). A Helm copy also
+reads the provenance file it brings and refuses one that does not sign the archive beside it ([Q-HELM-900](../spec/formats/helm.md#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive)).
+What the marks do not see is H-5049.
 
 The target judges what it receives as well, for every format, as it judges a publish (Q-STOR-765): its vulnerability policy evaluates each copied
 item and blocks it there whatever the source decided (Q-VULN-369), the malware scan gets the row of each blob linked anew and the target's

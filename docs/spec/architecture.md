@@ -15845,7 +15845,7 @@ the default queue's four slots and delayed the catalogue and the badges.
 
 **Choice:** (a), no setting beyond the worker count every queue has. The queue holds the kinds whose work is to read the inside of a
 stored package for what the screens show; a kind that writes the row a client or a listing reads (`npm-remote-describe`,
-`deb-remote-describe`, `oci-describe`, `helm-describe`) or builds an index (`ansible-reindex`, `npm-reindex`, `nuget-symbol-index`, `terraform-reindex`)
+`deb-remote-describe`, `oci-describe`) or builds an index (`ansible-reindex`, `npm-reindex`, `nuget-symbol-index`, `terraform-reindex`)
 stays in `index`.
 **Applied in the spec:** R-ARCH-016's queues; [formats/debian.md](formats/debian.md) R-DEB-039; [formats/nuget.md](formats/nuget.md)
 R-NUGET-039.
@@ -20908,7 +20908,7 @@ is followed step by step, `..` included, as a file system opens it.
 |---|---|
 | Conda, Hex, Ansible, Conan, pub | `502`, nothing stored; the failed download names Quader, the entry and the link ([remote-curation.md](remote-curation.md) R-CUR-034). pub answers so for every archive Quader did not read to its end ([formats/pub.md](formats/pub.md#q-pub-62--a-remote-stores-an-archive-only-when-quader-read-it-to-its-end) Q-PUB-62) |
 | PyPI | Stored as it came, without its facts, as every distribution Quader does not read (R-PYPI-005) |
-| Helm | Stored as it came: a fill does not run the upload's checks |
+| Helm | Stored as it came, without its facts and marked as not read; never copied into a local repository ([formats/helm.md](formats/helm.md#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take) Q-HELM-901) |
 | npm | Stored as it came: a fill reads no tarball ([formats/npm.md](formats/npm.md#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came) Q-NPM-142). At a publish npm's own reader refuses an entry below a file or a link |
 
 Read once on 2026-12-24, whole trees, from the public registries [V-run]:

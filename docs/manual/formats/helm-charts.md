@@ -12,6 +12,8 @@ A chart is a package, its SemVer version a version; a version is its archive, an
 
 **Copy to…** a chart out of a remote repository keeps its signature: when the remote holds no provenance file of the version, Quader asks the upstream for it first. An upstream that has none copies the chart unsigned; one that does not answer refuses the version, and the copy says so: copy it again once the upstream answers. A provenance file that signs another chart or another build refuses the version too, as its upload would.
 
+A remote reads each chart as it fetches it: the version shows its README, values and facts at once. A file that is no chart Quader reads, or whose `Chart.yaml` names another chart or version, is still served to Helm, but a copy into a local repository is refused and names the file and the reason.
+
 ## Configure the client
 
 **Set up client** has a tab for **Helm** and for the **Helm push plugin (helm cm-push)**. The token never stands on a command line: `helm repo add --password-stdin` reads it from standard input, and curl reads it from its configuration on standard input. The guide below the snippets says where Helm keeps it. The push plugin uploads no provenance file: a signed chart goes up with curl, as the guide shows.

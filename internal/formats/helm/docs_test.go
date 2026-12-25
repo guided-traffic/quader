@@ -2,12 +2,17 @@ package helm
 
 import (
 	"context"
+	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
+	"testing/iotest"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/chartarchive"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
 // rowDocs reads the README and values the twin's row of a version holds; ok is false for a row that holds none.
@@ -23,9 +28,9 @@ func rowDocs(t *testing.T, tw *twin, repoID int64, name, version string) (charta
 
 // TestR_HELM_021_AnUploadKeepsItsReadmeAndValuesAndTheViewReadsTheRow: the upload's one walk reads the README and the values, bounded as
 // the page shows them (a README of 70 KiB cut at 64 KiB and marked), and keeps them with the version's row; the version's page reads the
-// row, never the archive: the data port offers the view no way to open one, and a row whose text differs from the archive's is what the
-// page shows. A copy takes the row's text along, and queues the read in the target for a row the source holds unread (Q-HELM-42). Unit,
-// milliseconds; archives of a few hundred bytes and one of 70 KiB.
+// row, never the archive: a row whose text differs from the archive's is what the page shows. A copy takes the row's text along
+// (Q-HELM-42), and one of a row nothing read the archive of is refused (Q-HELM-901). Unit, milliseconds; archives of a few hundred bytes
+// and one of 70 KiB.
 func TestR_HELM_021_AnUploadKeepsItsReadmeAndValuesAndTheViewReadsTheRow(t *testing.T) {
 	src, dst := copyPair(t)
 	long := "# Big\n" + strings.Repeat("a", 70<<10)
@@ -38,9 +43,6 @@ func TestR_HELM_021_AnUploadKeepsItsReadmeAndValuesAndTheViewReadsTheRow(t *test
 	if !ok || !docs.ReadmeCut || len(docs.Readme) != chartarchive.MaxFileBytes || docs.ReadmeName != "README.md" ||
 		!docs.HasValues || docs.Values != "replicaCount: 3\n" || docs.ValuesCut || docs.Unreadable != "" {
 		t.Fatalf("the row keeps %v %+v", ok, docs)
-	}
-	if len(tw.facts.blobs) != 0 || len(tw.facts.described) != 0 {
-		t.Fatalf("an upload queued a read (%d) or held an archive for one (%d)", len(tw.facts.described), len(tw.facts.blobs))
 	}
 
 	// The page shows the row: a row whose values differ from the archive's shows the row's.
@@ -63,9 +65,6 @@ func TestR_HELM_021_AnUploadKeepsItsReadmeAndValuesAndTheViewReadsTheRow(t *test
 	if got, ok := rowDocs(t, twinOf(dst), 2, "big", "1.0.0"); !ok || got.Values != "kept: true\n" {
 		t.Fatalf("the copy's row keeps %v %+v", ok, got)
 	}
-	if n := len(twinOf(dst).facts.described); n != 0 {
-		t.Fatalf("a copy of a row that was read queued %d reads", n)
-	}
 	if err := push("small", "1.0.0")(src); err != nil {
 		t.Fatal(err)
 	}
@@ -75,46 +74,72 @@ func TestR_HELM_021_AnUploadKeepsItsReadmeAndValuesAndTheViewReadsTheRow(t *test
 	row.Files = nil
 	tw.versions[k] = row
 	tw.mu.Unlock()
-	if err := copyChart(t, src, dst, "small", "1.0.0"); err != nil {
-		t.Fatal(err)
-	}
-	if got := twinOf(dst).facts.described; len(got) != 1 || got[0] != (vkey{2, "small", "1.0.0"}) {
-		t.Fatalf("a copy of an unread row queued %v, want the target's read", got)
+	if err := copyChart(t, src, dst, "small", "1.0.0"); !hasCode(err, errs.CodeUploadWouldBeRefused) {
+		t.Fatalf("a copy of a row whose archive nothing read: %v", err)
 	}
 }
 
-// TestR_HELM_021_ARemotesArchiveIsReadByTheJobItsFillQueues: a remote's fill stores the archive without reading it and queues the job
-// helm-describe for the version, which reads the stored archive once into the row; until then the page shows neither README nor
-// values (Q-HELM-42). Unit, an index of one entry and an archive of a few hundred bytes.
-func TestR_HELM_021_ARemotesArchiveIsReadByTheJobItsFillQueues(t *testing.T) {
+// fetch fills an archive into the remote h as the engine does: the format's fill inspection of the spooled bytes, then the commit.
+func fetch(t *testing.T, h *formattest.Host, name, version string, archive []byte) {
+	t.Helper()
 	ctx := context.Background()
+	p := formats.Path{Path: ArchivePath(name, version)}
+	fi := formats.CapabilitiesOf(h.Format()).Remote
+	if fi.Fill == nil || !fi.Fill.InspectsFill(p) || fi.FillStreams == nil || !fi.FillStreams.StreamsFill(p) {
+		t.Fatalf("%s: the fill hook %v, streaming %v; want one that streams", p.Path, fi.Fill, fi.FillStreams)
+	}
+	ins, err := fi.Fill.InspectFill(ctx, formats.RemoteContext{}, p, formattest.Spool(archive))
+	if err != nil {
+		t.Fatalf("the inspection of %s: %v", p.Path, err)
+	}
+	if _, err := h.Fill(ctx, p, mediaArchive, archive, ins); err != nil {
+		t.Fatalf("the fill of %s: %v", p.Path, err)
+	}
+}
+
+// TestR_HELM_021_ARemotesArchiveIsReadByItsFill: a remote's fill reads the archive as an upload does while it streams, and keeps the
+// README and values with the version's row in its own transaction, so the version's page shows them at once (Q-HELM-901); a provenance
+// file is not read. A spool that fails and a fetch that ended fail the fill, and nothing is said of the chart. Unit, an index of one
+// entry and an archive of a few hundred bytes.
+func TestR_HELM_021_ARemotesArchiveIsReadByItsFill(t *testing.T) {
 	e := upstreamEntry{kitChart, kitKept, chartOf(kitChart, kitKept, "fill")}
 	h := remoteHost(kitRemote([]upstreamEntry{e}))
-	if err := h.FillUpstream(ctx, fileIndex); err != nil {
+	if err := h.FillUpstream(context.Background(), fileIndex); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.Fill(ctx, formats.Path{Path: ArchivePath(kitChart, kitKept)}, mediaArchive, e.archive, nil); err != nil {
-		t.Fatalf("the fill of an archive: %v", err)
-	}
-	tw := twinOf(h)
-	repoID := h.Ref().ID
-	if _, ok := rowDocs(t, tw, repoID, kitChart, kitKept); ok || len(tw.facts.described) != 1 {
-		t.Fatalf("after the fill: row read %v, %d reads queued, want unread and one", ok, len(tw.facts.described))
-	}
-	full := formats.ViewSummary | formats.ViewDetails | formats.ViewFacts | formats.ViewReadme
-	if d := viewOf(t, h, kitChart, kitKept, full); d.HasReadme || d.Metadata[memberChartFiles] != nil {
-		t.Fatalf("an unread row shows %+v", d)
-	}
-	tw.holdBlob(e.archive)
-	if opened := tw.runDescribes(ctx); opened != 1 {
-		t.Fatalf("the job opened %d archives, want 1", opened)
-	}
-	d := viewOf(t, h, kitChart, kitKept, full)
+	fetch(t, h, e.name, e.version, e.archive)
+	d := viewOf(t, h, kitChart, kitKept, formats.ViewSummary|formats.ViewDetails|formats.ViewFacts|formats.ViewReadme)
 	files, _ := asJSON(t, d.Metadata)["chartFiles"].(map[string]any)
 	if files["values"] != "# fill\nreplicaCount: 1\n" || !strings.Contains(d.Readme, readmeSample) {
-		t.Fatalf("after the job: %v, README %q", files, d.Readme)
+		t.Fatalf("after the fill: %v, README %q", files, d.Readme)
 	}
-	if opened := tw.runDescribes(ctx); opened != 0 {
-		t.Fatalf("a second run opened %d archives", opened)
+
+	fi := formats.CapabilitiesOf(h.Format()).Remote.Fill
+	p := formats.Path{Path: ArchivePath(kitChart, kitKept)}
+	if fi.InspectsFill(formats.Path{Path: p.Path + suffixProvenance}) || fi.InspectsFill(remoteIndexPath()) {
+		t.Error("the fill of a provenance file or of the index is inspected")
 	}
+	broken := errors.New("the spool failed")
+	if ins, err := fi.InspectFill(context.Background(), formats.RemoteContext{}, p, failingSpool{formattest.Spool(e.archive), broken}); !errors.Is(err, broken) {
+		t.Errorf("a spool that fails: %+v %v, want its error", ins, err)
+	}
+	ended, cancel := context.WithCancel(context.Background())
+	cancel()
+	if ins, err := fi.InspectFill(ended, formats.RemoteContext{}, p, formattest.Spool(e.archive)); !errors.Is(err, context.Canceled) {
+		t.Errorf("a fetch that ended: %+v %v, want its error", ins, err)
+	}
+}
+
+// failingSpool fails its second read.
+type failingSpool struct {
+	formats.Spooled
+	err error
+}
+
+func (s failingSpool) Open() (io.ReadCloser, error) {
+	rc, err := s.Spooled.Open()
+	return struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(io.LimitReader(rc, 20), iotest.ErrReader(s.err)), rc}, err
 }

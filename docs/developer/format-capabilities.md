@@ -97,7 +97,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `deb` | `list` | – | – | yes | – | by policy | read before it is stored; streams to the first client |
 | `generic` | – | – | – | yes | – | by policy | – |
 | `go` | `names` | yes | yes | yes | – | by policy; the format's own hashes count | read before it is stored; streams to the first client |
-| `helm` | `list` | yes | yes | yes | – | always verified | – |
+| `helm` | `list` | yes | yes | yes | – | always verified | read before it is stored; streams to the first client |
 | `hex` | `list` | yes | – | – | – | always verified | read before it is stored; held back until then |
 | `huggingface` | – | yes | yes | yes | – | always verified; `require` refused | read before it is stored; a large one is staged |
 | `maven` | `names` | yes | yes | yes | – | always verified; `require` refused | read before it is stored; streams to the first client |

@@ -14002,7 +14002,8 @@ queues the target's index build). What a publish queues for the target is queued
   [Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
 - A file of a remote that an upload would refuse is refused by the platform before the copier runs, by the mark the remote's own read left
   ([Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)): npm, PyPI, Maven, Debian, pub and
-  RubyGems. Helm's copier reads the provenance file it brings
+  RubyGems. Helm's copier asks the source's row, where the remote's fill kept the same
+  ([Q-HELM-901](formats/helm.md#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take)), and reads the provenance file it brings
   ([Q-HELM-900](formats/helm.md#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive)). Composer's and Cargo's
   remotes read no archive ([H-5049](../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated)).
 - Where the source's rows lack what the target needs (a remote's cache of a format that keeps no rows per file), the copier may read the

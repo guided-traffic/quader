@@ -7,8 +7,7 @@
 // them.
 // An OCI entry queues oci-describe (R-OCI-040, Q-OCI-271) for every manifest of a local or a remote OCI repository whose stored
 // configuration, or whose Helm chart's stored content layer (R-OCI-042, Q-OCI-349), is not read: it reads the stored blob, never an
-// upstream. A Helm entry queues helm-describe (R-HELM-021, Q-HELM-42) for every live chart version whose README and values are not read:
-// it reads the stored archive.
+// upstream.
 // An Ansible Galaxy entry queues ansible-reindex (R-ANS-044, R-ANS-053, Q-ANS-99) for every local or remote Ansible Galaxy repository
 // with a version whose documentation or changelog an older generator made or never read: the reindex reads the stored archives.
 // A NuGet entry queues nuget-symbol-index (R-NUGET-021, Q-NUGET-181) for every symbol package that waits for its indexing without a

@@ -62,9 +62,9 @@ read that blob.
 The package is read once, never by a view ([docs.go](../../internal/formats/chartarchive/docs.go), Q-OCI-348): a push reads the content
 layer the repository holds before the manifest's commit, and a layer stored later (a remote's, a push whose manifest came first) is read
 by the job `oci-describe` the blob's commit queues; the format `helm` reads a version's archive in the upload's one walk, and a remote's
-by the job `helm-describe` its fill queues (Q-HELM-42). The text read, or the reason it could not be read, is kept as JSON with the row
+in the walk of its fill ([Q-HELM-901](../spec/formats/helm.md#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take)). The text read, or the reason it could not be read, is kept as JSON with the row
 (`oci_manifests.chart_files`, `helm_versions.chart_files`, at most 1 MiB by a check of the table), a copy or a promotion carries it, and
-who sees it is decided on every view as above. So the inflation of a hostile package is paid once, by the push or by a worker, and a
+who sees it is decided on every view as above. So the inflation of a hostile package is paid once, by the push, by a remote's fill or by a worker, and a
 reader who requests chart pages in turn costs a row's read, not an archive's: a chart whose first entry is 250 MiB of zeros (about
 250 KiB compressed, about 76 ms of a laptop's CPU, measured 2026-11-30) costs that once at the push of each manifest that names it, on the
 pusher's own request. A row whose package could not be opened shows neither text until the job or the task `describe` reads it
@@ -93,8 +93,8 @@ marked, at most 256 exports and 256 imports, the rest counted. The module's laye
   `TestR_HELM_021_AnUploadKeepsItsReadmeAndValuesAndTheViewReadsTheRow` (unit, `internal/formats/helm`): the page shows what the row
   holds and opens no archive; a README past 64 KiB is cut and marked; a copy carries the text.
 - `TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues` (integration, area `oci`) and `TestR_HELM_022_AVersionsFactsReachThePlatform`
-  (integration, area `helmlocal`): the text kept by the store's SQL is what the page shows, and a row left unread is read by the task
-  `describe`.
+  (integration, area `helmlocal`): the text kept by the store's SQL is what the page shows, and an OCI chart's row left unread is read by
+  the task `describe`.
 - `TestR_OCI_040_ARemotesConfigurationIsReadOnceItIsStored` (integration, area `ociremote`): a remote whose delivery rules block the image
   holds its configuration with `not_allowed_in_repository`, and the pull of the config is refused.
 

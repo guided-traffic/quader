@@ -14090,7 +14090,7 @@ document's checksum file from a file's.
 [Q-HELM-42](spec/formats/helm.md#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row)) — it stands until the owner
 objects. Supersedes [ADR-574](#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share).
 Built: [internal/formats/chartarchive/docs.go](../internal/formats/chartarchive/docs.go),
-[internal/formatdata/helm/describe.go](../internal/formatdata/helm/describe.go), migration
+[internal/formats/helm/remote_fill.go](../internal/formats/helm/remote_fill.go), migration
 [00286](../internal/meta/postgres/migrations/00286_chart_files.sql).
 
 **Context.** ADR-574 kept a chart's README and values in a replica cache by the archive's digest. A reader who requested more chart pages
@@ -14105,22 +14105,24 @@ costs a migration and a few KiB per chart, which pre-alpha weighs nothing agains
 - OCI: `oci_manifests.chart_files` beside `chart_layer`, the content layer's digest. A push reads the layer the repository holds before
   its commit; a layer stored later is read by the job `oci-describe`, which the layer's commit (`QueueBlobReads`) or the manifest's commit
   queues; a push takes the text over from a manifest of the same name with the same layer.
-- Helm: `helm_versions.chart_files`. The upload's one walk reads README and values beside `Chart.yaml`; a remote's fill queues the new job
-  `helm-describe` (queue `index`, coalesced per version), which reads the stored archive.
-- A copy carries the column and queues the read of a copy its source had not read; the trash keeps both rows, so a restore keeps the text.
+- Helm: `helm_versions.chart_files`. The upload's one walk reads README and values beside `Chart.yaml`, and so does a remote's fill, before
+  the last bytes reach its first client (since 2026-12-25,
+  [Q-HELM-901](spec/formats/helm.md#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take); a job read
+  the stored archive before).
+- A copy carries the column; OCI's queues the read of a copy its source had not read; the trash keeps both rows, so a restore keeps the text.
 - A view reads the row and never opens the archive; the hold of the blob and the reader's decision are still asked on every view. A row
   not read yet shows neither; the task `describe` queues the jobs for such rows, so a chart stored before this change is read by the
   worker's first run, not by a reader.
 
 **Consequences.** No reader can make a replica inflate an archive; the cost is paid once per manifest push or fill, by the pusher's request
 or a worker. Each chart row holds at most 128 KiB of text and its JSON (a check bounds the column at 1 MiB). The registered cache
-`chart_files` and the package `internal/formatdata/chartfiles` are gone; the data ports lose `ChartFiles`, the Helm port gains
-`QueueDescribe`, and the OCI port's `QueueConfigRead` became `QueueBlobReads`.
+`chart_files` and the package `internal/formatdata/chartfiles` are gone; the data ports lose `ChartFiles`, and the OCI port's
+`QueueConfigRead` became `QueueBlobReads`.
 
 **Alternatives considered.** A table keyed by the archive's SHA-256 shared by both formats (one row per content, but a removal of its own
 when the last row naming it goes); the view reading an unread row once and writing it (a write on a read, and the first view of every old
-chart an inflation a reader triggers); a Helm fill that reads the archive inline (a tee in the fill's streaming path, and a failed read would
-fail the client's download).
+chart an inflation a reader triggers); a Helm fill that reads the archive inline was set aside too, because a failed read would fail the
+client's download, and was taken by Q-HELM-901, which stores such an archive and marks its row.
 
 **Spec:** [formats/oci.md](spec/formats/oci.md) R-OCI-042, Q-OCI-348, Q-OCI-349; [formats/helm.md](spec/formats/helm.md) R-HELM-021,
 Q-HELM-42; [security/oci-image-facts.md](security/oci-image-facts.md#a-helm-chart).
@@ -20757,10 +20759,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-47 questions on [spec/formats/helm.md](spec/formats/helm.md).
+48 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 47 questions</summary>
+<summary>Q-HELM: 48 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20803,7 +20805,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-39](spec/formats/helm.md#q-helm-39--a-copy-adds-a-missing-provenance-file-to-the-same-version-and-refuses-another) | A copy adds a missing provenance file to the same version, and refuses another | Decided by the development agent on 2026-12-14 | (a) The same archive in the target takes a `.prov` it lacks; one that replaced another is refused `helm_provenance_exists` | — |
 | [Q-HELM-40](spec/formats/helm.md#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills) | A version's README and values are read through the cache the OCI format fills | Superseded on 2026-12-15 by [Q-HELM-42](spec/formats/helm.md#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row) | (a). | [ADR-574](#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share) |
 | [Q-HELM-41](spec/formats/helm.md#q-helm-41--a-copy-out-of-a-remote-fetches-the-provenance-file-first-and-refuses-the-version-when-it-cannot-learn-whether-one-exists) | A copy out of a remote fetches the provenance file first, and refuses the version when it cannot learn whether one exists | Decided by the owner on 2026-12-15 ("(b) .prov vorher holen") as to where the `.prov` comes from | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs), [ADR-628](#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction) |
-| [Q-HELM-42](spec/formats/helm.md#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row) | A version's README and values are read once and kept with its row | Decided by the development agent on 2026-12-15 | (a). | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
+| [Q-HELM-42](spec/formats/helm.md#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row) | A version's README and values are read once and kept with its row | Decided by the development agent on 2026-12-15 | (a), its job replaced by the fill's own read. | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
 | [Q-HELM-43](spec/formats/helm.md#q-helm-43--a-caller-whose-grants-name-charts-reads-the-index-of-those-charts) | A caller whose grants name charts reads the index of those charts | Decided by the development agent on 2026-12-18 | (a). | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
 | [Q-HELM-44](spec/formats/helm.md#q-helm-44--a-narrow-readers-index-is-dated-and-validated-by-what-it-lists) | A narrow reader's index is dated and validated by what it lists | Decided by the development agent on 2026-12-18 | (a). | — |
 | [Q-HELM-45](spec/formats/helm.md#q-helm-45--the-repositories-of-the-three-presets-taken-out-are-removed-by-the-deletion-every-repository-has) | The repositories of the three presets taken out are removed, by the deletion every repository has | Decided by the owner on 2026-12-18 | (a). | — |
@@ -20811,6 +20813,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-80](spec/formats/helm.md#q-helm-80--a-deploy-through-files-is-decided-on-its-path-before-its-body-is-taken) | A deploy through `/files/` is decided on its path before its body is taken | Decided by the development agent on 2026-12-24 | (a) Decide on the chart, the canonical version and the path before the body where the path names them, on the coordinate the publish decides again | — |
 | [Q-HELM-110](spec/formats/helm.md#q-helm-110--an-uploads-form-is-held-to-the-upload-limit-as-a-whole) | An upload's form is held to the upload limit as a whole | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-HELM-900](spec/formats/helm.md#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive) | A copy holds the provenance file it brings to the archive | Decided by the development agent on 2026-12-25 | (a) The copy reads the `.prov`, at most 64 KiB, and runs the upload's check on it | — |
+| [Q-HELM-901](spec/formats/helm.md#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take) | A remote's fill reads the archive, and a copy takes only one an upload would take | Decided by the development agent on 2026-12-25 | (a) The fill reads the archive with the upload's reader; the copy takes only an archive the fill could read | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
 
 </details>
 

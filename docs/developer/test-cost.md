@@ -5947,3 +5947,19 @@ typed. Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `identity` | `TestR_AUTH_044_DeletingAMarkedGroupSaysSo` | 0.4 s | one user, two groups | 0.4 s in the job `integration` |
 
 No end-to-end case and no client. With 25 formats nothing grows.
+
+## 252. What a copy that asks for an upload's checks adds (bundle BUNDLE-COPY-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/maven` | `TestR_MVN_005_ACopyAsksTheTargetsVersionPolicy`, `TestR_MVN_014_APOMADeployWouldRefuseIsMarked` (formats/maven.md Q-MVN-850, storage.md Q-STOR-2210) | under 0.01 s each | rows in memory, POMs of a few hundred bytes | none measurable |
+| Unit, `internal/formathost`, `internal/formats/pypi`, `internal/formatdata/npm` | `TestR_STOR_019_AFileItsRemoteCouldNotReadIsNotCopied`, `TestR_PYPI_013_AFileAnUploadWouldRefuseIsMarked`, `TestR_NPM_050_ATarballAPublishWouldRefuseIsMarked` (storage.md Q-STOR-2210) | under 0.01 s each | archives below 1 KiB | none measurable |
+| Unit, `internal/formats/deb` | cases of `TestR_DEB_036_AStoredPackageFileHasTheVersionItsOwnControlDataDeclares` (formats/debian.md Q-DEB-1170) | under 0.01 s | packages below 1 KiB | none measurable |
+| Unit, `internal/formats/helm` | `TestR_HELM_023_ACopiedProvenanceFileSignsTheArchiveBesideIt`, `TestR_HELM_012_ACopyOutOfARemoteStatesWhatTheArchiveSays`, `TestR_HELM_012_AnArchiveAnUploadWouldRefuseStaysInTheRemote`, `TestR_HELM_021_ARemotesArchiveIsReadByItsFill` in place of the job's two (formats/helm.md Q-HELM-900, Q-HELM-901) | under 0.01 s each | archives of a few hundred bytes | none measurable |
+| Unit, web | one case of `copy-model.spec.ts` extended | under 0.01 s | two refusals | none measurable |
+| Integration, `npm` | `TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied` | about 5 s, its installation included | one tarball below 1 KiB | about 5 s in the job `integration` |
+| Integration, `helmremote`, `helmlocal` | the cases that exist, without the job `helm-describe` they waited for | less than before | as before | nothing |
+
+No end-to-end case and no client. With 25 formats nothing grows: the platform's refusal of a marked file is tested once for every format.
