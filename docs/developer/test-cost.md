@@ -6298,3 +6298,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `signatures` | `TestR_SIG_017_AKeptVersionHoldsWhileItsDocumentVerifies` | 0.3 s | one update repository in memory, six rows of a few KB | under a second in the job `integration` |
 
 No end-to-end case and no client. With 25 formats nothing grows.
+
+## 277. What four corrections of repositories, limits, the chart and properties add (BUNDLE-REPO-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `virtual` | `TestR_REPO_013_AVirtualRepositoryThatAnotherListsIsDetachedOrRefused` (three cases) | 0.5 s | seven repositories and one name with one version as rows, no payload | 0.5 s in the shard that runs `virtual` |
+| Unit, `internal/api/v1` | `TestR_LIM_011_ATechnicalTokensIDIsTheOneItsCallerIsCountedUnder` | under 0.01 s | strings | nothing |
+| Unit, `internal/config` | `TestR_EP_010_TheChartNamesEveryTokenTypeAnEndpointAccepts` | under 0.01 s | reads the chart's schema | nothing |
+| Unit, `internal/properties` | `TestR_STOR_020_ARemovalTakesAStoredKeyAsItStands` | under 0.01 s | strings | nothing |
+
+No end-to-end case and no client. With 25 formats nothing grows: none of the four belongs to a format.
