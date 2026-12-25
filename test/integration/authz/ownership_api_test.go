@@ -199,6 +199,31 @@ func TestR_AUTHZ_019_OwnershipOperationsOverHTTP(t *testing.T) {
 		}
 		want(t, api.do(t, api.a, "lead", "POST", notYet, `{"owner":"group:team-web","extra":1}`), 400, "")
 	})
+	t.Run("R-AUTHZ-019 an account of another project or repository answers as a missing one, unless the caller holds identities:read", func(t *testing.T) {
+		e := api.w.e.at(t)
+		e.exec(`WITH a AS (INSERT INTO principal (id, kind, name) VALUES (gen_random_uuid(), 'service_account', 'shop/bot') RETURNING id)
+		        INSERT INTO service_account (principal_id, project_id) SELECT a.id, $1::uuid FROM a`, e.project("shop"))
+		e.exec(`WITH a AS (INSERT INTO principal (id, kind, name) VALUES (gen_random_uuid(), 'service_account', 'it/npm-loose/bot') RETURNING id)
+		        INSERT INTO service_account (principal_id, project_id, repository_id) SELECT a.id, r.project_id, r.id FROM a, repositories r WHERE r.key = 'npm-loose'`)
+		for account, reason := range map[string]string{"shop/": errs.ReasonOutsideProject.String(), "it/npm-loose/": errs.ReasonOutsideRepository.String()} {
+			add := func(who, name string) string {
+				got := api.do(t, api.a, who, "POST", notYet, `{"owner":"sa:`+account+name+`"}`)
+				want(t, got, 422, errs.CodeValidation)
+				var p struct{ Errors json.RawMessage }
+				if err := json.Unmarshal(got.body, &p); err != nil {
+					t.Fatal(err)
+				}
+				return strings.ReplaceAll(string(p.Errors), account+name, "<account>")
+			}
+			existing, missing := add("lead", "bot"), add("lead", "ghost")
+			if existing != missing || !strings.Contains(existing, `"unknown"`) {
+				t.Errorf("lead: an existing account of %s answers %s, a missing one %s", account, existing, missing)
+			}
+			if got := add("root", "bot"); !strings.Contains(got, `"`+reason+`"`) {
+				t.Errorf("root: %s, want the reason %s", got, reason)
+			}
+		}
+	})
 	t.Run("R-AUTHZ-019 removing the only owner is 409 last_owner; release=true releases the name", func(t *testing.T) {
 		solo := ownersOf + "@acme%2Fsolo/owners"
 		want(t, api.do(t, api.a, "lead", "POST", solo, `{"owner":"user:lead"}`), 201, "")

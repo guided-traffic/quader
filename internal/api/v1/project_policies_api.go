@@ -86,35 +86,64 @@ func (s *Server) projectExists(ctx context.Context, key string) error {
 	return err
 }
 
-// policyDelegate reports whether the caller reaches the project's policies as a delegated manager (R-AUTHZ-025):
-// it holds neither the capability the operation declares nor the role Owner of the project, so the declaration
-// admitted it as the manager of a policy. A full writer is never treated as a delegate. Without project questions the
-// declaration admitted nobody through the role, and a caller without the capability is a delegate.
-func (s *Server) policyDelegate(ctx context.Context, project, capability string) (bool, error) {
-	if held, err := s.holds(ctx, capability); err != nil || held {
-		return false, err
+// policyStanding is how a caller reaches the policies of a project: what an answer may tell it follows from this.
+type policyStanding int
+
+const (
+	// asDelegate: neither of the other two, so the declaration admitted the caller as the manager of a policy (R-AUTHZ-025).
+	asDelegate policyStanding = iota
+	// asOwner: an Owner of the project without the capability, told nothing that lies outside the project (Q-AUTHZ-197).
+	asOwner
+	// asHolder: the holder of the capability the operation declares.
+	asHolder
+)
+
+// policyStanding decides how the caller reaches the project's policies in an operation that declares capability. Without
+// project questions the declaration admitted nobody through the role, and a caller without the capability is a delegate.
+func (s *Server) policyStanding(ctx context.Context, project, capability string) (policyStanding, error) {
+	if held, err := s.holds(ctx, capability); err != nil {
+		return asDelegate, err
+	} else if held {
+		return asHolder, nil
 	}
-	pa, ok := s.o.Access.(ProjectAccess)
-	if !ok {
-		return true, nil
+	if pa, ok := s.o.Access.(ProjectAccess); ok {
+		if owns, err := pa.Owns(ctx, project); err != nil || owns {
+			return asOwner, err
+		}
 	}
-	owns, err := pa.Owns(ctx, project)
-	return err == nil && !owns, err
+	return asDelegate, nil
 }
 
-// delegateWriteOpts adds [authz.AsDelegate] to the options of a write of the project's policy by a delegated manager.
-func (s *Server) delegateWriteOpts(ctx context.Context, project string, opts []authz.WriteOption) ([]authz.WriteOption, error) {
-	delegate, err := s.policyDelegate(ctx, project, capPoliciesWrite)
-	if err != nil || !delegate {
-		return opts, err
+// projectPolicyOpts adds to the options of a write or a validation of a project's policy what follows from who asks: nothing for
+// the holder of the capability, [authz.AsProjectOwner] for an Owner of the project, [authz.AsDelegate] for a delegated manager.
+func (s *Server) projectPolicyOpts(ctx context.Context, project, capability string, opts []authz.WriteOption) ([]authz.WriteOption, error) {
+	standing, err := s.policyStanding(ctx, project, capability)
+	if err != nil {
+		return nil, err
 	}
-	return append(opts, authz.AsDelegate(project)), nil
+	switch standing {
+	case asHolder:
+		return opts, nil
+	case asOwner:
+		return append(opts, authz.AsProjectOwner(project)), nil
+	default:
+		return append(opts, authz.AsDelegate(project)), nil
+	}
+}
+
+// projectWriteOpts is the options of a write of the project's policy: [Server.policyWriteOpts] and [Server.projectPolicyOpts].
+func (s *Server) projectWriteOpts(ctx context.Context, project string) ([]authz.WriteOption, error) {
+	opts, err := s.policyWriteOpts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.projectPolicyOpts(ctx, project, capPoliciesWrite, opts)
 }
 
 // managedOnly keeps the policies a delegated manager manages (R-AUTHZ-025): the project's list answers it those only.
 func (s *Server) managedOnly(ctx context.Context, svc *authz.Service, project string, all []authz.Policy) ([]authz.Policy, error) {
-	delegate, err := s.policyDelegate(ctx, project, capPoliciesRead)
-	if err != nil || !delegate {
+	standing, err := s.policyStanding(ctx, project, capPoliciesRead)
+	if err != nil || standing != asDelegate {
 		return all, err
 	}
 	refs, err := svc.DelegatedPolicies(ctx, SubjectFrom(ctx), project)
@@ -138,6 +167,25 @@ func projectPolicyHref(r *http.Request, project, name string) string {
 	return location(r, "/api/v1/projects/"+project+"/policies/"+name)
 }
 
+// projectPolicyFilter is the filter of a project's list. A caller without policies:read learns from it nothing about what the
+// policies do not name: an unknown principal or repository selects nothing, and the groups of a principal are not expanded; asking
+// for them is refused (Q-AUTHZ-197).
+func (s *Server) projectPolicyFilter(ctx context.Context, lq ListQuery) (authz.ListFilter, error) {
+	filter, err := policyFilter(lq)
+	if err != nil {
+		return filter, err
+	}
+	held, err := s.holds(ctx, capPoliciesRead)
+	if err != nil || held {
+		return filter, err
+	}
+	if lq.First("expandGroups") == "true" {
+		return filter, errs.E(errs.Forbidden, errs.CodeForbidden, "expandGroups=true needs the permission "+capPoliciesRead+".")
+	}
+	filter.ProjectOwner = true
+	return filter, nil
+}
+
 // ListProjectPermissionPolicies implements GET /api/v1/projects/{projectKey}/policies. The page is built from the
 // project's policies the filter keeps ([pagePolicies]).
 func (s *Server) ListProjectPermissionPolicies(w http.ResponseWriter, r *http.Request, projectKey string, _ gen.ListProjectPermissionPoliciesParams) {
@@ -153,7 +201,7 @@ func (s *Server) ListProjectPermissionPolicies(w http.ResponseWriter, r *http.Re
 	}
 	var filter authz.ListFilter
 	if err == nil {
-		filter, err = policyFilter(lq)
+		filter, err = s.projectPolicyFilter(r.Context(), lq)
 	}
 	if err == nil && lq.After != nil && len(lq.After) != 2 {
 		err = invalidCursor()
@@ -210,7 +258,7 @@ func (s *Server) CreateProjectPermissionPolicy(w http.ResponseWriter, r *http.Re
 	}
 	var opts []authz.WriteOption
 	if err == nil {
-		opts, err = s.policyWriteOpts(r.Context())
+		opts, err = s.projectWriteOpts(r.Context(), projectKey)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -288,10 +336,7 @@ func (s *Server) ReplaceProjectPermissionPolicy(w http.ResponseWriter, r *http.R
 	}
 	var opts []authz.WriteOption
 	if err == nil {
-		opts, err = s.policyWriteOpts(r.Context())
-	}
-	if err == nil {
-		opts, err = s.delegateWriteOpts(r.Context(), projectKey, opts)
+		opts, err = s.projectWriteOpts(r.Context(), projectKey)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -337,10 +382,7 @@ func (s *Server) PatchProjectPermissionPolicy(w http.ResponseWriter, r *http.Req
 	}
 	var opts []authz.WriteOption
 	if err == nil {
-		opts, err = s.policyWriteOpts(r.Context())
-	}
-	if err == nil {
-		opts, err = s.delegateWriteOpts(r.Context(), projectKey, opts)
+		opts, err = s.projectWriteOpts(r.Context(), projectKey)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -364,9 +406,13 @@ func (s *Server) DeleteProjectPermissionPolicy(w http.ResponseWriter, r *http.Re
 	if err == nil {
 		pre, err = ParseIfMatch(r)
 	}
+	var opts []authz.WriteOption
+	if err == nil {
+		opts, err = s.projectPolicyOpts(r.Context(), projectKey, capPoliciesWrite, nil)
+	}
 	var epoch int64
 	if err == nil {
-		epoch, err = svc.Delete(r.Context(), caller(r), storedPolicyName(projectKey, name), expectedRevision(pre))
+		epoch, err = svc.Delete(r.Context(), caller(r), storedPolicyName(projectKey, name), expectedRevision(pre), opts...)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

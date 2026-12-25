@@ -5,8 +5,10 @@ package projects
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -113,6 +115,42 @@ func TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules(t *testing.T)
 			remote("owner-net", map[string]any{"url": upstream, "sourceNetwork": "10.99.0.0/24"}, nil)), 422, "outbound_path_restricted")
 		wantProblem(t, f.do(f.alice, "POST", repos,
 			remote("owner-direct", map[string]any{"url": upstream, "outboundProxy": map[string]any{"mode": "direct"}}, nil)), 422, "outbound_path_restricted")
+	})
+	t.Run("R-REPO-034 R-REPO-037 an Owner learns neither which client certificates and proxies exist nor a certificate's hosts", func(t *testing.T) {
+		f := f.at(t)
+		f.e.Exec(`INSERT INTO client_certificates (name, certificate_pem, private_key, subject, issuer, not_before, not_after, sha256_fingerprint, hosts)
+		          VALUES ('partner', 'x', 'v1:k:x', 'CN=a', 'CN=b', now(), now() + interval '1 day', repeat('a', 64), '{internal.example.test}')`)
+		f.e.Exec(`INSERT INTO outbound_proxies (name, proxy_url) VALUES ('corp', 'http://egress.example.test:3128')`)
+		for _, tc := range []struct {
+			member, stored, missing string
+			value                   func(name string) any
+		}{
+			{"clientCertificate", "partner", "no-such", func(name string) any { return name }},
+			{"outboundProxy", "corp", "no-such", func(name string) any { return map[string]any{"mode": "named", "name": name} }},
+		} {
+			section := func(name string) map[string]any { return map[string]any{"url": upstream, tc.member: tc.value(name)} }
+			for what, write := range map[string]func(name string) stack.Response{
+				"create": func(name string) stack.Response {
+					return f.do(f.alice, "POST", repos, remote("owner-names", section(name), nil))
+				},
+				"update": func(name string) stack.Response {
+					return patch(f.alice, "owner-value", map[string]any{"remote": map[string]any{tc.member: tc.value(name)}})
+				},
+				"unsaved test": func(name string) stack.Response {
+					return f.do(f.alice, "POST", base+"/web/upstream-tests", map[string]any{"format": "npm", "remote": section(name)})
+				},
+			} {
+				entries := func(name string) string {
+					r := write(name)
+					wantProblem(t, r, 422, "outbound_path_restricted")
+					raw, _ := json.Marshal(r.JSON(t)["errors"])
+					return string(raw)
+				}
+				if stored, missing := entries(tc.stored), entries(tc.missing); stored != missing || strings.Contains(stored, "internal.example.test") {
+					t.Errorf("%s of %s: a stored name answers %s, a missing one %s", what, tc.member, stored, missing)
+				}
+			}
+		}
 	})
 	t.Run("R-REPO-050 an Owner does not make a remote a mirror", func(t *testing.T) {
 		f := f.at(t)

@@ -147,6 +147,54 @@ func TestR_AUTHZ_026_AnOwnerWritesThePoliciesOfItsProject(t *testing.T) {
 		wantStatus(t, f.cl.Do(f.dave.Name, "POST", web, projectPolicyBody("y", []string{"npm"})), 403, "forbidden")
 		wantStatus(t, f.cl.Do(f.carol.Name, "POST", web, projectPolicyBody("y", []string{"npm"})), 404, "")
 	})
+	t.Run("R-AUTHZ-026 an Owner reads the same refusal for another project's account as for one that does not exist, on every write", func(t *testing.T) {
+		f := f.at(t)
+		id := f.e.Text("INSERT INTO principal (id, kind, name) VALUES (gen_random_uuid(), 'service_account', 'mobile/bot') RETURNING id::text")
+		f.e.Exec("INSERT INTO service_account (principal_id, project_id) SELECT $1::uuid, id FROM project WHERE key = 'mobile'", id)
+		body := func(account string) map[string]any {
+			b := projectPolicyBody("npm-read", []string{"npm"}, entry("sa:mobile/"+account, "read"))
+			b["project"] = "web"
+			return b
+		}
+		tag := f.cl.Do(alice, "GET", web+"/npm-read", nil).Header.Get("ETag")
+		for what, write := range map[string]func(who, account string) stack.Response{
+			"create": func(who, account string) stack.Response { return f.cl.Do(who, "POST", web, body(account)) },
+			"validate": func(who, account string) stack.Response {
+				return f.cl.Do(who, "POST", "/api/v1/authz/validate-policy", body(account))
+			},
+			"replace": func(who, account string) stack.Response {
+				return f.cl.Do(who, "PUT", web+"/npm-read", body(account), "If-Match", tag)
+			},
+		} {
+			entries := func(who, account string) string {
+				raw, _ := json.Marshal(write(who, account).JSON(t)["errors"])
+				return strings.ReplaceAll(string(raw), account, "<account>")
+			}
+			foreign, missing := entries(alice, "bot"), entries(alice, "ghost")
+			if foreign != missing || !strings.Contains(foreign, `"unknown"`) {
+				t.Errorf("%s: another project's account answers %s, a missing one %s", what, foreign, missing)
+			}
+			if got := entries(admin, "bot"); !strings.Contains(got, `"outside_project"`) {
+				t.Errorf("%s: the holder of the capability reads %s, want outside_project", what, got)
+			}
+		}
+	})
+	t.Run("R-AUTHZ-026 an Owner's list filter tells neither who exists nor who is in a group", func(t *testing.T) {
+		f := f.at(t)
+		filter := func(who, query string) stack.Response { return f.cl.Do(who, "GET", web+"?principal=user:"+query, nil) }
+		for _, name := range []string{"dave", "nobody"} { // npm-read names web-devs, dave's group
+			r := filter(alice, name)
+			wantStatus(t, r, 200, "")
+			if got := listNames(t, r); len(got) != 0 {
+				t.Errorf("an Owner filters by user:%s: %v", name, got)
+			}
+		}
+		wantStatus(t, filter(alice, "dave&expandGroups=true"), 403, "forbidden")
+		wantStatus(t, filter(admin, "nobody"), 422, "unknown")
+		if got := listNames(t, filter(admin, "dave")); !slices.Equal(got, []string{"npm-read"}) {
+			t.Errorf("the holder of policies:read filters by user:dave: %v, want the policy of the group web-devs", got)
+		}
+	})
 	t.Run("R-AUTHZ-021 the Owner reads, replaces, patches and deletes the policy of its project, each with the epoch", func(t *testing.T) {
 		f := f.at(t)
 		list := f.cl.Do(alice, "GET", web, nil)

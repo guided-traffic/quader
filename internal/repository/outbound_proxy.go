@@ -27,12 +27,14 @@ func checkReferences(ctx context.Context, qs *q.Queries, v *validation, project 
 // in the write's transaction, and holds the row (FOR KEY SHARE) until the write commits, as checkOutboundProxy holds a proxy's: a delete
 // of the certificate either sees this write's document or finds the name in use. The unsaved upstream test asks it too. An extraHosts
 // entry with sendCredentials outside the hosts is not refused: the outbound client withholds the certificate from it at the request.
+// A certificate the write may not name at all (remoteWriteRules, which every path runs before) is not looked up: its answer would tell
+// an Owner which certificates exist and for which hosts.
 func checkClientCertificate(ctx context.Context, qs *q.Queries, v *validation, d *Document) error {
 	if d.Class != Remote {
 		return nil
 	}
 	s, err := parseStoredRemote(d.Remote)
-	if err != nil || s.ClientCertificate == nil {
+	if err != nil || s.ClientCertificate == nil || v.restricted("/remote/clientCertificate") {
 		return nil //nolint:nilerr // a section that does not read is refused by its validation
 	}
 	name := *s.ClientCertificate
@@ -58,13 +60,14 @@ func checkClientCertificate(ctx context.Context, qs *q.Queries, v *validation, d
 // checkOutboundProxy refuses a remote section that names an outbound proxy no definition has (422 unknown_reference at
 // /remote/outboundProxy/name, R-REPO-037), in the write's transaction. It holds the proxy's row (FOR KEY SHARE) until the write
 // commits: a delete of the proxy locks the row before it reads the repositories that name it (internal/outboundproxies), so it
-// either sees this write's document or runs after it and finds the name in use.
+// either sees this write's document or runs after it and finds the name in use. A proxy the write may not name is not looked up, as a
+// certificate.
 func checkOutboundProxy(ctx context.Context, qs *q.Queries, v *validation, d *Document) error {
 	if d.Class != Remote {
 		return nil
 	}
 	s, err := parseStoredRemote(d.Remote)
-	if err != nil || s.OutboundProxy.Mode != ProxyNamed || s.OutboundProxy.Name == nil {
+	if err != nil || s.OutboundProxy.Mode != ProxyNamed || s.OutboundProxy.Name == nil || v.restricted("/remote/outboundProxy/mode") {
 		return nil //nolint:nilerr // a section that does not read is refused by its validation
 	}
 	name := *s.OutboundProxy.Name

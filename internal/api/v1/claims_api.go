@@ -128,9 +128,10 @@ type claimsBody struct {
 	RemoveAuto []string `json:"removeAuto"`
 }
 
-// input is the write the body asks for; the owners of its reservations are resolved by authz in the write's transaction.
-func (b claimsBody) input() repository.ClaimInput {
-	in := repository.ClaimInput{RemoveAuto: b.RemoveAuto, ResolveOwner: authz.ResolveReservationOwner}
+// input is the write the body asks for; the owners of its reservations are resolved by authz in the write's transaction. told says
+// whether the caller may list the installation's accounts ([authz.ReservationOwners]).
+func (b claimsBody) input(told bool) repository.ClaimInput {
+	in := repository.ClaimInput{RemoveAuto: b.RemoveAuto, ResolveOwner: authz.ReservationOwners(told)}
 	for _, c := range b.Claims {
 		e := repository.ClaimEntry{Pattern: c.Pattern, Scope: c.Scope}
 		if c.Reservation != nil {
@@ -201,6 +202,10 @@ func (s *Server) PutRepositoryClaims(w http.ResponseWriter, r *http.Request, pro
 			err = StrictUnmarshal(raw, &body)
 		}
 	}
+	told := false
+	if err == nil {
+		told, err = s.holds(r.Context(), string(authz.IdentitiesRead))
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -208,7 +213,7 @@ func (s *Server) PutRepositoryClaims(w http.ResponseWriter, r *http.Request, pro
 	// A claim removed or narrowed lets another member serve the names it kept: the write asks first (R-REPO-048, Q-REPO-502).
 	c := repositoryCaller(r)
 	c.ConfirmShadowing = confirmed(params.ConfirmShadowing)
-	set, err := svc.PutClaims(r.Context(), c, repoKey, claimsPrecondition(pre), body.input(), s.globalClaimGuard)
+	set, err := svc.PutClaims(r.Context(), c, repoKey, claimsPrecondition(pre), body.input(told), s.globalClaimGuard)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

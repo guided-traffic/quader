@@ -52,7 +52,7 @@ func TestR_AUTHZ_018_AReservationRefusesAndAdmits(t *testing.T) {
 	lead := repository.Caller{Actor: audit.Actor{Kind: "user", ID: w.lead.ID, Name: "lead"}}
 	reserve := func(repo string, claims ...repository.ClaimEntry) (repository.ClaimSet, error) {
 		return repos.PutClaims(ctx, lead, qr(repo), repository.MatchAny(),
-			repository.ClaimInput{Claims: claims, ResolveOwner: authz.ResolveReservationOwner}, nil)
+			repository.ClaimInput{Claims: claims, ResolveOwner: authz.ReservationOwners(true)}, nil)
 	}
 	reserved := func(pattern string, owners ...string) repository.ClaimEntry {
 		return repository.ClaimEntry{Pattern: pattern, Reservation: &repository.ReservationEntry{Owners: owners}}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"unicode/utf8"
 
@@ -25,6 +26,14 @@ type validation struct {
 // add adds an entry of invalid_value: the value breaks the rule reason names, detail says how in English.
 func (v *validation) add(pointer string, reason errs.Reason, detail string) {
 	v.fields = append(v.fields, errs.InvalidValue(pointer, reason, detail))
+}
+
+// restricted reports whether an Owner's write was refused the field already (outbound_path_restricted): the checks of what the field
+// names then look nothing up, so the answer does not tell which names exist (R-AUTHZ-026).
+func (v *validation) restricted(pointer string) bool {
+	return slices.ContainsFunc(v.fields, func(f errs.FieldError) bool {
+		return f.Pointer == pointer && f.Answers() == errs.CodeOutboundPathRestricted
+	})
 }
 
 // named adds an entry of invalid_value whose refusal the contract names by its own problem code, which the answer then carries at the

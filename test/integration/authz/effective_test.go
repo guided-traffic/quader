@@ -30,7 +30,7 @@ func TestR_AUTHZ_024_EffectiveReadGate(t *testing.T) {
 	lead := repository.Caller{Actor: audit.Actor{Kind: "user", ID: w.lead.ID, Name: "lead"}}
 	if _, err := repos.PutClaims(ctx, lead, qr("npm-internal"), repository.MatchAny(), repository.ClaimInput{
 		Claims:       []repository.ClaimEntry{{Pattern: "@acme/*", Reservation: &repository.ReservationEntry{Owners: []string{"group:team-web"}}}},
-		ResolveOwner: authz.ResolveReservationOwner,
+		ResolveOwner: authz.ReservationOwners(true),
 	}, nil); err != nil {
 		t.Fatal(err)
 	}

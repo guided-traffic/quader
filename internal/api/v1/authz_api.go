@@ -380,7 +380,9 @@ func (s *Server) ValidatePermissionPolicy(w http.ResponseWriter, r *http.Request
 	case err == nil && delegate:
 		opts = append(opts, authz.AsDelegate(*in.Project))
 	case err == nil:
-		err = s.mayValidate(r, in.Project)
+		if err = s.mayValidate(r, in.Project); err == nil && in.Project != nil {
+			opts, err = s.projectPolicyOpts(r.Context(), *in.Project, capPoliciesRead, opts)
+		}
 	}
 	var rep authz.Report
 	if err == nil {
@@ -433,7 +435,7 @@ func (s *Server) delegateDraft(ctx context.Context, svc *authz.Service, in authz
 	if svc == nil || in.Project == nil || in.Name == "" {
 		return in, false, nil
 	}
-	if delegate, err := s.policyDelegate(ctx, *in.Project, capPoliciesRead); err != nil || !delegate {
+	if standing, err := s.policyStanding(ctx, *in.Project, capPoliciesRead); err != nil || standing != asDelegate {
 		return in, false, err
 	}
 	ok, err := svc.Manages(ctx, SubjectFrom(ctx), *in.Project, in.Name)

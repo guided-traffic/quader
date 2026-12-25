@@ -3576,7 +3576,8 @@ export interface paths {
          * List the permission policies of a project
          * @description The policies of the project (Q-AUTHZ-209), ordered by name, with cursor pagination (R-API-010). The names are
          *     unique within the project. Filters `principal` and `expandGroups` act as on `GET /api/v1/permission-policies`;
-         *     `repository` is a bare key of the project. An Owner of the project, or a holder of `policies:read`, may call
+         *     `repository` is a bare key of the project. To a caller without `policies:read` a value that names nothing selects
+         *     nothing instead of `422`, and the principal's groups are not looked through (Q-AUTHZ-197). An Owner of the project, or a holder of `policies:read`, may call
          *     it; a project the caller cannot see answers `404`. A delegated manager of one of the project's policies (R-AUTHZ-025:
          *     an entry of its user or of one of its groups lists `manage`, through a session or a token with `admin: true`) is
          *     answered the policies it manages, and only those.
@@ -3590,7 +3591,7 @@ export interface paths {
          *     name may exist in another project and as a global policy (`409 already_exists` when the project has it).
          *     The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
          *     project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
-         *     service accounts (`422 outside_project` for another's). The answer carries the epoch the write
+         *     service accounts (`422 outside_project` for another's, `unknown` to a caller without `policies:write`). The answer carries the epoch the write
          *     produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
          *     answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
          *     or a holder of `policies:write`, creates it.
@@ -8423,7 +8424,7 @@ export interface paths {
          *     needs an owner (`422 validation_failed`, `out_of_range` at `/claims/<i>/reservation/owners`); a
          *     reservation already stored may be written with `[]`, which keeps it closed to all but `manage` and
          *     `content:bypass`. An owner reference is resolved as R-AUTHZ-019 resolves one: `422`
-         *     with the reason `unknown`, `outside_project` or `outside_repository`, or the refusal
+         *     with the reason `unknown`, or to a holder of `identities:read` `outside_project` or `outside_repository`, or the refusal
          *     `principal_not_allowed`, at `/claims/<i>/reservation/owners/<j>`. A new reservation in a repository
          *     whose package ownership is `off` answers 422 with the reason `not_for_kind` at `/claims/<i>/reservation`; one
          *     stored before it was switched off may be kept. A reservation over
@@ -8643,7 +8644,9 @@ export interface paths {
          *     deleted) takes an owner only from `manage` or `content:bypass`, and on an unclaimed name without
          *     versions this pre-assigns it. A caller who may not is refused with `403`, whether or not the
          *     repository or the name exists; a CI token always gets `403 ci_token_restricted`. An owner
-         *     reference that names no owner identity answers `422` with the reason `unknown`; one that owns the name
+         *     reference that names no owner identity answers `422` with the reason `unknown`, as does a service account of
+         *     another project or repository, which a holder of `identities:read` reads as `outside_project` or
+         *     `outside_repository`; one that owns the name
          *     already answers `409 already_exists`. `Location` is the owners of the name. The change and
          *     its audit event `authz.ownership.added` commit together.
          */
@@ -39057,7 +39060,7 @@ export interface operations {
             query?: {
                 /** @description A principal reference. */
                 principal?: string;
-                /** @description Include the policies of the principal's groups (default `true`); only with `principal`. */
+                /** @description Include the policies of the principal's groups; only with `principal`. The default is `true` for a holder of `policies:read`; to any other caller the groups are never looked through, and `true` answers `403`. */
                 expandGroups?: boolean;
                 /** @description A repository key. */
                 repository?: string;

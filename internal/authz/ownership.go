@@ -852,9 +852,29 @@ func ownerRef(ctx context.Context, qs *q.Queries, ref string) (Ref, string, erro
 		return Ref{}, "", err
 	}
 	if len(rows) == 0 {
-		return unknown(fmt.Sprintf("No principal %s exists.", ref))
+		return Ref{}, "", noSuchOwner(r)
 	}
 	return r, rows[0].ID, nil
+}
+
+// noSuchOwner is the refusal of an owner reference that names no principal.
+func noSuchOwner(r Ref) error {
+	return problemError([]ProblemField{field("/owner", errs.ReasonUnknown, fmt.Sprintf("No principal %s exists.", r))})
+}
+
+// refuseAccountElsewhere refuses a service account that owns no package in the repository: one of another repository
+// (R-AUTHZ-039) and one of another project (Q-AUTHZ-175). told says whether the caller may list the accounts of the installation
+// (identities:read): it reads where the account belongs, and every other caller the answer of an account that does not exist
+// (Q-AUTHZ-197).
+func refuseAccountElsewhere(ctx context.Context, qs *q.Queries, r Ref, id string, repoID int64, repoProject string, told bool) error {
+	err := refuseOtherRepositoryAccount(ctx, qs, r, id, repoID)
+	if err == nil {
+		err = refuseForeignAccount(ctx, qs, r, id, repoProject)
+	}
+	if err != nil && errs.KindOf(err) == errs.Invalid && !told {
+		return noSuchOwner(r)
+	}
+	return err
 }
 
 // refuseOtherRepositoryAccount refuses a repository's service account as the owner of a name in any repository but its own
@@ -969,10 +989,7 @@ func (o *Ownership) AddOwnerTx(ctx context.Context, tx meta.Tx, idx *Index, sub 
 	if err != nil {
 		return Owner{}, err
 	}
-	if err := refuseOtherRepositoryAccount(ctx, qs, r, pid, k.repo.ID); err != nil {
-		return Owner{}, err
-	}
-	if err := refuseForeignAccount(ctx, qs, r, pid, k.repo.project); err != nil {
+	if err := refuseAccountElsewhere(ctx, qs, r, pid, k.repo.ID, k.repo.project, o.e.HoldsOn(idx, sub, string(IdentitiesRead))); err != nil {
 		return Owner{}, err
 	}
 	reason, err := o.claimForAdd(ctx, qs, k, state)

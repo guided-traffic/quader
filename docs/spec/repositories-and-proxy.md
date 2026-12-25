@@ -4510,7 +4510,8 @@ sequenceDiagram
   `extraHosts`, refused by the same rule ([internal/hostpattern](../../internal/hostpattern/hostpattern.go)). A remote repository whose
   upstream host is outside them is refused at save and in the unsaved upstream test with 422 `certificate_host_refused`; the field of
   the remote's settings offers only the certificates that fit its upstream's host, each with its hosts
-  ([api-and-ui.md](api-and-ui.md) Q-UI-2117).
+  ([api-and-ui.md](api-and-ui.md) Q-UI-2117). An Owner, who may name none, is refused before the name is looked up
+  ([Q-REPO-1400](#q-repo-1400--a-field-an-owner-may-not-set-is-refused-without-a-look-at-what-it-names)).
 - A remote repository selects one by name; it is presented only on connections made for that
   repository to its upstream origin and its `extraHosts` with `sendCredentials`, and only to a host among its hosts, a redirect hop
   included. A request that must not present it goes on a connection pool of its own
@@ -4656,7 +4657,8 @@ Built: the table, the API, the per-request choice in the outbound factory and th
   and never rewrites stored configurations; every replica reads the table again within the 2 s of a change area
   (`outbound_proxies`).
 - A remote's `named` proxy must exist: the repository's write answers `422 unknown` at `/remote/outboundProxy/name`
-  otherwise, and holds the proxy's row until it commits. The upstream test answers the proxy it went through (`outboundProxy`).
+  otherwise, and holds the proxy's row until it commits; to an Owner, who may name none, the refusal does not say whether it does
+  (Q-REPO-1400). The upstream test answers the proxy it went through (`outboundProxy`).
 - The target is checked by the address rules of R-REPO-038 before the request goes to the proxy, and the proxy's own address
   is checked like every other; a remote that refuses private addresses still reaches a proxy an administrator set on one.
 - A sealed password is bound to the proxy's host: a change of the host that keeps it answers `422 secret_value_required`
@@ -15983,6 +15985,25 @@ nothing. The decision is taken without the caller, a publish of the system inclu
 it is on, and a change of delivery rules asked no shadowing question before either (H-10).
 
 **Applied in the spec:** R-REPO-048 (step 3 and "Not checked"), H-10.
+
+### Q-REPO-1400 · A field an Owner may not set is refused without a look at what it names
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-OWNERORACLE-1, SR-077) — selected from the options below; it
+stands until the owner objects. **Built:** `restricted` of [validate.go](../../internal/repository/validate.go), asked by
+`checkClientCertificate` and `checkOutboundProxy`. Test: `TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules` (integration,
+`projects`).
+
+Context: an Owner's write that names a client certificate or an outbound proxy is refused with `outbound_path_restricted`. The name was
+looked up all the same, so the answer also said whether it exists, and for a certificate which hosts it is for.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) No lookup for a field that is refused already (chosen)** | One helper covers create, update and the unsaved test; the refused write locks no row | It rests on the order of the checks, which the test holds |
+| (b) End the validation after the rules of an Owner | A hard cut | The other mistakes of the form show only at the second attempt |
+| (c) Document it | No code | The hosts of internal systems stay readable |
+
+**Choice:** (a). A stored reference an Owner sends back unchanged is not refused and is checked as before. **Applied in the spec:**
+R-REPO-034, R-REPO-037.
 
 ## What this does not cover
 

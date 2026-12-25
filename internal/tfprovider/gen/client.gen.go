@@ -5252,7 +5252,7 @@ type ClientInterface interface {
 	// name may exist in another project and as a global policy (`409 already_exists` when the project has it).
 	// The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
 	// project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
-	// service accounts (`422 outside_project` for another's). The answer carries the epoch the write
+	// service accounts (`422 outside_project` for another's, `unknown` to a caller without `policies:write`). The answer carries the epoch the write
 	// produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
 	// answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
 	// or a holder of `policies:write`, creates it.
@@ -5274,7 +5274,7 @@ type ClientInterface interface {
 	// name may exist in another project and as a global policy (`409 already_exists` when the project has it).
 	// The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
 	// project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
-	// service accounts (`422 outside_project` for another's). The answer carries the epoch the write
+	// service accounts (`422 outside_project` for another's, `unknown` to a caller without `policies:write`). The answer carries the epoch the write
 	// produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
 	// answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
 	// or a holder of `policies:write`, creates it.
@@ -6173,7 +6173,7 @@ func (c *Client) SetProjectMember(ctx context.Context, projectKey ProjectKey, pr
 // name may exist in another project and as a global policy (`409 already_exists` when the project has it).
 // The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
 // project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
-// service accounts (`422 outside_project` for another's). The answer carries the epoch the write
+// service accounts (`422 outside_project` for another's, `unknown` to a caller without `policies:write`). The answer carries the epoch the write
 // produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
 // answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
 // or a holder of `policies:write`, creates it.
@@ -6205,7 +6205,7 @@ func (c *Client) CreateProjectPermissionPolicyWithBody(ctx context.Context, proj
 // name may exist in another project and as a global policy (`409 already_exists` when the project has it).
 // The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
 // project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
-// service accounts (`422 outside_project` for another's). The answer carries the epoch the write
+// service accounts (`422 outside_project` for another's, `unknown` to a caller without `policies:write`). The answer carries the epoch the write
 // produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
 // answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
 // or a holder of `policies:write`, creates it.
@@ -8995,7 +8995,7 @@ type ClientWithResponsesInterface interface {
 	// name may exist in another project and as a global policy (`409 already_exists` when the project has it).
 	// The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
 	// project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
-	// service accounts (`422 outside_project` for another's). The answer carries the epoch the write
+	// service accounts (`422 outside_project` for another's, `unknown` to a caller without `policies:write`). The answer carries the epoch the write
 	// produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
 	// answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
 	// or a holder of `policies:write`, creates it.
@@ -9017,7 +9017,7 @@ type ClientWithResponsesInterface interface {
 	// name may exist in another project and as a global policy (`409 already_exists` when the project has it).
 	// The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
 	// project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
-	// service accounts (`422 outside_project` for another's). The answer carries the epoch the write
+	// service accounts (`422 outside_project` for another's, `unknown` to a caller without `policies:write`). The answer carries the epoch the write
 	// produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
 	// answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
 	// or a holder of `policies:write`, creates it.
@@ -14269,7 +14269,7 @@ func (c *ClientWithResponses) SetProjectMemberWithResponse(ctx context.Context, 
 // name may exist in another project and as a global policy (`409 already_exists` when the project has it).
 // The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
 // project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
-// service accounts (`422 outside_project` for another's). The answer carries the epoch the write
+// service accounts (`422 outside_project` for another's, `unknown` to a caller without `policies:write`). The answer carries the epoch the write
 // produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
 // answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
 // or a holder of `policies:write`, creates it.
@@ -14297,7 +14297,7 @@ func (c *ClientWithResponses) CreateProjectPermissionPolicyWithBodyWithResponse(
 // name may exist in another project and as a global policy (`409 already_exists` when the project has it).
 // The selectors name repositories of the project by bare key (`422 repository_outside_project` for another
 // project's); the entries grant to users, groups, global service accounts, CI mappings and the project's own
-// service accounts (`422 outside_project` for another's). The answer carries the epoch the write
+// service accounts (`422 outside_project` for another's, `unknown` to a caller without `policies:write`). The answer carries the epoch the write
 // produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
 // answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
 // or a holder of `policies:write`, creates it.

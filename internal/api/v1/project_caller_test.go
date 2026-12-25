@@ -179,6 +179,28 @@ func TestR_AUTHZ_026_TheDeclarationOfAProjectRole(t *testing.T) {
 	})
 }
 
+// TestR_AUTHZ_026_WhoWritesAProjectsPolicyDecidesWhatTheAnswerTells: the holder of the capability is told everything, an Owner and a
+// delegated manager only what lies in the project (Q-AUTHZ-197); each caller counts as the first it is.
+func TestR_AUTHZ_026_WhoWritesAProjectsPolicyDecidesWhatTheAnswerTells(t *testing.T) {
+	owns := map[string]bool{"web": true}
+	for name, tc := range map[string]struct {
+		c    projectCaller
+		want policyStanding
+	}{
+		"the holder of the capability":         {projectCaller{caps: map[string]bool{capPoliciesWrite: true}}, asHolder},
+		"a holder who is an Owner":             {projectCaller{caps: map[string]bool{capPoliciesWrite: true}, owns: owns}, asHolder},
+		"an Owner":                             {projectCaller{owns: owns}, asOwner},
+		"an Owner with the capability to read": {projectCaller{caps: map[string]bool{capPoliciesRead: true}, owns: owns}, asOwner},
+		"an Owner of another project":          {projectCaller{owns: map[string]bool{"shop": true}}, asDelegate},
+		"a delegated manager":                  {projectCaller{}, asDelegate},
+	} {
+		got, err := New(Options{Access: tc.c}).policyStanding(t.Context(), "web", capPoliciesWrite)
+		if err != nil || got != tc.want {
+			t.Errorf("%s: %v %v, want %v", name, got, err, tc.want)
+		}
+	}
+}
+
 // projectSeen records the project each Require saw in its context, the one the refusal's event names.
 type projectSeen struct {
 	projectCaller

@@ -437,7 +437,6 @@ func (s *Service) resolve(ctx context.Context, in PolicyInput, opts ...WriteOpti
 			ps = append(ps, errs.Duplicate(ptr+"/principal", "A policy holds at most one entry per principal."))
 			continue
 		}
-		seen[id] = true
 		pp, perr := s.projectRule(ctx, ptr, ref, id, rp)
 		if perr != nil {
 			return nil, nil, perr
@@ -446,6 +445,8 @@ func (s *Service) resolve(ctx context.Context, in PolicyInput, opts ...WriteOpti
 			ps = append(ps, *pp)
 			continue
 		}
+		// Only a principal that may stand counts as named: a refused account named twice answers twice as a missing one does.
+		seen[id] = true
 		acts, bad := ParseActions(e.Actions)
 		for _, b := range bad {
 			ps = append(ps, field(ptr+"/actions", errs.ReasonUnknown, fmt.Sprintf("%q is neither a repository action nor a preset.", b)))

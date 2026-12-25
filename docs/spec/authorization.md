@@ -1507,7 +1507,8 @@ The `auditor` role is MVP (owner, [Q-AUTHZ-172](#q-authz-172--the-auditor-reads-
 - `security-admin` manages who may do what: users, groups, service accounts, permission policies,
   CI issuers and identity mappings, token listing and revocation for any principal, and the
   authorization settings of this page. It reads repository configuration and settings but cannot
-  change them, and it holds no content rights through its role.
+  change them, and it holds no content rights through its role. It can put itself into a group that is Owner of a project,
+  and an Owner does both ([H-394](#h-394--whoever-controls-a-project-administrator-group-administers-the-project)).
 - Escalation guards for `security-admin`:
   - role bindings are `admin`-only (`roles:write`);
   - changing a local group that is bound to any system role (its membership from either side,
@@ -2382,7 +2383,9 @@ an encoded `/` in that segment.
 - The owner identities that can be added are those of R-AUTHZ-018's table: `user:`, `group:`,
   `sa:` (with or without a project), `ci:<issuer>/<mapping>` and `ci:<issuer>/<projectKey>/<mapping>`, and from M4
   `ci:<issuer>:repo:<id>` (R-CI-015); a service account of another project than the repository's is 422
-  `outside_project` (R-AUTHZ-026); every other
+  `outside_project` (R-AUTHZ-026) and one of another repository `outside_repository` (R-AUTHZ-039), each to a caller with
+  `identities:read`; to every other caller both are `unknown`, as an account that does not exist
+  ([Q-AUTHZ-1140](#q-authz-1140--an-account-of-another-project-is-named-only-to-who-may-list-the-accounts)). Every other
   reference is 422 with the reason `unknown` (Q-AUTHZ-157), and `anonymous` or `authenticated` is 422 `principal_not_allowed`
   (Q-AUTHZ-279).
   The permission is decided before the reference is looked up.
@@ -2533,7 +2536,7 @@ Representation:
 | `PUT /api/v1/permission-policies/{name}` | Replace (the name is immutable) | 200; 400; 404; 412; 422; 428 | as for create; an instance-wide policy has no delegated manager (R-AUTHZ-025) |
 | `PATCH /api/v1/permission-policies/{name}` | Change members by JSON merge patch (R-API-013); an array such as `entries` is replaced as a whole (Q-AUTHZ-26) | as for `PUT` | as for `PUT` |
 | `DELETE /api/v1/permission-policies/{name}` | Delete (`If-Match` optional) | 204; 404; 412 | as for create |
-| `GET /api/v1/projects/{projectKey}/policies` | List the project's policies. Filters: `principal=<ref>`, `repository=<repoKey>`; cursor paging | 200; 404 | `policies:read` or an Owner of the project (R-AUTHZ-026); a delegated manager of one of its policies is answered the policies it manages (R-AUTHZ-025) |
+| `GET /api/v1/projects/{projectKey}/policies` | List the project's policies. Filters: `principal=<ref>` with `expandGroups`, `repository=<repoKey>`; cursor paging. To a caller without `policies:read` an unknown value selects nothing and the principal's groups are not expanded (Q-AUTHZ-197) | 200; 403 `expandGroups=true` without `policies:read`; 404; 422 unknown filter value, with `policies:read` | `policies:read` or an Owner of the project (R-AUTHZ-026); a delegated manager of one of its policies is answered the policies it manages (R-AUTHZ-025) |
 | `POST /api/v1/projects/{projectKey}/policies` | Create a policy of the project | 201 with `Location`; 400; 404; 409 name exists in the project; 422 | `policies:write` or an Owner of the project |
 | `GET`, `PUT`, `PATCH`, `DELETE /api/v1/projects/{projectKey}/policies/{name}` | Read, replace, merge patch and delete a policy of the project, as for a global policy | as for a global policy | as for the project's list (read) and create (writes); a delegated manager of the policy reads, replaces and patches it, never deletes it (R-AUTHZ-025) |
 | `POST /api/v1/authz/validate-policy` | Validate without storing; returns errors, warnings, the repositories the selectors currently cover and `virtualOnly`, whether every selector names only virtual repositories (Q-AUTHZ-452), also while the policy has errors; a policy of a project names it in `project` | 200 | `policies:read`; an Owner of the named project for a policy of it; a delegated manager of the named policy, whose draft is validated with the description, the resource type and the resources as they are stored (R-AUTHZ-025) |
@@ -2953,7 +2956,8 @@ outside projects is R-CI-023's, an administrator's grant on a CI issuer; a proje
   of global policies, project policies and roles.
 - Entries of a project policy may name users, groups, service accounts of no project, CI mappings and the service accounts
   of the same project. A service account of another project is refused (422 `outside_project`; to an Owner
-  without `policies:read` it answers the reason `unknown` as a name that does not exist,
+  or a delegated manager without the capability of the operation, `policies:write` or for the validation `policies:read`, it answers
+  the reason `unknown` as a name that does not exist,
   [Q-AUTHZ-197](#q-authz-197--what-a-project-administrators-policy-list-and-validation-tell-about-other-objects)).
   An auto-join group is refused (422 `auto_join`): every user is a member, so it would stand in for
   the level `internal` ([Q-AUTHZ-200](#q-authz-200--a-global-policy-never-takes-a-projects-prefix-and-a-project-policy-names-no-auto-join-group)).
@@ -3810,7 +3814,7 @@ rights as a set of actions on its own repository, stored at the account
   (`{"kind": "account", "name": "web/npm-local/ci"}`), the decision's sources as `account:sa:web/npm-local/ci`.
 - **Where it cannot be named** (422): as an entry of any policy, global or of a project (`outside_repository`), as a group
   member (`project_account_not_groupable`), as a project member (`principal_not_allowed`), as a role binding (`role_not_allowed`), as a
-  package owner outside its repository (`outside_repository`).
+  package owner outside its repository (`outside_repository`, to a caller without `identities:read` `unknown`, Q-AUTHZ-1140).
 - **Who changes the set**: an Owner of the repository's project and `identities:write` (R-AUTH-046); every change is
   `serviceaccount.updated` with `actions`, and a narrowing is journaled as a narrowing (R-AUTHZ-031).
 - **The repository's lifecycle**: the set reads the repository by its ID; a move keeps it (the account moves with the repository,
@@ -6197,8 +6201,12 @@ exist answers `unknown_principal`.
 **Rationale:** R-AUTHZ-016 asks for answers that do not tell what the caller may not see. The development agent records no
 revisit condition.
 
-**Applied in the spec:** R-AUTHZ-021 (the filters), R-AUTHZ-026 (the entries). Code: `internal/authz/policy_list.go`
-(`ListFilter.Delegated`), `validate.go` (`projectRule`, `AsDelegate`), `internal/api/v1/authz_api.go` (`narrowPolicyList`).
+**Applied in the spec:** R-AUTHZ-021 (the filters), R-AUTHZ-026 (the entries), and for package owners and reservations R-AUTHZ-019
+([Q-AUTHZ-1140](#q-authz-1140--an-account-of-another-project-is-named-only-to-who-may-list-the-accounts)). **Built:**
+`projectPolicyFilter` and `projectPolicyOpts` of [project_policies_api.go](../../internal/api/v1/project_policies_api.go) decide from who
+asks and set `ListFilter.ProjectOwner` and `AsProjectOwner`; `projectRule` of [validate.go](../../internal/authz/validate.go) and
+`principalFilter` of [policy_list.go](../../internal/authz/policy_list.go) answer. Tests: `TestR_AUTHZ_026_WhoWritesAProjectsPolicyDecidesWhatTheAnswerTells`
+(unit), `TestR_AUTHZ_026_AnOwnerWritesThePoliciesOfItsProject` (integration, `authz`).
 
 ### Q-AUTHZ-198 · A project service account outside its project is refused in every path and skipped by the build
 
@@ -9427,6 +9435,41 @@ disabled, and it followed the instance's `hide_existence`.
 **Choice:** (a). `remote.cacheFillAction` of an unreadable document needs no reading: a disabled repository fills nothing. **Applied in the
 spec:** R-AUTHZ-030, [Q-AUTHZ-155](#q-authz-155--the-ownership-settings-of-a-repository-the-formats-default-whenever-the-member-is-absent-no-shared-domain-before-r-authz-020).
 
+### Q-AUTHZ-1140 · An account of another project is named only to who may list the accounts
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-OWNERORACLE-1, SR-072) — selected from the options below; it
+stands until the owner objects. **Built:** `refuseAccountElsewhere` of [ownership.go](../../internal/authz/ownership.go), asked by
+`AddOwnerTx` and `ReservationOwners`. Tests: `TestR_AUTHZ_019_OwnershipOperationsOverHTTP` (integration, `authz`), `TestClaimsAPI`
+(integration, `repository`).
+
+Context: [Q-AUTHZ-197](#q-authz-197--what-a-project-administrators-policy-list-and-validation-tell-about-other-objects) hides the accounts of
+other projects from an Owner who writes a policy. Adding a package owner, or reserving a prefix, still told them from a missing one.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The same rule for owners: `unknown`, unless the caller holds `identities:read` (chosen)** | One rule for every place that takes a principal; who can list the accounts keeps the reason | A mistyped project in a name is no longer named to a package owner |
+| (b) Policies only | The smaller change | The same names stay readable one operation further |
+| (c) `unknown` for everybody | No question who asks | An administrator loses the reason that helps, against Q-AUTHZ-197 |
+
+**Choice:** (a). That a user, a group or an account of the own project exists is told by design: adding it succeeds. **Applied in the
+spec:** R-AUTHZ-019, R-AUTHZ-039.
+
+### Q-AUTHZ-1141 · The guard of role holders does not reach a project's roles
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-OWNERORACLE-1, SR-075) — selected from the options below; it
+stands until the owner objects. No code.
+
+Context: a holder of `identities:write` can add itself to a group that is Owner of a project. The guard of
+[Q-AUTHZ-69](#q-authz-69--what-identitieswrite-may-change-on-a-principal-that-holds-a-system-role) covers the holders of system roles only.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Say it ([H-394](#h-394--whoever-controls-a-project-administrator-group-administers-the-project)) (chosen)** | Filling groups is what the role is for; an administrator reads what the right includes | The step stays possible |
+| (b) Ask `projects:write` for a member of a group that belongs to a project | Closes the direct way | Neither a security administrator nor a provisioning pipeline could add a person to a team any more |
+| (c) Count a project's Owners as role holders | One guard | Nobody but an administrator could disable a leaver who owns a project |
+
+**Choice:** (a). **Applied in the spec:** R-AUTHZ-011, H-394.
+
 ## What this does not cover
 
 ### H-21 · A generic repository has no reservation, and a reservation is per repository
@@ -9478,10 +9521,17 @@ by a delegate. An installation that does not want this narrows the allow list or
 
 ### H-394 · Whoever controls a project administrator group administers the project
 
-A group that is a member of a project is filled by the identity provider (R-AUTH-008) or by an administrator of Quader. A person who can add
-a member to that group at the provider holds the group's role in the project, the role Owner included, with no event in Quader's audit
-log beyond the membership change that the next login writes (`group.members.changed`). This is the same position as for a
-group bound to a system role (R-AUTHZ-010); the role bounds what it can do.
+A group that is a member of a project is filled by the identity provider (R-AUTH-008) or in Quader by a holder of `identities:write`. Each
+reaches the group's role in the project, the role Owner included, and what an entry of a project's policy gives the group, `manage` included
+([Q-AUTHZ-1141](#q-authz-1141--the-guard-of-role-holders-does-not-reach-a-projects-roles)). The role bounds what they can do.
+
+| Who | How | What the audit log shows |
+|---|---|---|
+| whoever fills the group at the identity provider | a membership there | `group.members.changed` at the next login |
+| a holder of `identities:write` (`security-admin`, a token with that scope, a provisioning pipeline) | a membership in the group | `group.members.changed` |
+| the same | the login of an Owner who never signed in (Q-AUTHZ-550 keeps an account in use from it) | `user.updated` with the identity added |
+
+No event says that a project's Owners changed. A group bound to a system role is guarded against the last two (R-AUTHZ-011).
 
 ### H-398 · A failed project delete can leave the project without some of its policies
 

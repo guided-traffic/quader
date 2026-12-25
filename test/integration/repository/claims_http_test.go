@@ -29,7 +29,7 @@ import (
 // handler asks it whether the caller holds repositories:write-config or
 // repositories:read-config, and claimsDecider whether it holds manage.
 //
-//	admin  manage on every repository and repositories:write-config
+//	admin  manage on every repository, repositories:write-config and identities:read
 //	lead   manage, no write-config
 //	config repositories:read-config and read, no manage
 //	reader read only
@@ -43,7 +43,8 @@ func nameOf(ctx context.Context) string { return httpcaller.PrincipalFrom(ctx).N
 
 func (claimsAccess) Require(ctx context.Context, permission string) error {
 	switch {
-	case permission == string(authz.RepositoriesWrite) && nameOf(ctx) == "admin", permission == string(authz.RepositoriesRead) && nameOf(ctx) == "config":
+	case (permission == string(authz.RepositoriesWrite) || permission == string(authz.IdentitiesRead)) && nameOf(ctx) == "admin",
+		permission == string(authz.RepositoriesRead) && nameOf(ctx) == "config":
 		return nil
 	}
 	return errs.E(errs.Forbidden, errs.CodeForbidden, "The operation is not permitted.")
@@ -408,6 +409,27 @@ func TestClaimsAPI(t *testing.T) {
 		}
 		if a := srv.do("lead", "PUT", path, `{"claims":[]}`, "If-Match", readerTag); a.status != 412 {
 			t.Errorf("PUT with the reader's tag: %d %s, want 412", a.status, a.body)
+		}
+	})
+	t.Run("R-REPO-023 an account of another project answers as a missing one to a manager without identities:read", func(t *testing.T) {
+		srv := srv.at(t)
+		e := e.at(t)
+		e.exec(`INSERT INTO project (id, key, display_name) VALUES (gen_random_uuid(), 'shop', 'shop') ON CONFLICT (key) DO NOTHING`)
+		e.exec(`WITH a AS (INSERT INTO principal (id, kind, name) VALUES (gen_random_uuid(), 'service_account', 'shop/bot') RETURNING id)
+		        INSERT INTO service_account (principal_id, project_id) SELECT a.id, p.id FROM a, project p WHERE p.key = 'shop'`)
+		reserve := func(who, account string) string {
+			a := srv.do(who, "PUT", path, `{"claims":[{"pattern":"@new/*","reservation":{"owners":["sa:shop/`+account+`"]}}]}`, "If-Match", "*")
+			if a.status != 422 {
+				t.Fatalf("%s reserves for sa:shop/%s: %d %s", who, account, a.status, a.body)
+			}
+			raw, _ := json.Marshal(a.json(t)["errors"])
+			return strings.ReplaceAll(string(raw), account, "<account>")
+		}
+		if existing, missing := reserve("lead", "bot"), reserve("lead", "ghost"); existing != missing || !strings.Contains(existing, `"unknown"`) {
+			t.Errorf("lead: an existing account answers %s, a missing one %s", existing, missing)
+		}
+		if got := reserve("admin", "bot"); !strings.Contains(got, `"outside_project"`) {
+			t.Errorf("admin, who holds identities:read: %s, want outside_project", got)
 		}
 	})
 	t.Run("R-REPO-023 the audit trail records the claim changes", func(t *testing.T) {

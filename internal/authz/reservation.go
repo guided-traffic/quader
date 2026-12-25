@@ -133,12 +133,20 @@ func recordReservedOwner(ctx context.Context, qs *q.Queries, k ownKey, ow Owner)
 	return err
 }
 
-// ResolveReservationOwner resolves an owner reference of a reservation in the transaction of the claims write (R-REPO-023,
+// ReservationOwners resolves an owner reference of a reservation in the transaction of the claims write (R-REPO-023,
 // R-AUTHZ-019's rules for an owner): a principal of R-AUTHZ-018's table, or the repository of a CI issuer. An unknown
 // reference is 422 with the reason unknown, anonymous and authenticated 422 principal_not_allowed, a service account of another
 // project 422 principal_outside_project and one of another repository 422 principal_outside_repository; each problem names
-// the pointer /owner, which the claims service places at the owner's index. target is the repository the claim belongs to.
-func ResolveReservationOwner(ctx context.Context, tx meta.Tx, target repository.ReservationTarget, ref string) (repository.ClaimOwner, error) {
+// the pointer /owner, which the claims service places at the owner's index. told says whether the caller holds identities:read:
+// without it an account of another project or repository answers as one that does not exist (Q-AUTHZ-197).
+func ReservationOwners(told bool) repository.OwnerResolver {
+	return func(ctx context.Context, tx meta.Tx, target repository.ReservationTarget, ref string) (repository.ClaimOwner, error) {
+		return resolveReservationOwner(ctx, tx, target, ref, told)
+	}
+}
+
+// resolveReservationOwner is [ReservationOwners] for one reference; target is the repository the claim belongs to.
+func resolveReservationOwner(ctx context.Context, tx meta.Tx, target repository.ReservationTarget, ref string, told bool) (repository.ClaimOwner, error) {
 	qs, err := queriesOf(tx)
 	if err != nil {
 		return repository.ClaimOwner{}, err
@@ -154,10 +162,7 @@ func ResolveReservationOwner(ctx context.Context, tx meta.Tx, target repository.
 	if err != nil {
 		return repository.ClaimOwner{}, err
 	}
-	if err := refuseOtherRepositoryAccount(ctx, qs, r, pid, target.ID); err != nil {
-		return repository.ClaimOwner{}, err
-	}
-	if err := refuseForeignAccount(ctx, qs, r, pid, target.Project); err != nil {
+	if err := refuseAccountElsewhere(ctx, qs, r, pid, target.ID, target.Project, told); err != nil {
 		return repository.ClaimOwner{}, err
 	}
 	return repository.ClaimOwner{Owner: r.String(), Display: r.Name, PrincipalID: pid}, nil

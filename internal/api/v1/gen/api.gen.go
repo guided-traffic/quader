@@ -36089,7 +36089,7 @@ type ListProjectPermissionPoliciesParams struct {
 	// Principal A principal reference.
 	Principal *string `form:"principal,omitempty" json:"principal,omitempty"`
 
-	// ExpandGroups Include the policies of the principal's groups (default `true`); only with `principal`.
+	// ExpandGroups Include the policies of the principal's groups; only with `principal`. The default is `true` for a holder of `policies:read`; to any other caller the groups are never looked through, and `true` answers `403`.
 	ExpandGroups *bool `form:"expandGroups,omitempty" json:"expandGroups,omitempty"`
 
 	// Repository A repository key.

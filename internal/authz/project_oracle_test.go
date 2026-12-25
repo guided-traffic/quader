@@ -63,6 +63,13 @@ func TestR_AUTHZ_026_AnotherProjectsAccountAnswersAsAnUnknownPrincipalToAnOwner(
 	if r.Errors[0].Rule() != errs.ReasonUnknown.String() || r.Errors[0].Rule() != u.Errors[0].Rule() || r.Errors[0].Pointer != u.Errors[0].Pointer {
 		t.Fatalf("foreign %+v, unknown %+v", r.Errors[0], u.Errors[0])
 	}
+	t.Run("an account named twice answers twice what a missing one answers", func(t *testing.T) {
+		twice := projectPolicy("web-shopbot", "web", "web-npm", Entry{"sa:shop-bot", []string{"deploy"}}, Entry{"sa:shop-bot", []string{"read"}})
+		r, err := s.Validate(t.Context(), twice, AsProjectOwner("web"))
+		if err != nil || len(r.Errors) != 2 || r.Errors[1].Rule() != errs.ReasonUnknown.String() {
+			t.Fatal(err, r.Errors)
+		}
+	})
 	t.Run("the holder of the capability still hears which project it belongs to", func(t *testing.T) {
 		if p, _ := firstProblem(t, s, in); p.Rule() != errs.ReasonOutsideProject.String() {
 			t.Fatalf("%+v", p)
