@@ -20,6 +20,25 @@ import (
 
 func newHost() *formattest.Host { return formattest.NewHost(New(), hostOptions()) }
 
+// TestR_GO_006_AZipAtAnotherPathIsNamedItsOwn: a deploy through /files/ to a path that is no module zip's answers 400 with the path the
+// zip's first entry names, of a module path of one part and of several. Milliseconds; zips below 300 bytes.
+func TestR_GO_006_AZipAtAnotherPathIsNamedItsOwn(t *testing.T) {
+	for first, want := range map[string]string{
+		"example.com@v1.0.0/go.mod":              "example.com/@v/v1.0.0.zip",
+		"git.example.com/acme/Lib@v1.0.0/go.mod": "git.example.com/acme/!lib/@v/v1.0.0.zip",
+		"git.example.com/acme/lib/go.mod":        "",
+	} {
+		module, v, ok := prefixOf(context.Background(), formattest.Spool(zipOf(zipEntry{name: first})), New().limits())
+		got := ""
+		if ok {
+			got, _ = ZipPath(module, v)
+		}
+		if got != want {
+			t.Errorf("a zip of %s belongs at %q, want %q", first, got, want)
+		}
+	}
+}
+
 // TestR_GO_006_WhatTheGoCommandLeavesOutIsLeftOutOfThePublish: a zip with folder entries, another module's folder and a vendored package
 // is stored as the go command zips the same tree: the kept files below the prefix, no folder entry; the answer names what was left out,
 // and the version's h1: is the stored zip's (R-GO-005, R-GO-006, Q-GO-23). Milliseconds; a zip of under a kilobyte.

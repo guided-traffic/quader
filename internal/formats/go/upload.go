@@ -144,8 +144,8 @@ func prefixOf(ctx context.Context, sp formats.Spooled, lim untrusted.Limits) (mo
 	if err != nil || len(z.Entries()) == 0 {
 		return "", "", false
 	}
-	first, _, _ := strings.Cut(z.Entries()[0].Name, "/")
-	module, v, ok = strings.Cut(first, "@")
+	module, v, ok = strings.Cut(z.Entries()[0].Name, "@")
+	v, _, _ = strings.Cut(v, "/")
 	if !ok || modpath.Check(module) != nil || version.Check(module, v) != nil {
 		return "", "", false
 	}
