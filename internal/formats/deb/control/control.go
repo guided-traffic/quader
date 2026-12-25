@@ -12,6 +12,7 @@ import (
 	"bytes"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -22,7 +23,12 @@ import (
 const (
 	MaxFields     = 512
 	MaxFieldBytes = 1 << 20
+	// MaxStoredFields is what a stored paragraph may hold, so that the index can write it with the fields it adds (Paragraph.Listed).
+	MaxStoredFields = MaxFields - len(ListedFields)
 )
+
+// ListedFields are the fields an index of Quader's adds to a stored paragraph, in the order it writes them (R-DEB-011).
+var ListedFields = [...]string{"Filename", "Size", "MD5sum", "SHA256"}
 
 var nameRE = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9-]{0,63}$`)
 
@@ -83,6 +89,15 @@ func (p Paragraph) With(name, value string) Paragraph {
 		}
 	}
 	out.Fields = append(out.Fields, Field{Name: name, Value: value})
+	return out
+}
+
+// Listed returns a stored paragraph as an index of Quader's lists it: without what it held of ListedFields, followed by them.
+func (p Paragraph) Listed(filename string, size int64, md5, sha256 string) Paragraph {
+	out := p.Without(ListedFields[:]...)
+	for i, v := range [len(ListedFields)]string{filename, strconv.FormatInt(size, 10), md5, sha256} {
+		out.Fields = append(out.Fields, Field{Name: ListedFields[i], Value: v})
+	}
 	return out
 }
 

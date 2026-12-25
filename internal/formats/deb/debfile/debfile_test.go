@@ -19,6 +19,9 @@ import (
 	"github.com/ulikunitz/xz"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/deb/control"
+	"github.com/guided-traffic/quader/internal/formats/deb/index"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/test/debstub/debgen"
 )
@@ -181,6 +184,47 @@ func TestNormalizedParagraph(t *testing.T) {
 	}
 	if strings.Join(names, ",") != "Package,Version,Architecture,Maintainer,Description,Section" {
 		t.Fatalf("fields = %v", names)
+	}
+}
+
+// A package the upload takes is one the index can list: a control paragraph with as many fields as an index line leaves room for is
+// taken and written with its file's path, size and digests, one with more is refused. A field the index computes itself does not count.
+func TestR_DEB_007_WhatIsStoredTheIndexCanList(t *testing.T) {
+	const room = control.MaxFields - 4
+	fields := func(n int) string {
+		var b strings.Builder
+		b.WriteString(goodControl)
+		for i := strings.Count(goodControl, "\n"); i < n; i++ {
+			fmt.Fprintf(&b, "X-F%d: v\n", i)
+		}
+		return b.String()
+	}
+	list := func(p *Package) error {
+		text, err := p.Control.Bytes()
+		if err != nil {
+			return err
+		}
+		_, err = index.Packages([]rows.IndexEntry{{
+			Package: p.Name, Version: p.Version, Architecture: p.Architecture, Control: string(text),
+			Filename: "pool/h/hello/hello_2.10-3_amd64.deb", Size: 1, MD5: strings.Repeat("a", 32), SHA256: strings.Repeat("b", 64),
+		}})
+		return err
+	}
+	for name, ctl := range map[string]string{"at the bound": fields(room), "at the bound beside a computed field": fields(room) + "Filename: x\n"} {
+		p, err := read(t, debOf(t, ".gz", []tarEntry{{name: "./control", data: ctl}}))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if err := list(p); err != nil {
+			t.Errorf("%s: taken, and the index cannot list it: %v", name, err)
+		}
+	}
+	p, err := read(t, debOf(t, ".gz", []tarEntry{{name: "./control", data: fields(room + 1)}}))
+	if err == nil {
+		t.Fatalf("one field more is taken, and the index says: %v", list(p))
+	}
+	if errs.KindOf(err) != errs.TooLarge || !strings.Contains(err.Error(), "at most 508") {
+		t.Errorf("one field more: %v", err)
 	}
 }
 

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
@@ -126,14 +125,7 @@ func MergeRecorded(w ParagraphSink, seen *Seen, member string, files []rows.Reco
 			!packageRE.MatchString(name) || !versionRE.MatchString(version) || !archRE.MatchString(arch) {
 			continue
 		}
-		p = p.Without(computed()...)
-		p.Fields = append(p.Fields,
-			control.Field{Name: "Filename", Value: filename},
-			control.Field{Name: "Size", Value: strconv.FormatInt(f.Size, 10)},
-			control.Field{Name: "MD5sum", Value: f.MD5},
-			control.Field{Name: "SHA256", Value: sum},
-		)
-		b, err := p.Bytes()
+		b, err := p.Listed(filename, f.Size, f.MD5, sum).Bytes()
 		if err != nil {
 			continue
 		}

@@ -383,6 +383,9 @@ Acceptance criteria:
 ### R-DEB-007 · Reading a package file and its control data
 Priority: **P2** · Covers: PKG-DEB-009, PKG-DEB-010
 
+Built (2026-12-25, package SRF-DEBROOTSUM-1): the fields of a normalized paragraph, `MaxStoredFields` and `Listed` of
+[control.go](../../../internal/formats/deb/control/control.go), `Paragraph` of [packages.go](../../../internal/formats/deb/index/packages.go).
+
 - **Archive.** A `.deb` is an `ar` archive ([deb(5)](https://manpages.debian.org/stable/dpkg-dev/deb.5.en.html)): the first
   member is `debian-binary` holding `2.<n>` and a newline; then `control.tar`, `control.tar.gz`, `control.tar.xz` or
   `control.tar.zst`; then `data.tar` with any compression; members whose names start with `_` (signatures of package signing
@@ -401,8 +404,9 @@ Priority: **P2** · Covers: PKG-DEB-009, PKG-DEB-010
   description); exactly one paragraph. A violation answers 422 `deb_invalid_control` naming the field, and nothing is stored: a
   package Quader cannot index is refused, never stored unindexed (Q-DEB-4).
 - **Normalized paragraph.** The fields in their order, without the fields Quader computes for an index (`Filename`, `Size`,
-  `MD5sum`, `SHA1`, `SHA256`, `SHA512`, `Description-md5`), at most 1 MiB. It is stored in the row of the file (R-DEB-008) and is
-  what the index lists.
+  `MD5sum`, `SHA1`, `SHA256`, `SHA512`, `Description-md5`), at most 1 MiB and at most 508 fields, so that the index can list it with the
+  four it adds within the bound of a paragraph (R-DEB-034); more fields answer 413 `payload_too_large`. It is stored in the row of the file
+  (R-DEB-008) and is what the index lists.
 - **Identity.** The declared package and version are the coordinate of authorization (R-AUTHZ-005) and the package and version
   rows.
 - **Properties** (read-only, below `deb.`, FMT-008): `deb.package`, `deb.version`, `deb.architecture`, `deb.source`, and one
@@ -413,6 +417,8 @@ Acceptance criteria (unit tests over crafted files and integration over HTTP):
 - A control file with two paragraphs, with a blank continuation line, with `Package` twice, or with a field name `Pack age`
   answers 422 `deb_invalid_control`; one with `Filename: ../../etc/passwd` is accepted and the index lists the canonical
   `Filename`, not the declared one.
+- A control file of 508 fields is accepted and `Packages` lists it; one of 509 answers 413 and nothing is stored
+  (`TestR_DEB_007_WhatIsStoredTheIndexCanList`).
 - A package built by `dpkg-deb` with `control.tar.zst` (the Ubuntu default) and one with `control.tar.xz` (the Debian default)
   are accepted; one with `control.tar.bz2` answers 422 `deb_unsupported_compression`.
 - The item API shows `deb.package=hello`, `deb.version=2.10-3`, `deb.architecture=amd64` and `deb.coordinate=stable/main`.
@@ -1994,7 +2000,7 @@ format reads it through `internal/formats/untrusted` with these bounds, which on
 | `.deb` archive (`untrusted.NewAr`) | at most 8 members, names of at most 16 bytes, member sizes that add up to the body; the upload skips the data archive and never decompresses it |
 | Data archive (R-DEB-039, read by the job `deb-contents` after the file is stored) | gz, xz or Zstandard, inflated as a stream and never extracted; 2 GiB inflated, 200,000 entries, 2 minutes per file, a dictionary or window of 64 MiB (xz parsed block by block by Quader); kept: the changelog's newest 64 KiB, the copyright's first 64 KiB, 10,000 file names and 1 MiB of them; links and devices are names, never followed (the option of [ansible.md](ansible.md#q-ans-91--a-symbolic-link-that-stays-inside-a-collection-is-admitted-and-never-followed) Q-ANS-91 is not needed: no entry is opened by its name); a crossed bound refuses the archive's facts and never the file (Q-DEB-141) |
 | Control archive | 16 MiB compressed, 64 MiB decompressed, a dictionary or window of 64 MiB ([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)), 1,000 entries, a ratio of 100:1, `control` at most 1 MiB, no link in place of `control` |
-| deb822 paragraphs (control, `Release`, `Packages`, `Sources`) | 512 fields per paragraph, 1 MiB per field, field names and continuation lines as R-DEB-007 |
+| deb822 paragraphs (control, `Release`, `Packages`, `Sources`) | 512 fields per paragraph, 508 of them for an uploaded package's (R-DEB-007), 1 MiB per field, field names and continuation lines as R-DEB-007 |
 | Release documents | 16 MiB, 100,000 checksum lines; one cleartext message; a `Hash` armor header, when present, matches its signatures |
 | `Packages` and `Sources` of a remote; a member index a virtual build merges | R-DEB-023: 1 GiB decompressed, a dictionary or window of 64 MiB, 1,000,000 paragraphs |
 | OpenPGP input | `deb.upstreamKeys`: 256 KiB, 32 certificates; an imported secret key: 64 KiB; 32 signatures per document |

@@ -24,8 +24,9 @@ const MaxControlArchiveBytes = 16 << 20
 // ratioSlack is what the decompressor may have read ahead of the bytes it has consumed.
 const ratioSlack = 128 << 10
 
-// Computed are the fields an index computes itself and an uploaded paragraph must not carry into it (R-DEB-007).
-var Computed = [...]string{"Filename", "Size", "MD5sum", "SHA1", "SHA256", "SHA512", "Description-md5"}
+// foreignFields are the fields other archives' indexes add beside those of Quader's (control.ListedFields); an uploaded paragraph carries
+// neither into the index (R-DEB-007).
+var foreignFields = [...]string{"SHA1", "SHA512", "Description-md5"}
 
 // Required are the fields every package declares (R-DEB-007).
 var Required = [...]string{"Package", "Version", "Architecture", "Maintainer", "Description"}
@@ -256,7 +257,11 @@ func fromControl(file []byte) (*Package, error) {
 			return nil, control.Refusal(&control.Error{Field: name, Reason: "the field is required"})
 		}
 	}
-	norm := p.Without(Computed[:]...)
+	norm := p.Without(control.ListedFields[:]...).Without(foreignFields[:]...)
+	if len(norm.Fields) > control.MaxStoredFields {
+		return nil, errs.E(errs.TooLarge, errs.CodeTooLarge, fmt.Sprintf(
+			"The control data has more fields than the index can list with the %d it adds: at most %d.", len(control.ListedFields), control.MaxStoredFields))
+	}
 	// The normalized paragraph is what the index lists: at most 1 MiB (R-DEB-007).
 	out, err := norm.Bytes()
 	if err != nil {

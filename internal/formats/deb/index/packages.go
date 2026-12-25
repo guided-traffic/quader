@@ -8,7 +8,6 @@ import (
 	"compress/gzip"
 	"fmt"
 	"slices"
-	"strconv"
 
 	"github.com/ulikunitz/xz"
 
@@ -17,13 +16,23 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/deb/version"
 )
 
-// computed are the fields of a Packages paragraph that quader writes itself; whatever an uploaded paragraph held of them is dropped
-// before (R-DEB-007, R-DEB-034).
-func computed() []string { return []string{"Filename", "Size", "MD5sum", "SHA256"} }
+// Paragraph renders an entry as its index lists it: the normalized paragraph of the file followed by Filename, Size, MD5sum and SHA256
+// (R-DEB-011). Whatever the paragraph held of these is dropped (R-DEB-007, R-DEB-034).
+func Paragraph(e rows.IndexEntry) ([]byte, error) {
+	p, err := control.Parse([]byte(e.Control))
+	if err != nil {
+		return nil, fmt.Errorf("index: the stored control data of %s %s is not a paragraph: %w", e.Package, e.Version, err)
+	}
+	b, err := p.Listed(e.Filename, e.Size, e.MD5, e.SHA256).Bytes()
+	if err != nil {
+		return nil, fmt.Errorf("index: the paragraph of %s %s: %w", e.Package, e.Version, err)
+	}
+	return b, nil
+}
 
-// Packages renders the Packages file of the entries: the normalized paragraph of each file followed by Filename, Size, MD5sum and
-// SHA256 (R-DEB-011). The entries are ordered by package name, version in dpkg order and architecture, so equal rows give equal
-// bytes whatever order the database returned them in. The caller passes the entries of one suite, component and architecture.
+// Packages renders the Packages file of the entries, the Paragraph of each (R-DEB-011). The entries are ordered by package name, version
+// in dpkg order and architecture, so equal rows give equal bytes whatever order the database returned them in. The caller passes the
+// entries of one suite, component and architecture.
 func Packages(entries []rows.IndexEntry) ([]byte, error) {
 	sorted := slices.Clone(entries)
 	slices.SortStableFunc(sorted, func(a, b rows.IndexEntry) int {
@@ -40,20 +49,9 @@ func Packages(entries []rows.IndexEntry) ([]byte, error) {
 	})
 	var out bytes.Buffer
 	for i, e := range sorted {
-		p, err := control.Parse([]byte(e.Control))
+		b, err := Paragraph(e)
 		if err != nil {
-			return nil, fmt.Errorf("index: the stored control data of %s %s is not a paragraph: %w", e.Package, e.Version, err)
-		}
-		p = p.Without(computed()...)
-		p.Fields = append(p.Fields,
-			control.Field{Name: "Filename", Value: e.Filename},
-			control.Field{Name: "Size", Value: strconv.FormatInt(e.Size, 10)},
-			control.Field{Name: "MD5sum", Value: e.MD5},
-			control.Field{Name: "SHA256", Value: e.SHA256},
-		)
-		b, err := p.Bytes()
-		if err != nil {
-			return nil, fmt.Errorf("index: the paragraph of %s %s: %w", e.Package, e.Version, err)
+			return nil, err
 		}
 		if i > 0 {
 			out.WriteByte('\n')

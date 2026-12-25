@@ -8,6 +8,7 @@ The answer is `201` for a new file and `200` when the identical bytes were store
 | `400` `deb_invalid_coordinate` | A suite or component is outside its grammar. |
 | `409` `deb_version_exists` | Other bytes are stored for this package, version and architecture; delete the file first, or upload the changed package under a new version. |
 | `409` `deb_filename_conflict` | Another version of the package has the same file name, because the versions differ only by their epoch. |
+| `413` `payload_too_large` | The file is larger than the repository takes, or its control data is: the answer names the bound. |
 | `422` `deb_invalid_archive`, `deb_invalid_control`, `deb_unsupported_compression` | The file is no Debian package, its control data is not accepted (the answer names the field), or its control archive is compressed with a method Quader does not read. |
 {{if .PublishTarget}}
 Uploads through this repository are stored in `{{.PublishTarget}}`.
