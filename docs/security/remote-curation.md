@@ -55,6 +55,7 @@ who can make Quader download how much, and what is kept of content that no clien
   |---|---|---|
   | a query about one package: a version range, a Conan pattern of one name, a branch, a page of tags | the rules' decision on the package; on a remote addressed directly the global claims | answered from what the remote holds; Go answers `403` with the reason |
   | the lookup of an Ansible role by owner and name | that name exactly: blocks, claims, pin rules ([Q-ANS-1360](../spec/formats/ansible.md#q-ans-1360--a-role-lookup-of-a-protected-name-is-not-sent)) | no role found |
+  | one exact name in a search: NuGet's `packageid:` and autocomplete's `id` | that name exactly: blocks, claims, pin rules, patterns; not the stem of a protected prefix ([Q-CUR-2660](../spec/remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)) | what the remote holds |
   | a free text: NuGet, VS Code, Cargo, Conan's pattern over several names, Ansible's role search | each word that is a name of the format | what the remote holds, or an empty page |
 
   A client's search also withholds, in mode `onlyAllowed`, every term no allowing rule covers (`Routing.KeepsAway`); the catalogue does not, since a reader finds there what is not allowed yet and asks for it (R-CUR-009). A

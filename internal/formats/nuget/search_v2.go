@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/formats/nuget/search"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -258,7 +259,7 @@ func (k *v2Keeper) keep(ctx context.Context, w *v2Writer, ue odata.UpstreamEntry
 		return odata.Entry{}, false, nil
 	}
 	if !s.merged {
-		away, err := s.rq.Host.Resolver().KeepsAway(ctx, s.rq, s.ref, id)
+		away, err := searchguard.KeepsPackage(ctx, s.rq, s.ref, id)
 		if err != nil || away {
 			return odata.Entry{}, false, err
 		}
@@ -402,7 +403,7 @@ func (f *Format) mergeV2(ctx context.Context, rq *formats.Request, q odata.Query
 			}
 			kept, decided := away[key+"\x00"+lower]
 			if !decided {
-				k, err := rq.Host.Resolver().KeepsAway(ctx, rq, r.member.Member, lower)
+				k, err := searchguard.KeepsPackage(ctx, rq, r.member.Member, lower)
 				if err != nil {
 					return v2Answer{}, err
 				}

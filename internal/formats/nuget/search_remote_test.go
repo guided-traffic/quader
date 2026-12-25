@@ -56,6 +56,7 @@ type remoteResolver struct {
 	formats.Resolver
 	scope formats.ReadScope
 	keeps func(term string) bool
+	stem  string // a name keeps holds for a typed word alone: the stem of a protected prefix
 
 	mu    sync.Mutex
 	asked []string
@@ -63,6 +64,14 @@ type remoteResolver struct {
 
 func (r *remoteResolver) ReadScope(context.Context, *formats.Request, []qname.Repo) (formats.ReadScope, error) {
 	return r.scope, nil
+}
+
+// Plan is the plan of the remote addressed directly: refused for a name a claim protects.
+func (r *remoteResolver) Plan(_ context.Context, rq *formats.Request, _ formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
+	n := info.RoutingName
+	return &formats.VirtualPlan{
+		Admitted: r.keeps == nil || n == r.stem || !r.keeps(n), Members: []formats.PlannedMember{{Member: rq.RepoRef(), Tier: formats.TierRemote}},
+	}, nil
 }
 
 func (r *remoteResolver) KeepsAway(_ context.Context, rq *formats.Request, member formats.RepoRef, term string) (bool, error) {
@@ -425,6 +434,53 @@ func TestR_NUGET_016_AForwardedResultComesWithoutTheUpstreamsAddresses(t *testin
 	}
 	if want := `[{"advisoryUrl":"https://github.com/advisories/GHSA-5crp-9r3c-p9vr","severity":"2"},{"severity":"1"}]`; string(n.Vulnerabilities) != want {
 		t.Errorf("vulnerabilities %s, want %s", n.Vulnerabilities, want)
+	}
+}
+
+// TestR_NUGET_016_APackageBesideAProtectedPrefixIsAskedForAndListed: with a claim of Acme.* the exact ID Acme, as packageid: or as
+// autocomplete's id, goes to the upstream and is listed in its answers; a name below the prefix does neither, and a word, an id: term
+// and a mark at the ID's end, which may be meant for the prefix, stay here. Unit, an upstream answer of two packages.
+func TestR_NUGET_016_APackageBesideAProtectedPrefixIsAskedForAndListed(t *testing.T) {
+	fw := newForwarding(t, authz.Subject{}, pkg("Acme.Cached", "1.0.0"))
+	fw.res.stem = "acme"
+	fw.res.keeps = func(term string) bool { return term == "acme" || strings.HasPrefix(term, "acme.") }
+	fw.answer = `{"totalHits":2,"data":[{"id":"Acme","version":"1.0.0","versions":[{"version":"1.0.0"}]},{"id":"Acme.Core","version":"1.0.0","versions":[{"version":"1.0.0"}]}]}`
+	for _, c := range []struct {
+		q     string
+		asked bool
+	}{
+		{"q=json", true},
+		{"q=packageid:Acme", true},
+		{"q=packageid:Acme+json", true},
+		{"q=packageid:Acme.Core", false},
+		{"q=packageid:Acme.", false},
+		{"q=packageid:Acme*", false},
+		{"q=packageid:%22Acme+json%22", false},
+		{"q=packageid:Acme+Acme.Core", false},
+		{"q=id:Acme", false},
+		{"q=Acme", false},
+		{"q=Acme.Core", false},
+	} {
+		before := len(fw.asked())
+		got := namesOf(forwardedOf(t, doSearch(t, fw.h, c.q)))
+		want := []string{"Acme.Cached"} // the cache-only answer of the fake, which filters no text
+		if c.asked {
+			want = []string{"Acme"}
+		}
+		if asked := len(fw.asked()) > before; asked != c.asked || !slices.Equal(got, want) {
+			t.Errorf("%s: asked %v and listed %v, want %v and %v", c.q, asked, got, c.asked, want)
+		}
+	}
+	fw.answer = `{"totalHits":2,"data":["Acme","Acme.Core"]}`
+	if d := decodeAutocomplete(t, doAutocomplete(t, fw.h, "q=json")); !slices.Equal(d.Data, []string{"Acme"}) {
+		t.Errorf("autocomplete lists %v, want Acme alone", d.Data)
+	}
+	fw.answer = `{"data":["1.0.0"]}`
+	for id, want := range map[string]bool{"Acme": true, "Acme.Core": false} {
+		before := len(fw.asked())
+		if doAutocomplete(t, fw.h, "id="+id); len(fw.asked()) > before != want {
+			t.Errorf("autocomplete's id=%s was sent: %v, want %v", id, !want, want)
+		}
 	}
 }
 

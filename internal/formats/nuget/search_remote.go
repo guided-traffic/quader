@@ -18,10 +18,12 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/nuget/id"
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/formats/nuget/search"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 )
 
 // The search of a remote repository (R-NUGET-016): the query is forwarded to the search resource
@@ -133,17 +135,38 @@ func (f *Format) mayForward(ctx context.Context, s searchSource, p search.Params
 	if v2, err := upstreamSpeaksV2(ctx, s.call.Host, s.call); err == nil && v2 {
 		return false, nil // the remote answers from what it holds; a protocol that cannot be read fails the forward as before
 	}
-	for _, name := range withheldNames(p.Terms) {
-		away, err := s.rq.Host.Resolver().KeepsAway(ctx, s.rq, s.ref, name)
-		if err != nil {
-			return false, err
+	away, err := keepsQuery(ctx, s, p.Terms)
+	if err != nil {
+		return false, err
+	}
+	if away {
+		f.replicaOf(s.rq.Host).search.withheldQuery(s.ref.Name.String())
+	}
+	return !away, nil
+}
+
+// keepsQuery reports whether a term of a query keeps it from the remote's upstream: a packageid: term that is one whole ID, which is
+// also autocomplete's id, names that package alone and is judged as its request is (Q-CUR-2660); every other term is read word by word
+// (withheldNames).
+func keepsQuery(ctx context.Context, s searchSource, terms []rows.SearchTerm) (bool, error) {
+	var words []rows.SearchTerm
+	for _, t := range terms {
+		if !namesOneID(t) {
+			words = append(words, t)
+			continue
 		}
-		if away {
-			f.replicaOf(s.rq.Host).search.withheldQuery(s.ref.Name.String())
-			return false, nil
+		if away, err := searchguard.KeepsPackage(ctx, s.rq, s.ref, t.Value); err != nil || away {
+			return away, err
 		}
 	}
-	return true, nil
+	return searchguard.KeepsAway(ctx, s.rq, s.ref, withheldNames(words))
+}
+
+// namesOneID reports whether a term is limited to the whole ID and its value is one: characters of an ID alone, in the form a client
+// asks for, without a separator at an end.
+func namesOneID(t rows.SearchTerm) bool {
+	return t.Field == search.FieldPackageID && !strings.ContainsFunc(t.Value, notIDRune) && id.ClientForm(t.Value) &&
+		strings.Trim(t.Value, ".-_") == t.Value
 }
 
 // withheldNames are the names the withheld-query rule asks about for a query (R-NUGET-016,
@@ -460,7 +483,7 @@ func (f *Format) forwardedHit(ctx context.Context, s searchSource, scope formats
 		}
 	}
 	if !s.merged {
-		away, err := s.rq.Host.Resolver().KeepsAway(ctx, s.rq, s.ref, h.LowerID)
+		away, err := searchguard.KeepsPackage(ctx, s.rq, s.ref, h.LowerID)
 		if err != nil || away {
 			return rows.SearchHit{}, false, err
 		}

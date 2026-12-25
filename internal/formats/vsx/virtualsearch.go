@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/formats/vsx/query"
 	"github.com/guided-traffic/quader/internal/formats/vsx/rows"
 )
@@ -144,7 +145,7 @@ func mergedLocalHits(ctx context.Context, rq *formats.Request, st Store, members
 			return nil, err
 		}
 		for _, h := range hits {
-			away, err := rq.Host.Resolver().KeepsAway(ctx, rq, m.Member, h.Folded)
+			away, err := searchguard.KeepsPackage(ctx, rq, m.Member, h.Folded)
 			if err != nil {
 				return nil, err
 			}
@@ -201,7 +202,7 @@ func remoteHits(ctx context.Context, rq *formats.Request, m vmember, s localSear
 		return nil, 0, a.TotalSize, nil
 	}
 	for _, e := range order[:min(size, len(order))] {
-		away, err := rq.Host.Resolver().KeepsAway(ctx, rq, m.Member, e.id())
+		away, err := searchguard.KeepsPackage(ctx, rq, m.Member, e.id())
 		if err != nil {
 			return nil, 0, 0, err
 		}

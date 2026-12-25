@@ -19796,10 +19796,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-199 questions on [spec/remote-curation.md](spec/remote-curation.md).
+200 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 199 questions</summary>
+<summary>Q-CUR: 200 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20002,6 +20002,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-344](spec/remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view) | The address a file was fetched from follows the configuration's consumer view | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-CUR-440](spec/remote-curation.md#q-cur-440--the-digest-of-a-stored-file-is-told-only-where-the-rules-deliver-the-file) | The digest of a stored file is told only where the rules deliver the file | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-CUR-1350](spec/remote-curation.md#q-cur-1350--a-query-names-no-package-the-remote-keeps-from-its-upstream-and-a-search-text-is-read-word-by-word) | A query names no package the remote keeps from its upstream, and a search text is read word by word | Decided by the development agent on 2026-12-25 | (a), the host withholds a query about a package and the format asks for each word of a text. | — |
+| [Q-CUR-2660](spec/remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself) | An exact name is kept from a member only where it is protected itself | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/config"
@@ -166,6 +167,36 @@ func TestR_NUGET_018_AClaimOrAPinRuleKeepsAPackageAwayFromAMember(t *testing.T) 
 	}
 	if d.Data[0].Version != "2.0.0" || d.TotalHits != 1 {
 		t.Errorf("version %s, totalHits %d", d.Data[0].Version, d.TotalHits)
+	}
+}
+
+// TestR_NUGET_018_APackageBesideAProtectedPrefixIsListed: with a claim of Acme.* of the first member, the v3 and the v2 search of a
+// virtual repository list the package Acme of the second, whose own request it serves, and none below the prefix; so does the v2 search
+// of a remote addressed directly. Unit, two packages a member.
+func TestR_NUGET_018_APackageBesideAProtectedPrefixIsListed(t *testing.T) {
+	claimed := func() *mergeResolver {
+		return &mergeResolver{stem: "acme", keeps: func(member, term string) bool {
+			return member != "first" && (term == "acme" || strings.HasPrefix(term, "acme."))
+		}}
+	}
+	h, _ := virtualSearchHost(t, 0, []formats.PlannedMember{
+		memberAt(11, "first", formats.TierLocal, 0), memberAt(12, "second", formats.TierLocal, 1),
+	}, map[int64][]rows.SearchHit{11: nil, 12: {pkg("Acme", "1.0.0"), pkg("Acme.Core", "9.0.0")}}, claimed())
+	if d := decodeSearch(t, doSearch(t, h, "q=json")); !slices.Equal(idsOf(d), []string{"Acme"}) || d.TotalHits != 1 {
+		t.Errorf("the v3 search: %v of %d, want Acme alone", idsOf(d), d.TotalHits)
+	}
+	up := &v2SearchUpstream{ids: []string{"Acme", "Acme.Core"}, pageCap: 10}
+	m := &formattest.MemRemote{Docs: map[string][]byte{canonDiscovery + "/" + indexFile: []byte(v2Service)}, Queries: up.answer}
+	direct, _ := v2SearchRemote(t, up, claimed())
+	for name, h := range map[string]*formattest.Host{"a virtual repository": v2VirtualHost(t, claimed(), m, nugettest.New()), "a remote": direct} {
+		d := v2Query(t, h, "v2/Search()", "searchTerm='json'&$inlinecount=allpages")
+		if len(d.entries) != 1 || d.entries[0]["Id"] != "Acme" || d.count != "1" {
+			t.Errorf("the v2 search of %s: %+v, want Acme alone", name, d)
+		}
+		before := len(up.params())
+		if v2Query(t, h, "v2/Search()", "searchTerm='acme.core'"); len(up.params()) != before {
+			t.Errorf("%s: a protected name was sent", name)
+		}
 	}
 }
 

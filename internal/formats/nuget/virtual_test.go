@@ -39,6 +39,7 @@ type mergeResolver struct {
 
 	plan   *formats.VirtualPlan
 	keeps  func(member, term string) bool
+	stem   string // a name keeps holds for a typed word alone: the stem of a protected prefix
 	scope  formats.ReadScope
 	target error
 	served []string
@@ -72,8 +73,23 @@ func (r *mergeResolver) Metadata(ctx context.Context, rq *formats.Request, p for
 	return m, nil
 }
 
-func (r *mergeResolver) Plan(context.Context, *formats.Request, formats.Path, formats.PathInfo) (*formats.VirtualPlan, error) {
-	return r.plan, nil
+// Plan is the plan of the test, for one name without the members keeps leaves out of its resolution.
+func (r *mergeResolver) Plan(_ context.Context, rq *formats.Request, _ formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
+	if r.keeps == nil || info.RoutingName == "" || info.RoutingName == r.stem {
+		if r.plan == nil {
+			return &formats.VirtualPlan{Admitted: true, Members: []formats.PlannedMember{{Member: rq.RepoRef(), Tier: formats.TierRemote}}}, nil
+		}
+		return r.plan, nil
+	}
+	out := &formats.VirtualPlan{Admitted: true}
+	if r.plan != nil {
+		for _, m := range r.plan.Members {
+			if !r.keeps(m.Member.Name.Key, info.RoutingName) {
+				out.Members = append(out.Members, m)
+			}
+		}
+	}
+	return out, nil
 }
 
 func (r *mergeResolver) KeepsAway(_ context.Context, _ *formats.Request, member formats.RepoRef, term string) (bool, error) {

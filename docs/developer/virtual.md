@@ -537,7 +537,13 @@ A format whose request is not a document of one package (NuGet's search, R-NUGET
 | `KeepsAway(rq, member, term)` | whether a claim, pin rule or exclude pattern keeps the term, or the stem of a prefix pattern, away from the member (R-NUGET-016, Q-NUGET-17) | `Router.KeepsAway`, [withheld.go](../../internal/repository/withheld.go): the claim index and the compiled patterns, no query |
 | `ReadScope(rq, repos)` | the unaudited read scope of the caller for a listing: `ReadAll`, `ReadRows` (ask `MayRead` per package) or `ReadNone`, each row decided as a read through `rq.Addressed()`, so the virtual repository's exposure and the lift of a scope that names it apply; a key it does not reach is `ReadNone` (Q-AUTHZ-168) | `authz.ReadScoper` (`NewResolver` takes it) |
 
-For one exact name `searchguard.KeepsName` joins the two: the name stays only where `KeepsAway` holds it and its own plan leaves the member out.
+One exact name is asked of [searchguard.go](../../internal/formats/searchguard/searchguard.go), never of `KeepsAway`, which also holds a protected prefix's stem (Q-CUR-2660):
+
+| Function | The name stays where `KeepsAway` holds it and | For |
+|---|---|---|
+| `KeepsPackage` | the member's delivery rules do not deliver it, or its own plan leaves the member out | the package a request names, a search's hit, a merged index's name |
+| `KeepsName` | its own plan leaves the member out | a format that holds the name to the delivery rules itself (Conan, Ansible) |
+
 `KeepsAway` refuses a member that is neither of the request's virtual repository nor the request's own repository. A term that is no name of the format
 keeps nothing away, include patterns do not protect, and a global claim keeps a name from a remote addressed directly only while `proxy.claims.remote_refusal` is on.
 The members of the plan whose `Tier` is remote are queried with `Host.Remote().Query` on `rq.Member(...)`, which is how the populate check, the credential and the

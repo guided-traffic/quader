@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/npm/name"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -98,7 +99,7 @@ func lookupMembers(ctx context.Context, rq *formats.Request, n name.Name, versio
 		if !rq.Repo.Admits(tarball, false) {
 			return nil, nil, nil
 		}
-		away, err := rq.Host.Resolver().KeepsAway(ctx, rq, rq.RepoRef(), n.String())
+		away, err := searchguard.KeepsPackage(ctx, rq, rq.RepoRef(), n.String())
 		if err != nil || away {
 			return nil, nil, err
 		}

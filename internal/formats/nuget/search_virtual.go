@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/formats/nuget/search"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 )
 
 // Search through a virtual repository (R-NUGET-018): the result lists of the members that
@@ -146,7 +147,7 @@ func (f *Format) runVirtualSearch(ctx context.Context, rq *formats.Request, st S
 				removed++
 				continue
 			}
-			away, err := rq.Host.Resolver().KeepsAway(ctx, rq, r.member.Member, h.LowerID)
+			away, err := searchguard.KeepsPackage(ctx, rq, r.member.Member, h.LowerID)
 			if err != nil {
 				return nil, 0, err
 			}

@@ -139,7 +139,8 @@ member the same way (R-NUGET-018).
 **Withheld queries.** A query is answered from the remote's cache, and nothing is sent, when a name it carries is one that an exclude pattern of the remote,
 a claim in effect or a pin rule keeps away from it, or the literal stem of such a prefix pattern (`acme` for `Acme.*`); `Resolver.KeepsAway` decides in
 memory. The names are each term without its field, a phrase word by word, and every run of ID characters inside a word, so punctuation does not carry a
-protected name past the rule (`acme!` asks about `acme`, Q-NUGET-80). Through a virtual repository the claims and pin rules in effect there count; on a remote
+protected name past the rule (`acme!` asks about `acme`, Q-NUGET-80). A `packageid:` term or autocomplete's `id` that is one whole ID names that package
+alone: it stays here when that ID is protected, not when it is only such a stem (Q-CUR-2660). Through a virtual repository the claims and pin rules in effect there count; on a remote
 addressed directly the `global` claims, while remote refusal is on. Include patterns protect nothing. Withheld queries are counted in
 `quader_nuget_search_withheld_total{repo}`. Free-text words that name no protected package (`payments`, a project code name) still leave; an installation
 for which they are sensitive sets `forwardSearch: false` on the remote.

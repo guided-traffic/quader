@@ -2,15 +2,23 @@ package npm
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/npm/npmtest"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
 	"github.com/guided-traffic/quader/internal/qname"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // TestR_NPM_037_TheQualifiersAndTheBoundsOfASearch: scope: and keywords: are qualifiers, every other term free text whose words are
@@ -131,6 +139,77 @@ func TestR_NPM_037_AVersionShownForAHiddenLatestIsFoundByItsOwnText(t *testing.T
 		}
 		if got := textMatches(parseSearch(v).query, shown); got != c.want {
 			t.Errorf("%s: %v, want %v", c.query, got, c.want)
+		}
+	}
+}
+
+// TestR_NPM_037_APackageBesideAProtectedPrefixIsListedAndLookedUp: with a claim of acme-* held elsewhere and a block of corp-*, the search
+// of a remote, through a virtual repository and addressed directly, lists the stored packages acme and corp, whose own requests the
+// remote serves, and none of the protected names, for a word that could be either; the lookup of a version answers the same way. The
+// data port's twin with five records; microseconds.
+func TestR_NPM_037_APackageBesideAProtectedPrefixIsListedAndLookedUp(t *testing.T) {
+	owner := formats.RepoRef{ID: 2, Name: qr("owner"), Class: formats.Local, Format: ID}
+	remote := formats.RepoRef{ID: 1, Name: qr("npm-remote"), Class: formats.Remote, Format: ID}
+	block := []rules.Rule{{Kind: rc.KindSection, Pattern: "corp-*", Effect: rc.Block}}
+	for _, class := range []formats.Class{formats.Virtual, formats.Remote} {
+		twin := npmtest.New()
+		o := formattest.HostOptions{Class: class, RepoKey: "npm-all", RepoID: 9, Data: twin, Resolver: formattest.Claimed{
+			Prefix: "acme-", Owner: owner.Name, Planned: []formats.PlannedMember{{Member: remote, Tier: formats.TierRemote, MayFill: true}},
+		}}
+		if class == formats.Remote {
+			o.RepoKey, o.RepoID, o.Delivery = remote.Name.Key, remote.ID, &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: block}
+		}
+		h := formattest.NewHost(New(), o)
+		if class == formats.Virtual {
+			m, err := repository.WithRules(repository.Repository{
+				ID: "1", Name: remote.Name, Class: formats.Remote, Format: "npm", Lifecycle: repository.Active, Config: []byte(`{}`),
+			}, rc.AllExceptBlocked, block, rules.Canon{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{m}, nil, 60)
+		}
+		all := []string{"acme", "acme-core", "corp", "corp-core", "left-pad"}
+		for _, n := range all {
+			fill := rows.RemoteFill{RepoID: remote.ID, Name: n, Search: rows.SearchSource{Latest: "1.0.0"}}
+			if _, err := twin.ApplyFill(t.Context(), nil, fill); err != nil {
+				t.Fatal(err)
+			}
+			twin.SetStored(n, "1.0.0", storedOf(remote.ID, n, ""))
+		}
+		for text, want := range map[string][]string{"": {"acme", "corp", "left-pad"}, "acme": {"acme"}, "corp": {"corp"}, "acme-core": nil, "corp-core": nil} {
+			rq, err := h.NewRequest(t.Context(), http.MethodGet, "-/v1/search?text="+text, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp := h.ServeRequest(rq, false)
+			var a struct {
+				Objects []struct {
+					Package struct {
+						Name string `json:"name"`
+					} `json:"package"`
+				} `json:"objects"`
+				Total int `json:"total"`
+			}
+			if err := json.Unmarshal(resp.Body.Bytes(), &a); err != nil || resp.Code != http.StatusOK {
+				t.Fatalf("%s, %q: %d %s", class, text, resp.Code, resp.Body)
+			}
+			var got []string
+			for _, x := range a.Objects {
+				got = append(got, x.Package.Name)
+			}
+			if slices.Sort(got); !slices.Equal(got, want) || a.Total != len(want) {
+				t.Errorf("%s, %q: %v of %d, want %v", class, text, got, a.Total, want)
+			}
+		}
+		if class == formats.Virtual {
+			continue // its lookup asks the plan of the version's tarball
+		}
+		for _, n := range all {
+			_, err := lookupOn(t, h, n, "1.0.0")
+			if kept := n == "acme-core" || n == "corp-core"; kept != (errs.KindOf(err) == errs.NotFound) {
+				t.Errorf("the lookup of %s: %v, kept %v", n, err, kept)
+			}
 		}
 	}
 }

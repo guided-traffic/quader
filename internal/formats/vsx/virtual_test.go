@@ -239,6 +239,7 @@ func holdMember(h *formattest.Host, m formats.RepoRef, versions ...string) error
 type vengine struct {
 	proceedResolver
 	away   func(member, term string) bool
+	stem   string // a name away keeps for a typed word alone: the stem of a protected prefix
 	noFill map[string]bool
 }
 
@@ -247,7 +248,7 @@ func (v vengine) keeps(member, term string) bool { return v.away != nil && v.awa
 func (v vengine) Plan(_ context.Context, rq *formats.Request, _ formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
 	plan := &formats.VirtualPlan{Admitted: true}
 	for i, m := range rq.Repo.Members() {
-		if info.Package != "" && v.keeps(m.Name.Key, info.Package) {
+		if name := cmp.Or(info.Package, info.RoutingName); name != "" && name != v.stem && v.keeps(m.Name.Key, name) {
 			continue
 		}
 		tier := formats.TierRemote
@@ -538,6 +539,50 @@ func TestR_VSX_031_ASearchIsOneWindowOverTheMembers(t *testing.T) {
 	for _, text := range []string{"acme.secret", "python acme.secret, tools"} {
 		if answer(t, h, "api/-/search?"+url.Values{"query": {text}}.Encode(), nil); len(asks) != 0 {
 			t.Errorf("a claimed name was sent to an upstream for %q: %v", text, asks)
+		}
+	}
+}
+
+// TestR_VSX_031_AnExtensionBesideAProtectedPrefixIsListed: with a claim of tools.py-* and a block of tools.go-*, a search lists the
+// extensions tools.py of a second local member and tools.go of the upstream, whose own requests those members serve, and none below the
+// prefixes; a text that names the prefix's stem or a name below it is still not sent. Unit, four extensions.
+func TestR_VSX_031_AnExtensionBesideAProtectedPrefixIsListed(t *testing.T) {
+	second := vsxMember(14, "vsx-second", formats.Local)
+	asks := 0
+	remote := &formattest.MemRemote{NegativeMisses: true, Docs: map[string][]byte{}, Queries: func(context.Context, *formats.Request, formats.Query) (*formats.QueryResult, error) {
+		asks++
+		return &formats.QueryResult{ContentType: mediaJSON, Body: []byte(`{"offset":0,"totalSize":2,"extensions":[{"namespace":"tools","name":"go"},{"namespace":"tools","name":"go-core"}]}`)}, nil
+	}}
+	for _, name := range []string{"go", "go-core"} {
+		e, o := extension{ns: "tools", name: name}, vsxtest.Object(kitUpstream, vsxtest.Spec{Namespace: "tools", Name: name, Version: "1.0.0"}, nil, kitPublished)
+		remote.Docs[e.document()], remote.Docs[e.page(0)] = vsxtest.Document(o), vsxtest.Page(0, 1, o)
+	}
+	up := memberDocs(map[formats.RepoRef]*formattest.MemRemote{vRemote: remote})
+	away := func(member, term string) bool {
+		return member != vLocal.Name.Key && (term == "tools.py" || strings.HasPrefix(term, "tools.py-"))
+	}
+	h, tw := vhost(t, vengine{away: away, stem: "tools.py"}, up, vsxRepo(vLocal), vsxRepo(second), ruled(t, vRemote, 0, blockSection("tools.go-*")))
+	publishInto(t, tw, second, "tools", "py", "1.0.0", longAgo)
+	publishInto(t, tw, second, "tools", "py-core", "1.0.0", longAgo)
+	for _, c := range []struct {
+		text string
+		want []string
+		asks int
+	}{
+		{"", []string{"tools.go", "tools.py"}, 1},
+		{"tools.py", nil, 0},
+		{"tools.py-core", nil, 0},
+		{"tools.go-core", nil, 0},
+	} {
+		asks = 0
+		var a restPage[searchHit]
+		answer(t, h, "api/-/search?"+url.Values{"query": {c.text}, "size": {"10"}}.Encode(), &a)
+		var ids []string
+		for _, e := range a.Extensions {
+			ids = append(ids, e.Namespace+"."+e.Name)
+		}
+		if slices.Sort(ids); c.text == "" && !slices.Equal(ids, c.want) || slices.Contains(ids, "tools.py-core") || asks != c.asks {
+			t.Errorf("%q: %v after %d queries, want %v after %d", c.text, ids, asks, c.want, c.asks)
 		}
 	}
 }

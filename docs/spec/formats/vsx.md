@@ -974,7 +974,8 @@ order), per extension (Q-VSX-30):
 - **The gallery's query** asks the merged document of each extension it names (`Resolver.Metadata` per extension [V]), at most the 100
   criteria of Q-VSX-9; each is kept in the merged-metadata cache and dropped by a local member's publish (R-REPO-020's `rev_seq` check).
 - **A search** (Q-VSX-31): the local members' hits from their rows (R-VSX-030) first, then the remote members' through their upstreams,
-  without a hit that a claim or a pin rule keeps away from the member that found it (`Resolver.KeepsAway` [V]); each ID once, from the
+  without a hit that a claim or a pin rule keeps away from the member that found it (`searchguard.KeepsPackage` [V], the exact ID,
+  [Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)); each ID once, from the
   member the virtual would serve it from. A page is the window of that list: the remote members are asked from the offset past the local
   members' hits; a remote hit left out leaves its page shorter; `TotalCount` is the sum of the members' counts, less the hits
   left out of a window that reaches the end of the list ([Q-VSX-2800](#q-vsx-2800--a-window-that-reaches-the-end-counts-the-hits-it-lists), H-4449).

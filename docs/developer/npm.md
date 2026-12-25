@@ -427,7 +427,7 @@ flowchart TD
   P[parseSearch] --> W{one local repository,<br/>read whole, no view,<br/>no patterns?}
   W -- yes --> DB[store pages and counts<br/>OFFSET/LIMIT, count over]
   W -- no --> S[scan each member in resolution order<br/>1,000 a batch, 50,000 at most]
-  S --> A[admits: view, delivery rules,<br/>read scope, patterns, KeepsAway]
+  S --> A[admits: view, delivery rules,<br/>read scope, patterns, KeepsPackage]
   A -- latest visible --> D[each name from the first member,<br/>order score, member, name]
   A -- latest hidden --> N[newestSeen: SearchVersions of the batch,<br/>highestText of the visible, textMatches]
   N --> D
@@ -460,7 +460,7 @@ that version's text. The candidate carries the hit, so `SearchHits` is not asked
 
 | Step | Addressed local or remote | Addressed virtual |
 |---|---|---|
-| Members | the repository, if its patterns admit the tarball and `KeepsAway` does not | `Resolver.Plan` of the tarball's path, sorted by tier, then position |
+| Members | the repository, if its patterns admit the tarball and `searchguard.KeepsPackage` does not keep the name | `Resolver.Plan` of the tarball's path, sorted by tier, then position |
 | Read | the read scope and a remote's delivery rules, per member | the same |
 | Answer | `StoredVersions` (`NPMVersionLookup`): the stored blob's digests, the first member in that order that has a row | the same |
 

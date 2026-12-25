@@ -1624,7 +1624,8 @@ Priority: **MVP** · Covers: PKG-NUGET-024, PKG-NUGET-028
   R-REPO-023; through a virtual repository the claims and pin rules in effect in that virtual
   repository, on the remote directly the `global` claims when remote refusal is on). A term is also
   protected when it equals the literal part of such a prefix pattern without the `*` and without a
-  trailing `.`, `-` or `_` (for `Acme.*`: `acme`). Include patterns do not protect terms: they
+  trailing `.`, `-` or `_` (for `Acme.*`: `acme`); a `packageid:` term and autocomplete's `id` that are one whole ID name that package
+  alone and are not held for a stem ([Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)). Include patterns do not protect terms: they
   restrict what a remote serves, not what is sensitive. The check is `Resolver.KeepsAway` ([architecture.md](../architecture.md) Q-ARCH-271); it uses
   the in-memory claim index of R-REPO-023 and adds no database query. Every replica keeps that index current from the
   PostgreSQL change log (area `claims`, [architecture.md](../architecture.md) R-ARCH-018), so after a
@@ -1810,7 +1811,8 @@ R-REPO-019's filtering:
    outside its view are dropped, and a result whose latest version is outside it is dropped whole
    (R-NUGET-034, Q-NUGET-75).
 2. Results of a member are removed for every ID that this virtual repository's pin rules or claims
-   keep away from that member (R-REPO-023, as in R-NUGET-017), through `Resolver.KeepsAway`: an ID
+   keep away from that member (R-REPO-023, as in R-NUGET-017), through `searchguard.KeepsPackage`
+   ([Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)): an ID
    whose selected pin rule does not name the member, or, without a pin rule, an ID that a claim in
    effect here covers and the member does not hold. This applies to local members as well
    (Q-NUGET-57), so a search never lists what the version list, the registration and the download of

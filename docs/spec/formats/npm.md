@@ -2283,7 +2283,8 @@ are [Q-NPM-99](#q-npm-99--a-search-matches-word-prefixes-and-scores-the-exact-na
   repositories search the members selected as in R-NPM-030, deduplicate by name in member order,
   and rank by text relevance, returned as score.
 - Permission: `read`, results filtered per name (R-AUTHZ-007), with the endpoint's exposure (R-NPM-048) and the claims, pin rules and
-  patterns that keep a name away from a member (R-NPM-033). Where these are decided in the format, a request reads at most 50,000
+  patterns that keep that very name away from a member (R-NPM-033,
+  [Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)). Where these are decided in the format, a request reads at most 50,000
   matches and answers 400 beyond ([H-3531](#h-3531--a-search-whose-hits-are-decided-name-by-name-reads-at-most-50000-matches)).
 
 Acceptance criteria:

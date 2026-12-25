@@ -210,6 +210,9 @@ Priority: **P1** · Covers: quader-only
   directly, a global claim covers it; a free text is read word by word, and one word kept away keeps the whole text here. Both are
   answered from what the remote holds; Go refuses with the reason. A stored document whose upstream request names a package in its query,
   Ansible's role lookup, is held to the same guard (Q-ANS-1360). Background work and the catalogue ask for themselves.
+- **One exact name is judged for itself** ([Q-CUR-2660](#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)):
+  a package a request names, a hit of a search and a name of a merged index are kept from a member only where a rule, a claim, a pin rule
+  or a pattern keeps that very name from it. The stem of a protected prefix (`acme` of `acme-*`) protects a typed word alone.
 - **The mirror's scope** is `remote.mirror.include` (R-CUR-017), no longer the include patterns.
 
 Acceptance criteria:
@@ -7318,6 +7321,54 @@ Code: `withheld` of [query.go](../../internal/formathost/query.go), [searchguard
 [role_search.go](../../internal/formats/ansible/role_search.go). Tested by
 `TestR_CUR_002_AQueryNamesNoPackageTheRemoteKeepsFromItsUpstream`, `TestR_CUR_002_ASearchTextIsReadWordByWord`,
 `TestR_CONAN_019_APatternOfAProtectedNameStaysHere`, `TestR_ANS_056_ASearchForAProtectedNameStaysHere` and kit check 23 (unit).
+
+### Q-CUR-2660 · An exact name is kept from a member only where it is protected itself
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-STEMNAMES-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: `Resolver.KeepsAway` answers for a typed word, so it also keeps the stem of a protected prefix: with a claim of `acme-*` the word
+`acme` stays here, since a person may type it on the way to `acme-core`. The formats asked the same question about exact names, the hits of
+a search and the names of a merged index among them. The public package `acme`, which its own request serves, was then missing from the
+lists, and a package a rule allows inside a blocked section was too. Conan's search was the first to be corrected
+([Q-CONAN-1190](formats/conan.md#q-conan-1190--a-search-for-one-name-is-withheld-for-that-name-alone)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One question for an exact name beside the one for a word: kept where `KeepsAway` holds the name and the member's rules do not deliver it or its own resolution leaves the member out (chosen)** | No member added to the format contract; a list names what the package's own request serves; nothing `KeepsAway` lets pass is asked again | A kept name costs a resolution in memory |
+| (b) `KeepsAway` without the stems | One question | A typed `acme` goes to the upstream, which R-NUGET-016 rules out |
+| (c) The name's resolution alone | Shorter | The resolution knows no delivery rules: a blocked name would be listed, or sent |
+
+**Choice:** (a). `searchguard.KeepsPackage` is the question of a request.
+
+```mermaid
+flowchart LR
+  T["a typed word, a pattern"] --> A{"KeepsAway:<br/>the name or a stem"}
+  A -- yes --> H["stays here"]
+  N["one exact name"] --> B{"KeepsAway"}
+  B -- no --> S["asked for, listed"]
+  B -- yes --> D{"the member's rules deliver it, and<br/>its resolution keeps the member?"}
+  D -- yes --> S
+  D -- no --> H
+```
+
+| Format | Judged as an exact name | Read as a word, stems included |
+|---|---|---|
+| npm | the hits of a search, the build tool's lookup | nothing: its search asks no upstream |
+| NuGet | the hits of the v3 and v2 search and of autocomplete; a `packageid:` term and autocomplete's `id` that are one whole ID | every other term, `id:` and phrases included; the v2 query's texts |
+| Cargo, VS Code | the hits of a search | the text of a search |
+
+- Who may read the member is no part of the answer for a caller who reads anything in it; the format decides that per name.
+- A name `KeepsAway` lets pass is not asked again, so mode `onlyAllowed` costs no resolution for the names no rule allows.
+
+**Applied in the spec:** R-CUR-002; [formats/nuget.md](formats/nuget.md) R-NUGET-016, R-NUGET-018; [formats/npm.md](formats/npm.md)
+R-NPM-037; [formats/cargo.md](formats/cargo.md) R-CARGO-014; [formats/vsx.md](formats/vsx.md) R-VSX-031.
+Code: `KeepsPackage` of [searchguard.go](../../internal/formats/searchguard/searchguard.go), `keepsQuery` of
+[search_remote.go](../../internal/formats/nuget/search_remote.go). Tested by
+`TestR_CUR_002_AnExactNameIsKeptOnlyWhereItIsProtectedItself` and, in both directions for each format,
+`TestR_NPM_037_APackageBesideAProtectedPrefixIsListedAndLookedUp`, `TestR_NUGET_016_APackageBesideAProtectedPrefixIsAskedForAndListed`,
+`TestR_NUGET_018_APackageBesideAProtectedPrefixIsListed`, `TestR_CARGO_014_ACrateBesideAProtectedPrefixIsListed` and
+`TestR_VSX_031_AnExtensionBesideAProtectedPrefixIsListed` (unit).
 
 ## What this does not cover
 

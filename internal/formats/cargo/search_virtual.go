@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/cargo/names"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -77,7 +78,7 @@ func virtualSearch(ctx context.Context, rq *formats.Request, q string, perPage i
 			if seen[canonical] {
 				continue
 			}
-			away, err := rq.Host.Resolver().KeepsAway(ctx, rq, m.Member, canonical)
+			away, err := searchguard.KeepsPackage(ctx, rq, m.Member, canonical)
 			if err != nil {
 				return nil, err
 			}

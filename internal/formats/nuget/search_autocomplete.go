@@ -7,6 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/formats/nuget/search"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 )
 
 // The forwarded autocomplete of a remote repository (R-NUGET-011, R-NUGET-016): the upstream's
@@ -31,7 +32,7 @@ func (f *Format) forwardedName(ctx context.Context, s searchSource, scope format
 		return rows.SearchHit{}, false, nil
 	}
 	if !s.merged {
-		away, err := s.rq.Host.Resolver().KeepsAway(ctx, s.rq, s.ref, lower)
+		away, err := searchguard.KeepsPackage(ctx, s.rq, s.ref, lower)
 		if err != nil || away {
 			return rows.SearchHit{}, false, err
 		}

@@ -677,14 +677,14 @@ A feed of more pages names every version of the ID only when it is read whole: `
 second host, `BadDigest`, and a `Search()` capped at 40 entries a page.
 
 **Search.** `handleSearch` sends a remote repository to `runRemoteSearch`. A query goes to the upstream unless `forwardSearch` is off, the request is the cache view or comes through an endpoint
-that fills no caches, or a name of the query is protected (`withheldNames` hands each term, each phrase word and each run of ID characters to `Resolver.KeepsAway`; Q-NUGET-80). The format
+that fills no caches, or a name of the query is protected (`withheldNames` hands each term, each phrase word and each run of ID characters to `Resolver.KeepsAway`, Q-NUGET-80; `keepsQuery` asks `searchguard.KeepsPackage` for a term that is one whole ID, Q-CUR-2660). The format
 calls `Host.Remote().Query` with the path `v3/search` (which `Classify` answers as a volatile path without a package, so the populate check is the repository's), the parameters as
 `ParseParams` left them and `nuget.search.remote_result_ttl`; the host resolves the service index on the way (`internal/formathost/query.go`, Q-ARCH-282) and `UpstreamQuery` maps the
 query to its search resource. The answer is the upstream's as received and is filtered on every use: a result is converted into a `rows.SearchHit` whose latest version carries the
 members a local package has none of (`rows.Forwarded`: owners, verified, deprecation, vulnerabilities, total downloads) and whose versions carry their download counts, so
 `search.Render` and the merge of a virtual repository handle it like a local hit (Q-NUGET-78). `ErrOffline` (no contact allowed, nothing cached) falls back to the cache-only search,
 which is `searchRepo` over the remote's rows of origin `cache`; so does every upstream failure, counted. A remote member of a virtual repository runs the same code with the virtual
-repository's request for the withheld rule and the read scope, and leaves step 2 of R-NUGET-018 (`KeepsAway` per result) to the merge (Q-NUGET-81).
+repository's request for the withheld rule and the read scope, and leaves step 2 of R-NUGET-018 (`searchguard.KeepsPackage` per result) to the merge (Q-NUGET-81).
 
 **Adding a resource.** Add its canonical path to `parseTarget` and `upstreamURL`, give `PrepareFill` the validation of its document, decide in `InspectsFill` whether it is inspected, and give the handler its
 branch. Mind `Classify`: the engine's gone-ID rule and the URL map act on the package `Classify` names for the path.

@@ -540,7 +540,7 @@ integration `cargovirtual`.
   period, for a caller who may fill the remote; a caller who may not gets the remote's stored crates as a local answers them, and so does
   everyone for a query with a word a rule or a claim protects, or of more than 16 words (Q-CARGO-1650). A virtual
   answers its local members' matches first and then its remote members', each name once and counted once in
-  `total` ([Q-CARGO-2760](#q-cargo-2760--total-counts-what-the-answer-could-list), H-4133); a name a claim or a pin rule keeps from a member is not taken from it, and a remote member whose upstream fails answers from
+  `total` ([Q-CARGO-2760](#q-cargo-2760--total-counts-what-the-answer-could-list), H-4133); a name a claim or a pin rule keeps from a member is not taken from it, the stem of a claimed prefix is ([Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)), and a remote member whose upstream fails answers from
   its stored crates (Q-CARGO-57).
   The search reads what the caller may read: a caller whose grant names crates gets the crates it names, counted in `total`, not a
   refusal (Q-CARGO-37), through a virtual too, whose members are planned anywhere in each, not on the search's path (Q-AUTHZ-456);

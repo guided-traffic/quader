@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/textfold"
 )
@@ -336,7 +337,7 @@ func (s *searchRun) scan(ctx context.Context, q rows.SearchQuery) ([]candidate, 
 
 // admits decides one match of a member for the caller: whether the package may be listed (pkg: the endpoint's exposure and the member's
 // delivery rules of the package, the caller's read, the member's include and exclude patterns, and what keeps the name away from it,
-// Resolver.KeepsAway: through a virtual repository its claims and pin rules, on a remote addressed directly a global claim under the
+// searchguard.KeepsPackage: through a virtual repository its claims and pin rules, on a remote addressed directly a global claim under the
 // remote refusal), and whether the caller may see the version latest names (latest). A package listed whose latest the caller may not
 // see is answered with the newest version the caller may see (newestSeen, Q-NPM-114).
 func (s *searchRun) admits(ctx context.Context, m searchMember, name, version string) (pkg, latest bool, err error) {
@@ -351,7 +352,7 @@ func (s *searchRun) admits(ctx context.Context, m searchMember, name, version st
 	if m.admits != nil && !m.admits(name, false) {
 		return false, false, nil
 	}
-	away, err := s.rq.Host.Resolver().KeepsAway(ctx, s.rq, m.ref, name)
+	away, err := searchguard.KeepsPackage(ctx, s.rq, m.ref, name)
 	if err != nil || away {
 		return false, false, err
 	}

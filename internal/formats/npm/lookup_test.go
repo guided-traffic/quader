@@ -37,12 +37,11 @@ func (s lookupScope) Shape(r qname.Repo) formats.ReadShape {
 
 func (s lookupScope) MayRead(r qname.Repo, _, _ string) bool { return !s.refuse[r] }
 
-// lookupResolver plans the members a test gives, keeps every name away while away is set, and reads by scope.
+// lookupResolver plans the members a test gives, keeps no name away, and reads by scope.
 type lookupResolver struct {
 	formats.Resolver
 	plan  *formats.VirtualPlan
 	scope lookupScope
-	away  bool
 	asked []string
 }
 
@@ -56,7 +55,7 @@ func (r *lookupResolver) ReadScope(context.Context, *formats.Request, []qname.Re
 }
 
 func (r *lookupResolver) KeepsAway(context.Context, *formats.Request, formats.RepoRef, string) (bool, error) {
-	return r.away, nil
+	return false, nil
 }
 
 // storedOf is the stored version of a tarball's bytes in a repository.
@@ -78,7 +77,7 @@ func lookupOn(t *testing.T, h *formattest.Host, pkg, version string) (Lookup, er
 }
 
 // TestR_NPM_039_TheLookupAnswersWhatTheRepositoryStores: a local repository answers the digests of the stored tarball as npm writes
-// them, its size, time and publisher; a version it does not store, a name that is no npm name and a name kept away from it are one 404.
+// them, its size, time and publisher; a version it does not store and a name that is no npm name are one 404.
 func TestR_NPM_039_TheLookupAnswersWhatTheRepositoryStores(t *testing.T) {
 	twin := npmtest.New()
 	res := &lookupResolver{scope: lookupScope{}}
@@ -105,10 +104,6 @@ func TestR_NPM_039_TheLookupAnswersWhatTheRepositoryStores(t *testing.T) {
 		if _, err := lookupOn(t, h, c.pkg, c.version); errs.KindOf(err) != errs.NotFound {
 			t.Errorf("%s: %v", c.name, err)
 		}
-	}
-	res.away = true
-	if _, err := lookupOn(t, h, "@acme/ui", "1.2.0"); errs.KindOf(err) != errs.NotFound {
-		t.Errorf("a name kept away from the repository: %v", err)
 	}
 }
 

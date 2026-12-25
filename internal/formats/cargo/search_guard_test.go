@@ -83,16 +83,47 @@ func TestR_CARGO_014_ASearchForAProtectedCrateStaysHere(t *testing.T) {
 }
 
 // union plans two local members and a remote one, and keeps the crates below acme- away from every member but the first, as its claim does.
-type union struct{ formattest.Resolver }
-
-func (union) Plan(context.Context, *formats.Request, formats.Path, formats.PathInfo) (*formats.VirtualPlan, error) {
-	return &formats.VirtualPlan{Admitted: true, Members: []formats.PlannedMember{
+func union() formattest.Claimed {
+	return formattest.Claimed{Prefix: names.Canonical("acme-"), Owner: vLocal.Name, Planned: []formats.PlannedMember{
 		{Member: vLocal, Tier: formats.TierLocal}, {Member: vSecond, Tier: formats.TierLocal, Position: 1}, {Member: vRemote, Tier: formats.TierRemote, MayFill: true},
-	}}, nil
+	}}
 }
 
-func (union) KeepsAway(_ context.Context, _ *formats.Request, m formats.RepoRef, term string) (bool, error) {
-	return m != vLocal && strings.HasPrefix(names.Canonical(term), names.Canonical("acme-")), nil
+// TestR_CARGO_014_ACrateBesideAProtectedPrefixIsListed: with a claim of acme-* the search of a virtual repository lists the upstream's
+// crate acme, whose own request the remote serves, and none below the prefix; the typed word acme, which may be meant for either, and a
+// name below the prefix still send the upstream nothing. Unit, an upstream answer of three crates.
+func TestR_CARGO_014_ACrateBesideAProtectedPrefixIsListed(t *testing.T) {
+	for _, c := range []struct {
+		q     string
+		asked bool
+		want  string
+	}{
+		{"http", true, "acme http-new"},
+		{"acme", false, ""},
+		{"acme-core", false, ""},
+		{"http acme_core", false, ""},
+	} {
+		up := &formattest.MemRemote{Queries: func(context.Context, *formats.Request, formats.Query) (*formats.QueryResult, error) {
+			return &formats.QueryResult{Body: []byte(`{"crates":[{"name":"acme"},{"name":"acme-core"},{"name":"http-new"}],"meta":{"total":3}}`)}, nil
+		}}
+		o := hostOptions()
+		o.Class, o.Remote, o.Resolver, o.Members = formats.Virtual, up, union(), []repository.Repository{vrepo(vLocal), vrepo(vSecond), vrepo(vRemote)}
+		res, err := send(formattest.NewHost(New(), o), http.MethodGet, pathCrates+"?q="+url.QueryEscape(c.q), nil)
+		if err != nil || res.Code != http.StatusOK {
+			t.Fatalf("%q: %v %d %s", c.q, err, res.Code, res.Body)
+		}
+		var a searchAnswer
+		if err := json.Unmarshal(res.Body.Bytes(), &a); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, x := range a.Crates {
+			got = append(got, x.Name)
+		}
+		if asked := slices.Contains(up.Asked(), "query "+pathCrates); asked != c.asked || strings.Join(got, " ") != c.want {
+			t.Errorf("%q: asked the upstream %v and listed %q, want %v and %q", c.q, asked, got, c.asked, c.want)
+		}
+	}
 }
 
 // TestR_CARGO_014_TheTotalCountsWhatTheSearchCouldList: a virtual repository's total counts each crate once and none a claim keeps away
@@ -123,7 +154,7 @@ func TestR_CARGO_014_TheTotalCountsWhatTheSearchCouldList(t *testing.T) {
 			o.RemoteURL = kitUpstream
 			o.Delivery = &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindPackage, Name: "blocked", Effect: rc.Block}}}
 		} else {
-			o.Resolver, o.Members = union{}, []repository.Repository{vrepo(vLocal), vrepo(vSecond), vrepo(vRemote)}
+			o.Resolver, o.Members = union(), []repository.Repository{vrepo(vLocal), vrepo(vSecond), vrepo(vRemote)}
 		}
 		h := formattest.NewHost(New(), o)
 		for _, r := range []struct {
