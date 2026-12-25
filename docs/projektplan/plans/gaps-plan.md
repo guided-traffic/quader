@@ -1,11 +1,14 @@
 # Item 9 · The open H gaps, planned as one effort
 
-**State: planned on 2026-12-21; GAP-48 landed with chain 71 ("Ja, GAP-48 ist freigegeben"), so 88 packages of about 171 builder-days [I] are left. The owner released them into the current fix run on 2026-12-25; 87 are to build, GAP-49 is in work** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen
-fix lauf mit ein.", [step 4](#continue-in-a-separate-session)); a planner took the count again the same day (step 5) and placed them [beside the run's other packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of `05ce724f4` are triaged and
-consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages of 173.5 builder-days [I] (80 code packages of 163.5 days,
-9 documentation packages of 10 days), **one question for the owner** (the parked items, [question 1](#questions-for-the-owner)). Once every
-package has landed about 935 headings remain [I]: the 829 accepted limits that stay, the 90 dormant gaps, the 9 parked
-OWNER rows and 8 headings of other verdicts narrowed to their rest.
+**State: planned on 2026-12-21; GAP-48 landed with chain 71 ("Ja, GAP-48 ist freigegeben"), so 88 packages of about 171
+builder-days [I] are left. The owner released them into the current fix run on 2026-12-25; 87 are to build: GAP-49 is built and
+waits for chain 30, GAP-23 is started and not finished** ("Ist hiermit teil der aktuellen Session. Plan das also in den
+aktuellen fix lauf mit ein.", [step 4](#continue-in-a-separate-session)); a planner took the count again the same day (step 5)
+and placed them [beside the run's other packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of
+`05ce724f4` are triaged and consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages
+of 173.5 builder-days [I] (80 code packages of 163.5 days, 9 documentation packages of 10 days), **one question for the owner**
+(the parked items, [question 1](#questions-for-the-owner)). Once every package has landed about 935 headings remain [I]: the 829
+accepted limits that stay, the 90 dormant gaps, the 9 parked OWNER rows and 8 headings of other verdicts narrowed to their rest.
 
 The owner, 2026-12-21: "Starte die Planung für die H-Lücken", and the same hour: "Das Ergebnis der H-Lücken muss unbedingt in einer
 seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren kann." This file and the folder
@@ -17,25 +20,26 @@ seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter 
 
 1. Read [CLAUDE.md](../../../CLAUDE.md), [rules.md](../rules.md) and this file whole. The triage files are read per package, not
    whole: a package's brief takes its section below and the triage rows of its gaps (their evidence carries the `file:line`).
-2. The state line above says where the work stands. A package is built only after the owner has discussed it and said so (step 4);
-   then in the order of the [overview](#packages), at most four builders at a time, by the rules of [rules.md](../rules.md) (briefs, landing, gate). A
-   package may start once the packages it depends on have landed, and never beside a package of its "Not at once with" column (they
-   change the same files). A package's **First step**, where it has one, settles a point the triage left open before its change is
-   written; if the point turns out otherwise, the builder reports it and the package is re-cut here first.
+2. The state line above says where the work stands. Since 2026-12-25 every package is released (step 4), and none waits for a
+   discussion of its own. They are built in the order of [the current run](#read-against-main-on-2026-12-25), at most four
+   builders at a time, by the rules of [rules.md](../rules.md) (briefs, landing, gate). A package may start once the packages it
+   depends on have landed, and never beside a package of its "Not at once with" column (they change the same files). A package's
+   **First step**, where it has one, settles a point the triage left open before its change is written; if the point turns out
+   otherwise, the builder reports it and the package is re-cut here first.
 3. A package that lands deletes its row and its section here, the closed gaps' headings on their spec and security pages, the links
    to them (`grep -rn 'H-<n>' docs/`), and their rows in the triage files, in the same change. A narrowed heading is rewritten to
    its rest, keeps its number, and keeps its row with a note. What a package changes in behaviour updates `docs/` and
    `docs/manual/` in the same change.
 4. **The 88 packages are released into the current fix run** (the owner, 2026-12-25: "Ist hiermit teil der aktuellen Session.
    Plan das also in den aktuellen fix lauf mit ein. Wir wollen uns die ganze nächste Woche um die Fixes kümmern.",
-   [decisions.md](../decisions.md#2026-12-25--the-88-packages-of-the-gaps-plan-belong-to-the-current-fix-run)). They are
-   planned into [the order of that run](security-fixes-plan.md#the-order-of-the-follow-ups), [lane by
-   lane](#read-against-main-on-2026-12-25), and at most four builders work at once, as before. No package waits for a
-   discussion of its own any more, in step 2 neither. What only he can decide is still put to him, one question at a time: the
-   parked OWNER rows and the [question on the parked items](#questions-for-the-owner). What a package changes is shown to him
-   as the finds on the way are. Until that day another rule held (the owner, 2026-12-21: "Punkt 9: Jede der 89 Lücken muss mit
-   mir leider einzeln besprochen werden. Aber nicht jetzt. Bitte dokumentiere alles und fahre mit deinen anderen Aufgaben
-   fort."): each package was to be discussed with him before it was built.
+   [decisions.md](../decisions.md#2026-12-25--the-88-packages-of-the-gaps-plan-belong-to-the-current-fix-run)). They are planned
+   into [the order of that run](security-fixes-plan.md#the-order-of-the-follow-ups), [lane by
+   lane](#read-against-main-on-2026-12-25), and at most four builders work at once, as before. No package waits for a discussion
+   of its own any more. What only he can decide is still put to him, one question at a time: the parked OWNER rows and the
+   [question on the parked items](#questions-for-the-owner). What a package changes is shown to him as the finds on the way are.
+   Until that day another rule held (the owner, 2026-12-21: "Punkt 9: Jede der 89 Lücken muss mit mir leider einzeln besprochen
+   werden. Aber nicht jetzt. Bitte dokumentiere alles und fahre mit deinen anderen Aufgaben fort."): each package was to be
+   discussed with him before it was built.
 5. Before the first package, and again before the documentation packages, the [count](#count) is taken again on `main`. A heading
    added since `05ce724f4` is triaged with the columns of [gaps-triage/README.md](gaps-triage/README.md) into its group's file and
    planned here; a heading that went has its row deleted.
@@ -70,10 +74,12 @@ GAP-73) are cut into 23 parts, so there are 99 builds. Decided packages of the r
 H-2720 from GAP-10, the bundles FAILWORDS and BOUNDWORDS H-4538 from GAP-41, SRF-RPMBUILDSTREAM-1 and SRF-VIRTSHARED-1 H-4017
 and H-4137 from GAP-55. SRF-FORMATCACHE-1 comes before GAP-53, GAP-54, GAP-60, GAP-20 and GAP-45.
 
-**The time** [I]; no package of this plan had been built when it was read, so the first few show whether it holds. The run
-without this plan: 87 items, 107 builder hours, 47 hours by the clock. With it: 186 items, 276 hours, 95 hours by the clock, or
-135 if everything takes half as long again. So these packages add about 2.0 to 3.4 days, and the whole run ends after about 4.0
-to 5.6 days if it goes on through the nights. What limits it is the number of builders, not the landing.
+**The time** [I]; no package of this plan had been built when it was read, so the first few show whether it holds. GAP-49,
+planned with 1.5 builder-days, took one builder about an hour, without its part on H-4199 (SRF-UPSTREAMPACE-1 of
+[security-fixes-plan.md](security-fixes-plan.md#the-queue)). The run without this plan: 87 items, 107 builder hours, 47 hours by
+the clock. With it: 186 items, 276 hours, 95 hours by the clock, or 135 if everything takes half as long again. So these
+packages add about 2.0 to 3.4 days, and the whole run ends after about 4.0 to 5.6 days if it goes on through the nights. What
+limits it is the number of builders, not the landing.
 
 **The lanes.** Packages that change the same files follow one another; the fourteen lanes run beside each other. The order in a
 lane, with this plan's packages alone:
@@ -95,10 +101,10 @@ lane, with this plan's packages alone:
 | Restore, storage, files | GAP-37, GAP-12, GAP-6, GAP-1a, GAP-11, GAP-1b |
 | Documentation | GAP-81 to GAP-89 |
 
-**Free to start, no two of them share a file:** GAP-49 (in work), GAP-23, GAP-7 (a migration, and the Bastion's interface),
-GAP-37, GAP-10, GAP-36, GAP-41, GAP-35, GAP-74, GAP-12 and GAP-67a. The packages that let something real through come before
-them as soon as what they wait for stands in an assembled chain: GAP-22a after the bundle CONDAWIN, GAP-51a after APK, GAP-51b
-after CONDA, GAP-51c after SRF-RPMREPODATA-1, and GAP-50 after REPO and its decision.
+**Free to start, no two of them share a file:** GAP-49 (built, waits for chain 30), GAP-23 (started, not finished), GAP-7 (a
+migration, and the Bastion's interface), GAP-37, GAP-10, GAP-36, GAP-41, GAP-35, GAP-74, GAP-12 and GAP-67a. The packages that
+let something real through come before them as soon as what they wait for stands in an assembled chain: GAP-22a after the bundle
+CONDAWIN, GAP-51a after APK, GAP-51b after CONDA, GAP-51c after SRF-RPMREPODATA-1, and GAP-50 after REPO and its decision.
 
 **A deciding agent settles first:** GAP-50, GAP-14, GAP-21, GAP-18, GAP-4a, GAP-39, GAP-53 (GAP-54 follows its answer) and
 GAP-73a.

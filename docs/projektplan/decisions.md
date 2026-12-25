@@ -5,6 +5,23 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-25 · A version copied out of a remote claims no name
+
+At the default setting, a version that is copied out of a remote into a local repository claims its whole name there, and a
+virtual repository over both no longer asks the remote for the name's other versions. This touches his decision of
+[2026-12-11](#2026-12-11--five-answers-the-model-check-llamacpps-token-the-release-tag-a-windows-job-a-modules-bytes) on H-3048,
+that the automatic claim, on by default, is the protection there. So he was asked, with four options. At 20:05 he answered:
+"A". The other three are not built.
+
+Option A, as it was put to him: now, a version that a remote fetched and that is copied under its own name claims nothing, in
+every format. Directly after it, as a package of its own, the first upload under a name that a local repository holds only as
+fetched copies counts as a first publish, with the shadowing check and the claim. With that, his decision of 2026-12-11 holds at
+the default again.
+
+The first half is SRF-COPYCLAIM-1, the second SRF-COPYFIRSTPUBLISH-1 ([the
+plan](plans/security-fixes-plan.md#the-order-of-the-follow-ups)). From the first one's landing to the second's, H-3048 is open
+for names that a local repository holds only as fetched copies; he was told so with the question.
+
 ## 2026-12-25 · The 88 packages of the gaps plan belong to the current fix run
 
 At 17:19 the owner wrote "Alles bis W42 freigegeben" ([below](#2026-12-25--everything-until-the-start-of-w-42-is-released)).
@@ -21,17 +38,17 @@ package waits for a discussion of its own. What only he can decide, the parked O
 still put to him, one at a time. What a package changes is shown to him as the finds on the way are. At most four builders work
 at once, as before, and W-42 stays postponed.
 
-## 2026-12-25 · Civitai as a source of models: planned, and two answers
+## 2026-12-25 · Civitai as a source of models: planned, and three answers
 
-The owner: "Bitte den Support von AI-Modellen von civitai.com und civitai.red einplanen". The plan is written; its page lands
-with the next chain. It recommends one format with remotes only. The two sites are one service, so they are two one-click
-upstreams of that format. The development agent's default, until he says otherwise: it is built after the current fix run, the
-packages of the gaps plan included.
+The owner: "Bitte den Support von AI-Modellen von civitai.com und civitai.red einplanen". The plan is written:
+[civitai-plan.md](plans/civitai-plan.md). It recommends one format with remotes only. The two sites are one service, so they are
+two one-click upstreams of that format. The development agent's default, until he says otherwise: it is built after the current
+fix run, the packages of the gaps plan included.
 
-Its questions are put to him one at a time. The terms of the sites: "Option A", both are one-click choices, with a note on the
-terms and a confirmation when the remote is created, and a new version of the terms asks again. The content level a new remote
-starts with: "Option a", PG-13 for civitai.com and no bound for civitai.red, a value in the field that can be changed. The
-third, which classes there are, waits for his answer (recommended: a remote alone).
+Its three questions were put to him one at a time. The terms of the sites: "Option A", both are one-click choices, with a note
+on the terms and a confirmation when the remote is created, and a new version of the terms asks again. The content level a new
+remote starts with: "Option a", PG-13 for civitai.com and no bound for civitai.red, a value in the field that can be changed.
+The classes: "a", a remote alone. The class virtual is not built; it can follow later without a rebuild.
 
 ## 2026-12-25 · Everything until the start of W-42 is released
 
