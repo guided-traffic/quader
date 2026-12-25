@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
+	ollamaformat "github.com/guided-traffic/quader/internal/formats/ollama"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -25,10 +26,11 @@ import (
 // The OCI data port offers the page of image names the catalog reads (R-OCI-017).
 var _ registry.CatalogStore = (*ocidata.Store)(nil)
 
-// ociUploadStart is the route that starts an upload and may mount a blob (R-OCI-012); ociManifestByDigest and ociBlobGet are the
-// two routes a scan token reaches (R-OCI-037).
+// ociUploadStart and ollamaUploadStart are the routes that start an upload and may mount a blob (R-OCI-012, R-OLL-008);
+// ociManifestByDigest and ociBlobGet are the two routes a scan token reaches (R-OCI-037).
 const (
 	ociUploadStart      = "oci.upload.start"
+	ollamaUploadStart   = "ollama.upload.start"
 	ociManifestByDigest = "oci.manifest.get.digest"
 	ociBlobGet          = "oci.blob.get"
 )
@@ -62,7 +64,9 @@ func (a *App) registerRegistry(rt *endpointRuntime, router *httpserver.Router) e
 	}
 	enforcer, err := registry.NewEnforcer(registry.EnforcerOptions{
 		Matcher: disp, WriteError: f.WriteError, ValidName: ociformat.ValidName,
-		Log: a.log.With("component", "registry"), MountRoute: ociUploadStart, MountSource: ociformat.MountSource, Repos: repos,
+		Log: a.log.With("component", "registry"), Repos: repos,
+		// Each route below /v2/ that takes a mount, with its format's reading of the source (Q-OCI-102).
+		MountSources: map[string]registry.MountSource{ociUploadStart: ociformat.MountSource, ollamaUploadStart: ollamaformat.MountSource},
 		// The two routes a scan token reaches (R-OCI-037, Q-OCI-227).
 		Pinned: registry.PinnedRoutes{Manifest: ociManifestByDigest, Blob: ociBlobGet},
 	})

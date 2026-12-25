@@ -379,9 +379,10 @@ Priority: **P2** · Covers: quader-only
 
 Status: **Built** (OL-1) by path: [push.go](../../../internal/formats/ollama/push.go); unit
 `TestR_OLL_008_TheGGUFPathUploadsInPartsAndFinishesWithoutABody`, `TestR_OLL_008_TheTensorPathAsksForEachBlobByItsDigest`,
-`TestR_OLL_008_AMountLinksABlobOfAnotherNameOrOpensASession`, `TestR_OLL_008_AWrongDigestStoresNothing`; the bound host's case by OL-2
-(integration `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost`, whose session URLs are the bound host's `/v2/`); `X-Content-Length`
-read at the start by LF-1 (`declaredLength`, [storage.md](../storage.md) R-STOR-117, Q-STOR-712).
+`TestR_OLL_008_AMountLinksABlobOfAnotherNameOrOpensASession`, `TestR_OLL_008_AWrongDigestStoresNothing`,
+`TestR_OLL_008_TheSourceOfAMountIsANameOfTheRepository`; the bound host's case by OL-2
+(integration `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost`, whose session URLs are the bound host's `/v2/`, and which mounts
+with a registry token); `X-Content-Length` read at the start by LF-1 (`declaredLength`, [storage.md](../storage.md) R-STOR-117, Q-STOR-712).
 
 Every blob upload is an upload session of the platform (R-STOR-011, `Host.Uploads()`), so it holds one part in the spool, whatever the
 blob's size (R-OLL-010).
@@ -398,13 +399,21 @@ blob's size (R-OLL-010).
   body is a monolithic upload as R-OCI-011 has it.
 - **Mounts.** `POST …/uploads/?mount=<d>&from=<ns>/<model>` links the blob when `<from>` is a name of the same repository that holds it
   and the caller may read it (201); otherwise it opens a session (202), as R-OCI-012 does. A `from` that names no name (Ollama copies a
-  layer's `from`, which can be a file path of the machine that created the model [V-live]) opens a session.
+  layer's `from`, which can be a file path of the machine that created the model [V-live]) opens a session. A registry token needs `pull`
+  on `<from>` beside `push` on the target, else the mount is an ordinary session (202) as if the source were not there
+  ([oci.md Q-OCI-920](oci.md#q-oci-920--the-pull-check-on-a-mounts-source-is-made-for-every-route-that-takes-a-mount)). The challenge of
+  the `POST` names both scopes and Ollama asks for each [V-live v0.40.22], so its push of a derived model still mounts the base's layers.
+- **The bodyless `POST ?digest=`** asks no `pull` of the token: the tensor path sends it with a push token, and what its 201 says, a push
+  grant learns as well from the manifest's `PUT` (`MANIFEST_BLOB_UNKNOWN` or not). Asking it would only make the client send again what
+  the name holds.
 - A blob whose received bytes do not hash to the digest answers 400 `DIGEST_INVALID` and is not stored.
 
 Acceptance criteria:
 
 - Unit (kit memory host): the GGUF sequence with three `PATCH`es and a bodyless `PUT`; the tensor `POST ?digest=` for a held blob (201)
   and a new one (202), whose `X-Content-Length` reaches the session's start, and one whose `X-Content-Length` is no number (400); a mount from a name of the repository (201) and from a path (202); a wrong digest (400).
+- Integration (`ollamalocal`): a registry token with `push` on one name mounts from another name of the repository: 202 and nothing is
+  linked; with `pull` on the source: 201.
 
 ### R-OLL-009 · Pushing manifests, tags and model lists
 Priority: **P2** · Covers: quader-only

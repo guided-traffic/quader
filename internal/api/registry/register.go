@@ -2,6 +2,7 @@ package registry
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/api/dispatch"
@@ -67,6 +68,10 @@ func Register(o RegisterOptions) error {
 	)
 	if err := o.Enforcer.Mount(o.Router, []string{BarePattern, Pattern}, h, routes...); err != nil {
 		return err
+	}
+	// A resolver under a name no route has would leave the mounts of the route it was meant for unchecked.
+	if name, ok := o.Enforcer.unmountedMountSource(); ok {
+		return fmt.Errorf("registry: the source of a mount is read for the route %s, which is not mounted", name)
 	}
 	o.Router.HandleErrorShape("/v2/", o.Format.WriteError)
 	return nil

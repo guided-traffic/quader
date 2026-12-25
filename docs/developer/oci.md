@@ -127,9 +127,10 @@ format host:
    compile time in `wire_registry.go`; start-up fails if the port does not).
 6. **The route table**: the check runs per endpoint in `startClient` after the registry is mounted.
 
-The source of a cross-repository mount is checked by the enforcer, not by the handler: `EnforcerOptions.MountRoute`/`MountSource` make it
-drop `mount` and `from` from a registry token's `oci.upload.start` request that lacks pull on the source, so the handler's own fallback
-(202 and a session) answers (Q-OCI-102); `wire_registry.go` passes `ociformat.MountSource`, the parser the handler uses, and the challenge of a
+The source of a cross-repository mount is checked by the enforcer, not by the handler: `EnforcerOptions.MountSources`, a parser of `from` per
+route that takes a mount, make it drop `mount` and `from` from a registry token's request that lacks pull on the source, so the handler's
+own fallback (202 and a session) answers (Q-OCI-102, Q-OCI-920); `wire_registry.go` passes `ociformat.MountSource` for `oci.upload.start`
+and `ollamaformat.MountSource` for `ollama.upload.start`, the parsers the handlers use, and the challenge of a
 mount names the source's pull as well (Q-OCI-212). [mount_test.go](../../test/integration/registry/mount_test.go) proves it with a positive control
 (pull on the source: 201) and the bound-host case.
 
@@ -356,7 +357,7 @@ and that no finding blocks it. It does not run the format's serve check. Every f
 `startSession`, 202. Anything else (the target's deploy gone, a store failure) is the error it is. The commit hook refuses, as defence in depth,
 a blob item whose content is not the digest of its path, whose name is no digest or whose commit carries no SHA-256 (`OnCommit`, 409 `DENIED`, Q-OCI-113).
 
-`oci.MountSource` is exported for the registry root: the enforcement point (`Enforcer.withoutUnreadableMount`, `internal/app/wire_registry.go` passes `ociformat.MountSource`) checks the grant of a registry token on the source
+`oci.MountSource` is exported for the registry root: the enforcement point (`Enforcer.withoutUnreadableMount`, `internal/app/wire_registry.go` passes `ociformat.MountSource` for the route) checks the grant of a registry token on the source
 (`pull` there) before the handler runs, with the repository and the name this function returns, and drops `mount` and `from` of a request whose grant lacks it, so the handler opens a plain session (Q-OCI-102). Both read the
 first value of a repeated parameter, and `from` against the bound repository the match read: `EndpointFacts.BoundRepo`, set by the dispatcher's `serveRoute` from the match (for a host bound to a virtual repository it is the
 virtual one, while the request `writeRequest` makes for a write acts on the deployment target). See [The grant on the source](../security/oci-uploads.md#the-grant-on-the-source); the end-to-end test is

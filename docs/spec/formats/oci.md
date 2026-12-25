@@ -613,7 +613,8 @@ Priority: **P1** · Covers: PKG-DOCKER-019, PKG-OCI-006
   finding blocks, a blob a pull from the source would not be served now, a `from` that names no image, a digest that names a manifest, and a `mount` without `from` are all the same answer: 202 with a new session, with the
   same headers and no other difference than the session id. A `mount` that is not a sha256 digest is 400 `DIGEST_INVALID`. On a bound host `from` is an image name of the bound repository; a key
   with the cache suffix is the cache view of a remote repository. The blob item the mount commits must hold the content its digest names, whatever the source (409 `DENIED`
-  otherwise). The registry token's `pull` on the source is checked by the registry root with the parser the format exports (`oci.MountSource`).
+  otherwise). The registry token's `pull` on the source is checked by the registry root with the parser the format exports (`oci.MountSource`;
+  every format with a mount below `/v2/` has its own, [Q-OCI-920](#q-oci-920--the-pull-check-on-a-mounts-source-is-made-for-every-route-that-takes-a-mount)).
 
 Acceptance criteria:
 
@@ -4514,7 +4515,8 @@ Context: a mount needs `pull` on the source in a registry token ([R-OCI-006](#r-
 
 **Choice:** (a). Built: `EndpointFacts.BoundRepo` (dispatcher `serveRoute`), `ociformat.MountSource` passed by the composition root, the integration test through `/v2/` on the shared and on a bound host.
 
-**Rationale:** the root owns the token; the host owns the principal. The development agent would revisit it if a second format needs a source grant.
+**Rationale:** the root owns the token; the host owns the principal. A second format with a mount registers its own parser
+([Q-OCI-920](#q-oci-920--the-pull-check-on-a-mounts-source-is-made-for-every-route-that-takes-a-mount)).
 
 **Applied in the spec:** [R-OCI-006](#r-oci-006--permissions-per-operation), [R-OCI-012](#r-oci-012--cross-repository-blob-mount).
 
@@ -7101,18 +7103,39 @@ not read answers like a source that does not exist: 202 and a new session, so th
 | (b) 401 `insufficient_scope` naming `pull` on the source | The usual refusal of the enforcement point | Uniform; the client is told what is missing | The token service never grants `pull` on a source the caller cannot read, so the retry cannot succeed and the push fails, where 202 lets the client upload the layer itself, as the distribution specification allows |
 | (c) The format asks the grant through a host method | The format decides | One place per format | A format would import the grant, or the host would grow a method for one format |
 
-**Choice:** (a). `EnforcerOptions.MountRoute` and `MountSource` are set by the composition root. `MountSource` is the format's parser of
-`from` (a bound host reads it as an image name of the bound repository, a repository key with the cache suffix names its base
-repository); the code uses the copy `ociMountSource` in [wire_registry.go](../../../internal/app/wire_registry.go) until the work
-package of the uploads merges, and whichever of the two merges second replaces it with `ociformat.MountSource` and deletes the copy. A
+**Choice:** (a). The composition root gives the enforcement point the format's parser of `from`, `ociformat.MountSource` (a bound host
+reads it as an image name of the bound repository, a repository key with the cache suffix names its base repository); since
+[Q-OCI-920](#q-oci-920--the-pull-check-on-a-mounts-source-is-made-for-every-route-that-takes-a-mount) one per route that takes a mount. A
 `from` that names no image is left to the handler, which treats it as no mount. The enforcement point strips the two parameters, drops
 the parsed form of the request and logs the stripped mount at debug level with the Quader token's ID and the source.
 
 **Rationale:** the answer to a mount must not depend on whether the source exists or what the token holds, and a failed push would
-make the client's layer upload impossible. The development agent would revisit it if a second format has a mount of its own.
+make the client's layer upload impossible.
 
 **Applied in the spec:** R-OCI-012 (the strip, in the bullet on registry tokens and the acceptance criterion); R-OCI-006 unchanged (it already
 says the source needs `pull`).
+
+### Q-OCI-920 · The pull check on a mount's source is made for every route that takes a mount
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-MOUNT-1, SR-100 of the security review) — selected from the
+options below; it stands until the owner objects. Code: `EnforcerOptions.MountSources`, `mountSource` of
+[enforce.go](../../../internal/api/registry/enforce.go), `ollama.MountSource` of [push.go](../../../internal/formats/ollama/push.go).
+Tests: `TestAMountWithoutPullOnTheSourceFallsBackToASession`, `TestTheChallengeOfAMountNamesTheSourcesPullToo`,
+`TestR_OLL_008_TheSourceOfAMountIsANameOfTheRepository`, integration `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost`.
+
+Context: [Q-OCI-102](#q-oci-102--the-pull-check-on-a-mounts-source-is-made-by-the-enforcement-point-and-answers-as-an-unreadable-source)
+checked the token's `pull` on the source for the one route `oci.upload.start`. Ollama's `POST …/uploads/?mount=&from=` runs below the same
+`/v2/` ([ollama.md](ollama.md) R-OLL-008) and was not checked: a token with `push` on one model linked a blob of another model of the
+repository that its owner, but not the token, may read.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The enforcement point holds one parser of `from` per route; a route without one takes no mount (chosen) | One rule at the one place that sees the token; the source's scope is spelled by the grammar of the matched route; start-up fails on a parser whose route is not mounted | A further format with a mount registers its parser beside its route |
+| (b) As (a), and the bodyless `POST ?digest=` of Ollama asks `pull` too | No answer about a blob without `pull` | Ollama sends it with a push token and would upload again what the name holds, while the manifest's `PUT` tells the same |
+| (c) The gap is documented | No code | The page on OCI's uploads promises the check |
+
+**Choice:** (a). Read in Ollama's source and seen in a run of v0.40.22: it asks the token service for every scope the challenge names, and
+the mount of a derived model's base layer answers 201. **Applied in the spec:** R-OCI-012, R-OLL-008, Q-OCI-102.
 
 ### H-2117 · A deprecated chart is not marked in the tab Upstream before it is cached
 

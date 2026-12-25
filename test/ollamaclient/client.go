@@ -23,6 +23,7 @@ import (
 	"net/url"
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -153,7 +154,7 @@ func (o *Client) Call(method, rawURL string, body []byte, hdr http.Header) Answe
 var challengeParam = regexp.MustCompile(`(\w+)="([^"]*)"`)
 
 // Authorize is getAuthorizationToken: the realm of a Bearer challenge on the request's own host (Ollama refuses another), the query
-// service, scope, ts and nonce sorted, signed with the server's key over "GET,<url>,<base64(hex(sha256("")))>" and sent as
+// service, each entry of the scope, ts and nonce sorted, signed with the server's key over "GET,<url>,<base64(hex(sha256("")))>" and sent as
 // "Authorization: <key blob>:<signature>"; the answer's token is the one the next requests send.
 func (o *Client) Authorize(challenge, host string) (Answer, bool) {
 	o.t.Helper()
@@ -167,7 +168,9 @@ func (o *Client) Authorize(challenge, host string) (Answer, bool) {
 	}
 	q := realm.Query()
 	q.Add("service", params["service"])
-	q.Add("scope", params["scope"])
+	for s := range strings.SplitSeq(params["scope"], " ") { // each entry on its own, as Ollama asks for a mount's two (server/auth.go)
+		q.Add("scope", s)
+	}
 	q.Add("ts", strconv.FormatInt(time.Now().Unix(), 10))
 	nonce := make([]byte, 16)
 	_, _ = rand.Read(nonce)

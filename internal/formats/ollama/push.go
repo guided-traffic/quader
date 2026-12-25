@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // Pushing blobs (R-OLL-008): the GGUF path of `ollama push` (a session, PATCHes with Content-Range, a bodyless PUT), the tensor path
@@ -239,6 +240,16 @@ func (f *Format) handleMonolithic(ctx context.Context, addr *formats.Request, w 
 	return blobCreated(w, addr, name, digest)
 }
 
+// MountSource reads the `from` of a mount: the folded name of the addressed repository it names. The registry root checks a registry
+// token's grant on it (Q-OCI-102) and handleMount links from it, so both read one source. ok is false for a `from` that is no name, such
+// as the file path of a layer.
+func MountSource(from string, repo qname.Repo) (source qname.Repo, name string, cache, ok bool) {
+	if name, ok = FoldName(from); !ok {
+		return qname.Repo{}, "", false, false
+	}
+	return repo, name, false, true
+}
+
 // handleMount is POST ?mount=<d>&from=<ns>/<model>. The blob is linked from the name `from` of the same repository through the host's
 // Link, which decides, as the caller, that the caller may read the source and that it is a live file whose blob is served (201). A
 // `from` that is no name (Ollama copies a layer's `from`, which can be a file path of the machine that created the model), a source that
@@ -249,7 +260,7 @@ func (f *Format) handleMount(ctx context.Context, addr *formats.Request, w http.
 	if !ValidDigest(digest) {
 		return errDigestInvalid(digestRule)
 	}
-	src, ok := FoldName(from)
+	_, src, _, ok := MountSource(from, addr.Repo.Name)
 	if !ok {
 		return f.startSession(ctx, addr, w, name)
 	}

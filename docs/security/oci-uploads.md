@@ -34,7 +34,8 @@ session itself (who may continue it, the claim, the staging) is [upload-sessions
 | Is the content the digest's | the upload pipeline and the session's finalize compute it; the handler compares a monolithic upload's; the commit hook checks every blob item | [hooks.go](../../internal/formats/oci/hooks.go) |
 | May the caller read a mount's source | the host's `Link`: a repository of the target's format; the read as `Host.Authorize` decides it on a request derived for the source (decision, include and exclude patterns, the refusal of a claimed name for a remote); for a virtual source the routing and the per-member read check | [`linkSource`](../../internal/formathost/ingest.go) |
 | Would a pull of the source's blob be served now | the host's `Link`: the format's serve check and the serve point's checks (malware gate, vulnerability block, the holder's delivery rules, signature gate) decided as a pull through the source, without a wait; a refusal or a pending check is the 202 of an unreadable source | `Host.linkable` in [ingest.go](../../internal/formathost/ingest.go); a link inside the target itself asks nothing, its own serve point decides it |
-| Does the registry token carry `pull` on the source | the registry root's enforcement point, with the repository and name `oci.MountSource` returns for the bound repository the match read (`EndpointFacts.BoundRepo`) | [Q-OCI-102](../spec/formats/oci.md#q-oci-102--the-pull-check-on-a-mounts-source-is-made-by-the-enforcement-point-and-answers-as-an-unreadable-source): the enforcement point drops `mount` and `from` of a request whose grant lacks `pull` there |
+| Does the registry token carry `pull` on the source | the registry root's enforcement point, with the repository and name the route's format returns (`oci.MountSource`, `ollama.MountSource`) for the bound repository the match read (`EndpointFacts.BoundRepo`) | [Q-OCI-102](../spec/formats/oci.md#q-oci-102--the-pull-check-on-a-mounts-source-is-made-by-the-enforcement-point-and-answers-as-an-unreadable-source): the enforcement point drops `mount` and `from` of a request whose grant lacks `pull` there |
+| Does the endpoint expose the source's digest (R-EP-013) | nobody, and nobody has to: a mount is a write, and an endpoint with exposure rules refuses every write as read-only before the link is asked. A change that lets such an endpoint take writes must ask it of the source here and in a virtual repository's push | `ExposureCeiling.Admits` in [exposure.go](../../internal/authz/exposure.go), asked first by every decision (`ceilingRefuses`); `TestE1_3_AuthorizationCases` |
 
 A handler never reads a session by its id alone: the integration tests send the session of one image name under another name, another repository and
 another principal on all four methods and get the same 404 each time, and the owner's session is untouched
@@ -74,14 +75,15 @@ new item is a normal item of the target name, so the audit event of an upload an
 
 ## The grant on the source
 
-A registry token needs `pull` on the source of a mount besides `push` on the target (R-OCI-006). The format cannot see the token, so the enforcement point of
-the registry root does: for a request of the route `oci.upload.start` with `mount` and `from` whose grant lacks `pull` on the source, it drops both parameters, and the handler opens an
-ordinary session (202), the answer for a source that does not exist or that the caller may not read (Q-OCI-102). It reads `from` with the function the handler reads it with
-(`oci.MountSource`) and against the same bound repository: the match sets `EndpointFacts.BoundRepo`, which for a host bound to a virtual repository is the virtual one and not the
+A registry token needs `pull` on the source of a mount besides `push` on the target (R-OCI-006). This holds for every format below `/v2/` that takes a mount, OCI and
+Ollama ([Q-OCI-920](../spec/formats/oci.md#q-oci-920--the-pull-check-on-a-mounts-source-is-made-for-every-route-that-takes-a-mount)). The format cannot see the token, so the enforcement point of
+the registry root does: for a request of `oci.upload.start` or `ollama.upload.start` with `mount` and `from` whose grant lacks `pull` on the source, it drops both parameters, and the handler opens an
+ordinary session (202), the answer for a source that does not exist or that the caller may not read (Q-OCI-102). It reads `from` with the function the route's handler reads it with
+(`EnforcerOptions.MountSources`: `oci.MountSource`, `ollama.MountSource`) and against the same bound repository: the match sets `EndpointFacts.BoundRepo`, which for a host bound to a virtual repository is the virtual one and not the
 deployment target a write is redirected to, so the enforcement point and `handleMount` name the same repository, image and cache view. Both read the first value of a
 repeated `from` or `mount`, and the strip removes every value. `TestR_OCI_012_AMountThroughV2IsLimitedByTheGrantOnItsSource` proves it through `/v2/` on the shared host and on a bound host: a token with
 `pull` on the source links (201), one without it gets a session and links nothing (202), a principal who may not read the source gets the same 202 whatever its token carries, and repeated parameters change
-neither the check nor the link.
+neither the check nor the link. For Ollama the mount cases of `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` prove it.
 
 ## What this does not cover
 

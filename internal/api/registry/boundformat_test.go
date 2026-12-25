@@ -72,14 +72,25 @@ func TestR_OCI_043_TheEnforcementPointServesTheBoundFormat(t *testing.T) {
 	if got := disp.BoundRegistries(); len(got) != 1 || got[0].Descriptor().ID != testformat.RegistryID {
 		t.Fatalf("BoundRegistries = %v", got)
 	}
-	e, err := registry.NewEnforcer(registry.EnforcerOptions{Matcher: disp, WriteError: writeError})
-	if err != nil {
-		t.Fatal(err)
+	// The source of a mount under the name of a route that is not mounted fails the start: the route it was meant for would go unchecked.
+	var e *registry.Enforcer
+	var router *httpserver.Router
+	register := func(mountRoute string) error {
+		var err error
+		if e, err = registry.NewEnforcer(registry.EnforcerOptions{
+			Matcher: disp, WriteError: writeError, MountSources: map[string]registry.MountSource{mountRoute: nil},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		router = httpserver.NewClientRouter()
+		return registry.Register(registry.RegisterOptions{
+			Router: router, Enforcer: e, Dispatcher: disp, Format: oci, Version: ok200, Catalog: ok200, Token: ok200,
+		})
 	}
-	router := httpserver.NewClientRouter()
-	if err := registry.Register(registry.RegisterOptions{
-		Router: router, Enforcer: e, Dispatcher: disp, Format: oci, Version: ok200, Catalog: ok200, Token: ok200,
-	}); err != nil {
+	if err := register("testreg.upload.begin"); err == nil || !strings.Contains(err.Error(), "testreg.upload.begin") {
+		t.Fatalf("a mount's source for a route that is not mounted: %v", err)
+	}
+	if err := register("oci.upload.start"); err != nil {
 		t.Fatal(err)
 	}
 	names := map[string]bool{}

@@ -21749,10 +21749,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-193 questions on [spec/formats/oci.md](spec/formats/oci.md).
+194 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 193 questions</summary>
+<summary>Q-OCI: 194 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21949,6 +21949,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-364](spec/formats/oci.md#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs) | A manifest that calls itself a model is an image while it holds what a runtime runs | Decided by the development agent on 2026-12-23 | (b) (a), and no layer of a type containerd unpacks as a root filesystem | [ADR-391](#adr-391--a-model-is-a-kind-of-oci-artifact-never-an-image) |
 | [Q-OCI-366](spec/formats/oci.md#q-oci-366--a-manifest-that-names-one-digest-with-two-sizes-is-refused) | A manifest that names one digest with two sizes is refused | Decided by the development agent on 2026-12-23 | (a) The parser refuses it, for a push and for what a remote fetches | — |
 | [Q-OCI-367](spec/formats/oci.md#q-oci-367--every-layer-type-a-runtime-unpacks-makes-an-image-erofs-and-encrypted-layers-included) | Every layer type a runtime unpacks makes an image, EROFS and encrypted layers included | Decided by the development agent on 2026-12-23 | (a) The family `application/vnd.erofs.layer.` beside the two known ones, in both functions | — |
+| [Q-OCI-920](spec/formats/oci.md#q-oci-920--the-pull-check-on-a-mounts-source-is-made-for-every-route-that-takes-a-mount) | The pull check on a mount's source is made for every route that takes a mount | Decided by the development agent on 2026-12-25 | (a) The enforcement point holds one parser of `from` per route; a route without one takes no mount | — |
 
 </details>
 

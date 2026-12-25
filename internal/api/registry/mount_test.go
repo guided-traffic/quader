@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/dispatch"
 	"github.com/guided-traffic/quader/internal/api/registry"
+	"github.com/guided-traffic/quader/internal/api/registry/route"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -18,14 +19,10 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
-// R-OCI-006 (the source of a mount needs pull): a registry token without pull on the source gets the answer of an unreadable
-// source - the handler sees a request without mount and from and opens a session - and no 401 that would tell the source exists.
-func TestAMountWithoutPullOnTheSourceFallsBackToASession(t *testing.T) {
-	disp, err := dispatch.New(dispatch.Options{Host: stubHost{}, Decider: stubDecider{}, Repos: stubRepos{}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := func(from string, bound qname.Repo) (qname.Repo, string, bool, bool) {
+// mounts are the sources of the two routes that take a mount: OCI's, and the upload start of a second format on a bound host, whose names
+// are stored in lower case.
+var mounts = map[string]registry.MountSource{
+	"oci.upload.start": func(from string, bound qname.Repo) (qname.Repo, string, bool, bool) {
 		if !bound.IsZero() {
 			return bound, from, false, true
 		}
@@ -35,9 +32,44 @@ func TestAMountWithoutPullOnTheSourceFallsBackToASession(t *testing.T) {
 		}
 		key, cache := strings.CutSuffix(p[1], qname.CacheSuffix)
 		return qname.Repo{Project: p[0], Key: key}, p[2], cache, true
+	},
+	"models.upload.start": func(from string, bound qname.Repo) (qname.Repo, string, bool, bool) {
+		return bound, strings.ToLower(from), false, !strings.HasPrefix(from, "/")
+	},
+}
+
+// ociName stands in for OCI's grammar: no name ends in an underscore.
+func ociName(n string) bool { return !strings.HasSuffix(n, "_") }
+
+// modelsRepo is the repository models.test is bound to, modelsStart its route that takes a mount: its names may end in an underscore.
+var (
+	modelsRepo  = qname.Repo{Project: "ai", Key: "models"}
+	modelsStart = registry.Route{
+		Name: "models.upload.start", Kind: registry.RouteRepository, Action: formats.ActionDeploy, Method: http.MethodPost,
+		Example: "/v2/team/new/blobs/uploads/", ValidName: func(n string) bool { return strings.HasPrefix(n, "team/") },
+	}
+)
+
+// withModels is the dispatcher's match with the second format's route on models.test beside it.
+type withModels struct{ route.Matcher }
+
+func (m withModels) RegistryTarget(r *http.Request) (route.Target, bool) {
+	if r.Host != "models.test" {
+		return m.Matcher.RegistryTarget(r)
+	}
+	name, ok := strings.CutSuffix(strings.TrimPrefix(r.URL.Path, "/v2/"), "/blobs/uploads/")
+	return route.Target{Route: modelsStart.Name, Repo: modelsRepo, Image: name, Bound: true}, ok
+}
+
+// R-OCI-006 (the source of a mount needs pull): a registry token without pull on the source gets the answer of an unreadable
+// source - the handler sees a request without mount and from and opens a session - and no 401 that would tell the source exists.
+func TestAMountWithoutPullOnTheSourceFallsBackToASession(t *testing.T) {
+	disp, err := dispatch.New(dispatch.Options{Host: stubHost{}, Decider: stubDecider{}, Repos: stubRepos{}})
+	if err != nil {
+		t.Fatal(err)
 	}
 	var logs bytes.Buffer
-	e, err := registry.NewEnforcer(registry.EnforcerOptions{Matcher: disp, WriteError: writeError, Log: slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})), MountRoute: "oci.upload.start", MountSource: src})
+	e, err := registry.NewEnforcer(registry.EnforcerOptions{Matcher: withModels{disp}, WriteError: writeError, Log: slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})), MountSources: mounts})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +88,7 @@ func TestAMountWithoutPullOnTheSourceFallsBackToASession(t *testing.T) {
 		w.WriteHeader(http.StatusAccepted)
 	})
 	router := httpserver.NewClientRouter()
-	if err := e.Mount(router, []string{"/v2/{rest...}"}, h, registry.RepositoryRoutes(oci.Routes(), "/v2/web/docker-local/")...); err != nil {
+	if err := e.Mount(router, []string{"/v2/{rest...}"}, h, append(registry.RepositoryRoutes(oci.Routes(), "/v2/web/docker-local/"), modelsStart)...); err != nil {
 		t.Fatal(err)
 	}
 	grant := func(entries ...caller.RegistryEntry) caller.Principal {
@@ -96,6 +128,25 @@ func TestAMountWithoutPullOnTheSourceFallsBackToASession(t *testing.T) {
 	if got := run(caller.Principal{Kind: caller.KindUser}, q); got != q {
 		t.Errorf("a quader token presented directly: %q", got)
 	}
+
+	// The rule holds on every route that takes a mount, with the source as the route's format reads it (Q-OCI-920).
+	runModels := func(p caller.Principal, query string) string {
+		seen = "<not served>"
+		r := withPrincipal(httptest.NewRequestWithContext(context.Background(), "POST", "http://models.test/v2/team/new/blobs/uploads/?"+query, nil), p)
+		router.ServeHTTP(httptest.NewRecorder(), r)
+		return seen
+	}
+	push := caller.RegistryEntry{Repo: modelsRepo, Name: "team/new", Push: true}
+	q = "mount=" + digest + "&from=Team/Base"
+	if got := runModels(grant(push), q); got != "" {
+		t.Errorf("the second format, no pull on the source: %q, want the request without mount and from", got)
+	}
+	if got := runModels(grant(push, caller.RegistryEntry{Repo: modelsRepo, Name: "team/base", Pull: true}), q); got != q {
+		t.Errorf("the second format, pull on the source: the mount was dropped: %q", got)
+	}
+	if got := runModels(grant(push), "mount="+digest+"&from=/a/file"); got != "mount="+digest+"&from=/a/file" {
+		t.Errorf("the second format, a from that is no name is the handler's: %q", got)
+	}
 }
 
 // The challenge of a mount asks for push on the target and pull on the source (the distribution specification's token flow): a
@@ -106,17 +157,7 @@ func TestTheChallengeOfAMountNamesTheSourcesPullToo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	src := func(from string, bound qname.Repo) (qname.Repo, string, bool, bool) {
-		if !bound.IsZero() {
-			return bound, from, false, true
-		}
-		p := strings.SplitN(from, "/", 3)
-		if len(p) != 3 {
-			return qname.Repo{}, "", false, false
-		}
-		return qname.Repo{Project: p[0], Key: p[1]}, p[2], false, true
-	}
-	e, err := registry.NewEnforcer(registry.EnforcerOptions{Matcher: disp, WriteError: writeError, MountRoute: "oci.upload.start", MountSource: src})
+	e, err := registry.NewEnforcer(registry.EnforcerOptions{Matcher: withModels{disp}, WriteError: writeError, ValidName: ociName, MountSources: mounts})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +168,7 @@ func TestTheChallengeOfAMountNamesTheSourcesPullToo(t *testing.T) {
 		}
 	}
 	router := httpserver.NewClientRouter()
-	if err := e.Mount(router, []string{"/v2/{rest...}"}, http.NotFoundHandler(), registry.RepositoryRoutes(oci.Routes(), "/v2/web/docker-local/")...); err != nil {
+	if err := e.Mount(router, []string{"/v2/{rest...}"}, http.NotFoundHandler(), append(registry.RepositoryRoutes(oci.Routes(), "/v2/web/docker-local/"), modelsStart)...); err != nil {
 		t.Fatal(err)
 	}
 	digest := "sha256:" + strings.Repeat("a", 64)
@@ -142,6 +183,11 @@ func TestTheChallengeOfAMountNamesTheSourcesPullToo(t *testing.T) {
 		if got := e.Scope(req("POST", q)); got != target {
 			t.Errorf("%s: scope = %q, want the target's push alone", name, got)
 		}
+	}
+	// The source is spelled by the grammar of the route's format: OCI's would refuse this name and leave the pull out.
+	models := httptest.NewRequestWithContext(context.Background(), "POST", "http://models.test/v2/team/new/blobs/uploads/?mount="+digest+"&from=Team/base__", nil)
+	if got := e.Scope(models); got != "repository:team/new:push repository:team/base__:pull" {
+		t.Errorf("scope of a mount of the second format = %q", got)
 	}
 	// A registry token without push on the target is told both entries as well.
 	p := caller.Principal{Kind: caller.KindUser, Credential: caller.Credential{Registry: &caller.RegistryGrant{}}}

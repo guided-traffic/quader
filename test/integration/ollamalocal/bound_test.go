@@ -176,6 +176,44 @@ func TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost(t *testing.T) {
 		}
 	})
 
+	t.Run("R-OLL-008 a registry token mounts a blob only from a name its grant pulls", func(t *testing.T) {
+		alice := alice.For(t)
+		shared := ollamaclient.GGUF("shared", 256)
+		d := ollamaclient.Sha(shared)
+		if a := alice.PushBlob(bound, "team/llama", shared, len(shared)); a.Status != http.StatusCreated {
+			t.Fatalf("the source's blob: %d %s", a.Status, a.Body)
+		}
+		token := func(scope string) {
+			t.Helper()
+			if a, ok := alice.Authorize(`Bearer realm="`+bound+`/v2/_token",service="`+boundHost+`",scope="`+scope+`"`, boundHost); !ok {
+				t.Fatalf("a token for %s: %d %s", scope, a.Status, a.Body)
+			}
+		}
+		mount := bound + "/v2/team/derived/blobs/uploads/?mount=" + d + "&from=Team%2FLlama"
+		held := func() int {
+			return alice.Call(http.MethodHead, bound+"/v2/team/derived/blobs/"+d, nil, nil).Status
+		}
+		// alice may read the source herself: what is asked is the token's grant, which names the target alone.
+		token("repository:team/derived:push")
+		if a := alice.Send(http.MethodPost, mount, nil, 0, nil, true); a.Status != http.StatusAccepted || ollamaclient.UploadLocation(a) == "" {
+			t.Fatalf("a mount from a name the token does not pull: %d %s, want a session", a.Status, a.Body)
+		}
+		if got := held(); got != http.StatusNotFound {
+			t.Fatalf("the blob under the target's name after the refused mount: %d", got)
+		}
+		// Ollama's own way: its HEAD left it a token that pulls the target; the challenge of the mount names the source as well.
+		a := alice.Send(http.MethodPost, mount, nil, 0, nil, true)
+		if c := a.Header.Get("WWW-Authenticate"); a.Status != http.StatusUnauthorized || !strings.Contains(c, `scope="repository:team/derived:push repository:team/llama:pull"`) {
+			t.Fatalf("the challenge of a mount: %d %q", a.Status, c)
+		}
+		if a := alice.Call(http.MethodPost, mount, nil, nil); a.Status != http.StatusCreated {
+			t.Fatalf("a mount with pull on its source: %d %s", a.Status, a.Body)
+		}
+		if got := held(); got != http.StatusOK {
+			t.Fatalf("the mounted blob: %d", got)
+		}
+	})
+
 	t.Run("R-OLL-007 a revoked key ends the grant of the Location it was minted with", func(t *testing.T) {
 		e := e.at(t)
 		alice := alice.For(t)

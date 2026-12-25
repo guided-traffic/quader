@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // serve sends a request of the push with a body (nil: none) and the headers.
@@ -132,6 +133,20 @@ func TestR_OLL_008_AMountLinksABlobOfAnotherNameOrOpensASession(t *testing.T) {
 		r = fx.serve(http.MethodPost, "v2/team/other/blobs/uploads/?mount="+digest(b)+"&from="+url.QueryEscape(from), nil, nil)
 		if r.Code != http.StatusAccepted || r.Header().Get("Docker-Upload-Location") == "" {
 			t.Fatalf("a mount from %q: %d %v", from, r.Code, r.Header())
+		}
+	}
+}
+
+// TestR_OLL_008_TheSourceOfAMountIsANameOfTheRepository: the source is the folded name in the repository the request addresses; a file
+// path, a bare model and an empty `from` name none. Unit tier, no data.
+func TestR_OLL_008_TheSourceOfAMountIsANameOfTheRepository(t *testing.T) {
+	repo := qname.Repo{Project: "ai", Key: "models"}
+	for from, want := range map[string]string{
+		"team/base": "team/base", "Team/Base": "team/base", "/home/me/.ollama/models/blobs/sha256-ab": "", "base": "", "": "", "ai/models/base": "",
+	} {
+		got, name, cache, ok := MountSource(from, repo)
+		if name != want || ok != (want != "") || cache || (ok && got != repo) {
+			t.Errorf("MountSource(%q) = %v %q %v %v, want %q", from, got, name, cache, ok, want)
 		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -77,14 +78,13 @@ type EnforcerOptions struct {
 	// ValidName is the image-name grammar of the format: a challenge names a scope only for an image name that holds it, so the
 	// challenge never echoes what a client sent as a name (R-OCI-002). Nil names every image.
 	ValidName func(string) bool
-	// MountRoute is the name of the route that starts an upload and may mount a blob from another repository
-	// (oci.upload.start); MountSource parses the `from` of such a request into the source repository and image name, as the
-	// format reads it (the composition root passes the format's oci.MountSource). Both set, a registry token's request of that route with `mount` and `from` is checked
-	// for pull on the source (R-OCI-006, Q-OCI-102). Both empty: no mount is enforced.
-	MountRoute string
+	// MountSources holds, under the name of each route that starts an upload and may mount a blob from another name, how its format
+	// reads the `from` of such a request. A registry token's request of that route with `mount` and `from` is checked for pull on the
+	// source (R-OCI-006, Q-OCI-102). A mount on a route without an entry is not checked, so every format below /v2/ that takes mounts
+	// has one; [Register] refuses an entry whose route is not mounted.
+	MountSources map[string]MountSource
 	// Log records a stripped mount at debug level; nil discards it.
-	Log         *slog.Logger
-	MountSource func(from string, bound qname.Repo) (repo qname.Repo, image string, cache, ok bool)
+	Log *slog.Logger
 	// Repos looks the addressed repository up to name the image by its canonical spelling (repository.Repository.Spellings), which a
 	// grant's entries hold (Q-OCI-279): a request for `nginx` of a Docker Hub remote is compared on `library/nginx`. The challenge keeps
 	// the name the client addressed. Nil compares the name as addressed.
@@ -94,6 +94,11 @@ type EnforcerOptions struct {
 	// the names empty it is refused everywhere.
 	Pinned PinnedRoutes
 }
+
+// MountSource reads the `from` of a cross-repository mount into the source's repository and image name, with the function the format's
+// handler reads it with (oci.MountSource, ollama.MountSource). bound is the repository the request's host is bound to, zero on the shared
+// host; cache is true for the cache view of repo; ok is false for a `from` that names no image, which the handler treats as no mount.
+type MountSource func(from string, bound qname.Repo) (repo qname.Repo, image string, cache, ok bool)
 
 // Enforcer is the enforcement point. Routes are mounted at start-up; it is safe for concurrent use.
 type Enforcer struct {
@@ -168,6 +173,18 @@ func (e *Enforcer) Mount(router *httpserver.Router, patterns []string, h http.Ha
 		}
 	}
 	return nil
+}
+
+// unmountedMountSource is the first route of EnforcerOptions.MountSources that is not mounted.
+func (e *Enforcer) unmountedMountSource() (string, bool) {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	for _, name := range slices.Sorted(maps.Keys(e.o.MountSources)) {
+		if _, ok := e.routes[name]; !ok {
+			return name, true
+		}
+	}
+	return "", false
 }
 
 func (e *Enforcer) log() *slog.Logger {
@@ -321,26 +338,35 @@ func (e *Enforcer) Scope(r *http.Request) string {
 // session (withoutUnreadableMount) and the client is never told to ask again. It is " " and the entry for a mount request whose
 // `from` names an image, "" for every other request.
 func (e *Enforcer) mountScope(r *http.Request, t route.Target) string {
-	if e.o.MountRoute == "" || e.o.MountSource == nil || t.Route != e.o.MountRoute || r.Method != http.MethodPost {
+	src, ok := e.mountSource(r, t)
+	if !ok {
 		return ""
+	}
+	s := e.scopeOf(src, registrytoken.Pull)
+	if s == "" {
+		return ""
+	}
+	return " " + s
+}
+
+// mountSource is the source of a cross-repository mount on the route of t, as the route's format reads it; ok is false for every other
+// request. It carries the route, so a challenge spells it by the grammar of the route's format.
+func (e *Enforcer) mountSource(r *http.Request, t route.Target) (src route.Target, ok bool) {
+	read := e.o.MountSources[t.Route]
+	if read == nil || r.Method != http.MethodPost {
+		return route.Target{}, false
 	}
 	q := r.URL.Query()
 	if !q.Has("mount") || !q.Has("from") {
-		return ""
+		return route.Target{}, false
 	}
 	var bound qname.Repo
 	if t.Bound {
 		bound = t.Repo
 	}
-	repo, image, cache, ok := e.o.MountSource(q.Get("from"), bound)
-	if !ok {
-		return ""
-	}
-	s := e.scopeOf(route.Target{Repo: repo, Image: image, CacheView: cache, Bound: t.Bound}, registrytoken.Pull)
-	if s == "" {
-		return ""
-	}
-	return " " + s
+	src = route.Target{Route: t.Route, Bound: t.Bound}
+	src.Repo, src.Image, src.CacheView, ok = read(q.Get("from"), bound)
+	return src, ok
 }
 
 // wrap puts the check in front of h. The request carries a memo of its match from here on, so the handler behind the check
@@ -363,30 +389,19 @@ func (e *Enforcer) wrap(h http.Handler) http.Handler {
 // opens an ordinary session (202), which is the answer it gives for a source that does not exist or that the caller may not read
 // (R-OCI-012). The refusal is therefore not an answer of its own and tells nothing about whether the source exists (Q-OCI-102).
 func (e *Enforcer) withoutUnreadableMount(r *http.Request) *http.Request {
-	g := caller.PrincipalFrom(r.Context()).Credential.Registry
-	if g == nil || e.o.MountRoute == "" || e.o.MountSource == nil || r.Method != http.MethodPost {
+	if caller.PrincipalFrom(r.Context()).Credential.Registry == nil || r.Method != http.MethodPost {
 		return r
+	}
+	t, err := e.match(r)
+	if err != nil {
+		return r
+	}
+	src, ok := e.mountSource(r, t)
+	if !ok || e.Also(r, src, registrytoken.Pull) == nil {
+		return r // no mount (the handler treats a `from` that names no image as none), or one the grant covers
 	}
 	q := r.URL.Query()
-	if !q.Has("mount") || !q.Has("from") {
-		return r
-	}
-	q0 := r.URL.Query()
-	t, err := e.match(r)
-	if err != nil || t.Route != e.o.MountRoute {
-		return r
-	}
-	var bound qname.Repo
-	if t.Bound {
-		bound = t.Repo
-	}
-	repo, image, cache, ok := e.o.MountSource(q.Get("from"), bound)
-	if !ok {
-		return r // the handler treats a `from` that names no image as no mount
-	}
-	if e.Also(r, route.Target{Repo: repo, Image: image, CacheView: cache, Bound: t.Bound}, registrytoken.Pull) == nil {
-		return r
-	}
+	from := q.Get("from")
 	q.Del("mount")
 	q.Del("from")
 	r2 := r.Clone(r.Context())
@@ -396,7 +411,7 @@ func (e *Enforcer) withoutUnreadableMount(r *http.Request) *http.Request {
 	r2.Form, r2.PostForm = q, url.Values{}
 	// A stripped mount leaves a trace besides the access log: which quader token asked for which source.
 	e.log().Debug("registry token mount stripped: no pull on the source", "token_id", caller.PrincipalFrom(r.Context()).Credential.TokenID,
-		"source", q0.Get("from"), "target", t.Repo.String()+"/"+t.Image)
+		"source", from, "target", t.Repo.String()+"/"+t.Image)
 	return r2
 }
 

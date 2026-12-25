@@ -574,6 +574,7 @@ A client that calls `/v2/<name>/…` on the host of a name and has no setting fo
 | declares `BoundRegistry` (refused on the registry root's format) | `Dispatcher.RegistryBinding` reads the binding once and names the format that serves `/v2/` there ([registry_target.go](../../internal/api/dispatch/registry_target.go)) |
 | has GET routes whose templates start `/v2/` (`formats.IsBoundRegistryRoute`; `Validate` refuses the fact without one) | serves `/v2/<rest>` on the bound host through the route of `v2/<rest>`, repository fixed; `/v2/`, `/v2/_catalog` (empty) and `/v2/_token` stay the core's |
 | names a name by `PackageDocumentPath` and its route's `PackageParam` | the token service reads a scope's name in the bound repository; the enforcement point knows the routes (`registry.BoundRegistryRoutes`) and maps each action to a token action ([formats/oci.md](../spec/formats/oci.md) R-OCI-043) |
+| takes a mount (`?mount=&from=`) on one of these routes | the enforcement point drops the mount of a token without `pull` on the source, read by the route's parser in `EnforcerOptions.MountSources`, the same function the handler uses ([Q-OCI-920](../spec/formats/oci.md#q-oci-920--the-pull-check-on-a-mounts-source-is-made-for-every-route-that-takes-a-mount)) |
 | sets `DownloadGrant`, `RegistryTokenGrant` and a `DownloadGrantTTL` on a route below `v2/` whose URL a client reads without a credential | `Dispatcher.DownloadGrantRoute` answers the stage below `/v2/` by the same match; the registry token's request gets a grant of the credential it narrows ([R-EP-023](../spec/endpoints.md#r-ep-023--a-grant-for-a-registry-tokens-request-with-a-routes-own-life)) |
 | builds a URL with `rq.Host.Links(rq)` | on the bound host `Registry()` is the host's `/v2/`, so an upload session's `Location` stays below the path a registry token is accepted on (`protocolBase` in [host.go](../../internal/formathost/host.go)) |
 
@@ -1211,7 +1212,9 @@ and writes its row there.
    whose version page shows **Used by** ([packages.md](packages.md#who-depends-on-a-package), api-and-ui.md R-API-086, ADR-333).
    A format whose client reads a document at the root of its registry's host lists that path in `Facts.BoundPaths` with a GET route of
    that template ([A path at the root of a bound host](#a-path-at-the-root-of-a-bound-host)); one whose client calls `/v2/` there
-   declares `Facts.BoundRegistry` with its routes below `/v2/` ([A format's own `/v2/`](#a-formats-own-v2-on-its-bound-host)).
+   declares `Facts.BoundRegistry` with its routes below `/v2/` ([A format's own `/v2/`](#a-formats-own-v2-on-its-bound-host)), and
+   gives a route of them that takes a mount its parser of `from` in `MountSources` of
+   [wire_registry.go](../../internal/app/wire_registry.go): without one a registry token's `pull` on the source is not asked.
    Add the package's line to the tree of R-ARCH-003 ([architecture.md](../spec/architecture.md)).
    **Held:** the refusals of `Register` and the tests named above, each ranging over the registry (`TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon`
    wants the cases of every format with a canon); the schema `<Format>Settings` by
