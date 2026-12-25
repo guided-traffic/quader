@@ -6074,3 +6074,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Kit, check 23 of Ansible | one more request of `Queries` | milliseconds | the fixture's | nothing |
 
 Two assertions of the area `cargovirtual` and one of `vsxvirtual` read the new count. No integration case and no client is added.
+
+## 261. What the verdict kept through a concurrent sweep adds (SRF-STREAMCUT-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`, beside other sessions' runs) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `malware` | one subtest of `TestR_MAL_001_WhatACommitStoresIsScannedOnce`: a commit held open across a run of the sweep | 0.2 s to 1.6 s under load | the area's file of 68 bytes | the same on the shard that runs `malware` |
+
+`TestR_REPO_041_AStreamedFillACheckRefusesReachesItsClientCut` (`vsxremote`) runs on a replica without jobs and costs what it did. With 25
+formats nothing grows.
