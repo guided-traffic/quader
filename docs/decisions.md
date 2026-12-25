@@ -21346,10 +21346,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-62 questions on [spec/formats/maven.md](spec/formats/maven.md).
+63 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 62 questions</summary>
+<summary>Q-MVN: 63 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21415,6 +21415,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-62](spec/formats/maven.md#q-mvn-62--sbt-enters-the-client-image-as-its-release-archive-its-version-read-from-maven-centrals-sbt-launch) | sbt enters the client image as its release archive, its version read from Maven Central's sbt-launch | Decided by the development agent on 2026-12-19 in building SBT-5 | (a) The release's archive `sbt-<v>.tgz` from GitHub, checked against the SHA-256 published beside it; the runner, the launcher and `conf/` kept, the native clients left out; the version pinned by Renovate's datasource `maven` on `org.scala-sbt:sbt-launch`, held on major 1 | — |
 | [Q-MVN-63](spec/formats/maven.md#q-mvn-63--a-remotes-main-jar-streams-and-is-read-whole-before-its-last-64-kib) | A remote's main JAR streams and is read whole before its last 64 KiB | Decided by the development agent on 2026-12-22 in building package MAVEN-STREAM | (a) `StreamsFill` for a main JAR; the POM held | — |
 | [Q-MVN-64](spec/formats/maven.md#q-mvn-64--a-packages-name-has-at-most-1024-bytes) | A package's name has at most 1,024 bytes | Decided by the development agent on 2026-12-24 | (a) The layout refuses a longer name, for a file and for each level of a document's folder | — |
+| [Q-MVN-850](spec/formats/maven.md#q-mvn-850--a-copy-asks-the-targets-version-policy-as-a-deploy-does) | A copy asks the target's version policy as a deploy does | Decided by the development agent on 2026-12-25 | (a) The copy asks the deploy's rule and answers its code, `version_policy` | — |
 
 </details>
 

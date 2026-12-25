@@ -34,7 +34,7 @@ func copyMaven(t *testing.T, src, dst *formattest.Host, pkg, version string) err
 	}
 	ev := formats.CopyEvent{
 		Source: src.Ref(), Target: dst.Ref(), Package: pkg, Version: version, TargetPackage: pkg, TargetVersion: version,
-		SourcePackage: sp, SourceVersion: sv, Actor: "alice", Data: twinOf(dst),
+		SourcePackage: sp, SourceVersion: sv, Actor: "alice", TargetConfig: dst.Repo().Config, Data: twinOf(dst),
 	}
 	held := dst.LiveItems("")
 	for p, sum := range src.LiveItems("") {
@@ -148,6 +148,38 @@ func TestR_MVN_025_ACopiedVersionIsStoredAsItsDeploy(t *testing.T) {
 	err = copyMaven(t, src, dst, lib, "1.0")
 	if e, ok := errs.As(err); !ok || e.Code != errs.CodeMavenFileExists {
 		t.Errorf("a removed path with other bytes: %v, want maven_file_exists", err)
+	}
+}
+
+// TestR_MVN_005_ACopyAsksTheTargetsVersionPolicy: a target that takes one kind of version refuses the other's copy with the words of a
+// deploy and holds nothing of it; the default policy takes both (R-MVN-025). Milliseconds; the in-memory twin, files of bytes.
+func TestR_MVN_005_ACopyAsksTheTargetsVersionPolicy(t *testing.T) {
+	const lib, snap = "org.acme:lib", "4.3-SNAPSHOT"
+	src, dst := copyHosts(t)
+	if err := twoBuilds(detachSign(t, jarOf("build 7")))(src); err != nil {
+		t.Fatal(err)
+	}
+	if err := release("org.acme", "lib", "1.0")(src); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ policy, version, text string }{
+		{PolicyReleases, snap, "The repository does not take a snapshot: org.acme:lib 4.3-SNAPSHOT."},
+		{PolicySnapshots, "1.0", "The repository does not take a release: org.acme:lib 1.0."},
+	} {
+		dst.Repo().Config = []byte(`{"maven":{"versionPolicy":"` + tc.policy + `"}}`)
+		err := copyMaven(t, src, dst, lib, tc.version)
+		if e, ok := errs.As(err); !ok || e.Code != errs.CodeVersionPolicy || e.Detail != tc.text {
+			t.Errorf("%s into %s: %v, want version_policy and %q", tc.version, tc.policy, err, tc.text)
+		}
+		if _, _, ok := dst.VersionRows(lib, tc.version); ok || len(published(dst, "it/maven-release")) != 0 {
+			t.Errorf("%s into %s left a version or an event", tc.version, tc.policy)
+		}
+	}
+	dst.Repo().Config = nil
+	for _, v := range []string{snap, "1.0"} {
+		if err := copyMaven(t, src, dst, lib, v); err != nil {
+			t.Errorf("%s into a repository that takes both: %v", v, err)
+		}
 	}
 }
 

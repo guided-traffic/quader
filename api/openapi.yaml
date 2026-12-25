@@ -37908,6 +37908,7 @@ components:
             - helm_version_exists
             - hex_version_exists
             - maven_file_exists
+            - version_policy
             - npm_invalid_name
             - npm_version_exists
             - npm_version_unpublished

@@ -29,11 +29,13 @@ describe('The copy dialog\'s refusals (R-STOR-019)', () => {
     expect(refusalText('ollama_referenced')).toBe('Another model in the source still uses it, so the move cannot take it out of the source.');
   });
 
-  it('R-STOR-019 Ollama\'s and Terraform\'s refusals say what happened', () => {
+  it('R-STOR-019 Ollama\'s, Terraform\'s and Maven\'s refusals say what happened', () => {
     expect(refusalText('ollama_not_cached')).toBe("The source's cache does not hold every part of the model; pull it through the remote first.");
     // Terraform refuses a copy with copy_not_supported and conflict, each with its sentence.
     expect(refusalText('copy_not_supported')).toBe('Its format does not copy it between these two repositories.');
     expect(refusalText('conflict')).toBe('It conflicts with what the source or the target holds.');
+    // Maven's version policy is the target's setting, said as such (formats/maven.md R-MVN-005).
+    expect(refusalText('version_policy')).toBe('The target takes only releases or only snapshots, and this version is of the other kind.');
     expect(refusalText(undefined)).toBe('The target refused it.');
     expect(refusalText('constructor')).toBe('The target refused it.');
   });

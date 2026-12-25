@@ -25,6 +25,7 @@ type copiedFile struct {
 // path, and the platform refuses a rename (422 rename_not_supported: the coordinates are inside the POM). The platform has linked the
 // files to the source's blobs; the copier writes what a deploy writes:
 //
+//   - a version of the kind the target's maven.versionPolicy does not take is refused with version_policy (R-MVN-005, Q-MVN-850);
 //   - a path the target holds or held with other bytes is refused with maven_file_exists, a holder of overwrite included: a Maven file
 //     never changes, and a removed file's tombstone takes its own bytes alone (Q-MVN-6, R-MVN-013);
 //   - a new version takes the source's facts and its lead POM, claimed for the caller as a deploy's first file claims it (Q-STOR-762);
@@ -37,6 +38,9 @@ type copiedFile struct {
 func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.CopyEvent) error {
 	if e.Version == "" {
 		return nil
+	}
+	if err := policyRefusal(e.TargetConfig, e.TargetPackage, e.TargetVersion); err != nil {
+		return err
 	}
 	st, err := portOf(e.Data)
 	if err != nil {

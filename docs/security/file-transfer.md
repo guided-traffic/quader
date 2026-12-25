@@ -305,7 +305,8 @@ A file that belongs to a stored one (npm's and Helm's provenance, PyPI's core me
 exchanged by a copy (Q-STOR-862).
 Maven and PyPI refuse a file name the target holds or held with other bytes, `overwrite` included, as their deploy does
 ([formats/maven.md](../spec/formats/maven.md) Q-MVN-6, [formats/pypi.md](../spec/formats/pypi.md) R-PYPI-010): a copy cannot replace a
-file a client may have cached.
+file a client may have cached. A Maven repository that takes releases alone, or snapshots alone, refuses a copied version of the other kind
+as it refuses its deploy ([Q-MVN-850](../spec/formats/maven.md#q-mvn-850--a-copy-asks-the-targets-version-policy-as-a-deploy-does)).
 
 The target judges what it receives as well, for every format, as it judges a publish (Q-STOR-765): its vulnerability policy evaluates each copied
 item and blocks it there whatever the source decided (Q-VULN-369), the malware scan gets the row of each blob linked anew and the target's

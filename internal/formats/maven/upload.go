@@ -3,6 +3,7 @@ package maven
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -65,12 +66,8 @@ func (f *Format) deploy(ctx context.Context, rq *formats.Request, p string, decl
 		status, err := f.discard(ctx, rq, p, lp.Document)
 		return status, lp, err
 	}
-	if v := lp.File.Version; !settingsOf(rq.Repo.Config).takes(v) {
-		kind := "a release"
-		if version.IsSnapshot(v) {
-			kind = "a snapshot"
-		}
-		return 0, lp, errs.E(errs.Invalid, errs.CodeVersionPolicy, "The repository does not take "+kind+": "+lp.File.Package()+" "+v+".")
+	if err := policyRefusal(rq.Repo.Config, lp.File.Package(), lp.File.Version); err != nil {
+		return 0, lp, err
 	}
 	if lp.Kind == layout.KindSnapshotName {
 		return f.deployStamped(ctx, rq, lp, declared)
@@ -87,6 +84,19 @@ func (f *Format) deploy(ctx context.Context, rq *formats.Request, p string, decl
 		return http.StatusCreated, lp, nil
 	}
 	return http.StatusOK, lp, nil
+}
+
+// policyRefusal is what a write of version v of pkg answers where the repository's maven.versionPolicy does not take its kind: 400
+// version_policy (R-MVN-005), the same for a deploy and for a copy (Q-MVN-850); nil where it does.
+func policyRefusal(config json.RawMessage, pkg, v string) error {
+	if settingsOf(config).takes(v) {
+		return nil
+	}
+	kind := "a release"
+	if version.IsSnapshot(v) {
+		kind = "a snapshot"
+	}
+	return errs.E(errs.Invalid, errs.CodeVersionPolicy, "The repository does not take "+kind+": "+pkg+" "+v+".")
 }
 
 // declareChecksum hands the checksum file at p to the format host (R-MVN-012, Q-MVN-29): 201 after its file, 202 while it waits for it.

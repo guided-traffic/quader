@@ -2435,6 +2435,7 @@ const (
 	CopyCodeTerraformVersionExists    CopyCode = "terraform_version_exists"
 	CopyCodeTypeConflict              CopyCode = "type_conflict"
 	CopyCodeUnavailable               CopyCode = "unavailable"
+	CopyCodeVersionPolicy             CopyCode = "version_policy"
 	CopyCodeVsxVersionExists          CopyCode = "vsx_version_exists"
 	CopyCodeVulnerabilityBlocked      CopyCode = "vulnerability_blocked"
 	CopyCodeVulnerabilityDataMissing  CopyCode = "vulnerability_data_missing"
@@ -2596,6 +2597,8 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeTypeConflict:
 		return true
 	case CopyCodeUnavailable:
+		return true
+	case CopyCodeVersionPolicy:
 		return true
 	case CopyCodeVsxVersionExists:
 		return true

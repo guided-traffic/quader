@@ -323,6 +323,7 @@ export function copyRefusals(): Record<CopyCode, string> {
     helm_version_exists: $localize`:@@copy.refusal.helm-version-exists:The target holds this chart version, or held it with other content.`,
     hex_version_exists: $localize`:@@copy.refusal.hex-version-exists:The target holds this release with another tarball, or in its trash.`,
     maven_file_exists: $localize`:@@copy.refusal.maven-file-exists:The target holds this file with other content, or held it.`,
+    version_policy: $localize`:@@copy.refusal.version-policy:The target takes only releases or only snapshots, and this version is of the other kind.`,
     npm_invalid_name: $localize`:@@copy.refusal.npm-invalid-name:The target takes no new package of this name.`,
     npm_version_exists: $localize`:@@copy.refusal.npm-version-exists:The target holds this version with another tarball.`,
     npm_version_unpublished: $localize`:@@copy.refusal.npm-version-unpublished:This version was unpublished in the target; its number is never taken again.`,

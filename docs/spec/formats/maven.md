@@ -263,8 +263,9 @@ tests, and the port compared with Maven Resolver 2.0.27 itself on 205,984 compar
 Priority: **P1** · Covers: PKG-MAVEN-003
 
 Status: **Built** (MVN-2, MVN-4, MVN-6): one repository takes both kinds, and the setting `maven.versionPolicy`
-([settings.go](../../../internal/formats/maven/settings.go)) refuses the other kind on a local's `PUT`; unit
-`TestR_MVN_005_AVersionPolicyRefusesTheOtherKind`. The remote's half is built (MVN-4): a file, a checksum file, a snapshot document and a
+([settings.go](../../../internal/formats/maven/settings.go)) refuses the other kind on a local's `PUT` and in a copy into it
+(`policyRefusal`, [Q-MVN-850](#q-mvn-850--a-copy-asks-the-targets-version-policy-as-a-deploy-does)); unit
+`TestR_MVN_005_AVersionPolicyRefusesTheOtherKind`, `TestR_MVN_005_ACopyAsksTheTargetsVersionPolicy`. The remote's half is built (MVN-4): a file, a checksum file, a snapshot document and a
 base-version name of the other kind answer `404` without asking the upstream, on every road to the file (`BeforeArtifact`), and an
 artifact's document leaves the other kind out; unit `TestR_MVN_014_AFileIsCheckedAgainstItsUpstreamsSHA1`,
 `TestR_MVN_014_ARemotesDocumentListsTheUpstreamsVersionsAndTheHeld`. The virtual's half is built (MVN-6): a remote member that does
@@ -275,7 +276,8 @@ integration `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploy
 - A new repository takes releases and snapshots (Q-MVN-5): the creation flow asks nothing about it, and a `distributionManagement`
   with the same URL for `<repository>` and `<snapshotRepository>` works.
 - The detail setting `maven.versionPolicy` (`releasesAndSnapshots` by default, `releases`, `snapshots`), behind the advanced-settings
-  disclosure, restricts it: a local refuses a `PUT` of the other kind with `400 version_policy`; a remote answers `404` for a path of the
+  disclosure, restricts it: a local refuses a `PUT` of the other kind with `400 version_policy`, and a copy, a move or a promotion of such
+  a version with the same code; a remote answers `404` for a path of the
   other kind without asking its upstream; a virtual skips a member that does not take the kind of the path.
 
 ### R-MVN-006 · Deploy: one `PUT` per file
@@ -946,7 +948,7 @@ builds and a signature, unit `TestR_MVN_025_ACopiedVersionIsStoredAsItsDeploy`, 
 - **Quotas** count every stored file, superseded builds until their version or, with the sweep on, the sweep removes them.
 - **Promotion** (R-STOR-119): a version's closure is its files, every build of a snapshot version included; Maven names no
   `VersionCopier`, and a copy cannot rename (`422 rename_not_supported`): the coordinates are inside the POM. The target stores the
-  copy as a deploy of the same files: the package's claim for the caller (Q-STOR-762), a new version with the source's facts and lead
+  copy as a deploy of the same files: its version policy first (R-MVN-005), the package's claim for the caller (Q-STOR-762), a new version with the source's facts and lead
   POM, each file's and build's row, `package.published` with `copiedFrom`. A version the target holds takes the files it lacks, and the
   same files again change nothing ([Q-MVN-47](#q-mvn-47--a-copy-into-a-version-the-target-holds-adds-the-files-it-lacks)); a copied
   build is the caller's ([Q-MVN-48](#q-mvn-48--a-copied-build-is-the-copys-callers)). A path the target holds or held with other bytes
@@ -2221,6 +2223,23 @@ claim on or off.
 
 **Choice:** (a). The longest name found on Maven Central has 221 bytes, a Gradle plugin's marker; by the 255 bytes of a file name a marker
 reaches about 485 [I]. The refusal says the reason alone, not the path of over a thousand bytes. **Applied in the spec:** R-MVN-003.
+
+### Q-MVN-850 · A copy asks the target's version policy as a deploy does
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-MAVENPOLICY-1, SR-112 of the security review) — selected from the
+options below; it stands until the owner objects. Built: `policyRefusal` of [upload.go](../../../internal/formats/maven/upload.go), called by
+`deploy` and, before any row is read, by `OnItemsCopied` of [copy.go](../../../internal/formats/maven/copy.go). Tests:
+`TestR_MVN_005_ACopyAsksTheTargetsVersionPolicy` (unit), a case of `copy-model.spec.ts` (web unit).
+
+Context: a `PUT` of a snapshot into a repository of releases was refused; copying, moving or promoting the same version into it was not.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The copy asks the deploy's rule and answers its code, `version_policy` (chosen) | One rule, one sentence; [Q-STOR-741](../storage.md#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish) decides a copy as a publish | None known |
+| (b) The setting bounds deploys alone | No code | A repository "releases only" lists a version whose files move |
+
+**Choice:** (a). The copy's report names the version with the code; its other versions are copied. `version_policy` joins the API's list
+`CopyCode`, and the dialog says it in the reader's words. **Applied in the spec:** R-MVN-005, R-MVN-025.
 
 ## What this does not cover
 
