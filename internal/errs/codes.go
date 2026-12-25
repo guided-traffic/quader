@@ -68,6 +68,7 @@ const (
 	CodeInvalidFigure     = "invalid_figure"
 	CodeInvalidWho        = "invalid_who"
 	CodeAssignmentExists  = "assignment_exists"
+	CodeAssignmentLimit   = "assignment_limit_reached"
 	CodeAssignmentBuiltin = "assignment_builtin"
 	CodeProfileInUse      = "profile_in_use"
 	CodeProfileBuiltin    = "profile_builtin"
@@ -1507,6 +1508,7 @@ var registry = []CodeInfo{
 	{CodeInvalidFigure, Unprocessable, "Invalid figure", "A figure of a rule or a profile is not a whole number of at least 1, or empty for unlimited; a burst needs its rate and is at least the rate."},
 	{CodeInvalidWho, Unprocessable, "Invalid caller of a rule", "The rule names a caller that a rule of this place cannot name."},
 	{CodeAssignmentExists, Conflict, "Rule exists", "This place has a rule for this caller already; change that rule instead."},
+	{CodeAssignmentLimit, Conflict, "Rule limit reached", "The project and its repositories hold 1,000 rules of the download limits, the most they may hold together; delete a rule first."},
 	{CodeAssignmentBuiltin, Conflict, "Built-in rule", "A built-in rule can be changed, not deleted."},
 	{CodeProfileInUse, Conflict, "Profile in use", "A rule or a project's maximum names the profile; change them first."},
 	{CodeProfileBuiltin, Conflict, "Built-in profile", "A built-in profile cannot be deleted."},

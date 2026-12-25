@@ -99,8 +99,16 @@ afterwards ([R-UI-182](../spec/api-and-ui.md#r-ui-182--the-mode-switch)).
 | Lift a block | `limits:write`; an Owner for the places of its project | — |
 
 An Owner cannot raise a limit for its project above both the instance's value and its maximum, cannot limit the installation's
-administrators (they are decided at the instance only), and cannot see or change rules of other projects. A `security-admin` and an
+administrators (they are decided at the instance only), and cannot see or change rules of other projects. A project and its repositories
+hold at most 1,000 rules, since every replica keeps all rules in memory
+([Q-LIM-661](../spec/usage-and-limits.md#q-lim-661--a-project-and-its-repositories-hold-at-most-1000-rules)). A `security-admin` and an
 `auditor` read limits and usage and change nothing.
+
+Whom an Owner may name in a new rule: any user and group, an address, every caller of a kind; a technical token or a CI project only
+where the project knows it, because the rule's answer names the token's account and the CI project's path. Known are the tokens of the
+project's own accounts and the callers its repositories saw in the last 30 days; everything else, unknown tokens and issuers included,
+answers one 404 (`whoToCreate` in [limits_api.go](../../internal/api/v1/limits_api.go),
+`TestR_LIM_032_AnOwnersRuleNamesOnlyCallersItsProjectKnows`).
 
 What an Owner's explanation (R-LIM-035) shows of a user or a technical token: its resolution reads the subject's administrator role
 and groups, which an Owner may not read of anyone, so an Owner explains itself and another subject only where its project's usage

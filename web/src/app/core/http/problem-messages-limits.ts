@@ -23,6 +23,8 @@ export function describeLimitsProblem(code: string | null): string | null {
       return $localize`:@@problem.invalid_who:This rule cannot name that caller here.`;
     case 'assignment_exists':
       return $localize`:@@problem.assignment_exists:There is a rule for this caller here already. Change that rule instead.`;
+    case 'assignment_limit_reached':
+      return $localize`:@@problem.assignment_limit_reached:This project and its repositories hold 1,000\u00a0rules together, the most they may hold. Delete a rule first.`;
     case 'assignment_builtin':
       return $localize`:@@problem.assignment_builtin:A built-in rule can be changed, not deleted, and applies to the same callers.`;
     case 'profile_in_use':

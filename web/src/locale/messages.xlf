@@ -2000,9 +2000,17 @@
         <source>There is a rule for this caller here already. Change that rule instead.</source>
       </segment>
     </unit>
-    <unit id="problem.assignment_builtin">
+    <unit id="problem.assignment_limit_reached">
       <notes>
         <note category="location">src/app/core/http/problem-messages-limits.ts:27</note>
+      </notes>
+      <segment>
+        <source>This project and its repositories hold 1,000 rules together, the most they may hold. Delete a rule first.</source>
+      </segment>
+    </unit>
+    <unit id="problem.assignment_builtin">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:29</note>
       </notes>
       <segment>
         <source>A built-in rule can be changed, not deleted, and applies to the same callers.</source>
@@ -2010,7 +2018,7 @@
     </unit>
     <unit id="problem.profile_in_use">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:29</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:31</note>
       </notes>
       <segment>
         <source>The profile is used by a rule or a project&apos;s maximum.</source>
@@ -2018,7 +2026,7 @@
     </unit>
     <unit id="problem.profile_builtin">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:31</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:33</note>
       </notes>
       <segment>
         <source>A built-in profile cannot be deleted.</source>
@@ -2026,7 +2034,7 @@
     </unit>
     <unit id="problem.profile_immutable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:33</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:35</note>
       </notes>
       <segment>
         <source>Unlimited is always unlimited.</source>
@@ -2034,7 +2042,7 @@
     </unit>
     <unit id="problem.block_ended">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:35</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:37</note>
       </notes>
       <segment>
         <source>The block has ended already.</source>
@@ -2042,7 +2050,7 @@
     </unit>
     <unit id="limits.wait.minutes">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:45</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:47</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="minutes"/> minutes</source>
@@ -2050,7 +2058,7 @@
     </unit>
     <unit id="limits.minute">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:47</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:49</note>
         <note category="location">src/app/features/limits/limits-rules-tab.ts:19</note>
       </notes>
       <segment>
@@ -2059,7 +2067,7 @@
     </unit>
     <unit id="limits.wait.second">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:48</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:50</note>
       </notes>
       <segment>
         <source>1 second</source>
@@ -2067,7 +2075,7 @@
     </unit>
     <unit id="limits.wait.seconds">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:48</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:50</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="seconds"/> seconds</source>
@@ -2075,7 +2083,7 @@
     </unit>
     <unit id="limits.notice.again">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:75</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:77</note>
       </notes>
       <segment>
         <source>Try again in <ph id="0" equiv="wait" disp="waitText(wait)"/>.</source>
@@ -2083,7 +2091,7 @@
     </unit>
     <unit id="limits.notice.blocked-short">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:77</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:79</note>
       </notes>
       <segment>
         <source>Downloads are paused for you after too many refused requests.</source>
@@ -2091,7 +2099,7 @@
     </unit>
     <unit id="limits.notice.blocked">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:79</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:81</note>
         <note category="location">src/app/features/usage/profile-usage.ts:171</note>
       </notes>
       <segment>
@@ -2100,7 +2108,7 @@
     </unit>
     <unit id="limits.notice.download">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:85</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:87</note>
       </notes>
       <segment>
         <source>Your download limit of <ph id="0" equiv="limit" disp="amount"/> is used up.</source>
@@ -2108,7 +2116,7 @@
     </unit>
     <unit id="limits.notice.upstream">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:88</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:90</note>
       </notes>
       <segment>
         <source>Your limit of <ph id="0" equiv="limit" disp="amount"/> from the upstream is used up; what is cached can still be downloaded.</source>
@@ -2116,7 +2124,7 @@
     </unit>
     <unit id="limits.notice.ceiling">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:90</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:92</note>
       </notes>
       <segment>
         <source>The repository&apos;s limit from the upstream for all callers like you is used up; what is cached can still be downloaded.</source>
@@ -2124,7 +2132,7 @@
     </unit>
     <unit id="limits.notice.parallel-one">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:98</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:100</note>
       </notes>
       <segment>
         <source>You have 1 transfer running, the most you may have at once; each layer of an image and each package of an install is one.</source>
@@ -2132,7 +2140,7 @@
     </unit>
     <unit id="limits.notice.parallel">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:99</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:101</note>
       </notes>
       <segment>
         <source>You have <ph id="0" equiv="count" disp="limit"/> transfers running, the most you may have at once; each layer of an image and each package of an install is one.</source>
@@ -2140,7 +2148,7 @@
     </unit>
     <unit id="limits.notice.requests">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:104</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:106</note>
       </notes>
       <segment>
         <source>Your request limit of <ph id="0" equiv="limit" disp="amount"/> is used up.</source>
@@ -2148,7 +2156,7 @@
     </unit>
     <unit id="limits.notice.too-many">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:105</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:107</note>
       </notes>
       <segment>
         <source>Too many requests.</source>
@@ -2156,7 +2164,7 @@
     </unit>
     <unit id="limits.notice.generic">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-limits.ts:108</note>
+        <note category="location">src/app/core/http/problem-messages-limits.ts:110</note>
       </notes>
       <segment>
         <source>A download limit refused this download.</source>

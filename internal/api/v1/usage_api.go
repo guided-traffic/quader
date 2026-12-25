@@ -513,6 +513,39 @@ func ownerUnseenSubject() error {
 	return errs.E(errs.NotFound, errs.CodeNotFound, "No subject of this name used the repositories of this project in the last 24 hours.")
 }
 
+// projectUsageShows reports whether the project's usage list can show the subject: its longest period, 30 days, read with the list's
+// own function, so list and answer cannot disagree.
+func (s *Server) projectUsageShows(ctx context.Context, l LimitsServices, project string, kind limits.SubjectKind, ref string) (bool, error) {
+	scope, err := s.projectScope(ctx, l, project, "")
+	if err != nil {
+		return false, err
+	}
+	rows, err := l.Usage.Subjects(ctx, usage.Period30d, scope, []limits.SubjectKind{kind}, ref)
+	return slices.ContainsFunc(rows, func(u usage.SubjectUsage) bool { return u.Kind == kind && u.Ref == ref }), err
+}
+
+// projectKnows reports whether a project's Owner may name the technical token or the CI project in a rule (Q-LIM-660): a token of an
+// account of the project or of one of its repositories, or a caller the project's usage of the last 30 days shows; the callers
+// SuggestLimitSubjects offers an Owner, and the ones its usage list shows.
+func (s *Server) projectKnows(ctx context.Context, l LimitsServices, project string, kind limits.SubjectKind, ref string) (bool, error) {
+	if kind == limits.KindTechnicalToken {
+		var refs nameRefs
+		refs.subject(kind, ref)
+		n, err := s.names(ctx, l, refs)
+		if err != nil || strings.HasPrefix(n.Tokens[ref].Account, project+"/") {
+			return err == nil, err
+		}
+	}
+	return s.projectUsageShows(ctx, l, project, kind, ref)
+}
+
+// ownerUnknownCaller is an Owner's answer for a technical token or a CI project its project does not know, the same for one that does
+// not exist and for an issuer nobody registered.
+func ownerUnknownCaller() error {
+	return errs.E(errs.NotFound, errs.CodeNotFound,
+		"No technical token or CI project of this name belongs to this project or used its repositories in the last 30 days.")
+}
+
 func limitParam(p *string) string {
 	if p == nil {
 		return ""

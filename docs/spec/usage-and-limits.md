@@ -658,6 +658,10 @@ An assignment (a rule) gives a profile to a "who" at a place, with optional over
   "who".
 - `every` `administrator` exists at the instance only: administrators are decided there (R-LIM-012), so a project or repository
   rule for it answers 422 `invalid_who`.
+- A CI project's ID is 1 to 256 visible ASCII characters, as in a CI token: a number, a UUID or a URL. Anything else is 422
+  `invalid_who`.
+- A project and its repositories hold at most 1,000 rules together; the next is 409 `assignment_limit_reached`
+  ([Q-LIM-661](#q-lim-661--a-project-and-its-repositories-hold-at-most-1000-rules)). The instance and a Bastion have no bound.
 - A rule names a profile by its key. A note of at most 512 characters says why the rule exists.
 - An assignment's effective figures are the profile's with the overrides, then clamped by R-LIM-016 when the rule is capped.
 
@@ -1950,7 +1954,7 @@ The rules of a place live under the place:
 | Method and path (below the base) | Purpose | Status |
 |---|---|---|
 | `GET` | The place's rules, filters `whoKind`, `profile` | 200 |
-| `POST` | Create | 201; 404 (a place, a profile or a "who" that does not exist); 409 `assignment_exists`; 422 `invalid_who`, `invalid_figure`, `limit_above_maximum` |
+| `POST` | Create | 201; 404 (a place, a profile or a "who" that does not exist, or a token or CI project an Owner may not name); 409 `assignment_exists`, `assignment_limit_reached`; 422 `invalid_who`, `invalid_figure`, `limit_above_maximum` |
 | `GET /{id}` | One rule | 200; 404 |
 | `PUT /{id}` | Replace profile, overrides and note; `who` is immutable | 200; 404; 409 `assignment_builtin` for a change of `who`; 412; 422; 428 |
 | `DELETE /{id}` | Delete | 204; 404; 409 `assignment_builtin`; 412 |
@@ -1989,6 +1993,12 @@ A rule:
 name; `displayName`, `name`, `account`, `projectPath` and `deleted` are read-only. `clamped` holds the figures R-LIM-016 lowered
 now, with the value that applies. An address prefix is stored canonical (`198.51.100.77/24` becomes `198.51.100.0/24`); an IPv6
 prefix longer than `/64` answers 422 `invalid_who`.
+
+A caller who holds neither `limits:write` nor `limits:read`, a project's Owner, creates a rule for a technical token of an account of
+its project, or for a technical token or CI project that used the project's repositories in the last 30 days. Any other, an unknown
+token or issuer included, answers one `404`
+([Q-LIM-660](#q-lim-660--an-owner-names-in-a-rule-only-the-tokens-and-ci-projects-its-project-knows)). A stored rule keeps its caller's
+names for every reader of the place, whoever wrote it.
 
 **Ceilings** of a remote repository:
 
@@ -2981,6 +2991,9 @@ tokens and CI projects by name, also ones that downloaded nothing yet (a rule is
 |---|---|---|---|
 | (a) Technical tokens from the identity tables by the token's or the account's name; with `project=` the accounts of that project and its repositories. CI projects from the CI issuances by path or ID; for an Owner, who names its project, the CI projects that downloaded from the project's repositories in 30 days (chosen) | — | A token is found the day it is made; an Owner sees no CI project of another project | A CI project that never had a token issued is not suggested (its rule names issuer and ID by hand) |
 | (b) The subjects with usage rows | As built first | One source | A new token cannot be chosen |
+
+*Amended on 2026-12-25 (Q-LIM-660):* an Owner no longer names an unseen CI project by hand. An administrator writes that rule, or the
+rule for every CI caller applies until its first download.
 
 **Choice:** (a). **Applied in the spec:** R-LIM-034. Code: `SuggestLimitSubjects` in
 [usage_api.go](../../internal/api/v1/usage_api.go), `LimitSearchTechnicalTokens`, `LimitCIProjects` in
@@ -4219,6 +4232,36 @@ fills while the download runs does not stop it (R-LIM-037). **Applied in the spe
 the probe's queue row carries it, `limits.Engine.Resume` and the flush count it in the ceiling (`internal/limits/flush.go`). Tests:
 `TestR_LIM_037_AProbesBackgroundDownloadIsTheSystems`, `TestR_LIM_006_EveryExchangeOfABackgroundRequestIsCountedOnce`
 (`internal/proxy`), `TestR_LIM_037_AFirstPullChargesTheCallerItsPlatformAndTheSystemTheOthers`.
+
+### Q-LIM-660 · An Owner names in a rule only the tokens and CI projects its project knows
+
+Status: **Decided by the development agent on 2026-12-25** (SR-085) — selected from the options below; it stands until the owner objects.
+
+Context: the answer of a rule names its token's account and its CI project's path. An Owner could write a rule for any ID and read the
+names of other projects from it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) At the create, a caller without `limits:read` and `limits:write` names a technical token of the project's own accounts, or a token or CI project the project's usage of the last 30 days shows; anything else is one 404 (chosen) | The dialog offers exactly these callers already | One rule for suggesting and writing; the existing rows answer it | No Owner's rule for a CI project before its first download |
+| (b) Accept every caller and leave the names out of the answer | — | Refuses nothing | Every read of rules asks the usage store; a name vanishes after 30 days without use; the create still tells which issuer exists |
+
+**Choice:** (a). **Applied in the spec:** R-LIM-032, Q-LIM-50. Code: `whoToCreate` in
+[limits_api.go](../../internal/api/v1/limits_api.go), `projectKnows` in [usage_api.go](../../internal/api/v1/usage_api.go).
+
+### Q-LIM-661 · A project and its repositories hold at most 1,000 rules
+
+Status: **Decided by the development agent on 2026-12-25** (SR-087) — selected from the options below; it stands until the owner objects.
+
+Context: every operation of the limits and every replica's index reads all rules, and nothing bounded how many an Owner writes.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) 1,000 rules per project, its repositories' included, for every writer; no setting (chosen) | The next create is 409 `assignment_limit_reached` | Holds whatever the number of repositories; the list needs no pages | Creates at the same moment may pass the bound by a few |
+| (b) 1,000 per place, a paged list, reads of one rule | The list gains a cursor | Each call is cheaper too | An Owner of a hundred repositories still writes 100,000 rules |
+
+**Choice:** (a). The figure is that of an endpoint's exposure rules. The count is taken inside the create's transaction, so a repeated
+`Idempotency-Key` still gets the answer of the last rule that fits. **Applied in the spec:** R-LIM-011, R-LIM-032. Code:
+`projectRulesBound` in [limits_api.go](../../internal/api/v1/limits_api.go).
 
 ## What this does not cover
 

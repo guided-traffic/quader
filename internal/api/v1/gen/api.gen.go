@@ -22467,9 +22467,11 @@ type LimitWhoCIProject struct {
 	Deleted *bool `json:"deleted,omitempty"`
 
 	// Issuer The CI issuer's name.
-	Issuer    string                `json:"issuer"`
-	Kind      LimitWhoCIProjectKind `json:"kind"`
-	ProjectId string                `json:"projectId"`
+	Issuer string                `json:"issuer"`
+	Kind   LimitWhoCIProjectKind `json:"kind"`
+
+	// ProjectId The CI system's ID of the repository; visible ASCII characters.
+	ProjectId string `json:"projectId"`
 
 	// ProjectPath The path the issuer's tokens named last; absent when none is known.
 	ProjectPath *string `json:"projectPath,omitempty"`

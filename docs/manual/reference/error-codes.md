@@ -246,7 +246,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>150 codes</summary>
+<summary>151 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -265,6 +265,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `apk_package_exists` | **apk package exists.** The directory holds this name and version with other bytes, or has it in the trash. A package's bytes never change, since a client's index names them: publish it under a new -r\<n\>, or delete or restore the stored one. |
 | `assignment_builtin` | **Built-in rule.** A built-in rule can be changed, not deleted. |
 | `assignment_exists` | **Rule exists.** This place has a rule for this caller already; change that rule instead. |
+| `assignment_limit_reached` | **Rule limit reached.** The project and its repositories hold 1,000 rules of the download limits, the most they may hold together; delete a rule first. |
 | `auto_join_admin_conflict` | **Auto-join conflicts with an administration role.** A group with an administration role binding cannot be an auto-join group. |
 | `auto_join_member_conflict` | **Auto-join conflicts with a project membership.** A group that is a member of a project cannot be an auto-join group. |
 | `bastion_base_url_unknown` | **Bastion base URL unknown.** No base URL the Bastion's deployments reported within the last 24 hours is an entry of server.additional\_base\_urls, or the address asked for is not one of them; add the Bastion's base URL there, and the snippets are rendered on it. |

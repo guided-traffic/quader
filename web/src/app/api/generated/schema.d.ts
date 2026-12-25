@@ -12153,6 +12153,9 @@ export interface paths {
         /**
          * Create a rule at a project
          * @description A profile with overrides for one caller at the place (R-LIM-032, R-LIM-016). A rule written without `limits:write` is capped: a figure above the cap answers `422 limit_above_maximum`.
+         *     A project and its repositories hold at most 1,000 rules together; the next answers `409 assignment_limit_reached`. A project's
+         *     Owner names a technical token of the project's own accounts, or a technical token or CI project that used the project's
+         *     repositories in the last 30 days; any other, unknown ones included, answers the same `404`.
          */
         post: operations["createProjectLimitAssignment"];
         delete?: never;
@@ -12214,6 +12217,9 @@ export interface paths {
         /**
          * Create a rule at a repository
          * @description A profile with overrides for one caller at the place (R-LIM-032, R-LIM-016). A rule written without `limits:write` is capped: a figure above the cap answers `422 limit_above_maximum`.
+         *     A project and its repositories hold at most 1,000 rules together; the next answers `409 assignment_limit_reached`. A project's
+         *     Owner names a technical token of the project's own accounts, or a technical token or CI project that used the project's
+         *     repositories in the last 30 days; any other, unknown ones included, answers the same `404`.
          */
         post: operations["createRepositoryLimitAssignment"];
         delete?: never;
@@ -29529,6 +29535,7 @@ export interface components {
             kind: "ciProject";
             /** @description The CI issuer's name. */
             issuer: string;
+            /** @description The CI system's ID of the repository; visible ASCII characters. */
             projectId: string;
             /** @description The path the issuer's tokens named last; absent when none is known. */
             readonly projectPath?: string;

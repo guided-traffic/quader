@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -71,6 +72,7 @@ type placeAt struct{ project, repo, bastion string }
 const (
 	codeInvalidFigure     = errs.CodeInvalidFigure
 	codeInvalidWho        = errs.CodeInvalidWho
+	codeAssignmentLimit   = errs.CodeAssignmentLimit
 	codeLimitAboveMaximum = errs.CodeLimitAboveMaximum
 	codeProfileImmutable  = errs.CodeProfileImmutable
 	codeProfileBuiltin    = errs.CodeProfileBuiltin
@@ -465,6 +467,10 @@ func whoField(m map[string]any, k string) string {
 	return v
 }
 
+// ciProjectIDRE is the form of a CI project's ID in a rule, the one a CI token's repository has (authz, ownership_ci.go): a number, a
+// UUID or a URL, never a control character or a text the store's index cannot hold.
+var ciProjectIDRE = regexp.MustCompile(`^[!-~]{1,256}$`)
+
 // whoOf reads the "who" of a write into the store's kind and reference (R-LIM-011, R-LIM-032).
 func (s *Server) whoOf(ctx context.Context, l LimitsServices, place limits.Place, who map[string]any) (limits.WhoKind, string, error) {
 	switch whoField(who, "kind") {
@@ -496,6 +502,9 @@ func (s *Server) whoOf(ctx context.Context, l LimitsServices, place limits.Place
 		if issuer == "" || project == "" || l.CI == nil {
 			return "", "", invalidWho(errs.InvalidValue("/who", errs.ReasonNeedsOther, "a CI project names its issuer and its project ID."))
 		}
+		if !ciProjectIDRE.MatchString(project) {
+			return "", "", invalidWho(errs.InvalidValue("/who", errs.ReasonPattern, "projectId must be 1 to 256 visible ASCII characters."))
+		}
 		id, ok, err := l.CI.IssuerID(ctx, issuer)
 		if err != nil {
 			return "", "", err
@@ -525,6 +534,39 @@ func (s *Server) whoOf(ctx context.Context, l LimitsServices, place limits.Place
 		return limits.WhoEvery, ref, nil
 	}
 	return "", "", invalidWho(errs.NotOneOf("/who", "user", "technicalToken", "ciProject", "address", "group", "every").Saying("kind must be user, technicalToken, ciProject, address, group or every."))
+}
+
+// whoToCreate is whoOf for a new rule. A project's Owner, who holds neither limits:read nor limits:write, names a technical token or
+// a CI project only where its project knows it (Q-LIM-660): the answer of a rule names the token's account and the CI project's path,
+// which are not its to read of other projects. Everything else answers one 404, whether it exists or not. whoOf itself stays wide,
+// since a replace compares with the stored caller, which an administrator may have named.
+func (s *Server) whoToCreate(ctx context.Context, l LimitsServices, place limits.Place, who map[string]any) (limits.WhoKind, string, error) {
+	kind, ref, err := s.whoOf(ctx, l, place, who)
+	var subject limits.SubjectKind
+	switch whoField(who, "kind") {
+	case "technicalToken":
+		subject = limits.KindTechnicalToken
+	case "ciProject":
+		subject = limits.KindCI
+	default:
+		return kind, ref, err
+	}
+	for _, c := range []authz.Capability{authz.LimitsWrite, authz.LimitsRead} {
+		if holds, herr := s.holds(ctx, string(c)); herr != nil || holds {
+			return kind, ref, cmp.Or(herr, err)
+		}
+	}
+	if err != nil {
+		if errs.KindOf(err) == errs.NotFound {
+			err = ownerUnknownCaller()
+		}
+		return "", "", err
+	}
+	known, err := s.projectKnows(ctx, l, place.ProjectKey, subject, ref)
+	if err == nil && !known {
+		err = ownerUnknownCaller()
+	}
+	return kind, ref, err
 }
 
 func openapiUUID(s string) (openapi_types.UUID, error) {
@@ -707,7 +749,7 @@ func (s *Server) createRuleLimit(w http.ResponseWriter, r *http.Request, at plac
 	}
 	rule := limits.Rule{Place: place, Profile: in.Profile, Overrides: in.Overrides, Note: in.Note}
 	if err == nil {
-		rule.WhoKind, rule.WhoRef, err = s.whoOf(ctx, l, place, in.Who)
+		rule.WhoKind, rule.WhoRef, err = s.whoToCreate(ctx, l, place, in.Who)
 	}
 	if err == nil {
 		err = s.checkRule(ctx, l, snap, x, &rule)
@@ -727,6 +769,9 @@ func (s *Server) createRuleLimit(w http.ResponseWriter, r *http.Request, at plac
 			if err != nil {
 				return Outcome{}, err
 			}
+			if err := projectRulesBound(after, place); err != nil {
+				return Outcome{}, err
+			}
 			rep, version, err := s.ruleBody(ctx, l, after, place, created.ID)
 			if err != nil {
 				return Outcome{}, err
@@ -737,6 +782,31 @@ func (s *Server) createRuleLimit(w http.ResponseWriter, r *http.Request, at plac
 	if err != nil {
 		httpserver.Problem(w, r, err)
 	}
+}
+
+// maxProjectRules is the most rules a project and its repositories hold together (R-LIM-011, Q-LIM-661): every operation of the limits
+// and every replica's index reads all rules, and an Owner decides how many repositories its project has. The figure of an endpoint's
+// exposure rules (authz.MaxExposureRules).
+const maxProjectRules = 1000
+
+// projectRulesBound refuses the create after which the project of the place holds more than maxProjectRules rules. It reads the
+// snapshot after the insert, inside the create's transaction, so a repeated Idempotency-Key of the last rule that fits gets that
+// rule's answer; creates at the same moment may pass the bound by a few. The instance and a Bastion have no bound.
+func projectRulesBound(after limits.Snapshot, place limits.Place) error {
+	if place.Kind != limits.PlaceProject && place.Kind != limits.PlaceRepository {
+		return nil
+	}
+	n := 0
+	for _, r := range after.Rules {
+		if (r.Place.Kind == limits.PlaceProject || r.Place.Kind == limits.PlaceRepository) && r.Place.ProjectID == place.ProjectID {
+			n++
+		}
+	}
+	if n <= maxProjectRules {
+		return nil
+	}
+	return errs.E(errs.Conflict, codeAssignmentLimit,
+		"The project "+place.ProjectKey+" and its repositories hold "+strconv.Itoa(maxProjectRules)+" rules, the most they may hold; delete a rule first.")
 }
 
 // checkRule applies the rules of R-LIM-011 and R-LIM-016 to a rule before it is written: the profile exists, the overrides

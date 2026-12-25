@@ -82,7 +82,9 @@ Single callers' usage is kept 30 days, then daily sums per repository and kind o
 | **Blocks** | The callers blocked now, with **Lift** |
 
 An Owner sets limits in the project's **Settings › Download limits** and in a repository's (with a remote's ceilings). A rule above the
-allowed value is refused with the most it may be; a lowered maximum lowers the rules above it. A technical token's limit is set on its
+allowed value is refused with the most it may be; a lowered maximum lowers the rules above it. An Owner's rule names a token of the
+project's service accounts, or a token or CI project that used the project in the last 30 days; for another one, an administrator adds
+the rule. A project and its repositories hold up to 1,000 rules. A technical token's limit is set on its
 service account's page ([Managing tokens](tokens.md)).
 
 The limits bound how much a caller takes, never what it may read ([Permissions](permissions.md)). A user's own view:
