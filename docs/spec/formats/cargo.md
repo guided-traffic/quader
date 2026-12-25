@@ -634,7 +634,8 @@ its held lines), [hooks_remote.go](../../../internal/formats/cargo/hooks_remote.
 unit `TestR_CARGO_016_AnUnreadableLineCostsOnlyItsVersion`, `TestR_CARGO_016_HeldLinesStayInTheIndexFile`,
 `TestR_REPO_079_AStoredIndexFilesDeletionMarksItsCrate`, integration `cargoremote`, kit `TestR_CARGO_001_Conformance`. CARGO-6: an
 unreadable line costs only its version (Q-CARGO-49), and a stored file's `404` marks a crate of any spelling (Q-CARGO-46). SRF-DECODE-2: the
-bound of lines, unit `TestR_CARGO_016_*`.
+bound of lines, unit `TestR_CARGO_016_*`. SRL-JSONMEMBERS-1: the members by their exact names, `ParseLine` of
+[line.go](../../../internal/formats/cargo/index/line.go).
 
 - **Periods** (Q-CARGO-16): an index file and `config.json` are fresh for `cache.metadataTtlSeconds` (`600`, crates.io's `max-age`
   [V-live]) and revalidated after it with `If-None-Match`; an answer of `404` is remembered `cache.notFoundTtlSeconds` (`600`), so that
@@ -645,7 +646,8 @@ bound of lines, unit `TestR_CARGO_016_*`.
   (R-REPO-079) when the remote had stored that spelling's file, which the upstream served before, or when the name has neither `-` nor
   `_`; Cargo's probe of a spelling the upstream never served marks nothing (Q-CARGO-46).
 - **An unreadable line costs only its version** (Q-CARGO-49): a line is read when it is a JSON object of the file's name in any case, a
-  SemVer `vers` and a `cksum` of 64 hexadecimal digits. A line that is not is left out of the served file, the held line of its version
+  SemVer `vers` and a `cksum` of 64 hexadecimal digits. Its members are read by their exact names, as Cargo reads them; a line that names
+  one twice is not read, and one spelled otherwise (`Vers`) decides nothing (Q-CARGO-740). A line that is not read is left out of the served file, the held line of its version
   takes its place where the remote holds it, and the crate's other versions stay served; Cargo itself skips a line it cannot parse
   (`Summaries::parse` of `src/sources/registry/index/mod.rs` [V-doc]). A file of which no line is read is no index file: `502`, and a
   stored file stays.
@@ -1745,7 +1747,7 @@ version for the delivery rules and the reader's right to each version, and its `
 | (b) The line is left out of the served file and of the lines a fill records; the others are served; a file of no line read stays `502` (chosen) | The crate's other versions stay served; Cargo resolves as against the upstream, which it would read the same way | The left-out version is missing without a word to the client; a held version whose line went bad counts as no longer listed (R-REPO-079) and is served from its held line |
 | (c) The line passed through verbatim | Cargo sees what the upstream wrote | A line whose version Quader cannot read escapes the delivery rules and the read check; its `.crate` has no `cksum` to be held to |
 
-**Choice:** (b). A file of more than 100,000 lines is refused whole, readable or not
+**Choice:** (b). A line that names a member twice is one Quader cannot read (Q-CARGO-740). A file of more than 100,000 lines is refused whole, readable or not
 ([Q-ARCH-1588](../architecture.md#q-arch-1588--a-remote-reads-100000-lines-of-a-gems-or-a-crates-index-file-and-50000-versions-of-a-pub-listing)).
 **Applied in the spec:** R-CARGO-016.
 
@@ -2028,6 +2030,26 @@ CI lines give the token by Cargo's variable (Q-CARGO-65). Each is a path a user 
 | (c) The login snippet in both cases | The plain path twice | CI's variable never runs with Cargo |
 
 **Choice:** (a). **Applied in the spec:** R-CARGO-027.
+
+### Q-CARGO-740 · A line of an index file is read by its members' exact names, each once
+
+Status: **Decided by the development agent** on 2026-12-25 (package SRL-JSONMEMBERS-1) — selected from the options below; it stands until
+the owner objects. Built: `ParseLine` of [line.go](../../../internal/formats/cargo/index/line.go).
+
+Context: a remote decides a line by what Quader reads of it and serves the line as it came. Quader took `Vers` for `vers` and the last of
+two members, so the delivery rules could judge another version than the one Cargo reads (SR-239).
+
+Cargo's `IndexPackage` (`crates/cargo-util-schemas/src/index.rs`, read on 2026-12-25, not run) is a derived `serde` structure without
+aliases and without a rule on unknown members: it takes exact names, passes unknown ones and has no place for a second value of a known one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The members by their exact names, each once; a line that names one twice is unreadable (chosen) | Quader decides on what Cargo reads; the line is served as it came, with members a newer Cargo adds | None for a real registry |
+| (b) Serve the line as Quader writes it | What was decided and what is served cannot differ | Members Quader does not know vanish, so new features of the index break through a remote |
+
+**Choice:** (a). Any member named twice counts, a known one or not. What stands inside `deps` and `features` is read as before: no
+delivery rule reads it.
+**Applied in the spec:** R-CARGO-016, Q-CARGO-49.
 
 ## What this does not cover
 

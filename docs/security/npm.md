@@ -252,7 +252,9 @@ from that address is kept as a URL-map row (R-REPO-043) and passes the engine's 
 is derived from it. The document is bounded while it is received by the smallest of the remote's
 `limits.maxMetadataBytes`, `proxy.max_metadata_bytes` and 128 MiB, and read once as a stream before anything is
 stored: one JSON object, `name` equal to the requested name, each version listed once and at most 50,000 of them, each entry's `version` and `name` equal to its key and the name, a `dist` with an absolute `http` or `https` `tarball`, and a
-`dist.integrity` that parses as a subresource integrity string where one is given. A version whose text is not canonical SemVer is
+`dist.integrity` that parses as a subresource integrity string where one is given. Members are read by their exact names, as a client
+reads them, and a document that names one of them twice is refused, so what is checked is what is served
+([Q-NPM-850](../spec/formats/npm.md#q-npm-850--an-upstreams-package-document-is-read-by-its-members-exact-names-each-once)). A version whose text is not canonical SemVer is
 neither recorded nor listed, and the version is escaped in every address Quader writes, so no text of an upstream shapes one
 ([Q-NPM-180](../spec/formats/npm.md#q-npm-180--a-key-of-an-upstreams-versions-that-is-no-canonical-version-is-not-listed)). A document that fails is 502
 `npm_invalid_upstream_document` and the previous entry stays. A `dist.shasum` that is no SHA-1 in hex is dropped, not refused. A stored

@@ -19181,10 +19181,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-68 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+69 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 68 questions</summary>
+<summary>Q-CARGO: 69 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19256,6 +19256,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-66](spec/formats/cargo.md#q-cargo-66--the-block-crate-holds-what-only-a-crate-has-its-checksum-a-detail-with-a-copy-action) | The block Crate holds what only a crate has, its checksum a detail with a copy action | Decided by the development agent on 2026-12-17 (CARGO-9) | (a) **Crate** in the details with the crate's own facts and the `cksum` with its copy action, wrapped anywhere; **Features** under it, each with what it enables or "Enables nothing"; `links` labelled **Native library** | — |
 | [Q-CARGO-67](spec/formats/cargo.md#q-cargo-67--auth-required-follows-the-anonymous-read-of-the-repository) | `auth-required` follows the anonymous read of the repository | Decided by the development agent on 2026-12-18 (FIX-2) | (a) `false` exactly when the decision point lets an anonymous caller read the repository, asked through `Host.ReadableAnonymously` | [ADR-709](#adr-709--the-host-answers-whether-a-caller-without-a-credential-may-read-the-repository) |
 | [Q-CARGO-68](spec/formats/cargo.md#q-cargo-68--the-e2e-cases-give-cargo-the-token-both-ways-the-setup-does) | The e2e cases give Cargo the token both ways the setup does | Decided by the development agent on 2026-12-18 (CARGO-10) | (a) Case 1 runs the snippets as `client-setup` renders them, `cargo login` included; case 2 gives the revoked token by `CARGO_REGISTRIES_CARGO_ALL_TOKEN` | — |
+| [Q-CARGO-740](spec/formats/cargo.md#q-cargo-740--a-line-of-an-index-file-is-read-by-its-members-exact-names-each-once) | A line of an index file is read by its members' exact names, each once | Decided by the development agent on 2026-12-25 (package SRL-JSONMEMBERS-1) | (a) The members by their exact names, each once; a line that names one twice is unreadable | — |
 
 </details>
 
@@ -21412,10 +21413,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-126 questions on [spec/formats/npm.md](spec/formats/npm.md).
+127 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 126 questions</summary>
+<summary>Q-NPM: 127 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21545,6 +21546,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-141](spec/formats/npm.md#q-npm-141--a-tarball-with-one-reading-is-read-a--inside-a-name-an-equal-copy-of-a-file-the-header-of-git-archive) | A tarball with one reading is read: a `./` inside a name, an equal copy of a file, the header of git archive | Decided by the development agent on 2026-12-24 | (a) A `.` after the first component is left out, for a folder also at the end; the first component stays literal; `..`, an empty component and `.` at a file's end stay refused; (a) A `.` after the first component is left out, for a folder also at the end; the first component stays literal; `..`, an empty component and `.` at a file's end stay refused; (a) A `.` after the first component is left out, for a folder also at the end; the first component stays literal; `..`, an empty component and `.` at a file's end stay refused | — |
 | [Q-NPM-142](spec/formats/npm.md#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came) | An npm remote stores an upstream's tarball as it came | Decided by the development agent on 2026-12-24 | (a) Stored and served as it came, held to the announced digest alone; the job reads it afterwards; (a) Stored and served as it came, held to the announced digest alone; the job reads it afterwards; (a) Stored and served as it came, held to the announced digest alone; the job reads it afterwards | — |
 | [Q-NPM-180](spec/formats/npm.md#q-npm-180--a-key-of-an-upstreams-versions-that-is-no-canonical-version-is-not-listed) | A key of an upstream's versions that is no canonical version is not listed | Decided by the development agent on 2026-12-24 | (a) Such a version is read past at the fill and in every document, and the addresses escape the version all the same | — |
+| [Q-NPM-850](spec/formats/npm.md#q-npm-850--an-upstreams-package-document-is-read-by-its-members-exact-names-each-once) | An upstream's package document is read by its members' exact names, each once | Decided by the development agent on 2026-12-25 | (a) Exact names; a member that is read is named once, a top-level one of any name | — |
 
 </details>
 

@@ -1465,8 +1465,14 @@ exceptions. This requirement fixes what an npm remote fetches and how it is chec
   `npm_invalid_upstream_document` and the previous entry stays: valid JSON within
   the document limit (R-REPO-040); `name` equals the requested name; every `versions[v].version`
   equals `v` and every `versions[v].name` equals the name; every `dist.tarball` is an absolute
-  `http` or `https` URL; every `dist.integrity` parses as SRI; one `versions` member with at most 50,000 versions, a bound of Quader's
-  own that a failed download names as `upstream_list_entries` ([remote-curation.md](../remote-curation.md) R-CUR-034, [Q-NPM-139](#q-npm-139--what-npm-reads-of-a-foreign-document-is-counted)).
+  `http` or `https` URL; every `dist.integrity` parses as SRI; at most 50,000 `versions` and at most
+  100,000 entries in each of `time`, `dist-tags`, `maintainers` and `keywords`, bounds of Quader's own that a failed download names as
+  `upstream_list_entries` ([remote-curation.md](../remote-curation.md) R-CUR-034,
+  [Q-NPM-139](#q-npm-139--what-npm-reads-of-a-foreign-document-is-counted)).
+- Members are read by their exact names, as npm, pnpm and Yarn read them, and one that is read is named once: a second `name`, `version`,
+  `dist`, `repository` or `_npmUser` of an entry, a second `tarball`, `integrity` or `shasum` of its `dist`, and a second top-level member
+  of any name refuse the document. Another spelling (`Name`, `Integrity`) is an unknown member, which decides nothing and passes on
+  ([Q-NPM-850](#q-npm-850--an-upstreams-package-document-is-read-by-its-members-exact-names-each-once)).
 - A key of `versions` that is no SemVer version in its canonical form (build metadata, a leading `v`, free text) is no version of the
   remote: its entry is read past before anything of it is checked, leaves no record and is in no document Quader serves, the merged one of
   a virtual repository included. It counts in the bound. The dist-tags and `time` stay as the upstream wrote them
@@ -6593,6 +6599,30 @@ document as it was. The tarball route takes canonical versions only (R-NPM-015),
 for a request too. A dist-tag that names such a version passes as the upstream wrote it (R-NPM-027), as one that names no version does.
 
 **Applied in the spec:** R-NPM-024, R-NPM-025, Q-NPM-74.
+
+### Q-NPM-850 · An upstream's package document is read by its members' exact names, each once
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-JSONMEMBERS-1) — selected from the options below; it stands until
+the owner objects.
+
+**Built:** `check`, `readMembers` and `countEntries` of [check.go](../../../internal/formats/npm/remote/check.go), `Parse` of
+[document.go](../../../internal/formats/npm/remote/document.go), `Keywords` of
+[keywords.go](../../../internal/formats/npm/manifest/keywords.go).
+
+Context: the check took `Name` for `name` and the last of two members, while the served document has every member as it came. An entry
+could pass the check of its name and be served with another one, and a second spelling could replace the recorded `integrity` (SR-240).
+`time`, `dist-tags`, `maintainers` and `keywords` were bounded in bytes alone and decoded whole.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Exact names; a member that is read is named once, a top-level one of any name (chosen) | The check, the record and the served document come from one reading | One faulty entry refuses the document, as every check of R-NPM-024 does |
+| (b) Refuse a look-alike such as `Name` or `Version` too | Also protects a client that ignores case | An entry holds the author's `package.json`: an odd member there would block a real package, and no known client ignores case |
+
+**Choice:** (a). A member of an entry that Quader does not read may stand twice: Quader writes the served entry anew, with the last one.
+Each of the four lists has a bound of its own, 100,000 entries, counted before it is decoded; `time` also names versions that were
+unpublished. The top-level members have the same bound.
+
+**Applied in the spec:** R-NPM-024.
 
 ## What this does not cover
 

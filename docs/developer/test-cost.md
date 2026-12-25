@@ -5914,5 +5914,7 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `nuget` | a step of `TestR_STOR_019_ANuGetVersionIsCopiedAndMovedAsAPushDecides`: a push, a refused copy | milliseconds | a package of a few hundred bytes | nothing |
 | Integration, `authz` | `TestR_AUTHZ_021_AProjectHoldsABoundedNumberOfPoliciesAndPatterns` | 0.4 s | 499 policies and 4,998 patterns of a few bytes, written by two statements: the count is the point | 0.4 s in the job `integration` |
 | Unit, `internal/formats/vsx` | `TestR_VSX_012_APageHoldsAtMostTheEntriesItWasAskedFor`, `TestR_VSX_012_APageIsReadByItsMembersNames`, `TestR_VSX_012_APageOfCountlessEntriesIsRefusedBeforeItIsBuilt` | 0.01 s | a page of about 60 KB, documents of bytes and one page of 1 MB: its count is what is refused | nothing |
+| Unit, `internal/formats/cargo` | two rows in `TestR_CARGO_016_AnUnreadableLineCostsOnlyItsVersion` | under 0.01 s | lines of a few hundred bytes | nothing |
+| Unit, `internal/formats/npm` | seven rows in `TestR_NPM_024_CheckRefusesWhatThePageListsAsInvalid`, `TestR_NPM_024_OtherSpellingsOfAMemberAreUnknownMembers`, `TestR_NPM_024_TheListsBesideTheVersionsAreCounted` with a lowered bound | under 0.01 s | documents of a few hundred bytes | nothing |
 
 No e2e leg. With 25 formats nothing grows: every case is one format's or the core's.

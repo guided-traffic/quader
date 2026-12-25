@@ -13,7 +13,7 @@ func TestR_NPM_037_TheKeywordsOfAManifest(t *testing.T) {
 		raw  string
 		want []string
 	}{
-		{`["ui", " kit ", "", 3]`, []string{"ui", "kit"}},
+		{`["ui", " kit ", "", 3, null, ["a"]]`, []string{"ui", "kit"}},
 		{`"ui, kit\tcli"`, []string{"ui", "kit", "cli"}},
 		{`null`, []string{}},
 		{``, []string{}},

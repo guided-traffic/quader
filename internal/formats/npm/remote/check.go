@@ -14,6 +14,8 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -32,9 +34,25 @@ import (
 // each. renovate, the package of the public registry with the most versions found, listed 6,226 of them on 2026-12-23.
 const MaxVersions = 50_000
 
+// maxEntries bounds each other list of the document that is decoded whole, time, dist-tags, maintainers and keywords, and its top-level
+// members (Q-NPM-850). time names the versions unpublished since beside the listed ones.
+const maxEntries = 2 * MaxVersions
+
 // invalid is the 502 npm_invalid_upstream_document of R-NPM-024.
 func invalid(format string, a ...any) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeNPMInvalidUpstreamDocument, "The upstream package document is not valid: "+fmt.Sprintf(format, a...))
+}
+
+// namedTwice is the refusal of a document that names a top-level member twice: which of two counts is another one for each reader
+// (Q-NPM-850).
+func namedTwice(member string) error { return invalid("it names the member %s twice", quote(member)) }
+
+// tooMany is the refusal of a document that lists more of what than max: a bound of quader's own, which a failed download names as such
+// and does not retry (remote-curation.md R-CUR-034).
+func tooMany(max int, what string) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeNPMInvalidUpstreamDocument,
+		fmt.Sprintf("The upstream package document lists more than %d %s, the most an npm remote reads.", max, what),
+		errs.WithBound(errs.BoundUpstreamListEntries, int64(max), int64(max)+1))
 }
 
 // Doc is what a document that passed the checks yields: the facts recorded per
@@ -54,19 +72,78 @@ type Doc struct {
 }
 
 // versionEntry is the part of a version entry the checks read; every other member is
-// skipped by the decoder without being kept.
+// passed without being kept.
 type versionEntry struct {
-	Name       json.RawMessage `json:"name"`
-	Version    json.RawMessage `json:"version"`
-	Dist       json.RawMessage `json:"dist"`
-	Repository json.RawMessage `json:"repository"`
-	NpmUser    json.RawMessage `json:"_npmUser"`
+	Name, Version, Dist, Repository, NpmUser json.RawMessage
+}
+
+func (e *versionEntry) members() map[string]*json.RawMessage {
+	return map[string]*json.RawMessage{
+		"name": &e.Name, "version": &e.Version, "dist": &e.Dist, "repository": &e.Repository, "_npmUser": &e.NpmUser,
+	}
 }
 
 type distEntry struct {
-	Tarball   json.RawMessage `json:"tarball"`
-	Integrity json.RawMessage `json:"integrity"`
-	Shasum    json.RawMessage `json:"shasum"`
+	Tarball, Integrity, Shasum json.RawMessage
+}
+
+func (d *distEntry) members() map[string]*json.RawMessage {
+	return map[string]*json.RawMessage{"tarball": &d.Tarball, "integrity": &d.Integrity, "shasum": &d.Shasum}
+}
+
+var errNoObject = errors.New("is not an object")
+
+// readMembers reads the members of the object raw into the places their exact names have, each named at most once, as a client reads
+// them: encoding/json would take Name for name and the last of two (Q-NPM-850). The others are passed and cost nothing, which is what
+// untrusted.JSONObject, a copy of every member, does not do for an entry of any size. raw is one valid JSON value.
+func readMembers(raw json.RawMessage, places map[string]*json.RawMessage) error {
+	dec := jsontext.NewDecoder(bytes.NewBuffer(raw), jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true))
+	if tok, err := dec.ReadToken(); err != nil || tok.Kind() != jsontext.KindBeginObject {
+		return errNoObject
+	}
+	for dec.PeekKind() != jsontext.KindEndObject {
+		tok, err := dec.ReadToken()
+		if err != nil {
+			return errNoObject
+		}
+		name := tok.String()
+		place, read := places[name]
+		if !read {
+			if err := dec.SkipValue(); err != nil {
+				return errNoObject
+			}
+			continue
+		}
+		if *place != nil {
+			return fmt.Errorf("has the member %s named twice", name)
+		}
+		v, err := dec.ReadValue()
+		if err != nil {
+			return errNoObject
+		}
+		*place = v.Clone()
+	}
+	return nil
+}
+
+// countEntries refuses the list or object raw, the document's member what, that has more than max entries, before it is decoded. A value
+// of another shape has none.
+func countEntries(raw json.RawMessage, what string, max int) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	var err error
+	switch {
+	case bytes.HasPrefix(raw, []byte("{")):
+		err = untrusted.WalkObject(dec, max, func(string) error { return nil })
+	case bytes.HasPrefix(raw, []byte("[")):
+		err = untrusted.WalkArray(dec, max, func() error { return nil })
+	}
+	if _, over := errs.BoundOf(err); over {
+		return tooMany(max, "entries of "+what)
+	}
+	if err != nil {
+		return invalid("it is not valid JSON")
+	}
+	return nil
 }
 
 // Check validates the document r holds against the package name that was requested
@@ -79,25 +156,34 @@ type distEntry struct {
 // every dist.tarball an absolute http or https URL, every dist.integrity a
 // subresource integrity string, and at most [MaxVersions] versions. A key of versions
 // that is no canonical version is read past, whatever its entry holds (Q-NPM-180).
-func Check(r io.Reader, name string) (*Doc, error) { return check(r, name, MaxVersions) }
+// Members are read by their exact names, and none that is read, at the top none at all,
+// is named twice (Q-NPM-850).
+func Check(r io.Reader, name string) (*Doc, error) { return check(r, name, MaxVersions, maxEntries) }
 
-func check(r io.Reader, name string, maxVersions int) (*Doc, error) {
+func check(r io.Reader, name string, maxVersions, maxEntries int) (*Doc, error) {
 	dec := json.NewDecoder(r)
 	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
 		return nil, invalid("it is not a JSON object")
 	}
 	doc := &Doc{Tarballs: map[string]string{}}
-	var gotName, gotVersions bool
+	seen := map[string]bool{}
 	var timeRaw, tagsRaw, descriptionRaw, keywordsRaw, maintainersRaw json.RawMessage
 	var versions []rows.RemoteVersion
 	publishers := map[string]string{}
-	tops := map[string]*json.RawMessage{"dist-tags": &tagsRaw, "description": &descriptionRaw, "keywords": &keywordsRaw, "maintainers": &maintainersRaw}
+	tops := map[string]*json.RawMessage{"time": &timeRaw, "dist-tags": &tagsRaw, "description": &descriptionRaw, "keywords": &keywordsRaw, "maintainers": &maintainersRaw}
 	for dec.More() {
 		keyTok, err := dec.Token()
 		if err != nil {
 			return nil, invalid("it is not valid JSON")
 		}
 		key, _ := keyTok.(string)
+		if seen[key] {
+			return nil, namedTwice(key)
+		}
+		if len(seen) == maxEntries {
+			return nil, tooMany(maxEntries, "members")
+		}
+		seen[key] = true
 		switch key {
 		case "name":
 			var s json.RawMessage
@@ -108,22 +194,16 @@ func check(r io.Reader, name string, maxVersions int) (*Doc, error) {
 			if json.Unmarshal(s, &got) != nil || got != name {
 				return nil, invalid("its name is not the requested package")
 			}
-			gotName = true
-		case "time":
-			if err := dec.Decode(&timeRaw); err != nil {
-				return nil, invalid("it is not valid JSON")
-			}
 		case "versions":
-			if gotVersions { // the bound counts the versions of the document, not of one of two members
-				return nil, invalid("it holds two versions members")
-			}
-			gotVersions = true
 			if versions, err = readVersions(dec, name, maxVersions, doc.Tarballs, publishers); err != nil {
 				return nil, err
 			}
-		case "dist-tags", "description", "keywords", "maintainers":
+		case "time", "dist-tags", "description", "keywords", "maintainers":
 			if err := dec.Decode(tops[key]); err != nil {
 				return nil, invalid("it is not valid JSON")
+			}
+			if err := countEntries(*tops[key], key, maxEntries); err != nil {
+				return nil, err
 			}
 		default:
 			if err := untrusted.SkipValue(dec); err != nil {
@@ -137,7 +217,7 @@ func check(r io.Reader, name string, maxVersions int) (*Doc, error) {
 	if _, err := dec.Token(); err != io.EOF {
 		return nil, invalid("it holds more than one JSON value")
 	}
-	if !gotName {
+	if !seen["name"] {
 		return nil, invalid("it has no name")
 	}
 	doc.Name = name
@@ -191,8 +271,7 @@ func searchSource(tags, description, keywords, maintainers json.RawMessage, time
 
 // readVersions walks the versions object, decoding each entry on its own so that a
 // document of tens of megabytes is never held as a tree. An entry above max refuses the
-// document before it is decoded: a bound of quader's own, which a failed download names
-// as such and does not retry (remote-curation.md R-CUR-034).
+// document before it is decoded.
 func readVersions(dec *json.Decoder, name string, max int, tarballs, publishers map[string]string) ([]rows.RemoteVersion, error) {
 	tok, err := dec.Token()
 	if err != nil {
@@ -206,6 +285,7 @@ func readVersions(dec *json.Decoder, name string, max int, tarballs, publishers 
 	}
 	var out []rows.RemoteVersion
 	seen := map[string]bool{}
+	var raw json.RawMessage // one buffer for every entry
 	for n := 0; dec.More(); n++ {
 		keyTok, err := dec.Token()
 		if err != nil {
@@ -213,9 +293,7 @@ func readVersions(dec *json.Decoder, name string, max int, tarballs, publishers 
 		}
 		v, _ := keyTok.(string)
 		if n == max {
-			return nil, errs.E(errs.UpstreamFailed, errs.CodeNPMInvalidUpstreamDocument,
-				fmt.Sprintf("The upstream package document lists more than %d versions, the most an npm remote reads.", max),
-				errs.WithBound(errs.BoundUpstreamListEntries, int64(max), int64(max)+1))
+			return nil, tooMany(max, "versions")
 		}
 		if _, ok := semver.ParseCanonical(v); !ok {
 			if err := untrusted.SkipValue(dec); err != nil {
@@ -224,8 +302,11 @@ func readVersions(dec *json.Decoder, name string, max int, tarballs, publishers 
 			continue
 		}
 		var e versionEntry
-		if err := dec.Decode(&e); err != nil {
-			return nil, invalid("the entry of version %s is not an object", quote(v))
+		if err := dec.Decode(&raw); err != nil {
+			return nil, invalid("it is not valid JSON")
+		}
+		if err := readMembers(raw, e.members()); err != nil {
+			return nil, invalid("the entry of version %s %v", quote(v), err)
 		}
 		if seen[v] {
 			return nil, invalid("version %s is listed twice", quote(v))
@@ -238,8 +319,11 @@ func readVersions(dec *json.Decoder, name string, max int, tarballs, publishers 
 			return nil, invalid("the entry of version %s names another package", quote(v))
 		}
 		var d distEntry
-		if len(e.Dist) == 0 || json.Unmarshal(e.Dist, &d) != nil {
+		if len(e.Dist) == 0 {
 			return nil, invalid("version %s has no dist", quote(v))
+		}
+		if err := readMembers(e.Dist, d.members()); err != nil {
+			return nil, invalid("the dist of version %s %v", quote(v), err)
 		}
 		tarball, ok := asString(d.Tarball)
 		if !ok || !absoluteURL(tarball) {

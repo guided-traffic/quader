@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -115,18 +116,29 @@ func (l Line) Encode() ([]byte, error) {
 }
 
 // ParseLine reads one line of an index file, with or without its "\n", within [MaxLineBytes] and R-ARCH-028's depth and value bounds.
-// A bound crossed is untrusted's 413 and a line that does not read its 422; the caller maps both to its protocol.
+// A bound crossed is untrusted's 413 and a line that does not read its 422; the caller maps both to its protocol. The line's members are
+// read as Cargo reads them: by their exact names, a line that names one twice not at all, unknown ones passed (Q-CARGO-740).
 func ParseLine(data []byte) (Line, error) {
 	if int64(len(data)) > MaxLineBytes {
 		return Line{}, untrusted.TooLarge(fmt.Sprintf("the line is larger than %d bytes", MaxLineBytes))
 	}
-	var l Line
-	err := untrusted.UnmarshalJSON(bytes.TrimSuffix(data, []byte("\n")), untrusted.Limits{DocumentBytes: MaxLineBytes}, &l)
-	if err == nil && l.Name == "" {
-		err = untrusted.Refused("the line names no crate")
-	}
+	members, err := untrusted.JSONObject(bytes.TrimSuffix(data, []byte("\n")), untrusted.Limits{DocumentBytes: MaxLineBytes})
 	if err != nil {
 		return Line{}, err
+	}
+	var l Line
+	for name, field := range map[string]any{
+		"name": &l.Name, "vers": &l.Vers, "deps": &l.Deps, "cksum": &l.Cksum, "features": &l.Features, "yanked": &l.Yanked,
+		"links": &l.Links, "v": &l.V, "features2": &l.Features2, "rust_version": &l.RustVersion, "pubtime": &l.Pubtime,
+	} {
+		if raw, ok := members[name]; ok {
+			if err := json.Unmarshal(raw, field); err != nil {
+				return Line{}, untrusted.Refused("the line's member "+name+" is of another type", errs.WithCause(err))
+			}
+		}
+	}
+	if l.Name == "" {
+		return Line{}, untrusted.Refused("the line names no crate")
 	}
 	return l, nil
 }

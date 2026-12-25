@@ -118,6 +118,9 @@ func TestR_CARGO_016_AnUnreadableLineCostsOnlyItsVersion(t *testing.T) {
 		{"no version", with(bytes.Replace(good, []byte(`"1.2.0"`), []byte(`"1.2"`), 1)), []string{kitKept}, true},
 		{"no SHA-256", with(bytes.Replace(good, []byte(`"cksum":"`), []byte(`"cksum":"x`), 1)), []string{kitKept}, true},
 		{"no JSON", append(append([]byte{}, good...), []byte("<html>\n")...), []string{kitKept}, true},
+		// As Cargo reads a line: a member by its exact name, one named twice not at all (Q-CARGO-740).
+		{"a member named twice", with(bytes.Replace(good, []byte(`"vers":"1.2.0"`), []byte(`"vers":"9.0.0","vers":"1.1.0"`), 1)), []string{kitKept}, true},
+		{"another spelling of a member", bytes.Replace(good, []byte(`"vers":"1.2.0"`), []byte(`"vers":"2.0.0","Vers":"1.0.0"`), 1), []string{"2.0.0"}, true},
 		{"no line read", []byte("<html>\n<body>\n"), nil, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {

@@ -17,26 +17,27 @@ const (
 // separated by commas or white space, as npm's own search output reads it. Anything else, and a member that is absent, is none (an empty
 // list). At most MaxKeywords, each trimmed, valid UTF-8 and cut to MaxKeywordBytes at a character boundary; empty ones are dropped.
 func Keywords(raw []byte) []string {
-	var list []any
-	if err := json.Unmarshal(raw, &list); err != nil {
-		var one string
-		if json.Unmarshal(raw, &one) != nil {
-			return []string{}
-		}
-		for _, k := range strings.FieldsFunc(one, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' || r == '\n' || r == '\r' }) {
-			list = append(list, k)
-		}
-	}
 	out := []string{}
-	for _, v := range list {
-		s, ok := v.(string)
-		if s = strings.TrimSpace(s); !ok || s == "" {
-			continue
+	add := func(s string) (more bool) {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, cutText(s, MaxKeywordBytes))
 		}
-		if len(out) == MaxKeywords {
+		return len(out) < MaxKeywords
+	}
+	var one string
+	if json.Unmarshal(raw, &one) == nil {
+		strings.FieldsFuncSeq(one, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' || r == '\n' || r == '\r' })(add)
+		return out
+	}
+	var list []json.RawMessage // an element is read alone: one that is a tree is passed as the bytes it came as
+	if json.Unmarshal(raw, &list) != nil {
+		return out
+	}
+	for _, el := range list {
+		var s string
+		if json.Unmarshal(el, &s) == nil && !add(s) {
 			break
 		}
-		out = append(out, cutText(s, MaxKeywordBytes))
 	}
 	return out
 }

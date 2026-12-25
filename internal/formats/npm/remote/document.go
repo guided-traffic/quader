@@ -23,19 +23,25 @@ type Parsed struct {
 }
 
 // Parse decodes the top level of a package document. It refuses a document that is
-// not one JSON object. A document without versions has none.
+// not one JSON object or names a member of it twice, as Check does. A document without
+// versions has none.
 func Parse(doc []byte) (*Parsed, error) {
 	dec := json.NewDecoder(bytes.NewReader(doc))
 	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
 		return nil, invalid("it is not a JSON object")
 	}
 	p := &Parsed{Top: map[string]json.RawMessage{}, Versions: map[string]json.RawMessage{}}
+	gotVersions := false
 	for dec.More() {
 		keyTok, err := dec.Token()
 		if err != nil {
 			return nil, invalid("it is not valid JSON")
 		}
 		key, _ := keyTok.(string)
+		if _, twice := p.Top[key]; twice || key == "versions" && gotVersions {
+			return nil, namedTwice(key)
+		}
+		gotVersions = gotVersions || key == "versions"
 		if key != "versions" {
 			var raw json.RawMessage
 			if err := dec.Decode(&raw); err != nil {

@@ -110,6 +110,14 @@ func TestR_NPM_024_CheckRefusesWhatThePageListsAsInvalid(t *testing.T) {
 		{"invalid JSON", []byte(`{"name":"left-pad",`), "JSON"},
 		{"two documents", append(doc(t, "left-pad", good, nil), []byte(` {}`)...), "more than one"},
 		{"no name", []byte(`{"versions":{}}`), "no name"},
+		// A member is read by its exact name, as a client reads it, and one that is read is named once (Q-NPM-850).
+		{"a version entry whose Name alone is right", bytes.Replace([]byte(entryOf(`"name":"other",`, "")), []byte(`"name":"left-pad","version"`), []byte(`"Name":"left-pad","version"`), 1), "another package"},
+		{"a version entry that names its name twice", []byte(entryOf(`"name":"other",`, "")), "named twice"},
+		{"a version entry with two dists", []byte(entryOf(`"dist":{},`, "")), "named twice"},
+		{"a dist with two tarballs", []byte(entryOf("", `"tarball":"https://r.example/a.tgz",`)), "named twice"},
+		{"two versions members", []byte(`{"name":"left-pad","versions":{},"versions":{}}`), "twice"},
+		{"two time members", []byte(`{"name":"left-pad","time":{},"time":{}}`), "twice"},
+		{"a member nobody reads, twice", []byte(`{"name":"left-pad","x":1,"x":2}`), "twice"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -122,6 +130,28 @@ func TestR_NPM_024_CheckRefusesWhatThePageListsAsInvalid(t *testing.T) {
 				t.Errorf("detail %q does not say %q", e.Detail, c.reason)
 			}
 		})
+	}
+}
+
+// entryOf is a document of left-pad's version 1.0.0 with more members before its entry's own and before its dist's.
+func entryOf(entry, dist string) string {
+	return `{"name":"left-pad","versions":{"1.0.0":{` + entry + `"name":"left-pad","version":"1.0.0","dist":{` + dist +
+		`"tarball":"https://r.example/left-pad-1.0.0.tgz","shasum":"0123456789abcdef0123456789abcdef01234567"}}}}`
+}
+
+// TestR_NPM_024_OtherSpellingsOfAMemberAreUnknownMembers: Integrity and Shasum beside the exact names decide nothing, and a member of an
+// entry that Quader does not read may be named twice; the document that is refused is refused by both readers. Unit, a few hundred bytes.
+func TestR_NPM_024_OtherSpellingsOfAMemberAreUnknownMembers(t *testing.T) {
+	exact, other := sri("exact"), sri("other")
+	d, err := remote.Check(strings.NewReader(entryOf(`"Version":"9.9.9","x":1,"x":[2],`,
+		`"integrity":"`+exact+`","Integrity":"`+other+`","Shasum":"none",`)), "left-pad")
+	if err != nil || len(d.Versions) != 1 || d.Versions[0].Integrity != exact || d.Versions[0].Shasum != "0123456789abcdef0123456789abcdef01234567" {
+		t.Errorf("read %+v, %v; want the integrity %s", d, err, exact)
+	}
+	for _, twice := range []string{`{"name":"p","versions":{},"versions":{}}`, `{"name":"p","readme":"a","readme":"b"}`} {
+		if _, err := remote.Parse([]byte(twice)); err == nil {
+			t.Errorf("Parse read %s", twice)
+		}
 	}
 }
 
