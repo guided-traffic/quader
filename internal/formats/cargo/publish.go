@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/cargo/names"
 	"github.com/guided-traffic/quader/internal/formats/cargo/rows"
 	"github.com/guided-traffic/quader/internal/formats/cargo/semver"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // maxReadme bounds the README a version keeps for the screens (R-CARGO-007): a longer one is cut and marked.
@@ -59,11 +60,7 @@ func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.
 	if err != nil {
 		return err
 	}
-	own := []string{trq.Host.Links(trq).Repository()}
-	if trq != rq {
-		own = append(own, rq.Host.Links(rq).Repository())
-	}
-	in, repeat, err := f.publish(ctx, trq, own)
+	in, repeat, err := f.publish(ctx, trq, registries{links: rq.Host.Links(rq), own: []qname.Repo{trq.Repo.Name, rq.Repo.Name}})
 	if err != nil {
 		return err
 	}
@@ -87,9 +84,9 @@ func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.
 // publish checks and stores a crate version (R-CARGO-010, R-CARGO-011): the frame and the JSON, read in memory; deploy on the .crate's
 // path and the ownership of the crate (R-AUTHZ-005, R-REPO-023); the name's spelling (R-CARGO-004); then the .crate, spooled as it
 // arrives and read against the JSON (R-CARGO-007); the version once; the shadowing check of the crate's first version (R-REPO-048); and
-// the commit of the .crate with its line. own are the index URLs a dependency of the same registry may name (R-CARGO-010, Q-CARGO-38).
-// What makes the commit safe runs again in OnCommit.
-func (f *Format) publish(ctx context.Context, rq *formats.Request, own []string) (*incoming, bool, error) {
+// the commit of the .crate with its line. reg reads the registries its dependencies name (Q-CARGO-5751). What makes the commit safe runs
+// again in OnCommit.
+func (f *Format) publish(ctx context.Context, rq *formats.Request, reg registries) (*incoming, bool, error) {
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return nil, false, err
@@ -134,7 +131,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, own []string)
 	if err != nil {
 		return nil, false, ioError(err)
 	}
-	if err := f.read(ctx, in, sp, own); err != nil {
+	if err := f.read(ctx, in, sp, reg); err != nil {
 		return nil, false, err
 	}
 	if repeat, err := in.admit(ctx, st, nil, repo.ID); err != nil || repeat {
@@ -165,8 +162,9 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, own []string)
 	return in, done.Identical, nil
 }
 
-// read reads the spooled .crate against the publish (R-CARGO-007) and writes the version's line, facts and README (R-CARGO-010).
-func (f *Format) read(ctx context.Context, in *incoming, sp formats.Spooled, own []string) error {
+// read reads the spooled .crate against the publish (R-CARGO-007, Q-CARGO-5750) and writes the version's line, facts and README
+// (R-CARGO-010).
+func (f *Format) read(ctx context.Context, in *incoming, sp formats.Spooled, reg registries) error {
 	r, err := sp.Open()
 	if err != nil {
 		return err
@@ -178,8 +176,11 @@ func (f *Format) read(ctx context.Context, in *incoming, sp formats.Spooled, own
 		return err
 	}
 	in.cksum, in.manifest = c.SHA256, c.Manifest
+	if pub.Features, err = agree(c.Manifest, pub, reg); err != nil {
+		return err
+	}
 	// A dependency that names this repository's own index is one of the same registry, as Cargo writes it (R-CARGO-010).
-	line := pub.Line(hex.EncodeToString(c.SHA256[:]), time.Now(), own...)
+	line := pub.Line(hex.EncodeToString(c.SHA256[:]), time.Now(), reg.isOwn)
 	if in.line, err = line.Encode(); err != nil {
 		return err
 	}

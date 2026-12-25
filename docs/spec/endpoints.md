@@ -3452,6 +3452,29 @@ A virtual repository's rules decide what its members store, as in the protocol. 
 rules over paths, which decide every file; its members' formats are not asked. **Applied in the spec:** R-EP-014;
 [formats/oci.md](formats/oci.md) R-OCI-057.
 
+### Q-EP-3280 · The link builder reads the repository a registry's address names, on every endpoint
+
+Status: **Decided by the development agent on 2026-12-25** (package GAP-23) — selected from the options below; it stands until the owner
+objects.
+
+Context: a client can name a repository by its URL inside a file it publishes, on another endpoint than the request's; Cargo does
+([Q-CARGO-5751](formats/cargo.md#q-cargo-5751--this-registry-is-the-repository-on-every-endpoint-an-address-quader-does-not-know-is-taken-as-cargo-sends-it)).
+A format sees only the base URL of its request.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `LinkBuilder.RepositoryAt(registry)`: the repository of the request's format such a URL names, on any endpoint (chosen)** | The place that writes the URLs reads them; no format sees the list of endpoints | One method more in the format contract |
+| (b) The list of base URLs given to the formats | No reading in the core | Every format builds and compares URLs by itself |
+
+**Choice:** (a). It answers for `<base URL>/<the format's base path>`, with or without the last `/`, where the origin is the request's
+own or one R-EP-003 lets an endpoint answer with (its base URL, an additional one, another of its hosts). Endpoints of another role or
+pool count, as each process reads the whole configuration. It does not look whether the repository exists or who may read it; a
+format compares the answer with the repository of its request and names no other to the caller.
+
+Code: `RepositoryAt` of [links.go](../../internal/formathost/links.go), `AnswersAt` of [endpoint.go](../../internal/httpserver/endpoint.go),
+`endpointOrigins` of [wire_endpoints.go](../../internal/app/wire_endpoints.go). Tested by `TestR_EP_003_TheRepositoryARegistrysAddressNames`,
+`TestR_EP_003_TheOriginsAnEndpointAnswersAt` and `TestR_EP_003_TheOriginsOfEveryEndpoint`.
+
 ## What this does not cover
 
 ### H-57 · A further endpoint runs with every credential of a `web` replica

@@ -413,6 +413,10 @@ type LinkBuilder interface {
 	ClientName(name string) string
 	// Repository is Registry(rq.Repo.Key).
 	Repository() string
+	// RepositoryAt is the repository of the request's format whose registry a URL names, on any endpoint of the installation and on the
+	// host of the request: Registry(<that repository>) on one of their base URLs, with or without its last slash. ok is false for every
+	// other URL; the repository need not exist (endpoints.md Q-EP-3280).
+	RepositoryAt(registry string) (repo qname.Repo, ok bool)
 	// Path is Repository() + p with every segment escaped once.
 	Path(p string) string
 	// File is the /files/ URL of a stored item (downloadUrl).

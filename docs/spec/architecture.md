@@ -4125,7 +4125,7 @@ type Host interface {
 	Packages() PackageStore      // package and version rows behind the package view (FMT-007)
 	Remote() RemoteFetcher       // remote engine (repositories-and-proxy.md); Exchange sends one request through a remote's upstream client outside the cache (Q-NPM-62); Query passes a Volatile request through with a registered per-replica cache (Q-ARCH-270); Gate runs the artifact gate without fetching (Q-ARCH-272); IntegrityMismatch writes the security event of a stored artifact the format refuses (ADR-636)
 	Resolver() Resolver          // virtual resolution (repositories-and-proxy.md); Plan, KeepsAway and ReadScope serve a format that fans a request out over the members (Q-ARCH-271); Check decides the checks of the first stored hit without serving it (Q-SIG-241, ADR-256)
-	Links(rq *Request) LinkBuilder // absolute URLs on the response base URL of rq's endpoint and host (R-ARCH-006); Page links a screen of the web interface on the origin that serves it (ADR-642)
+	Links(rq *Request) LinkBuilder // absolute URLs on the response base URL of rq's endpoint and host (R-ARCH-006); Page links a screen of the web interface on the origin that serves it (ADR-642); RepositoryAt reads the repository a registry's address names (endpoints.md Q-EP-3280)
 	Renditions() RenditionCache  // rendered documents (R-ARCH-012), keyed by a struct the core hashes; Load renders a key once while in flight (Q-ARCH-1360)
 	FormatData(id ID) any        // the data port bound to a format (Q-ARCH-193); nil without Descriptor.DataPort
 	RestoredAt(ctx context.Context) (time.Time, error) // system_state restored_at; zero until a restore ran

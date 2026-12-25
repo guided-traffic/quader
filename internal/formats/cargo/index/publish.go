@@ -50,6 +50,14 @@ type Dependency struct {
 	Lib                bool      `json:"lib"`
 }
 
+// Key is the dependency's key in Cargo.toml.
+func (d Dependency) Key() string {
+	if d.ExplicitNameInToml != nil {
+		return *d.ExplicitNameInToml
+	}
+	return d.Name
+}
+
 // kind reports one of the kinds of a dependency.
 func kind(k string) bool { return k == "normal" || k == "dev" || k == "build" }
 

@@ -7,7 +7,7 @@ Quader answers a refusal with Cargo's error list, whose `detail` Cargo prints af
 | 400 | `cargo_invalid_requirement` | A dependency's version requirement is not one Cargo reads | Fix the requirement the detail names |
 | 400 | `cargo_invalid_publish` | The publish's body is not the one Cargo writes | Publish with `cargo publish` |
 | 400 | `cargo_invalid_crate` | The `.crate` could not be read or crosses a bound | Package the crate again; the detail names the entry and the rule |
-| 400 | `cargo_manifest_mismatch` | The `Cargo.toml` inside the `.crate` names another name or version than the publish | Publish the `.crate` that `cargo package` wrote for this version |
+| 400 | `cargo_manifest_mismatch` | The `Cargo.toml` inside the `.crate` names another name or version, other dependencies or other features than the publish; the detail names the first difference | Publish the `.crate` that `cargo package` wrote for this version |
 | 400 | `cargo_unsupported_dependency` | A dependency is one of Cargo's unstable artifact dependencies | Publish without it |
 | 401 | `credentials_required` | The request carries no token, and the repository is not open to anonymous readers | Run `cargo login --registry {{registryname .Key}}`, or set the variable of the CI lines above |
 | 401 | `invalid_token` | The token is malformed, unknown, expired or revoked | Create a new token and log in again |

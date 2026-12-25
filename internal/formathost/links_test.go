@@ -48,6 +48,37 @@ func TestR_EP_005_APageIsLinkedOnTheWebInterfacesOrigin(t *testing.T) {
 	}
 }
 
+// The repository a client names as a registry is found on every endpoint's address and on the request's own, and nowhere else: a
+// format compares it with the repository of the request (endpoints.md Q-EP-3280).
+func TestR_EP_003_TheRepositoryARegistrysAddressNames(t *testing.T) {
+	l := linkBuilder{
+		base: "https://quader.example.com", template: "/api/cargo/{project}/{key}/",
+		origins: func(o string) bool { return o == "https://packages.example.com:8443" },
+	}
+	crates := qname.Repo{Project: "web", Key: "crates"}
+	for registry, want := range map[string]qname.Repo{
+		"https://quader.example.com/api/cargo/web/crates/":        crates,
+		"https://Quader.example.com/api/cargo/web/crates":         crates,
+		"https://packages.example.com:8443/api/cargo/web/crates/": crates,
+		"https://packages.example.com:8443/api/cargo/web/other/":  {Project: "web", Key: "other"},
+		"https://packages.example.com/api/cargo/web/crates/":      {},
+		"http://quader.example.com/api/cargo/web/crates/":         {},
+		"https://index.example.org/api/cargo/web/crates/":         {},
+		"https://quader.example.com/api/npm/web/crates/":          {},
+		"https://quader.example.com/api/cargo/web/crates/x/":      {},
+		"https://quader.example.com/api/cargo/web/crates/?q=1":    {},
+		"/api/cargo/web/crates/":                                  {},
+	} {
+		if got, ok := l.RepositoryAt(registry); ok != !want.IsZero() || ok && got != want {
+			t.Errorf("%s: %v %v, want %v", registry, got, ok, want)
+		}
+	}
+	l.origins = nil
+	if _, ok := l.RepositoryAt("https://packages.example.com:8443/api/cargo/web/crates/"); ok {
+		t.Error("a host without endpoints knows another address than the request's")
+	}
+}
+
 // The link builder renders the base path of the format: the registry root's /v2/ one for the format that declares it (Q-OCI-4).
 func TestR_ARCH_007_LinksFollowTheBasePathOfTheFormat(t *testing.T) {
 	l := linkBuilder{base: "https://quader.example.com", template: "/v2/{project}/{key}/", key: qname.Repo{Project: "web", Key: "docker"}}

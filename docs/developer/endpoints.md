@@ -148,6 +148,8 @@ to `server.base_url`). Forwarded hosts are not read on an endpoint that does not
 **Response base URL** (`Endpoint.baseURLFor`): the host of `base_url` gives `base_url`; a host of an
 `additional_base_urls` entry (default endpoint) gives that entry; another exact host or a wildcard match gives the
 scheme and port of `base_url` on that host. `RequestInfo.BaseURL` carries it; no handler reads a host itself.
+`Endpoint.AnswersAt` reports an origin as one of these; `App.endpointOrigins` asks every endpoint of the configuration for the formats'
+`LinkBuilder.RepositoryAt` (spec Q-EP-3280).
 
 **Web interface origin** (`RequestInfo.UIBaseURL`, `RequestInfo.Page`): the request's base URL on the default endpoint; on a further
 endpoint `ui_base_url` through `WithUIBaseURL`, or `NoPageLinks` through `WithoutPageLinks` where it is `""` (`startEndpoint` in

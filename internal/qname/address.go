@@ -159,6 +159,21 @@ func ProtocolBase(tmpl string, r Repo) string {
 	return strings.NewReplacer("{project}", url.PathEscape(r.Project), "{key}", url.PathEscape(r.Key)).Replace(tmpl)
 }
 
+// ProtocolRepo reads the repository out of the escaped path of a URL that is [ProtocolBase] of the template, with or without its last
+// slash.
+func ProtocolRepo(tmpl, escapedPath string) (Repo, bool) {
+	prefix, _, ok := strings.Cut(tmpl, "{project}")
+	if !ok {
+		return Repo{}, false
+	}
+	tail, ok := strings.CutPrefix(escapedPath, prefix)
+	if !ok {
+		return Repo{}, false
+	}
+	r, err := ParseRepo(strings.TrimSuffix(tail, "/"))
+	return r, err == nil
+}
+
 // FilesProtocol is the protocol base path template of the raw files ("/files/{project}/{key}/"): the protocol of a format whose
 // clients read and write a repository's files by their paths (generic). A virtual repository of such a format takes members of
 // every format (repositories-and-proxy.md Q-REPO-543).

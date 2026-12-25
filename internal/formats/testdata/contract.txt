@@ -455,6 +455,7 @@ formats.LinkBuilder: method Page(string) string
 formats.LinkBuilder: method Path(string) string
 formats.LinkBuilder: method Registry(qname.Repo) string
 formats.LinkBuilder: method Repository() string
+formats.LinkBuilder: method RepositoryAt(string) (qname.Repo, bool)
 formats.ListedPackage: field Covers func(string) bool
 formats.ListedPackage: field Name string
 formats.ListedPackage: field Versions []string

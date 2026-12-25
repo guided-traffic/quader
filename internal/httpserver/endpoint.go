@@ -226,6 +226,21 @@ func (e *Endpoint) baseURLFor(host string) string {
 	return ""
 }
 
+// AnswersAt reports whether origin ("https://packages.example.com") is the response base URL of a request to its host on this endpoint
+// (R-EP-003): the endpoint's base URL, an additional base URL, or one of its other hosts, a wildcard's included.
+func (e *Endpoint) AnswersAt(origin string) bool {
+	o, err := normaliseOrigin(origin)
+	if err != nil {
+		return false
+	}
+	u, err := url.Parse(o)
+	if err != nil {
+		return false
+	}
+	host := u.Hostname()
+	return e.inSet(host) && e.baseURLFor(host) == o
+}
+
 // rootFor returns the repository a host's root is bound to (R-EP-006, Q-EP-76): an exact
 // binding of host_roots. A wildcard host's label binds nothing; it names no project and key.
 func (e *Endpoint) rootFor(host string) qname.Repo { return e.hostRoots[host] }

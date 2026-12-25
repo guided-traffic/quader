@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/tlsfiles/tlstest"
 )
@@ -452,4 +453,23 @@ func TestEndpointListenerTLS(t *testing.T) {
 			t.Errorf("default listener changed: %d", got)
 		}
 	})
+}
+
+// Every process knows the addresses of all endpoints, those another role or pool serves included (endpoints.md Q-EP-3280).
+func TestR_EP_003_TheOriginsOfEveryEndpoint(t *testing.T) {
+	a := &App{cfg: &config.Config{Server: config.Server{
+		Listen: ":8080", OpsListen: ":8081", BaseURL: "https://quader.example.com",
+		Endpoints: map[string]config.Endpoint{"customers": {Listen: ":8443", BaseURL: "https://packages.example.com"}},
+	}}}
+	known, err := a.endpointOrigins()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for origin, want := range map[string]bool{
+		"https://quader.example.com": true, "https://packages.example.com": true, "https://index.example.org": false,
+	} {
+		if got := known(origin); got != want {
+			t.Errorf("%s: %v, want %v", origin, got, want)
+		}
+	}
 }

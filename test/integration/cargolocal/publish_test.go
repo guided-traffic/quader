@@ -51,7 +51,7 @@ type search struct {
 
 // TestR_CARGO_002_To_R_CARGO_012_R_CARGO_014_ARegistryOfOneRepository: the routes of an empty registry and the paths that are none;
 // config.json of a private and a public repository; the token as Cargo, curl and a pipeline send it, and the anonymous caller challenged
-// twice; a publish listed by the next index file at once with its checksum, a renamed dependency and the repository's own index dropped;
+// twice; a publish listed by the next index file at once with its checksum, a renamed dependency and the repository's own index on two endpoints dropped;
 // the publish's refusals with nothing stored; the same .crate again 200 with a warning, another 409, another spelling of the name 409;
 // the index revalidated with 304 and a new ETag after a change; yank and unyank with the .crate still served; search, filtered for a
 // caller who reads acme_* alone; owners 403 for every method; /me 303 (R-CARGO-002 to R-CARGO-012, R-CARGO-014); an endpoint whose rule
@@ -122,12 +122,15 @@ func TestR_CARGO_002_To_R_CARGO_012_R_CARGO_014_ARegistryOfOneRepository(t *test
 
 	t.Run("a publish is listed at once", func(t *testing.T) {
 		e := e.at(t)
-		withDeps := core
-		withDeps.Deps = []cargotest.Dep{
+		// The repository's index on the endpoint of the publish and on another one is this registry; Cargo.toml names what the JSON leaves
+		// out as this registry by its address (Q-CARGO-5751).
+		core.Index = "sparse+" + api + "/"
+		core.Deps = []cargotest.Dep{
 			{Name: "zeta-log", Req: "^0.1", Rename: "log"},
 			{Name: "acme_macros", Req: "=1.0.0", Kind: "dev", Registry: "sparse+" + api + "/"},
+			{Name: "acme_derive", Req: "^1", Registry: "sparse+https://" + customersHost + base},
 		}
-		a := e.publish(e.tokA, cargotest.Publish(withDeps))
+		a := e.publish(e.tokA, cargotest.Publish(core))
 		status(t, a, http.StatusOK, "")
 		if !bytes.Contains(a.Body, []byte(`"other":[]`)) {
 			t.Fatalf("the answer of a publish: %s", a.Body)
@@ -139,8 +142,8 @@ func TestR_CARGO_002_To_R_CARGO_012_R_CARGO_014_ARegistryOfOneRepository(t *test
 		status(t, a, http.StatusOK, "")
 		ls := lines(t, a.Body)
 		sum := sha256.Sum256(cargotest.Crate(core))
-		if len(ls) != 1 || ls[0].Vers != "1.0.0" || ls[0].Cksum != hex.EncodeToString(sum[:]) || len(ls[0].Deps) != 2 ||
-			ls[0].Deps[0].Name != "log" || ls[0].Deps[0].Package != "zeta-log" || ls[0].Deps[1].Registry != "" ||
+		if len(ls) != 1 || ls[0].Vers != "1.0.0" || ls[0].Cksum != hex.EncodeToString(sum[:]) || len(ls[0].Deps) != 3 ||
+			ls[0].Deps[0].Name != "log" || ls[0].Deps[0].Package != "zeta-log" || ls[0].Deps[1].Registry != "" || ls[0].Deps[2].Registry != "" ||
 			a.Header.Get("Content-Type") != "text/plain; charset=utf-8" {
 			t.Fatalf("the index file after a publish: %s %s", a.Header.Get("Content-Type"), a.Body)
 		}

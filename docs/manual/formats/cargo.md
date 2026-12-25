@@ -68,5 +68,6 @@ Quader answers a refusal with Cargo's error list, whose detail Cargo prints; the
 |---|---|
 | `credentials_required`, `invalid_token` | no token, or one that is unknown, expired or revoked: log in again with a new one |
 | `cargo_version_exists` | the version is published (or was, with another `.crate`): publish a new version |
+| `cargo_manifest_mismatch` | the `Cargo.toml` inside the `.crate` names another version, other dependencies or other features than the publish: publish with `cargo publish`, which sends both alike |
 | `cargo_name_taken` | the crate is held in another spelling of case or of `-` and `_`: publish under the one the detail names |
 | `no token found for '<name>'` | Cargo's own, before any request: log in, or set the variable |

@@ -25,6 +25,8 @@ export const cargoRepos = { local: 'crates-local', remote: 'crates-io', virtual:
 export const cargoCrate = { format: 'cargo', name: 'acme_ledger', crate: 'acme-ledger', repo: cargoRepos.local, version: '1.4.0', yanked: '1.3.0' } as const;
 
 const CRATES_IO = 'https://github.com/rust-lang/crates.io-index';
+/** The repository as a publisher's configuration may name it, at a proxy's address that Quader does not know (Q-CARGO-5751). */
+const OWN_REGISTRY = 'sparse+https://crates.example-company.com/';
 const OTHER_REGISTRY = 'sparse+https://crates.example-company.com/api/cargo/platform/shared/';
 
 interface Dep {
@@ -96,10 +98,28 @@ const CRATES: readonly CrateSpec[] = [
   { name: cargoCrate.crate, version: cargoCrate.version, description: 'The double-entry ledger of the platform team.', readme: README, deps: LEDGER_DEPS, features: LEDGER_FEATURES, full: true },
 ];
 
-/** The Cargo.toml `cargo package` writes of a version, with the facts the block Crate shows of acme-ledger. */
+/** The table of one dependency as `cargo package` writes it: crates.io by no registry, this repository by an address of its own. */
+function dependency(d: Dep): string[] {
+  const table = `${d.kind && d.kind !== 'normal' ? `${d.kind}-` : ''}dependencies`;
+  const lines = ['', `[${d.target ? `target.'${d.target}'.` : ''}${table}.${d.rename ?? d.name}]`, `version = "${d.req.replace('^', '')}"`];
+  if (d.registry !== CRATES_IO) lines.push(`registry-index = "${d.registry ?? OWN_REGISTRY}"`);
+  if (d.features) lines.push(`features = ${JSON.stringify(d.features)}`);
+  if (d.rename) lines.push(`package = "${d.name}"`);
+  if (d.optional) lines.push('optional = true');
+  return lines;
+}
+
+/**
+ * The Cargo.toml `cargo package` writes of a version, with the facts the block Crate shows of acme-ledger and the dependencies and
+ * features of the publish, which Quader compares (Q-CARGO-5750).
+ */
 function manifest(c: CrateSpec): string {
   const lines = ['[package]', `name = "${c.name}"`, `version = "${c.version}"`, 'edition = "2021"'];
   if (c.full) lines.push('rust-version = "1.74"', 'links = "pq"');
+  if (c.features) {
+    lines.push('', '[features]', ...Object.entries(c.features).map(([name, enables]) => `${name} = ${JSON.stringify(enables)}`));
+  }
+  lines.push(...(c.deps ?? []).flatMap(dependency));
   return lines.join('\n') + '\n';
 }
 

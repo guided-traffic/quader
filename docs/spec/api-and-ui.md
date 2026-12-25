@@ -44751,7 +44751,7 @@ PKG-CARGO-007 is the `.crate` read without it. Other formats' clients publish wh
 | Option | For | Against |
 |---|---|---|
 | (a) Where **Upload package** stands, for a caller who holds `deploy` on a local or virtual repository, the snippet `cargo.publish` of the client setup with its copy action: `cargo publish --registry <name>`, the login before it where the setup gives one (chosen) | The page says how this repository is published, at the place the other formats publish; the line is the setup's own, so the two never differ | A line, not an act: the publish runs in a shell |
-| (b) **Upload package** that takes a `.crate` and writes the JSON in the browser | One act on the page | The browser would read `Cargo.toml` as Cargo normalizes it (H-4066); the facts Cargo sends beside it (the README, the features' dependencies) are not in the `.crate` alike |
+| (b) **Upload package** that takes a `.crate` and writes the JSON in the browser | One act on the page | The browser would read `Cargo.toml` as Cargo normalizes it; the facts Cargo sends beside it (the README, the features' dependencies) are not in the `.crate` alike |
 | (c) Nothing on the page; **Set up client** alone | Nothing to build | A developer on the page of the repository finds no way to publish where every other format shows one |
 
 **Choice:** (a). A reader and a remote get no line. **Applied in the spec:** R-UI-012, [formats/cargo.md](formats/cargo.md) R-CARGO-023.

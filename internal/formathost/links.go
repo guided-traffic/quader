@@ -32,6 +32,8 @@ type linkBuilder struct {
 	// boundBase is the path the format's routes lie below on its bound host: the registry root's "/v2/", "/" for a format that declares
 	// BoundRegistry, whose routes are "v2/…" (R-EP-022).
 	boundBase string
+	// origins reports an origin as the base URL of an endpoint (Options.Origins); nil knows none but base.
+	origins func(origin string) bool
 }
 
 var _ formats.LinkBuilder = linkBuilder{}
@@ -71,6 +73,20 @@ func (l linkBuilder) ClientName(name string) string {
 }
 
 func (l linkBuilder) Repository() string { return l.Registry(l.key) }
+
+// RepositoryAt implements [formats.LinkBuilder] (endpoints.md Q-EP-3280).
+func (l linkBuilder) RepositoryAt(registry string) (qname.Repo, bool) {
+	u, err := url.Parse(registry)
+	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return qname.Repo{}, false
+	}
+	repo, ok := qname.ProtocolRepo(l.template, u.EscapedPath())
+	if !ok {
+		return qname.Repo{}, false
+	}
+	origin := u.Scheme + "://" + u.Host
+	return repo, strings.EqualFold(origin, l.base) || l.origins != nil && l.origins(origin)
+}
 
 // Path appends a canonical path, every segment escaped once.
 func (l linkBuilder) Path(p string) string {

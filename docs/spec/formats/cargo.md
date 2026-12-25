@@ -324,7 +324,10 @@ Status: **Built** (CARGO-2: the reader, its bounds, `Cargo.toml` and its check,
 - **`Cargo.toml`** is read with BurntSushi/toml (Q-CARGO-9), after a scan that bounds what the parser keeps (Q-CARGO-31): arrays and inline
   tables nested at most 32 deep, keys and table headers of at most 32 parts, at most 32,768 parts in the paths of all keys. Its `package.name` and `package.version` must equal the publish's `name` and
   `vers`, else `400 cargo_manifest_mismatch`; its `package.links` and `package.rust-version` must equal the JSON's `links` and
-  `rust_version` where either is set. Nothing else of the manifest is read (H-4066).
+  `rust_version` where either is set. Its dependencies (`[dependencies]`, `[dev-dependencies]`, `[build-dependencies]` and those of
+  `[target.*]`, `dev_dependencies` and `build_dependencies` too) and `[features]` are read for the publish (R-CARGO-010), every key by its
+  exact spelling. A value of another type than Cargo's, and a target or a feature Cargo's grammar does not have (Q-CARGO-5752), answers
+  `400 cargo_invalid_crate`.
 - **The `cksum`** is the SHA-256 of the `.crate`'s bytes, computed by Quader; the publish carries none.
 - **Kept**: the item `crates/<name>/<name>-<version>.crate` (`application/gzip`, [content_types.go](../../../internal/items/content_types.go)
   [V]); the line; the properties `cargo.name`, `cargo.version`, `cargo.rustVersion`, `cargo.links`; for the screens the publish's
@@ -338,7 +341,8 @@ Acceptance criteria:
 
 - Unit (`cargo/crate`, `.crate` files of a few hundred bytes built in the test): a valid crate; an entry outside the folder; a link; a
   `cargo.toml` beside `Cargo.toml`; a `Cargo.toml` naming another version; a missing `Cargo.toml`; 10,001 entries declared; a `Cargo.toml` past each bound of the scan, and
-  strings, comments and quoted keys that hold what the scan counts. Fuzz targets of the reader and of the manifest.
+  strings, comments and quoted keys that hold what the scan counts; the dependencies of every table and their forms, a wrong type, targets and
+  features in and outside the grammar. Fuzz targets of the reader and of the manifest.
 
 ### R-CARGO-008 · Errors in Cargo's form
 Priority: **P2** · Covers: PKG-CARGO-009
@@ -402,8 +406,8 @@ Status: **Built** for the class `local` (CARGO-2: the frame, the JSON's checks a
 [frame.go](../../../internal/formats/cargo/index/frame.go), [publish.go](../../../internal/formats/cargo/index/publish.go),
 [line.go](../../../internal/formats/cargo/index/line.go), unit `TestR_CARGO_010_*`; CARGO-3: the route, the checks of `deploy`, claims,
 shadowing and a version once, the store and the answer, [publish.go](../../../internal/formats/cargo/publish.go),
-[hooks.go](../../../internal/formats/cargo/hooks.go), integration `cargolocal`). The repository's own index URL is recognized on the
-endpoint the publish came on (Q-CARGO-38, H-4069).
+[hooks.go](../../../internal/formats/cargo/hooks.go), integration `cargolocal`; GAP-23: the dependencies and features held to
+`Cargo.toml`, [manifest.go](../../../internal/formats/cargo/manifest.go), unit `TestR_CARGO_010_*` over a publish Cargo 1.100.1 wrote).
 
 `cargo publish --registry <name>` sends the publish of the Web API (Q-CARGO-8):
 
@@ -415,12 +419,17 @@ endpoint the publish came on (Q-CARGO-38, H-4069).
   check of R-REPO-048 for a crate's first version); the name (R-CARGO-004); the version (R-CARGO-005); every dependency's `version_req`
   (R-CARGO-005, else `400 cargo_invalid_requirement`), name and renamed key (R-CARGO-004) and `kind` (`normal`, `dev` or `build`); the
   `rust_version` (R-CARGO-005); the `.crate` (R-CARGO-007); the version once (R-CARGO-011). A dependency with `artifact`, `bindep_target`
-  or `lib`, which only Cargo's unstable artifact dependencies send, answers `400 cargo_unsupported_dependency`. Feature names, `target`
-  and the screens' texts are taken as sent (Q-CARGO-33, H-4067).
+  or `lib`, which only Cargo's unstable artifact dependencies send, answers `400 cargo_unsupported_dependency`, and so does one of
+  `Cargo.toml` with `artifact`. The screens' texts are taken as sent (Q-CARGO-33).
+- **The `Cargo.toml` decides** (Q-CARGO-5750): each dependency of the JSON is one of the `.crate`'s `Cargo.toml` and the reverse, by its
+  table, its target and its key, with the same package, requirement, registry (Q-CARGO-5751), features, `optional` and
+  `default-features`; each feature enables the same. The first difference answers `400 cargo_manifest_mismatch` naming the dependency or
+  the feature and both sides.
 - **The line** is written from the JSON as the Book maps it ([V-doc] `registry-index.md`): `vers` as sent; each dependency's
   `version_req` as `req`; a renamed one's `explicit_name_in_toml` as `name` and its `name` as `package`; `registry` as sent, except an
-  index URL of this repository on the endpoint the publish came on (Q-CARGO-38), with or without `sparse+` and a last `/`, which becomes none (Cargo already sends
-  none for the same registry [V-run]); `features` as sent; `links`
+  index URL of this repository on any endpoint, or of the virtual repository the publish came through (Q-CARGO-5751), with or without
+  `sparse+` and a last `/`, which becomes none (Cargo already sends none for the same registry [V-run]); `features` as `Cargo.toml` has
+  them; `links`
   and `rust_version` as sent; `cksum` of R-CARGO-007; `pubtime` the publish's time in UTC, `yyyy-mm-ddThh:mm:ssZ`; `yanked` `false`.
 - **The answer** is `200` `{"warnings":{"invalid_categories":[],"invalid_badges":[],"other":[]}}`. The version's line is in the index file
   when the answer is sent, so Cargo's wait after the publish ends at its first read [V-doc].
@@ -434,9 +443,12 @@ Acceptance criteria:
 - Unit (`cargo/index`): the frame exact, a byte short and a byte over, with and without a known length; each check of the JSON with its
   code; the line of a publish byte for byte, a renamed dependency, crates.io's `registry` kept and the repository's own dropped; a fuzz
   target of the frame and the JSON.
+- Unit (`cargo`): a publish of Cargo with 24 dependencies and 6 features is taken; a JSON that differs from `Cargo.toml` in each compared
+  part `400`, with nothing stored.
 - Integration (`cargolocal`, `.crate` files of a few hundred bytes and publish bodies built in the test): a publish stores the crate and its
   line; a body one byte short `400`; a manifest naming another version `400`; a caller without `deploy` `403`; a dependency with
-  `artifact` `400`; a renamed dependency's line has `name` and `package`; a dependency naming the repository's own URL has no `registry`.
+  `artifact` `400`; a renamed dependency's line has `name` and `package`; a dependency naming the repository's own URL, on
+  the publish's endpoint or on another, has no `registry`.
 
 ### R-CARGO-011 · A version is published once
 Priority: **P2** · Covers: PKG-CARGO-006
@@ -1041,7 +1053,7 @@ R-API-087's row and R-STOR-038's row (CARGO-7); R-VULN-003's source RustSec and 
 
 | Catalog ID | Priority | Note |
 |---|---|---|
-| PKG-CARGO-007 | P2 | A `.crate` deployed by path, or uploaded on the screen, its line read from the manifest: Cargo's publish JSON is the line's source (Q-CARGO-8). Reading the manifest as Cargo normalizes it would close H-4066 too. |
+| PKG-CARGO-007 | P2 | A `.crate` deployed by path, or uploaded on the screen, its line read from the manifest: Cargo's publish JSON is the line's source (Q-CARGO-8). The publish compares the dependencies and features of both (Q-CARGO-5750); the README and the texts of the screens come from the JSON alone. |
 | PKG-CARGO-013 | Later | Source replacement across federated members: Quader has no federated class ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-001), and a virtual repository serves what the workaround was for (R-CARGO-019). |
 
 ## Security notes
@@ -1175,13 +1187,14 @@ and its pre-release rule differs from Cargo's [I].
 ### Q-CARGO-8 · A version is published through the Web API; its line is Cargo's JSON
 
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+Superseded in part by [Q-CARGO-5750](#q-cargo-5750--the-dependencies-and-features-of-a-publish-are-those-of-its-cargotoml): the JSON's dependencies and features are compared with the manifest's.
 
 Context: Cargo sends the line's facts as JSON beside the `.crate`, renamed dependencies, other registries and features resolved
 ([V-doc] `crates-io/lib.rs`); the `.crate` holds the normalized manifest from which a registry could derive them too.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The line from the JSON; the manifest checked for name, version, `links` and `rust-version`; no deploy by path and no upload on the screen (chosen) | The line is what Cargo itself computed for the index; no manifest normalization to repeat; a crate whose manifest names another crate or version is refused | A client other than Cargo can send dependencies the manifest does not have (H-4066); PKG-CARGO-007 deferred |
+| (a) The line from the JSON; the manifest checked for name, version, `links` and `rust-version`; no deploy by path and no upload on the screen (chosen) | The line is what Cargo itself computed for the index; no manifest normalization to repeat; a crate whose manifest names another crate or version is refused | A client other than Cargo can send dependencies the manifest does not have (until Q-CARGO-5750); PKG-CARGO-007 deferred |
 | (b) The line from the manifest, which also allows a deploy by path | One source of truth; `curl -T` works | Cargo's mapping of `[target]`, renamed, workspace and registry dependencies rewritten in Go, each a place to differ from Cargo |
 | (c) Both, compared | A mismatch found | (b)'s cost for a check |
 
@@ -1508,13 +1521,14 @@ links inside an archive only when a format asks for it ([tar.go](../../../intern
 ### Q-CARGO-33 · The publish JSON is checked where a value names a crate, a version or a kind
 
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+Superseded in part by [Q-CARGO-5752](#q-cargo-5752--a-target-and-a-feature-are-read-in-cargos-grammar-and-what-newer-versions-of-it-may-add): targets and features are checked in `Cargo.toml`.
 
 Context: the line is written from the JSON (Q-CARGO-8); Cargo checks a feature name and a `target` when it parses the manifest it
 publishes, and the Book leaves a registry to check what it wants ([V-doc] `registry-web-api.md`).
 
 | Option | For | Against |
 |---|---|---|
-| (a) The name, the version, each dependency's name, renamed key, requirement and kind, and `rust_version`; feature names, `target` and the screens' texts as sent (chosen) | What a resolution, a claim, a pattern and the advisory match read is checked; nothing of Cargo's `cfg()` grammar or feature syntax written again | A hand-made publish can write a feature or a `target` Cargo does not read (H-4067) |
+| (a) The name, the version, each dependency's name, renamed key, requirement and kind, and `rust_version`; feature names, `target` and the screens' texts as sent (chosen) | What a resolution, a claim, a pattern and the advisory match read is checked; nothing of Cargo's `cfg()` grammar or feature syntax written again | A hand-made publish can write a feature or a `target` Cargo does not read (until Q-CARGO-5752) |
 | (b) Also feature names and `cfg()` targets | No line Cargo cannot read | Cargo's feature and platform grammars written again in Go |
 | (c) Only what the Book's examples call required | Less to keep | A dependency's kind or key that no client reads would stand in the line |
 
@@ -1581,13 +1595,14 @@ Context: a search answers from many crates (R-BAS-081); a caller's grant may nam
 ### Q-CARGO-38 · The repository's own index URL is the one of the endpoint the publish came on
 
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+Superseded by [Q-CARGO-5751](#q-cargo-5751--this-registry-is-the-repository-on-every-endpoint-an-address-quader-does-not-know-is-taken-as-cargo-sends-it): the repository's URL counts on every endpoint.
 
 Context: Cargo sends no `registry` for a dependency of the registry it publishes to [V-run]; a hand-made publish or a crate published
 through one registry name and depending through another may send the repository's URL; R-CARGO-010 named every endpoint's URL.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The repository's URL on the endpoint of the request, with or without `sparse+` and a last `/` (chosen) | The URL the request itself proves; no list of endpoints read in the publish | The same repository's URL on another endpoint stays in the line (H-4069) |
+| (a) The repository's URL on the endpoint of the request, with or without `sparse+` and a last `/` (chosen) | The URL the request itself proves; no list of endpoints read in the publish | The same repository's URL on another endpoint stays in the line (until Q-CARGO-5751) |
 | (b) Every endpoint's URL of the repository | The spec's first text | The publish reads the endpoint configuration and every host root to rebuild each URL |
 
 **Choice:** (a). **Applied in the spec:** R-CARGO-010.
@@ -1916,7 +1931,7 @@ which carries none of them, and the `.crate`, whose `Cargo.toml` and README hold
 
 | Option | For | Against |
 |---|---|---|
-| (a) The line alone: dependencies, features, the checksum, the Rust version and the upstream's yank (chosen) | Nothing more of an upstream's file is read than its frame and its `Cargo.toml`'s identity (R-CARGO-007, H-4066) | A remote's crate shows no description, license or README, and the search by description does not find it (H-4135) |
+| (a) The line alone: dependencies, features, the checksum, the Rust version and the upstream's yank (chosen) | Nothing more of an upstream's file is read than its frame and its `Cargo.toml`'s identity (R-CARGO-007) | A remote's crate shows no description, license or README, and the search by description does not find it (H-4135) |
 | (b) A `FillInspector` that reads the `.crate`'s `Cargo.toml` and README before it is stored | The remote's crate reads like a published one | Every fill reads the archive a second time, and the manifest reader reads fields of an upstream's file it refuses to read today |
 | (c) crates.io's web API per version | The registry's own metadata | A request per version, an upstream other than the index, crates.io alone |
 
@@ -2101,6 +2116,84 @@ three members hold, was counted and not listed, so `total` told that a hidden cr
 `countLess` of [search.go](../../../internal/formats/cargo/search.go). Tested by `TestR_CARGO_014_TheTotalCountsWhatTheSearchCouldList` (unit)
 and integration `cargovirtual`.
 
+### Q-CARGO-5750 · The dependencies and features of a publish are those of its `Cargo.toml`
+
+Status: **Decided by the development agent on 2026-12-25** (package GAP-23) — selected from the options below; it stands until the owner
+objects.
+
+Context: Cargo resolves by the index line and builds by the manifest in the `.crate`. The line was written from the JSON beside it, whose
+dependencies nothing held to the manifest; the advisory match and the dependents read the line.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Both read and compared; a difference is refused; the features of the line are `Cargo.toml`'s (chosen)** | The line, the build and the advisory match name the same crates; the refusal says what differs; Cargo's own words stay in the line's requirements | A publisher that writes the JSON by hand has to write it like the manifest |
+| (b) The line written from `Cargo.toml` alone, the JSON's dependencies ignored | One source | A client that sends something else gets a `200` and another line than it sent |
+| (c) A warning in the publish's answer | Nobody is refused | The line still misleads every resolution |
+
+**Choice:** (a). `Cargo.toml` is the one `cargo package` normalized; Cargo 1.100.1 writes some values in other words than the JSON, so
+these count as the same [V-run]:
+
+| Part | Compared as |
+|---|---|
+| the requirement | its comparators: `1` and `^1`, `1.2.x` and `1.2.*` |
+| the target | in Cargo's own spelling: `cfg( unix )` and `cfg(unix)` |
+| the features, of a dependency and of a feature | a set, without order or repetition |
+| a feature's value naming a dependency `Cargo.toml` does not have | left out of the comparison and of the line, which names only dependencies it has |
+
+Whether a version before 1.100 leaves such a value in one of the two, for a development dependency it drops, is not verified; the publish
+takes it either way.
+
+**Applied in the spec:** R-CARGO-007, R-CARGO-010. Code: `agree` of [manifest.go](../../../internal/formats/cargo/manifest.go). Tested by
+`TestR_CARGO_010_APublishOfCargoIsTaken` and `TestR_CARGO_010_ThePublishNamesTheManifestsDependencies`.
+
+### Q-CARGO-5751 · "This registry" is the repository on every endpoint; an address Quader does not know is taken as Cargo sends it
+
+Status: **Decided by the development agent on 2026-12-25** (package GAP-23) — selected from the options below; it stands until the owner
+objects.
+
+Context: Cargo names no `registry` in the JSON for a dependency of the registry it publishes to, and that registry's address in
+`Cargo.toml`: the address of its own configuration, which may be another endpoint's, or a proxy's that Quader never sees [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The repository's URL on every endpoint is its own; an address of `Cargo.toml` no endpoint has is taken where the JSON names no registry (chosen)** | A publish through any address that reaches Quader is taken; a dependency of another repository or of crates.io never passes as this one's | The address itself is not checked; the line names this registry, which is the one a client asks |
+| (b) Only the addresses of the endpoints | Nothing is taken on trust | Every publish through an address the configuration does not name is refused, though Cargo wrote it |
+| (c) The registry not compared | Simple | A dependency of crates.io could be listed as this registry's |
+
+**Choice:** (a).
+
+| `Cargo.toml` | The JSON | |
+|---|---|---|
+| this repository, on any endpoint | none, or this repository on any endpoint | one registry; the line names none |
+| the virtual repository the publish came through | none, or the same | one registry; the line names none |
+| an address no endpoint has | none | taken; the line names none |
+| no registry, or crates.io's index | crates.io's index | taken; the line names crates.io |
+| another repository or registry | the same address | taken; the line names it |
+| anything else | | `400 cargo_manifest_mismatch` |
+
+**Applied in the spec:** R-CARGO-010; [endpoints.md](../endpoints.md) Q-EP-3280. Code: `registries` of
+[manifest.go](../../../internal/formats/cargo/manifest.go). Tested by `TestR_CARGO_010_*` and integration `cargolocal`.
+
+### Q-CARGO-5752 · A target and a feature are read in Cargo's grammar and what newer versions of it may add
+
+Status: **Decided by the development agent on 2026-12-25** (package GAP-23) — selected from the options below; it stands until the owner
+objects.
+
+Context: the line's target and features came from the JSON as sent, and a line Cargo cannot read serves nobody (Q-CARGO-33 left it open).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The forms checked in `Cargo.toml`, a target's names and functions open (chosen)** | A broken line is refused at the publish, where someone reads the answer; a platform a new compiler knows is taken | A name no compiler has is taken too: it matches no platform |
+| (b) Cargo's grammar of today exactly | The strictest | A publish of a newer Cargo would be refused until Quader learns the form |
+| (c) As sent | Nothing to keep | A version is published that its users cannot resolve |
+
+**Choice:** (a). A target is a triple's name or `cfg(...)` of `all`, `any`, `not`, names, `name = "value"` and calls, nested at most 32
+deep; a feature's name begins with a letter, a digit or `_` and goes on with letters, digits and marks of any
+script, `_`, `-`, `+` and `.`; a value is a feature, `dep:<key>`, `<key>/<feature>` or `<key>?/<feature>`.
+
+**Applied in the spec:** R-CARGO-007. Code: [grammar.go](../../../internal/formats/cargo/crate/grammar.go). Tested by
+`TestR_CARGO_007_APlatformIsWrittenAsCargoWritesIt` and `TestR_CARGO_007_TheDependenciesAreReadAsCargoReadsThem`.
+
 ## What this does not cover
 
 ### H-4060 · A dependency written without `registry =` is a crates.io dependency outside Quader
@@ -2146,32 +2239,11 @@ Component: the virtual merge (R-CARGO-019). Subject: two members, one holding `A
 Only the first member's spelling is served; Cargo, asked for the other spelling, finds nothing under it. What makes it real: two
 locals that took the same crate in two spellings, which a local itself refuses (R-CARGO-004).
 
-### H-4066 · The line's dependencies are the publisher's JSON, not the manifest's
-
-Component: the publish (R-CARGO-010, Q-CARGO-8). Subject: a publish by a client other than Cargo. Dormant until CARGO-3 lands. Quader checks the manifest's name, version, `links` and `rust-version` against the JSON, not its dependencies, so a
-publisher can make the line name other dependencies than the `.crate`'s `Cargo.toml`: Cargo resolves by the line and builds by the
-manifest, and the advisory match reads the line. What makes it real: a hand-made publish by a holder of `deploy`; PKG-CARGO-007's reading
-of the manifest would close it.
-
-### H-4067 · A publish's feature names and targets are written into the line as sent
-
-Component: the publish's checks (R-CARGO-010, Q-CARGO-33). Subject: a publish by a client other than Cargo. Dormant until CARGO-3 lands.
-A holder of `deploy` who sends the JSON by hand can give a feature name, a feature's value or a dependency's `target` that Cargo's own
-manifest parser would refuse; the line carries it, and how Cargo treats such a line it reads is not verified [I]. What makes it real: a
-hand-made publish; a crate Cargo published is not affected, since Cargo sends what its parser accepted.
-
 ### H-4068 · A search reads at most 1,000 crates
 
 Component: the search of a local (R-CARGO-014, Q-CARGO-37). Subject: a query that matches more than 1,000 crates of one repository. Live
 since CARGO-3. `meta.total` counts only the crates read, and a crate past the first 1,000 by name is not found by that query. What makes
 it real: a repository of more than 1,000 crates and a short query; a longer query finds the crate.
-
-### H-4069 · A dependency that names the repository on another endpoint keeps its `registry`
-
-Component: the publish's line (R-CARGO-010, Q-CARGO-38). Subject: a publish whose JSON names the repository's index URL on another
-endpoint than the publish's. Live since CARGO-3. The line keeps that URL as `registry`, so Cargo reads the dependency from that endpoint,
-which a client without access to it cannot. What makes it real: a hand-made publish, or a crate published through a Bastion or a second
-endpoint while its `Cargo.toml` names the repository by the first; Cargo itself sends no `registry` for the registry it publishes to.
 
 ### H-4108 · Every read of an index file reads its crate's rows
 

@@ -704,3 +704,30 @@ func TestEndpointTLS(t *testing.T) {
 		}
 	})
 }
+
+// An endpoint answers at the base URLs a request to it can get, and at no other origin of its hosts (R-EP-003).
+func TestR_EP_003_TheOriginsAnEndpointAnswersAt(t *testing.T) {
+	s := twoEndpoints()
+	s.AdditionalBaseURLs = []string{"https://intern.example.com:8443"}
+	c := s.Endpoints["customers"]
+	c.BaseURL = "https://packages.example.com:9443"
+	s.Endpoints["customers"] = c
+	for name, origins := range map[string]map[string]bool{
+		"default": {
+			"https://quader.example.com": true, "HTTPS://Quader.example.com": true, "https://quader.example.com:443": true,
+			"https://intern.example.com:8443": true, "https://intern.example.com": false, "http://quader.example.com": false,
+			"https://packages.example.com:9443": false, "https://index.example.org": false, "quader.example.com": false,
+		},
+		"customers": {
+			"https://packages.example.com:9443": true, "https://pkgs.example.org:9443": true, "https://web.registry.example.com:9443": true,
+			"https://pkgs.example.org": false, "https://quader.example.com": false,
+		},
+	} {
+		e := endpointFixture(t, s, name)
+		for origin, want := range origins {
+			if got := e.AnswersAt(origin); got != want {
+				t.Errorf("%s answers at %s: %v, want %v", name, origin, got, want)
+			}
+		}
+	}
+}

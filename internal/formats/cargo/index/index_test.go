@@ -168,7 +168,7 @@ func TestR_CARGO_010_ThePublishTranslatesIntoTheLine(t *testing.T) {
 		"sparse+https://quader.example.com/api/cargo/acme/cargo-all/",
 		"https://quader.example.com/api/cargo/acme/cargo-all",
 	} {
-		l := p.Line(cksum, when, "https://bastion.example.com/api/cargo/acme/cargo-all/", own)
+		l := p.Line(cksum, when, func(u string) bool { return u == BareIndexURL(own) })
 		got, err := l.Encode()
 		if err != nil {
 			t.Fatal(err)
@@ -190,7 +190,7 @@ func TestR_CARGO_010_ThePublishTranslatesIntoTheLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, _ := bare.Line(cksum, when).Encode()
+	got, _ := bare.Line(cksum, when, nil).Encode()
 	want := `{"name":"a","vers":"1.0.0","deps":[{"name":"b","req":"*","features":[],"optional":false,"default_features":false,` +
 		`"target":null,"kind":"normal"}],"cksum":"` + cksum + `","features":{},"yanked":false,"pubtime":"2026-12-17T13:03:09Z"}` + "\n"
 	if string(got) != want {
@@ -258,7 +258,7 @@ func FuzzR_CARGO_010_ReadPublish(f *testing.F) {
 		if err != nil {
 			return
 		}
-		data, err := p.Line("", time.Unix(0, 0)).Encode()
+		data, err := p.Line("", time.Unix(0, 0), nil).Encode()
 		if err != nil {
 			t.Fatal(err)
 		}

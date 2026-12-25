@@ -865,8 +865,14 @@ func (a *App) wireFormatHost(_ context.Context, in infra, fm formatsArea, repo r
 	if err != nil {
 		return formatHostArea{}, err
 	}
+	origins, err := a.endpointOrigins()
+	if err != nil {
+		return formatHostArea{}, err
+	}
 	hostOpts := formathost.Options{
 		Markup: markup,
+		// The addresses a client may have named this installation by (endpoints.md Q-EP-3280).
+		Origins: origins,
 		// npm login and logout through the format's identity routes (R-AUTH-034, R-AUTH-035, ADR-334, wire_clilogin.go).
 		Logins: hostLogins{a},
 		// The CI exchange of a client's trusted publishing, behind a format's own exchange route (formats/vsx.md Q-VSX-105).

@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -120,8 +121,15 @@ func TestR_CARGO_007_ACrateIsReadWithinItsBounds(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if c.Manifest != (Manifest{Name: "Acme_Core", Version: "0.1.0+build.7", Links: "acme", RustVersion: "1.70"}) {
-			t.Errorf("manifest %+v", c.Manifest)
+		if want := (Manifest{
+			Name: "Acme_Core", Version: "0.1.0+build.7", Links: "acme", RustVersion: "1.70",
+			Tables: []Table{
+				{Kind: "normal", Dependencies: []Dependency{{Key: "serde", Package: "serde", Req: "1.0", Features: []string{}, Optional: true, DefaultFeatures: true}}},
+				{Kind: "normal", Target: "cfg(windows)", Dependencies: []Dependency{{Key: "winapi", Package: "winapi", Req: "0.3", Features: []string{"std"}, DefaultFeatures: true}}},
+			},
+			Features: map[string][]string{"default": {"dep:serde", "chrono?/serde"}},
+		}); !reflect.DeepEqual(c.Manifest, want) {
+			t.Errorf("manifest %+v, want %+v", c.Manifest, want)
 		}
 		sum := sha256.Sum256(data)
 		if c.SHA256 != sum || c.Size != int64(len(data)) || c.Entries != 4 {
@@ -261,6 +269,92 @@ func TestR_CARGO_007_CargoTomlIsBoundedBeforeItIsParsed(t *testing.T) {
 	m, err := ParseManifest([]byte(accepted))
 	if err != nil || m.Name != "x" || m.Version != "1.0.0" {
 		t.Errorf("accepted: %+v %v", m, err)
+	}
+}
+
+// R-CARGO-007: the dependencies are read as Cargo reads them: by the exact names of the keys, with the spellings it still takes, and
+// nothing Cargo's own parser refuses is read.
+func TestR_CARGO_007_TheDependenciesAreReadAsCargoReadsThem(t *testing.T) {
+	const pkg = "[package]\nname = \"x\"\nversion = \"1.0.0\"\n"
+	m, err := ParseManifest([]byte(pkg + `
+[dependencies]
+short = "1.2"
+old = { version = "1", default_features = false }
+both = { version = "1", default-features = true, default_features = false }
+[dependencies.local]
+path = "../local"
+[Dependencies]
+other = "1"
+[dev_dependencies]
+dev = { package = "real", registry-index = "sparse+https://crates.example.test/" }
+[build_dependencies]
+unread = "1"
+[build-dependencies]
+bin = { version = "1", artifact = "bin" }
+[features]
+plain = ["short/x"]
+meta = { enables = ["plain"] }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Table{
+		{Kind: "normal", Dependencies: []Dependency{
+			{Key: "both", Package: "both", Req: "1", Features: []string{}, DefaultFeatures: true},
+			{Key: "local", Package: "local", Req: "*", Source: "path", Features: []string{}, DefaultFeatures: true},
+			{Key: "old", Package: "old", Req: "1", Features: []string{}},
+			{Key: "short", Package: "short", Req: "1.2", DefaultFeatures: true},
+		}},
+		{Kind: "dev", Dependencies: []Dependency{{
+			Key: "dev", Package: "real", Req: "*", Registry: "sparse+https://crates.example.test/", Features: []string{}, DefaultFeatures: true,
+		}}},
+		{Kind: "build", Dependencies: []Dependency{{Key: "bin", Package: "bin", Req: "1", Features: []string{}, DefaultFeatures: true, Artifact: true}}},
+	}
+	if !reflect.DeepEqual(m.Tables, want) {
+		t.Errorf("tables %+v,\nwant   %+v", m.Tables, want)
+	}
+	if want := map[string][]string{"plain": {"short/x"}, "meta": {"plain"}}; !reflect.DeepEqual(m.Features, want) {
+		t.Errorf("features %v, want %v", m.Features, want)
+	}
+	for name, doc := range map[string]string{
+		"dependencies of another type": "dependencies = 1\n" + pkg,
+		"a dependency's number":        pkg + "[dependencies]\na = 1\n",
+		"a requirement's number":       pkg + "[dependencies]\na = { version = 1 }\n",
+		"features of a number":         pkg + "[features]\na = [1]\n",
+		"a feature's name":             pkg + "[features]\n\"a b\" = []\n",
+		"a feature's first character":  pkg + "[features]\n\"-a\" = []\n",
+		"a feature's value":            pkg + "[features]\na = [\"b c\"]\n",
+		"a target":                     pkg + "[target.\"cfg(unix\".dependencies]\na = \"1\"\n",
+	} {
+		if _, err := ParseManifest([]byte(doc)); code(err) != errs.CodeCargoInvalidCrate {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// R-CARGO-007: a platform is written as Cargo writes it in the index, whatever the spaces and commas of Cargo.toml.
+func TestR_CARGO_007_APlatformIsWrittenAsCargoWritesIt(t *testing.T) {
+	for in, want := range map[string]string{
+		"x86_64-pc-windows-gnu":     "x86_64-pc-windows-gnu",
+		"thumbv8m.main-none-eabihf": "thumbv8m.main-none-eabihf",
+		"cfg(unix)":                 "cfg(unix)",
+		"cfg( true )":               "cfg(true)",
+		"cfg(r#async)":              "cfg(r#async)",
+		"cfg(any())":                "cfg(any())",
+		`cfg( all( unix,not(target_os="macos"), any(target_arch = "x86_64",target_arch="aarch64",) ) )`: `cfg(all(unix, not(target_os = "macos"), any(target_arch = "x86_64", target_arch = "aarch64")))`,
+		`cfg(later("1.2",x))`: `cfg(later("1.2", x))`,
+	} {
+		if got, err := Platform(in); err != nil || got != want {
+			t.Errorf("%s: %q %v, want %q", in, got, err, want)
+		}
+	}
+	for _, in := range []string{
+		"", "a b", "cfg()", "cfg(unix", "cfg(a b)", "cfg(1a)", "cfg(a = b)", `cfg(a = "b)`, "cfg(all(,))", "cfg(all(a b))", "cfg(r#)", "cfg(unix))",
+		"cfg(" + strings.Repeat("not(", maxPlatformDepth+1) + "unix" + strings.Repeat(")", maxPlatformDepth+1) + ")",
+	} {
+		if got, err := Platform(in); err == nil {
+			t.Errorf("%q reads as %q", in, got)
+		}
 	}
 }
 

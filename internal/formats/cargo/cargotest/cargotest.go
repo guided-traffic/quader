@@ -12,6 +12,9 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 )
@@ -23,11 +26,14 @@ type Spec struct {
 	Links, RustVersion string
 	// Description and Readme are the publish's texts, "" for none; a README is named README.md.
 	Description, Readme string
-	// Keywords are the publish's keywords, Features its features.
+	// Keywords are the publish's keywords, Features the crate's features.
 	Keywords []string
 	Features map[string][]string
-	// Deps are the publish's dependencies.
+	// Deps are the dependencies, in Cargo.toml and in the publish's JSON alike, Features too.
 	Deps []Dep
+	// Index is the index URL of the registry published to, which Cargo.toml names for a dependency without a Registry; "" stands for an
+	// address the registry does not know itself by.
+	Index string
 	// Data is the content of src/lib.rs; "" stands for a line naming the crate.
 	Data string
 	// Manifest replaces the generated Cargo.toml when it is not "".
@@ -37,7 +43,7 @@ type Spec struct {
 // Dep is one dependency of a publish, the fields of Cargo's NewCrateDependency that a test sets.
 type Dep struct {
 	Name, Req, Kind string
-	// Registry is the index URL of another registry, "" for the registry published to.
+	// Registry is the index URL of another registry as the JSON names it, "" for the registry published to.
 	Registry string
 	// Rename is the dependency's key in Cargo.toml when it differs from Name.
 	Rename string
@@ -48,10 +54,13 @@ type Dep struct {
 	Artifact []string
 }
 
+// unknownIndex is the index URL of the registry published to in a Spec without Index.
+const unknownIndex = "sparse+https://crates.example.test/index/"
+
 // mtime is the time of every entry: a crate of the same spec has the same bytes.
 var mtime = time.Date(2026, 12, 17, 0, 0, 0, 0, time.UTC)
 
-// Manifest is the Cargo.toml of s.
+// Manifest is the Cargo.toml of s, normalized as cargo package writes it.
 func Manifest(s Spec) string {
 	if s.Manifest != "" {
 		return s.Manifest
@@ -64,8 +73,55 @@ func Manifest(s Spec) string {
 	if s.RustVersion != "" {
 		b.WriteString("rust-version = \"" + s.RustVersion + "\"\n")
 	}
+	if len(s.Features) > 0 {
+		b.WriteString("\n[features]\n")
+	}
+	for _, name := range slices.Sorted(maps.Keys(s.Features)) {
+		fmt.Fprintf(&b, "%q = [", name)
+		for _, v := range s.Features[name] {
+			fmt.Fprintf(&b, "%q, ", v)
+		}
+		b.WriteString("]\n")
+	}
+	for _, d := range s.Deps {
+		writeDep(&b, s, d)
+	}
 	return b.String()
 }
+
+// writeDep writes the table of one dependency.
+func writeDep(b *strings.Builder, s Spec, d Dep) {
+	table := map[string]string{"": "dependencies", "normal": "dependencies", "dev": "dev-dependencies", "build": "build-dependencies"}[d.Kind]
+	if d.Target != "" {
+		table = "target.'" + d.Target + "'." + table
+	}
+	key, registry := d.Name, d.Registry
+	if d.Rename != "" {
+		key = d.Rename
+	}
+	if registry == "" {
+		registry = s.Index
+	}
+	if registry == "" {
+		registry = unknownIndex
+	}
+	fmt.Fprintf(b, "\n[%s.%s]\nversion = %q\n", table, key, strings.TrimPrefix(d.Req, "^"))
+	if registry != cratesIO {
+		fmt.Fprintf(b, "registry-index = %q\n", registry)
+	}
+	if d.Rename != "" {
+		fmt.Fprintf(b, "package = %q\n", d.Name)
+	}
+	if d.Optional {
+		b.WriteString("optional = true\n")
+	}
+	if d.Artifact != nil {
+		b.WriteString("artifact = \"bin\"\n")
+	}
+}
+
+// cratesIO is the index URL Cargo names crates.io by in a publish; Cargo.toml names crates.io by nothing.
+const cratesIO = "https://github.com/rust-lang/crates.io-index"
 
 // Crate writes the .crate of s (300 to 500 bytes). It is deterministic: the same spec gives the same bytes.
 func Crate(s Spec) []byte {

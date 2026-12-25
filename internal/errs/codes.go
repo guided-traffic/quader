@@ -1223,8 +1223,8 @@ const (
 	CodeCargoInvalidPublish = "cargo_invalid_publish"
 	// CodeCargoInvalidCrate: cargo_invalid_crate (Invalid), a .crate the reader refuses or that crosses a bound (R-CARGO-007).
 	CodeCargoInvalidCrate = "cargo_invalid_crate"
-	// CodeCargoManifestMismatch: cargo_manifest_mismatch (Invalid), a Cargo.toml whose name, version, links or rust-version differ
-	// from the publish's (R-CARGO-007).
+	// CodeCargoManifestMismatch: cargo_manifest_mismatch (Invalid), a Cargo.toml whose name, version, links, rust-version, dependencies
+	// or features differ from the publish's (R-CARGO-007, R-CARGO-010).
 	CodeCargoManifestMismatch = "cargo_manifest_mismatch"
 	// CodeCargoUnsupportedDependency: cargo_unsupported_dependency (Invalid), a dependency of Cargo's unstable artifact dependencies
 	// (R-CARGO-010).
@@ -2031,9 +2031,9 @@ var registry = []CodeInfo{
 	{CodeCargoInvalidVersion, Invalid, "Invalid crate version", "A crate version is a Semantic Versioning 2.0 version of at most 128 bytes: MAJOR.MINOR.PATCH without a leading v or a leading zero, then an optional pre-release and build metadata. Nothing was stored."},
 	{CodeCargoInvalidRequirement, Invalid, "Invalid version requirement", "A dependency's version requirement is not one Cargo reads: comparators joined by commas, each an operator (^, ~, =, >, >=, <, <=) or none before a partial version, or a wildcard (*, 1.*, 1.2.*). The detail names the dependency. Nothing was stored."},
 	{CodeCargoInvalidPublish, Invalid, "Invalid crate publish", "The body of a publish is not one Quader reads: its two 32-bit little-endian lengths do not add up to the body, the JSON is larger than 2 MiB, or the JSON is not Cargo's publish metadata. The detail names the first. Nothing was stored."},
-	{CodeCargoInvalidCrate, Invalid, "Invalid .crate", "The .crate is not one Quader reads: not a gzip-compressed tar, an entry outside the folder <name>-<version>/, a link, more than 10,000 entries, an entry or the whole beyond its bound, or no Cargo.toml of at most 1 MiB that TOML reads. The detail names the entry and the rule. Nothing was stored."},
-	{CodeCargoManifestMismatch, Invalid, "Cargo.toml differs from the publish", "The Cargo.toml of the .crate names another package name or version than the publish, or another links or rust-version where either is set. Publish the .crate that cargo package wrote for this version. Nothing was stored."},
-	{CodeCargoUnsupportedDependency, Invalid, "Unsupported dependency", "A dependency of the publish is one of Cargo's unstable artifact dependencies (artifact, bindep_target or lib), which a registry's index cannot list. The detail names the dependency. Nothing was stored."},
+	{CodeCargoInvalidCrate, Invalid, "Invalid .crate", "The .crate is not one Quader reads: not a gzip-compressed tar, an entry outside the folder <name>-<version>/, a link, more than 10,000 entries, an entry or the whole beyond its bound, or no Cargo.toml of at most 1 MiB that TOML reads and Cargo takes. The detail names the entry and the rule. Nothing was stored."},
+	{CodeCargoManifestMismatch, Invalid, "Cargo.toml differs from the publish", "The Cargo.toml of the .crate names another package name or version than the publish, another links or rust-version where either is set, or other dependencies or features. The detail names the first difference. Publish the .crate that cargo package wrote for this version. Nothing was stored."},
+	{CodeCargoUnsupportedDependency, Invalid, "Unsupported dependency", "A dependency of the publish or of its Cargo.toml is one of Cargo's unstable artifact dependencies (artifact, bindep_target or lib), which a registry's index cannot list. The detail names the dependency. Nothing was stored."},
 	{CodeCargoNameTaken, Conflict, "Crate name taken", "The repository holds a crate whose name differs from the publish's only by case or by - and _: one crate per canonical name. Publish under the spelling the detail names. Nothing was stored."},
 	{CodeCargoVersionExists, Conflict, "Crate version exists", "The crate version is published with another .crate, is in the trash, or was published with another .crate and deleted; build metadata is ignored. A published version is never replaced, since every Cargo.lock that uses it pins its checksum: publish a new version."},
 	{CodeInvalidModule, Invalid, "Invalid module", "The module path, the version, the zip or its go.mod is not one the go command takes: a path or a version it refuses or that is not canonical, a file outside <module>@<version>/, two names equal under case folding, a link, a file beyond its bound, or a go.mod that does not name the module. The detail names the file and the rule. Nothing was stored."},

@@ -1219,6 +1219,16 @@ func (l links) Registry(serving qname.Repo) string {
 	return l.Base() + qname.ProtocolBase(l.template, serving)
 }
 func (l links) Repository() string { return l.Registry(l.key) }
+
+// RepositoryAt knows the one base URL of the in-memory Host.
+func (l links) RepositoryAt(registry string) (qname.Repo, bool) {
+	p, ok := strings.CutPrefix(registry, l.Base())
+	if !ok {
+		return qname.Repo{}, false
+	}
+	return qname.ProtocolRepo(l.template, p)
+}
+
 func (l links) ClientName(name string) string {
 	return l.key.Project + "/" + l.key.Key + "/" + name
 }

@@ -85,6 +85,22 @@ func (a *App) planEndpoints() error {
 	return a.planScanListener() // the scan listener of packages (wire_scan_listener.go)
 }
 
+// endpointOrigins reports an origin as the base URL of any endpoint of the configuration, those another role or pool serves included
+// (endpoints.md Q-EP-3280).
+func (a *App) endpointOrigins() (func(origin string) bool, error) {
+	var all []*httpserver.Endpoint
+	for _, r := range a.cfg.Server.ResolveEndpoints() {
+		ep, err := httpserver.NewEndpoint(r, a.cfg.Server.AdditionalBaseURLs)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, ep)
+	}
+	return func(origin string) bool {
+		return slices.ContainsFunc(all, func(ep *httpserver.Endpoint) bool { return ep.AnswersAt(origin) })
+	}, nil
+}
+
 // warnEndpoint logs what the configuration validation allows but an operator
 // should know.
 func (a *App) warnEndpoint(r config.ResolvedEndpoint, ep *httpserver.Endpoint) {

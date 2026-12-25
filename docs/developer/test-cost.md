@@ -6377,3 +6377,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 `TestClaimsAPI` now also writes its events with the product's audit writer, which costs nothing measurable. No end-to-end case and no
 client. With 25 formats nothing grows: a claim is the same for every format.
+
+## 283. What holding a Cargo publish to its `Cargo.toml` adds (GAP-23, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/cargo` | `TestR_CARGO_010_APublishOfCargoIsTaken`, `…_APublishThroughAnAddressOfItsOwnIsTaken`, `…_ThePublishNamesTheManifestsDependencies` (15 cases), `…_WhatTheManifestAloneShowsIsRefused` | 0.05 s in all | one publish Cargo 1.100.1 wrote: 5.0 KB of JSON and a `Cargo.toml` of 2.5 KB | nothing measurable |
+| Unit, `internal/formats/cargo/crate` | the dependency tables, the grammar of a target and a feature | under 0.01 s | documents of a few hundred bytes | nothing |
+| Unit, `internal/formathost`, `internal/httpserver`, `internal/app` | `TestR_EP_003_*`: the repository a registry's address names, the origins of an endpoint and of all endpoints | under 0.01 s each | a few URLs | nothing |
+| Integration, `cargolocal` | one dependency more in a publish that was there, naming the repository on the endpoint `customers` | none measurable; the area takes 6.3 s | 100 bytes | nothing |
+
+No request, no render screen, no client and no end-to-end case more. With 25 formats nothing grows: the rule is Cargo's own.

@@ -19204,10 +19204,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-71 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+74 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 71 questions</summary>
+<summary>Q-CARGO: 74 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19282,6 +19282,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-740](spec/formats/cargo.md#q-cargo-740--a-line-of-an-index-file-is-read-by-its-members-exact-names-each-once) | A line of an index file is read by its members' exact names, each once | Decided by the development agent on 2026-12-25 (package SRL-JSONMEMBERS-1) | (a) The members by their exact names, each once; a line that names one twice is unreadable | — |
 | [Q-CARGO-1650](spec/formats/cargo.md#q-cargo-1650--a-search-with-a-word-a-rule-or-a-claim-protects-is-not-sent) | A search with a word a rule or a claim protects is not sent | Decided by the development agent on 2026-12-25 | (b), the format asks the guard for each word. | — |
 | [Q-CARGO-2760](spec/formats/cargo.md#q-cargo-2760--total-counts-what-the-answer-could-list) | `total` counts what the answer could list | Decided by the development agent on 2026-12-25 | (a), what the answer could list. | — |
+| [Q-CARGO-5750](spec/formats/cargo.md#q-cargo-5750--the-dependencies-and-features-of-a-publish-are-those-of-its-cargotoml) | The dependencies and features of a publish are those of its `Cargo.toml` | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-CARGO-5751](spec/formats/cargo.md#q-cargo-5751--this-registry-is-the-repository-on-every-endpoint-an-address-quader-does-not-know-is-taken-as-cargo-sends-it) | "This registry" is the repository on every endpoint; an address Quader does not know is taken as Cargo sends it | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-CARGO-5752](spec/formats/cargo.md#q-cargo-5752--a-target-and-a-feature-are-read-in-cargos-grammar-and-what-newer-versions-of-it-may-add) | A target and a feature are read in Cargo's grammar and what newer versions of it may add | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 
@@ -20181,10 +20184,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-72 questions on [spec/endpoints.md](spec/endpoints.md).
+73 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 72 questions</summary>
+<summary>Q-EP: 73 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20260,6 +20263,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-117](spec/endpoints.md#q-ep-117--a-rule-of-a-format-without-the-versions-dimension-refuses-no-version) | A rule of a format without the versions dimension refuses no version | Decided by the development agent on 2026-12-18 (package EP-FIX) | (a) `prereleases` counts only on a format with the versions dimension; elsewhere a rule narrows by package and path | — |
 | [Q-EP-118](spec/endpoints.md#q-ep-118--a-path-that-names-nothing-the-repository-holds-is-decided-on-the-repository) | A path that names nothing the repository holds is decided on the repository | Decided by the development agent on 2026-12-18 (package EP-FIX) | (a) A predicate of the exposure adapter, `ExposureDimensions.RepositoryPaths`, carried into `catalog.Exposure`: the ceiling decides a path without a package it names as the repository's | [ADR-726](#adr-726--the-format-contract-gains-the-paths-an-endpoint-decides-on-the-repository) |
 | [Q-EP-119](spec/endpoints.md#q-ep-119--a-file-stored-under-a-digest-is-exposed-as-the-format-exposes-the-digest) | A file stored under a digest is exposed as the format exposes the digest | Decided by the development agent on 2026-12-23 (package SRF-FILES-1, SR-013) | (a) The files layer asks the format, with the endpoint's view, which of the admitted paths it does not expose | — |
+| [Q-EP-3280](spec/endpoints.md#q-ep-3280--the-link-builder-reads-the-repository-a-registrys-address-names-on-every-endpoint) | The link builder reads the repository a registry's address names, on every endpoint | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 

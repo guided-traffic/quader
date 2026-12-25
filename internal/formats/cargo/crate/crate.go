@@ -1,6 +1,7 @@
 // Package crate reads a .crate, the gzip-compressed tar a publish carries, within R-ARCH-028's bounds (formats/cargo.md R-CARGO-007):
 // every entry below the folder <name>-<version>/, no link, at most [MaxEntries] entries, Cargo.toml at that folder's root of at most
-// [MaxManifestBytes], whose [package] must name the publish's crate and version. The SHA-256 of the bytes read is the index line's
+// [MaxManifestBytes], whose [package] must name the publish's crate and version and whose dependencies and features the format holds the
+// publish to. The SHA-256 of the bytes read is the index line's
 // cksum. Nothing is unpacked and no entry name is a file-system path.
 //
 // It is a leaf: it imports errs, internal/formats/untrusted, github.com/BurntSushi/toml and the standard library only.

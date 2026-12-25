@@ -50,10 +50,10 @@ type LineDependency struct {
 
 // Line translates a checked publish into its index line as the Book maps the one onto the other (R-CARGO-010): vers as sent; each
 // dependency's version_req as req; a renamed one's explicit_name_in_toml as name and its name as package; registry as sent, except an
-// index URL of the repository itself (ownIndex, with or without "sparse+" and a last "/"), which becomes none; features, links and
-// rust_version as sent; cksum the SHA-256 of the .crate in lower-case hexadecimal, computed by the caller; pubtime the publish's time
-// in UTC to the second; yanked false.
-func (p Publish) Line(cksum string, pubtime time.Time, ownIndex ...string) Line {
+// index URL of the repository itself, which becomes none (own decides it from [BareIndexURL]; nil knows none); features, links and
+// rust_version as p holds them; cksum the SHA-256 of the .crate in lower-case hexadecimal, computed by the caller; pubtime the
+// publish's time in UTC to the second; yanked false.
+func (p Publish) Line(cksum string, pubtime time.Time, own func(indexURL string) bool) Line {
 	l := Line{
 		Name:     p.Name,
 		Vers:     p.Vers,
@@ -71,10 +71,6 @@ func (p Publish) Line(cksum string, pubtime time.Time, ownIndex ...string) Line 
 	if p.RustVersion != nil {
 		l.RustVersion = *p.RustVersion
 	}
-	own := make(map[string]bool, len(ownIndex))
-	for _, u := range ownIndex {
-		own[indexURL(u)] = true
-	}
 	for _, d := range p.Deps {
 		ld := LineDependency{
 			Name:            d.Name,
@@ -88,10 +84,10 @@ func (p Publish) Line(cksum string, pubtime time.Time, ownIndex ...string) Line 
 		if ld.Features == nil {
 			ld.Features = []string{}
 		}
-		if d.ExplicitNameInToml != nil && *d.ExplicitNameInToml != d.Name {
-			ld.Name, ld.Package = *d.ExplicitNameInToml, d.Name
+		if key := d.Key(); key != d.Name {
+			ld.Name, ld.Package = key, d.Name
 		}
-		if d.Registry != nil && !own[indexURL(*d.Registry)] {
+		if d.Registry != nil && (own == nil || !own(BareIndexURL(*d.Registry))) {
 			ld.Registry = *d.Registry
 		}
 		l.Deps = append(l.Deps, ld)
@@ -99,8 +95,8 @@ func (p Publish) Line(cksum string, pubtime time.Time, ownIndex ...string) Line 
 	return l
 }
 
-// indexURL is an index URL as the comparison with the repository's own reads it: without "sparse+" and without a last "/".
-func indexURL(u string) string {
+// BareIndexURL is an index URL as two of them are compared: without "sparse+" and without a last "/".
+func BareIndexURL(u string) string {
 	return strings.TrimSuffix(strings.TrimPrefix(u, "sparse+"), "/")
 }
 

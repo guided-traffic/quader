@@ -103,6 +103,9 @@ type Options struct {
 	Deps
 	// Renditions is the cache of rendered documents; nil never hits.
 	Renditions formats.RenditionCache
+	// Origins reports the origin of a URL ("https://quader.example.com") as a base URL of one of the installation's endpoints, those
+	// other processes serve included (endpoints.md Q-EP-3280); nil knows the base URL of the request alone.
+	Origins func(origin string) bool
 	// Engine is the remote engine; the host wraps it in the RemoteFetcher the
 	// formats see (remote.go). Remote replaces that wrapper, for a test.
 	Engine RemoteEngine
@@ -275,7 +278,9 @@ func (h *Host) RestoredAt(ctx context.Context) (time.Time, error) {
 // Links implements [formats.Host].
 func (h *Host) Links(rq *formats.Request) formats.LinkBuilder {
 	template, boundBase := h.protocolBase(rq.Repo.Format)
-	return newLinks(rq, template, boundBase)
+	l := newLinks(rq, template, boundBase)
+	l.origins = h.o.Origins
+	return l
 }
 
 // protocolBase is the protocol base path template of a registered format, "/api/<id>/{project}/{key}/" or the registry root's

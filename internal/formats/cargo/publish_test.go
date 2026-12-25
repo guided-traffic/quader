@@ -1,0 +1,163 @@
+package cargo
+
+import (
+	"embed"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/cargo/cargotest"
+	"github.com/guided-traffic/quader/internal/formats/cargo/index"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+)
+
+// real is what cargo publish of Cargo 1.100.1 sent for the crate rich to a registry at http://localhost:8080/api/cargo/it/main/, the
+// address of the kit's host: the publish's JSON and the Cargo.toml it wrote into the .crate. The crate has every form of a dependency
+// Cargo writes otherwise in the one than in the other: requirements, targets, renamed keys, features, this and another registry.
+//
+//go:embed testdata/cargo-1.100.1
+var real embed.FS
+
+// publishReal sends the real publish with its Cargo.toml and its JSON changed by the pairs of toml and json, each an old text that
+// must stand there and its new one.
+func publishReal(t *testing.T, toml, json []string) (*formattest.Host, *formattest.Response) {
+	t.Helper()
+	change := func(name string, pairs []string) string {
+		b, err := real.ReadFile("testdata/cargo-1.100.1/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The kit's host is an https one.
+		s := strings.ReplaceAll(string(b), "http://localhost:8080", "https://localhost:8080")
+		for i := 0; i+1 < len(pairs); i += 2 {
+			if !strings.Contains(s, pairs[i]) {
+				t.Fatalf("%q is not in %s", pairs[i], name)
+			}
+			s = strings.Replace(s, pairs[i], pairs[i+1], 1)
+		}
+		return s
+	}
+	crate := cargotest.Crate(cargotest.Spec{Name: "rich", Version: "5.0.0+b.1", Manifest: change("rich.toml", toml)})
+	o := hostOptions()
+	o.BaseURL = "https://localhost:8080"
+	h := formattest.NewHost(New(), o)
+	r, err := send(h, http.MethodPut, pathPublish, cargotest.Frame([]byte(change("rich.json", json)), crate))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h, r
+}
+
+// publishedLine is the version's line as the index file serves it.
+func publishedLine(t *testing.T, h *formattest.Host) index.Line {
+	t.Helper()
+	r, err := send(h, http.MethodGet, "ri/ch/rich", nil)
+	if err != nil || r.Code != http.StatusOK {
+		t.Fatalf("the index file: %v %+v", err, r)
+	}
+	l, err := index.ParseLine(r.Body.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+// R-CARGO-010: what Cargo publishes is taken: its JSON names the dependencies and features of the Cargo.toml it wrote, in other words.
+func TestR_CARGO_010_APublishOfCargoIsTaken(t *testing.T) {
+	h, r := publishReal(t, nil, nil)
+	if r.Code != http.StatusOK {
+		t.Fatalf("%d %s", r.Code, r.Body)
+	}
+	l := publishedLine(t, h)
+	if len(l.Deps) != 24 || len(l.Features) != 6 || !slices.Equal(l.Features["std"], []string{"log/std", "opt?/std"}) {
+		t.Errorf("%d dependencies, features %v", len(l.Deps), l.Features)
+	}
+	for _, d := range l.Deps {
+		if want := map[string]string{"util": "", "oth": "sparse+https://localhost:8080/api/cargo/it/other/"}; d.Name == "util" || d.Name == "oth" {
+			if d.Registry != want[d.Name] {
+				t.Errorf("%s names the registry %q, want %q", d.Name, d.Registry, want[d.Name])
+			}
+		}
+	}
+}
+
+// R-CARGO-010: Cargo names the registry of a publish in Cargo.toml by the address its configuration has, which may be a proxy's in front
+// of Quader; the line names this registry (formats/cargo.md Q-CARGO-5751).
+func TestR_CARGO_010_APublishThroughAnAddressOfItsOwnIsTaken(t *testing.T) {
+	h, r := publishReal(t, []string{"https://localhost:8080/api/cargo/it/main/", "https://crates.example.test/index/"}, nil)
+	if r.Code != http.StatusOK {
+		t.Fatalf("%d %s", r.Code, r.Body)
+	}
+	for _, d := range publishedLine(t, h).Deps {
+		if d.Name == "util" && d.Registry != "" {
+			t.Errorf("util names the registry %q", d.Registry)
+		}
+	}
+}
+
+// R-CARGO-010: an artifact dependency is refused where only Cargo.toml names it one, and so is one platform written in many ways.
+func TestR_CARGO_010_WhatTheManifestAloneShowsIsRefused(t *testing.T) {
+	var spellings strings.Builder
+	for n := range maxSpellings + 1 {
+		fmt.Fprintf(&spellings, "[target.\"cfg(%swindows)\".dependencies]\nmany = \"1\"\n", strings.Repeat(" ", n))
+	}
+	for code, toml := range map[string]string{
+		errs.CodeCargoUnsupportedDependency: "[build-dependencies.cc]\nartifact = \"bin\"\n",
+		errs.CodeCargoInvalidCrate:          spellings.String() + "[build-dependencies.cc]\n",
+	} {
+		if _, r := publishReal(t, []string{"[build-dependencies.cc]\n", toml}, nil); r.Code != http.StatusBadRequest || !strings.Contains(r.Body.String(), code) {
+			t.Errorf("%d %s, want %s", r.Code, r.Body, code)
+		}
+	}
+}
+
+// R-CARGO-010: a publish whose JSON names other dependencies or features than the Cargo.toml of its .crate is refused with the one that
+// differs, and nothing is stored.
+func TestR_CARGO_010_ThePublishNamesTheManifestsDependencies(t *testing.T) {
+	const cratesIO = `"registry":"https://github.com/rust-lang/crates.io-index"`
+	for _, c := range []struct {
+		name       string
+		toml, json []string
+		detail     string
+	}{
+		{
+			"a dependency of the publish alone",
+			[]string{"[build-dependencies.cc]\nversion = \"1.0\"\nfeatures = [\"full\"]\n", ""},
+			nil,
+			`The publish names the dependency "cc" (build), which the Cargo.toml of the .crate does not.`,
+		},
+		{
+			"a dependency of the manifest alone",
+			[]string{"[build-dependencies.cc]", "[dependencies.more]\nversion = \"1\"\n\n[build-dependencies.cc]"},
+			nil,
+			`The Cargo.toml of the .crate names the dependency "more", which the publish does not.`,
+		},
+		{"another requirement", []string{`version = "~1.2"`, `version = "~1.3"`}, nil, `"tilde": the Cargo.toml has the requirement "~1.3", the publish "~1.2"`},
+		{"another package", nil, []string{`"acme-util"`, `"acme-utils"`}, `"util": the Cargo.toml has the package "acme-util", the publish "acme-utils"`},
+		{"another kind", []string{"[build-dependencies.cc]", "[dev-dependencies.cc]"}, nil, `"cc" (build)`},
+		{"another target", []string{`[target."cfg(windows)".`, `[target."cfg(not(windows))".`}, nil, `"winapi" (for cfg(windows))`},
+		{"other features of a dependency", []string{`features = ["full"]`, `features = ["full", "more"]`}, nil, `"cc" (build): the Cargo.toml has the features "full, more", the publish "full"`},
+		{"no default features", []string{"default-features = false", "default-features = true"}, nil, `"serde": the Cargo.toml has default-features "true", the publish "false"`},
+		{"not optional", []string{"version = \"*\"\noptional = true", "version = \"*\""}, nil, `"opt": the Cargo.toml has optional "false", the publish "true"`},
+		{"another registry", []string{"registry-index = \"sparse+https://localhost:8080/api/cargo/it/other/\"\n", ""}, nil, `"oth": the Cargo.toml has the registry "crates.io"`},
+		{"another repository for this registry", []string{"/api/cargo/it/main/", "/api/cargo/it/third/"}, nil, `"util": the Cargo.toml has the registry "sparse+https://localhost:8080/api/cargo/it/third/", the publish "this repository"`},
+		{"this registry for crates.io", nil, []string{cratesIO, `"registry":null`}, `the Cargo.toml has the registry "crates.io", the publish "this repository"`},
+		{"a feature of the publish alone", []string{"_priv = []\n", ""}, nil, `The publish names the feature "_priv", which the Cargo.toml of the .crate does not.`},
+		{"a feature of the manifest alone", []string{"_priv = []\n", "_priv = []\nmore = []\n"}, nil, `The Cargo.toml of the .crate names the feature "more", which the publish does not.`},
+		{"a feature that enables more", []string{`testing = ["opt"]`, `testing = ["opt", "std"]`}, nil, `the feature "testing": the Cargo.toml has "opt, std", the publish "opt"`},
+	} {
+		t.Run("R-CARGO-010 "+c.name, func(t *testing.T) {
+			h, r := publishReal(t, c.toml, c.json)
+			if r.Code != http.StatusBadRequest || !strings.Contains(r.Body.String(), errs.CodeCargoManifestMismatch) ||
+				!strings.Contains(strings.ReplaceAll(r.Body.String(), `\"`, `"`), c.detail) {
+				t.Errorf("%d %s, want the detail %s", r.Code, r.Body, c.detail)
+			}
+			if r, err := send(h, http.MethodGet, "ri/ch/rich", nil); err != nil || r.Code != http.StatusNotFound {
+				t.Errorf("a refused publish left a line: %v %d", err, r.Code)
+			}
+		})
+	}
+}
