@@ -1264,6 +1264,9 @@ const (
 	// CodeCondaFileExists: conda_file_exists (Conflict), a publish to a path the channel holds with other bytes or has in the trash
 	// (R-CONDA-009, Q-CONDA-6).
 	CodeCondaFileExists = "conda_file_exists"
+	// CodeCondaNameFull: conda_name_full (Conflict), an upload or a restore of a file whose name's shard in the subdir would hold more
+	// than Quader reads of one shard (R-CONDA-008, R-CONDA-011).
+	CodeCondaNameFull = "conda_name_full"
 )
 
 // Codes of the Composer format's rule libraries (formats/composer.md R-COMPOSER-003, R-COMPOSER-004, R-COMPOSER-010). Each answers 422
@@ -2040,6 +2043,7 @@ var registry = []CodeInfo{
 	{CodeGoNotCached, Conflict, "Go module version not cached", "The remote repository the module version is copied from has cached its .mod or its .zip, not both: the go command fetches a version's .mod alone to resolve the module graph. Download the version through the remote first (go mod download <module>@<version>), or copy it from a repository that holds it whole."},
 	{CodeCondaInvalidPackage, Invalid, "Invalid conda package", "The file is not a conda package Quader reads: a file name that is not <name>-<version>-<build>.conda or .tar.bz2 by CEP-26, a zip or a tar it cannot read or that crosses a bound, no info/index.json or two, an index.json without its name, version, build, build_number or subdir, one that names another file or another subdir than the path, or one with a member clients read differently or cannot read. The detail names the first. Nothing was stored."},
 	{CodeCondaFileExists, Conflict, "Conda file exists", "The channel holds this file with other bytes, or has it in the trash. A published file never changes, since a lock file pins its sha256: publish the change with a new build number, or delete or restore the stored file."},
+	{CodeCondaNameFull, Conflict, "Conda package is full", "With this file the package's list in its subdir, its shard, would hold more than Quader itself reads of one shard: 64 MiB or 2,000,000 values. The limit is Quader's own and no setting raises it. The detail names the package, the subdir and the limit: delete builds that are no longer needed, for example by a cleanup rule. Nothing was stored."},
 	{CodeComposerInvalidName, Unprocessable, "Invalid Composer package name", "A package name is <vendor>/<package> in lower case: letters, digits and the separators Composer allows (one of _ . - between words, -- too in the package part), at most 214 bytes, not ending in .json, and neither part a reserved device name (nul, con, prn, aux, com1 to com9, lpt1 to lpt9). A name with an upper-case letter is refused with the name Composer suggests. Nothing was stored."},
 	{CodeComposerInvalidVersion, Unprocessable, "Invalid Composer version", "The version is not one Composer normalizes (1.2.0, v1.2, 1.0.0-beta.1, 1.2.3-p1, 2026.12.18, dev-main, 2.x-dev), or it or its normalized form is longer than 256 bytes. Nothing was stored."},
 	{CodeComposerInvalidConstraint, Unprocessable, "Invalid Composer version constraint", "The version constraint is not one Composer reads (^1.2, ~1.2.0, >=1.0 <2.0, 1.0 - 2.0, 1.* || 2.*), or is longer than 1,024 bytes or has more than 64 alternatives. The detail names the part Composer does not read."},

@@ -169,6 +169,20 @@ func TestR_ARCH_028_MsgpackReader(t *testing.T) {
 			t.Errorf("nested to the bound: %v", err)
 		}
 	})
+	t.Run("R-ARCH-028 MsgpackValues is the least bound the reader takes a document within", func(t *testing.T) {
+		for _, d := range [][]byte{doc, mp(t, "c0"), mp(t, "93 01 02 03"), mp(t, "82a161c3a162dc0001c0")} {
+			n, err := untrusted.MsgpackValues(d)
+			if err != nil || untrusted.CheckMsgpack(d, untrusted.Limits{JSONMembers: n}) != nil {
+				t.Errorf("%x: %d values, %v, and the reader does not take it within them", d, n, err)
+			}
+			if n > 1 && !untrusted.IsTooLarge(untrusted.CheckMsgpack(d, untrusted.Limits{JSONMembers: n - 1})) {
+				t.Errorf("%x: %d values, and the reader takes it within one less", d, n)
+			}
+			if _, err := untrusted.MsgpackValues(d[:len(d)-1]); err == nil {
+				t.Errorf("%x cut short: %v", d, err)
+			}
+		}
+	})
 	t.Run("R-ARCH-028 a document that is not one well-formed value", func(t *testing.T) {
 		for name, d := range map[string]string{
 			"empty":                                     "",

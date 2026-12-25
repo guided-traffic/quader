@@ -77,7 +77,8 @@ func (t *twin) Record(_ context.Context, _ formats.Tx, repoID int64, subdir, fil
 	return rows.Record{}, false, nil
 }
 
-func (t *twin) PutRecord(_ context.Context, _ formats.Tx, r rows.Record) error {
+// PutRecord is taken back with the transaction it ran in, as the row is: a publish whose commit was refused asks for the record again.
+func (t *twin) PutRecord(ctx context.Context, tx formats.Tx, r rows.Record) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for id, o := range t.records {
@@ -87,6 +88,9 @@ func (t *twin) PutRecord(_ context.Context, _ formats.Tx, r rows.Record) error {
 	}
 	t.records[r.ItemID] = r
 	t.order = append(t.order, r.ItemID)
+	if tx != nil {
+		tx.OnRollback(func() { _ = t.RemoveRecords(ctx, nil, r.RepoID, []int64{r.ItemID}) })
+	}
 	return nil
 }
 

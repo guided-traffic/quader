@@ -151,6 +151,27 @@ func CheckMsgpack(data []byte, l Limits) error {
 	return nil
 }
 
+// MsgpackValues is the least l.JSONMembers [CheckMsgpack] takes a MessagePack document of this process within. Its nesting is not looked at.
+func MsgpackValues(data []byte) (int, error) {
+	need, values := uint64(1), uint64(0)
+	for left := uint64(1); left > 0; {
+		h, err := msgpackHeaderOf(data)
+		if err != nil {
+			return 0, err
+		}
+		if h.head > len(data) || h.payload > uint64(len(data)-h.head) { //nolint:gosec // G115: head is at most len(data)
+			return 0, msgpackCut()
+		}
+		data = data[h.head+int(h.payload):] //nolint:gosec // G115: payload is at most what is left of data
+		values++
+		left += h.children - 1
+		if h.children > 0 {
+			need = max(need, values+h.children)
+		}
+	}
+	return int(need), nil //nolint:gosec // G115: a document this process wrote holds as many values as it has bytes at most
+}
+
 // MsgpackReader reads the values of a MessagePack document one after the other, as a cursor: a container's header gives its length,
 // and the values inside follow it. It is made by [NewMsgpackReader], which checks the whole document first, so that no length it
 // reads is larger than what the document holds and no nesting is deeper than its bound.

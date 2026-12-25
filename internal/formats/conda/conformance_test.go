@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
+	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -174,7 +175,11 @@ func shardName(specs ...condatest.Spec) string {
 		}
 		recs = append(recs, rows.Record{File: f.String(), JSON: rec.JSON()})
 	}
-	_, sum, err := shardOf(recs)
+	s, err := shardOf(recs)
+	if err != nil {
+		panic(err)
+	}
+	_, sum, err := repodata.WriteShard(s)
 	if err != nil {
 		panic(err)
 	}

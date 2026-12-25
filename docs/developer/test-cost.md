@@ -6229,3 +6229,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `vsx/vsix` | `TestR_VSX_014_AnExtensionWithManyCommandsIsRead`; one more case each in `TestR_VSX_014_BoundsOfTheUntrustedReader` and `TestR_VSX_014_AMemberAboveItsBoundCarriesTheBound` | 0.01 s | a `package.json` of 1 MiB, since its size is what is tested, packed to 100 KB | nothing |
 
 No integration case and no client. With 25 formats nothing grows.
+
+## 272. What the bounds of a local Conda index add (SRF-CONDARENDER-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) under load from other work [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | `TestR_CONDA_010_AClassicIndexPastTheHeldBound`, `TestR_CONDA_010_TheRenditionOfALargeIndex`, `TestR_CONDA_010_WhatARequestHoldsIsCharged` (formats/conda.md Q-CONDA-1590), `TestR_CONDA_008_R_CONDA_011_AFullName` (Q-CONDA-1591) | 0.2 s together | at most five packages below 1 KB, under lowered bounds | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_010_WhatARenderHoldsDoesNotGrow` | 0.3 s, 2.8 s with the race detector and coverage | 4,000 records made as they are read, 980 KB of index that nobody keeps | 3 s in the job that runs `make test` |
+| Unit, `internal/formats/conda/repodata`, `internal/formats/untrusted` | `TestR_CONDA_018_AMembersOwnRecords`, `TestR_CONDA_008_AShardIsWrittenOnlyAsFarAsItIsRead`, a case of `TestR_ARCH_028_MsgpackReader` | 0.04 s together | a few records in memory, the 4 KB shard that was there | none measurable |
+| Integration, `condalocal` | `TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds`, `TestR_CONDA_008_R_CONDA_011_AFullName` | 1.5 to 7 s each, almost all of it the installation | an installation each, four and two packages below 1 KB | 3 to 14 s in the area's shard |
+| Integration, `condavirtual` | a comparison in the build's test | as before | as before | nothing |
+
+No end-to-end case. With 25 formats nothing grows: the indexes are Conda's own. No index and no shard of real size is built.

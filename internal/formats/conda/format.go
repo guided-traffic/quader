@@ -28,6 +28,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // ID is the format name (Q-CONDA-1).
@@ -61,7 +62,7 @@ type Format struct {
 	pending *pendingFetches
 	// choices are the choices of the virtual repositories this replica served last (virtual.go).
 	choices *choiceCache
-	// bounds are the bounds of what the format holds of a local repository's indexes ([Format.SetBounds]).
+	// bounds are the bounds of a local repository's indexes ([Format.SetBounds]).
 	bounds Bounds
 	// now is the clock the seven days of a replaced shard are counted on (shardsSince); a test sets it to its twin's.
 	now func() time.Time
@@ -69,14 +70,16 @@ type Format struct {
 
 var _ formats.Format = (*Format)(nil)
 
-// Bounds are the bounds of what a local repository's indexes hold in memory.
+// Bounds are the bounds of a local repository's indexes.
 type Bounds struct {
 	// HeldIndex is what a request holds at most of a classic index, and of its compressed form (index_classic.go).
 	HeldIndex int
+	// Shard is what an upload or a restore lets a name's shard hold at most: what Quader reads of one (Q-CONDA-1591).
+	Shard untrusted.Limits
 }
 
 // DefaultBounds are the bounds of [New].
-func DefaultBounds() Bounds { return Bounds{HeldIndex: heldIndexBytes} }
+func DefaultBounds() Bounds { return Bounds{HeldIndex: heldIndexBytes, Shard: shardLimits()} }
 
 // SetBounds replaces the bounds before the format serves, so that a test crosses them with a few bytes.
 func (f *Format) SetBounds(b Bounds) { f.bounds = b }

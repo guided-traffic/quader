@@ -407,7 +407,7 @@ func reindexLocal(ctx context.Context, st Store, repoID int64) error {
 				return err
 			}
 			for _, x := range batch {
-				if err := writeShard(ctx, tx, st, repoID, subdir, x.Name, rev.ChangedAt); err != nil {
+				if err := writeShard(ctx, tx, st, repoID, subdir, x.Name, rev.ChangedAt, nil); err != nil {
 					return err
 				}
 			}

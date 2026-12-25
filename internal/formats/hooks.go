@@ -208,6 +208,7 @@ type ItemsEvent struct {
 	Reason string
 	// Replay is true for a removal a backup's replay repeats (Q-ARCH-1532). The source made it, so nothing live there named the items,
 	// and the journal names whatever else it took: the hook refuses nothing, takes what still names the items, and cascades no further.
+	// It is true as well for a restore a replay repeats, whose hook holds the items to no bound of the format's.
 	Replay   bool
 	Actor    string
 	Packages PackageWriter

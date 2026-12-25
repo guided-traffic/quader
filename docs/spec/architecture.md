@@ -4181,7 +4181,8 @@ func (m *MemberRules) Refusal(rq *Request, name string) error
 // event and runs OnItemsRemoved again for them, as the actor of the removal or as the system actor "removal" when the removal had no
 // request (a retention run, the purge of the trash, a job): the hook of an OCI manifest removes its tags and the manifests nobody else
 // names from there. ItemsEvent.Replay is set for the removal a backup's replay repeats, and CommitEvent.Replay for the pointer it links again
-// (Q-ARCH-1532, Q-ARCH-1533): the hook claims, publishes and refuses nothing. ItemsEvent.InScope(ctx, path) (bool, error) says whether the live file at a path belongs to the same removal as the event (the delete of a subtree reaches a hook
+// (Q-ARCH-1532, Q-ARCH-1533): the hook claims, publishes and refuses nothing. It is set as well for the restore a replay repeats, whose hook holds
+// the items to no bound of the format's (formats/conda.md Q-CONDA-1591). ItemsEvent.InScope(ctx, path) (bool, error) says whether the live file at a path belongs to the same removal as the event (the delete of a subtree reaches a hook
 // in events of at most 5,000 files, or in the batches of a job): a hook that refuses a removal because something still references an item must not count what
 // the same removal takes in another event (Q-OCI-73). ItemsEvent.Held(ctx, paths ...string) (map[string]bool, error) names those of the
 // paths that another file holds once the removal is done, live or in the trash can: a format that keeps one row per path leaves that row.

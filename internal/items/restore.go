@@ -198,6 +198,8 @@ type RestoredEvent struct {
 	Actor  string
 	By     audit.Actor
 	Source audit.Source
+	// Replay marks a restore a backup's replay repeats: the source made it, so the hook refuses nothing of the format's own.
+	Replay bool
 }
 
 // Restorer is an optional interface of [Hooks]: OnItemsRestored runs in a restore's transaction after the files and their version rows
@@ -362,7 +364,7 @@ func (s *Store) restoreUnit(ctx context.Context, tx meta.Tx, qs *q.Queries, spec
 	if err := s.untrashVersions(ctx, qs, versions); err != nil {
 		return 0, nil, err
 	}
-	ev := RestoredEvent{Repo: u.Repo, Operation: u.Operation, Actor: actorID(spec.Actor), By: spec.Actor, Source: spec.Source}
+	ev := RestoredEvent{Repo: u.Repo, Operation: u.Operation, Actor: actorID(spec.Actor), By: spec.Actor, Source: spec.Source, Replay: spec.replay}
 	for _, r := range back {
 		it := Removed{Item: Ref{ID: r.ID, Repo: u.Repo, Path: r.Path}, Size: r.Size, Version: r.VersionID}
 		copy(it.Digest[:], r.BlobSha256)

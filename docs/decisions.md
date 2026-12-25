@@ -19614,10 +19614,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-83 questions on [spec/formats/conda.md](spec/formats/conda.md).
+84 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 83 questions</summary>
+<summary>Q-CONDA: 84 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19704,6 +19704,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-86](spec/formats/conda.md#q-conda-86--what-info-holds-is-bounded-as-a-pass-that-keeps-nothing-in-both-forms) | What `info/` holds is bounded as a pass that keeps nothing, in both forms | Decided by the development agent on 2026-12-24 (package SRF-CONDAINFO-1) | (a) `StreamBytes` (2 GiB) and the 30 s deadline, as for a `.tar.bz2`; (a) `StreamBytes` (2 GiB) and the 30 s deadline, as for a `.tar.bz2`; (a) `StreamBytes` (2 GiB) and the 30 s deadline, as for a `.tar.bz2` | — |
 | [Q-CONDA-87](spec/formats/conda.md#q-conda-87--a-remote-passes-on-what-its-channel-registers-as-detectors-and-quader-writes-none) | A remote passes on what its channel registers as detectors, and Quader writes none | Decided by the development agent on 2026-12-24 (package SRF-CONDADETECT-1) | (a) A remote passes it on, an index Quader writes has none | — |
 | [Q-CONDA-1590](spec/formats/conda.md#q-conda-1590--a-local-classic-index-is-sent-while-it-is-written-and-a-virtual-reads-a-local-members-rows) | A local classic index is sent while it is written, and a virtual reads a local member's rows | Decided by the development agent on 2026-12-25 | (a) in each. | — |
+| [Q-CONDA-1591](spec/formats/conda.md#q-conda-1591--a-name-whose-shard-quader-could-not-read-back-takes-no-further-build) | A name whose shard Quader could not read back takes no further build | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 

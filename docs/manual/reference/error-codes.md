@@ -246,7 +246,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>156 codes</summary>
+<summary>157 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -286,6 +286,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `conan_not_cached` | **Conan revision not cached.** The remote repository the revision is copied from lacks a file its manifest names, and fetching it failed or the upstream no longer has it. The detail names the revision and the file. Read it through the remote first (conan download \<reference\> -r \<remote\>), or copy the folder of another recipe revision alone. |
 | `conan_recipe_missing` | **Conan recipe revision missing.** A binary is of use only with its recipe revision, which the repository does not hold: restore the recipe revision from the trash can first, or copy the folder of the recipe revision with its binaries. The binary stays where it was. |
 | `conda_file_exists` | **Conda file exists.** The channel holds this file with other bytes, or has it in the trash. A published file never changes, since a lock file pins its sha256: publish the change with a new build number, or delete or restore the stored file. |
+| `conda_name_full` | **Conda package is full.** With this file the package's list in its subdir, its shard, would hold more than Quader itself reads of one shard: 64 MiB or 2,000,000 values. The limit is Quader's own and no setting raises it. The detail names the package, the subdir and the limit: delete builds that are no longer needed, for example by a cleanup rule. Nothing was stored. |
 | `conflict` | **Conflict.** The request conflicts with the current state of the resource. |
 | `connect_required` | **Connect the account.** This sign-in holds no access to the account at the provider, or the provider no longer accepts it: connect the account again (startUrl), or paste a token where the connection has no app. |
 | `connection_unavailable` | **Connection unavailable.** The connection to the object store is failing on the replica that answered (its circuit is open, or the probe could not be written), so no test link was made. Try again when the connection works; the System page shows its state. |

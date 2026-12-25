@@ -2,6 +2,7 @@ package conda
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // shardKeep is how long a replaced shard stays served by its hash (R-CONDA-010, CEP-16, Q-CONDA-36): a client that read the index before
@@ -96,7 +98,7 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err := describeVersion(ctx, tx, st, c, vid, p.record, p.about); err != nil {
 		return err
 	}
-	if err := writeShard(ctx, tx, st, c.Repo.ID, p.cp.subdir, name, rev.ChangedAt); err != nil {
+	if err := writeShard(ctx, tx, st, c.Repo.ID, p.cp.subdir, name, rev.ChangedAt, &f.bounds.Shard); err != nil {
 		return err
 	}
 	if _, err := st.PruneShards(ctx, tx, c.Repo.ID, rev.ChangedAt.Add(-shardKeep)); err != nil {
@@ -131,8 +133,10 @@ func describeVersion(ctx context.Context, tx formats.Tx, st Store, c formats.Com
 }
 
 // writeShard writes the shard of a name in a subdir again from its live records in tx (R-CONDA-010), as of the revision's time at: the
-// shard it replaces stays served by its hash for seven days; a name without a live file in the subdir has no current shard.
-func writeShard(ctx context.Context, tx formats.Tx, st Store, repoID int64, subdir, name string, at time.Time) error {
+// shard it replaces stays served by its hash for seven days; a name without a live file in the subdir has no current shard. A shard past
+// what Quader reads of one, within, refuses the write with 409 conda_name_full (Q-CONDA-1591); nil refuses nothing: a removal and a reindex
+// write what is there.
+func writeShard(ctx context.Context, tx formats.Tx, st Store, repoID int64, subdir, name string, at time.Time, within *untrusted.Limits) error {
 	recs, err := st.NameRecords(ctx, tx, repoID, subdir, name)
 	if err != nil {
 		return err
@@ -140,28 +144,41 @@ func writeShard(ctx context.Context, tx formats.Tx, st Store, repoID int64, subd
 	if len(recs) == 0 {
 		return st.DropShard(ctx, tx, repoID, subdir, name, at)
 	}
-	body, sum, err := shardOf(recs)
+	s, err := shardOf(recs)
+	if err != nil {
+		return err
+	}
+	var body []byte
+	var sum [32]byte
+	if within == nil {
+		body, sum, err = repodata.WriteShard(s)
+	} else {
+		body, sum, err = repodata.WriteShardWithin(s, *within)
+	}
+	if full := (*repodata.ShardFull)(nil); errors.As(err, &full) {
+		return nameFull(name, subdir, full)
+	}
 	if err != nil {
 		return err
 	}
 	return st.PutShard(ctx, tx, rows.Shard{RepoID: repoID, Subdir: subdir, Name: name, SHA256: sum, Body: body}, at)
 }
 
-// shardOf writes a name's shard from its records (R-CONDA-006): a .tar.bz2 file's record in packages, a .conda file's in packages.conda.
-func shardOf(recs []rows.Record) ([]byte, [32]byte, error) {
+// shardOf is a name's shard from its records (R-CONDA-006): a .tar.bz2 file's record in packages, a .conda file's in packages.conda.
+func shardOf(recs []rows.Record) (repodata.Shard, error) {
 	var s repodata.Shard
 	for _, r := range recs {
 		rec, err := condapkg.ParseRecord(r.JSON)
 		if err != nil {
-			return nil, [32]byte{}, err
+			return repodata.Shard{}, err
 		}
 		raw, err := repodata.EncodeRecord(rec)
 		if err != nil {
-			return nil, [32]byte{}, err
+			return repodata.Shard{}, err
 		}
 		fn, err := condapkg.ParseFileName(r.File)
 		if err != nil {
-			return nil, [32]byte{}, err
+			return repodata.Shard{}, err
 		}
 		sr := repodata.ShardRecord{File: r.File, Raw: raw}
 		if fn.Type == condapkg.TarBz2 {
@@ -170,5 +187,5 @@ func shardOf(recs []rows.Record) ([]byte, [32]byte, error) {
 			s.Conda = append(s.Conda, sr)
 		}
 	}
-	return repodata.WriteShard(s)
+	return s, nil
 }

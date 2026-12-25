@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 var (
@@ -100,7 +101,7 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 	if e.Repo.Class != formats.Local {
 		return nil
 	}
-	return rewriteShards(ctx, tx, st, e.Repo.ID, groups, names)
+	return rewriteShards(ctx, tx, st, e.Repo.ID, groups, names, nil)
 }
 
 // holdsRecords reports whether the repository keeps a record per stored package file: a local and a remote; a virtual stores nothing.
@@ -152,8 +153,8 @@ func settleVersions(ctx context.Context, tx formats.Tx, st Store, e formats.Item
 }
 
 // rewriteShards raises the repository's index revision and writes the shard of every name and subdir the event touched again
-// (R-CONDA-010), in name order.
-func rewriteShards(ctx context.Context, tx formats.Tx, st Store, repoID int64, groups map[string][]removed, names []string) error {
+// (R-CONDA-010), in name order, each held to within ([writeShard]).
+func rewriteShards(ctx context.Context, tx formats.Tx, st Store, repoID int64, groups map[string][]removed, names []string, within *untrusted.Limits) error {
 	rev, err := st.RaiseRevision(ctx, tx, repoID)
 	if err != nil {
 		return err
@@ -164,7 +165,7 @@ func rewriteShards(ctx context.Context, tx formats.Tx, st Store, repoID int64, g
 			subdirs[r.cp.subdir] = true
 		}
 		for _, s := range sortedNames(subdirs) {
-			if err := writeShard(ctx, tx, st, repoID, s, n, rev.ChangedAt); err != nil {
+			if err := writeShard(ctx, tx, st, repoID, s, n, rev.ChangedAt, within); err != nil {
 				return err
 			}
 		}
@@ -189,7 +190,8 @@ func redeclare(ctx context.Context, tx formats.Tx, st Store, repoID int64, files
 
 // OnItemsRestored runs in the transaction that restored package files from the trash (R-CONDA-011, storage.md R-STOR-022): a restored
 // file's record is live again, its version declares what its live files declare, and a local's shard of its name lists it; the item
-// store brings its version back.
+// store brings its version back. A name that became full meanwhile refuses the restore of its unit (409 conda_name_full), except of a
+// restore a backup's replay repeats.
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if !holdsRecords(e.Repo) {
 		return nil
@@ -223,5 +225,9 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 	if e.Repo.Class != formats.Local {
 		return nil
 	}
-	return rewriteShards(ctx, tx, st, e.Repo.ID, groups, names)
+	within := &f.bounds.Shard
+	if e.Replay {
+		within = nil
+	}
+	return rewriteShards(ctx, tx, st, e.Repo.ID, groups, names, within)
 }

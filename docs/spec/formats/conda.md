@@ -433,7 +433,8 @@ Priority: **P2** · Covers: PKG-CONDA-004
 
 Status: **Built** (CONDA-6): [upload.go](../../../internal/formats/conda/upload.go),
 [hooks.go](../../../internal/formats/conda/hooks.go), [formatdata/conda](../../../internal/formatdata/conda/store.go); integration
-`condalocal`, unit `TestR_CONDA_006_R_CONDA_010_TheIndexesOfALocalRepository`. The second check of the acceptance criteria, a
+`condalocal`, unit `TestR_CONDA_006_R_CONDA_010_TheIndexesOfALocalRepository`. SRF-CONDARENDER-1: a full name, `nameFull` of
+[errors.go](../../../internal/formats/conda/errors.go), unit and integration `TestR_CONDA_008_R_CONDA_011_AFullName`. The second check of the acceptance criteria, a
 `noarch: python` file in `linux-64`, is the reader's unit case of R-CONDA-004, not repeated.
 
 A file is published by `PUT <repo>/<subdir>/<file>` with the file as the body (Q-CONDA-4), with `curl -T` or any tool that uploads by a
@@ -444,7 +445,9 @@ holds `write` on the name (R-AUTHZ-005). Quader:
    is refused `400` with the reason, and nothing is kept;
 2. takes the name's claim on its first file in the repository (R-REPO-023) and runs the shadowing check (R-REPO-048);
 3. in one transaction (`OnCommit`, as Helm's [hooks.go](../../../internal/formats/helm/hooks.go) [V]): the version's row, the file's
-   record (R-CONDA-005), the name's new shard (R-CONDA-010) and the repository's revision;
+   record (R-CONDA-005), the name's new shard (R-CONDA-010) and the repository's revision; a shard that would hold more than Quader reads of
+   one, 64 MiB decompressed or 2,000,000 values, refuses the upload with `409 conda_name_full`, the `name`, the `subdir` and the `limit`, and
+   nothing is stored (Q-CONDA-1591);
 4. answers `201` with no body.
 
 A `.conda` and a `.tar.bz2` of the same `<name>-<version>-<build>` are two files; both are listed (CEP-36), and conda takes the `.conda`.
@@ -452,7 +455,9 @@ A `.conda` and a `.tar.bz2` of the same `<name>-<version>-<build>` are two files
 Acceptance criteria:
 
 - Integration (`condalocal`): a `PUT` of a `.conda` `201`, the next index lists it at once (R-ARCH-012); a file in the wrong subdir
-  `400`; a `noarch: python` file in `linux-64` `400`; a caller without `write` `403`; the deploy through `/files/` lists it.
+  `400`; a `noarch: python` file in `linux-64` `400`; a caller without `write` `403`; the deploy through `/files/` lists it; with a lowered
+  bound a file its name has no room for `409` on both ways, and the rows are those of before.
+- Unit (`conda/repodata`): Quader writes a shard up to the last byte and the last value it reads, and none beyond.
 
 ### R-CONDA-009 · A file is published once
 Priority: **P2** · Covers: PKG-CONDA-004
@@ -483,7 +488,8 @@ Status: **Built** (CONDA-6): [hooks.go](../../../internal/formats/conda/hooks.go
 A local repository's indexes come from its rows at the request, as Helm's (Q-HELM-5, Q-ARCH-12 option d; Q-CONDA-7):
 
 - **A shard is written at the commit**: the commit of a file, a delete and a restore write the name's shard again from the name's records in
-  the same transaction, as a row of `conda_shards` (repository, subdir, name, SHA-256, the bytes), and mark the row it replaces old. An old
+  the same transaction, as a row of `conda_shards` (repository, subdir, name, SHA-256, the bytes; at most what Quader reads of one,
+  R-CONDA-008), and mark the row it replaces old. An old
   shard stays served by its hash for seven days, as CEP-16 asks; the repository's next commit after them removes it (Q-CONDA-36, H-4058).
   A commit takes the name's package row, then the repository's revision row (H-4100).
 - **The shard index** is rendered from the current rows' names and hashes at the request, kept in the rendition cache (R-ARCH-012,
@@ -517,16 +523,20 @@ Acceptance criteria:
 ### R-CONDA-011 · Deleting a file
 Priority: **P2** · Covers: PKG-CONDA-004
 
-Status: **Built** (CONDA-6): [delete.go](../../../internal/formats/conda/delete.go); integration `condalocal`.
+Status: **Built** (CONDA-6): [delete.go](../../../internal/formats/conda/delete.go); integration `condalocal`. SRF-CONDARENDER-1: a restore into
+a full name, unit and integration `TestR_CONDA_008_R_CONDA_011_AFullName`.
 
 - A file is deleted through the management API or the screens as every item (R-STOR-018, R-STOR-022); it goes to the trash can, its record leaves the
   indexes in the transaction of the delete, and a restore brings it back with its record. A version is the set of its files: deleting the
   version deletes them all.
+- A restore into a name that became full meanwhile is refused as an upload is (`409 conda_name_full`, R-CONDA-008), and the files stay in the
+  trash can. A deletion, a reindex and a restore that a backup's replay repeats are never refused for it (Q-CONDA-1591).
 - `removed` of the indexes stays empty: a deleted file is not listed, and the trash can, not the index, says what was there.
 
 Acceptance criteria:
 
-- Integration (`condalocal`): a delete, the index without the file; a restore, the index with it.
+- Integration (`condalocal`): a delete, the index without the file; a restore, the index with it; a restore into a full name leaves the file
+  in the trash can, the same restore as a replay's brings it back.
 
 ## The remote class
 
@@ -1139,6 +1149,8 @@ list of what a version declares and R-SIG-044's row (CONDA-11, made).
   replica's memory; a `.tar.bz2` is read only until its `info/` ends. The content of a package is never unpacked by the format.
 - **An index a local repository writes is not held in proportion to the repository** (R-CONDA-010, R-CONDA-018): whoever may `deploy` makes
   the repository large, and whoever may `read` then starts a render; what each holds is bounded and charged to the replica's memory.
+- **A name's shard is bounded where it is written** (R-CONDA-008): the shard is written again at every upload of the name, so whoever may
+  `deploy` decides how much. What Quader could not read back is refused; a deletion of builds ends it.
 - **Credentials stay out of URLs**: the setup writes `.netrc` and pixi's credential store; conda's `/t/<token>/` path is no route, so a
   token never lands in an access log or a shell history through it (Q-CONDA-16).
 - **One document to every reader.** What an upload or an upstream writes into an index Quader builds is refused where two parsers would
@@ -2558,6 +2570,30 @@ keeps nothing, so neither applies to a local member. The names are kept, so a lo
 those of conda-forge's noarch. A count kept per subdir would tell the publisher; it needs a table and is not built (H-5082).
 
 **Choice:** (a) in each. **Applied in the spec:** R-CONDA-007, R-CONDA-010, R-CONDA-018; H-4049, H-5082.
+
+### Q-CONDA-1591 · A name whose shard Quader could not read back takes no further build
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-CONDARENDER-1) — selected from the options below; it stands until
+the owner objects. **Built:** `WriteShardWithin` of [shards.go](../../../internal/formats/conda/repodata/shards.go), `writeShard` of
+[hooks.go](../../../internal/formats/conda/hooks.go), `nameFull` of [errors.go](../../../internal/formats/conda/errors.go).
+
+Context: a name's shard is written whole at every commit of the name, and no bound held it. A Quader remote over the same channel reads a
+shard of at most 64 MiB decompressed and 2,000,000 values (R-ARCH-028), so a larger one was written and could not be read.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The commit refuses the shard its own reader would refuse (chosen)** | One pair of bounds for what is written and what is read; no kept sum, no table | A name can be full: its publisher deletes builds |
+| (b) No bound | Nobody is refused | A commit's memory and time grow with the name, and no Quader reads the result |
+| (c) A sum kept per name and checked before the file is read | The refusal comes sooner | A table and its upkeep for what the commit counts anyway |
+
+**The room.** A record of conda-forge's `rich` takes 381 bytes and 30 values in its shard [V, the shard of 2026-12-17]. conda-forge's whole
+noarch held 406,250 records of 24,416 names that day, about 17 a name; the largest record measured was 4,959 bytes. The largest shard of a
+public channel was not looked for.
+
+**What is not refused.** A deletion makes the shard smaller; a reindex writes what is there; a restore that a backup's replay repeats was
+made at the source already (`ItemsEvent.Replay`).
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-008, R-CONDA-011.
 
 ## What this does not cover
 

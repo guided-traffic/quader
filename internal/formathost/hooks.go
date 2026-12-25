@@ -292,7 +292,7 @@ func (h *Hooks) formatRestored(ctx context.Context, tx meta.Tx, f formats.Format
 	if err != nil {
 		return err
 	}
-	ev := formats.ItemsEvent{Repo: refOf(e.Repo), Reason: "restore", Actor: e.Actor, Packages: w, Data: h.d.Bindings.Get(f.Descriptor().ID)}
+	ev := formats.ItemsEvent{Repo: refOf(e.Repo), Reason: "restore", Replay: e.Replay, Actor: e.Actor, Packages: w, Data: h.d.Bindings.Get(f.Descriptor().ID)}
 	ev.Items = make([]formats.RemovedItem, len(e.Items))
 	for i, it := range e.Items {
 		ev.Items[i] = formats.RemovedItem{Item: itemRef(it.Item), Version: formats.VersionID(it.Version), SHA256: slices.Clone(it.Digest[:])}

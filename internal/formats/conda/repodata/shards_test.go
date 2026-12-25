@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -470,6 +471,53 @@ func TestR_CONDA_012_TheUpstreamBasesAreRewritten(t *testing.T) {
 	}
 	if _, _, err := repodata.RewriteIndexBases(doc("", "")[:20], untrusted.Limits{}); !untrusted.IsRefused(err) {
 		t.Fatalf("a document cut short: %v", err)
+	}
+}
+
+// TestR_CONDA_008_AShardIsWrittenOnlyAsFarAsItIsRead: WriteShardWithin writes the shard WriteShard writes, up to the last byte and the last
+// value ReadShard takes of it, and refuses the next one with the limit it met. A record of conda-forge's rich weighs far less than either
+// default limit by a factor no real name comes near. Unit tier, the golden's 56 records, milliseconds.
+func TestR_CONDA_008_AShardIsWrittenOnlyAsFarAsItIsRead(t *testing.T) {
+	s, err := repodata.ReadShard(richBytes(t), untrusted.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	whole, sum, err := repodata.WriteShard(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := decompress(t, whole)
+	values, err := untrusted.MsgpackValues(plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	records := len(s.Packages) + len(s.Conda)
+	if size, n := len(plain)/records, values/records; size > 512 || n > 40 {
+		t.Errorf("a record weighs %d bytes and %d values", size, n)
+	}
+	for _, c := range []struct {
+		name string
+		l    untrusted.Limits
+		full *repodata.ShardFull
+	}{
+		{"the defaults", untrusted.Limits{}, nil},
+		{"every byte", untrusted.Limits{DocumentBytes: int64(len(plain))}, nil},
+		{"one byte less", untrusted.Limits{DocumentBytes: int64(len(plain)) - 1}, &repodata.ShardFull{Limit: int64(len(plain)) - 1}},
+		{"every value", untrusted.Limits{JSONMembers: values}, nil},
+		{"one value less", untrusted.Limits{JSONMembers: values - 1}, &repodata.ShardFull{Limit: int64(values) - 1, Values: true}},
+	} {
+		got, gotSum, err := repodata.WriteShardWithin(s, c.l)
+		_, readErr := repodata.ReadShard(whole, c.l)
+		if c.full == nil {
+			if err != nil || readErr != nil || !bytes.Equal(got, whole) || gotSum != sum {
+				t.Errorf("%s: written %v, read %v", c.name, err, readErr)
+			}
+			continue
+		}
+		var full *repodata.ShardFull
+		if !errors.As(err, &full) || *full != *c.full || got != nil || !untrusted.IsTooLarge(readErr) {
+			t.Errorf("%s: written %v, want %v; read %v", c.name, err, c.full, readErr)
+		}
 	}
 }
 

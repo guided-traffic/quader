@@ -4,15 +4,21 @@ package condalocal
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"net/url"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/klauspost/compress/zstd"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	condadata "github.com/guided-traffic/quader/internal/formatdata/conda"
 	"github.com/guided-traffic/quader/internal/formats/conda"
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -103,5 +109,78 @@ func TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds(t *testing.T) {
 		if p, err := st.ClassicPage(context.Background(), id, "linux-64", false, ""); err != nil || len(p.Records) != 0 || p.More || p.Revision.Revision != 4 {
 			t.Errorf("%s: the section without a file: %+v, %v", c.name, p, err)
 		}
+	}
+}
+
+// TestR_CONDA_008_R_CONDA_011_AFullName: a name whose shard would pass what Quader reads of one refuses an upload, by the channel's route
+// and by /files/, and a restore: 409 conda_name_full with the name, the subdir and the limit, and PostgreSQL holds nothing of the file and
+// the revision and the shard of before. A deletion makes room, and a restore a backup's replay repeats is not refused. One installation
+// whose bound is lowered to one build, four uploads below 1 KB.
+func TestR_CONDA_008_R_CONDA_011_AFullName(t *testing.T) {
+	const limit = 450
+	e := newEnvWithin(t, conda.Bounds{HeldIndex: 32 << 20, Shard: untrusted.Limits{DocumentBytes: limit}})
+	first := condatest.Spec{Name: "acme-a", Version: "1.0", Build: "h0_0", Subdir: "linux-64"}
+	second := condatest.Spec{Name: "acme-a", Version: "1.1", Build: "h0_0", Subdir: "linux-64"}
+	path := func(s condatest.Spec) string { return s.Subdir + "/" + condatest.FileName(s) }
+	remove := func() {
+		t.Helper()
+		if a := e.st.Do(e.r, http.MethodDelete, "/api/v1/projects/"+project+"/repositories/"+repo+"/items?path="+url.QueryEscape(path(first)), e.tokA, nil); a.Status != http.StatusNoContent {
+			t.Fatalf("the delete: %d %s", a.Status, a.Body)
+		}
+	}
+	restore := func() testenv.Answer {
+		return e.st.Do(e.r, http.MethodPost, "/api/v1/trash-can/restorations", e.admin, map[string]any{"operationId": e.operation()})
+	}
+	// stored is what a refused write could have changed.
+	stored := func() string {
+		return e.st.Text(`SELECT (SELECT count(*) FROM items i WHERE i.repo_id = r.id) || ' files, ' || (SELECT count(*) FROM conda_records c WHERE c.repo_id = r.id) ||
+			' records, ' || (SELECT string_agg(encode(s.sha256, 'hex') || coalesce(' replaced', ''), ',' ORDER BY s.sha256) FROM conda_shards s
+			WHERE s.repo_id = r.id AND s.replaced_at IS NULL) || ', revision ' || (SELECT v.revision FROM conda_index_revisions v WHERE v.repo_id = r.id)
+			FROM repositories r WHERE r.key = $1`, repo)
+	}
+
+	status(t, e.put(e.tokA, path(first), condatest.Build(first)), http.StatusCreated, "")
+	before := stored()
+	for _, at := range []string{base, files} {
+		a := e.send(http.MethodPut, at+path(second), e.tokA, false, condatest.Build(second))
+		status(t, a, http.StatusConflict, "conda_name_full")
+		var p struct {
+			Detail, Name, Subdir string
+			Limit                int64
+		}
+		if err := json.Unmarshal(a.Body, &p); err != nil || p.Name != "acme-a" || p.Subdir != "linux-64" || p.Limit != limit ||
+			!strings.Contains(p.Detail, "acme-a in linux-64 of this repository is full") {
+			t.Errorf("PUT %s is refused with %s", at, a.Body)
+		}
+	}
+	if after := stored(); after != before {
+		t.Errorf("the refused uploads left\n%s\nof\n%s", after, before)
+	}
+
+	remove()
+	source := e.operation()
+	if a := restore(); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"restored":1`) {
+		t.Fatalf("the restore of a name with room: %d %s", a.Status, a.Body)
+	}
+	var entry string
+	for _, j := range e.st.Journal(t, audit.EventArtifactRestored) {
+		if strings.Contains(string(j.Raw), path(first)) {
+			entry = string(j.Raw)
+		}
+	}
+	remove()
+	status(t, e.put(e.tokA, path(second), condatest.Build(second)), http.StatusCreated, "")
+	before = stored()
+	if a := restore(); !strings.Contains(string(a.Body), "conda_name_full") || !strings.Contains(string(a.Body), `"restored":0`) {
+		t.Errorf("a restore into the full name: %d %s", a.Status, a.Body)
+	}
+	if after := stored(); after != before || e.records("c.state = 'trashed'") != 1 {
+		t.Errorf("the refused restore left\n%s\nof\n%s", after, before)
+	}
+	if res := e.st.Replay(audit.EventArtifactRestored, strings.ReplaceAll(entry, source, e.operation())); res.Outcome != journal.Applied {
+		t.Errorf("the replay of the restore into the full name: %q %s", res.Outcome, res.Detail)
+	}
+	if n := e.records("c.state = 'live'"); n != 2 {
+		t.Errorf("%d live files after the replay, want 2", n)
 	}
 }

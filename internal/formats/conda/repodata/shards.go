@@ -318,6 +318,58 @@ func EncodeRecord(r condapkg.Record) ([]byte, error) {
 // shard's name. The same records in any order give the same bytes. A record listed twice, or in the section of the other file type,
 // is an error of the caller.
 func WriteShard(s Shard) ([]byte, [32]byte, error) {
+	plain, err := plainShard(s)
+	if err != nil {
+		return nil, [32]byte{}, err
+	}
+	return sealShard(plain)
+}
+
+// ShardFull is the refusal of [WriteShardWithin]: the shard would pass Limit, in bytes or, when Values, in values.
+type ShardFull struct {
+	Limit  int64
+	Values bool
+}
+
+func (e *ShardFull) Error() string {
+	unit := "bytes"
+	if e.Values {
+		unit = "values"
+	}
+	return fmt.Sprintf("repodata: the shard would hold more than %d %s", e.Limit, unit)
+}
+
+// WriteShardWithin is [WriteShard] of a shard that [ReadShard] reads within l: one whose decompressed bytes or whose values pass what l
+// allows is a *[ShardFull].
+func WriteShardWithin(s Shard, l untrusted.Limits) ([]byte, [32]byte, error) {
+	plain, err := plainShard(s)
+	if err != nil {
+		return nil, [32]byte{}, err
+	}
+	l = untrusted.DefaultLimits().Tighten(l)
+	if int64(len(plain)) > l.Bound() {
+		return nil, [32]byte{}, &ShardFull{Limit: l.Bound()}
+	}
+	switch n, err := untrusted.MsgpackValues(plain); {
+	case err != nil:
+		return nil, [32]byte{}, err
+	case n > l.JSONMembers:
+		return nil, [32]byte{}, &ShardFull{Limit: int64(l.JSONMembers), Values: true}
+	}
+	return sealShard(plain)
+}
+
+// sealShard compresses a shard and names it by its hash.
+func sealShard(plain []byte) ([]byte, [32]byte, error) {
+	out, err := Compress(plain)
+	if err != nil {
+		return nil, [32]byte{}, err
+	}
+	return out, sha256.Sum256(out), nil
+}
+
+// plainShard is a shard before its compression.
+func plainShard(s Shard) ([]byte, error) {
 	var w untrusted.MsgpackWriter
 	w.MapHeader(3)
 	for _, sec := range []struct {
@@ -331,7 +383,7 @@ func WriteShard(s Shard) ([]byte, [32]byte, error) {
 		w.MapHeader(len(recs))
 		for i, rec := range recs {
 			if !strings.HasSuffix(rec.File, sec.ext) || i > 0 && recs[i-1].File == rec.File {
-				return nil, [32]byte{}, fmt.Errorf("repodata: the shard lists %q twice or in %s", rec.File, sec.key)
+				return nil, fmt.Errorf("repodata: the shard lists %q twice or in %s", rec.File, sec.key)
 			}
 			w.String(rec.File)
 			w.Raw(rec.Raw)
@@ -339,11 +391,7 @@ func WriteShard(s Shard) ([]byte, [32]byte, error) {
 	}
 	w.String(keyRemoved)
 	w.ArrayHeader(0)
-	out, err := Compress(w.Bytes())
-	if err != nil {
-		return nil, [32]byte{}, err
-	}
-	return out, sha256.Sum256(out), nil
+	return w.Bytes(), nil
 }
 
 // ReadShard reads a compressed shard within l, as [ReadShardIndex] reads an index: packages is required (rattler reads no shard
