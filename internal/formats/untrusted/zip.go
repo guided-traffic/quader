@@ -3,10 +3,12 @@ package untrusted
 import (
 	"archive/zip"
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"hash/maphash"
 	"io"
 	"iter"
 	"math"
@@ -124,7 +126,7 @@ func NewZip(ctx context.Context, ra io.ReaderAt, size int64, l Limits) (*ZipRead
 // not a format's Inspect states its finite bounds), such as the advisory archive of the vulnerability scanning,
 // which is far larger than a package. The limits are used as given, not tightened against the defaults, and every
 // bound the reader checks (Entries, UncompressedBytes, Ratio, StreamBytes, ManifestEntryBytes) must be set: an
-// unset one would be no limit, and is refused.
+// unset one would be no limit, and is refused; an unset NameBytes is the default's.
 func NewZipDeclared(ctx context.Context, ra io.ReaderAt, size int64, l Limits) (*ZipReader, error) {
 	if l.Entries <= 0 || l.UncompressedBytes <= 0 || l.Ratio <= 0 || l.StreamBytes <= 0 || l.ManifestEntryBytes <= 0 {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "untrusted: a declared zip limit is not finite")
@@ -145,13 +147,16 @@ func newZip(ctx context.Context, ra io.ReaderAt, size int64, l Limits) (*ZipRead
 }
 
 func openZip(ctx context.Context, src *sourceAt, size int64, l Limits) (*ZipReader, error) {
-	names := &nameBudget{}
+	names := &nameBudget{max: cmp.Or(l.NameBytes, maxNameTotal)}
 	recs, err := scanCentral(ctx, src, size, l, names)
 	if err != nil {
 		return nil, err
 	}
 	if err := checkLocal(ctx, src, size, recs, names); err != nil {
 		return nil, err
+	}
+	for i := range recs {
+		recs[i].name = "" // the standard library reads its own copy of every name
 	}
 	zr, err := zip.NewReader(src, size)
 	if err != nil {
@@ -163,6 +168,7 @@ func openZip(ctx context.Context, src *sourceAt, size int64, l Limits) (*ZipRead
 	z := &ZipReader{ctx: ctx, l: l, zr: zr, src: src, entries: make([]ZipEntry, 0, len(zr.File))}
 	var declared int64
 	for i, f := range zr.File {
+		f.Extra, f.Comment = nil, "" // Extra holds the bytes of the whole record behind its fixed part
 		switch {
 		case f.Flags&0x1 != 0:
 			return nil, Refused(fmt.Sprintf("entry %q is encrypted", shorten(f.Name)))
@@ -195,7 +201,7 @@ func openZip(ctx context.Context, src *sourceAt, size int64, l Limits) (*ZipRead
 // no read and holds should the standard library look for the directory another way one day.
 func sameDirectory(recs []cdRecord, files []*zip.File) bool {
 	return slices.EqualFunc(recs, files, func(r cdRecord, f *zip.File) bool {
-		return r.name == f.Name && r.flags == f.Flags && r.method == f.Method && r.usize == f.UncompressedSize64 && r.csize == f.CompressedSize64
+		return r.sum == nameSum(f.Name) && r.flags == f.Flags && r.method == f.Method && r.usize == f.UncompressedSize64 && r.csize == f.CompressedSize64
 	})
 }
 
@@ -430,9 +436,15 @@ func (w *writeErr) Write(p []byte) (int, error) {
 	return n, err
 }
 
+// nameSeed is the seed of a record's name sum, the process's own.
+var nameSeed = maphash.MakeSeed()
+
+func nameSum(name string) uint64 { return maphash.String(nameSeed, name) }
+
 // cdRecord is what the scan of the central directory keeps of one entry.
 type cdRecord struct {
-	name          string
+	name          string // dropped once the local headers are read
+	sum           uint64 // nameSum of name
 	unicode       string // the name of the Unicode Path field of either header, "" for none or name
 	flags, method uint16
 	usize, csize  uint64
@@ -586,11 +598,11 @@ const maxExtraTotal = maxNameTotal
 
 // nameBudget bounds the bytes a reader keeps of one archive's headers: the names, and on their own the extra fields and the comments of
 // the central directory, which archive/zip keeps for every entry.
-type nameBudget struct{ total, extras int64 }
+type nameBudget struct{ max, total, extras int64 }
 
 func (b *nameBudget) add(n int) error {
-	if b.total += int64(n); b.total > maxNameTotal {
-		return TooLarge("the entry names are larger than " + fmt.Sprint(maxNameTotal) + " bytes")
+	if b.total += int64(n); b.total > b.max {
+		return TooLarge("the entry names are larger than " + fmt.Sprint(b.max) + " bytes")
 	}
 	return nil
 }
@@ -643,7 +655,7 @@ func (c *centralReader) next() (cdRecord, error) {
 		return cdRecord{}, err
 	}
 	c.names[key] = struct{}{}
-	rec := cdRecord{name: name, flags: le.Uint16(h[8:]), method: le.Uint16(h[10:]), usize: usize, csize: csize, local: local}
+	rec := cdRecord{name: name, sum: nameSum(name), flags: le.Uint16(h[8:]), method: le.Uint16(h[10:]), usize: usize, csize: csize, local: local}
 	return rec, rec.addUnicode(extra, c.budget)
 }
 

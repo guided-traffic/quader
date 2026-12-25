@@ -223,7 +223,7 @@ Priority: **P1** · Covers: PKG-GO-002, PKG-GO-006
 
 Status: **Built** (GO-1, GO-2): the read (GO-1): `Read`, `WriteZip`, `Rewritten` and `LeftOut` of
 [modzip/modzip.go](../../../internal/formats/go/modzip/modzip.go), the zip written anew without folder entries (Q-GO-23) within the
-format's declared bounds (Q-GO-24, Q-GO-350); `Parse`, `Synthesize` and `Hash` of [gomodfile/gomodfile.go](../../../internal/formats/go/gomodfile/gomodfile.go);
+format's declared bounds (Q-GO-24, Q-GO-350, Q-GO-781); `Parse`, `Synthesize` and `Hash` of [gomodfile/gomodfile.go](../../../internal/formats/go/gomodfile/gomodfile.go);
 unit `TestR_GO_005_*`, each zip also given to x/mod's `zip.CheckZip`, `zip.CreateFromDir`, `zip.Unzip` and `dirhash.HashZip`. The `400`,
 the answer that names what was left out and what is kept (GO-2): the items, the properties, the facts as the version's attributes and in
 `gomod_versions` with the README ([00255_gomod.sql](../../../internal/meta/postgres/migrations/00255_gomod.sql)); unit
@@ -233,7 +233,7 @@ the answer that names what was left out and what is kept (GO-2): the items, the 
   `<module>@<version>/` of the module and version the request names, a valid file path ([V-doc] `module.CheckFilePath`), no two equal
   under case folding, `go.mod` at the root spelt so, no link or other irregular file, at most 500 MiB compressed and uncompressed, `go.mod`
   and `LICENSE` at most 16 MiB. The hash pass is a streaming pass of R-ARCH-028 with the format's own declared bounds (Q-GO-24): at most
-  200,000 entries (Q-GO-350), the declared sizes of all files at most 500 MiB before a byte is inflated, a file's declared ratio at most 1,032:1,
+  200,000 entries (Q-GO-350), 32 MiB of entry names (Q-GO-781), the declared sizes of all files at most 500 MiB before a byte is inflated, a file's declared ratio at most 1,032:1,
   the most deflate packs, plus 128 KiB. A violation answers `400` naming the file and the rule.
 - **The zip a remote fetches** is read by `ReadServed` with the rules the go command checks a zip it downloads with, not those it writes one
   with: nothing is left out, and its `go.mod` may name another module ([Q-GO-780](#q-go-780--a-remote-checks-a-zip-as-the-go-command-checks-one-it-downloads)).
@@ -1700,7 +1700,7 @@ declaration), the engine's `TestR_REPO_041_AFillTheFormatInspectsWhileItStreamsK
 ### Q-GO-350 · A module zip holds at most 200,000 entries
 
 Status: **Decided by the development agent on 2026-12-25** (package SRF-ENTRIES-2) — selected from the options below; it stands until the
-owner objects.
+owner objects. Its 16 MiB of names are replaced by 32 MiB, and its table of memory by a lower one (Q-GO-781).
 
 **Built:** `MaxEntries`, `candidates` and `collisions` of [modzip.go](../../../internal/formats/go/modzip/modzip.go), `prefixOf` of
 [upload.go](../../../internal/formats/go/upload.go); unit `TestR_GO_005_AModuleOfManyFilesIsRead`,
@@ -1782,7 +1782,7 @@ The client's `go.sum` and the checksum database hold the hash of the zip as the 
 | A path outside `<module>@<version>/`, not clean or not valid; two names equal under case folding; a `go.mod` below the root or not spelt so; more than 500 MiB; a `go.mod` or `LICENSE` above 16 MiB | No: these are `zip.CheckZip`'s rules |
 | A damaged file, one of another size than declared, a folder's entry with content | No: the go command fails on it when it hashes or unpacks the zip |
 | A file declared past 1,032:1 plus 128 KiB | No: deflate packs at most 258 bytes into two bits, which is 1,032:1. The 1,000:1 before refused 20 MiB of zeros |
-| More than 200,000 entries, 16 MiB of names, 16 MiB of extra fields and comments; a read of more than 30 seconds | Yes. They bound a replica's memory and time (Q-GO-350) |
+| More than 200,000 entries, 32 MiB of names, 16 MiB of extra fields and comments; a read of more than 30 seconds | Yes. They bound a replica's memory and time (Q-GO-350, Q-GO-781) |
 | A link, an encrypted entry, a folder's entry twice, a name above 4,096 bytes, headers two readers read differently | Only one made by hand: neither `zip.Create` nor Go's release tool, which packs the toolchain, writes them. Quader takes only a zip that every reader reads alike |
 
 A `.mod` is refused above 16 MiB and when it does not parse, where every build fails on it too. Its `module` line is the go command's to
@@ -1794,6 +1794,37 @@ had recorded; 27 were refused before, 20 of the toolchain and 7 of forks or rena
 go1.27.4 and a fork behind a `replace` line through a remote with `require`, and built with that toolchain.
 
 **Applied in the spec:** R-GO-005, R-GO-010, Q-GO-24.
+
+### Q-GO-781 · The names of a module zip's entries may take 32 MiB
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-ENTRIES-3) — selected from the options below; it stands until the
+owner objects.
+
+**Built:** `MaxNameBytes` of [modzip.go](../../../internal/formats/go/modzip/modzip.go), `Limits.NameBytes` of
+[limits.go](../../../internal/formats/untrusted/limits.go), `openZip` of [zip.go](../../../internal/formats/untrusted/zip.go); unit
+`TestR_GO_005_TheNamesOfAModuleHaveABoundOfTheirOwn`, `TestR_ARCH_028_ZipDeclaredLimits`.
+
+Context: hashicorp/go-azure-sdk/resource-manager v0.20261120.1084759 has 22,983,285 bytes of names in 166,461 entries and was refused by
+the 16 MiB every zip reader holds the names to. The reader kept each name three times while it opened a zip, and the comments twice for as
+long as it was read. It now keeps a name twice at most, once after the zip is open, and drops the comments and extra fields then.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Keep 16 MiB | Nothing to build | The module cannot be fetched or published |
+| (b) 32 MiB for Go alone (chosen) | 1.46 times the most seen; the memory below | A read of the worst zip keeps 20 MiB more than before |
+| (c) 24 MiB | Less memory | 1.09 times the most seen: the module grows with every service of the cloud |
+
+**Choice:** (b). Every other format keeps 16 MiB. The largest heap a read held, measured once on a development machine; the comments and
+extra fields are 16 MiB, the most the reader takes:
+
+| | resource-manager | doubleclick | 200,000 entries, short names | 16 MiB of names | 16 MiB, and comments | 32 MiB of names | 32 MiB, and comments |
+|---|---|---|---|---|---|---|---|
+| Before, the bound lifted | 124 MiB | 77 MiB | 84 MiB | 121 MiB | 154 MiB | 161 MiB | 200 MiB |
+| Now | 97 MiB | 65 MiB | 73 MiB | 98 MiB | 131 MiB | 128 MiB | 168 MiB |
+
+resource-manager is read in 5.2 s, under the hash the go command computes of it.
+
+**Applied in the spec:** R-GO-005, [R-ARCH-028](../architecture.md#r-arch-028--resource-limits-for-untrusted-package-content).
 
 ## What this does not cover
 

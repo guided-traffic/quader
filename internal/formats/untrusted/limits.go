@@ -41,6 +41,8 @@ type Limits struct {
 	// StreamBytes is what a pass that keeps nothing may inflate: the bytes of an
 	// archive that are skipped or counted, not read into memory (Q-ARCH-217).
 	StreamBytes int64
+	// NameBytes bounds the names of a zip's entries together, which its reader keeps twice; a tar's names are held to the default.
+	NameBytes int64
 	// DocumentBytes bounds a document held in memory: the smaller of the format's
 	// MaxDocumentBytes and the proxy's metadata size limit. The core sets it.
 	DocumentBytes int64
@@ -64,6 +66,7 @@ func DefaultLimits() Limits {
 		JSONMembers:        2_000_000,
 		XMLDepth:           64,
 		StreamBytes:        2 << 30,
+		NameBytes:          maxNameTotal,
 	}
 }
 
@@ -79,6 +82,7 @@ func (l Limits) Tighten(by Limits) Limits {
 	l.JSONMembers = lowerInt(l.JSONMembers, by.JSONMembers)
 	l.XMLDepth = lowerInt(l.XMLDepth, by.XMLDepth)
 	l.StreamBytes = lowerInt64(l.StreamBytes, by.StreamBytes)
+	l.NameBytes = lowerInt64(l.NameBytes, by.NameBytes)
 	l.DocumentBytes = lowerInt64(l.DocumentBytes, by.DocumentBytes)
 	if by.Deadline > 0 && (l.Deadline <= 0 || by.Deadline < l.Deadline) {
 		l.Deadline = by.Deadline

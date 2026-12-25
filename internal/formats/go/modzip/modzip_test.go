@@ -623,6 +623,18 @@ func TestR_GO_005_AModuleOfManyFilesIsRead(t *testing.T) {
 	}
 }
 
+// TestR_GO_005_TheNamesOfAModuleHaveABoundOfTheirOwn: the names of a module's files are held to the format's bound whatever the caller's
+// limits say of them, above the 22,983,285 bytes of the largest module measured (Q-GO-781). No zip: the reader's own test crosses a
+// declared bound (TestR_ARCH_028_ZipDeclaredLimits).
+func TestR_GO_005_TheNamesOfAModuleHaveABoundOfTheirOwn(t *testing.T) {
+	const largest = 22_983_285
+	for _, l := range []untrusted.Limits{{}, untrusted.DefaultLimits(), {NameBytes: 1}} {
+		if got := Limits(l).NameBytes; got != MaxNameBytes || got < largest*5/4 {
+			t.Errorf("the names may hold %d bytes, want %d, a quarter above %d", got, MaxNameBytes, largest)
+		}
+	}
+}
+
 // zipEndOf is the end of a zip that declares n entries, in a zip64 record, and holds none.
 func zipEndOf(n uint64) []byte {
 	le := binary.LittleEndian

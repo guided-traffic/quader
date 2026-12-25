@@ -20351,10 +20351,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-44 questions on [spec/formats/go.md](spec/formats/go.md).
+45 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 44 questions</summary>
+<summary>Q-GO: 45 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20402,6 +20402,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-46](spec/formats/go.md#q-go-46--a-remotes-zip-streams-and-is-checked-whole-before-its-last-64-kib) | A remote's zip streams and is checked whole before its last 64 KiB | Decided by the development agent on 2026-12-15 | (a) `StreamsFill` for a zip; the hook reads the spooled whole before the withheld tail | — |
 | [Q-GO-350](spec/formats/go.md#q-go-350--a-module-zip-holds-at-most-200000-entries) | A module zip holds at most 200,000 entries | Decided by the development agent on 2026-12-25 | (b) 200,000 | — |
 | [Q-GO-780](spec/formats/go.md#q-go-780--a-remote-checks-a-zip-as-the-go-command-checks-one-it-downloads) | A remote checks a zip as the go command checks one it downloads | Decided by the development agent on 2026-12-25 | (b) A remote checks as `zip.CheckZip` does and hashes every entry as `dirhash.HashZip` does; a publish keeps the rules of `zip.Create` | — |
+| [Q-GO-781](spec/formats/go.md#q-go-781--the-names-of-a-module-zips-entries-may-take-32-mib) | The names of a module zip's entries may take 32 MiB | Decided by the development agent on 2026-12-25 | (b) 32 MiB for Go alone | — |
 
 </details>
 

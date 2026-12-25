@@ -5790,12 +5790,13 @@ A new format adds nothing here: none of these goes through a format's client.
 
 ## 242. What the reads of three large packages add (SRF-ENTRIES-3, 2026-12-25)
 
-A Go remote checks a zip as the go command does (formats/go.md Q-GO-780). Measured on the development machine (`darwin/arm64`) [V].
+A Go remote checks a zip as the go command does, and a module's names may take 32 MiB (formats/go.md Q-GO-780, Q-GO-781). Measured on the development machine (`darwin/arm64`) [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/formats/go/modzip` | `TestR_GO_010_AServedZipIsReadAsTheGoCommandChecksIt`, `TestR_GO_010_AServedZipIsRefusedWhereAPublishLeavesOut`, `TestR_GO_005_NothingDeflatePacksIsPastTheRatio` | 0.08 s; 0.9 s with the race detector and coverage | twelve zips of a few hundred bytes; 20 MiB of zeros in a zip of 21 KiB | 0.9 s in the job `unit` |
+| Unit, `internal/formats/go/modzip`, `internal/formats/untrusted` | `TestR_GO_005_TheNamesOfAModuleHaveABoundOfTheirOwn`, and three cases of `TestR_ARCH_028_ZipDeclaredLimits` | under 0.01 s | a zip of twelve entries, 1.5 KB | none measurable |
 | Integration, `goremote` | one step for another: a zip with a vendored package is served, stored and verified | 0.06 s | a zip below 600 bytes | none |
 
-The read of a module cache of 3,896 zips and the go command's own fetch of a toolchain were measurements, run once; nothing of them is
+The read of a module cache of 3,896 zips, the memory of a read and the go command's own fetch of a toolchain were measurements, run once; nothing of them is
 kept. No e2e leg. With 25 formats nothing grows.

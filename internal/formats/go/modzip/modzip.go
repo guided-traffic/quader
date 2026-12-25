@@ -56,13 +56,15 @@ const (
 const (
 	MaxEntries = 200_000
 	MaxRatio   = 1_032
+	// MaxNameBytes bounds the names of the entries together (Q-GO-781): the largest module measured holds 22,983,285 bytes of them.
+	MaxNameBytes = 32 << 20
 )
 
 // Limits are the bounds Read reads a module zip within: the format's declared bounds over l, whose bounds of what is read into memory
 // (go.mod, a LICENSE, the README's cut) and of the whole read stay the caller's, the defaults of R-ARCH-028 where l leaves one unset.
 func Limits(l untrusted.Limits) untrusted.Limits {
 	d := untrusted.DefaultLimits().Tighten(l)
-	d.Entries, d.Ratio, d.StreamBytes = MaxEntries, MaxRatio, MaxZipBytes
+	d.Entries, d.Ratio, d.StreamBytes, d.NameBytes = MaxEntries, MaxRatio, MaxZipBytes, MaxNameBytes
 	return d
 }
 

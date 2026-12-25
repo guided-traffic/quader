@@ -7798,7 +7798,7 @@ Priority: **MVP** · Covers: quader-only
   - 1 MiB per manifest entry;
   - 16 MiB for the entry names of a tar together, what the reader keeps of its links' names included, and as much for the targets of
     its links ([formats/conan.md](formats/conan.md) Q-CONAN-80); for a zip 16 MiB for the names and as much for the extra fields and the
-    comments of its central directory ([formats/pypi.md](formats/pypi.md) Q-PYPI-380);
+    comments of its central directory ([formats/pypi.md](formats/pypi.md) Q-PYPI-380; Go's module zips declare 32 MiB of names, below);
   - a 30 s context deadline.
 - The bounds the list leaves open have defaults of their own, which a format can only tighten
   (Q-ARCH-217): JSON nesting of 64 levels and 2,000,000 values per document, XML nesting of 64
@@ -7861,7 +7861,7 @@ Priority: **MVP** · Covers: quader-only
   PyPI, which keeps the one metadata file, [formats/pypi.md](formats/pypi.md) Q-PYPI-380;
   Ansible and pub set the ratio's form alone, [formats/ansible.md](formats/ansible.md) Q-ANS-176, [formats/pub.md](formats/pub.md)
   Q-PUB-64), and on a zip with `NewZipDeclared` ([formats/cran.md](formats/cran.md) Q-CRAN-46, Q-PYPI-380,
-  [formats/go.md](formats/go.md) Q-GO-24 and Q-GO-350).
+  [formats/go.md](formats/go.md) Q-GO-24, Q-GO-350 and Q-GO-781).
 - Archive entries that two readers could resolve differently (duplicate names, link entries in
   place of a manifest, ZIP central-directory and local-header names that disagree) are rejected by
   the format's `Inspect`; the format pages define the rule per archive type. A file held twice with equal content has one reading: a

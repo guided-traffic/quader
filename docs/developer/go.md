@@ -32,8 +32,8 @@ the bounded reader, because `zip` cannot be imported and reads files by name: th
 check (a sort and a comparison of neighbours, which keeps nothing per folder), go.mod at the root, the bounds of 500 MiB and 16 MiB, the
 vendored-package rule of each Go version and the nested modules. The zip's
 `h1:` is `dirhash.Hash1`'s algorithm over the SHA-256 of each file as the reader streams it, since `dirhash.HashZip` also opens a file by
-name. Quader's own: a link is refused, not left out; the hash pass's declared bounds, 200,000 entries (Q-GO-350) and a ratio
-of 1,032:1 (Q-GO-24, Q-GO-780); in a publish a go.mod that does not name the module, or does not parse, refused, and folder entries
+name. Quader's own: a link is refused, not left out; the hash pass's declared bounds, 200,000 entries (Q-GO-350), 32 MiB
+of names (Q-GO-781) and a ratio of 1,032:1 (Q-GO-24, Q-GO-780); in a publish a go.mod that does not name the module, or does not parse, refused, and folder entries
 dropped (Q-GO-23).
 
 **Errors.** `modzip.Read` returns an `*Error` (`errors.Is(err, ErrInvalid)`) that names the file below the module's root and the rule; a
