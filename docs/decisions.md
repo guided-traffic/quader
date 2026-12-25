@@ -17665,10 +17665,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-497 questions on [spec/architecture.md](spec/architecture.md).
+498 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 497 questions</summary>
+<summary>Q-ARCH: 498 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18169,6 +18169,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-4300](spec/architecture.md#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format) | What a tar reader streams is held to the ratio of the archive, in every format | Decided by the development agent on 2026-12-25 (package SRF-RATIO-2) | (a) The reader's rule: `Stream` holds the archive's ratio for every format, `PassBounds` sets bounds only | — |
 | [Q-ARCH-5540](spec/architecture.md#q-arch-5540--the-images-web-stage-builds-the-bundle-as-the-job-that-gates-the-release) | The image's web stage builds the bundle as the job that gates the release | Decided by the development agent on 2026-12-25 | (e). | — |
 | [Q-ARCH-7330](spec/architecture.md#q-arch-7330--a-conda-package-and-the-malware-walk-are-read-with-a-window-of-up-to-128-mib) | A conda package and the malware walk are read with a window of up to 128 MiB | Decided by the development agent on 2026-12-25 | (a) Conda's package reader and the malware walk together, at 128 MiB; (a) Conda's package reader and the malware walk together, at 128 MiB | [ADR-221](#adr-221--the-malware-scanner-is-a-kind-of-the-role-scanner-with-clamd-beside-it-and-reads-one-blob-by-its-digest) |
+| [Q-ARCH-7331](spec/architecture.md#q-arch-7331--the-shared-zip-reader-refuses-a-member-with-two-sizes) | The shared zip reader refuses a member with two sizes | Decided by the development agent on 2026-12-25 | (a) The shared zip reader compares the sizes | — |
 
 </details>
 

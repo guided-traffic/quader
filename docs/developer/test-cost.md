@@ -6399,5 +6399,6 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 |---|---|---|---|---|
 | Unit, `internal/formats/conda/condapkg` | A case of `TestR_CONDA_004_ALargeInfoIsRead`: a file held again 65 MiB later | 0.05 s, 0.6 s with the race detector | 13 kB; the zeros are written in chunks | none measurable |
 | Unit, the same package | Two cases of `TestR_CONDA_005_WhatARecordKeepsAndLeavesOut`, `TestR_CONDA_005_RunExportsNameNoAddress` | under 0.01 s | strings, a file under 1 KB | none measurable |
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_AZipMemberHasOneSize` | under 0.01 s | eleven archives of about 200 bytes | none measurable |
 
-With 25 formats nothing grows.
+With 25 formats nothing grows: the rule on sizes is tested once, in the reader the formats share.

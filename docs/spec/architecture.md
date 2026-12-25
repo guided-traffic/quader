@@ -7844,7 +7844,8 @@ Priority: **MVP** · Covers: quader-only
   ([formats/rubygems.md](formats/rubygems.md#q-gems-67--one-cr-lf-may-end-a-gem) Q-GEMS-67), the extension headers of the guard, below,
   and a PAX global header only for a format that asks and only as `git archive` writes it,
   [Q-ARCH-1599](#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it); for zip one reading of the central
-  directory, below, and its names against those of the local headers;
+  directory, below, and its names and sizes against those of the local headers
+  ([Q-ARCH-7331](#q-arch-7331--the-shared-zip-reader-refuses-a-member-with-two-sizes));
   a tar compressed with Zstandard or bzip2 instead of gzip is read under the same rules,
   [formats/conda.md](formats/conda.md) R-CONDA-004, and so is one compressed with xz, its checks, index and footer verified
   (Q-ARCH-1386, [formats/conan.md](formats/conan.md) R-CONAN-012); `ZipReader.OpenEntry` streams one entry for
@@ -21071,6 +21072,30 @@ size and is longer than the look, 11 of the 175 old packages of Q-ARCH-1598. An 
 
 **Applied in the spec:** R-ARCH-028, [formats/conda.md](formats/conda.md) R-CONDA-004, [malware-scanning.md](malware-scanning.md) R-MAL-007,
 R-MAL-027, [ha-and-helm.md](ha-and-helm.md) R-HA-068.
+
+### Q-ARCH-7331 · The shared zip reader refuses a member with two sizes
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-CONDASIZE-1) — selected from the options below; it stands until the
+owner objects. Built: `sizedAs`, called by `checkLocal` of [zip.go](../../internal/formats/untrusted/zip.go). Tests:
+`TestR_ARCH_028_AZipMemberHasOneSize`.
+
+Context: a zip states the sizes of a member in its central directory and again in the header before the member. Some readers go by the one,
+some by the other. The zip reader held the names of the two to each other and not the sizes, so a repository could store a file that two
+clients unpack to different content.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The shared zip reader compares the sizes (chosen) | Every format that reads a zip through it gains the rule; the header is read there already for its name | An archive with two sizes is refused in formats nobody asked for |
+| (b) Conda's package reader alone | Nothing else changes | An uploaded wheel, extension or provider zip is stored with two sizes; a second reader of local headers |
+| (c) The scanner alone, which reads such a member as each header says | No file is refused | The file is stored and served; what a client unpacks still depends on its reader |
+
+**Choice:** (a). A size in the zip64 field counts as the header's own. A header with a data descriptor was written before the sizes were
+known: a 0 states none there, for each of the two, since some archivers fill in one of them. Of 7,107 archives on the development
+machine (`.conda`, JAR, wheel, `.nupkg`, `.snupkg`, `.vsix` and zips, most of them Go modules) this refuses the four that were crafted
+with two sizes and no other that was read before [V, 2026-12-25]. What a refusal means is the format's own rule, as for every refusal of
+the reader: Maven stores a JAR as it is and takes no facts from it.
+
+**Applied in the spec:** R-ARCH-028, [formats/conda.md](formats/conda.md) R-CONDA-004.
 
 ### Q-ARCH-1599 · A PAX global header is passed over only as git archive writes it
 

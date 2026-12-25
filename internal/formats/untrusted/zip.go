@@ -62,7 +62,7 @@ func (e ZipEntry) Names() []string {
 // ZipReader reads a zip archive within the limits of R-ARCH-028. NewZip has
 // already refused what two readers could resolve differently: a central directory
 // whose entry count or size is out of bounds or that does not end where the end
-// record begins, names that the central directory and the local headers spell
+// record begins, names and sizes that the central directory and the local headers state
 // differently, a name used twice, links, encrypted entries and methods other than
 // store and deflate. Nothing is extracted: an entry name is a label, not a
 // file-system path.
@@ -710,7 +710,7 @@ func fit(u uint64) (int64, bool) {
 	return int64(u), true
 }
 
-// zip64Fields resolves the sizes and the local header offset of a central header: a field that is all ones stands in the zip64 extended
+// zip64Fields resolves the sizes and the local header offset of a central header, and the sizes of a local one (offset 0): a field that is all ones stands in the zip64 extended
 // information extra field, in the order uncompressed size, compressed size, offset. As archive/zip does, it takes an uncompressed size
 // that is all ones as it stands when the entry has no such extra field and the other two need none.
 //
@@ -746,7 +746,7 @@ func zip64Fields(extra []byte, usize, csize, off uint64) (u, c, o uint64, err er
 	return usize, csize, off, nil
 }
 
-// checkLocal compares the name of every local header with the name of its central
+// checkLocal compares the name and the sizes of every local header with those of its central
 // directory record: a reader that walks the local headers and one that reads the
 // central directory must see the same archive. The name of the local header's Unicode Path field joins the record's.
 func checkLocal(ctx context.Context, ra io.ReaderAt, size int64, recs []cdRecord, names *nameBudget) error {
@@ -773,9 +773,24 @@ func checkLocal(ctx context.Context, ra io.ReaderAt, size int64, recs []cdRecord
 		if string(buf[:n]) != r.name {
 			return Refused(fmt.Sprintf("entry %q is named differently in its local header", shorten(r.name)))
 		}
+		if !r.sizedAs(h[:], buf[n:]) {
+			return Refused(fmt.Sprintf("entry %q has another size in its local header", shorten(r.name)))
+		}
 		if err := r.addUnicode(buf[n:], names); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// sizedAs reports whether the local header h with its extra field states the sizes of the record. A header with a data descriptor (flag
+// bit 3) was written before the sizes were known: a size of 0 states none there. Some writers fill in one of the two, which then counts.
+func (r *cdRecord) sizedAs(h, extra []byte) bool {
+	usize, csize, _, err := zip64Fields(extra, uint64(le.Uint32(h[22:])), uint64(le.Uint32(h[18:])), 0)
+	if err != nil {
+		return false
+	}
+	later := le.Uint16(h[6:])&0x8 != 0
+	same := func(local, central uint64) bool { return local == central || later && local == 0 }
+	return same(usize, r.usize) && same(csize, r.csize)
 }
