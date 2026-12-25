@@ -138,7 +138,7 @@ flowchart LR
   lines -- "the first member's spelling, else 404" --> read["virtualReadable<br/>each line by its member's read"]
   crate["GET crates/…/…-&lt;version&gt;.crate"] --> art["Resolver().Artifact<br/>local, remote stored, remote fetched"]
   w["PUT api/v1/crates/new<br/>DELETE …/yank, PUT …/unyank"] --> wt["writeTarget<br/>the deploy target, else 405"]
-  q["GET api/v1/crates?q="] --> vs["search_virtual.go<br/>each member in order, a name once"]
+  q["GET api/v1/crates?q="] --> vs["search_virtual.go<br/>each member in order, a name once,<br/>counted once"]
 ```
 
 A version's line comes from the member first in (tier, position), a remote's stored version (its version row) ranking as cached, so the line
@@ -153,7 +153,7 @@ and the `.crate` the engine's walk serves come from one member (Q-CARGO-55):
 | File | Responsibility |
 |---|---|
 | [virtual.go](../../internal/formats/cargo/virtual.go) | The adapter (`Strategy`, `LocalDocument`, `Merge`); the index file of a spelling decided over the merges of the name's spellings (Q-CARGO-54), the partial mark of a member left out; a `.crate` through the engine's walk; `writeTarget`, the deploy target of a publish, a yank and an unyank (Q-CARGO-56) |
-| [search_virtual.go](../../internal/formats/cargo/search_virtual.go) | The virtual's search: each member's own search in resolution order, a name once unless a claim keeps it away, a failing upstream answered by the member's rows (Q-CARGO-57); the members planned anywhere in each, so a caller whose grant names crates searches them (`Classify`'s `NameFiltered` of the search path, Q-AUTHZ-456) |
+| [search_virtual.go](../../internal/formats/cargo/search_virtual.go) | The virtual's search: each member's own search in resolution order, a name once unless a claim keeps it away, a failing upstream answered by the member's rows (Q-CARGO-57); `total` of what the answer could list (`countLess`, Q-CARGO-2760); the members planned anywhere in each, so a caller whose grant names crates searches them (`Classify`'s `NameFiltered` of the search path, Q-AUTHZ-456) |
 
 The publish, the yank and the unyank serve the classes `local` and `virtual` (routes.go): the handler acts on the target and still knows
 the virtual's URL, so a dependency that names the virtual's index loses its `registry` as one of the target's does.

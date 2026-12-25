@@ -6070,6 +6070,7 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/ansible` | `TestR_ANS_020_ALookupOfAProtectedNameStaysHere` (fifteen cases), `TestR_ANS_022_AMemberARolesNameIsKeptFromIsNotAskedForIt` | 0.01 s | lookups in memory | nothing |
 | Unit, `internal/formathost`, `internal/remotecuration/rules` | `TestR_CUR_002_ThePlanOfARemoteIsItselfUnlessAGlobalClaimCoversTheName`, `TestR_CUR_002_WhetherARuleCanAllowBelowAFolder` | under 0.01 s | names of a few bytes | nothing |
 | Unit, `internal/formats/conan` | six more patterns in `TestR_CONAN_019_APatternOfAProtectedNameStaysHere`, `TestR_CONAN_021_AHitIsJudgedByItsExactName` | under 0.01 s each | three references | nothing |
+| Unit, `internal/formats/{cargo,vsx}` | `TestR_CARGO_014_TheTotalCountsWhatTheSearchCouldList` (six cases), two more windows in `TestR_VSX_031_ASearchIsOneWindowOverTheMembers` | under 0.01 s, 0.01 s | five rows; the seven extensions it had | nothing |
 | Kit, check 23 of Ansible | one more request of `Queries` | milliseconds | the fixture's | nothing |
 
-No integration case and no client.
+Two assertions of the area `cargovirtual` and one of `vsxvirtual` read the new count. No integration case and no client is added.

@@ -539,12 +539,12 @@ integration `cargovirtual`.
   matching crates (Q-CARGO-37, H-4068). A remote passes the query to its upstream's `api` (R-CARGO-015) as a `Volatile` query, kept per replica for the metadata
   period, for a caller who may fill the remote; a caller who may not gets the remote's stored crates as a local answers them, and so does
   everyone for a query with a word a rule or a claim protects, or of more than 16 words (Q-CARGO-1650). A virtual
-  answers its local members' matches first and then its remote members', each name once, `total` the sum of the members' totals
-  (H-4133); a name a claim or a pin rule keeps from a member is not taken from it, and a remote member whose upstream fails answers from
+  answers its local members' matches first and then its remote members', each name once and counted once in
+  `total` ([Q-CARGO-2760](#q-cargo-2760--total-counts-what-the-answer-could-list), H-4133); a name a claim or a pin rule keeps from a member is not taken from it, and a remote member whose upstream fails answers from
   its stored crates (Q-CARGO-57).
   The search reads what the caller may read: a caller whose grant names crates gets the crates it names, counted in `total`, not a
   refusal (Q-CARGO-37), through a virtual too, whose members are planned anywhere in each, not on the search's path (Q-AUTHZ-456);
-  delivery rules leave a name out whose every version is held back (H-4064).
+  delivery rules leave a name out whose every version is held back (H-4064), and out of `total` where the upstream's page shows it.
 - **Owners** (Q-CARGO-13, Q-CARGO-36): Quader has no crate owners; who may publish a crate is decided by the repository's members and
   their roles. `GET`, `PUT` and `DELETE <repo>/api/v1/crates/<name>/owners` answer every caller who may read the repository `403` with the detail "Quader has no crate owners: who may publish
   <name> is decided by the members of <p>/<r>, <members URL>", which `cargo owner` prints [V-run].
@@ -558,8 +558,8 @@ Acceptance criteria:
 
 - Integration (`cargolocal`): a search for `acme` finds `acme-core` and `Acme_Tools`, `per_page=1` one with `total` 2; `cargo owner`'s
   three requests `403` with the detail; `/me` `303` to the same page for the repository, a missing one and a missing project. Integration (`cargoremote`, `cargovirtual`): the stub's search passed through once and
-  kept; the virtual's merged answer names a crate of three members once, with the first member's `max_version` and the three totals
-  summed, and not the stub's crate that a claim keeps away; a caller who reads one crate of the members finds it through the virtual,
+  kept; the virtual's merged answer names a crate of three members once, with the first member's `max_version` and `total` 1, and
+  neither names nor counts the stub's crate that a claim keeps away; a caller who reads one crate of the members finds it through the virtual,
   with the first member's `max_version`, and not a crate it may not read.
 
 ## The remote class
@@ -1859,7 +1859,7 @@ Status: **Decided by the development agent** on 2026-12-17 (CARGO-8) — selecte
 
 | Option | For | Against |
 |---|---|---|
-| (a) Each member the caller may read, local members first and each tier by position, as its own search answers; a name once, by the first member, unless a claim, a pin rule or a pattern keeps it from that member; `total` the sum; a remote member whose upstream fails answers from its rows (chosen) | `cargo search` through the virtual finds what it finds through each member; a claim keeps the remote's name away as in the index file; one upstream down costs its live answer, not the search | `total` counts a name once per member (H-4133) |
+| (a) Each member the caller may read, local members first and each tier by position, as its own search answers; a name once, by the first member, unless a claim, a pin rule or a pattern keeps it from that member; `total` the sum (since Q-CARGO-2760 what the answer could list); a remote member whose upstream fails answers from its rows (chosen) | `cargo search` through the virtual finds what it finds through each member; a claim keeps the remote's name away as in the index file; one upstream down costs its live answer, not the search | `total` counts a name once per member, until Q-CARGO-2760 |
 | (b) A failing member fails the search | Says that something is missing | One remote's outage ends every search through the virtual |
 | (c) A ranking across the members by exact name and downloads | One order | Cargo shows the order it gets; the members' answers carry no common measure |
 
@@ -2074,6 +2074,33 @@ of more than 16 words is not sent. A kept word sends nothing, and the stored cra
 [search.go](../../../internal/formats/cargo/search.go), asked by [search_virtual.go](../../../internal/formats/cargo/search_virtual.go).
 Tested by `TestR_CARGO_014_ASearchForAProtectedCrateStaysHere`.
 
+### Q-CARGO-2760 · `total` counts what the answer could list
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-CARGOTOTAL-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: a virtual repository added its members' totals up before it left names out. A crate a claim keeps from its member, or one that
+three members hold, was counted and not listed, so `total` told that a hidden crate exists; a remote counted the crates its rules refuse.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Rows are read whole and counted by name; an upstream's total loses what its page shows and the answer leaves out (chosen)** | Exact for everything Quader holds; the rule of NuGet's virtual search (R-NUGET-018) for an upstream | An upstream's crates beyond its page are counted unseen (H-4133) |
+| (b) `total` is the length of the page | Counts nothing unseen | `cargo search` no longer says that more crates match |
+| (c) Every page of every upstream is read | Exact | Many requests to the upstream for one search |
+
+**Choice:** (a), what the answer could list.
+
+| A crate that matches | In `total` |
+|---|---|
+| in a member's rows, readable and not kept from the member | once, whatever the page holds of it |
+| in a member's rows, kept from the member, or named by an earlier member | no |
+| on an upstream's page, refused by the rules, claimed or a duplicate | no |
+| past an upstream's page | as the upstream states |
+
+**Applied in the spec:** R-CARGO-014, H-4133. Code: `virtualSearch` of [search_virtual.go](../../../internal/formats/cargo/search_virtual.go),
+`countLess` of [search.go](../../../internal/formats/cargo/search.go). Tested by `TestR_CARGO_014_TheTotalCountsWhatTheSearchCouldList` (unit)
+and integration `cargovirtual`.
+
 ## What this does not cover
 
 ### H-4060 · A dependency written without `registry =` is a crates.io dependency outside Quader
@@ -2175,9 +2202,10 @@ a build that resolves many such crates; the merged-metadata cache answers the ne
 
 ### H-4133 · A virtual's search counts a crate once per member
 
-Component: the virtual's search (R-CARGO-014, Q-CARGO-57). Subject: a crate several members name. Live since CARGO-8. `meta.total` is the
-sum of the members' totals, so a crate of three members is counted three times and a name a claim keeps away is counted too; `cargo search` reports
-that number as the crates beyond its page [I]. What makes it real: a query that matches crates of several members.
+Component: the virtual's search (R-CARGO-014, Q-CARGO-2760). Subject: a query that matches more crates of a remote member's upstream than one
+page holds. Live since CARGO-8, since Q-CARGO-2760 only past an upstream's page. The upstream states how many crates match, and Quader sees the names of its page alone: a crate past it that a
+claim or a rule keeps away, or that another member holds, is counted; `cargo search` reports the number as the crates beyond its page [I].
+What makes it real: a broad query. The number is the upstream's own and tells nothing of a crate Quader holds.
 
 ### H-4134 · A version with build metadata is named by a glob or a range, never a literal
 

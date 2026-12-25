@@ -22,8 +22,9 @@ import (
 //	the remote members' upstreams, in their order, from the offset past it ───┴▶ one window over the lists laid end to end
 //	   ─▶ without a hit another member serves in this one's place (KeepsAway) ─▶ the page's extensions, each through its merge
 //
-// The count is the sum of the members' counts, of the local members' what the caller may read (Q-VSX-88). A query that names an extension
-// a claim, a pin rule or a rule keeps away from a remote is not sent to its upstream.
+// The count is the sum of the members' counts, of the local members' what the caller may read (Q-VSX-88), less the hits left out of a window
+// that reaches the end of the lists (count, Q-VSX-2800). A query that names an extension a claim, a pin rule or a rule keeps away from a
+// remote is not sent to its upstream.
 
 // vmember is a member of a virtual repository's plan with the request made for it.
 type vmember struct {
@@ -60,11 +61,23 @@ func plannedMembers(ctx context.Context, rq *formats.Request, p formats.Path, in
 	return out, nil
 }
 
-// virtualHits is the page of a virtual repository's search, the count over every member, and whether a remote member could not be asked.
+// virtualHits is the page of a virtual repository's search, the count over every member, how many hits of the window the page leaves out,
+// whether hits follow the window, and whether a remote member could not be asked.
 type virtualHits struct {
 	page    []extension
 	total   int
+	left    int
+	more    bool
 	partial bool
+}
+
+// count is the number of hits the answer states where shown of the page's are rendered: the ones a window that reaches the end leaves out
+// are not counted, so that an empty answer says none. While hits follow, the sum stands, as a client reaches them by it.
+func (h virtualHits) count(shown int) int {
+	if h.more {
+		return max(h.total, shown)
+	}
+	return max(h.total-h.left-(len(h.page)-shown), shown)
 }
 
 // virtualSearch searches the members: s is the search as a local member's rows answer it, params as a remote member's upstream does. A
@@ -91,7 +104,7 @@ func (f *Format) virtualSearch(ctx context.Context, rq *formats.Request, st Stor
 		if !m.MayFill {
 			continue // its search is its upstream's, which this caller may not ask (H-4440)
 		}
-		found, total, err := remoteHits(ctx, rq, m, s, params, out.total)
+		found, held, total, err := remoteHits(ctx, rq, m, s, params, out.total)
 		if errs.IsMemberFailure(err) {
 			failed, out.partial = cmp.Or(failed, err), true
 			continue
@@ -101,13 +114,17 @@ func (f *Format) virtualSearch(ctx context.Context, rq *formats.Request, st Stor
 		}
 		answered = true
 		out.total += total
+		out.left += held - len(found)
 		for _, e := range found {
-			if !seen[e] {
-				seen[e] = true
-				out.page = append(out.page, e)
+			if seen[e] {
+				out.left++
+				continue
 			}
+			seen[e] = true
+			out.page = append(out.page, e)
 		}
 	}
+	out.more = out.total > s.offset+s.size
 	if !answered && failed != nil {
 		return virtualHits{}, failed
 	}
@@ -153,13 +170,13 @@ func mergedLocalHits(ctx context.Context, rq *formats.Request, st Store, members
 }
 
 // remoteHits asks a remote member's upstream for its part of the window of s, where before hits of other members lie before its first: its
-// hits that the member serves, and its whole count. An upstream that may not be asked, one without a search and a query a word of which is
-// kept away from the member (keptAway) find nothing. The upstream is asked for one hit where the window ends before the member's first, as
-// only its answer says how many it has.
-func remoteHits(ctx context.Context, rq *formats.Request, m vmember, s localSearch, params url.Values, before int) ([]extension, int, error) {
+// hits that the member serves, how many hits its answer held in the window, and its whole count. An upstream that may not be asked, one
+// without a search and a query a word of which is kept away from the member (keptAway) find nothing. The upstream is asked for one hit
+// where the window ends before the member's first, as only its answer says how many it has.
+func remoteHits(ctx context.Context, rq *formats.Request, m vmember, s localSearch, params url.Values, before int) (kept []extension, held, total int, err error) {
 	away, err := keptAway(ctx, rq, m.Member, params)
 	if err != nil || away {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	offset := max(s.offset-before, 0)
 	size := s.offset + s.size - before - offset
@@ -172,28 +189,27 @@ func remoteHits(ctx context.Context, rq *formats.Request, m vmember, s localSear
 	res, err := m.rq.Host.Remote().Query(ctx, m.rq, formats.Query{Path: formats.Path{Path: pathSearch}, Params: asked})
 	switch {
 	case errors.Is(err, formats.ErrOffline), errs.KindOf(err) == errs.NotFound:
-		return nil, 0, nil
+		return nil, 0, 0, nil
 	case err != nil:
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	a, order, err := readSearch(res.Body)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	if size <= 0 {
-		return nil, a.TotalSize, nil
+		return nil, 0, a.TotalSize, nil
 	}
-	var kept []extension
 	for _, e := range order[:min(size, len(order))] {
 		away, err := rq.Host.Resolver().KeepsAway(ctx, rq, m.Member, e.id())
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, 0, err
 		}
 		if !away {
 			kept = append(kept, e)
 		}
 	}
-	return kept, a.TotalSize, nil
+	return kept, min(size, len(a.Extensions)), a.TotalSize, nil
 }
 
 // searchVirtual answers a gallery's filter that names no extension over the members.
@@ -210,7 +226,7 @@ func (f *Format) searchVirtual(ctx context.Context, rq *formats.Request, flt que
 	if err != nil {
 		return galleryResult{}, err
 	}
-	res := result(exts, max(found.total, len(exts)))
+	res := result(exts, found.count(len(exts)))
 	res.partial = found.partial || partial
 	return res, nil
 }
@@ -227,7 +243,7 @@ func (f *Format) answerVirtualSearch(ctx context.Context, rq *formats.Request, w
 		return err
 	}
 	markPartial(w, found.partial || partial)
-	return writeJSON(rq, w, restPage[restSearchEntry]{Offset: s.offset, TotalSize: max(found.total, len(hits)), Extensions: hits})
+	return writeJSON(rq, w, restPage[restSearchEntry]{Offset: s.offset, TotalSize: found.count(len(hits)), Extensions: hits})
 }
 
 // virtualUUIDs resolves the UUIDs of a query (R-VSX-009, R-VSX-031): Quader's from the rows of every member, another by the first remote

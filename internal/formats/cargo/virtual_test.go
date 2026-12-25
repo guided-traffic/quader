@@ -27,6 +27,7 @@ var (
 	vLocal  = vmember(11, "cargo-local", formats.Local)
 	vRemote = vmember(12, "cargo-remote", formats.Remote)
 	vMirror = vmember(13, "cargo-mirror", formats.Remote)
+	vSecond = vmember(14, "cargo-second", formats.Local)
 )
 
 func vmember(id int64, key string, class formats.Class) formats.RepoRef {

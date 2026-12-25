@@ -3,6 +3,7 @@ package cargo
 import (
 	"cmp"
 	"context"
+	"math"
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -15,8 +16,9 @@ import (
 // made for it, a local member and a remote member that may not ask its upstream or keeps a word of q from it (keptAway) from its rows
 // (rowsSearch), a remote member through its upstream (remoteSearch), the local members first and each tier by position. A crate is named
 // once, by the first member that names it; a name a claim, a pin rule or a pattern of the virtual repository keeps away from a member is not
-// taken from it (R-REPO-023). total is the sum of the members' totals. Each member is asked for one page; the answer is the first page of
-// the union. A remote member whose upstream fails answers from its rows, as one that may not ask its upstream does. The members are planned
+// taken from it (R-REPO-023). total counts the same way (Q-CARGO-2760): a member's rows are read whole, so each of its crates counts once and
+// only where the answer could list it; an upstream is asked for one page, and what that page shows and the answer leaves out is taken out of
+// the upstream's total (H-4133). The answer is the first page of the union. A remote member whose upstream fails answers from its rows, as one that may not ask its upstream does. The members are planned
 // anywhere in each (the search's PathInfo.NameFiltered, Q-AUTHZ-456): a caller whose grants name crates searches a member as it would
 // directly (readAccess), and readable keeps its hits to those crates.
 func virtualSearch(ctx context.Context, rq *formats.Request, q string, perPage int) (*searchAnswer, error) {
@@ -65,14 +67,14 @@ func virtualSearch(ctx context.Context, rq *formats.Request, q string, perPage i
 			}
 		}
 		if ans == nil {
-			if ans, err = rowsSearch(ctx, mrq, all, q, perPage); err != nil {
+			if ans, err = rowsSearch(ctx, mrq, all, q, maxSearchCrates); err != nil {
 				return nil, err
 			}
 		}
-		out.Meta.Total += ans.Meta.Total
+		listed := 0
 		for _, c := range ans.Crates {
 			canonical := names.Canonical(c.Name)
-			if seen[canonical] || len(out.Crates) == perPage {
+			if seen[canonical] {
 				continue
 			}
 			away, err := rq.Host.Resolver().KeepsAway(ctx, rq, m.Member, canonical)
@@ -83,8 +85,12 @@ func virtualSearch(ctx context.Context, rq *formats.Request, q string, perPage i
 				continue
 			}
 			seen[canonical] = true
-			out.Crates = append(out.Crates, c)
+			listed++
+			if len(out.Crates) < perPage {
+				out.Crates = append(out.Crates, c)
+			}
 		}
+		out.Meta.Total = min(out.Meta.Total+countLess(ans.Meta.Total, len(ans.Crates)-listed, listed), math.MaxInt32)
 	}
 	return out, nil
 }

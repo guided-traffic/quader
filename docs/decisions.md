@@ -19198,10 +19198,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-70 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+71 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 70 questions</summary>
+<summary>Q-CARGO: 71 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19261,7 +19261,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-54](spec/formats/cargo.md#q-cargo-54--the-crates-spelling-is-the-first-members-decided-over-the-merges-of-its-spellings) | The crate's spelling is the first member's, decided over the merges of its spellings | Decided by the development agent on 2026-12-17 (CARGO-8) | (a) The file asked is merged; when it lists a line, the files of the name's other spellings are merged too, and the spelling whose first line comes from the first member in (tier, position) is served, the other `404`; within one file the first member's spelling of its case | — |
 | [Q-CARGO-55](spec/formats/cargo.md#q-cargo-55--a-remote-members-stored-versions-are-its-version-rows-ranked-as-cached) | A remote member's stored versions are its version rows, ranked as cached | Decided by the development agent on 2026-12-17 (CARGO-8) | (a) The remote member's version rows of the crate, read with its held lines in one query; a stored version ranks in the cached tier | — |
 | [Q-CARGO-56](spec/formats/cargo.md#q-cargo-56--a-write-through-a-virtual-repository-is-served-by-the-virtuals-route-which-names-the-deploy-target) | A write through a virtual repository is served by the virtual's route, which names the deploy target | Decided by the development agent on 2026-12-17 (CARGO-8) | (a) The publish, the yank and the unyank serve the class `virtual`; the handler asks for the deploy target and acts on it, knowing the virtual's URL | — |
-| [Q-CARGO-57](spec/formats/cargo.md#q-cargo-57--the-virtuals-search-asks-each-member-in-order-a-failing-upstream-answers-from-the-members-rows) | The virtual's search asks each member in order; a failing upstream answers from the member's rows | Decided by the development agent on 2026-12-17 (CARGO-8) | (a) Each member the caller may read, local members first and each tier by position, as its own search answers; a name once, by the first member, unless a claim, a pin rule or a pattern keeps it from that member; `total` the sum; a remote member whose upstream fails answers from its rows | — |
+| [Q-CARGO-57](spec/formats/cargo.md#q-cargo-57--the-virtuals-search-asks-each-member-in-order-a-failing-upstream-answers-from-the-members-rows) | The virtual's search asks each member in order; a failing upstream answers from the member's rows | Decided by the development agent on 2026-12-17 (CARGO-8) | (a) Each member the caller may read, local members first and each tier by position, as its own search answers; a name once, by the first member, unless a claim, a pin rule or a pattern keeps it from that member; `total` the sum (since Q-CARGO-2760 what the answer could list); a remote member whose upstream fails answers from its rows | — |
 | [Q-CARGO-58](spec/formats/cargo.md#q-cargo-58--the-cleanup-reads-one-release-line-a-major-of-0-included) | The cleanup reads one release line, a major of 0 included | Decided by the development agent on 2026-12-17 (CARGO-7) | (a) One line, major, minor and patch as written, as npm's | — |
 | [Q-CARGO-59](spec/formats/cargo.md#q-cargo-59--an-exposure-range-is-read-by-its-comparators-bounds-the-rule-decides-pre-releases) | An exposure range is read by its comparators' bounds; the rule decides pre-releases | Decided by the development agent on 2026-12-17 (CARGO-7) | (a) The range admits a version within every comparator's bounds, a pre-release included; the rule's `prereleases` decides whether a pre-release shows | — |
 | [Q-CARGO-60](spec/formats/cargo.md#q-cargo-60--the-versions-dimension-matches-the-version-as-published) | The versions dimension matches the version as published | Decided by the development agent on 2026-12-17 (CARGO-7) | (a) The index file's view asks about the version as published, as the decision point of the `.crate` does | — |
@@ -19275,6 +19275,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-68](spec/formats/cargo.md#q-cargo-68--the-e2e-cases-give-cargo-the-token-both-ways-the-setup-does) | The e2e cases give Cargo the token both ways the setup does | Decided by the development agent on 2026-12-18 (CARGO-10) | (a) Case 1 runs the snippets as `client-setup` renders them, `cargo login` included; case 2 gives the revoked token by `CARGO_REGISTRIES_CARGO_ALL_TOKEN` | — |
 | [Q-CARGO-740](spec/formats/cargo.md#q-cargo-740--a-line-of-an-index-file-is-read-by-its-members-exact-names-each-once) | A line of an index file is read by its members' exact names, each once | Decided by the development agent on 2026-12-25 (package SRL-JSONMEMBERS-1) | (a) The members by their exact names, each once; a line that names one twice is unreadable | — |
 | [Q-CARGO-1650](spec/formats/cargo.md#q-cargo-1650--a-search-with-a-word-a-rule-or-a-claim-protects-is-not-sent) | A search with a word a rule or a claim protects is not sent | Decided by the development agent on 2026-12-25 | (b), the format asks the guard for each word. | — |
+| [Q-CARGO-2760](spec/formats/cargo.md#q-cargo-2760--total-counts-what-the-answer-could-list) | `total` counts what the answer could list | Decided by the development agent on 2026-12-25 | (a), what the answer could list. | — |
 
 </details>
 
@@ -25104,10 +25105,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-109 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+110 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 109 questions</summary>
+<summary>Q-VSX: 110 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25220,6 +25221,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-119](spec/formats/vsx.md#q-vsx-119--a-search-and-a-query-take-an-offset-of-at-most-2147483647) | A search and a query take an offset of at most 2,147,483,647 | Decided by the development agent on 2026-12-23 (package SRF-VSX-1) | (a) `400` "offset: parameter must not exceed 2147483647" | — |
 | [Q-VSX-780](spec/formats/vsx.md#q-vsx-780--a-page-of-an-upstreams-versions-holds-at-most-the-100-entries-asked-for) | A page of an upstream's versions holds at most the 100 entries asked for | Decided by the development agent on 2026-12-25 (package SRL-VSXPAGE-1) | (a) Read the list entry by entry and refuse entry 101 before it is decoded | — |
 | [Q-VSX-1690](spec/formats/vsx.md#q-vsx-1690--a-search-with-a-word-that-is-a-protected-extension-id-is-not-sent) | A search with a word that is a protected extension ID is not sent | Decided by the development agent on 2026-12-25 | (b), both searches ask the guard for each word. | — |
+| [Q-VSX-2800](spec/formats/vsx.md#q-vsx-2800--a-window-that-reaches-the-end-counts-the-hits-it-lists) | A window that reaches the end counts the hits it lists | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 

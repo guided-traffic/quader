@@ -500,8 +500,8 @@ func searchUpstream(ns string, total int, asks *[]string) *formattest.MemRemote 
 }
 
 // TestR_VSX_031_ASearchIsOneWindowOverTheMembers: the local members' hits stand before the remotes', each remote is asked from the offset
-// past the hits before its own, a hit kept away from its member is left out, the count is the sum, and a text kept away from a remote is
-// not sent to it (Q-VSX-31). Unit, seven extensions.
+// past the hits before its own, a hit kept away from its member is left out, the count is the sum, less what a window that reaches the end
+// leaves out (Q-VSX-2800), and a text kept away from a remote is not sent to it (Q-VSX-31). Unit, seven extensions.
 func TestR_VSX_031_ASearchIsOneWindowOverTheMembers(t *testing.T) {
 	var asks []string
 	up := memberDocs(map[formats.RepoRef]*formattest.MemRemote{vRemote: searchUpstream("one", 3, &asks), vMirror: searchUpstream("two", 2, &asks)})
@@ -513,12 +513,15 @@ func TestR_VSX_031_ASearchIsOneWindowOverTheMembers(t *testing.T) {
 	publishInto(t, tw, vLocal, "acme", "tool", "1.0.0", longAgo)
 	for _, c := range []struct {
 		window string
+		total  int
 		want   []string
 		asks   []string
 	}{
-		{"offset=0&size=2", []string{"acme.base", "acme.tool"}, []string{"one 0+1", "two 0+1"}},
-		{"offset=0&size=4", []string{"acme.base", "acme.tool", "one.e0"}, []string{"one 0+2", "two 0+1"}},
-		{"offset=4&size=10", []string{"one.e2", "two.e0", "two.e1"}, []string{"one 2+10", "two 0+9"}},
+		{"offset=0&size=2", 7, []string{"acme.base", "acme.tool"}, []string{"one 0+1", "two 0+1"}},
+		{"offset=0&size=4", 7, []string{"acme.base", "acme.tool", "one.e0"}, []string{"one 0+2", "two 0+1"}},
+		{"offset=4&size=10", 7, []string{"one.e2", "two.e0", "two.e1"}, []string{"one 2+10", "two 0+9"}},
+		{"offset=0&size=10", 6, []string{"acme.base", "acme.tool", "one.e0", "one.e2", "two.e0", "two.e1"}, []string{"one 0+8", "two 0+5"}},
+		{"offset=3&size=1", 7, nil, []string{"one 1+1", "two 0+1"}},
 	} {
 		asks = nil
 		var a restPage[searchHit]
@@ -527,8 +530,8 @@ func TestR_VSX_031_ASearchIsOneWindowOverTheMembers(t *testing.T) {
 		for _, e := range a.Extensions {
 			ids = append(ids, e.Namespace+"."+e.Name)
 		}
-		if !slices.Equal(ids, c.want) || a.TotalSize != 7 || !slices.Equal(asks, c.asks) {
-			t.Errorf("%s: %v of %d, asked %v; want %v of 7, asked %v", c.window, ids, a.TotalSize, asks, c.want, c.asks)
+		if !slices.Equal(ids, c.want) || a.TotalSize != c.total || !slices.Equal(asks, c.asks) {
+			t.Errorf("%s: %v of %d, asked %v; want %v of %d, asked %v", c.window, ids, a.TotalSize, asks, c.want, c.total, c.asks)
 		}
 	}
 	asks = nil

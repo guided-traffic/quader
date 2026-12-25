@@ -3,6 +3,7 @@ package cargo
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -13,6 +14,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/cargo/names"
 	"github.com/guided-traffic/quader/internal/formats/cargo/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -75,6 +78,78 @@ func TestR_CARGO_014_ASearchForAProtectedCrateStaysHere(t *testing.T) {
 			if class == formats.Remote && c.q == "acme_core" && (len(a.Crates) != 1 || a.Crates[0].MaxVersion != "0.9.0") {
 				t.Errorf("%s: the kept search does not answer the stored crate: %s", class, res.Body)
 			}
+		}
+	}
+}
+
+// union plans two local members and a remote one, and keeps the crates below acme- away from every member but the first, as its claim does.
+type union struct{ formattest.Resolver }
+
+func (union) Plan(context.Context, *formats.Request, formats.Path, formats.PathInfo) (*formats.VirtualPlan, error) {
+	return &formats.VirtualPlan{Admitted: true, Members: []formats.PlannedMember{
+		{Member: vLocal, Tier: formats.TierLocal}, {Member: vSecond, Tier: formats.TierLocal, Position: 1}, {Member: vRemote, Tier: formats.TierRemote, MayFill: true},
+	}}, nil
+}
+
+func (union) KeepsAway(_ context.Context, _ *formats.Request, m formats.RepoRef, term string) (bool, error) {
+	return m != vLocal && strings.HasPrefix(names.Canonical(term), names.Canonical("acme-")), nil
+}
+
+// TestR_CARGO_014_TheTotalCountsWhatTheSearchCouldList: a virtual repository's total counts each crate once and none a claim keeps away
+// from the member that holds it, whatever the page holds of them; of an upstream's crates it takes out those its page shows and the
+// search leaves out, a crate the remote's rules refuse among them, also on the remote itself. An upstream's total is a number it states,
+// and none makes the sum negative or overflow. Unit, five rows.
+func TestR_CARGO_014_TheTotalCountsWhatTheSearchCouldList(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		class    formats.Class
+		perPage  string
+		upstream string
+		want     string
+		total    int
+	}{
+		{"each crate once, no claimed one", formats.Virtual, "10", `{"crates":[{"name":"http_a"},{"name":"acme-x"},{"name":"http-new"}],"meta":{"total":3}}`, "acme-tls http-a http-b http-new", 4},
+		{"a page of one", formats.Virtual, "1", `{"crates":[{"name":"acme-x"}],"meta":{"total":1}}`, "acme-tls", 3},
+		{"more upstream than its page shows", formats.Virtual, "2", `{"crates":[{"name":"http-a"},{"name":"http-new"}],"meta":{"total":40}}`, "acme-tls http-a", 42},
+		{"a total below what the page shows", formats.Virtual, "10", `{"crates":[{"name":"http-new"}],"meta":{"total":-5}}`, "acme-tls http-a http-b http-new", 4},
+		{"a total past every count", formats.Virtual, "10", `{"crates":[],"meta":{"total":9223372036854775807}}`, "acme-tls http-a http-b", math.MaxInt32},
+		{"a refused crate on the remote", formats.Remote, "10", `{"crates":[{"name":"blocked"},{"name":"http-new"}],"meta":{"total":2}}`, "http-new", 1},
+	} {
+		o := hostOptions()
+		o.Class, o.Remote = c.class, &formattest.MemRemote{Queries: func(context.Context, *formats.Request, formats.Query) (*formats.QueryResult, error) {
+			return &formats.QueryResult{Body: []byte(c.upstream)}, nil
+		}}
+		if c.class == formats.Remote {
+			o.RemoteURL = kitUpstream
+			o.Delivery = &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindPackage, Name: "blocked", Effect: rc.Block}}}
+		} else {
+			o.Resolver, o.Members = union{}, []repository.Repository{vrepo(vLocal), vrepo(vSecond), vrepo(vRemote)}
+		}
+		h := formattest.NewHost(New(), o)
+		for _, r := range []struct {
+			repo formats.RepoRef
+			name string
+		}{{vLocal, "acme-tls"}, {vLocal, "http-a"}, {vSecond, "acme-hidden"}, {vSecond, "http-a"}, {vSecond, "http-b"}} {
+			if err := twinOf(t, h).PutVersion(t.Context(), nil, rows.Version{
+				RepoID: r.repo.ID, Canonical: names.Canonical(r.name), Name: r.name, VersionCanon: "1.0.0", Version: "1.0.0", Facts: []byte(`{}`), State: rows.StateLive,
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		res, err := send(h, http.MethodGet, pathCrates+"?q=&per_page="+c.perPage, nil)
+		if err != nil || res.Code != http.StatusOK {
+			t.Fatalf("%s: %v %d %s", c.name, err, res.Code, res.Body)
+		}
+		var a searchAnswer
+		if err := json.Unmarshal(res.Body.Bytes(), &a); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, x := range a.Crates {
+			got = append(got, x.Name)
+		}
+		if strings.Join(got, " ") != c.want || a.Meta.Total != c.total {
+			t.Errorf("%s: %q of %d, want %q of %d", c.name, got, a.Meta.Total, c.want, c.total)
 		}
 	}
 }

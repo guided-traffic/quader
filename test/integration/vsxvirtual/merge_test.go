@@ -71,9 +71,9 @@ func TestR_VSX_031_AVirtualRepositoryIsOneGalleryOverItsMembers(t *testing.T) {
 	t.Run("a search has the local's hits first, each extension once", func(t *testing.T) {
 		e := e.at(t)
 		got, total, _ := e.query(e.dev, searchBody, "e")
-		// The hub's acme.hello is claimed by the local, and pub.theme is found in both remotes.
-		if want := []string{"acme.hello 1.0.0", "pub.theme 2.0.0", "solo.theme 0.1.0"}; !slices.Equal(got, want) || total != 5 {
-			t.Errorf("the search finds %v of %d, want %v of 5", got, total, want)
+		// The hub's acme.hello is claimed by the local, and pub.theme is found in both remotes: neither is counted again (Q-VSX-2800).
+		if want := []string{"acme.hello 1.0.0", "pub.theme 2.0.0", "solo.theme 0.1.0"}; !slices.Equal(got, want) || total != 3 {
+			t.Errorf("the search finds %v of %d, want %v of 3", got, total, want)
 		}
 	})
 

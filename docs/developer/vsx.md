@@ -158,7 +158,7 @@ flowchart TB
 |---|---|
 | [virtual.go](../../internal/formats/vsx/virtual.go) | `virtualAdapter`: `Merge` over the members' parts (R-VSX-031, Q-VSX-93); `fromMember`: a version's other files from the member the merge names (Q-VSX-94); `writeTarget` (R-VSX-032) |
 | [listing.go](../../internal/formats/vsx/listing.go) | `listing`: an extension as every answer reads it, of any class; `missing`: why a version is not listed (Q-VSX-95) |
-| [virtualsearch.go](../../internal/formats/vsx/virtualsearch.go) | The search as one window over the members, what may be asked of an upstream (Q-VSX-96), the UUIDs |
+| [virtualsearch.go](../../internal/formats/vsx/virtualsearch.go) | The search as one window over the members, what may be asked of an upstream (Q-VSX-96), the count (`virtualHits.count`, Q-VSX-2800), the UUIDs |
 | [virtualcontrol.go](../../internal/formats/vsx/virtualcontrol.go) | The control manifest: what no member serves (Q-VSX-97) |
 
 - **The merged document names no caller.** The cache shares it between the callers of the same members; a readme, a URL and an exposure

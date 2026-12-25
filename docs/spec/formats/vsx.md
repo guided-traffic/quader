@@ -976,7 +976,8 @@ order), per extension (Q-VSX-30):
 - **A search** (Q-VSX-31): the local members' hits from their rows (R-VSX-030) first, then the remote members' through their upstreams,
   without a hit that a claim or a pin rule keeps away from the member that found it (`Resolver.KeepsAway` [V]); each ID once, from the
   member the virtual would serve it from. A page is the window of that list: the remote members are asked from the offset past the local
-  members' hits; a remote hit left out leaves its page shorter; `TotalCount` is the sum of the members' counts (H-4449).
+  members' hits; a remote hit left out leaves its page shorter; `TotalCount` is the sum of the members' counts, less the hits
+  left out of a window that reaches the end of the list ([Q-VSX-2800](#q-vsx-2800--a-window-that-reaches-the-end-counts-the-hits-it-lists), H-4449).
   A text or category with a word that a claim, a pin rule or a delivery rule keeps away from a remote member is not sent to its upstream
   (Q-VSX-1690), and a member the caller may not fill is not searched (Q-VSX-96).
 - A remote member that cannot be read is left out and the merge is partial (R-REPO-020): `Cache-Status: quader; detail=partial`; a merge
@@ -3208,6 +3209,25 @@ virtual repository the member adds nothing.
 [virtualsearch.go](../../../internal/formats/vsx/virtualsearch.go). Tested by `TestR_VSX_012_ASearchForAProtectedExtensionStaysHere` and
 `TestR_VSX_031_ASearchIsOneWindowOverTheMembers`.
 
+### Q-VSX-2800 · A window that reaches the end counts the hits it lists
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-CARGOTOTAL-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: through a virtual repository `TotalCount` and `totalSize` were the sum of the members' counts, also of the hits the page leaves out:
+a search that found one claimed extension answered no hit and a count of 1.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A window that reaches the end of the members' hits counts none it leaves out; an earlier one states the sum (chosen)** | An empty answer says 0; a client that pages by the count still reaches every hit | An earlier window counts hits it does not list (H-4449) |
+| (b) Every window takes out what it leaves out | One rule | An editor reads as many pages as the first count says, and would miss the last hits |
+| (c) Each page is filled from the upstream until it is whole | Exact pages | Every page reads the upstream from its start |
+
+**Choice:** (a). The hits of a local member are counted after each was decided, as before (Q-VSX-88).
+
+**Applied in the spec:** R-VSX-031, H-4449. Code: `virtualHits.count` of [virtualsearch.go](../../../internal/formats/vsx/virtualsearch.go). Tested
+by `TestR_VSX_031_ASearchIsOneWindowOverTheMembers` (unit).
+
 ## What this does not cover
 
 ### H-4430 · VS Code itself is not served
@@ -3337,8 +3357,8 @@ is the trust, and **Test with claims** of a project's CI identity shows which le
 
 Component: R-VSX-031 (Q-VSX-31). Subject: a search of an editor's extensions view through a virtual. **Live** since VSX-12: the
 local members' hits stand before the remote's whatever their match; a remote hit that a claim keeps away or that a local member also
-holds is left out of its page, which is then shorter, and `TotalCount` counts it. An extension that two remote members find is one hit of
-a page and may come again on a later one; `TotalCount` counts it twice.
+holds is left out of its page, which is then shorter, and `TotalCount` counts it while more hits follow the page (Q-VSX-2800). An extension
+that two remote members find is one hit of a page and may come again on a later one; `TotalCount` counts it twice there too.
 
 ### H-4511 · Open VSX's key comes from the upstream it vouches for
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -157,9 +158,10 @@ const maxUpstreamSearchBytes = 4 << 20
 // remoteSearch passes a search to the remote's upstream (R-CARGO-014, R-CARGO-015): a Volatile query of q and per_page to the api its
 // config.json names, kept per replica for the metadata period. The answer names the upstream's crates with their max_version and
 // description (H-4064), less the crates the delivery rules refuse as a whole and, for a caller whose grant names crates, the crates whose
-// index file the caller may not read; total is the upstream's, or for such a caller the count kept. nil, and the rows answer, when the
-// remote may not ask its upstream for the caller (offline, or a caller who may not fill it) or the upstream names no api. On an endpoint
-// with exposure rules the rows answer too (R-CARGO-025): the upstream's max_version is a version the endpoint's view cannot judge.
+// index file the caller may not read; total is the upstream's less the crates its page shows and the answer leaves out, or for such a
+// caller the count kept. nil, and the rows answer, when the remote may not ask its upstream for the caller (offline, or a caller who may
+// not fill it) or the upstream names no api. On an endpoint with exposure rules the rows answer too (R-CARGO-025): the upstream's
+// max_version is a version the endpoint's view cannot judge.
 func remoteSearch(ctx context.Context, rq *formats.Request, all bool, q string, perPage int) (*searchAnswer, error) {
 	if rq.Endpoint.Rules {
 		return nil, nil
@@ -189,14 +191,19 @@ func remoteSearch(ctx context.Context, rq *formats.Request, all bool, q string, 
 	set := formats.Delivery(rq)
 	out := &searchAnswer{Crates: []searchCrate{}}
 	var paths []string
+	left := 0
 	for _, c := range up.Crates {
-		if names.Valid(c.Name) != nil || set != nil && !set.Package(names.Canonical(c.Name)).Delivered || len(out.Crates) == perPage {
+		if names.Valid(c.Name) != nil || set != nil && !set.Package(names.Canonical(c.Name)).Delivered {
+			left++
+			continue
+		}
+		if len(out.Crates) == perPage {
 			continue
 		}
 		out.Crates = append(out.Crates, searchCrate{Name: c.Name, MaxVersion: c.MaxVersion, Description: c.Description})
 		paths = append(paths, names.IndexPath(c.Name))
 	}
-	out.Meta.Total = up.Meta.Total
+	out.Meta.Total = countLess(up.Meta.Total, left, len(out.Crates))
 	if all || len(paths) == 0 {
 		return out, nil
 	}
@@ -212,4 +219,10 @@ func remoteSearch(ctx context.Context, rq *formats.Request, all bool, q string, 
 	}
 	out.Crates, out.Meta.Total = kept, len(kept)
 	return out, nil
+}
+
+// countLess is a stated total less the crates of its page the answer leaves out: at least the ones it lists, and within an int32, so that
+// what an upstream states makes no sum overflow.
+func countLess(total, left, listed int) int {
+	return max(min(max(total, 0), math.MaxInt32)-left, listed)
 }

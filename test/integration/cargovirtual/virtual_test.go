@@ -136,12 +136,12 @@ func TestR_CARGO_019_R_CARGO_020_AVirtualRegistryMergesItsMembers(t *testing.T) 
 	t.Run("R-CARGO-014 the search names each crate once, the first member's, and nothing a claim keeps away", func(t *testing.T) {
 		e := e.at(t)
 		got := search(t, e.do(http.MethodGet, all, "api/v1/crates?q=acme", e.admin, nil))
-		if got.names != "acme_tools" {
-			t.Errorf("the search for acme names %q, want acme_tools alone: acme_extra is the claim's", got.names)
+		if got.names != "acme_tools" || got.total != 1 {
+			t.Errorf("the search for acme: %+v, want acme_tools alone and counted alone: acme_extra is the claim's", got)
 		}
 		got = search(t, e.do(http.MethodGet, all, "api/v1/crates?q=hello", e.admin, nil))
-		if got.names != "hello" || got.max != "1.0.0" || got.total != 3 {
-			t.Errorf("the search for hello: %+v, want hello once with the first member's 1.0.0 and the total of the three members", got)
+		if got.names != "hello" || got.max != "1.0.0" || got.total != 1 {
+			t.Errorf("the search for hello: %+v, want hello once with the first member's 1.0.0, counted once though three members hold it", got)
 		}
 	})
 
