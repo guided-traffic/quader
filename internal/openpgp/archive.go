@@ -1,6 +1,7 @@
 package openpgp
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -16,12 +17,15 @@ type ExpiredKeysError struct {
 	labels []string
 }
 
-func (e *ExpiredKeysError) Error() string {
+func (e *ExpiredKeysError) Error() string { return ErrInvalid.Error() + ": " + e.Detail() }
+
+// Detail is the refusal's sentence without the package's prefix.
+func (e *ExpiredKeysError) Detail() string {
 	keys := "the key " + e.labels[0] + " has expired"
 	if len(e.labels) > 1 {
 		keys = "the keys " + strings.Join(e.labels, ", ") + " have expired"
 	}
-	return ErrInvalid.Error() + ": " + keys + "; paste the distribution's current key"
+	return keys + "; paste the distribution's current key"
 }
 
 // Is makes the refusal an ErrInvalid.
@@ -109,6 +113,16 @@ func ParseArchiveKeys(text []byte, now time.Time, lim Limits) ([]Certificate, er
 		return nil, first.error
 	}
 	return nil, invalid("no key found")
+}
+
+// ExpiredKeys is the refusal ParseArchiveKeys answers for a text whose keys have expired at now, nil for any other text: a connection
+// test names the keys a remote's fetch could verify nothing with.
+func ExpiredKeys(text []byte, now time.Time) *ExpiredKeysError {
+	var expired *ExpiredKeysError
+	if _, err := ParseArchiveKeys(text, now, Limits{}); errors.As(err, &expired) {
+		return expired
+	}
+	return nil
 }
 
 // ParseStoredArchiveKeys reads the text ParseArchiveKeys took, for a verification or a list: as ParseStoredCertificates it does not judge

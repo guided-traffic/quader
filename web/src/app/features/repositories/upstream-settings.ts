@@ -65,12 +65,20 @@ import { SourceAccess, SourceHostChoice, SourceHosts, withSourceHosts } from './
 /**
  * The setting a failed stage asks for, by its reason (R-UI-288): an RPM upstream that signs its metadata while the form holds no
  * upstream keys (formats/rpm.md Q-RPM-94); a Hex upstream other than hex.pm while the form holds no key, whose public key the advanced
- * settings keep (formats/hex.md R-HEX-023, Q-HEX-123).
+ * settings keep (formats/hex.md R-HEX-023, Q-HEX-123). Upstream keys that have expired are the format's own setting (`settingAsked`).
  */
 const SETTING_OF_REASON: Readonly<Record<string, string>> = {
   rpm_upstream_keys_missing: '/rpm/upstreamKeys',
   hex_key_missing: '/hex/upstreamPublicKey',
 };
+
+/** The setting a failed stage of a test of the format leads to, undefined for a reason that asks for none. */
+function settingAsked(reason: string, format: string): string | undefined {
+  // The keys of an RPM or a Debian upstream that have expired (formats/rpm.md Q-RPM-1873).
+  return reason === KEYS_EXPIRED ? `/${format}/upstreamKeys` : SETTING_OF_REASON[reason];
+}
+
+const KEYS_EXPIRED = 'upstream_keys_expired';
 
 /** The id of the section; a server error at a pointer of the upstream settings that has no control lands here. */
 export const UPSTREAM_SECTION_ID = 'f-remote-upstream';
@@ -475,7 +483,8 @@ export function upstreamAuthLabel(mode: string): string {
                     }
                   }
                 </dl>
-              } @else {
+              } @else if (!asked.expired) {
+                <!-- The reason of an expired key says what to paste already. -->
                 <p i18n="@@upstream.test.keys-field-hint">Paste the upstream's keys in the advanced settings, so that Quader checks what it signs.</p>
               }
               <div class="asked-actions">
@@ -1255,13 +1264,14 @@ export class UpstreamSettings {
 
   /**
    * The setting the failed stage asks for and the value it offers for it, where the place shows the format's fields (Q-UI-2378): an
-   * RPM upstream that signs while the form holds no keys, with the key of its repomd.xml.key (formats/rpm.md Q-RPM-94, Q-RPM-95).
+   * RPM upstream that signs while the form holds no keys, with the key of its repomd.xml.key (formats/rpm.md Q-RPM-94, Q-RPM-95), or keys
+   * that have expired (Q-RPM-1873).
    */
   protected readonly askedSetting = computed(() => {
     const s = this.failedStage();
-    const setting = s?.reason ? SETTING_OF_REASON[s.reason] : undefined;
+    const setting = s?.reason ? settingAsked(s.reason, this.format().name) : undefined;
     if (!this.formatFields() || !s || setting === undefined) return null;
-    return { setting, offer: s.offer?.setting === setting ? s.offer : null };
+    return { setting, offer: s.offer?.setting === setting ? s.offer : null, expired: s.reason === KEYS_EXPIRED };
   });
 
   /**
@@ -1306,7 +1316,16 @@ export class UpstreamSettings {
   protected openSetting(setting: string): void {
     const id = controlIdOf(setting);
     this.reveal.emit(id);
-    afterNextRender(() => document.getElementById(id)?.focus(), { injector: this.injector });
+    afterNextRender(() => this.focusField(id), { injector: this.injector });
+  }
+
+  /** Focuses a field; one whose long text stands folded (format-settings.ts, a key file) is unfolded first, for a folded field takes no focus. */
+  private focusField(id: string): void {
+    const field = document.getElementById(id);
+    const fold = field?.closest('quader-disclosure')?.querySelector<HTMLElement>('.inline-toggle[aria-expanded="false"]');
+    if (!fold) return void field?.focus();
+    fold.click();
+    afterNextRender(() => field?.focus(), { injector: this.injector });
   }
 
   /** A preset is pressed while the URL the repository would use is its URL, compared as the server stores URLs (Q-UI-345). */

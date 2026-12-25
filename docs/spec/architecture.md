@@ -2484,7 +2484,8 @@ type ProbeVerifier interface {
 
 // ProbeSignatureFile names the detached signature an upstream signs the probe's file with beside it (RPM's repomd.xml.asc,
 // formats/rpm.md R-RPM-018): the stage Signature also asks the probe's address with the suffix and hands the answer, whatever its
-// status, to ProbeVerify as ProbeAnswer.Signature; its request is the stage's. Register derives catalog.Entry.VerifySignatureSuffix
+// status, to ProbeVerify as ProbeAnswer.Signature; its request is the stage's. A test that asked the upstream's address itself, no file,
+// hands neither a Body nor a Signature, and the stage ProbeVerify then passes is skipped (formats/debian.md Q-DEB-1321). Register derives catalog.Entry.VerifySignatureSuffix
 // from it (Q-ARCH-1339).
 type ProbeSignatureFile interface {
 	ProbeSignatureSuffix() string

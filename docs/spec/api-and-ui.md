@@ -15903,7 +15903,8 @@ bei jedem Verbindungstest den ein Admin wählen kann pflicht sein ohne dass ich 
   address and the policy that admits it (the URL, its scheme rule, the address policy's verdict, the outbound proxy taken), DNS (the
   addresses, the time), TCP (the address and port that answered, or the proxy and its answer to `CONNECT`), TLS (the version, the
   certificate's names, issuer and end, the trust store that verified it, a client certificate presented), then the stages of the
-  protocol tested. A row says passed, failed, skipped (with why) or not reached, what the stage learned and how long it took.
+  protocol tested. A row says passed, failed, skipped (with why) or not reached, what the stage learned and how long it took. The
+  heading counts a skipped stage as skipped, never as passed.
 - **A failed stage** names its reason in words with the facts beside it, carries its last request and answer folded (method, URL,
   status, the answer's head and the first KiB of its body; never a key, a password, a token or a value of the query of an address the
   server redirected to), and marks every stage after it as not reached. **Copy report** copies every stage as text.
@@ -15919,7 +15920,8 @@ bei jedem Verbindungstest den ein Admin wählen kann pflicht sein ohne dass ich 
   own form.
 - The places: the assistant's **Test connection** (R-AGENT-001), a remote repository's and the creation flow's **Test connection**
   and an upstream registry's account (R-UI-082), a CI issuer's test (`POST /api/v1/ci/issuers:test`).
-- **A stage that names a missing setting leads to it**: where the form holds that setting, the failed stage's reason is followed by a
+- **A stage that names a missing setting leads to it**, and so does one that names keys that have expired
+  ([Q-RPM-1873](formats/rpm.md#q-rpm-1873--a-connection-test-runs-with-a-key-that-has-expired-and-its-stage-signature-names-it)), whose reason names them: where the form holds that setting, the failed stage's reason is followed by a
   button that opens the advanced settings at the field; where the stage carries an `offer` (a value the upstream published, such as an
   RPM upstream's signing key), its facts stand beside it with one sentence of what to compare, and **Use this key** puts the value in the
   field and tests again. Nothing is filled without the click ([Q-UI-2378](#q-ui-2378--a-stage-that-names-a-missing-setting-leads-to-its-field)).
@@ -15943,6 +15945,10 @@ stage's reason. Tests: `TestR_UI_288_TheStagesOfAnUpstreamTest` and the probe te
 (integration area `api`) and the upstream tests of the area `repository`, `upstream-settings.spec.ts`, `repository-create.spec.ts`,
 `upstream-registry.spec.ts`, `server-texts.spec.ts`, the render walks `upstream-oci`, `upstream-registry-tests`, `new-generic-remote`,
 `failure-repository-settings` and `failure-upstream-registry`.
+
+Built (package SRF-TESTEXPIRED-1): a form whose upstream keys have expired is tested, not refused, and a Debian remote's test has the stage
+Signature ([Q-DEB-1321](formats/debian.md#q-deb-1321--the-connection-test-of-a-debian-remote-judges-its-upstream-keys)). Tests: named there, the case
+"R-UI-288 …" of `connection-test.spec.ts` and of `repository-create.spec.ts`.
 
 Built (package CT-3): the CI issuer's test with the stages Discovery and Keys, a broken rule of a create failing Address, an issuer's
 own CA bundle named by its reference ([ci-federation.md](ci-federation.md) Q-CI-145 to Q-CI-147,

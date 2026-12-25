@@ -216,6 +216,9 @@ describe('A server text in the screen\'s language (R-UI-214)', () => {
       'conan_web_page',
       'conan_no_capabilities',
       'conan_no_revisions',
+      'deb_upstream_signature_invalid',
+      'deb_release_invalid',
+      'nothing_signed_asked',
     ];
     const said = codes.filter((c) => reasonText(c) === general);
     expect(said).toEqual([]);

@@ -162,6 +162,8 @@ const (
 	ReasonProbeNotFound          = "probe_not_found"
 	ReasonProbeError             = "probe_error"
 	ReasonResponseTooLarge       = "response_too_large"
+	// ReasonNothingSigned skips the stage Signature of a test that asked the upstream's address, no file it signs (Q-DEB-1321).
+	ReasonNothingSigned = "nothing_signed_asked"
 )
 
 // TestSaved tests a saved remote repository in stages: the same client, egress rules, proxy, client certificate, credentials and
@@ -619,20 +621,27 @@ func (p *probeCheck) format(_ context.Context, s *outbound.Step) error {
 }
 
 // signature judges the probe's whole answer with the format's member of the repository's settings (Q-ARCH-1335): the format's
-// verdict passes the stage or fails it with the format's code. It follows a passed stage Format, so the answer is no error; an answer
+// verdict passes the stage, or fails it with the format's code. It follows a passed stage Format, so the answer is no error; an answer
 // larger than the format reads fails, and so does one that is not 2xx, which holds nothing the format signs. A format whose upstream
 // signs the file beside it is handed that answer too (Q-ARCH-1339): its request and status are facts of the stage, and a failure shows
 // it as the stage's last request and answer.
 func (p *probeCheck) signature(ctx context.Context, s *outbound.Step) error {
 	s.Answer(p.exchange)
+	// The address itself is no file its upstream signs in a file beside it: the format judges the settings alone, and there is no
+	// signature to verify (Q-DEB-1321).
+	bare := p.signatureSuffix != "" && p.probePath == ""
 	switch {
+	case bare:
 	case p.status < http.StatusOK || p.status >= http.StatusMultipleChoices:
 		return outbound.Failed(ReasonProbeError, "GET "+p.asked+" answered "+p.statusLine+", which holds nothing to verify")
 	case int64(p.wholeLen) > p.verifyBytes:
 		return outbound.Failed(ReasonResponseTooLarge, "GET "+p.asked+" answered more than the "+strconv.FormatInt(p.verifyBytes>>20, 10)+" MiB the test reads to verify it")
 	}
-	a := catalog.ProbeAnswer{Address: p.asked, Status: p.status, ContentType: p.header.Get("Content-Type"), Body: p.whole[:min(int64(len(p.whole)), p.verifyBytes)]}
-	if p.signatureSuffix != "" {
+	a := catalog.ProbeAnswer{Address: p.asked, Status: p.status, ContentType: p.header.Get("Content-Type")}
+	if !bare {
+		a.Body = p.whole[:min(int64(len(p.whole)), p.verifyBytes)]
+	}
+	if p.signatureSuffix != "" && !bare {
 		sig, err := p.beside(ctx, s, p.signatureSuffix, "the signature")
 		if err != nil {
 			return err
@@ -657,8 +666,11 @@ func (p *probeCheck) signature(ctx context.Context, s *outbound.Step) error {
 		}
 		s.Offer(offer)
 	}
-	if v.Code != "" {
+	switch {
+	case v.Code != "":
 		return outbound.Failed(v.Code, v.Message)
+	case bare:
+		s.Skip(ReasonNothingSigned, "GET "+p.asked+" asks the upstream's address and no file it signs, so there is no signature to verify")
 	}
 	return nil
 }

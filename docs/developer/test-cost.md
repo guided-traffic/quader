@@ -6153,6 +6153,8 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/repository` | `TestR_RPM_017_R_DEB_020_ARemotesUpstreamKeysAreTakenAsPublished`, both formats | 0.01 s | three keys of 1 KB made by the test | nothing |
 | Unit, `internal/formats/rpm`, `internal/formats/deb` | a published key file through a remote (SRF-RPMKEYFILE-1): `TestR_RPM_015_APublishedKeyFileReachesTheClientWithoutTheTextAroundIt`, `TestR_DEB_021_AKeyFileBesideAFlatArchiveIsServedAsItCame`, four rows more in an existing test | under 0.01 s | bytes to a kilobyte | nothing |
 | Unit, `internal/openpgp` | an expired or revoked signing subkey (SRF-EXPSUBKEY-1): `TestR_DEB_020_AKeyWhoseSigningSubkeyHasEndedCountsAsExpired` | 0.03 s | seven keys of 1 KB made by the test | nothing |
+| Unit, `internal/formats/rpm`, `internal/formats/deb`, `internal/proxy/upstream`, web | a connection test with an expired key (SRF-TESTEXPIRED-1): `TestR_RPM_018_TheConnectionTestNamesAnExpiredKey`, `TestR_DEB_020_R_UI_288_TheConnectionTestsStageSignature`, `TestR_UI_288_AFormatsSignatureStageWithNothingToCheckIsSkipped`; two cases in `connection-test.spec.ts`, one in `repository-create.spec.ts` | 0.05 s, web 0.2 s | five keys of 1 KB made by the tests, one answer of 128 KiB | nothing |
+| Integration, `rpmremote`, `debremote` | one and three connection tests more in two existing tests | milliseconds | requests of bytes to 3 KB on the loopback | nothing measurable |
 | Unit and integration, existing tests | text around the block and an expired key in the readers of the stored keys (Debian, RPM, signatures); one key more in `debremote`; three sentences of the web | under 0.01 s | one key made by the test | nothing |
 
 No end-to-end case and no client. With 25 formats nothing grows.

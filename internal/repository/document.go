@@ -114,7 +114,7 @@ type Settings struct {
 	// they stay out of the JSON form (validateRemote, Service.writeSecrets).
 	pending []pendingSecret
 	// probeOnly marks the document of an unsaved upstream test (UpstreamTestUnsaved): a format's rule that only a saved repository
-	// needs (apk's required upstream keys) leaves it to the test's stages to say what is missing.
+	// needs (apk's required upstream keys, a key of an RPM or Debian remote that has not expired) leaves it to the test's stages to say what is missing.
 	probeOnly bool
 	// keysStand marks an update that leaves deb.upstreamKeys and rpm.upstreamKeys as they are stored (sameArchiveKeys): they were checked
 	// when they were saved and are not checked again (Q-RPM-1870).

@@ -23472,7 +23472,7 @@ export interface components {
             /**
              * @description `address`, `dns`, `tcp`, `tls`, then the protocol's: the language model's `http`, `authentication`, `models`, `tool_call`;
              *     a remote repository's upstream's `http`, `credential`, `format`, and `signature` for a format that verifies its upstream
-             *     with keys of its settings (apk, RPM; Q-ARCH-1335, Q-ARCH-1339), then the format's own stages (Q-ARCH-1462): CRAN's
+             *     with keys of its settings (apk, RPM, Debian; Q-ARCH-1335, Q-ARCH-1339, Q-DEB-1321), then the format's own stages (Q-ARCH-1462): CRAN's
              *     `index` and `file`, VS Code extensions' `registry` and `extension`, Hex's `keys` and `names`.
              */
             name: string;
@@ -23489,7 +23489,10 @@ export interface components {
              *     `credential_refused`, `credential_withheld`, `token_service_invalid`, `token_service_not_allowed`, `token_service_insecure`,
              *     `token_service_failed`, `probe_not_found`, `probe_error`. The upstream's stage `signature` (Q-REPO-659): `response_too_large`,
              *     `probe_error`, the request's reasons for a signature asked beside the probe, and the format's `apk_upstream_signature_invalid`,
-             *     `apk_index_unreadable`, `rpm_upstream_signature_invalid`, `rpm_upstream_keys_missing` or `rpm_repomd_unreadable`. The format's own
+             *     `apk_index_unreadable`, `rpm_upstream_signature_invalid`, `rpm_upstream_keys_missing`, `rpm_repomd_unreadable`,
+             *     `deb_upstream_signature_invalid`, `deb_release_invalid`, or `upstream_keys_expired`, whose facts `expiredKey` name the
+             *     keys by their user IDs (Q-RPM-1873); it is skipped with `nothing_signed_asked` where the test asked no file the upstream
+             *     signs (Q-DEB-1321). The format's own
              *     stages (Q-ARCH-1462): `response_too_large`, `probe_error`, the request's reasons for a file a stage asks, and CRAN's
              *     `cran_index_unreadable`, `cran_file_absent` or `cran_file_mismatch`, VS Code extensions' `vsx_registry_unreadable`,
              *     `vsx_extension_unreadable` or `vsx_rate_limited`, Hex's `hex_key_missing`, `hex_key_list_absent`, `hex_key_list_expired`,
@@ -23627,9 +23630,9 @@ export interface components {
             remote: components["schemas"]["RemoteSettings"];
             path?: components["schemas"]["UpstreamTestPath"];
             /**
-             * @description The format's member of the repository document the section is for, as `RepositorySettings` names it (Q-API-601): apk's
-             *     `upstreamKeys`, which the stage `signature` verifies the probe's index with. It is validated like that member at a create,
-             *     its errors pointing below `/settings`, and a preset's URL brings the preset's member. A format without a member answers
+             * @description The format's member of the repository document the section is for, as `RepositorySettings` names it (Q-API-601): the
+             *     `upstreamKeys` of apk, RPM and Debian, which the stage `signature` judges the upstream with. It is validated like that
+             *     member at a create, its errors pointing below `/settings`, but keys that have expired are tested (Q-RPM-1873), and a preset's URL brings the preset's member. A format without a member answers
              *     422 with the reason `not_for_kind` at `/settings`.
              */
             settings?: Record<string, never>;

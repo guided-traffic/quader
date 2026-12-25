@@ -942,7 +942,8 @@ Q-UI-2378), and the settings page's notice of a saved remote whose stored signat
 `TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered`, `TestR_RPM_018_AKeyQuaderShipsIsOfferedBeforeTheUpstreamsKeyFile`,
 `TestR_RPM_018_ARemoteWithoutKeysWhoseStoredSignatureAKeyCouldCheckIsNamed`,
 the web's `repository-create.spec.ts` and `repository-detail.spec.ts`, the subtest "R-RPM-018 a remote without keys names the roots …" of
-integration `rpmremote`.
+integration `rpmremote`. Built (2026-12-25, package SRF-TESTEXPIRED-1): the stage names keys that have expired (Q-RPM-1873); unit
+`TestR_RPM_018_TheConnectionTestNamesAnExpiredKey`.
 
 The presets (R-REPO-062; Q-RPM-23), each a tree whose `baseurl`s the setup knows (R-RPM-025), with the file its probe reads:
 
@@ -965,7 +966,9 @@ a mirror near the asker (`mirror.stadtwerke-soest.de` from Germany), a host no p
   its status, how many keys `rpm.upstreamKeys` holds (`upstreamKeys`, `none` without) and the key that verified the pair by its user
   ID (`signedBy`; its fingerprint is a detail, [api-and-ui.md](../api-and-ui.md) R-UI-283). With keys, a signature they do not verify,
   or none, fails it with `rpm_upstream_signature_invalid` and the sentence a remote's refusal has, which names the key the signature
-  names (by its key ID where the packet names no fingerprint, Q-RPM-90); the stage then shows the signature's request and answer. A
+  names (by its key ID where the packet names no fingerprint, Q-RPM-90); the stage then shows the signature's request and answer. Keys
+  that have all expired, saved or typed, fail it with `upstream_keys_expired` and their user IDs (`expiredKey`,
+  [Q-RPM-1873](#q-rpm-1873--a-connection-test-runs-with-a-key-that-has-expired-and-its-stage-signature-names-it)). A
   `repomd.xml` Quader does not read fails it with `rpm_repomd_unreadable`.
 - **Without keys** the stage passes where the upstream signs nothing, or signs only with a signature packet of a version Quader does not
   read (`signatureVersion`). Where `repomd.xml.asc` holds a signature of a version Quader verifies, 3 as openSUSE's (Q-RPM-89), 4 or 6, it
@@ -984,6 +987,7 @@ flowchart LR
   http["HTTP: GET &lt;root&gt;/repodata/repomd.xml"] --> fmt["Format: the hint"]
   fmt --> sig["Signature: repomd.xml read,<br/>GET repomd.xml.asc"]
   sig -- "keys, one verifies" --> ok["passed: signedBy"]
+  sig -- "keys, all expired" --> old["upstream_keys_expired:<br/>expiredKey"]
   sig -- "keys, refused" --> bad["rpm_upstream_signature_invalid,<br/>the .asc request and answer"]
   sig -- "no keys, no signature a key checks" --> none["passed: upstreamKeys none"]
   sig -- "no keys, a v3, v4 or v6 signature" --> shipped{"a key Quader ships verifies?"}
@@ -3921,6 +3925,29 @@ also beside a valid key.
 **Choice:** (a). Only a signing key that is valid now is judged for its strength (Q-DEB-380): an expired weak subkey beside a valid one refuses
 nothing. A certificate that never had a signing key stays `public_key`. None of the 20 published files of Q-RPM-1870 changes its result.
 A trust anchor keeps its own rules (R-SIG-015). **Applied in the spec:** R-RPM-017, R-DEB-020.
+
+### Q-RPM-1873 · A connection test runs with a key that has expired, and its stage Signature names it
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-TESTEXPIRED-1) — selected from the options below; it stands until
+the owner objects. **Built:** `ExpiredKeys` of [archive.go](../../../internal/openpgp/archive.go), `ProbeVerify` of
+[remote_probe.go](../../../internal/formats/rpm/remote_probe.go) and of [Debian's](../../../internal/formats/deb/remote_probe.go),
+`archiveCertificates` of [validate_rpm.go](../../../internal/repository/validate_rpm.go), `stageReason` of
+[connection-test-words.ts](../../../web/src/app/shared/ui/connection-test-words.ts). Tests: `TestR_RPM_018_TheConnectionTestNamesAnExpiredKey`,
+`TestR_DEB_020_R_UI_288_TheConnectionTestsStageSignature`, `TestR_RPM_017_R_DEB_020_ARemotesUpstreamKeysAreTakenAsPublished`.
+
+Context: the form's test of a remote whose only key had expired answered `422` "Some entries are not valid" before any stage ran
+(measured 2026-12-25), on the creation form and on a saved remote's settings page. The saved test over the API ran, and its stage said that
+the signature names no configured key.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The unsaved test takes such keys; the stage Signature fails with one code for RPM and Debian and names them (chosen) | Every stage before it is shown (R-UI-288); the sentence is the save's | The test runs with a form a save refuses |
+| (b) The test stays refused, with the field's sentence | No stage to build | No stage is shown; a saved remote still gets the wrong reason |
+| (c) The signature is verified first, the expiry named only when that fails | Nothing: an expired key verifies nothing | One more path |
+
+**Choice:** (a). The form shows the field's sentence with the keys' names in the stage, and **Enter the keys yourself** leads to the field.
+Any other refusal of the keys (no key, too weak, a secret key) is still answered at the field before the test. A save keeps refusing
+expired keys, and what a fetch verifies is unchanged. **Applied in the spec:** R-RPM-018, R-DEB-020, [api-and-ui.md](../api-and-ui.md) R-UI-288.
 
 ## What this does not cover
 

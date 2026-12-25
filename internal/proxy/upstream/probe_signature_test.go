@@ -126,7 +126,7 @@ func TestR_REPO_024_AFormatsSignatureStageReadsTheSignatureBesideTheProbe(t *tes
 	test := func(id int64, dir string) outbound.TestResult {
 		r := repo(id, "r"+strconv.FormatInt(id, 10), 1)
 		r.Format = "detachedfmt"
-		return f.clients.TestSaved(t.Context(), r, settings(srv.URL+"/"+dir+"/file", repository.AuthNone), "", nil)
+		return f.clients.TestSaved(t.Context(), r, settings(srv.URL+"/"+dir+"/", repository.AuthNone), "", nil)
 	}
 
 	res := test(411, "signed")
@@ -199,7 +199,7 @@ func TestR_REPO_024_AFormatsSignatureStageOffersTheKeyBesideTheSignature(t *test
 	f := newFixture(t, fixtureOpts{servers: []*httptest.Server{srv}})
 	test := func(dir, member string) outbound.Stage {
 		res := f.clients.TestUnsaved(t.Context(), repository.UnsavedProbe{
-			Format: "keyfilefmt", Settings: settings(srv.URL+"/"+dir+"/file", repository.AuthNone), FormatSettings: json.RawMessage(member),
+			Format: "keyfilefmt", Settings: settings(srv.URL+"/"+dir+"/", repository.AuthNone), FormatSettings: json.RawMessage(member),
 		}, nil)
 		return res.Stages[len(res.Stages)-1]
 	}
@@ -228,4 +228,38 @@ func TestR_REPO_024_AFormatsSignatureStageOffersTheKeyBesideTheSignature(t *test
 		len(factsOf(st)["request"]) != 1 || st.Offer != nil {
 		t.Fatalf("a member with a key asks the key file: %+v", st)
 	}
+}
+
+// TestR_UI_288_AFormatsSignatureStageWithNothingToCheckIsSkipped: where the format's upstream signs a file beside it and the test asked
+// the upstream's address itself, no signature is asked: the verifier judges the settings alone, whatever the size of that answer; its
+// refusal fails the stage, and a stage it passes is skipped with why, never passed (Q-DEB-1321). Milliseconds; an answer of 128 KiB.
+func TestR_UI_288_AFormatsSignatureStageWithNothingToCheckIsSkipped(t *testing.T) {
+	var asked []string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.Path)
+		_, _ = w.Write(bytes.Repeat([]byte("x"), signedBodyBytes+1))
+	}))
+	t.Cleanup(srv.Close)
+	f := newFixture(t, fixtureOpts{servers: []*httptest.Server{srv}})
+	test := func(member string) outbound.TestResult {
+		return f.clients.TestUnsaved(t.Context(), repository.UnsavedProbe{
+			Format: "rootfmt", Settings: settings(srv.URL+"/", repository.AuthNone), FormatSettings: json.RawMessage(member),
+		}, nil)
+	}
+	res := test(`{"key":"k"}`)
+	st := res.Stages[len(res.Stages)-1]
+	if !res.Passed || st.Name != StageSignature || st.State != outbound.StageSkipped || st.Reason != ReasonNothingSigned || st.Detail == "" ||
+		!slices.Equal(asked, []string{"/"}) {
+		t.Fatalf("nothing to check: passed %v, %+v, asked %v", res.Passed, st, asked)
+	}
+	wantFailure(t, test(``), StageSignature, "signedfmt_no_keys")
+}
+
+// verifyRoot is the verifier of the test format rootfmt, whose test asks the upstream's address: with a key it passes what holds neither a
+// body nor a signature.
+func verifyRoot(a catalog.ProbeAnswer, settings json.RawMessage) catalog.ProbeVerdict {
+	if v := verifyByKey(a, settings); v.Code == "signedfmt_no_keys" || a.Signature != nil || a.Body != nil {
+		return v
+	}
+	return catalog.ProbeVerdict{}
 }

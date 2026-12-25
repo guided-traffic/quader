@@ -1,6 +1,7 @@
 import { reasonPhrase } from '../../api/problem';
 import { ConnectionTestRun, ConnectionTestStage } from '../../api/connection-test';
 import { FAILURE_WORDS, timeText } from '../failure-report';
+import { expiredKeysWords } from '../field-words';
 
 /*
  * The words of a connection test in stages (api-and-ui.md R-UI-288) and the report **Copy report** copies. The server names a stage,
@@ -144,6 +145,9 @@ const REASONS: Readonly<Record<string, string>> = {
   hex_names_unreadable: $localize`:@@upstream.test.hex-names-unreadable:The upstream's package list does not read as a Hex repository's; the server's note says why.`,
   hex_other_repository: $localize`:@@upstream.test.hex-other-repository:The upstream's package list is another repository's than the remote expects. The server's note holds both names; the one the upstream states belongs in the field Upstream repository name.`,
   rpm_upstream_keys_missing: $localize`:@@upstream.test.rpm-keys-missing:The upstream signs its repomd.xml, but no upstream keys are entered: Quader and its clients check the metadata by TLS alone.`,
+  deb_upstream_signature_invalid: $localize`:@@upstream.test.deb-signature-invalid:No key of the upstream keys verifies the archive's release; the server's note says why.`,
+  deb_release_invalid: $localize`:@@upstream.test.deb-release-invalid:The address answered, but not with a release document APT reads.`,
+  nothing_signed_asked: $localize`:@@upstream.test.nothing-signed-asked:The test asks the upstream's address, which is not signed: there is no signature to check here.`,
   validation_failed: $localize`:@@conntest.reason.validation-failed:A setting breaks a rule: the fields below name it, the server's message says why.`,
   public_issuer_required: $localize`:@@conntest.reason.public-issuer-required:Anyone can get a token from this issuer: it has to be marked as a public issuer.`,
   pin_claim_not_immutable: $localize`:@@conntest.reason.pin-claim-not-immutable:A pin claim is not one of the CI system's immutable ID claims.`,
@@ -298,6 +302,20 @@ export function reasonText(reason: string | null): string | null {
   return REASONS[reason] ?? $localize`:@@conntest.reason.other:The stage failed.`;
 }
 
+/** The fact that names a key of the stage Signature that has expired, once for each (Q-RPM-1873). */
+const EXPIRED_KEY = 'expiredKey';
+
+/** Why a stage failed or was skipped, with what the reason names: upstream keys that have expired by their user IDs (Q-RPM-1873). */
+export function stageReason(s: ConnectionTestStage): string | null {
+  const expired = s.facts.filter((f) => f.name === EXPIRED_KEY).map((f) => f.value);
+  return s.reason === 'upstream_keys_expired' && expired.length > 0 ? expiredKeysWords(expired) : reasonText(s.reason);
+}
+
+/** What a stage learned beside what its reason names. */
+export function stageFacts(s: ConnectionTestStage): ConnectionTestStage['facts'] {
+  return s.facts.filter((f) => f.name !== EXPIRED_KEY);
+}
+
 /** The label of a fact. */
 export function factLabel(name: string): string {
   return FACTS[name] ?? name;
@@ -323,7 +341,7 @@ export function exchangeStatus(status: number | null): string {
   return phrase ? `${status} ${phrase}` : String(status);
 }
 
-/** The test's heading: the number of its stages and how it stands. */
+/** The test's heading: the number of its stages and how it stands; a skipped stage is not counted as passed. */
 export function headingText(run: ConnectionTestRun): string {
   const total = Math.max(run.planned.length, run.stages.length);
   const result = run.result;
@@ -335,6 +353,9 @@ export function headingText(run: ConnectionTestRun): string {
   const stage = result.stages[failed];
   if (stage !== undefined)
     return $localize`:@@conntest.heading.failed:Failed at stage ${failed + 1}:at: of ${total}:total:: ${stageTitle(stage.name)}:stage:`;
+  const skipped = result.stages.filter((s) => s.state === 'skipped').length;
+  if (skipped > 0)
+    return $localize`:@@conntest.heading.passed-skipped:The connection works:\u00a0${total - skipped}:passed:\u00a0stages passed, ${skipped}:skipped:\u00a0skipped`;
   return $localize`:@@conntest.heading.passed:The connection works:\u00a0${total}:total:\u00a0stages passed`;
 }
 
@@ -345,9 +366,9 @@ export function connectionTestReport(run: ConnectionTestRun, at: Date, locale: s
   run.stages.forEach((s, i) => {
     const time = s.state === 'not_reached' ? '' : ` (${durationText(s.durationMs, locale)})`;
     lines.push(`${i + 1}. ${stageTitle(s.name)}: ${stateText(s.state)}${time}`);
-    const reason = reasonText(s.reason);
+    const reason = stageReason(s);
     if (reason !== null) lines.push(`   ${w.reason}: ${reason}`);
-    for (const f of s.facts) lines.push(`   ${factLabel(f.name)}: ${factValue(f.value).text}`);
+    for (const f of stageFacts(s)) lines.push(`   ${factLabel(f.name)}: ${factValue(f.value).text}`);
     if (s.state === 'failed' && s.detail) lines.push(`   ${w.serverMessage}: ${s.detail}`);
     const ex = s.exchange;
     if (ex) {

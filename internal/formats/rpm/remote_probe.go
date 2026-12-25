@@ -26,6 +26,7 @@ import (
 //	           no keys, no signature a key checks    ─▶ passed: upstreamKeys none (signatureVersion for a version Quader does not read)
 //	           no keys, a version 3, 4 or 6 one      ─▶ rpm_upstream_keys_missing; the key Quader ships offered where it verifies
 //	                                                    (Q-RPM-100), else the key of repomd.xml.key where it verifies
+//	           keys that have all expired            ─▶ upstream_keys_expired, their user IDs (Q-RPM-1873)
 //	           keys, no pair                         ─▶ rpm_upstream_signature_invalid, the sentence of the remote's refusal, the key the signature names
 //	           keys verify it                        ─▶ passed: signedBy the key's user ID
 
@@ -39,6 +40,10 @@ const probeRepoMDUnreadable = "rpm_repomd_unreadable"
 // probeKeysMissing is the stage's code of an upstream that signs its repomd.xml for a form without rpm.upstreamKeys (Q-RPM-94).
 const probeKeysMissing = "rpm_upstream_keys_missing"
 
+// probeKeysExpired is the stage's code of a form whose every key of rpm.upstreamKeys has expired, the code of a Debian remote's too
+// (Q-RPM-1873).
+const probeKeysExpired = "upstream_keys_expired"
+
 // keysSetting is the pointer of rpm.upstreamKeys, which the stage offers the upstream's key for (Q-RPM-95).
 const keysSetting = "/rpm/upstreamKeys"
 
@@ -46,6 +51,7 @@ const keysSetting = "/rpm/upstreamKeys"
 const (
 	factDataFiles        = "dataFiles"
 	factUpstreamKeys     = "upstreamKeys"
+	factExpiredKey       = "expiredKey"
 	factSignedBy         = "signedBy"
 	factSignatureVersion = "signatureVersion"
 	factOfferedKey       = "offeredKey"
@@ -94,6 +100,12 @@ func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage
 		return withoutKeys(a, append(facts, formats.ProbeFact{Name: factUpstreamKeys, Value: "none"}))
 	}
 	facts = append(facts, formats.ProbeFact{Name: factUpstreamKeys, Value: strconv.Itoa(len(keys.certs))})
+	if expired := openpgp.ExpiredKeys([]byte(keys.text), time.Now()); expired != nil {
+		for _, n := range expired.Names {
+			facts = append(facts, formats.ProbeFact{Name: factExpiredKey, Value: n})
+		}
+		return formats.ProbeVerdict{Facts: facts, Code: probeKeysExpired, Message: expired.Detail()}
+	}
 	var sig []byte
 	switch s := a.Signature; {
 	case s == nil || s.Status == http.StatusNotFound || s.Status == http.StatusGone:

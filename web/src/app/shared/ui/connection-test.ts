@@ -10,7 +10,8 @@ import {
   factLabel,
   factValue,
   headingText,
-  reasonText,
+  stageFacts,
+  stageReason,
   stageTitle,
   stateText,
 } from './connection-test-words';
@@ -116,7 +117,7 @@ export class ConnectionTest {
   });
 
   private row(s: ConnectionTestStage): StageRow {
-    const reason = reasonText(s.reason);
+    const reason = stageReason(s);
     return {
       name: s.name,
       title: stageTitle(s.name),
@@ -124,7 +125,7 @@ export class ConnectionTest {
       stateText: stateText(s.state),
       time: s.state === 'not_reached' ? null : durationText(s.durationMs, this.locale),
       reason: reason === null ? null : valueText(() => reason),
-      facts: s.facts.map((f): StageFact => {
+      facts: stageFacts(s).map((f): StageFact => {
         const v = factValue(f.value);
         return { label: factLabel(f.name), text: v.text, kind: v.word ? 'word' : 'code' };
       }),

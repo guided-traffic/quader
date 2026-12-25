@@ -74,6 +74,18 @@ func TestR_RPM_017_R_DEB_020_ARemotesUpstreamKeysAreTakenAsPublished(t *testing.
 			_, v := validate(s.cat, &d, true)
 			wantExpired("a new repository", v, "Vendor 2020 <keys@example.com>", "Vendor 2022 <keys@example.com>")
 
+			// The unsaved connection test runs with expired keys, which its stage Signature names (Q-RPM-1873); any other refusal stays.
+			d = doc(older+expired, "")
+			d.probeOnly = true
+			if _, v := validate(s.cat, &d, false); len(v.fields) != 0 {
+				t.Errorf("the connection test of expired keys: refused: %+v", v.fields)
+			}
+			d = doc("not a key", "")
+			d.probeOnly = true
+			if _, v := validate(s.cat, &d, false); len(v.fields) != 1 || v.fields[0].Reason != errs.ReasonPublicKey {
+				t.Errorf("the connection test of a text that is no key: %+v, want public_key", v.fields)
+			}
+
 			// The stored key has expired since it was saved.
 			stored := doc(expired, "before")
 			if nd, v := s.checkUpdate(stored, doc(expired+"\n", "after")); len(v.fields) != 0 {

@@ -18,7 +18,7 @@ import {
   RPM_FORMAT,
   sampleRepositoryDefaults,
 } from '../../api/testing/fakes-catalog';
-import { RPM_OFFERED_KEY, rpmUpstreamTest, upstreamTestFailed, upstreamTestPassed } from '../../api/testing/fakes-upstream-test';
+import { EXPIRED_KEYS, RPM_OFFERED_KEY, rpmUpstreamTest, upstreamTestFailed, upstreamTestPassed } from '../../api/testing/fakes-upstream-test';
 import { button, expectAccessible, renderScreen, settle, steppedClock, storedText, text, type } from '../../testing/screen';
 import { DraftStore } from '../../shared/drafts';
 import { classTrustHint } from './repository-class';
@@ -596,6 +596,35 @@ describe('The creation form of a repository', () => {
     await settle(r.fixture);
     expect(text($(r, '[data-testid="connection-test-heading"] strong'))).toContain('The connection works');
     expect(r.root.querySelector('[data-testid="upstream-asked-setting"]')).toBeNull();
+  });
+
+  it('R-RPM-017 R-UI-288 keys that have expired fail the stage Signature by their names, and Enter the keys yourself unfolds the key file and focuses it', async () => {
+    const url = 'https://download.vendor.example.com/el10/x86_64/';
+    const r = await openForm('rpm', {
+      formats: [GENERIC_FORMAT, RPM_FORMAT],
+      setup: (fake) => (fake.upstreamTestResult = rpmUpstreamTest(url, 'expired')),
+    });
+    await chooseClass(r, 'remote');
+    type($(r, '#f-remote-url'), url);
+    await settle(r.fixture);
+    type($(r, '#f-rpm-upstreamKeys'), `-----BEGIN PGP PUBLIC KEY BLOCK-----\n${'mDMEZ9Q2ABYJKwYB\n'.repeat(40)}-----END PGP PUBLIC KEY BLOCK-----\n`);
+    await settle(r.fixture);
+    expect(r.root.querySelector('.whole-text .collapse-region.open')).toBeNull();
+    button(r.root, 'Test connection').click();
+    await settle(r.fixture);
+    expect(r.fake.upstreamTests).toHaveLength(1);
+    const signature = $(r, '[data-testid="connection-test"] [data-stage="signature"]');
+    expect(text(signature.querySelector('[data-testid="connection-test-reason"]')!)).toBe(
+      `These keys have expired: ${EXPIRED_KEYS.join(', ')}. Paste the distribution's current key.`,
+    );
+    // The names stand in the sentence, not once more as facts, and the hint for an empty field is left out.
+    expect([...signature.querySelectorAll('dt')].map(text)).not.toContain('expiredKey');
+    expect(text($(r, '[data-testid="upstream-asked-setting"]'))).toBe('Enter the keys yourself');
+    $<HTMLButtonElement>(r, '[data-testid="upstream-open-setting"]').click();
+    await settle(r.fixture);
+    await settle(r.fixture);
+    expect(r.root.querySelector('.whole-text .collapse-region.open')).not.toBeNull();
+    expect(document.activeElement?.id).toBe('f-rpm-upstreamKeys');
   });
 
   it('R-HELM-021 the line that points to OCI stands on Helm\'s form alone', async () => {

@@ -190,12 +190,16 @@ func testCatalog() *catalog.Registry {
 	}, Verify: verifyByKey, VerifyBodyBytes: signedBodyBytes})
 	r.Register(catalog.Entry{Facts: catalog.Facts{
 		ID: "detachedfmt", Classes: []catalog.Class{catalog.Remote}, Layout: "detachedfmt", ProtocolBasePath: "/api/detachedfmt/{project}/{key}/",
-		PatternSubject: catalog.SubjectPath,
+		PatternSubject: catalog.SubjectPath, ProbePath: "file",
 	}, Verify: verifyDetached, VerifyBodyBytes: maxProbeBody, VerifySignatureSuffix: ".sig"})
 	r.Register(catalog.Entry{Facts: catalog.Facts{
 		ID: "keyfilefmt", Classes: []catalog.Class{catalog.Remote}, Layout: "keyfilefmt", ProtocolBasePath: "/api/keyfilefmt/{project}/{key}/",
-		PatternSubject: catalog.SubjectPath,
+		PatternSubject: catalog.SubjectPath, ProbePath: "file",
 	}, Verify: verifyKeyFile, VerifyBodyBytes: maxProbeBody, VerifySignatureSuffix: ".sig", VerifyKeySuffix: ".key", VerifyWantsKey: wantsKeyFile})
+	r.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "rootfmt", Classes: []catalog.Class{catalog.Remote}, Layout: "rootfmt", ProtocolBasePath: "/api/rootfmt/{project}/{key}/",
+		PatternSubject: catalog.SubjectPath,
+	}, Verify: verifyRoot, VerifyBodyBytes: signedBodyBytes, VerifySignatureSuffix: ".sig"})
 	r.Register(catalog.Entry{Facts: catalog.Facts{
 		ID: "hintregistryfmt", Classes: []catalog.Class{catalog.Remote}, Layout: "hintregistryfmt",
 		ProtocolBasePath: "/api/hintregistryfmt/{project}/{key}/", PatternSubject: catalog.SubjectPath, ProbePath: "v2/", ProbeChallengeReachable: true,

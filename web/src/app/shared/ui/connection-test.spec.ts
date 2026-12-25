@@ -1,5 +1,6 @@
 import { ConnectionTestRun, finishedRun } from '../../api/connection-test';
 import { agentTestPassed, testStage } from '../../api/testing/fakes-agent-settings';
+import { EXPIRED_KEYS, rpmUpstreamTest } from '../../api/testing/fakes-upstream-test';
 import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { ConnectionTest } from './connection-test';
 import { connectionTestReport, factValue } from './connection-test-words';
@@ -64,6 +65,19 @@ describe('A connection test in stages (R-UI-288)', () => {
     expect(text(rows[7]!)).toMatch(/Passed1\.6\ss/);
     expect(r.root.querySelector('quader-technical-details')).toBeNull();
     await expectAccessible(r.root);
+  });
+
+  it('R-UI-288 a skipped stage is not counted as passed', async () => {
+    const passed = agentTestPassed();
+    const stages = passed.stages.map((s) =>
+      s.name === 'tls' ? testStage('tls', { state: 'skipped', reason: 'plain_http' }) : s,
+    );
+    const r = await renderScreen(ConnectionTest, {
+      inputs: { run: finishedRun({ ...passed, stages }), at: AT },
+    });
+    expect(text(r.root.querySelector('[data-testid="connection-test-heading"]')!)).toMatch(
+      /The connection works:\s7\sstages passed, 1\sskipped$/,
+    );
   });
 
   it('R-UI-288 a failed stage says why in words, folds its exchange, and the stages after it are not reached', async () => {
@@ -132,6 +146,13 @@ describe('A connection test in stages (R-UI-288)', () => {
     expect(report).toContain('   Request: GET https://models.example.com/v1/models');
     expect(report).toContain('     Set-Cookie: [redacted]');
     expect(report).toContain('8. Tool call: Not reached');
+  });
+
+  it('R-UI-288 upstream keys that have expired are named in the reason of the stage and of the report, once', () => {
+    const run = finishedRun(rpmUpstreamTest('https://download.vendor.example.com/el10/x86_64/', 'expired'));
+    const report = connectionTestReport(run, AT, 'en-GB');
+    expect(report).toContain(`Reason: These keys have expired: ${EXPIRED_KEYS.join(', ')}. Paste the distribution's current key.`);
+    expect(report.split(EXPIRED_KEYS[0])).toHaveLength(2);
   });
 
   it("R-UI-288 a server's word is said in the reader's language, data stays as it is", () => {

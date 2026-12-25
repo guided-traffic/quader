@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/rpmstub"
 )
@@ -65,18 +67,22 @@ func signatureOf(t *testing.T, a testenv.Answer) stage {
 // connectionTest is R-RPM-018's case of the stub: the unsaved test of a remote of the stub's root reads its repomd.xml and
 // repomd.xml.asc and verifies them with the key a, names that key, and refuses the key b with the signature's request as the stage's
 // last request (Q-ARCH-1339); without keys it fails with rpm_upstream_keys_missing and offers the key a of repomd.xml.key for
-// rpm.upstreamKeys (Q-RPM-94, Q-RPM-95). Three tests, each two or three requests to the stub of about 3 KB together.
+// rpm.upstreamKeys (Q-RPM-94, Q-RPM-95). A form whose only key has expired is tested, not refused: the stage names the key (Q-RPM-1873).
+// Four tests, each two or three requests to the stub of about 3 KB together.
 func connectionTest(e *env) {
 	t := e.t
+	withText := func(text string) stage {
+		return signatureOf(t, e.api(http.MethodPost, "/api/v1/projects/"+project+"/upstream-tests", map[string]any{
+			"format": "rpm", "remote": map[string]any{"url": e.srv.URL + "/" + rpmstub.Root + "/"},
+			"settings": map[string]any{"upstreamKeys": text},
+		}))
+	}
 	unsaved := func(keys ...string) stage {
 		var text strings.Builder
 		for _, k := range keys {
 			text.WriteString(e.stub.KeyArmored(k))
 		}
-		return signatureOf(t, e.api(http.MethodPost, "/api/v1/projects/"+project+"/upstream-tests", map[string]any{
-			"format": "rpm", "remote": map[string]any{"url": e.srv.URL + "/" + rpmstub.Root + "/"},
-			"settings": map[string]any{"upstreamKeys": text.String()},
-		}))
+		return withText(text.String())
 	}
 	if s := unsaved("b", "a"); s.State != "passed" || s.fact("signedBy") != rpmstub.UserID("a") ||
 		s.fact("upstreamKeys") != "2" || s.fact("request") != "GET "+e.srv.URL+"/"+repoMD+".asc" {
@@ -85,6 +91,10 @@ func connectionTest(e *env) {
 	if s := unsaved("b"); s.State != "failed" || s.Reason != "rpm_upstream_signature_invalid" || s.Exchange == nil ||
 		!strings.HasSuffix(s.Exchange.URL, "/repomd.xml.asc") {
 		t.Errorf("another key: %+v", s)
+	}
+	expired := openpgptest.PublicOf(t, "Vendor 2022", "keys@example.com", time.Now().Add(-1000*24*time.Hour), 365*24*time.Hour)
+	if s := withText(expired); s.State != "failed" || s.Reason != "upstream_keys_expired" || s.fact("expiredKey") != "Vendor 2022 <keys@example.com>" {
+		t.Errorf("a key that has expired: %+v", s)
 	}
 	s := unsaved()
 	if s.State != "failed" || s.Reason != "rpm_upstream_keys_missing" || s.fact("upstreamKeys") != "none" || s.Offer == nil ||

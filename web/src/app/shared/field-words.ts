@@ -166,8 +166,11 @@ export function fieldWords(problem: FieldProblem): string | null {
   }
 }
 
-/** The refusal of an upstream's key file no key of which is valid (Q-RPM-1870): the expired keys by their user IDs, and what helps. */
-function expiredKeysWords(names: readonly string[]): string {
+/**
+ * The refusal of an upstream's key file no key of which is valid (Q-RPM-1870): the expired keys by their user IDs, and what helps. A
+ * connection test says the same of the keys it finds expired (Q-RPM-1873).
+ */
+export function expiredKeysWords(names: readonly string[]): string {
   const keys = names.join(', ');
   return names.length === 1
     ? $localize`:@@field.reason.expired-key:This key has expired: ${keys}:key:. Paste the distribution's current key.`

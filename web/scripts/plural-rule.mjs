@@ -76,6 +76,7 @@ export const NEVER_ONE = new Map([
   ['sig.block.releases-all', 'shown when the releases are more than the rows shown'],
   ['sig.gate.platforms-all', 'shown when platforms are hidden beside the shown ones'],
   ['conntest.heading.passed', 'a connection test has at least its four stages Address, DNS, TCP and TLS (outbound NewConnectionTest)'],
+  ['conntest.heading.passed-skipped', 'a test that works has passed Address and TCP at least: neither is ever skipped (outbound conntest.go)'],
 ]);
 
 const ENTITIES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'" };

@@ -49,7 +49,7 @@ Settings: `SettingsSchema`, the member of the repository document named after th
 | `conda` | conda-forge, bioconda, Anaconda main, Anaconda R, Anaconda MSYS2 | `noarch/repodata.json` | – | yes | – | – | yes | yes | – | – |
 | `cran` | CRAN, Bioconductor, Bioconductor annotation, Bioconductor experiment | `src/contrib/PACKAGES.gz`, else `src/contrib/PACKAGES` | – | yes | – | index, file | yes | yes | – | – |
 | `pub` | pub.dev | `api/packages/meta` | – | yes | – | – | yes | yes | – | – |
-| `deb` | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports | – | – | – | – | – | yes | yes | suite, component, architecture | – |
+| `deb` | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports | – | – | – | yes | – | yes | yes | suite, component, architecture | – |
 | `generic` | GitHub releases | – | – | – | – | – | – | – | – | – |
 | `go` | Go module mirror | `golang.org/x/mod/@v/list` | – | yes | – | – | yes | – | – | – |
 | `helm` | Prometheus Community | `index.yaml` | – | yes | – | – | yes | yes | – | – |

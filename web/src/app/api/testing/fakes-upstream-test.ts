@@ -84,13 +84,16 @@ export const RPM_OFFERED_KEY = {
   created: '2025-03-14',
 } as const;
 
+/** The keys a test's stage Signature names as expired. */
+export const EXPIRED_KEYS = ['Example Vendor 2020 <release@vendor.example.com>', 'Example Vendor 2022 <release@vendor.example.com>'] as const;
+
 /**
  * The test of an RPM remote of `url` that ends with the stage Signature (formats/rpm.md R-RPM-018): `missing`, the upstream signs and no
  * keys are entered, with the key of repomd.xml.key offered where `offer` (Q-RPM-94, Q-RPM-95), or a key Quader ships with its preset
  * openSUSE where `offer` is `shipped`, asking no key file (Q-RPM-100); `verified`, the key entered verifies the signature; `unsigned`, the
- * upstream signs nothing and no keys are entered.
+ * upstream signs nothing and no keys are entered; `expired`, the two keys entered have expired (Q-RPM-1873).
  */
-export function rpmUpstreamTest(url: string, state: 'missing' | 'verified' | 'unsigned', offer: boolean | 'shipped' = true): ConnectionTestResult {
+export function rpmUpstreamTest(url: string, state: 'missing' | 'verified' | 'unsigned' | 'expired', offer: boolean | 'shipped' = true): ConnectionTestResult {
   const repomd = `${url}repodata/repomd.xml`;
   const passed = upstreamTestPassed(repomd, 'none');
   const asc = [
@@ -98,6 +101,11 @@ export function rpmUpstreamTest(url: string, state: 'missing' | 'verified' | 'un
     { name: 'status', value: state === 'unsigned' ? '404 Not Found' : '200 OK' },
   ];
   const k = RPM_OFFERED_KEY;
+  if (state === 'expired') {
+    const facts = [...asc, { name: 'dataFiles', value: '5' }, { name: 'upstreamKeys', value: '2' }, ...EXPIRED_KEYS.map((value) => ({ name: 'expiredKey', value }))];
+    const failed = testStage('signature', { state: 'failed', reason: 'upstream_keys_expired', detail: 'the keys have expired', facts });
+    return { ...passed, passed: false, stages: [...passed.stages, failed] };
+  }
   const signature =
     state === 'verified'
       ? testStage('signature', { facts: [...asc, { name: 'dataFiles', value: '5' }, { name: 'upstreamKeys', value: '1' }, { name: 'signedBy', value: k.userId }] })

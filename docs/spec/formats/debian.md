@@ -1047,7 +1047,9 @@ Priority: **P2** · Covers: PKG-DEB-021
 - **`deb.upstreamKeys`** holds the upstream archive's public certificates, ASCII-armored (1 to 32, at most 256 KiB: Debian 13's
   archive keyring holds 9 certificates in 75,839 bytes, verified). A change of them is checked
   ([Q-RPM-1870](rpm.md#q-rpm-1870--a-remotes-upstream-keys-are-checked-on-save-as-debians-are)): one key that can verify a
-  signature now is needed ([Q-RPM-1872](rpm.md#q-rpm-1872--a-key-that-can-verify-no-signature-now-is-no-valid-key-at-a-save)); keys that are expired, revoked or not yet valid and text around the armored blocks are passed over and stay in the stored text. 422 `invalid_value`
+  signature now is needed ([Q-RPM-1872](rpm.md#q-rpm-1872--a-key-that-can-verify-no-signature-now-is-no-valid-key-at-a-save)); keys that
+  are expired, revoked or not yet valid and text around the armored blocks are passed over and stay in the stored text. 422
+  `invalid_value`
   answers a file whose keys have expired with the reason `expired` and their user IDs in `names`; a signing key too weak to trust (RSA or
   DSA below 2048 bits, [Q-DEB-380](#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)) with `weak_key`; a block that
   does not parse, secret key material, a non-signing key and more than 32 keys with `public_key`. The detail names the key by its user ID,
@@ -1063,6 +1065,12 @@ Priority: **P2** · Covers: PKG-DEB-021
   ([Q-SIG-1250](../signatures.md#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)): another signature of the
   document counts, and a document that carries no other is refused. A key the operator left in the set after it
   expired can therefore not sign a backdated release. The verifying key's fingerprint is recorded with the release (R-DEB-023).
+- **The connection test** (R-UI-288) ends with the stage Signature ([Q-DEB-1321](#q-deb-1321--the-connection-test-of-a-debian-remote-judges-its-upstream-keys)). Keys that have all
+  expired fail it with `upstream_keys_expired` and their user IDs, whatever the test asked
+  ([Q-RPM-1873](rpm.md#q-rpm-1873--a-connection-test-runs-with-a-key-that-has-expired-and-its-stage-signature-names-it)).
+  A test that asks a suite's `Release`, as Ubuntu's presets do, asks `Release.gpg` beside it and verifies the pair: `signedBy` names the key,
+  `deb_upstream_signature_invalid` or `deb_release_invalid` says what a fetch would refuse; without keys it passes with `upstreamKeys` `none`.
+  A test of the archive's address asked nothing that is signed: the stage is skipped with `nothing_signed_asked`.
 - **No signature gate.** A repository's gate "only artifacts with a verified signature" (stage 3 of [signatures.md](../signatures.md),
   R-SIG-061) is not offered for Debian: apt checks the index's signature and no package's, so no `.deb` carries a
   publisher's signature that could pass; `deb.upstreamKeys` stays the remote's condition on its upstream's index
@@ -5640,6 +5648,28 @@ like the suites and the components beside them (Q-DEB-49).
   suite, so the indexes follow the settings (R-DEB-008).
 
 **Applied in the spec:** R-DEB-005, R-DEB-006, R-DEB-007, R-DEB-008, R-DEB-009, R-DEB-013, R-DEB-032, R-DEB-034, H-722, H-5083.
+
+### Q-DEB-1321 · The connection test of a Debian remote judges its upstream keys
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-TESTEXPIRED-1) — selected from the options below; it stands until the
+owner objects. **Built:** [remote_probe.go](../../../internal/formats/deb/remote_probe.go), `signature` of
+[probe.go](../../../internal/proxy/upstream/probe.go), `Step.Skip` of [conntest.go](../../../internal/outbound/conntest.go). Tests:
+`TestR_DEB_020_R_UI_288_TheConnectionTestsStageSignature`, `TestR_UI_288_AFormatsSignatureStageWithNothingToCheckIsSkipped`, a case of
+`TestR_DEB_020_TheKeysAreCheckedWhenTheyAreSavedAndTheirFingerprintsShown` (integration `debremote`).
+
+Context: the test of a Debian remote ended with the stage Format and never read `deb.upstreamKeys`, so a remote whose only key had expired
+passed it and answered `502` to every client. The test asks the archive's address, which names no suite; only Ubuntu's presets ask a
+suite's `Release` (Q-REPO-630).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The platform's stage Signature: the keys are judged always, a `Release` the test asked is verified with `Release.gpg`, and the stage is skipped with why where nothing asked is signed (chosen) | The stage RPM and Alpine have; it never says "passed" of a signature nobody checked | A wrong key of another archive is found only at the first fetch, except on Ubuntu's presets |
+| (b) The stage passes where nothing asked is signed | No skipped stage | It reads as a verified signature |
+| (c) The test asks for a suite to verify | Every archive's signature is checked | One more field, or a guess at a suite the archive may not have |
+
+**Choice:** (a). A format that names a file's signature by a suffix is handed neither body nor signature where the test asked the address
+itself, and its stage is skipped once the format has nothing against the settings. **Applied in the spec:** R-DEB-020,
+[api-and-ui.md](../api-and-ui.md) R-UI-288, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-024.
 
 ## What this does not cover
 

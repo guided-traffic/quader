@@ -29,8 +29,9 @@ import (
 //	engine pair refused, none held      ─▶ 502 rpm_upstream_signature_invalid, or upstream_error for a repomd.xml that does not read
 //	                                       or that sends a client to another server
 
-// upstreamKeys are the certificates of rpm.upstreamKeys and the SHA-256 of the setting's text, that of "" for none.
+// upstreamKeys are the certificates of rpm.upstreamKeys, the setting's text and its SHA-256, that of "" for none.
 type upstreamKeys struct {
+	text  string
 	certs []openpgp.Certificate
 	sum   [32]byte
 }
@@ -49,7 +50,7 @@ func keysOf(member json.RawMessage) (upstreamKeys, error) {
 	if m.UpstreamKeys != nil {
 		text = strings.TrimSpace(*m.UpstreamKeys)
 	}
-	out := upstreamKeys{sum: sha256.Sum256([]byte(text))}
+	out := upstreamKeys{text: text, sum: sha256.Sum256([]byte(text))}
 	if text == "" {
 		return out, nil
 	}

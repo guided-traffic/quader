@@ -111,6 +111,40 @@ func TestR_RPM_018_TheConnectionTestsStages(t *testing.T) {
 	}
 }
 
+// TestR_RPM_018_TheConnectionTestNamesAnExpiredKey: where every key of rpm.upstreamKeys has expired, the stage Signature fails with
+// upstream_keys_expired and a fact expiredKey for each key's user ID, whatever the upstream's signature is; beside a valid key the pair
+// is verified as ever (Q-RPM-1873). Milliseconds; keys of 1 KB made by the test.
+func TestR_RPM_018_TheConnectionTestNamesAnExpiredKey(t *testing.T) {
+	ra := newRemoteAdapter(New())
+	files := tree(upstreamKey(), newRemotePkg("libfoo", "1.0", "1.el10", "x86_64"))
+	addr := remoteUpstream + "/" + repoMDPath(remoteRoot)
+	answer := formats.ProbeAnswer{
+		Address: addr, Status: http.StatusOK, Body: files[repoMDPath(remoteRoot)],
+		Signature: &formats.ProbeAnswer{Address: addr + ".asc", Status: http.StatusOK, Body: files[repoMDPath(remoteRoot)+".asc"]},
+	}
+	now := time.Now()
+	expired := testKey{public: openpgptest.PublicOf(t, "Vendor 2022", "keys@example.com", now.Add(-1000*24*time.Hour), 365*24*time.Hour)}
+	older := testKey{public: openpgptest.PublicOf(t, "Vendor 2020", "keys@example.com", now.Add(-2000*24*time.Hour), 365*24*time.Hour)}
+	unsigned := answer
+	unsigned.Signature = &formats.ProbeAnswer{Address: addr + ".asc", Status: http.StatusNotFound}
+	for name, a := range map[string]formats.ProbeAnswer{"signed": answer, "unsigned": unsigned} {
+		v := ra.ProbeVerify(a, keyMember(older, expired))
+		var names []string
+		for _, f := range v.Facts {
+			if f.Name == "expiredKey" {
+				names = append(names, f.Value)
+			}
+		}
+		if v.Code != "upstream_keys_expired" || !slices.Equal(names, []string{"Vendor 2020 <keys@example.com>", "Vendor 2022 <keys@example.com>"}) ||
+			!strings.Contains(v.Message, "have expired") || v.Offer != nil {
+			t.Errorf("%s: %+v", name, v)
+		}
+	}
+	if v := ra.ProbeVerify(answer, keyMember(expired, upstreamKey())); v.Code != "" {
+		t.Errorf("an expired key beside the valid one: %+v", v)
+	}
+}
+
 // TestR_RPM_018_ThePresets: the six presets register with the class remote, Rocky Linux the default, each with the probe of one of its
 // roots; Rocky Linux, AlmaLinux, CentOS Stream and openSUSE carry their distribution's keys as rpm.upstreamKeys, which a remote reads,
 // openSUSE SUSE's beside its own (Q-RPM-97), and Fedora and EPEL none (H-4001). The keys themselves are pinned in

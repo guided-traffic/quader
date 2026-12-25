@@ -655,7 +655,9 @@ type ProbeVerifier interface {
 // ProbeSignatureFile is an optional interface of a [ProbeVerifier] whose upstream signs the probe's file in a detached signature beside
 // it (formats/rpm.md R-RPM-018, Q-ARCH-1339): RPM's repomd.xml.asc beside repomd.xml. The stage Signature then also asks the probe's
 // address with the suffix ProbeSignatureSuffix names, through the same client, and hands the answer, whatever its status, to
-// ProbeVerify as ProbeAnswer.Signature; a failure of the stage shows that request and its answer. Register derives the catalog's
+// ProbeVerify as ProbeAnswer.Signature; a failure of the stage shows that request and its answer. A test that asked the upstream's
+// address itself, for want of a probe path, asked no signed file: ProbeVerify is handed neither a Body nor a Signature and judges the
+// settings alone, and the test skips the stage it passes (formats/debian.md Q-DEB-1321). Register derives the catalog's
 // VerifySignatureSuffix from it.
 type ProbeSignatureFile interface {
 	ProbeSignatureSuffix() string

@@ -219,6 +219,7 @@ type Step struct {
 	answer  *Exchange
 	conceal bool
 	offer   *Offer
+	skipped *StageError
 }
 
 // Fact adds what the stage learned.
@@ -226,6 +227,9 @@ func (s *Step) Fact(name, value string) { s.facts = append(s.facts, Fact{Name: n
 
 // Offer gives the stage a value for a setting of the form tested (Q-REPO-678); the last call counts.
 func (s *Step) Offer(o Offer) { s.offer = &o }
+
+// Skip says that the stage had nothing to check, and why: a stage whose function returns nil is skipped, and the test goes on.
+func (s *Step) Skip(reason, detail string) { s.skipped = &StageError{Reason: reason, Detail: detail} }
 
 // Answer gives the stage the exchange an earlier stage received (ConnectionTest.Exchange), for a stage that judges that answer without
 // a request of its own (an upstream's credential and its format, read from the probe's answer): a failure of the stage shows it.
@@ -270,6 +274,9 @@ func (t *ConnectionTest) Run(ctx context.Context, name string, bound time.Durati
 	}
 	t.last = ex
 	st := Stage{Name: name, State: StagePassed, Facts: step.facts, Duration: dur, Offer: t.offerOf(step.offer)}
+	if skip := step.skipped; skip != nil && err == nil {
+		st.State, st.Reason, st.Detail = StageSkipped, skip.Reason, skip.Detail
+	}
 	if err != nil {
 		st.State = StageFailed
 		st.Reason, st.Detail = t.reasonOf(err, bound)

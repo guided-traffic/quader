@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
@@ -108,6 +109,34 @@ func TestR_DEB_020_TheKeysAreCheckedWhenTheyAreSavedAndTheirFingerprintsShown(t 
 		if st != http.StatusUnprocessableEntity || !strings.Contains(string(raw), "/deb/upstreamKeys") || !strings.Contains(string(raw), `"`+reason+`"`) {
 			t.Errorf("%.20q: %d %s", bad, st, raw)
 		}
+	}
+	// The connection test of such a form runs and names the expired key in its stage Signature, as a saved remote's does whose key expired
+	// since; with a valid key the archive's address holds nothing to verify (Q-RPM-1873, Q-DEB-1321).
+	listing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<a href="dists/">dists/</a>`))
+	}))
+	t.Cleanup(listing.Close)
+	test := func(keys string) string {
+		st, _, raw := e.api(http.MethodPost, "/api/v1/projects/"+project+"/upstream-tests", map[string]any{
+			"format": "deb", "remote": map[string]any{"url": listing.URL + "/"}, "settings": map[string]any{"upstreamKeys": keys},
+		})
+		if st != http.StatusOK {
+			t.Errorf("the connection test: %d %s", st, raw)
+		}
+		return string(raw)
+	}
+	const namesExpired = `"facts":[{"name":"upstreamKeys","value":"1"},{"name":"expiredKey","value":`
+	if got := test(string(expired)); !strings.Contains(got, namesExpired) || !strings.Contains(got, `"name":"signature","reason":"upstream_keys_expired","state":"failed"`) {
+		t.Errorf("the connection test of an expired key: %s", got)
+	}
+	if got := test(string(ring)); !strings.Contains(got, `"name":"signature","reason":"nothing_signed_asked","state":"skipped"`) || !strings.Contains(got, `"passed":true`) {
+		t.Errorf("the connection test of a valid key: %s", got)
+	}
+	e.st.Exec(`UPDATE repositories SET config = jsonb_set(jsonb_set(config, '{deb,upstreamKeys}', to_jsonb($1::text)), '{remote,url}', to_jsonb($2::text))
+		WHERE key = 'keys-ok'`, string(expired), listing.URL+"/")
+	if st, _, raw := e.api(http.MethodPost, reposPath+"/keys-ok/upstream-test", nil); st != http.StatusOK || !strings.Contains(string(raw), namesExpired) {
+		t.Errorf("the connection test of the saved remote: %d %s", st, raw)
 	}
 	// A remote without keys carries the warning of R-DEB-020.
 	st, doc, raw = e.api(http.MethodPost, reposPath, map[string]any{

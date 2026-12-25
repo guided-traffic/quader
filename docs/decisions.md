@@ -20012,10 +20012,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-152 questions on [spec/formats/debian.md](spec/formats/debian.md).
+153 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 152 questions</summary>
+<summary>Q-DEB: 153 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20170,6 +20170,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-380](spec/formats/debian.md#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa) | A DSA key below 2048 bits verifies nothing, the floor of RSA | Decided by the development agent on 2026-12-24 | (a) The floor of RSA for every signing key: RSA and DSA from 2048 bits, a DSA subgroup from 224 bits, never ElGamal; checked at the save with the reason and at every verification | — |
 | [Q-DEB-1170](spec/formats/debian.md#q-deb-1170--a-package-file-the-upload-refuses-is-marked-at-its-fill-and-stays-in-the-remote) | A package file the upload refuses is marked at its fill and stays in the remote | Decided by the development agent on 2026-12-25 | (a) The fill, which runs the upload's reader anyway, marks the file `deb.unread` with the refusal's code; the platform refuses its copy | — |
 | [Q-DEB-1320](spec/formats/debian.md#q-deb-1320--a-signature-of-a-configured-key-too-weak-to-trust-says-so-by-the-keys-name) | A signature of a configured key too weak to trust says so, by the key's name | Decided by the development agent on 2026-12-25 | (a) A reason of its own, `weak_key`: at a verification with the key's user ID and what is wrong with it, at a save as the field's reason | — |
+| [Q-DEB-1321](spec/formats/debian.md#q-deb-1321--the-connection-test-of-a-debian-remote-judges-its-upstream-keys) | The connection test of a Debian remote judges its upstream keys | Decided by the development agent on 2026-12-25 | (a) The platform's stage Signature: the keys are judged always, a `Release` the test asked is verified with `Release.gpg`, and the stage is skipped with why where nothing asked is signed | — |
 | [Q-DEB-2720](spec/formats/debian.md#q-deb-2720--a-local-debian-repository-stores-what-its-index-build-writes-and-its-virtual-repositories-read) | A local Debian repository stores what its index build writes and its virtual repositories read | Decided by the development agent on 2026-12-25 | (a) in each. | — |
 
 </details>
@@ -22809,10 +22810,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-117 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+118 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 117 questions</summary>
+<summary>Q-RPM: 118 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22931,6 +22932,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-1870](spec/formats/rpm.md#q-rpm-1870--a-remotes-upstream-keys-are-checked-on-save-as-debians-are) | A remote's upstream keys are checked on save, as Debian's are | Decided by the development agent on 2026-12-25 | (b) One check for both formats that takes the file as it is published: one valid key is enough, expired, revoked and not yet valid ones and the text around the blocks are passed over; only a change of the keys is checked | — |
 | [Q-RPM-1871](spec/formats/rpm.md#q-rpm-1871--of-a-published-key-file-a-client-gets-the-armoured-blocks-not-the-text-around-them) | Of a published key file a client gets the armoured blocks, not the text around them | Decided by the development agent on 2026-12-25 | (b), on a remote and through a virtual repository. | — |
 | [Q-RPM-1872](spec/formats/rpm.md#q-rpm-1872--a-key-that-can-verify-no-signature-now-is-no-valid-key-at-a-save) | A key that can verify no signature now is no valid key at a save | Decided by the development agent on 2026-12-25 | (a) A key is valid when one of its signing keys can verify a signature now, by the rules of the fetch; else it counts as expired | — |
+| [Q-RPM-1873](spec/formats/rpm.md#q-rpm-1873--a-connection-test-runs-with-a-key-that-has-expired-and-its-stage-signature-names-it) | A connection test runs with a key that has expired, and its stage Signature names it | Decided by the development agent on 2026-12-25 | (a) The unsaved test takes such keys; the stage Signature fails with one code for RPM and Debian and names them | — |
 | [Q-RPM-2900](spec/formats/rpm.md#q-rpm-2900--an-entry-is-held-to-its-readers-bounds-while-it-is-written) | An entry is held to its readers' bounds while it is written | Decided by the development agent on 2026-12-25 | (a) in each. | — |
 | [Q-RPM-4250](spec/formats/rpm.md#q-rpm-4250--a-local-root-lists-no-more-than-quaders-readers-take-of-one-root) | A local root lists no more than Quader's readers take of one root | Decided by the development agent on 2026-12-25 | (a) in each. | — |
 

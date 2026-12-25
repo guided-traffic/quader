@@ -195,7 +195,9 @@ plan of R-REPO-019 admitted it, from a local member's items, a remote member's c
 an unsaved connection test is asked, with `archiveCertificates`, which `deb.upstreamKeys` passes too
 ([Q-RPM-1870](../spec/formats/rpm.md#q-rpm-1870--a-remotes-upstream-keys-are-checked-on-save-as-debians-are)). `ParseArchiveKeys` of
 [archive.go](../../internal/openpgp/archive.go) takes the key file as published: one valid key is enough, and text around the blocks is
-passed over. An update that leaves the keys as they are does not check them again (`keysStand`, set by `checkUpdate`). A remote reads the
+passed over. An update that leaves the keys as they are does not check them again (`keysStand`, set by `checkUpdate`). An unsaved
+connection test takes keys that have expired (`probeOnly`): its stage Signature names them
+([Q-RPM-1873](../spec/formats/rpm.md#q-rpm-1873--a-connection-test-runs-with-a-key-that-has-expired-and-its-stage-signature-names-it)). A remote reads the
 saved text with `ParseStoredArchiveKeys`; no reader of the setting may use the strict `ParseCertificates` or `ParseStoredCertificates`.
 
 ## A remote without keys
