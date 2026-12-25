@@ -1,14 +1,12 @@
 package openpgp
 
 import (
-	"bytes"
 	"context"
 	"encoding/hex"
 	"hash"
 	"strings"
 
 	pgp "github.com/ProtonMail/go-crypto/openpgp"
-	"github.com/ProtonMail/go-crypto/openpgp/clearsign"
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 
 	"github.com/guided-traffic/quader/internal/formats/chartarchive"
@@ -16,10 +14,6 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey/pki"
 )
-
-// memoryBound bounds a content the check holds in memory (the cleartext of an inline signature, R-SIG-013): the smaller of
-// signatures.max_content_size and 64 MiB, four times internal/openpgp's bound of a release document.
-const memoryBound = 64 << 20
 
 // digestOf computes the digest the packet commits to over the signed content, read once (Q-SIG-23): the packet's salt (version 6), the
 // content (canonicalised for a text signature), the packet's trailer.
@@ -42,7 +36,7 @@ func digestOf(ctx context.Context, in scheme.Input, obj *object, sig *packet.Sig
 // writeContent writes the signed content into w by the row's content locator.
 func writeContent(ctx context.Context, in scheme.Input, obj *object, w hash.Hash) error {
 	if archive, ok := strings.CutPrefix(in.ContentLocator, locatorProvenance); ok {
-		text, err := provenanceText(ctx, in, obj, archive)
+		text, err := provenanceText(in, obj, archive)
 		if err != nil {
 			return err
 		}
@@ -57,7 +51,7 @@ func writeContent(ctx context.Context, in scheme.Input, obj *object, w hash.Hash
 		}
 		return pki.Stream(ctx, in, blob, w)
 	case locatorCleartext:
-		text, err := cleartext(ctx, in, obj)
+		text, err := cleartext(in, obj)
 		if err != nil {
 			return err
 		}
@@ -78,37 +72,29 @@ func writeContent(ctx context.Context, in scheme.Input, obj *object, w hash.Hash
 	return pki.Malformed("the content locator %q is not one an OpenPGP signature names", in.ContentLocator)
 }
 
-// cleartext is the signed text of an inline signature: the object's own message when the content is the object (an InRelease), else the
-// message of the content blob.
-func cleartext(ctx context.Context, in scheme.Input, obj *object) ([]byte, error) {
+// cleartext is the signed text of an inline signature: the message the object itself is (an InRelease, a provenance), read once with its
+// signature. An object that is not one clean cleartext message, text before it included, is malformed (Q-SIG-1251).
+func cleartext(in scheme.Input, obj *object) ([]byte, error) {
 	blob := in.ContentBlob
 	if blob == ([32]byte{}) {
 		blob = in.Subject
 	}
-	if obj.clear != nil && len(in.Raw) == 0 && blob == in.ItemBlob {
-		return obj.clear.Bytes, nil
+	if obj.clear == nil || len(in.Raw) != 0 || blob != in.ItemBlob {
+		return nil, pki.Malformed("the object is not a cleartext signed message")
 	}
-	data, err := pki.Blob(ctx, in, blob, min(in.Limits.MaxContentSize, memoryBound))
-	if err != nil {
-		return nil, err
-	}
-	block, rest := clearsign.Decode(bytes.TrimLeft(data, " \t\r\n"))
-	if block == nil || len(bytes.TrimSpace(rest)) != 0 {
-		return nil, pki.Malformed("the content is not a cleartext signed message")
-	}
-	return block.Bytes, nil
+	return obj.clear.Bytes, nil
 }
 
 // provenanceText is the cleartext of a Helm provenance held to a chart archive (signatures.md Q-SIG-470): the archive's line of its files
 // must name the digest the locator carries, the chart layer of the manifest the signature is of, else the signature is digest_mismatch.
 // A text that is no provenance Helm reads is malformed.
-func provenanceText(ctx context.Context, in scheme.Input, obj *object, archive string) ([]byte, error) {
+func provenanceText(in scheme.Input, obj *object, archive string) ([]byte, error) {
 	var want [32]byte
 	h, ok := strings.CutPrefix(archive, "sha256:")
 	if n, err := hex.Decode(want[:], []byte(h)); !ok || err != nil || n != len(want) || len(h) != 2*len(want) {
 		return nil, pki.Malformed("the content locator %q names no chart archive by its SHA-256", in.ContentLocator)
 	}
-	text, err := cleartext(ctx, in, obj)
+	text, err := cleartext(in, obj)
 	if err != nil {
 		return nil, err
 	}

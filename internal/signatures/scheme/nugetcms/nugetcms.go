@@ -8,8 +8,8 @@
 // a repository's, role registry, by its commitment type), part n the n-th repository countersignature (role registry). The check runs in
 // this order, and the first step that fails decides: the entry is read and parsed within the bounds (malformed); the signer's
 // certificate is there and its chain links (chain_broken); the digest and signature algorithms are not weak (unsupported); the signed
-// attributes NuGet requires are there (attribute_missing); the primary signature verifies over the signature content, and a
-// countersignature over the primary signature's value (signature_mismatch); the signature content's hash equals the hash of the
+// attributes NuGet requires are there (attribute_missing); the primary signature's content-type attribute names the content's type, it
+// verifies over the signature content, and a countersignature over the primary signature's value (signature_mismatch); the signature content's hash equals the hash of the
 // package's unsigned bytes (digest_mismatch); a timestamp stamps its signer's signature value and verifies with its authority's
 // certificate (timestamp_invalid). Every part checks the primary signature and the package too: a countersignature vouches for a primary
 // signature that covers these bytes.
@@ -94,8 +94,12 @@ func check(ctx context.Context, in scheme.Input, rd *pki.Reading) (scheme.Output
 }
 
 // checkPrimary verifies the primary signature (also for a countersignature's part, whose voucher it is) and, for a countersignature, the
-// countersignature over the primary signature's value.
+// countersignature over the primary signature's value. The primary's content-type attribute names the type of the content, id-data
+// (RFC 5652, section 11.1). A countersignature's is not judged: section 11.4 forbids one there, and nuget.org writes it (Q-SIG-1252).
 func checkPrimary(p *parsed, si *signerInfo, cert *x509.Certificate, message []byte, l scheme.Limits) error {
+	if oid, ok := contentTypeOf(p.primary); !ok || !oid.Equal(oidData()) {
+		return pki.Invalid(signatures.ReasonSignatureMismatch, "the content-type attribute names another type than the signed content")
+	}
 	if si != p.primary {
 		primaryChain, err := signerChain(p.primary, p.certs, l)
 		if err != nil {

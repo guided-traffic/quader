@@ -22,6 +22,11 @@ func oidContentType() asn1.ObjectIdentifier {
 	return asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 3}
 }
 
+// oidData is id-data, the type of the content a NuGet signature signs (RFC 5652, section 4).
+func oidData() asn1.ObjectIdentifier {
+	return asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 7, 1}
+}
+
 func oidMessageDigest() asn1.ObjectIdentifier {
 	return asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 4}
 }
@@ -199,7 +204,7 @@ type parsed struct {
 	counters []*signerInfo
 }
 
-// parse parses a .signature.p7s after the bounds of R-SIG-013.
+// parse parses a .signature.p7s after the bounds of R-SIG-013. The signed content is of type id-data, as every NuGet signature declares it.
 func parse(p7s []byte, maxDepth, maxCerts, maxCertSize int) (*parsed, error) {
 	sd, err := parseSignedData(p7s, maxDepth, maxCerts, maxCertSize)
 	if err != nil {
@@ -207,6 +212,9 @@ func parse(p7s []byte, maxDepth, maxCerts, maxCertSize int) (*parsed, error) {
 	}
 	if len(sd.signers) != 1 {
 		return nil, pki.Malformed("the .signature.p7s has %d signers, a NuGet signature one", len(sd.signers))
+	}
+	if !sd.contentType.Equal(oidData()) {
+		return nil, pki.Malformed("the .signature.p7s declares a content of another type than id-data")
 	}
 	primary := sd.signers[0]
 	counters, err := countersignatures(primary)
@@ -423,6 +431,12 @@ func value(a *attribute, out any) bool {
 	}
 	_, err := asn1.Unmarshal(a.Value.Bytes, out)
 	return err == nil
+}
+
+// contentTypeOf is the type a signer's content-type attribute names, ok false when it has none that reads.
+func contentTypeOf(si *signerInfo) (oid asn1.ObjectIdentifier, ok bool) {
+	ok = value(find(si.AuthenticatedAttributes, oidContentType()), &oid)
+	return oid, ok
 }
 
 // certificateOf finds a signer's certificate among the certificates of the SignedData by the form its SignerInfo names it in: issuer and

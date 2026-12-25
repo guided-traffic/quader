@@ -244,6 +244,48 @@ func TestR_DEB_020_DetachedRules(t *testing.T) {
 	}
 }
 
+// TestR_DEB_020_ACriticalNotationIsNotRead: a notation its signer marked critical is a condition Quader does not know, so the signature
+// is not read and the error names the notation; the same notation not critical verifies, and so does another signature of the block.
+func TestR_DEB_020_ACriticalNotationIsNotRead(t *testing.T) {
+	now := base
+	e := newEntity(t, "A", now.Add(-48*time.Hour), nil)
+	cert := entityCert(t, e, now)
+	data := []byte(release)
+	const name = "purpose@example.com"
+	sign := func(notations ...*packet.Notation) []byte {
+		t.Helper()
+		var buf bytes.Buffer
+		cfg := plainConfig(now.Add(-time.Minute))
+		cfg.SignatureNotations = notations
+		if err := pgp.DetachSign(&buf, e, bytes.NewReader(data), cfg); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+	notation := func(name string, critical bool) *packet.Notation {
+		return &packet.Notation{Name: name, Value: []byte("one tool only"), IsCritical: critical, IsHumanReadable: true}
+	}
+	verify := func(sig []byte) error {
+		_, err := VerifyDetached(data, sig, []Certificate{cert}, now, Limits{})
+		return err
+	}
+
+	critical := sign(notation("known@example.com", false), notation(name, true))
+	if err := verify(critical); Reason(err) != ReasonNoSignature || !strings.Contains(err.Error(), name) {
+		t.Errorf("a critical notation: %v", err)
+	}
+	if err := verify(sign(notation(name, false))); err != nil {
+		t.Errorf("the same notation, not critical: %v", err)
+	}
+	if err := verify(append(bytes.Clone(critical), sign()...)); err != nil {
+		t.Errorf("a plain signature beside the critical one: %v", err)
+	}
+	long := strings.Repeat("n", 64)
+	if _, err := ReadSignature(sign(notation(long+"cut", true))); err == nil || !strings.Contains(err.Error(), long) || strings.Contains(err.Error(), "cut") {
+		t.Errorf("a long name: %v", err)
+	}
+}
+
 func dearmor(t *testing.T, armored []byte) []byte {
 	t.Helper()
 	blocks, err := splitArmor(armored)

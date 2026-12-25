@@ -252,7 +252,7 @@ CREATE INDEX signatures_invalid ON signatures (checked_at) WHERE state = 'invali
   | `valid` | the signature matches its subject; the trust step decides the rest | by the trust step |
   | `no_key` | the signature carries no key (OpenPGP, `npm-registry`, `public-key`, `apk-rsa`, and a Sigstore bundle or an older cosign signature made with a key and no certificate) and no anchor or announced key with the signer's ID is known; the signature cannot be matched with the content yet | "Signed · signer not trusted" |
   | `invalid` | the signature does not match its subject, or a part the scheme requires is broken (a digest mismatch, a payload that names another digest, a certificate chain that does not sign the signature, a log entry that does not verify) | "Invalid signature" |
-  | `unsupported` | a scheme, an algorithm or a version Quader does not read, or a weak algorithm (`weak_algorithm`: SHA-1, RSA below 2048 bits; an apk package's `RSA` signature over SHA-1 is read, [Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | no icon; "Scheme not supported", and for `weak_algorithm` "Weak signature algorithm" ([Q-SIG-542](#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause)) |
+  | `unsupported` | a scheme, an algorithm or a version Quader does not read, an OpenPGP signature with a critical notation ([Q-SIG-1250](#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)), or a weak algorithm (`weak_algorithm`: SHA-1, RSA below 2048 bits; an apk package's `RSA` signature over SHA-1 is read, [Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | no icon; "Scheme not supported", and for `weak_algorithm` "Weak signature algorithm" ([Q-SIG-542](#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause)) |
   | `malformed` | the object does not parse within the bounds of R-SIG-013 | no icon; "Signature could not be read" |
   | `failed` | the check could not run `max_attempts` times (the object store, a subject that went) | no icon; "Not checked yet" |
 
@@ -377,8 +377,8 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
 | `sigstore-bundle` | sigstore-go verifies the bundle's signature with its leaf certificate (or its public key) over the subject's digest or the DSSE payload, the payload's subject digest equals the subject, and every log entry and timestamp the bundle carries verifies against the trust root of an anchor's scope that knows its log or authority (a bundle whose log or authority no trust root knows is `valid` with `time_proof` unset) | none: the digest is the blob's SHA-256 or SHA-512 ([storage.md](storage.md) R-STOR-002) |
 | `cosign-legacy` | the payload names the subject's digest, the signature verifies over the payload with the annotated certificate (or the anchor's public key), the annotated chain signs the certificate, and the annotated log entry's signed timestamp verifies against a trust root of the scope | the payload layer (kilobytes) |
 | `notation-jws`, `notation-cose` | notation-core-go verifies the envelope with its leaf certificate, the chain signs the leaf, the payload's descriptor names the subject's digest and size | none |
-| `nuget-cms` | the CMS signature verifies with its signer's certificate over the signature content, the signed attributes the commitment type requires are there ([NuGet's technical details](https://github.com/NuGet/Home/wiki/Package-Signatures-Technical-Details)), and the content's hash equals the hash of the package's unsigned bytes: the package without the `.signature.p7s` entry's local header, data and central directory record, with the offsets of the later entries and of the central directory as they were before the signature was added; a countersignature verifies over the primary signature's value | the package once, streamed, under the format's size limits |
-| `openpgp` | the signature verifies with a known key (R-SIG-008) over the content followed by the packet's trailer; a packet of version 4 or 6, or of version 3 by a version 4 RSA key whose key ID it names, its trailer the type and creation time it hashes, checked under the rules of version 4 ([formats/rpm.md](formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key) Q-RPM-89) | the content once (a Debian release document, an Ansible `MANIFEST.json` with the chain to every file of the archive, a generic file, an RPM package's header, an R package's `SHA256` with every other file held to it) |
+| `nuget-cms` | the CMS signature verifies with its signer's certificate over the signature content, the signed attributes the commitment type requires are there ([NuGet's technical details](https://github.com/NuGet/Home/wiki/Package-Signatures-Technical-Details)), and the content's hash equals the hash of the package's unsigned bytes: the package without the `.signature.p7s` entry's local header, data and central directory record, with the offsets of the later entries and of the central directory as they were before the signature was added; a countersignature verifies over the primary signature's value; the content's declared type is id-data and the signed content-type attribute names it ([Q-SIG-1252](#q-sig-1252--a-nuget-signatures-content-type-is-id-data-and-its-attribute-says-so)) | the package once, streamed, under the format's size limits |
+| `openpgp` | the signature verifies with a known key (R-SIG-008) over the content followed by the packet's trailer; a packet of version 4 or 6, or of version 3 by a version 4 RSA key whose key ID it names, its trailer the type and creation time it hashes, checked under the rules of version 4 ([formats/rpm.md](formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key) Q-RPM-89); a packet with a critical notation is `unsupported`, `version_unsupported` ([Q-SIG-1250](#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)); the signed text of an inline signature is the message the object itself is, with nothing before or after it, else `malformed` ([Q-SIG-1251](#q-sig-1251--the-signed-text-of-an-inline-signature-is-the-message-the-object-itself-is)) | the content once (a Debian release document, an Ansible `MANIFEST.json` with the chain to every file of the archive, a generic file, an RPM package's header, an R package's `SHA256` with every other file held to it) |
 | `npm-registry` | the ECDSA signature verifies with a known key over `<name>@<version>:<integrity>` (`crypto.createVerify('SHA256')` in npm's pacote, read 2026-11-21) | none |
 | `public-key` | the signature verifies with a known key over the subject's digest | none |
 | `apk-rsa` | the RSA PKCS #1 v1.5 signature of the member `.SIGN.<type>.<key>` verifies with a known RSA key over the hash its type names (`RSA` SHA-1, `RSA256` SHA-256, `RSA512` SHA-512; `DSA` is `unsupported`, `scheme_unknown`) of the package's compressed control member, and the data member's SHA-256 equals the control member's `datahash` (else `invalid`, `digest_mismatch`); the key name of the member is a hint, every known RSA key is tried ([Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | the package once |
@@ -6350,7 +6350,8 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) A countersignature checks only its own signature over the primary's value | | Cheaper | Vouches for bytes nobody checked |
 
 **Choice:** (a). The attribute rules: signing-certificate-v2 on every signer, content-type on the primary, a repository signature's service
-index, all required (`attribute_missing`); a primary signature without a commitment type is an author's; a countersignature is proof of
+index, all required (`attribute_missing`); what the content-type attribute names is
+[Q-SIG-1252](#q-sig-1252--a-nuget-signatures-content-type-is-id-data-and-its-attribute-says-so)'s; a primary signature without a commitment type is an author's; a countersignature is proof of
 receipt; the signature content takes CRLF or LF; a Zip64 package is `unsupported`. **Applied in the spec:** R-SIG-006, R-SIG-029.
 
 ### Q-SIG-117 · A CA anchor's leaf carries codeSigning explicitly
@@ -8107,7 +8108,8 @@ layer's digest. OCI's signatures are judged per manifest (R-SIG-063).
 | (b) Subject the chart layer | Literal | OCI's gate judges no layer |
 | (c) Not read | Nothing to build | A signature stored and never checked |
 
-**Choice:** (a). **Applied in the spec:** R-SIG-002's OCI row; [formats/oci.md](formats/oci.md) R-OCI-060.
+**Choice:** (a). The layer is one cleartext message and nothing else: text before or after it is `malformed`
+([Q-SIG-1251](#q-sig-1251--the-signed-text-of-an-inline-signature-is-the-message-the-object-itself-is)). **Applied in the spec:** R-SIG-002's OCI row; [formats/oci.md](formats/oci.md) R-OCI-060.
 
 ### Q-SIG-473 · An OCI chart's provenance is held to its chart layer by the OpenPGP check's locator
 
@@ -9017,6 +9019,75 @@ was never checked. What a verdict loses that way is the public record a stolen i
 `abbrev` 3.0.1, and the provenance of npm's `sigstore` 2.0.0 and two more public bundles of sigstore-go's test data and examples all
 verify. A signature that lacks a proof its root asks for is **Signed · signer not trusted**. **Applied in the spec:** R-SIG-007,
 R-SIG-008.
+
+### Q-SIG-1250 · An OpenPGP signature with a critical notation is not read
+
+Status: **Decided by the development agent on 2026-12-25** (package SRI-SIGREAD-1, SR-283) — selected from the options below; it stands
+until the owner objects.
+
+Context: a signer can put a notation into a signature and mark it critical: a condition, which a reader that does not know the notation
+must not pass over (RFC 9580, section 5.2.3.24). Quader knows no notation, and passed over it. Only the holder of the signing key can
+write one, since the signature covers it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The packet is not read, as one with an unknown critical subpacket type (chosen) | One rule in the one reader every path shares | A remote without keys no longer stores a release document signed only that way |
+| (b) `invalid` in the check, a refusal in a remote's verification | The RFC's word | Two places; `invalid` says that the content was altered |
+| (c) Document it | No code | The signer's condition stays unread |
+
+**Choice:** (a). `signatureOf` of [packets.go](../../internal/openpgp/packets.go) refuses the packet and names the notation, quoted and cut
+at 64 bytes. The check of an artifact answers `unsupported`, `version_unsupported` with that sentence in the details, and an anchor added
+later passes no such signature; a remote's verification leaves the signature out and counts the others of the document. No new reason
+code: nothing was altered. A critical notation on a key's own binding signatures is not judged. **Applied in the spec:** R-SIG-003,
+R-SIG-006; [formats/debian.md](formats/debian.md) R-DEB-020. Tests: `TestR_DEB_020_ACriticalNotationIsNotRead`,
+`TestR_SIG_013_AWeakHashAndAHostileObjectAreRefused` (unit).
+
+### Q-SIG-1251 · The signed text of an inline signature is the message the object itself is
+
+Status: **Decided by the development agent on 2026-12-25** (package SRI-SIGREAD-1, SR-285) — selected from the options below; it stands
+until the owner objects.
+
+Context: the check read an object that is not one clean cleartext message a second time, with a reader that skips what stands before the
+message. A chart's provenance layer in an OCI registry is stored as pushed, so lines no signature covers could stand in front of a genuine
+provenance and the signature read `valid`. The signed text still had to name the chart layer's digest.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One reading: the message is the object's own, or the signature is `malformed` (chosen) | Less code; no second, looser reader | A format whose signed text lies in another blob than its signature would have to add that read; none exists |
+| (b) The test for text in front in the second reader too | One line | Keeps a branch only malformed objects reach |
+
+**Choice:** (a). `cleartext` of [content.go](../../internal/signatures/scheme/openpgp/content.go) answers the message read with the object's
+signatures; anything else is `malformed`, `content_unreadable`. Debian's `InRelease` and a Helm repository's `.prov` are held to that
+rule before they are stored. **Applied in the spec:** R-SIG-006; [formats/oci.md](formats/oci.md) R-OCI-060. Test:
+`TestR_OCI_060_AChartsProvenanceIsHeldToItsChartLayer` (unit).
+
+### Q-SIG-1252 · A NuGet signature's content type is id-data, and its attribute says so
+
+Status: **Decided by the development agent on 2026-12-25** (package SRI-SIGREAD-1, SR-284) — selected from the options below; it stands
+until the owner objects.
+
+Context: a CMS signature declares the type of its content twice: beside the content, which no signature covers, and in the signed
+content-type attribute. The two must agree (RFC 5652, section 11.1). The check asked only whether the attribute is there.
+
+| Where | The rule | Otherwise |
+|---|---|---|
+| The `.signature.p7s` | declares its content as id-data | `malformed`, `content_unreadable` |
+| The primary signer's content-type attribute, for every part | names id-data | `invalid`, `signature_mismatch` |
+| A timestamp token's content-type attribute, when it has one | names a TSTInfo | `invalid`, `timestamp_invalid` |
+| A countersignature's content-type attribute | not judged | |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The rules of the table (chosen) | A required attribute whose value is read | Closes no known attack: the signed text names the package's hash either way |
+| (b) One sentence that only its presence is checked | No code | A check that looks complete and is not |
+
+**Choice:** (a). A countersignature's attribute stays unjudged: RFC 5652 (section 11.4) forbids one there, and nuget.org's repository
+countersignature carries one that names id-data (seen in the committed signature), so any rule would refuse its packages. A timestamp
+without the attribute stays accepted, since no survey of authorities was made. The committed signatures of dotnet and nuget.org keep
+their verdicts. **Applied in the spec:** R-SIG-006, Q-SIG-116. Code: `parse` of
+[cms.go](../../internal/signatures/scheme/nugetcms/cms.go), `checkPrimary` of
+[nugetcms.go](../../internal/signatures/scheme/nugetcms/nugetcms.go), `oneTimestamp` of
+[timestamp.go](../../internal/signatures/scheme/nugetcms/timestamp.go). Test: `TestR_SIG_006_TheDeclaredContentTypeIsTheSignedOne` (unit).
 
 ### Q-SIG-610 · A change of an Ansible version's signatures asks the collection's ownership in its transaction
 

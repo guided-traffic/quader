@@ -22880,10 +22880,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-281 questions on [spec/signatures.md](spec/signatures.md).
+284 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 281 questions</summary>
+<summary>Q-SIG: 284 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23168,6 +23168,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-542](spec/signatures.md#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause) | A weak algorithm is said in its own words, and the gate's sentence names it as a cause | Decided by the development agent on 2026-12-24 in building package SRF-GEMSHA1-1 | (a) of both tables: the signature, the artifact and a file's fact say the weak algorithm in words of their own; the gate's reason stays `not_checked`, and its sentence names the algorithm. | — |
 | [Q-SIG-610](spec/signatures.md#q-sig-610--a-change-of-an-ansible-versions-signatures-asks-the-collections-ownership-in-its-transaction) | A change of an Ansible version's signatures asks the collection's ownership in its transaction | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-SIG-620](spec/signatures.md#q-sig-620--the-trust-root-says-what-a-sigstore-bundle-must-prove) | The trust root says what a Sigstore bundle must prove | Decided by the development agent on 2026-12-24 in building package SRL-SIGSTORE-1 | (a) As the table says | — |
+| [Q-SIG-1250](spec/signatures.md#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read) | An OpenPGP signature with a critical notation is not read | Decided by the development agent on 2026-12-25 | (a) The packet is not read, as one with an unknown critical subpacket type | — |
+| [Q-SIG-1251](spec/signatures.md#q-sig-1251--the-signed-text-of-an-inline-signature-is-the-message-the-object-itself-is) | The signed text of an inline signature is the message the object itself is | Decided by the development agent on 2026-12-25 | (a) One reading: the message is the object's own, or the signature is `malformed` | — |
+| [Q-SIG-1252](spec/signatures.md#q-sig-1252--a-nuget-signatures-content-type-is-id-data-and-its-attribute-says-so) | A NuGet signature's content type is id-data, and its attribute says so | Decided by the development agent on 2026-12-25 | (a) The rules of the table | — |
 
 </details>
 

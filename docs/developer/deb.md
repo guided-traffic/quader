@@ -312,7 +312,7 @@ cleartext message with nothing before or after it. A failure is a `*VerifyError`
 lines joined by newlines as the signature covers them: for an `InRelease` written by `gpg` that is the `Release` without its last line ending, for one
 written by `ClearSign` the `Release` itself.
 
-**Signature packets** are read by `ReadSignature`: versions 4 and 6 by the module, version 3 by [packets.go](../../internal/openpgp/packets.go)
+**Signature packets** are read by `ReadSignature`, which refuses one with a critical notation (Q-SIG-1250): versions 4 and 6 by the module, version 3 by [packets.go](../../internal/openpgp/packets.go)
 into the module's `Signature`, so that the module's code verifies every version. A version 3 packet is read only as RSA over a binary or text
 document, of a hash version 4 accepts, and is issued only by a version 4 key whose key ID it names (`Issued`); a version 3 key is never read
 (openSUSE's and CentOS Stream 9's signatures, Q-RPM-89). A packet the reader does not read (another version, algorithm or type) is passed over as the

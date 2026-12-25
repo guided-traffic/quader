@@ -117,6 +117,9 @@ func oneTimestamp(tok, signatureValue []byte, l scheme.Limits, rd *pki.Reading) 
 		}
 		return nil, pki.Invalid(signatures.ReasonTimestampInvalid, "a timestamp does not verify with its authority's certificate")
 	}
+	if oid, ok := contentTypeOf(ts); ok && !oid.Equal(oidTSTInfo()) {
+		return nil, pki.Invalid(signatures.ReasonTimestampInvalid, "a timestamp's content-type attribute names another type than a TSTInfo")
+	}
 	at := info.GenTime.UTC()
 	chain := pki.Order(leaf, sd.certs, l.MaxChain)
 	rd.Signer.Timestamps = append(rd.Signer.Timestamps, signatures.TimestampInfo{Time: at, Authority: leaf.Subject.String()})

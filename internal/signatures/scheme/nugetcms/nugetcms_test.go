@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/asn1"
 	"encoding/json"
 	"testing"
 	"time"
@@ -119,6 +120,35 @@ func TestR_SIG_006_AFlippedByteOfTheContentOrTheSignatureIsInvalid(t *testing.T)
 			if out.Evidence != nil {
 				t.Fatalf("an invalid signature has evidence")
 			}
+		})
+	}
+}
+
+// TestR_SIG_006_TheDeclaredContentTypeIsTheSignedOne: the signed content is of type id-data and the content-type attribute, which the
+// signature covers, names that type; a timestamp token's names a TSTInfo. Every part of a signature is held to it.
+func TestR_SIG_006_TheDeclaredContentTypeIsTheSignedOne(t *testing.T) {
+	unsigned := unsignedPackage(t)
+	author, repo, tsa := newSigner(t, "Example GmbH"), newSigner(t, "Example Repository GmbH"), pkitest.NewTSA(t)
+	idData := asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 7, 1}
+	other := sign(t, unsigned, signOptions{author: author, counter: &repo, contentType: oidTSTInfo()})
+	stampOf := func(oid asn1.ObjectIdentifier) []byte {
+		return sign(t, unsigned, signOptions{author: author, stamp: func(v []byte) []byte { return tokenOfType(t, tsa, v, oid) }})
+	}
+	for _, tc := range []struct {
+		name   string
+		p7s    []byte
+		part   int
+		state  signatures.State
+		reason string
+	}{
+		{"content of another type", other, 0, signatures.StateMalformed, signatures.ReasonContentUnreadable},
+		{"an attribute that names another type", retyped(t, other, idData), 0, signatures.StateInvalid, signatures.ReasonSignatureMismatch},
+		{"a countersignature of such a signature", retyped(t, other, idData), 1, signatures.StateInvalid, signatures.ReasonSignatureMismatch},
+		{"a timestamp whose attribute names another type", stampOf(idData), 0, signatures.StateInvalid, signatures.ReasonTimestampInvalid},
+		{"a timestamp whose attribute names a TSTInfo", stampOf(oidTSTInfo()), 0, signatures.StateValid, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			wantState(t, run(t, packageInput(insertEntry(t, unsigned, 3, signatureEntry, tc.p7s), tc.part)), tc.state, tc.reason)
 		})
 	}
 }

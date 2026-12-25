@@ -174,6 +174,10 @@ type signOptions struct {
 	// keyIDs names every signer (the author, the timestamp authority, the countersigner) by its subject key identifier in a SignerInfo
 	// of version 3, as dotnet nuget sign and nuget.org do; digitorus/pkcs7 writes issuer and serial number only.
 	keyIDs bool
+	// contentType is the type of the signed content, in the SignedData and in the content-type attribute; nil: id-data.
+	contentType asn1.ObjectIdentifier
+	// stamp makes the timestamp token over the signature value, in place of tsa.
+	stamp func(signatureValue []byte) []byte
 }
 
 // sign makes the .signature.p7s of an unsigned package: an author signature (proof of origin, signing-certificate-v2), with a timestamp
@@ -186,6 +190,9 @@ func sign(t testing.TB, unsigned []byte, o signOptions) []byte {
 		t.Fatal(err)
 	}
 	sd.SetDigestAlgorithm(pkcs7.OIDDigestAlgorithmSHA256)
+	if o.contentType != nil {
+		sd.SetContentType(o.contentType)
+	}
 	err = sd.AddSignerChain(o.author.leaf, o.author.key, []*x509.Certificate{o.author.ca.Inter, o.author.ca.Root}, pkcs7.SignerInfoConfig{
 		ExtraSignedAttributes: []pkcs7.Attribute{
 			{Type: oidCommitmentType(), Value: commitmentOf(t, oidProofOfOrigin())},
@@ -202,6 +209,10 @@ func sign(t testing.TB, unsigned []byte, o signOptions) []byte {
 		if o.keyIDs {
 			tok = signedDataByKeyID(t, tok, o.tsa.Leaf)
 		}
+		unsignedAttrs = append(unsignedAttrs, pkcs7.Attribute{Type: oidTimestampToken(), Value: asn1.RawValue{FullBytes: tok}})
+	}
+	if o.stamp != nil {
+		tok := o.stamp(primary.EncryptedDigest)
 		unsignedAttrs = append(unsignedAttrs, pkcs7.Attribute{Type: oidTimestampToken(), Value: asn1.RawValue{FullBytes: tok}})
 	}
 	if o.counter != nil {
@@ -285,6 +296,54 @@ func signedDataByKeyID(t testing.TB, der []byte, c *x509.Certificate) []byte {
 		t.Fatal(err)
 	}
 	return out
+}
+
+// retyped re-encodes a ContentInfo of signedData whose content is declared to be of type oid. The signature covers the content's bytes and
+// the signed attributes, the declared type is in neither, so it still verifies.
+func retyped(t testing.TB, der []byte, oid asn1.ObjectIdentifier) []byte {
+	t.Helper()
+	var ci contentInfo
+	if _, err := asn1.Unmarshal(der, &ci); err != nil {
+		t.Fatal(err)
+	}
+	var sd signedData
+	if _, err := asn1.Unmarshal(ci.Content.Bytes, &sd); err != nil {
+		t.Fatal(err)
+	}
+	sd.EncapContentInfo.EContentType = oid
+	sdDER, err := asn1.Marshal(sd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ci.Content = asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 0, IsCompound: true, Bytes: sdDER}
+	out, err := asn1.Marshal(ci)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// tokenOfType is a timestamp token of tsa over message whose content-type attribute names oid, while the token declares a TSTInfo.
+func tokenOfType(t testing.TB, tsa *pkitest.TSA, message []byte, oid asn1.ObjectIdentifier) []byte {
+	t.Helper()
+	info, err := parseSignedData(tsa.Token(t, crypto.SHA256, message, time.Now().Add(-time.Minute)), 32, 16, 1<<16)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sd, err := pkcs7.NewSignedData(info.content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sd.SetDigestAlgorithm(pkcs7.OIDDigestAlgorithmSHA256)
+	sd.SetContentType(oid)
+	if err := sd.AddSignerChain(tsa.Leaf, tsa.Key, []*x509.Certificate{tsa.Root}, pkcs7.SignerInfoConfig{}); err != nil {
+		t.Fatal(err)
+	}
+	der, err := sd.Finish()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return retyped(t, der, oidTSTInfo())
 }
 
 // indefinite re-encodes a ContentInfo with indefinite lengths for itself and its [0], as a BER writer may.

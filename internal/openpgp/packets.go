@@ -38,9 +38,13 @@ const (
 // maxMPIBits bounds the MPI of a version 3 signature: a 16384-bit RSA key, four times the largest key an upstream signs with today.
 const maxMPIBits = 16384
 
+// maxNotationName bounds the bytes of a notation's name a refusal repeats.
+const maxNotationName = 64
+
 // ReadSignature reads one signature packet, its header included, and nothing after it: a version 4 or 6 packet as the module reads it, a
 // version 3 packet as described above. Its errors are the module's: [pgperrors.StructuralError] for bytes that are no signature packet,
-// [pgperrors.UnsupportedError] for a version, a public-key algorithm, a type or a hash it does not read ("hash function …" for the hash).
+// [pgperrors.UnsupportedError] for a version, a public-key algorithm, a type or a hash it does not read ("hash function …" for the hash),
+// and for a notation its signer marked critical.
 func ReadSignature(raw []byte) (*packet.Signature, error) {
 	r := bytes.NewReader(raw)
 	op, err := packet.NewOpaqueReader(r).Next()
@@ -53,7 +57,9 @@ func ReadSignature(raw []byte) (*packet.Signature, error) {
 	return signatureOf(op)
 }
 
-// signatureOf reads an opaque packet as a signature packet of version 3, 4 or 6.
+// signatureOf reads an opaque packet as a signature packet of version 3, 4 or 6. A packet with a critical notation is not read (RFC 9580,
+// section 5.2.3.24): it is a condition of the signer, and Quader knows no notation. The module refuses an unknown critical subpacket
+// type and leaves a critical notation to its caller (Q-SIG-1250).
 func signatureOf(op *packet.OpaquePacket) (*packet.Signature, error) {
 	if op.Tag != tagSignature {
 		return nil, pgperrors.StructuralError(fmt.Sprintf("a packet of tag %d is no signature", op.Tag))
@@ -71,6 +77,11 @@ func signatureOf(op *packet.OpaquePacket) (*packet.Signature, error) {
 	}
 	if sig.Version != 4 && sig.Version != 6 {
 		return nil, pgperrors.UnsupportedError(fmt.Sprintf("signature packet version %d", sig.Version))
+	}
+	for _, n := range sig.Notations {
+		if n.IsCritical {
+			return nil, pgperrors.UnsupportedError(fmt.Sprintf("a critical notation %q, which Quader does not know", n.Name[:min(len(n.Name), maxNotationName)]))
+		}
 	}
 	return sig, nil
 }

@@ -30,7 +30,7 @@ func helmFixture(t *testing.T, name string) []byte {
 // TestR_OCI_060_AChartsProvenanceIsHeldToItsChartLayer: an OCI chart's provenance layer, checked as the publisher's signature of the
 // chart's manifest with the content locator "provenance:sha256:<chart layer>" (signatures.md Q-SIG-470), is valid when its signed text
 // names the chart layer's SHA-256 and invalid (digest_mismatch) when the layer is another archive, whatever key signed it; a locator
-// that names no digest and a cleartext that is no provenance are malformed. Unit, milliseconds, the committed fixture.
+// that names no digest, a cleartext that is no provenance and a layer with text before its signed message are malformed. Unit, milliseconds, the committed fixture.
 func TestR_OCI_060_AChartsProvenanceIsHeldToItsChartLayer(t *testing.T) {
 	archive, prov := helmFixture(t, "signed-0.1.0.tgz"), helmFixture(t, "signed-0.1.0.tgz.prov")
 	cert := anchors.OpenPGPCertificate{Armored: helmFixture(t, "publisher.asc")}
@@ -50,6 +50,10 @@ func TestR_OCI_060_AChartsProvenanceIsHeldToItsChartLayer(t *testing.T) {
 	other := sha256.Sum256([]byte("another chart's archive"))
 	wantState(t, run(t, input(prov, locatorProvenance+"sha256:"+hex.EncodeToString(other[:]), cert)), signatures.StateInvalid, signatures.ReasonDigestMismatch)
 	wantState(t, run(t, input(prov, locatorProvenance+"sha256:9f86", cert)), signatures.StateMalformed, signatures.ReasonContentUnreadable)
+
+	// A line no signature covers, in front of the signed message.
+	before := append([]byte("reviewed and approved\n"), prov...)
+	wantState(t, run(t, input(before, held, cert)), signatures.StateMalformed, signatures.ReasonContentUnreadable)
 
 	k, kc := releaseKey(t)
 	release, err := qopenpgp.ClearSign([]byte("Origin: Example\nSuite: stable\n"), []*qopenpgp.Key{k}, time.Now().Add(-30*time.Minute))

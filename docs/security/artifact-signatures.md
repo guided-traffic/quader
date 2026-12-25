@@ -107,6 +107,12 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
   provenance, an RPM package's header and an apk package's control member each name the rest by its digest; the check compares it before
   any key, so a signed part in front of other content is `invalid`, `digest_mismatch`, and never passes a gate (Q-SIG-473, Q-SIG-510,
   Q-SIG-512).
+- **`valid` means the signature was read whole.** An OpenPGP signature with a condition its signer marked critical is `unsupported`, since
+  Quader knows no such notation ([Q-SIG-1250](../spec/signatures.md#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read));
+  text no signature covers beside an inline signed message is `malformed`
+  ([Q-SIG-1251](../spec/signatures.md#q-sig-1251--the-signed-text-of-an-inline-signature-is-the-message-the-object-itself-is)); a NuGet
+  signature whose signed attribute names another content type than its content is `invalid`
+  ([Q-SIG-1252](../spec/signatures.md#q-sig-1252--a-nuget-signatures-content-type-is-id-data-and-its-attribute-says-so)).
 - **SHA-1 is not accepted, but for an apk package** (H-4164). An OpenPGP or a CMS signature names its hash and is refused before it is
   verified; a gem's names none, so the check verifies it over SHA-256, then over SHA-1, and answers `unsupported`, `weak_algorithm` only
   where the signer's key made every signature. A changed gem stays `invalid`, whatever hash it was signed over

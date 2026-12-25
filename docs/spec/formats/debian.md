@@ -1010,7 +1010,9 @@ Priority: **P2** · Covers: PKG-DEB-021
   valid **now** (not expired, not revoked) and was valid at the signature's creation time, whose creation time lies before the
   signature's, with a signature creation time no more than 10 minutes after the PostgreSQL time, and a hash of SHA-256 or
   stronger (Q-DEB-35); signatures by other keys are ignored while one verifies, and a key too weak to trust verifies nothing, whenever
-  it was saved (Q-DEB-380). A key the operator left in the set after it
+  it was saved (Q-DEB-380). A signature with a notation its signer marked critical is not read, with keys or without
+  ([Q-SIG-1250](../signatures.md#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)): another signature of the
+  document counts, and a document that carries no other is refused. A key the operator left in the set after it
   expired can therefore not sign a backdated release. The verifying key's fingerprint is recorded with the release (R-DEB-023).
 - **No signature gate.** A repository's gate "only artifacts with a verified signature" (stage 3 of [signatures.md](../signatures.md),
   R-SIG-061) is not offered for Debian: apt checks the index's signature and no package's, so no `.deb` carries a
@@ -3020,7 +3022,9 @@ after the review of 2026-11-08.
 | (b) Anti-rollback by `Date` for every release, keys valid at signature time (the first version) | Simple | Strict | A far-future `Date` (forged on an unverified HTTP remote, or an upstream clock error) makes every genuine release "older" forever; a backdated signature by an expired key passes |
 | (c) No anti-rollback | Nothing to freeze | Simple | A replayed older release replaces a newer one for every client |
 
-**Choice:** (a). Ten minutes is far beyond APT's own 10 s, so Quader refuses no release a client would accept for clock reasons.
+**Choice:** (a). Ten minutes is far beyond APT's own 10 s, so Quader refuses no release a client would accept for clock reasons. Since
+2026-12-25 a signature with a critical notation counts for nothing
+([Q-SIG-1250](../signatures.md#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)).
 
 **Rationale:** each rule closes one way to freeze a remote or to slip in an old signature. The development agent would revisit the
 tolerance if a real upstream's clock drifts beyond it.

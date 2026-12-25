@@ -2755,7 +2755,9 @@ What Helm v4.3.3 does on the wire [V-live 2026-12-12: `pkg/pusher/ocipusher.go`,
   `internal/formats/chartarchive` ([architecture.md](../architecture.md) Q-ARCH-1210).
 - **Provenance.** A chart's layer of the media type `application/vnd.cncf.helm.chart.provenance.v1.prov` is read by the reader of
   [helm.md](helm.md) R-HELM-023 (the same leaf): an OpenPGP signature, role `publisher`, whose subject is the chart's manifest, valid only when its
-  signed text names the SHA-256 of the manifest's chart layer ([signatures.md](../signatures.md) Q-SIG-470). It is verified, shown in the block
+  signed text names the SHA-256 of the manifest's chart layer ([signatures.md](../signatures.md) Q-SIG-470). The layer is one cleartext
+  message: text before or after it is `malformed`
+  ([Q-SIG-1251](../signatures.md#q-sig-1251--the-signed-text-of-an-inline-signature-is-the-message-the-object-itself-is)). It is verified, shown in the block
   **Provenance** of Q-UI-2030, and judged by a signature gate as Helm's `.prov` is
   ([Q-OCI-320](#q-oci-320--an-oci-chart-shows-its-images-and-its-provenance-as-a-helm-repositorys-chart-does)).
 - **A remote's provenance layer.** The background fetch of a chart's manifest reads the stored manifest and asks the upstream for each
@@ -2786,7 +2788,8 @@ What Helm v4.3.3 does on the wire [V-live 2026-12-12: `pkg/pusher/ocipusher.go`,
 Acceptance criteria:
 
 - Unit (`internal/formats/oci`, milliseconds, fixtures of `helm push`: a chart of about 400 bytes, a `.prov` of about 600 bytes): the image
-  list; a provenance whose digest names another layer is invalid.
+  list; a provenance whose digest names another layer is invalid, one with a line before its signed message `malformed`
+  (`TestR_OCI_060_AChartsProvenanceIsHeldToItsChartLayer` of `internal/signatures/scheme/openpgp`).
 - Integration (area `oci`, about 1 s): a chart pushed with its provenance layer lists the publisher's OpenPGP signature, verified against a
   key the repository trusts.
 - Unit (`TestR_OCI_060_TheFetchStoresAChartsProvenanceLayer` of `internal/formats/oci`, `TestR_OCI_060_AProvenanceLayerAboveTheBoundIsRefusedUnread`

@@ -14,7 +14,9 @@ import (
 	"testing"
 	"time"
 
+	pgp "github.com/ProtonMail/go-crypto/openpgp"
 	"github.com/ProtonMail/go-crypto/openpgp/armor"
+	"github.com/ProtonMail/go-crypto/openpgp/packet"
 
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection/collectiontest"
 	qopenpgp "github.com/guided-traffic/quader/internal/openpgp"
@@ -277,6 +279,14 @@ func TestR_SIG_013_AWeakHashAndAHostileObjectAreRefused(t *testing.T) {
 	}
 	sha1sig[1+hdr+3] = 2 // go-crypto signs no SHA-1: the packet's hash octet is set to SHA-1 (2) after signing
 	many := bytes.Repeat(one, maxPackets+1)
+	var critical bytes.Buffer // a condition of the signer that Quader does not know
+	err = pgp.DetachSign(&critical, e, bytes.NewReader(data), &packet.Config{
+		Time:               func() time.Time { return time.Now().Add(-time.Minute) },
+		SignatureNotations: []*packet.Notation{{Name: "purpose@example.com", Value: []byte("one tool only"), IsCritical: true, IsHumanReadable: true}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
 		name   string
 		sig    []byte
@@ -284,6 +294,7 @@ func TestR_SIG_013_AWeakHashAndAHostileObjectAreRefused(t *testing.T) {
 		reason string
 	}{
 		{"SHA-1", sha1sig, signatures.StateUnsupported, signatures.ReasonWeakAlgorithm},
+		{"a critical notation", critical.Bytes(), signatures.StateUnsupported, signatures.ReasonVersionUnsupported},
 		{"more packets than the bound", many, signatures.StateMalformed, signatures.ReasonLimitsExceeded},
 		{"a packet that declares more than follows", []byte{0xc2, 0xff, 0x7f, 0xff, 0xff, 0xff, 4, 0}, signatures.StateMalformed, signatures.ReasonLimitsExceeded},
 		{"no packet", []byte("minisign signature"), signatures.StateMalformed, signatures.ReasonContentUnreadable},
