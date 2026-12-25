@@ -3,6 +3,7 @@ Quader answers a refusal on Go's addresses with one line of text, `<code>: <deta
 | Status | Code | Why | What to do |
 |---|---|---|---|
 | 400 | `invalid_module` | The zip is no module zip, a file breaks the go command's rules, its `go.mod` names another module, or its prefix is not `<module>@<version>/` of the URL | Zip the tag with the snippet's `git archive` line; the detail names the file and the rule |
+| 400 | `invalid_module` for `golang.org/toolchain` | The go command checks every Go toolchain against the checksum database, and a local repository passes none through | Get toolchains through a remote of the public proxy; without internet install Go on the machine and set `GOTOOLCHAIN=local` |
 | 401 | `credentials_required` | The request carries no credential, and the repository is not open to anonymous readers | Add the `~/.netrc` line; the go command sends it only over `https` |
 | 401 | `invalid_token` | The token is malformed, unknown, expired or revoked | Create a new token and write it into `~/.netrc` |
 | 403 | `forbidden` | The token is valid and lacks the permission: deploy to publish, delete to delete | Ask for the permission, or use a token whose scope includes it |

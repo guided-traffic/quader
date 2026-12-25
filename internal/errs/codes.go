@@ -1242,7 +1242,7 @@ const (
 // "<code>: <detail>" (Q-GO-8), which curl and the go command print.
 const (
 	// CodeInvalidModule: invalid_module (Invalid), a module path, a version, a module zip or a go.mod the go command's rules refuse
-	// (R-GO-003 to R-GO-005).
+	// (R-GO-003 to R-GO-005), and a publish of golang.org/toolchain (R-GO-006).
 	CodeInvalidModule = "invalid_module"
 	// CodeGoVersionExists: go_version_exists (Conflict), a module version published, in the trash, or deleted with other files
 	// (R-GO-007).
@@ -2037,7 +2037,7 @@ var registry = []CodeInfo{
 	{CodeCargoUnsupportedDependency, Invalid, "Unsupported dependency", "A dependency of the publish or of its Cargo.toml is one of Cargo's unstable artifact dependencies (artifact, bindep_target or lib), which a registry's index cannot list. The detail names the dependency. Nothing was stored."},
 	{CodeCargoNameTaken, Conflict, "Crate name taken", "The repository holds a crate whose name differs from the publish's only by case or by - and _: one crate per canonical name. Publish under the spelling the detail names. Nothing was stored."},
 	{CodeCargoVersionExists, Conflict, "Crate version exists", "The crate version is published with another .crate, is in the trash, or was published with another .crate and deleted; build metadata is ignored. A published version is never replaced, since every Cargo.lock that uses it pins its checksum: publish a new version."},
-	{CodeInvalidModule, Invalid, "Invalid module", "The module path, the version, the zip or its go.mod is not one the go command takes: a path or a version it refuses or that is not canonical, a file outside <module>@<version>/, two names equal under case folding, a link, a file beyond its bound, or a go.mod that does not name the module. The detail names the file and the rule. Nothing was stored."},
+	{CodeInvalidModule, Invalid, "Invalid module", "The module path, the version, the zip or its go.mod is not one the go command takes: a path or a version it refuses or that is not canonical, a file outside <module>@<version>/, two names equal under case folding, a link, a file beyond its bound, or a go.mod that does not name the module; or the module is golang.org/toolchain, which is not published: the go command takes a toolchain only as the checksum database lists it, so add a remote repository of the public proxy. The detail names the file and the rule. Nothing was stored."},
 	{CodeGoVersionExists, Conflict, "Go module version exists", "The module version is published with other files, is in the trash, or was published with other files and deleted. A published version is never replaced, since every go.sum that uses it pins its h1: hashes: publish a new version."},
 	{CodeGoPathConfused, Conflict, "Module path differs only by case", "The repository holds a module whose path differs from the publish's only by case. A module path is its identity, case and all, and two paths a person reads as one are refused: publish under the held module's path."},
 	{CodeGoSumDBNotRelayed, Forbidden, "Checksum database not relayed", "This repository does not relay the checksum database the go command asked for, to this caller or at all. The go command would otherwise ask the database itself, past Quader: set GOSUMDB as the repository's client setup shows, and name your organization's module prefixes in GONOSUMDB."},

@@ -60,6 +60,7 @@ in runs of the set `go` with the go command 1.27.5 on 2026-12-13; [I] inferred, 
 | The go command asks `<proxy>/sumdb/<name>/supported` of the proxies of its list: on `200` it sends every request to that checksum database through that proxy and never directly; on `404` or `410` (or at `direct`, `off`) it connects to the database itself; on another error verification fails | [V-doc] `modfetch/sumdb.go`; [V-run] go 1.27.5: `404` sent it to `sum.golang.org:443`, `501` failed the check | R-GO-014, Q-GO-44 |
 | `GOSUMDB` with a second field, `<key or known name> <URL>`, makes the go command read the database at that URL alone: it asks no proxy `supported`, never connects to the database's own address, and a `404` there fails the check; `go env -w` keeps the value with its space | [V-doc] `dbDial`, `initBase` of `modfetch/sumdb.go` in 1.27.5; [V-run] go 1.27.5 against a stand-in of a repository on loopback, every other host refused, 2026-12-15 | R-GO-018, Q-GO-43 |
 | A module version is checked against the database only when `go.sum` does not list it and `GONOSUMDB` does not match its path; `GONOSUMDB` and `GONOPROXY` both default to `GOPRIVATE`, and a path `GONOPROXY` matches is fetched from its version control, never from `GOPROXY` | [V-doc] `modfetch/fetch.go`, `cfg/cfg.go` | R-GO-018, Q-GO-17 |
+| A version of `golang.org/toolchain`, a Go toolchain, fetched from a proxy over the network is checked against the database whatever `GOSUMDB`, `GONOSUMDB` and `go.sum` say | [V-doc] `useSumDB` of `modfetch/sumdb.go`, `modfetch/fetch.go` in 1.27.5; [V-run] go 1.27.5 against the format's local repository in memory on loopback, every other host refused, 2026-12-25: with the setup's `GOSUMDB`, the default and `off` it took no toolchain | R-GO-006, R-GO-009, Q-GO-3600 |
 | A zip's `h1:` hash is SHA-256 over the sorted lines `<sha256 hex>  <file name>` of its files (`dirhash.Hash1`); a `.mod`'s the same over the one file `go.mod` | [V-doc] x/mod `sumdb/dirhash` | R-GO-005, R-GO-012 |
 | A module zip: every name below `<module>@<version>/`, each a valid file path, no two equal under case folding, `go.mod` only at the root, at most 500 MiB compressed and 500 MiB uncompressed, `go.mod` and `LICENSE` at most 16 MiB, no link | [V-doc] x/mod `zip` | R-GO-005 |
 | `golang.org/x/mod/zip` imports `os/exec` (for `CreateFromVCS`); `module`, `semver`, `modfile`, `sumdb`, `sumdb/note`, `sumdb/tlog` and `sumdb/dirhash` do not | [V-doc] x/mod v0.44.0 | Q-GO-3 |
@@ -241,7 +242,8 @@ the answer that names what was left out and what is kept (GO-2): the items, the 
 - **The files the go command leaves out** of a module zip are left out of a published one (Q-GO-4): a folder below the root that holds a
   `go.mod` of its own (another module) and the files of vendored packages, by the rule of the module's `go` line ([V-doc] x/mod `zip`,
   `checkFiles`, `isVendoredPackage`). When one is left out the zip is written anew without it and the answer names what was left out, so
-  a version's files, and its `h1:`, are those `go mod download` gets from the same tree.
+  a version's files, and its `h1:`, are those `go mod download` gets from the same tree. A Go toolchain, whose zip holds vendored packages, is not published at all
+  (R-GO-006).
 - **`go.mod`** is read with x/mod's `modfile` (lax parse, as the go command reads a dependency's): its `module` line must be the module path
   of the request, else `400`; kept are the `go` and `toolchain` lines, the `require` lines (path, version, `// indirect`), the `retract`
   lines with their rationale, and the `// Deprecated:` comment of the `module` line.
@@ -293,6 +295,9 @@ curl --fail --config - -T lib.zip https://quader.example.com/api/go/acme/go-loca
   ```
 - **Checks**, before anything is stored: the caller's `deploy` on the zip's path (R-AUTHZ-005, the claims of R-REPO-023); the path and the
   version by R-GO-003 and R-GO-004; the zip and its `go.mod` by R-GO-005; the version once (R-GO-007).
+- **Not published: `golang.org/toolchain`** ([Q-GO-3600](#q-go-3600--a-go-toolchain-is-not-published-and-is-copied-only-with-its-verified-record)).
+  Every publish of this module path, `/files/` and a virtual's deploy target included, answers `400 invalid_module` with the reason and
+  the ways that work, before the body is read.
 - **Derived, never uploaded**: the `.mod` (R-GO-005) and the `.info`, whose `Time` is the publish's (R-GO-008).
 - **Answers**: `201` with the line `<module> <version> published`, and `; left out: <folders>` when R-GO-005 left files out; `200` with
   `<module> <version> is published with the same files` for a repeat (R-GO-007); `400`, `403` and `409` with one line naming the reason.
@@ -307,6 +312,7 @@ Acceptance criteria:
 - Integration (`golocal`, zips of a few hundred bytes built in the test): a `PUT` stores the version with its `.mod`; a zip of another
   module's prefix `400`; a `go.mod` naming another module `400`; a caller without `deploy` `403`; the `/files/` path stores it, the
   repository's root `400` naming the path.
+- Unit (`go`, `TestR_GO_006_AToolchainIsNotPublished`): `golang.org/toolchain` refused by both ways in with no byte read.
 
 ### R-GO-007 · A version is published once
 Priority: **P1** · Covers: PKG-GO-006
@@ -404,6 +410,7 @@ check 31, integration `TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRela
   | the module, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |
   | nothing of the path | the first version, auto-claimed for the copy's caller (R-REPO-023) |
   | — (the source is a remote that cached only the `.zip` or only the `.mod`) | `go_not_cached` |
+  | — (a version of `golang.org/toolchain` without the source's `verified` record of its own two hashes) | `conflict` (Q-GO-3600) |
 
   A **move** is the copy and the source's permanent removal: the source keeps the version's tombstone, which takes back only the same
   files (R-GO-007).
@@ -413,10 +420,12 @@ Acceptance criteria:
 - Integration (`golocal`): the delete of `v1.0.0.zip` removes its `.mod` and the list drops it; its tombstone refuses other files and takes
   the same ones; a `.mod` alone is refused; the module's folder takes every version; a version `v1.1.0` whose `go.mod` retracts `v1.0.0`
   marks `v1.0.0` in the package API (GO-7).
+- Unit (`go`, `TestR_GO_009_AToolchainIsCopiedOnlyWithItsVerifiedRecord`): a toolchain a remote did not check, one the database does not
+  hold and one with a record of other hashes refused; a verified one stored byte for byte with its record.
 - Unit (`go`, the in-memory host until the platform's trash exists): the trash takes the `.mod` and moves the row, the restore brings both
   back.
 - Integration (`golocal`): a version copied into a second local repository is listed there, serves the source's `.mod` and `.zip` byte for
-  byte and holds the source's hashes; the target answers `sumdb/…/supported` `404`; a moved version leaves the source a tombstone that
+  byte and holds the source's hashes; the target answers `sumdb/…/supported` `403`; a moved version leaves the source a tombstone that
   refuses other files.
 
 ## The remote class
@@ -1873,6 +1882,35 @@ delivered version, or background work, and is not asked again.
 **Applied in the spec:** R-GO-011, R-GO-014; [remote-curation.md](../remote-curation.md) Q-CUR-1350. Code: `remoteQueryInfo` of
 [handlers_remote.go](../../../internal/formats/go/handlers_remote.go), `handleSumDB` of [relay.go](../../../internal/formats/go/relay.go).
 Tested by `TestR_GO_014_AModuleTheRulesRefuseIsNoQuery`.
+
+### Q-GO-3600 · A Go toolchain is not published, and is copied only with its verified record
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-TOOLCHAINLOCAL-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: a publish of `golang.org/toolchain` answered `201` and stored a zip written anew without its vendored packages (Q-GO-23), which
+no go command takes: it checks a toolchain against the checksum database whatever its settings say, and a local repository relays none
+(Q-GO-42, Q-GO-44). The failure came later, on a developer's machine.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Keep a toolchain's zip byte for byte at a publish | The stored hash is the database's | The go command still cannot check it: a local repository relays no database, and a published version carries no record of one for a virtual's relay (Q-GO-42) |
+| (b) As (a), and the relay never counts this path as private | Works behind a virtual with a relaying remote | A second way to what that remote serves itself; an exception in R-GO-014 |
+| (c) Keep every published zip byte for byte | One rule | Reverses Q-GO-4 and Q-GO-23, which hold for every other module; for a toolchain no more than (a) |
+| **(d) Refuse the publish with the reason and the ways that work; copy a version only with the source's `verified` record of its own two hashes (chosen)** | The answer comes where the question is asked; a local repository holds no toolchain the go command must refuse | A site without the internet gets no toolchain through the go command, by the go command's own rule |
+
+**Choice:** (d), no publish, and no copy without the record.
+
+| Site | Its toolchains |
+|---|---|
+| Quader reaches the public proxy and its database | through a remote (Q-GO-780), alone or in a virtual |
+| The same, with versions of its own choice kept | a copy of a version the remote verified, in a local member beside that remote. The first copy claims the name as any first version does (R-REPO-023), and a claimed name is asked of no remote member, its lookups included (R-GO-014): the local member needs `local.autoClaim` off |
+| No internet | installed on the machines, `GOTOOLCHAIN=local` |
+
+**Applied in the spec:** R-GO-005, R-GO-006, R-GO-009. Code: `publish` of [upload.go](../../../internal/formats/go/upload.go),
+`toolchainProven` of [copy.go](../../../internal/formats/go/copy.go), `Toolchain` of
+[modpath.go](../../../internal/formats/go/modpath/modpath.go). Tests: `TestR_GO_006_AToolchainIsNotPublished`,
+`TestR_GO_009_AToolchainIsCopiedOnlyWithItsVerifiedRecord` (unit, milliseconds).
 
 ## What this does not cover
 

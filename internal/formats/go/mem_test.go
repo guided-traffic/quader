@@ -26,7 +26,7 @@ type twin struct {
 	order     []vkey
 	published []rows.Published
 	facts     map[int64]rows.Facts
-	sums      map[[2]string]rows.SumRecord
+	sums      map[vkey]rows.SumRecord
 	heads     map[string][]byte
 	tiles     memTiles
 }
@@ -52,30 +52,30 @@ func (t *twin) row(module, version string) rows.Version {
 }
 
 func newTwin() *twin {
-	return &twin{versions: map[vkey]rows.Version{}, sums: map[[2]string]rows.SumRecord{}, heads: map[string][]byte{}, tiles: memTiles{m: map[string][]byte{}}}
+	return &twin{versions: map[vkey]rows.Version{}, sums: map[vkey]rows.SumRecord{}, heads: map[string][]byte{}, tiles: memTiles{m: map[string][]byte{}}}
 }
 
-func (t *twin) SumRecord(_ context.Context, _ int64, module, version string) (rows.SumRecord, bool, error) {
+func (t *twin) SumRecord(_ context.Context, _ formats.Tx, repoID int64, module, version string) (rows.SumRecord, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	r, ok := t.sums[[2]string{module, version}]
+	r, ok := t.sums[vkey{repoID, module, version}]
 	return r, ok, nil
 }
 
-func (t *twin) PutSumRecord(_ context.Context, _ formats.Tx, _ int64, module, version string, r rows.SumRecord) error {
+func (t *twin) PutSumRecord(_ context.Context, _ formats.Tx, repoID int64, module, version string, r rows.SumRecord) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	r.RecordedAt = time.Now()
-	t.sums[[2]string{module, version}] = r
+	t.sums[vkey{repoID, module, version}] = r
 	return nil
 }
 
-func (t *twin) AddSumRecord(_ context.Context, _ formats.Tx, _ int64, module, version string, r rows.SumRecord) error {
+func (t *twin) AddSumRecord(_ context.Context, _ formats.Tx, repoID int64, module, version string, r rows.SumRecord) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if _, ok := t.sums[[2]string{module, version}]; !ok {
+	if _, ok := t.sums[vkey{repoID, module, version}]; !ok {
 		r.RecordedAt = time.Now()
-		t.sums[[2]string{module, version}] = r
+		t.sums[vkey{repoID, module, version}] = r
 	}
 	return nil
 }
@@ -87,7 +87,7 @@ func (t *twin) HoldsUnverified(_ context.Context, repoID int64, module, database
 		if k.repo != repoID || k.module != module || v.State != rows.StateLive {
 			continue
 		}
-		r, ok := t.sums[[2]string{module, k.version}]
+		r, ok := t.sums[k]
 		if !ok || r.State != rows.SumVerified || r.Database != database || r.ZipHash != v.ZipHash || r.ModHash != v.ModHash {
 			return true, nil
 		}
@@ -178,6 +178,11 @@ func (t *twin) CopyVersion(_ context.Context, _ formats.Tx, fromRepoID, toRepoID
 	v.RepoID, v.PublishedAt = toRepoID, time.Date(2026, 12, 1, 0, 0, len(t.order), 0, time.UTC)
 	t.versions[k] = v
 	t.order = append(t.order, k)
+	if r, ok := t.sums[vkey{fromRepoID, module, version}]; ok && r.State == rows.SumVerified {
+		if _, held := t.sums[k]; !held {
+			t.sums[k] = r
+		}
+	}
 	return true, nil
 }
 

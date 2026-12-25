@@ -18,6 +18,10 @@ import (
 // MaxBytes is the longest module path Quader takes (R-GO-003).
 const MaxBytes = 512
 
+// Toolchain is the module path under which the go command downloads a Go toolchain (`GOTOOLCHAIN`, the `toolchain` line of a go.mod). The
+// go command checks its versions against the checksum database whatever GOSUMDB and GONOSUMDB say (Q-GO-3600).
+const Toolchain = "golang.org/toolchain"
+
 // ErrInvalid is under every error of a module path the go command would not take, or that crosses MaxBytes.
 var ErrInvalid = errors.New("not a valid module path")
 

@@ -186,7 +186,11 @@ export interface DocPages {
     | 'configure-the-client'
     | 'search-the-upstream'
     | 'upload-from-the-page';
-  'formats/go-modules': 'a-versions-page' | 'configure-the-client' | 'upload-from-the-page';
+  'formats/go-modules':
+    | 'a-versions-page'
+    | 'configure-the-client'
+    | 'go-toolchains'
+    | 'upload-from-the-page';
   'formats/maven':
     | 'a-file-still-being-scanned'
     | 'a-versions-page'

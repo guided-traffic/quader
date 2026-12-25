@@ -63,12 +63,12 @@ func (t tiles) Put(key string, data []byte) {
 func (s *Store) SumTiles() rows.TileCache { return s.tiles }
 
 // SumRecord implements the port.
-func (s *Store) SumRecord(ctx context.Context, repoID int64, module, version string) (rows.SumRecord, bool, error) {
+func (s *Store) SumRecord(ctx context.Context, tx meta.Tx, repoID int64, module, version string) (rows.SumRecord, bool, error) {
 	var (
 		out   rows.SumRecord
 		found bool
 	)
-	err := s.run(ctx, nil, func(qs *q.Queries) error {
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
 		rs, err := qs.GomodSumRecord(ctx, q.GomodSumRecordParams{RepoID: repoID, Module: module, Version: version})
 		if err != nil || len(rs) == 0 {
 			found = false

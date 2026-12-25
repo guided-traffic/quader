@@ -6432,3 +6432,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 Measured once, no test: the commits of 10,000 refs are listed in 1.7 ms, 167 ms before.
 
 No end-to-end case and no client. With 25 formats nothing grows.
+
+## 287. What the refusal of a published Go toolchain adds (SRF-TOOLCHAINLOCAL-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/go` | `TestR_GO_006_AToolchainIsNotPublished`, `TestR_GO_009_AToolchainIsCopiedOnlyWithItsVerifiedRecord` | under 0.01 s each | zips below a kilobyte built in the test, none of a real toolchain | nothing |
+
+No integration case, no end-to-end case and no client. With 25 formats nothing grows.

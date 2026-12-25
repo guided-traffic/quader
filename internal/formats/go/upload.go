@@ -156,8 +156,8 @@ func (f *Format) limits() untrusted.Limits {
 	return untrusted.DefaultLimits().Tighten(f.Descriptor().Limits)
 }
 
-// publish checks and stores a module version (R-GO-006, R-GO-007): the path and the version, deploy on both files and the ownership of
-// the module before the body is read; then the zip and its go.mod (R-GO-005), the version once, the path's case (Q-GO-2), the shadowing
+// publish checks and stores a module version (R-GO-006, R-GO-007): the path, which is not the toolchain's (Q-GO-3600), and the version,
+// deploy on both files and the ownership of the module before the body is read; then the zip and its go.mod (R-GO-005), the version once, the path's case (Q-GO-2), the shadowing
 // check of the module's first version, and the commit of the zip with its .mod. What makes the commit safe runs again in OnCommit.
 func (f *Format) publish(ctx context.Context, rq *formats.Request, module, v string, body io.Reader, length int64, declared formats.Digests) (outcome, error) {
 	if err := modpath.Check(module); err != nil {
@@ -165,6 +165,9 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, module, v str
 	}
 	if err := version.Check(module, v); err != nil {
 		return outcome{}, refusal(err)
+	}
+	if module == modpath.Toolchain {
+		return outcome{}, invalidModule(toolchainNotPublished)
 	}
 	st, err := hostPort(rq.Host)
 	if err != nil {
@@ -384,6 +387,11 @@ func shadowCheck(ctx context.Context, rq *formats.Request, module string, live i
 	}
 	return s, false, nil
 }
+
+// toolchainNotPublished is the refusal of a publish of modpath.Toolchain (Q-GO-3600).
+const toolchainNotPublished = modpath.Toolchain + " is not published: the go command checks every toolchain against the checksum database, " +
+	"and a local repository relays none, so it would refuse the download. Add a remote repository of the public proxy; a version it has " +
+	"fetched can be copied into a local repository."
 
 // shadowing is what the shadowing check found of a first version, for the audit event of the commit.
 type shadowing struct {

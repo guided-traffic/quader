@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/go/modpath"
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
 )
 
@@ -166,5 +167,76 @@ func TestR_STOR_019_ACopyKeepsAHeldZipOfTheSameHash(t *testing.T) {
 	}
 	if err := copyModule(t, src, dst, mod, v, false); !hasCode(err, errs.CodeGoVersionExists) {
 		t.Fatalf("a zip of the same files with other bytes: %v, want go_version_exists", err)
+	}
+}
+
+// TestR_GO_009_AToolchainIsCopiedOnlyWithItsVerifiedRecord: a version of golang.org/toolchain a remote fetched is copied only where the
+// remote's verified record of a checksum database names the version's own two hashes; the target then holds the remote's zip byte for
+// byte, vendored package included, and the record, and the same copy again changes nothing. Another module's version is copied without a
+// record. Milliseconds; module zips of a few hundred bytes.
+func TestR_GO_009_AToolchainIsCopiedOnlyWithItsVerifiedRecord(t *testing.T) {
+	const v, lib = "v0.0.1-go1.27.4.linux-amd64", "git.example.com/acme/lib"
+	ctx := t.Context()
+	src := remoteHost(kitRemote())
+	tw := twinOf(src)
+	dst := formattest.NewHost(New(), formattest.HostOptions{Data: tw, Resolver: proceedResolver{}, RepoKey: "go-release", RepoID: 2, FirstID: 1 << 20})
+	zp, _ := ZipPath(modpath.Toolchain, v)
+	lp, _ := ZipPath(lib, "v1.0.0")
+	zips := map[string][]byte{
+		zp: moduleZip(modpath.Toolchain, v, "go", map[string]string{"src/vendor/example.org/dep/dep.go": "package dep\n"}),
+		lp: moduleZip(lib, "v1.0.0", "lib", nil),
+	}
+	for p, data := range zips {
+		c, _ := parse(p)
+		mp, _ := ModPath(c.module, c.version)
+		for f, b := range map[string][]byte{p: data, mp: []byte("module " + c.module + "\n\ngo 1.24\n")} {
+			ins, err := inspectFill(src, f, b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := src.Fill(ctx, formats.Path{Path: f}, mediaZip, b, ins); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	row, _, _ := tw.Version(ctx, nil, 1, modpath.Toolchain, v)
+	record := func(state, zipHash, modHash string) rows.SumRecord {
+		return rows.SumRecord{State: state, ZipHash: zipHash, ModHash: modHash, Database: "sum.golang.org"}
+	}
+	for _, c := range []struct {
+		name string
+		r    rows.SumRecord
+	}{
+		{"a version the remote did not check", rows.SumRecord{State: rows.SumUnchecked}},
+		{"a version the database does not hold", record(rows.SumAbsent, "", "")},
+		{"a record of another zip", record(rows.SumVerified, "h1:other", row.ModHash)},
+		{"a record of another go.mod", record(rows.SumVerified, row.ZipHash, "h1:other")},
+	} {
+		if err := tw.PutSumRecord(ctx, nil, 1, modpath.Toolchain, v, c.r); err != nil {
+			t.Fatal(err)
+		}
+		if err := copyModule(t, src, dst, modpath.Toolchain, v, false); !hasCode(err, errs.CodeConflict) {
+			t.Errorf("%s: the copy answers %v, want conflict", c.name, err)
+		}
+		if _, _, ok := dst.VersionRows(modpath.Toolchain, v); ok {
+			t.Fatalf("%s: the target holds the version", c.name)
+		}
+	}
+	if err := tw.PutSumRecord(ctx, nil, 1, modpath.Toolchain, v, record(rows.SumVerified, row.ZipHash, row.ModHash)); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := copyModule(t, src, dst, modpath.Toolchain, v, false); err != nil {
+			t.Fatalf("the copy of a verified version: %v", err)
+		}
+	}
+	if r, _, _ := tw.SumRecord(ctx, nil, 2, modpath.Toolchain, v); r.State != rows.SumVerified || r.ZipHash != row.ZipHash || r.ModHash != row.ModHash {
+		t.Errorf("the target's record is %+v, want the source's", r)
+	}
+	if r, err := dst.Serve(ctx, http.MethodGet, zp, nil, false); err != nil || r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), zips[zp]) {
+		t.Errorf("the target's zip: %v %d, want the remote's bytes", err, r.Code)
+	}
+	if err := copyModule(t, src, dst, lib, "v1.0.0", false); err != nil {
+		t.Errorf("another module's version the remote did not check: %v", err)
 	}
 }

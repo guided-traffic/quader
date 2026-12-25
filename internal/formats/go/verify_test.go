@@ -263,7 +263,7 @@ func TestR_GO_012_ALookupProvesTheRecordAgainstTheLog(t *testing.T) {
 	if err := gate(t, h, lib, "v1.0.0"); err != nil {
 		t.Fatal(err)
 	}
-	rec, ok, _ := tw.SumRecord(t.Context(), 1, lib, "v1.0.0")
+	rec, ok, _ := tw.SumRecord(t.Context(), nil, 1, lib, "v1.0.0")
 	if !ok || rec.State != rows.SumVerified || rec.ZipHash != "h1:"+strings.Repeat("A", 43)+"=" || rec.ModHash != "h1:"+strings.Repeat("B", 43)+"=" ||
 		rec.Database != l.name {
 		t.Fatalf("the record is %+v, %v", rec, ok)
@@ -289,7 +289,7 @@ func TestR_GO_012_ALookupProvesTheRecordAgainstTheLog(t *testing.T) {
 	if err := gate(t, h, lib, "v1.9.0"); err != nil {
 		t.Fatalf("a version the log lacks under verify-if-available: %v", err)
 	}
-	if rec, _, _ := tw.SumRecord(t.Context(), 1, lib, "v1.9.0"); rec.State != rows.SumAbsent {
+	if rec, _, _ := tw.SumRecord(t.Context(), nil, 1, lib, "v1.9.0"); rec.State != rows.SumAbsent {
 		t.Errorf("a version the log lacks is recorded %+v", rec)
 	}
 
@@ -299,7 +299,7 @@ func TestR_GO_012_ALookupProvesTheRecordAgainstTheLog(t *testing.T) {
 	if codeOf(err) != errs.CodeUpstreamIntegrityMismatch {
 		t.Errorf("a note whose signature fails: %v, want upstream_integrity_mismatch", err)
 	}
-	if _, ok, _ := tw.SumRecord(t.Context(), 1, lib, "v1.2.0"); ok {
+	if _, ok, _ := tw.SumRecord(t.Context(), nil, 1, lib, "v1.2.0"); ok {
 		t.Error("a note whose signature fails left a record")
 	}
 
@@ -440,7 +440,7 @@ func TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder(t *testing.T) {
 	zip := coord{module: lib, version: "v1.0.0", kind: kindZip}
 	record := func() rows.SumRecord {
 		t.Helper()
-		r, _, err := tw.SumRecord(t.Context(), 1, lib, "v1.0.0")
+		r, _, err := tw.SumRecord(t.Context(), nil, 1, lib, "v1.0.0")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -480,9 +480,9 @@ func TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder(t *testing.T) {
 		t.Fatalf("the absence within its period: %v after %d lookups, want none more", err, l.lookups.Load())
 	}
 	tw.mu.Lock()
-	r := tw.sums[[2]string{lib, "v1.5.0"}]
+	r := tw.sums[vkey{1, lib, "v1.5.0"}]
 	r.RecordedAt = r.RecordedAt.Add(-601 * time.Second)
-	tw.sums[[2]string{lib, "v1.5.0"}] = r
+	tw.sums[vkey{1, lib, "v1.5.0"}] = r
 	tw.mu.Unlock()
 	if err := checkRecorded(t.Context(), rc, coord{module: lib, version: "v1.5.0", kind: kindZip}, "h1:x"); err != nil {
 		t.Errorf("a fill that started within the absence's period: %v", err)
@@ -491,7 +491,7 @@ func TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder(t *testing.T) {
 	if err := gate(t, h, lib, "v1.5.0"); err != nil || l.lookups.Load() != 4 {
 		t.Fatalf("the absence past its period: %v after %d lookups, want one more", err, l.lookups.Load())
 	}
-	if r, _, _ := tw.SumRecord(t.Context(), 1, lib, "v1.5.0"); r.State != rows.SumVerified {
+	if r, _, _ := tw.SumRecord(t.Context(), nil, 1, lib, "v1.5.0"); r.State != rows.SumVerified {
 		t.Errorf("a version the log learned is recorded %+v, want verified", r)
 	}
 }
@@ -534,7 +534,7 @@ func TestR_GO_012_AStoredFileTheDatabaseContradictsWritesTheSecurityEvent(t *tes
 	if got := mem.MismatchesSeen(); len(got) != 1 || got[0].Path != p || !bytes.Equal(got[0].SHA256, sum) {
 		t.Errorf("the mismatches the host was told of: %+v, want one of %s with the stored item's SHA-256", got, p)
 	}
-	if r, ok, _ := tw.SumRecord(t.Context(), 1, lib, "v1.0.0"); ok {
+	if r, ok, _ := tw.SumRecord(t.Context(), nil, 1, lib, "v1.0.0"); ok {
 		t.Errorf("the contradicted version is recorded %+v, want no record", r)
 	}
 }

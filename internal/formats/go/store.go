@@ -45,8 +45,9 @@ type Store interface {
 // SumDB is the part of the data port the check against a checksum database keeps (R-GO-012): the record of each version a remote
 // looked up or stored unchecked, the newest verified tree head of each database, and the replica's cache of the databases' tiles.
 type SumDB interface {
-	// SumRecord reads what a repository recorded of a version against its database, with when; found is false for none.
-	SumRecord(ctx context.Context, repoID int64, module, version string) (r rows.SumRecord, found bool, err error)
+	// SumRecord reads what a repository recorded of a version against its database, with when, in tx when there is one; found is false
+	// for none.
+	SumRecord(ctx context.Context, tx formats.Tx, repoID int64, module, version string) (r rows.SumRecord, found bool, err error)
 	// PutSumRecord records what a lookup answered of a version, in tx when there is one: it replaces the version's record (Q-GO-45).
 	PutSumRecord(ctx context.Context, tx formats.Tx, repoID int64, module, version string, r rows.SumRecord) error
 	// AddSumRecord records a version's state where it has no record, in tx when there is one: a fill's notChecked, which leaves a

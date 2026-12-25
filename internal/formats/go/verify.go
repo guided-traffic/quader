@@ -187,7 +187,7 @@ func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *f
 	var sha256 []byte // the stored item's, for the security event
 	g := sumGate{
 		plan: pl, file: c, now: time.Now(),
-		record: func() (rows.SumRecord, bool, error) { return st.SumRecord(ctx, repoID, c.module, c.version) },
+		record: func() (rows.SumRecord, bool, error) { return st.SumRecord(ctx, nil, repoID, c.module, c.version) },
 		stored: func() (hash string, ok bool, err error) {
 			hash, sha256, ok, err = storedHash(ctx, h, rq, st, repoID, c, p)
 			return hash, ok, err
@@ -247,7 +247,7 @@ func checkRecorded(ctx context.Context, rc formats.RemoteContext, c coord, sum s
 		return err
 	}
 	pl := planOf(rq, c.module)
-	rec, found, err := st.SumRecord(ctx, repoID, c.module, c.version)
+	rec, found, err := st.SumRecord(ctx, nil, repoID, c.module, c.version)
 	if err != nil {
 		return err
 	}

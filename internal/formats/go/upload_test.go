@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/go/modpath"
 	"github.com/guided-traffic/quader/internal/formats/go/modzip"
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -114,6 +115,44 @@ func TestR_GO_006_WhatTheGoCommandLeavesOutIsLeftOutOfThePublish(t *testing.T) {
 	}
 	if pub := twinOf(h).published; len(pub) != 1 || len(pub[0].LeftOut) == 0 {
 		t.Errorf("package.published: %+v", pub)
+	}
+}
+
+// TestR_GO_006_AToolchainIsNotPublished: the go command takes a toolchain only as the checksum database lists it, and a local repository
+// relays none, so a publish of golang.org/toolchain is refused by the PUT and by the deploy through /files/ with the reason and the ways
+// that work, before the body is read and with nothing stored. A module whose path only begins alike is published. Milliseconds; zips
+// below a kilobyte.
+func TestR_GO_006_AToolchainIsNotPublished(t *testing.T) {
+	const v = "v0.0.1-go1.27.4.linux-amd64"
+	h := newHost()
+	body := moduleZip(modpath.Toolchain, v, "go", map[string]string{"src/vendor/example.org/dep/dep.go": "package dep\n"})
+	r, err := put(h, modpath.Toolchain, v, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Code != http.StatusBadRequest || r.Body.String() != "invalid_module: "+toolchainNotPublished {
+		t.Errorf("the PUT: %d %q, want 400 invalid_module with the ways that work", r.Code, r.Body.String())
+	}
+	// The go command prints at most 648 bytes of an answer.
+	if n := r.Body.Len(); n > 648 {
+		t.Errorf("the refusal has %d bytes", n)
+	}
+	p, _ := ZipPath(modpath.Toolchain, v)
+	rq, err := h.NewRequest(t.Context(), http.MethodPut, p, bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New().RawDeploy(t.Context(), rq, formats.Digests{}); !hasCode(err, errs.CodeInvalidModule) {
+		t.Errorf("the deploy through /files/: %v, want invalid_module", err)
+	}
+	if n := h.SpooledBytes(); n != 0 {
+		t.Errorf("the refusals spooled %d bytes", n)
+	}
+	if _, _, ok := h.VersionRows(modpath.Toolchain, v); ok {
+		t.Error("a refused toolchain is stored")
+	}
+	if err := publish(modpath.Toolchain+"s", "v1.0.0")(h); err != nil {
+		t.Errorf("a module of a longer path: %v", err)
 	}
 }
 

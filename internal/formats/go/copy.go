@@ -25,8 +25,9 @@ var _ formats.ItemsCopier = (*Format)(nil)
 //
 // The bytes do not change, so every go.sum line a consumer holds for the version names the target's files too. The .info names the time
 // the target took the version, as a publish's does (R-GO-008); the target, a local repository, relays no checksum database, and keeps the
-// source's verified record of one, so that a virtual's relay still sends a lookup of the public module (Q-GO-42). A remote's version whose .mod or .zip its cache lacks is refused (go_not_cached). A move leaves the source the
-// version's tombstone (OnItemsRemoved, reason move).
+// source's verified record of one, so that a virtual's relay still sends a lookup of the public module (Q-GO-42); a toolchain's version is
+// copied with such a record only (Q-GO-3600). A remote's version whose .mod or .zip its cache lacks is refused (go_not_cached). A move
+// leaves the source the version's tombstone (OnItemsRemoved, reason move).
 func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.CopyEvent) error {
 	if e.Version == "" {
 		return nil
@@ -71,7 +72,27 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 		// The target holds the version with the same h1: hashes: the same copy again changes nothing.
 		return nil
 	}
+	if err := toolchainProven(ctx, tx, st, e, src); err != nil {
+		return err
+	}
 	return storeCopied(ctx, tx, st, e, pkg, src, zip, mod)
+}
+
+// toolchainProven refuses the copy of a version of modpath.Toolchain whose source holds no verified record of a checksum database with
+// the version's own two hashes (Q-GO-3600): the go command takes a toolchain no other way. Any other module passes.
+func toolchainProven(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, src rows.Version) error {
+	if e.Package != modpath.Toolchain {
+		return nil
+	}
+	r, found, err := st.SumRecord(ctx, tx, e.Source.ID, e.Package, e.Version)
+	if err != nil {
+		return err
+	}
+	if !found || r.State != rows.SumVerified || r.ZipHash != src.ZipHash || r.ModHash != src.ModHash {
+		return errs.E(errs.Conflict, errs.CodeConflict, e.Package+" "+e.Version+
+			" is copied only as a remote has checked it against the checksum database: download it through a remote that checks one first.")
+	}
+	return nil
 }
 
 // storeCopied writes the target's rows of a new version, as commitZip writes those of a publish.
