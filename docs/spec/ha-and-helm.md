@@ -2002,6 +2002,8 @@ Routing reads to replicas is Deferred.
   an index or a stored column holds text folded in Go (NFC and simple case folding), a search folds its question the same way, and
   the database compares bytes. Under C, `lower()`, `ILIKE` and the dictionary's lower case change only ASCII letters; no index,
   stored column, function or query uses them (an architecture test and a test of the migrated schema hold that).
+- No statement puts a `LIKE` pattern together ([Q-HA-1100](#q-ha-1100--no-statement-puts-a-like-pattern-together)): a prefix is compared
+  with `starts_with`, and a pattern arrives finished, escaped by [textfold](../../internal/textfold/textfold.go).
 - **Network locality (HA-008).** The database MUST be in the same region as the replicas. Each
   request makes several sequential round trips, so the round-trip time to the primary adds
   directly to request latency. Below 2 ms is recommended. Cross-region primaries are not
@@ -15591,3 +15593,45 @@ forwarder in front of the integration stack's Sentinel failover in `TestEndpoint
 their documentation of 2026-12-06. Whether a provider's ACL allows every command of [architecture.md](architecture.md) R-ARCH-031's
 rule (`DELIFEQ`, `CLIENT SETINFO` among them) is not known: a refused one stops the first readiness with `NOPERM` and the command
 (Q-HA-331), so it shows at the first start.
+
+### Q-HA-1100 · No statement puts a LIKE pattern together
+
+Status: **Decided by the development agent on 2026-12-25** (package SRI-SQLTEXT-1) — selected from the options below; it stands until the
+owner objects.
+
+**Built:** the token suggestions of a project (`LimitSearchTechnicalTokens`, R-LIM-034) compare the account's name with
+`starts_with(p.name, <project> || '/')`, and an architecture rule refuses a `LIKE` or `ILIKE` whose pattern is concatenated in a statement.
+
+Context: the statement read `p.name LIKE <project> || '/%'`, so a project given as `%` meant every project. Who could send it (a holder of
+`limits:read`) could list all of them anyway, and no project key holds such a character; the statement was right only because of that.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Compare without a pattern, and a source rule for every statement (chosen)** | Right whatever a key may hold later; the next such statement fails the build | One more rule in the architecture test |
+| (b) Escape the text in Go before the call | The way the other patterns are made | The safety stays with the caller, which is the fault |
+
+**Choice:** (a). No index is lost: a pattern that is a parameter uses none.
+
+**Applied in the spec:** R-HA-013. Code: [limits.sql](../../internal/meta/postgres/queries/limits.sql),
+[sqlrules.go](../../internal/archtest/sqlrules.go).
+
+### Q-HA-1101 · A package name holds no control character
+
+Status: **Decided by the development agent on 2026-12-25** (package SRI-SQLTEXT-1) — selected from the options below; it stands until the
+owner objects.
+
+**Built:** `packages.Insert`, the one call that writes a package row (Q-HA-571), refuses a name with a control character with
+`422 validation_failed`, before it asks the database.
+
+Context: the package view and the findings compare a row's repository, name and version as one text joined by U+001F. That text stands
+for one row only while no name holds the separator. The formats' name rules keep it out, but nothing said that they have to.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One check where a package row is written (chosen)** | Holds for every format, also the next ones; a publish, a remote's fill, a copy and a replay pass it | Refuses what no format lets through today |
+| (b) A `CHECK` on `packages.name` | Holds for a row written by hand too | A migration for the same rule, and a violation answers `500` |
+| (c) Compare three columns | Needs no rule about names | More than seventy comparisons change, some in hot lists |
+
+**Choice:** (a). The version needs no rule: it is the last part of the text.
+
+**Applied in the spec:** [api-and-ui.md](api-and-ui.md) R-API-029. Code: [folds.go](../../internal/packages/folds.go).

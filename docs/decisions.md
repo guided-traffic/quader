@@ -20412,10 +20412,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-312 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+314 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 312 questions</summary>
+<summary>Q-HA: 314 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20731,6 +20731,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-589](spec/ha-and-helm.md#q-ha-589--the-replay-applies-signed-entries-alone-reports-every-other-object-and-stops-only-for-a-key) | The replay applies signed entries alone, reports every other object, and stops only for a key | Decided by the development agent on 2026-12-23 | (a). | [ADR-158](#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers) |
 | [Q-HA-590](spec/ha-and-helm.md#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed) | A retired key stays until no restore reaches behind the newest entry it signed | Decided by the development agent on 2026-12-23 | (a), `secret_key_canary.journal_signed_until`. | [ADR-158](#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers) |
 | [Q-HA-591](spec/ha-and-helm.md#q-ha-591--the-post-restore-job-mounts-the-key-ring-when-it-replays-the-journal) | The post-restore Job mounts the key ring when it replays the journal | Decided by the development agent on 2026-12-23 | (a). | [ADR-158](#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers) |
+| [Q-HA-1100](spec/ha-and-helm.md#q-ha-1100--no-statement-puts-a-like-pattern-together) | No statement puts a LIKE pattern together | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-HA-1101](spec/ha-and-helm.md#q-ha-1101--a-package-name-holds-no-control-character) | A package name holds no control character | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 

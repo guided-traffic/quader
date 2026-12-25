@@ -429,7 +429,8 @@ func ids(in []int64) []int64 {
 func rows32(n int) int32 { return int32(min(max(n, 0), math.MaxInt32)) }
 
 // rowKey is the entry of the readable rows: "<repository id>\x1f<name>\x1f<version>", the form the statements compare
-// (packages.repo_id, never the qualified name they return).
+// (packages.repo_id, never the qualified name they return). The text stands for one row: the ID is digits, no name holds U+001F
+// (packages.Insert refuses it), and the version is the last part, whatever it holds.
 func rowKey(repoID int64, name, version string) string {
 	return strconv.FormatInt(repoID, 10) + "\x1f" + name + "\x1f" + version
 }
@@ -1491,7 +1492,7 @@ func keysetQueryOf(sc Scope, h q.PackageViewHoldersRow, name string, withheld []
 		// read whole or not at all, which the decision point answers once.
 		whole = sc.packageRead != nil && sc.packageRead(h.RepoID, name)
 	default:
-		prefix := strconv.FormatInt(h.RepoID, 10) + "\x1f" + name + "\x1f"
+		prefix := rowKey(h.RepoID, name, "") // no other row begins so: no name holds U+001F
 		for _, r := range sc.rows {
 			if v, ok := strings.CutPrefix(r, prefix); ok {
 				allowed = append(allowed, v)

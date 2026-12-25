@@ -730,7 +730,7 @@ SELECT t.id::text AS id, t.name, p.name AS account
   JOIN principal p ON p.id = t.service_account_id
  WHERE ($1::text = '' OR t.name ~ $1::text
         OR p.name ~ $1::text)
-   AND ($2::text = '' OR p.name LIKE $2::text || '/%')
+   AND ($2::text = '' OR starts_with(p.name, $2::text || '/'))
  ORDER BY t.name COLLATE "C", p.name COLLATE "C"
  LIMIT $3
 `

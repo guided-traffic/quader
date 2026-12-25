@@ -2,6 +2,8 @@ package packages
 
 import (
 	"context"
+	"strings"
+	"unicode"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -26,8 +28,11 @@ func Folds(name, displayName string) (nameFold, displayFold, words string) {
 // Insert inserts the package row of (repository, name) when it is missing, with the folds of its names, and reports whether it
 // created it; a row that exists is left as it is, and the caller locks it next. A display name that is empty is the name. It is the
 // one call of the statement that writes a package row, so no writer can leave a row the search does not find (Q-HA-571; the archtest
-// rule R-HA-013 holds every other caller out).
+// rule R-HA-013 holds every other caller out), and none a row whose name holds a control character (Q-HA-1101).
 func Insert(ctx context.Context, qs *q.Queries, repoID int64, name, displayName string) (bool, error) {
+	if err := checkName(name); err != nil {
+		return false, err
+	}
 	if displayName == "" {
 		displayName = name
 	}
@@ -36,6 +41,15 @@ func Insert(ctx context.Context, qs *q.Queries, repoID int64, name, displayName 
 		RepoID: repoID, Name: name, DisplayName: displayName, NameFold: nameFold, DisplayFold: displayFold, SearchWords: words,
 	})
 	return n == 1, err
+}
+
+// checkName refuses a package name that holds a control character. No format's names do; the view of the packages and the findings rest
+// on it, whose statements compare a row's repository, name and version as one text joined by U+001F.
+func checkName(name string) error {
+	if strings.ContainsFunc(name, unicode.IsControl) {
+		return errs.RefusedField(errs.InvalidValue("name", errs.ReasonPlainText, "A package name holds no control character."))
+	}
+	return nil
 }
 
 // FillFolds writes the folds of at most limit packages that hold none (rows a step added the columns to or cleared, a fixture

@@ -1832,7 +1832,9 @@ remain as their owners define them.)
 - A package is identified by format plus normalized name (npm names as stored; NuGet IDs
   case-insensitive, displayed in their original casing). The summary carries both: `name`, what a screen shows, and `key`, the
   normalized name a screen addresses the package by (an Ansible role's display name `<owner>.<name>` and its key `role/<id>`,
-  [formats/ansible.md](formats/ansible.md) R-ANS-056, Q-UI-1261). Version strings are percent-encoded in the path.
+  [formats/ansible.md](formats/ansible.md) R-ANS-056, Q-UI-1261). Version strings are percent-encoded in the path. No package name holds
+  a control character: storing one is refused, and the view's keys rest on it
+  ([Q-HA-1101](ha-and-helm.md#q-ha-1101--a-package-name-holds-no-control-character)).
 - **Finding packages** ([formats/ansible.md](formats/ansible.md) R-ANS-057, R-UI-220). The list's `q` matches a substring of the name or
   the display name, and what the format's search matches (an Ansible Galaxy collection or a role a remote read: every word a prefix of a
   word of its namespace and name or owner and name, its tags or its description). Where a format finds by wiki text (`formats.ViewWikiFinder`,

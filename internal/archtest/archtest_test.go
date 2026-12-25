@@ -850,6 +850,22 @@ func TestSQLSourceRules(t *testing.T) {
 			t.Errorf("%d violations of the trash rule, want 2:\n%s", n, strings.Join(Strings(vs), "\n"))
 		}
 	})
+	t.Run("R-HA-013 a LIKE whose pattern the statement puts together is named, an escaped argument and starts_with are not", func(t *testing.T) {
+		const queries = "internal/meta/postgres/queries/like.sql"
+		must(t, "R-HA-013", queries, "LIKE sqlc.arg(project)::text ||")
+		must(t, "R-HA-013", queries, "LIKE ('%' ||")
+		must(t, "R-HA-013", queries, "LIKE concat(sqlc.arg(a)::text ||")
+		must(t, "R-HA-013", "internal/proxy/like.go:3", "LIKE $1 ||")
+		n := 0
+		for _, v := range vs {
+			if v.Rule == "R-HA-013" {
+				n++
+			}
+		}
+		if n != 4 {
+			t.Errorf("%d violations of the pattern rule, want 4:\n%s", n, strings.Join(Strings(vs), "\n"))
+		}
+	})
 	t.Run("R-ARCH-019 constant SQL and ordinary messages are not assembly", func(t *testing.T) {
 		n := 0
 		for _, v := range vs {

@@ -151,6 +151,17 @@ func sqlRules() []sqlRule {
 			why:    "WITH HOLD cursors are session state and never work behind a transaction-mode pooler",
 			exempt: sessionClass,
 		},
+		{
+			// The operand of LIKE is a text, a parameter, a column or a call, perhaps cast or in parentheses, and a || follows it or
+			// stands in the call.
+			rule: "R-HA-013",
+			re: regexp.MustCompile(`(?is)\bI?LIKE\s+(?:(?:ANY|ALL)\b\s*)?[(\s]*(?:(?:'(?:[^']|'')*'|[\w.$@"]+(?:\([^()]*\))?)(?:::\w+(?:\[\])?)*|` +
+				`[\w.]+\([^()]*(?:\([^()]*\)[^()]*)*)\s*\|\|`),
+			words: []string{"like"},
+			why: "a statement builds no LIKE pattern itself, or a text that holds % or _ asks for more than it says (Q-HA-1100): " +
+				"use starts_with, or pass a pattern escaped by internal/textfold",
+			exempt: never,
+		},
 	}
 }
 
@@ -252,9 +263,10 @@ func containsAny(lower string, words []string) bool {
 // commentRE strips SQL comments so a comment that names a forbidden statement is not a statement.
 var commentRE = regexp.MustCompile(`(?s)/\*.*?\*/|--[^\n]*`)
 
-// CheckSQLSources implements the SQL source rules of R-ARCH-018 and R-ARCH-019
+// CheckSQLSources implements the SQL source rules of R-ARCH-018, R-ARCH-019 and Q-HA-1100
 // on the tree at root: no LISTEN, NOTIFY or pg_notify; no write to cluster_epoch
-// or cluster_change outside internal/cluster; no cast of a format's setting that can fail (settingscast.go); no session-level SET, temporary
+// or cluster_change outside internal/cluster; no cast of a format's setting that can fail (settingscast.go); no LIKE pattern put together in the
+// statement; no session-level SET, temporary
 // table, non-default isolation level or WITH HOLD cursor; and no SQL assembled
 // with fmt.Sprintf, fmt.Fprintf or string concatenation outside the confined
 // builders. Each violation names the file, the line where there is one, and the

@@ -53,12 +53,13 @@ type Scope struct {
 	WithheldRows, WithheldPackages []string
 }
 
-// RowEntry is the entry of Scope.Rows for a version of a repository.
+// RowEntry is the entry of Scope.Rows for a version of a repository. It stands for one row: the ID is digits, no name holds U+001F
+// (packages.Insert refuses it), and the version is the last part, whatever it holds.
 func RowEntry(repoID int64, pkg, version string) string {
 	return strconv.FormatInt(repoID, 10) + "\x1f" + pkg + "\x1f" + version
 }
 
-// PackageEntry is the entry of Scope.Packages for a package of a repository.
+// PackageEntry is the entry of Scope.Packages for a package of a repository: the digits of the ID, then the name.
 func PackageEntry(repoID int64, pkg string) string {
 	return strconv.FormatInt(repoID, 10) + "\x1f" + pkg
 }

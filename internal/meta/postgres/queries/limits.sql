@@ -200,7 +200,7 @@ SELECT t.id::text AS id, t.name, p.name AS account
   JOIN principal p ON p.id = t.service_account_id
  WHERE (sqlc.arg(q)::text = '' OR t.name ~ sqlc.arg(q)::text
         OR p.name ~ sqlc.arg(q)::text)
-   AND (sqlc.arg(project)::text = '' OR p.name LIKE sqlc.arg(project)::text || '/%')
+   AND (sqlc.arg(project)::text = '' OR starts_with(p.name, sqlc.arg(project)::text || '/'))
  ORDER BY t.name COLLATE "C", p.name COLLATE "C"
  LIMIT sqlc.arg(row_limit);
 

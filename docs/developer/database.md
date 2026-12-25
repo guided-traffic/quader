@@ -243,7 +243,8 @@ live replica runs a release below its `requires-app` (the contract guard), and o
    `1e5x` into `1e5` and `x` in the vector, only the same parser cuts the question alike, and `prefix_tsquery` marks the last part
    alone as a prefix (ADR-619, Q-NPM-124, named by the same test). It costs about 18 µs a call, so a statement reads it once (a scalar
    subquery, a materialized CTE, a plan made for its text) unless that cost is what keeps a generic plan on the vector's index
-   (`AnsibleDocsCandidates`). A folded column a step adds starts empty; its fill goes into
+   (`AnsibleDocsCandidates`). No `LIKE` pattern is put together in a statement either (`LIKE $1 || '/%'`): compare with `starts_with`, or pass
+   a pattern `textfold` escaped (Q-HA-1100, named by the same test). A folded column a step adds starts empty; its fill goes into
    `textFolds` of [text_folds.go](../../internal/app/text_folds.go), which `quader migrate` runs after the steps on every run.
 9. **A number of a format's settings is cast only behind a test of its text**, so that one repository's row cannot fail a statement over
    all of them: `CASE WHEN (r.config -> 'oci' ->> 'x') ~ '^[0-9]{1,4}$' THEN (r.config -> 'oci' ->> 'x')::int END`, and NULL is "not

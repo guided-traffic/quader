@@ -5,6 +5,7 @@ import (
 	"maps"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -54,5 +55,23 @@ func TestR_ARCH_028_VersionFactsAndPropertiesAreCleaned(t *testing.T) {
 	}
 	if want := map[string]string{"pypi.author": "Caf\uFFFD", "pypi.summary": "a\uFFFDb"}; !maps.Equal(got, want) {
 		t.Errorf("properties = %q, want %q", got, want)
+	}
+}
+
+// TestR_API_029_APackageNameHoldsNoControlCharacter: the one call that writes a package row refuses a name with a control character,
+// U+001F among them, before it asks the database (there is none here), since the view's keys join a row's parts by it; the names formats
+// store pass, letters outside ASCII and a scope among them. Bytes, microseconds.
+func TestR_API_029_APackageNameHoldsNoControlCharacter(t *testing.T) {
+	for _, name := range []string{"lib\x1f1.0.0", "lib\n", "lib\x7f", "lib\u0085"} {
+		_, err := Insert(t.Context(), nil, 1, name, "lib")
+		e, ok := errs.As(err)
+		if !ok || len(e.Fields) != 1 || e.Fields[0].Pointer != "name" || e.Fields[0].Reason != errs.ReasonPlainText {
+			t.Errorf("%q: %v, want the name refused", name, err)
+		}
+	}
+	for _, name := range []string{"@acme/sdk", "Größe.Übung", "git.example.com/acme/lib", "role/17"} {
+		if err := checkName(name); err != nil {
+			t.Errorf("%q: %v", name, err)
+		}
 	}
 }

@@ -51,6 +51,10 @@ func TestR_LIM_001_ARegistryTokenOfATechnicalTokenIsChargedToTheTechnicalToken(t
 		st.Policy("images-read", []string{"read"}, []string{"images"}, sa)
 		sat = st.Token(sa, scope.Scope{Inherit: true})
 		technical = st.Text(`SELECT technical_token_id::text FROM api_token WHERE principal_id = $1::uuid`, sa.ID)
+		builder := testenv.Person{Name: testenv.DefaultProject + "/builder", Kind: "service_account"}
+		builder.ID = st.Text(`INSERT INTO principal (id, kind, name) VALUES (gen_random_uuid(), $1, $2) RETURNING id::text`, builder.Kind, builder.Name)
+		st.Exec(`INSERT INTO service_account (principal_id, project_id) SELECT $1::uuid, id FROM project WHERE key = $2`, builder.ID, testenv.DefaultProject)
+		st.Token(builder, scope.Scope{Inherit: true})
 	}})
 	q := url.Values{"service": {testenv.DefaultHost}, "scope": {"repository:it/images/team/app:pull"}}
 	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte("puller:"+sat))
@@ -78,6 +82,16 @@ func TestR_LIM_001_ARegistryTokenOfATechnicalTokenIsChargedToTheTechnicalToken(t
 	if subject := row["subject"].(map[string]any); subject["account"] != "sa:puller" || subject["level"] != "instance" || subject["deleted"] != false {
 		t.Fatalf("the overview names the token %v", subject)
 	}
+	t.Run("R-LIM-034 the suggestions of a project are its accounts' tokens, and its key is compared as text", func(t *testing.T) {
+		e := e.at(t)
+		for project, want := range map[string]int{testenv.DefaultProject: 1, "%25": 0} {
+			a := e.st.Do(e.r, "GET", "/api/v1/limits/subjects?kinds=technicalToken&project="+project, e.admin, nil)
+			items, _ := a.JSON(t)["items"].([]any)
+			if a.Status != 200 || len(items) != want || want == 1 && items[0].(map[string]any)["account"] != "sa:it/builder" {
+				t.Errorf("project=%s: %d %s, want %d tokens", project, a.Status, a.Body, want)
+			}
+		}
+	})
 }
 
 // R-LIM-028, R-LIM-038: a technical token's own rule shows in its record (R-AUTH-045's limit); when the token is deleted,
