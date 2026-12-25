@@ -9,15 +9,15 @@
 //   - `none` and every HMAC algorithm are never supported, whatever a caller's allow list says, so a
 //     token signed with HS256 and the RSA public key as the secret never verifies (§3.1, §3.2);
 //   - a key verifies only the algorithm family of its type (RSA, EC with the curve of the algorithm,
-//     OKP Ed25519), only when its own `alg`, if present, equals the token's, and RSA keys have at
-//     least 2048 bits (§3.5);
+//     OKP Ed25519), only when its own `alg`, if present, equals the token's, and RSA keys have
+//     2048 to 8192 bits (§3.5);
 //   - no key ever comes from a token header: `jku`, `x5u`, `jwk` and `x5c` are not read (§3.10); a
 //     `kid` is at most [MaxKIDLength] characters and is only a lookup key;
 //   - a `crit` header, a header that is not a UTF-8 JSON object with unique member names, and a
 //     part that is not strict base64url are malformed.
 //
 // [ParseJWKS] applies the key rules of R-CI-003 (`use` absent or `sig`, `key_ops` absent or holding
-// `verify`, the key type, the 2048-bit minimum, the key's own `alg`, no private key material) and
+// `verify`, the key type, the RSA key's 2048 to 8192 bits, the key's own `alg`, no private key material) and
 // reports every key it leaves out with a stable reason, which the key status of a CI issuer shows.
 //
 // Every error message is a fixed text: it never holds a byte of the token, so a caller may log it

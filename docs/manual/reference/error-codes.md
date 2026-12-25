@@ -74,7 +74,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `login_provider_issuer_mismatch` | **Login provider of another issuer.** The login provider of the triggering user has another issuer than the CI issuer: the user IDs of two instances are unrelated numbers and would bind the job to a stranger's account. |
 | `malformed_request` | **Malformed request.** The request cannot be read: unparsable JSON, a value of the wrong type, an unknown or duplicate field, or an unknown query parameter. |
 | `mapping_limit_reached` | **Mapping limit reached.** The issuer holds ci.mappings.max\_per\_issuer mappings, or the project's tier holds ci.mappings.max\_per\_project mappings of the issuer. |
-| `no_usable_keys` | **No usable keys.** The key set of the issuer holds no key that meets the key rules (use, key\_ops, key type, 2048-bit RSA). |
+| `no_usable_keys` | **No usable keys.** The key set of the issuer holds no key that meets the key rules (use, key\_ops, key type, RSA of 2048 to 8192 bits). |
 | `non_expiring_not_allowed` | **Non-expiring token not allowed.** Only a service-account token can be non-expiring, and only while the configuration allows it. |
 | `npm_bad_publish` | **Malformed npm publish.** The publish request or its tarball is malformed or ambiguous: the envelope, the attachments, the archive rules of R-NPM-007, among them only zero padding after the archive. |
 | `npm_deploy_path` | **npm deploy at the wrong path.** A file deployed through /files/ into an npm repository is a package tarball at its canonical path, \<name\>/-/\<basename\>-\<version\>.tgz; the problem's canonicalPath names the path of the tarball that was sent, when it was read. |

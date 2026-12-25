@@ -84,7 +84,7 @@ lock or a rotation reaches every replica.
   [jws.go](../../internal/auth/oidc/jws.go), [idtoken.go](../../internal/auth/oidc/idtoken.go)): compact JWS only, each part strict
   base64url, a header that is a UTF-8 JSON object with unique member names and a `kid` of at most 256 characters;
   `RS*`, `PS*`, `ES256`, `ES384` within `allowed_signing_algs`; the key by `kid` from the provider's JWK Set, of the algorithm's
-  type and curve, RSA at least 2048 bits, `use` absent or `sig`, `key_ops` absent or holding `verify`, its own `alg` absent or
+  type and curve, RSA of 2048 to 8192 bits, `use` absent or `sig`, `key_ops` absent or holding `verify`, its own `alg` absent or
   the token's; a JWK that carries private key material is never used; `crit` refused; no key or URL from the token header; a payload,
   as the userinfo answer, that is one JSON object naming each member once (Q-AUTH-810); then `iss`, `aud` and `azp`, `exp`/`nbf` with
   `clock_skew`, `iat` within `max_id_token_age`, the nonce compared by hash in constant time, `sub` present (Q-AUTH-31).

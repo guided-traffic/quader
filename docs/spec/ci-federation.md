@@ -429,7 +429,8 @@ meet all of these conditions:
 - `use` is absent or `sig`.
 - `key_ops` is absent or contains `verify`.
 - `kty` matches the algorithm family.
-- RSA keys have at least 2048 bits.
+- RSA keys have 2048 to 8192 bits
+  ([Q-CI-770](#q-ci-770--an-rsa-key-of-an-issuer-or-a-provider-has-at-most-8192-bits)), an odd modulus and an odd exponent.
 - A key's own `alg`, when present, equals the token's `alg`.
 
 Other keys are ignored and reported in the key status.
@@ -7142,6 +7143,29 @@ uses it up. Recreating an issuer with its mappings inside an ID token's last min
 **Applied in the spec:** R-CI-018, R-CI-030, H-5037. Code: `CIMaxClockSkewSeconds` in [config/ci.go](../../internal/config/ci.go),
 `CleanupReplay` in [issuances.go](../../internal/ci/issuances.go); integration
 `TestR_CI_030_TheReplayCleanupDeletesWhatHasPassedInBatches`.
+
+### Q-CI-770 · An RSA key of an issuer or a provider has at most 8192 bits
+
+Status: **Decided by the development agent on 2026-12-25** (package SRI-JWK-1) — selected from the options below; it stands until the
+owner objects.
+
+**Built:** `MaxRSABits` of [verify.go](../../internal/auth/jws/verify.go) and `rsaKey` of [jwk.go](../../internal/auth/jws/jwk.go), which
+the login and the CI exchange share; unit `TestTheKeyRulesOfAJWKSet`.
+
+Context: the rules named a smallest RSA key and no largest one. The time of a verification grows with the square of the size, so a CI
+issuer or a login provider that publishes an oversized key makes each token that names it costly to check. The readers of
+repository keys, of signatures and of apk indexes stop at 8192 bits.
+
+| Option | For | Against |
+|---|---|---|
+| (a) At most 8192 bits; a larger key is ignored as `rsa_key_too_large` (chosen) | The bound Quader's other readers of keys have; the key status says what is wrong with the key | One reason more |
+| (b) The same bound under the reason `rsa_key_too_small` | No new reason | The key status calls a key of 16384 bits too small |
+| (c) No bound, stated as a gap | The issuer is trusted to sign | More text than the fix |
+
+**Choice:** (a), without a setting. A key with an even modulus or an even exponent can verify nothing and is ignored as
+`invalid_key_material`, so the key status no longer lists it as usable. A stored key set is judged again when it is read.
+
+**Applied in the spec:** R-CI-003.
 
 ## What this does not cover
 

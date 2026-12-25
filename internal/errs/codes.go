@@ -1620,7 +1620,7 @@ var registry = []CodeInfo{
 	{CodeIssuerManagedByConfiguration, Conflict, "Issuer managed by the Helm configuration", "The issuer is declared in config.ci.issuers of the Helm configuration and applied by quader migrate; change or remove it there. Its mappings stay writable."},
 	{CodeDiscoveryUnreachable, Invalid, "Discovery unreachable", "The discovery document or the key set of the issuer could not be fetched; the detail names the failure class, never a response body."},
 	{CodeIssuerMismatch, Invalid, "Issuer mismatch", "The issuer value of the discovery document is not exactly the configured issuer, or the ci_issuer of an exchange names another issuer than the token's iss."},
-	{CodeNoUsableKeys, Invalid, "No usable keys", "The key set of the issuer holds no key that meets the key rules (use, key_ops, key type, 2048-bit RSA)."},
+	{CodeNoUsableKeys, Invalid, "No usable keys", "The key set of the issuer holds no key that meets the key rules (use, key_ops, key type, RSA of 2048 to 8192 bits)."},
 	{CodeAlgorithmsNotOffered, Invalid, "Algorithms not offered", "The issuer's id_token_signing_alg_values_supported does not intersect allowed_algorithms."},
 	{CodeConditionInvalid, Invalid, "Condition invalid", "The condition exceeds depth 4, 64 leaves, 256 values in an in list, 512 characters of a regular expression, 1,024 characters of a literal or a glob, 256 characters of a claim name or path member, 16 path members or 64 KiB in all, or a leaf has no or several operators, an invalid glob or a regular expression that does not compile."},
 	{CodeCatchAllCondition, Invalid, "Catch-all condition", "A condition needs at least one leaf; a mapping that matches every token is refused."},

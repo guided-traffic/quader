@@ -40,6 +40,8 @@ const (
 	IgnoredCurve = "unsupported_curve"
 	// IgnoredRSASize: an RSA modulus below MinRSABits.
 	IgnoredRSASize = "rsa_key_too_small"
+	// IgnoredRSATooLarge: an RSA modulus above MaxRSABits.
+	IgnoredRSATooLarge = "rsa_key_too_large"
 	// IgnoredAlgorithm: the key's own `alg` is not a supported signature algorithm.
 	IgnoredAlgorithm = "unsupported_algorithm"
 	// IgnoredAlgorithmMismatch: the key's own `alg` names another key type or curve than the key has.
@@ -49,7 +51,7 @@ const (
 	IgnoredPrivate = "private_key_material"
 	// IgnoredInvalid: the entry is not a JSON object, a member has the wrong type, or the key
 	// material does not decode (a bad exponent, a coordinate of the wrong length, a point not on
-	// the curve).
+	// the curve) or can verify nothing (an even RSA exponent or modulus).
 	IgnoredInvalid = "invalid_key_material"
 )
 
@@ -211,8 +213,13 @@ func rsaKey(k rawJWK) (crypto.PublicKey, string) {
 		return nil, IgnoredInvalid
 	}
 	pub := &rsa.PublicKey{N: new(big.Int).SetBytes(n), E: exp}
-	if pub.N.BitLen() < MinRSABits {
+	switch bits := pub.N.BitLen(); {
+	case bits < MinRSABits:
 		return nil, IgnoredRSASize
+	case bits > MaxRSABits:
+		return nil, IgnoredRSATooLarge
+	case exp%2 == 0 || pub.N.Bit(0) == 0:
+		return nil, IgnoredInvalid
 	}
 	return pub, ""
 }

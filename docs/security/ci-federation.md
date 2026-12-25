@@ -76,9 +76,9 @@ variable named `QUADER_CIC_<NAME>`, so that no variable of Quader's own can be n
   the table. At most 100 keys are kept.
 - **A key is used only if it passes the rules of R-CI-003**, applied by one implementation, `jws.ParseJWKS` of the leaf the login shares
   ([Q-CI-42](../spec/ci-federation.md#q-ci-42--one-implementation-of-the-key-rules-the-shared-leaf)): `use` absent or `sig`, `key_ops`
-  absent or containing `verify`, RSA, EC on P-256 or P-384 or OKP Ed25519, an RSA modulus of at least 2048 bits, a key's own `alg` that
+  absent or containing `verify`, RSA, EC on P-256 or P-384 or OKP Ed25519, an RSA modulus of 2048 to 8192 bits, a key's own `alg` that
   fits its type and curve, no private member. The others are shown in the key status with the reason (`rsa_key_too_small`,
-  `private_key_material`, …). The key status and the keys the validation tries come from that one parse, so they cannot disagree; the
+  `rsa_key_too_large`, `private_key_material`, …). The largest size bounds what a key the issuer chose costs per token. The key status and the keys the validation tries come from that one parse, so they cannot disagree; the
   candidates of a token are the keys of its `kid` that fit its `alg` (`jws.Candidates`), and two keys of one `kid` are both tried.
 - **A removed key is gone.** A set from a successful fetch replaces the stored one; a key that is missing from it is no longer accepted,
   on every replica within the change-area bound.

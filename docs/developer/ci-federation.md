@@ -255,8 +255,8 @@ anchors), and the per-mapping bundle (Q-CI-17 as amended).
 | File | Responsibility |
 |---|---|
 | [jws/parse.go](../../internal/auth/jws/parse.go) | `Parse` (three strict base64url parts, the header as a UTF-8 JSON object with unique members, `alg`, `kid` ≤ 256, no `crit`), `Token.Unsecured`, `DecodeObject` (no duplicate member names at any level, numbers as `json.Number`), the error classes with fixed details |
-| [jws/verify.go](../../internal/auth/jws/verify.go) | the nine algorithms, `Supported`, `KeyType`, `Fits` (type, curve, 2048-bit RSA, the key's own `alg`), `Token.VerifyWith` |
-| [jws/jwk.go](../../internal/auth/jws/jwk.go) | `ParseJWKS` with `Set.Ignored` and the stable reasons (`use_not_sig`, `key_ops_without_verify`, `unsupported_key_type`, `unsupported_curve`, `rsa_key_too_small`, `unsupported_algorithm`, `algorithm_key_mismatch`, `private_key_material`, `invalid_key_material`), `SelectKey`, `Candidates` |
+| [jws/verify.go](../../internal/auth/jws/verify.go) | the nine algorithms, `Supported`, `KeyType`, `Fits` (type, curve, RSA of 2048 to 8192 bits, the key's own `alg`), `Token.VerifyWith` |
+| [jws/jwk.go](../../internal/auth/jws/jwk.go) | `ParseJWKS` with `Set.Ignored` and the stable reasons (`use_not_sig`, `key_ops_without_verify`, `unsupported_key_type`, `unsupported_curve`, `rsa_key_too_small`, `rsa_key_too_large`, `unsupported_algorithm`, `algorithm_key_mismatch`, `private_key_material`, `invalid_key_material`), `SelectKey`, `Candidates` |
 | [oidc/jws.go](../../internal/auth/oidc/jws.go) | the login's names over the leaf; the login's behavior and tests are unchanged |
 | [subject/subject.go](../../internal/ci/subject/subject.go) | `Parse`, `CheckIssuer`, `Unverified.Verify` and its steps |
 | [claims/claims.go](../../internal/ci/claims/claims.go) | `Error`, normalization (`Normalized`, `First`), `Snapshot`, the three reasons the reason leaf does not name yet |
@@ -464,7 +464,7 @@ reach). The gaps are H-419 and H-420 of [ci-federation.md](../security/ci-federa
 - `StubExchanger` is gone, and so are the stubs: stubs.go keeps `NotImplemented`.
 - `v1.CIServices.Exchange` (the `ci.exchange` settings the handler applies) is new; `ciPending` is gone.
 - `CiExchangeLockIssuer` is gone (the issuer row is `Issuers.LockShareTx`'s); `CiExchangeRestoredAt` is new.
-- The key status names the reasons of `jws.ParseJWKS` (`rsa_key_too_small`, `private_key_material`, …) and lists a repeated `kid` as two
+- The key status names the reasons of `jws.ParseJWKS` (`rsa_key_too_small`, `rsa_key_too_large`, `private_key_material`, …) and lists a repeated `kid` as two
   usable keys (Q-CI-42).
 - The OpenAPI operation: the 501 is gone, 404 and 405 are documented, `ttl` is a string of digits (a JSON body may send a number),
   `Pragma` and `Retry-After` are declared.

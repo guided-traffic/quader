@@ -23,6 +23,10 @@ const (
 // MinRSABits is the smallest RSA modulus a key may have (RFC 7518 §3.3, R-CI-003).
 const MinRSABits = 2048
 
+// MaxRSABits is the largest RSA modulus a key may have, as a repository's or a signature's (Q-CI-770): a verification's cost grows with the
+// square of the size, and the issuer chooses it.
+const MaxRSABits = 8192
+
 // algorithm is how one algorithm verifies.
 type algorithm struct {
 	kty   string
@@ -75,8 +79,8 @@ func KeyType(alg string) (string, bool) {
 }
 
 // Fits reports whether a public key can verify tokens of the algorithm: the algorithm is
-// supported, the key's type and curve are the algorithm's, an RSA key has at least MinRSABits, and
-// the key's own alg (keyAlg, "" when the JWK has none) equals the algorithm.
+// supported, the key's type and curve are the algorithm's, an RSA key has MinRSABits to
+// MaxRSABits, and the key's own alg (keyAlg, "" when the JWK has none) equals the algorithm.
 func Fits(alg string, pub crypto.PublicKey, keyAlg string) bool {
 	a, ok := lookup(alg)
 	return ok && (keyAlg == "" || keyAlg == alg) && a.fits(pub)
@@ -85,7 +89,7 @@ func Fits(alg string, pub crypto.PublicKey, keyAlg string) bool {
 func (a algorithm) fits(pub crypto.PublicKey) bool {
 	switch k := pub.(type) {
 	case *rsa.PublicKey:
-		return a.kty == KTYRSA && k != nil && k.N != nil && k.N.BitLen() >= MinRSABits
+		return a.kty == KTYRSA && k != nil && k.N != nil && k.N.BitLen() >= MinRSABits && k.N.BitLen() <= MaxRSABits
 	case *ecdsa.PublicKey:
 		return a.kty == KTYEC && k != nil && k.Curve == a.curve
 	case ed25519.PublicKey:

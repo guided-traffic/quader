@@ -315,17 +315,35 @@ func TestR_CI_004_NoKeyComesFromATokenHeader(t *testing.T) {
 	}
 }
 
+// rsaModulus is a random odd modulus of a bit length, for the rules that read a key and verify nothing with it.
+func rsaModulus(t testing.TB, bits int) *big.Int {
+	t.Helper()
+	b := make([]byte, bits/8)
+	if _, err := rand.Read(b); err != nil {
+		t.Fatal(err)
+	}
+	b[0] |= 0x80
+	b[len(b)-1] |= 1
+	return new(big.Int).SetBytes(b)
+}
+
 func TestTheKeyRulesOfAJWKSet(t *testing.T) {
 	r := rsaKey(t, 2048)
 	small := rsaKey(t, 1024)
 	p256 := ecKey(t, elliptic.P256())
 	p521 := ecKey(t, elliptic.P521())
 	ed := edKey(t)
+	largest, larger := rsaModulus(t, jws.MaxRSABits), rsaModulus(t, jws.MaxRSABits+8)
+	even := new(big.Int).Sub(r.N, big.NewInt(1))
 	s := set(t,
 		jwkOf(r.Public(), map[string]any{"kid": "ok-rsa", "use": "sig", "alg": "RS256"}),
 		jwkOf(r.Public(), map[string]any{"kid": "ok-verify", "key_ops": []string{"verify"}}),
 		jwkOf(p256.Public(), map[string]any{"kid": "ok-ec", "alg": "ES256"}),
 		jwkOf(ed.Public(), map[string]any{"kid": "ok-ed", "alg": "EdDSA"}),
+		jwkOf(&rsa.PublicKey{N: largest, E: 65537}, map[string]any{"kid": "ok-largest"}),
+		jwkOf(&rsa.PublicKey{N: larger, E: 65537}, map[string]any{"kid": "large"}),
+		jwkOf(&rsa.PublicKey{N: r.N, E: 65536}, map[string]any{"kid": "even-e"}),
+		jwkOf(&rsa.PublicKey{N: even, E: 65537}, map[string]any{"kid": "even-n"}),
 		jwkOf(r.Public(), map[string]any{"kid": "enc", "use": "enc"}),
 		jwkOf(r.Public(), map[string]any{"kid": "sign-only", "key_ops": []string{"sign"}}),
 		jwkOf(r.Public(), map[string]any{"kid": "no-ops", "key_ops": []string{}}),
@@ -344,11 +362,12 @@ func TestTheKeyRulesOfAJWKSet(t *testing.T) {
 	for _, k := range s.Keys {
 		usable = append(usable, k.KID)
 	}
-	if strings.Join(usable, ",") != "ok-rsa,ok-verify,ok-ec,ok-ed" {
+	if strings.Join(usable, ",") != "ok-rsa,ok-verify,ok-ec,ok-ed,ok-largest" {
 		t.Fatalf("usable keys %v", usable)
 	}
 	want := map[string]string{
 		"enc": jws.IgnoredUse, "sign-only": jws.IgnoredKeyOps, "no-ops": jws.IgnoredKeyOps,
+		"large": jws.IgnoredRSATooLarge, "even-e": jws.IgnoredInvalid, "even-n": jws.IgnoredInvalid,
 		"small": jws.IgnoredRSASize, "p521": jws.IgnoredCurve, "oct": jws.IgnoredPrivate,
 		"private": jws.IgnoredPrivate, "mismatch": jws.IgnoredAlgorithmMismatch,
 		"curve-mismatch": jws.IgnoredAlgorithmMismatch, "hmac": jws.IgnoredAlgorithm,
