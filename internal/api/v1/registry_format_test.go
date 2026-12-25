@@ -40,6 +40,7 @@ type listedPreset struct {
 	Default     bool                     `json:"default"`
 	Settings    map[string]any           `json:"settings"`
 	Terms       *gen.UpstreamPresetTerms `json:"terms"`
+	Pace        int                      `json:"maxUpstreamRequestsPerMinute"`
 }
 
 type listedFormat struct {
@@ -106,7 +107,7 @@ func TestR_REPO_062_TheFormatListServesThePresets(t *testing.T) {
 
 // TestR_NUGET_046_TheFormatListServesTheV2Presets: GET /api/v1/formats lists NuGet's presets in their order, nuget.org the default and
 // then the PowerShell Gallery and Chocolatey's community repository with the host their packages redirect to; Chocolatey's carries its
-// terms with the note chocolatey, which the document's response validation admits (formats/nuget.md R-NUGET-046).
+// terms with the note chocolatey, which the document's response validation admits (formats/nuget.md R-NUGET-046), and its pace.
 func TestR_NUGET_046_TheFormatListServesTheV2Presets(t *testing.T) {
 	var nuget []listedPreset
 	for _, f := range listedFormats(t) {
@@ -123,9 +124,10 @@ func TestR_NUGET_046_TheFormatListServesTheV2Presets(t *testing.T) {
 			ID: "chocolatey", DisplayName: "Chocolatey community", URL: "https://community.chocolatey.org/api/v2/",
 			ExtraHosts: []gen.UpstreamPresetHost{{Pattern: "packages.chocolatey.org"}},
 			Terms:      &gen.UpstreamPresetTerms{Url: "https://chocolatey.org/terms", Note: gen.UpstreamPresetTermsNoteChocolatey, Version: "2026-06-03"},
+			Pace:       15,
 		},
 	}
-	if len(nuget) != 3 || nuget[0].ID != "nuget-org" || !nuget[0].Default || nuget[0].Terms != nil || !reflect.DeepEqual(nuget[1:], want) {
+	if len(nuget) != 3 || nuget[0].ID != "nuget-org" || !nuget[0].Default || nuget[0].Terms != nil || nuget[0].Pace != 0 || !reflect.DeepEqual(nuget[1:], want) {
 		t.Errorf("nuget presets = %+v", nuget)
 	}
 }

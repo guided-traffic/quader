@@ -92,8 +92,8 @@ service account's page ([Managing tokens](tokens.md)).
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
 Some registries allow one address only so many requests a minute. **Requests to the upstream per minute, at most** in a remote's
-**Upstream details**, or on a registry's page under **Address**, spreads what Quader sends, its background downloads included. Empty, the
-default, is no limit.
+**Upstream details**, or on a registry's page under **Address**, spreads what Quader sends, its background downloads included. Empty is no
+limit, the default of every remote but one of Chocolatey's community repository, which starts with 15: many first installs at once take longer.
 
 | A request beyond the number | What happens |
 |---|---|

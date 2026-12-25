@@ -12,8 +12,9 @@ import (
 
 // TestR_NUGET_046_ThePresets: the PowerShell Gallery and Chocolatey's community repository are presets beside nuget.org, the default,
 // each with the host its packages redirect to and no credential; Chocolatey's carries its terms of 3 June 2026 with the note
-// chocolatey, the gallery's none. The catalog registers them (its checkPresets and checkTerms), and the service document each URL
-// answered on 2026-12-18 (testdata/presets, the upstream test's probe) passes the format's hint and reads as a v2 upstream.
+// chocolatey, the gallery's none, and is the one with a pace, 15 requests a minute (R-REPO-3270). The catalog registers them (its
+// checkPresets and checkTerms), and the service document each URL answered on 2026-12-18 (testdata/presets, the upstream test's probe)
+// passes the format's hint and reads as a v2 upstream.
 func TestR_NUGET_046_ThePresets(t *testing.T) {
 	want := []catalog.UpstreamPreset{
 		{
@@ -22,12 +23,13 @@ func TestR_NUGET_046_ThePresets(t *testing.T) {
 		},
 		{
 			ID: "chocolatey", DisplayName: "Chocolatey community", URL: "https://community.chocolatey.org/api/v2/",
-			ExtraHosts: []catalog.PresetHost{{Pattern: "packages.chocolatey.org"}},
-			Terms:      &catalog.PresetTerms{URL: "https://chocolatey.org/terms", Note: catalog.TermsNoteChocolatey, Version: "2026-06-03"},
+			ExtraHosts:                []catalog.PresetHost{{Pattern: "packages.chocolatey.org"}},
+			Terms:                     &catalog.PresetTerms{URL: "https://chocolatey.org/terms", Note: catalog.TermsNoteChocolatey, Version: "2026-06-03"},
+			UpstreamRequestsPerMinute: 15,
 		},
 	}
 	got := New().Descriptor().UpstreamPresets
-	if len(got) != 3 || got[0].ID != "nuget-org" || !got[0].Default || !reflect.DeepEqual(got[1:], want) {
+	if len(got) != 3 || got[0].ID != "nuget-org" || !got[0].Default || got[0].UpstreamRequestsPerMinute != 0 || !reflect.DeepEqual(got[1:], want) {
 		t.Fatalf("presets %+v", got)
 	}
 	if err := formats.Validate(New()); err != nil {

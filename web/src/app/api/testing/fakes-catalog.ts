@@ -106,6 +106,7 @@ export const NUGET_PRESETS: readonly UpstreamPreset[] = [
     extraHosts: [{ pattern: 'packages.chocolatey.org', sendCredentials: false }],
     default: false,
     terms: { url: 'https://chocolatey.org/terms', note: 'chocolatey', version: '2026-06-03' },
+    maxUpstreamRequestsPerMinute: 15,
   },
 ];
 export const OCI_PRESETS: readonly UpstreamPreset[] = [

@@ -743,12 +743,13 @@ that rate-limits or bills per transfer.
 Component: the pace of a remote's upstream requests ([pace.go](../../internal/proxy/pace.go),
 [valkey_pace.go](../../internal/cluster/kv/valkey_pace.go), R-REPO-3270).
 
-Subject: the installation's standing with an upstream that limits the requests of one address. Live for every remote; most have no pace,
-because none is set by default.
+Subject: the installation's standing with an upstream that limits the requests of one address. Live for every remote: one created on
+the host of Chocolatey's preset starts with a pace of 15 ([formats/nuget.md](../spec/formats/nuget.md) R-NUGET-046), any other with none.
 
 | Case | What holds |
 |---|---|
 | A remote without a pace, also one of the same upstream host beside a paced one | Nothing: it takes no part in the host's turns |
+| A remote whose address is changed to the host of a preset with a pace | Nothing by itself: it keeps the pace it has, or none |
 | What an upstream allows per hour or per day | The remote's ceilings, where an administrator sets them ([usage-and-limits.md](usage-and-limits.md)); a pace bounds the minute only |
 | Remotes of one host with different paces | Each its own value; together the largest |
 | Valkey cannot be reached | Each replica its part of the value; a worker that runs a mirror's pass keeps turns of its own |

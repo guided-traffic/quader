@@ -8,9 +8,8 @@ import (
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
-// TestR_REPO_3270_AnOmittedPaceIsThePresetsAndNullIsNone: a remote whose document omits limits.maxUpstreamRequestsPerMinute stores the
-// pace of the preset on its upstream's host, none where the host has none; an explicit null stores none and a value is kept.
-func TestR_REPO_3270_AnOmittedPaceIsThePresetsAndNullIsNone(t *testing.T) {
+// pacedCatalog is the catalog of the tests with a format of two presets, one of them with a pace.
+func pacedCatalog() *catalog.Registry {
 	cat := testCatalog()
 	cat.Register(catalog.Entry{Facts: catalog.Facts{
 		ID: "pacedfmt", Classes: []Class{Remote}, Layout: "pacedfmt", ProtocolBasePath: "/api/pacedfmt/{project}/{key}/",
@@ -19,6 +18,13 @@ func TestR_REPO_3270_AnOmittedPaceIsThePresetsAndNullIsNone(t *testing.T) {
 			{ID: "paced", DisplayName: "Paced", URL: "https://paced.example/feed/", UpstreamRequestsPerMinute: 40},
 		},
 	}, Names: lower{}})
+	return cat
+}
+
+// TestR_REPO_3270_AnOmittedPaceIsThePresetsAndNullIsNone: a remote whose document omits limits.maxUpstreamRequestsPerMinute stores the
+// pace of the preset on its upstream's host, none where the host has none; an explicit null stores none and a value is kept.
+func TestR_REPO_3270_AnOmittedPaceIsThePresetsAndNullIsNone(t *testing.T) {
+	cat := pacedCatalog()
 	n := func(v int) *int { return &v }
 	for name, c := range map[string]struct {
 		remote string
@@ -50,6 +56,39 @@ func TestR_REPO_3270_AnOmittedPaceIsThePresetsAndNullIsNone(t *testing.T) {
 		if got := fieldsOf(bad.err())["/remote/limits/maxUpstreamRequestsPerMinute"]; got != errs.FieldOutOfRange.String() {
 			t.Errorf("%s: %q (%v), want out_of_range", v, got, bad.err())
 		}
+	}
+}
+
+// TestR_REPO_3270_AMergePatchTakesThePaceAway: null in a merge patch is no pace, also on the host of a preset with one, where a member
+// that is only gone would be the preset's again; null for the limits as a whole is their defaults, and a new url keeps the stored pace.
+func TestR_REPO_3270_AMergePatchTakesThePaceAway(t *testing.T) {
+	cat := pacedCatalog()
+	for name, c := range map[string]struct {
+		stored, patch string
+		want          int // 0 for none
+	}{
+		"null":                              {`{"url":"https://paced.example/feed/"}`, `{"remote":{"limits":{"maxUpstreamRequestsPerMinute":null}}}`, 0},
+		"null for the limits":               {`{"url":"https://paced.example/feed/","limits":{"maxUpstreamRequestsPerMinute":7}}`, `{"remote":{"limits":null}}`, 40},
+		"another limit, none stored":        {`{"url":"https://paced.example/feed/","limits":{"maxUpstreamRequestsPerMinute":null}}`, `{"remote":{"limits":{"maxConcurrentFetches":8}}}`, 0},
+		"a url that leaves the paced host":  {`{"url":"https://paced.example/feed/"}`, `{"remote":{"url":"https://free.example/"}}`, 40},
+		"a url that moves to the paced one": {`{"url":"https://free.example/"}`, `{"remote":{"url":"https://paced.example/feed/"}}`, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d, err := DecodeDocument([]byte(`{"key":"paced","class":"remote","format":"pacedfmt","remote":` + c.stored + `}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, v := validate(cat, &d, true); v.err() != nil {
+				t.Fatal(v.err())
+			}
+			nd := patched(t, d, c.patch)
+			if _, v := validate(cat, &nd, false); v.err() != nil {
+				t.Fatal(v.err())
+			}
+			if got := intOr(settingsOf(t, nd).Limits.MaxUpstreamRequestsPerMinute, 0); got != c.want {
+				t.Fatalf("maxUpstreamRequestsPerMinute = %d after %s, want %d", got, c.patch, c.want)
+			}
+		})
 	}
 }
 

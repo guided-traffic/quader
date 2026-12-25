@@ -29,10 +29,11 @@ func upstreamPresets() []catalog.UpstreamPreset {
 			ExtraHosts: []catalog.PresetHost{{Pattern: "cdn.powershellgallery.com"}},
 		},
 		{
-			// Every package of Chocolatey's community repository redirects to packages.chocolatey.org [V-live 2026-12-18].
+			// Every package of Chocolatey's community repository redirects to packages.chocolatey.org [V-live 2026-12-18]. The pace stays
+			// below the about 20 package requests a minute its documentation states per address (R-NUGET-046, Q-REPO-8413).
 			ID: "chocolatey", DisplayName: "Chocolatey community", URL: "https://community.chocolatey.org/api/v2/",
 			ExtraHosts: []catalog.PresetHost{{Pattern: "packages.chocolatey.org"}},
-			Terms:      chocolateyTerms(),
+			Terms:      chocolateyTerms(), UpstreamRequestsPerMinute: 15,
 		},
 	}
 }

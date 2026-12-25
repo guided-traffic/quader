@@ -103,7 +103,7 @@ What an endpoint with exposure rules serves: [Endpoints](../operate/endpoints.md
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
-A remote starts at **nuget.org** (`https://api.nuget.org/v3/index.json`, further hosts `*.nuget.org` and `*.blob.core.windows.net`), with a metadata period of 300 seconds and a remembered "not found" of 1,800 seconds. The format's own are in **NuGet settings**. Chocolatey limits [requests per minute](../administer/download-limits.md#an-upstreams-limit-per-minute).
+A remote starts at **nuget.org** (`https://api.nuget.org/v3/index.json`, further hosts `*.nuget.org` and `*.blob.core.windows.net`), with a metadata period of 300 seconds and a remembered "not found" of 1,800 seconds. The format's own are in **NuGet settings**. Chocolatey's starts with 15 [requests per minute](../administer/download-limits.md#an-upstreams-limit-per-minute).
 
 | Class | Setting | Default | What it does |
 |---|---|---|---|

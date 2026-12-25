@@ -530,7 +530,28 @@ func patchedDocument(cur Document, apply Patcher) (Document, error) {
 	if err != nil {
 		return Document{}, err
 	}
-	return DecodeDocument(merged)
+	d, err := DecodeDocument(merged)
+	if err != nil {
+		return Document{}, err
+	}
+	if err := keepNoPace(&d, cur); err != nil {
+		return Document{}, err
+	}
+	return d, nil
+}
+
+// keepNoPace writes the pace a patch took out of a remote's limits as null, no pace (R-REPO-3270): a merge patch says null by removing
+// the member (R-API-013), and a missing one is the pace of the preset on the upstream's host. A patch that removes the limits as a whole
+// asks for their defaults and gets the preset's.
+func keepNoPace(d *Document, cur Document) error {
+	const pace = "maxUpstreamRequestsPerMinute"
+	limits := objectMembers(objectMembers(d.Remote)["limits"])
+	_, had := objectMembers(objectMembers(cur.Remote)["limits"])[pace]
+	if _, has := limits[pace]; limits == nil || has || !had {
+		return nil
+	}
+	limits[pace] = json.RawMessage("null")
+	return setRemote(d, map[string]any{"limits": limits})
 }
 
 func (s *Service) update(ctx context.Context, c Caller, name qname.Repo, pre Precondition,

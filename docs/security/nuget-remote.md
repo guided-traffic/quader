@@ -231,7 +231,7 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-4198](../spec/formats/nuget.md#h-4198--a-powershell-gallery-version-whose-announced-hash-is-wrong-is-refused): a PowerShell Gallery
   version whose announced hash is wrong is refused.
 - [H-4199](../spec/formats/nuget.md#h-4199--chocolateys-limits-count-against-quaders-outgoing-address): Chocolatey's limits count against
-  Quader's outgoing address, and its preset has no pace.
+  Quader's outgoing address; its preset's pace holds the minute, not the hour.
 
 ### H-337 · The registration of a remote is what the upstream says, not what the package declares
 

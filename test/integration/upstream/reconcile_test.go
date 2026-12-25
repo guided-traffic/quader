@@ -164,8 +164,8 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 	t.Run("R-REPO-3270 a release that names a pace for a preset writes it with the address, and one without it takes it away", func(t *testing.T) {
 		f := f.at(t)
 		const pace = "{remote,limits,maxUpstreamRequestsPerMinute}"
-		if got := f.config("galaxy", pace); got != "<none>" {
-			t.Fatalf("galaxy starts with a pace of %s, want none", got)
+		if got, choco := f.config("galaxy", pace), f.config("chocolatey", pace); got != "<none>" || choco != "15" {
+			t.Fatalf("galaxy starts with a pace of %s and chocolatey with %s, want none and 15", got, choco)
 		}
 		fetches := f.config("galaxy", "{remote,limits,maxConcurrentFetches}")
 		paced := catalogWith(t, func(_ catalog.ID, ps []catalog.UpstreamPreset) []catalog.UpstreamPreset {

@@ -1003,21 +1003,25 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       await expectAccessible(r.root);
     });
 
-    it('R-REPO-3270 a preset\'s pace is the value in the field while the URL is on its host', async () => {
-      const r = await section(PACED);
+    it("R-REPO-3270 R-NUGET-046 a preset's pace is the value in the field while the URL is on its host: Chocolatey's 15, nuget.org none", async () => {
+      const chocolatey = 'https://community.chocolatey.org/api/v2/';
+      const r = await section(NUGET);
       const pace = control(r.root, 'f-remote-limits-maxUpstreamRequestsPerMinute');
-      expect(pace.value).toBe('30');
-      expect(created(r, PACED)).toEqual({});
-      type(control(r.root, 'f-remote-url'), 'https://npm.internal.example/');
+      expect(pace.value).toBe('');
+      type(control(r.root, 'f-remote-url'), chocolatey);
+      await settle(r.fixture);
+      expect(pace.value).toBe('15');
+      expect(created(r, NUGET)).not.toHaveProperty('limits');
+      type(control(r.root, 'f-remote-url'), 'https://nuget.internal.example/api/v2/');
       await settle(r.fixture);
       expect(pace.value).toBe('');
-      type(control(r.root, 'f-remote-url'), 'https://registry.npmjs.org/');
+      type(control(r.root, 'f-remote-url'), chocolatey);
       await settle(r.fixture);
-      expect(pace.value).toBe('30');
+      expect(pace.value).toBe('15');
       type(pace, '');
       await settle(r.fixture);
       expect(pace.value).toBe('');
-      expect(created(r, PACED)).toEqual({ limits: { maxUpstreamRequestsPerMinute: null } });
+      expect(created(r, NUGET)).toHaveProperty('limits', { maxUpstreamRequestsPerMinute: null });
     });
 
     it('R-UI-085 each field takes the width of its kind of input', async () => {

@@ -203,6 +203,22 @@ describe("A well-known repository's page (R-UI-188)", () => {
     await expectAccessible(root);
   });
 
+  it("R-REPO-3270 R-NUGET-046 Chocolatey's address holds 15 requests a minute, may hold none, and the reset brings the 15 back", async () => {
+    const { fixture, root, api } = await render('chocolatey');
+    const pace = (): HTMLInputElement => root.querySelector<HTMLInputElement>('input[name="wkPace"]')!;
+    expect(pace().value).toBe('15');
+    expect(text(root)).toContain("This is Quader's address.");
+    type(pace(), '');
+    await settle(fixture);
+    button(root, 'Save address').click();
+    await settle(fixture);
+    expect(api.calls.at(-1)).toMatchObject({ op: 'address', key: 'chocolatey', body: { maxUpstreamRequestsPerMinute: null } });
+    expect(text(root)).toContain("Differs from Quader's");
+    button(root, "Reset to Quader's address").click();
+    await settle(fixture);
+    expect(pace().value).toBe('15');
+  });
+
   it('R-REPO-3270 R-UI-044 a pace the server refuses is named at its field', async () => {
     const { fixture, root, api } = await render('quay');
     const pace = root.querySelector<HTMLInputElement>('input[name="wkPace"]')!;

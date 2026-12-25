@@ -3669,20 +3669,22 @@ Priority: **P2** · Covers: PKG-NUGET-037, PKG-NUGET-038
 Status: **Built** (NV2-6): [presets.go](../../../internal/formats/nuget/presets.go), `TermsNoteChocolatey` of
 [catalog.go](../../../internal/formats/catalog/catalog.go), the three texts of
 [upstream-words.ts](../../../web/src/app/features/repositories/upstream/upstream-words.ts). Each preset's service document answered
-200 on 2026-12-18, one request each, and passes the format's hint (`testdata/presets`).
+200 on 2026-12-18, one request each, and passes the format's hint (`testdata/presets`). The pace: SRF-UPSTREAMPACE-1.
 
 The format gains two upstream presets ([R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format)); nuget.org
 stays the default:
 
-| `id` | Name | URL | Extra hosts | Terms |
-|---|---|---|---|---|
-| `powershell-gallery` | PowerShell Gallery | `https://www.powershellgallery.com/api/v2/` | `cdn.powershellgallery.com`, no credential | none |
-| `chocolatey` | Chocolatey community | `https://community.chocolatey.org/api/v2/` | `packages.chocolatey.org`, no credential | Chocolatey's terms, the note `chocolatey`, version `2026-06-03` |
+| `id` | Name | URL | Extra hosts | Requests a minute | Terms |
+|---|---|---|---|---|---|
+| `powershell-gallery` | PowerShell Gallery | `https://www.powershellgallery.com/api/v2/` | `cdn.powershellgallery.com`, no credential | no limit | none |
+| `chocolatey` | Chocolatey community | `https://community.chocolatey.org/api/v2/` | `packages.chocolatey.org`, no credential | 15 | Chocolatey's terms, the note `chocolatey`, version `2026-06-03` |
 
 - **The hosts** are where the packages are: both feeds redirect a download there [V-live]. Neither needs a credential.
-- **The pace.** Neither preset carries one (`UpstreamRequestsPerMinute`,
-  [R-REPO-3270](../repositories-and-proxy.md#r-repo-3270--the-pace-of-a-remotes-upstream-requests)); an administrator can enter it on the
-  registry's page (H-4199).
+- **The pace** ([R-REPO-3270](../repositories-and-proxy.md#r-repo-3270--the-pace-of-a-remotes-upstream-requests)). Chocolatey's preset
+  carries 15 requests a minute, below the about 20 its documentation states (`UpstreamRequestsPerMinute`,
+  [Q-REPO-8413](../repositories-and-proxy.md#q-repo-8413--no-remote-has-a-pace-by-default-and-a-preset-may-carry-its-upstreams)). It is the
+  value in the field of a NuGet remote on that host and on the registry's page, where a person may change or empty it. What it does not
+  hold: H-4199.
 - **The PowerShell Gallery's Terms of Use** (last updated January 2024, read on 2026-12-18 [V-live]) restrict neither a proxy nor an
   organisation; they reserve throttling and revoking access for use that overburdens the gallery's API. No terms on the preset.
 - **Chocolatey's terms** (<https://chocolatey.org/terms>, last updated 3 June 2026, read on 2026-12-18 [V-live]), section 8: from
@@ -3713,10 +3715,11 @@ stays the default:
 
 Acceptance criteria:
 
-- Unit (`nuget`, milliseconds, the two service documents of 2026-12-18, 746 bytes): the presets register with their hosts and the terms,
-  and each URL's answer passes the upstream test (`TestR_NUGET_046_ThePresets`); unit (`api/v1`, under a second): `GET /api/v1/formats`
-  serves them, the note admitted by the document (`TestR_NUGET_046_TheFormatListServesTheV2Presets`); web unit: the note, the link and
-  the confirmation of `chocolatey` in English and German (`upstream-words.spec.ts`).
+- Unit (`nuget`, milliseconds, the two service documents of 2026-12-18, 746 bytes): the presets register with their hosts, the
+  terms and the pace, and each URL's answer passes the upstream test (`TestR_NUGET_046_ThePresets`); unit (`api/v1`, under a second): `GET /api/v1/formats`
+  serves them with the pace, the note admitted by the document (`TestR_NUGET_046_TheFormatListServesTheV2Presets`); web unit: the note,
+  the link and the confirmation of `chocolatey` in English and German (`upstream-words.spec.ts`), and 15 in the field of the form and of the
+  registry's page (`upstream-settings.spec.ts`, `upstream-registry.spec.ts`).
 
 ### R-NUGET-047 · A virtual repository's v2 feed
 Priority: **P2** · Covers: PKG-NUGET-004
@@ -8970,14 +8973,15 @@ of a digest off for that remote.
 
 Stage: a remote of Chocolatey's community repository (R-NUGET-046). Subject: the installation's egress address, which every machine behind
 Quader shares. Chocolatey's documentation states about 20 package requests a minute per address, and about 100 installs an hour on average
-[V-live 2026-12-18]. **The preset has no pace**, so no remote of the community repository stays within the minute by itself; the preset's
-terms say that the limits count before it is switched on. Live from NV2-6 on.
+[V-live 2026-12-18]. **The preset's pace of 15 requests a minute** (R-NUGET-046) keeps the well-known repository and the NuGet remotes
+created on that host below the first figure together; the rest of the table is open. Live from NV2-6 on.
 
 | What | Held by |
 |---|---|
-| The minute | nothing until an administrator gives the remote a pace, `limits.maxUpstreamRequestsPerMinute` ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-3270), which its paced remotes then share; a remote without one stays outside ([H-5094](../../security/remote-repositories.md#h-5094--a-pace-holds-the-minute-of-the-remotes-that-have-one)) |
-| The average per hour | the remote's ceilings where an administrator sets them ([usage-and-limits.md](../usage-and-limits.md) R-LIM-015); none is set by default ([Q-LIM-16](../usage-and-limits.md#q-lim-16--a-ceiling-is-a-remote-repositorys-for-the-two-upstream-figures-and-none-is-set-by-default)) |
-| Which requests the community repository counts | not measured, so a pace counts all of them |
+| The minute | the pace, `limits.maxUpstreamRequestsPerMinute`, which the paced remotes of the host share ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-3270) |
+| A remote of that host without a pace: a person emptied the field, moved an existing remote there, or the remote is of another format | nothing until somebody enters a number ([H-5094](../../security/remote-repositories.md#h-5094--a-pace-holds-the-minute-of-the-remotes-that-have-one)) |
+| The average per hour, which a first fill of many packages can pass | the remote's ceilings where an administrator sets them ([usage-and-limits.md](../usage-and-limits.md) R-LIM-015); none is set by default ([Q-LIM-16](../usage-and-limits.md#q-lim-16--a-ceiling-is-a-remote-repositorys-for-the-two-upstream-figures-and-none-is-set-by-default)) |
+| Which requests the community repository counts | not measured, so the pace counts all of them |
 
 The upstream's own refusal reaches a client as `503 upstream_rate_limited`
 ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-029).

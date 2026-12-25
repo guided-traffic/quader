@@ -2937,7 +2937,7 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
 | `limits.maxArtifactBytes` | Per-artifact limit, `null` = system default | the format's default where it declares one (`defaultMaxArtifactBytes`, [Q-HF-11](formats/huggingface.md#q-hf-11--a-remotes-artifact-limit-is-50-gb-the-clients-own-limit-as-a-value-in-the-field)), else `null`; an explicit `null` is kept | ≥ 1 | — | R-REPO-040 |
 | `limits.maxMetadataBytes` | Per-document limit below the system's; `null` = no limit of its own | `null` | ≥ 1; a value above `proxy.max_metadata_bytes` is stored and does not apply | — | R-REPO-040 |
 | `limits.maxConcurrentFetches` | Upstream fetches of this repository in flight across all replicas, shared out per replica (Q-REPO-8) | `64` | 1–4096 | — | R-REPO-040 |
-| `limits.maxUpstreamRequestsPerMinute` | The pace: upstream requests started in any 60 s, together with the other paced remotes of the upstream's host; `null` = none | the pace of the preset on the `url`'s host (none carries one today), else `null`; an explicit `null` is kept | 1–60000 | — | R-REPO-3270 |
+| `limits.maxUpstreamRequestsPerMinute` | The pace: upstream requests started in any 60 s, together with the other paced remotes of the upstream's host; `null` = none | the pace of the preset on the `url`'s host (Chocolatey's 15, [formats/nuget.md](formats/nuget.md) R-NUGET-046), else `null`; an explicit `null` is kept | 1–60000 | — | R-REPO-3270 |
 | `mode` | `pullThrough` or `mirror` | `pullThrough` | | API-082 | R-REPO-050 |
 | `mirror.paused` | No pass starts; a running one stops before its next package | `false` | | API-082 | R-REPO-050, R-REPO-053 |
 | `mirror.intervalSeconds` | From the start of one pass to the start of the next | `3600` | 300–604800 | API-082 | R-REPO-053 |
@@ -3176,9 +3176,9 @@ Priority: **MVP** · Covers: RMT-004
   preset's hosts; any other URL stores none ([Q-REPO-322](#q-repo-322--a-presets-hosts-come-with-its-url)). A merge patch that
   omits `extraHosts` leaves them as stored.
 - **A preset's pace.** A preset may carry the pace its upstream asks for (`UpstreamPreset.UpstreamRequestsPerMinute`, served as
-  `maxUpstreamRequestsPerMinute`, `null` for none), which a remote on the preset's host takes unless the request names another or `null`
-  (R-REPO-3270). Registration refuses one outside 1 to 60,000 and two presets of one host whose paces differ, since the host shares one.
-  No preset carries one today.
+  `maxUpstreamRequestsPerMinute`, `null` for none), which a remote of the format on the preset's host takes unless the request names another or
+  `null` (R-REPO-3270). Registration refuses one outside 1 to 60,000 and two presets of one host whose paces differ, since the host shares one.
+  One preset carries one: Chocolatey's community repository, 15 ([Q-REPO-8413](#q-repo-8413--no-remote-has-a-pace-by-default-and-a-preset-may-carry-its-upstreams)).
 - **Mirror bound.** Every preset's URL is a well-known upstream for R-REPO-052 ([Q-REPO-323](#q-repo-323--every-preset-is-a-well-known-upstream-for-the-mirror-bound)).
 - **A preset's terms.** A preset whose provider attaches terms to its use carries them (`UpstreamPreset.Terms`: the URL of the provider's
   terms and the kind of note that says what they ask, worded and translated by the UI); `GET /api/v1/formats` serves them with the preset.
@@ -5045,8 +5045,8 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Status: **Built** (SRF-UPSTREAMPACE-1, 2026-12-25): the turns in [valkey_pace.go](../../internal/cluster/kv/valkey_pace.go), who waits and
-who is refused in [pace.go](../../internal/proxy/pace.go). No preset carries a pace yet
-([H-4199](formats/nuget.md#h-4199--chocolateys-limits-count-against-quaders-outgoing-address)).
+who is refused in [pace.go](../../internal/proxy/pace.go). The preset of Chocolatey's community repository carries a pace, 15
+([formats/nuget.md](formats/nuget.md) R-NUGET-046); no other does.
 
 Some registries allow one address only so many requests a minute and turn it away beyond that. A remote of such a registry can be given a
 **pace**, `limits.maxUpstreamRequestsPerMinute` (1 to 60,000; `null`, the default, is none). **The paced remotes of one upstream host start at
@@ -5065,8 +5065,8 @@ wait a few seconds** ([Q-REPO-8410](#q-repo-8410--a-remotes-upstream-requests-ar
 - **Shared by host.** The turns are one state per host and port for the installation; every paced remote of the host takes from it with its
   own value. A remote without a pace takes no part.
 - **How it admits** ([Q-REPO-8412](#q-repo-8412--a-third-of-a-pace-may-start-at-once-and-the-rest-is-spread-over-the-minute)). Of a value N, a
-  third (rounded up) may start at once after a pause; the others follow evenly, one every 60 ÷ (N − that third) seconds. At 12: four at once,
-  then one every 7.5 s. The values 1 and 2 admit one a minute.
+  third (rounded up) may start at once after a pause; the others follow evenly, one every 60 ÷ (N − that third) seconds. At 15: five at once,
+  then one every 6 s. The values 1 and 2 admit one a minute.
 - **Where the state is.** One key per host in Valkey ([architecture.md](architecture.md) R-ARCH-030), moved by one script, so that two
   replicas never take the same turn. Without Valkey each replica keeps the turns in its memory, at the value divided by the live replicas
   that fill client misses (the count of R-REPO-040), at least one a minute.
@@ -5083,7 +5083,7 @@ flowchart TD
 ```
 
 - **A refused request** answers `503 upstream_paced` with the seconds until its turn as `Retry-After`: "web/choco sends its upstream at most
-  12 requests a minute, and this one would have waited longer than 10 s for its turn. Nothing was fetched. What is stored is served; try again
+  15 requests a minute, and this one would have waited longer than 10 s for its turn. Nothing was fetched. What is stored is served; try again
   in 14 s." *(example)*. It reserves no turn, moves no circuit, writes no negative entry, records no failed download, counts as no refused
   request, and its upstream request of step 9a is given back ([usage-and-limits.md](usage-and-limits.md) R-LIM-022). A search passed through
   answers from what the remote holds, as when its upstream fails.
@@ -5097,6 +5097,9 @@ flowchart TD
 - **Who sets it**
   ([Q-REPO-8413](#q-repo-8413--no-remote-has-a-pace-by-default-and-a-preset-may-carry-its-upstreams)): whoever writes the remote's settings,
   in its **Upstream details**; for a well-known repository it is part of the address (R-REPO-069), set and reset on the registry's page.
+  An emptied field is `null`, no pace, also in a merge patch and on the host of a preset with one (`keepNoPace` of
+  [service.go](../../internal/repository/service.go)); `null` for `limits` as a whole brings the preset's back. A remote whose `url` is
+  changed keeps the pace it has.
 
 What a pace does not hold: [H-5094](../security/remote-repositories.md#h-5094--a-pace-holds-the-minute-of-the-remotes-that-have-one).
 
@@ -5111,8 +5114,10 @@ Acceptance criteria:
 - Integration (`proxy`): two remotes of one stub share its turns; a document past its period is answered stored at once with
   `detail=stale-pace` and no request; a file not stored answers `503 upstream_paced` with `Retry-After`; a background request sends nothing
   (`TestR_REPO_3270_ThePacedRemotesOfAHostShareItsTurns`). `valkey`: two replicas take the turns of one host
-  (`TestR_REPO_3270_TwoReplicasTakeTheTurnsOfOneHost`). `upstream`: the reconcile writes and removes a preset's pace, keeps an
-  administrator's, and the reset brings the product's back.
+  (`TestR_REPO_3270_TwoReplicasTakeTheTurnsOfOneHost`). `upstream`: `chocolatey` starts with 15; the reconcile writes and removes a
+  preset's pace, keeps an administrator's, none included, and the reset brings the product's back.
+- Unit (`internal/repository`): an omitted pace is the preset's and `null` is none, in a document
+  (`TestR_REPO_3270_AnOmittedPaceIsThePresetsAndNullIsNone`) and in a merge patch (`TestR_REPO_3270_AMergePatchTakesThePaceAway`).
 
 ### R-REPO-041 · Integrity verification against upstream digests
 Priority: **MVP** · Covers: RMT-022
@@ -16434,11 +16439,12 @@ rate. The split is a constant, no setting. **Applied in the spec:** R-REPO-3270.
 
 ### Q-REPO-8413 · No remote has a pace by default, and a preset may carry its upstream's
 
-Status: **Decided by the development agent on 2026-12-25** (SRF-UPSTREAMPACE-1) — selected from the options below; it stands until the owner
-objects. **Built:** `MaxUpstreamRequestsPerMinute` of [remote.go](../../internal/repository/remote.go), `Facts.PresetPace` of
+Status: **Decided by the development agent on 2026-12-25** (SRF-UPSTREAMPACE-1, night rule) — selected from the options below; the owner
+can reverse it. **Built:** `MaxUpstreamRequestsPerMinute` of [remote.go](../../internal/repository/remote.go), `Facts.PresetPace` of
 [catalog.go](../../internal/formats/catalog/catalog.go), the field of
 [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts) and of
-[upstream-registry.ts](../../web/src/app/features/upstream/upstream-registry.ts).
+[upstream-registry.ts](../../web/src/app/features/upstream/upstream-registry.ts), the value in
+[presets.go](../../internal/formats/nuget/presets.go).
 
 Context: only a few registries publish a limit per minute, and a number that fits one is wrong for the next.
 
@@ -16448,12 +16454,25 @@ Context: only a few registries publish a limit per minute, and a number that fit
 | (b) A field alone, no preset ever carries one | Nothing the upstream can make wrong | A limit the upstream publishes stays a sentence somebody has to find |
 | (c) A default for every remote | Protection without a setting | A number nobody measured, applied everywhere |
 
-**Choice:** (a). No preset carries one today. An omitted member takes the preset's, an explicit `null` is none, as `maxArtifactBytes` tells the
+The number for Chocolatey's community repository, whose documentation states a limit per minute ([formats/nuget.md](formats/nuget.md)
+R-NUGET-046):
+
+| Option | Gives | Costs |
+|---|---|---|
+| **(d) The preset carries 15, editable (chosen)** | The well-known repository and every NuGet remote created on the host stay below the stated limit from the first request | A first fill of many packages takes longer; the number can fall behind the documentation |
+| (e) The field is empty there too | No number to keep; a first fill as fast as the upstream lets it | Protects nobody who does not know the upstream's limit |
+| (f) Empty until a measurement shows which requests count | A number that is no lower than it has to be | No protection until then, and a measurement asks the upstream up to its limit, which needs a contact address to send with it |
+
+**Choice:** (a) and (d). An omitted member takes the preset's, an explicit `null` is none, as `maxArtifactBytes` tells the
 two apart (Q-HF-11). It does not touch
 [Q-LIM-16](usage-and-limits.md#q-lim-16--a-ceiling-is-a-remote-repositorys-for-the-two-upstream-figures-and-none-is-set-by-default): the
-ceilings stay empty on every remote, and a pace spends nobody's quota.
+ceilings stay empty on every remote, Chocolatey's included, and a pace spends nobody's quota.
 
-**Applied in the spec:** R-REPO-024, R-REPO-062, R-REPO-067, R-REPO-069, R-REPO-073, R-REPO-3270; [api-and-ui.md](api-and-ui.md) R-UI-082, R-UI-188.
+**Why 15:** a default is a value in the field, editable, not a hint beside an empty one. It protects from the first request. It stands a
+quarter below the about 20 package requests a minute that R-NUGET-046 records of the upstream's own page ([V-live] of 2026-12-18), since the
+page says "about". **Not measured:** which requests the community repository counts, so the pace counts all of them.
+
+**Applied in the spec:** [formats/nuget.md](formats/nuget.md) R-NUGET-046, H-4199; R-REPO-024, R-REPO-062, R-REPO-067, R-REPO-069, R-REPO-073, R-REPO-3270; [api-and-ui.md](api-and-ui.md) R-API-013, R-UI-082, R-UI-188.
 
 ## What this does not cover
 

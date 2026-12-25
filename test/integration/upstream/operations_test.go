@@ -297,23 +297,28 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		}
 		wantStatus(t, f.do(f.admin, "PUT", items+"/npmjs/address", map[string]any{"upstreamKeys": "x"}, "If-Match", "*"), 422, "not_for_kind")
 	})
-	t.Run("R-REPO-3270 R-REPO-069 the pace is part of the address: an administrator's stands beside the product's, and the reset takes it away", func(t *testing.T) {
+	t.Run("R-REPO-3270 R-REPO-069 the pace is part of the address: an administrator's, none included, stands beside the product's, and the reset brings the product's back", func(t *testing.T) {
 		f := f.at(t)
-		tag := f.do(f.admin, "GET", items+"/quay", nil).Header.Get("ETag")
+		tag := f.do(f.admin, "GET", items+"/chocolatey", nil).Header.Get("ETag")
 		const member = "maxUpstreamRequestsPerMinute"
-		r := f.do(f.admin, "PUT", items+"/quay/address", map[string]any{member: 0}, "If-Match", tag)
+		r := f.do(f.admin, "PUT", items+"/chocolatey/address", map[string]any{member: 0}, "If-Match", tag)
 		if r.Status != 422 || !hasField(t, r, "/"+member, "out_of_range") {
 			t.Errorf("a pace of 0: %d %s", r.Status, r.Body)
 		}
-		ok := f.do(f.admin, "PUT", items+"/quay/address", map[string]any{member: 30}, "If-Match", tag)
+		ok := f.do(f.admin, "PUT", items+"/chocolatey/address", map[string]any{member: 30}, "If-Match", tag)
 		wantStatus(t, ok, 200, "")
 		addr := ok.JSON(t)["address"].(map[string]any)
-		if addr[member] != float64(30) || addr["overridden"] != true || addr["url"] != "https://quay.io/" || addr["product"].(map[string]any)[member] != nil {
+		if addr[member] != float64(30) || addr["overridden"] != true || addr["url"] != "https://community.chocolatey.org/api/v2/" || addr["product"].(map[string]any)[member] != float64(15) {
 			t.Errorf("%v", addr)
 		}
-		reset := f.do(f.admin, "DELETE", items+"/quay/address", nil, "If-Match", ok.Header.Get("ETag"))
+		none := f.do(f.admin, "PUT", items+"/chocolatey/address", map[string]any{member: nil}, "If-Match", ok.Header.Get("ETag"))
+		wantStatus(t, none, 200, "")
+		if addr := none.JSON(t)["address"].(map[string]any); addr[member] != nil || addr["overridden"] != true {
+			t.Errorf("a pace of null %v", addr)
+		}
+		reset := f.do(f.admin, "DELETE", items+"/chocolatey/address", nil, "If-Match", none.Header.Get("ETag"))
 		wantStatus(t, reset, 200, "")
-		if addr := reset.JSON(t)["address"].(map[string]any); addr[member] != nil || addr["overridden"] != false {
+		if addr := reset.JSON(t)["address"].(map[string]any); addr[member] != float64(15) || addr["overridden"] != false {
 			t.Errorf("after the reset %v", addr)
 		}
 	})

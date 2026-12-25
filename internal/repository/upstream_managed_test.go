@@ -27,9 +27,7 @@ func storedPreset(t *testing.T) Document {
 // patched applies a merge patch to the stored document as the API does.
 func patched(t *testing.T, cur Document, patch string) Document {
 	t.Helper()
-	base, _ := json.Marshal(cur)
-	var b, p map[string]any
-	_ = json.Unmarshal(base, &b)
+	var p map[string]any
 	if err := json.Unmarshal([]byte(patch), &p); err != nil {
 		t.Fatal(err)
 	}
@@ -49,9 +47,14 @@ func patched(t *testing.T, cur Document, patch string) Document {
 			dst[k] = v
 		}
 	}
-	merge(b, p)
-	raw, _ := json.Marshal(b)
-	nd, err := DecodeDocument(raw)
+	nd, err := patchedDocument(cur, func(base []byte) ([]byte, error) {
+		var b map[string]any
+		if err := json.Unmarshal(base, &b); err != nil {
+			return nil, err
+		}
+		merge(b, p)
+		return json.Marshal(b)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

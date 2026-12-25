@@ -786,7 +786,9 @@ Priority: **MVP** · Covers: ADMAPI-007, ADMAPI-016, ADMAPI-024
   ([RFC 7396](https://www.rfc-editor.org/rfc/rfc7396)) with
   `Content-Type: application/merge-patch+json`: a present member replaces, `null` removes the
   member or resets it to its default, an absent member stays unchanged, an array is replaced as a
-  whole. JSON Patch (RFC 6902) is not offered.
+  whole. One member's `null` is a value of its own beside its default and is stored as that:
+  `remote.limits.maxUpstreamRequestsPerMinute`, no limit
+  ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-3270). JSON Patch (RFC 6902) is not offered.
 - Collections edited member by member have their own endpoints instead of array patches (group
   members and user group memberships take `{"add": [...], "remove": [...]}`, R-API-031).
 - A permission policy is changed by PUT of the whole document or by PATCH with `If-Match`
@@ -8803,7 +8805,7 @@ Priority: **MVP** · Covers: UI-031, RMT-004
   client's limits.", **Largest file in bytes** (Q-UI-1950), **Requests to the upstream per minute, at most**
   (`remote.limits.maxUpstreamRequestsPerMinute`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-3270), and, on the
   settings page only, **Offline**.
-- The field of the pace is as wide as a count and holds the pace of the preset on the URL's host as its value, empty where there is none.
+- The field of the pace is as wide as a count and holds the pace of the preset on the URL's host as its value (Chocolatey's 15), empty where there is none.
   Its hint: "Requests beyond it wait for their turn, and what is stored is served at once. Remotes of the same upstream host share it.
   Empty: no limit." An emptied field is written as `null`. A person who meets the refusal `upstream_paced` reads: "This repository has sent
   its upstream as many requests as its settings allow in a minute, so nothing was fetched. What is stored is served; try again in a

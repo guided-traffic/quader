@@ -6538,8 +6538,9 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 |---|---|---|---|---|
 | Unit, `internal/cluster/kv` | the four `TestR_REPO_3270_…` of the turns, on a clock of the test | 0.06 s, 0.7 s with the race detector | numbers | nothing |
 | Unit, `internal/proxy` | the six `TestR_REPO_3270_…`, on a clock a wait moves, and two rows of the failure table | 0.03 s at most each, 0.3 s in sum with the race detector | answers of bytes from a stub in the process | nothing measurable |
-| Unit, `internal/repository`, `internal/wellknown`, `internal/formats/catalog`, `internal/outbound`, `internal/formathost` | the field's range, omitted against `null`, the preset's pace, the reconcile's step, the log field, the mirror's wait | under 0.01 s each | documents of bytes | nothing |
-| Web unit | the field in a remote's details and on a registry's page, its words | 0.5 s | fakes | nothing measurable |
+| Unit, `internal/repository`, `internal/wellknown`, `internal/formats/catalog`, `internal/outbound`, `internal/formathost` | the field's range, omitted against `null` in a document and in a merge patch, the preset's pace, the reconcile's step, the log field, the mirror's wait | under 0.01 s each | documents of bytes | nothing |
+| Unit, `internal/formats/nuget`, `internal/api/v1` | Chocolatey's 15 in the two existing `TestR_NUGET_046_…` | nothing measurable | none | nothing |
+| Web unit | the field in a remote's details and on a registry's page, Chocolatey's 15 in both, its words | 0.5 s | fakes | nothing measurable |
 | Integration, `proxy` | `TestR_REPO_3270_ThePacedRemotesOfAHostShareItsTurns` | 5.8 s with its database and two replicas | packages of bytes | 6 s in the area's shard |
 | Integration, `upstream` | a case of the reconcile and one of the address | 0.4 s | none | 0.4 s |
 | Integration, `valkey` | `TestR_REPO_3270_TwoReplicasTakeTheTurnsOfOneHost` | 0.5 s | one key | 0.5 s |
