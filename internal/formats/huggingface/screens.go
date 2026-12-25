@@ -114,7 +114,11 @@ func describe(ctx context.Context, st Store, vs []formats.ViewVersion, want form
 		if want.Has(formats.ViewFacts) || want.Has(formats.ViewReadme) {
 			// A remote stores the files its clients fetched: a commit whose card it did not store may lack the card another copy holds
 			// (ADR-805). A local commit holds every file of the commit, so it is never incomplete.
-			d.Incomplete = !addCard(ctx, st, &d, v, want)
+			stored, err := addCard(ctx, st, &d, v, want)
+			if err != nil {
+				return nil, err
+			}
+			d.Incomplete = !stored
 		}
 		out[v.ID] = d
 	}
@@ -155,7 +159,9 @@ func describeLocal(ctx context.Context, st Store, v formats.ViewVersion, lv rows
 		md["filePrefix"], md["files"], md["fileCount"] = FilePath(v.Package, v.Version, ""), files, count
 	}
 	if want.Has(formats.ViewFacts) || want.Has(formats.ViewReadme) {
-		addCard(ctx, st, &d, v, want)
+		if _, err := addCard(ctx, st, &d, v, want); err != nil {
+			return formats.ViewData{}, err
+		}
 	}
 	return d, nil
 }
@@ -167,11 +173,12 @@ func contentKey(v formats.ViewVersion) string { return "commit " + v.Version }
 // addCard adds what a stored commit's card gives (R-HF-018, R-HF-019, R-HF-047): whether there is a card to show, with ViewReadme its
 // body without the front matter, and with ViewFacts the facts of its front matter: the licence, a model's base models (baseModels) and
 // task, a dataset's tasks and size category (sizeCategory). A commit without a card, or whose card is all front matter, has no README;
-// its front matter's facts stand all the same. stored says that the copy holds a card.
-func addCard(ctx context.Context, st Store, d *formats.ViewData, v formats.ViewVersion, want formats.ViewFields) (stored bool) {
+// its front matter's facts stand all the same. stored says that the copy holds a card; err is a replica without memory for the front
+// matter's tree.
+func addCard(ctx context.Context, st Store, d *formats.ViewData, v formats.ViewVersion, want formats.ViewFields) (stored bool, err error) {
 	text, ok := storedCard(ctx, st, int64(v.ID), v.Package, v.Version)
 	if !ok {
-		return false
+		return false, nil
 	}
 	front, _, _ := splitCard(text)
 	if body := cardText(text); strings.TrimSpace(body) != "" {
@@ -181,9 +188,12 @@ func addCard(ctx context.Context, st Store, d *formats.ViewData, v formats.ViewV
 		}
 	}
 	if !want.Has(formats.ViewFacts) {
-		return true
+		return true, nil
 	}
-	f := readCardFacts(front, nameOf(v.Package).typ)
+	f, err := readCardFacts(ctx, front, nameOf(v.Package).typ)
+	if err != nil {
+		return true, err
+	}
 	d.Licenses = f.Licenses
 	if len(f.BaseModels) > 0 {
 		d.Metadata["baseModels"] = f.BaseModels
@@ -197,7 +207,7 @@ func addCard(ctx context.Context, st Store, d *formats.ViewData, v formats.ViewV
 	if f.SizeCategory != "" {
 		d.Metadata["sizeCategory"] = f.SizeCategory
 	}
-	return true
+	return true, nil
 }
 
 // modelRefs reads the branches and tags of a model from the stored refs and model infos of the remote that holds the version, each name

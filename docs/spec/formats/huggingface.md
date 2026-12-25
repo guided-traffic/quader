@@ -180,7 +180,7 @@ Sources: `huggingface_hub` 2.7.0 with `hf_xet` 1.8.2, the versions of the e2e im
 | A gated dataset's info and `README.md` answer anyone; a `HEAD` of a data file without an account answers 401 with `X-Error-Code: GatedRepo`, `WWW-Authenticate: Bearer` and "Access to dataset … is restricted. You must have access to it and be authenticated to access it." | [V-live] `bigcode/the-stack-smol` (`gated: "auto"`) | R-HF-043 |
 | A one-segment legacy name answers `307` to its ID: `api/datasets/imdb` to `/api/datasets/stanfordnlp/imdb` | [V-live] | H-4303 |
 | The Hub's search of datasets, `api/datasets?search=imdb&limit=3`, answers a list of `{id, gated, private, lastModified, downloads, …}` and `Link: rel="next"` with a cursor; the answers carry `RateLimit: "api";r=…;t=…` as a model's do | [V-live] | R-HF-048 |
-| GLUE's card, a dataset of eleven configurations, is 35,296 bytes | [V-live] `X-Linked-Size` of `datasets/nyu-mll/glue/resolve/main/README.md` | H-4304 |
+| GLUE's card, a dataset of eleven configurations, is 35,296 bytes | [V-live] `X-Linked-Size` of `datasets/nyu-mll/glue/resolve/main/README.md` | Q-HF-3640 |
 | The `datasets` library and its dependencies add about 80 MB of wheels (pyarrow 51.9 MB, numpy 15.3 MB, pandas 11.6 MB, for `linux/arm64`) and 327 MB to the installed packages (43.8 MB with `hf` alone, 370.7 MB with `datasets`) | [V-run] `du` of `site-packages` | Q-HF-149 |
 
 Not verified, and to be proven by the package that builds the mechanism: whether Polars' and DuckDB's own `hf://` readers read
@@ -898,8 +898,8 @@ Of the front matter, the version page's facts line shows three facts beside the 
 | `base_model` (a model ID or a list; an entry that is no model ID is left out) | `metadata.baseModels` | "Base model" / "Base models" |
 | `pipeline_tag` (one value) | `metadata.task` | "Task" |
 
-The front matter is untrusted (R-ARCH-028): it is decoded into a node tree and walked, never into values. A front matter above 64 KiB or
-10,000 nodes, with an anchor, an alias, an explicit tag or a merge key, or that is no mapping gives no facts; a value is a printable text
+The front matter is untrusted (R-ARCH-028): it is decoded into a node tree and walked, never into values. A front matter above 512 KiB or
+100,000 nodes ([Q-HF-3640](#q-hf-3640--a-front-matter-is-read-up-to-512-kib-and-100000-nodes)), with an anchor, an alias, an explicit tag or a merge key, or that is no mapping gives no facts; a value is a printable text
 of at most 256 bytes, a list keeps its first 16. The facts are no wiki content: every reader of the version sees them.
 
 Acceptance criteria: unit `TestR_HF_019_TheFactsOfAFrontMatter` (scalars and lists, `license_name`, a duplicate key, the refusals above);
@@ -2058,15 +2058,14 @@ Priority: **P2** · Covers: quader-only
 
 Status: **Built** (HFDS-5): `readCardFacts` of [card.go](../../../internal/formats/huggingface/card.go) reads a dataset's facts by its
 type, `addCard` of [screens.go](../../../internal/formats/huggingface/screens.go) writes `metadata.tasks` and `metadata.sizeCategory`;
-unit `TestR_HF_047_TheFactsOfADatasetCard`; integration `TestR_HF_043_ARemoteServesTheHubsDatasets`' case "R-HF-044 a probe of the
+unit `TestR_HF_047_TheFactsOfADatasetCard`, `TestR_HF_047_ADatasetOfManyConfigurationsShowsItsFacts`; integration `TestR_HF_043_ARemoteServesTheHubsDatasets`' case "R-HF-044 a probe of the
 dataset's info stores its card alone" reads the three facts from the probe's copy. The words **Tasks** and **Rows** of the version page
 are R-HF-049's (HFDS-6).
 
 A dataset's card is the `README.md` of its commit, held and shown as a model card (R-HF-018): every probe holds it (R-HF-044), at most
 1 MiB, its body the version's README and wiki content, its relative images the commit's stored files, and the tab **Upstream** shows the
 card of a dataset the remote does not hold. Of its front matter the version page's facts line shows three facts
-([Q-HF-144](#q-hf-144--a-dataset-card-shows-its-licence-its-tasks-and-its-rows)), with the bounds and refusals of R-HF-019
-([H-4304](#h-4304--a-dataset-card-whose-front-matter-passes-64-kib-shows-no-facts)):
+([Q-HF-144](#q-hf-144--a-dataset-card-shows-its-licence-its-tasks-and-its-rows)), with the bounds and refusals of R-HF-019:
 
 | Front matter | The version's member | Shown as |
 |---|---|---|
@@ -4419,6 +4418,25 @@ Q-AUTHZ-256).
 file. `preupload` asks the same of its paths, so a client is refused before it uploads; the commit is the decision that counts, and it is
 made again where the branch moved meanwhile. **Applied in the spec:** R-HF-024, R-HF-025; Q-AUTHZ-256.
 
+### Q-HF-3640 · A front matter is read up to 512 KiB and 100,000 nodes
+
+Status: **Decided by the development agent on 2026-12-25** (package GAP-49, which closed H-4304) — selected from the options below; it
+stands until the owner objects. Code: `readCardFacts` of [card.go](../../../internal/formats/huggingface/card.go). Test:
+`TestR_HF_047_ADatasetOfManyConfigurationsShowsItsFacts`.
+
+Context: a dataset's front matter lists the features and the splits of each configuration, so a benchmark collection of some twenty
+configurations passed the bound of 64 KiB and showed no licence, no tasks and no rows. Such a text holds a node per 8 bytes (measured on a
+text written like GLUE's), so the second bound, 10,000 nodes, refused it as well from about 80 KB on.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 512 KiB and 100,000 nodes for every card, the tree charged to the memory guard before it is built (chosen) | One rule; both bounds admit the same cards; the guard sees up to some tens of MiB it did not see | A page of a very large card can answer `503 server_busy` on a full replica |
+| (b) The same for a dataset's card alone, a model's stays at 64 KiB | The smallest change | Two rules, and a model's card with a long `model-index` keeps the fault |
+| (c) 512 KiB, the nodes unchanged | One constant | Closes nothing: the node bound refuses the same cards |
+
+**Choice:** (a). The count of what may begin a node (`yamlscan`) refuses a text of too many nodes before the tree is built. The card's own
+bound, 1 MiB, stays. **Applied in the spec:** R-HF-019, R-HF-047.
+
 ### H-5017 · A small shard can make a replica write a file of the largest size
 
 Stage: R-HF-031. A shard may name one chunk of a xorb any number of times, so its files can decode to far more than was uploaded: each to
@@ -4469,13 +4487,6 @@ follows the redirect (R-REPO-039) and stores the answer under the name the clien
 `datasets/stanfordnlp/imdb` hold the same commits twice, and a rule or a claim of one does not see the other. Live since HFDS-2 (2026-12-19). What
 makes it real: scripts that load `imdb`, `squad` or `glue` by their old names. A model's one-segment name (`gpt2`) has the same shape, not
 verified (R-HF-002).
-
-### H-4304 · A dataset card whose front matter passes 64 KiB shows no facts
-
-Stage: R-HF-047 with R-HF-019's bounds. A dataset card's front matter lists `configs` and `dataset_info` for each configuration: GLUE's
-card, of eleven configurations, is 35,296 bytes in all, body included [V-live]; from some twenty configurations on, a front matter like GLUE's passes 64 KiB [I], and the
-licence, the tasks and the rows are not shown, while the card's body still is. Live since HFDS-5 (2026-12-19). What makes it real: benchmark
-collections of many configurations.
 
 ### H-4305 · A commit of more than 100,000 files cannot be read through a remote
 

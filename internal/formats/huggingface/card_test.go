@@ -14,8 +14,11 @@ import (
 	"testing"
 	"time"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/test/hfstub"
 )
@@ -64,17 +67,27 @@ func TestR_HF_018_AFrontMatterIsStripped(t *testing.T) {
 	}
 }
 
+// factsOf are the facts of a front matter on a replica without a memory guard.
+func factsOf(t *testing.T, front string, typ repoType) cardFacts {
+	t.Helper()
+	f, err := readCardFacts(t.Context(), front, typ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
 // TestR_HF_019_TheFactsOfAFrontMatter: the licence, the base model and the task of a front matter, from the recorded card and from crafted
 // ones: "other" named by license_name, lists, values that are no short text left out, and a front matter that uses an alias, is too large
-// or too deep, or is no mapping, giving none. Unit tier, microseconds to a millisecond; texts of bytes to 64 KiB.
+// or too deep, or is no mapping, giving none. Unit tier, milliseconds; texts of bytes to 512 KiB.
 func TestR_HF_019_TheFactsOfAFrontMatter(t *testing.T) {
 	front, _, _ := splitCard(recordedCard(t, "qwen2.5-0.5b-instruct.md"))
 	want := cardFacts{Licenses: []string{"apache-2.0"}, BaseModels: []string{"Qwen/Qwen2.5-0.5B"}, Task: "text-generation"}
-	if got := readCardFacts(front, typeModel); !reflect.DeepEqual(got, want) {
+	if got := factsOf(t, front, typeModel); !reflect.DeepEqual(got, want) {
 		t.Errorf("the recorded card: %+v, want %+v", got, want)
 	}
 	sd, _, _ := splitCard(string(recorded(CardFile)))
-	if got := readCardFacts(sd, typeModel); !reflect.DeepEqual(got, cardFacts{Licenses: []string{"creativeml-openrail-m"}}) {
+	if got := factsOf(t, sd, typeModel); !reflect.DeepEqual(got, cardFacts{Licenses: []string{"creativeml-openrail-m"}}) {
 		t.Errorf("the recorded card of the catalogue: %+v", got)
 	}
 	many := "tags:\n" + strings.Repeat("- a\n", maxFrontMatterNodes)
@@ -100,7 +113,7 @@ func TestR_HF_019_TheFactsOfAFrontMatter(t *testing.T) {
 		{"no mapping", "- license\n- mit\n", cardFacts{}},
 		{"no YAML", "license: [mit\n", cardFacts{}},
 	} {
-		if got := readCardFacts(tc.front, typeModel); !reflect.DeepEqual(got, tc.want) {
+		if got := factsOf(t, tc.front, typeModel); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
 		}
 	}
@@ -109,7 +122,7 @@ func TestR_HF_019_TheFactsOfAFrontMatter(t *testing.T) {
 // TestR_HF_047_TheFactsOfADatasetCard: a dataset card gives the licence, its tasks and its size category: the test upstream's card and
 // imdb's front matter as the Hub serves it, the first size of the Hub's set where the card names several or one outside it, the first 16
 // tasks, and a model's facts left out; the refusals of R-HF-019 give none, and a model's card reads no dataset's facts. Unit tier,
-// microseconds to a millisecond; texts of bytes to 64 KiB and the test upstream's card of 317 bytes.
+// milliseconds; texts of bytes to 512 KiB and the test upstream's card of 317 bytes.
 func TestR_HF_047_TheFactsOfADatasetCard(t *testing.T) {
 	stub, err := hfstub.New(hfstub.Config{})
 	if err != nil {
@@ -125,7 +138,7 @@ func TestR_HF_047_TheFactsOfADatasetCard(t *testing.T) {
 	}
 	front, _, _ := splitCard(string(c.Files[i].Body))
 	want := cardFacts{Licenses: []string{"mit"}, Tasks: []string{"text-classification"}, SizeCategory: "n<1K"}
-	if got := readCardFacts(front, typeDataset); !reflect.DeepEqual(got, want) {
+	if got := factsOf(t, front, typeDataset); !reflect.DeepEqual(got, want) {
 		t.Errorf("the test upstream's card: %+v, want %+v", got, want)
 	}
 	var tasks strings.Builder
@@ -154,11 +167,11 @@ func TestR_HF_047_TheFactsOfADatasetCard(t *testing.T) {
 		{"too large", "size_categories: n<1K\nx: " + strings.Repeat("y", maxFrontMatterBytes) + "\n", cardFacts{}},
 		{"no mapping", "- n<1K\n", cardFacts{}},
 	} {
-		if got := readCardFacts(tc.front, typeDataset); !reflect.DeepEqual(got, tc.want) {
+		if got := factsOf(t, tc.front, typeDataset); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
 		}
 	}
-	if got := readCardFacts(front, typeModel); !reflect.DeepEqual(got, cardFacts{Licenses: []string{"mit"}}) {
+	if got := factsOf(t, front, typeModel); !reflect.DeepEqual(got, cardFacts{Licenses: []string{"mit"}}) {
 		t.Errorf("a model's card of a dataset's front matter: %+v", got)
 	}
 
@@ -348,5 +361,55 @@ func TestR_HF_018_ACardsFailureFailsNoFileOfTheDownload(t *testing.T) {
 	if items, err := (remoteAdapter{}).ProbeContent(context.Background(), u, formats.Probe{Name: testModel, Version: keptCommit, Files: probe.Files[:1]}); err != nil ||
 		len(items) != 1 || len(u.asked) != 0 {
 		t.Errorf("a probe without a card: %v, %v, asked %v", items, err, u.asked)
+	}
+}
+
+// TestR_HF_047_ADatasetOfManyConfigurationsShowsItsFacts: a benchmark collection writes the features and the splits of each configuration
+// into its front matter, as GLUE's card does; 90 such configurations are above 64 KiB and 10,000 nodes, and the licence, the tasks and the
+// rows are read all the same. The tree is charged to the replica's memory guard before it is built and given back, and a replica without
+// room answers so instead of a page without facts. Unit tier, about 10 ms; one text of 90 KB.
+func TestR_HF_047_ADatasetOfManyConfigurationsShowsItsFacts(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("license:\n- mit\ntask_categories:\n- text-classification\nsize_categories:\n- 10K<n<100K\ndataset_info:\n")
+	for n := range 90 {
+		fmt.Fprintf(&b, "- config_name: subject-%d\n  features:\n", n)
+		for f := range 20 {
+			fmt.Fprintf(&b, "  - name: column_%d\n    dtype: string\n", f)
+		}
+		b.WriteString("  splits:\n")
+		for _, split := range []string{"train", "validation", "test"} {
+			fmt.Fprintf(&b, "  - name: %s\n    num_bytes: 4681603\n    num_examples: 1104\n", split)
+		}
+		b.WriteString("  download_size: 80767\n")
+	}
+	front := b.String()
+	var root yaml.Node
+	if err := yaml.Unmarshal([]byte(front), &root); err != nil {
+		t.Fatal(err)
+	}
+	nodes := 0
+	var count func(n *yaml.Node)
+	count = func(n *yaml.Node) {
+		nodes++
+		for _, c := range n.Content {
+			count(c)
+		}
+	}
+	count(&root)
+	if len(front) <= 64<<10 || nodes <= 10_000 {
+		t.Fatalf("the front matter holds %d bytes and %d nodes, want more than 64 KiB and 10,000", len(front), nodes)
+	}
+	want := cardFacts{Licenses: []string{"mit"}, Tasks: []string{"text-classification"}, SizeCategory: "10K<n<100K"}
+	var guard formattest.WorkLedger
+	got, err := readCardFacts(guard.In(t.Context()), front, typeDataset)
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("%+v, %v, want %+v", got, err, want)
+	}
+	if guard.Charged < int64(nodes)*200 || guard.Held != 0 {
+		t.Errorf("%d bytes charged for %d nodes, %d still held", guard.Charged, nodes, guard.Held)
+	}
+	guard.Refuse = true
+	if _, err := readCardFacts(guard.In(t.Context()), front, typeDataset); err == nil {
+		t.Error("a replica without room read the front matter")
 	}
 }

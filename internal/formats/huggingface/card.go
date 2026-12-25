@@ -8,6 +8,8 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/yamlscan"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The model card (R-HF-018, R-HF-019): the file README.md of a commit, a YAML front matter of facts and a Markdown body. A remote holds
@@ -22,10 +24,10 @@ const (
 	// MaxCardBytes bounds a card a remote fetches with a commit and the screens read: a card is kilobytes, a few reach hundreds of KB;
 	// a larger one is neither fetched ahead nor shown, and the renderer cuts what it shows at ui.readme.max_source_bytes.
 	MaxCardBytes = 1 << 20
-	// maxFrontMatterBytes and maxFrontMatterNodes bound the front matter whose facts are read; a larger one gives no facts. An
-	// evaluation's model-index makes a front matter of a few hundred nodes.
-	maxFrontMatterBytes = 64 << 10
-	maxFrontMatterNodes = 10_000
+	// maxFrontMatterBytes and maxFrontMatterNodes bound the front matter whose facts are read; a larger one gives no facts (Q-HF-3640).
+	// A dataset's card lists the features and the splits of each configuration, some 8 bytes a node: GLUE's eleven are 35 KB.
+	maxFrontMatterBytes = 512 << 10
+	maxFrontMatterNodes = 100_000
 	// maxFactBytes bounds one value of a fact, maxFactValues the values of a list.
 	maxFactBytes  = 256
 	maxFactValues = 16
@@ -88,12 +90,26 @@ func sizeCategory(v string) bool {
 // task_categories (a list) and size_categories, its first value of the Hub's set. The front matter is decoded into a node tree, never
 // into Go values, and walked, not interpreted: one larger than maxFrontMatterBytes, of more than maxFrontMatterNodes nodes, with an
 // anchor, an alias, an explicit tag or a merge key, or that is no mapping gives no facts. A value that is no short printable text is
-// left out; a list keeps its first maxFactValues.
-func readCardFacts(front string, t repoType) cardFacts {
-	members := frontMatter(front)
-	if members == nil {
-		return cardFacts{}
+// left out; a list keeps its first maxFactValues. The tree is charged to the request's memory guard before it is built (R-ARCH-005,
+// Q-HF-3640); the error is the guard's refusal alone.
+func readCardFacts(ctx context.Context, front string, t repoType) (cardFacts, error) {
+	if len(front) > maxFrontMatterBytes {
+		return cardFacts{}, nil
 	}
+	ind := yamlscan.Indicators([]byte(front))
+	if ind > maxFrontMatterNodes { // each begins a node
+		return cardFacts{}, nil
+	}
+	release, err := workmem.Charge(ctx, yamlscan.TreeCost(len(front), ind))
+	if err != nil {
+		return cardFacts{}, err
+	}
+	defer release()
+	return factsOfMembers(frontMatter(front), t), nil
+}
+
+// factsOfMembers are the facts of a front matter's members, none for nil.
+func factsOfMembers(members map[string]*yaml.Node, t repoType) cardFacts {
 	var f cardFacts
 	f.Licenses = factValues(members["license"])
 	if len(f.Licenses) == 1 && strings.EqualFold(f.Licenses[0], "other") {
@@ -125,7 +141,7 @@ func readCardFacts(front string, t repoType) cardFacts {
 // frontMatter decodes a front matter into its top-level members, the first of a key that is written twice; nil for a front matter that
 // gives no facts (readCardFacts).
 func frontMatter(front string) map[string]*yaml.Node {
-	if front == "" || len(front) > maxFrontMatterBytes {
+	if front == "" {
 		return nil
 	}
 	var root yaml.Node
