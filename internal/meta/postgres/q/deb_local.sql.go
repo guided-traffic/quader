@@ -7,6 +7,7 @@ package q
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -258,6 +259,31 @@ func (q *Queries) DebComponentCount(ctx context.Context, arg DebComponentCountPa
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const debConfiguredArchitectures = `-- name: DebConfiguredArchitectures :many
+SELECT COALESCE(config #> '{deb,architectures}', 'null'::jsonb)::jsonb AS architectures FROM repositories WHERE id = $1::bigint
+`
+
+// The architectures the settings of a repository name, null where they name none (R-DEB-008).
+func (q *Queries) DebConfiguredArchitectures(ctx context.Context, repoID int64) ([]json.RawMessage, error) {
+	rows, err := q.db.Query(ctx, debConfiguredArchitectures, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []json.RawMessage{}
+	for rows.Next() {
+		var architectures json.RawMessage
+		if err := rows.Scan(&architectures); err != nil {
+			return nil, err
+		}
+		items = append(items, architectures)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const debCoordinatesOf = `-- name: DebCoordinatesOf :many
@@ -763,6 +789,45 @@ func (q *Queries) DebStoredVersions(ctx context.Context, arg DebStoredVersionsPa
 	return items, nil
 }
 
+const debSuiteArchitectures = `-- name: DebSuiteArchitectures :many
+SELECT DISTINCT c.suite, b.architecture
+  FROM deb_coordinates c
+  JOIN deb_binaries b ON b.item_id = c.item_id
+ WHERE c.repo_id = $1::bigint AND c.suite = ANY($2::text[]) AND b.architecture <> 'all'
+ ORDER BY c.suite, b.architecture
+`
+
+type DebSuiteArchitecturesParams struct {
+	RepoID int64
+	Suites []string
+}
+
+type DebSuiteArchitecturesRow struct {
+	Suite        string
+	Architecture string
+}
+
+// The architectures of the files each of the suites lists, all left out, for the bound of 32 (R-DEB-009).
+func (q *Queries) DebSuiteArchitectures(ctx context.Context, arg DebSuiteArchitecturesParams) ([]DebSuiteArchitecturesRow, error) {
+	rows, err := q.db.Query(ctx, debSuiteArchitectures, arg.RepoID, arg.Suites)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebSuiteArchitecturesRow{}
+	for rows.Next() {
+		var i DebSuiteArchitecturesRow
+		if err := rows.Scan(&i.Suite, &i.Architecture); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debSuiteComponents = `-- name: DebSuiteComponents :many
 SELECT DISTINCT suite, component FROM deb_coordinates
  WHERE repo_id = $1::bigint AND suite = ANY($2::text[])
@@ -843,6 +908,30 @@ func (q *Queries) DebSuiteSeqs(ctx context.Context, arg DebSuiteSeqsParams) ([]D
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const debSuitesOf = `-- name: DebSuitesOf :many
+SELECT suite FROM deb_suites WHERE repo_id = $1::bigint ORDER BY suite
+`
+
+func (q *Queries) DebSuitesOf(ctx context.Context, repoID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, debSuitesOf, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var suite string
+		if err := rows.Scan(&suite); err != nil {
+			return nil, err
+		}
+		items = append(items, suite)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

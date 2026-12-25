@@ -17,6 +17,9 @@ import (
 // MaxArchitectures is the bound on the architectures of a suite (R-DEB-009).
 const MaxArchitectures = 32
 
+// DefaultArchitectures are the architectures of a repository whose settings name none (R-DEB-008).
+func DefaultArchitectures() []string { return []string{"amd64", "arm64"} }
+
 // All is the architecture of the files that every architecture lists.
 const All = "all"
 

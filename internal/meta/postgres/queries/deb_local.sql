@@ -176,6 +176,21 @@ SELECT count(*)::bigint FROM deb_suites WHERE repo_id = sqlc.arg(repo_id)::bigin
 SELECT count(DISTINCT component)::bigint FROM deb_coordinates
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND suite = sqlc.arg(suite)::text;
 
+-- name: DebConfiguredArchitectures :many
+-- The architectures the settings of a repository name, null where they name none (R-DEB-008).
+SELECT COALESCE(config #> '{deb,architectures}', 'null'::jsonb)::jsonb AS architectures FROM repositories WHERE id = sqlc.arg(repo_id)::bigint;
+
+-- name: DebSuiteArchitectures :many
+-- The architectures of the files each of the suites lists, all left out, for the bound of 32 (R-DEB-009).
+SELECT DISTINCT c.suite, b.architecture
+  FROM deb_coordinates c
+  JOIN deb_binaries b ON b.item_id = c.item_id
+ WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.suite = ANY(sqlc.arg(suites)::text[]) AND b.architecture <> 'all'
+ ORDER BY c.suite, b.architecture;
+
+-- name: DebSuitesOf :many
+SELECT suite FROM deb_suites WHERE repo_id = sqlc.arg(repo_id)::bigint ORDER BY suite;
+
 -- name: DebViewRemoteCoordinates :many
 -- The suites and components of the package files a remote repository cached (R-DEB-037): the parsed Packages indexes of a release
 -- directory dists/<suite> that list the file's path, the component being the first segment of the index path. A file of a flat

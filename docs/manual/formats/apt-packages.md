@@ -114,7 +114,7 @@ A local or virtual repository gets its first key when it is created. Its section
 
 | Class | Setting | Default | What it does |
 |---|---|---|---|
-| Local, virtual | **Architectures** | `amd64`, `arm64` | Indexes built for each; stored files add theirs |
+| Local, virtual | **Architectures** | `amd64`, `arm64` | Indexes built for each; stored files add theirs, at most 32 in a suite |
 | Local, virtual | **Compression**, **Origin**, **Label** | none, `quader`, the key | `xz` beside gzip; the `Origin` and `Label` of every `Release` |
 | Virtual | **Suites**, **Components** | none, `main` | Suites served besides those of the local members; the components merged |
 | Remote | **Upstream keys** | the archive's, for a preset | The archive's keys (RSA, DSA: from 2048 bits), which verify every release before Quader stores it |

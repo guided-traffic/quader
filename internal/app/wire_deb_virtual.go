@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -148,16 +149,22 @@ func (m debMemberIndexes) Open(ctx context.Context, repo items.RepoRef, path str
 // debRepositoryHook enqueues the builds a change of a repository calls for, in the transaction of the change and without delay
 // (R-DEB-026): the change of a virtual repository (its members, pin rules or settings), and the change of a member, which can change what
 // the virtual repositories that list it may merge (its patterns, its upstream keys). A virtual repository that contains the changed one
-// through nested virtual repositories merges its effective members (R-REPO-018), so it is built as well.
+// through nested virtual repositories merges its effective members (R-REPO-018), so it is built as well. A local repository whose indexes
+// the change alters is built after deb.index_delay (R-DEB-008).
 type debRepositoryHook struct{}
 
 var _ repository.Hooks = debRepositoryHook{}
 
 // OnUpdated implements [repository.Hooks].
-func (debRepositoryHook) OnUpdated(ctx context.Context, tx meta.Tx, _ repository.Caller, _, after repository.Repository) error {
+func (debRepositoryHook) OnUpdated(ctx context.Context, tx meta.Tx, _ repository.Caller, before, after repository.Repository) error {
 	st := debHook.store.Load()
 	if after.Format != string(debformat.ID) || st == nil {
 		return nil
+	}
+	if after.Class == repository.Local && !sameIndexSettings(debSettings(before.Config), debSettings(after.Config)) {
+		if err := st.IndexSettingsChanged(ctx, tx, after.NumericID()); err != nil {
+			return err
+		}
 	}
 	ids, err := st.VirtualsOfMember(ctx, after.NumericID())
 	if err != nil {
@@ -172,6 +179,11 @@ func (debRepositoryHook) OnUpdated(ctx context.Context, tx meta.Tx, _ repository
 		}
 	}
 	return nil
+}
+
+// sameIndexSettings says that two documents of a local repository give the same indexes.
+func sameIndexSettings(a, b debformat.Settings) bool {
+	return slices.Equal(a.Architectures, b.Architectures) && slices.Equal(a.Compression, b.Compression) && a.Origin == b.Origin && a.Label == b.Label
 }
 
 // OnDelete implements [repository.Hooks]: the rows of the repository go with it.

@@ -3,6 +3,8 @@ package deb
 import (
 	_ "embed" // the settings schema
 	"encoding/json"
+
+	"github.com/guided-traffic/quader/internal/formats/deb/index"
 )
 
 // settingsSchema is the JSON Schema 2020-12 of the deb member of a repository document (R-ARCH-008, R-DEB-008, R-DEB-024). The
@@ -41,7 +43,7 @@ type MirrorSettings struct {
 // DefaultSettings are the settings of a repository whose document sets none (R-DEB-008, R-DEB-024).
 func DefaultSettings() Settings {
 	return Settings{
-		Architectures: []string{"amd64", "arm64"}, Compression: []string{}, Origin: "quader",
+		Architectures: index.DefaultArchitectures(), Compression: []string{}, Origin: "quader",
 		Suites: []string{}, Components: []string{"main"},
 		Mirror: MirrorSettings{Suites: []string{}, Components: []string{"main"}, Architectures: []string{"amd64"}, Translations: []string{"en"}},
 	}

@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/formats/deb/index"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/journal"
@@ -105,7 +106,7 @@ func replayCoordinatesChanged(ctx context.Context, tx meta.Tx, _ journal.Env, o 
 		res.Outcome = journal.AlreadyInEffect
 		return res, nil
 	}
-	if why, err := beyondBounds(ctx, qs, e.Repository, have, want); err != nil || why != "" {
+	if why, err := beyondBounds(ctx, qs, e.Repository, f.Architecture, have, want); err != nil || why != "" {
 		return refused(res, why), err
 	}
 	var out rows.CoordinatesChanged
@@ -142,7 +143,7 @@ func sameCoordinates(have, want []rows.Coordinate) bool {
 
 // beyondBounds says which bound of R-DEB-009 the coordinates an entry adds would cross in the restored repository, "" for none. It is
 // asked before a row is written, because a refused entry is reported and the replay goes on.
-func beyondBounds(ctx context.Context, qs *q.Queries, repoID int64, have, want []rows.Coordinate) (string, error) {
+func beyondBounds(ctx context.Context, qs *q.Queries, repoID int64, architecture string, have, want []rows.Coordinate) (string, error) {
 	suites := suitesOf(slices.DeleteFunc(slices.Clone(want), func(c rows.Coordinate) bool { return slices.Contains(have, c) }))
 	if len(suites) == 0 {
 		return "", nil
@@ -163,7 +164,19 @@ func beyondBounds(ctx context.Context, qs *q.Queries, repoID int64, have, want [
 	for _, l := range listed {
 		components = append(components, rows.Coordinate{Suite: l.Suite, Component: l.Component})
 	}
-	return crossed(count+int64(len(suites)-len(known)), suites, components, want), nil
+	if why := crossed(count+int64(len(suites)-len(known)), suites, components, want); why != "" {
+		return why, nil
+	}
+	archs, err := architecturesOf(ctx, qs, repoID, suites)
+	if err != nil {
+		return "", err
+	}
+	for _, s := range suites {
+		if archs.with(s, architecture) > index.MaxArchitectures {
+			return "the suite " + s + " would have more than 32 architectures", nil
+		}
+	}
+	return "", nil
 }
 
 // crossed is beyondBounds's decision: the suites the repository would have, and per suite the components it lists with those of want.

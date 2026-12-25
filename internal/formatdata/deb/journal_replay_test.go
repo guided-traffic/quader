@@ -81,3 +81,17 @@ func TestR_DEB_032_AReplayedChangeKeepsTheBoundsOfARepository(t *testing.T) {
 		}
 	}
 }
+
+// TestR_DEB_009_ASuitesArchitecturesAreCountedOnce: a suite lists the configured architectures and those of its files, each once, and
+// all is none of them.
+func TestR_DEB_009_ASuitesArchitecturesAreCountedOnce(t *testing.T) {
+	archs := suiteArchitectures{configured: []string{"amd64", "arm64"}, files: map[string][]string{"stable": {"amd64", "riscv64"}}}
+	for arch, want := range map[string]int{"amd64": 3, "all": 3, "riscv64": 3, "s390x": 4} {
+		if got := archs.with("stable", arch); got != want {
+			t.Errorf("with a file of %s the suite lists %d, want %d", arch, got, want)
+		}
+	}
+	if got := archs.with("testing", "s390x"); got != 3 {
+		t.Errorf("a new suite lists %d, want 3", got)
+	}
+}

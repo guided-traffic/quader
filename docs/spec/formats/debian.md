@@ -506,8 +506,9 @@ CREATE TABLE deb_generations (              -- the published and the retained ge
 | `upstreamKeys` | remote | ASCII-armored OpenPGP public keys of the upstream (R-DEB-020) | `null` | at most 256 KiB, 1–32 certificates |
 | `mirror` | remote | R-DEB-024 | | |
 
-- A change of `architectures`, `compression`, `origin`, `label`, `suites` or `components` raises `change_seq` of every suite of
-  the repository in its transaction, so the next build reflects it.
+- A change of `architectures`, `compression`, `origin`, `label`, `suites` or `components` reaches the indexes with the next build: in a
+  local repository it raises `change_seq` of every suite in its transaction (built 2026-12-25, package SRF-DEBROOTSUM-1,
+  `IndexSettingsChanged`), in a virtual one it enqueues the build, whose fingerprint holds the document's version (R-DEB-026).
 
 Acceptance criteria:
 
@@ -520,9 +521,13 @@ Acceptance criteria:
 ### R-DEB-009 · Coordinates: suites and components of a package file
 Priority: **P2** · Covers: PKG-DEB-005, PKG-DEB-006
 
+Built (2026-12-25, package SRF-DEBROOTSUM-1): the bound of a suite's architectures at every write, `architecturesFit` of
+[bounds.go](../../../internal/formatdata/deb/bounds.go).
+
 - A file is listed in the `Packages` index of every suite and component it has as a coordinate, under its architecture. A file
   of architecture `all` is listed under every architecture of the suite and in the suite's `binary-all` index.
-- The architectures of a suite are `deb.architectures` plus the architectures of its stored files, at most 32. An index of an
+- The architectures of a suite are `deb.architectures` plus the architectures of its stored files, at most 32, a file in the trash can
+  included. An index of an
   architecture without files is built empty, so that a client of that architecture can still install the suite's `all` files.
 - **Changing coordinates.** Uploads add coordinates (R-DEB-006).
   `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/coordinates` with
@@ -532,8 +537,9 @@ Priority: **P2** · Covers: PKG-DEB-005, PKG-DEB-006
   is how a package moves from one suite to another (`testing` to `stable`).
 - **A change is journaled** ([Q-DEB-302](#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)): `deb.coordinates.changed` carries every coordinate the file has after it, whether the
   API, a second upload of the bytes or a copy onto them changed it, and a restore of an older backup sets them again (R-DEB-032).
-- **Bounds.** 64 suites per repository, 32 components per suite, 32 coordinates per file; more answers 422 `validation_failed` with the
-  field error `out_of_range` at `/coordinates` (Q-DEB-49). A request's coordinates are counted as sent, a repeated one included, before
+- **Bounds.** 64 suites per repository, 32 components and 32 architectures per suite, 32 coordinates per file; more answers 422
+  `validation_failed` with the field error `out_of_range` at `/coordinates` (Q-DEB-49), a change of `deb.architectures` that would take a
+  suite past its bound the same at `/deb/architectures`. A request's coordinates are counted as sent, a repeated one included, before
   they are read ([Q-ARCH-1585](../architecture.md#q-arch-1585--an-upstreams-yank-reason-is-cleaned-where-the-page-is-parsed-a-debian-coordinate-list-is-counted-before-its-loop));
   the bounds of the repository and of a suite are checked in the transaction after the rows are written, so a crossing rolls the change back.
 - A suite stays while a file is listed in it; a suite without files keeps its last generation with empty indexes until a
@@ -546,6 +552,8 @@ Acceptance criteria:
 - After the coordinates of a file change from `testing/main` to `stable/main`, the next published generation of `testing` no
   longer lists it and that of `stable` does.
 - A principal with `deploy` but not `delete` adds `stable/contrib` to a file and gets 403 removing `stable/main`.
+- An upload, and a change of the settings, that would give a suite a 33rd architecture answers 422, stores nothing, and the suite's index
+  builds on (`TestR_DEB_009_ASuitesArchitecturesAreBounded`).
 
 ### R-DEB-010 · Index builds: a job, a consistent snapshot, a delay bound
 Priority: **P2** · Covers: PKG-DEB-008

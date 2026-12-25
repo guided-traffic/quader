@@ -3,6 +3,7 @@
 package deblocal
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/debstub/debgen"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 func codeOf(t *testing.T, body []byte) string {
@@ -247,5 +249,58 @@ func TestR_AUTHZ_018_OwnershipHoldsForUploadAndCoordinates(t *testing.T) {
 	}
 	if got := e.coordinates(poolHello); got != "stable/main" {
 		t.Errorf("coordinates = %q", got)
+	}
+}
+
+// R-DEB-009: the architectures of a suite are the configured ones and those of its files, at most 32. An upload of one more answers 422
+// and stores nothing, a change of the settings that would make one more answers 422 as well, and the suite's index builds throughout.
+// Three packages of a few hundred bytes, the rest of the bound is configured.
+func TestR_DEB_009_ASuitesArchitecturesAreBounded(t *testing.T) {
+	names := []string{"amd64"}
+	for i := len(names); i < 32; i++ {
+		names = append(names, fmt.Sprintf("arch%d", i))
+	}
+	member := func(archs []string) map[string]any {
+		return map[string]any{"local": map[string]any{"packageOwnership": "off"}, "deb": map[string]any{"architectures": archs}}
+	}
+	cfg, err := json.Marshal(member(names))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := newEnvWith(t, string(cfg))
+	arch := func(a string) []byte { return build(t, "tool", "1.0-1", func(s *debgen.Spec) { s.Architecture = a }) }
+	configure := func(archs []string) testenv.Answer {
+		return e.st.Do(e.r, "PATCH", "/api/v1/projects/"+project+"/repositories/"+repo, e.tokAdmin, member(archs),
+			"Content-Type", "application/merge-patch+json", "If-Match", "*")
+	}
+	refused := func(what string, a testenv.Answer, pointer string) {
+		t.Helper()
+		if a.Status != 422 || codeOf(t, a.Body) != "validation_failed" || !strings.Contains(string(a.Body), "out_of_range") ||
+			!strings.Contains(string(a.Body), "at most 32 architectures") || !strings.Contains(string(a.Body), `"`+pointer+`"`) {
+			t.Errorf("%s = %d %s", what, a.Status, a.Body)
+		}
+	}
+
+	seq := seqOf(e, e.mustUpload(e.tokA, "tool_1.0-1_amd64.deb", arch("amd64"), 201, []string{"stable"}), "stable")
+	if s := e.waitIndex("stable", seq); s.State != "current" {
+		t.Fatalf("the suite at the bound is %s %s", s.State, s.Reason)
+	}
+	refused("one architecture more", e.upload(e.tokA, "tool_1.0-1_arm64.deb", arch("arm64"), []string{"stable"}), "/coordinates")
+	if n := e.st.Number(`SELECT count(*) FROM items WHERE path LIKE '%arm64.deb'`); n != 0 {
+		t.Errorf("the refused upload left %d files", n)
+	}
+	seq = seqOf(e, e.mustUpload(e.tokA, "tool_1.0-1_all.deb", arch("all"), 201, []string{"stable"}), "stable")
+
+	// The settings give up one name, a package takes it, and the settings cannot have it back.
+	if a := configure(names[:31]); a.Status != 200 {
+		t.Fatalf("one name less = %d %s", a.Status, a.Body)
+	}
+	if now := e.changeSeq("stable"); now <= seq {
+		t.Errorf("the change of the architectures left the suite at %d", now)
+	}
+	e.mustUpload(e.tokA, "tool_1.0-1_arm64.deb", arch("arm64"), 201, []string{"stable"})
+	refused("settings with one architecture more", configure(names), "/deb/architectures")
+	if s := e.waitIndex("stable", e.changeSeq("stable")); s.State != "current" {
+		t.Errorf("the suite is %s %s", s.State, s.Reason)
 	}
 }

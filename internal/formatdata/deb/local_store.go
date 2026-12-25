@@ -185,6 +185,9 @@ func (s localStore) RecordUpload(ctx context.Context, tx meta.Tx, in rows.Upload
 	}
 	res.Coordinates = toCoords(all)
 	s.raise(tx, in.RepoID, mapKeys(touched), len(res.Added) > 0, func(ctx context.Context, qs *q.Queries, raised map[string]rows.SuiteSeq) (err error) {
+		if err := architecturesFit(ctx, qs, in.RepoID, suitesOf(res.Added), "/coordinates"); err != nil {
+			return err
+		}
 		res.Suites, err = seqsOf(ctx, qs, in.RepoID, suitesOf(res.Coordinates), raised)
 		return err
 	})
@@ -233,6 +236,9 @@ func (s localStore) SetCoordinates(ctx context.Context, tx meta.Tx, in rows.Coor
 		return nil, err
 	}
 	s.raise(tx, in.RepoID, raised, len(out.Added)+len(out.Removed) > 0, func(ctx context.Context, qs *q.Queries, raised map[string]rows.SuiteSeq) (err error) {
+		if err := architecturesFit(ctx, qs, in.RepoID, suitesOf(out.Added), "/coordinates"); err != nil {
+			return err
+		}
 		out.Suites, err = seqsOf(ctx, qs, in.RepoID, suitesOf(in.Coordinates), raised)
 		return err
 	})
@@ -275,7 +281,8 @@ func changeCoordinates(ctx context.Context, qs *q.Queries, repoID, itemID int64,
 }
 
 // The bounds of R-DEB-009: 32 coordinates per file, 64 suites per repository, 32 components per suite. They are read after the rows
-// are written, in the transaction, so a crossing rolls the change back.
+// are written, in the transaction, so a crossing rolls the change back. The architectures of a suite are held in the pre-commit step
+// (architecturesFit).
 const (
 	maxFileCoordinates = 32
 	maxRepoSuites      = 64

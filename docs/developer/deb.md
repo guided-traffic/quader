@@ -157,7 +157,10 @@ bound, one that declares 10 GiB, 1,001 entries, a ninth member, 600 fields, 100,
 `deb_suites.change_seq` is the revision of a suite: it rises with every upload, deletion, restore and change of coordinates that affects the suite, and
 a new suite starts at 1 (the schema default), so it is not raised again by the upload that creates it. The bounds (32 coordinates per file, 64 suites
 per repository, 32 components per suite) are checked in the transaction after the rows are written (`checkBounds` in
-[local_store.go](../../internal/formatdata/deb/local_store.go)); a crossing rolls the write back. `PUT …/deb/coordinates`
+[local_store.go](../../internal/formatdata/deb/local_store.go)), the 32 architectures of a suite in the pre-commit step, which holds the suites
+(`architecturesFit` in [bounds.go](../../internal/formatdata/deb/bounds.go)); a crossing rolls the write back. A change of a local
+repository's `architectures`, `compression`, `origin` or `label` raises its suites and passes the same check (`IndexSettingsChanged`, called by
+`debRepositoryHook`). `PUT …/deb/coordinates`
 ([deb_coordinates.go](../../internal/api/v1/deb_coordinates.go)) resolves the repository and the caller; `debCoordinates` in the composition root
 ([wire_deb_api.go](../../internal/app/wire_deb_api.go)) decides deploy and delete per side, enforces ownership and writes in one transaction, because
 the API layer imports no format (Q-DEB-48). Every change (this one, a second
@@ -196,8 +199,8 @@ deletion, restore from the trash, withholding and reinstating a file. It adds th
 `deb.index_delay` (a waiting job is moved to the earlier time, Q-ARCH-384; an enqueue that moves nothing shares the waiting job's row,
 Q-ARCH-1310); the suite rows and the waiting job are so held for the commit only, and
 the numbers of an upload's answer are read in the same step
-([Q-DEB-157](../spec/formats/debian.md#q-deb-157--a-change-of-a-suite-raises-its-change_seq-and-enqueues-the-index-build-in-the-transactions-pre-commit-step)); a key change and a settings change enqueue at once
-(`Options.KeysChanged`). The task `deb-index-refresh` ([refresh.go](../../internal/formatdata/deb/refresh.go)) enqueues for a local repository whose
+([Q-DEB-157](../spec/formats/debian.md#q-deb-157--a-change-of-a-suite-raises-its-change_seq-and-enqueues-the-index-build-in-the-transactions-pre-commit-step)); a key change (`Options.KeysChanged`) and a virtual repository's
+settings change enqueue at once. The task `deb-index-refresh` ([refresh.go](../../internal/formatdata/deb/refresh.go)) enqueues for a local repository whose
 retention is due or that has changes no build published, for a virtual repository whose check is due, and runs the remote part that `Handlers.Refresh` carries, so a registry holds its own part (Q-DEB-120). The local and virtual parts and the job `deb-index`
 run on `Handlers.Indexer`, the builder of the replica the registry belongs to; a process that starts two replicas has two (Q-DEB-121).
 
