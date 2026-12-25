@@ -121,21 +121,16 @@ func TestR_HA_071_TheSigningIdentityReachesTheWorkerPodsAlone(t *testing.T) {
 		}
 	})
 
-	t.Run("the key of the values: RSA 3072 renders, an ECDSA key of 2048 and an RSA key of 256 bits are refused", func(t *testing.T) {
+	t.Run("the key of the values: always ECDSA, 384 bits to choose; an algorithm or an RSA size is refused", func(t *testing.T) {
 		t.Parallel()
 		_, docs := render(t, required(), "signing.identity.certManager.issuerRef.name=company-code-signing",
-			"signing.identity.certManager.privateKey.algorithm=RSA", "signing.identity.certManager.privateKey.size=3072")
-		c := find(docs, "Certificate", "quader-signing")
-		if str(c, "spec", "privateKey", "algorithm") != "RSA" || at(c, "spec", "privateKey", "size") != 3072 {
-			t.Errorf("the key %v", at(c, "spec", "privateKey"))
+			"signing.identity.certManager.privateKey.size=384")
+		if key := toStr(at(find(docs, "Certificate", "quader-signing"), "spec", "privateKey")); key != "algorithm: ECDSA\nrotationPolicy: Always\nsize: 384\n" {
+			t.Errorf("the key %q", key)
 		}
-		for _, bad := range [][2]string{{"ECDSA", "2048"}, {"RSA", "256"}} {
-			renderFails(t, required(), []string{
-				"signing.identity.certManager.issuerRef.name=i",
-				"signing.identity.certManager.privateKey.algorithm=" + bad[0],
-				"signing.identity.certManager.privateKey.size=" + bad[1],
-			}, "size")
-		}
+		const block = "/signing/identity/certManager/privateKey"
+		renderFails(t, required(), []string{"signing.identity.certManager.privateKey.algorithm=RSA"}, block, "algorithm")
+		renderFails(t, required(), []string{"signing.identity.certManager.privateKey.size=3072"}, block+"/size")
 	})
 
 	t.Run("with neither nothing of it renders", func(t *testing.T) {

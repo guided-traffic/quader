@@ -53776,10 +53776,9 @@ components:
           maxLength: 2
     SigningKeyType:
       type: string
-      enum: [ecdsa-p256, ecdsa-p384, rsa-2048, rsa-3072, rsa-4096]
+      enum: [ecdsa-p256, ecdsa-p384]
       description: >-
-        The type of an identity's key (R-SIG-045, Q-SIG-53): ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits. npm's registry
-        signature is made with ecdsa-p256 alone.
+        The type of an identity's key (R-SIG-045, Q-SIG-53): ECDSA P-256 or P-384. npm's registry signature is made with ecdsa-p256 alone.
     SigningKeyRequest:
       type: object
       additionalProperties: false
@@ -53787,7 +53786,7 @@ components:
       properties:
         keyType:
           type: string
-          enum: [ecdsa-p256, ecdsa-p384, rsa-3072]
+          enum: [ecdsa-p256, ecdsa-p384]
           default: ecdsa-p256
           description: The type of the key Quader makes (Q-SIG-425).
         subject:
@@ -53826,7 +53825,9 @@ components:
           writeOnly: true
           type: string
           maxLength: 16384
-          description: One PEM block of PKCS#8, SEC 1 or encrypted PKCS#8. Kept sealed by the key ring, never answered.
+          description: >-
+            One PEM block of PKCS#8, SEC 1 or encrypted PKCS#8 with an ECDSA P-256 or P-384 key. Kept sealed by the key ring, never
+            answered.
         passphrase:
           writeOnly: true
           type: string

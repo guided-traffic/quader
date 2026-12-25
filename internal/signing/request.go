@@ -47,9 +47,9 @@ type KeyRequest struct {
 var countryCode = regexp.MustCompile(`^[A-Z]{2}$`)
 
 // Normalized fills the defaults of the form (common name "Quader signing"; the base URL as the URI when no alternative name is given;
-// the key type P-256) and refuses a member out of its bounds: a key type a request does not make (RequestKeyTypes), every field of the subject at most 64 characters, the country two capital letters, at most
-// 8 URIs (absolute, with a host, at most 512 characters) and 8 e-mail addresses (at most 254). The answer carries at least one
-// alternative name, which R-SIG-045 requires of the certificate.
+// the key type P-256) and refuses a member out of its bounds: a key type that is none of KeyTypes, every field of the subject at most 64
+// characters, the country two capital letters, at most 8 URIs (absolute, with a host, at most 512 characters) and 8 e-mail addresses (at
+// most 254). The answer carries at least one alternative name, which R-SIG-045 requires of the certificate.
 func (r KeyRequest) Normalized(baseURL string) (KeyRequest, error) {
 	kt, known := ParseKeyType(string(r.KeyType))
 	out := KeyRequest{Subject: r.Subject, KeyType: kt}
@@ -68,7 +68,7 @@ func (r KeyRequest) Normalized(baseURL string) (KeyRequest, error) {
 		}
 	}
 	if !known {
-		bad(errs.NotOneOf("/keyType", RequestKeyTypes()...))
+		bad(errs.NotOneOf("/keyType", KeyTypes()...))
 	}
 	if s.C != "" && !countryCode.MatchString(s.C) {
 		bad(errs.InvalidValue("/subject/C", errs.ReasonCountry, "The country is two capital letters (ISO 3166), such as DE."))
@@ -120,7 +120,7 @@ func oidCodeSigning() asn1.ObjectIdentifier { return asn1.ObjectIdentifier{1, 3,
 
 // CertificateRequest is the PKCS#10 request (PEM) for the key and a normalized request: the subject, the URIs and the e-mail addresses
 // as alternative names, and the extensions digitalSignature and codeSigning, signed with the key as crypto/x509 chooses for its type
-// (ECDSA with SHA-256 for P-256 and SHA-384 for P-384, RSA with SHA-256 and PKCS#1 v1.5).
+// (SHA-256 for P-256 and SHA-384 for P-384).
 func CertificateRequest(key crypto.Signer, r KeyRequest) (string, error) {
 	ku, err := asn1.Marshal(asn1.BitString{Bytes: []byte{0x80}, BitLength: 1})
 	if err != nil {

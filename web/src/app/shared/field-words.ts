@@ -116,7 +116,7 @@ const reasonWordsTable = (): Readonly<Record<FieldReason, string>> => ({
   refused: $localize`:@@field.reason.refused:This entry was refused.`,
   signing_malformed: $localize`:@@signing.check.malformed:This is not PEM, or a certificate in it does not parse.`,
   signing_chain_bounds: $localize`:@@signing.check.chain_bounds:The chain is too large: it holds at most 8\u00a0certificates of 16\u00a0KiB each.`,
-  signing_key_type: $localize`:@@signing.check.key_type:The key is of another type: a signing key is ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096\u00a0bits.`,
+  signing_key_type: $localize`:@@signing.check.key_type:The key is of another type: a signing key is ECDSA P-256 or P-384. Your CA's own key may be RSA.`,
   signing_key_mismatch: $localize`:@@signing.check.key_mismatch:The certificate is not for this key.`,
   signing_leaf_is_ca: $localize`:@@signing.check.leaf_is_ca:The first certificate is a CA certificate. Put Quader's own certificate first, then its intermediates.`,
   signing_key_usage: $localize`:@@signing.check.key_usage:The certificate's key usage lacks digitalSignature.`,

@@ -77,19 +77,19 @@ func TestR_SIG_048_TheDocumentsServeTheSignaturesOfTheListedIdentities(t *testin
 		return signing.Identity{ID: n, State: state, NPMKeyID: "SHA256:k"}
 	}
 	other := func(n int64, state string) signing.Identity {
-		return signing.Identity{ID: n, State: state, KeyType: signing.KeyRSA3072}
+		return signing.Identity{ID: n, State: state, KeyType: signing.KeyECDSAP384}
 	}
 	for name, tc := range map[string]struct {
 		ids  []signing.Identity
 		want []int64
 	}{
-		"none":                     {nil, []int64{}},
-		"a current one":            {[]signing.Identity{id(3, signing.StateCurrent)}, []int64{3}},
-		"rotated and announced":    {[]signing.Identity{id(5, signing.StateAnnounced), id(4, signing.StateCurrent), id(2, signing.StatePrevious), id(1, signing.StateRetired), id(6, signing.StatePending)}, []int64{2, 4}},
-		"removed: previous alone":  {[]signing.Identity{id(2, signing.StatePrevious), id(4, signing.StatePrevious), id(5, signing.StateAnnounced)}, []int64{}},
-		"retired beside a current": {[]signing.Identity{id(1, signing.StateRetired), id(7, signing.StateCurrent)}, []int64{7}},
-		"an RSA identity current":  {[]signing.Identity{id(2, signing.StatePrevious), other(3, signing.StateCurrent)}, []int64{}},
-		"an RSA identity previous": {[]signing.Identity{other(2, signing.StatePrevious), id(3, signing.StateCurrent)}, []int64{3}},
+		"none":                      {nil, []int64{}},
+		"a current one":             {[]signing.Identity{id(3, signing.StateCurrent)}, []int64{3}},
+		"rotated and announced":     {[]signing.Identity{id(5, signing.StateAnnounced), id(4, signing.StateCurrent), id(2, signing.StatePrevious), id(1, signing.StateRetired), id(6, signing.StatePending)}, []int64{2, 4}},
+		"removed: previous alone":   {[]signing.Identity{id(2, signing.StatePrevious), id(4, signing.StatePrevious), id(5, signing.StateAnnounced)}, []int64{}},
+		"retired beside a current":  {[]signing.Identity{id(1, signing.StateRetired), id(7, signing.StateCurrent)}, []int64{7}},
+		"a P-384 identity current":  {[]signing.Identity{id(2, signing.StatePrevious), other(3, signing.StateCurrent)}, []int64{}},
+		"a P-384 identity previous": {[]signing.Identity{other(2, signing.StatePrevious), id(3, signing.StateCurrent)}, []int64{3}},
 	} {
 		if got := signing.NPMServed(tc.ids); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s: %v, want %v", name, got, tc.want)

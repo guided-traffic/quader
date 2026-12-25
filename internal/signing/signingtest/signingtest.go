@@ -25,22 +25,27 @@ var serial atomic.Int64
 // CA is a root and an intermediate that issue code-signing leaves.
 type CA struct {
 	Root, Intermediate       *x509.Certificate
-	rootKey, intermediateKey *ecdsa.PrivateKey
+	rootKey, intermediateKey crypto.Signer
 }
 
-// NewCA makes a root of the organization and an intermediate under it, valid from an hour ago for ten years.
+// NewCA makes a root of the organization and an intermediate under it, valid from an hour ago for ten years, with P-256 keys.
 func NewCA(t testing.TB, org string) *CA {
 	t.Helper()
-	rk, ik := Key(t), Key(t)
+	return NewCAOf(t, org, Key(t), Key(t))
+}
+
+// NewCAOf is NewCA with the given keys of the root and of the intermediate: a company's CA may have RSA keys (Q-SIG-53).
+func NewCAOf(t testing.TB, org string, rk, ik crypto.Signer) *CA {
+	t.Helper()
 	now := time.Now()
 	root := issue(t, &x509.Certificate{
 		Subject: pkix.Name{CommonName: org + " Root", Organization: []string{org}}, NotBefore: now.Add(-time.Hour), NotAfter: now.AddDate(10, 0, 0),
 		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
-	}, nil, &rk.PublicKey, rk)
+	}, nil, rk.Public(), rk)
 	inter := issue(t, &x509.Certificate{
 		Subject: pkix.Name{CommonName: org + " Code Signing CA", Organization: []string{org}}, NotBefore: now.Add(-time.Hour), NotAfter: now.AddDate(5, 0, 0),
 		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign, MaxPathLenZero: true,
-	}, root, &ik.PublicKey, rk)
+	}, root, ik.Public(), rk)
 	return &CA{Root: root, Intermediate: inter, rootKey: rk, intermediateKey: ik}
 }
 
@@ -57,17 +62,16 @@ func Key(t testing.TB) *ecdsa.PrivateKey {
 // The keys of testdata/, made once with openssl genpkey (PKCS#8 PEM): a test reads an RSA or P-384 key instead of making one, so that it
 // stays in milliseconds. They sign nothing outside the tests.
 const (
-	KeyP384    = "ecdsa-p384"
+	KeyP384 = "ecdsa-p384"
+	// KeyRSA3072 and KeyEd25519 are of types an identity's key never is (R-SIG-045); a CA's may be RSA.
 	KeyRSA3072 = "rsa-3072"
-	// KeyRSA1024 and KeyEd25519 are of types an identity's key never is (R-SIG-045).
-	KeyRSA1024 = "rsa-1024"
 	KeyEd25519 = "ed25519"
 )
 
 //go:embed testdata/*.pem
 var testKeys embed.FS
 
-// TestKey reads a key of testdata/ by its name (KeyP384, KeyRSA3072, KeyRSA1024, KeyEd25519).
+// TestKey reads a key of testdata/ by its name (KeyP384, KeyRSA3072, KeyEd25519).
 func TestKey(t testing.TB, name string) crypto.Signer {
 	t.Helper()
 	b, err := testKeys.ReadFile("testdata/" + name + ".pem")

@@ -138,7 +138,7 @@ describe("The settings take the assistant's fill (R-AGENT-011, R-AGENT-014)", ()
     const { fixture, get } = await renderScreen(SigningIdentitySection, { capabilities: ['settings:read', 'security-settings:write'] });
     expect(forms().open('createSigningKey')).toBe(true);
     await settle(fixture);
-    const outcome = forms().target('createSigningKey')!.fill({ subject: { CN: 'Quader signing', OU: 'Platform' }, uris: ['https://a.example', 'https://b.example'], keyType: 'rsa-3072' });
+    const outcome = forms().target('createSigningKey')!.fill({ subject: { CN: 'Quader signing', OU: 'Platform' }, uris: ['https://a.example', 'https://b.example'], keyType: 'ecdsa-p384' });
     await settle(fixture);
     expect(outcome.set).toEqual(['subject.CN', 'subject.OU', 'keyType']);
     expect(outcome.refused).toEqual([{ member: 'uris', reason: 'uris takes a list of at most one text: the form holds one.' }]);

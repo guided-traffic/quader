@@ -134,8 +134,9 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
 ## Quader's own signature (stage 2)
 
 Quader signs with one identity per installation: a key and a code-signing certificate of your CA (R-SIG-045). The key is ECDSA
-P-256 or P-384, or RSA of 2048, 3072 or 4096 bits, the types sigstore's verifier takes; any other is refused with that list
-([Q-SIG-53](../spec/signatures.md#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-or-rsa-npm-signs-with-p-256-only)). With a P-256 key it
+P-256 or P-384; any other is refused with these two named. The CA's own key may be RSA. An identity whose stored key is of another type
+signs nothing; what it signed stays served until it is replaced or retired
+([Q-SIG-53](../spec/signatures.md#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-npm-signs-with-p-256-only)). With a P-256 key it
 makes npm's registry signature of every version of a local npm repository (R-SIG-050; with another type none,
 [H-2886](#h-2886--with-a-key-other-than-p-256-local-npm-packages-carry-no-registry-signature)) and a receipt attestation of every artifact a user's
 repository receives (R-SIG-051 to R-SIG-054). Debian's index signatures keep their own per-repository keys
@@ -646,7 +647,7 @@ because sigstore-go's verification still refuses it.
 
 ### H-2886 · With a key other than P-256, local npm packages carry no registry signature
 
-Component: npm's registry signatures (R-SIG-050) under an identity whose key is ECDSA P-384 or RSA ([Q-SIG-53](../spec/signatures.md#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-or-rsa-npm-signs-with-p-256-only)).
+Component: npm's registry signatures (R-SIG-050) under an identity whose key is ECDSA P-384 ([Q-SIG-53](../spec/signatures.md#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-npm-signs-with-p-256-only)).
 Subject: the packages of local npm repositories, and the pipelines that run `npm audit signatures` against them. Live in an installation
 whose current identity's key is not P-256: a key request that chose another type, an import, or the Helm values with such a key. npm's
 client takes `ecdsa-sha2-nistp256` registry keys alone, so Quader lists no key and serves no npm signature while such an identity is current,
@@ -655,7 +656,7 @@ and `npm audit signatures` does not count its packages: nothing tells a client t
 virtual repository with a remote of a registry with keys, those keys make npm report the local packages as missing, exit 1
 ([H-1176](../spec/signatures.md#h-1176--without-a-current-p-256-signing-identity-npm-audit-signatures-through-a-virtual-npm-repository-reports-local-packages-as-missing-a-registry-signature)).
 The identity page and the key request say that npm packages are not signed with such a key. What makes it real: a CA whose code-signing
-profile issues RSA or P-384 only, and a consumer that relies on npm's registry signatures; a P-256 certificate of that CA, or the
+profile issues P-384 only, and a consumer that relies on npm's registry signatures; a P-256 certificate of that CA, or the
 receipt attestation checked with cosign, is what remains.
 
 ### H-3311 · A PyPI upload's attestations are parsed in the replica that takes the upload

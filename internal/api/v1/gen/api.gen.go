@@ -9770,7 +9770,6 @@ func (e SigningKeyListRotation) Valid() bool {
 const (
 	SigningKeyRequestKeyTypeEcdsaP256 SigningKeyRequestKeyType = "ecdsa-p256"
 	SigningKeyRequestKeyTypeEcdsaP384 SigningKeyRequestKeyType = "ecdsa-p384"
-	SigningKeyRequestKeyTypeRsa3072   SigningKeyRequestKeyType = "rsa-3072"
 )
 
 // Valid indicates whether the value is a known member of the SigningKeyRequestKeyType enum.
@@ -9779,8 +9778,6 @@ func (e SigningKeyRequestKeyType) Valid() bool {
 	case SigningKeyRequestKeyTypeEcdsaP256:
 		return true
 	case SigningKeyRequestKeyTypeEcdsaP384:
-		return true
-	case SigningKeyRequestKeyTypeRsa3072:
 		return true
 	default:
 		return false
@@ -9791,9 +9788,6 @@ func (e SigningKeyRequestKeyType) Valid() bool {
 const (
 	SigningKeyTypeEcdsaP256 SigningKeyType = "ecdsa-p256"
 	SigningKeyTypeEcdsaP384 SigningKeyType = "ecdsa-p384"
-	SigningKeyTypeRsa2048   SigningKeyType = "rsa-2048"
-	SigningKeyTypeRsa3072   SigningKeyType = "rsa-3072"
-	SigningKeyTypeRsa4096   SigningKeyType = "rsa-4096"
 )
 
 // Valid indicates whether the value is a known member of the SigningKeyType enum.
@@ -9802,12 +9796,6 @@ func (e SigningKeyType) Valid() bool {
 	case SigningKeyTypeEcdsaP256:
 		return true
 	case SigningKeyTypeEcdsaP384:
-		return true
-	case SigningKeyTypeRsa2048:
-		return true
-	case SigningKeyTypeRsa3072:
-		return true
-	case SigningKeyTypeRsa4096:
 		return true
 	default:
 		return false
@@ -29735,7 +29723,7 @@ type SigningIdentity struct {
 	// KeySha256 The lower-case hex SHA-256 of the public key.
 	KeySha256 string `json:"keySha256"`
 
-	// KeyType The type of an identity's key (R-SIG-045, Q-SIG-53): ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits. npm's registry signature is made with ecdsa-p256 alone.
+	// KeyType The type of an identity's key (R-SIG-045, Q-SIG-53): ECDSA P-256 or P-384. npm's registry signature is made with ecdsa-p256 alone.
 	KeyType SigningKeyType `json:"keyType"`
 
 	// Names The alternative names, the URIs first; the first URI is the identity a verifier names.
@@ -29767,7 +29755,7 @@ type SigningIdentityImport struct {
 	Ca    *string `json:"ca,omitempty"`
 	Chain string  `json:"chain"`
 
-	// Key One PEM block of PKCS#8, SEC 1 or encrypted PKCS#8. Kept sealed by the key ring, never answered.
+	// Key One PEM block of PKCS#8, SEC 1 or encrypted PKCS#8 with an ECDSA P-256 or P-384 key. Kept sealed by the key ring, never answered.
 	Key *string `json:"key,omitempty"`
 
 	// Passphrase The passphrase of an encrypted key, used once and kept nowhere.
@@ -29884,7 +29872,7 @@ type SigningKeyRequest struct {
 // SigningKeyRequestKeyType The type of the key Quader makes (Q-SIG-425).
 type SigningKeyRequestKeyType string
 
-// SigningKeyType The type of an identity's key (R-SIG-045, Q-SIG-53): ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits. npm's registry signature is made with ecdsa-p256 alone.
+// SigningKeyType The type of an identity's key (R-SIG-045, Q-SIG-53): ECDSA P-256 or P-384. npm's registry signature is made with ecdsa-p256 alone.
 type SigningKeyType string
 
 // SigningOverview Quader's signing identity (R-SIG-045, R-SIG-055).

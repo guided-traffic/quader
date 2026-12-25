@@ -1,6 +1,6 @@
 // Package bundle signs Quader's receipt attestation (signatures.md R-SIG-052, Q-SIG-62, Q-SIG-63): the statement as a DSSE envelope
 // (payload type application/vnd.in-toto+json, its pre-authentication encoding, one signature with the identity's key over the hash of its
-// type: ECDSA P-256 over SHA-256, P-384 over SHA-384, RSA with PKCS#1 v1.5 over SHA-256, Q-SIG-53) inside a Sigstore
+// type: ECDSA P-256 over SHA-256, P-384 over SHA-384, Q-SIG-53) inside a Sigstore
 // bundle v0.3 whose verification material is the identity's leaf certificate alone, with no transparency-log entry and no timestamp. The
 // intermediates and the root come from the trusted root Quader serves (signing.TrustedRoot), so a verifier needs that file and no chain
 // in the bundle: sigstore-go refuses a chain in a v0.3 bundle unless its verifier opts in, and cosign takes one only with

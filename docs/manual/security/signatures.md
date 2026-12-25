@@ -122,12 +122,12 @@ releases** covers its artifacts. Removing an anchor, blocking a signer or switch
 
 ## Signing identity
 
-Quader signs npm's registry signatures of local versions and the receipts with one key and a code-signing certificate of your CA.
-Without one it signs nothing. Set it in the Helm values (`signing.identity.existingSecret`, or `certManager`), or here:
+Quader signs npm's registry signatures of local versions and the receipts with one key and a code-signing certificate of your CA,
+otherwise nothing. Set it in the Helm values (`signing.identity.existingSecret`, or `certManager`), or here:
 
 1. **Create signing key** with a common name and the installation's address; the key never leaves Quader. **Key type** under
-   **More options** offers P-384 and RSA 3072; only the default P-256 signs npm packages.
-2. **Copy** or **Download** the **Certificate request** and have your CA issue a certificate with the use `codeSigning`.
+   **More options** offers P-384; only the default P-256 signs npm packages. Your CA's own key may be RSA.
+2. **Copy** or **Download** the **Certificate request**; your CA issues a certificate with the use `codeSigning`.
 3. **Upload certificate** with its chain, root last. An unusable one is refused, naming the check.
 
 **Import key and certificate** (**More options**) takes your CA's pair. **Replace** starts a new key,

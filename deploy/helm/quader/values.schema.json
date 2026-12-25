@@ -4301,7 +4301,7 @@
           "properties": {
             "existingSecret": {
               "type": "string",
-              "description": "an existing Secret with tls.crt (the leaf and its intermediates), tls.key (an ECDSA P-256 or P-384 key or an RSA key of 2048, 3072 or 4096 bits; npm signs with P-256 alone) and ca.crt (the root); the chart never creates it"
+              "description": "an existing Secret with tls.crt (the leaf and its intermediates), tls.key (an ECDSA P-256 or P-384 key; npm signs with P-256 alone) and ca.crt (the root, whose own key may be RSA); the chart never creates it"
             },
             "certManager": {
               "type": "object",
@@ -4412,61 +4412,16 @@
                 "privateKey": {
                   "type": "object",
                   "additionalProperties": false,
-                  "description": "the identity's key (signatures.md Q-SIG-53, Q-SIG-428): ECDSA 256 or 384, or RSA 2048, 3072 or 4096; npm signs with ECDSA 256 alone",
+                  "description": "the identity's key is ECDSA (signatures.md Q-SIG-53, Q-SIG-2202); npm signs with 256 alone",
                   "properties": {
-                    "algorithm": {
-                      "type": "string",
-                      "enum": [
-                        "ECDSA",
-                        "RSA"
-                      ]
-                    },
                     "size": {
                       "type": "integer",
                       "enum": [
                         256,
-                        384,
-                        2048,
-                        3072,
-                        4096
+                        384
                       ]
                     }
-                  },
-                  "allOf": [
-                    {
-                      "if": {
-                        "required": [
-                          "algorithm"
-                        ],
-                        "properties": {
-                          "algorithm": {
-                            "const": "ECDSA"
-                          }
-                        }
-                      },
-                      "then": {
-                        "properties": {
-                          "size": {
-                            "enum": [
-                              256,
-                              384
-                            ]
-                          }
-                        }
-                      },
-                      "else": {
-                        "properties": {
-                          "size": {
-                            "enum": [
-                              2048,
-                              3072,
-                              4096
-                            ]
-                          }
-                        }
-                      }
-                    }
-                  ]
+                  }
                 }
               }
             }

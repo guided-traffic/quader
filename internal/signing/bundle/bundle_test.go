@@ -74,19 +74,24 @@ func verifyBundle(t *testing.T, tr root.TrustedMaterial, raw, artifact []byte, s
 	return err
 }
 
-// TestR_SIG_052_ABundleOfEveryKeyTypeVerifiesWithSigstoresVerifier: a bundle signed with an identity's key of ECDSA P-256, ECDSA P-384
-// and RSA of 3072 bits (Q-SIG-53) verifies with sigstore-go's verifier against the trusted root Quader builds, and its signature with
-// sigstore's default verifier of the key, which takes the hash of the type alone (SHA-384 for P-384; sigstore-go's v0.3 bundles would
-// also take P-384 over SHA-256); a key of another type signs nothing. Unit, about 50 ms, a CA of the test, P-384 and RSA 3072 the keys
-// of signingtest's testdata.
+// TestR_SIG_052_ABundleOfEveryKeyTypeVerifiesWithSigstoresVerifier: a bundle signed with an identity's key of ECDSA P-256 and P-384, and
+// with a P-256 key whose certificate a CA with RSA keys issued (Q-SIG-53), verifies with sigstore-go's verifier against the trusted root
+// Quader builds, and its signature with sigstore's default verifier of the key, which takes the hash of the type alone (SHA-384 for P-384;
+// sigstore-go's v0.3 bundles would also take P-384 over SHA-256); a key of another type signs nothing. Unit, about 50 ms, two CAs of the
+// test, P-384 and RSA 3072 the keys of signingtest's testdata.
 func TestR_SIG_052_ABundleOfEveryKeyTypeVerifiesWithSigstoresVerifier(t *testing.T) {
-	ca := signingtest.NewCA(t, "Example Corp")
+	rk := signingtest.TestKey(t, signingtest.KeyRSA3072)
+	ca, rsaCA := signingtest.NewCA(t, "Example Corp"), signingtest.NewCAOf(t, "RSA Corp", rk, rk)
 	artifact := []byte("the bytes of a file")
-	for name, k := range map[string]crypto.Signer{
-		"ECDSA P-256": signingtest.Key(t),
-		"ECDSA P-384": signingtest.TestKey(t, signingtest.KeyP384),
-		"RSA 3072":    signingtest.TestKey(t, signingtest.KeyRSA3072),
+	for name, c := range map[string]struct {
+		ca *signingtest.CA
+		k  crypto.Signer
+	}{
+		"ECDSA P-256":                 {ca, signingtest.Key(t)},
+		"ECDSA P-384":                 {ca, signingtest.TestKey(t, signingtest.KeyP384)},
+		"ECDSA P-256 under an RSA CA": {rsaCA, signingtest.Key(t)},
 	} {
+		ca, k := c.ca, c.k
 		leaf, _ := ca.Issue(t, signingtest.Leaf{Public: k.Public()})
 		raw, err := bundle.Sign(sampleStatement(t, artifact), k, leaf.Raw)
 		if err != nil {
@@ -114,10 +119,11 @@ func TestR_SIG_052_ABundleOfEveryKeyTypeVerifiesWithSigstoresVerifier(t *testing
 			t.Errorf("%s: sigstore's default verifier of the key: %v", name, err)
 		}
 	}
-	ed := signingtest.TestKey(t, signingtest.KeyEd25519)
-	leaf, _ := ca.Issue(t, signingtest.Leaf{Public: ed.Public()})
-	if _, err := bundle.Sign(sampleStatement(t, artifact), ed, leaf.Raw); err == nil {
-		t.Error("an Ed25519 key signed a bundle")
+	for name, k := range map[string]crypto.Signer{"an Ed25519": signingtest.TestKey(t, signingtest.KeyEd25519), "an RSA": rk} {
+		leaf, _ := ca.Issue(t, signingtest.Leaf{Public: k.Public()})
+		if _, err := bundle.Sign(sampleStatement(t, artifact), k, leaf.Raw); err == nil {
+			t.Errorf("%s key signed a bundle", name)
+		}
 	}
 }
 

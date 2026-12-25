@@ -940,7 +940,7 @@ scim:
 # (Admin area › Settings › Signatures). The tuning keys are under config.signing.
 signing:
   identity:
-    existingSecret: ""                  # example: quader-signing (tls.crt: leaf and intermediates, tls.key: ECDSA P-256 or P-384, or RSA 2048, 3072 or 4096, ca.crt: the root; code signing, a URI as alternative name)
+    existingSecret: ""                  # example: quader-signing (tls.crt: leaf and intermediates, tls.key: ECDSA P-256 or P-384, ca.crt: the root, whose own key may be RSA; code signing, a URI as alternative name)
     certManager:                        # the Certificate <fullname>-signing the chart renders while issuerRef.name is set
       issuerRef:
         kind: ClusterIssuer             # ClusterIssuer | Issuer (an Issuer of the release namespace)
@@ -952,8 +952,7 @@ signing:
       duration: 2160h                   # 90 days
       renewBefore: 720h                 # 30 days
       privateKey:                       # rotationPolicy is Always: a renewal changes the key too
-        algorithm: ECDSA                # ECDSA | RSA; npm signs with ECDSA 256 alone, another key leaves local npm packages unsigned
-        size: 256                       # ECDSA: 256 | 384; RSA: 2048 | 3072 | 4096
+        size: 256                       # 256 | 384; always ECDSA; npm signs with 256 alone, 384 leaves local npm packages unsigned
 
 # ── Monitoring (the ServiceMonitor and the alerts of the chart) ─
 metrics:

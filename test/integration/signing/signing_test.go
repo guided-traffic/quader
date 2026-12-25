@@ -192,12 +192,11 @@ func writePair(t *testing.T, dir string, chain, keyPEM, root []byte) {
 // TestR_SIG_046_TheIdentityOfTheFilesIsLoadedRotatedAndRefusedWithoutARestart: a pair in the files becomes current at the worker's start
 // and the admin page names it from the Helm values; a key request answers 409 signing_identity_managed; a publish to npm-local is signed
 // with the key of the files and verifies with pacote's check against npm-local's keys; a pair of a new key written over
-// the files is announced and then current, the old one previous with its end of signing, without a restart; a pair with an RSA key of
-// 1024 bits is refused with signing.identity.refused and the admin page's refusal while the identity in use stays current; the chain
-// anyone may fetch is the current one's. A pair with an RSA key of 3072 bits in PKCS#1, as cert-manager writes it, becomes current
-// without an npm keyid, and npm-local then lists no key and serves no signature, also not the previous P-256 identity's (Q-SIG-53,
-// Q-SIG-428 for the chart's key); a publish then queues no npm work, and once a P-256 pair is current again discovery signs that version
-// (Q-SIG-429). Integration, about 10 s, certificates of a kilobyte, the RSA keys of signingtest's testdata, packages of a few hundred
+// the files is announced and then current, the old one previous with its end of signing, without a restart; a pair with an RSA key
+// in PKCS#1, as cert-manager writes it, is refused with signing.identity.refused and the admin page's refusal while the identity in use
+// stays current; the chain anyone may fetch is the current one's. A pair with a P-384 key becomes current without an npm keyid, and
+// npm-local then lists no key and serves no signature, also not the previous P-256 identity's (Q-SIG-53); a publish then queues no npm work, and once a P-256 pair is current again discovery signs that version
+// (Q-SIG-429). Integration, about 10 s, certificates of a kilobyte, the keys of signingtest's testdata, packages of a few hundred
 // bytes.
 func TestR_SIG_046_TheIdentityOfTheFilesIsLoadedRotatedAndRefusedWithoutARestart(t *testing.T) {
 	dir := t.TempDir()
@@ -234,10 +233,10 @@ func TestR_SIG_046_TheIdentityOfTheFilesIsLoadedRotatedAndRefusedWithoutARestart
 		t.Errorf("%d switches recorded", n)
 	}
 
-	rsaLeaf, rsaKey := rsaPair(t, ca, signingtest.KeyRSA1024)
+	rsaLeaf, rsaKey := rsaPair(t, ca)
 	writePair(t, dir, ca.ChainPEM(rsaLeaf), rsaKey, ca.RootPEM())
-	o = e.waitFor("the RSA pair of 1024 bits is refused", func(o overview) bool { return o.Refused != nil })
-	if !strings.Contains(o.Refused.Reason, "key_type") || o.Current == nil || o.Current.Fingerprint != fingerprint(leafB) {
+	o = e.waitFor("the RSA pair is refused", func(o overview) bool { return o.Refused != nil })
+	if !strings.Contains(o.Refused.Reason, "an identity's key is ECDSA P-256 or P-384") || !strings.Contains(o.Refused.Reason, "(key_type)") || o.Current == nil || o.Current.Fingerprint != fingerprint(leafB) {
 		t.Errorf("after the refusal: %+v", o)
 	}
 	deadline := time.Now().Add(10 * time.Second)
@@ -252,28 +251,29 @@ func TestR_SIG_046_TheIdentityOfTheFilesIsLoadedRotatedAndRefusedWithoutARestart
 		t.Errorf("the chain does not start with the current leaf")
 	}
 
-	rsaLeaf, rsaKey = rsaPair(t, ca, signingtest.KeyRSA3072)
-	writePair(t, dir, ca.ChainPEM(rsaLeaf), rsaKey, ca.RootPEM())
-	o = e.waitFor("the RSA pair of 3072 bits is current", func(o overview) bool { return o.Current != nil && o.Current.Fingerprint == fingerprint(rsaLeaf) })
-	if o.Current.KeyType != "rsa-3072" || o.Current.NpmKeyID != "" || o.Refused != nil {
-		t.Errorf("the RSA identity: %+v, refused %+v", o.Current, o.Refused)
+	p384 := signingtest.TestKey(t, signingtest.KeyP384)
+	p384Leaf, _ := ca.Issue(t, signingtest.Leaf{Public: p384.Public()})
+	writePair(t, dir, ca.ChainPEM(p384Leaf), signingtest.KeyPEM(t, p384), ca.RootPEM())
+	o = e.waitFor("the P-384 pair is current", func(o overview) bool { return o.Current != nil && o.Current.Fingerprint == fingerprint(p384Leaf) })
+	if o.Current.KeyType != "ecdsa-p384" || o.Current.NpmKeyID != "" || o.Refused != nil {
+		t.Errorf("the P-384 identity: %+v, refused %+v", o.Current, o.Refused)
 	}
-	e.eventually("npm-local lists no key and serves no signature while the RSA identity is current", func() bool {
+	e.eventually("npm-local lists no key and serves no signature while the P-384 identity is current", func() bool {
 		return len(e.keys(npmLocal)) == 0 && len(e.doc(npmLocal, "files-signed").keyIDsOf("1.0.0")) == 0
 	})
-	// Q-SIG-429: a publish under the RSA identity queues no npm work, which would be done without a signature; nothing is lost, since
+	// Q-SIG-429: a publish under the P-384 identity queues no npm work, which would be done without a signature; nothing is lost, since
 	// discovery finds the version once a P-256 identity is current again.
-	e.publish("files-rsa", "1.0.0")
+	e.publish("files-p384", "1.0.0")
 	if n := e.st.Number(`SELECT count(*) FROM signing_work WHERE kind = 'npm'`); n != 0 {
-		t.Errorf("a publish under the RSA identity queued %d rows of npm work", n)
+		t.Errorf("a publish under the P-384 identity queued %d rows of npm work", n)
 	}
 	leafC, keyC := ca.Issue(t, signingtest.Leaf{})
 	writePair(t, dir, ca.ChainPEM(leafC), signingtest.KeyPEM(t, keyC), ca.RootPEM())
 	o = e.waitFor("a P-256 pair is current again", func(o overview) bool { return o.Current != nil && o.Current.Fingerprint == fingerprint(leafC) })
-	e.eventually("discovery signs the version published under the RSA identity", func() bool {
-		return slices.Equal(e.doc(npmLocal, "files-rsa").keyIDsOf("1.0.0"), []string{o.Current.NpmKeyID})
+	e.eventually("discovery signs the version published under the P-384 identity", func() bool {
+		return slices.Equal(e.doc(npmLocal, "files-p384").keyIDsOf("1.0.0"), []string{o.Current.NpmKeyID})
 	})
-	e.verified(npmLocal, "files-rsa", "1.0.0")
+	e.verified(npmLocal, "files-p384", "1.0.0")
 	if strings.Contains(e.wkr.Logs.String(), "PRIVATE KEY") {
 		t.Error("the worker logged key material")
 	}

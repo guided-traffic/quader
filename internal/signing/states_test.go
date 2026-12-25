@@ -76,8 +76,8 @@ func TestR_SIG_048_TheKeysDocumentForEachCombinationOfStates(t *testing.T) {
 	oldCert := id(7, signing.StatePrevious, "SHA256:k", at(3))
 	renewal := id(8, signing.StateCurrent, "SHA256:k", time.Time{})
 	removedRenewal := id(9, signing.StatePrevious, "SHA256:k", at(4))
-	rsaCurrent := id(10, signing.StateCurrent, "", time.Time{})
-	rsaAnnounced := id(11, signing.StateAnnounced, "", time.Time{})
+	p384Current := id(10, signing.StateCurrent, "", time.Time{})
+	p384Announced := id(11, signing.StateAnnounced, "", time.Time{})
 	p384Previous := id(12, signing.StatePrevious, "", at(6))
 
 	render := func(ids ...signing.Identity) string {
@@ -102,8 +102,8 @@ func TestR_SIG_048_TheKeysDocumentForEachCombinationOfStates(t *testing.T) {
 		"current and previous":         {[]signing.Identity{current, prevOld, prevNew, retired, pending}, "SHA256:c=;SHA256:n=2027-02-01T05:00:00.000Z;SHA256:o=2027-02-01T01:00:00.000Z;"},
 		"a renewal with the same key":  {[]signing.Identity{oldCert, renewal}, "SHA256:k=;"},
 		"the newest row of a key wins": {[]signing.Identity{current, oldCert, removedRenewal}, "SHA256:c=;SHA256:k=2027-02-01T04:00:00.000Z;"},
-		"an RSA identity current":      {[]signing.Identity{rsaCurrent, prevOld, announced}, ""},
-		"other types beside a current": {[]signing.Identity{current, rsaAnnounced, p384Previous}, "SHA256:c=;"},
+		"a P-384 identity current":     {[]signing.Identity{p384Current, prevOld, announced}, ""},
+		"other types beside a current": {[]signing.Identity{current, p384Announced, p384Previous}, "SHA256:c=;"},
 	} {
 		if got := render(c.ids...); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)

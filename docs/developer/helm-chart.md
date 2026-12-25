@@ -287,7 +287,7 @@ Requirement: R-HA-071 ([Q-HA-385](../spec/ha-and-helm.md#q-ha-385--the-signing-i
 the binary's side is [signatures.md](signatures.md#stage-2-quader-signs) (R-SIG-046). At most one source: `signing.identity.existingSecret`
 (an existing Secret with `tls.crt`, `tls.key` and `ca.crt`), or `signing.identity.certManager.issuerRef.name`, for which
 [signing-certificate.yaml](../../deploy/helm/quader/templates/signing-certificate.yaml) renders the cert-manager `Certificate`
-`<fullname>-signing` (the key of `certManager.privateKey`, ECDSA 256 by default, [Q-SIG-428](../spec/signatures.md#q-sig-428--the-charts-certificate-asks-for-the-key-type-of-its-values-ecdsa-256-by-default),
+`<fullname>-signing` (an ECDSA key of `certManager.privateKey.size`, 256 by default, [Q-SIG-2202](../spec/signatures.md#q-sig-2202--an-rsa-key-from-the-helm-values-the-charts-member-fails-the-render-a-secrets-key-is-refused-by-the-worker),
 with `rotationPolicy: Always`, the usages `digital signature` and `code signing`, `config.server.base_url`
 as the first URI, then `certManager.uris`). [_signing.tpl](../../deploy/helm/quader/templates/_signing.tpl) holds the source
 (`quader.signingSource`), the Secret's name (`quader.signingSecret`), the three files the configuration gets (`quader.signingManagedConfig`:
@@ -1320,7 +1320,7 @@ three files set in `config.signing.identity`. The default names none and renders
 ```yaml
 signing:
   identity:
-    existingSecret: ""                  # default; example: quader-signing (tls.crt: leaf and intermediates, tls.key: ECDSA P-256 or P-384, or RSA 2048, 3072 or 4096, ca.crt: the root)
+    existingSecret: ""                  # default; example: quader-signing (tls.crt: leaf and intermediates, tls.key: ECDSA P-256 or P-384, ca.crt: the root, whose own key may be RSA)
     certManager:                        # the Certificate <fullname>-signing, rendered while issuerRef.name is set
       issuerRef:
         kind: ClusterIssuer             # default; ClusterIssuer | Issuer (of the release namespace)
@@ -1332,8 +1332,7 @@ signing:
       duration: 2160h                   # default: 90 days
       renewBefore: 720h                 # default: 30 days
       privateKey:                       # rotationPolicy is Always
-        algorithm: ECDSA                # default; ECDSA | RSA (an RSA key signs no npm package)
-        size: 256                       # default; ECDSA: 256 | 384; RSA: 2048 | 3072 | 4096 (the schema refuses another pair)
+        size: 256                       # default; 256 | 384, always ECDSA (npm signs with 256 alone; the schema refuses anything else)
 ```
 
 Both sources together fail the render, naming both keys; `config.signing.identity.cert_file`, `key_file` and `ca_file` are the chart's. A

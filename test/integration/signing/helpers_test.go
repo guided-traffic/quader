@@ -24,11 +24,11 @@ func fingerprintDER(der []byte) string {
 	return hex.EncodeToString(s[:])
 }
 
-// rsaPair is a code-signing leaf of the CA for an RSA key of testdata and the key's PEM in PKCS#1, as cert-manager writes an RSA key:
-// of 1024 bits a pair R-SIG-045 refuses, of 3072 bits one it takes (Q-SIG-53).
-func rsaPair(t *testing.T, ca *signingtest.CA, name string) (*x509.Certificate, []byte) {
+// rsaPair is a code-signing leaf of the CA for the RSA key of 3072 bits of testdata and the key's PEM in PKCS#1, as cert-manager writes
+// an RSA key: a pair R-SIG-045 refuses, whatever the key's size (Q-SIG-53).
+func rsaPair(t *testing.T, ca *signingtest.CA) (*x509.Certificate, []byte) {
 	t.Helper()
-	k := signingtest.TestKey(t, name).(*rsa.PrivateKey)
+	k := signingtest.TestKey(t, signingtest.KeyRSA3072).(*rsa.PrivateKey)
 	leaf, _ := ca.Issue(t, signingtest.Leaf{Public: &k.PublicKey})
 	return leaf, pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(k)})
 }

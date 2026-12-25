@@ -41026,13 +41026,13 @@ Context: only a link's creator is shown it again. Another who may manage the lin
 Status: **Decided by the development agent** (2026-12-09, with [signatures.md](signatures.md) Q-SIG-53 and Q-SIG-425); it stands until the
 owner objects.
 
-Context: **Create signing key** makes a key of one of three types; P-256 is the one npm signs with, and a plain administrator has no reason
+Context: **Create signing key** makes a key of one of two types; P-256 is the one npm signs with, and a plain administrator has no reason
 to choose.
 
 | Option | What | For | Against |
 |---|---|---|---|
-| (a) A select **Key type** in the form's **More options**, after the e-mail address: "ECDSA P-256", "ECDSA P-384", "RSA 3072", the first its value (chosen) | The request always sends `keyType` | The plain path is the form as it was; the default is a value in the field | A CA's profile that needs another type is one disclosure away |
-| (b) Three radio buttons in the main form | | Visible | A choice in the plain path that only an expert needs, against "details on demand" |
+| (a) A select **Key type** in the form's **More options**, after the e-mail address: "ECDSA P-256" and "ECDSA P-384", the first its value (chosen) | The request always sends `keyType` | The plain path is the form as it was; the default is a value in the field | A CA's profile that needs another type is one disclosure away |
+| (b) Radio buttons in the main form | | Visible | A choice in the plain path that only an expert needs, against "details on demand" |
 | (c) An empty field with "P-256 if empty" beside it | | | A default must be a value in the field |
 
 **Choice:** (a). The select is as wide as its longest choice (the width `fit`). **Applied:**
@@ -41046,7 +41046,7 @@ Context: an identity whose key is not P-256 signs every attestation and no npm p
 
 | Option | What | For | Against |
 |---|---|---|---|
-| (a) A fact **Key** with the type ("RSA 3072"), and for a key that is not P-256 under it "npm packages are not signed with this key type: npm's client takes an ECDSA P-256 key alone."; the fact **npm key ID** only where there is one (chosen) | The current, the announced and the pending identity alike | The reader learns at the identity, in plain words, what it does not sign and why | One line more for such a key |
+| (a) A fact **Key** with the type ("ECDSA P-384"), and for a key that is not P-256 under it "npm packages are not signed with this key type: npm's client takes an ECDSA P-256 key alone."; the fact **npm key ID** only where there is one (chosen) | The current, the announced and the pending identity alike | The reader learns at the identity, in plain words, what it does not sign and why | One line more for such a key |
 | (b) **npm key ID** with "none" | | Short | "none" does not say that packages go unsigned |
 | (c) A warning banner over the section | | Loud | Nothing is wrong: the installation chose its CA's type |
 

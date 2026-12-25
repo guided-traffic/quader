@@ -25,7 +25,7 @@ const (
 func init() {
 	sha := `{"type":"string","pattern":"^[0-9a-f]{64}$"}`
 	id := `"id":{"type":"integer","minimum":1}`
-	keyType := `"keyType":{"type":"string","enum":["ecdsa-p256","ecdsa-p384","rsa-2048","rsa-3072","rsa-4096"]}`
+	keyType := `"keyType":{"type":"string","enum":["ecdsa-p256","ecdsa-p384"]}`
 	Register(EventType{
 		Name: EventSigningKeyCreated, Category: CategoryConfig, Mode: Transactional,
 		Schema: `{"type":"object","properties":{` + id + `,"subject":{"type":"string"},` +

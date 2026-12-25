@@ -266,27 +266,27 @@ describe('Signing identity (R-SIG-056)', () => {
     const select = dialog.querySelector<HTMLSelectElement>('quader-disclosure select[name="keyType"]')!;
     expect(select).not.toBeNull();
     expect(select.value).toBe('ecdsa-p256');
-    expect([...select.options].map((o) => o.text)).toEqual(['ECDSA P-256', 'ECDSA P-384', 'RSA 3072']);
+    expect([...select.options].map((o) => o.text)).toEqual(['ECDSA P-256', 'ECDSA P-384']);
     const hint = document.getElementById(select.getAttribute('aria-describedby')!)!;
     expect(text(hint)).toBe("npm's client takes an ECDSA P-256 key alone: with another type, packages of local npm repositories carry no registry signature.");
-    select.value = 'rsa-3072';
+    select.value = 'ecdsa-p384';
     select.dispatchEvent(new Event('change'));
     await settle(fixture);
     button(dialog as HTMLElement, 'Create signing key').click();
     await settle(fixture);
-    expect((api.calls[0]!.body as { keyType: string }).keyType).toBe('rsa-3072');
+    expect((api.calls[0]!.body as { keyType: string }).keyType).toBe('ecdsa-p384');
   });
 
   it('R-SIG-056 an identity whose key is not P-256 names its type and says npm packages are not signed with it, without an npm key ID', async () => {
     const { root } = await render(READER, (api) => {
       api.current = signingOverview({
         state: 'upload',
-        current: signingIdentity({ keyType: 'rsa-3072', npmKeyId: null }),
+        current: signingIdentity({ keyType: 'ecdsa-p384', npmKeyId: null }),
         pending: pendingIdentity({ keyType: 'ecdsa-p384', npmKeyId: null }),
       });
     });
     const facts = text(root.querySelector('[data-testid="signing-facts-current"]')!);
-    expect(facts).toContain("KeyRSA 3072npm packages are not signed with this key type: npm's client takes an ECDSA P-256 key alone.");
+    expect(facts).toContain("KeyECDSA P-384npm packages are not signed with this key type: npm's client takes an ECDSA P-256 key alone.");
     expect(facts).not.toContain('npm key ID');
     expect(text(root.querySelector('[data-testid="signing-pending"]')!)).toContain('KeyECDSA P-384npm packages are not signed with this key type');
     await expectAccessible(root);

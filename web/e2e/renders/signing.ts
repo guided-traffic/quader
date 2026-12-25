@@ -6,9 +6,9 @@ import type { Schema } from './answer';
  * the real answer changed in the browser by the walk (`answerWith` of screens.ts), as the scanner replicas' databases are. Nothing
  * is written to the database: an uploaded identity needs a key sealed by the profile's key ring and a certificate for it, which only
  * the API makes. The material is public data of a company's CA as an installation would show it: the subjects, the fingerprints of
- * certificates and the npm key IDs of P-256 keys made once with openssl for these renders. The Helm values' identity is an RSA key of
- * 3072 bits, as cert-manager makes it when the chart's values ask for one: it has no npm key ID, and the section says that npm packages
- * are not signed with it (R-SIG-045).
+ * certificates and the npm key IDs of P-256 keys made once with openssl for these renders. The Helm values' identity has a P-384 key,
+ * as cert-manager makes it when the chart's values ask for one: it has no npm key ID, and the section says that npm packages are not
+ * signed with it (R-SIG-045). The refused pair of the Helm values holds an RSA key.
  */
 
 const DAY = 86_400_000;
@@ -142,7 +142,7 @@ export function signingAnswer(state: SigningState): (body: Schema<'SigningOvervi
             notAfter: at(30),
             issuer: 'CN=Nordwind Issuing CA,OU=cert-manager,O=Nordwind Logistik GmbH,C=DE',
             fingerprint: '820dbe1220a158d6ef787c75050c2173ac88ac169ae2e1535a06781fa1c6e6f9',
-            keyType: 'rsa-3072',
+            keyType: 'ecdsa-p384',
             npmKeyId: null,
             createdAt: at(-60),
             createdBy: null,
@@ -152,7 +152,8 @@ export function signingAnswer(state: SigningState): (body: Schema<'SigningOvervi
           refused:
             state === 'helm-refused'
               ? {
-                  reason: "the leaf's extended key usage lacks codeSigning, which every verifier of an attestation requires (code_signing)",
+                  reason:
+                    "the key is RSA (a PKCS#1 block); an identity's key is ECDSA P-256 or P-384, and only this key: the CA that issues its certificate may have an RSA key (key_type)",
                   fingerprint: '3b9f0c5e1d7a2486c0e19f7b3d5a8c2e4f6a8091b2c3d4e5f6a7b8c9d0e1f2a3',
                   at: at(-0.08),
                 }

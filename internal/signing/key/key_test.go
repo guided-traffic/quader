@@ -37,7 +37,8 @@ func ring(t *testing.T) *secrets.KeyRing {
 }
 
 // TestR_SIG_047_ASealedKeyOpensUnderItsOwnRowAlone: a key sealed for the row of id 3 opens for id 3 with the same public key, and not
-// for id 4 (the AAD binds it to its row) nor with another ring; the sealed text holds no PEM.
+// for id 4 (the AAD binds it to its row) nor with another ring; the sealed text holds no PEM. A sealed key of a type an identity's key
+// never is, RSA, does not open, and the error names the identity and the type.
 func TestR_SIG_047_ASealedKeyOpensUnderItsOwnRowAlone(t *testing.T) {
 	r := ring(t)
 	k := signingtest.Key(t)
@@ -58,14 +59,20 @@ func TestR_SIG_047_ASealedKeyOpensUnderItsOwnRowAlone(t *testing.T) {
 	if _, err := key.Open(ring(t), 3, sealed); err == nil {
 		t.Error("another ring opened it")
 	}
+	if sealed, err = key.Seal(r, 7, signingtest.TestKey(t, signingtest.KeyRSA3072)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := key.Open(r, 7, sealed); err == nil || !strings.Contains(err.Error(), "identity 7") || !strings.Contains(err.Error(), "RSA of 3072 bits") {
+		t.Errorf("a sealed RSA key: %v", err)
+	}
 	if key.Column().String() != "signing_identities.sealed_key" {
 		t.Errorf("the column is %s", key.Column())
 	}
 }
 
-// TestR_SIG_046_TheKeyFileIsReadAsAKeyOfAnAcceptedType: an unencrypted PKCS#8 key file is read with the digest of its bytes, and an RSA
-// key in PKCS#1 as cert-manager writes it; a missing file names the path, an RSA key of 1024 bits and a broken key the check, never the
-// key. Unit, milliseconds, the RSA keys of signingtest's testdata.
+// TestR_SIG_046_TheKeyFileIsReadAsAKeyOfAnAcceptedType: an unencrypted PKCS#8 key file is read with the digest of its bytes; a missing file
+// names the path, an RSA key in PKCS#1, as cert-manager writes it, and a broken key the check, never the key. Unit, milliseconds, the RSA
+// key of signingtest's testdata.
 func TestR_SIG_046_TheKeyFileIsReadAsAKeyOfAnAcceptedType(t *testing.T) {
 	dir := t.TempDir()
 	k := signingtest.Key(t)
@@ -84,14 +91,8 @@ func TestR_SIG_046_TheKeyFileIsReadAsAKeyOfAnAcceptedType(t *testing.T) {
 	if err := os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(rk)}), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if p, _, err := key.ReadFile(path); err != nil || !rk.PublicKey.Equal(p.Public()) {
+	if _, _, err := key.ReadFile(path); signing.RefusalOf(err) == nil || signing.RefusalOf(err).Check != signing.CheckKeyType || strings.Contains(err.Error(), "BEGIN") {
 		t.Errorf("an RSA key in PKCS#1: %v", err)
-	}
-	if err := os.WriteFile(path, signingtest.KeyPEM(t, signingtest.TestKey(t, signingtest.KeyRSA1024)), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := key.ReadFile(path); signing.RefusalOf(err) == nil || signing.RefusalOf(err).Check != signing.CheckKeyType {
-		t.Errorf("an RSA key of 1024 bits: %v", err)
 	}
 	if err := os.WriteFile(path, []byte("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"), 0o600); err != nil {
 		t.Fatal(err)

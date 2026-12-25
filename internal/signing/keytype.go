@@ -16,46 +16,33 @@ import (
 // the hash it verifies with (github.com/sigstore/sigstore pkg/signature GetDefaultPublicKeyDetails, which sigstore-go's verifier loads).
 type KeyType string
 
-// The key types an identity may have (Q-SIG-53, Q-SIG-426).
+// The key types an identity may have (Q-SIG-53).
 const (
 	KeyECDSAP256 KeyType = "ecdsa-p256"
 	KeyECDSAP384 KeyType = "ecdsa-p384"
-	KeyRSA2048   KeyType = "rsa-2048"
-	KeyRSA3072   KeyType = "rsa-3072"
-	KeyRSA4096   KeyType = "rsa-4096"
 )
 
-// KeyTypes are the accepted types, in the order a refusal lists them.
-func KeyTypes() []KeyType {
-	return []KeyType{KeyECDSAP256, KeyECDSAP384, KeyRSA2048, KeyRSA3072, KeyRSA4096}
-}
+// KeyTypes are the types an identity's key may have, brought or made by a key request (Q-SIG-425), the default first.
+func KeyTypes() []KeyType { return []KeyType{KeyECDSAP256, KeyECDSAP384} }
 
-// RequestKeyTypes are the types a key request makes (Q-SIG-425): P-256 by default, P-384 and RSA of 3072 bits behind More options.
-func RequestKeyTypes() []KeyType {
-	return []KeyType{KeyECDSAP256, KeyECDSAP384, KeyRSA3072}
-}
+// What a refusal of a key type says (Q-SIG-427): the accepted types, and for an RSA key that the rule is not the CA's.
+const (
+	acceptedText = "an identity's key is ECDSA P-256 or P-384"
+	caMayBeRSA   = ", and only this key: the CA that issues its certificate may have an RSA key"
+)
 
-// acceptedText is the list a refusal of a key type names (Q-SIG-427).
-const acceptedText = "an identity's key is ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits"
-
-// Algorithm is the type as a signature's signer names it ("ECDSA P-256", "RSA 3072").
+// Algorithm is the type as a signature's signer names it ("ECDSA P-256").
 func (t KeyType) Algorithm() string {
 	switch t {
 	case KeyECDSAP256:
 		return "ECDSA P-256"
 	case KeyECDSAP384:
 		return "ECDSA P-384"
-	case KeyRSA2048:
-		return "RSA 2048"
-	case KeyRSA3072:
-		return "RSA 3072"
-	case KeyRSA4096:
-		return "RSA 4096"
 	}
 	return ""
 }
 
-// Hash is the hash a signature with the type is made over: SHA-384 for P-384, SHA-256 for the rest (RSA with PKCS#1 v1.5).
+// Hash is the hash a signature with the type is made over: SHA-384 for P-384, SHA-256 for P-256.
 func (t KeyType) Hash() crypto.Hash {
 	if t == KeyECDSAP384 {
 		return crypto.SHA384
@@ -95,16 +82,7 @@ func KeyTypeOf(pub crypto.PublicKey) (KeyType, error) {
 		if k == nil {
 			return "", refuse(CheckKeyType, "no key")
 		}
-		switch bits := k.N.BitLen(); bits {
-		case 2048:
-			return KeyRSA2048, nil
-		case 3072:
-			return KeyRSA3072, nil
-		case 4096:
-			return KeyRSA4096, nil
-		default:
-			return "", refuse(CheckKeyType, "the key is RSA of %d bits; %s", bits, acceptedText)
-		}
+		return "", refuse(CheckKeyType, "the key is RSA of %d bits; %s%s", k.N.BitLen(), acceptedText, caMayBeRSA)
 	case nil:
 		return "", refuse(CheckKeyType, "no key")
 	}
@@ -112,7 +90,7 @@ func KeyTypeOf(pub crypto.PublicKey) (KeyType, error) {
 }
 
 // KeyTypeOfDER answers the type of a DER SubjectPublicKeyInfo as signing_identities.public_key holds it, "" for one that does not
-// parse or is of no accepted type (a row written before the check could not hold one).
+// parse or is of no accepted type.
 func KeyTypeOfDER(der []byte) KeyType {
 	pub, err := x509.ParsePKIXPublicKey(der)
 	if err != nil {
@@ -125,12 +103,12 @@ func KeyTypeOfDER(der []byte) KeyType {
 	return t
 }
 
-// ParseKeyType reads a key request's type (Q-SIG-425): "" is P-256; another value must be one of RequestKeyTypes.
+// ParseKeyType reads a key request's type (Q-SIG-425): "" is P-256; another value must be one of KeyTypes.
 func ParseKeyType(s string) (KeyType, bool) {
 	if s == "" {
 		return KeyECDSAP256, true
 	}
-	for _, t := range RequestKeyTypes() {
+	for _, t := range KeyTypes() {
 		if string(t) == s {
 			return t, true
 		}
@@ -138,7 +116,7 @@ func ParseKeyType(s string) (KeyType, bool) {
 	return "", false
 }
 
-// NewKey makes an identity's key of a type a request makes (R-SIG-047, Q-SIG-425).
+// NewKey makes an identity's key of one of KeyTypes (R-SIG-047, Q-SIG-425).
 func NewKey(t KeyType) (crypto.Signer, error) {
 	var (
 		k   crypto.Signer
@@ -149,10 +127,8 @@ func NewKey(t KeyType) (crypto.Signer, error) {
 		k, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	case KeyECDSAP384:
 		k, err = ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
-	case KeyRSA3072:
-		k, err = rsa.GenerateKey(rand.Reader, 3072)
 	default:
-		return nil, fmt.Errorf("make the signing key: a request makes no key of the type %q", t)
+		return nil, fmt.Errorf("make the signing key: Quader makes no key of the type %q", t)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("make the signing key: %w", err)
@@ -160,8 +136,8 @@ func NewKey(t KeyType) (crypto.Signer, error) {
 	return k, nil
 }
 
-// Digest is the hash of message with the type's hash, what Sign of the key's crypto.Signer signs with the type's Hash as its options:
-// ECDSA as DER, RSA as PKCS#1 v1.5.
+// Digest is the hash of message with the type's hash, what Sign of the key's crypto.Signer signs with the type's Hash as its options, as
+// DER.
 func Digest(t KeyType, message []byte) []byte {
 	h := t.Hash().New()
 	h.Write(message)

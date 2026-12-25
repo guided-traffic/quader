@@ -59,7 +59,7 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
 /**
  * **Create signing key** and **Replace** (R-SIG-047, R-SIG-056): the fields hold the defaults (common name `Quader signing`, the URI
  * of the base URL), organization and country beside them; organizational unit, locality, state, an e-mail address and the key type
- * (ECDSA P-256 in the field, P-384 and RSA 3072 to choose, Q-SIG-425, Q-UI-1867) behind **More options**, the key type with the sentence
+ * (ECDSA P-256 in the field, P-384 to choose, Q-SIG-425, Q-UI-1867) behind **More options**, the key type with the sentence
  * that npm signs with P-256 alone (Q-UI-1869). Quader makes the key and answers the certificate request; the key never leaves Quader.
  * The form takes one URI and one e-mail address, more through the API (Q-SIG-171). A refusal of a member stands under its field.
  */
@@ -416,7 +416,7 @@ export class SigningCertificateDialog {
             (input)="key.set($any($event.target).value)"
           ></textarea>
           <p id="signing-import-key-hint" class="hint" i18n="@@signing.import.key-hint">
-            PKCS#8 or SEC 1, encrypted or not. PKCS#12 is not taken: convert it with <span class="with-stop"><code translate="no">openssl pkcs12 -in &lt;file&gt; -nodes</code>.</span>
+            An ECDSA P-256 or P-384 key as PKCS#8 or SEC 1, encrypted or not. PKCS#12 is not taken: convert it with <span class="with-stop"><code translate="no">openssl pkcs12 -in &lt;file&gt; -nodes</code>.</span>
           </p>
         </div>
         @if (err('/key'); as text) {

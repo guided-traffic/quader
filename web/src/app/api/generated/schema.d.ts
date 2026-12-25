@@ -26446,10 +26446,10 @@ export interface components {
             C?: string;
         };
         /**
-         * @description The type of an identity's key (R-SIG-045, Q-SIG-53): ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits. npm's registry signature is made with ecdsa-p256 alone.
+         * @description The type of an identity's key (R-SIG-045, Q-SIG-53): ECDSA P-256 or P-384. npm's registry signature is made with ecdsa-p256 alone.
          * @enum {string}
          */
-        SigningKeyType: "ecdsa-p256" | "ecdsa-p384" | "rsa-2048" | "rsa-3072" | "rsa-4096";
+        SigningKeyType: "ecdsa-p256" | "ecdsa-p384";
         /** @description A key request (R-SIG-047). Without a URI and an e-mail address the URI is `server.base_url`. */
         SigningKeyRequest: {
             /**
@@ -26457,7 +26457,7 @@ export interface components {
              * @default ecdsa-p256
              * @enum {string}
              */
-            keyType: "ecdsa-p256" | "ecdsa-p384" | "rsa-3072";
+            keyType: "ecdsa-p256" | "ecdsa-p384";
             subject?: components["schemas"]["SigningSubject"];
             uris?: string[];
             emails?: string[];
@@ -26469,7 +26469,7 @@ export interface components {
             ca?: string;
         };
         SigningIdentityImport: {
-            /** @description One PEM block of PKCS#8, SEC 1 or encrypted PKCS#8. Kept sealed by the key ring, never answered. */
+            /** @description One PEM block of PKCS#8, SEC 1 or encrypted PKCS#8 with an ECDSA P-256 or P-384 key. Kept sealed by the key ring, never answered. */
             key: string;
             /** @description The passphrase of an encrypted key, used once and kept nowhere. */
             passphrase?: string;

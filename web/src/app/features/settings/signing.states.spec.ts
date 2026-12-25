@@ -86,7 +86,7 @@ describe('dialogs of the signing identity in a browser (R-SIG-047, R-SIG-056, R-
         get(SigningApi),
         'importIdentity',
         fieldRefusal({
-          '/key': { code: 'invalid_value', reason: 'signing_malformed', detail: 'The key is not PKCS#8 or SEC 1: a PKCS#12 bundle was sent.' },
+          '/key': { code: 'invalid_value', reason: 'signing_key_type', detail: "the key is RSA of 3072 bits; an identity's key is ECDSA P-256 or P-384, and only this key: the CA that issues its certificate may have an RSA key (key_type)" },
           '/chain': { code: 'invalid_value', reason: 'signing_key_mismatch', detail: 'The certificate is for another key than the one sent.' },
         }),
       );

@@ -21,21 +21,15 @@ export function signingDaysLeft(identity: Pick<SigningIdentity, 'notAfter'>, now
 }
 
 /** The key types a key request makes, the default first (Q-SIG-425). */
-export const SIGNING_REQUEST_KEY_TYPES = ['ecdsa-p256', 'ecdsa-p384', 'rsa-3072'] as const;
+export const SIGNING_REQUEST_KEY_TYPES = ['ecdsa-p256', 'ecdsa-p384'] as const;
 
-/** A key type as a signature's signer names it (Q-SIG-53): "ECDSA P-256", "RSA 3072". The names are the algorithms', not translated. */
+/** A key type as a signature's signer names it (Q-SIG-53): "ECDSA P-256". The names are the algorithms', not translated. */
 export function signingKeyTypeText(type: SigningIdentity['keyType']): string {
   switch (type) {
     case 'ecdsa-p256':
       return 'ECDSA P-256';
     case 'ecdsa-p384':
       return 'ECDSA P-384';
-    case 'rsa-2048':
-      return 'RSA 2048';
-    case 'rsa-3072':
-      return 'RSA 3072';
-    case 'rsa-4096':
-      return 'RSA 4096';
   }
 }
 

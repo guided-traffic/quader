@@ -33,7 +33,7 @@ var column = secrets.Register("signing_identities", "id", "sealed_key")
 // Column is the sealed column, for the walk of secrets-reencrypt and the key ring's status.
 func Column() secrets.Column { return column }
 
-// maxFile bounds the key file of the Helm values: an ECDSA key in PEM is a few hundred bytes, an RSA key of 4096 bits about 3.3 KiB.
+// maxFile bounds the key file of the Helm values: an ECDSA key in PEM is a few hundred bytes.
 const maxFile = 16 << 10
 
 // Private is the identity's private key. It renders nothing: String, GoString, LogValue, MarshalJSON and MarshalText answer the

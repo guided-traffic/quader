@@ -85,7 +85,7 @@ func (f *fakeSigningStore) Retire(_ context.Context, _ audit.Actor, id int64) (s
 	return out, nil
 }
 
-// withIdentities is a current identity of the files, an announced and a pending upload, and a previous one with an RSA key, each of the
+// withIdentities is a current identity of the files, an announced and a pending upload, and a previous one with a P-384 key, each of the
 // test CA.
 func withIdentities(t *testing.T) *fakeSigningStore {
 	t.Helper()
@@ -101,7 +101,7 @@ func withIdentities(t *testing.T) *fakeSigningStore {
 		case signing.StateAnnounced:
 			out.AnnouncedAt = time.Now()
 		case signing.StatePrevious:
-			out.ExpiresAt, out.KeyType, out.NPMKeyID = sigT0(), signing.KeyRSA3072, ""
+			out.ExpiresAt, out.KeyType, out.NPMKeyID = sigT0(), signing.KeyECDSAP384, ""
 		}
 		return out
 	}
@@ -208,11 +208,11 @@ func TestR_SIG_055_TheIdentityIsAnsweredWithItsStatesAndThePublicMaterial(t *tes
 		t.Errorf("the pending key: %+v", got.Pending)
 	case len(got.Previous) != 1 || got.Refused == nil || len(got.Backlog) != 2 || got.Backlog[0].Due != 2 || got.Backlog[1].Failed != 1:
 		t.Errorf("previous %v, refused %v, backlog %+v", got.Previous, got.Refused, got.Backlog)
-	case got.Current.KeyType != "ecdsa-p256" || got.Current.NpmKeyID == nil || got.Previous[0].KeyType != "rsa-3072" || got.Previous[0].NpmKeyID != nil:
+	case got.Current.KeyType != "ecdsa-p256" || got.Current.NpmKeyID == nil || got.Previous[0].KeyType != "ecdsa-p384" || got.Previous[0].NpmKeyID != nil:
 		t.Errorf("Q-SIG-53: the key types and npm keyids: current %+v, previous %+v", got.Current, got.Previous)
 	}
 	for _, o := range [][3]string{
-		{"POST", "/api/v1/signing/identity/key", `{"keyType":"rsa-3072"}`},
+		{"POST", "/api/v1/signing/identity/key", `{"keyType":"ecdsa-p384"}`},
 		{"PUT", "/api/v1/signing/identity/certificate", `{"chain":"x"}`},
 		{"POST", "/api/v1/signing/identity/import", signingImport},
 		{"DELETE", "/api/v1/signing/identity", ""},
@@ -229,7 +229,7 @@ func TestR_SIG_055_TheIdentityIsAnsweredWithItsStatesAndThePublicMaterial(t *tes
 	if !strings.Contains(st.calls[2], "s3cret") {
 		t.Error("the passphrase did not reach the store")
 	}
-	if st.calls[0] != "key::rsa-3072" {
+	if st.calls[0] != "key::ecdsa-p384" {
 		t.Errorf("the key request reached the store as %q", st.calls[0])
 	}
 

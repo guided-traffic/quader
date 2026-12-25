@@ -66610,7 +66610,7 @@
         <note category="location">src/app/features/settings/signing-dialogs.ts:419,421</note>
       </notes>
       <segment>
-        <source> PKCS#8 or SEC 1, encrypted or not. PKCS#12 is not taken: convert it with <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">openssl pkcs12 -in &lt;file&gt; -nodes</pc>.</pc></source>
+        <source> An ECDSA P-256 or P-384 key as PKCS#8 or SEC 1, encrypted or not. PKCS#12 is not taken: convert it with <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">openssl pkcs12 -in &lt;file&gt; -nodes</pc>.</pc></source>
       </segment>
     </unit>
     <unit id="signing.import.passphrase">
@@ -66822,7 +66822,7 @@
     <unit id="signing.source.configuration">
       <notes>
         <note category="location">src/app/features/settings/signing-identity.html:125</note>
-        <note category="location">src/app/shared/signatures/signing-words.ts:91</note>
+        <note category="location">src/app/shared/signatures/signing-words.ts:85</note>
       </notes>
       <segment>
         <source>From the Helm configuration</source>
@@ -88767,7 +88767,7 @@
         <note category="location">src/app/shared/field-words.ts:119</note>
       </notes>
       <segment>
-        <source>The key is of another type: a signing key is ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits.</source>
+        <source>The key is of another type: a signing key is ECDSA P-256 or P-384. Your CA&apos;s own key may be RSA.</source>
       </segment>
     </unit>
     <unit id="signing.check.key_mismatch">
@@ -91834,7 +91834,7 @@
     </unit>
     <unit id="signing.state.pending">
       <notes>
-        <note category="location">src/app/shared/signatures/signing-words.ts:76</note>
+        <note category="location">src/app/shared/signatures/signing-words.ts:70</note>
       </notes>
       <segment>
         <source>Waiting for its certificate</source>
@@ -91842,7 +91842,7 @@
     </unit>
     <unit id="signing.state.announced">
       <notes>
-        <note category="location">src/app/shared/signatures/signing-words.ts:78</note>
+        <note category="location">src/app/shared/signatures/signing-words.ts:72</note>
       </notes>
       <segment>
         <source>Announced: listed, does not sign yet</source>
@@ -91850,7 +91850,7 @@
     </unit>
     <unit id="signing.state.current">
       <notes>
-        <note category="location">src/app/shared/signatures/signing-words.ts:80</note>
+        <note category="location">src/app/shared/signatures/signing-words.ts:74</note>
       </notes>
       <segment>
         <source>Current: signs</source>
@@ -91858,7 +91858,7 @@
     </unit>
     <unit id="signing.state.previous">
       <notes>
-        <note category="location">src/app/shared/signatures/signing-words.ts:82</note>
+        <note category="location">src/app/shared/signatures/signing-words.ts:76</note>
       </notes>
       <segment>
         <source>Previous: its npm signatures stay valid</source>
@@ -91866,7 +91866,7 @@
     </unit>
     <unit id="signing.state.retired">
       <notes>
-        <note category="location">src/app/shared/signatures/signing-words.ts:84</note>
+        <note category="location">src/app/shared/signatures/signing-words.ts:78</note>
       </notes>
       <segment>
         <source>Retired</source>
@@ -91874,7 +91874,7 @@
     </unit>
     <unit id="signing.source.upload">
       <notes>
-        <note category="location">src/app/shared/signatures/signing-words.ts:92</note>
+        <note category="location">src/app/shared/signatures/signing-words.ts:86</note>
       </notes>
       <segment>
         <source>Uploaded in the admin area</source>
