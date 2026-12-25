@@ -1,15 +1,14 @@
 # Item 9 · The open H gaps, planned as one effort
 
-**State (2026-12-25): planned on 2026-12-21; two of the 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
-freigegeben") and GAP-49 with chain 30, so 87 packages of about 169.5 builder-days [I] are left. The owner released them into
-the current fix run on 2026-12-25** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen fix lauf mit ein.",
-[step 4](#continue-in-a-separate-session)); 86 are to build, and of these GAP-23 is built and waits for the next chain. A
-planner took the count again the same day (step 5) and placed them [beside the run's other
-packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of `05ce724f4` are triaged and consolidated: 1,045
-ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages of 173.5 builder-days [I] (80 code packages of
-163.5 days, 9 documentation packages of 10 days), **one question for the owner** (the parked items, [question
-1](#questions-for-the-owner)). Once every package has landed about 935 headings remain [I]: the 829 accepted limits that stay,
-the 90 dormant gaps, the 9 parked OWNER rows and 8 headings of other verdicts narrowed to their rest.
+**State (2026-12-25): planned on 2026-12-21; three of the 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
+freigegeben"), GAP-49 with chain 30 and GAP-23 with chain 31, so 86 packages of about 167 builder-days [I] are left. The owner
+released them into the current fix run on 2026-12-25** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen
+fix lauf mit ein.", [step 4](#continue-in-a-separate-session)); 85 are to build. A planner took the count again the same day
+(step 5) and placed them [beside the run's other packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of
+`05ce724f4` are triaged and consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages
+of 173.5 builder-days [I] (80 code packages of 163.5 days, 9 documentation packages of 10 days), **one question for the owner**
+(the parked items, [question 1](#questions-for-the-owner)). Once every package has landed about 935 headings remain [I]: the 829
+accepted limits that stay, the 90 dormant gaps, the 9 parked OWNER rows and 8 headings of other verdicts narrowed to their rest.
 
 The owner, 2026-12-21: "Starte die Planung für die H-Lücken", and the same hour: "Das Ergebnis der H-Lücken muss unbedingt in einer
 seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren kann." This file and the folder
@@ -67,7 +66,8 @@ run](security-fixes-plan.md#the-order-of-the-follow-ups). Nothing was built or t
 proposes 24 of them PLANNED, 19 ACCEPT, 7 DORMANT and 1 CLOSE (H-4987), and 30 are to be triaged. Three of the 30 come first,
 since each is something real that Quader refuses: H-4973 (a gem), H-4986 (an RPM repository) and H-4871 (a model that stays
 unscannable); then H-4981, H-5010 and H-4815. Chain 29 removes H-4917 and H-5059 and adds H-5081, H-5082, H-5083 and H-5085;
-chain 30 removes H-4283, H-4304, H-4775 and H-5055, narrows H-3304 and adds H-5086 and H-5089.
+chain 30 removes H-4283, H-4304, H-4775 and H-5055, narrows H-3304 and adds H-5086 and H-5089; chain 31 removes H-4066, H-4067,
+H-4069, H-4937 and H-5020 and adds H-5091.
 
 **The packages:** other work has finished none of them. GAP-47 is taken over by SRF-RANGEWAIT-1. Nine are narrower than their
 sections say (GAP-2, GAP-3, GAP-10, GAP-33, GAP-35, GAP-37, GAP-41, GAP-55 and GAP-77), 78 are unchanged. 87 are to build: 38
@@ -90,7 +90,7 @@ lane, with this plan's packages alone:
 |---|---|
 | CI and tests | GAP-38, GAP-65, GAP-64, GAP-80 |
 | Malware, models, images, advisories | GAP-26, GAP-27, GAP-29, GAP-16, GAP-30, GAP-46, GAP-28, GAP-43, GAP-77, GAP-72a, GAP-68 |
-| Single formats (only the packages of one format follow each other) | GAP-17a, GAP-14, GAP-23, GAP-18, GAP-17b, GAP-19, GAP-58, GAP-62, GAP-44, GAP-35, GAP-13, GAP-75, GAP-72b, GAP-71b, GAP-79 |
+| Single formats (only the packages of one format follow each other) | GAP-17a, GAP-14, GAP-18, GAP-17b, GAP-19, GAP-58, GAP-62, GAP-44, GAP-35, GAP-13, GAP-75, GAP-72b, GAP-71b, GAP-79 |
 | The shared readers of archives | GAP-22a, GAP-24, GAP-22b, GAP-25 |
 | Sign-in, endpoints, limits | GAP-50, GAP-10, GAP-33, GAP-9, GAP-39, GAP-45 |
 | Alpine | GAP-51a, GAP-15, GAP-21a, GAP-20, GAP-52, GAP-55, GAP-78 |
@@ -103,11 +103,11 @@ lane, with this plan's packages alone:
 | Restore, storage, files | GAP-37, GAP-12, GAP-6, GAP-1a, GAP-11, GAP-1b |
 | Documentation | GAP-81 to GAP-89 |
 
-**Free to start, no two of them share a file:** GAP-23 (built, waits for the next chain), GAP-7 (a migration, and the Bastion's
-interface), GAP-37, GAP-10, GAP-36, GAP-41, GAP-35, GAP-74, GAP-12 and GAP-67a. The packages that let something real through
-come before them as soon as what they wait for stands in an assembled chain: GAP-22a after the bundle CONDAWIN, GAP-51a after
-APK, GAP-51b after CONDA, GAP-51c after SRF-RPMREPODATA-1, and GAP-50 after its decision (REPO, which it waited for, landed with
-chain 30).
+**Free to start, no two of them share a file:** GAP-7 (a migration, and the Bastion's interface), GAP-37, GAP-10, GAP-36,
+GAP-41, GAP-35, GAP-74, GAP-12 and GAP-67a. The packages that let something real through come before them. GAP-22a and GAP-51a
+are free too since chain 31, which holds the bundles CONDAWIN and APK they waited for. The others start as soon as what they
+wait for stands in an assembled chain: GAP-51b after CONDA, GAP-51c after SRF-RPMREPODATA-1, and GAP-50 after its decision
+(REPO, which it waited for, landed with chain 30).
 
 **A deciding agent settles first:** GAP-50, GAP-14, GAP-21, GAP-18, GAP-4a, GAP-39, GAP-53 (GAP-54 follows its answer) and
 GAP-73a.
@@ -228,7 +228,6 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-20](#gap-20--shadowing-asks-upstream) | SHADOWING-ASKS-UPSTREAM | H-4036, H-4110, H-4123 | 2.5 | — | — |
 | [GAP-21](#gap-21--advisory-coverage) | ADVISORY-COVERAGE | H-4162, H-4003 | 3 | — | — |
 | [GAP-22](#gap-22--archive-walk) | ARCHIVE-WALK | H-4051, H-4053, H-4354 | 3 | — | GAP-25, GAP-41 |
-| [GAP-23](#gap-23--cargo-publish-manifest) | CARGO-PUBLISH-MANIFEST | H-4066, H-4067, H-4069 | 2.5 | — | — |
 | [GAP-24](#gap-24--malware-walk-depth) | MALWARE-WALK-DEPTH | H-2541, H-4057 | 1.75 | — | — |
 | [GAP-25](#gap-25--malware-walk-inner) | MALWARE-WALK-INNER | H-2540 | 2.75 | GAP-24 | GAP-22, GAP-41 |
 | [GAP-26](#gap-26--model-check-forms) | MODEL-CHECK-FORMS | H-3061; narrows H-3062 | 2 | — | — |
@@ -577,18 +576,6 @@ Package archives are read whole, and a hard link reads as its target.
 - **What CI gains:** `make test` +0.3 s.
 - **Builder-days [I]:** 3. **Depends on:** —. **Not at once with:** GAP-25, GAP-41.
 - **From:** G6 · P-ARCHIVE-WALK.
-
-#### GAP-23 · CARGO-PUBLISH-MANIFEST
-
-A Cargo publish's index line comes from its manifest, not the publisher's JSON.
-
-- **Closes:** [H-4066](../../spec/formats/cargo.md#h-4066--the-lines-dependencies-are-the-publishers-json-not-the-manifests), [H-4067](../../spec/formats/cargo.md#h-4067--a-publishs-feature-names-and-targets-are-written-into-the-line-as-sent), [H-4069](../../spec/formats/cargo.md#h-4069--a-dependency-that-names-the-repository-on-another-endpoint-keeps-its-registry).
-- **Change:** The publish reads the normalized `Cargo.toml`'s dependencies (`[dependencies]`, `[dev-dependencies]`, `[build-dependencies]`, `[target.*]`), their kinds, targets and features, and refuses a JSON that differs. Every endpoint's index URL of the repository counts as "this registry".
-- **Files:** `internal/formats/cargo/crate/manifest.go`, `tomlscan.go`, `internal/formats/cargo/publish.go`, `internal/formats/cargo/index/line.go`; spec `formats/cargo.md`.
-- **Tests:** unit: a `.crate` built in the test whose JSON names another dependency (0.2 s, about 1 KB); integration `cargolocal`: a publish through a second endpoint (about 1 s).
-- **What CI gains:** `make test` +0.2 s; integration +1 s.
-- **Builder-days [I]:** 2.5. **Depends on:** —.
-- **From:** G6 · P-CARGO-MANIFEST.
 
 #### GAP-24 · MALWARE-WALK-DEPTH
 
@@ -1685,7 +1672,6 @@ triage file is corrected and says so.
 | [H-3761](../../spec/formats/go.md#h-3761--under-require-a-version-stored-before-the-change-stays-readable-until-a-caller-who-may-fill-fetches-it) | Go's verification | `internal/formats/go/verify.go:130-145` | agreed [V] |
 | [H-3734](../../security/terraform.md#h-3734--a-git-locations-tree-is-bound-by-sha-1-without-collision-detection) | the Terraform git pack and `go.mod` | `internal/formats/terraform/git_pack.go:10`, `:109`; no `sha1cd` in `go.mod` | agreed [V] |
 | [H-3575](../../security/nuget-remote.md#h-3575--an-upstreams-vulnerability-pages-are-not-narrowed-by-the-claims-of-local-repositories) | NuGet's upstream vulnerability page | `internal/formats/nuget/vuln_upstream.go:313-316` | agreed [V] |
-| [H-4066](../../spec/formats/cargo.md#h-4066--the-lines-dependencies-are-the-publishers-json-not-the-manifests) | Cargo's manifest check | `internal/formats/cargo/crate/manifest.go:10-16`, `internal/formats/cargo/publish.go:176` | agreed [V] |
 | [H-811](../../security/image-scanning.md#h-811--the-block-of-an-image-is-the-block-of-its-manifest) | OCI's manifest handler and serve check | `internal/formats/oci/handlers_manifest.go:188-192`; `internal/formats/oci/servecheck.go` has no refusal of a blocked image's files | agreed; GAP-30's first step proves it with a unit test [V] |
 | [H-2541](../../security/malware-scanning.md#h-2541--below-three-levels-a-gzip-xz-or-bzip2-stream-is-handed-to-clamd-whole) | the malware unpacker | `internal/malware/unpack/unpack.go:185` | agreed [V] |
 | [H-4123](../../spec/formats/cargo.md#h-4123--a-crate-name-of-mixed-spellings-is-checked-in-two-of-them) | Cargo's catalogue | `internal/formats/cargo/catalogue.go:171-176` | agreed [V] |

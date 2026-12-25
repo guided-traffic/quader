@@ -171,8 +171,8 @@ whether that feeds a circuit breaker.
   accepts the file and `rattler` 0.30.2 unpacks it whole. A member to which the zip gives two sizes is now walked both ways;
   malware in a cut member is `infected` only if a file inside it is complete before the stream breaks off, otherwise the zip is
   `unscannable`, never clean. What stays in H-4057: a stored zstd member with a data descriptor that the directory leaves out,
-  which of the readers tried only `bsdtar` extracts from a pipe. The Conda upload still accepts a `.conda` whose directory and
-  local header disagree on a member's size; the plan's follow-up SRF-CONDASIZE-1 refuses it.
+  which of the readers tried only `bsdtar` extracts from a pipe. The upload refuses a `.conda` whose directory and local header
+  disagree on a member's size since the follow-up SRF-CONDASIZE-1 (Q-ARCH-7331).
 - **Module:** Sweep: A number from a cursor, a query, a header or a file is used in arithmetic or as an index
   without a lower and upper bound
 - **Location:** `internal/malware/unpack/zip.go:127` (`walker.zipMember`: `if m.data+m.size > blob`), the

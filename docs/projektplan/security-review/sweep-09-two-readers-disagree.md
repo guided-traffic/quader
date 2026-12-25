@@ -67,7 +67,8 @@ client behaviour each finding assumes was not run.
   26.9.4, mamba 2.9.0 and 2.10.0 and pixi 0.87.0, about 50 cases: which form a client follows differs from client to client and
   from version to version, so one rule refuses them all. Of 36 indexes and 22 shards of the public channels none is refused.
   Measured by the builder: conda-forge's `linux-64` takes 1.9 to 2.0 s of one core. What stays is H-4103: a channel that needs
-  such an address is not served, and one uploaded package can bring one in (SRF-CONDAPLACE-1).
+  such an address is not served. An uploaded package brings none into a channel of Quader's own since SRF-CONDAPLACE-1
+  (Q-CONDA-4620).
 - **Module:** Sweep: Quader decides on one reading of a document and a client (or a second parser in Quader) takes
   another
 - **Location:** `internal/formats/conda/remote.go:371` (`checkClassic`, the loop at line 378, the check at 388),

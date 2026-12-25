@@ -2,7 +2,7 @@
 
 > **State (2026-12-17):** CARGO-1 (the bare token on a route that declares it, ADR-693, the format contract at 27) and CARGO-2 (the
 > leaves `names`, `semver`, `index`, `crate`) CARGO-3 (the format with the class local, migration 00301) CARGO-4 (delete, restore, copy and move; H-4107 closed), CARGO-5 (the remote, the name guide `cargo`, ADR-700) and CARGO-6 (the catalogue, the search through the upstream's api, the mirror, the shadowing check over both spellings, ADR-701; H-4109 and H-4116 closed by the owner's word of 2026-12-17; H-4123, H-4124 open), CARGO-8 (the virtual: merged index files, publish and yank to the deploy target; H-4132, H-4133 open) and CARGO-7 (the view data, the advisories of RustSec through OSV, the dependencies by kind; H-4134, H-4135 open) and CARGO-9 (the setup of `cargo`, the guide, the screens and the manual's page; Q-CARGO-62 to Q-CARGO-66, H-4140, H-4141 open) landed; CARGO-10 (the e2e set `cargo`, the client's check of a link, Q-CARGO-68) landed: built whole on 2026-12-18, no package open. Specified in this change:
-> [formats/cargo.md](../../spec/formats/cargo.md) (R-CARGO-001 to R-CARGO-027, Q-CARGO-1 to Q-CARGO-28, H-4060 to H-4066) and on the
+> [formats/cargo.md](../../spec/formats/cargo.md) (R-CARGO-001 to R-CARGO-027, Q-CARGO-1 to Q-CARGO-28, H-4060 to H-4065) and on the
 > owning pages the preset's row of R-REPO-062 ([repositories-and-proxy.md](../../spec/repositories-and-proxy.md)) and R-SIG-002's row
 > ([signatures.md](../../spec/signatures.md)). Ten packages, one of them a change of the platform (CARGO-1, the bare token). No question
 > for the owner is open. A package that lands is deleted here in the same commit.
