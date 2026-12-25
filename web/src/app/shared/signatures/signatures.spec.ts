@@ -207,7 +207,7 @@ describe('The details of the signatures (R-SIG-035)', () => {
     expect(state.querySelector('[data-testid="signature-badge"]')).toBeNull();
     const entry = root.querySelector('[data-testid="signature-entry"]')!;
     expect(text(entry.querySelector('.sig-sentence')!)).toBe(
-      'Quader does not accept this signature: it is made with a weak algorithm (SHA-1, or RSA below 2048 bits).',
+      'Quader does not accept this signature: it relies on a key or a hash algorithm that is too weak to trust.',
     );
     expect(entry.querySelector('[data-testid="signature-badge"]')).toBeNull();
     await expectAccessible(root);

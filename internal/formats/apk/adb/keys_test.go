@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/pem"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -16,8 +17,8 @@ import (
 
 // TestR_APK_016_TheUpstreamKeysAreCheckedOnSave: a set of upstream keys parses when each block is an RSA key of 2048 bits or more or an
 // ECDSA P-256 key, as SubjectPublicKeyInfo or PKCS #1, and every other text is refused with its reason: a private key, a block of
-// another type, another curve or kind, a short RSA key, text around the blocks, a key twice, no key. Milliseconds; one generated key per
-// kind.
+// another type, another curve or kind, a short RSA key, text around the blocks, a key twice, no key. Only the short key is an
+// [ErrWeakKey]. Milliseconds; one generated key per kind.
 func TestR_APK_016_TheUpstreamKeysAreCheckedOnSave(t *testing.T) {
 	read := func(name string) string {
 		b, err := os.ReadFile("testdata/" + name)
@@ -67,6 +68,8 @@ func TestR_APK_016_TheUpstreamKeysAreCheckedOnSave(t *testing.T) {
 	} {
 		if _, err := ParsePublicKeys([]byte(c.text)); err == nil || !strings.Contains(err.Error(), c.reason) {
 			t.Errorf("%s: %v, want an error naming %q", name, err, c.reason)
+		} else if weak := name == "a short RSA key"; errors.Is(err, ErrWeakKey) != weak {
+			t.Errorf("%s: %v, a weak key: want %v", name, err, weak)
 		}
 	}
 }

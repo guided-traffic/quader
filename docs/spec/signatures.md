@@ -252,7 +252,7 @@ CREATE INDEX signatures_invalid ON signatures (checked_at) WHERE state = 'invali
   | `valid` | the signature matches its subject; the trust step decides the rest | by the trust step |
   | `no_key` | the signature carries no key (OpenPGP, `npm-registry`, `public-key`, `apk-rsa`, and a Sigstore bundle or an older cosign signature made with a key and no certificate) and no anchor or announced key with the signer's ID is known; the signature cannot be matched with the content yet | "Signed · signer not trusted" |
   | `invalid` | the signature does not match its subject, or a part the scheme requires is broken (a digest mismatch, a payload that names another digest, a certificate chain that does not sign the signature, a log entry that does not verify) | "Invalid signature" |
-  | `unsupported` | a scheme, an algorithm or a version Quader does not read, an OpenPGP signature with a critical notation ([Q-SIG-1250](#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)), or a weak algorithm (`weak_algorithm`: SHA-1, RSA below 2048 bits; an apk package's `RSA` signature over SHA-1 is read, [Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | no icon; "Scheme not supported", and for `weak_algorithm` "Weak signature algorithm" ([Q-SIG-542](#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause)) |
+  | `unsupported` | a scheme, an algorithm or a version Quader does not read, an OpenPGP signature with a critical notation ([Q-SIG-1250](#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)), or a key or a hash algorithm too weak to trust (`weak_algorithm`, the rule of R-SIG-013; an apk package's `RSA` signature over SHA-1 is read, [Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | no icon; "Scheme not supported", and for `weak_algorithm` "Weak signature algorithm" ([Q-SIG-542](#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause)) |
   | `malformed` | the object does not parse within the bounds of R-SIG-013 | no icon; "Signature could not be read" |
   | `failed` | the check could not run `max_attempts` times (the object store, a subject that went) | no icon; "Not checked yet" |
 
@@ -906,9 +906,9 @@ CREATE TABLE signature_anchors (
 
 | Kind | Material | Checked on save (422 `invalid_value` at the member, with the reason) |
 |---|---|---|
-| **CA certificate** (`ca`) | 1 to 16 PEM certificates; a detail `use`: `codeSigning` (default) or `timestamping`; an optional subject restriction: attributes of the leaf's subject that must match exactly (`O`, `OU`, `CN`, `C`) and patterns of its alternative names | each parses, is a CA certificate or a pinned end-entity certificate (a certificate that is the signer itself), uses RSA of 2048 bits or more, ECDSA P-256 to P-521 or Ed25519, and is not expired at save; a `timestamping` anchor's leaf or CA allows `timeStamping`; at most 64 KiB |
+| **CA certificate** (`ca`) | 1 to 16 PEM certificates; a detail `use`: `codeSigning` (default) or `timestamping`; an optional subject restriction: attributes of the leaf's subject that must match exactly (`O`, `OU`, `CN`, `C`) and patterns of its alternative names | each parses, is a CA certificate or a pinned end-entity certificate (a certificate that is the signer itself), uses RSA of 2048 bits or more, ECDSA P-256 to P-521 or Ed25519 (a shorter RSA key answers `weak_key`), and is not expired at save; a `timestamping` anchor's leaf or CA allows `timeStamping`; at most 64 KiB |
 | **OpenPGP key** (`openpgp`) | 1 to 32 armored public certificates | each parses, holds no secret key material, has a signing key or subkey, uses RSA of 2048 bits or more, ECDSA, EdDSA or X25519/Ed25519, and is neither revoked nor expired at save (the rules of `deb.upstreamKeys`, [formats/debian.md](formats/debian.md) R-DEB-020; a key too weak to trust answers `weak_key`); at most 256 KiB |
-| **Public key** (`public-key`) | 1 to 32 PEM public keys ([Q-SIG-513](#q-sig-513--a-public-key-anchor-holds-up-to-32-keys)), each with an optional `keyid` (npm's `SHA256:<base64>`) and `expires` | each parses as ECDSA P-256 to P-521, RSA of 2048 bits or more, or Ed25519 |
+| **Public key** (`public-key`) | 1 to 32 PEM public keys ([Q-SIG-513](#q-sig-513--a-public-key-anchor-holds-up-to-32-keys)), each with an optional `keyid` (npm's `SHA256:<base64>`) and `expires` | each parses as ECDSA P-256 to P-521, RSA of 2048 bits or more (a shorter one answers `weak_key`), or Ed25519 |
 | **Sigstore identity** (`sigstore`) | the OIDC issuer (exact, `https://…`), the identity as an exact value or a pattern (RE2, anchored, at most 512 characters), and the trust root: `public` (the shipped public root, R-SIG-017) or a `trusted_root.json` of the private Sigstore ([Q-SIG-27](#q-sig-27--a-sigstore-identity-carries-its-trust-root)) | the issuer is an HTTPS URL; the pattern compiles; an own trust root parses as Sigstore's trusted root (sigstore-go `root.NewTrustedRootFromJSON`), holds at least one certificate authority and one log or timestamp authority, whose every log's ID is the one its key makes (the SHA-256 of the key's SubjectPublicKeyInfo, RFC 6962; for an Ed25519 log of signed notes the C2SP note key ID over its host), and is at most 1 MiB |
 
 - **What every anchor shows:** its title, its kind, its scope, the fingerprints of its material, the expiry of its certificates and keys,
@@ -1898,7 +1898,8 @@ default, details on demand" ([CLAUDE.md](../../CLAUDE.md)): the plain user sees 
   and its scope, the certificate's validity ("valid for 10 minutes at signing; covered by the log entry", "expired on 30 Apr 2027"), for a CI
   job its project, ref and pipeline, and **Download** of the original; a state's sentence ("The signature matches the content. No trust
   anchor knows this signer.", at a registry's signature the first sentence alone, "The signature does not match the content.", "Quader does
-  not accept this signature: it is made with a weak algorithm (SHA-1, or RSA below 2048 bits)." for the reason `weak_algorithm` and
+  not accept this signature: it relies on a key or a hash algorithm that is too weak to trust." for the reason `weak_algorithm`
+  ([Q-SIG-3440](#q-sig-3440--a-weak-key-is-called-weak-in-every-trust-anchor-and-a-weak-signatures-words-name-no-algorithm)) and
   "Scheme not supported." for every other of `unsupported` (Q-SIG-542), "No signature found. Signatures this format knows: Notation,
   cosign."). A block shows its date and reason.
 - **Origin:** the file's and version's details carry **Uploaded by** (a user, a service account, or "CI job <project path> · <ref> ·
@@ -9576,6 +9577,29 @@ the owner objects.
 
 **Choice:** (a). OCI's `replacedBy` is no member of the strip: the word also names a package's successor (pub), and the anonymous answer
 leaves it out at its source. **Applied in the spec:** [bastion.md](bastion.md) R-BAS-106.
+
+### Q-SIG-3440 · A weak key is called weak in every trust anchor, and a weak signature's words name no algorithm
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-WEAKKEYKINDS-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: an RSA key below 2048 bits answered `public_key` or `certificate` in a CA certificate, a PEM public key and an apk remote's
+`apk.upstreamKeys`, so the form asked for a key in PEM form, which it had been given; an OpenPGP key answered `weak_key`
+([Q-DEB-1320](formats/debian.md#q-deb-1320--a-signature-of-a-configured-key-too-weak-to-trust-says-so-by-the-keys-name)). And the sentence of
+`weak_algorithm` named SHA-1 and RSA, while a DSA signature and an MD5 hash have the same reason.
+
+| Option, at a save | For | Against |
+|---|---|---|
+| (a) `weak_key` for an RSA key below the minimum; a kind or a curve Quader does not take keeps the field's reason (chosen) | One word for one rule; no bound changes | A P-224 key is still said by its kind |
+| (b) `weak_key` for a curve Quader does not take too | One reason for every refused key | A curve is not weak because Quader does not read it |
+
+| Option, the words of `weak_algorithm` | For | Against |
+|---|---|---|
+| (a) "a key or a hash algorithm that is too weak to trust" (chosen) | True of every case and of the next one; **Algorithm** in the technical details names what this signature uses | The sentence alone does not name the cause |
+| (b) The full list | The cause in the sentence | Ages with the rule, and does not say which of them it is |
+
+**Choice:** (a) of both. A key above the largest size an apk remote takes keeps `public_key`: it is not weak. **Applied in the spec:**
+R-SIG-003, R-SIG-015, R-SIG-035, [formats/alpine.md](formats/alpine.md) R-APK-016.
 
 ### H-1176 · Without a current P-256 signing identity, `npm audit signatures` through a virtual npm repository reports local packages as missing a registry signature
 

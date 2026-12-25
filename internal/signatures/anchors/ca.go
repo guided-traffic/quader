@@ -119,8 +119,8 @@ func beforeBlock(b []byte) []byte {
 func checkCertificate(cert *x509.Certificate, i int, use string, c checking) error {
 	const ptr = "/ca/certificates"
 	name := fmt.Sprintf("certificate %d (%s)", i+1, cert.Subject.CommonName)
-	if reason := keyReason(cert.PublicKey); reason != "" {
-		return refuse(ptr, errs.ReasonCertificate, name+" "+reason)
+	if reason, why := keyReason(cert.PublicKey, errs.ReasonCertificate); why != "" {
+		return refuse(ptr, reason, name+" has "+why)
 	}
 	if cert.BasicConstraintsValid && cert.IsCA {
 		if cert.KeyUsage != 0 && cert.KeyUsage&x509.KeyUsageCertSign == 0 {
@@ -157,25 +157,26 @@ func allowsUse(cert *x509.Certificate, use string) bool {
 	return false
 }
 
-// keyReason is why a public key is not allowed in an anchor, "" for an allowed one: RSA of at least 2048 bits, ECDSA over P-256, P-384
-// or P-521, or Ed25519.
-func keyReason(pub any) string {
+// keyReason is why a public key is not allowed in an anchor, why "" for an allowed one: RSA of at least 2048 bits, ECDSA over P-256, P-384
+// or P-521, or Ed25519. The reason of a shorter RSA key is weak_key, as of a weak OpenPGP key; a key of another kind has the reason
+// kind, the field's own.
+func keyReason(pub any, kind errs.Reason) (reason errs.Reason, why string) {
 	switch k := pub.(type) {
 	case *rsa.PublicKey:
 		if k.N.BitLen() < minRSABits {
-			return fmt.Sprintf("has an RSA key of %d bits, below %d", k.N.BitLen(), minRSABits)
+			return errs.ReasonWeakKey, fmt.Sprintf("an RSA key of %d bits, below %d", k.N.BitLen(), minRSABits)
 		}
-		return ""
+		return kind, ""
 	case *ecdsa.PublicKey:
 		switch k.Curve {
 		case elliptic.P256(), elliptic.P384(), elliptic.P521():
-			return ""
+			return kind, ""
 		}
-		return "has an ECDSA key on a curve other than P-256, P-384 and P-521"
+		return kind, "an ECDSA key on a curve other than P-256, P-384 and P-521"
 	case ed25519.PublicKey:
-		return ""
+		return kind, ""
 	}
-	return "has a key of an algorithm other than RSA, ECDSA and Ed25519"
+	return kind, "a key of an algorithm other than RSA, ECDSA and Ed25519"
 }
 
 // caSubject checks a subject restriction: only the attributes O, OU, CN and C, each with a value.

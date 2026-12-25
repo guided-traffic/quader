@@ -18,8 +18,8 @@ A signed version carries a badge beside its number and in its page's head; a sig
 | **Signed** | No anchor knows the signer or its key yet, or an administrator blocked it (**Signed · signer not trusted**) |
 | **Invalid signature** | The only signatures do not match the content or the named publisher |
 
-Without a badge the details say **Not checked yet**, **Scheme not supported**, **Weak signature algorithm** (SHA-1, RSA below 2048 bits)
-or **No signature**; beside a registry's signature or a receipt, **No signature of the publisher**. A registry's signature is no badge; a
+Without a badge the details say **Not checked yet**, **Scheme not supported**, **Weak signature algorithm** (key or hash too weak) or
+**No signature**; beside a registry's signature or a receipt, **No signature of the publisher**. A registry's signature is no badge; a
 file's **Signature** and its entry name it: **Registry signature verified**.
 
 The tab **Signatures** names the origin, to your company the uploader, and each signature's signer, time, certificate, anchor and CI job

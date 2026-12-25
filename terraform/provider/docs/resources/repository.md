@@ -163,7 +163,7 @@ Optional:
 Optional:
 
 - `mirror` (Attributes) Remote (R-APK-017, Q-APK-41). What a mirror of an apk tree keeps; present in both modes and effective in mode `mirror`. (see [below for nested schema](#nestedatt--apk--mirror))
-- `upstream_keys` (String) Remote, required (Q-APK-8). The public keys the upstream signs its indexes with, as PEM (`PUBLIC KEY` or `RSA PUBLIC KEY`): 1 to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. The remote stores an index only when one of them verifies it, and a change of them verifies the stored indexes again (R-APK-016). A block that does not parse or holds anything but such a public key answers 422 `invalid_value` with the reason. A create from a preset's URL takes the preset's keys.
+- `upstream_keys` (String) Remote, required (Q-APK-8). The public keys the upstream signs its indexes with, as PEM (`PUBLIC KEY` or `RSA PUBLIC KEY`): 1 to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. The remote stores an index only when one of them verifies it, and a change of them verifies the stored indexes again (R-APK-016). A block that does not parse or holds anything but such a public key answers 422 `invalid_value` with the reason, `weak_key` for a shorter RSA key. A create from a preset's URL takes the preset's keys.
 
 <a id="nestedatt--apk--mirror"></a>
 ### Nested Schema for `apk.mirror`

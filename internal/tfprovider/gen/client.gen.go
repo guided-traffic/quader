@@ -1791,7 +1791,7 @@ type ApkSettings struct {
 	// UpstreamKeys Remote, required (Q-APK-8). The public keys the upstream signs its indexes with, as PEM (`PUBLIC KEY` or `RSA PUBLIC KEY`):
 	// 1 to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. The remote stores an index only when one of them verifies it,
 	// and a change of them verifies the stored indexes again (R-APK-016). A block that does not parse or holds anything but such a
-	// public key answers 422 `invalid_value` with the reason. A create from a preset's URL takes the preset's keys.
+	// public key answers 422 `invalid_value` with the reason, `weak_key` for a shorter RSA key. A create from a preset's URL takes the preset's keys.
 	UpstreamKeys *string `json:"upstreamKeys,omitempty"`
 }
 

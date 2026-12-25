@@ -145,3 +145,11 @@ func wantInvalid(t *testing.T, err error, code, pointer string) {
 		t.Fatalf("refusal invalid_value at %s carries no reason", f.Pointer)
 	}
 }
+
+// wantWeakKey checks that a refusal gives the reason weak_key for a key too weak to trust and for nothing else.
+func wantWeakKey(t *testing.T, err error, weak bool) {
+	t.Helper()
+	if inv, ok := AsInvalid(err); ok && (inv.Field.Rule() == errs.ReasonWeakKey.String()) != weak {
+		t.Fatalf("refused as %s (%q), a weak key: want %v", inv.Field.Rule(), inv.Field.Detail, weak)
+	}
+}

@@ -54,8 +54,8 @@ func publicKey(i int, e PublicKeyEntry) (ParsedKey, error) {
 	if err != nil {
 		return ParsedKey{}, refuse(ptr+"/pem", errs.ReasonPublicKey, "the key does not parse: "+err.Error())
 	}
-	if reason := keyReason(pub); reason != "" {
-		return ParsedKey{}, refuse(ptr+"/pem", errs.ReasonPublicKey, "the key "+strings.TrimPrefix(reason, "has a key "))
+	if reason, why := keyReason(pub, errs.ReasonPublicKey); why != "" {
+		return ParsedKey{}, refuse(ptr+"/pem", reason, "the key is "+why)
 	}
 	if e.KeyID != "" && !keyIDValid(e.KeyID) {
 		return ParsedKey{}, refuse(ptr+"/keyid", errs.ReasonSyntax, "a keyid is SHA256: and the base64 of 32 bytes")

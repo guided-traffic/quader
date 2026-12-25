@@ -107992,7 +107992,7 @@
         <note category="location">src/app/views/signatures/signature-words.ts:446</note>
       </notes>
       <segment>
-        <source>a weak algorithm (SHA-1, or RSA below 2048 bits)</source>
+        <source>a key or a hash algorithm that is too weak to trust</source>
       </segment>
     </unit>
     <unit id="sig.reason.scheme">
@@ -108104,7 +108104,7 @@
         <note category="location">src/app/views/signatures/signature-words.ts:492</note>
       </notes>
       <segment>
-        <source>Quader does not accept this signature: it is made with a weak algorithm (SHA-1, or RSA below 2048 bits).</source>
+        <source>Quader does not accept this signature: it relies on a key or a hash algorithm that is too weak to trust.</source>
       </segment>
     </unit>
     <unit id="sig.entry.unsupported">

@@ -62,7 +62,7 @@ func checkSigned(in scheme.Input, o *object, rd *reading) error {
 	return prove(o, rd, roots(in.Roots), keys)
 }
 
-// checkAlgorithms refuses a weak algorithm (unsupported, weak_algorithm: SHA-1, RSA below signatures' minimum) and an RSA key above the
+// checkAlgorithms refuses a weak algorithm (unsupported, weak_algorithm: a hash below SHA-256, RSA below signatures' minimum) and an RSA key above the
 // maximum (malformed, limits_exceeded), in every certificate the signature carries (R-SIG-013).
 func checkAlgorithms(o *object, l scheme.Limits) error {
 	for _, c := range o.certs {

@@ -3,6 +3,7 @@ package repository
 import (
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/apk/adb"
@@ -39,7 +40,8 @@ type apkListedKey struct {
 }
 
 // validateAPK checks apk.upstreamKeys of a remote repository and derives apk.upstreamKeyList (R-APK-016): keys that are missing, do not
-// parse, hold a private key or a key of another kind answer invalid_value at /apk/upstreamKeys with the reason.
+// parse, hold a private key or a key of another kind answer invalid_value at /apk/upstreamKeys with the reason, a key too weak to trust
+// weak_key.
 func validateAPK(v *validation, info catalog.Entry, d *Document) {
 	if string(info.ID) != apkFormat || d.Class != Remote {
 		return
@@ -59,7 +61,11 @@ func validateAPK(v *validation, info catalog.Entry, d *Document) {
 	}
 	parsed, err := adb.ParsePublicKeys([]byte(keys))
 	if err != nil {
-		v.put(errs.InvalidValue(apkKeysPointer, errs.ReasonPublicKey, err.Error()))
+		reason := errs.ReasonPublicKey
+		if errors.Is(err, adb.ErrWeakKey) {
+			reason = errs.ReasonWeakKey
+		}
+		v.put(errs.InvalidValue(apkKeysPointer, reason, err.Error()))
 		return
 	}
 	list := make([]apkListedKey, len(parsed))

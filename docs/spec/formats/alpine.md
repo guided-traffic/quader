@@ -623,9 +623,10 @@ of [handlers_remote.go](../../../internal/formats/apk/handlers_remote.go).
 
 - **`apk.upstreamKeys`** holds the upstream's public keys, PEM (`SubjectPublicKeyInfo` or PKCS#1 `RSA PUBLIC KEY`), 1 to 32 keys and at most
   256 KiB, **required** for a remote (Q-APK-8): RSA of 2048 bits or more, or ECDSA P-256 (Q-APK-23; P-384 is refused, Q-APK-39); a block
-  that does not parse, holds a private key, holds a key twice or text around the blocks answers 422 `invalid_value` at
-  `/apk/upstreamKeys` with the reason. The presets carry them (R-APK-017), so a remote created from a preset's URL asks
-  for nothing.
+  that does not parse, holds a private key, holds a key twice or text around the blocks answers 422 `invalid_value` at `/apk/upstreamKeys`
+  with the reason, a shorter RSA key `weak_key`
+  ([Q-SIG-3440](../signatures.md#q-sig-3440--a-weak-key-is-called-weak-in-every-trust-anchor-and-a-weak-signatures-words-name-no-algorithm)).
+  The presets carry them (R-APK-017), so a remote created from a preset's URL asks for nothing.
 - **An index is stored only when a signature verifies** with a key of the set, and no entry of it is read before (Q-APK-81): a v2 index's `.SIGN.RSA*.<name>` member by trying each RSA
   key of the set (the name is a hint, a pasted key has none); a v3 index's signature block by its key id. `RSA` (SHA-1) signatures are
   accepted, as Alpine signs with them [V-live]; `DSA` is not (H-4027).

@@ -22931,10 +22931,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-303 questions on [spec/signatures.md](spec/signatures.md).
+304 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 303 questions</summary>
+<summary>Q-SIG: 304 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23241,6 +23241,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-2252](spec/signatures.md#q-sig-2252--createdby-of-an-ansible-import-task-is-null-for-an-outside-caller) | `createdBy` of an Ansible import task is null for an outside caller | Decided by the development agent on 2026-12-25 | (a) Null unless the caller is internal | — |
 | [Q-SIG-2253](spec/signatures.md#q-sig-2253--what-a-publisher-signed-what-an-upstream-states-and-a-packages-own-name-stay-for-every-reader) | What a publisher signed, what an upstream states and a package's own name stay for every reader | Decided by the development agent on 2026-12-25 | (a) They stay | — |
 | [Q-SIG-2254](spec/signatures.md#q-sig-2254--the-bastions-strip-stays-as-a-second-hold) | The Bastion's strip stays as a second hold | Decided by the development agent on 2026-12-25 | (a) It nulls the three members of every `origin` and deletes `uploader` | — |
+| [Q-SIG-3440](spec/signatures.md#q-sig-3440--a-weak-key-is-called-weak-in-every-trust-anchor-and-a-weak-signatures-words-name-no-algorithm) | A weak key is called weak in every trust anchor, and a weak signature's words name no algorithm | Decided by the development agent on 2026-12-25 | (a) of both. | — |
 
 </details>
 

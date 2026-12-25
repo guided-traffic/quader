@@ -25970,8 +25970,8 @@ export interface components {
         /**
          * @description The state of a signature's read and integrity check (R-SIG-003): `pending` not checked yet, `valid` the signature matches its
          *     subject (the trust decides the rest), `no_key` no key of the signer is known, `invalid` it does not match (`reason`),
-         *     `unsupported` a scheme or version Quader does not read or an algorithm it does not accept (`reason` `weak_algorithm`: SHA-1, or
-         *     RSA below 2048 bits), `malformed` the object does not parse, `failed` the check could not run.
+         *     `unsupported` a scheme or version Quader does not read, or a key or a hash algorithm too weak to trust (`reason`
+         *     `weak_algorithm`), `malformed` the object does not parse, `failed` the check could not run.
          * @enum {string}
          */
         SignatureIntegrityState: "pending" | "valid" | "invalid" | "no_key" | "unsupported" | "malformed" | "failed";
@@ -28714,7 +28714,7 @@ export interface components {
              * @description Remote, required (Q-APK-8). The public keys the upstream signs its indexes with, as PEM (`PUBLIC KEY` or `RSA PUBLIC KEY`):
              *     1 to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. The remote stores an index only when one of them verifies it,
              *     and a change of them verifies the stored indexes again (R-APK-016). A block that does not parse or holds anything but such a
-             *     public key answers 422 `invalid_value` with the reason. A create from a preset's URL takes the preset's keys.
+             *     public key answers 422 `invalid_value` with the reason, `weak_key` for a shorter RSA key. A create from a preset's URL takes the preset's keys.
              */
             upstreamKeys?: string;
             /** @description Remote, read-only. The keys of `upstreamKeys` in their order, each with its algorithm, its size and its key id. */

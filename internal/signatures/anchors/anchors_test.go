@@ -85,6 +85,7 @@ func TestR_SIG_015_CAAnchor(t *testing.T) {
 			p, err := Validate(KindCA, Material{CA: &m}, now)
 			if tc.pointer != "" {
 				wantInvalid(t, err, refused, tc.pointer)
+				wantWeakKey(t, err, tc.name == "RSA of 1024 bits")
 				return
 			}
 			if err != nil {
@@ -244,6 +245,7 @@ func TestR_SIG_015_PublicKeyAnchor(t *testing.T) {
 			p, err := Validate(KindPublicKey, Material{PublicKey: &PublicKeyMaterial{Keys: tc.keys}}, now)
 			if tc.pointer != "" {
 				wantInvalid(t, err, refused, tc.pointer)
+				wantWeakKey(t, err, tc.name == "RSA of 1024 bits")
 				return
 			}
 			if err != nil {

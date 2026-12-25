@@ -443,7 +443,7 @@ export function signatureReason(reason: string | null): string {
     case 'attribute_missing':
       return $localize`:@@sig.reason.attribute:a signed attribute the scheme requires is missing`;
     case 'weak_algorithm':
-      return $localize`:@@sig.reason.weak:a weak algorithm (SHA-1, or RSA below 2048\u00a0bits)`;
+      return $localize`:@@sig.reason.weak:a key or a hash algorithm that is too weak to trust`;
     case 'scheme_unknown':
       return $localize`:@@sig.reason.scheme:a scheme Quader does not read`;
     case 'version_unsupported':
@@ -489,7 +489,7 @@ export function entrySentence(e: SignatureEntry): string {
     }
     case 'unsupported':
       return e.reason === 'weak_algorithm'
-        ? $localize`:@@sig.entry.weak:Quader does not accept this signature: it is made with a weak algorithm (SHA-1, or RSA below 2048\u00a0bits).`
+        ? $localize`:@@sig.entry.weak:Quader does not accept this signature: it relies on a key or a hash algorithm that is too weak to trust.`
         : $localize`:@@sig.entry.unsupported:Scheme not supported.`;
     case 'malformed':
       return $localize`:@@sig.entry.malformed:The signature could not be read.`;

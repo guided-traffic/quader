@@ -6141,12 +6141,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 No end-to-end case. With 25 formats nothing grows: the rule is RPM's own. No list of real size is built: the boundary is the same at some
 kilobytes.
 
-## 266. What the checks of an RPM remote's keys on save add (SRF-RPMKEYSAVE-1, 2026-12-25)
+## 266. What the checks of an RPM remote's keys on save and the weak key's reason for every key add (SRF-RPMKEYSAVE-1 and SRF-WEAKKEYKINDS-1, 2026-12-25)
 
 Measured on the development machine (`darwin/arm64`) [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/repository` | `TestR_RPM_017_ARemotesUpstreamKeysAreCheckedOnSave`: one text per reason and four that are taken | 0.01 s | 35 keys of 1 KB made by the test, two public ones that exist | nothing |
+| Unit, `internal/formats/apk/adb`, `internal/repository`, `internal/signatures/anchors` | the reason of a weak RSA key: assertions in four existing tests, one row more | under 0.01 s | one RSA key of 1024 bits made by the test | nothing |
 
 No end-to-end case and no client. With 25 formats nothing grows.
