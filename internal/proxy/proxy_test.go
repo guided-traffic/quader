@@ -427,7 +427,9 @@ func TestClassification(t *testing.T) {
 			"deadline":    {context.DeadlineExceeded, errs.CodeUpstreamTimeout, true},
 			"secret":      {errs.E(errs.UpstreamFailed, errs.CodeUpstreamSecretUnavailable, "x"), errs.CodeUpstreamSecretUnavailable, false},
 			// R-REPO-025: the remote client did not send a request whose client request came back (wrapped as http.Client wraps it).
-			"loop":        {&url.Error{Op: "Get", URL: "https://up.example/x", Err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamLoop, "x")}, errs.CodeUpstreamLoop, false},
+			"loop": {&url.Error{Op: "Get", URL: "https://up.example/x", Err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamLoop, "x")}, errs.CodeUpstreamLoop, false},
+			// R-TF-017: a module source's host, which is not the upstream, whose sentence is kept.
+			"source host": {errs.E(errs.UpstreamFailed, errs.CodeUpstreamUnreachable, "x"), errs.CodeUpstreamUnreachable, false},
 			"cancelled":   {context.Canceled, errs.CodeShuttingDown, false},
 			"unreachable": {errors.New("boom"), errs.CodeUpstreamUnreachable, true},
 		} {

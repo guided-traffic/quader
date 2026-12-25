@@ -7,8 +7,10 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"io"
 	"net/http"
 	"net/url"
@@ -164,6 +166,14 @@ func TestR_TF_017_TheCredentialOfASource(t *testing.T) {
 		t.Error("an SSH source without a key got a context")
 	} else if e, _ := errs.As(err); e.Code != errs.CodeUpstreamAuthFailed {
 		t.Errorf("an SSH source without a key: %v, want upstream_auth_failed", err)
+	}
+	weak, err := rsa.GenerateKey(rand.Reader, 1024) //nolint:gosec // the short key the rule refuses (Q-TF-790)
+	if err != nil {
+		t.Fatal(err)
+	}
+	short := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(weak)})
+	if _, err := c.SourceContext(context.Background(), sshURL, SourceAccess{SSHKey: short}); err == nil || !strings.Contains(err.Error(), "fewer than 2048 bits") {
+		t.Errorf("a location's own RSA key of 1024 bits: %v, want a refusal that names its length", err)
 	}
 }
 

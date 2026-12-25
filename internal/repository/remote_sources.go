@@ -16,6 +16,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/outbound"
 )
 
 // RemoteSources is remote.sources (formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107): the access of a remote to the sources its
@@ -156,8 +157,9 @@ func (r *remoteResolver) sources(s *RemoteSettings, in remoteInput) {
 }
 
 // sourceSecret resolves a secret field of remote.sources: a value is checked and sealed, {"set": true} keeps the stored one. A secretRef
-// is not taken: the remote's source credentials are values the repository holds.
-func (r *remoteResolver) sourceSecret(field string, f *SecretField, check func(string) string) *SecretField {
+// is not taken: the remote's source credentials are values the repository holds. check answers why it refuses a value, "" for one it takes,
+// and the reason that goes with it.
+func (r *remoteResolver) sourceSecret(field string, f *SecretField, check func(string) (errs.Reason, string)) *SecretField {
 	switch {
 	case f == nil:
 		return nil
@@ -166,8 +168,8 @@ func (r *remoteResolver) sourceSecret(field string, f *SecretField, check func(s
 	case f.Ref != nil:
 		r.v.add(field+"/secretRef", errs.ReasonValueNeeded, "a source credential is given as a value")
 	case f.Value != nil:
-		if why := check(f.Value.Reveal()); why != "" {
-			r.v.add(field+"/value", errs.ReasonSecret, why)
+		if reason, why := check(f.Value.Reveal()); why != "" {
+			r.v.add(field+"/value", reason, why)
 			return nil
 		}
 		r.pending = append(r.pending, pendingSecret{field: field, op: secretSeal, value: *f.Value})
@@ -184,26 +186,25 @@ func (r *remoteResolver) sourceSecret(field string, f *SecretField, check func(s
 func notPrintable(r rune) bool { return r <= ' ' || r == 0x7f || !unicode.IsPrint(r) }
 
 // checkSSHKey: an unencrypted private key OpenSSH reads, at most 8 KiB.
-func checkSSHKey(v string) string {
+func checkSSHKey(v string) (errs.Reason, string) {
 	if len(v) == 0 || len(v) > maxSourceKeyBytes {
-		return "must be a private key of at most 8 KiB"
+		return errs.ReasonSecret, "must be a private key of at most 8 KiB"
 	}
-	_, err := ssh.ParsePrivateKey([]byte(v))
-	var pp *ssh.PassphraseMissingError
+	_, err := outbound.ParseSSHKey([]byte(v))
 	switch {
-	case errors.As(err, &pp):
-		return "must not be protected by a passphrase: Quader signs in without one"
+	case errors.Is(err, outbound.ErrSSHKeyWeak):
+		return errs.ReasonWeakKey, err.Error()
 	case err != nil:
-		return "is no private key in the form of OpenSSH or PEM"
+		return errs.ReasonSecret, err.Error()
 	}
-	return ""
+	return errs.ReasonSecret, ""
 }
 
-func checkS3Secret(v string) string {
+func checkS3Secret(v string) (errs.Reason, string) {
 	if v == "" || len(v) > maxSecretAccessKeyLen || strings.IndexFunc(v, notPrintable) >= 0 {
-		return "must be at most 256 printable characters without spaces"
+		return errs.ReasonSecret, "must be at most 256 printable characters without spaces"
 	}
-	return ""
+	return errs.ReasonSecret, ""
 }
 
 // ServiceAccountKey is the part of a Google service account's JSON key that Quader reads.
@@ -246,9 +247,9 @@ func ParseServiceAccountKey(v string) (ServiceAccountKey, string) {
 	return k, ""
 }
 
-func checkServiceAccountKey(v string) string {
+func checkServiceAccountKey(v string) (errs.Reason, string) {
 	_, why := ParseServiceAccountKey(v)
-	return why
+	return errs.ReasonSecret, why
 }
 
 // knownHosts checks remote.sources.ssh.knownHosts and returns it canonical: one entry per line, comments and blank lines dropped. An entry

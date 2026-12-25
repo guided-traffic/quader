@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -98,8 +99,8 @@ func (c *Clients) resolveSources(id int64, key string, s repository.RemoteSettin
 			return out, err
 		}
 		val, _ := v.get()
-		if out.sshSigner, err = ssh.ParsePrivateKey([]byte(val.Reveal())); err != nil {
-			return out, errors.New("the stored SSH key does not parse")
+		if out.sshSigner, err = outbound.ParseSSHKey([]byte(val.Reveal())); err != nil {
+			return out, fmt.Errorf("the stored SSH key %w", err)
 		}
 	}
 	if s.Sources.S3.SecretAccessKey != nil {
@@ -192,9 +193,9 @@ func (c *Client) SourceContext(ctx context.Context, u *url.URL, a SourceAccess) 
 	case strings.EqualFold(u.Scheme, "ssh"):
 		signer := c.src.sshSigner
 		if len(a.SSHKey) > 0 {
-			s, err := ssh.ParsePrivateKey(a.SSHKey)
+			s, err := outbound.ParseSSHKey(a.SSHKey)
 			if err != nil {
-				return ctx, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The sshkey of the module's location is no private key Quader can read.")
+				return ctx, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The key in the module's address (sshkey) "+err.Error()+".", errs.WithCause(err))
 			}
 			signer = s
 		}

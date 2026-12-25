@@ -1035,7 +1035,7 @@ LO-127; the mark of an unencrypted source LO-128; repositories with symbolic lin
 
   | Credential | Goes to | Never to |
   |---|---|---|
-  | `remote.sources.ssh.privateKey`, a location's `sshkey` | an SSH host whose key `knownHosts` pins, after the host showed that key | any other host; a host showing another key gets nothing (`502 upstream_ssh_host_key_refused`) |
+  | `remote.sources.ssh.privateKey`, a location's `sshkey` | an SSH host whose key `knownHosts` pins, after the host showed that key | any other host; a host showing another key gets nothing (`502 upstream_ssh_host_key_refused`), and neither side signs with SHA-1 ([Q-TF-790](#q-tf-790--git-over-ssh-signs-with-sha-2-only-and-an-rsa-sign-in-key-has-2048-bits-or-more)) |
   | `remote.sources.s3` | an S3 host of AWS and an extra host with `sendCredentials`, over HTTPS, signing the first hop | a redirect target, any other host |
   | `remote.sources.gcs` | a token it mints, to `www.googleapis.com` and `storage.googleapis.com`, over HTTPS | any other host |
   | the location's user information, its `aws_access_key_*` | the location's own host and port, over HTTPS, on the first hop | a redirect target; over HTTP the location is refused |
@@ -1144,8 +1144,8 @@ Acceptance criteria:
   signature against the AWS SDK's signer, the hosts and credential of each source, a service account's token
   (`TestR_TF_017_AnS3RequestIsSignedAsTheAWSSignerSignsIt`, `TestR_TF_017_TheHostsASourceIsFetchedFrom`,
   `TestR_TF_017_TheCredentialOfASource`, `TestR_TF_017_AServiceAccountMintsItsOwnToken`); Git over SSH, its quoting and where a source's
-  credential goes (`TestR_TF_017_GitOverSSHSignsInWithTheRemotesKey`, `TestR_TF_017_TheSSHCommandIsQuotedAsGitQuotesIt`,
-  `TestR_TF_017_ASourcesCredentialGoesToItsOriginAlone`); `remote.sources` and a kept key that would move
+  credential goes (`TestR_TF_017_GitOverSSHSignsInWithTheRemotesKey`, `TestR_TF_017_NoSHA1SignatureOverSSH`,
+  `TestR_TF_017_TheSSHCommandIsQuotedAsGitQuotesIt`, `TestR_TF_017_ASourcesCredentialGoesToItsOriginAlone`); `remote.sources` and a kept key that would move
   (`TestR_TF_017_TheSourcesOfARemote`, `TestR_TF_017_AKeptSourceKeyThatWouldGoElsewhereIsGivenAgain`) (unit).
 - Against the stubs: a module over SSH with a pinned host key, a host showing another key refused before a session, a private S3
   `tar.xz`, a private GCS `zip`, a Mercurial archive over HTTP and Basic credentials of the location sent once and stored nowhere
@@ -3057,7 +3057,7 @@ the details **decided by the development agent** building LO-112 — they stand 
 | (b) The `ssh` and `git` binaries | The client's own tools | A binary in every image | Every server | A foreign program on untrusted input (ADR-623) |
 
 **Choice:** (a). The remote holds `remote.sources.ssh`: `privateKey`, a secret field (a value, sealed at once, write-only, at most 8 KiB,
-without a passphrase), and `knownHosts`, the host keys in the form of OpenSSH's `known_hosts`, named in plain (no hashed names,
+without a passphrase, an RSA key from 2048 bits, [Q-TF-790](#q-tf-790--git-over-ssh-signs-with-sha-2-only-and-an-rsa-sign-in-key-has-2048-bits-or-more)), and `knownHosts`, the host keys in the form of OpenSSH's `known_hosts`, named in plain (no hashed names,
 wildcards or markers), at most 100 lines. A host and port without a pinned key is `502 foreign_host_denied` before a connection; a host
 showing another key is `502 upstream_ssh_host_key_refused` and nothing is sent; the key goes to the hosts `knownHosts` names and to no
 other. A location's own `sshkey` replaces the remote's for that one fetch (Q-TF-108). The connection is dialled as every connection of
@@ -3394,6 +3394,28 @@ although the URL names it. A caller with `deploy` on another package of the repo
 no archive is refused by its first bytes with the same sentence as before.
 
 **Applied in the spec:** R-TF-004, R-TF-006.
+
+### Q-TF-790 · Git over SSH signs with SHA-2 only, and an RSA sign-in key has 2048 bits or more
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-SSH-1, SR-128) — selected from the options below; it stands until
+the owner objects. Built: [ssh.go](../../../internal/outbound/ssh.go) (`hostKeyAlgorithms`, `handshakeFailure`),
+[sshkey.go](../../../internal/outbound/sshkey.go) (`ParseSSHKey`, `withoutSHA1`). Tests: `TestR_TF_017_NoSHA1SignatureOverSSH`,
+`TestR_TF_017_TheSourcesOfARemote`, `TestR_TF_017_TheCredentialOfASource` (unit).
+
+Context: a pinned RSA host key was accepted with a signature of SHA-1 (`ssh-rsa`), an RSA sign-in key fell back to one against a host that
+announces nothing better, and an RSA sign-in key could have any length.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) No SHA-1 in either direction, RSA sign-in keys from 2048 bits (chosen)** | What a current OpenSSH does by default; the floor `weak_key` already means; RSA stays for Git hosts that take no other key | A Git server without `rsa-sha2` is not reached over SSH; HTTPS remains |
+| (b) No RSA sign-in keys | The shortest rule | Locks out Git hosts that take only RSA keys, and closes no attack (a) leaves open |
+| (c) RSA from 3072 bits | A longer margin | Refuses the 2048-bit keys such hosts issue and take |
+
+**Choice:** (a). Quader refuses the short key where it is saved (`weak_key`) and in a location's own `sshkey`. The host's pinned key keeps
+its length: the server owns it. A host that offers only SHA-1 fails with a sentence that says so, `502 upstream_unreachable` for its own
+key and `502 upstream_auth_failed` for the sign-in; neither counts toward the circuit of the remote's upstream, which is another host.
+
+**Applied in the spec:** R-TF-017, [Q-TF-105](#q-tf-105--git-over-ssh-with-the-remotes-key-and-a-pinned-host-key).
 
 ## What this does not cover
 

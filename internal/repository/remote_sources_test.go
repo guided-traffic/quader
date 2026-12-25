@@ -39,9 +39,9 @@ func sourcesDoc(t *testing.T, format, sources string) (Document, *validation) {
 	return d, v
 }
 
-// sourceKeys are an SSH key without and with a passphrase, its known_hosts line for git.example.org:2222, and a service account's
-// JSON key with an RSA and with an Ed25519 key, all generated per run.
-type sourceKeys struct{ ssh, sshLocked, knownHost, account, accountEd string }
+// sourceKeys are an SSH key without and with a passphrase, its known_hosts line for git.example.org:2222, an SSH key of RSA with 2048
+// and one with 1024 bits, and a service account's JSON key with an RSA and with an Ed25519 key, all generated per run.
+type sourceKeys struct{ ssh, sshLocked, knownHost, sshRSA, sshWeak, account, accountEd string }
 
 func newSourceKeys(t *testing.T) sourceKeys {
 	t.Helper()
@@ -62,6 +62,13 @@ func newSourceKeys(t *testing.T) sourceKeys {
 	if err != nil {
 		t.Fatal(err)
 	}
+	weak, err := rsa.GenerateKey(rand.Reader, 1024) //nolint:gosec // the short key the rule refuses
+	if err != nil {
+		t.Fatal(err)
+	}
+	rsaPEM := func(k *rsa.PrivateKey) string {
+		return string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(k)}))
+	}
 	account := func(key any) string {
 		der, err := x509.MarshalPKCS8PrivateKey(key)
 		if err != nil {
@@ -76,14 +83,15 @@ func newSourceKeys(t *testing.T) sourceKeys {
 	return sourceKeys{
 		ssh: string(pem.EncodeToMemory(plain)), sshLocked: string(pem.EncodeToMemory(locked)),
 		knownHost: "[git.example.org]:2222 " + strings.TrimSpace(string(ssh.MarshalAuthorizedKey(sp))),
-		account:   account(rk), accountEd: account(priv),
+		sshRSA:    rsaPEM(rk), sshWeak: rsaPEM(weak),
+		account: account(rk), accountEd: account(priv),
 	}
 }
 
 func value(s string) string { return `{"value":` + strconv.Quote(s) + `}` }
 
 // TestR_TF_017_TheSourcesOfARemote: remote.sources of a format with SourceAccess (formats/terraform.md Q-TF-105 to Q-TF-107): each
-// credential is a value, checked and sealed; an SSH key needs the host keys it is used for, which are named in plain; an access key ID and
+// credential is a value, checked and sealed; an RSA key of the SSH sign-in has 2048 bits or more (Q-TF-790); an SSH key needs the host keys it is used for, which are named in plain; an access key ID and
 // its secret come together; a service account's key is Google's JSON key with an RSA key and Google's token endpoint. Another format has
 // no remote.sources.
 func TestR_TF_017_TheSourcesOfARemote(t *testing.T) {
@@ -104,6 +112,11 @@ func TestR_TF_017_TheSourcesOfARemote(t *testing.T) {
 		{
 			"an SSH key with a passphrase", "tflike", `{"ssh":{"privateKey":` + value(k.sshLocked) + `,"knownHosts":` + strconv.Quote(k.knownHost) + `}}`,
 			map[string]string{FieldSourcesSSHKey + "/value": errs.ReasonSecret.String()},
+		},
+		{"an RSA key of 2048 bits", "tflike", `{"ssh":{"privateKey":` + value(k.sshRSA) + `,"knownHosts":` + strconv.Quote(k.knownHost) + `}}`, nil},
+		{
+			"an RSA key of 1024 bits", "tflike", `{"ssh":{"privateKey":` + value(k.sshWeak) + `,"knownHosts":` + strconv.Quote(k.knownHost) + `}}`,
+			map[string]string{FieldSourcesSSHKey + "/value": errs.ReasonWeakKey.String()},
 		},
 		{
 			"a secretRef", "tflike", `{"ssh":{"privateKey":{"secretRef":{"file":"example.org/ssh-key"}},"knownHosts":` + strconv.Quote(k.knownHost) + `}}`,

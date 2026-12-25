@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/rsa"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -93,6 +95,91 @@ func TestR_TF_017_GitOverSSHSignsInWithTheRemotesKey(t *testing.T) {
 	}
 	if err := readAdvertisement(strings.NewReader("000eversion 1\n0000")); code(err) != errs.CodeUpstreamError {
 		t.Errorf("an advertisement of version 1: %v, want upstream_error", err)
+	}
+}
+
+// TestR_TF_017_NoSHA1SignatureOverSSH: an RSA key signs with SHA-2 alone, the host's and Quader's own (Q-TF-790): a host that can prove
+// itself with its RSA key only through SHA-1, and one that takes a sign-in only so, are refused in a sentence that says why, and with
+// SHA-2 both succeed. In process, one RSA key generated, about 0.2 s.
+func TestR_TF_017_NoSHA1SignatureOverSSH(t *testing.T) {
+	rk, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := ssh.NewSignerFromKey(rk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := hostKeyAlgorithms([]ssh.PublicKey{key.PublicKey()}); !slices.Equal(got, []string{ssh.KeyAlgoRSASHA512, ssh.KeyAlgoRSASHA256}) {
+		t.Errorf("the algorithms of a pinned RSA key: %v", got)
+	}
+	sha1 := []string{ssh.KeyAlgoRSA}
+	sha2 := []string{ssh.KeyAlgoRSASHA512, ssh.KeyAlgoRSASHA256}
+	for _, c := range []struct {
+		name         string
+		host, signIn []string // what the host signs with, and what it takes a sign-in with
+		code, words  string
+	}{
+		{"SHA-2 both ways", sha2, sha2, errs.CodeUpstreamError, "protocol version 2"}, // signed in: the server ends the session
+		{"a host that signs with SHA-1 alone", sha1, sha2, errs.CodeUpstreamUnreachable, "SHA-1"},
+		{"a host that takes a sign-in with SHA-1 alone", sha2, sha1, errs.CodeUpstreamAuthFailed, "SHA-1"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			hostKey, err := ssh.NewSignerWithAlgorithms(key.(ssh.AlgorithmSigner), c.host)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg := &ssh.ServerConfig{
+				PublicKeyAuthAlgorithms: c.signIn,
+				PublicKeyCallback:       func(ssh.ConnMetadata, ssh.PublicKey) (*ssh.Permissions, error) { return &ssh.Permissions{}, nil },
+			}
+			cfg.AddHostKey(hostKey)
+			l, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = l.Close() })
+			go oldGitHost(l, cfg)
+			ctx := WithSSH(t.Context(), SSHAccess{Signer: key, HostKeys: []ssh.PublicKey{key.PublicKey()}})
+			req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "ssh://git@"+l.Addr().String()+"/acme/net.git", http.NoBody)
+			resp, err := (&sshTransport{dial: (&net.Dialer{}).DialContext}).RoundTrip(req)
+			if resp != nil {
+				_ = resp.Body.Close()
+			}
+			e, ok := errs.As(err)
+			if !ok || e.Code != c.code || !strings.Contains(e.Detail, c.words) {
+				t.Fatalf("%v, want %s with %q", err, c.code, c.words)
+			}
+		})
+	}
+}
+
+// oldGitHost serves one connection of l and answers its command with Git's protocol version 1.
+func oldGitHost(l net.Listener, cfg *ssh.ServerConfig) {
+	conn, err := l.Accept()
+	if err != nil {
+		return
+	}
+	defer func() { _ = conn.Close() }()
+	_, chans, reqs, err := ssh.NewServerConn(conn, cfg)
+	if err != nil {
+		return
+	}
+	go ssh.DiscardRequests(reqs)
+	for ch := range chans {
+		c, creqs, err := ch.Accept()
+		if err != nil {
+			return
+		}
+		go func() {
+			for r := range creqs {
+				_ = r.Reply(r.Type == "exec", nil)
+				if r.Type == "exec" {
+					_, _ = io.WriteString(c, "000eversion 1\n0000")
+					_ = c.Close()
+				}
+			}
+		}()
 	}
 }
 

@@ -40,7 +40,7 @@ The remote's own token goes only to the registry's host and to further hosts tha
 
 | Field | Value |
 |---|---|
-| SSH private key | a key without a passphrase; used only for the hosts below it |
+| SSH private key | a key without a passphrase, best Ed25519; an RSA key needs at least 2048 bits. Used only for the hosts below it |
 | SSH host keys | one line per host, as `ssh-keyscan -t ed25519 git.example.com` prints it *(example)*; no other host is trusted |
 | S3 access key ID, S3 secret access key | a key that reads only the module buckets |
 | Google service account key | the JSON key of a service account that reads only the module buckets |
@@ -65,4 +65,5 @@ SSH goes through no outbound proxy.
 |---|---|---|
 | `502 terraform_module_source_refused` | Quader does not fetch the source, or the source refused it (a private source, a Mercurial server without archives) | add the key above, pin another version, or publish the module |
 | `502 upstream_ssh_host_key_refused` | the SSH host showed another key than the one entered | check the host's key; enter the new one if the host changed it |
+| `502` with "only with SHA-1" | the SSH host is too old: it signs, or takes an RSA key, only with SHA-1 | use an Ed25519 key, update the host, or fetch over HTTPS |
 | `502 foreign_host_denied` | the source's host is no further host, or an SSH host has no key entered | add the host |

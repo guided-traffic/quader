@@ -159,9 +159,9 @@ func (e *Engine) classifyTransport(rem Remote, target *url.URL, err error, idle 
 			// Nothing was sent (the loop mark: the remote client refused a request caused by one that came back, R-REPO-025): the
 			// upstream did not fail, and the circuit does not count it.
 			return failure{err: ee}
-		case errs.CodeUpstreamSSHHostKeyRefused, errs.CodeUpstreamAuthFailed, errs.CodeUpstreamError:
-			// A source on another host refused the remote's access, showed a host key that is not pinned, or does not speak what Quader
-			// fetches with (formats/terraform.md Q-TF-105 to Q-TF-107): the source's answer, which says nothing about the upstream.
+		case errs.CodeUpstreamSSHHostKeyRefused, errs.CodeUpstreamAuthFailed, errs.CodeUpstreamError, errs.CodeUpstreamUnreachable:
+			// A source on another host refused the remote's access, showed a host key that is not pinned, signs only with SHA-1 (Q-TF-790),
+			// or does not speak what Quader fetches with (formats/terraform.md Q-TF-105 to Q-TF-107): the source's answer, which says nothing about the upstream.
 			return failure{err: ee}
 		}
 	}

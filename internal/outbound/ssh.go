@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -64,6 +65,10 @@ func (t *sshTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		port = "22"
 	}
 	addr := net.JoinHostPort(req.URL.Hostname(), port)
+	signer, err := withoutSHA1(a.Signer)
+	if err != nil {
+		return nil, err
+	}
 	timeout := t.timeout
 	if timeout <= 0 {
 		timeout = 30 * time.Second
@@ -77,7 +82,7 @@ func (t *sshTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	_ = conn.SetDeadline(time.Now().Add(timeout))
 	cfg := &ssh.ClientConfig{
 		User:              req.URL.User.Username(),
-		Auth:              []ssh.AuthMethod{ssh.PublicKeys(a.Signer)},
+		Auth:              []ssh.AuthMethod{ssh.PublicKeys(signer)},
 		HostKeyCallback:   pinned(a.HostKeys),
 		HostKeyAlgorithms: hostKeyAlgorithms(a.HostKeys),
 		Timeout:           timeout,
@@ -86,14 +91,7 @@ func (t *sshTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err != nil {
 		stop()
 		_ = conn.Close()
-		if errors.Is(err, ErrSSHHostKey) {
-			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamSSHHostKeyRefused, "The SSH host "+addr+
-				" showed a host key that is none of the keys the repository pins for it; nothing was sent.", errs.WithCause(err))
-		}
-		if strings.Contains(err.Error(), "unable to authenticate") {
-			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamAuthFailed, "The SSH host "+addr+" refused the repository's key.", errs.WithCause(err))
-		}
-		return nil, err
+		return nil, handshakeFailure(addr, err)
 	}
 	client := ssh.NewClient(c, chans, reqs)
 	closeAll := func() {
@@ -114,6 +112,26 @@ func (t *sshTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		ContentLength: -1,
 		Request:       req,
 	}, nil
+}
+
+// handshakeFailure is a failed handshake or sign-in in a sentence that says why, where Quader knows it; any other error is as it was.
+func handshakeFailure(addr string, err error) error {
+	var none *ssh.AlgorithmNegotiationError
+	switch {
+	case errors.Is(err, ErrSSHHostKey):
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamSSHHostKeyRefused, "The SSH host "+addr+
+			" showed a host key that is none of the keys the repository pins for it; nothing was sent.", errs.WithCause(err))
+	case errors.As(err, &none) && none.What == "host key" && slices.Contains(none.RequestedAlgorithms, ssh.KeyAlgoRSA):
+		// The peer signs with its RSA key, which is pinned, and neither of rsaSHA2 is among what it offers.
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamUnreachable, "The SSH host "+addr+
+			" signs with its RSA key only with SHA-1, which Quader does not accept: pin an Ed25519 key of the host, or fetch over HTTPS.", errs.WithCause(err))
+	case strings.Contains(err.Error(), "no common public key signature algorithm"):
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamAuthFailed, "The SSH host "+addr+
+			" takes a sign-in with an RSA key only with SHA-1, which Quader does not use: use an Ed25519 key, or fetch over HTTPS.", errs.WithCause(err))
+	case strings.Contains(err.Error(), "unable to authenticate"):
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamAuthFailed, "The SSH host "+addr+" refused the repository's key.", errs.WithCause(err))
+	}
+	return err
 }
 
 // exchange runs git-upload-pack, reads the capability advertisement and writes the command.
@@ -229,7 +247,7 @@ func pinned(keys []ssh.PublicKey) ssh.HostKeyCallback {
 	}
 }
 
-// hostKeyAlgorithms are the algorithms of the pinned keys, so that a host with several keys shows a pinned one.
+// hostKeyAlgorithms are the algorithms of the pinned keys, so that a host with several keys shows a pinned one; an RSA key's without SHA-1.
 func hostKeyAlgorithms(keys []ssh.PublicKey) []string {
 	var out []string
 	add := func(a ...string) {
@@ -245,7 +263,7 @@ func hostKeyAlgorithms(keys []ssh.PublicKey) []string {
 	}
 	for _, k := range keys {
 		if k.Type() == ssh.KeyAlgoRSA {
-			add(ssh.KeyAlgoRSASHA512, ssh.KeyAlgoRSASHA256, ssh.KeyAlgoRSA)
+			add(rsaSHA2()...)
 			continue
 		}
 		add(k.Type())

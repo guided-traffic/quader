@@ -375,7 +375,7 @@ upstream's host alone, and to an extra host only where the operator set `sendCre
 | GitHub at a ref | `codeload.github.com`, an extra host of both presets | never |
 | GitLab's module registry, another Quader, a relative location | the upstream's own host | yes, with the location's own `token=` or grant |
 | an HTTPS archive or a Git repository on another host | that host, which must be an extra host | only with `sendCredentials`; a host that demands one answers `401` or `403`, `502` to the client |
-| Git over SSH on any other host | a host whose key `remote.sources.ssh.knownHosts` pins | never; the remote's SSH key or the location's `sshkey`, only after the host showed the pinned key |
+| Git over SSH on any other host | a host whose key `remote.sources.ssh.knownHosts` pins | never; the remote's SSH key or the location's `sshkey`, only after the host showed the pinned key; an RSA key signs with SHA-2 only, the host's as Quader's, and Quader's has 2048 bits or more ([Q-TF-790](../spec/formats/terraform.md#q-tf-790--git-over-ssh-signs-with-sha-2-only-and-an-rsa-sign-in-key-has-2048-bits-or-more)) |
 | `s3::` | the object's host, which must be the upstream's or an extra host | never; the S3 key of `remote.sources.s3` for an S3 host of AWS or an extra host with `sendCredentials`, over HTTPS; the location's own key; else anonymous |
 | `gcs::` | `www.googleapis.com`, which must be an extra host | never; a token of `remote.sources.gcs`, minted at `oauth2.googleapis.com` and sent to Google's storage hosts alone; else anonymous |
 | credentials in the location (`https://user:pass@…`, `token=`, `sshkey=`, `aws_access_key_*`) | the location's host | in place of the remote's: the location's own, on the first hop to its host over HTTPS; over HTTP refused |
