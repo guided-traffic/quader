@@ -1393,7 +1393,8 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
    answer with the failure of the first member that failed transiently (502, 503 or 504 per
    R-REPO-029), because "not found" would be a false statement about an item that may exist.
    A member that the caller may not populate and whose cache lacks the item is not consulted and
-   counts as "not found"; a failure after the first byte of an artifact ends the request, because
+   counts as "not found", unless its delivery rules refuse the request: they are asked before its cache is read, so the refusal is the
+   same whether the item is stored or not ([Q-REPO-2271](#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read)); a failure after the first byte of an artifact ends the request, because
    another member cannot continue it (Q-REPO-111). A remote member whose cache holds the item with
    its object lost has failed transiently with `503 content_unavailable`, whether or not the caller
    may populate it: the walk goes on, and that is the answer when nothing serves the item (Q-REPO-205). A 404 for a name that a
@@ -1435,12 +1436,13 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
   format with the class virtual to it ([Q-REPO-690](#q-repo-690--the-kit-holds-every-virtual-format-to-the-package-its-handler-plans)). It returns per member the decision
   and its reason (`disabled`,
   `not_admitted`, `pinned-out`, `claimed-elsewhere`, `refused-claimed`, `no-read`, `no-cache-fill`,
-  `not-allowed` (a remote member's delivery rules refuse the path, [remote-curation.md](remote-curation.md) R-CUR-004),
+  `not-allowed` (a remote member's delivery rules refuse the path, whether its cache holds it or not, [remote-curation.md](remote-curation.md)
+  R-CUR-004, [Q-REPO-2271](#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read)),
   `hit`, `miss`, `negative`, `offline`, `circuit-open`). Members the caller cannot read appear only
   as a count (`"unreadableMembers": 2`) unless the caller holds `repositories:read-config`.
   Permission: the gate of step 1. The members are listed in the order of the member list; the
   decision of a member that routing keeps is `hit` or `miss` for a local member and, for a remote
-  member, `hit` when its cache holds the path, else `no-cache-fill` when the caller may not
+  member, `not-allowed` when its rules refuse the path, else `hit` when its cache holds the path, else `no-cache-fill` when the caller may not
   populate it, else `negative`, `offline`, `circuit-open` or `miss` as its state says
   (Q-REPO-114). `refused-claimed` is a remote member that refuses the name because of a global
   claim (R-REPO-023). `decidedBy` names the pattern of the claim (`claim`) or of the pin rule
@@ -16009,6 +16011,35 @@ private address was refused.
 
 **Choice:** (a). An attempt that finds its https proxy replaced meanwhile fails before a byte is sent. **Rationale:** it restores the
 owner's rule by structure. **Applied in the spec:** R-REPO-034, R-REPO-037; [security/egress.md](../security/egress.md#outbound-proxies).
+
+### Q-REPO-2271 · A remote member's delivery rules answer before its cache is read
+
+Status: **Decided by the development agent on 2026-12-25** (package SRI-RESOLUTION-1, SR-309) — selected from the options below; it stands
+until the owner objects. **Built:** `Cached` and `memberUndelivered` of [virtual_remotes.go](../../internal/formathost/virtual_remotes.go),
+`tiers.RemoteCached` of [virtual.go](../../internal/formathost/virtual.go), `decide` of [explain.go](../../internal/virtual/explain.go).
+Tests (unit): `TestR_REPO_019_TheMembersRulesAnswerBeforeItsCacheIsRead`, `TestR_CUR_004_ARefusedFileAnswersTheSameStoredOrNot`,
+`TestR_REPO_019_Explanation`.
+
+Context: a remote stores files its rules do not deliver, among them those an examination fetched (R-CUR-014). The explanation read the cache
+alone and said `hit` for such a file. A reader who may not fill the member's cache got `403` for a stored one and `404` for one not stored.
+Both told whether Quader has the file.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The member's rules are asked first, in the explanation and in the cache tier (chosen)** | The rules are in the replica's memory, no statement more; the explanation is right for every refused file | A file whose name does not carry its version is decided by its package alone ([H-5065](../security/remote-curation.md#h-5065--a-file-whose-name-does-not-carry-its-version-still-tells-a-reader-who-may-not-fill-whether-it-is-stored)) |
+| (b) The versions under examination are left out, as in the files view (R-CUR-015) | One question for both | A read more for each request; still `hit` for every other refused file |
+| (c) A documented gap | Nothing to build | The explanation stays wrong |
+
+**Choice:** (a).
+
+| Who asks for a refused file | Before | Now |
+|---|---|---|
+| The explanation | `hit`, `miss` or `no-cache-fill` | `not-allowed` |
+| A reader who may fill the member's cache | `403`, stored or not | the same |
+| A reader who may not; anyone, at a member whose upstream is not asked (Q-GENERIC-29) | `403` stored, `404` not stored | `403`, stored or not |
+
+A member of a format without package names is decided by the path (R-CUR-001). **Applied in the spec:** R-REPO-019;
+[remote-curation.md](remote-curation.md) R-CUR-004, Q-CUR-440; [api-and-ui.md](api-and-ui.md) Q-UI-3550.
 
 ### Q-REPO-1440 · A name a remote's rules do not deliver is not served, and its upstream is not asked
 

@@ -53752,7 +53752,7 @@
     <unit id="virtual.target.none">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.ts:357</note>
-        <note category="location">src/app/features/repositories/virtual-members.ts:256</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:258</note>
       </notes>
       <segment>
         <source>None: the repository is read-only</source>
@@ -67022,9 +67022,18 @@
         <target>Abgelehnt: Ein lokales Repository beansprucht diesen Namen</target>
       </segment>
     </unit>
-    <unit id="virtual.decision.no-read">
+    <unit id="virtual.decision.not-allowed">
       <notes>
         <note category="location">src/app/features/repositories/virtual-members.ts:108</note>
+      </notes>
+      <segment>
+        <source>Refused: its delivery rules do not allow this package or version</source>
+        <target>Abgelehnt: Seine Auslieferungsregeln erlauben dieses Paket oder diese Version nicht</target>
+      </segment>
+    </unit>
+    <unit id="virtual.decision.no-read">
+      <notes>
+        <note category="location">src/app/features/repositories/virtual-members.ts:110</note>
       </notes>
       <segment>
         <source>You may not read it</source>
@@ -67033,7 +67042,7 @@
     </unit>
     <unit id="virtual.decision.no-cache-fill">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:110</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:112</note>
       </notes>
       <segment>
         <source>Not asked: you may not fill its cache</source>
@@ -67042,7 +67051,7 @@
     </unit>
     <unit id="virtual.decision.offline">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:112</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:114</note>
       </notes>
       <segment>
         <source>Offline, so not asked</source>
@@ -67051,7 +67060,7 @@
     </unit>
     <unit id="virtual.decision.circuit-open">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:114</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:116</note>
       </notes>
       <segment>
         <source>Not asked: its upstream circuit is open</source>
@@ -67060,7 +67069,7 @@
     </unit>
     <unit id="virtual.decision.not-switched-on">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:127</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:129</note>
       </notes>
       <segment>
         <source>Not switched on, so not asked</source>
@@ -67069,7 +67078,7 @@
     </unit>
     <unit id="virtual.decision.switched-off">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:129</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:131</note>
       </notes>
       <segment>
         <source>Switched off, so not asked</source>
@@ -67078,7 +67087,7 @@
     </unit>
     <unit id="virtual.decision.retired">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:131</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:133</note>
       </notes>
       <segment>
         <source>No longer offered, so not asked</source>
@@ -67087,7 +67096,7 @@
     </unit>
     <unit id="wellknown.skipped.one">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:229</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:231</note>
       </notes>
       <segment>
         <source>1 member takes no part: <ph id="0" equiv="names" disp="list"/>.</source>
@@ -67096,7 +67105,7 @@
     </unit>
     <unit id="wellknown.skipped.many">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:230</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:232</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="names.length"/> members take no part: <ph id="1" equiv="names" disp="list"/>.</source>
@@ -67105,7 +67114,7 @@
     </unit>
     <unit id="virtual.announce.target-cleared">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:329</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:331</note>
       </notes>
       <segment>
         <source>The deployment target is now none.</source>
@@ -67114,7 +67123,7 @@
     </unit>
     <unit id="virtual.announce.discarded">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:349</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:351</note>
       </notes>
       <segment>
         <source>Changes discarded.</source>
@@ -67123,7 +67132,7 @@
     </unit>
     <unit id="virtual.explain-not-applicable">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:383</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:385</note>
       </notes>
       <segment>
         <source>This path names no file or document that a member stores: the virtual repository answers it without its members, as it does a service index, a listing or a search. Explain the path of a package&apos;s file or document instead.</source>

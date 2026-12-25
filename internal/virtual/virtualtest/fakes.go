@@ -113,8 +113,8 @@ type Remote struct {
 	// document panics in it.
 	OnMetadata func(rc virtual.RemoteCall)
 	// MetadataErr makes Metadata fail for a repository key whatever is configured; ProbeErr and
-	// StateErr do the same for a probe and for EntryState.
-	MetadataErr, ProbeErr, StateErr map[string]error
+	// StateErr do the same for a probe and for EntryState, CachedErr for Cached.
+	MetadataErr, ProbeErr, StateErr, CachedErr map[string]error
 	// ProbeDelay holds a probe, to show that the probes of one publish run concurrently.
 	ProbeDelay time.Duration
 	inflight   int
@@ -137,7 +137,7 @@ func NewRemote() *Remote {
 	return &Remote{
 		docs: map[string]*doc{}, cached: map[string]map[string]bool{}, states: map[string]virtual.EntryState{},
 		probes: map[string]virtual.ProbeResult{}, pathStates: map[string]virtual.EntryState{}, pathProbes: map[string]virtual.ProbeResult{},
-		ids: map[int64]string{}, MetadataErr: map[string]error{}, ProbeErr: map[string]error{}, StateErr: map[string]error{},
+		ids: map[int64]string{}, CachedErr: map[string]error{}, MetadataErr: map[string]error{}, ProbeErr: map[string]error{}, StateErr: map[string]error{},
 	}
 }
 
@@ -240,6 +240,9 @@ func (f *Remote) Cached(_ context.Context, rc virtual.RemoteCall) (bool, error) 
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.record("cached:%s:%s", rc.Remote.Name.Key, rc.Path)
+	if err := f.CachedErr[rc.Remote.Name.Key]; err != nil {
+		return false, err
+	}
 	if f.cached[rc.Remote.Name.Key][rc.Path] {
 		return true, nil
 	}

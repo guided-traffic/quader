@@ -7,18 +7,20 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The decisions of the resolution explanation (R-REPO-019). The first five are the reasons of
-// the route (repository.Drop*), the others come from the caller's rights and the state of the
-// member.
+// the route (repository.Drop*), the others come from the member's delivery rules, the caller's rights and the
+// state of the member.
 const (
 	DecisionDisabled         = repository.DropDisabled
 	DecisionNotAdmitted      = repository.DropNotAdmitted
 	DecisionPinnedOut        = repository.DropPinnedOut
 	DecisionClaimedElsewhere = repository.DropClaimedElsewhere
 	DecisionRefusedClaimed   = repository.DropRefusedClaimed
+	DecisionNotAllowed       = "not-allowed"
 	DecisionNoRead           = "no-read"
 	DecisionNoCacheFill      = "no-cache-fill"
 	DecisionHit              = "hit"
@@ -177,6 +179,9 @@ func (r *Resolver) decide(ctx context.Context, c Caller, p *Plan, m repository.R
 	mem := Member{Repo: m, ID: repoID(m), MayFill: p.usable[m.Name.String()].fill}
 	rc := r.call(c, p.Virtual, mem, d)
 	cached, err := r.o.Remotes.Cached(ctx, rc)
+	if errs.IsRuleRefusal(err) {
+		return DecisionNotAllowed, nil // the member's delivery rules refuse it, whatever its cache holds (R-CUR-004)
+	}
 	if err != nil {
 		return "", err
 	}

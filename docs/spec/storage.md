@@ -1249,7 +1249,8 @@ always right ([Q-STOR-640](#q-stor-640--checksum-files-are-answered-from-quaders
   exact path is served as itself. The read is decided as `read` on the request's path and on the file's
   ([Q-STOR-642](#q-stor-642--a-checksum-file-is-decided-on-its-own-path-and-its-files-and-is-the-files-metadata)); the checksum
   is the file's metadata, as its description is (R-STOR-016): the gates of a download (malware, vulnerabilities, signatures) do not
-  apply, and no download counts (R-STOR-015).
+  apply, and no download counts (R-STOR-015). A remote's delivery rules do: the checksum file of a file they refuse is a `404`
+  ([Q-CUR-440](remote-curation.md#q-cur-440--the-digest-of-a-stored-file-is-told-only-where-the-rules-deliver-the-file)).
 - **Upload after the file.** A `PUT` of a checksum file's path where no item has that exact path and the file exists stores no item:
   it needs `deploy` on the request's path and on the file's, the body's first word is parsed as hex of the algorithm's length (upper
   or lower case, a file name after it as `sha256sum` writes it; at most 4,096 bytes; else `400 checksum_invalid`), and in one

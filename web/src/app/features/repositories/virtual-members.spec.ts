@@ -390,9 +390,10 @@ describe('Virtual repository member editor (R-UI-022)', () => {
   });
 
   it('R-UI-022 every decision of the explanation has words, and an unknown one is shown as sent', () => {
-    for (const d of ['hit', 'miss', 'negative', 'disabled', 'not_admitted', 'pinned-out', 'claimed-elsewhere', 'refused-claimed', 'no-read', 'no-cache-fill', 'offline', 'circuit-open']) {
+    for (const d of ['hit', 'miss', 'negative', 'disabled', 'not_admitted', 'pinned-out', 'claimed-elsewhere', 'refused-claimed', 'not-allowed', 'no-read', 'no-cache-fill', 'offline', 'circuit-open']) {
       expect(decisionText(d), d).not.toBe(d);
     }
+    expect(decisionText('not-allowed')).toBe('Refused: its delivery rules do not allow this package or version');
     expect(decisionText('something-new')).toBe('something-new');
   });
 

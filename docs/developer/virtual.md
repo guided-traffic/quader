@@ -422,7 +422,8 @@ the coarse check of the request decided both through `DecideOn` before the forma
 consult only the members the caller can read, which is safe, but would not refuse.
 
 `Artifact(ctx, caller, plan, tiers, w)`: local members in order, then the caches of the remote members, then the upstreams of the
-remote members with `MayFill`. A stored item that the member's format withholds (`ServeCheck` answers not found: a tombstoned
+remote members with `MayFill`. `tiers.RemoteCached` asks the member's delivery rules (`undelivered`) before it reads the cache
+([Q-REPO-2271](../spec/repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read)). A stored item that the member's format withholds (`ServeCheck` answers not found: a tombstoned
 version) is a miss of its tier in the bridge's tiers ([virtual.go](../../internal/formathost/virtual.go), `tiers.servable`; Q-REPO-117). A remote member's
 cached copy whose object turns out to be missing (`content_unavailable` before the first byte), or that the engine's `Cached` already answers as lost
 (`proxy.IsLost`), is a miss of the cache tier too and the member's transient failure: the walk goes on to the fetch tier, which fills it again, and
@@ -574,7 +575,8 @@ so `wireVirtualEngine` binds it (`BindShadowGuard`); `Options.Documents` names a
 ### The explanation API
 
 `Explain` is `Plan` for every member of the list, then `decide` for each: the reasons of the route, `hit`/`miss` for a local member
-(`Locals.Holds`), and for a remote member `refused-claimed` (`Router.RemoteRefused`), `hit` (`Remotes.Cached`), `no-cache-fill`, then
+(`Locals.Holds`), and for a remote member `refused-claimed` (`Router.RemoteRefused`), `not-allowed` (`Remotes.Cached` answers a rule
+refusal, `errs.IsRuleRefusal`), `hit`, `no-cache-fill`, then
 `EntryState`: `negative`, `offline`, `circuit-open`, `miss`. It makes no call that can reach an upstream. The handler
 [resolution_api.go](../../internal/api/v1/resolution_api.go) reads the client's path as the format's stored path (`formats.StoredPather`, Q-REPO-689; `422
 not_applicable` for a path that names nothing stored), classifies it with the format's `Classify`, passes `Subject` and the request's
@@ -616,7 +618,7 @@ for the shadowing check). The seam it binds:
 
 ```go
 type Remotes interface {
-	Cached(ctx, rc RemoteCall) (bool, error)                      // proxy.Engine.Cached: Request{Path, Kind from the path}
+	Cached(ctx, rc RemoteCall) (bool, error)                      // the member's rule refusal, else proxy.Engine.Cached: Request{Path, Kind from the path}
 	Metadata(ctx, rc RemoteCall) (*RemoteDoc, error)              // proxy.Engine.Metadata: Request{Mode Normal, MayFill: rc.MayFill}
 	EntryState(ctx, repoID int64, path string) (EntryState, error) // proxy.Engine.EntryState, plus the three fields below
 	Probe(ctx, rc RemoteCall) (ProbeResult, error)                // proxy.Engine.Probe: Served | NotServed | Undetermined(retryAfter)

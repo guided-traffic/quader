@@ -297,7 +297,8 @@ Priority: **P1** · Covers: SEC-007, SEC-032
   hidden existence (`hideExistence`, R-AUTHZ-017) does not change it: the reader may read the repository.
 - **A virtual repository** treats the refusal as "not found" of that member: [repositories-and-proxy.md](repositories-and-proxy.md)
   R-REPO-019 step 7 lists `403 not_allowed_in_repository` beside `404`, `403 forbidden` and `403 populate_not_permitted`, and the walk goes
-  on to the next member. When nothing serves the request, the answer is the first transient failure as before, else the first member's
+  on to the next member. The member's rules answer before its cache is read, so the refusal does not tell whether the file is stored, and
+  the resolution explanation says `not-allowed` ([Q-REPO-2271](repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read)). When nothing serves the request, the answer is the first transient failure as before, else the first member's
   rule refusal (its text names that member), else `404`: "not found" would hide the act that changes the answer (Q-CUR-8). A rule of the
   virtual repository's own does not exist; its patterns stay R-REPO-005's.
 - **A Bastion** forwards a miss to the main installation's route (R-BAS-013), which decides as above; what a Bastion holds of a version
@@ -7252,13 +7253,16 @@ told that Quader has the file, and its digest.
 - **On the remote** the answer is the one for a file that is not stored: a Maven remote answers the rules' `403`, a generic remote the
   upstream's `404`. A checksum file the upstream has is a file of its own on a generic remote and is decided by its own path.
 - **Through a virtual repository** a member whose rules refuse the file is passed over, and the next member that serves it answers.
+- **Under `/files/`** a Maven remote answers `404`, as for a file it does not store (`sidecarRead` of
+  [sidecars.go](../../internal/files/sidecars.go), added on 2026-12-25 with SRI-RESOLUTION-1).
 - **`UndeliveredFile`** of [delivery.go](../../internal/formats/delivery.go) is the one decision of a file: before a fill, at the serve
   point and here. It is an addition to the format contract, whose version stays 35.
 
-**Applied in the spec:** R-CUR-003; [formats/generic.md](formats/generic.md) R-GENERIC-025, R-GENERIC-030;
-[formats/maven.md](formats/maven.md) R-MVN-012, R-MVN-014, R-MVN-016; [architecture.md](architecture.md) R-ARCH-008. Unit tests:
+**Applied in the spec:** R-CUR-003; [storage.md](storage.md) R-STOR-010; [formats/generic.md](formats/generic.md) R-GENERIC-025,
+R-GENERIC-030; [formats/maven.md](formats/maven.md) R-MVN-012, R-MVN-014, R-MVN-016; [architecture.md](architecture.md) R-ARCH-008. Unit tests:
 `TestR_GENERIC_025_NoDigestOfAFileTheRulesRefuse`, `TestR_GENERIC_030_AMemberWhoseRulesRefuseTheFileIsPassedOver`,
-`TestR_MVN_012_NoDigestOfAFileTheRulesRefuse`, `TestR_MVN_016_AMemberWhoseRulesRefuseTheFileIsPassedOver`.
+`TestR_MVN_012_NoDigestOfAFileTheRulesRefuse`, `TestR_MVN_016_AMemberWhoseRulesRefuseTheFileIsPassedOver`,
+`TestR_STOR_010_ChecksumFiles`.
 
 ## What this does not cover
 

@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/packages"
+	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
 )
@@ -438,9 +439,18 @@ func (t tiers) Local(ctx context.Context, m virtual.Member, d virtual.Descriptor
 	return t.hit(ctx, m, d, it)
 }
 
+// RemoteCached looks the artifact up in a remote member's cache. What the member's delivery rules refuse is refused before the cache is
+// read, so that a caller who may not fill it gets one answer whether the file is stored or not (R-CUR-004, Q-REPO-2271).
 func (t tiers) RemoteCached(ctx context.Context, m virtual.Member, d virtual.Descriptor) (virtual.Hit, bool, error) {
 	member, err := t.forMember(m)
 	if err != nil {
+		return nil, false, err
+	}
+	f, known := t.formatOf(d)
+	if !known {
+		return nil, false, nil // a member of a format the replica does not know serves nothing
+	}
+	if err := undelivered(member, t.p, f.Classify(t.p), proxy.Artifact); err != nil {
 		return nil, false, err
 	}
 	it, ok, err := t.rq.Host.Remote().Cached(ctx, member, t.p)

@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/proxy"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/servefacts"
@@ -118,10 +119,25 @@ func (v *vremotes) request(ctx context.Context, rc virtual.RemoteCall) (proxy.Re
 }
 
 // memberUndelivered is step 5a of a call to a remote member (R-CUR-003, R-CUR-004): the refusal of the member's delivery rules, which
-// the walk counts as a miss of that member and goes on (Q-CUR-8); its text names the member.
+// the walk counts as a miss of that member and goes on (Q-CUR-8); its text names the member. A member of a format without package names
+// is decided by the path (R-CUR-001).
 func memberUndelivered(ctx context.Context, rc virtual.RemoteCall, pkg string, info formats.PathInfo, kind proxy.Kind) error {
 	set := rc.Remote.Delivery()
-	if set == nil || pkg == "" || rc.Subject.Kind == principal.KindSystem {
+	if set == nil || rc.Subject.Kind == principal.KindSystem || pkg == "" && !set.ByPath() {
+		return nil
+	}
+	rk := rules.KindDocument
+	if kind == proxy.Artifact {
+		rk = rules.KindArtifact
+	}
+	refusal := func(name, version string, why remotecuration.Reason) error {
+		rf := &rules.Refusal{RepoID: rc.Remote.NumericID(), Repo: rc.Remote.Name, Name: name, Version: version, Reason: why, Kind: rk, Path: rc.Path}
+		return rf.Err(httpserver.InfoFrom(ctx).Page)
+	}
+	if set.ByPath() {
+		if d := set.Path(rc.Path); !d.Delivered {
+			return refusal("", "", d.Reason)
+		}
 		return nil
 	}
 	// A file whose name does not carry the version its rules compare (a Debian pool file) is decided here by its package alone; the
@@ -133,19 +149,18 @@ func memberUndelivered(ctx context.Context, rc virtual.RemoteCall, pkg string, i
 		return nil
 	}
 	n, ver := set.Fold(pkg, version)
-	rk := rules.KindDocument
-	if kind == proxy.Artifact {
-		rk = rules.KindArtifact
-	}
-	rf := &rules.Refusal{RepoID: rc.Remote.NumericID(), Repo: rc.Remote.Name, Name: n, Version: ver, Reason: d.Reason, Kind: rk, Path: rc.Path}
-	return rf.Err(httpserver.InfoFrom(ctx).Page)
+	return refusal(n, ver, d.Reason)
 }
 
-// Cached implements [virtual.Remotes].
+// Cached implements [virtual.Remotes]. The member's delivery rules answer first: what they refuse is refused whether it is stored or
+// not (Q-REPO-2271).
 func (v *vremotes) Cached(ctx context.Context, rc virtual.RemoteCall) (bool, error) {
 	rq, err := v.request(ctx, rc)
 	if err != nil {
 		return false, err
+	}
+	if rq.Undelivered != nil {
+		return false, rq.Undelivered
 	}
 	if rq.Kind == proxy.Artifact {
 		_, ok, err := v.rd.Cached(ctx, rq)

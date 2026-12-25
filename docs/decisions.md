@@ -22363,10 +22363,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-386 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+387 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 386 questions</summary>
+<summary>Q-REPO: 387 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22756,6 +22756,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-1401](spec/repositories-and-proxy.md#q-repo-1401--a-pattern-that-receives-the-credential-stays-below-one-domain) | A pattern that receives the credential stays below one domain | Decided by the development agent on 2026-12-24 | (a), 422 `credential_pattern` at the entry's `pattern`. | — |
 | [Q-REPO-1440](spec/repositories-and-proxy.md#q-repo-1440--a-name-a-remotes-rules-do-not-deliver-is-not-served-and-its-upstream-is-not-asked) | A name a remote's rules do not deliver is not served, and its upstream is not asked | Decided by the development agent on 2026-12-25 | (a), for a first publish and for a configuration change. | — |
 | [Q-REPO-2270](spec/repositories-and-proxy.md#q-repo-2270--quader-makes-the-tls-connection-to-an-https-proxy-itself-and-the-proxys-role-decides-what-a-dial-may-reach) | Quader makes the TLS connection to an https proxy itself, and the proxy's role decides what a dial may reach | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-REPO-2271](spec/repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read) | A remote member's delivery rules answer before its cache is read | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 
@@ -23766,10 +23767,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1287 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1288 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1287 questions</summary>
+<summary>Q-UI: 1288 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25060,6 +25061,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-3431](spec/api-and-ui.md#q-ui-3431--sanitized-html-over-the-size-limit-is-shown-as-its-source) | Sanitized HTML over the size limit is shown as its source | Decided by the development agent on 2026-12-25 (package SRL-READMEBIDI-1, SR-303) | (a). | — |
 | [Q-UI-3432](spec/api-and-ui.md#q-ui-3432--a-page-runs-a-script-by-its-nonce-never-by-its-origin) | A page runs a script by its nonce, never by its origin | Decided by the development agent on 2026-12-25 (package SRL-CSP-1, SR-192) | (a). | — |
 | [Q-UI-3433](spec/api-and-ui.md#q-ui-3433--a-file-of-the-ui-or-the-documentation-opened-by-itself-runs-nothing) | A file of the UI or the documentation opened by itself runs nothing | Decided by the development agent on 2026-12-25 (package SRL-CSP-1, SR-193) | (a). | — |
+| [Q-UI-3550](spec/api-and-ui.md#q-ui-3550--explain-a-path-says-when-a-members-delivery-rules-refuse) | Explain a path says when a member's delivery rules refuse | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 

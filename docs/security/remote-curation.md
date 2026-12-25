@@ -213,6 +213,9 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
   protection of the former patterns holds (R-CUR-002, R-CUR-003).
 - What the rules refuse gives no digest either: the checksum file of a stored file asks the rules for that file, on a remote and for each
   member of a virtual repository ([Q-CUR-440](../spec/remote-curation.md#q-cur-440--the-digest-of-a-stored-file-is-told-only-where-the-rules-deliver-the-file)).
+- Through a virtual repository a remote member's rules answer before its cache is read, so neither a download nor the explanation of a
+  path tells whether a refused file is stored ([Q-REPO-2271](../spec/repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read)); a file whose name does not carry its version is the exception
+  ([H-5065](#h-5065--a-file-whose-name-does-not-carry-its-version-still-tells-a-reader-who-may-not-fill-whether-it-is-stored)).
 - At the serve point it is the fourth check of the one decision, after what was found in the content; through a virtual repository the
   walk goes on to the next member; through a Bastion the main installation decides, and a narrowing reaches a Bastion's cache as a
   `content` entry of `repository.narrowed` (R-CUR-004).
@@ -662,3 +665,18 @@ Subject: the address of an internal upstream. Live in three cases:
 
 Nobody else is told, and an address opens nothing: the credential is never part of it. What makes it real: an internal host name or path
 that must stay unknown to another project, or to the readers of a remote that is given a public upstream later.
+
+### H-5065 · A file whose name does not carry its version still tells a reader who may not fill whether it is stored
+
+Component: `undelivered` of [delivery_file.go](../../internal/formathost/delivery_file.go) and `memberUndelivered` of
+[virtual_remotes.go](../../internal/formathost/virtual_remotes.go)
+([Q-REPO-2271](../spec/repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read)). Subject: a Debian pool file whose package has a rule on versions or a range. Its version with epoch is known
+only from the stored file or a parsed index (R-DEB-036), so before the cache is read the rules decide the package alone, which they deliver.
+
+| Who asks through a virtual repository | Refused and stored | Refused and not stored |
+|---|---|---|
+| A reader who may not fill the member's cache | `403` | `404` |
+| The explanation | `hit` | `miss` or `no-cache-fill` |
+
+What it tells is one bit per name asked, and no digest. What makes it real: a Debian remote with a rule on versions behind a virtual
+repository, and an examined version whose existence there must stay unknown.

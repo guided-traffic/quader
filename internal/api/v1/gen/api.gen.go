@@ -8403,6 +8403,7 @@ const (
 	RepositoryResolutionMembersDecisionNoCacheFill      RepositoryResolutionMembersDecision = "no-cache-fill"
 	RepositoryResolutionMembersDecisionNoRead           RepositoryResolutionMembersDecision = "no-read"
 	RepositoryResolutionMembersDecisionNotAdmitted      RepositoryResolutionMembersDecision = "not_admitted"
+	RepositoryResolutionMembersDecisionNotAllowed       RepositoryResolutionMembersDecision = "not-allowed"
 	RepositoryResolutionMembersDecisionOffline          RepositoryResolutionMembersDecision = "offline"
 	RepositoryResolutionMembersDecisionPinnedOut        RepositoryResolutionMembersDecision = "pinned-out"
 	RepositoryResolutionMembersDecisionRefusedClaimed   RepositoryResolutionMembersDecision = "refused-claimed"
@@ -8428,6 +8429,8 @@ func (e RepositoryResolutionMembersDecision) Valid() bool {
 	case RepositoryResolutionMembersDecisionNoRead:
 		return true
 	case RepositoryResolutionMembersDecisionNotAdmitted:
+		return true
+	case RepositoryResolutionMembersDecisionNotAllowed:
 		return true
 	case RepositoryResolutionMembersDecisionOffline:
 		return true

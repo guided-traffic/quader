@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -41,7 +42,7 @@ func (s *Service) sidecars(repo repository.Repository) bool {
 // them (R-STOR-010): the caller was allowed `read` at the path itself, and now needs it on the file, whose path the repository's
 // patterns must admit. ok is false when the path is no checksum file's or no file lives at the file's path; the caller then answers
 // its 404. The checksum is the file's metadata, as its description is: the gates of a download do not apply and no download counts
-// (R-STOR-015).
+// (R-STOR-015). A remote's delivery rules do: the checksum of a file they refuse is the 404 of no file (R-CUR-003, Q-CUR-440).
 func (s *Service) sidecarRead(ctx context.Context, c Caller, repoKey qname.Repo, repo repository.Repository, p repository.Cleaned) (Resolved, bool, error) {
 	if p.Folder || !s.sidecars(repo) {
 		return Resolved{}, false, nil
@@ -61,6 +62,11 @@ func (s *Service) sidecarRead(ctx context.Context, c Caller, repoKey qname.Repo,
 	it, found, err := s.keptFrom(c, repo, nil, serves).live(ctx, items.RepoOf(repo), file)
 	if err != nil || !found || it.Kind != items.KindFile {
 		return Resolved{}, false, err
+	}
+	if s.rulesRefusal(c, repo, it, class) != nil {
+		// An allow makes it an answer: no Bastion keeps the 404 as an absence (R-BAS-013).
+		bastionmain.NoteUnknown(ctx)
+		return Resolved{}, false, nil //nolint:nilerr // a refused file has no checksum: the caller answers its 404
 	}
 	return Resolved{Repo: repo, Item: it, Sidecar: alg}, true, nil
 }

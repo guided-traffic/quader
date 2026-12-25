@@ -6525,7 +6525,8 @@ Priority: **MVP** · Covers: UI-032
   `TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided` explains; a new such format fails the build and that test until
   it adds its row. Where the stored path the explanation read (`descriptor.path`) is another document than the path asked, a line under
   it names it, "Reads `lodash`" for `lodash/1.2.0`; another spelling of the same path (a slash at either end, `%2f`) shows none
-  ([Q-UI-2410](#q-ui-2410--what-the-explanation-read-and-a-refused-reads-own-sentence)). A path that names nothing a member stores
+  ([Q-UI-2410](#q-ui-2410--what-the-explanation-read-and-a-refused-reads-own-sentence)). A member whose delivery rules refuse the path says so
+  ([Q-UI-3550](#q-ui-3550--explain-a-path-says-when-a-members-delivery-rules-refuse)). A path that names nothing a member stores
   (`422 not_applicable`) is said in a sentence of the screen's own, "This path names no file or document that a member stores: the
   virtual repository answers it without its members, …", without Retry
   ([Q-UI-2409](#q-ui-2409--a-refusal-of-the-request-as-it-was-asked-offers-no-retry)).
@@ -49007,6 +49008,22 @@ name would have run in the installation's origin when opened at its address.
 
 **Choice:** (a). The logos show as before in the three browsers [V-run]. **Applied in the spec:** R-UI-001, R-API-054,
 [bastion.md](bastion.md) R-BAS-117, [architecture.md](architecture.md) R-ARCH-039.
+
+### Q-UI-3550 · Explain a path says when a member's delivery rules refuse
+
+Status: **Decided by the development agent on 2026-12-25** (package SRI-RESOLUTION-1, SR-309) — selected from the options below; it stands
+until the owner objects. **Built:** `decisionText` of
+[virtual-members.ts](../../web/src/app/features/repositories/virtual-members.ts). Test: `virtual-members.spec.ts` (web unit).
+
+Context: the explanation has the decision `not-allowed`
+([Q-REPO-2271](repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read)), which needs words.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) "Refused: its delivery rules do not allow this package or version" (chosen)** | The form of "Refused: a local repository claims this name"; it names what a manager changes | For a remote whose rules name paths, the file stands for the package |
+| (b) The rule and its note as well | Says which act changes the answer | A note is for who reads the rules; the reader of a virtual repository may not |
+
+**Choice:** (a). **Applied in the spec:** R-UI-022.
 
 ### Q-API-640 · A search text holds at most 256 characters in every list
 

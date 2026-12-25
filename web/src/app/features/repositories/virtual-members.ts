@@ -104,6 +104,8 @@ export function decisionText(decision: string): string {
       return $localize`:@@virtual.decision.claimed-elsewhere:Not asked: another repository claims this name`;
     case 'refused-claimed':
       return $localize`:@@virtual.decision.refused-claimed:Refused: a local repository claims this name`;
+    case 'not-allowed':
+      return $localize`:@@virtual.decision.not-allowed:Refused: its delivery rules do not allow this package or version`;
     case 'no-read':
       return $localize`:@@virtual.decision.no-read:You may not read it`;
     case 'no-cache-fill':

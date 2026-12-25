@@ -8490,7 +8490,8 @@ export interface paths {
          *     decision `no-read` and a count of 0; a member of the project `upstream` is named to every caller,
          *     as `upstream/<key>`, and a placeholder (one that is not switched on) carries `upstreamState`
          *     (R-REPO-072). The decisions are `disabled`, `not_admitted`, `pinned-out`,
-         *     `claimed-elsewhere`, `refused-claimed`, `no-read`, `no-cache-fill`, `hit`, `miss`, `negative`,
+         *     `claimed-elsewhere`, `refused-claimed`, `not-allowed` (the member's delivery rules refuse the path,
+         *     whether its cache holds it or not), `no-read`, `no-cache-fill`, `hit`, `miss`, `negative`,
          *     `offline` and `circuit-open`. Needs `read` on the virtual repository (the gate of step 1);
          *     another class answers `422 not_applicable`.
          */
@@ -23704,7 +23705,7 @@ export interface components {
                  */
                 upstreamState?: "switched-off" | "not-switched-on" | "retired";
                 /** @enum {string} */
-                decision: "disabled" | "not_admitted" | "pinned-out" | "claimed-elsewhere" | "refused-claimed" | "no-read" | "no-cache-fill" | "hit" | "miss" | "negative" | "offline" | "circuit-open";
+                decision: "disabled" | "not_admitted" | "pinned-out" | "claimed-elsewhere" | "refused-claimed" | "not-allowed" | "no-read" | "no-cache-fill" | "hit" | "miss" | "negative" | "offline" | "circuit-open";
             }[];
             /** @description The number of members the caller cannot read, which are not named. */
             unreadableMembers: number;

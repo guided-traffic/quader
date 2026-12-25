@@ -386,7 +386,8 @@ type ProbeResult struct {
 // them stores a negative entry for a shadowing probe.
 type Remotes interface {
 	// Cached reports whether the path is stored in the cache of the remote member (an artifact
-	// item, or a metadata entry of any variant) without contacting the upstream.
+	// item, or a metadata entry of any variant) without contacting the upstream. A path the member's delivery rules refuse is
+	// answered with their refusal (errs.IsRuleRefusal), whether it is stored or not.
 	Cached(ctx context.Context, rc RemoteCall) (bool, error)
 	// Metadata is the metadata path of the remote request path (R-REPO-025): fresh, refreshed or
 	// stale. An error of kind NotFound says the member does not know the package; one of kind

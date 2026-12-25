@@ -210,6 +210,8 @@ type fakeRemote struct {
 	formats.RemoteFetcher
 	cachedFor, fetchedFor string
 	cachedErr, fetchErr   error
+	// missing says that nothing is cached.
+	missing bool
 	// gateErr is the refusal of the format's artifact gate; gatedFor records the request it ran for.
 	gateErr  error
 	gatedFor string
@@ -227,7 +229,7 @@ func (f *fakeRemote) GateWith(_ context.Context, rq *formats.Request, _ formats.
 
 func (f *fakeRemote) Cached(_ context.Context, rq *formats.Request, p formats.Path) (formats.Item, bool, error) {
 	f.cachedFor = rq.Repo.Name.String()
-	return formats.Item{Ref: formats.ItemRef{Repo: formats.RepoRef{Name: rq.Repo.Name}, Path: p.Path}}, f.cachedErr == nil, f.cachedErr
+	return formats.Item{Ref: formats.ItemRef{Repo: formats.RepoRef{Name: rq.Repo.Name}, Path: p.Path}}, f.cachedErr == nil && !f.missing, f.cachedErr
 }
 
 func (f *fakeRemote) Artifact(_ context.Context, rq *formats.Request, _ formats.Path, _ formats.Digests, w http.ResponseWriter) error {
@@ -246,6 +248,13 @@ type fakeHost struct {
 
 func (h fakeHost) Items() formats.ItemStore      { return h.items }
 func (h fakeHost) Remote() formats.RemoteFetcher { return h.remote }
+
+func (fakeHost) Links(*formats.Request) formats.LinkBuilder { return pageLinks{} }
+
+// pageLinks builds the one address a refusal of the delivery rules names, the page to ask on.
+type pageLinks struct{ formats.LinkBuilder }
+
+func (pageLinks) Page(path string) string { return "https://quader.example.org" + path }
 
 type bridge struct {
 	r      formats.Resolver

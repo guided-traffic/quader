@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
 	vt "github.com/guided-traffic/quader/internal/virtual/virtualtest"
@@ -86,6 +87,26 @@ func TestR_REPO_019_Explanation(t *testing.T) {
 		w.router.Refused = map[string]bool{"npm-remote": true}
 		if _, got := explained(t, w, alice, metadataOf("p")); got["npm-remote"] != "refused-claimed" || got["npm-remote2"] != "miss" {
 			t.Fatalf("decisions = %v", got)
+		}
+	})
+
+	t.Run("R-REPO-019 not-allowed for a remote member whose delivery rules refuse the path, whatever its cache holds", func(t *testing.T) {
+		w := newWorld(t, three)
+		w.remote.CachedErr["npm-remote"] = errs.E(errs.Forbidden, errs.CodeNotAllowedInRepository, "p is not allowed in it/npm-remote.")
+		for _, d := range []virtual.Descriptor{metadataOf("p"), artifactOf("p", "1.0.0")} {
+			if _, got := explained(t, w, alice, d); got["npm-remote"] != "not-allowed" || got["npm-remote2"] != "miss" {
+				t.Fatalf("%s: decisions = %v", d.Path, got)
+			}
+		}
+		// A claim refuses before the rules are asked, and any other error of the member's cache stays one.
+		w.router.Refused = map[string]bool{"npm-remote": true}
+		if _, got := explained(t, w, alice, metadataOf("p")); got["npm-remote"] != "refused-claimed" {
+			t.Fatalf("decisions = %v", got)
+		}
+		w.router.Refused = nil
+		w.remote.CachedErr["npm-remote"] = errs.E(errs.Unavailable, errs.CodeUnavailable, "The database does not answer.")
+		if _, err := w.r.Explain(t.Context(), w.caller(alice), w.v, metadataOf("p")); errs.KindOf(err) != errs.Unavailable {
+			t.Fatalf("err = %v", err)
 		}
 	})
 

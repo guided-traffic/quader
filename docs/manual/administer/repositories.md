@@ -1,6 +1,6 @@
 # Managing repositories
 
-Create a repository, set what all share, order a virtual one's members, edit or delete one.
+Create, set up, edit or delete a repository, and order a virtual one's members.
 
 ## Where repositories are
 
@@ -65,10 +65,10 @@ Own settings, under **Advanced settings**: [npm](../formats/npm.md#settings), [N
 
 A virtual repository asks its members, repositories of its project and format, in order; the first answer wins. A virtual
 member's members stand in its place, under its rules.
-**Deployment target** names the local member that takes a publish; **None** makes it read-only. **Explain a path** shows each member's answer and the document it reads.
+**Deployment target** names the local member that takes a publish; **None** makes it read-only. **Explain a path** shows each member's answer, a refusal by a remote's rules included, and the document it reads.
 
-A member may also be a registry of the project Upstream that is switched on, written `upstream/<key>`.
-One switched off later stays listed as a placeholder and is skipped:
+A member may also be a switched-on registry of the project Upstream, written `upstream/<key>`.
+One switched off later stays listed as a placeholder, skipped:
 
 | Badge | What to do |
 |---|---|

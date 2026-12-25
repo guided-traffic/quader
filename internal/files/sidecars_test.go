@@ -12,6 +12,8 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/sidecar"
 )
@@ -58,6 +60,25 @@ func TestR_STOR_010_ChecksumFiles(t *testing.T) {
 		st := &store{byPath: map[string]items.Item{}}
 		if _, err := service(t, st).Stat(ctx, caller(&access{allow: true}), qr("generic-local"), repository.Cleaned{Path: "w.bin.sha256"}); errs.KindOf(err) != errs.NotFound {
 			t.Fatalf("err = %v", err)
+		}
+	})
+	t.Run("R-CUR-003 the checksum file of a stored file the remote's rules refuse is a 404", func(t *testing.T) {
+		remote, err := repository.WithRules(repository.Repository{ID: "7", Name: qr("pkg-remote"), Class: repository.Remote, Format: "pkgfmt"}, rc.AllExceptBlocked,
+			[]rules.Rule{{Kind: rc.KindSection, Pattern: "@acme/*", Effect: rc.Block}}, rules.Canon{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		refused, delivered := "@acme/ui/-/ui-1.0.0.tgz", "@corp/ui/-/ui-1.0.0.tgz"
+		st := &store{byPath: map[string]items.Item{refused: storedFile(refused), delivered: storedFile(delivered)}}
+		svc, err := New(Options{Items: st, Formats: &keptSeam{}, Repos: repos{"pkg-remote": remote}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res, err := svc.Stat(ctx, caller(&access{allow: true}), qr("pkg-remote"), repository.Cleaned{Path: refused + ".sha1"}); errs.KindOf(err) != errs.NotFound {
+			t.Errorf("a refused file's checksum: %+v %v, want 404", res, err)
+		}
+		if res, err := svc.Stat(ctx, caller(&access{allow: true}), qr("pkg-remote"), repository.Cleaned{Path: delivered + ".sha1"}); err != nil || res.Sidecar != sidecar.SHA1 {
+			t.Errorf("a delivered file's checksum: %+v %v", res, err)
 		}
 	})
 	t.Run("R-STOR-010 a repository whose format answers no checksum files answers 404", func(t *testing.T) {
