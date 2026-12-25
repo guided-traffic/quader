@@ -249,6 +249,10 @@ upload and processing; headers and content types of raw file serving; the login 
 - **Severity / CWE:** Info / CWE-200 (exposure of sensitive information; a defence-in-depth check with a hole)
 - **Status:** Suspicion. The gap in the check is traced. Not found: a handler of today's tree that writes a
   compressible answer holding a secret in more than one write, so no answer is shown to leak.
+- **Fixed:** 2026-12-25, by the change "a JSON file downloaded in the web interface arrives as it is stored, with its size, also
+  when it holds a token" (package SRI-COMPRESS-1; R-API-017, Q-API-1160). The builder reproduced the live defect: a JSON file
+  that holds a token was broken off at its download. The content routes and every transfer leave uncompressed now, and the check
+  looks for a token across the writes of a compressed answer. Unit tests hold it.
 - **Module:** HTTP edge
 - **Location:** `internal/httpserver/compress.go:131` (the check of the current write after gzip has started), `:153`
   (`start`, the check of the held bytes), `internal/api/v1/answer_marks.go:193` (the wired `HoldsSecret`),

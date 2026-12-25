@@ -826,6 +826,11 @@ for system writes, and its two regression cases in internal/formathost.
 - **Status:** Suspicion (verified: the generated key is RSA 3072 and an import must be RSA; the spec's own
   table says the oldest client's library reads ECDSA and no EdDSA; not verified: that Terraform 1.0 to
   1.5 and OpenTofu verify an ECDSA signature of Quader's in practice)
+- **Fixed:** 2026-12-25, by the change "a Terraform repository signs its providers with an ECDSA key, and an ECDSA key can be
+  imported as well as an RSA key" (package SRL-TFKEY-1; R-TF-008, R-TF-021, Q-TF-9, Q-TF-58; a migration). A generated key is
+  ECDSA on P-256. RSA keys from 3072 bits on, held or imported, stay valid. Unit tests and the integration areas
+  `terraformlocal` and `terraformvirtual` hold it, and in the builder's run Terraform 1.5.7, the newest Terraform and OpenTofu
+  installed a provider signed with a generated ECDSA key.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formatdata/terraform/keys.go:65` (`generateKey`, `openpgp.GenerateRSA` at line
   71), `internal/formatdata/terraform/rotation.go:122` (an imported key must be RSA)

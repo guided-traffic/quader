@@ -206,7 +206,7 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-73](#gap-73--maven-catalog-and-flutter) | MAVEN-CATALOG-AND-FLUTTER | H-3415, H-4325 | 3 | — | — |
 | [GAP-74](#gap-74--debian-mirror-extras) | DEBIAN-MIRROR-EXTRAS | H-628 | 1.5 | — | — |
 | [GAP-75](#gap-75--facts-at-fill) | FACTS-AT-FILL | H-4135, H-4278 | 2 | — | — |
-| [GAP-76](#gap-76--rpm-remote-view) | RPM-REMOTE-VIEW | H-4145, H-4019 | 2 | — | GAP-31, GAP-56 |
+| [GAP-76](#gap-76--rpm-remote-view) | RPM-REMOTE-VIEW | H-4145 | 2 | — | GAP-31, GAP-56 |
 | [GAP-77](#gap-77--cargo-view) | CARGO-VIEW | H-4133, H-4134, H-4141 | 1.5 | — | — |
 | [GAP-78](#gap-78--apk-screens) | APK-SCREENS | H-4147, H-4148, H-4138 | 1.5 | — | — |
 | [GAP-79](#gap-79--preset-headers) | PRESET-HEADERS | H-4225, H-4048 | 1 | — | — |
@@ -1155,8 +1155,8 @@ A Cargo remote's crate and a Composer version get their facts once at the fill.
 
 A remote's RPM version is described.
 
-- **Closes:** [H-4145](../../spec/formats/rpm.md#h-4145--a-remotes-version-is-not-described), [H-4019](../../spec/formats/rpm.md#h-4019--a-file-of-a-tree-above-the-metadata-bound-cannot-be-fetched).
-- **Change:** The remote's parse keeps a version's entries of `primary` and `other` for `repodata.Describe`. A file of a tree past the metadata bound is fetched as an artifact.
+- **Closes:** [H-4145](../../spec/formats/rpm.md#h-4145--a-remotes-version-is-not-described).
+- **Change:** The remote's parse keeps a version's entries of `primary` and `other` for `repodata.Describe`.
 - **Files:** `internal/formatdata/rpm` (the remote parse), `internal/formats/rpm/remote.go`, `view.go`; spec `formats/rpm.md`.
 - **Tests:** unit (0.2 s); integration `rpmremote`: a remote version's page data (about 1 s); renders of the version page.
 - **What CI gains:** `make test` +0.2 s; integration +1 s.

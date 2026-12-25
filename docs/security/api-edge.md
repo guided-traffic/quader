@@ -161,9 +161,10 @@ upstreams, by size or on purpose, send indexes near their format's bound, mirror
 ### H-3624 · A secret that is no Quader token relies on the mark of its property
 
 Component: `AnswerStage` ([answer_marks.go](../../internal/api/v1/answer_marks.go)). The check of an answer's bytes recognises tokens
-Quader issued only. A secret of another shape in an answer of an operation whose schema does not mark it would be compressed. Dormant:
-the one such secret today, the device login's `device_code`, is marked. What makes it real: a new kind of secret in an answer without
-`x-quader-secret`.
+Quader issued only, and those in their own spelling (`qdr_`), not in the one of the Hugging Face routes; whether an answer of the
+management API carries that one was not checked. A secret of another shape in an answer of an operation whose schema does not mark it
+would be compressed. Dormant: the one such secret today, the device login's `device_code`, is marked. What makes it real: a new kind of
+secret in an answer without `x-quader-secret`.
 
 ### H-2543 · The connection cap derives from `max_in_flight`, not from memory
 

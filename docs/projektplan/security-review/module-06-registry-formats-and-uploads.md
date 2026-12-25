@@ -293,6 +293,10 @@ unbounded reads.
 - **Severity / CWE:** Low / CWE-409
 - **Status:** Confirmed for the missing bound (the shard reader, the segment check, the xorb cache and the reload
   budget were read); the cost per request was derived from the constants, not measured
+- **Documented:** 2026-12-25, as the gap H-5017 of [huggingface.md](../../spec/formats/huggingface.md), with the change of
+  SR-101 (package SRL-HFBOUNDS-1). No code was changed, so the finding is not counted as fixed. A real client sends a file of
+  one repeated chunk in exactly this form, and Quader cannot tell it apart before it has hashed the file. The gap says who can
+  do it, what it costs and what bounds it outside Quader; the security page's sentence is corrected.
 - **Module:** Registry formats and uploads
 - **Location:** `internal/formats/huggingface/xet_write.go:192` (`xetUpload.shard`),
   `internal/formats/huggingface/xet_write.go:274` (`reassemble`), `internal/formats/huggingface/xet_write.go:372`
@@ -371,6 +375,10 @@ unbounded reads.
   exposure view, `ServeCheck` asks no exposure, and every direct read of a digest calls `hiddenDigest` after
   `Authorize`. Not verified: how the exposure ceiling of `internal/authz` decides a blob path without a version
   (if it already refuses every unexposed blob path, the mount is refused there and this is no flaw)
+- **Documented:** 2026-12-25, in the table of [oci-uploads.md](../../security/oci-uploads.md), with the change of SR-100
+  (package SRL-MOUNT-1). The finding does not hold: an endpoint with exposure rules refuses every write as read-only before the
+  link is asked. The row says so, and that a change which lets such an endpoint take writes must ask the exposure of the source
+  there. No code was changed, so the finding is not counted as fixed.
 - **Module:** Registry formats and uploads
 - **Location:** `internal/formathost/ingest.go:233` (`linkSource`), `internal/formathost/ingest.go:325`
   (`linkable`), `internal/formats/oci/handlers_mount.go:46` (`handleMount`),
@@ -402,6 +410,11 @@ unbounded reads.
 - **Severity / CWE:** Low / CWE-863
 - **Status:** Confirmed (the wiring of the enforcer, both mount functions of the enforcer, the route table of the
   Ollama format and both handlers were read); no request was run
+- **Fixed:** 2026-12-25, by the change "a registry token for one Ollama model can no longer take over a layer of another model
+  it does not cover" (package SRL-MOUNT-1; R-OLL-008, R-OCI-012, Q-OCI-920). The registry root holds one reader of `from` for
+  each route that takes a mount and drops `mount` and `from` of a request whose token may not pull the source; the client gets
+  an ordinary upload. Unit tests and the mount cases of the integration area `ollamalocal` hold it. A real client pushed a
+  derived model in the builder's run, and the mount of its base's layer answered `201`.
 - **Module:** Registry formats and uploads
 - **Location:** `internal/api/registry/enforce.go:365` (`withoutUnreadableMount`),
   `internal/api/registry/enforce.go:323` (`mountScope`), `internal/api/registry/enforce.go:552`
@@ -450,6 +463,10 @@ unbounded reads.
 - **Status:** Confirmed for the missing bound (the handler, `reconstruct`, the listing's size reader, the limit
   check and the validation of the limit were read). Not verified: which role may set a remote's limit to null,
   and the memory a replica reaches; no test was run
+- **Fixed:** 2026-12-25, by the change "a download or a commit on a Hugging Face repository can no longer exhaust a replica's
+  memory or processor" (package SRL-HFBOUNDS-1; R-HF-034, Q-HF-730). An answer names at most 16,384 xorbs, about 1 TB of a file;
+  a wider request is `413`, decided before the first term is built, and 2 KiB for each xorb are charged to the replica's memory
+  guard. A range within the bound is served for a file of any size. A unit test holds it.
 - **Module:** Registry formats and uploads
 - **Location:** `internal/formats/huggingface/xet_read.go:262` (`xetReconstruction`),
   `internal/formats/huggingface/xet_read.go:317` (`reconstruct`), `internal/formats/huggingface/xet_read.go:211`
@@ -537,6 +554,13 @@ unbounded reads.
 - **Status:** Confirmed for the missing bound (the insert statement, the service's start and the Xet write path
   read in full). Not verified: the plan and the time PostgreSQL gives the count with many rows (not measured),
   and which rate limit of the installation slows the starts.
+- **Fixed:** 2026-12-25, by the change "one caller can no longer open upload sessions without end, or slow down everyone else's
+  uploads to a repository by doing so" (package SRL-UPLOADSESS-1; R-STOR-011, Q-STOR-1420). A caller has at most one live
+  session for each 16 MiB of `storage.uploads.max_staged_bytes` across every repository, 16,384 at least; a start above it is
+  `429` with `Retry-After`. A further session of a group no longer counts the others: at 4,000 live sessions its insert took
+  about 1 ms where it had taken 7.6 ms, at 16,384 about 3 ms and before 27 ms. The first session of a new group asks both
+  questions, 11.5 ms where it had taken 7.7 ms. Unit tests and cases of the integration area `uploads` hold it. Starts in flight
+  can pass the bound by a few.
 - **Module:** Registry formats and uploads
 - **Location:** `internal/meta/postgres/queries/uploads.sql:6` (`UploadInsertSession`, the `OR` branch of its
   `WHERE`), `:88` (`UploadLockRepository`), `internal/uploads/rows.go:209` (`pgRows.insert`),
@@ -581,6 +605,9 @@ unbounded reads.
 - **Severity / CWE:** Low / CWE-407
 - **Status:** Confirmed for the loop and its two bounds (read from the body's reader to `applyOps`). Not verified:
   the CPU time (derived from the counts, not measured) and which deadline ends such a request.
+- **Fixed:** 2026-12-25, by the same change as SR-101 (package SRL-HFBOUNDS-1; R-HF-025, Q-HF-731). The folder deletions of a
+  commit walk at most 100,000,000 files, and the commit is refused with `400` beyond; the walk ends with the request. A unit
+  test holds it.
 - **Module:** Registry formats and uploads
 - **Location:** `internal/formats/huggingface/commit.go:498` (`applyOps`), `:531` (`deletePrefix`), `:35`
   (`maxCommitOperations`), `:358` (`readPendingCommit`), `:319` (`commit`),
@@ -619,6 +646,9 @@ unbounded reads.
 - **Status:** Confirmed by reading the path from the API's cursor parameter to the slice expression. Not verified:
   no request was run; the panic is recovered by the chain's recover stage, as read in
   `internal/httpserver/chain.go:225`.
+- **Fixed:** 2026-12-25, by the change "an invalid page position in the list of a Quay organization's images shows the first
+  page instead of a server error" (package SRL-QUAYCURSOR-1; Q-OCI-921). A position Quader did not write, a negative one
+  included, is the first page. A unit test holds it.
 - **Module:** Registry formats and uploads
 - **Location:** `internal/formats/oci/catalogue.go:469` (`quayNamespace`, the cursor at `:472`, the slice at
   `:497`), `internal/api/v1/upstream_catalogue_api.go:231` (`ListUpstreamLevel`), `:776` (`parseCatalogueCursor`)
@@ -650,6 +680,11 @@ unbounded reads.
   while `file` decides the stored path of the one file. Not verified: whether a permission's path pattern is
   meant to reach below a model at all (the pattern subject of the format is the name, so the repository's
   include and exclude patterns are not affected)
+- **Fixed:** 2026-12-25, by the change "an upload to a Hugging Face model is refused for files at paths the caller's permission
+  excludes" (package SRI-HFCOMMIT-1; R-HF-024, R-HF-025, Q-HF-732). A commit needs `deploy` on every file it adds, replaces or
+  deletes, and the preupload asks the same before a file is sent. A unit test holds it. The listing stays whole: by the owner's
+  rule (Q-AUTHZ-255) a document lists all of a package to who may read it, so that half was no flaw; what a reader still learns
+  is the gap H-5061 of [huggingface.md](../../security/huggingface.md).
 - **Module:** Registry formats and uploads
 - **Location:** `internal/formats/huggingface/commit.go:324` (`commit`), `internal/formats/huggingface/commit.go:615`
   (`modelTarget`), `internal/formats/huggingface/handlers.go:344` (`tree`),

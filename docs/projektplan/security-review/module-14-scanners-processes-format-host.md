@@ -534,6 +534,12 @@ is in `go.mod`: where is it used) and what a format implementation can do to the
   verified: the pass-through routes of the other formats (only Debian's `dists/` was compared, whose index
   files are bound to the digests of the stored release; `internal/formats/deb/handlers_remote.go` was not
   read), and the engine's own bounds on such a document beyond the format's 16 MiB.
+- **Fixed:** 2026-12-25, by the change "a remote RPM repository passes on only packages, metadata, key files, .treeinfo and
+  .discinfo, and answers 404 for every other file of the tree" (package SRL-RPMFILES-1; R-RPM-014 to R-RPM-016, Q-RPM-680). A
+  key file is known by its content, the two text files by their name; the `404` names the generic remote, which serves any file
+  of the tree, scanned. Unit tests and cases of the integration areas `rpmremote` and `rpmvirtual` hold it. Of 28 published key
+  files the builder read, the 27 armored ones pass. A few documents below `repodata/` still pass unread: the gap H-5054 of
+  [rpm.md](../../spec/formats/rpm.md).
 - **Module:** Scanners, external processes, the format host
 - **Location:** 
   - `internal/formats/rpm/routes.go:124-128` (`routeFileGet`, template `/{path...}`, `Kind: formats.Metadata`)

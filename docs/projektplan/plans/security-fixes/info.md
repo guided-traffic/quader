@@ -4,12 +4,13 @@ One page of [the plan of the security review's fixes](../security-fixes-plan.md#
 package had fixed. The [review](../../SECURITY_REPORT.md) left 71 Info findings; 12 were fixed on `main` when the other 59 were
 decided, and those stand here. Landed since, on 2026-12-24 and 2026-12-25: SRI-AUTH-1, SRI-AUTH-2, SRI-SCRUBJSON-1,
 SRI-RAWDEPLOY-1, SRI-CIREPLAY-1, SRI-OSVLIMIT-1, SRI-AGENTTOOLS-1, SRI-SHELLTEXT-1, SRI-PENDINGLINK-1, SRI-CHECKSUM-1,
-SRI-AUTHZ-1, SRI-BASTIONINTAKE-1, SRI-BODYTEXT-1, SRI-PUBLISTING-1, SRI-CURATION-1 and SRI-ITEMPATH-1, the sentences of SR-292,
-SR-299 and SR-306, and five riders, SR-308 with SRL-LISTTEXT-1, SR-291 with SRL-IMPORT-1, SR-302 with SRL-RELEASEJOBS-1, SR-273
-with SRL-PYPIFORM-1 and SR-270 with SRL-LIMITVIEW-1. SRL-UPSTREAMADDR-1, SRL-ACTORNAMES-1, SRL-FILEDETAIL-1, SRL-AUTOCLAIM-1,
-SRF-PUBWALK-1, SRF-PUBRATIO-1, SRF-GEMSHA1-1, SRL-AGENT-1, SRF-AGENTEVENT-1, SRL-PGP-1, SRL-LOG-1, SRL-CITEMPLATE-1,
-SRL-CRYPTODOC-1, SRL-IDLINK-1, SRL-LIMITRULES-1 and SRL-LIMITVIEW-1, which some packages below wait for or share files with,
-have landed too; where this page and the plan differ, the plan holds.
+SRI-AUTHZ-1, SRI-BASTIONINTAKE-1, SRI-BODYTEXT-1, SRI-PUBLISTING-1, SRI-CURATION-1, SRI-ITEMPATH-1, SRI-HFCOMMIT-1,
+SRI-GOSUMDB-1, SRI-JWK-1, SRI-BLOBWRITE-1, SRI-SQLTEXT-1, SRI-HASHKEY-1 and SRI-COMPRESS-1, the sentences of SR-292, SR-299 and
+SR-306, and six riders, SR-308 with SRL-LISTTEXT-1, SR-291 with SRL-IMPORT-1, SR-302 with SRL-RELEASEJOBS-1, SR-273 with
+SRL-PYPIFORM-1, SR-270 with SRL-LIMITVIEW-1 and SR-278 with SRL-STORE-1. SRL-UPSTREAMADDR-1, SRL-ACTORNAMES-1, SRL-FILEDETAIL-1,
+SRL-AUTOCLAIM-1, SRF-PUBWALK-1, SRF-PUBRATIO-1, SRF-GEMSHA1-1, SRL-AGENT-1, SRF-AGENTEVENT-1, SRL-PGP-1, SRL-LOG-1,
+SRL-CITEMPLATE-1, SRL-CRYPTODOC-1, SRL-IDLINK-1, SRL-LIMITRULES-1, SRL-LIMITVIEW-1, SRL-HFBOUNDS-1 and SRL-STORE-1, which some
+packages below wait for or share files with, have landed too; where this page and the plan differ, the plan holds.
 
 They were decided on 2026-12-24 at main `7ea550aa7d`, in eleven groups by the review's modules and sweeps. For each group a
 first reader assessed every finding and wrote its options; the development agent's deciding agent checked the facts again in the
@@ -32,7 +33,7 @@ names the difference.
 | Finding | What it is | Reading | Verdict | Why |
 |---|---|---|---|---|
 | [SR-259](../../security-review/module-01-http-edge.md#sr-259) | A stored idempotent outcome is replayed to any credential of the same principal, and the query is not compared | holds differently | fix in SRI-IDEMPOTENCY-1 | a wrong stored answer is real, and comparing query and precondition refuses no real client |
-| [SR-260](../../security-review/module-01-http-edge.md#sr-260) | The compression backstop for secrets looks at each write alone once gzip has started | holds differently | fix in SRI-COMPRESS-1 | a file downloaded in the UI passes the compression today, against the specification |
+| [SR-260](../../security-review/module-01-http-edge.md#sr-260) | The compression backstop for secrets looks at each write alone once gzip has started | holds differently | fixed by SRI-COMPRESS-1 | a file downloaded in the UI passes the compression today, against the specification |
 | [SR-261](../../security-review/module-02-authentication.md#sr-261) | The ID token's payload is decoded without the duplicate-member check its header gets | holds as reported | fixed by SRI-AUTH-1 | one reader for signed claims in place of two |
 | [SR-262](../../security-review/module-02-authentication.md#sr-262) | Without `server.base_url` the URL of Ollama's signed token request is built from the request's Host header | holds as reported | fixed by SRI-AUTH-1 | the address a signature is bound to must not be the sender's choice |
 | [SR-263](../../security-review/module-02-authentication.md#sr-263) | The return path after sign-in admits dot segments and leaves /ui/ | holds differently | fixed by SRI-AUTH-1 | one check makes the stated contract true, the fragment included |
@@ -41,19 +42,19 @@ names the difference.
 | [SR-267](../../security-review/module-03-authorization-core.md#sr-267) | A virtual repository's route matches include and exclude patterns on the name as passed | holds as reported | fixed by SRI-AUTHZ-1 | one line makes the function independent of its callers |
 | [SR-268](../../security-review/module-03-authorization-core.md#sr-268) | The delivery decider over the snapshot answers delivered when the repository cannot be read | holds differently | fixed by SRI-CURATION-1 | a failed lookup is neither a yes nor a no, so it is answered as a failure |
 | [SR-270](../../security-review/module-05-management-api-n-to-z.md#sr-270) | A project's usage list marks a subject as blocked for a block at a place of another project | holds as reported | fixed with SRL-LIMITVIEW-1 | the same file and the same rule: an Owner learns only what concerns the own project |
-| [SR-272](../../security-review/module-06-registry-formats-and-uploads.md#sr-272) | A Hugging Face commit and a commit's file listing are decided on the model's document path, not on each file's path | holds differently | fix in SRI-HFCOMMIT-1 | a write is decided on every file it changes, a standing rule this format missed |
+| [SR-272](../../security-review/module-06-registry-formats-and-uploads.md#sr-272) | A Hugging Face commit and a commit's file listing are decided on the model's document path, not on each file's path | holds differently | fixed by SRI-HFCOMMIT-1 | a write is decided on every file it changes, a standing rule this format missed |
 | [SR-273](../../security-review/module-07-language-formats.md#sr-273) | A PyPI upload spools the file before the permission on its project is decided | holds as reported | fixed with SRL-PYPIFORM-1 | the same loop, and the early refusal needs that package's bounded drain |
 | [SR-274](../../security-review/module-09-outbound-proxy-mirror-virtual.md#sr-274) | The address policy reads an embedded IPv4 address only from IPv4-mapped and configured NAT64 forms | holds as reported | fix in SRI-OUTBOUND-1 | no package registry lives on these address forms, and a listed prefix is judged as before |
 | [SR-275](../../security-review/module-09-outbound-proxy-mirror-virtual.md#sr-275) | A remote's client certificate is also offered to an `https://` outbound proxy that asks for one | holds as reported | fix in SRI-OUTBOUND-1 | the owner's rule: the certificate goes to the target and to no other host |
 | [SR-276](../../security-review/module-09-outbound-proxy-mirror-virtual.md#sr-276) | A proxy's own address is exempt from a remote's private-address refusal also when it is dialled as a target | holds as reported | fix in SRI-OUTBOUND-1 | the exemption belongs to the connection to the proxy, not to its address |
-| [SR-278](../../security-review/module-10-stored-content-and-file-serving.md#sr-278) | The test link's curl command quotes the URL without escaping single quotes | holds as reported | rides with SRL-STORE-1 | a few lines in the one parser the save and the test share, in the same Go package |
-| [SR-279](../../security-review/module-10-stored-content-and-file-serving.md#sr-279) | A multipart or sealed write is recorded as verified without a compare against the ingest digest | holds as reported | fix in SRI-BLOBWRITE-1 | the two writers without the comparison write the largest and every encrypted file |
+| [SR-278](../../security-review/module-10-stored-content-and-file-serving.md#sr-278) | The test link's curl command quotes the URL without escaping single quotes | holds as reported | fixed with SRL-STORE-1 | a few lines in the one parser the save and the test share, in the same Go package |
+| [SR-279](../../security-review/module-10-stored-content-and-file-serving.md#sr-279) | A multipart or sealed write is recorded as verified without a compare against the ingest digest | holds as reported | fixed by SRI-BLOBWRITE-1 | the two writers without the comparison write the largest and every encrypted file |
 | [SR-280](../../security-review/module-10-stored-content-and-file-serving.md#sr-280) | A file search's hidden position is sealed for no query, no repository and no caller | holds as reported | rides with SRL-CURSOR-1 | the seal of the whole cursor closes it without code of its own |
-| [SR-282](../../security-review/module-11-cryptography-and-signing.md#sr-282) | No signature Quader makes or checks is post-quantum, though the toolchain ships ML-DSA | holds differently | fix in SRI-GOSUMDB-1 | the linked module reads the second key, so the gap's closing condition is met |
+| [SR-282](../../security-review/module-11-cryptography-and-signing.md#sr-282) | No signature Quader makes or checks is post-quantum, though the toolchain ships ML-DSA | holds differently | fixed by SRI-GOSUMDB-1 | the linked module reads the second key, so the gap's closing condition is met |
 | [SR-283](../../security-review/module-11-cryptography-and-signing.md#sr-283) | Critical notations of an OpenPGP signature are not judged | holds as reported | fix in SRI-SIGREAD-1 | a condition Quader does not understand must not read as valid |
 | [SR-284](../../security-review/module-11-cryptography-and-signing.md#sr-284) | The CMS content-type attribute is required but its value is never compared | holds as reported | fix in SRI-SIGREAD-1 | about ten lines, and every real signature in the fixtures keeps its verdict |
 | [SR-285](../../security-review/module-11-cryptography-and-signing.md#sr-285) | A cleartext message read from a content blob is not held to begin with its header | holds differently | fix in SRI-SIGREAD-1 | the lenient second read is reached only by files that must be refused |
-| [SR-286](../../security-review/module-11-cryptography-and-signing.md#sr-286) | An RSA key of a JWK Set has no upper bound on its modulus | holds as reported | fix in SRI-JWK-1 | the one RSA reader without a maximum gets the bound of the others |
+| [SR-286](../../security-review/module-11-cryptography-and-signing.md#sr-286) | An RSA key of a JWK Set has no upper bound on its modulus | holds as reported | fixed by SRI-JWK-1 | the one RSA reader without a maximum gets the bound of the others |
 | [SR-287](../../security-review/module-12-bastion.md#sr-287) | The Bastion's xorb number parser accepts a sign and has no lower bound | holds differently | fixed by SRI-BASTIONINTAKE-1 | not reachable; three lines end a silent dependency on another route's check |
 | [SR-288](../../security-review/module-12-bastion.md#sr-288) | A feed cursor with a non-UUID ID becomes a database error instead of invalid_cursor | holds as reported | fixed by SRI-BASTIONINTAKE-1 | the specification already promises the 400 |
 | [SR-289](../../security-review/module-12-bastion.md#sr-289) | A reported block's reason is stored without a length or value check | holds as reported | fixed by SRI-BASTIONINTAKE-1 | the specification already calls the list closed |
@@ -65,10 +66,10 @@ names the difference.
 | [SR-295](../../security-review/module-15-ci-federation-assistant-docs-search.md#sr-295) | A pin leaf with ignoreCase counts as a pin and as inside a delegation's IDs | holds differently | fix in SRI-CIPIN-1 | the save must mean what the exchange does; the owner's rule says "the exact branch" |
 | [SR-296](../../security-review/module-15-ci-federation-assistant-docs-search.md#sr-296) | The single-use record of a subject token ends with a raised clock skew or the issuer's recreation | holds as reported | fixed by SRI-CIREPLAY-1 | the record must outlive every moment the token can be accepted |
 | [SR-297](../../security-review/module-15-ci-federation-assistant-docs-search.md#sr-297) | A stored assistant key follows the endpoint to another port of the same host | holds as reported | rides with SRL-CREDHOST-1 | the same rule for a stored secret, and the same sentence on the screen |
-| [SR-298](../../security-review/module-16-sql-coordination-deployment-secrets.md#sr-298) | A raw project key is the operand of a LIKE in the limit subjects' suggestion | holds as reported | fix in SRI-SQLTEXT-1 | one line, and a source rule keeps the next statement from repeating it |
+| [SR-298](../../security-review/module-16-sql-coordination-deployment-secrets.md#sr-298) | A raw project key is the operand of a LIKE in the limit subjects' suggestion | holds as reported | fixed by SRI-SQLTEXT-1 | one line, and a source rule keeps the next statement from repeating it |
 | [SR-299](../../security-review/module-16-sql-coordination-deployment-secrets.md#sr-299) | The local UI development database has a fixed password in the repository | holds as reported | documentation, written | seed data on a loopback port of a developer's own machine |
-| [SR-300](../../security-review/module-16-sql-coordination-deployment-secrets.md#sr-300) | The readable-rows key of the package view joins name and version with U+001F, and no rule keeps it out of either | holds differently | fix in SRI-SQLTEXT-1 | the reported collision does not occur, but no enforced rule said why |
-| [SR-301](../../security-review/module-16-sql-coordination-deployment-secrets.md#sr-301) | MD5 decides the uniqueness of a property value and the key of an audit row | holds as reported | fix in SRI-HASHKEY-1 | a property value can be dropped without an error |
+| [SR-300](../../security-review/module-16-sql-coordination-deployment-secrets.md#sr-300) | The readable-rows key of the package view joins name and version with U+001F, and no rule keeps it out of either | holds differently | fixed by SRI-SQLTEXT-1 | the reported collision does not occur, but no enforced rule said why |
+| [SR-301](../../security-review/module-16-sql-coordination-deployment-secrets.md#sr-301) | MD5 decides the uniqueness of a property value and the key of an audit row | holds as reported | fixed by SRI-HASHKEY-1 | a property value can be dropped without an error |
 | [SR-302](../../security-review/module-16-sql-coordination-deployment-secrets.md#sr-302) | The release job installs npm packages with their scripts while the App's write token is stored in the checkout | holds as reported | fixed with SRL-RELEASEJOBS-1 | one flag in the job that package changes, under the same rule |
 | [SR-303](../../security-review/module-17-web-ui-and-untrusted-markup.md#sr-303) | Sanitized upstream HTML has no bound on its size after the image rule ran | holds as reported | rides with SRL-READMEBIDI-1 | a few lines in the same file, and the renderer's version is raised once |
 | [SR-305](../../security-review/module-19-shared-format-machinery.md#sr-305) | The item store applies no path rule to a path a format builds | holds as reported | fixed by SRI-ITEMPATH-1 | the rule holds for requested paths and not yet for built ones |
@@ -95,6 +96,7 @@ names the difference.
 
 ### SRI-IDEMPOTENCY-1: A request repeated under the same Idempotency-Key with a changed query or precondition is refused instead of answered with the first request's outcome, and a token that may not manage a package's owners is refused also when it repeats a known key
 
+- **State:** in work since 2026-12-25.
 - **Findings:** SR-259
 - **Size:** S (half a day)
 - **What is built:** Under one key, the same request is the same method, route, query, `If-Match` and body; anything else is 422
@@ -139,7 +141,7 @@ names the difference.
 
 ### SRI-COMPRESS-1: A JSON file downloaded in the web interface arrives exactly as stored, with its size, and a token split across two parts of a compressed answer is now caught
 
-- **State:** in work since 2026-12-25.
+- **State:** landed on 2026-12-25 (Q-API-1160).
 - **Findings:** SR-260
 - **Size:** S (half a day)
 - **What is built:** Compression touches only the management API's own JSON answers. The check of an answer's bytes for a Quader
@@ -327,7 +329,7 @@ names the difference.
 
 ### SRI-HFCOMMIT-1: A Hugging Face upload of a file at a path your permission excludes is refused, before the file is sent
 
-- **State:** in work since 2026-12-25.
+- **State:** landed on 2026-12-25 (Q-HF-732, H-5061).
 - **Findings:** SR-272
 - **Size:** S (half a day)
 - **What is built:**
@@ -359,7 +361,7 @@ names the difference.
 
 ### SRI-BLOBWRITE-1: A large or encrypted upload whose temporary copy on the server was damaged before it reached the object store now fails and can be repeated, instead of being stored as a verified file
 
-- **State:** in work since 2026-12-25.
+- **State:** landed on 2026-12-25 (Q-STOR-1380).
 - **Findings:** SR-279
 - **Size:** S (half a day)
 - **What is built:** A copy written from the spool with a payload checksum is completed only when the plaintext read in the
@@ -393,7 +395,7 @@ names the difference.
 
 ### SRI-GOSUMDB-1: A Go remote stores a module only when the checksum database's answer carries both signatures of sum.golang.org, the post-quantum one included
 
-- **State:** in work since 2026-12-25.
+- **State:** landed on 2026-12-25 (Q-GO-860; H-3387 ended).
 - **Findings:** SR-282
 - **Size:** S (half a day)
 - **What is built:**
@@ -422,6 +424,7 @@ names the difference.
 
 ### SRI-SIGREAD-1: A signature is called valid only when Quader read it whole: an OpenPGP signature with a binding condition Quader does not know, a chart provenance that is not one clean signed message, and a NuGet signature whose declared content type does not match are no longer valid
 
+- **State:** in work since 2026-12-25.
 - **Findings:** SR-283, SR-284, SR-285
 - **Size:** S (half a day)
 - **What is built:**
@@ -464,7 +467,7 @@ names the difference.
 
 ### SRI-JWK-1: A login provider's or CI issuer's RSA key above 8192 bits is ignored and named in the key status, so it can no longer cost CPU at every login or token exchange
 
-- **State:** in work since 2026-12-25.
+- **State:** landed on 2026-12-25 (Q-CI-770).
 - **Findings:** SR-286
 - **Size:** S (half a day)
 - **What is built:**
@@ -593,6 +596,7 @@ names the difference.
 
 ### SRI-CIPIN-1: A CI mapping's pin on a repository, a branch, an environment or an identity is compared exactly: a condition with "Ignore case" no longer counts as a pin
 
+- **State:** in work since 2026-12-25.
 - **Findings:** SR-295
 - **Size:** S (half a day)
 - **What is built:**
@@ -657,7 +661,7 @@ names the difference.
 
 ### SRI-SQLTEXT-1: The token suggestions for a project's download limits compare the project key literally, and a package name with a control character is refused wherever a package is stored
 
-- **State:** in work since 2026-12-25.
+- **State:** landed on 2026-12-25 (Q-HA-1100, Q-HA-1101).
 - **Findings:** SR-298, SR-300
 - **Size:** S (half a day)
 - **What is built:**
@@ -689,7 +693,7 @@ names the difference.
 
 ### SRI-HASHKEY-1: Two different values of a property on a file are always both kept, and the audit log's rows are no longer grouped by an MD5
 
-- **State:** in work since 2026-12-25.
+- **State:** landed on 2026-12-25 (Q-STOR-1381).
 - **Findings:** SR-301
 - **Size:** S (half a day)
 - **What is built:** Where Quader itself chose a hash to decide whether two texts are the same, it is SHA-256.
@@ -867,6 +871,7 @@ names the difference.
 
 ### SRI-OWNERS-1: Who added an owner to a package name is shown only to people of the company
 
+- **State:** in work since 2026-12-25.
 - **Findings:** SR-313
 - **Size:** S (half a day)
 - **What is built:**
@@ -927,6 +932,7 @@ names the difference.
 
 ### SRI-ACCOUNTS-1: A project holds at most 1,000 service accounts, those of its repositories included
 
+- **State:** in work since 2026-12-25.
 - **Findings:** SR-316
 - **Size:** S (half a day)
 - **What is built:**
@@ -1283,7 +1289,7 @@ file lists:
 | Files | Packages | What follows |
 |---|---|---|
 | `internal/api/v1/ownership_api.go` | SRI-IDEMPOTENCY-1, SRI-OWNERS-1 | not side by side, either order |
-| `internal/config/endpoints.go` | SRI-SHELLTEXT-1 (landed), SR-278 with SRL-STORE-1 | SRL-STORE-1 exports the host grammar |
+| `internal/config/endpoints.go` | SRI-SHELLTEXT-1, SR-278 with SRL-STORE-1, both landed | SRL-STORE-1 exported the host grammar |
 | `internal/formats/pypi/upload.go` | SRI-RAWDEPLOY-1, SR-273 with SRL-PYPIFORM-1 | not side by side; the later one uses the other's decision function |
 | `internal/errs/codes.go` | SRI-ACCOUNTS-1, SRI-CIPIN-1, SRI-IDEMPOTENCY-1 | the later landing rebases |
 | `internal/config/schema.json` | SRI-CIREPLAY-1, SRI-OUTBOUND-1 | generated: the later landing generates again |
@@ -1295,14 +1301,13 @@ the riders SR-297 and SR-327, with their package. None waits for the owner's loo
 others change none.
 
 **Identifiers.** The new gaps (SRI-IDEMPOTENCY-1, SRI-HFCOMMIT-1, SRI-CIREPLAY-1, SRI-RESOLUTION-1, SRI-ACCOUNTS-1) and the
-decision blocks take the next free numbers when a package starts. SRI-GOSUMDB-1 removes H-3387.
+decision blocks take the next free numbers when a package starts. SRI-GOSUMDB-1 removed H-3387.
 
 **Not verified,** and left to the builder where it matters:
 
-- That an index needs the wrapper function of SRI-HASHKEY-1 was not run here.
 - Whether any cluster routes one of the address forms of SR-274, and how a real proxy that asks for a certificate behaves
   (SR-275).
-- The cost of the added hashing (SR-279) and of decoding every record (SR-290): each builder measures it once.
+- The cost of decoding every record (SR-290). That of the added hashing (SR-279) is measured (Q-STOR-1380).
 - Which test fixtures rely on a CI subject without a bundle beyond the ones a search found (SR-266).
 
 **Seen on the way,** not part of any package:

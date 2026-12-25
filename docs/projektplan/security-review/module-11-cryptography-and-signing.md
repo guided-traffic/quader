@@ -245,6 +245,10 @@ the recorded decisions Q-SIG-53, Q-SIG-425, Q-SIG-426 and the earlier id SEC-026
 - **Status:** Confirmed for the absence (grep of the non-test tree: no import of `crypto/mldsa`, `crypto/mlkem`,
   `circl` or the module's `mldsa_eddsa`; `go doc crypto/mldsa` answers in go1.27.5). Suspicion for where a client
   would read such a signature: not verified per ecosystem.
+- **Fixed:** 2026-12-25, by the change "a Go remote stores a module only when the checksum database's answer carries both
+  signatures of sum.golang.org" (package SRI-GOSUMDB-1; R-GO-012, Q-GO-860). A Go remote checks the ML-DSA-44 and the Ed25519
+  signature before it records a module's hashes, and answers `502` and stores nothing when one is missing or wrong; the gap
+  H-3387 has ended. A unit test holds it. Beside it, a backup's record is signed with Ed25519 and ML-DSA-65 since SR-002.
 - **Module:** Cryptography, repo-wide, and the signing packages
 - **Location:** repo-wide; the one place a post-quantum signature already arrives is the Go checksum database
   (`docs/spec/formats/go.md` H-3387)
@@ -340,6 +344,9 @@ the recorded decisions Q-SIG-53, Q-SIG-425, Q-SIG-426 and the earlier id SEC-026
 - **Status:** Confirmed for the missing bound (read `rsaKey`; grep of `crypto/rsa` and
   `crypto/internal/fips140/rsa` of Go 1.27.5 shows a minimum and no maximum modulus size). The cost per
   verification is reasoned, not measured.
+- **Fixed:** 2026-12-25, by the change "an RSA key above 8192 bits of a login provider or a CI issuer is ignored and named in
+  the key status" (package SRI-JWK-1; R-CI-003, Q-CI-770). Such a key is ignored as `rsa_key_too_large`, and one with an even
+  modulus or an even exponent as invalid. Unit tests hold it.
 - **Module:** Cryptography, repo-wide, and the signing packages
 - **Location:** `internal/auth/jws/jwk.go:197-218` (`rsaKey`); the only bounds around it are
   `internal/auth/oidc/provider.go:36` (`maxDocument = 1 << 20` for a JWK Set and a token response) and

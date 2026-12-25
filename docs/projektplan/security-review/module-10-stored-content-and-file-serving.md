@@ -137,6 +137,10 @@ hashes trusted for integrity. Every MD5, SHA-1 and asymmetric use with file and 
 - **Status:** Suspicion (verified: `Sign` passes `it.MediaTypeOrDefault()` as `response-content-type`
   and the store answers it when it honours overrides; not verified: which formats whose routes declare
   `ClientDigest` record a type the uploader chose for the item)
+- **Fixed:** 2026-12-25, by the change "a signed download link always answers as a plain download, the object store's token
+  address must be https, and the store's clean-up leaves other software's uploads alone" (package SRL-STORE-1; R-STOR-072,
+  Q-STOR-1340). Every link asks the store for `application/octet-stream`. A unit test holds it. That each client ignores the
+  type is read from its check of the digest; it was not run for each.
 - **Module:** Stored content and file serving
 - **Location:** `internal/downloadlinks/links.go:323` (`Links.Sign`), `internal/blob/s3/client.go:504-509`
   (`Presign`), `internal/items/item.go:150` (`MediaTypeOrDefault`), `docs/security/download-links.md:118`
@@ -328,6 +332,9 @@ KiB preamble limit lifted at the first part, Go's 10 MiB of headers per part, no
 
 - **Severity / CWE:** Low / CWE-319
 - **Status:** Confirmed (operator configuration only)
+- **Fixed:** 2026-12-25, by the same change as SR-133 (package SRL-STORE-1; R-STOR-030, R-STOR-031, Q-STOR-1341). An
+  `sts_endpoint` over http stops the start unless `allow_insecure_endpoint` is set for the store beside it, one of a credential
+  element always, and so does one without a scheme. A unit test holds it.
 - **Module:** Stored content and file serving
 - **Location:** `internal/config/storage_connections.go:74-75`, `internal/config/backup.go:120-121,198`,
   `internal/config/storage.go:580-582`; use: `internal/blob/s3/credentials.go:71-87`
@@ -491,6 +498,8 @@ kept one traced to the query and the declaration; take over that on a public rep
 - **Status:** Confirmed (the path from the task to `AbortMultipart` was read whole; which other software an
   operator puts into the same bucket, and what a given store answers to a listing of uploads with an empty
   prefix, were not verified against a store)
+- **Fixed:** 2026-12-25, by the same change as SR-133 (package SRL-STORE-1; R-STOR-026, Q-STOR-1342). The sweep aborts
+  unfinished uploads below Quader's own folders only, and counts and logs the others. A unit test holds it.
 - **Module:** Stored content and file serving
 - **Location:** `internal/blob/sweep.go:811-846` (`abortUploads`), called by `staging` at
   `internal/blob/sweep.go:767-770`, reached from `connection` at `internal/blob/sweep.go:349`;
@@ -538,6 +547,9 @@ kept one traced to the query and the declaration; take over that on a public rep
 - **Status:** Suspicion (the merge after a failed flush was read and exceeds the bound by the code alone; not
   verified: whether requests are still charged while PostgreSQL does not answer, how long a failing write
   keeps the window open, and how many distinct keys a caller can produce in that window)
+- **Fixed:** 2026-12-25, by the same change as SR-133 (package SRL-STORE-1; R-LIM-028, Q-LIM-780). A batch that comes back from
+  a failed flush obeys the buffer's bound; what does not fit is counted in the overflow row, so no count is lost. A unit test
+  holds it. While a flush runs, the buffer can hold up to twice its bound.
 - **Module:** Stored content and file serving
 - **Location:** `internal/limits/usage/buffer.go:271` (`Buffer.Flush`, the merge of `rest` into `b.rows` and
   `b.events` after `writePart` failed), `:153` (`Buffer.Add`, the check `len(b.rows) >= b.o.MaxKeys`),
@@ -576,6 +588,9 @@ kept one traced to the query and the declaration; take over that on a public rep
 - **Status:** Suspicion (verified: `ParseAddress` returns `"https://" + u.Host` and Go's `url.Parse`
   accepts a single quote in a host; the command is built by plain concatenation; not verified: whether
   the SDK's presigner refuses such a host before a URL is returned)
+- **Fixed:** 2026-12-25, by the same change as SR-133 (a rider of the package SRL-STORE-1; R-STOR-074, Q-STOR-1343). The public
+  address of a download link names a DNS name or an IP address, refused with `422` otherwise, at the save and at the test, so
+  nothing in the command needs quoting. A unit test holds it.
 - **Module:** Stored content and file serving
 - **Location:** `internal/downloadlinks/testlink.go:98` (`Links.Test`),
   `internal/downloadlinks/settings.go:149-165` (`ParseAddress`)
@@ -601,6 +616,12 @@ kept one traced to the query and the declaration; take over that on a public rep
 
 - **Severity / CWE:** Info / CWE-354
 - **Status:** Confirmed in code (no way for a client to reach it was found)
+- **Fixed:** 2026-12-25, by the change "a large or encrypted upload whose temporary copy on the server was damaged fails instead
+  of being stored" (package SRI-BLOBWRITE-1; R-STOR-006, R-STOR-080, Q-STOR-1380). The pass that takes the checksums also hashes
+  the plain bytes, and the sum is compared with the upload before the last part is sent. A difference stores nothing, answers
+  `500`, and the log names the digest and the connection. Unit tests hold it. Measured once at 256 MiB: 1.54 s where it had
+  taken 1.51 s, encrypted 1.50 s and before 1.47 s. With `payload_checksum: none` nothing is compared, and the copy is recorded
+  as not verified.
 - **Module:** Stored content and file serving
 - **Location:** `internal/blob/transfer.go:131-144` (`putOn`), `:190-292` (`putMultipart`),
   `:296-336` (`uploadPart`, `sendChecksum`); `internal/blob/sealedwrite.go:82-107` (`putSealed`);

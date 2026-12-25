@@ -384,6 +384,11 @@ copy's target package and version are not in the key (its `TargetPath` is empty)
 - **Status:** Confirmed for the write path and the missing guards, by reading. Not verified: whether package
   ownership (`package_owner`) and the owners of a namespace claim can name the connector as well; no test
   was run.
+- **Fixed:** 2026-12-25, by the change "the token of the SCIM connector reads only public content outside SCIM, and no
+  permission policy can name the connector" (package SRL-SCIM-1; R-AUTH-039, Q-AUTH-1360, Q-AUTH-660 amended; a migration).
+  Every token of the connector's account carries the empty scope, and naming the account in a policy or a role is `409`. A unit
+  test and cases of the integration area `identity` hold it. A connector token issued before keeps its reach until it is issued
+  or declared again; a rotation keeps it too.
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:**
   - `internal/meta/postgres/migrations/00215_scim_connector.sql:13-31` (guards on `group_membership` and
@@ -697,6 +702,10 @@ R-AUTHZ-016 and the note that round 1 of module 10 listed the trash routes' deci
 
 - **Severity / CWE:** Info / CWE-155
 - **Status:** Confirmed as not exploitable today (the query, its one caller and the key grammar read)
+- **Fixed:** 2026-12-25, by the change "the token suggestions of a project's download limits compare the project key literally"
+  (package SRI-SQLTEXT-1; R-LIM-034, R-HA-013, Q-HA-1100). The statement compares with `starts_with`; before, a project given as
+  `%` returned the tokens of another project in the builder's test. An architecture rule refuses a `LIKE` whose pattern is put
+  together in a statement, and an integration test of the area `limits` holds the suggestion.
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:** `internal/meta/postgres/queries/limits.sql:203` (`p.name LIKE sqlc.arg(project)::text` with
   the suffix `/%`), `internal/api/v1/usage_api.go:580` (`SuggestLimitSubjects`)
@@ -744,6 +753,8 @@ R-AUTHZ-016 and the note that round 1 of module 10 listed the trash routes' deci
 - **Status:** Suspicion (traced: how the key is built in Go and compared in SQL, and that the schema has no
   check on `packages.name` and `package_versions.version`; not verified: whether any format stores a name or
   a version that holds U+001F. Item paths cannot: `repository.CheckPath` refuses control characters)
+- **Fixed:** 2026-12-25, by the same change as SR-298 (package SRI-SQLTEXT-1; R-API-029, Q-HA-1101). The one call that writes a
+  package row refuses a name with a control character, so the separator of the key can stand in no name. A unit test holds it.
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:** `internal/packages/view/service.go:434` (`rowKey`), `:1494` (`keysetQueryOf`, the prefix cut),
   `internal/meta/postgres/queries/package_view.sql:90`, `:110`, `:142` and every later statement
@@ -778,6 +789,10 @@ R-AUTHZ-016 and the note that round 1 of module 10 listed the trash routes' deci
 - **Severity / CWE:** Info / CWE-328
 - **Status:** Confirmed (the index, the statements that insert through it and the two key functions read; a
   practical collision between two valid UTF-8 texts was not produced and is not needed for the statement)
+- **Fixed:** 2026-12-25, by the change "two different values of a property on a file are always both kept" (package
+  SRI-HASHKEY-1; R-STOR-003, R-OPS-056, Q-STOR-1381; a migration). The unique index over the values and the key of an audit
+  log's row hash with SHA-256. Cases of the integration area `postgres` hold both: two published texts with one MD5 are both
+  kept, and neither key holds an MD5.
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:** `internal/meta/postgres/migrations/00002_storage_core.sql:112` (`item_properties_unique` on
   `(item_id, key, md5(value))`), `internal/meta/postgres/queries/properties.sql:21` (`AddItemPropertyValues`,

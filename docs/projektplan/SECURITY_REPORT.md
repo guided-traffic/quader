@@ -116,22 +116,24 @@ in its text what is left and the package that takes it. Fixed from 2026-12-23 to
 57 Medium (SR-005, SR-006, SR-007, SR-008, SR-009, SR-010, SR-011, SR-012, SR-013, SR-014, SR-016, SR-017, SR-018, SR-019,
 SR-020, SR-021, SR-022, SR-023, SR-024, SR-025, SR-026, SR-027, SR-028, SR-029, SR-030, SR-031, SR-032, SR-033, SR-034, SR-035,
 SR-036, SR-037, SR-038, SR-039, SR-040, SR-041, SR-042, SR-043, SR-044, SR-045, SR-046, SR-047, SR-048, SR-049, SR-050, SR-051,
-SR-052, SR-053, SR-054, SR-055, SR-056, SR-057, SR-058, SR-059, SR-060, SR-061 and SR-062) and 175 Low and Info (SR-063, SR-064,
+SR-052, SR-053, SR-054, SR-055, SR-056, SR-057, SR-058, SR-059, SR-060, SR-061 and SR-062) and 196 Low and Info (SR-063, SR-064,
 SR-065, SR-066, SR-067, SR-068, SR-069, SR-071, SR-073, SR-074, SR-076, SR-078, SR-079, SR-080, SR-081, SR-083, SR-084, SR-085,
-SR-086, SR-087, SR-088, SR-089, SR-090, SR-091, SR-092, SR-093, SR-096, SR-098, SR-106, SR-107, SR-108, SR-109, SR-111, SR-113,
-SR-115, SR-116, SR-117, SR-119, SR-120, SR-122, SR-123, SR-124, SR-125, SR-130, SR-132, SR-135, SR-136, SR-137, SR-139, SR-141,
-SR-144, SR-147, SR-150, SR-151, SR-152, SR-153, SR-154, SR-155, SR-156, SR-157, SR-159, SR-161, SR-162, SR-163, SR-164, SR-165,
-SR-167, SR-168, SR-169, SR-170, SR-171, SR-173, SR-174, SR-175, SR-176, SR-177, SR-179, SR-180, SR-181, SR-182, SR-183, SR-185,
-SR-186, SR-187, SR-188, SR-189, SR-190, SR-191, SR-194, SR-196, SR-197, SR-198, SR-199, SR-200, SR-201, SR-202, SR-203, SR-204,
-SR-205, SR-206, SR-210, SR-211, SR-212, SR-213, SR-215, SR-216, SR-217, SR-218, SR-219, SR-220, SR-221, SR-222, SR-223, SR-224,
-SR-225, SR-227, SR-228, SR-231, SR-234, SR-237, SR-238, SR-242, SR-245, SR-246, SR-247, SR-248, SR-249, SR-250, SR-254, SR-257,
-SR-258, SR-261, SR-262, SR-263, SR-264, SR-265, SR-266, SR-267, SR-268, SR-269, SR-270, SR-271, SR-273, SR-277, SR-281, SR-287,
-SR-288, SR-289, SR-290, SR-291, SR-292, SR-293, SR-294, SR-296, SR-299, SR-302, SR-304, SR-305, SR-306, SR-307, SR-308, SR-310,
-SR-311, SR-312, SR-317, SR-318, SR-319, SR-320, SR-321, SR-323, SR-324, SR-325, SR-326, SR-328 and SR-329). Partly fixed: SR-015
-(its reader is bounded, the metadata renderer is not), SR-146 (the TLS certificates of the chart are ECDSA only, the signing
-certificate is not), SR-166, SR-195 (a request's values are checked, a README's code is not) and SR-309 (the checksum files ask
-the rules, the explanation and the cache tier do not). Written down as a gap and not counted as fixed, their rows unchanged:
-SR-082 (H-5060), SR-178 (H-5035) and SR-256 (H-18). The plan of the fixes is
+SR-086, SR-087, SR-088, SR-089, SR-090, SR-091, SR-092, SR-093, SR-096, SR-098, SR-100, SR-101, SR-103, SR-104, SR-105, SR-106,
+SR-107, SR-108, SR-109, SR-111, SR-113, SR-115, SR-116, SR-117, SR-118, SR-119, SR-120, SR-122, SR-123, SR-124, SR-125, SR-130,
+SR-132, SR-133, SR-135, SR-136, SR-137, SR-138, SR-139, SR-141, SR-142, SR-143, SR-144, SR-147, SR-150, SR-151, SR-152, SR-153,
+SR-154, SR-155, SR-156, SR-157, SR-159, SR-161, SR-162, SR-163, SR-164, SR-165, SR-167, SR-168, SR-169, SR-170, SR-171, SR-172,
+SR-173, SR-174, SR-175, SR-176, SR-177, SR-179, SR-180, SR-181, SR-182, SR-183, SR-184, SR-185, SR-186, SR-187, SR-188, SR-189,
+SR-190, SR-191, SR-194, SR-196, SR-197, SR-198, SR-199, SR-200, SR-201, SR-202, SR-203, SR-204, SR-205, SR-206, SR-210, SR-211,
+SR-212, SR-213, SR-215, SR-216, SR-217, SR-218, SR-219, SR-220, SR-221, SR-222, SR-223, SR-224, SR-225, SR-227, SR-228, SR-231,
+SR-234, SR-237, SR-238, SR-242, SR-245, SR-246, SR-247, SR-248, SR-249, SR-250, SR-254, SR-257, SR-258, SR-260, SR-261, SR-262,
+SR-263, SR-264, SR-265, SR-266, SR-267, SR-268, SR-269, SR-270, SR-271, SR-272, SR-273, SR-277, SR-278, SR-279, SR-281, SR-282,
+SR-286, SR-287, SR-288, SR-289, SR-290, SR-291, SR-292, SR-293, SR-294, SR-296, SR-298, SR-299, SR-300, SR-301, SR-302, SR-304,
+SR-305, SR-306, SR-307, SR-308, SR-310, SR-311, SR-312, SR-317, SR-318, SR-319, SR-320, SR-321, SR-323, SR-324, SR-325, SR-326,
+SR-328 and SR-329). Partly fixed: SR-015 (its reader is bounded, the metadata renderer is not), SR-146 (the TLS certificates of
+the chart are ECDSA only, the signing certificate is not), SR-166, SR-195 (a request's values are checked, a README's code is
+not) and SR-309 (the checksum files ask the rules, the explanation and the cache tier do not). Written down as a gap and not
+counted as fixed, their rows unchanged: SR-082 (H-5060), SR-097 (H-5017), SR-178 (H-5035) and SR-256 (H-18). SR-099 does not
+hold, and [oci-uploads.md](../security/oci-uploads.md) says why. The plan of the fixes is
 [plans/security-fixes-plan.md](plans/security-fixes-plan.md).
 
 ## Second readings
@@ -251,12 +253,12 @@ group files name each.
 | [SR-097](security-review/module-06-registry-formats-and-uploads.md#sr-097) | Low | Confirmed | A Xet shard may name one small xorb without limit, so kilobytes make a replica decode gigabytes | 6 | `internal/formats/huggingface/xet_write.go` |
 | [SR-098](security-review/module-06-registry-formats-and-uploads.md#sr-098) | Low | Fixed | Deleting a whole Hugging Face model through the Hub's delete route asks no package ownership | 6 | `internal/formats/huggingface/repos.go` |
 | [SR-099](security-review/module-06-registry-formats-and-uploads.md#sr-099) | Low | Suspicion | A blob mount and a virtual push's link never ask the endpoint's digest exposure of the source | 6 | `internal/formathost/ingest.go` |
-| [SR-100](security-review/module-06-registry-formats-and-uploads.md#sr-100) | Low | Confirmed | Ollama's mount and its bodyless digest answer are not held to the registry token's grant | 6 | `internal/api/registry/enforce.go` |
-| [SR-101](security-review/module-06-registry-formats-and-uploads.md#sr-101) | Low | Confirmed | A Xet reconstruction builds a term and a signed link per xorb of the size an upstream's listing declares | 6 | `internal/formats/huggingface/xet_read.go` |
+| [SR-100](security-review/module-06-registry-formats-and-uploads.md#sr-100) | Low | Fixed | Ollama's mount and its bodyless digest answer are not held to the registry token's grant | 6 | `internal/api/registry/enforce.go` |
+| [SR-101](security-review/module-06-registry-formats-and-uploads.md#sr-101) | Low | Fixed | A Xet reconstruction builds a term and a signed link per xorb of the size an upstream's listing declares | 6 | `internal/formats/huggingface/xet_read.go` |
 | [SR-102](security-review/module-06-registry-formats-and-uploads.md#sr-102) | Low | Confirmed | A chart copied out of a remote is listed in a local repository with the upstream index's claims | 6 | `internal/formats/helm/remote_fill.go` |
-| [SR-103](security-review/module-06-registry-formats-and-uploads.md#sr-103) | Low | Confirmed | The xorb sessions of one Xet upload pass the open-session cap unbounded and are counted under the repository lock | 6 | `internal/meta/postgres/queries/uploads.sql` |
-| [SR-104](security-review/module-06-registry-formats-and-uploads.md#sr-104) | Low | Confirmed | A Hub commit scans its whole listing for every deletedFolder line, up to billions of path comparisons per request | 6 | `internal/formats/huggingface/commit.go` |
-| [SR-105](security-review/module-06-registry-formats-and-uploads.md#sr-105) | Low | Confirmed | A Quay level cursor with a negative skip panics the catalogue handler | 6 | `internal/formats/oci/catalogue.go` |
+| [SR-103](security-review/module-06-registry-formats-and-uploads.md#sr-103) | Low | Fixed | The xorb sessions of one Xet upload pass the open-session cap unbounded and are counted under the repository lock | 6 | `internal/meta/postgres/queries/uploads.sql` |
+| [SR-104](security-review/module-06-registry-formats-and-uploads.md#sr-104) | Low | Fixed | A Hub commit scans its whole listing for every deletedFolder line, up to billions of path comparisons per request | 6 | `internal/formats/huggingface/commit.go` |
+| [SR-105](security-review/module-06-registry-formats-and-uploads.md#sr-105) | Low | Fixed | A Quay level cursor with a negative skip panics the catalogue handler | 6 | `internal/formats/oci/catalogue.go` |
 | [SR-106](security-review/module-07-language-formats.md#sr-106) | Low | Fixed | A NuGet remote addressed directly serves and fetches symbol files without the decision point | 7 | `internal/formats/nuget/handlers_symbols_serve.go` |
 | [SR-107](security-review/module-07-language-formats.md#sr-107) | Low | Fixed | The PyPI upload form has no bound on the whole body: repeated fields, empty parts and part headers cost nothing | 7 | `internal/formats/pypi/upload.go` |
 | [SR-108](security-review/module-07-language-formats.md#sr-108) | Low | Fixed | npm remote: a version key of an upstream document is not held to SemVer and goes unescaped into served URLs | 7 | `internal/formats/npm/remote/check.go` |
@@ -269,7 +271,7 @@ group files name each.
 | [SR-115](security-review/module-08-os-and-infrastructure-formats.md#sr-115) | Low | Fixed | A v3 apk package whose dependency name holds an operator is stored and stops its directory's index | 8 | `internal/formats/apk/version/dependency.go` |
 | [SR-116](security-review/module-08-os-and-infrastructure-formats.md#sr-116) | Low | Fixed | The archive of a Git commit's tree has no bound on its expanded bytes | 8 | `internal/formats/terraform/git_pack.go` |
 | [SR-117](security-review/module-08-os-and-infrastructure-formats.md#sr-117) | Low | Fixed | Terraform's publish routes decide the package's deploy right after the body is spooled and parsed | 8 | `internal/formats/terraform/upload.go` |
-| [SR-118](security-review/module-08-os-and-infrastructure-formats.md#sr-118) | Low | Suspicion | Terraform repositories sign with a generated RSA key although the clients are said to read ECDSA | 8 | `internal/formatdata/terraform/keys.go` |
+| [SR-118](security-review/module-08-os-and-infrastructure-formats.md#sr-118) | Low | Fixed | Terraform repositories sign with a generated RSA key although the clients are said to read ECDSA | 8 | `internal/formatdata/terraform/keys.go` |
 | [SR-119](security-review/module-08-os-and-infrastructure-formats.md#sr-119) | Low | Fixed | A second location element of an upstream package survives the relocation in a virtual RPM repository | 8 | `internal/formats/rpm/repodata/upstream.go` |
 | [SR-120](security-review/module-08-os-and-infrastructure-formats.md#sr-120) | Low | Fixed | Ansible MANIFEST.json and FILES.json are decoded with case-insensitive, merging member names | 8 | `internal/formats/ansible/collection/archive.go` |
 | [SR-121](security-review/module-08-os-and-infrastructure-formats.md#sr-121) | Low | Confirmed | apk v3 indexes are signed with RSA, and an RPM remote takes SHA-1 as a file's only binding | 8 | `internal/formats/apk/adb/sign.go` |
@@ -284,17 +286,17 @@ group files name each.
 | [SR-130](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-130) | Low | Fixed | The automatic claim of a first publish is skipped at 1000 claims and the publish goes on | 9 | `internal/repository/routing.go` |
 | [SR-131](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-131) | Low | Confirmed | The shadowing check asks a remote member's upstream for a name the member's delivery rules block | 9 | `internal/formathost/virtual_remotes.go` |
 | [SR-132](security-review/module-10-stored-content-and-file-serving.md#sr-132) | Low | Fixed | Property keys accept look-alikes of the reserved namespaces | 10 | `internal/properties/properties.go` |
-| [SR-133](security-review/module-10-stored-content-and-file-serving.md#sr-133) | Low | Suspicion | A download link asks the store for the item's recorded media type, which H-1279 counts as octet-stream | 10 | `internal/downloadlinks/links.go` |
+| [SR-133](security-review/module-10-stored-content-and-file-serving.md#sr-133) | Low | Fixed | A download link asks the store for the item's recorded media type, which H-1279 counts as octet-stream | 10 | `internal/downloadlinks/links.go` |
 | [SR-134](security-review/module-10-stored-content-and-file-serving.md#sr-134) | Low | Confirmed | A cleanup preview's bytesFreed tells whether content exists in another repository | 10 | `internal/meta/postgres/queries/cleanup.sql` |
 | [SR-135](security-review/module-10-stored-content-and-file-serving.md#sr-135) | Low | Fixed | A repository's property-set list names every repository each set is assigned to | 10 | `internal/api/v1/properties_api.go` |
 | [SR-136](security-review/module-10-stored-content-and-file-serving.md#sr-136) | Low | Fixed | A copy's messages name source files the caller may not read | 10 | `internal/files/copy.go` |
 | [SR-137](security-review/module-10-stored-content-and-file-serving.md#sr-137) | Low | Fixed | The multipart uploads of Ansible and Helm have no bound over the whole body | 10 | `internal/formats/ansible/publish.go` |
-| [SR-138](security-review/module-10-stored-content-and-file-serving.md#sr-138) | Low | Confirmed | The STS endpoint of a storage connection is accepted over plain http | 10 | `internal/config/storage_connections.go` |
+| [SR-138](security-review/module-10-stored-content-and-file-serving.md#sr-138) | Low | Fixed | The STS endpoint of a storage connection is accepted over plain http | 10 | `internal/config/storage_connections.go` |
 | [SR-139](security-review/module-10-stored-content-and-file-serving.md#sr-139) | Low | Fixed | The package suggestions name a package that a request's examination withholds | 10 | `internal/packages/view/suggest.go` |
 | [SR-140](security-review/module-10-stored-content-and-file-serving.md#sr-140) | Low | Confirmed | A ranged download that starts after byte 0 leaves no download event, no statistics and no link use | 10 | `internal/api/edge/content.go` |
 | [SR-141](security-review/module-10-stored-content-and-file-serving.md#sr-141) | Low | Fixed | The download statistics of a file name its last downloader to every reader of the file | 10 | `internal/files/children.go` |
-| [SR-142](security-review/module-10-stored-content-and-file-serving.md#sr-142) | Low | Confirmed | The orphan sweep aborts multipart uploads at keys outside Quader's layout | 10 | `internal/blob/sweep.go` |
-| [SR-143](security-review/module-10-stored-content-and-file-serving.md#sr-143) | Low | Suspicion | The usage buffer's key bound does not hold across failed flushes | 10 | `internal/limits/usage/buffer.go` |
+| [SR-142](security-review/module-10-stored-content-and-file-serving.md#sr-142) | Low | Fixed | The orphan sweep aborts multipart uploads at keys outside Quader's layout | 10 | `internal/blob/sweep.go` |
+| [SR-143](security-review/module-10-stored-content-and-file-serving.md#sr-143) | Low | Fixed | The usage buffer's key bound does not hold across failed flushes | 10 | `internal/limits/usage/buffer.go` |
 | [SR-144](security-review/module-11-cryptography-and-signing.md#sr-144) | Low | Fixed | A Sigstore bundle is known to a trust root without a log entry and without a certificate-transparency check | 11 | `internal/signatures/scheme/sigstore/judge.go` |
 | [SR-145](security-review/module-11-cryptography-and-signing.md#sr-145) | Low | Confirmed | Quader makes and accepts RSA keys for its own signing identity | 11 | `internal/signing/keytype.go` |
 | [SR-146](security-review/module-11-cryptography-and-signing.md#sr-146) | Low | Partly fixed | The chart offers RSA from 2048 bits for Quader's own TLS and signing certificates | 11 | `deploy/helm/quader/values.yaml` |
@@ -323,7 +325,7 @@ group files name each.
 | [SR-169](security-review/module-14-scanners-processes-format-host.md#sr-169) | Low | Fixed | The worker holds a scanner's whole analysis in memory, 256 MiB per run and two runs at a time | 14 | `internal/vuln/imagescan/client.go` |
 | [SR-170](security-review/module-14-scanners-processes-format-host.md#sr-170) | Low | Fixed | The split of a large tar computes an entry's end without an overflow check and plans ranges outside the blob | 14 | `internal/malware/modelcheck/tar.go` |
 | [SR-171](security-review/module-14-scanners-processes-format-host.md#sr-171) | Low | Fixed | Properties sent with a format upload that reads its body first are admitted by a repository-level annotate decision | 14 | `internal/formathost/properties.go` |
-| [SR-172](security-review/module-14-scanners-processes-format-host.md#sr-172) | Low | Confirmed | A remote RPM repository passes any other upstream file through a Metadata route, past the malware gate | 14 | `internal/formats/rpm/routes.go` |
+| [SR-172](security-review/module-14-scanners-processes-format-host.md#sr-172) | Low | Fixed | A remote RPM repository passes any other upstream file through a Metadata route, past the malware gate | 14 | `internal/formats/rpm/routes.go` |
 | [SR-173](security-review/module-15-ci-federation-assistant-docs-search.md#sr-173) | Low | Fixed | A repositories template counts the slash between project and key as its anchor | 15 | `internal/ci/claims/template.go` |
 | [SR-174](security-review/module-15-ci-federation-assistant-docs-search.md#sr-174) | Low | Fixed | One address can hold the docs search's request slots with slow request bodies | 15 | `internal/docssearch/endpoint.go` |
 | [SR-175](security-review/module-15-ci-federation-assistant-docs-search.md#sr-175) | Low | Fixed | The CI snippet writes a pinned branch, an environment and the audience into YAML without quoting | 15 | `internal/ci/mappings_snippet_providers.go` |
@@ -335,7 +337,7 @@ group files name each.
 | [SR-181](security-review/module-16-sql-coordination-deployment-secrets.md#sr-181) | Low | Fixed | A file search glob may hold hundreds of wildcards, and its expression is matched against every file the caller reads | 16 | `internal/api/v1/search_items_api.go` |
 | [SR-182](security-review/module-16-sql-coordination-deployment-secrets.md#sr-182) | Low | Fixed | An audit event whose details hold U+0000 is refused by the table and dropped | 16 | `internal/audit/row.go` |
 | [SR-183](security-review/module-16-sql-coordination-deployment-secrets.md#sr-183) | Low | Fixed | The release build of the Terraform provider compiles from a module cache restored without verification | 16 | `.github/workflows/build.yml` |
-| [SR-184](security-review/module-16-sql-coordination-deployment-secrets.md#sr-184) | Low | Confirmed | The SCIM connector can be named in a permission policy, and no guard refuses it | 16 | `internal/meta/postgres/migrations/00215_scim_connector.sql` |
+| [SR-184](security-review/module-16-sql-coordination-deployment-secrets.md#sr-184) | Low | Fixed | The SCIM connector can be named in a permission policy, and no guard refuses it | 16 | `internal/meta/postgres/migrations/00215_scim_connector.sql` |
 | [SR-185](security-review/module-16-sql-coordination-deployment-secrets.md#sr-185) | Low | Fixed | A trash can restore or removal by entry id tells any signed-in caller the name of a repository it cannot see | 16 | `internal/api/v1/openapi.yaml` |
 | [SR-186](security-review/module-16-sql-coordination-deployment-secrets.md#sr-186) | Low | Fixed | Go module updates are merged and released on green CI without review or a waiting time | 16 | `renovate.json` |
 | [SR-187](security-review/module-16-sql-coordination-deployment-secrets.md#sr-187) | Low | Fixed | The release job publishes files of a downloaded artifact without refusing symbolic links | 16 | `tools/publish-coverage-record.sh` |
@@ -411,7 +413,7 @@ group files name each.
 | [SR-257](security-review/sweep-14-kept-credential-survives-target-change.md#sr-257) | Low | Fixed | The address operation of a well-known repository keeps the account with `{"set": true}` while the address moves | sweep 14 | `internal/api/v1/upstream_repositories_api.go` |
 | [SR-258](security-review/sweep-14-kept-credential-survives-target-change.md#sr-258) | Low | Fixed | A mounted secret (`secretRef`) is bound to its domain, not to https or a port | sweep 14 | `internal/repository/secret_ref.go` |
 | [SR-259](security-review/module-01-http-edge.md#sr-259) | Info | Suspicion | A stored idempotent outcome is replayed to any credential of the same principal, and the query is not compared | 1 | `internal/api/v1/idempotency.go` |
-| [SR-260](security-review/module-01-http-edge.md#sr-260) | Info | Suspicion | The compression backstop for secrets looks at each write alone once gzip has started | 1 | `internal/httpserver/compress.go` |
+| [SR-260](security-review/module-01-http-edge.md#sr-260) | Info | Fixed | The compression backstop for secrets looks at each write alone once gzip has started | 1 | `internal/httpserver/compress.go` |
 | [SR-261](security-review/module-02-authentication.md#sr-261) | Info | Fixed | The ID token's payload is decoded without the duplicate-member check its header gets | 2 | `internal/auth/oidc/idtoken.go` |
 | [SR-262](security-review/module-02-authentication.md#sr-262) | Info | Fixed | Without `server.base_url` the URL of Ollama's signed token request is built from the request's Host header | 2 | `internal/auth/stage.go` |
 | [SR-263](security-review/module-02-authentication.md#sr-263) | Info | Fixed | The return path after sign-in admits dot segments and leaves /ui/ | 2 | `internal/auth/oidc/service.go` |
@@ -423,21 +425,21 @@ group files name each.
 | [SR-269](security-review/module-05-management-api-n-to-z.md#sr-269) | Info | Fixed | The client setup accepts the token placeholder in request values | 5 | `internal/api/v1/packages_api.go` |
 | [SR-270](security-review/module-05-management-api-n-to-z.md#sr-270) | Info | Fixed | A project's usage list marks a subject as blocked for a block at a place of another project | 5 | `internal/api/v1/usage_api.go` |
 | [SR-271](security-review/module-05-management-api-n-to-z.md#sr-271) | Info | Fixed | The 409 of an already queued download shows a queue row hidden from the caller | 5 | `internal/api/v1/remote_downloads_api.go` |
-| [SR-272](security-review/module-06-registry-formats-and-uploads.md#sr-272) | Info | Suspicion | A Hugging Face commit and a commit's file listing are decided on the model's document path, not on each file's path | 6 | `internal/formats/huggingface/commit.go` |
+| [SR-272](security-review/module-06-registry-formats-and-uploads.md#sr-272) | Info | Fixed | A Hugging Face commit and a commit's file listing are decided on the model's document path, not on each file's path | 6 | `internal/formats/huggingface/commit.go` |
 | [SR-273](security-review/module-07-language-formats.md#sr-273) | Info | Fixed | A PyPI upload spools the file before the permission on its project is decided | 7 | `internal/formats/pypi/upload.go` |
 | [SR-274](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-274) | Info | Suspicion | The address policy reads an embedded IPv4 address only from IPv4-mapped and configured NAT64 forms | 9 | `internal/outbound/policy.go` |
 | [SR-275](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-275) | Info | Confirmed | A remote's client certificate is also offered to an `https://` outbound proxy that asks for one | 9 | `internal/outbound/factory.go` |
 | [SR-276](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-276) | Info | Confirmed | A proxy's own address is exempt from a remote's private-address refusal also when it is dialled as a target | 9 | `internal/outbound/factory.go` |
 | [SR-277](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-277) | Info | Fixed | The blocked-content-type check passes an answer whose `Content-Type` has a malformed parameter | 9 | `internal/proxy/fetch.go` |
-| [SR-278](security-review/module-10-stored-content-and-file-serving.md#sr-278) | Info | Suspicion | The test link's curl command quotes the URL without escaping single quotes | 10 | `internal/downloadlinks/testlink.go` |
-| [SR-279](security-review/module-10-stored-content-and-file-serving.md#sr-279) | Info | Confirmed | A multipart or sealed write is recorded as verified without a compare against the ingest digest | 10 | `internal/blob/transfer.go` |
+| [SR-278](security-review/module-10-stored-content-and-file-serving.md#sr-278) | Info | Fixed | The test link's curl command quotes the URL without escaping single quotes | 10 | `internal/downloadlinks/testlink.go` |
+| [SR-279](security-review/module-10-stored-content-and-file-serving.md#sr-279) | Info | Fixed | A multipart or sealed write is recorded as verified without a compare against the ingest digest | 10 | `internal/blob/transfer.go` |
 | [SR-280](security-review/module-10-stored-content-and-file-serving.md#sr-280) | Info | Confirmed | A file search's hidden position is sealed for no query, no repository and no caller | 10 | `internal/items/search.go` |
 | [SR-281](security-review/module-10-stored-content-and-file-serving.md#sr-281) | Info | Fixed | A folder above more than 200 files of withheld versions is shown to a reader | 10 | `internal/files/examined.go` |
-| [SR-282](security-review/module-11-cryptography-and-signing.md#sr-282) | Info | Confirmed | No signature Quader makes or checks is post-quantum, though the toolchain ships ML-DSA | 11 | `docs/spec/formats/go.md` |
+| [SR-282](security-review/module-11-cryptography-and-signing.md#sr-282) | Info | Fixed | No signature Quader makes or checks is post-quantum, though the toolchain ships ML-DSA | 11 | `docs/spec/formats/go.md` |
 | [SR-283](security-review/module-11-cryptography-and-signing.md#sr-283) | Info | Confirmed | Critical notations of an OpenPGP signature are not judged | 11 | `internal/openpgp/verify.go` |
 | [SR-284](security-review/module-11-cryptography-and-signing.md#sr-284) | Info | Confirmed | The CMS content-type attribute is required but its value is never compared | 11 | `internal/signatures/scheme/nugetcms/nugetcms.go` |
 | [SR-285](security-review/module-11-cryptography-and-signing.md#sr-285) | Info | Suspicion | A cleartext message read from a content blob is not held to begin with its header | 11 | `internal/signatures/scheme/openpgp/content.go` |
-| [SR-286](security-review/module-11-cryptography-and-signing.md#sr-286) | Info | Confirmed | An RSA key of a JWK Set has no upper bound on its modulus | 11 | `internal/auth/jws/jwk.go` |
+| [SR-286](security-review/module-11-cryptography-and-signing.md#sr-286) | Info | Fixed | An RSA key of a JWK Set has no upper bound on its modulus | 11 | `internal/auth/jws/jwk.go` |
 | [SR-287](security-review/module-12-bastion.md#sr-287) | Info | Fixed | The Bastion's xorb number parser accepts a sign and has no lower bound | 12 | `internal/bastion/engine/xet.go` |
 | [SR-288](security-review/module-12-bastion.md#sr-288) | Info | Fixed | A feed cursor with a non-UUID ID becomes a database error instead of invalid_cursor | 12 | `internal/bastion/iface/cursor.go` |
 | [SR-289](security-review/module-12-bastion.md#sr-289) | Info | Fixed | A reported block's reason is stored without a length or value check | 12 | `internal/bastion/iface/usage.go` |
@@ -449,10 +451,10 @@ group files name each.
 | [SR-295](security-review/module-15-ci-federation-assistant-docs-search.md#sr-295) | Info | Suspicion | A pin leaf with ignoreCase counts as a pin and as inside a delegation's IDs | 15 | `internal/ci/claims/condition.go` |
 | [SR-296](security-review/module-15-ci-federation-assistant-docs-search.md#sr-296) | Info | Fixed | The single-use record of a subject token ends with a raised clock skew or the issuer's recreation | 15 | `internal/meta/postgres/queries/ci_issuances.sql` |
 | [SR-297](security-review/module-15-ci-federation-assistant-docs-search.md#sr-297) | Info | Confirmed | A stored assistant key follows the endpoint to another port of the same host | 15 | `internal/agent/settings.go` |
-| [SR-298](security-review/module-16-sql-coordination-deployment-secrets.md#sr-298) | Info | Confirmed | A raw project key is the operand of a LIKE in the limit subjects' suggestion | 16 | `internal/meta/postgres/queries/limits.sql` |
+| [SR-298](security-review/module-16-sql-coordination-deployment-secrets.md#sr-298) | Info | Fixed | A raw project key is the operand of a LIKE in the limit subjects' suggestion | 16 | `internal/meta/postgres/queries/limits.sql` |
 | [SR-299](security-review/module-16-sql-coordination-deployment-secrets.md#sr-299) | Info | Fixed | The local UI development database has a fixed password in the repository | 16 | `deploy/ui-dev/compose.yaml` |
-| [SR-300](security-review/module-16-sql-coordination-deployment-secrets.md#sr-300) | Info | Suspicion | The readable-rows key of the package view joins name and version with U+001F, and no rule keeps it out of either | 16 | `internal/packages/view/service.go` |
-| [SR-301](security-review/module-16-sql-coordination-deployment-secrets.md#sr-301) | Info | Confirmed | MD5 decides the uniqueness of a property value and the key of an audit row | 16 | `internal/meta/postgres/migrations/00002_storage_core.sql` |
+| [SR-300](security-review/module-16-sql-coordination-deployment-secrets.md#sr-300) | Info | Fixed | The readable-rows key of the package view joins name and version with U+001F, and no rule keeps it out of either | 16 | `internal/packages/view/service.go` |
+| [SR-301](security-review/module-16-sql-coordination-deployment-secrets.md#sr-301) | Info | Fixed | MD5 decides the uniqueness of a property value and the key of an audit row | 16 | `internal/meta/postgres/migrations/00002_storage_core.sql` |
 | [SR-302](security-review/module-16-sql-coordination-deployment-secrets.md#sr-302) | Info | Fixed | The release job installs npm packages with their scripts while the App's write token is stored in the checkout | 16 | `.github/workflows/release.yml` |
 | [SR-303](security-review/module-17-web-ui-and-untrusted-markup.md#sr-303) | Info | Confirmed | Sanitized upstream HTML has no bound on its size after the image rule ran | 17 | `internal/packages/readme/render.go` |
 | [SR-304](security-review/module-18-formats-added-later.md#sr-304) | Info | Fixed | RubyGems remote serves a versions line it cannot read unfiltered to a caller whose view hides versions | 18 | `internal/formats/rubygems/handlers_remote.go` |
