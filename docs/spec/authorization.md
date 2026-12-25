@@ -2391,7 +2391,7 @@ an encoded `/` in that segment.
   ([Q-AUTHZ-1140](#q-authz-1140--an-account-of-another-project-is-named-only-to-who-may-list-the-accounts)). Every other
   reference is 422 with the reason `unknown` (Q-AUTHZ-157), and `anonymous` or `authenticated` is 422 `principal_not_allowed`
   (Q-AUTHZ-279).
-  The permission is decided before the reference is looked up.
+  The permission is decided before the reference is looked up, and before the stored outcome of an `Idempotency-Key` is (R-API-014).
 - Adding and removing are writes: a caller who may not change the owners gets 403 whether or not the
   repository or the name exists (R-AUTHZ-016). Through a session they need recent authentication
   ([api-and-ui.md](api-and-ui.md) R-API-007), like a policy change: adding an owner widens who may

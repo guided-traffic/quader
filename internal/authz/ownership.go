@@ -958,6 +958,29 @@ func (o *Ownership) AddOwner(ctx context.Context, idx *Index, sub Subject, repoK
 	return out, err
 }
 
+// MayAddOwner decides the permission of AddOwnerTx before anything is written,
+// in a read of its own that takes no lock: the management API asks it before it
+// looks at an Idempotency-Key, whose stored outcome another credential of the
+// principal may have produced (R-API-014). AddOwnerTx decides again under the
+// lock, and that decision counts.
+func (o *Ownership) MayAddOwner(ctx context.Context, idx *Index, sub Subject, repoKey qname.Repo, name string) error {
+	k, err := o.changeTarget(ctx, idx, sub, repoKey, name)
+	if err != nil {
+		return err
+	}
+	var owners []Owner
+	if err := o.db.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := queriesOf(tx)
+		if err == nil {
+			_, owners, err = readOwnership(ctx, qs, k, false)
+		}
+		return err
+	}); err != nil {
+		return err
+	}
+	return o.changeAllowed(ctx, idx, sub, k, owners, len(owners) == 0)
+}
+
 // AddOwnerTx is AddOwner in a transaction the caller owns: the management API
 // runs it in the transaction of an Idempotency-Key (R-API-014), so the owner,
 // its audit event and the stored outcome commit together. On a name that is

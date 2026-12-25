@@ -38,13 +38,13 @@ func TestIdempotencyKeyAndBodyHash(t *testing.T) {
 		}
 	})
 	t.Run("R-API-014 the same JSON in another layout is the same request", func(t *testing.T) {
-		a := canonicalSHA256([]byte(`{"name":"a","labels":{"x":"1","y":"2"},"n":1.50}`))
-		b := canonicalSHA256([]byte("{ \"labels\": {\"y\":\"2\", \"x\":\"1\"},\n \"n\": 1.50, \"name\": \"a\" }"))
-		c := canonicalSHA256([]byte(`{"name":"b"}`))
+		a := canonicalBody([]byte(`{"name":"a","labels":{"x":"1","y":"2"},"n":1.50}`))
+		b := canonicalBody([]byte("{ \"labels\": {\"y\":\"2\", \"x\":\"1\"},\n \"n\": 1.50, \"name\": \"a\" }"))
+		c := canonicalBody([]byte(`{"name":"b"}`))
 		if string(a) != string(b) || string(a) == string(c) {
-			t.Fatal("canonical hash")
+			t.Fatalf("canonical body: %s, %s", a, b)
 		}
-		if len(canonicalSHA256(nil)) != 32 {
+		if len(canonicalBody(nil)) != 0 {
 			t.Fatal("empty body")
 		}
 	})

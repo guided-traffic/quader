@@ -83,7 +83,8 @@ func (s *Server) GetPackageOwners(w http.ResponseWriter, r *http.Request, projec
 
 // AddPackageOwner implements POST /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners:
 // the owner and its audit event in the transaction of an Idempotency-Key
-// (R-API-014), so a replay answers the stored outcome.
+// (R-API-014), so a replay answers the stored outcome, to a credential that may
+// add the owner.
 func (s *Server) AddPackageOwner(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText, packageName string, _ gen.AddPackageOwnerParams) {
 	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
 	ctx, svc, acc, err := s.ownership(r.Context(), repoKey)
@@ -97,6 +98,9 @@ func (s *Server) AddPackageOwner(w http.ResponseWriter, r *http.Request, project
 	}
 	if err == nil {
 		err = StrictUnmarshal(body, &in)
+	}
+	if err == nil {
+		err = svc.MayAddOwner(ctx, acc.Index(), acc.Subject, repoKey, packageName)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

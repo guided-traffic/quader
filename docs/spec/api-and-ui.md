@@ -814,10 +814,12 @@ the server accepts 1 to 255 printable ASCII characters. The header is optional.
   opens, so a double click or a retry after a network error creates one resource.
 - The first request is processed; its outcome (status, `Location`, body) is stored in the same
   database transaction as the change and kept for `api.idempotency_retention`.
-- A later request with the same key, method, route and body hash answers with the stored outcome
-  and the header `Idempotency-Replayed: true`. Stored 4xx outcomes are replayed too; a 5xx rolls
+- A later request with the same key, method, route, query, `If-Match` and body answers with the stored outcome
+  and the header `Idempotency-Replayed: true`. The parameters' order and the JSON layout do not count. Stored 4xx outcomes are replayed too; a 5xx rolls
   the transaction back and stores nothing, so a retry runs again.
-- Same key with a different method, route or body: 422 `idempotency_key_reused`.
+- Same key with a different method, route, query, `If-Match` or body: 422 `idempotency_key_reused`
+  ([Q-API-1240](#q-api-1240--a-repeated-request-has-the-same-query-and-precondition-too)).
+- A replay does not run the operation, so an operation decides what the caller's credential may do before it looks at the key.
 - Concurrent duplicate: the second request blocks on the row inserted by the first (primary-key
   conflict) for at most 1 second (`SET LOCAL lock_timeout`, below the 5 s statement timeout of
   R-ARCH-019 in [architecture.md](architecture.md), so the wait never ends as a
@@ -843,7 +845,7 @@ CREATE TABLE api_idempotency_keys (
   idem_key         text        NOT NULL CHECK (char_length(idem_key) BETWEEN 1 AND 255),
   method           text        NOT NULL,
   route            text        NOT NULL,          -- route pattern plus path parameters
-  request_sha256   bytea       NOT NULL,          -- over the canonical request body
+  request_sha256   bytea       NOT NULL,          -- over the canonical query, If-Match and the canonical request body
   response_status  smallint    NOT NULL,
   response_headers jsonb       NOT NULL DEFAULT '{}',
   response_body    jsonb,                         -- NULL when the response carried a secret
@@ -869,7 +871,7 @@ Acceptance criteria:
 - Two identical `POST /api/v1/projects/web/repositories` requests with the same `Idempotency-Key` answer 201
   twice with identical bodies; the second carries `Idempotency-Replayed: true`; one repository
   exists.
-- The same key with a different body answers 422 `idempotency_key_reused`.
+- The same key with a different body, query or `If-Match` answers 422 `idempotency_key_reused`.
 - A replayed `POST /api/v1/tokens` answers 409 `token_already_issued` with `tokenId`, and no
   table row contains the token secret.
 - A test build holds the first request's transaction open for 3 s. 50 concurrent duplicates with
@@ -48873,3 +48875,24 @@ A Bastion's download event holds its client's path, in which `%00` is a U+0000, 
 `TestR_API_003_NoStringOfABodyHoldsANUL` (unit).
 
 **Applied in the spec:** R-API-003, R-API-011; [formats/vsx.md](formats/vsx.md) R-VSX-010; [bastion.md](bastion.md) R-BAS-016, R-BAS-039.
+
+### Q-API-1240 · A repeated request has the same query and precondition too
+
+Status: **Decided by the development agent on 2026-12-24** (package SRI-IDEMPOTENCY-1, SR-259) — selected from the options below; it
+stands until the owner objects. **Built:** `requestSHA256` of [idempotency.go](../../internal/api/v1/idempotency.go), `MayAddOwner` of
+[ownership.go](../../internal/authz/ownership.go). Tests: `TestR_API_014_ARepeatedRequestHasTheSameQueryPreconditionAndBody`,
+`TestR_AUTHZ_019_ANarrowedTokenChangesOwnersOnlyWhereItsScopeListsManage`,
+`TestR_REPO_048_ADeleteThatLeavesAClaimedNameToAnotherMemberAsksFirst`.
+
+Context: a key was held to the method, the route and the body. The same key with another query (`tier` of a CI mapping, `confirmShadowing`)
+or another `If-Match` was answered with the outcome of the first request, and a token that may not add an owner to a package read the
+answer another token of its person had received.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Compare the query and `If-Match` too, in `request_sha256`; the operation that decided the caller's right inside the change decides it before the key as well** | A changed request is told so; no new column; a retry after a new sign-in still replays | An added owner costs one read more |
+| (b) As (a), and the credential (token or session) | No credential ever reads another's answer | A retry after a new sign-in or a rotated token runs again, which the key exists to prevent |
+| (c) The declared query parameters only | An undeclared parameter does not count | A list to keep; a retry sends the same URL anyway |
+
+**Choice:** (a). What stays of (b) is [H-5052](../security/api-edge.md#h-5052--a-replay-does-not-ask-again-what-the-operation-asked-inside-its-change).
+**Applied in the spec:** R-API-014, R-AUTHZ-019.

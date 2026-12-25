@@ -779,8 +779,8 @@ Priority: **MVP** · Covers: REPO-063, RMT-002, API-063
   names, nothing changed, and with `confirmShadowing` the delete goes through and audits each name (R-REPO-048 "Configuration
   changes", [Q-REPO-530](#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first)). The check runs in the
   transaction that detaches the repository and marks it, and the shadowing checks count the claims of a repository being deleted as
-  gone, although routing keeps them until the row goes (below). A confirmed delete is a request of its own: an `Idempotency-Key`
-  that answered the `409` replays it.
+  gone, although routing keeps them until the row goes (below). A confirmed delete is a request of its own with another query:
+  the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` (R-API-014).
 - A background job ([architecture.md](architecture.md)) removes items permanently, bypassing the
   trash can ([storage.md](storage.md), R-STOR-018), and removes cache entries, URL mappings
   and invalidations in batches. The claims of the repository stay in effect until the row goes and

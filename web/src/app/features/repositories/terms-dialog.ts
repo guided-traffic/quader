@@ -84,8 +84,8 @@ export class TermsDialog {
  * Runs a write; a refusal `upstream_terms_required` opens the dialog and, confirmed, runs the write again with the terms' version
  * (`termsAccepted`, R-REPO-062, Q-REPO-652). A write that asks for no terms runs as it always did. Every other failure is thrown as it
  * came, and so is a second refusal of the version just confirmed. The write makes a request of its own each time it is called: one with
- * an Idempotency-Key takes a new key, since the refusal is stored under the key it came with. It wraps the shadowing's confirmation, so a
- * write that asks both asks the terms first.
+ * an Idempotency-Key takes a new key, since the version changes the query, which the server refuses under a key it knows (R-API-014). It
+ * wraps the shadowing's confirmation, so a write that asks both asks the terms first.
  */
 @Injectable({ providedIn: 'root' })
 export class TermsConfirm {

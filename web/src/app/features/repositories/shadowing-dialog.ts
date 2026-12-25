@@ -195,8 +195,8 @@ export class ShadowingDialog {
  * confirmation of the names shown (R-REPO-048, Q-REPO-502). Where the names changed by then, the server refuses again and the dialog
  * opens again with the new names. Every other failure is thrown as it came. The switch of a well-known registry asks the same way,
  * with `action` `switch-on`, and the delete of a repository whose claims kept names, with `action` `delete`. The write makes a
- * request of its own each time it is called: one with an Idempotency-Key takes a new key, since the refusal is stored under the key
- * it came with.
+ * request of its own each time it is called: one with an Idempotency-Key takes a new key, since the confirmation changes the query,
+ * which the server refuses under a key it knows (R-API-014).
  */
 @Injectable({ providedIn: 'root' })
 export class ShadowingConfirm {

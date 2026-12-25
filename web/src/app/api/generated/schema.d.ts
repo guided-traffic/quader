@@ -4440,7 +4440,7 @@ export interface paths {
          *     stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
          *     read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
          *     `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
-         *     own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+         *     own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
          */
         post: operations["createProjectRepository"];
         delete?: never;
@@ -4656,8 +4656,8 @@ export interface paths {
          *     virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
          *     repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,
          *     and stores nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-530), as a write of claims
-         *     that removes them would. The confirmed delete is a request of its own: an `Idempotency-Key` that answered the `409`
-         *     replays it, so the resend takes a new key.
+         *     that removes them would. The confirmed delete is a request of its own: its query differs, so the
+         *     `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
          */
         delete: operations["deleteRepository"];
         options?: never;
@@ -8158,8 +8158,8 @@ export interface paths {
          *     one `bulkId` of the answer. Making a repository `internal` raises its level, which asks for a recent sign-in where the
          *     session needs one (R-API-007, inside the write). With nothing off the answer lists nothing and nothing is recorded. The
          *     shadowing check of `setUpstreamRepositoryState` runs once over every repository it switches on: `409
-         *     shadowing_unconfirmed` with all their names until confirmed in `confirmShadowing` (R-REPO-048, Q-REPO-502). The refusal is
-         *     stored under the `Idempotency-Key`, so the confirmed request carries a key of its own. A repository whose preset carries
+         *     shadowing_unconfirmed` with all their names until confirmed in `confirmShadowing` (R-REPO-048, Q-REPO-502). The
+         *     confirmed request has another query, so it carries an `Idempotency-Key` of its own (`422 idempotency_key_reused` otherwise). A repository whose preset carries
          *     `terms` stays off: its provider's terms are confirmed one repository at a time (R-REPO-062).
          */
         post: operations["switchOnAllUpstreamRepositories"];
@@ -31911,7 +31911,10 @@ export interface components {
         AvatarY: number;
         /** @description An ETag the client holds; a match answers `304` (R-API-012). */
         IfNoneMatch: string;
-        /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+        /**
+         * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+         *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+         */
         IdempotencyKey: string;
         BackupRunId: string;
         /** @description The ID of a support bundle (R-OPS-027). */
@@ -33873,7 +33876,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -34419,7 +34425,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -34608,7 +34617,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -34754,7 +34766,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -35329,7 +35344,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -35592,7 +35610,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -35672,7 +35693,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -36093,7 +36117,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -36198,7 +36225,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -36418,7 +36448,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -36609,7 +36642,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -36869,7 +36905,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -37023,7 +37062,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -37098,7 +37140,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -37260,7 +37305,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -37339,7 +37387,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -37509,7 +37560,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -38995,7 +39049,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -39164,7 +39221,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -40442,7 +40502,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -41354,7 +41417,10 @@ export interface operations {
                 termsAccepted?: components["parameters"]["TermsAccepted"];
             };
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -41409,7 +41475,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -41482,7 +41551,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -41610,7 +41682,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -41661,7 +41736,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -41857,7 +41935,10 @@ export interface operations {
             header?: {
                 /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
                 "If-Match"?: components["parameters"]["IfMatchOptional"];
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -42314,7 +42395,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -42713,7 +42797,10 @@ export interface operations {
                 tier?: components["parameters"]["CiTier"];
             };
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -44001,7 +44088,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -45018,7 +45108,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -46448,7 +46541,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -48182,7 +48278,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -49043,7 +49142,10 @@ export interface operations {
                 confirmShadowing?: components["parameters"]["ConfirmShadowing"];
             };
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -49170,7 +49272,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -49985,7 +50090,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -50344,7 +50452,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -50973,7 +51084,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -51427,7 +51541,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -51796,7 +51913,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -53605,7 +53725,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -53719,7 +53842,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -53838,7 +53964,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -53972,7 +54101,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -54092,7 +54224,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -54153,7 +54288,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -54207,7 +54345,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -54259,7 +54400,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -54298,7 +54442,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -55144,7 +55291,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -55795,7 +55945,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -55972,7 +56125,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
@@ -56152,7 +56308,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -56341,7 +56500,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -56532,7 +56694,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -57739,7 +57904,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -57789,7 +57957,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -57870,7 +58041,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -57910,7 +58084,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -58023,7 +58200,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -58101,7 +58281,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -58192,7 +58375,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
                 "If-Match"?: components["parameters"]["IfMatchOptional"];
@@ -58231,7 +58417,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -58271,7 +58460,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -58310,7 +58502,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -58873,7 +59068,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -59370,7 +59568,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                /**
+                 * @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+                 *     already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
+                 */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;

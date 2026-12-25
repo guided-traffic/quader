@@ -34973,7 +34973,8 @@ type ListBastionLimitAssignmentsParamsWhoKind string
 
 // CreateBastionLimitAssignmentParams defines parameters for CreateBastionLimitAssignment.
 type CreateBastionLimitAssignmentParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -35003,7 +35004,8 @@ type ListBastionProjectsParams struct {
 
 // CreateBastionTokenParams defines parameters for CreateBastionToken.
 type CreateBastionTokenParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -35045,7 +35047,8 @@ type ListCiIssuancesParams struct {
 
 // CreateCiIssuerParams defines parameters for CreateCiIssuer.
 type CreateCiIssuerParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -35090,7 +35093,8 @@ type CreateCiMappingParams struct {
 	// Tier The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes.
 	Tier *CiTier `form:"tier,omitempty" json:"tier,omitempty"`
 
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -35225,7 +35229,8 @@ type ListCleanupRulesParams struct {
 
 // CreateCleanupRuleParams defines parameters for CreateCleanupRule.
 type CreateCleanupRuleParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -35333,7 +35338,8 @@ type ListExposureRulesParamsSort string
 
 // CreateExposureRuleParams defines parameters for CreateExposureRule.
 type CreateExposureRuleParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -35400,7 +35406,8 @@ type ListGroupsParamsSort string
 
 // CreateGroupParams defines parameters for CreateGroup.
 type CreateGroupParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -35454,7 +35461,8 @@ type ListInstanceLimitAssignmentsParamsWhoKind string
 
 // CreateInstanceLimitAssignmentParams defines parameters for CreateInstanceLimitAssignment.
 type CreateInstanceLimitAssignmentParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -35499,7 +35507,8 @@ type GetLimitModePreviewParams struct {
 
 // CreateLimitProfileParams defines parameters for CreateLimitProfile.
 type CreateLimitProfileParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -35559,7 +35568,8 @@ type ListMalwareFindsParams struct {
 
 // RescanMalwareParams defines parameters for RescanMalware.
 type RescanMalwareParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -35585,7 +35595,8 @@ type ListOllamaKeysParamsState string
 
 // CreateOllamaKeyParams defines parameters for CreateOllamaKey.
 type CreateOllamaKeyParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -35890,7 +35901,8 @@ type ListPermissionPoliciesParamsSort string
 
 // CreatePermissionPolicyParams defines parameters for CreatePermissionPolicy.
 type CreatePermissionPolicyParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -35935,7 +35947,8 @@ type ListProjectsParamsSort string
 
 // CreateProjectParams defines parameters for CreateProject.
 type CreateProjectParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36019,7 +36032,8 @@ type GetProjectCiSnippetParamsTier string
 
 // CreateProjectCiMappingParams defines parameters for CreateProjectCiMapping.
 type CreateProjectCiMappingParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36061,7 +36075,8 @@ type ListProjectLimitAssignmentsParamsWhoKind string
 
 // CreateProjectLimitAssignmentParams defines parameters for CreateProjectLimitAssignment.
 type CreateProjectLimitAssignmentParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36115,7 +36130,8 @@ type ListProjectPermissionPoliciesParamsSort string
 
 // CreateProjectPermissionPolicyParams defines parameters for CreateProjectPermissionPolicy.
 type CreateProjectPermissionPolicyParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36202,31 +36218,36 @@ type CreateProjectRepositoryParams struct {
 	// that asks for no terms ignores it.
 	TermsAccepted *TermsAccepted `form:"termsAccepted,omitempty" json:"termsAccepted,omitempty"`
 
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // BatchCreateRepositoriesParams defines parameters for BatchCreateRepositories.
 type BatchCreateRepositoriesParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // BatchDeleteRepositoriesParams defines parameters for BatchDeleteRepositories.
 type BatchDeleteRepositoriesParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // BatchUpdateRepositoriesParams defines parameters for BatchUpdateRepositories.
 type BatchUpdateRepositoriesParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // QuickSetupRepositoriesParams defines parameters for QuickSetupRepositories.
 type QuickSetupRepositoriesParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36246,7 +36267,8 @@ type DeleteRepositoryParams struct {
 	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
 	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
 
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36383,7 +36405,8 @@ type GetStatusBadgeParams struct {
 
 // DeleteRepositoryCacheParams defines parameters for DeleteRepositoryCache.
 type DeleteRepositoryCacheParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36464,7 +36487,8 @@ type ListRepositoryCleanupRulesParams struct {
 
 // CreateRepositoryCleanupRuleParams defines parameters for CreateRepositoryCleanupRule.
 type CreateRepositoryCleanupRuleParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36589,25 +36613,29 @@ type ListDeliveryRequestsParamsOrigin string
 
 // AskDeliveryRequestParams defines parameters for AskDeliveryRequest.
 type AskDeliveryRequestParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // AllowDeliveryRequestParams defines parameters for AllowDeliveryRequest.
 type AllowDeliveryRequestParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // DeclineDeliveryRequestParams defines parameters for DeclineDeliveryRequest.
 type DeclineDeliveryRequestParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // WithdrawDeliveryRequestParams defines parameters for WithdrawDeliveryRequest.
 type WithdrawDeliveryRequestParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36634,19 +36662,22 @@ type ListDeliveryRulesParamsEffect string
 
 // PutDeliveryRuleParams defines parameters for PutDeliveryRule.
 type PutDeliveryRuleParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // AllowStoredPackagesParams defines parameters for AllowStoredPackages.
 type AllowStoredPackagesParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // SwitchDeliveryRuleParams defines parameters for SwitchDeliveryRule.
 type SwitchDeliveryRuleParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36661,7 +36692,8 @@ type ListRemoteDownloadBulksParams struct {
 
 // CancelRemoteDownloadBulkParams defines parameters for CancelRemoteDownloadBulk.
 type CancelRemoteDownloadBulkParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36676,13 +36708,15 @@ type ListRemoteDownloadSyncsParams struct {
 
 // CreateRemoteDownloadSyncParams defines parameters for CreateRemoteDownloadSync.
 type CreateRemoteDownloadSyncParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // DeleteRemoteDownloadSyncParams defines parameters for DeleteRemoteDownloadSync.
 type DeleteRemoteDownloadSyncParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 
 	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
@@ -36697,19 +36731,22 @@ type UpdateRemoteDownloadSyncParams struct {
 
 // PauseRemoteDownloadSyncParams defines parameters for PauseRemoteDownloadSync.
 type PauseRemoteDownloadSyncParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // ResumeRemoteDownloadSyncParams defines parameters for ResumeRemoteDownloadSync.
 type ResumeRemoteDownloadSyncParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // RunRemoteDownloadSyncParams defines parameters for RunRemoteDownloadSync.
 type RunRemoteDownloadSyncParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36736,31 +36773,36 @@ type ListRemoteDownloadsParamsOrigin string
 
 // StartRemoteDownloadParams defines parameters for StartRemoteDownload.
 type StartRemoteDownloadParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // RetryRemoteDownloadsParams defines parameters for RetryRemoteDownloads.
 type RetryRemoteDownloadsParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // CancelRemoteDownloadParams defines parameters for CancelRemoteDownload.
 type CancelRemoteDownloadParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // RetryRemoteDownloadParams defines parameters for RetryRemoteDownload.
 type RetryRemoteDownloadParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // DiscardExaminationsParams defines parameters for DiscardExaminations.
 type DiscardExaminationsParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36811,7 +36853,8 @@ type ListRepositoryLimitAssignmentsParamsWhoKind string
 
 // CreateRepositoryLimitAssignmentParams defines parameters for CreateRepositoryLimitAssignment.
 type CreateRepositoryLimitAssignmentParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36856,7 +36899,8 @@ type ListRepositoryMirrorFailuresParams struct {
 
 // RunRepositoryMirrorParams defines parameters for RunRepositoryMirror.
 type RunRepositoryMirrorParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36868,7 +36912,8 @@ type ClearPackageDeprecationParams struct {
 
 // AddPackageOwnerParams defines parameters for AddPackageOwner.
 type AddPackageOwnerParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36919,7 +36964,8 @@ type PatchItemPropertiesParams struct {
 
 // ReindexRepositoryParams defines parameters for ReindexRepository.
 type ReindexRepositoryParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36949,7 +36995,8 @@ type ListRepositoryServiceAccountsParamsSort string
 
 // CreateRepositoryServiceAccountParams defines parameters for CreateRepositoryServiceAccount.
 type CreateRepositoryServiceAccountParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36967,7 +37014,8 @@ type UpdateRepositoryServiceAccountParams struct {
 
 // CreateRepositoryServiceAccountTechnicalTokenParams defines parameters for CreateRepositoryServiceAccountTechnicalToken.
 type CreateRepositoryServiceAccountTechnicalTokenParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -36985,7 +37033,8 @@ type UpdateRepositoryServiceAccountTechnicalTokenParams struct {
 
 // CreateRepositoryServiceAccountTechnicalTokenSecretParams defines parameters for CreateRepositoryServiceAccountTechnicalTokenSecret.
 type CreateRepositoryServiceAccountTechnicalTokenSecretParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -37065,7 +37114,8 @@ type SearchUpstreamCatalogueParams struct {
 
 // RescanRepositoryVulnerabilitiesParams defines parameters for RescanRepositoryVulnerabilities.
 type RescanRepositoryVulnerabilitiesParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -37099,7 +37149,8 @@ type ListProjectServiceAccountsParamsSort string
 
 // CreateProjectServiceAccountParams defines parameters for CreateProjectServiceAccount.
 type CreateProjectServiceAccountParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -37117,7 +37168,8 @@ type UpdateProjectServiceAccountParams struct {
 
 // CreateProjectServiceAccountTechnicalTokenParams defines parameters for CreateProjectServiceAccountTechnicalToken.
 type CreateProjectServiceAccountTechnicalTokenParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -37135,7 +37187,8 @@ type UpdateProjectServiceAccountTechnicalTokenParams struct {
 
 // CreateProjectServiceAccountTechnicalTokenSecretParams defines parameters for CreateProjectServiceAccountTechnicalTokenSecret.
 type CreateProjectServiceAccountTechnicalTokenSecretParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -37258,7 +37311,8 @@ type SetProjectVisibilityParams struct {
 
 // CreatePropertySetParams defines parameters for CreatePropertySet.
 type CreatePropertySetParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -37499,7 +37553,8 @@ type ListServiceAccountsParamsSort string
 
 // CreateServiceAccountParams defines parameters for CreateServiceAccount.
 type CreateServiceAccountParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -37517,7 +37572,8 @@ type UpdateServiceAccountParams struct {
 
 // CreateServiceAccountTechnicalTokenParams defines parameters for CreateServiceAccountTechnicalToken.
 type CreateServiceAccountTechnicalTokenParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -37535,7 +37591,8 @@ type UpdateServiceAccountTechnicalTokenParams struct {
 
 // CreateServiceAccountTechnicalTokenSecretParams defines parameters for CreateServiceAccountTechnicalTokenSecret.
 type CreateServiceAccountTechnicalTokenSecretParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -37792,7 +37849,8 @@ type ListBackupVerificationsParams struct {
 
 // CreateClientCertificateParams defines parameters for CreateClientCertificate.
 type CreateClientCertificateParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -37828,7 +37886,8 @@ type ListSystemLocksParamsCategory string
 
 // CreateOutboundProxyParams defines parameters for CreateOutboundProxy.
 type CreateOutboundProxyParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -37861,7 +37920,8 @@ type ListTasksParams struct {
 
 // RunTaskParams defines parameters for RunTask.
 type RunTaskParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -37892,13 +37952,15 @@ type ListTokensParamsState string
 
 // CreateTokenParams defines parameters for CreateToken.
 type CreateTokenParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // RotateTokenParams defines parameters for RotateToken.
 type RotateTokenParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -37958,7 +38020,8 @@ type ListTrashOperationsParams struct {
 
 // SetAllUpstreamRepositoriesVisibilityParams defines parameters for SetAllUpstreamRepositoriesVisibility.
 type SetAllUpstreamRepositoriesVisibilityParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -37973,7 +38036,8 @@ type SwitchOnAllUpstreamRepositoriesParams struct {
 	// `confirmation`. A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -38174,7 +38238,8 @@ type ListUsersParamsSort string
 
 // CreateUserParams defines parameters for CreateUser.
 type CreateUserParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -38437,7 +38502,8 @@ type ExportVulnerabilityFindingsParamsSort string
 
 // SetVulnerabilityFindingsStatusParams defines parameters for SetVulnerabilityFindingsStatus.
 type SetVulnerabilityFindingsStatusParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 

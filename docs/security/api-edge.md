@@ -130,7 +130,9 @@ until the statement timeout. So the text is bounded where it is read ([Q-API-640
 
 `api_idempotency_keys` holds, for `api.idempotency_retention`, the status, a small set of headers and the JSON body of each
 outcome, keyed by principal and key. The key is scoped to the authenticated principal, so one caller cannot replay or probe
-another caller's key; a replay requires the same method, route and request body hash. An outcome that contains a secret is
+another caller's key; a replay requires the same method, route, query, `If-Match` and body, the last three by one hash. A replay goes to any
+credential of the principal that passes what the operation decides before it looks at the key: the declared permission, and for an added
+package owner the right to change the owners. An outcome that contains a secret is
 declared by the operation (`Outcome.SecretID`): its body is sent once and never stored, and the table keeps only the secret's
 identifier. An outcome that holds a Quader token (`qdr_`, the length and the checksum of `token.Check`) without the declaration is not
 stored: `Idempotency.Do` rolls the operation back and answers `500`. Rows are read and written on the request pool and removed hourly by `idempotency-cleanup`.
@@ -218,6 +220,17 @@ Dormant: the operations that return a secret return Quader tokens and declare th
 is refused before it is stored (above). A secret of another kind (a generated password, a key) that a later operation returns behind an
 `Idempotency-Key` without the declaration would be stored in plaintext JSON in `api_idempotency_keys` for the retention period. The check
 for it is a review item. What makes it real: such an operation.
+
+### H-5052 · A replay does not ask again what the operation asked inside its change
+
+Component: `Idempotency.Do` ([idempotency.go](../../internal/api/v1/idempotency.go)). Subject: the stored answers of one principal.
+
+- **Live, with little to gain:** a narrower token of the same person that knows the key, and passes the operation's declared permission, reads
+  the answer the first credential received, also where that answer was shaped by the first credential's rights or a service decided
+  further inside the transaction. It changes nothing: a replay runs no operation.
+- What makes it real: a person's narrowed token in other hands, together with a key of the last `api.idempotency_retention`. Binding the key to
+  the credential would end it and break the retry after a new sign-in
+  ([Q-API-1240](../spec/api-and-ui.md#q-api-1240--a-repeated-request-has-the-same-query-and-precondition-too)).
 
 ### H-809 · A background writer that does not mark itself is not refused in the read-only mode
 

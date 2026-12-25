@@ -1531,7 +1531,7 @@ var registry = []CodeInfo{
 	{CodeInvalidHeader, Invalid, "Invalid header", "A Quader request header has an invalid value; the detail names the header."},
 	{CodeAlreadyExists, Conflict, "Already exists", "A resource with this key or name exists already."},
 	{CodeIdempotencyInFlight, Conflict, "Idempotent request in progress", "The first request with this Idempotency-Key has not finished. Retry after the Retry-After period; the retry replays its outcome."},
-	{CodeIdempotencyKeyReused, Unprocessable, "Idempotency key reused", "The Idempotency-Key was used before with another method, route or body. Use a new key for a different request."},
+	{CodeIdempotencyKeyReused, Unprocessable, "Idempotency key reused", "The Idempotency-Key was used before with another method, route, query, precondition or body. Use a new key for a different request."},
 	{CodePreconditionRequired, PreconditionRequired, "Precondition required", "The operation needs an If-Match header carrying the ETag the client loaded, or * to overwrite deliberately."},
 	{CodeReservedName, Unprocessable, "Reserved name", "The name is reserved: a route of the collection uses it as a literal path segment, or the format's clients read a repository key of that name as a part of the protocol."},
 	{CodeManagedByConfig, Conflict, "Managed by the Helm configuration", "The value is set in the Helm configuration and cannot be changed through the API; change it there."},

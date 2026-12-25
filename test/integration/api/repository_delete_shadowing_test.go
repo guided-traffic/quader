@@ -49,8 +49,8 @@ func TestR_REPO_048_ADeleteThatLeavesAClaimedNameToAnotherMemberAsksFirst(t *tes
 	if !slices.Equal(shadowed, []any{"acme-x"}) || len(token) != 64 || lifecycle() != "active" {
 		t.Fatalf("shadowed %v confirmation %q lifecycle %s", shadowed, token, lifecycle())
 	}
-	if again := del("del-1", "&confirmShadowing="+token); again.Status != http.StatusConflict || again.Header.Get("Idempotency-Replayed") != "true" {
-		t.Fatalf("the confirmation under the refused key: %d %v, want the stored 409 replayed", again.Status, again.Header)
+	if again := del("del-1", "&confirmShadowing="+token); again.Status != http.StatusUnprocessableEntity || again.Code(t) != "idempotency_key_reused" {
+		t.Fatalf("the confirmation under the refused key: %d %s, want 422 idempotency_key_reused", again.Status, again.Body)
 	}
 	if ok := del("del-2", "&confirmShadowing="+token); ok.Status != http.StatusAccepted {
 		t.Fatalf("the confirmed delete: %d %s", ok.Status, ok.Body)

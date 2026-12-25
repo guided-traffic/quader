@@ -337,6 +337,18 @@ func TestR_AUTHZ_019_ANarrowedTokenChangesOwnersOnlyWhereItsScopeListsManage(t *
 		want(t, api.do(t, api.a, manage, "POST", name, `{"owner":"group:team-mobile"}`), 201, "")
 		want(t, api.do(t, api.b, manage, "DELETE", name+"/group:team-mobile", ""), 204, "")
 	})
+	t.Run("R-AUTHZ-019 R-API-014 a narrowed token that may not add an owner is refused under a key its person used", func(t *testing.T) {
+		const body = `{"owner":"group:team-mobile"}`
+		want(t, api.do(t, api.a, manage, "POST", name, body, "Idempotency-Key", "scoped-1"), 201, "")
+		got := api.do(t, api.b, refused["deploy on the name"], "POST", name, body, "Idempotency-Key", "scoped-1")
+		if got.status != 403 || got.code() != errs.CodeForbidden || got.header.Get("Idempotency-Replayed") != "" {
+			t.Errorf("the repeat: %d %v %s", got.status, got.header, got.body)
+		}
+		if got := api.do(t, api.b, manage, "POST", name, body, "Idempotency-Key", "scoped-1"); got.status != 201 || got.header.Get("Idempotency-Replayed") != "true" {
+			t.Errorf("the repeat of the token that may: %d %v %s", got.status, got.header, got.body)
+		}
+		want(t, api.do(t, api.b, manage, "DELETE", name+"/group:team-mobile", ""), 204, "")
+	})
 	t.Run("R-AUTHZ-019 an inheriting token of an owner keeps the owner path", func(t *testing.T) {
 		want(t, api.do(t, api.a, inherit, "POST", name, `{"owner":"user:carol"}`), 201, "")
 		want(t, api.do(t, api.b, inherit, "DELETE", name+"/user:carol", ""), 204, "")

@@ -440,8 +440,10 @@ transaction of its own. With it:
    behind a savepoint: a refusal (below 500) rolls back to it, drops the hooks the operation registered (`meta.TxState.Mark` and
    `Discard`), stores the 4xx outcome on the claimed row and commits, so a duplicate that waited finds the stored answer
    (Q-API-137).
-4. Row exists: a different method, route or body is 422 `idempotency_key_reused`; the stored outcome is replayed with
-   `Idempotency-Replayed: true`.
+4. Row exists: a different method, route, query, `If-Match` or body (`requestSHA256`) is 422 `idempotency_key_reused`; the stored
+   outcome is replayed with `Idempotency-Replayed: true`. A replay does not call `Run`, and the key is the principal's, not the
+   credential's: **decide the caller's access before `Do`**. An operation whose right depends on rows asks it there without a lock and
+   again in `Run` (`MayAddOwner` and `AddOwnerTx`).
 5. A duplicate that arrives while the first transaction is open blocks on the row for the lock timeout, then answers 409
    `idempotency_in_progress` with `Retry-After: 1`.
 6. `Run` returning an `*errs.Error` below 500 is stored as above (replayed like any outcome); any other error rolls everything

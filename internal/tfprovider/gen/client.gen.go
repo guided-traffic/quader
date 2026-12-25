@@ -4392,7 +4392,8 @@ type CreateCiMappingParams struct {
 	// Tier The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes.
 	Tier *CiTier `form:"tier,omitempty" json:"tier,omitempty"`
 
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -4422,7 +4423,8 @@ type ReplaceCiMappingParams struct {
 
 // CreateProjectParams defines parameters for CreateProject.
 type CreateProjectParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -4440,7 +4442,8 @@ type ReplaceProjectParams struct {
 
 // CreateProjectCiMappingParams defines parameters for CreateProjectCiMapping.
 type CreateProjectCiMappingParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -4458,7 +4461,8 @@ type ReplaceProjectCiMappingParams struct {
 
 // CreateProjectPermissionPolicyParams defines parameters for CreateProjectPermissionPolicy.
 type CreateProjectPermissionPolicyParams struct {
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -4493,7 +4497,8 @@ type CreateProjectRepositoryParams struct {
 	// that asks for no terms ignores it.
 	TermsAccepted *TermsAccepted `form:"termsAccepted,omitempty" json:"termsAccepted,omitempty"`
 
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -4513,7 +4518,8 @@ type DeleteRepositoryParams struct {
 	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
 	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
 
-	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+	// already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
@@ -5364,7 +5370,7 @@ type ClientInterface interface {
 	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 	// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
 	// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
-	// own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+	// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5396,7 +5402,7 @@ type ClientInterface interface {
 	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 	// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
 	// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
-	// own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+	// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5418,8 +5424,8 @@ type ClientInterface interface {
 	// virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
 	// repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,
 	// and stores nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-530), as a write of claims
-	// that removes them would. The confirmed delete is a request of its own: an `Idempotency-Key` that answered the `409`
-	// replays it, so the resend takes a new key.
+	// that removes them would. The confirmed delete is a request of its own: its query differs, so the
+	// `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	//
 	// Corresponds with DELETE /api/v1/projects/{projectKey}/repositories/{repoKey} (the `DeleteRepository` operationId).
 	DeleteRepository(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *DeleteRepositoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -6345,7 +6351,7 @@ func (c *Client) PatchProjectPermissionPolicyWithApplicationMergePatchPlusJSONBo
 // stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 // read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
 // `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
-// own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 //
 // Takes any type of body and a specified content type.
 //
@@ -6387,7 +6393,7 @@ func (c *Client) CreateProjectRepositoryWithBody(ctx context.Context, projectKey
 // stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 // read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
 // `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
-// own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -6419,8 +6425,8 @@ func (c *Client) CreateProjectRepository(ctx context.Context, projectKey Project
 // virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
 // repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,
 // and stores nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-530), as a write of claims
-// that removes them would. The confirmed delete is a request of its own: an `Idempotency-Key` that answered the `409`
-// replays it, so the resend takes a new key.
+// that removes them would. The confirmed delete is a request of its own: its query differs, so the
+// `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 //
 // Corresponds with DELETE /api/v1/projects/{projectKey}/repositories/{repoKey} (the `DeleteRepository` operationId).
 func (c *Client) DeleteRepository(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *DeleteRepositoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9111,7 +9117,7 @@ type ClientWithResponsesInterface interface {
 	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 	// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
 	// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
-	// own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+	// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -9143,7 +9149,7 @@ type ClientWithResponsesInterface interface {
 	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 	// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
 	// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
-	// own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+	// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -9165,8 +9171,8 @@ type ClientWithResponsesInterface interface {
 	// virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
 	// repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,
 	// and stores nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-530), as a write of claims
-	// that removes them would. The confirmed delete is a request of its own: an `Idempotency-Key` that answered the `409`
-	// replays it, so the resend takes a new key.
+	// that removes them would. The confirmed delete is a request of its own: its query differs, so the
+	// `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -14421,7 +14427,7 @@ func (c *ClientWithResponses) PatchProjectPermissionPolicyWithApplicationMergePa
 // stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 // read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
 // `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
-// own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14459,7 +14465,7 @@ func (c *ClientWithResponses) CreateProjectRepositoryWithBodyWithResponse(ctx co
 // stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 // read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
 // `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
-// own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14487,8 +14493,8 @@ func (c *ClientWithResponses) CreateProjectRepositoryWithResponse(ctx context.Co
 // virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
 // repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,
 // and stores nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-530), as a write of claims
-// that removes them would. The confirmed delete is a request of its own: an `Idempotency-Key` that answered the `409`
-// replays it, so the resend takes a new key.
+// that removes them would. The confirmed delete is a request of its own: its query differs, so the
+// `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 //
 // Returns a wrapper object for the known response body format(s).
 //

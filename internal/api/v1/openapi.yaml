@@ -12029,7 +12029,7 @@ paths:
         stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
         read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
         `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
-        own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+        own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
       x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
@@ -12634,8 +12634,8 @@ paths:
         virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
         repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,
         and stores nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-530), as a write of claims
-        that removes them would. The confirmed delete is a request of its own: an `Idempotency-Key` that answered the `409`
-        replays it, so the resend takes a new key.
+        that removes them would. The confirmed delete is a request of its own: its query differs, so the
+        `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
       x-quader-recent-auth: true
       x-quader-ci: provisioning
       x-quader-permission:
@@ -21593,8 +21593,8 @@ paths:
         one `bulkId` of the answer. Making a repository `internal` raises its level, which asks for a recent sign-in where the
         session needs one (R-API-007, inside the write). With nothing off the answer lists nothing and nothing is recorded. The
         shadowing check of `setUpstreamRepositoryState` runs once over every repository it switches on: `409
-        shadowing_unconfirmed` with all their names until confirmed in `confirmShadowing` (R-REPO-048, Q-REPO-502). The refusal is
-        stored under the `Idempotency-Key`, so the confirmed request carries a key of its own. A repository whose preset carries
+        shadowing_unconfirmed` with all their names until confirmed in `confirmShadowing` (R-REPO-048, Q-REPO-502). The
+        confirmed request has another query, so it carries an `Idempotency-Key` of its own (`422 idempotency_key_reused` otherwise). A repository whose preset carries
         `terms` stays off: its provider's terms are confirmed one repository at a time (R-REPO-062).
       x-quader-ci: provisioning
       x-quader-permission:
@@ -35343,7 +35343,9 @@ components:
     IdempotencyKey:
       name: Idempotency-Key
       in: header
-      description: 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+      description: |
+        1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
+        already used answer its stored outcome; another request answers `422 idempotency_key_reused`.
       schema:
         type: string
         minLength: 1

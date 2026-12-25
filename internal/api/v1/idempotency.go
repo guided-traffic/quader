@@ -28,7 +28,8 @@ import (
 //   - first request: the row is inserted, the operation runs in the same
 //     transaction, the outcome is stored in the row, the transaction commits;
 //   - retry after the commit: the stored outcome is replayed with
-//     Idempotency-Replayed: true; another method, route or body is 422;
+//     Idempotency-Replayed: true; another method, route, query, If-Match or body
+//     is 422;
 //   - concurrent duplicate: its insert blocks on the first one's row for at most
 //     one second (lock_timeout), then replays, or answers 409
 //     idempotency_in_progress with Retry-After: 1;
@@ -123,26 +124,35 @@ func idemKey(r *http.Request) (key string, ok bool, err error) {
 	return key, true, nil
 }
 
-// canonicalSHA256 hashes the request body in a canonical form: JSON documents
-// are re-encoded with sorted members and without white space, so the same
-// content in another layout is the same request; anything else is hashed as it
-// is.
-func canonicalSHA256(body []byte) []byte {
+// canonicalBody is the request body in a canonical form: JSON documents are
+// re-encoded with sorted members and without white space, so the same content in
+// another layout is the same request; anything else stays as it is.
+func canonicalBody(body []byte) []byte {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
 	var v any
 	if err := dec.Decode(&v); err == nil && !dec.More() {
 		if canon, err := json.Marshal(v); err == nil {
-			body = canon
+			return canon
 		}
 	}
-	sum := sha256.Sum256(body)
-	return sum[:]
+	return body
+}
+
+// requestSHA256 hashes what a repeated request must bring unchanged besides its method and route: the query with its parameters sorted,
+// the If-Match value and the canonical body (R-API-014). A NUL ends each part; neither an encoded query nor a header value holds one.
+func requestSHA256(r *http.Request, body []byte) []byte {
+	h := sha256.New()
+	h.Write([]byte(r.URL.Query().Encode() + "\x00" + strings.TrimSpace(r.Header.Get("If-Match")) + "\x00"))
+	h.Write(canonicalBody(body))
+	return h.Sum(nil)
 }
 
 // Do runs op once per Idempotency-Key and writes the answer. body is the
 // request body as read by the handler (nil if none). Without the header the
 // operation runs in a transaction of its own and the key logic is skipped.
+// The key is the principal's, not the credential's, and a replay does not run
+// op: what this credential may do is decided before Do.
 // The caller answers a returned error with httpserver.Problem.
 func (i *Idempotency) Do(w http.ResponseWriter, r *http.Request, body []byte, op IdempotentOp) error {
 	key, has, err := idemKey(r)
@@ -171,7 +181,7 @@ func (i *Idempotency) Do(w http.ResponseWriter, r *http.Request, body []byte, op
 	}
 	req := idemRequest{
 		principal: p.ID, key: key, method: r.Method, route: r.Pattern + " " + r.URL.EscapedPath(),
-		sum: canonicalSHA256(body), requestID: httpserver.RequestID(r.Context()), instance: r.URL.Path,
+		sum: requestSHA256(r, body), requestID: httpserver.RequestID(r.Context()), instance: r.URL.Path,
 	}
 	return i.run(w, r, req, op)
 }
@@ -324,7 +334,7 @@ func (i *Idempotency) read(ctx context.Context, qs *q.Queries, req idemRequest) 
 	row := rows[0]
 	if row.Method != req.method || row.Route != req.route || !bytes.Equal(row.RequestSha256, req.sum) {
 		return nil, errs.E(errs.Unprocessable, errs.CodeIdempotencyKeyReused,
-			"This Idempotency-Key was used for a different request; use a new key for a different method, route or body.")
+			"This Idempotency-Key was used for a different request; use a new key for a different method, route, query, precondition or body.")
 	}
 	if row.ResponseStatus == 0 {
 		return nil, errs.E(errs.Conflict, errs.CodeIdempotencyInFlight,
