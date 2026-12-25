@@ -20,7 +20,7 @@ the final name is:
 | Finding | What it is | Reading | Verdict | Where it goes |
 |---|---|---|---|---|
 | SR-157 | The audit log copy and the request log are INFO records that log.level warn or error silences | holds as reported | fix | SRL-LOG-1 |
-| SR-158 | A restore sends requests signed with its blob-store or journal credential to the endpoint the manifest names | holds differently | ride | rides with a queued package |
+| SR-158 | A restore sends requests signed with its blob-store or journal credential to the endpoint the manifest names | holds differently | ride | SRF-BAK-2, landed |
 | SR-159 | A restore decompresses table files from the backup target without a bound on the decompressed size | holds differently | fix | SRL-BAKTABLE-1 |
 | SR-160 | CLI reports print strings of a source registry and of backup manifests to the terminal with control characters | holds as reported | fix | SRL-TERMINAL-1 |
 | SR-161 | Backup encryption accepts only classical X25519 age recipients although the linked age release has a hybrid one | holds as reported | fix | SRL-BAKENC-1 |
@@ -470,6 +470,8 @@ the final name is:
 ## Not fixed by a change of its own
 
 ### SR-158: ride
+
+**Landed:** 2026-12-25, with SRF-BAK-2 (Q-BAK-1971); the report's row names the change.
 
 A restore sends requests signed with its blob-store or journal credential to the endpoint the manifest names (holds
 differently).

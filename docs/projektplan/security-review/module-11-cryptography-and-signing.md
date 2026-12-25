@@ -89,6 +89,12 @@ key for several purposes; private keys at rest, exported or logged; hard-coded k
 
 - **Severity / CWE:** Low / CWE-327
 - **Status:** Confirmed (read `keytype.go`, `material.go`, `importkey.go`; policy deviation, not a break)
+- **Fixed:** 2026-12-25, by the change "Quader's own signing identity takes an ECDSA P-256 or P-384 key only; an RSA key is
+  refused with the accepted types named" (package SRL-SIGNKEY-1; R-SIG-045, R-SIG-046, R-SIG-047, Q-SIG-53, Q-SIG-425,
+  Q-SIG-427), by the owner's answer of 2026-12-23, "Option A passt für mich". The key request, the import and the files of the
+  Helm values take ECDSA P-256 and P-384 alone; a CA whose own key is RSA can still issue the certificate. An identity stored
+  with an RSA key stays listed and signs nothing until an administrator replaces it (Q-SIG-2201). Unit tests and the integration
+  area `signing` hold it.
 - **Module:** Cryptography, repo-wide, and the signing packages
 - **Location:** `internal/signing/keytype.go:21-36` (`KeyTypes`, `RequestKeyTypes`), `keytype.go:142-153` (`NewKey`,
   `rsa.GenerateKey(rand.Reader, 3072)`), `internal/signing/key/key.go:36`
@@ -144,11 +150,12 @@ the recorded decisions Q-SIG-53, Q-SIG-425, Q-SIG-426 and the earlier id SEC-026
 
 - **Severity / CWE:** Low / CWE-326
 - **Status:** Confirmed (read the values; the schema and the templates behind them were not read)
-- **Partly fixed:** 2026-12-24, the TLS half, by the change "the certificates the Helm chart requests for Quader's own listeners
-  and links are always ECDSA" (package SRL-CHARTKEYS-1; R-HA-063, Q-HA-347 amended). The value
-  `tls.certManager.privateKey.algorithm` is gone and the size is 256 or 384; values that still set the algorithm fail at the
-  render. A pair of another key can only be brought, in `tls.existingSecrets`. The signing identity's certificate
-  (`signing.identity.certManager.privateKey`) still offers RSA; the plan's package SRL-SIGNKEY-1 takes it.
+- **Fixed:** 2026-12-25, in two halves. The TLS certificates, on 2026-12-24, by the change "the certificates the Helm chart
+  requests for Quader's own listeners and links are always ECDSA" (package SRL-CHARTKEYS-1; R-HA-063, Q-HA-347): the value
+  `tls.certManager.privateKey.algorithm` is gone, and a pair of another key can only be brought, in `tls.existingSecrets`. The
+  signing identity's certificate, by the same change as SR-145 (package SRL-SIGNKEY-1; R-HA-071, Q-SIG-2202):
+  `signing.identity.certManager.privateKey` has the one member `size`, 256 or 384. Values that still set an algorithm fail at
+  the render. Chart tests hold both.
 - **Module:** Cryptography, repo-wide, and the signing packages
 - **Location:** `deploy/helm/quader/values.yaml:715-717` (`tls.certManager.privateKey`), `values.yaml:953-955`
   (the signing certificate's `privateKey`)
@@ -200,6 +207,12 @@ the recorded decisions Q-SIG-53, Q-SIG-425, Q-SIG-426 and the earlier id SEC-026
 - **Status:** Confirmed (read `refresh` whole, its one production caller, `StoreTrustRoot` whole and go-tuf v2.4.2
   `metadata/updater/updater.go:487-522` (`loadRoot`); the mechanism is traced, the attack needs signing keys that
   were not available to verify with. Not run.)
+- **Fixed:** 2026-12-25, by the change "the public Sigstore root can no longer be turned back to an older root or key list by
+  the update repository" (package SRL-TUF-1; R-SIG-017, R-SIG-041, Q-SIG-2200). Quader keeps the newest root, the targets
+  metadata and npm's delegated role it verified, starts the next refresh from them and refuses an older version than those or
+  than the release ships. Unit tests and a case of the integration area `signatures` hold it. What stays is the gap H-5055 of
+  [artifact-signatures.md](../../security/artifact-signatures.md): a stolen online key of the public repository can stop the
+  refresh, and the root in use stays.
 - **Module:** Cryptography, repo-wide, and the signing packages
 - **Location:** `internal/signatures/shipped/refresh.go:35-45` (`refresh`: `tuf.DefaultRoot()`,
   `cfg.DisableLocalCache = true`); `internal/signatures/job/trust.go:350` (the task passes no `Root`);

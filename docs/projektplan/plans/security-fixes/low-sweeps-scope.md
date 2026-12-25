@@ -600,9 +600,8 @@ the final name is:
 - **Findings:** SR-226 (the rest: npm's publisher)
 - **Size:** not estimated; it comes with the frame
 - **Wave:** 1
-- **State:** the follow-up of SRL-ORIGIN-1. Its frame (what is built, tests, gate, documentation, decisions) is written after
-  SRL-ORIGIN-1 has landed, because it builds on that package's audience test. Until it lands, a gap in docs/security/npm.md says
-  that a local npm repository's package document names the publishing account to every reader; this package closes it.
+- **State:** landed on 2026-12-25, with SRL-ORIGIN-1, by one builder. Its decisions stand in Q-NPM-1830 to Q-NPM-1832 of
+  [npm.md](../../../spec/formats/npm.md); what follows is what was known before.
 - **Why it is needed:** the owner's answer of 2026-12-23 on SR-226, "Option b" (only the people of the company see who uploaded
   a file), holds for every format (rules.md, section 5), and npm is the one format that writes the account's name into a
   client's document as its publisher.

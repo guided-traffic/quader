@@ -177,6 +177,13 @@ bodies) stand under "Not covered" in the result file.
 - **Status:** Confirmed in code (both representations read, no narrowing by the caller). The members are
   specified (R-STOR-016 shows `created.by`, R-SIG-010 "shows it as origin"); the specification does not say for
   whom, and no page of `docs/security` names the anonymous case of the main installation.
+- **Fixed:** 2026-12-25, by the owner's answer of 2026-12-23, "Option b", in two changes. "Who uploaded a file is shown only to
+  people of the company, and Quader's signed receipt names only the kind of account" (package SRL-ORIGIN-1; R-SIG-010,
+  R-SIG-051, R-STOR-016, Q-SIG-2240 to Q-SIG-2254), and for npm's five places "who published a version of a local npm repository
+  is shown only to people of the company" (package SRL-ORIGIN-2; R-NPM-010, Q-NPM-1830 to Q-NPM-1832), which closes the gap
+  H-5058. An anonymous visitor, an external user, a job of a public CI and every caller through a Bastion read "Uploaded" and
+  the time. A receipt signed before keeps what it says until it is made again (Q-SIG-2248). Unit tests and four integration
+  areas hold it.
 - **Module:** Sweep: An answer, error or cursor carries fields that reach beyond what the operation's permission covers
 - **Location:** `internal/api/edge/links.go:138-139` (`DescribeItem`: `Created.By`, `Modified.By`),
   `internal/api/v1/items_api.go:86-100` (`GetItem`, `action: read`); `internal/api/v1/signatures_views.go:263-288`

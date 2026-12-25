@@ -124,6 +124,11 @@ Terraform provider (sensitive attributes, token in state, TLS switches).
 - **Status:** Confirmed for the code path (manifest value to client construction read). Not verified: which
   addresses the outbound factory of `proxy.outbound` refuses for this client; the S3 client refuses `http://`
   unless the base connection sets `allow_insecure_endpoint` (`internal/blob/s3/client.go:193`).
+- **Fixed:** 2026-12-25, by the same change as SR-166 (a rider of the package SRF-BAK-2; R-BAK-035, Q-BAK-1971). Since SR-002
+  only a backup that a trusted key signed is restored, unless the operator accepts another with `--accept-unauthenticated`. Such
+  a restore now names each store it reads the revocation journal from before it asks it, and its report lists them as
+  `journalStores`. The request itself is still sent, by decision: refusing an endpoint the configuration does not name would
+  stop a real recovery. A unit test holds it; it was not run against the code before, which had no such member.
 - **Module:** Backup, import, configuration, logging, CLI
 - **Location:** `cmd/quader/backup_restore.go:231-257` (`sourceLocations`),
   `internal/backup/restore/restore.go:281,475-480` (journal step, `journalEnv`),
@@ -434,9 +439,11 @@ Terraform provider (sensitive attributes, token in state, TLS switches).
 
 - **Severity / CWE:** Low / CWE-770
 - **Status:** Confirmed (both reads and the target's `Get` read; nothing was run)
-- **Partly fixed:** 2026-12-23, with SR-002, by the change "backups are signed, and a restore takes only one that a trusted key
-  signed": the previous manifest is read through the bounded, checked opening. The target marker (`readMarker`) is still read
-  without a bound; the plan's package SRF-BAK-2 takes it.
+- **Fixed:** 2026-12-25, in two halves. The previous manifest, on 2026-12-23 with SR-002, by the change "backups are signed, and
+  a restore takes only one that a trusted key signed": it is read through the bounded, checked opening. The target's marker, by
+  the change "a restore with --json prints one JSON document on standard output, and one of an unsigned backup names the stores
+  it reads the revocation journal from" (package SRF-BAK-2; R-BAK-002): every backup command reads it up to 64 KiB and takes a
+  longer object for none. A unit test holds it.
 - **Module:** Backup, import, configuration, logging, CLI
 - **Location:** `internal/backup/create/preflight.go:166-186` (`readMarker`, `io.ReadAll(rc)`),
   `internal/backup/create/preflight.go:245-258` (`listTarget`, `io.ReadAll(rc)`),

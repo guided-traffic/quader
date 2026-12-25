@@ -111,33 +111,35 @@ number is never less severe than a higher one.
 
 ## Fixed
 
-A fixed finding keeps its text; its row below says `Fixed` and its text names the change. A row that says `Partly fixed` names
-in its text what is left and the package that takes it. Fixed from 2026-12-23 to 2026-12-25: the four High (SR-001 to SR-004),
-57 Medium (SR-005, SR-006, SR-007, SR-008, SR-009, SR-010, SR-011, SR-012, SR-013, SR-014, SR-016, SR-017, SR-018, SR-019,
-SR-020, SR-021, SR-022, SR-023, SR-024, SR-025, SR-026, SR-027, SR-028, SR-029, SR-030, SR-031, SR-032, SR-033, SR-034, SR-035,
-SR-036, SR-037, SR-038, SR-039, SR-040, SR-041, SR-042, SR-043, SR-044, SR-045, SR-046, SR-047, SR-048, SR-049, SR-050, SR-051,
-SR-052, SR-053, SR-054, SR-055, SR-056, SR-057, SR-058, SR-059, SR-060, SR-061 and SR-062) and 251 Low and Info (SR-063, SR-064,
-SR-065, SR-066, SR-067, SR-068, SR-069, SR-070, SR-071, SR-072, SR-073, SR-074, SR-076, SR-077, SR-078, SR-079, SR-080, SR-081,
-SR-083, SR-084, SR-085, SR-086, SR-087, SR-088, SR-089, SR-090, SR-091, SR-092, SR-093, SR-094, SR-095, SR-096, SR-098, SR-100,
-SR-101, SR-102, SR-103, SR-104, SR-105, SR-106, SR-107, SR-108, SR-109, SR-110, SR-111, SR-112, SR-113, SR-114, SR-115, SR-116,
-SR-117, SR-118, SR-119, SR-120, SR-122, SR-123, SR-124, SR-125, SR-126, SR-127, SR-128, SR-129, SR-130, SR-131, SR-132, SR-133,
-SR-135, SR-136, SR-137, SR-138, SR-139, SR-141, SR-142, SR-143, SR-144, SR-147, SR-149, SR-150, SR-151, SR-152, SR-153, SR-154,
-SR-155, SR-156, SR-157, SR-159, SR-160, SR-161, SR-162, SR-163, SR-164, SR-165, SR-167, SR-168, SR-169, SR-170, SR-171, SR-172,
-SR-173, SR-174, SR-175, SR-176, SR-177, SR-179, SR-180, SR-181, SR-182, SR-183, SR-184, SR-185, SR-186, SR-187, SR-188, SR-189,
-SR-190, SR-191, SR-192, SR-193, SR-194, SR-195, SR-196, SR-197, SR-198, SR-199, SR-200, SR-201, SR-202, SR-203, SR-204, SR-205,
-SR-206, SR-207, SR-208, SR-209, SR-210, SR-211, SR-212, SR-213, SR-214, SR-215, SR-216, SR-217, SR-218, SR-219, SR-220, SR-221,
-SR-222, SR-223, SR-224, SR-225, SR-227, SR-228, SR-229, SR-230, SR-231, SR-232, SR-233, SR-234, SR-235, SR-236, SR-237, SR-238,
-SR-239, SR-240, SR-242, SR-243, SR-244, SR-245, SR-246, SR-247, SR-248, SR-249, SR-250, SR-251, SR-252, SR-253, SR-254, SR-255,
-SR-257, SR-258, SR-259, SR-260, SR-261, SR-262, SR-263, SR-264, SR-265, SR-266, SR-267, SR-268, SR-269, SR-270, SR-271, SR-272,
-SR-273, SR-274, SR-275, SR-276, SR-277, SR-278, SR-279, SR-280, SR-281, SR-282, SR-283, SR-284, SR-285, SR-286, SR-287, SR-288,
-SR-289, SR-290, SR-291, SR-292, SR-293, SR-294, SR-295, SR-296, SR-297, SR-298, SR-299, SR-300, SR-301, SR-302, SR-303, SR-304,
-SR-305, SR-306, SR-307, SR-308, SR-309, SR-310, SR-311, SR-312, SR-313, SR-314, SR-315, SR-316, SR-317, SR-318, SR-319, SR-320,
-SR-321, SR-322, SR-323, SR-324, SR-325, SR-326, SR-327, SR-328 and SR-329). Partly fixed: SR-015 (its reader is bounded, the
-metadata renderer is not), SR-146 (the TLS certificates of the chart are ECDSA only, the signing certificate is not), and
-SR-166. Written down as a gap and not counted as fixed, their rows unchanged: SR-075 (H-394), SR-082 (H-5060), SR-097 (H-5017),
-SR-121 (H-5062, H-5063), SR-134 (H-552), SR-140 (H-5064), SR-178 (H-5035) and SR-256 (H-18). SR-099 does not hold, and
-[oci-uploads.md](../security/oci-uploads.md) says why. The plan of the fixes is
-[plans/security-fixes-plan.md](plans/security-fixes-plan.md).
+**Every finding that gets a fix is fixed: 319 of the 329,** 4 High, 58 Medium, 186 Low and 71 Info, from 2026-12-23 to
+2026-12-25. The other ten get none. Eight are written down as gaps, with no change of the code, and their rows stay as they
+were: SR-075 (H-394), SR-082 (H-5060), SR-097 (H-5017), SR-121 (H-5062, H-5063), SR-134 (H-552), SR-140 (H-5064), SR-178
+(H-5035) and SR-256 (H-18). Two do not hold: SR-099, as [oci-uploads.md](../security/oci-uploads.md) says why, and SR-241
+([second readings](#second-readings)).
+
+A fixed finding keeps its text; its row below says `Fixed` and its text names the change and, where something stays open, the
+gap that holds it. Fixed: the four High (SR-001 to SR-004), the 58 Medium (SR-005, SR-006, SR-007, SR-008, SR-009, SR-010,
+SR-011, SR-012, SR-013, SR-014, SR-015, SR-016, SR-017, SR-018, SR-019, SR-020, SR-021, SR-022, SR-023, SR-024, SR-025, SR-026,
+SR-027, SR-028, SR-029, SR-030, SR-031, SR-032, SR-033, SR-034, SR-035, SR-036, SR-037, SR-038, SR-039, SR-040, SR-041, SR-042,
+SR-043, SR-044, SR-045, SR-046, SR-047, SR-048, SR-049, SR-050, SR-051, SR-052, SR-053, SR-054, SR-055, SR-056, SR-057, SR-058,
+SR-059, SR-060, SR-061 and SR-062) and 257 Low and Info (SR-063, SR-064, SR-065, SR-066, SR-067, SR-068, SR-069, SR-070, SR-071,
+SR-072, SR-073, SR-074, SR-076, SR-077, SR-078, SR-079, SR-080, SR-081, SR-083, SR-084, SR-085, SR-086, SR-087, SR-088, SR-089,
+SR-090, SR-091, SR-092, SR-093, SR-094, SR-095, SR-096, SR-098, SR-100, SR-101, SR-102, SR-103, SR-104, SR-105, SR-106, SR-107,
+SR-108, SR-109, SR-110, SR-111, SR-112, SR-113, SR-114, SR-115, SR-116, SR-117, SR-118, SR-119, SR-120, SR-122, SR-123, SR-124,
+SR-125, SR-126, SR-127, SR-128, SR-129, SR-130, SR-131, SR-132, SR-133, SR-135, SR-136, SR-137, SR-138, SR-139, SR-141, SR-142,
+SR-143, SR-144, SR-145, SR-146, SR-147, SR-148, SR-149, SR-150, SR-151, SR-152, SR-153, SR-154, SR-155, SR-156, SR-157, SR-158,
+SR-159, SR-160, SR-161, SR-162, SR-163, SR-164, SR-165, SR-166, SR-167, SR-168, SR-169, SR-170, SR-171, SR-172, SR-173, SR-174,
+SR-175, SR-176, SR-177, SR-179, SR-180, SR-181, SR-182, SR-183, SR-184, SR-185, SR-186, SR-187, SR-188, SR-189, SR-190, SR-191,
+SR-192, SR-193, SR-194, SR-195, SR-196, SR-197, SR-198, SR-199, SR-200, SR-201, SR-202, SR-203, SR-204, SR-205, SR-206, SR-207,
+SR-208, SR-209, SR-210, SR-211, SR-212, SR-213, SR-214, SR-215, SR-216, SR-217, SR-218, SR-219, SR-220, SR-221, SR-222, SR-223,
+SR-224, SR-225, SR-226, SR-227, SR-228, SR-229, SR-230, SR-231, SR-232, SR-233, SR-234, SR-235, SR-236, SR-237, SR-238, SR-239,
+SR-240, SR-242, SR-243, SR-244, SR-245, SR-246, SR-247, SR-248, SR-249, SR-250, SR-251, SR-252, SR-253, SR-254, SR-255, SR-257,
+SR-258, SR-259, SR-260, SR-261, SR-262, SR-263, SR-264, SR-265, SR-266, SR-267, SR-268, SR-269, SR-270, SR-271, SR-272, SR-273,
+SR-274, SR-275, SR-276, SR-277, SR-278, SR-279, SR-280, SR-281, SR-282, SR-283, SR-284, SR-285, SR-286, SR-287, SR-288, SR-289,
+SR-290, SR-291, SR-292, SR-293, SR-294, SR-295, SR-296, SR-297, SR-298, SR-299, SR-300, SR-301, SR-302, SR-303, SR-304, SR-305,
+SR-306, SR-307, SR-308, SR-309, SR-310, SR-311, SR-312, SR-313, SR-314, SR-315, SR-316, SR-317, SR-318, SR-319, SR-320, SR-321,
+SR-322, SR-323, SR-324, SR-325, SR-326, SR-327, SR-328 and SR-329). What the fixes' builders found on the way is worked off as
+follow-ups of the plan, [plans/security-fixes-plan.md](plans/security-fixes-plan.md).
 
 ## Second readings
 
@@ -171,7 +173,7 @@ group files name each.
 | [SR-012](security-review/module-06-registry-formats-and-uploads.md#sr-012) | Medium | Fixed | A Hub upstream's documents are bounded in bytes only and decoded whole, the model info again on every read | 6 | `internal/formats/huggingface/handlers.go` |
 | [SR-013](security-review/module-06-registry-formats-and-uploads.md#sr-013) | Medium | Fixed | The raw files view serves an OCI manifest or blob by digest that the endpoint's exposure rules hide | 6 | `internal/formats/oci/servecheck.go` |
 | [SR-014](security-review/module-07-language-formats.md#sr-014) | Medium | Fixed | npm unpublish PUT keeps every key of a 128 MiB body in memory and compares them under the package lock | 7 | `internal/formats/npm/handlers_unpublish.go` |
-| [SR-015](security-review/module-08-os-and-infrastructure-formats.md#sr-015) | Medium | Partly fixed | An RPM header's file list expands to gigabytes of path strings | 8 | `internal/formats/rpm/rpmfile/rpmfile.go` |
+| [SR-015](security-review/module-08-os-and-infrastructure-formats.md#sr-015) | Medium | Fixed | An RPM header's file list expands to gigabytes of path strings | 8 | `internal/formats/rpm/rpmfile/rpmfile.go` |
 | [SR-016](security-review/module-08-os-and-infrastructure-formats.md#sr-016) | Medium | Fixed | An RPM header's string arrays are walked once per index entry before overlaps are refused | 8 | `internal/formats/rpm/rpmfile/header.go` |
 | [SR-017](security-review/module-08-os-and-infrastructure-formats.md#sr-017) | Medium | Fixed | A v3 apk index makes its reader allocate by the declared count and copy one blob per entry | 8 | `internal/formats/apk/adb/decode.go` |
 | [SR-018](security-review/module-08-os-and-infrastructure-formats.md#sr-018) | Medium | Fixed | xz streams of uploads and upstream answers are decoded with the dictionary their header declares | 8 | `internal/formats/deb/debfile/debfile.go` |
@@ -301,10 +303,10 @@ group files name each.
 | [SR-142](security-review/module-10-stored-content-and-file-serving.md#sr-142) | Low | Fixed | The orphan sweep aborts multipart uploads at keys outside Quader's layout | 10 | `internal/blob/sweep.go` |
 | [SR-143](security-review/module-10-stored-content-and-file-serving.md#sr-143) | Low | Fixed | The usage buffer's key bound does not hold across failed flushes | 10 | `internal/limits/usage/buffer.go` |
 | [SR-144](security-review/module-11-cryptography-and-signing.md#sr-144) | Low | Fixed | A Sigstore bundle is known to a trust root without a log entry and without a certificate-transparency check | 11 | `internal/signatures/scheme/sigstore/judge.go` |
-| [SR-145](security-review/module-11-cryptography-and-signing.md#sr-145) | Low | Confirmed | Quader makes and accepts RSA keys for its own signing identity | 11 | `internal/signing/keytype.go` |
-| [SR-146](security-review/module-11-cryptography-and-signing.md#sr-146) | Low | Partly fixed | The chart offers RSA from 2048 bits for Quader's own TLS and signing certificates | 11 | `deploy/helm/quader/values.yaml` |
+| [SR-145](security-review/module-11-cryptography-and-signing.md#sr-145) | Low | Fixed | Quader makes and accepts RSA keys for its own signing identity | 11 | `internal/signing/keytype.go` |
+| [SR-146](security-review/module-11-cryptography-and-signing.md#sr-146) | Low | Fixed | The chart offers RSA from 2048 bits for Quader's own TLS and signing certificates | 11 | `deploy/helm/quader/values.yaml` |
 | [SR-147](security-review/module-11-cryptography-and-signing.md#sr-147) | Low | Fixed | A DSA key of any size passes as an upstream archive key | 11 | `internal/openpgp/certs.go` |
-| [SR-148](security-review/module-11-cryptography-and-signing.md#sr-148) | Low | Confirmed | The refresh of the public trust root starts at the embedded TUF root each time and keeps no trusted metadata | 11 | `internal/signatures/shipped/refresh.go` |
+| [SR-148](security-review/module-11-cryptography-and-signing.md#sr-148) | Low | Fixed | The refresh of the public trust root starts at the embedded TUF root each time and keeps no trusted metadata | 11 | `internal/signatures/shipped/refresh.go` |
 | [SR-149](security-review/module-12-bastion.md#sr-149) | Low | Fixed | A limits-only caller clears a Bastion registration's description with a null | 12 | `internal/api/v1/bastion_registrations_api.go` |
 | [SR-150](security-review/module-12-bastion.md#sr-150) | Low | Fixed | A download grant's fill and a Xet source file are also stored under the plain path's cache key | 12 | `internal/bastion/engine/entries.go` |
 | [SR-151](security-review/module-12-bastion.md#sr-151) | Low | Fixed | The /files/ folder listing varies by Accept without Vary, so the Bastion serves one form to all callers | 12 | `internal/api/rawfiles/index.go` |
@@ -314,7 +316,7 @@ group files name each.
 | [SR-155](security-review/module-12-bastion.md#sr-155) | Low | Fixed | Read routes with a body are forwarded outside the subject's budgets | 12 | `internal/bastion/engine/request.go` |
 | [SR-156](security-review/module-12-bastion.md#sr-156) | Low | Fixed | A caller's Via header is forwarded, and the installation's own loop mark in it pins a remote's stale document | 12 | `internal/bastion/engine/forward.go` |
 | [SR-157](security-review/module-13-backup-import-configuration-logging-cli.md#sr-157) | Low | Fixed | The audit log copy and the request log are INFO records that log.level warn or error silences | 13 | `internal/app/wire_audit.go` |
-| [SR-158](security-review/module-13-backup-import-configuration-logging-cli.md#sr-158) | Low | Confirmed | A restore sends requests signed with its blob-store or journal credential to the endpoint the manifest names | 13 | `cmd/quader/backup_restore.go` |
+| [SR-158](security-review/module-13-backup-import-configuration-logging-cli.md#sr-158) | Low | Fixed | A restore sends requests signed with its blob-store or journal credential to the endpoint the manifest names | 13 | `cmd/quader/backup_restore.go` |
 | [SR-159](security-review/module-13-backup-import-configuration-logging-cli.md#sr-159) | Low | Fixed | A restore decompresses table files from the backup target without a bound on the decompressed size | 13 | `internal/backup/restore/source.go` |
 | [SR-160](security-review/module-13-backup-import-configuration-logging-cli.md#sr-160) | Low | Fixed | CLI reports print strings of a source registry and of backup manifests to the terminal with control characters | 13 | `internal/importer/npm.go` |
 | [SR-161](security-review/module-13-backup-import-configuration-logging-cli.md#sr-161) | Low | Fixed | Backup encryption accepts only classical X25519 age recipients although the linked age release has a hybrid one | 13 | `internal/backup/format/clientside.go` |
@@ -322,7 +324,7 @@ group files name each.
 | [SR-163](security-review/module-13-backup-import-configuration-logging-cli.md#sr-163) | Low | Fixed | The NuGet and Ansible importers publish an archive without comparing its own name and version with the listing | 13 | `internal/importer/nuget.go` |
 | [SR-164](security-review/module-13-backup-import-configuration-logging-cli.md#sr-164) | Low | Fixed | A create run inherits the pool object names of the newest manifest in the target without checking who wrote it | 13 | `internal/backup/create/preflight.go` |
 | [SR-165](security-review/module-13-backup-import-configuration-logging-cli.md#sr-165) | Low | Fixed | The copy's existence check takes any pool object of the listed size for the blob | 13 | `internal/backup/create/copy.go` |
-| [SR-166](security-review/module-13-backup-import-configuration-logging-cli.md#sr-166) | Low | Partly fixed | A create run reads the target marker and the previous manifest without a size bound | 13 | `internal/backup/create/preflight.go` |
+| [SR-166](security-review/module-13-backup-import-configuration-logging-cli.md#sr-166) | Low | Fixed | A create run reads the target marker and the previous manifest without a size bound | 13 | `internal/backup/create/preflight.go` |
 | [SR-167](security-review/module-14-scanners-processes-format-host.md#sr-167) | Low | Fixed | A tar inside a tar is split by the malware scanner without a depth bound | 14 | `internal/malware/unpack/unpack.go` |
 | [SR-168](security-review/module-14-scanners-processes-format-host.md#sr-168) | Low | Fixed | The image layer check does not count the holes of sparse tar entries | 14 | `internal/vuln/imagescan/layout.go` |
 | [SR-169](security-review/module-14-scanners-processes-format-host.md#sr-169) | Low | Fixed | The worker holds a scanner's whole analysis in memory, 256 MiB per run and two runs at a time | 14 | `internal/vuln/imagescan/client.go` |
@@ -382,7 +384,7 @@ group files name each.
 | [SR-223](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-223) | Low | Fixed | The description of a file and the origin of its signatures show the upstream address the settings withhold | sweep 6 | `internal/api/edge/links.go` |
 | [SR-224](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-224) | Low | Fixed | The signing key list of a repository names who created, promoted and retired each key to every reader | sweep 6 | `internal/api/v1/signing_keys.go` |
 | [SR-225](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-225) | Low | Fixed | The malware member and the release lists name who released an artifact to every reader and to anonymous | sweep 6 | `internal/api/edge/malware.go` |
-| [SR-226](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-226) | Low | Confirmed | The description of a file and the origin of its signatures name the uploader to every reader | sweep 6 | `internal/api/edge/links.go` |
+| [SR-226](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-226) | Low | Fixed | The description of a file and the origin of its signatures name the uploader to every reader | sweep 6 | `internal/api/edge/links.go` |
 | [SR-227](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-227) | Low | Fixed | The profiles of the download limits show a project Owner installation-wide use counts and administrators | sweep 6 | `internal/api/v1/limits_api.go` |
 | [SR-228](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-228) | Low | Fixed | The limits explanation resolves the path of any CI project for a project Owner | sweep 6 | `internal/api/v1/usage_api.go` |
 | [SR-229](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-229) | Low | Fixed | The cursors of the malware finds and of the signature findings carry the position of a hidden entry | sweep 6 | `internal/api/v1/malware_api.go` |

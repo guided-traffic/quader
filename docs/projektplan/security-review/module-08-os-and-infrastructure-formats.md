@@ -53,12 +53,15 @@ authorization on upload and delete.
 
 - **Severity / CWE:** Medium / CWE-789
 - **Status:** Confirmed (read: the reader's bounds, `readFiles`, the upload path up to the read; not run)
-- **Partly fixed:** 2026-12-23, by the change "reading an RPM package's header takes no more memory and time than the header's
-  own size allows" (package SRF-RPMHDR-1; R-RPM-003, Q-RPM-206, Q-RPM-207). The reader sums the joined paths before the first
-  one is made and refuses more than 64 MiB with 422 `rpm_malformed`, and it charges the replica's memory guard before it
-  allocates. Open: the metadata renderer still builds a package's `primary` and `filelists` entries whole (H-4795; the builder
-  measured 2 GiB allocated for 62 MiB of paths that need escaping, on the renderer alone); the plan's package SRF-RPMREPO-1
-  takes it.
+- **Fixed:** 2026-12-25, in two halves. The reader, on 2026-12-23, by the change "reading an RPM package's header takes no more
+  memory and time than the header's own size allows" (package SRF-RPMHDR-1; R-RPM-003, Q-RPM-206, Q-RPM-207): it sums the joined
+  paths before the first one is made, refuses more than 64 MiB with 422 `rpm_malformed`, and charges the replica's memory guard
+  before it allocates. The renderer of the metadata, by the change "an RPM package whose file or dependency lists are large no
+  longer fills the server's memory when it is uploaded" (package SRF-RPMREPO-1; R-RPM-005, Q-RPM-1750): each entry is written
+  straight into its compressed form, so what rendering holds no longer grows with it. The builder measured two entries of 40
+  MiB: 274 MiB allocated before, 6 MiB now. Unit tests hold both. What stays is the gap H-5068 of
+  [rpm.md](../../spec/formats/rpm.md): the lists of a local root together are not held to the bounds of Quader's own readers.
+  The entry of one package is, by the follow-up SRF-RPMSELFREAD-1 (Q-RPM-2900).
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/rpm/rpmfile/rpmfile.go:451` (`readFiles`, line 487), bounds at
   `internal/formats/rpm/rpmfile/rpmfile.go:19`; callers `internal/formats/rpm/upload.go:238` (`read`),
