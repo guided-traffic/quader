@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -202,6 +203,32 @@ func TestR_GO_014_ACallerWhoMayReadSomeModulesIsRelayedTheDatabase(t *testing.T)
 	want := []string{"query " + lookup, "query " + db + "latest", "query " + db + "latest", "query " + db + "tile/8/0/000.p/1", "query " + db + "tile/8/data/000.p/1"}
 	if got := up.Asked(); !slices.Equal(got, want) {
 		t.Errorf("the remote was asked %q, want %q", got, want)
+	}
+}
+
+// TestR_GO_014_AModuleBesideAProtectedPrefixIsLookedUp: through a virtual repository with a claim of git.example.com/acme/x-* the checksum
+// database is asked for the module git.example.com/acme/x and for none below the prefix, which answers 404 as a private module does.
+// Unit, two lookup lines.
+func TestR_GO_014_AModuleBesideAProtectedPrefixIsLookedUp(t *testing.T) {
+	l := newFakeLog(t)
+	lookup := "sumdb/" + l.name + "/lookup/git.example.com/acme/"
+	for module, want := range map[string]int{"x": http.StatusOK, "x-core": http.StatusNotFound} {
+		l.hold("git.example.com/acme/"+module, "v1.0.0", "h1:zip", "h1:mod")
+		up := &formattest.MemRemote{Queries: l.query}
+		o := hostOptions()
+		o.Class, o.RepoKey, o.RepoID, o.Remote = formats.Virtual, "go-all", 10, up
+		o.Resolver = formattest.Claimed{Prefix: "git.example.com/acme/x-", Planned: []formats.PlannedMember{{Member: vRemote, Tier: formats.TierRemote, MayFill: true}}}
+		o.Members = []repository.Repository{{
+			ID: strconv.FormatInt(vRemote.ID, 10), Name: vRemote.Name, Class: vRemote.Class, Format: string(ID), Lifecycle: repository.Active, Version: 1,
+			Config: []byte(`{"go":{"checksumDatabase":"` + l.vkey + ` https://` + l.name + `/"}}`),
+		}}
+		res, err := formattest.NewHost(New(), o).Serve(t.Context(), http.MethodGet, lookup+module+"@v1.0.0", nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if asked := len(up.Asked()) > 0; res.Code != want || asked != (want == http.StatusOK) {
+			t.Errorf("%s: %d after the queries %q, want %d", module, res.Code, up.Asked(), want)
+		}
 	}
 }
 

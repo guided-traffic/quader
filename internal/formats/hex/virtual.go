@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/hex/hexver"
 	"github.com/guided-traffic/quader/internal/formats/hex/registry"
 	"github.com/guided-traffic/quader/internal/formats/hex/rows"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
@@ -469,7 +470,7 @@ func (g *nameGate) admits(ctx context.Context, m *vmember, name string) (bool, e
 	if ok, seen := g.asked[k]; seen {
 		return ok, nil
 	}
-	away, err := g.rq.Host.Resolver().KeepsAway(ctx, g.rq, m.pm.Member, name)
+	away, err := searchguard.KeepsPackage(ctx, g.rq, m.pm.Member, name)
 	if err != nil {
 		return false, err
 	}

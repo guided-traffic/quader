@@ -788,7 +788,9 @@ flowchart LR
   entry. A remote member that the caller may not fill contributes only versions it holds (`CachedVersions`, R-AUTHZ-008), and a remote
   member's delivery rules decide its files (R-CUR-001). A member that cannot answer contributes the files it holds (Q-REPO-500). The
   project list takes each member's own list (a remote's is what it stored, Q-PYPI-14), less a name its delivery rules do not deliver and a
-  name the claims, pins and patterns keep away from that member; a nested virtual member is not asked for the list.
+  name the claims, pins and patterns keep away from that member (that very name,
+  [Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)); a nested
+  virtual member is not asked for the list.
 
 Acceptance criteria:
 

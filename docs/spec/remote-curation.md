@@ -7357,18 +7357,24 @@ flowchart LR
 | npm | the hits of a search, the build tool's lookup | nothing: its search asks no upstream |
 | NuGet | the hits of the v3 and v2 search and of autocomplete; a `packageid:` term and autocomplete's `id` that are one whole ID | every other term, `id:` and phrases included; the v2 query's texts |
 | Cargo, VS Code | the hits of a search | the text of a search |
+| Go | the module a checksum lookup through a virtual repository names | nothing |
+| PyPI, Hex | the names of the project list, of `names` and of `versions` | nothing |
 
+- A Go lookup is private where any member that relays the database keeps the module; a member the caller may not read at all counts as one
+  that keeps it, once `KeepsAway` holds the name.
 - Who may read the member is no part of the answer for a caller who reads anything in it; the format decides that per name.
 - A name `KeepsAway` lets pass is not asked again, so mode `onlyAllowed` costs no resolution for the names no rule allows.
 
 **Applied in the spec:** R-CUR-002; [formats/nuget.md](formats/nuget.md) R-NUGET-016, R-NUGET-018; [formats/npm.md](formats/npm.md)
-R-NPM-037; [formats/cargo.md](formats/cargo.md) R-CARGO-014; [formats/vsx.md](formats/vsx.md) R-VSX-031.
+R-NPM-037; [formats/cargo.md](formats/cargo.md) R-CARGO-014; [formats/vsx.md](formats/vsx.md) R-VSX-031;
+[formats/go.md](formats/go.md) R-GO-014; [formats/pypi.md](formats/pypi.md) R-PYPI-017; [formats/hex.md](formats/hex.md) R-HEX-019.
 Code: `KeepsPackage` of [searchguard.go](../../internal/formats/searchguard/searchguard.go), `keepsQuery` of
 [search_remote.go](../../internal/formats/nuget/search_remote.go). Tested by
 `TestR_CUR_002_AnExactNameIsKeptOnlyWhereItIsProtectedItself` and, in both directions for each format,
 `TestR_NPM_037_APackageBesideAProtectedPrefixIsListedAndLookedUp`, `TestR_NUGET_016_APackageBesideAProtectedPrefixIsAskedForAndListed`,
-`TestR_NUGET_018_APackageBesideAProtectedPrefixIsListed`, `TestR_CARGO_014_ACrateBesideAProtectedPrefixIsListed` and
-`TestR_VSX_031_AnExtensionBesideAProtectedPrefixIsListed` (unit).
+`TestR_NUGET_018_APackageBesideAProtectedPrefixIsListed`, `TestR_CARGO_014_ACrateBesideAProtectedPrefixIsListed`,
+`TestR_VSX_031_AnExtensionBesideAProtectedPrefixIsListed`, `TestR_GO_014_AModuleBesideAProtectedPrefixIsLookedUp`,
+`TestR_PYPI_017_AProjectBesideAProtectedPrefixIsListed` and `TestR_HEX_019_APackageBesideAProtectedPrefixIsListed` (unit).
 
 ## What this does not cover
 

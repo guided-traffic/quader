@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/go/modpath"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
@@ -262,7 +263,7 @@ func virtualPrivate(ctx context.Context, rq *formats.Request, module, name strin
 		if !relays(m.Config, name) {
 			continue
 		}
-		away, err := rq.Host.Resolver().KeepsAway(ctx, rq, mrq.RepoRef(), module)
+		away, err := searchguard.KeepsPackage(ctx, rq, mrq.RepoRef(), module)
 		if err != nil || away {
 			return away, err
 		}

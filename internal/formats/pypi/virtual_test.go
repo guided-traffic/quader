@@ -229,6 +229,15 @@ func (virtualResolver) Artifact(_ context.Context, _ *formats.Request, _ formats
 	return nil
 }
 
+// Plan leaves vRemote out of the resolution of a name the test lists.
+func (r virtualResolver) Plan(_ context.Context, _ *formats.Request, _ formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
+	plan := &formats.VirtualPlan{Admitted: true, Members: []formats.PlannedMember{{Member: vLocal, Tier: formats.TierLocal}}}
+	if !slices.Contains(r.away, info.RoutingName) {
+		plan.Members = append(plan.Members, formats.PlannedMember{Member: vRemote, Tier: formats.TierRemote, Position: 1, MayFill: true})
+	}
+	return plan, nil
+}
+
 func (r virtualResolver) KeepsAway(_ context.Context, _ *formats.Request, m formats.RepoRef, term string) (bool, error) {
 	return m.Name == vRemote.Name && slices.Contains(r.away, term), nil
 }
@@ -279,8 +288,8 @@ func TestR_PYPI_017_ThePagesOfAVirtualRepository(t *testing.T) {
 		}
 	}
 	tw.mu.Unlock()
-	if body := get(t, h, "simple/", "", "").Body.String(); strings.Contains(body, "acme-tools") {
-		t.Errorf("the claim keeps acme-tools away from the remote, and the list names it: %s", body)
+	if r := get(t, h, "simple/", "", ""); r.Code != http.StatusOK || strings.Contains(r.Body.String(), "acme-tools") {
+		t.Errorf("the claim keeps acme-tools away from the remote, and the list names it: %d %s", r.Code, r.Body.String())
 	}
 
 	page := jsonPage(t, h, "six")
@@ -295,6 +304,28 @@ func TestR_PYPI_017_ThePagesOfAVirtualRepository(t *testing.T) {
 	}
 	if r := get(t, h, "simple/seven/", "", ""); r.Code != http.StatusNotFound {
 		t.Errorf("a project no member page holds: %d, want 404", r.Code)
+	}
+}
+
+// TestR_PYPI_017_AProjectBesideAProtectedPrefixIsListed: with a claim of acme-* the project list of a virtual repository names the project
+// acme of the remote member, whose page it serves, and none below the prefix. In-memory host, two rows.
+func TestR_PYPI_017_AProjectBesideAProtectedPrefixIsListed(t *testing.T) {
+	tw := newTwin()
+	h := formattest.NewHost(New(), formattest.HostOptions{Class: formats.Virtual, RepoKey: "py-all", Data: tw, Resolver: formattest.Claimed{
+		Prefix: "acme-", Owner: vLocal.Name, Planned: []formats.PlannedMember{{Member: vLocal, Tier: formats.TierLocal}, {Member: vRemote, Tier: formats.TierRemote, MayFill: true}},
+	}})
+	*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{repoOf(vLocal), repoOf(vRemote)}, nil, 60)
+	for _, r := range []rows.File{
+		{RepoID: vRemote.ID, Project: "acme", Filename: "acme-1.0.tar.gz", Version: "1"},
+		{RepoID: vRemote.ID, Project: "acme-core", Filename: "acme_core-1.0.tar.gz", Version: "1"},
+	} {
+		if err := tw.PutFile(t.Context(), nil, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list := get(t, h, "simple/", "", "")
+	if body := list.Body.String(); list.Code != http.StatusOK || !strings.Contains(body, ">acme<") || strings.Contains(body, "acme-core") {
+		t.Errorf("the project list: %d %s, want acme alone", list.Code, body)
 	}
 }
 

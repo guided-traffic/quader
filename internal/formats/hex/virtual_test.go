@@ -403,3 +403,27 @@ func exposedVirtual() *formattest.ExposedVirtual {
 		Documents: []string{PackagePath(vPackage), pathVersions, "api/packages/" + vPackage},
 	}
 }
+
+// TestR_HEX_019_APackageBesideAProtectedPrefixIsListed: with a claim of acme_* the lists of a virtual repository name the package acme a
+// remote member stores and none below the prefix. Unit, two rows.
+func TestR_HEX_019_APackageBesideAProtectedPrefixIsListed(t *testing.T) {
+	tw := newTwin()
+	o := hostOptions()
+	o.Data, o.Class, o.RepoKey, o.RepoID, o.Members = tw, formats.Virtual, "hex-all", 10, []repository.Repository{memberRow(t, vRemote)}
+	o.Resolver = formattest.Claimed{Prefix: "acme_", Planned: []formats.PlannedMember{{Member: vRemote, Tier: formats.TierRemote, MayFill: true}}}
+	h := formattest.NewHost(New(), o)
+	v, err := hexver.Parse("1.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, name := range []string{"acme", "acme_core"} {
+		if err := tw.PutRelease(t.Context(), nil, rows.Release{RepoID: vRemote.ID, Name: name, Version: "1.0.0", Precedence: hexver.Precedence(v), ItemID: int64(i) + 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, p := range []string{pathNames, pathVersions} {
+		if d := document(t, h, p); !strings.Contains(d, "acme") || strings.Contains(d, "acme_core") {
+			t.Errorf("%s: %q, want acme alone", p, d)
+		}
+	}
+}

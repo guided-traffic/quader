@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/pypi/dist"
 	"github.com/guided-traffic/quader/internal/formats/pypi/index"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 )
 
 // virtualList is the model of a virtual repository's `simple/` (R-PYPI-017): the union of its members' lists, each the projects of the
@@ -36,7 +37,7 @@ func virtualList(ctx context.Context, rq *formats.Request, st Store) (index.List
 			if seen[name] || (set != nil && !set.Package(name).Delivered) {
 				continue
 			}
-			away, err := rq.Host.Resolver().KeepsAway(ctx, rq, mrq.RepoRef(), name)
+			away, err := searchguard.KeepsPackage(ctx, rq, mrq.RepoRef(), name)
 			if err != nil {
 				return index.List{}, err
 			}

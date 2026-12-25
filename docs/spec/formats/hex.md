@@ -764,7 +764,8 @@ flowchart LR
   carries `Cache-Status: quader; detail=partial` (R-REPO-020). A package or a release nobody else has then answers the failure, not `404`.
   A caller who may not fill a remote (R-AUTHZ-008) sees of it what it stores.
 - **`names`, `versions`** and the package's information (R-HEX-015): the same choice over what the members hold, without a request upstream
-  (Q-HEX-24, [Q-HEX-103](#q-hex-103--the-packages-information-of-a-virtual-is-of-what-its-members-hold)).
+  (Q-HEX-24, [Q-HEX-103](#q-hex-103--the-packages-information-of-a-virtual-is-of-what-its-members-hold)). The lists name a package beside a
+  claimed prefix, which its own request serves ([Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)).
 - Fields of a `Package` Quader does not know come from the first remote that contributes a release
   ([Q-HEX-102](#q-hex-102--the-unknown-fields-of-a-merged-package-are-the-first-contributing-remotes)). The advisories are Quader's own
   over the releases served (R-HEX-024).
