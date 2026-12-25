@@ -2403,8 +2403,9 @@ Conventions these screens follow:
   `Quader-Authz-Min-Epoch` on whatever follows, so the screens re-read without extra code ([access-http.spec.ts](../../web/src/app/api/access-http.spec.ts) proves the hand-off for a
   policy `PUT` and a role binding). After such a write the screen also calls `SessionStore.refreshCapabilities()`.
 - **Re-authentication and expiry.** An editor that gets 401 `reauthentication_required` stores its non-secret entries with `DraftStore.keep` (session storage, keyed by route);
-  after the sign-in returns to the route, `DraftStore.take` fills the form again. Editors register their unsaved state with `DraftStore.track`, which is what "Copy draft as JSON"
-  in the "Your session has ended" dialog copies. Forms that hold a secret (a token value, a pasted token) use neither.
+  after the sign-in returns to the route, `DraftStore.take` fills the form again. A page with several forms names each by a section (`keep(draft, section)`), and
+  `unsavedChangesGuard` does not ask on the way to that sign-in while the route holds a draft. Editors register their unsaved state with `DraftStore.track`, which is what "Copy draft as JSON"
+  in the "Your session has ended" dialog copies. A secret in a form (a password, a private key, a pasted token) is left out of both.
 - **Secrets.** A created or rotated token value lives in a signal of the owning component and is passed to `<quader-token-secret>` as an input; it is shown in a password input with a
   reveal toggle and a copy button, and dropped when the panel is dismissed or the component is destroyed. "Revoke by value" clears its field whatever the answer was.
 - **Lost token value.** A retried create that answers 409 `token_already_issued` carries the `tokenId`; `TokenManager` revokes it and creates again with a new key (R-UI-042).

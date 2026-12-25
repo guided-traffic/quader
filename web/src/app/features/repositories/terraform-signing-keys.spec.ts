@@ -2,7 +2,7 @@ import { ApiError } from '../../api/problem';
 import { TerraformApi } from '../../api/terraform-api';
 import { FakeTerraformApi, TERRAFORM_NEXT, TERRAFORM_PRIMARY, terraformKey } from '../../api/testing/fakes-terraform';
 import { LIVE_FAST_MS } from '../../core/live-refresh';
-import { buttonByText, expectAccessible, renderScreen, settle, text, type } from '../../testing/screen';
+import { browserStorage, buttonByText, expectAccessible, renderScreen, settle, text, type } from '../../testing/screen';
 import { formatTime } from '../../shared/time-format';
 import { TerraformSigningKeys } from './terraform-signing-keys';
 
@@ -136,6 +136,25 @@ describe('Terraform signing keys panel', () => {
       await elapse(r, 10 * LIVE_FAST_MS);
       expect(fake.reads).toBe(settled);
     });
+  });
+
+  it('R-UI-042 R-UI-043 an import that needs a recent sign-in keeps the way chosen alone, and the rotation is open at it again after it', async () => {
+    browserStorage.clear('session');
+    const { r, fake } = await render([TERRAFORM_PRIMARY], undefined, true);
+    await openRotation(r);
+    buttonByText(r.root, 'Import a key').click();
+    await settle(r.fixture);
+    type(r.root.querySelector<HTMLTextAreaElement>('#terraform-import-key')!, 'SECRET KEY MATERIAL');
+    type(r.root.querySelector<HTMLInputElement>('#terraform-import-pass')!, 'correct horse');
+    await settle(r.fixture);
+    fake.actionFailure = new ApiError(401, { code: 'reauthentication_required' }, 'r');
+    buttonByText(r.root, 'Import as next key').click();
+    await settle(r.fixture);
+    expect(browserStorage.entries('session').filter(([k]) => k.startsWith('quader.draft:')).map(([, v]) => v)).toEqual(['{"choice":"import"}']);
+
+    const again = await render([TERRAFORM_PRIMARY], undefined, true);
+    expect(again.r.root.querySelector<HTMLTextAreaElement>('#terraform-import-key')!.value).toBe('');
+    expect(browserStorage.entries('session').filter(([k]) => k.startsWith('quader.draft:'))).toEqual([]);
   });
 
   it('R-TF-021 promoting asks first and says what clients see; the old key is retired', async () => {

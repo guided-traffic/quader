@@ -34212,7 +34212,7 @@
     <unit id="picture.heading.icon">
       <notes>
         <note category="location">src/app/features/projects/project-settings.ts:132,133</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:262,263</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:263,264</note>
       </notes>
       <segment>
         <source>Icon</source>
@@ -34576,7 +34576,7 @@
     </unit>
     <unit id="sig.project.heading">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:34</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:35</note>
       </notes>
       <segment>
         <source>Trust anchors</source>
@@ -34584,7 +34584,7 @@
     </unit>
     <unit id="sig.anchor.not-applied">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:41,43</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:42,44</note>
         <note category="location">src/app/shared/signatures/anchor-table.ts:177</note>
       </notes>
       <segment>
@@ -34593,9 +34593,9 @@
     </unit>
     <unit id="sig.form.heading">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:45,47</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:46,48</note>
         <note category="location">src/app/features/settings/signature-settings.html:39,41</note>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:141</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:179</note>
       </notes>
       <segment>
         <source>Add trust anchor</source>
@@ -34603,7 +34603,7 @@
     </unit>
     <unit id="sig.project.also">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:56,57</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:57,58</note>
       </notes>
       <segment>
         <source>Also trusted in this project</source>
@@ -34611,7 +34611,7 @@
     </unit>
     <unit id="sig.project.also-note">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:57,58</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:58,59</note>
       </notes>
       <segment>
         <source>The anchors of the installation apply in every project; a project cannot switch them off.</source>
@@ -34619,7 +34619,7 @@
     </unit>
     <unit id="sig.project.hint">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:126</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:128</note>
       </notes>
       <segment>
         <source>Certificates and keys whose signatures read as verified in this project&apos;s repositories.</source>
@@ -34627,7 +34627,7 @@
     </unit>
     <unit id="sig.project.hint-off">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:127</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:129</note>
       </notes>
       <segment>
         <source>This project&apos;s anchors do not apply while project anchors are switched off.</source>
@@ -34635,7 +34635,7 @@
     </unit>
     <unit id="sig.project.caption">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:129</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:131</note>
       </notes>
       <segment>
         <source>Trust anchors of this project</source>
@@ -34643,7 +34643,7 @@
     </unit>
     <unit id="sig.project.empty">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:130</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:132</note>
       </notes>
       <segment>
         <source>This project has no trust anchor of its own.</source>
@@ -34651,7 +34651,7 @@
     </unit>
     <unit id="sig.project.installation-caption">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:131</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:133</note>
       </notes>
       <segment>
         <source>Trust anchors of the installation</source>
@@ -34659,16 +34659,27 @@
     </unit>
     <unit id="sig.project.installation-empty">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:132</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:134</note>
       </notes>
       <segment>
         <source>The installation has no trust anchor that applies.</source>
       </segment>
     </unit>
+    <unit id="signing.draft-restored">
+      <notes>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:149</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:251</note>
+        <note category="location">src/app/features/settings/signing-identity.ts:269</note>
+        <note category="location">src/app/features/settings/signing-identity.ts:272</note>
+      </notes>
+      <segment>
+        <source>Your entries were restored. Send them again.</source>
+      </segment>
+    </unit>
     <unit id="sig.anchor.remove-title">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:165</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:288</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:177</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:299</note>
       </notes>
       <segment>
         <source>Remove the trust anchor <ph id="0" equiv="title" disp="title"/>?</source>
@@ -34676,8 +34687,8 @@
     </unit>
     <unit id="sig.anchor.remove-text">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:166</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:290</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:178</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:301</note>
       </notes>
       <segment>
         <source>The signatures it knows read &quot;Signed · signer not trusted&quot; unless another anchor knows their signer.</source>
@@ -34685,8 +34696,8 @@
     </unit>
     <unit id="sig.anchor.remove-confirm">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:167</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:292</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:179</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:303</note>
       </notes>
       <segment>
         <source>Remove trust anchor</source>
@@ -34694,8 +34705,8 @@
     </unit>
     <unit id="sig.anchor.removed">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:178</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:303</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:190</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:314</note>
       </notes>
       <segment>
         <source>Trust anchor removed.</source>
@@ -34703,7 +34714,7 @@
     </unit>
     <unit id="sig.project.count-one">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:188</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:200</note>
       </notes>
       <segment>
         <source>1 trust anchor of this project</source>
@@ -34711,7 +34722,7 @@
     </unit>
     <unit id="sig.project.count">
       <notes>
-        <note category="location">src/app/features/projects/project-signature-anchors.ts:188</note>
+        <note category="location">src/app/features/projects/project-signature-anchors.ts:200</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> trust anchors of this project</source>
@@ -34763,7 +34774,7 @@
         <note category="location">src/app/features/projects/project-storage-quota.ts:116</note>
         <note category="location">src/app/features/repositories/remote-cache.ts:453</note>
         <note category="location">src/app/features/repositories/repository-delivery.ts:212</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:812</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:813</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:131</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:103</note>
         <note category="location">src/app/features/repositories/repository-names.ts:325</note>
@@ -36110,9 +36121,9 @@
         <note category="location">src/app/features/repositories/conflict-fields.ts:67</note>
         <note category="location">src/app/features/repositories/repository-create.html:101,103</note>
         <note category="location">src/app/features/repositories/repository-create.ts:683</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:238,240</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1083</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1113</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:239,241</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1087</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1117</note>
       </notes>
       <segment>
         <source>Description (optional)</source>
@@ -36123,9 +36134,9 @@
         <note category="location">src/app/features/repositories/conflict-fields.ts:69</note>
         <note category="location">src/app/features/repositories/repository-create.html:214,215</note>
         <note category="location">src/app/features/repositories/repository-create.ts:685</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:672,673</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1093</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1115</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:673,674</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1097</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1119</note>
       </notes>
       <segment>
         <source>Administrator notes</source>
@@ -36135,7 +36146,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:71</note>
         <note category="location">src/app/features/repositories/repository-create.ts:687</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1117</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1121</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:48,50</note>
       </notes>
       <segment>
@@ -36146,7 +36157,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:73</note>
         <note category="location">src/app/features/repositories/repository-create.ts:689</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1119</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1123</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:66,68</note>
       </notes>
       <segment>
@@ -36157,7 +36168,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:75</note>
         <note category="location">src/app/features/repositories/repository-create.ts:691</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1121</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1125</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:109,111</note>
       </notes>
       <segment>
@@ -36208,7 +36219,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:88</note>
         <note category="location">src/app/features/repositories/repository-create.ts:448</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:340,341</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:341,342</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:242</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:127</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:258,260</note>
@@ -36259,7 +36270,7 @@
     <unit id="upstream.hosts">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:96</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:344,346</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:345,347</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:131</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:545,546</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:76,77</note>
@@ -36303,7 +36314,7 @@
     <unit id="upstream.offline">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:106</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:363,365</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:364,366</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:142</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:947,949</note>
       </notes>
@@ -40409,7 +40420,7 @@
     <unit id="repo.deleting">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:354,355</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:856,857</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:857,858</note>
         <note category="location">src/app/features/repositories/repository-list.html:187,188</note>
       </notes>
       <segment>
@@ -40427,7 +40438,7 @@
     <unit id="repo.loading.repository">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:399,401</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:131,132</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:132,133</note>
       </notes>
       <segment>
         <source>Loading the repository.</source>
@@ -45469,9 +45480,9 @@
       <notes>
         <note category="location">src/app/features/repositories/mirror-settings.ts:47</note>
         <note category="location">src/app/features/repositories/repository-create.html:230,231</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:153</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:414</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1087</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:154</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:415</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1091</note>
       </notes>
       <segment>
         <source>Mirror</source>
@@ -46843,11 +46854,27 @@
         <source>Quader dates a key it generates one hour before it makes it, so that a client whose clock runs up to an hour behind still accepts its signatures.</source>
       </segment>
     </unit>
+    <unit id="signing-keys.again.import">
+      <notes>
+        <note category="location">src/app/features/repositories/public-keys.ts:34</note>
+      </notes>
+      <segment>
+        <source>You are signed in again. Paste the key again: the browser never keeps it.</source>
+      </segment>
+    </unit>
+    <unit id="signing-keys.again.generate">
+      <notes>
+        <note category="location">src/app/features/repositories/public-keys.ts:35</note>
+      </notes>
+      <segment>
+        <source>You are signed in again. Generate the next key again.</source>
+      </segment>
+    </unit>
     <unit id="repo.detail.advanced">
       <notes>
         <note category="location">src/app/features/repositories/remote-cache.ts:53,54</note>
         <note category="location">src/app/features/repositories/remote-cache.ts:248,249</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:797,798</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:798,799</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -47460,8 +47487,8 @@
     <unit id="repo.col.class">
       <notes>
         <note category="location">src/app/features/repositories/repository-class.ts:40</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:139,140</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:743,744</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:140,141</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:744,745</note>
         <note category="location">src/app/features/repositories/repository-list.html:70,71</note>
         <note category="location">src/app/features/repositories/repository-list.html:74</note>
         <note category="location">src/app/features/repositories/repository-list.ts:369</note>
@@ -47624,7 +47651,7 @@
         <note category="location">src/app/features/repositories/repository-create.html:72,74</note>
         <note category="location">src/app/features/repositories/repository-create.ts:445</note>
         <note category="location">src/app/features/repositories/repository-create.ts:681</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:233,234</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:234,235</note>
       </notes>
       <segment>
         <source>Key</source>
@@ -47684,7 +47711,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:158,159</note>
         <note category="location">src/app/features/repositories/repository-create.ts:693</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:395,396</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:396,397</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -47742,8 +47769,8 @@
     <unit id="repo.group.access">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:225,226</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:539,540</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1091</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:540,541</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1095</note>
       </notes>
       <segment>
         <source>Access details</source>
@@ -47779,7 +47806,7 @@
     <unit id="repo.api.function-hint">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:274,277</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:782,784</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:783,785</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code&gt;" dispEnd="&lt;/code&gt;">quader_curl</pc> is the function of the manual&apos;s Personal access tokens: it hands curl the token from <pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code&gt;" dispEnd="&lt;/code&gt;">QUADER_TOKEN</pc> on standard input, so no process list shows it. </source>
@@ -47873,7 +47900,7 @@
     <unit id="repo.detail.api.copy-request">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.ts:488</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:999</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1002</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:309</note>
       </notes>
       <segment>
@@ -48045,7 +48072,7 @@
     </unit>
     <unit id="repo.settings.deb-keys-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:54,55</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:54,56</note>
       </notes>
       <segment>
         <source>The keys that sign the repository&apos;s indexes.</source>
@@ -48053,7 +48080,7 @@
     </unit>
     <unit id="repo.settings.index-state">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:66,67</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:67,68</note>
       </notes>
       <segment>
         <source>Indexes</source>
@@ -48061,7 +48088,7 @@
     </unit>
     <unit id="repo.settings.reindex">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:87,89</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:88,90</note>
       </notes>
       <segment>
         <source>Package metadata</source>
@@ -48069,7 +48096,7 @@
     </unit>
     <unit id="repo.tab.ansible-imports">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:99,100</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:100,101</note>
       </notes>
       <segment>
         <source>Import tasks</source>
@@ -48077,7 +48104,7 @@
     </unit>
     <unit id="repo.settings.imports-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:101,102</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:102,103</note>
       </notes>
       <segment>
         <source>The imports of published collections and their logs.</source>
@@ -48085,7 +48112,7 @@
     </unit>
     <unit id="repo.tab.ansible-tombstones">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:113,114</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:114,115</note>
       </notes>
       <segment>
         <source>Tombstones</source>
@@ -48093,7 +48120,7 @@
     </unit>
     <unit id="repo.settings.tombstones-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:115,116</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:116,117</note>
       </notes>
       <segment>
         <source>Deleted collection versions whose names stay taken.</source>
@@ -48101,7 +48128,7 @@
     </unit>
     <unit id="repo.detail.consumer">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:136,138</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:137,139</note>
       </notes>
       <segment>
         <source> You may use this repository but not read or change its configuration. </source>
@@ -48109,8 +48136,8 @@
     </unit>
     <unit id="repo.col.format">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:141,142</note>
-        <note category="location">src/app/features/repositories/repository-detail.html:745,746</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:142,143</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:746,747</note>
         <note category="location">src/app/features/repositories/repository-list.html:57,58</note>
         <note category="location">src/app/features/repositories/repository-list.html:61</note>
         <note category="location">src/app/features/repositories/repository-list.ts:367</note>
@@ -48121,7 +48148,7 @@
     </unit>
     <unit id="repo.field.description">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:143,144</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:144,145</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -48129,7 +48156,7 @@
     </unit>
     <unit id="repo.consumer.mirror-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:154,156</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:155,157</note>
       </notes>
       <segment>
         <source>The state of the background passes, and a pass on request.</source>
@@ -48137,7 +48164,7 @@
     </unit>
     <unit id="repo.detail.deleting">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:203,206</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:204,207</note>
       </notes>
       <segment>
         <source>This repository is being deleted. It cannot be changed.</source>
@@ -48145,7 +48172,7 @@
     </unit>
     <unit id="repo.detail.credential-unresolved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:214,216</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:215,217</note>
       </notes>
       <segment>
         <source> The replica <ph id="0" equiv="INTERPOLATION" disp="{{ check.replica }}"/> cannot read the upstream credential since <ph id="1" equiv="INTERPOLATION_1" disp="{{ check.since | time }}"/>. Its fetches from the upstream fail until the file can be used. </source>
@@ -48153,7 +48180,7 @@
     </unit>
     <unit id="repo.settings.key-help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:235,237</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:236,238</note>
       </notes>
       <segment>
         <source>Part of the repository&apos;s address. It cannot be changed.</source>
@@ -48161,7 +48188,7 @@
     </unit>
     <unit id="repo.visibility.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:272,273</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:273,274</note>
         <note category="location">src/app/features/repositories/repository-visibility.ts:68,69</note>
         <note category="location">src/app/features/upstream/upstream-registry.ts:246</note>
       </notes>
@@ -48171,7 +48198,7 @@
     </unit>
     <unit id="wellknown.managed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:326</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:327</note>
       </notes>
       <segment>
         <source>Managed in <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;adminLink()&quot;&gt;" dispEnd="&lt;/a&gt;">Admin area › Upstream registries</pc>.</source>
@@ -48179,7 +48206,7 @@
     </unit>
     <unit id="wellknown.managed-text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:328,330</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:329,331</note>
       </notes>
       <segment>
         <source>Managed in Admin area › Upstream registries.</source>
@@ -48187,8 +48214,8 @@
     </unit>
     <unit id="upstream.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:337,338</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1085</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:338,339</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1089</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:151</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:192,194</note>
       </notes>
@@ -48198,7 +48225,7 @@
     </unit>
     <unit id="upstream.hosts.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:349,351</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:350,352</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:580,582</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:106,109</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:322,324</note>
@@ -48209,7 +48236,7 @@
     </unit>
     <unit id="wellknown.account.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:352,353</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:353,354</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:363,364</note>
       </notes>
       <segment>
@@ -48218,7 +48245,7 @@
     </unit>
     <unit id="wellknown.offline.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:365,366</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:366,367</note>
       </notes>
       <segment>
         <source>Serve only what is cached; ask the registry nothing.</source>
@@ -48226,7 +48253,7 @@
     </unit>
     <unit id="repo.settings.mirror-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:415,416</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:416,417</note>
       </notes>
       <segment>
         <source>Whether background passes store what the upstream offers, and within which bounds.</source>
@@ -48234,7 +48261,7 @@
     </unit>
     <unit id="mirror.status.unsaved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:430,432</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:431,433</note>
       </notes>
       <segment>
         <source>The status appears once the repository is saved in mode mirror.</source>
@@ -48242,7 +48269,7 @@
     </unit>
     <unit id="repo.settings.format-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:495,496</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:496,497</note>
       </notes>
       <segment>
         <source>What the format does differently in this repository. The defaults suit most repositories.</source>
@@ -48250,7 +48277,7 @@
     </unit>
     <unit id="repo.settings.notes-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:674,676</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:675,677</note>
       </notes>
       <segment>
         <source>Notes for the people who configure the repository.</source>
@@ -48258,7 +48285,7 @@
     </unit>
     <unit id="repo.settings.service-accounts">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:724,725</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:725,726</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -48266,7 +48293,7 @@
     </unit>
     <unit id="repo.settings.service-accounts-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:726,727</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:727,728</note>
       </notes>
       <segment>
         <source>Accounts that hold their rights on this repository and nowhere else, each with its technical tokens.</source>
@@ -48274,7 +48301,7 @@
     </unit>
     <unit id="repo.settings.details">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:739</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:740</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:495</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:514</note>
       </notes>
@@ -48284,7 +48311,7 @@
     </unit>
     <unit id="repo.settings.details-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:740,743</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:741,744</note>
       </notes>
       <segment>
         <source>The class, the format, the layout and the dates of the repository.</source>
@@ -48292,7 +48319,7 @@
     </unit>
     <unit id="repo.detail.layout">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:747,748</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:748,749</note>
       </notes>
       <segment>
         <source>Layout</source>
@@ -48300,7 +48327,7 @@
     </unit>
     <unit id="repo.detail.project">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:750,751</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:751,752</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -48308,7 +48335,7 @@
     </unit>
     <unit id="repo.detail.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:754,755</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:755,756</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:547,548</note>
       </notes>
       <segment>
@@ -48317,7 +48344,7 @@
     </unit>
     <unit id="repo.detail.updated">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:758,759</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:759,760</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:551,552</note>
       </notes>
       <segment>
@@ -48326,7 +48353,7 @@
     </unit>
     <unit id="repo.col.activity">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:762,763</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:763,764</note>
         <note category="location">src/app/features/repositories/repository-list.ts:455</note>
       </notes>
       <segment>
@@ -48335,7 +48362,7 @@
     </unit>
     <unit id="repo.tab.api">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:771</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:772</note>
       </notes>
       <segment>
         <source>API</source>
@@ -48343,7 +48370,7 @@
     </unit>
     <unit id="repo.settings.api-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:772,774</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:773,775</note>
       </notes>
       <segment>
         <source>The stored document, and each unsaved change as the request that saves it.</source>
@@ -48351,7 +48378,7 @@
     </unit>
     <unit id="repo.detail.api.document">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:774,775</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:775,776</note>
       </notes>
       <segment>
         <source>Stored document</source>
@@ -48359,7 +48386,7 @@
     </unit>
     <unit id="repo.detail.api.patch">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:776,777</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:777,778</note>
       </notes>
       <segment>
         <source>Your change as a request</source>
@@ -48367,7 +48394,7 @@
     </unit>
     <unit id="repo.detail.api.nochange">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:787,789</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:788,790</note>
       </notes>
       <segment>
         <source>Change a setting to see the request that saves it.</source>
@@ -48375,7 +48402,7 @@
     </unit>
     <unit id="repo.settings.advanced-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:799,801</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:800,802</note>
       </notes>
       <segment>
         <source>Disable, move or delete this repository.</source>
@@ -48383,7 +48410,7 @@
     </unit>
     <unit id="repo.enable.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:806,807</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:807,808</note>
       </notes>
       <segment>
         <source>Enable repository</source>
@@ -48391,7 +48418,7 @@
     </unit>
     <unit id="repo.enable.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:807,808</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:808,809</note>
       </notes>
       <segment>
         <source>The repository is disabled: it serves nothing and takes no publish.</source>
@@ -48399,8 +48426,8 @@
     </unit>
     <unit id="repo.enable.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:808,810</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1842</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:809,811</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1846</note>
       </notes>
       <segment>
         <source>Enable repository</source>
@@ -48408,7 +48435,7 @@
     </unit>
     <unit id="repo.disable.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:810,811</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:811,812</note>
       </notes>
       <segment>
         <source>Disable repository</source>
@@ -48416,7 +48443,7 @@
     </unit>
     <unit id="repo.disable.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:811,812</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:812,813</note>
       </notes>
       <segment>
         <source>Clients can no longer download from it or publish to it; its content stays.</source>
@@ -48424,8 +48451,8 @@
     </unit>
     <unit id="repo.disable.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:812,814</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1836</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:813,815</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1840</note>
       </notes>
       <segment>
         <source>Disable repository</source>
@@ -48433,7 +48460,7 @@
     </unit>
     <unit id="repo.move.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:822,823</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:823,824</note>
       </notes>
       <segment>
         <source>Move to another project</source>
@@ -48441,7 +48468,7 @@
     </unit>
     <unit id="repo.move.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:824,825</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:825,826</note>
       </notes>
       <segment>
         <source> The repository keeps its key and its content; its address changes. You must be Owner of the target project too. </source>
@@ -48449,7 +48476,7 @@
     </unit>
     <unit id="repo.move.target">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:829,830</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:830,831</note>
       </notes>
       <segment>
         <source>Target project</source>
@@ -48457,7 +48484,7 @@
     </unit>
     <unit id="repo.move.action">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:836,837</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:837,838</note>
       </notes>
       <segment>
         <source> Move repository </source>
@@ -48465,7 +48492,7 @@
     </unit>
     <unit id="repo.delete.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:842,843</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:843,844</note>
       </notes>
       <segment>
         <source>Delete repository</source>
@@ -48473,7 +48500,7 @@
     </unit>
     <unit id="repo.detail.delete-note">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:843,844</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:844,845</note>
       </notes>
       <segment>
         <source>Deleting the repository removes it and everything in it for good. It runs as a job, and the key stays taken until it has finished.</source>
@@ -48481,7 +48508,7 @@
     </unit>
     <unit id="repo.detail.delete">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.html:844,846</note>
+        <note category="location">src/app/features/repositories/repository-detail.html:845,847</note>
       </notes>
       <segment>
         <source>Delete repository</source>
@@ -48489,7 +48516,7 @@
     </unit>
     <unit id="wellknown.account.basic-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:356</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:357</note>
       </notes>
       <segment>
         <source>Username and password of <ph id="0" equiv="user" disp="remote.username"/></source>
@@ -48497,7 +48524,7 @@
     </unit>
     <unit id="upstream.auth.basic">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:357</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:358</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:170</note>
         <note category="location">src/app/features/upstream/upstream-account.ts:15</note>
       </notes>
@@ -48507,7 +48534,7 @@
     </unit>
     <unit id="upstream.auth.bearer">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:359</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:360</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:172</note>
         <note category="location">src/app/features/upstream/upstream-account.ts:16</note>
       </notes>
@@ -48517,7 +48544,7 @@
     </unit>
     <unit id="wellknown.account.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:361</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:362</note>
       </notes>
       <segment>
         <source>No account</source>
@@ -48525,7 +48552,7 @@
     </unit>
     <unit id="repo.settings.access-hint-remote">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:387</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:388</note>
       </notes>
       <segment>
         <source>What callers without access learn about the repository.</source>
@@ -48533,7 +48560,7 @@
     </unit>
     <unit id="repo.settings.access-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:388</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:389</note>
       </notes>
       <segment>
         <source>Which paths the repository admits, and what callers without access learn about it.</source>
@@ -48541,7 +48568,7 @@
     </unit>
     <unit id="repo.settings.index-hint-state">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:467</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:468</note>
       </notes>
       <segment>
         <source>The state of the repository&apos;s indexes.</source>
@@ -48549,7 +48576,7 @@
     </unit>
     <unit id="repo.settings.index-hint-both">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:469</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:470</note>
       </notes>
       <segment>
         <source>The state of the repository&apos;s indexes, and a rebuild.</source>
@@ -48557,7 +48584,7 @@
     </unit>
     <unit id="repo.settings.index-hint-rebuild">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:470</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:471</note>
       </notes>
       <segment>
         <source>A rebuild of the repository&apos;s indexes.</source>
@@ -48565,7 +48592,7 @@
     </unit>
     <unit id="repo.settings.reindex-running">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:515</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:516</note>
       </notes>
       <segment>
         <source>Reading the packages again</source>
@@ -48573,7 +48600,7 @@
     </unit>
     <unit id="repo.settings.npm-reindex-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:520</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:521</note>
       </notes>
       <segment>
         <source>Read the stored tarballs again after a fix of the tarball reader.</source>
@@ -48581,7 +48608,7 @@
     </unit>
     <unit id="repo.settings.nuget-reindex-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:521</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:522</note>
       </notes>
       <segment>
         <source>Read the stored packages again after a fix of the package reader.</source>
@@ -48589,7 +48616,7 @@
     </unit>
     <unit id="repo.no-copy.ahead">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:680</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:681</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:747,748</note>
       </notes>
       <segment>
@@ -48598,7 +48625,7 @@
     </unit>
     <unit id="archive-keys.no-user-id">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:718</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:719</note>
         <note category="location">src/app/shared/archive-keys.ts:127</note>
       </notes>
       <segment>
@@ -48607,7 +48634,7 @@
     </unit>
     <unit id="deb.upstream-keys.remove-title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:721</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:722</note>
       </notes>
       <segment>
         <source>Remove the upstream keys of <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -48615,7 +48642,7 @@
     </unit>
     <unit id="deb.upstream-keys.remove-text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:723</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:724</note>
       </notes>
       <segment>
         <source>The remote then stores what its upstream sends without checking its signature, and apt verifies it with the keys of each machine. A remote without keys cannot be a mirror or a member of a virtual repository.</source>
@@ -48623,7 +48650,7 @@
     </unit>
     <unit id="deb.upstream-keys.remove-confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:726</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:727</note>
       </notes>
       <segment>
         <source>Remove the keys</source>
@@ -48631,7 +48658,7 @@
     </unit>
     <unit id="deb.upstream-keys.removed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:754</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:755</note>
       </notes>
       <segment>
         <source>Upstream keys removed.</source>
@@ -48639,7 +48666,7 @@
     </unit>
     <unit id="repo.detail.api.copy-document">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:998</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1001</note>
       </notes>
       <segment>
         <source>Copy the stored document</source>
@@ -48647,8 +48674,8 @@
     </unit>
     <unit id="repo.edit.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1206</note>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1232</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1210</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1236</note>
       </notes>
       <segment>
         <source>Repository saved.</source>
@@ -48656,7 +48683,7 @@
     </unit>
     <unit id="repo.visibility.lower-managed-title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1356</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1360</note>
       </notes>
       <segment>
         <source>Lower the visibility of <ph id="0" equiv="repository" disp="stored.key"/>?</source>
@@ -48664,7 +48691,7 @@
     </unit>
     <unit id="repo.visibility.lower-managed-confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1358</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1362</note>
       </notes>
       <segment>
         <source>Lower the visibility</source>
@@ -48672,7 +48699,7 @@
     </unit>
     <unit id="repo.visibility.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1369</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1373</note>
       </notes>
       <segment>
         <source>Visibility saved.</source>
@@ -48680,7 +48707,7 @@
     </unit>
     <unit id="repo.malware.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1436</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1440</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded from this repository now.</source>
@@ -48688,7 +48715,7 @@
     </unit>
     <unit id="repo.malware.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1437</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1441</note>
       </notes>
       <segment>
         <source>This repository follows the installation&apos;s malware setting again.</source>
@@ -48696,7 +48723,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-mirror">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1461</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1465</note>
       </notes>
       <segment>
         <source>A mirror keeps every artifact it discovers.</source>
@@ -48704,7 +48731,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-installation">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1463</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1467</note>
       </notes>
       <segment>
         <source>The installation lets only checked artifacts be downloaded, and only a kept copy is checked.</source>
@@ -48712,7 +48739,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-malware">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1466</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1470</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded from this repository, and only a kept copy is checked.</source>
@@ -48720,7 +48747,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-signatures">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1469</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1473</note>
       </notes>
       <segment>
         <source>Only artifacts with a verified signature can be downloaded from this repository, and only a kept copy is verified.</source>
@@ -48728,7 +48755,7 @@
     </unit>
     <unit id="repo.cache.store.fixed-images">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1473</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1477</note>
       </notes>
       <segment>
         <source>Only images scanned for vulnerabilities can be downloaded from this repository, and only a kept copy is scanned.</source>
@@ -48736,7 +48763,7 @@
     </unit>
     <unit id="repo.cache.store.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1490</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1494</note>
       </notes>
       <segment>
         <source>This repository keeps a copy of every downloaded artifact again.</source>
@@ -48744,7 +48771,7 @@
     </unit>
     <unit id="repo.cache.store.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1491</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1495</note>
       </notes>
       <segment>
         <source>This repository keeps no copy now: every download is fetched from the upstream.</source>
@@ -48752,7 +48779,7 @@
     </unit>
     <unit id="repo.vuln.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1530</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1534</note>
       </notes>
       <segment>
         <source>The vulnerability scanning of this repository is saved.</source>
@@ -48760,7 +48787,7 @@
     </unit>
     <unit id="repo.vuln.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1531</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1535</note>
       </notes>
       <segment>
         <source>This repository&apos;s versions are no longer checked for vulnerabilities.</source>
@@ -48768,7 +48795,7 @@
     </unit>
     <unit id="repo.links.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1593</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1597</note>
       </notes>
       <segment>
         <source>Large downloads of this repository may go by signed links again.</source>
@@ -48776,7 +48803,7 @@
     </unit>
     <unit id="repo.links.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1594</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1598</note>
       </notes>
       <segment>
         <source>Quader delivers every download of this repository itself now.</source>
@@ -48784,7 +48811,7 @@
     </unit>
     <unit id="repo.quota.removed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1633</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1637</note>
       </notes>
       <segment>
         <source>Storage quota of this repository removed.</source>
@@ -48792,7 +48819,7 @@
     </unit>
     <unit id="repo.quota.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1634</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1638</note>
       </notes>
       <segment>
         <source>Storage quota of this repository saved.</source>
@@ -48800,7 +48827,7 @@
     </unit>
     <unit id="delivery.saved-only-allowed-one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1673</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1677</note>
       </notes>
       <segment>
         <source>Saved. 1 stored package is allowed, and the repository delivers only what is allowed.</source>
@@ -48808,7 +48835,7 @@
     </unit>
     <unit id="delivery.saved-only-allowed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1675</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1679</note>
       </notes>
       <segment>
         <source>Saved. <ph id="0" equiv="count" disp="allowed"/> stored packages are allowed, and the repository delivers only what is allowed.</source>
@@ -48816,7 +48843,7 @@
     </unit>
     <unit id="delivery.saved-only">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1677</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1681</note>
       </notes>
       <segment>
         <source>Saved. The repository delivers only what is allowed.</source>
@@ -48824,7 +48851,7 @@
     </unit>
     <unit id="delivery.saved-all">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1678</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1682</note>
       </notes>
       <segment>
         <source>Saved. The repository delivers everything except what is blocked.</source>
@@ -48832,7 +48859,7 @@
     </unit>
     <unit id="syncs.settings.saved-paused">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1700</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1704</note>
       </notes>
       <segment>
         <source>Saved. No sync of this repository starts a run until they are resumed.</source>
@@ -48840,7 +48867,7 @@
     </unit>
     <unit id="syncs.settings.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1701</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1705</note>
       </notes>
       <segment>
         <source>Saved. The syncs of this repository run at the new interval from their next run.</source>
@@ -48848,7 +48875,7 @@
     </unit>
     <unit id="repo.members.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1735</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1739</note>
       </notes>
       <segment>
         <source>Members saved.</source>
@@ -48856,7 +48883,7 @@
     </unit>
     <unit id="mirror.paused-notice">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1764</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1768</note>
       </notes>
       <segment>
         <source>Mirror paused.</source>
@@ -48864,7 +48891,7 @@
     </unit>
     <unit id="mirror.resumed-notice">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1764</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1768</note>
       </notes>
       <segment>
         <source>Mirror resumed.</source>
@@ -48872,7 +48899,7 @@
     </unit>
     <unit id="repo.disable.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1832</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1836</note>
       </notes>
       <segment>
         <source>Disable repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -48880,7 +48907,7 @@
     </unit>
     <unit id="repo.disable.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1834</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1838</note>
       </notes>
       <segment>
         <source>Clients can no longer download from it or publish to it, and virtual repositories skip it, until it is enabled again. Its content stays.</source>
@@ -48888,7 +48915,7 @@
     </unit>
     <unit id="repo.enable.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1840</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1844</note>
       </notes>
       <segment>
         <source>Enable repository <ph id="0" equiv="key" disp="this.ref()"/>?</source>
@@ -48896,7 +48923,7 @@
     </unit>
     <unit id="repo.enable.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1841</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1845</note>
       </notes>
       <segment>
         <source>Clients can download from it and publish to it again.</source>
@@ -48904,7 +48931,7 @@
     </unit>
     <unit id="repo.disable.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1880</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1884</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> disabled.</source>
@@ -48912,7 +48939,7 @@
     </unit>
     <unit id="repo.enable.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1881</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1885</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="this.ref()"/> enabled.</source>
@@ -48920,7 +48947,7 @@
     </unit>
     <unit id="repo.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1888</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1892</note>
         <note category="location">src/app/features/repositories/repository-list.ts:557</note>
       </notes>
       <segment>
@@ -48929,7 +48956,7 @@
     </unit>
     <unit id="repo.delete.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1890</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1894</note>
         <note category="location">src/app/features/repositories/repository-list.ts:559</note>
       </notes>
       <segment>
@@ -48938,7 +48965,7 @@
     </unit>
     <unit id="repo.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1892</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1896</note>
         <note category="location">src/app/features/repositories/repository-list.ts:561</note>
         <note category="location">src/app/features/repositories/shadowing-dialog.ts:101,103</note>
       </notes>
@@ -48948,7 +48975,7 @@
     </unit>
     <unit id="repo.move.choose">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1932</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1936</note>
       </notes>
       <segment>
         <source>Choose a project</source>
@@ -48956,7 +48983,7 @@
     </unit>
     <unit id="repo.move.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1972</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1976</note>
       </notes>
       <segment>
         <source>Move repository <ph id="0" equiv="key" disp="this.ref()"/> to project <ph id="1" equiv="project" disp="target"/>?</source>
@@ -48964,7 +48991,7 @@
     </unit>
     <unit id="repo.move.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1974</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1978</note>
       </notes>
       <segment>
         <source>The repository gets a new address; clients must switch to it. Policies, pins, virtual memberships and CI mappings that name it in this project stop applying, and the move is refused while any of them exists.</source>
@@ -48972,7 +48999,7 @@
     </unit>
     <unit id="repo.move.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1976</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1980</note>
       </notes>
       <segment>
         <source>Move repository</source>
@@ -48980,7 +49007,7 @@
     </unit>
     <unit id="repo.move.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1985</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:1989</note>
       </notes>
       <segment>
         <source>Repository moved to project <ph id="0" equiv="project" disp="target"/>.</source>
@@ -48988,7 +49015,7 @@
     </unit>
     <unit id="repo.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:1999</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2003</note>
         <note category="location">src/app/features/repositories/repository-list.ts:610</note>
       </notes>
       <segment>
@@ -48997,7 +49024,7 @@
     </unit>
     <unit id="repo.delete.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2004</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2008</note>
         <note category="location">src/app/features/repositories/repository-list.ts:600</note>
       </notes>
       <segment>
@@ -49006,7 +49033,7 @@
     </unit>
     <unit id="repo.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2009</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2013</note>
         <note category="location">src/app/features/repositories/repository-list.ts:497</note>
       </notes>
       <segment>
@@ -49015,7 +49042,7 @@
     </unit>
     <unit id="repo.gate.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2015</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2019</note>
       </notes>
       <segment>
         <source>Only artifacts with a verified signature can be downloaded from this repository now.</source>
@@ -49023,7 +49050,7 @@
     </unit>
     <unit id="repo.gate.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2018</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2022</note>
       </notes>
       <segment>
         <source>This repository serves artifacts whatever their signatures say again.</source>
@@ -49031,7 +49058,7 @@
     </unit>
     <unit id="repo.signatures.saved-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2021</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2025</note>
       </notes>
       <segment>
         <source>Quader no longer fetches the upstream&apos;s signatures for this repository.</source>
@@ -49039,7 +49066,7 @@
     </unit>
     <unit id="repo.signatures.saved-on">
       <notes>
-        <note category="location">src/app/features/repositories/repository-detail.ts:2022</note>
+        <note category="location">src/app/features/repositories/repository-detail.ts:2026</note>
       </notes>
       <segment>
         <source>Quader fetches the upstream&apos;s signatures for this repository again.</source>
@@ -50669,7 +50696,7 @@
     </unit>
     <unit id="signing-key.state.primary">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:33</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:34</note>
       </notes>
       <segment>
         <source>Primary</source>
@@ -50677,7 +50704,7 @@
     </unit>
     <unit id="signing-key.state.next">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:35</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:36</note>
       </notes>
       <segment>
         <source>Next</source>
@@ -50685,7 +50712,7 @@
     </unit>
     <unit id="signing-key.state.withheld">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:37</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:38</note>
       </notes>
       <segment>
         <source>Withheld</source>
@@ -50693,7 +50720,7 @@
     </unit>
     <unit id="signing-key.state.retired">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:39</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:40</note>
       </notes>
       <segment>
         <source>Retired</source>
@@ -50701,7 +50728,7 @@
     </unit>
     <unit id="signing-keys.promote.span.co-sign.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:69</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:70</note>
       </notes>
       <segment>
         <source>Both keys have signed for less than a day.</source>
@@ -50709,7 +50736,7 @@
     </unit>
     <unit id="signing-keys.promote.span.co-sign.one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:70</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:71</note>
       </notes>
       <segment>
         <source>Both keys have signed for 1 day.</source>
@@ -50717,7 +50744,7 @@
     </unit>
     <unit id="signing-keys.promote.span.co-sign">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:71</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:72</note>
       </notes>
       <segment>
         <source>Both keys have signed for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -50725,7 +50752,7 @@
     </unit>
     <unit id="signing-keys.promote.span.announce.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:73</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:74</note>
       </notes>
       <segment>
         <source>The key file has announced the next key for less than a day.</source>
@@ -50733,7 +50760,7 @@
     </unit>
     <unit id="signing-keys.promote.span.announce.one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:74</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:75</note>
       </notes>
       <segment>
         <source>The key file has announced the next key for 1 day.</source>
@@ -50741,7 +50768,7 @@
     </unit>
     <unit id="signing-keys.promote.span.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:75</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:76</note>
       </notes>
       <segment>
         <source>The key file has announced the next key for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -50749,7 +50776,7 @@
     </unit>
     <unit id="signing-key.state.primary.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:81</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:82</note>
       </notes>
       <segment>
         <source>Signs every index and is served to clients.</source>
@@ -50757,7 +50784,7 @@
     </unit>
     <unit id="signing-keys.state.next.co-sign">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:84</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:85</note>
       </notes>
       <segment>
         <source>Co-signs every index and is served to clients, until it is promoted or removed.</source>
@@ -50765,7 +50792,7 @@
     </unit>
     <unit id="signing-keys.state.next.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:85</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:86</note>
       </notes>
       <segment>
         <source>Is served to clients beside the primary key and signs nothing, until it is promoted or removed.</source>
@@ -50773,7 +50800,7 @@
     </unit>
     <unit id="signing-key.state.withheld.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:87</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:88</note>
       </notes>
       <segment>
         <source>A restore withheld this key. It neither signs nor is served; its private key is kept until you confirm the retirement or reinstate it.</source>
@@ -50781,7 +50808,7 @@
     </unit>
     <unit id="signing-key.state.retired.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:89</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:90</note>
       </notes>
       <segment>
         <source>Neither signs nor is served; its private key is erased. The certificate stays as the record of what signed.</source>
@@ -50789,7 +50816,7 @@
     </unit>
     <unit id="signing-key.err.in-use">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:102</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:103</note>
       </notes>
       <segment>
         <source>This key is already known to Quader, in this or another repository, in some state. A retired or withheld key cannot come back by import.</source>
@@ -50797,7 +50824,7 @@
     </unit>
     <unit id="signing-key.err.unsupported.rsa">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:105</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:106</note>
       </notes>
       <segment>
         <source>Quader cannot use this key. It needs an RSA private key of 2048 to 8192 bits in PEM, as PKCS#1 or PKCS#8; an encrypted PKCS#8 key needs PBKDF2 of at most 1,000,000 iterations and AES-CBC, and its passphrase.</source>
@@ -50805,7 +50832,7 @@
     </unit>
     <unit id="signing-key.err.unsupported">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:106</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:107</note>
       </notes>
       <segment>
         <source>Quader cannot use this key. It needs an EdDSALegacy (Ed25519) or RSA primary key of at least 3072 bits that can sign, is not revoked, has no expiry, was not created in the future and has no signing subkeys.</source>
@@ -50813,7 +50840,7 @@
     </unit>
     <unit id="signing-keys.err.state">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:108</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:109</note>
       </notes>
       <segment>
         <source>The key is not in a state that allows this, or there is no next key to promote. The list shows the keys as they are now.</source>
@@ -50821,7 +50848,7 @@
     </unit>
     <unit id="signing-keys.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:129,131</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:131,133</note>
       </notes>
       <segment>
         <source>Signing keys</source>
@@ -50829,7 +50856,7 @@
     </unit>
     <unit id="signing-keys.intro">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:137,139</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:139,141</note>
       </notes>
       <segment>
         <source> Every index of this repository is signed. Clients trust the key through the key file the setup snippet installs. To change the key without breaking clients, create a next key, let the clients replace their key file while both keys sign, then promote the next key. </source>
@@ -50837,7 +50864,7 @@
     </unit>
     <unit id="signing-keys.intro.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:143,146</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:145,148</note>
       </notes>
       <segment>
         <source> Every index of this repository is signed by its primary key alone. To change the key, create a next key: the key file then announces it beside the primary key. Clients that keep the key in a file fetch the file again before you promote the next key; a client that holds only the old key fails to update after the promotion. </source>
@@ -50845,7 +50872,7 @@
     </unit>
     <unit id="signing-keys.no-primary">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:152,154</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:154,156</note>
       </notes>
       <segment>
         <source> This repository has no primary key, so its builds publish nothing and the last published indexes stay served. Reinstate a withheld key, or create a next key and promote it. </source>
@@ -50853,7 +50880,7 @@
     </unit>
     <unit id="signing-keys.withheld-note">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:161,163</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:163,165</note>
       </notes>
       <segment>
         <source> A restore withheld a key because the journal records its retirement. Confirm the retirement to erase the private key, or reinstate the key if the entry is wrong. </source>
@@ -50861,7 +50888,7 @@
     </unit>
     <unit id="signing-keys.overlap">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:169</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:171</note>
       </notes>
       <segment>
         <source>Both keys sign since</source>
@@ -50869,7 +50896,7 @@
     </unit>
     <unit id="signing-keys.overlap-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:169,171</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:171,173</note>
       </notes>
       <segment>
         <source>Quader cannot know which clients replaced their key file. A client that holds only the old key fails to update after the promotion.</source>
@@ -50877,7 +50904,7 @@
     </unit>
     <unit id="signing-keys.announced">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:171</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:173</note>
       </notes>
       <segment>
         <source>The next key is announced since</source>
@@ -50885,7 +50912,7 @@
     </unit>
     <unit id="signing-keys.announced-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:171,174</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:173,176</note>
       </notes>
       <segment>
         <source>Quader cannot know which clients fetched the key file again. A client that holds only the old key fails to update after the promotion.</source>
@@ -50893,7 +50920,7 @@
     </unit>
     <unit id="signing-keys.refetch">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:176,177</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:178,179</note>
       </notes>
       <segment>
         <source>Each client fetches the key file again with this command; zypper also imports it.</source>
@@ -50901,7 +50928,7 @@
     </unit>
     <unit id="signing-keys.promote">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:221,222</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:223,224</note>
       </notes>
       <segment>
         <source>Promote</source>
@@ -50909,7 +50936,7 @@
     </unit>
     <unit id="signing-keys.remove">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:222,223</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:224,225</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -50917,7 +50944,7 @@
     </unit>
     <unit id="signing-keys.reinstate">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:224,225</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:226,227</note>
       </notes>
       <segment>
         <source>Reinstate</source>
@@ -50925,7 +50952,7 @@
     </unit>
     <unit id="signing-keys.confirm-retirement">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:225,227</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:227,229</note>
       </notes>
       <segment>
         <source>Confirm retirement</source>
@@ -50933,7 +50960,7 @@
     </unit>
     <unit id="signing-keys.next.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:255,257</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:257,259</note>
       </notes>
       <segment>
         <source>Next key</source>
@@ -50941,7 +50968,7 @@
     </unit>
     <unit id="signing-keys.next.exists">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:258,260</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:260,262</note>
       </notes>
       <segment>
         <source> A next key exists. Promote it or remove it before you create another. </source>
@@ -50949,7 +50976,7 @@
     </unit>
     <unit id="signing-keys.next.intro">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:263,265</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:265,267</note>
       </notes>
       <segment>
         <source> Creating a next key starts the overlap: from the next build both keys sign every index. </source>
@@ -50957,7 +50984,7 @@
     </unit>
     <unit id="signing-keys.next.intro.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:267,269</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:269,271</note>
       </notes>
       <segment>
         <source> Creating a next key announces it: from the next build the key file serves it beside the primary key. It signs once you promote it. </source>
@@ -50965,7 +50992,7 @@
     </unit>
     <unit id="signing-keys.generate">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:273,274</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:275,276</note>
       </notes>
       <segment>
         <source> Generate a next key </source>
@@ -50973,7 +51000,7 @@
     </unit>
     <unit id="signing-keys.import">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:276,277</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:278,279</note>
       </notes>
       <segment>
         <source> Import a key </source>
@@ -50981,7 +51008,7 @@
     </unit>
     <unit id="signing-keys.import.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:295,296</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:297,298</note>
       </notes>
       <segment>
         <source> For an archive whose clients already trust a key. It is sent once over this connection and sealed on the server; it is never shown again. </source>
@@ -50989,7 +51016,7 @@
     </unit>
     <unit id="signing-keys.import.pass">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:300,302</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:302,304</note>
       </notes>
       <segment>
         <source>Passphrase</source>
@@ -50997,7 +51024,7 @@
     </unit>
     <unit id="signing-keys.import.pass-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:311,313</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:313,315</note>
       </notes>
       <segment>
         <source> Only if the key is protected. It is used once and never stored. </source>
@@ -51005,7 +51032,7 @@
     </unit>
     <unit id="signing-keys.import.submit">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:315,316</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:317,318</note>
       </notes>
       <segment>
         <source> Import as next key </source>
@@ -51013,7 +51040,7 @@
     </unit>
     <unit id="signing-keys.loading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:323,325</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:325,327</note>
       </notes>
       <segment>
         <source>Loading the keys.</source>
@@ -51021,7 +51048,7 @@
     </unit>
     <unit id="signing-keys.key-file">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:400</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:418</note>
       </notes>
       <segment>
         <source>Key file</source>
@@ -51029,7 +51056,7 @@
     </unit>
     <unit id="signing-keys.copy-key-file">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:400</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:418</note>
       </notes>
       <segment>
         <source>Copy the key file&apos;s address</source>
@@ -51037,7 +51064,7 @@
     </unit>
     <unit id="signing-keys.key-file.public-key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:404</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:422</note>
       </notes>
       <segment>
         <source>Public key file</source>
@@ -51045,7 +51072,7 @@
     </unit>
     <unit id="signing-keys.copy-key-file.public-key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:404</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:422</note>
       </notes>
       <segment>
         <source>Copy the public key file&apos;s address</source>
@@ -51053,7 +51080,7 @@
     </unit>
     <unit id="signing-keys.key-file.primary">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:411</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:429</note>
       </notes>
       <segment>
         <source>Key file of the primary key</source>
@@ -51061,7 +51088,7 @@
     </unit>
     <unit id="signing-keys.copy-key-file.primary">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:411</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:429</note>
       </notes>
       <segment>
         <source>Copy the address of the primary key&apos;s file</source>
@@ -51069,7 +51096,7 @@
     </unit>
     <unit id="signing-keys.key-file.next">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:412</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:430</note>
       </notes>
       <segment>
         <source>Key file of the next key</source>
@@ -51077,7 +51104,7 @@
     </unit>
     <unit id="signing-keys.copy-key-file.next">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:412</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:430</note>
       </notes>
       <segment>
         <source>Copy the address of the next key&apos;s file</source>
@@ -51085,7 +51112,7 @@
     </unit>
     <unit id="signing-keys.import.key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:415</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:433</note>
       </notes>
       <segment>
         <source>Armored secret key</source>
@@ -51093,7 +51120,7 @@
     </unit>
     <unit id="signing-keys.import.key.pem">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:416</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:434</note>
       </notes>
       <segment>
         <source>PEM private key</source>
@@ -51101,7 +51128,7 @@
     </unit>
     <unit id="signing-keys.public-key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:434</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:452</note>
       </notes>
       <segment>
         <source>Public key</source>
@@ -51109,7 +51136,7 @@
     </unit>
     <unit id="signing-keys.certificate">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:434</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:452</note>
       </notes>
       <segment>
         <source>Public certificate</source>
@@ -51117,7 +51144,7 @@
     </unit>
     <unit id="signing-keys.copy-public-key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:438</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:456</note>
       </notes>
       <segment>
         <source>Copy public key</source>
@@ -51125,7 +51152,7 @@
     </unit>
     <unit id="signing-keys.copy-certificate">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:439</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:457</note>
       </notes>
       <segment>
         <source>Copy public certificate</source>
@@ -51133,7 +51160,7 @@
     </unit>
     <unit id="signing-keys.origin.imported">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:445</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:463</note>
       </notes>
       <segment>
         <source>Imported</source>
@@ -51141,7 +51168,7 @@
     </unit>
     <unit id="signing-keys.origin.generated">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:446</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:464</note>
       </notes>
       <segment>
         <source>Generated</source>
@@ -51149,7 +51176,7 @@
     </unit>
     <unit id="signing-keys.caption">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:447</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:465</note>
       </notes>
       <segment>
         <source>Signing keys of this repository</source>
@@ -51157,7 +51184,7 @@
     </unit>
     <unit id="signing-keys.col.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:449</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:467</note>
       </notes>
       <segment>
         <source>Key created</source>
@@ -51165,7 +51192,7 @@
     </unit>
     <unit id="signing-keys.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:450</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:468</note>
       </notes>
       <segment>
         <source>State</source>
@@ -51173,7 +51200,7 @@
     </unit>
     <unit id="signing-keys.col.type">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:451</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:469</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -51181,7 +51208,7 @@
     </unit>
     <unit id="signing-keys.col.origin">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:452</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:470</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -51189,7 +51216,7 @@
     </unit>
     <unit id="signing-keys.col.since">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:453</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:471</note>
       </notes>
       <segment>
         <source>In this state since</source>
@@ -51197,7 +51224,7 @@
     </unit>
     <unit id="signing-keys.col.actions">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:455</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:473</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -51205,7 +51232,7 @@
     </unit>
     <unit id="signing-keys.actions-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:502</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:526</note>
       </notes>
       <segment>
         <source>Actions for the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
@@ -51213,7 +51240,7 @@
     </unit>
     <unit id="hash.mix-fingerprint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:513</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:537</note>
       </notes>
       <segment>
         <source>Fingerprint in Mix</source>
@@ -51221,7 +51248,7 @@
     </unit>
     <unit id="signing-keys.fingerprints-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:520</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:544</note>
       </notes>
       <segment>
         <source>Fingerprint of the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
@@ -51229,7 +51256,7 @@
     </unit>
     <unit id="signing-keys.done.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:576</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:602</note>
       </notes>
       <segment>
         <source>The next key was created. Both keys sign from the next build.</source>
@@ -51237,7 +51264,7 @@
     </unit>
     <unit id="signing-keys.done.created.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:577</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:603</note>
       </notes>
       <segment>
         <source>The next key was created. The key file announces it from the next build.</source>
@@ -51245,7 +51272,7 @@
     </unit>
     <unit id="signing-keys.done.imported">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:588</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:626</note>
       </notes>
       <segment>
         <source>The key was imported as the next key. Both keys sign from the next build.</source>
@@ -51253,7 +51280,7 @@
     </unit>
     <unit id="signing-keys.done.imported.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:589</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:627</note>
       </notes>
       <segment>
         <source>The key was imported as the next key. The key file announces it from the next build.</source>
@@ -51261,7 +51288,7 @@
     </unit>
     <unit id="signing-keys.promote.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:600</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:639</note>
       </notes>
       <segment>
         <source>Promote the next key</source>
@@ -51269,7 +51296,7 @@
     </unit>
     <unit id="signing-keys.promote.line1">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:602</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:641</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, becomes the primary key. The old primary key is retired: it stops signing, leaves the key file clients fetch and its private key is erased.</source>
@@ -51277,7 +51304,7 @@
     </unit>
     <unit id="signing-keys.promote.line2">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:604</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:643</note>
       </notes>
       <segment>
         <source>A client that never replaced its key file fails to update from then on.</source>
@@ -51285,7 +51312,7 @@
     </unit>
     <unit id="signing-keys.promote.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:606</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:645</note>
       </notes>
       <segment>
         <source>Promote</source>
@@ -51293,7 +51320,7 @@
     </unit>
     <unit id="signing-keys.done.promoted">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:611</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:650</note>
       </notes>
       <segment>
         <source>The key was promoted.</source>
@@ -51301,7 +51328,7 @@
     </unit>
     <unit id="signing-keys.confirm.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:621</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:660</note>
       </notes>
       <segment>
         <source>Confirm the retirement of the key</source>
@@ -51309,7 +51336,7 @@
     </unit>
     <unit id="signing-keys.remove.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:622</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:661</note>
       </notes>
       <segment>
         <source>Remove the next key</source>
@@ -51317,7 +51344,7 @@
     </unit>
     <unit id="signing-keys.confirm.line1">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:625</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:664</note>
       </notes>
       <segment>
         <source>The key created <ph id="0" equiv="date" disp="keyDate(k)"/> is retired and its private key is erased. This cannot be undone.</source>
@@ -51325,7 +51352,7 @@
     </unit>
     <unit id="signing-keys.remove.line1">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:626</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:665</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, stops signing and leaves the key file clients fetch. Its private key is erased and the key cannot be imported again.</source>
@@ -51333,7 +51360,7 @@
     </unit>
     <unit id="signing-keys.confirm.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:629</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:668</note>
       </notes>
       <segment>
         <source>Retire the key</source>
@@ -51341,7 +51368,7 @@
     </unit>
     <unit id="signing-keys.remove.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:630</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:669</note>
       </notes>
       <segment>
         <source>Remove the key</source>
@@ -51349,7 +51376,7 @@
     </unit>
     <unit id="signing-keys.done.retired">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:635</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:674</note>
       </notes>
       <segment>
         <source>The key was retired.</source>
@@ -51357,7 +51384,7 @@
     </unit>
     <unit id="signing-keys.done.reinstated">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:643</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:682</note>
       </notes>
       <segment>
         <source>The key was reinstated.</source>
@@ -53063,7 +53090,7 @@
     </unit>
     <unit id="terraform.key.state.primary">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:28</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:29</note>
       </notes>
       <segment>
         <source>Primary</source>
@@ -53071,7 +53098,7 @@
     </unit>
     <unit id="terraform.key.state.next">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:30</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:31</note>
       </notes>
       <segment>
         <source>Next</source>
@@ -53079,7 +53106,7 @@
     </unit>
     <unit id="terraform.key.state.retired">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:32</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:33</note>
       </notes>
       <segment>
         <source>Retired</source>
@@ -53087,7 +53114,7 @@
     </unit>
     <unit id="terraform.key.err.in-use">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:40</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:41</note>
       </notes>
       <segment>
         <source>This key is already known to Quader, in this or another Terraform repository. A retired key cannot come back by import.</source>
@@ -53095,7 +53122,7 @@
     </unit>
     <unit id="terraform.key.err.unsupported">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:42</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:43</note>
       </notes>
       <segment>
         <source>Quader cannot use this key. It needs an ECDSA key (P-256, P-384 or P-521) or an RSA key of at least 3072 bits that can sign, is not revoked, has no expiry, was not created in the future and has no signing subkeys.</source>
@@ -53103,7 +53130,7 @@
     </unit>
     <unit id="terraform.key.err.state">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:44</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:45</note>
       </notes>
       <segment>
         <source>The keys are not in a state that allows this. Reload the list and try again.</source>
@@ -53111,7 +53138,7 @@
     </unit>
     <unit id="terraform.key.err.no-next">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:46</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:47</note>
       </notes>
       <segment>
         <source>There is no next key.</source>
@@ -53119,7 +53146,7 @@
     </unit>
     <unit id="terraform.key.err.resign-incomplete">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:48</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:49</note>
       </notes>
       <segment>
         <source>The next key has not signed every provider version yet. Sign them with it, then promote it.</source>
@@ -53127,7 +53154,7 @@
     </unit>
     <unit id="terraform.keys.fingerprints-of">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:66</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:67</note>
       </notes>
       <segment>
         <source>Fingerprints of the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
@@ -53135,7 +53162,7 @@
     </unit>
     <unit id="terraform.keys.rotation.unsigned.one">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:72</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:73</note>
       </notes>
       <segment>
         <source>The next key has not signed 1 provider version yet.</source>
@@ -53143,7 +53170,7 @@
     </unit>
     <unit id="terraform.keys.rotation.unsigned.other">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:73</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:74</note>
       </notes>
       <segment>
         <source>The next key has not signed <ph id="0" equiv="count" disp="n"/> provider versions yet.</source>
@@ -53151,7 +53178,7 @@
     </unit>
     <unit id="terraform.keys.heading">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:91,92</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:93,94</note>
       </notes>
       <segment>
         <source>Signing keys</source>
@@ -53159,7 +53186,7 @@
     </unit>
     <unit id="terraform.keys.intro">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:93,96</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:95,98</note>
       </notes>
       <segment>
         <source> Quader signs the checksums of every provider version with this key. Terraform and OpenTofu fetch it from the repository and name its key ID when they installed a provider whose signature they verified. </source>
@@ -53167,7 +53194,7 @@
     </unit>
     <unit id="terraform.keys.rotation.heading">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:123,124</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:125,126</note>
       </notes>
       <segment>
         <source>Key rotation</source>
@@ -53175,7 +53202,7 @@
     </unit>
     <unit id="terraform.keys.rotation.hint">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:125,126</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:127,128</note>
       </notes>
       <segment>
         <source>Replace the signing key without interrupting installs.</source>
@@ -53183,7 +53210,7 @@
     </unit>
     <unit id="terraform.keys.rotation.since">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:131</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:134</note>
       </notes>
       <segment>
         <source>Both keys sign every new provider version since</source>
@@ -53191,7 +53218,7 @@
     </unit>
     <unit id="terraform.keys.rotation.signed">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:135,138</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:138,141</note>
       </notes>
       <segment>
         <source>The next key has signed every provider version: it can be promoted.</source>
@@ -53199,7 +53226,7 @@
     </unit>
     <unit id="terraform.keys.rotation.resign">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:141,142</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:144,145</note>
       </notes>
       <segment>
         <source> Sign every version with the next key </source>
@@ -53207,7 +53234,7 @@
     </unit>
     <unit id="terraform.keys.rotation.promote">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:145,147</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:148,150</note>
       </notes>
       <segment>
         <source> Promote the next key </source>
@@ -53215,7 +53242,7 @@
     </unit>
     <unit id="terraform.keys.rotation.remove">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:148,150</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:151,153</note>
       </notes>
       <segment>
         <source> Remove the next key </source>
@@ -53223,7 +53250,7 @@
     </unit>
     <unit id="terraform.keys.rotation.intro">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:153,155</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:156,158</note>
       </notes>
       <segment>
         <source> A next key signs every new provider version beside the primary key, and a job signs the stored ones with it. Once it has signed every version, promote it: the download answers name it from then on, and the old key is retired. Terraform and OpenTofu trust the key the answer names, so installs go on working and lock files keep their checksums. </source>
@@ -53231,7 +53258,7 @@
     </unit>
     <unit id="terraform.keys.rotation.generate">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:159,161</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:162,164</note>
       </notes>
       <segment>
         <source> Generate a next key </source>
@@ -53239,7 +53266,7 @@
     </unit>
     <unit id="terraform.keys.rotation.import">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:162,164</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:165,167</note>
       </notes>
       <segment>
         <source> Import a key </source>
@@ -53247,7 +53274,7 @@
     </unit>
     <unit id="terraform.keys.import.key">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:169,170</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:172,173</note>
       </notes>
       <segment>
         <source>Armored secret key</source>
@@ -53255,7 +53282,7 @@
     </unit>
     <unit id="terraform.keys.import.hint">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:181,182</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:184,185</note>
       </notes>
       <segment>
         <source> An ECDSA key (P-256, P-384 or P-521) or an RSA key of at least 3072 bits. It is sent once over this connection and sealed on the server; it is never shown again. </source>
@@ -53263,7 +53290,7 @@
     </unit>
     <unit id="terraform.keys.import.pass">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:186,188</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:189,191</note>
       </notes>
       <segment>
         <source>Passphrase</source>
@@ -53271,7 +53298,7 @@
     </unit>
     <unit id="terraform.keys.import.pass-hint">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:197,198</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:200,201</note>
       </notes>
       <segment>
         <source> Only if the key is protected. It is used once and never stored. </source>
@@ -53279,7 +53306,7 @@
     </unit>
     <unit id="terraform.keys.import.submit">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:201,202</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:204,205</note>
       </notes>
       <segment>
         <source> Import as next key </source>
@@ -53287,7 +53314,7 @@
     </unit>
     <unit id="terraform.keys.loading">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:217,219</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:220,222</note>
       </notes>
       <segment>
         <source>Loading the signing keys.</source>
@@ -53295,7 +53322,7 @@
     </unit>
     <unit id="terraform.keys.caption">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:290</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:297</note>
       </notes>
       <segment>
         <source>Signing keys of this repository</source>
@@ -53303,7 +53330,7 @@
     </unit>
     <unit id="terraform.keys.copy-public-key">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:291</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:298</note>
       </notes>
       <segment>
         <source>Copy public key</source>
@@ -53311,7 +53338,7 @@
     </unit>
     <unit id="terraform.keys.public-key">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:292</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:299</note>
       </notes>
       <segment>
         <source>Public key</source>
@@ -53319,7 +53346,7 @@
     </unit>
     <unit id="terraform.keys.rotation.note">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:293</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:300</note>
       </notes>
       <segment>
         <source>In progress</source>
@@ -53327,7 +53354,7 @@
     </unit>
     <unit id="terraform.keys.col.created">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:295</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:302</note>
       </notes>
       <segment>
         <source>Key created</source>
@@ -53335,7 +53362,7 @@
     </unit>
     <unit id="terraform.keys.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:296</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:303</note>
       </notes>
       <segment>
         <source>State</source>
@@ -53343,7 +53370,7 @@
     </unit>
     <unit id="terraform.keys.col.type">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:297</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:304</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -53351,7 +53378,7 @@
     </unit>
     <unit id="terraform.keys.done.created">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:384</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:413</note>
       </notes>
       <segment>
         <source>The next key was created. It signs every new provider version, and a job signs the stored ones.</source>
@@ -53359,7 +53386,7 @@
     </unit>
     <unit id="terraform.keys.done.imported">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:395</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:424</note>
       </notes>
       <segment>
         <source>The key was imported as the next key. It signs every new provider version, and a job signs the stored ones.</source>
@@ -53367,7 +53394,7 @@
     </unit>
     <unit id="terraform.keys.done.resign">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:407</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:436</note>
       </notes>
       <segment>
         <source>The job that signs every provider version with the next key was started.</source>
@@ -53375,7 +53402,7 @@
     </unit>
     <unit id="terraform.keys.promote.title">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:414</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:443</note>
       </notes>
       <segment>
         <source>Promote the next key</source>
@@ -53383,7 +53410,7 @@
     </unit>
     <unit id="terraform.keys.promote.line1">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:416</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:445</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, becomes the primary key: every download answer names it from then on. The old primary key is retired and its private key is erased.</source>
@@ -53391,7 +53418,7 @@
     </unit>
     <unit id="terraform.keys.promote.line2">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:417</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:446</note>
       </notes>
       <segment>
         <source>Terraform and OpenTofu trust the key the answer names, so installs go on working and lock files keep their checksums.</source>
@@ -53399,7 +53426,7 @@
     </unit>
     <unit id="terraform.keys.promote.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:419</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:448</note>
       </notes>
       <segment>
         <source>Promote</source>
@@ -53407,7 +53434,7 @@
     </unit>
     <unit id="terraform.keys.done.promoted">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:425</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:454</note>
       </notes>
       <segment>
         <source>The next key is the primary key now.</source>
@@ -53415,7 +53442,7 @@
     </unit>
     <unit id="terraform.keys.remove.title">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:433</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:462</note>
       </notes>
       <segment>
         <source>Remove the next key</source>
@@ -53423,7 +53450,7 @@
     </unit>
     <unit id="terraform.keys.remove.line1">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:435</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:464</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, stops signing and leaves the key file clients fetch. Its private key and its signatures are erased, and the key cannot be imported again.</source>
@@ -53431,7 +53458,7 @@
     </unit>
     <unit id="terraform.keys.remove.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:437</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:466</note>
       </notes>
       <segment>
         <source>Remove the key</source>
@@ -53439,7 +53466,7 @@
     </unit>
     <unit id="terraform.keys.done.removed">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:443</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:472</note>
       </notes>
       <segment>
         <source>The next key was removed.</source>
@@ -65048,7 +65075,7 @@
     </unit>
     <unit id="proxy.delete">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:51,52</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:56,57</note>
       </notes>
       <segment>
         <source> Delete </source>
@@ -65056,15 +65083,23 @@
     </unit>
     <unit id="proxy.loading">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:59,60</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:64,65</note>
       </notes>
       <segment>
         <source>Loading the outbound proxy.</source>
       </segment>
     </unit>
+    <unit id="proxy.password.lost">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:134,136</note>
+      </notes>
+      <segment>
+        <source>The password you typed was not kept while you signed in again: type it again.</source>
+      </segment>
+    </unit>
     <unit id="proxy.password.again">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:129,131</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:139,141</note>
       </notes>
       <segment>
         <source>The stored password was given for another address: type it again, or remove it.</source>
@@ -65072,7 +65107,7 @@
     </unit>
     <unit id="proxy.password.clear">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:135,137</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:145,147</note>
       </notes>
       <segment>
         <source>Remove the stored password</source>
@@ -65080,8 +65115,8 @@
     </unit>
     <unit id="proxy.defaults">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:142</note>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:396</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:152</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:421</note>
       </notes>
       <segment>
         <source>Default for</source>
@@ -65089,7 +65124,7 @@
     </unit>
     <unit id="proxy.details">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:157</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:167</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -65097,7 +65132,7 @@
     </unit>
     <unit id="proxy.used-by">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:179,180</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:189,190</note>
       </notes>
       <segment>
         <source>Used by</source>
@@ -65105,7 +65140,7 @@
     </unit>
     <unit id="proxy.used-by.none">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:181,183</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:191,193</note>
       </notes>
       <segment>
         <source>No remote repository names this proxy.</source>
@@ -65113,7 +65148,7 @@
     </unit>
     <unit id="proxy.create">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:196,197</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:206,207</note>
       </notes>
       <segment>
         <source>Create outbound proxy</source>
@@ -65121,7 +65156,7 @@
     </unit>
     <unit id="proxy.save">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:198,199</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:208,209</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -65129,7 +65164,7 @@
     </unit>
     <unit id="proxy.cancel">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:201,203</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:211,213</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -65137,15 +65172,23 @@
     </unit>
     <unit id="proxy.new-title">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:273</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:284</note>
       </notes>
       <segment>
         <source>New outbound proxy</source>
       </segment>
     </unit>
+    <unit id="proxy.draft-restored">
+      <notes>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:383</note>
+      </notes>
+      <segment>
+        <source>Your entries were restored. Save the proxy again.</source>
+      </segment>
+    </unit>
     <unit id="proxy.name">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:389</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:414</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -65153,7 +65196,7 @@
     </unit>
     <unit id="proxy.name-hint">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:390</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:415</note>
       </notes>
       <segment>
         <source>Lower-case letters, digits, dots, hyphens and underscores, at most 64.</source>
@@ -65161,7 +65204,7 @@
     </unit>
     <unit id="proxy.url">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:391</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:416</note>
       </notes>
       <segment>
         <source>Address</source>
@@ -65169,7 +65212,7 @@
     </unit>
     <unit id="proxy.url-hint">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:392</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:417</note>
       </notes>
       <segment>
         <source>The proxy&apos;s scheme, host and port, such as http://egress.example.com:3128.</source>
@@ -65177,7 +65220,7 @@
     </unit>
     <unit id="proxy.username">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:393</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:418</note>
       </notes>
       <segment>
         <source>Username</source>
@@ -65185,7 +65228,7 @@
     </unit>
     <unit id="proxy.username-help">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:394</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:419</note>
       </notes>
       <segment>
         <source>Sent to the proxy alone, with the password, as Proxy-Authorization; an upstream never sees it. Empty for a proxy that asks for none.</source>
@@ -65193,7 +65236,7 @@
     </unit>
     <unit id="proxy.password">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:395</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:420</note>
       </notes>
       <segment>
         <source>Password</source>
@@ -65201,7 +65244,7 @@
     </unit>
     <unit id="proxy.defaults-help">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:397</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:422</note>
       </notes>
       <segment>
         <source>What uses this proxy without naming it. Each can have one default; a remote repository can name another proxy, or none, in its upstream details.</source>
@@ -65209,7 +65252,7 @@
     </unit>
     <unit id="proxy.bypass">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:398</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:423</note>
       </notes>
       <segment>
         <source>Hosts reached without the proxy</source>
@@ -65217,7 +65260,7 @@
     </unit>
     <unit id="proxy.bypass-hint">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:399</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:424</note>
       </notes>
       <segment>
         <source>One host or pattern per line, such as *.internal.example.com.</source>
@@ -65225,7 +65268,7 @@
     </unit>
     <unit id="proxy.bypass-help">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:400</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:425</note>
       </notes>
       <segment>
         <source>A host that matches is connected to directly. Quader&apos;s rules of which addresses it may reach apply either way.</source>
@@ -65233,7 +65276,7 @@
     </unit>
     <unit id="proxy.password.stored">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:405</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:430</note>
       </notes>
       <segment>
         <source>A password is stored. Type a new one to replace it.</source>
@@ -65241,7 +65284,7 @@
     </unit>
     <unit id="proxy.password.reference">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:407</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:432</note>
       </notes>
       <segment>
         <source>The password is read from a file of the installation. Type one to store it instead.</source>
@@ -65249,7 +65292,7 @@
     </unit>
     <unit id="proxy.scope.repositories-hint">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:419</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:444</note>
       </notes>
       <segment>
         <source>Remote repositories whose outbound proxy is the installation default.</source>
@@ -65257,7 +65300,7 @@
     </unit>
     <unit id="proxy.scope.system-hint">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:420</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:445</note>
       </notes>
       <segment>
         <source>What else Quader fetches from the internet: vulnerability data, sign-in keys of identity providers and CI systems.</source>
@@ -65265,7 +65308,7 @@
     </unit>
     <unit id="proxy.saved">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:486</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:511</note>
       </notes>
       <segment>
         <source>Outbound proxy <ph id="0" equiv="name" disp="saved.proxy.name"/> saved.</source>
@@ -65273,7 +65316,7 @@
     </unit>
     <unit id="proxy.delete.title">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:500</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:527</note>
       </notes>
       <segment>
         <source>Delete the outbound proxy <ph id="0" equiv="name" disp="name"/>?</source>
@@ -65281,7 +65324,7 @@
     </unit>
     <unit id="proxy.delete.text">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:501</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:528</note>
       </notes>
       <segment>
         <source>What used it as its default connects directly, or through the proxy of the environment where one is configured.</source>
@@ -65289,7 +65332,7 @@
     </unit>
     <unit id="proxy.delete.action">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:502</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:529</note>
       </notes>
       <segment>
         <source>Delete outbound proxy</source>
@@ -65297,7 +65340,7 @@
     </unit>
     <unit id="proxy.deleted">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:510</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:537</note>
       </notes>
       <segment>
         <source>Outbound proxy <ph id="0" equiv="name" disp="name"/> deleted.</source>
@@ -65305,7 +65348,7 @@
     </unit>
     <unit id="proxy.problem.name">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:536</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:563</note>
       </notes>
       <segment>
         <source>Enter a name of lower-case letters, digits, dots, hyphens and underscores, at most 64.</source>
@@ -65313,7 +65356,7 @@
     </unit>
     <unit id="proxy.problem.url">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:538</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:565</note>
       </notes>
       <segment>
         <source>Enter an http:// or https:// address with a host and a port.</source>
@@ -65321,7 +65364,7 @@
     </unit>
     <unit id="proxy.problem.url-port">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:540</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:567</note>
       </notes>
       <segment>
         <source>Enter the proxy&apos;s port, such as :3128.</source>
@@ -65329,7 +65372,7 @@
     </unit>
     <unit id="proxy.problem.username">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:542</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:569</note>
       </notes>
       <segment>
         <source>A username has no colon and no line break.</source>
@@ -65337,7 +65380,7 @@
     </unit>
     <unit id="proxy.problem.bypass-many">
       <notes>
-        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:544</note>
+        <note category="location">src/app/features/settings/outbound-proxy-editor.ts:571</note>
       </notes>
       <segment>
         <source>At most 256 hosts.</source>
@@ -65852,8 +65895,8 @@
     <unit id="sig.settings.switch">
       <notes>
         <note category="location">src/app/features/settings/signature-settings.html:71,72</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:150</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:373</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:152</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:384</note>
       </notes>
       <segment>
         <source>Project owners may add trust anchors for their project</source>
@@ -66030,7 +66073,7 @@
     </unit>
     <unit id="sig.settings.switch-note">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:151</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:153</note>
       </notes>
       <segment>
         <source>Project anchors apply only to the repositories of their project. A project cannot switch off an anchor of the installation.</source>
@@ -66038,7 +66081,7 @@
     </unit>
     <unit id="sig.settings.anchors-caption">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:154</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:156</note>
       </notes>
       <segment>
         <source>Trust anchors of the installation</source>
@@ -66046,7 +66089,7 @@
     </unit>
     <unit id="sig.settings.project-caption">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:155</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:157</note>
       </notes>
       <segment>
         <source>Trust anchors of the projects</source>
@@ -66054,7 +66097,7 @@
     </unit>
     <unit id="sig.settings.project-empty">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:156</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:158</note>
       </notes>
       <segment>
         <source>No project has a trust anchor of its own.</source>
@@ -66062,7 +66105,7 @@
     </unit>
     <unit id="sig.settings.blocks-caption">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:157</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:159</note>
       </notes>
       <segment>
         <source>Blocked signers</source>
@@ -66070,7 +66113,7 @@
     </unit>
     <unit id="sig.settings.blocks-empty">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:158</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:160</note>
       </notes>
       <segment>
         <source>No signer is blocked.</source>
@@ -66078,7 +66121,7 @@
     </unit>
     <unit id="sig.settings.blocks-hint">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:159</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:161</note>
       </notes>
       <segment>
         <source>Signers whose signatures read as not trusted, whatever anchor knows them.</source>
@@ -66086,7 +66129,7 @@
     </unit>
     <unit id="sig.settings.root">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:160</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:162</note>
       </notes>
       <segment>
         <source>Public Sigstore root</source>
@@ -66094,7 +66137,7 @@
     </unit>
     <unit id="sig.settings.root-hint">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:161</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:163</note>
       </notes>
       <segment>
         <source>Where the public Sigstore root and npm&apos;s registry keys in use come from.</source>
@@ -66102,7 +66145,7 @@
     </unit>
     <unit id="sig.root.fetched-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:167</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:169</note>
       </notes>
       <segment>
         <source>The root in use was fetched from the update repository on <ph id="0" equiv="time" disp="time"/></source>
@@ -66110,7 +66153,7 @@
     </unit>
     <unit id="sig.root.built-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:168</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:170</note>
       </notes>
       <segment>
         <source>The release&apos;s snapshot was read from the update repository on <ph id="0" equiv="time" disp="time"/></source>
@@ -66118,7 +66161,7 @@
     </unit>
     <unit id="sig.root.checked-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:174</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:176</note>
       </notes>
       <segment>
         <source>A refresh last confirmed on <ph id="0" equiv="time" disp="time"/> that the root in use is current</source>
@@ -66126,7 +66169,7 @@
     </unit>
     <unit id="sig.block.col.signer">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:177</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:179</note>
       </notes>
       <segment>
         <source>Signer</source>
@@ -66134,7 +66177,7 @@
     </unit>
     <unit id="sig.anchor.col.signatures">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:178</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:180</note>
         <note category="location">src/app/shared/signatures/anchor-table.ts:160</note>
       </notes>
       <segment>
@@ -66143,7 +66186,7 @@
     </unit>
     <unit id="sig.block.col.blocked">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:179</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:181</note>
       </notes>
       <segment>
         <source>Blocked</source>
@@ -66151,7 +66194,7 @@
     </unit>
     <unit id="sig.anchor.col.actions">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:180</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:182</note>
         <note category="location">src/app/shared/signatures/anchor-table.ts:165</note>
       </notes>
       <segment>
@@ -66160,7 +66203,7 @@
     </unit>
     <unit id="sig.anchor.off-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:258</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:269</note>
       </notes>
       <segment>
         <source>Switch off the trust anchor <ph id="0" equiv="title" disp="title"/>?</source>
@@ -66168,7 +66211,7 @@
     </unit>
     <unit id="sig.anchor.off-confirm">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:259</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:270</note>
       </notes>
       <segment>
         <source>Switch off</source>
@@ -66176,7 +66219,7 @@
     </unit>
     <unit id="sig.anchor.switched-on">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:271</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:282</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="title" disp="title"/> applies again. Its signatures are judged again in the background.</source>
@@ -66184,7 +66227,7 @@
     </unit>
     <unit id="sig.anchor.switched-off">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:272</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:283</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="title" disp="title"/> no longer applies. Its signatures are judged again in the background.</source>
@@ -66192,7 +66235,7 @@
     </unit>
     <unit id="sig.switch.off-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:322</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:333</note>
       </notes>
       <segment>
         <source>Switch project trust anchors off?</source>
@@ -66200,7 +66243,7 @@
     </unit>
     <unit id="sig.switch.off-confirm">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:323</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:334</note>
       </notes>
       <segment>
         <source>Switch off</source>
@@ -66208,7 +66251,7 @@
     </unit>
     <unit id="sig.switch.off-text-one">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:331</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:342</note>
       </notes>
       <segment>
         <source>1 project anchor stays stored and stops applying. The signatures only it knows read &quot;Signed · signer not trusted&quot;.</source>
@@ -66216,7 +66259,7 @@
     </unit>
     <unit id="sig.switch.off-text">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:332</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:343</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> project anchors stay stored and stop applying. The signatures only they know read &quot;Signed · signer not trusted&quot;.</source>
@@ -66224,7 +66267,7 @@
     </unit>
     <unit id="sig.switch.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:346</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:357</note>
       </notes>
       <segment>
         <source>Project owners may add trust anchors for their project now.</source>
@@ -66232,7 +66275,7 @@
     </unit>
     <unit id="sig.switch.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:347</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:358</note>
       </notes>
       <segment>
         <source>Project trust anchors are switched off.</source>
@@ -66240,7 +66283,7 @@
     </unit>
     <unit id="sig.block.lift-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:396</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:407</note>
       </notes>
       <segment>
         <source>Lift this block?</source>
@@ -66248,7 +66291,7 @@
     </unit>
     <unit id="sig.block.lift-text">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:397</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:408</note>
       </notes>
       <segment>
         <source>The signer&apos;s signatures are judged by the trust anchors again.</source>
@@ -66256,7 +66299,7 @@
     </unit>
     <unit id="sig.block.lift-confirm">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:398</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:409</note>
       </notes>
       <segment>
         <source>Lift block</source>
@@ -66264,7 +66307,7 @@
     </unit>
     <unit id="sig.block.lifted">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:406</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:417</note>
       </notes>
       <segment>
         <source>Block lifted.</source>
@@ -66272,7 +66315,7 @@
     </unit>
     <unit id="sig.settings.blocks-count-one">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:420</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:431</note>
       </notes>
       <segment>
         <source>1 blocked signer</source>
@@ -66280,7 +66323,7 @@
     </unit>
     <unit id="sig.settings.blocks-count">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:420</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:431</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> blocked signers</source>
@@ -66958,15 +67001,6 @@
       </notes>
       <segment>
         <source>Copy request</source>
-      </segment>
-    </unit>
-    <unit id="signing.draft-restored">
-      <notes>
-        <note category="location">src/app/features/settings/signing-identity.ts:269</note>
-        <note category="location">src/app/features/settings/signing-identity.ts:272</note>
-      </notes>
-      <segment>
-        <source>Your entries were restored. Send them again.</source>
       </segment>
     </unit>
     <unit id="signing.fact.fingerprint">
@@ -91045,7 +91079,7 @@
     </unit>
     <unit id="sig.form.kind">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:49</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:85</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -91053,7 +91087,7 @@
     </unit>
     <unit id="sig.form.title">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:51</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:87</note>
       </notes>
       <segment>
         <source>Title</source>
@@ -91061,7 +91095,7 @@
     </unit>
     <unit id="sig.form.title-hint">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:52,53</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:88,89</note>
       </notes>
       <segment>
         <source>The name shown at the signatures this anchor knows.</source>
@@ -91069,7 +91103,7 @@
     </unit>
     <unit id="sig.form.key">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:54</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:90</note>
       </notes>
       <segment>
         <source>Key</source>
@@ -91077,7 +91111,7 @@
     </unit>
     <unit id="sig.form.key-hint">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:55,56</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:91,92</note>
       </notes>
       <segment>
         <source>Lower-case letters, digits and hyphens; unique among the anchors.</source>
@@ -91085,7 +91119,7 @@
     </unit>
     <unit id="sig.form.certificates">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:60</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:96</note>
       </notes>
       <segment>
         <source>Certificates (PEM)</source>
@@ -91093,7 +91127,7 @@
     </unit>
     <unit id="sig.form.certificates-hint">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:61,62</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:97,98</note>
       </notes>
       <segment>
         <source>1 to 16 CA certificates, or the signer&apos;s own certificate to pin it.</source>
@@ -91101,7 +91135,7 @@
     </unit>
     <unit id="sig.form.more">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:62,63</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:98,99</note>
       </notes>
       <segment>
         <source>More options</source>
@@ -91109,7 +91143,7 @@
     </unit>
     <unit id="sig.form.use">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:63</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:99</note>
       </notes>
       <segment>
         <source>Use</source>
@@ -91117,7 +91151,7 @@
     </unit>
     <unit id="sig.form.subject-hint">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:64,65</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:100,101</note>
       </notes>
       <segment>
         <source>Only signers whose certificate subject has these values (all optional):</source>
@@ -91125,7 +91159,7 @@
     </unit>
     <unit id="sig.form.sans">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:71</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:107</note>
       </notes>
       <segment>
         <source>Alternative names (patterns, one per line)</source>
@@ -91133,7 +91167,7 @@
     </unit>
     <unit id="sig.form.openpgp">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:77</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:113</note>
       </notes>
       <segment>
         <source>Public keys (armored)</source>
@@ -91141,7 +91175,7 @@
     </unit>
     <unit id="sig.form.openpgp-hint">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:78,79</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:114,115</note>
       </notes>
       <segment>
         <source>1 to 32 public keys, as gpg --armor --export writes them.</source>
@@ -91149,7 +91183,7 @@
     </unit>
     <unit id="sig.form.pem">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:82</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:118</note>
       </notes>
       <segment>
         <source>Public key (PEM)</source>
@@ -91157,7 +91191,7 @@
     </unit>
     <unit id="sig.form.keyid">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:84</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:120</note>
       </notes>
       <segment>
         <source>Key ID (optional)</source>
@@ -91165,7 +91199,7 @@
     </unit>
     <unit id="sig.form.keyid-hint">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:85,86</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:121,122</note>
       </notes>
       <segment>
         <source>npm&apos;s key ID, SHA256: and the key&apos;s digest in base64.</source>
@@ -91173,7 +91207,7 @@
     </unit>
     <unit id="sig.form.expires">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:86</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:122</note>
       </notes>
       <segment>
         <source>Expires (optional)</source>
@@ -91181,7 +91215,7 @@
     </unit>
     <unit id="sig.form.issuer">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:91</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:127</note>
       </notes>
       <segment>
         <source>OIDC issuer</source>
@@ -91189,7 +91223,7 @@
     </unit>
     <unit id="sig.form.issuer-hint">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:92,93</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:128,129</note>
       </notes>
       <segment>
         <source>The issuer of the CI&apos;s identity tokens, such as your GitLab&apos;s address.</source>
@@ -91197,7 +91231,7 @@
     </unit>
     <unit id="sig.form.identity">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:93</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:129</note>
       </notes>
       <segment>
         <source>Identity</source>
@@ -91205,7 +91239,7 @@
     </unit>
     <unit id="sig.form.pattern">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:96,97</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:132,133</note>
       </notes>
       <segment>
         <source>The identity is a pattern (a regular expression of the whole identity)</source>
@@ -91213,7 +91247,7 @@
     </unit>
     <unit id="sig.form.root">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:98</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:134</note>
       </notes>
       <segment>
         <source>Trust root</source>
@@ -91221,7 +91255,7 @@
     </unit>
     <unit id="sig.form.trusted-root">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:100</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:136</note>
       </notes>
       <segment>
         <source>Trusted root (trusted_root.json)</source>
@@ -91229,7 +91263,7 @@
     </unit>
     <unit id="sig.form.note">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:107</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:143</note>
       </notes>
       <segment>
         <source>Note (optional)</source>
@@ -91237,7 +91271,7 @@
     </unit>
     <unit id="sig.form.cancel">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:111,112</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:147,148</note>
         <note category="location">src/app/shared/signatures/block-dialog.ts:150,151</note>
       </notes>
       <segment>
@@ -91246,7 +91280,7 @@
     </unit>
     <unit id="sig.form.submit">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:112,114</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:148,150</note>
       </notes>
       <segment>
         <source>Add trust anchor</source>
@@ -91254,7 +91288,7 @@
     </unit>
     <unit id="sig.form.heading-project">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:140</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:178</note>
       </notes>
       <segment>
         <source>Add a trust anchor to this project</source>
@@ -91262,7 +91296,7 @@
     </unit>
     <unit id="sig.form.use-code">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:144</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:182</note>
       </notes>
       <segment>
         <source>Code signing</source>
@@ -91270,7 +91304,7 @@
     </unit>
     <unit id="sig.form.use-timestamping">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:145</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:183</note>
       </notes>
       <segment>
         <source>Timestamping</source>
@@ -91278,7 +91312,7 @@
     </unit>
     <unit id="sig.form.root-public">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:148</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:186</note>
       </notes>
       <segment>
         <source>The public Sigstore</source>
@@ -91286,7 +91320,7 @@
     </unit>
     <unit id="sig.form.root-own">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:149</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:187</note>
       </notes>
       <segment>
         <source>Our own Sigstore</source>
@@ -91294,7 +91328,7 @@
     </unit>
     <unit id="sig.form.trusted-root-json">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:387</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:427</note>
       </notes>
       <segment>
         <source>This is not a JSON document. Paste the whole trusted_root.json of your Sigstore.</source>
@@ -91302,7 +91336,7 @@
     </unit>
     <unit id="sig.form.created">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:414</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:481</note>
       </notes>
       <segment>
         <source>Trust anchor added. Signatures it knows are judged again in the background.</source>
@@ -94751,8 +94785,8 @@
     </unit>
     <unit id="unsaved.title">
       <notes>
-        <note category="location">src/app/shared/unsaved-guard.ts:24</note>
-        <note category="location">src/app/shared/unsaved-guard.ts:30</note>
+        <note category="location">src/app/shared/unsaved-guard.ts:28</note>
+        <note category="location">src/app/shared/unsaved-guard.ts:34</note>
       </notes>
       <segment>
         <source>Discard unsaved changes?</source>
@@ -94760,7 +94794,7 @@
     </unit>
     <unit id="unsaved.text">
       <notes>
-        <note category="location">src/app/shared/unsaved-guard.ts:25</note>
+        <note category="location">src/app/shared/unsaved-guard.ts:29</note>
       </notes>
       <segment>
         <source>You have changes that are not saved. If you leave this page, they are lost.</source>
@@ -94768,7 +94802,7 @@
     </unit>
     <unit id="unsaved.discard">
       <notes>
-        <note category="location">src/app/shared/unsaved-guard.ts:26</note>
+        <note category="location">src/app/shared/unsaved-guard.ts:30</note>
       </notes>
       <segment>
         <source>Discard and leave</source>
@@ -94776,7 +94810,7 @@
     </unit>
     <unit id="unsaved.dialog-text">
       <notes>
-        <note category="location">src/app/shared/unsaved-guard.ts:31</note>
+        <note category="location">src/app/shared/unsaved-guard.ts:35</note>
       </notes>
       <segment>
         <source>You have changes that are not saved. If you close this dialog, they are lost.</source>
@@ -94784,7 +94818,7 @@
     </unit>
     <unit id="unsaved.discard-dialog">
       <notes>
-        <note category="location">src/app/shared/unsaved-guard.ts:32</note>
+        <note category="location">src/app/shared/unsaved-guard.ts:36</note>
       </notes>
       <segment>
         <source>Discard and close</source>

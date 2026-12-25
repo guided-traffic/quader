@@ -18,7 +18,7 @@ Where a scope has no default, Quader connects directly, or through `HTTPS_PROXY`
 
 ## The settings page
 
-**Who:** holders of `settings:read` see the page; `settings:write` creates, changes and deletes proxies
+**Who:** holders of `settings:read` see the page; `settings:write` creates and changes proxies after a recent sign-in, and deletes them
 **Where:** **Admin area › Settings › Outbound proxies**, linked from **Settings › Storage**
 
 The list shows each proxy's name, address, what it is the default for and how many remote repositories name it.
@@ -36,6 +36,8 @@ The list shows each proxy's name, address, what it is the default for and how ma
 | **Details › Hosts reached without the proxy** | none | One host or pattern per line (`*.internal.example.com`), at most 256 |
 
 ![The form of the proxy partner-gateway: address, username, a stored password, Default for and the details with two hosts reached without the proxy](../shots/outbound-proxy-editor.light.webp)
+
+If Quader asks you to sign in first, the form keeps your entries but the password.
 
 A changed address (`http` or `https`, host or port) asks for the password again: Quader does not send a password given for one proxy to another.
 Give a proxy that takes a password an `https://` address where it offers one: to an `http://` proxy the password travels unencrypted.

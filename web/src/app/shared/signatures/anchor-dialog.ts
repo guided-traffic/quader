@@ -12,10 +12,45 @@ import { anchorKindWords } from '../../views/signatures/signature-words';
 import { Busy } from '../ui/busy';
 import { AgentMark } from '../agent-fill';
 import { FillField, agentFill, text } from '../agent-fill-map';
+import { DraftStore } from '../drafts';
 
-/** Where the anchor is created: the installation's (`project` null) or a project's. */
+/** The form's entries, kept as a draft of the page when the write needs a recent sign-in (R-API-007, R-UI-042): public material alone. */
+export interface AnchorDraft {
+  readonly kind: SignatureAnchorKind;
+  readonly title: string;
+  readonly key: string;
+  readonly keyEdited: boolean;
+  readonly certificates: string;
+  readonly use: string;
+  readonly subjectO: string;
+  readonly subjectOU: string;
+  readonly subjectCN: string;
+  readonly subjectC: string;
+  readonly sans: string;
+  readonly openpgpKeys: string;
+  readonly pem: string;
+  readonly keyid: string;
+  readonly expires: string;
+  readonly issuer: string;
+  readonly identity: string;
+  readonly identityPattern: boolean;
+  readonly trustRoot: string;
+  readonly trustedRoot: string;
+  readonly note: string;
+}
+
+/** The section of the page under which the draft waits: the signing identity keeps its own on the same page. */
+export const ANCHOR_DRAFT = 'anchor';
+
+/** Where the anchor is created: the installation's (`project` null) or a project's; `draft` fills the form again after a sign-in. */
 export interface AnchorDialogData {
   readonly project: string | null;
+  readonly draft?: AnchorDraft;
+}
+
+/** A text without a private key: one pasted by mistake is never stored in the browser (R-UI-043), and the server refuses it anyway. */
+function publicText(value: string): string {
+  return /-----BEGIN [A-Z ]*PRIVATE KEY/.test(value) ? '' : value;
 }
 
 /** The key an anchor's title suggests: lower-case words joined by hyphens, as the key's grammar wants (R-SIG-015). */
@@ -34,7 +69,8 @@ export function keyOf(title: string): string {
  * subject; an OpenPGP key its armored public keys; a public key its PEM key with npm's key ID and an expiry; a Sigstore identity the
  * OIDC issuer, the identity as an exact value or a pattern, and the trust root (the public one, or a private Sigstore's `trusted_root.json`).
  * The server checks the material on save (422 at the member, a private key refused as `secret_material`), and its answer stands under
- * the field. The key follows the title until it is edited.
+ * the field. The key follows the title until it is edited. The write needs a recent sign-in: the entries wait as a draft of the page,
+ * which opens the dialog with them again after it (Q-API-1400).
  */
 @Component({
   selector: 'quader-anchor-dialog',
@@ -135,6 +171,8 @@ export class AnchorDialog {
   private readonly ref = inject<DialogRef<SignatureAnchor, AnchorDialog>>(DialogRef);
   private readonly notifier = inject(Notifier);
   private readonly data = inject<AnchorDialogData | null>(DIALOG_DATA, { optional: true });
+  private readonly drafts = inject(DraftStore);
+  private readonly draft = this.data?.draft;
 
   protected readonly heading = this.data?.project
     ? $localize`:@@sig.form.heading-project:Add a trust anchor to this project`
@@ -149,33 +187,35 @@ export class AnchorDialog {
     { value: 'own', label: $localize`:@@sig.form.root-own:Our own Sigstore` },
   ];
 
-  protected readonly kind = signal<SignatureAnchorKind>('ca');
-  protected readonly title = signal('');
-  protected readonly key = signal('');
-  private readonly keyEdited = signal(false);
-  protected readonly certificates = signal('');
-  protected readonly use = signal('codeSigning');
-  protected readonly subjectO = signal('');
-  protected readonly subjectOU = signal('');
-  protected readonly subjectCN = signal('');
-  protected readonly subjectC = signal('');
-  protected readonly sans = signal('');
-  protected readonly openpgpKeys = signal('');
-  protected readonly pem = signal('');
-  protected readonly keyid = signal('');
-  protected readonly expires = signal('');
-  protected readonly issuer = signal('');
-  protected readonly identity = signal('');
-  protected readonly identityPattern = signal(false);
-  protected readonly trustRoot = signal('public');
-  protected readonly trustedRoot = signal('');
-  protected readonly note = signal('');
+  protected readonly kind = signal<SignatureAnchorKind>(this.draft?.kind ?? 'ca');
+  protected readonly title = signal(this.draft?.title ?? '');
+  protected readonly key = signal(this.draft?.key ?? '');
+  private readonly keyEdited = signal(this.draft?.keyEdited ?? false);
+  protected readonly certificates = signal(this.draft?.certificates ?? '');
+  protected readonly use = signal(this.draft?.use ?? 'codeSigning');
+  protected readonly subjectO = signal(this.draft?.subjectO ?? '');
+  protected readonly subjectOU = signal(this.draft?.subjectOU ?? '');
+  protected readonly subjectCN = signal(this.draft?.subjectCN ?? '');
+  protected readonly subjectC = signal(this.draft?.subjectC ?? '');
+  protected readonly sans = signal(this.draft?.sans ?? '');
+  protected readonly openpgpKeys = signal(this.draft?.openpgpKeys ?? '');
+  protected readonly pem = signal(this.draft?.pem ?? '');
+  protected readonly keyid = signal(this.draft?.keyid ?? '');
+  protected readonly expires = signal(this.draft?.expires ?? '');
+  protected readonly issuer = signal(this.draft?.issuer ?? '');
+  protected readonly identity = signal(this.draft?.identity ?? '');
+  protected readonly identityPattern = signal(this.draft?.identityPattern ?? false);
+  protected readonly trustRoot = signal(this.draft?.trustRoot ?? 'public');
+  protected readonly trustedRoot = signal(this.draft?.trustedRoot ?? '');
+  protected readonly note = signal(this.draft?.note ?? '');
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
   /** The check of the trusted root at the last submit; an edit of the root clears it, and the next submit checks again. */
   protected readonly trustedRootError = signal<string | null>(null);
-  /** **More options** of a CA certificate, opened where the assistant set one of its fields (R-AGENT-014). */
-  protected readonly moreOpen = signal(false);
+  /** **More options** of a CA certificate, opened where the assistant (R-AGENT-014) or a draft set one of its fields. */
+  protected readonly moreOpen = signal(
+    this.use() !== 'codeSigning' || [this.subjectO(), this.subjectOU(), this.subjectCN(), this.subjectC(), this.sans()].some((v) => v !== ''),
+  );
   /**
    * The assistant's fill (R-AGENT-011, R-AGENT-014): the kind first, since the fields follow it; the title before the key, which
    * follows the title until it is set; each kind's material as the API's member of that kind. The server checks the material on save
@@ -401,6 +441,33 @@ export class AnchorDialog {
     }
   }
 
+  /** The entries as the draft holds them. */
+  private entries(): AnchorDraft {
+    return {
+      kind: this.kind(),
+      title: publicText(this.title()),
+      key: this.key(),
+      keyEdited: this.keyEdited(),
+      certificates: publicText(this.certificates()),
+      use: this.use(),
+      subjectO: this.subjectO(),
+      subjectOU: this.subjectOU(),
+      subjectCN: this.subjectCN(),
+      subjectC: this.subjectC(),
+      sans: publicText(this.sans()),
+      openpgpKeys: publicText(this.openpgpKeys()),
+      pem: publicText(this.pem()),
+      keyid: this.keyid(),
+      expires: this.expires(),
+      issuer: this.issuer(),
+      identity: this.identity(),
+      identityPattern: this.identityPattern(),
+      trustRoot: this.trustRoot(),
+      trustedRoot: publicText(this.trustedRoot()),
+      note: publicText(this.note()),
+    };
+  }
+
   protected async submit(event: Event): Promise<void> {
     event.preventDefault();
     if (this.busy()) return;
@@ -414,7 +481,9 @@ export class AnchorDialog {
       this.notifier.status($localize`:@@sig.form.created:Trust anchor added. Signatures it knows are judged again in the background.`);
       this.ref.close(created);
     } catch (e) {
-      this.error.set(asApiError(e));
+      const error = asApiError(e);
+      this.error.set(error);
+      if (error.code === 'reauthentication_required') this.drafts.keep(this.entries(), ANCHOR_DRAFT);
     } finally {
       this.busy.set(false);
     }

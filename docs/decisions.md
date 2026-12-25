@@ -17274,10 +17274,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-277 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+278 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 277 questions</summary>
+<summary>Q-API: 278 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17558,6 +17558,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-652](spec/api-and-ui.md#q-api-652--a-signing-key-names-who-created-promoted-and-retired-it-to-an-internal-caller) | A signing key names who created, promoted and retired it to an internal caller | Decided by the development agent on 2026-12-24 (SR-224) | (a) The three names to an internal caller at the main installation's own door | — |
 | [Q-API-1160](spec/api-and-ui.md#q-api-1160--a-file-leaves-as-it-is-stored-and-the-check-for-a-token-sees-across-writes) | A file leaves as it is stored, and the check for a token sees across writes | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-API-1240](spec/api-and-ui.md#q-api-1240--a-repeated-request-has-the-same-query-and-precondition-too) | A repeated request has the same query and precondition too | Decided by the development agent on 2026-12-24 | (a). | — |
+| [Q-API-1400](spec/api-and-ui.md#q-api-1400--a-write-that-adds-trust-a-route-or-a-key-asks-for-a-recent-sign-in-a-write-that-takes-one-away-does-not) | A write that adds trust, a route or a key asks for a recent sign-in, a write that takes one away does not | Decided by the development agent | (a) Mark what adds trust, a route or a key: anchors created or changed, a block lifted, a proxy created or changed, the next signing key | — |
 
 </details>
 

@@ -30,6 +30,32 @@ export function emptyDraft(): ProxyDraft {
   return { name: '', url: '', username: '', password: '', passwordStored: 'none', clearPassword: false, defaults: [], bypass: '' };
 }
 
+/**
+ * What a draft keeps of the form over the sign-in a save asked for (R-UI-042, Q-API-1400): the public entries, and that a password was
+ * typed, never the password (R-UI-043); a user and a password typed into the address, which the server refuses, are cut from it.
+ */
+export interface KeptProxyDraft extends Pick<ProxyDraft, 'name' | 'url' | 'username' | 'clearPassword' | 'defaults' | 'bypass'> {
+  readonly passwordTyped: boolean;
+}
+
+export function keptOf(d: ProxyDraft): KeptProxyDraft {
+  return {
+    name: d.name,
+    url: d.url.replace(/^(\s*[a-z]+:\/\/)?[^/]*@/i, '$1'),
+    username: d.username,
+    clearPassword: d.clearPassword,
+    defaults: d.defaults,
+    bypass: d.bypass,
+    passwordTyped: d.password !== '',
+  };
+}
+
+/** The form's draft from the proxy as it is stored now and the entries kept; the password is typed again. */
+export function restoredFrom(base: ProxyDraft, kept: KeptProxyDraft): ProxyDraft {
+  const { name, url, username, clearPassword, defaults, bypass } = kept;
+  return { ...base, name: base.name || name, url, username, clearPassword, defaults, bypass };
+}
+
 export function draftOf(p: OutboundProxy): ProxyDraft {
   return {
     name: p.name,

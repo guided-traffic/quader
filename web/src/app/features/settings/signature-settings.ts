@@ -15,7 +15,8 @@ import { ConflictResolver } from '../../shared/conflict-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { TechnicalDetails } from '../../shared/technical-details';
 import { asApiError } from '../../shared/paged-resource';
-import { AnchorDialog, AnchorDialogData } from '../../shared/signatures/anchor-dialog';
+import { DraftStore } from '../../shared/drafts';
+import { ANCHOR_DRAFT, AnchorDialog, AnchorDialogData, AnchorDraft } from '../../shared/signatures/anchor-dialog';
 import { AnchorRowControls, AnchorTable } from '../../shared/signatures/anchor-table';
 import { BlockDialog } from '../../shared/signatures/block-dialog';
 import { GateActions } from '../../shared/signatures/gate-releases';
@@ -106,6 +107,7 @@ export class SignatureSettingsPage {
   private readonly conflicts = inject(ConflictResolver);
   private readonly dialog = inject(QuaderDialog);
   private readonly gate = inject(GateActions);
+  private readonly drafts = inject(DraftStore);
   protected readonly session = inject(SessionStore);
 
   protected readonly loaded = signal<LoadedSignatureSettings | null>(null);
@@ -188,7 +190,7 @@ export class SignatureSettingsPage {
   );
 
   constructor() {
-    void this.load();
+    void this.load().then(() => this.restoreAnchor());
     // An anchor's switch, an anchor's Remove and a block's Lift stand in their rows (R-AGENT-011).
     const forms = inject(AgentForms);
     const destroyed = inject(DestroyRef);
@@ -241,8 +243,17 @@ export class SignatureSettingsPage {
     });
   }
 
-  protected async addAnchor(): Promise<void> {
-    const ref = this.dialog.open<AnchorDialog, AnchorDialogData, SignatureAnchor>(AnchorDialog, { data: { project: null }, maxWidth: '44rem' });
+  /** After the sign-in the write of an anchor asked for, the dialog opens again with its entries (R-UI-042). */
+  private async restoreAnchor(): Promise<void> {
+    if (!this.settings() || !this.canWrite()) return;
+    const draft = this.drafts.take<AnchorDraft>(ANCHOR_DRAFT);
+    if (!draft) return;
+    this.notifier.status($localize`:@@signing.draft-restored:Your entries were restored. Send them again.`);
+    await this.addAnchor(draft);
+  }
+
+  protected async addAnchor(draft?: AnchorDraft): Promise<void> {
+    const ref = this.dialog.open<AnchorDialog, AnchorDialogData, SignatureAnchor>(AnchorDialog, { data: { project: null, draft }, maxWidth: '44rem' });
     const created = await firstValueFrom(ref.closed);
     if (created) this.anchors.update((list) => [...list, created]);
   }

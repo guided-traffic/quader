@@ -1,10 +1,11 @@
-import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { AgentForms, noteFill, rowConfirmation } from '../../shared/agent-fill';
 import { ApiError } from '../../api/problem';
 import { TerraformApi, TerraformSigningKey, TerraformSigningKeyCreate, TerraformSigningKeyState } from '../../api/terraform-api';
 import { live, slowingWhile } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
 import { Confirm } from '../../shared/confirm-dialog';
+import { DraftStore } from '../../shared/drafts';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { TimePipe } from '../../shared/time-pipe';
@@ -14,7 +15,7 @@ import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { HashDetails, HashFact, fingerprintFact, keyIdFact } from '../../shared/ui/hash-details';
 import { Loading } from '../../shared/ui/loading';
-import { PublicKeyBlock, PublicKeys, keyCreatedHelp } from './public-keys';
+import { NEXT_KEY_DRAFT, NextKeyDraft, PublicKeyBlock, PublicKeys, keyCreatedHelp, nextKeyAgain } from './public-keys';
 
 const ORDER: Readonly<Record<TerraformSigningKeyState, number>> = { primary: 0, next: 1, retired: 2 };
 
@@ -81,7 +82,8 @@ function unsignedText(n: number): string {
  * the next key (generated, or imported from an armored secret key), sign every stored provider version with it, promote it, or remove
  * it; a promotion and a removal ask first. While the next key has versions left to sign the list reads itself again (R-UI-213). A private
  * key is never part of an answer and never shown; an imported one is sent once, cleared from the form at once and, with its passphrase,
- * kept nowhere. The server enforces the permission; `canManage` only decides what is offered.
+ * kept nowhere. Creating a key needs a recent sign-in, after which the way chosen is open again (Q-API-1400). The server enforces the
+ * permission; `canManage` only decides what is offered.
  */
 @Component({
   selector: 'quader-terraform-signing-keys',
@@ -124,6 +126,7 @@ function unsignedText(n: number): string {
             i18n-hint="@@terraform.keys.rotation.hint"
             hint="Replace the signing key without interrupting installs."
             [note]="next() ? rotationNote : ''"
+            [(expanded)]="rotationOpen"
             data-testid="terraform-rotation"
           >
             @if (next(); as n) {
@@ -263,6 +266,9 @@ export class TerraformSigningKeys {
   private readonly api = inject(TerraformApi);
   private readonly confirm = inject(Confirm);
   private readonly notifier = inject(Notifier);
+  private readonly drafts = inject(DraftStore);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   /** The qualified name `<project>/<key>` of the repository. */
   readonly repository = input.required<string>();
@@ -275,6 +281,7 @@ export class TerraformSigningKeys {
   /** The change that runs; one at a time, and only its button shows the spinner (R-UI-217). */
   protected readonly acting = signal<Act | null>(null);
   protected readonly busy = computed(() => this.acting() !== null);
+  protected readonly rotationOpen = signal(false);
   protected readonly importing = signal(false);
   protected readonly secret = signal('');
   protected readonly passphrase = signal('');
@@ -337,6 +344,12 @@ export class TerraformSigningKeys {
       this.repository();
       untracked(() => void this.load());
     });
+    // Once, when the panel first shows what it offers: a draft kept by an act of this page waits for the page that comes after the sign-in.
+    const restore = effect(() => {
+      if (!this.canManage() || !this.keys()) return;
+      restore.destroy();
+      untracked(() => this.restoreChoice());
+    });
     // While the next key has versions left to sign, the job terraform-resign may be at work: the list reads itself again, fast at
     // first and slower the longer it lasts (R-UI-213). A view without a next key changes only by the person's own act.
     const signing = (): boolean => this.unsigned() > 0;
@@ -369,12 +382,28 @@ export class TerraformSigningKeys {
       this.notifier.status(done);
       return true;
     } catch (e) {
-      this.actionFailure.set(asApiError(e));
+      const error = asApiError(e);
+      this.actionFailure.set(error);
+      if ((which === 'generate' || which === 'import') && error.code === 'reauthentication_required') {
+        this.drafts.keep({ choice: which } satisfies NextKeyDraft, NEXT_KEY_DRAFT);
+      }
       return false;
     } finally {
       this.acting.set(null);
       await this.load();
     }
+  }
+
+  /** After the sign-in the creation of a key asked for, the way chosen is open again (R-UI-042); a key to import is pasted again. */
+  private restoreChoice(): void {
+    const draft = this.drafts.take<NextKeyDraft>(NEXT_KEY_DRAFT);
+    if (!draft || this.next()) return;
+    this.rotationOpen.set(true);
+    if (draft.choice === 'import') this.importing.set(true);
+    this.notifier.status(nextKeyAgain(draft.choice));
+    afterNextRender(() => (this.host.querySelector('form.import') ?? this.host.querySelector('.buttons'))?.scrollIntoView?.({ block: 'center' }), {
+      injector: this.injector,
+    });
   }
 
   protected async generate(): Promise<void> {

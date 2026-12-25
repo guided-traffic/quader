@@ -52,6 +52,7 @@
     heading="Signing keys"
     i18n-hint="@@repo.settings.deb-keys-hint"
     hint="The keys that sign the repository's indexes."
+    [expanded]="keysAwaited"
     (expandedChange)="open('signing-keys', $event)"
   >
     @if (isOpened('signing-keys')) {

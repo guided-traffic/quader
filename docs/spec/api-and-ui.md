@@ -369,6 +369,9 @@ operations that require it when called with a session; the OpenAPI document mark
 | Package ownership | Adding and removing package owners, releasing a name ([authorization.md](authorization.md) R-AUTHZ-019, Q-AUTHZ-157); writing a repository's claims, whose reservations decide who starts a name (`putRepositoryClaims`, R-AUTHZ-018 rule 1, Q-AUTHZ-344) |
 | CI identity | Creating, replacing and deleting CI issuers, identity mappings and delegations (R-API-035) |
 | Settings | Changing authentication settings (R-API-037); changing the mode or the block time of the download limits (`updateLimitSettings`, [usage-and-limits.md](usage-and-limits.md) R-LIM-026: the whole operation is marked, the block time with the mode, [Q-API-350](#q-api-350--the-settings-of-the-download-limits-need-recent-authentication-as-one-operation)) |
+| Signatures | Adding or changing a trust anchor of the installation or of a project, lifting a block of a signer, the switch for project anchors ([signatures.md](signatures.md) R-SIG-021); the signing identity's writes (R-SIG-056) |
+| Outbound proxies | Creating and changing a named outbound proxy ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037) |
+| Signing keys | Creating or importing a repository's next signing key (`createNextSigningKey`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-080; `createTerraformSigningKey`, [formats/terraform.md](formats/terraform.md) R-TF-021) |
 | Repositories | Deleting a repository (R-API-022), one or several (`batchDeleteRepositories`, R-API-023); setting and resetting the address and setting and removing the account of a well-known repository, and raising its level ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-073, R-API-083) |
 | Endpoints | Creating, replacing, changing and deleting exposure rules ([endpoints.md](endpoints.md) R-EP-016) |
 | Links | Making a link and showing it again (`createFileLink`, `revealFileLink`; R-API-088, [storage.md](storage.md) R-STOR-112) |
@@ -377,9 +380,13 @@ operations that require it when called with a session; the OpenAPI document mark
 Token-authenticated callers are not affected; their token scope bounds them. The shared
 authorization step enforces the extension after the permission check ([Q-API-40](#q-api-40--recent-authentication-is-enforced-by-the-shared-authorization-step)).
 The mark is on the whole operation: a write that can widen asks also when this request does not, as a removal beside an addition.
+A write that only takes away, repeats, or acts on what a recent sign-in made is not marked: removing an anchor or a proxy, blocking a
+signer, promoting or retiring a signing key; nor are the log levels and the support bundle, which hold no secret
+([Q-API-1400](#q-api-1400--a-write-that-adds-trust-a-route-or-a-key-asks-for-a-recent-sign-in-a-write-that-takes-one-away-does-not)).
 
-Every write guarded by `identities:write`, `roles:write`, `policies:write`, `projects:write` or `ci:write` is classified as widening
-what a principal may do or not, with its reason; a widening one declares the mark, and a new operation of these capabilities fails the
+Every write guarded by `identities:write`, `roles:write`, `policies:write`, `projects:write`, `ci:write` or `security-settings:write`, and
+every write under `/system/outbound-proxies`, is classified as widening what a principal may do or what the installation trusts, or not,
+with its reason; a widening one declares the mark, and a new operation of these capabilities fails the
 test until it is classified (`TestR_API_007_EveryWriteThatWidensAPrincipalsRightsAsksForARecentSignIn`, unit,
 [recent_auth_membership_test.go](../../internal/api/v1/recent_auth_membership_test.go)).
 
@@ -45393,6 +45400,31 @@ without an account.
 
 **Choice:** (a). The states and times stay for every reader: a client needs them to follow a rotation. An external manager reads null
 for its own act too. **Applied in the spec:** R-API-089.
+
+### Q-API-1400 · A write that adds trust, a route or a key asks for a recent sign-in, a write that takes one away does not
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Built: the marks of
+[openapi.yaml](../../api/openapi.yaml); the drafts of
+[anchor-dialog.ts](../../web/src/app/shared/signatures/anchor-dialog.ts),
+[outbound-proxy-editor.ts](../../web/src/app/features/settings/outbound-proxy-editor.ts),
+[repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts) and
+[terraform-signing-keys.ts](../../web/src/app/features/repositories/terraform-signing-keys.ts). Tests:
+`TestR_API_007_EveryWriteThatWidensAPrincipalsRightsAsksForARecentSignIn` (unit), a case in each screen's spec.
+
+Context: a session left open could add a trust anchor, lift a block, send every remote through another proxy or bring in a signing key
+without a new sign-in, while the switch beside the anchors asked for one (SR-094).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Mark what adds trust, a route or a key: anchors created or changed, a block lifted, a proxy created or changed, the next signing key (chosen) | The rule of the other rows of R-API-007; what stops an incident is never delayed | A changed title of an anchor asks too, because the mark is on the operation |
+| (b) Mark every write of these screens, the log levels and the support bundle too | One sentence to explain | Blocking a signer or removing an anchor waits for a sign-in at the moment it is urgent; a bundle holds no secret |
+| (c) Leave them and say so on the security pages | No change for an administrator | An open session keeps its reach over what every project trusts |
+
+**Choice:** (a). Promoting a key asks for nothing: it makes the key sign that a recent sign-in brought in. The form's entries wait across
+the sign-in as R-UI-042 says; a password, a private key and a passphrase are never kept, and the form says which must be typed again. The
+question whether unsaved entries may be lost is not asked on the way to a sign-in that keeps them.
+**Applied in the spec:** R-API-007, [signatures.md](signatures.md) R-SIG-021, [repositories-and-proxy.md](repositories-and-proxy.md)
+R-REPO-037 and R-REPO-080, [formats/terraform.md](formats/terraform.md) R-TF-021.
 
 ### Q-UI-2371 · The form says why a format refuses a key in the reader's language
 

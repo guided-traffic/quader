@@ -1,6 +1,6 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { TimePipe } from '../../shared/time-pipe';
-import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { AgentForms, noteFill, rowConfirmation } from '../../shared/agent-fill';
 import { FormatDescriptor } from '../../api/repositories-api';
 import { KeyRotation, SigningKey, SigningKeyList, SigningKeyState, SigningKeysApi } from '../../api/signing-keys-api';
@@ -9,6 +9,7 @@ import { CopyButton } from '../../shared/copy-button';
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
 import { Confirm } from '../../shared/confirm-dialog';
+import { DraftStore } from '../../shared/drafts';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
@@ -16,7 +17,7 @@ import { HashDetails, HashFact, fingerprintFact, keyIdFact } from '../../shared/
 import { formatTime } from '../../shared/time-format';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
-import { PublicKeyBlock, PublicKeys, keyCreatedHelp } from './public-keys';
+import { NEXT_KEY_DRAFT, NextKeyDraft, PublicKeyBlock, PublicKeys, keyCreatedHelp, nextKeyAgain } from './public-keys';
 import { CodeWindow } from '../../shared/code/code-window';
 
 /** When a key was created: its name wherever the panel names one key, its fingerprint a detail behind its button (R-UI-283, Q-UI-1967). */
@@ -119,7 +120,8 @@ export function keyErrorText(error: ApiError, kind: KeyKind = 'openpgp'): string
  * the repository, the rotation as the format's model has it (co-sign: both keys sign while the next key exists; announce: the next key
  * is served and signs nothing until it is promoted): create the next key (generated, or imported from an armored secret key), promote
  * it, remove it, and confirm or reinstate a key a restore withheld. A private key is never part of an answer and is never shown; an imported one is sent once, cleared from the form at
- * once and, with its passphrase, kept nowhere. The server enforces the permission; `canManage` only decides what is offered.
+ * once and, with its passphrase, kept nowhere. Creating a key needs a recent sign-in, after which the way chosen is open again (Q-API-1400).
+ * The server enforces the permission; `canManage` only decides what is offered.
  */
 @Component({
   selector: 'quader-repository-signing-keys',
@@ -358,11 +360,24 @@ export function keyErrorText(error: ApiError, kind: KeyKind = 'openpgp'): string
       gap: var(--quader-space-3);
       margin-block: var(--quader-space-3);
     }
+    /* As the Terraform panel's: without min-inline-size 0 the passphrase's fixed width widens the folding grid past a narrow panel. */
     .import {
       display: flex;
       flex-direction: column;
       gap: var(--quader-space-3);
       max-width: 40rem;
+      min-inline-size: 0;
+    }
+    .import .field {
+      display: flex;
+      flex-direction: column;
+      gap: var(--quader-space-1);
+    }
+    .import .hint {
+      margin: 0;
+    }
+    .import > button {
+      align-self: flex-start;
     }
   `,
 })
@@ -371,6 +386,9 @@ export class RepositorySigningKeys {
   private readonly address = inject(ServerAddress);
   private readonly confirm = inject(Confirm);
   private readonly notifier = inject(Notifier);
+  private readonly drafts = inject(DraftStore);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   /** The qualified name `<project>/<key>` of the repository. */
   readonly key = input.required<string>();
@@ -491,6 +509,12 @@ export class RepositorySigningKeys {
       this.key();
       untracked(() => void this.load());
     });
+    // Once, when the panel first shows what it offers: a draft kept by an act of this page waits for the page that comes after the sign-in.
+    const restore = effect(() => {
+      if (!this.canManage() || !this.keys()) return;
+      restore.destroy();
+      untracked(() => this.restoreChoice());
+    });
     void this.address.baseUrl().then(
       (base) => this.baseUrl.set(base),
       () => this.baseUrl.set(null),
@@ -552,7 +576,7 @@ export class RepositorySigningKeys {
   }
 
   /** Runs one key operation, then reads the list again: the server's state is the truth after any answer, also a refusal. */
-  private async act(op: () => Promise<unknown>, done: string): Promise<boolean> {
+  private async act(op: () => Promise<unknown>, done: string, creates?: NextKeyDraft['choice']): Promise<boolean> {
     if (this.busy()) return false;
     this.busy.set(true);
     this.actionFailure.set(null);
@@ -561,7 +585,9 @@ export class RepositorySigningKeys {
       this.notifier.status(done);
       return true;
     } catch (e) {
-      this.actionFailure.set(asApiError(e));
+      const error = asApiError(e);
+      this.actionFailure.set(error);
+      if (creates && error.code === 'reauthentication_required') this.drafts.keep({ choice: creates } satisfies NextKeyDraft, NEXT_KEY_DRAFT);
       return false;
     } finally {
       this.busy.set(false);
@@ -575,7 +601,19 @@ export class RepositorySigningKeys {
       this.rotation() === 'co-sign'
         ? $localize`:@@signing-keys.done.created:The next key was created. Both keys sign from the next build.`
         : $localize`:@@signing-keys.done.created.announce:The next key was created. The key file announces it from the next build.`,
+      'generate',
     );
+  }
+
+  /** After the sign-in the creation of a key asked for, the way chosen is open again (R-UI-042); a key to import is pasted again. */
+  private restoreChoice(): void {
+    const draft = this.drafts.take<NextKeyDraft>(NEXT_KEY_DRAFT);
+    if (!draft || this.next()) return;
+    if (draft.choice === 'import') this.importing.set(true);
+    this.notifier.status(nextKeyAgain(draft.choice));
+    afterNextRender(() => (this.host.querySelector('form.import') ?? this.host.querySelector('.buttons'))?.scrollIntoView?.({ block: 'center' }), {
+      injector: this.injector,
+    });
   }
 
   protected async doImport(): Promise<void> {
@@ -587,6 +625,7 @@ export class RepositorySigningKeys {
       this.rotation() === 'co-sign'
         ? $localize`:@@signing-keys.done.imported:The key was imported as the next key. Both keys sign from the next build.`
         : $localize`:@@signing-keys.done.imported.announce:The key was imported as the next key. The key file announces it from the next build.`,
+      'import',
     );
     // The secret leaves the form whatever the answer was; a refused key is pasted again.
     this.secret.set('');

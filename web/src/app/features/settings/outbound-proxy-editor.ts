@@ -6,6 +6,7 @@ import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { TextField } from '../../shared/access/fields';
 import { Confirm } from '../../shared/confirm-dialog';
+import { DraftStore } from '../../shared/drafts';
 import { ErrorNotice } from '../../shared/error-notice';
 import { ErrorSummary, SummaryItem, fieldMessage } from '../../shared/field-errors';
 import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
@@ -18,6 +19,7 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { scopeWord } from './outbound-proxies-page';
 import {
   DraftProblem,
+  KeptProxyDraft,
   ProxyDraft,
   SCOPES,
   bypassOf,
@@ -25,8 +27,10 @@ import {
   draftProblems,
   emptyDraft,
   inputOf,
+  keptOf,
   passwordAskedAgain,
   patchOf,
+  restoredFrom,
   sameDraft,
 } from './outbound-proxy-model';
 import { AgentForms, AgentMark, lacks, openWhen } from '../../shared/agent-fill';
@@ -37,7 +41,8 @@ import { FillField, agentFill, guarded } from '../../shared/agent-fill-map';
  * (fixed once created), its address, the user and the password of `Proxy-Authorization` (write-only: a stored one is kept unless a new
  * one is typed or its removal is ticked), the scopes it is the default for, and, in **Details**, the hosts reached without it. A stored
  * proxy names the remote repositories that use it. A reader without `settings:write` sees it read only. **Delete** asks first; a proxy a
- * remote repository names is refused with the repositories named (`409 proxy_in_use`), shown whole.
+ * remote repository names is refused with the repositories named (`409 proxy_in_use`), shown whole. A save needs a recent sign-in: the
+ * entries wait as a draft of the page without the password, which is asked for again (Q-API-1400).
  */
 @Component({
   selector: 'quader-outbound-proxy-editor',
@@ -123,7 +128,12 @@ import { FillField, agentFill, guarded } from '../../shared/agent-fill-map';
               (valueChange)="set({ password: $event })"
               [error]="ownProblem('password')" [refusal]="saveFailure()" pointer="/password"
             />
-            @if (askedAgain()) {
+            @if (passwordLost() && d.password === '') {
+              <p class="hint warn-line" data-testid="proxy-password-lost">
+                <span class="material-icons inline warn" aria-hidden="true">warning</span
+                ><span i18n="@@proxy.password.lost">The password you typed was not kept while you signed in again: type it again.</span>
+              </p>
+            } @else if (askedAgain()) {
               <p class="hint warn-line" data-testid="proxy-password-again">
                 <span class="material-icons inline warn" aria-hidden="true">warning</span
                 ><span i18n="@@proxy.password.again">The stored password was given for another address: type it again, or remove it.</span>
@@ -264,6 +274,7 @@ export class OutboundProxyEditor implements HasUnsavedChanges {
   private readonly router = inject(Router);
   private readonly notifier = inject(Notifier);
   private readonly confirm = inject(Confirm);
+  private readonly drafts = inject(DraftStore);
 
   /** Route parameter: the proxy's name; absent for a new proxy. */
   readonly name = input<string | undefined>();
@@ -287,6 +298,8 @@ export class OutboundProxyEditor implements HasUnsavedChanges {
   protected readonly busy = signal(false);
   protected readonly tried = signal(false);
   protected readonly detailsOpen = signal(false);
+  /** The restored draft had a password, which no draft keeps (R-UI-043): it is typed again. */
+  protected readonly passwordLost = signal(false);
   protected readonly saveFailure = signal<ApiError | null>(null);
   protected readonly actFailure = signal<ApiError | null>(null);
   protected readonly scopes = SCOPES;
@@ -302,14 +315,16 @@ export class OutboundProxyEditor implements HasUnsavedChanges {
     );
     effect(() => {
       const l = valueOf(this.load);
-      if (!l) return;
+      if (!l && !this.creating()) return;
       untracked(() => {
-        const d = draftOf(l.proxy);
-        this.base.set(d);
-        this.etag = l.etag;
-        this.draft.set(d);
+        if (l) {
+          this.base.set(draftOf(l.proxy));
+          this.etag = l.etag;
+          this.draft.set(this.base());
+        }
+        this.restoreDraft();
         // A proxy that bypasses hosts shows them: the details are not hidden from whoever reads what the proxy does.
-        if (d.bypass !== '') this.detailsOpen.set(true);
+        if (this.draft().bypass !== '') this.detailsOpen.set(true);
       });
     });
     // A server error at the bypass patterns opens the details that hold them.
@@ -357,6 +372,16 @@ export class OutboundProxyEditor implements HasUnsavedChanges {
       },
     },
   );
+
+  /** The entries kept over a sign-in the save asked for fill the form again (R-UI-042); the baseline stays the stored proxy. */
+  private restoreDraft(): void {
+    if (!this.canWrite()) return;
+    const kept = this.drafts.take<KeptProxyDraft>();
+    if (!kept) return;
+    this.draft.set(restoredFrom(this.base(), kept));
+    this.passwordLost.set(kept.passwordTyped);
+    this.notifier.status($localize`:@@proxy.draft-restored:Your entries were restored. Save the proxy again.`);
+  }
 
   private draftText(key: 'name' | 'url' | 'username'): FillField {
     return {
@@ -486,7 +511,9 @@ export class OutboundProxyEditor implements HasUnsavedChanges {
       this.notifier.status($localize`:@@proxy.saved:Outbound proxy ${saved.proxy.name}:name: saved.`);
       await this.router.navigate(['/admin/settings/outbound-proxies']);
     } catch (e) {
-      this.saveFailure.set(asApiError(e));
+      const error = asApiError(e);
+      this.saveFailure.set(error);
+      if (error.code === 'reauthentication_required') this.drafts.keep(keptOf(this.draft()));
     } finally {
       this.busy.set(false);
     }

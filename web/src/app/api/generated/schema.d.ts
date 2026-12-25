@@ -1307,7 +1307,7 @@ export interface paths {
          *     for: `repositories` (the remote repositories in mode `default`) and `system` (every other outbound client but the object
          *     store's). A name a proxy has answers `409 already_exists`; a scope another proxy is the default for answers
          *     `409 proxy_default_taken`, whose member `defaults` names that proxy per scope. Every replica uses the proxy within 2 s.
-         *     Writes `outbound_proxy.created`. Needs `settings:write`.
+         *     Writes `outbound_proxy.created`. Needs `settings:write`, and a session must have signed in recently (R-API-007).
          */
         post: operations["createOutboundProxy"];
         delete?: never;
@@ -1350,7 +1350,8 @@ export interface paths {
          *     proxy's scheme, host or port that keeps a sealed password answers `422 validation_failed` with the reason `value_needed` at
          *     `/password`: the password was given for the old address (Q-REPO-572). Taking a scope another proxy is the default for answers `409 proxy_default_taken`. A change of a default takes effect
          *     on the next request of every client without changing a repository. Writes `outbound_proxy.updated` with the members it
-         *     changed; a patch that changes nothing writes none and keeps the revision. Needs `settings:write`.
+         *     changed; a patch that changes nothing writes none and keeps the revision. Needs `settings:write`, and a session must have signed
+         *     in recently (R-API-007).
          */
         patch: operations["updateOutboundProxy"];
         trace?: never;
@@ -10008,7 +10009,7 @@ export interface paths {
          * @description An anchor of the scope `installation` (R-SIG-015): `key`, `title`, `kind` and the member of the kind (`ca`, `openpgp`,
          *     `publicKey`, `sigstore`), checked on save; a refused material answers `422 validation_failed` with `errors[].code`
          *     `invalid_value` at the member, its reason `secret_material` or the rule the material breaks. `409 anchor_exists` for a key the scope has. The trust job recomputes
-         *     (R-SIG-012). Records `signature.anchor.created`.
+         *     (R-SIG-012). A session must have signed in recently (R-API-007). Records `signature.anchor.created`.
          */
         post: operations["createSignatureAnchor"];
         delete?: never;
@@ -10048,8 +10049,8 @@ export interface paths {
          * @description A JSON merge patch of `title`, `note`, `enabled` and the member of the anchor's kind (R-SIG-016, R-SIG-017); `If-Match` is
          *     required. A shipped anchor takes only `enabled`; an anchor of the Helm values nothing: any other member answers
          *     `409 anchor_managed`. A project anchor is changed here as through its project, and `403 project_anchors_disabled` while the
-         *     switch is off. A refused material answers `422` as on create. Records `signature.anchor.changed`; switching off or removing
-         *     material carries the journal flag (Q-SIG-42).
+         *     switch is off. A refused material answers `422` as on create. A session must have signed in recently (R-API-007), whatever the
+         *     patch changes. Records `signature.anchor.changed`; switching off or removing material carries the journal flag (Q-SIG-42).
          */
         patch: operations["updateSignatureAnchor"];
         trace?: never;
@@ -10077,7 +10078,8 @@ export interface paths {
          * Add a trust anchor of a project
          * @description An anchor of the scope `project` (R-SIG-019): the body and the checks of an installation's anchor. It judges only the
          *     signatures in the project's scope and only adds (R-SIG-016). `403 project_anchors_disabled` while the switch is off. The
-         *     project's Owner adds it, or a holder of `security-settings:write`. Records `signature.anchor.created`.
+         *     project's Owner adds it, or a holder of `security-settings:write`; a session must have signed in recently (R-API-007). Records
+         *     `signature.anchor.created`.
          */
         post: operations["createProjectSignatureAnchor"];
         delete?: never;
@@ -10114,7 +10116,7 @@ export interface paths {
          * Change or switch a trust anchor of a project
          * @description The merge patch of an installation's anchor for an anchor of the project (R-SIG-019); `If-Match` is required. An anchor of
          *     another project or scope answers `404`. `403 project_anchors_disabled` while the switch is off. The project's Owner changes
-         *     it, or a holder of `security-settings:write`.
+         *     it, or a holder of `security-settings:write`; a session must have signed in recently (R-API-007).
          */
         patch: operations["updateProjectSignatureAnchor"];
         trace?: never;
@@ -10168,7 +10170,8 @@ export interface paths {
         post?: never;
         /**
          * Lift a block
-         * @description The trust job recomputes the signer's signatures (R-SIG-020). Records `signature.block.removed`.
+         * @description The trust job recomputes the signer's signatures (R-SIG-020). A session must have signed in recently (R-API-007): the signer
+         *     counts again. Records `signature.block.removed`.
          */
         delete: operations["deleteSignatureBlock"];
         options?: never;
@@ -11244,7 +11247,7 @@ export interface paths {
          *     `signing-key.asc` serves both, and the job `terraform-resign` that signs every stored provider version with the next key is
          *     queued in the same transaction. `409 terraform_key_state` while a next key exists, `409 terraform_key_in_use` for a key any
          *     Terraform repository holds in any state, `422 terraform_key_unsupported` for a key the import rules refuse.
-         *     Needs `manage` on the repository.
+         *     Needs `manage` on the repository, and a session must have signed in recently (R-API-007).
          */
         post: operations["createTerraformSigningKey"];
         delete?: never;
@@ -11365,7 +11368,8 @@ export interface paths {
          *     "<armored>", "passphrase": "…"}` imports one whose clients already trust it. What the next key does depends on the format's
          *     rotation: under `co-sign` every index is signed by both keys from the next build on, under `announce` the next key is served
          *     beside the primary and the primary alone signs. `409 signing_key_state` while a next key exists, `409 signing_key_known` for a
-         *     fingerprint known in any state, `422 signing_key_unsupported` for a key the kind's import rules refuse. Needs `manage`.
+         *     fingerprint known in any state, `422 signing_key_unsupported` for a key the kind's import rules refuse. Needs `manage`, and a
+         *     session must have signed in recently (R-API-007).
          */
         post: operations["createNextSigningKey"];
         delete?: never;

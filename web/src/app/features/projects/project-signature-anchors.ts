@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, input, resource, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
 import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 import { firstValueFrom } from 'rxjs';
 import { ApiError } from '../../api/problem';
@@ -8,7 +8,8 @@ import { SessionStore } from '../../core/session-store';
 import { GateActions } from '../../shared/signatures/gate-releases';
 import { ErrorNotice, passes } from '../../shared/error-notice';
 import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
-import { AnchorDialog, AnchorDialogData } from '../../shared/signatures/anchor-dialog';
+import { DraftStore } from '../../shared/drafts';
+import { ANCHOR_DRAFT, AnchorDialog, AnchorDialogData, AnchorDraft } from '../../shared/signatures/anchor-dialog';
 import { AnchorRowControls, AnchorTable } from '../../shared/signatures/anchor-table';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
@@ -80,6 +81,7 @@ export class ProjectSignatureAnchors {
   private readonly dialog = inject(QuaderDialog);
   private readonly gate = inject(GateActions);
   private readonly notifier = inject(Notifier);
+  private readonly drafts = inject(DraftStore);
 
   /** The project's key. */
   readonly project = input.required<string>();
@@ -138,6 +140,16 @@ export class ProjectSignatureAnchors {
     forms.registerOpener('deleteProjectSignatureAnchor', () => rowConfirmation('trust anchor'), destroyed);
     // The dialog of a new anchor, opened for the assistant as by **Add trust anchor** (R-AGENT-011).
     forms.registerOpener('createProjectSignatureAnchor', () => this.whyNoAdd() ?? void this.add(), destroyed);
+    // After the sign-in the write asked for, the dialog opens again with its entries (R-UI-042).
+    effect(() => {
+      if (!this.canAdd()) return;
+      untracked(() => {
+        const draft = this.drafts.take<AnchorDraft>(ANCHOR_DRAFT);
+        if (!draft) return;
+        this.notifier.status($localize`:@@signing.draft-restored:Your entries were restored. Send them again.`);
+        void this.add(draft);
+      });
+    });
   }
 
   /** Why the project takes no new anchor now, as the assistant hears it; null while **Add trust anchor** shows. */
@@ -149,8 +161,8 @@ export class ProjectSignatureAnchors {
     return null;
   }
 
-  protected async add(): Promise<void> {
-    const ref = this.dialog.open<AnchorDialog, AnchorDialogData, SignatureAnchor>(AnchorDialog, { data: { project: this.project() }, maxWidth: '44rem' });
+  protected async add(draft?: AnchorDraft): Promise<void> {
+    const ref = this.dialog.open<AnchorDialog, AnchorDialogData, SignatureAnchor>(AnchorDialog, { data: { project: this.project(), draft }, maxWidth: '44rem' });
     const created = await firstValueFrom(ref.closed);
     if (created) this.changed.set([...this.items(), created]);
   }

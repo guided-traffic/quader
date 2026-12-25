@@ -44,7 +44,7 @@ flowchart LR
 | Fetch RPM's `repomd.xml.key` of a root | `read` on the repository | nothing; the same bytes as `signing-key.asc` | none |
 | Fetch Alpine's `-/keys/` and a key file | `read` on the repository | nothing; the list names the primary's and the next key's file, a file is one PEM public key, the SHA-256 as its ETag | none |
 | Create the first key | the creation of the repository (`repositories:write-config` or project Owner) | the custody's hook generates the primary key in the creating transaction, so a repository with keys (local, virtual, a declaring format's remote) never exists without one | `repository.signing_key.created` |
-| Create the next key (generate or import) | `manage` | a `next` key; the format's index is marked changed | `repository.signing_key.created` |
+| Create the next key (generate or import) | `manage`; a session after a recent sign-in (R-API-007) | a `next` key; the format's index is marked changed | `repository.signing_key.created` |
 | Promote | `manage` | the next key becomes primary; the old primary is retired and its private key erased | `repository.signing_key.promoted` (journaled) |
 | Retire the next key | `manage` | the next key is retired, its private key erased | `repository.signing_key.retired` (journaled) |
 | Confirm the retirement of a withheld key | `manage` | the withheld key is retired, its private key erased | `repository.signing_key.retired` (journaled) |

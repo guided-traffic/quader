@@ -60,9 +60,9 @@ Liveness of the API, build facts, installation facts and the replica registry.
 | The object-store connections | `GET` `/api/v1/system/storage-connections` | `settings:read` |
 | One object-store connection | `GET` `/api/v1/system/storage-connections/{id}` | `settings:read` |
 | List the outbound proxies | `GET` `/api/v1/system/outbound-proxies` | `settings:read` |
-| Create an outbound proxy | `POST` `/api/v1/system/outbound-proxies` | `settings:write` |
+| Create an outbound proxy | `POST` `/api/v1/system/outbound-proxies` | `settings:write`; a recent sign-in |
 | Read an outbound proxy | `GET` `/api/v1/system/outbound-proxies/{name}` | `settings:read` |
-| Change an outbound proxy | `PATCH` `/api/v1/system/outbound-proxies/{name}` | `settings:write` |
+| Change an outbound proxy | `PATCH` `/api/v1/system/outbound-proxies/{name}` | `settings:write`; a recent sign-in |
 | Delete an outbound proxy | `DELETE` `/api/v1/system/outbound-proxies/{name}` | `settings:write` |
 | List the client certificates | `GET` `/api/v1/system/client-certificates` | `settings:read` |
 | Store a client certificate | `POST` `/api/v1/system/client-certificates` | `settings:write` |
@@ -653,7 +653,7 @@ Repository configuration (create, read, update, list, delete) and the format cat
 | List the failed packages of a remote repository's mirror | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/failures` | Signed in |
 | Request a pass of a remote repository's mirror now | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run` | Signed in |
 | List the signing keys of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys` | `read` on the repository |
-| Create the next signing key of a repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys` | `manage` on the repository |
+| Create the next signing key of a repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys` | `manage` on the repository; a recent sign-in |
 | Make the next signing key the primary one | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/promote` | `manage` on the repository |
 | Retire the next signing key, or confirm the retirement of a withheld one | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}` | `manage` on the repository |
 | Return a withheld signing key to the repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}/reinstate` | `manage` on the repository |
@@ -688,7 +688,7 @@ The Terraform format's management operations - the signing key of a local reposi
 | Summary | Operation | Permission |
 |---|---|---|
 | List the signing keys of a Terraform repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys` | `read` on the repository |
-| Create the next signing key of a Terraform repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys` | `manage` on the repository |
+| Create the next signing key of a Terraform repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys` | `manage` on the repository; a recent sign-in |
 | Sign every provider version with the next signing key | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/resign` | `manage` on the repository |
 | Make the next signing key the primary one | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/promote` | `manage` on the repository |
 | Remove the next signing key | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/{fingerprint}` | `manage` on the repository |
@@ -1147,17 +1147,17 @@ Signatures on artifacts: the signatures, attestations and origin of a version an
 | Read the switch for project trust anchors and the state of the signatures | `GET` `/api/v1/signatures/settings` | `settings:read` |
 | Allow or forbid project trust anchors | `PATCH` `/api/v1/signatures/settings` | `security-settings:write`; a recent sign-in |
 | List the trust anchors | `GET` `/api/v1/signatures/anchors` | `settings:read` |
-| Add a trust anchor of the installation | `POST` `/api/v1/signatures/anchors` | `security-settings:write` |
+| Add a trust anchor of the installation | `POST` `/api/v1/signatures/anchors` | `security-settings:write`; a recent sign-in |
 | Read one trust anchor | `GET` `/api/v1/signatures/anchors/{id}` | `settings:read` |
-| Change or switch a trust anchor | `PATCH` `/api/v1/signatures/anchors/{id}` | `security-settings:write` |
+| Change or switch a trust anchor | `PATCH` `/api/v1/signatures/anchors/{id}` | `security-settings:write`; a recent sign-in |
 | Remove a trust anchor | `DELETE` `/api/v1/signatures/anchors/{id}` | `security-settings:write` |
 | List the trust anchors of a project | `GET` `/api/v1/projects/{projectKey}/signatures/anchors` | `settings:read`, or Reader of the project |
-| Add a trust anchor of a project | `POST` `/api/v1/projects/{projectKey}/signatures/anchors` | `security-settings:write`, or Owner of the project |
-| Change or switch a trust anchor of a project | `PATCH` `/api/v1/projects/{projectKey}/signatures/anchors/{id}` | `security-settings:write`, or Owner of the project |
+| Add a trust anchor of a project | `POST` `/api/v1/projects/{projectKey}/signatures/anchors` | `security-settings:write`, or Owner of the project; a recent sign-in |
+| Change or switch a trust anchor of a project | `PATCH` `/api/v1/projects/{projectKey}/signatures/anchors/{id}` | `security-settings:write`, or Owner of the project; a recent sign-in |
 | Remove a trust anchor of a project | `DELETE` `/api/v1/projects/{projectKey}/signatures/anchors/{id}` | `security-settings:write`, or Owner of the project |
 | List the blocked signers | `GET` `/api/v1/signatures/blocks` | `settings:read` |
 | Block a signer | `POST` `/api/v1/signatures/blocks` | `security-settings:write` |
-| Lift a block | `DELETE` `/api/v1/signatures/blocks/{id}` | `security-settings:write` |
+| Lift a block | `DELETE` `/api/v1/signatures/blocks/{id}` | `security-settings:write`; a recent sign-in |
 | List invalid signatures and the signatures of blocked signers | `GET` `/api/v1/signatures/findings` | Signed in |
 | What the repository's signature gate would refuse | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/preview` | `repositories:read-config`, or Owner of the project |
 | The releases of the repository's signature gate | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/releases` | Signed in |

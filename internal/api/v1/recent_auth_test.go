@@ -63,6 +63,12 @@ var recentAuthOperations = []string{
 	"updateSignatureSettings",
 	// R-SIG-055: every write of Quader's signing identity.
 	"createSigningKey", "uploadSigningCertificate", "importSigningIdentity", "discardSigningKey", "removeSigningIdentity", "retireSigningIdentity",
+	// R-SIG-021: what makes a signer count as verified, or count again.
+	"createSignatureAnchor", "updateSignatureAnchor", "createProjectSignatureAnchor", "updateProjectSignatureAnchor", "deleteSignatureBlock",
+	// R-REPO-037: the proxy the remotes' traffic goes through.
+	"createOutboundProxy", "updateOutboundProxy",
+	// R-REPO-080, R-TF-021: the next key a repository's clients trust.
+	"createNextSigningKey", "createTerraformSigningKey",
 	// R-REPO-073: the address and the account of a well-known repository; raising its level asks inside the write.
 	"setUpstreamRepositoryAddress", "resetUpstreamRepositoryAddress", "setUpstreamRepositoryAccount", "removeUpstreamRepositoryAccount",
 	// The writes that widen what a principal may do through a group, an identity link, an enabled account or a new project's

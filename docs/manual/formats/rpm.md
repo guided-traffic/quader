@@ -42,7 +42,7 @@ metadata_expire=300
 | `skip_if_unavailable=0` | dnf5 would otherwise skip a failing repository and report "No match for argument" |
 | `metadata_expire=300` | a new package is seen within five minutes |
 
-Clients fetch the key file again before a new key is promoted. While it is announced, **Signing keys** shows the command, and
+A next key needs a recent sign-in. Clients refetch the key file before the promotion. While it is announced, **Signing keys** shows the command, and
 **Promote** says for how many days.
 
 ![Signing keys of a local RPM repository during a rotation: the command that fetches the key file again, the primary key and the announced next key](../shots/rpm-signing-keys.light.webp)

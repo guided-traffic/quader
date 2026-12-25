@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { OutboundProxiesApi } from '../../api/outbound-proxies-api';
 import { FakeOutboundProxiesApi, outboundProxy } from '../../api/testing/fakes-outbound-proxies';
 import { Confirm, ConfirmData } from '../../shared/confirm-dialog';
-import { button, renderScreen, settle, text } from '../../testing/screen';
+import { ApiError } from '../../api/problem';
+import { browserStorage, button, renderScreen, settle, text } from '../../testing/screen';
 import { OutboundProxiesPage } from './outbound-proxies-page';
 import { OutboundProxyEditor } from './outbound-proxy-editor';
 import { draftOf, draftProblems, emptyDraft, inputOf, passwordAskedAgain, patchOf } from './outbound-proxy-model';
@@ -82,6 +83,52 @@ describe('The outbound proxies of the admin area (R-REPO-037)', () => {
       bypassHosts: [],
       defaultScopes: ['system'],
     });
+  });
+
+  it('R-UI-042 R-UI-043 a save that needs a recent sign-in keeps the entries without a password, and the form is filled again after it', async () => {
+    browserStorage.clear('session');
+    const writer = { capabilities: ['settings:read', 'settings:write'] };
+    const reauth = (): ApiError => new ApiError(401, { code: 'reauthentication_required' }, 'r');
+    const kept = (): string => browserStorage.entries('session').filter(([k]) => k.startsWith('quader.draft:')).map(([, v]) => v).join('\n');
+    const { root, fixture, get } = await renderScreen(OutboundProxyEditor, writer);
+    input(root, 'input[name="name"]', 'partner');
+    input(root, 'input[name="proxyUrl"]', 'http://egress:hunter2@partner.example:3128');
+    input(root, 'input[name="username"]', 'egress');
+    input(root, 'input[name="password"]', 'correct horse');
+    input(root, 'textarea[name="bypassHosts"]', '*.corp.example');
+    root.querySelector<HTMLInputElement>('input[data-scope="system"]')!.click();
+    await settle(fixture);
+    fake(get).failure = reauth();
+    button(root, 'Create outbound proxy').click();
+    await settle(fixture);
+    expect(kept()).toContain('partner');
+    expect(kept()).not.toMatch(/correct horse|hunter2/);
+
+    const again = await renderScreen(OutboundProxyEditor, writer);
+    const value = (selector: string): string => again.root.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!.value;
+    expect(['input[name="name"]', 'input[name="proxyUrl"]', 'input[name="username"]', 'input[name="password"]', 'textarea[name="bypassHosts"]'].map(value)).toEqual([
+      'partner',
+      'http://partner.example:3128',
+      'egress',
+      '',
+      '*.corp.example',
+    ]);
+    expect(again.root.querySelector<HTMLInputElement>('input[data-scope="system"]')!.checked).toBe(true);
+    expect(again.root.querySelector('[data-testid="proxy-password-lost"]')).not.toBeNull();
+    expect(kept()).toBe('');
+
+    // A stored proxy: only what was changed is sent once the form is back.
+    const edit = await renderScreen(OutboundProxyEditor, { ...writer, inputs: { name: 'corp-egress' } });
+    input(edit.root, 'input[name="username"]', 'egress');
+    await settle(edit.fixture);
+    fake(edit.get).failure = reauth();
+    button(edit.root, 'Save changes').click();
+    await settle(edit.fixture);
+    const back = await renderScreen(OutboundProxyEditor, { ...writer, inputs: { name: 'corp-egress' } });
+    expect(back.root.querySelector('[data-testid="proxy-password-lost"]')).toBeNull();
+    button(back.root, 'Save changes').click();
+    await settle(back.fixture);
+    expect(fake(back.get).calls.find((c) => c.op === 'update')!.body).toEqual({ username: 'egress' });
   });
 
   it('R-REPO-037 an edit sends what changed and keeps the stored password; a proxy a repository names is refused deletion with the repository', async () => {

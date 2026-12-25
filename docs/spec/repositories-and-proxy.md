@@ -4713,8 +4713,8 @@ API:
 |---|---|---|
 | `GET /api/v1/system/outbound-proxies` | 200, list with `password: {"set": true}` or the reference, and the repositories that name each | `settings:read` |
 | `GET /api/v1/system/outbound-proxies/{name}` | 200 with `ETag` | `settings:read` |
-| `POST /api/v1/system/outbound-proxies` | 201 (idempotent with `Idempotency-Key`); 409 `already_exists`, 409 `proxy_default_taken`; 422 | `settings:write` |
-| `PATCH /api/v1/system/outbound-proxies/{name}` | 200 (merge patch, `If-Match` required, 412 stale); 409 `proxy_default_taken`; 422 | `settings:write` |
+| `POST /api/v1/system/outbound-proxies` | 201 (idempotent with `Idempotency-Key`); 409 `already_exists`, 409 `proxy_default_taken`; 422 | `settings:write`; recent authentication |
+| `PATCH /api/v1/system/outbound-proxies/{name}` | 200 (merge patch, `If-Match` required, 412 stale); 409 `proxy_default_taken`; 422 | `settings:write`; recent authentication |
 | `DELETE /api/v1/system/outbound-proxies/{name}` | 204 (`If-Match` honoured); 409 `proxy_in_use` | `settings:write` |
 
 A CI provisioning token reads them and does not write them
@@ -6785,6 +6785,7 @@ stateDiagram-v2
   R-DEB-017) or `announce` (the next key is served with the primary in the public block, the index is signed by the primary alone,
   RPM's R-RPM-008). The operations are the same for both, Debian's of today: create the next key (generated or imported), promote it,
   retire the next key or a withheld one, reinstate a withheld one. A key is withheld only by the journal's replay after a restore.
+  Creating the next key through a session needs a recent authentication, promoting it does not ([api-and-ui.md](api-and-ui.md) R-API-007).
 - **The format's data port signs** ([Q-ARCH-1503](architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key)):
   the custody opens a key for the port alone, and the format's code gets a signature (RPM's `SignRepoMD`, Hex's `SignRegistry`) or, where
   its own writer takes a `crypto.Signer` (apk), a signer that shows its public part and signs and is no key type

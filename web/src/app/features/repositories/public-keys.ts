@@ -18,6 +18,24 @@ export function keyCreatedHelp(): string {
 }
 
 /**
+ * What both signing-key panels keep over the sign-in that creating the next key asked for (R-UI-042, Q-API-1400): which way was chosen,
+ * never the key or its passphrase (R-UI-043).
+ */
+export interface NextKeyDraft {
+  readonly choice: 'generate' | 'import';
+}
+
+/** The section of the page under which that draft waits; the page opens the panel's section while it holds one. */
+export const NEXT_KEY_DRAFT = 'signing-keys';
+
+/** What a panel says once it opened again after that sign-in. */
+export function nextKeyAgain(choice: NextKeyDraft['choice']): string {
+  return choice === 'import'
+    ? $localize`:@@signing-keys.again.import:You are signed in again. Paste the key again: the browser never keeps it.`
+    : $localize`:@@signing-keys.again.generate:You are signed in again. Generate the next key again.`;
+}
+
+/**
  * The armored public keys of a signing-key panel (Terraform's R-TF-021, Debian's R-DEB-015), below the panel's table and at its full
  * width (Q-UI-2062): one fold per key, named by its state where there is more than one, the key in a block that wraps its lines, with
  * its copy button. In a cell of the table the opened key widened the table past the panel and scrolled it sideways.

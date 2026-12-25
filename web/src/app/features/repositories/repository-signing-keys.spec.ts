@@ -3,7 +3,7 @@ import { ApiError } from '../../api/problem';
 import { KeyRotation, SigningKey, SigningKeysApi } from '../../api/signing-keys-api';
 import { DEB_FORMAT } from '../../api/testing/fakes-catalog';
 import { FakeSigningKeysApi, PRIMARY_KEY, signingKey } from '../../api/testing/fakes-signing-keys';
-import { buttonByText, expectAccessible, renderScreen, settle, text, type } from '../../testing/screen';
+import { browserStorage, buttonByText, expectAccessible, renderScreen, settle, text, type } from '../../testing/screen';
 import { formatTime } from '../../shared/time-format';
 import { RepositorySigningKeys, keyErrorText, keyRefetchCommand, rotationSpanText } from './repository-signing-keys';
 
@@ -61,6 +61,30 @@ function dialogButton(body: HTMLElement, label: string): HTMLButtonElement {
 }
 
 describe('Signing keys panel', () => {
+  it('R-UI-042 R-UI-043 a creation that needs a recent sign-in keeps the way chosen alone, and the panel is open at it again after it', async () => {
+    browserStorage.clear('session');
+    const drafts = (): string[] => browserStorage.entries('session').filter(([k]) => k.startsWith('quader.draft:')).map(([, v]) => v);
+    const { r, fake } = await render();
+    buttonByText(r.root, 'Import a key').click();
+    await settle(r.fixture);
+    type(r.root.querySelector<HTMLTextAreaElement>('#signing-import-key')!, 'SECRET KEY MATERIAL');
+    type(r.root.querySelector<HTMLInputElement>('#signing-import-pass')!, 'correct horse');
+    await settle(r.fixture);
+    fake.failure = new ApiError(401, { code: 'reauthentication_required' }, 'r');
+    buttonByText(r.root, 'Import as next key').click();
+    await settle(r.fixture);
+    expect(drafts()).toEqual(['{"choice":"import"}']);
+    const again = await render();
+    expect(again.r.root.querySelector<HTMLTextAreaElement>('#signing-import-key')!.value).toBe('');
+    expect(drafts()).toEqual([]);
+
+    again.fake.failure = new ApiError(401, { code: 'reauthentication_required' }, 'r');
+    buttonByText(again.r.root, 'Generate a next key').click();
+    await settle(again.r.fixture);
+    expect(drafts()).toEqual(['{"choice":"generate"}']);
+    expect((await render()).r.root.querySelector('#signing-import-key')).toBeNull();
+  });
+
   it('R-UI-290 R-UI-283 lists every key by its creation with its state, type, origin, its fingerprint behind its button and its public certificate, primary first, and never a private key', async () => {
     const { r } = await render([RETIRED, NEXT, PRIMARY_KEY, WITHHELD]);
     expect(states(r.root)).toEqual(['primary', 'next', 'withheld', 'retired']);

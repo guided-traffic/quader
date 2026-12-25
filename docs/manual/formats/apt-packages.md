@@ -104,7 +104,7 @@ flowchart TD
 | **Withheld** (only after a restore) | no | no |
 | **Retired**: the private key is erased | no | no |
 
-Quader cannot tell which clients replaced their key file: announce a promotion. **Import a key** takes an Ed25519 key, or RSA of at least 3,072 bits, without expiry, as the next key; send it with `curl` to keep the secret key out of a browser. Private keys are sealed with the stored-secret key ring: whoever holds it and a copy of the database can sign for every Debian repository.
+Quader cannot tell which clients replaced their key file: announce promotions. A next key needs a recent sign-in. **Import a key** takes an Ed25519 key, or RSA of at least 3,072 bits, without expiry, as the next key; `curl` keeps it out of a browser. Private keys are sealed with the stored-secret key ring: whoever holds it and a copy of the database can sign for every Debian repository.
 
 ## Settings
 

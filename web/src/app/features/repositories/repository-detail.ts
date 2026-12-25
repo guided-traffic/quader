@@ -62,6 +62,7 @@ import { IndexStateApi } from '../../api/index-state-api';
 import { PackageReindexPanel, ReindexFormat } from './package-reindex';
 import { reindexRead } from './reindex-read';
 import { RemoteCacheInvalidation, RemoteCacheSection } from './remote-cache';
+import { NEXT_KEY_DRAFT } from './public-keys';
 import { RepositorySigningKeys } from './repository-signing-keys';
 import { DebUpstreamKeys } from './deb-upstream-keys';
 import { FormatSettings, formatPartNodes } from './format-settings';
@@ -983,6 +984,8 @@ export class RepositoryDetail implements HasUnsavedChanges {
 
   /** The sections that open their content once (`LazySection`), and the open state of the section Mirror. */
   protected readonly opened = signal<ReadonlySet<LazySection>>(new Set());
+  /** Creating a signing key asked for a recent sign-in: the keys' section is open again when the page comes back (R-UI-042). */
+  protected readonly keysAwaited = this.drafts.has(NEXT_KEY_DRAFT);
   protected readonly mirrorOpen = signal(false);
   protected open(section: LazySection, expanded: boolean): void {
     if (expanded && !this.opened().has(section)) this.opened.update((s) => new Set([...s, section]));
@@ -1037,6 +1040,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
       const value = valueOf(this.loaded);
       if (value) untracked(() => this.adopt(value));
     });
+    if (this.keysAwaited) this.open('signing-keys', true);
     // `#mirror` (a deletion's question in a mirror, R-REPO-050) opens the section Mirror and brings it into view once it is shown.
     effect(() => {
       if (this.fragment() !== 'mirror' || !this.mirrorSection()) return;

@@ -1125,9 +1125,9 @@ Priority: **P1** · Covers: quader-only
 |---|---|
 | Read the signatures and the origin of an artifact | whoever may read the artifact's metadata in the repository: `read` on it, `content:metadata-read` |
 | List the anchors of the installation and the shipped ones, the blocks, the switch | `settings:read`: `admin`, `security-admin`, `auditor` |
-| Write an anchor of the installation, switch a shipped one, block a signer, change the switch | `security-settings:write`: `admin`, `security-admin`; the switch with a recent authentication |
+| Write an anchor of the installation, switch a shipped one, block a signer, change the switch | `security-settings:write`: `admin`, `security-admin`; adding or changing an anchor, lifting a block and the switch with a recent authentication, removing an anchor and blocking a signer without ([Q-API-1400](api-and-ui.md#q-api-1400--a-write-that-adds-trust-a-route-or-a-key-asks-for-a-recent-sign-in-a-write-that-takes-one-away-does-not)) |
 | List every project's anchors and remove one | read: `settings:read`; remove: `security-settings:write` |
-| A project's anchors | read: the project's members (their names and fingerprints are what a member sees at a signature); write: the project's Owner while the switch is on, and a holder of `security-settings:write` |
+| A project's anchors | read: the project's members (their names and fingerprints are what a member sees at a signature); write: the project's Owner while the switch is on, and a holder of `security-settings:write`; adding and changing with a recent authentication |
 | The page Signatures under Security audit | `content:metadata-read` (the dashboard's rule, [api-and-ui.md](api-and-ui.md) R-UI-158) |
 | Attach a signature to a local Ansible version, or remove one (R-SIG-031) | `deploy`, or `delete`, on the version's path and its ownership, as a publish |
 

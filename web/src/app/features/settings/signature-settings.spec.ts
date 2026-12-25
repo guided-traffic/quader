@@ -1,10 +1,11 @@
+import { ApiError } from '../../api/problem';
 import { SessionApi } from '../../api/session-api';
 import { SignaturesApi } from '../../api/signatures-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeSignaturesApi, signatureAnchor, signatureBlock, signatureRelease, signatureSettings } from '../../api/testing/fakes-signatures';
 import { Navigation, areaItems } from '../../core/navigation';
 import { ProjectSignatureAnchors } from '../projects/project-signature-anchors';
-import { button, buttonByText, expectAccessible, helpSigns, renderScreen, settle, text, typeInto } from '../../testing/screen';
+import { browserStorage, button, buttonByText, expectAccessible, helpSigns, renderScreen, settle, text, typeInto } from '../../testing/screen';
 import { SignatureSettingsPage } from './signature-settings';
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
@@ -290,6 +291,66 @@ describe('Add trust anchor (R-SIG-015)', () => {
         sigstore: { issuer: 'https://gitlab.example.com', identity: 'https://gitlab.example.com/platform/portal//.gitlab-ci.yml@refs/heads/main', trustRoot: 'public' },
       },
     });
+  });
+});
+
+describe('An anchor whose write needs a recent sign-in (R-API-007, R-UI-042)', () => {
+  const reauth = (): ApiError => new ApiError(401, { code: 'reauthentication_required' }, 'r');
+  const drafts = (): string[] => browserStorage.entries('session').filter(([k]) => k.startsWith('quader.draft:')).map(([, v]) => v);
+  const set = (root: Element, selector: string, value: string): void => {
+    const field = root.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(selector)!;
+    field.value = value;
+    field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? 'change' : 'input'));
+  };
+
+  it('R-UI-042 the installation\'s dialog keeps its entries and opens with them again, which the signing identity of the same page does not take', async () => {
+    browserStorage.clear('session');
+    const page = await render(ADMIN);
+    buttonByText(page.root, 'Add trust anchor').click();
+    await settle(page.fixture);
+    const dialog = overlay().querySelector('quader-anchor-dialog')!;
+    set(dialog, 'select[name="kind"]', 'openpgp');
+    await settle(page.fixture);
+    set(dialog, 'input[name="title"]', 'Release key');
+    set(dialog, 'textarea[name="keys"]', '-----BEGIN PGP PUBLIC KEY BLOCK-----');
+    await settle(page.fixture);
+    page.api.failure = reauth();
+    button(dialog, 'Add trust anchor').click();
+    await settle(page.fixture);
+    expect(drafts()).toHaveLength(1);
+
+    await render(ADMIN);
+    const again = [...overlay().querySelectorAll('quader-anchor-dialog')].at(-1)!;
+    expect(again.querySelector<HTMLSelectElement>('select[name="kind"]')!.value).toBe('openpgp');
+    expect(again.querySelector<HTMLInputElement>('input[name="title"]')!.value).toBe('Release key');
+    expect(again.querySelector<HTMLInputElement>('input[name="key"]')!.value).toBe('release-key');
+    expect(again.querySelector<HTMLTextAreaElement>('textarea[name="keys"]')!.value).toBe('-----BEGIN PGP PUBLIC KEY BLOCK-----');
+    expect(drafts()).toEqual([]);
+  });
+
+  it('R-UI-042 R-UI-043 a project\'s dialog does the same, and a private key pasted by mistake is not kept', async () => {
+    browserStorage.clear('session');
+    const owner = (get: <A>(token: abstract new (...args: never[]) => A) => A): void => {
+      (get(SessionApi) as FakeSessionApi).meResult = { capabilities: [], projects: [{ key: 'web', role: 'owner' }] as never };
+      (get(SignaturesApi) as FakeSignaturesApi).current = signatureSettings({ projectAnchors: true });
+    };
+    const page = await renderScreen(ProjectSignatureAnchors, { inputs: { project: 'web' }, setup: owner });
+    buttonByText(page.root, 'Add trust anchor').click();
+    await settle(page.fixture);
+    const dialog = [...overlay().querySelectorAll('quader-anchor-dialog')].at(-1)!;
+    set(dialog, 'input[name="title"]', 'Team key');
+    set(dialog, 'textarea[name="certificates"]', '-----BEGIN EC PRIVATE KEY-----\nMHcC');
+    await settle(page.fixture);
+    (page.get(SignaturesApi) as FakeSignaturesApi).failure = reauth();
+    button(dialog, 'Add trust anchor').click();
+    await settle(page.fixture);
+    expect(drafts().join()).toContain('Team key');
+    expect(drafts().join()).not.toContain('PRIVATE KEY');
+
+    await renderScreen(ProjectSignatureAnchors, { inputs: { project: 'web' }, setup: owner });
+    const again = [...overlay().querySelectorAll('quader-anchor-dialog')].at(-1)!;
+    expect(again.querySelector<HTMLInputElement>('input[name="title"]')!.value).toBe('Team key');
+    expect(again.querySelector<HTMLTextAreaElement>('textarea[name="certificates"]')!.value).toBe('');
   });
 });
 

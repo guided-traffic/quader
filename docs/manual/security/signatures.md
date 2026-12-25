@@ -91,7 +91,7 @@ cluster's).
 
 ## Trust anchors
 
-**Who:** holders of `settings:read` read them; changes need `security-settings:write` (admin, security-admin)
+**Who:** holders of `settings:read` read them; changes need `security-settings:write` (admin, security-admin), adding trust a recent sign-in
 **Where:** **Admin area › Settings › Signatures**
 
 | Anchor | What you can do |
@@ -116,8 +116,8 @@ cosign 3 with your CA's certificate writes a format neither `cosign verify` nor 
 
 **Project owners may add trust anchors for their project** (off by default) lets its Owners do so under
 **Settings › Trust anchors**. **Block signer** (fingerprint, issuer and serial, key ID or Sigstore
-identity; with a reason) makes its signatures **Signed · signer not trusted** at once. **Withdraw these
-releases** withdraws its artifacts' releases. Removing an anchor, blocking a signer or switching project anchors off first counts what it would refuse.
+identity; with a reason) makes its signatures **Signed · signer not trusted**. **Withdraw these
+releases** covers its artifacts. Removing an anchor, blocking a signer or switching project anchors off first counts the refusals.
 
 ## Signing identity
 

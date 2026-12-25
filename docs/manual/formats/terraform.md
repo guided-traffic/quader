@@ -159,7 +159,7 @@ Every local repository has its own key: ECDSA P-256, generated when the reposito
 
 **Who:** whoever has manage on the repository; the section **Key rotation** below the keys is folded and shown to no one else
 
-1. **Generate a next key**, or **Import a key**: an armored secret key, ECDSA (P-256, P-384 or P-521) or RSA of 3072 bits or more, with its passphrase if it has one. Quader seals it and never shows it again. A key Quader held before, retired or not, is refused.
+1. After a recent sign-in, **Generate a next key**, or **Import a key**: an armored secret key, ECDSA (P-256, P-384 or P-521) or RSA of 3072 bits or more, with its passphrase if it has one. Quader seals it and never shows it again. A key Quader held before, retired or not, is refused.
 2. A job signs every stored provider version with the next key; the jobs screen shows its progress. Meanwhile every new version is signed with both keys, and the key file serves both. If the job stopped, **Sign every version with the next key** starts it again.
 3. **Promote the next key** once it has signed every version. The old key is retired, and its private key is erased.
 

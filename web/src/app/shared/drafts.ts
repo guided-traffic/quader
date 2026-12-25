@@ -10,6 +10,8 @@ const PREFIX = 'quader.draft:';
  * - **Re-authentication.** An editor whose write answered 401 `reauthentication_required` calls
  *   `keep`; the draft waits in session storage under the route. After the sign-in returns to the
  *   route, the editor calls `take` and the form is filled again. Session storage dies with the tab.
+ *   A page with several forms that save on their own names each by a section, so that none takes the
+ *   draft of another.
  * - **Session end.** An open editor registers a getter with `track`; the "Your session has ended"
  *   dialog offers "Copy draft as JSON" from `snapshot`.
  *
@@ -21,21 +23,32 @@ export class DraftStore {
   private readonly router = inject(Router);
   private readonly getters = new Set<() => unknown>();
 
-  /** The route without query and fragment, as the key of its draft. */
-  private key(): string {
-    return PREFIX + this.router.url.split(/[?#]/)[0];
+  /** The route without query and fragment, and the form's section on it, as the key of its draft. */
+  private key(section: string, url = this.router.url): string {
+    return PREFIX + url.split(/[?#]/)[0] + (section ? `#${section}` : '');
   }
 
-  /** Stores the draft of the current route; false when browser storage is blocked. */
-  keep(draft: unknown): boolean {
-    return this.storage.set('session', this.key(), JSON.stringify(draft));
+  /** Stores the draft of the current route, or of one section of it; false when browser storage is blocked. */
+  keep(draft: unknown, section = ''): boolean {
+    return this.storage.set('session', this.key(section), JSON.stringify(draft));
   }
 
-  /** Returns and removes the draft of the current route, or null. */
-  take<T>(): T | null {
-    const raw = this.storage.get('session', this.key());
+  /** Whether the section of the current route has a draft, for a page that opens the section before its form takes it. */
+  has(section: string): boolean {
+    return this.storage.get('session', this.key(section)) !== null;
+  }
+
+  /** Whether the route `url` has a draft, its own or a section's. */
+  holds(url: string): boolean {
+    const route = this.key('', url);
+    return this.storage.entries('session').some(([key]) => key === route || key.startsWith(`${route}#`));
+  }
+
+  /** Returns and removes the draft of the current route, or of one section of it, or null. */
+  take<T>(section = ''): T | null {
+    const raw = this.storage.get('session', this.key(section));
     if (raw === null) return null;
-    this.storage.remove('session', this.key());
+    this.storage.remove('session', this.key(section));
     try {
       return JSON.parse(raw) as T;
     } catch {

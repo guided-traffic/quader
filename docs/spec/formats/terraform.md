@@ -1310,7 +1310,7 @@ stateDiagram-v2
 
 | Step | Operation | What happens |
 |---|---|---|
-| Create the next key | `POST …/terraform/signing-keys` with `{"generate": true}` or `{"privateKey": "…", "passphrase": "…"}` | The key is generated (ECDSA P-256, Q-TF-9) or imported (Q-TF-58) as `next`, `201`; the job `terraform-resign` is queued in the same transaction. A second next key is `409` `terraform_key_state`. |
+| Create the next key | `POST …/terraform/signing-keys` with `{"generate": true}` or `{"privateKey": "…", "passphrase": "…"}` | The key is generated (ECDSA P-256, Q-TF-9) or imported (Q-TF-58) as `next`, `201`; the job `terraform-resign` is queued in the same transaction. A second next key is `409` `terraform_key_state`. A session needs a recent authentication ([api-and-ui.md](../api-and-ui.md) R-API-007). |
 | Sign the stored versions | the queued job, or `POST …/signing-keys/resign` (`202`, the job's reference) | The job signs every live provider version's `SHA256SUMS` with the next key and stores the signature in `tf_signatures` (Q-TF-55); it signs only a version whose stored `SHA256SUMS` is what its zips' digests render. Resumable; its progress counts versions on the jobs screen. |
 | Publish during the overlap | the upload of R-TF-006 | The version is signed by the primary and the next key (Q-TF-56). `signing-key.asc` serves both public keys. |
 | Promote | `POST …/signing-keys/promote` | Refused with `409` `terraform_resign_incomplete` while a live version lacks the next key's signature (Q-TF-59). Otherwise, in one transaction: the old primary becomes `retired` and its private key is erased, the next key becomes `primary`, and the stored signatures of every other key are deleted but a copied version's signature by its signer (Q-TF-84). |

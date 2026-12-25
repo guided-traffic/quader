@@ -61,9 +61,9 @@ operation in this one table.
 | `GET /api/v1/system/storage-connections` | `listStorageConnections` | `settings:read`; every object-store connection Quader has seen, the answering replica's in the order of its configuration first: its state (`filling`, `active`, `draining`, `drained`, `detached`, `retired`), the live replicas that configure it and those with its circuit open, the reconciliation's queue, the capabilities of its start check, `keyedNames`, its storage keys by identifier, generation, state (`active`, `retired`, `destroyed` with `destroyedAt`), creation time and the copies that name each, the answering replica's non-secret settings and the latest summary's figures; no credential, file path, key or sealed value; `404` for an id never seen ([R-STOR-061](../spec/storage.md), [R-STOR-088](../spec/storage.md#r-stor-088--what-an-encrypted-connection-changes-elsewhere)) |
 | `GET /api/v1/system/storage-connections/{id}` | `getStorageConnection` | `settings:read`; one connection as the list shows it; `404` for an id never seen |
 | `GET /api/v1/system/outbound-proxies` | `listOutboundProxies` | `settings:read`; every named outbound proxy ([R-REPO-037](../spec/repositories-and-proxy.md#r-repo-037--outbound-http-proxies)) with the remote repositories that name it; the password as `{"set": true}` or its reference, never the value |
-| `POST /api/v1/system/outbound-proxies` | `createOutboundProxy` | `settings:write`; `Idempotency-Key`; `409 already_exists`, `409 proxy_default_taken` when another proxy is the default of a scope; audited as `outbound_proxy.created`; never on a CI token |
+| `POST /api/v1/system/outbound-proxies` | `createOutboundProxy` | `settings:write` · recent sign-in; `Idempotency-Key`; `409 already_exists`, `409 proxy_default_taken` when another proxy is the default of a scope; audited as `outbound_proxy.created`; never on a CI token |
 | `GET /api/v1/system/outbound-proxies/{name}` | `getOutboundProxy` | `settings:read`; `ETag` |
-| `PATCH /api/v1/system/outbound-proxies/{name}` | `updateOutboundProxy` | `settings:write` · `If-Match`; a JSON merge patch; `409 proxy_default_taken`; audited as `outbound_proxy.updated` with the changed fields; never on a CI token |
+| `PATCH /api/v1/system/outbound-proxies/{name}` | `updateOutboundProxy` | `settings:write` · recent sign-in · `If-Match`; a JSON merge patch; `409 proxy_default_taken`; audited as `outbound_proxy.updated` with the changed fields; never on a CI token |
 | `DELETE /api/v1/system/outbound-proxies/{name}` | `deleteOutboundProxy` | `settings:write` · optional `If-Match`; `409 proxy_in_use` with the repositories that name it; audited as `outbound_proxy.deleted`; never on a CI token |
 | `GET /api/v1/system/client-certificates` | `listClientCertificates` | `settings:read`; every client certificate for upstreams ([R-REPO-034](../spec/repositories-and-proxy.md#r-repo-034--client-tls-certificates-for-upstreams)) by name: subject, issuer, validity, SHA-256 fingerprint and the remote repositories that name it; never the key |
 | `POST /api/v1/system/client-certificates` | `createClientCertificate` | `settings:write`; `Idempotency-Key`; the PEM bundle (chain, leaf first, and its unencrypted key, at most 64 KiB) in `pem.value` and the 1 to 20 host patterns it is presented to in `hosts`, fixed with it (Q-API-558); `409 already_exists`, `422 encrypted_key_unsupported`, `422 key_mismatch`; the key is sealed; audited as `client_certificate.created`; never on a CI token |
@@ -514,7 +514,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | `reindexRepository` | action `manage` on `path.projectKey`/`path.repoKey` · idempotent; `202` with the job; `409 reindex_running`; `422 not_applicable` for a remote or a virtual repository whose format keeps it no index (`OwnIndexer`) and for a local one of a format without a reindex (Q-REPO-603, Q-REPO-681, Q-API-575) |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index` | `getIndexState` | action `read` on `path.projectKey`/`path.repoKey`; `waitFor`; a local or virtual repository of a format that builds an index (R-API-090) |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys` | `listSigningKeys` | action `read` on `path.projectKey`/`path.repoKey` |
-| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys` | `createNextSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys` | `createNextSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` · recent sign-in |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/promote` | `promoteSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}` | `retireSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}/reinstate` | `reinstateSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
@@ -530,7 +530,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | Method and path | Operation | Permission |
 |---|---|---|
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys` | `listTerraformSigningKeys` | action `read` on `path.projectKey`/`path.repoKey` |
-| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys` | `createTerraformSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys` | `createTerraformSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` · recent sign-in |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/resign` | `resignTerraformSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/promote` | `promoteTerraformSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys/{fingerprint}` | `retireTerraformSigningKey` | action `manage` on `path.projectKey`/`path.repoKey` |
@@ -856,17 +856,17 @@ The operations of the delivery by signed links of the object store ([docs/develo
 | `GET /api/v1/signatures/settings` | `getSignatureSettings` | `settings:read`; read the switch for project trust anchors and the state of the signatures |
 | `PATCH /api/v1/signatures/settings` | `updateSignatureSettings` | `security-settings:write`; allow or forbid project trust anchors · recent sign-in |
 | `GET /api/v1/signatures/anchors` | `listSignatureAnchors` | `settings:read`; list the trust anchors |
-| `POST /api/v1/signatures/anchors` | `createSignatureAnchor` | `security-settings:write`; add a trust anchor of the installation |
+| `POST /api/v1/signatures/anchors` | `createSignatureAnchor` | `security-settings:write` · recent sign-in; add a trust anchor of the installation |
 | `GET /api/v1/signatures/anchors/{id}` | `getSignatureAnchor` | `settings:read`; read one trust anchor |
 | `DELETE /api/v1/signatures/anchors/{id}` | `deleteSignatureAnchor` | `security-settings:write`; remove a trust anchor |
-| `PATCH /api/v1/signatures/anchors/{id}` | `updateSignatureAnchor` | `security-settings:write`; change or switch a trust anchor |
+| `PATCH /api/v1/signatures/anchors/{id}` | `updateSignatureAnchor` | `security-settings:write` · recent sign-in; change or switch a trust anchor |
 | `GET /api/v1/projects/{projectKey}/signatures/anchors` | `listProjectSignatureAnchors` | `settings:read` or a member of the project; list the trust anchors of a project |
-| `POST /api/v1/projects/{projectKey}/signatures/anchors` | `createProjectSignatureAnchor` | `security-settings:write` or Owner of the project; add a trust anchor of a project |
+| `POST /api/v1/projects/{projectKey}/signatures/anchors` | `createProjectSignatureAnchor` | `security-settings:write` or Owner of the project · recent sign-in; add a trust anchor of a project |
 | `DELETE /api/v1/projects/{projectKey}/signatures/anchors/{id}` | `deleteProjectSignatureAnchor` | `security-settings:write` or Owner of the project; remove a trust anchor of a project |
-| `PATCH /api/v1/projects/{projectKey}/signatures/anchors/{id}` | `updateProjectSignatureAnchor` | `security-settings:write` or Owner of the project; change or switch a trust anchor of a project |
+| `PATCH /api/v1/projects/{projectKey}/signatures/anchors/{id}` | `updateProjectSignatureAnchor` | `security-settings:write` or Owner of the project · recent sign-in; change or switch a trust anchor of a project |
 | `GET /api/v1/signatures/blocks` | `listSignatureBlocks` | `settings:read`; list the blocked signers |
 | `POST /api/v1/signatures/blocks` | `createSignatureBlock` | `security-settings:write`; block a signer |
-| `DELETE /api/v1/signatures/blocks/{id}` | `deleteSignatureBlock` | `security-settings:write`; lift a block |
+| `DELETE /api/v1/signatures/blocks/{id}` | `deleteSignatureBlock` | `security-settings:write` · recent sign-in; lift a block |
 | `GET /api/v1/signatures/findings` | `listSignatureFindings` | authenticated; list invalid signatures and the signatures of blocked signers |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/preview` | `previewRepositorySignatureGate` | `repositories:read-config` or Owner of the project; what the repository's signature gate would refuse |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/releases` | `listSignatureReleases` | authenticated; the releases of the repository's signature gate |

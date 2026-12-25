@@ -197,6 +197,11 @@ Tested by `TestR_AUTH_014_NoLoginProviderReachesTheLocalAdministrator`, which pl
   every session, an administrator's end and a disable also end the command-line logins the person approved and no tool collected
   ([command-line-login.md](command-line-login.md#what-binds-the-token-to-the-person-who-started-the-login)).
 
+**What an open session cannot do alone.** An operation that mints a credential, widens rights, or adds trust, an outbound route or a signing
+key asks a session for a sign-in within `auth.sessions.recent_auth_window` (`401 reauthentication_required`, the shared authorization step;
+the table of [R-API-007](../spec/api-and-ui.md#r-api-007--recent-authentication-for-sensitive-actions)). What only takes away does not ask, so
+that nothing delays the answer to an incident. A token is bounded by its scope instead.
+
 ## What answers without a credential on a closed installation
 
 `endpoints.default.auth.anonymous: false` closes content, not the sign-in (R-AUTH-037,

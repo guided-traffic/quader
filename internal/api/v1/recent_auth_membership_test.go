@@ -7,15 +7,36 @@ import (
 	"testing"
 )
 
-// rightsFamilies are the capabilities that decide who may do what: every write an operation guarded by one of them declares is
-// classified below, as widening or not, so an operation of this kind cannot be added without the question being answered.
+// rightsFamilies are the capabilities that decide who may do what and what is trusted: every write an operation guarded by one of
+// them declares is classified below, as widening or not, so an operation of this kind cannot be added without the question being
+// answered.
 var rightsFamilies = map[string]bool{
 	"identities:write": true, "roles:write": true, "policies:write": true, "projects:write": true, "ci:write": true,
+	"security-settings:write": true,
 }
 
-// rightsWidening are the writes that hand a principal more than it had: a role, a group that may carry a role or a project
-// membership, a system capability, a token, an account that acts again, a project's ownership, a package's ownership. Each asks a
-// session for a recent sign-in (R-API-007: a stolen or forgotten-open session must not be enough to widen permissions).
+// rightsPaths are the paths whose writes are classified too, because their capability guards much that decides nothing of the kind:
+// an outbound proxy names the host every remote's traffic goes through (`settings:write`).
+var rightsPaths = []string{"/api/v1/system/outbound-proxies"}
+
+// classifiedWrite reports whether an operation is a write that must stand in rightsWidening or rightsNotWidening.
+func classifiedWrite(op Operation) bool {
+	method, path, _ := strings.Cut(op.Pattern, " ")
+	if method == http.MethodGet {
+		return false
+	}
+	for _, p := range rightsPaths {
+		if path == p || strings.HasPrefix(path, p+"/") {
+			return true
+		}
+	}
+	return rightsFamilies[op.Requirement.Permission]
+}
+
+// rightsWidening are the writes that hand a principal more than it had (a role, a group that may carry a role or a project
+// membership, a system capability, a token, an account that acts again, a project's ownership, a package's ownership), and those that
+// make Quader or its clients trust a signer or a key they did not trust, or name the host the remotes' traffic goes through. Each asks
+// a session for a recent sign-in (R-API-007: a stolen or forgotten-open session must not be enough to widen permissions or trust).
 var rightsWidening = map[string]string{
 	"bindRole":                                           "binds a system role",
 	"patchGroupMembers":                                  "adds a member to a group that may carry a role or a project membership",
@@ -61,9 +82,24 @@ var rightsWidening = map[string]string{
 	"createRepositoryServiceAccountTechnicalToken":       "mints a service account's token",
 	"createRepositoryServiceAccountTechnicalTokenSecret": "mints a service account's token secret",
 	"createBastionToken":                                 "mints a Bastion's token",
+	"updateVisibilitySettings":                           "admits public content and raises the levels projects may have",
+	"updateSignatureSettings":                            "lets project Owners add trust anchors",
+	"createSignatureAnchor":                              "a signer the installation did not trust counts as verified",
+	"updateSignatureAnchor":                              "switches an anchor on or gives it other material",
+	"createProjectSignatureAnchor":                       "a signer the project did not trust counts as verified",
+	"updateProjectSignatureAnchor":                       "switches an anchor on or gives it other material",
+	"deleteSignatureBlock":                               "a blocked signer counts again",
+	"createSigningKey":                                   "makes the key Quader signs with next",
+	"uploadSigningCertificate":                           "makes a signing identity current or announced",
+	"importSigningIdentity":                              "makes a key the caller holds Quader's signing identity",
+	"createOutboundProxy":                                "names a host the remotes' traffic goes through",
+	"updateOutboundProxy":                                "changes the host the remotes' traffic goes through",
+	"createNextSigningKey":                               "hands a repository's clients a key to trust, which the caller may hold",
+	"createTerraformSigningKey":                          "hands a repository's clients a key to trust, which the caller may hold",
 }
 
-// rightsNotWidening are the other writes of rightsFamilies, each with the reason it hands nobody anything.
+// rightsNotWidening are the other writes of rightsFamilies and rightsPaths, each with the reason it hands nobody anything, and those
+// beside them that ask for no recent sign-in on purpose (Q-API-1400).
 var rightsNotWidening = map[string]string{
 	"testCiIssuer":                                 "fetches an unsaved issuer's keys and stores nothing",
 	"unbindRole":                                   "takes a role",
@@ -102,24 +138,34 @@ var rightsNotWidening = map[string]string{
 	"disableRepositoryServiceAccount":              "stops the account",
 	"endUserSessions":                              "ends sessions",
 	"disconnectUserCiAccount":                      "forgets an account at a CI provider, which grants nothing in Quader",
+	"deleteSignatureAnchor":                        "takes an anchor",
+	"deleteProjectSignatureAnchor":                 "takes an anchor",
+	"createSignatureBlock":                         "takes a signer's trust, and has to be quick in an incident",
+	"countSignatureImpact":                         "counts and stores nothing",
+	"discardSigningKey":                            "takes the pending key",
+	"removeSigningIdentity":                        "takes the current signing identity",
+	"retireSigningIdentity":                        "takes a previous signing identity",
+	"deleteOutboundProxy":                          "refused while a remote names the proxy; what used it as a default takes the configured path again",
+	"promoteSigningKey":                            "the next key is served, or signs, since its create, which asks",
+	"putLogLevelOverride":                          "ends by itself, and is needed during a fault",
+	"deleteLogLevelOverride":                       "ends an override",
+	"createSupportBundle":                          "collects what the administrator reads anyway, redacted",
+	"downloadSupportBundle":                        "a read, whose browser download cannot answer a 401 with a dialog",
 }
 
 // TestR_API_007_EveryWriteThatWidensAPrincipalsRightsAsksForARecentSignIn holds the class: every write guarded by a capability that
-// decides who may do what is classified, every widening one declares x-quader-recent-auth, and the shared step refuses a session
+// decides who may do what or what is trusted is classified, every widening one declares x-quader-recent-auth, and the shared step refuses a session
 // without a recent sign-in on each of them while a token is not asked. The document and the shared step; no service.
 func TestR_API_007_EveryWriteThatWidensAPrincipalsRightsAsksForARecentSignIn(t *testing.T) {
 	ops := map[string]Operation{}
 	for _, op := range testDocument(t).Operations() {
 		ops[op.ID] = op
 	}
-	t.Run("R-API-007 every write of the capabilities that decide who may do what is classified", func(t *testing.T) {
+	t.Run("R-API-007 every write of the capabilities that decide who may do what and what is trusted is classified", func(t *testing.T) {
 		for id, op := range ops {
-			if strings.HasPrefix(op.Pattern, "GET ") || !rightsFamilies[op.Requirement.Permission] {
-				continue
-			}
 			_, w := rightsWidening[id]
 			_, n := rightsNotWidening[id]
-			if w == n {
+			if w && n || classifiedWrite(op) && !w && !n {
 				t.Errorf("%s (%s): classify it once, in rightsWidening or rightsNotWidening", id, op.Requirement.Permission)
 			}
 		}

@@ -98,7 +98,7 @@ flowchart LR
   port that keeps a sealed password is refused
   ([Q-REPO-572](../spec/repositories-and-proxy.md#q-repo-572--a-proxys-kept-password-does-not-follow-a-change-of-its-address)).
   The API reads it as `{"set": true}`; the audit names the members changed, never the value.
-- **Who changes them.** `settings:write`, not a CI provisioning token
+- **Who changes them.** `settings:write`, a session only after a recent sign-in to create or change one (R-API-007), not a CI provisioning token
   ([Q-API-538](../spec/api-and-ui.md#q-api-538--a-ci-provisioning-token-reads-the-outbound-proxies-and-does-not-write-them)); a project
   administrator without `repositories:write-config` keeps a remote on the installation default or on the proxy an administrator set
   ([Q-REPO-128](../spec/repositories-and-proxy.md#q-repo-128--a-project-administrators-remote-repository-takes-the-installations-outbound-path)).

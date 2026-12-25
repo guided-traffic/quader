@@ -615,6 +615,13 @@ describe('Repository edit form', () => {
       await expectAccessible(r.root);
     });
 
+    it('R-UI-042 the section of the signing keys is open again after the sign-in the creation of a key asked for', async () => {
+      browserStorage.set('session', 'quader.draft:/#signing-keys', '{"choice":"import"}');
+      const r = await openDeb('local');
+      expect(r.root.querySelector('#signing-import-key')).not.toBeNull();
+      expect(browserStorage.get('session', 'quader.draft:/#signing-keys')).toBeNull();
+    });
+
     it('R-UI-290 R-DEB-015 someone who may write repositories or holds manage can promote; a reader of the configuration sees the keys without the buttons', async () => {
       const writer = await openDeb('virtual', undefined, undefined, false);
       await openTab(writer, 'Signing keys');
