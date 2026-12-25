@@ -6154,3 +6154,19 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit and integration, existing tests | text around the block and an expired key in the readers of the stored keys (Debian, RPM, signatures); one key more in `debremote`; three sentences of the web | under 0.01 s | one key made by the test | nothing |
 
 No end-to-end case and no client. With 25 formats nothing grows.
+
+## 267. What five tests that failed on a loaded host add (BUNDLE-FLAKES-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`, 20 cores) at a load of 80 to 130 [V]; the integration rows are medians of 20 to 40
+runs of the one test before and after.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_REPO_026_AWaitThatEndsAsTheHolderStoresFetchesNothing` (three cases) | 0.03 s | bodies of 1 KiB | nothing measurable |
+| Unit, `internal/formats/composer` | `TestR_STOR_022_VersionsOfOneMomentCarryOneTimeInTheDocument` | under 0.01 s | rows in memory | nothing |
+| Integration, `proxy` | the first subtest of `TestCollapse` waits for states instead of a sampled second | 7.8 s before, 7.5 s after | the tarball it had | nothing |
+| Integration, `proxy` | `TestR_REPO_078_ARangeOfAFileAWorkerDownloadsWaitsForTheDownload` | 2.9 s before, 3.5 s after | the 96 KiB it had | nothing measurable |
+| Integration, `ociremote` | `TestR_LIM_037_TheUpstreamBudgetOfTheProbesCallerDecides` without its sleeps of 4 s | 14.1 s before, 10.1 s after | the images it had | 4 s less on the shard that runs `ociremote` |
+
+`TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild` (`rpmlocal`) only waits longer where it failed before. No end-to-end case and no client.
+With 25 formats nothing grows.
