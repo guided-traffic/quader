@@ -294,6 +294,7 @@ Priority: **MVP** · Covers: PKG-NPM-060
 | Status | `code` | When |
 |---|---|---|
 | 400 | `npm_invalid_name`, `npm_invalid_version`, `npm_invalid_tag`, `npm_bad_publish`, `npm_manifest_mismatch` | R-NPM-002, R-NPM-007, R-NPM-016 |
+| 400 | `invalid_path` (generic) | A name and a version whose file name is longer than 255 bytes (R-NPM-007) |
 | 403 | `vulnerability_blocked`, `vulnerability_data_missing` (generic, from M4b) | A download refused by [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-015, with `Cache-Control: no-store` and the text of R-VULN-016 |
 | 405 | `npm_class_not_writable` | write to a remote repository |
 | 409 | `npm_version_exists`, `npm_version_unpublished`, `npm_stale_rev` | R-NPM-008, R-NPM-009 |
@@ -456,6 +457,8 @@ Processing:
      not a valid SemVer range and matches `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`;
    - the version is valid SemVer 2.0.0 and equal to its canonical form without build metadata
      (`semver.Parse` on the version after `semver.Clean`, Q-NPM-15);
+   - the file names `<basename>-<version>.tgz` and `.sigstore` have at most 255 bytes, as every segment of a path (R-ARCH-005): a name
+     and a version that are too long together answer 400 `invalid_path`, which says so with the length, also for a deploy (R-NPM-036);
    - exactly one attachment ends in `.tgz`, its decoded length equals `length`; at most one more,
      ending in `.sigstore` (stored, not interpreted; PKG-NPM-024 is deferred);
    - `dist.integrity` and `dist.shasum`: at least one present; every `sha512` entry of the SRI

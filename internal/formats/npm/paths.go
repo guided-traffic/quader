@@ -1,9 +1,11 @@
 package npm
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/npm/name"
 	"github.com/guided-traffic/quader/internal/formats/npm/semver"
@@ -24,6 +26,20 @@ func TarballFile(n name.Name, version string) string {
 // SigstoreFile is the file name of a version's provenance bundle.
 func SigstoreFile(n name.Name, version string) string {
 	return n.Package() + "-" + version + sigstoreSuffix
+}
+
+// maxFileName is the longest file name a path takes (repository.MaxSegmentBytes, which a format cannot import).
+const maxFileName = 255
+
+// checkFileName refuses a publish whose file could not be stored: a name and a version that are each valid may be too long together, and
+// the item store, which refuses the path, knows neither.
+func checkFileName(file string) error {
+	if len(file) <= maxFileName {
+		return nil
+	}
+	return errs.E(errs.Invalid, errs.CodeInvalidPath, fmt.Sprintf(
+		"The name and the version are too long together: the file name <name>-<version>%s, without the scope, would have %d bytes, and at most %d are allowed. Publish a shorter name or version.",
+		file[strings.LastIndexByte(file, '.'):], len(file), maxFileName))
 }
 
 // TarballPath is the canonical path of a version's tarball, the path of its item:

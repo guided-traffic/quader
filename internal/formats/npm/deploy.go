@@ -91,7 +91,7 @@ func (f *Format) precheckDeploy(ctx context.Context, rq *formats.Request, pkg st
 
 // readDeploy reads what the deploy of a tarball publishes (R-NPM-036): the tarball's pass under npm.publish.* (R-NPM-007 step 3), the
 // publish its package.json describes with the dist-tag of the request, and the path the tarball belongs at, which must be the one it
-// was deployed at (400 npm_deploy_path naming the canonical path, PKG-NPM-018).
+// was deployed at (400 npm_deploy_path naming the canonical path, PKG-NPM-018); a file name too long to be stored is refused first.
 func readDeploy(ctx context.Context, sp formats.Spooled, cfg config.NPMPublish, tag, path string) (*publish.Request, *tarball.Result, error) {
 	res, err := validateTarball(ctx, sp, tarball.Limits{
 		MaxCompressedBytes: int64(cfg.MaxTarballSize), MaxUnpackedBytes: int64(cfg.MaxUnpackedSize), MaxEntries: cfg.MaxTarEntries,
@@ -101,6 +101,9 @@ func readDeploy(ctx context.Context, sp formats.Spooled, cfg config.NPMPublish, 
 	}
 	req, err := publish.FromTarball(res.Manifest, res.Facts, tag)
 	if err != nil {
+		return nil, nil, err
+	}
+	if err := checkFileName(TarballFile(req.Name, req.Version.Canonical())); err != nil {
 		return nil, nil, err
 	}
 	if want := TarballPath(req.Name, req.Version.Canonical()); path != want {

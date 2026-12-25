@@ -107,6 +107,14 @@ func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.
 		return err
 	}
 	version := req.Version.Canonical()
+	if err := checkFileName(TarballFile(n, version)); err != nil {
+		return err
+	}
+	if sigSpool != nil {
+		if err := checkFileName(SigstoreFile(n, version)); err != nil {
+			return err
+		}
+	}
 	sum := tarSpool.Digests()
 	if err := req.CheckDigests(sum.SHA512, sum.SHA1); err != nil {
 		return err

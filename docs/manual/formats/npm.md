@@ -58,7 +58,7 @@ A GitLab job publishes without a stored token by [trusted publishing](../use/npm
 
 | Class | What a client meets |
 |---|---|
-| Local | A name and version is published once (`409 npm_version_exists`); an unpublished number stays blocked (`409 npm_version_unpublished`). `latest` can be moved, never removed |
+| Local | A name and version is published once (`409 npm_version_exists`); an unpublished number stays blocked (`409 npm_version_unpublished`). `latest` can be moved, never removed. `<name>-<version>.tgz` has at most 255 bytes (`400 invalid_path`) |
 | Remote | No writes (`405 npm_class_not_writable`); a package document is asked again after its metadata period; versions named like `v1.2.0` or `1.2.0+build` are not listed |
 | Virtual | Publish, dist-tags and unpublish go to the deployment target; without one `405 no_deploy_target`. pnpm below 11.28.12 and 12.20.0 cannot unpublish or deprecate through it (`400 npm_virtual_rev`, naming the target): run them at the target |
 
@@ -72,11 +72,11 @@ A GitLab job publishes without a stored token by [trusted publishing](../use/npm
 
 A package whose `latest` a rule hides shows the newest version you may see.
 
-A search with more than 50,000 matches to check answers `400`; add a word.
+A search with over 50,000 matches to check answers `400`; add a word.
 
 ### Publish without the npm client
 
-**Upload package** in the toolbar of a local or virtual repository's page takes the `.tgz` that `npm pack` made. Or `PUT` it below the repository's files path at the address npm gives it, `<name>/-/<basename>-<version>.tgz` (`quader_curl` is on [Generic files](files.md#with-curl-wget-or-powershell)):
+**Upload package** in a local or virtual repository's toolbar takes the `.tgz` that `npm pack` made. Or `PUT` it below the repository's files path at the address npm gives it, `<name>/-/<basename>-<version>.tgz` (`quader_curl` is on [Generic files](files.md#with-curl-wget-or-powershell)):
 
 ```shell
 quader_curl --fail --upload-file ui-1.3.0.tgz "https://quader.example.com/files/web/npm-local/@acme/ui/-/ui-1.3.0.tgz"   # example
@@ -88,7 +88,7 @@ The first publish of a name to a local repository makes you its owner and claims
 
 ## Lockfiles
 
-npm and Yarn Classic record each tarball's address and integrity; an install from the lockfile fetches those addresses, whatever the configuration says. To move an npm lockfile to another repository with the same versions, replace the address in it; the integrity stays valid. pnpm checks the integrity in `pnpm-lock.yaml`; Yarn Berry writes no address into `yarn.lock`.
+npm and Yarn Classic record each tarball's address and integrity; an install from the lockfile fetches those addresses, whatever the configuration says. To move an npm lockfile to another repository with the same versions, replace its address; the integrity stays valid. pnpm checks the integrity in `pnpm-lock.yaml`; Yarn Berry writes no address into `yarn.lock`.
 
 Integrity values hold: a local version's bytes never change, and a remote checks what it stores. A version the upstream withdrew stays installable and listed while its remote cached it, unless the remote turns off **Serve removed versions**. `EINTEGRITY` means the lockfile was written against a registry that served other bytes.
 

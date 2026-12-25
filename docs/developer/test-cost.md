@@ -6256,6 +6256,7 @@ Every path within the bound is storable (generic.md Q-GENERIC-53, storage.md Q-S
 | Unit, `internal/items`, `internal/formatdata/deb` | the journal's entry at the bound and one byte over it | under 0.01 s | strings | none measurable |
 | Integration, `files` | three steps of `TestR_STOR_017_AListingOfAMostlyHiddenFolder`: the longest path through every operation, a level in pages, a cursor of another folder | 0.25 s, 0.27 s, 0.04 s | a few dozen requests, files of a few bytes | 0.6 s in the shard of `files` |
 | Integration, `conventions` | `TestR_STOR_003_EveryKeyHoldsAPathOfTheBound`: one insert per index that holds a path, about 28 today | 0.4 s | one path of 2 KiB each | 0.4 s in the shard of `conventions` |
+| Unit, `internal/formats/npm` | `TestR_NPM_007_ANameAndAVersionTooLongTogetherAreSaidToBe` (Q-ARCH-1960) | 0.01 s | three tarballs of a few hundred bytes | none measurable |
 
 The kit's check 2 sends the same two inputs, half as long, and the badge's test one upload and two requests fewer. The plans, the migration
 over long rows, a registry client's tag pages and a Bastion's pages of long paths were run once; nothing of them is kept. With 25 formats
