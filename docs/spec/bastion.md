@@ -3221,8 +3221,8 @@ commonAnnotations: {}
 image:
   registry: docker.io                   # Docker Hub, as the chart quader
   repository: guidedtraffic/quader-bastion # the Bastion's own image: quader-bastion and nothing else
-  tag: ""                               # empty = chart appVersion
-  digest: ""                            # example: sha256:<64 hex>; wins over tag
+  tag: ""                               # the version the pod names; empty = chart appVersion
+  digest: ""                            # example: sha256:<64 hex>; it decides what is pulled, so change both
   pullPolicy: IfNotPresent
 
 highAvailability:

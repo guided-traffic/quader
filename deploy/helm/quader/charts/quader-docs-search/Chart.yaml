@@ -2,8 +2,8 @@ apiVersion: v2
 name: quader-docs-search
 description: The search over the manual of a quader release, its embedding model and its read-only index in one pod (quader-docs-search, R-AGENT-019).
 type: application
-# version and appVersion are rewritten to the release version by the release pipeline (build.yml, job release-helm-gh):
-# appVersion = quader's version, the tag of the images guidedtraffic/quader-docs-search and guidedtraffic/quader-docs-search-postgres.
+# version and appVersion are rewritten by the release pipeline (build.yml, job release-helm-gh): version = quader's version, appVersion =
+# the release tag, v and that version (Q-HA-2131), the tag of the images guidedtraffic/quader-docs-search and guidedtraffic/quader-docs-search-postgres.
 # This directory is charts/quader-docs-search of the chart quader, which carries it as its subchart docsSearch (Q-AGENT-39); the
 # release also packages it alone.
 version: 0.0.0-dev

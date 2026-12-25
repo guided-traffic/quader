@@ -53,6 +53,7 @@ between yours and the target on the [releases page](https://github.com/guided-tr
 helm upgrade quader quader/quader -n quader -f values.yaml --version <version>   # example
 kubectl -n quader logs job/quader-migrate
 kubectl -n quader rollout status deployment/quader-api
+kubectl -n quader get pods -o custom-columns=POD:.metadata.name,IMAGE:.spec.containers[*].image   # names the version of each pod
 ```
 
 If the Job fails, `helm upgrade` fails and the old pods keep serving; its log names the cause. It retries twice within 30 minutes

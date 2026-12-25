@@ -50,9 +50,10 @@ The migration installs `pg_trgm` for the search.
 
 ## Get the chart
 
-The chart and the image `docker.io/guidedtraffic/quader` (`linux/amd64`, `linux/arm64`) carry Quader's version. The chart installs
-its own version's image by the digest that release pushed, unless `image.tag` or `image.digest` says otherwise. A tag set alone loses to
-the chart's digest: set `image.digest: ""` beside it. A release `v0.5.0` tags the image `0.5.0`, `0.5` and `0`.
+The chart and the image `docker.io/guidedtraffic/quader` (`linux/amd64`, `linux/arm64`) carry Quader's version: the release `v0.5.0` is
+the chart version `0.5.0` and the image tag `v0.5.0` (also `v0.5` and `v0`). The chart names each image by tag and digest,
+`docker.io/guidedtraffic/quader:v0.5.0@sha256:…`; the digest decides what is pulled. If you set the image, set `image.tag` and
+`image.digest` together.
 
 ```shell
 helm repo add quader https://guided-traffic.github.io/quader/

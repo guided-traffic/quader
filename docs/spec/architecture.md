@@ -7381,12 +7381,12 @@ describe the policy from the first stable release on.
 
 | Surface | Version scheme | Promise |
 |---|---|---|
-| Quader release | [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html); image tag = version | Any later minor of the same major can be installed directly. Rolling upgrades with no downtime work from the previous minor (N-1 → N) and between patches (R-ARCH-026). The two latest minors receive security fixes (to be stated in `SECURITY.md`). |
+| Quader release | [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html); git tag and image tag = `v` and the version | Any later minor of the same major can be installed directly. Rolling upgrades with no downtime work from the previous minor (N-1 → N) and between patches (R-ARCH-026). The two latest minors receive security fixes (to be stated in `SECURITY.md`). |
 | Management API | `/api/v1` | Additive changes only within v1. Deprecation headers ([RFC 9745](https://www.rfc-editor.org/rfc/rfc9745), [RFC 8594](https://www.rfc-editor.org/rfc/rfc8594)) and the support window are in [api-and-ui.md](api-and-ui.md). |
 | Package protocols | Ecosystem-defined (npm registry API, NuGet v3) | Quader follows the protocol. A client-visible change in behaviour is a breaking Quader change unless it fixes non-conformance. |
 | Error codes | snake_case strings | Stable within an API major |
 | Configuration file | Key paths | Keys are only added within a major. A renamed key keeps its old name as a deprecated alias, with a start-up warning, for at least 2 minors. Removal happens only in a major. |
-| Helm chart | Own SemVer; `appVersion` = Quader version | Same alias rule for values ([ha-and-helm.md](ha-and-helm.md)) |
+| Helm chart | Quader's version without the `v`; `appVersion` = the release tag, with it ([Q-HA-2131](ha-and-helm.md#q-ha-2131--an-image-tag-is-the-release-tag-with-its-v-and-a-charts-version-is-the-number-alone)) | Same alias rule for values ([ha-and-helm.md](ha-and-helm.md)) |
 | Database schema | Migration sequence | Not a public interface. N and N-1 run against one schema (INV-3, R-ARCH-026). |
 | Token formats | `qdr_*_` prefixes (INV-8) | A prefix never changes meaning. New token types get new prefixes. A second spelling of the same token (the Hub's `hf_qdr<type><rest>`, ADR-368) is no new type and is read only where a route declares it. |
 | Metrics, log and audit fields | Names and labels | Stable within a major. A renamed metric is emitted under both names for at least 2 minors ([operations-and-observability.md](operations-and-observability.md)). |

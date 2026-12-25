@@ -187,9 +187,9 @@ func TestAReleasesTagsAndLabelsComeFromTheCheckoutAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"tags<<TAGS\nexample/app:1.20.3\nexample/app:1.20\nexample/app:1\nexample/app:sha-" + sha[:7] + "\nexample/app:latest\nTAGS\n",
+		"tags<<TAGS\nexample/app:v1.20.3\nexample/app:v1.20\nexample/app:v1\nexample/app:sha-" + sha[:7] + "\nexample/app:latest\nTAGS\n",
 		"labels<<LABELS\n", "\norg.opencontainers.image.description=An app, with a comma\n", "\norg.opencontainers.image.title=app\n",
-		"\norg.opencontainers.image.revision=" + sha + "\n", "\norg.opencontainers.image.version=1.20.3\n",
+		"\norg.opencontainers.image.revision=" + sha + "\n", "\norg.opencontainers.image.version=v1.20.3\n",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the outputs lack %q:\n%s", want, got)
@@ -206,5 +206,41 @@ func TestAReleasesTagsAndLabelsComeFromTheCheckoutAlone(t *testing.T) {
 	}
 	if builds, metas := strings.Count(string(wf), "uses: docker/build-push-action@"), strings.Count(string(wf), "run: .github/scripts/image-meta.sh "); builds != metas {
 		t.Errorf("build.yml builds %d images and names the tags of %d with image-meta.sh", builds, metas)
+	}
+}
+
+// TestR_HA_047_AReleasesTagResolvesToTheDigestBesideIt: .github/scripts/image-tags.sh passes when the registry resolves the release's tag of
+// every image to the digest the release pushed, and fails on a tag that names another image, on a tag that does not exist, on a missing
+// digest and on a tag without the v. The registry is a stub of `docker buildx imagetools`. Unit, about 0.2 s of shell, no network.
+func TestR_HA_047_AReleasesTagResolvesToTheDigestBesideIt(t *testing.T) {
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip("no jq")
+	}
+	one, two := "sha256:"+strings.Repeat("1", 64), "sha256:"+strings.Repeat("2", 64)
+	bin := t.TempDir()
+	stub := "#!/bin/sh\n[ \"$1 $2 $3\" = \"buildx imagetools inspect\" ] || exit 9\ncase \"$4\" in\n" +
+		"  example/app:v1.20.3) echo '{\"digest\":\"" + one + "\"}' ;;\n" +
+		"  example/docs:v1.20.3) echo '{\"digest\":\"" + two + "\"}' ;;\n  *) echo not found >&2; exit 1 ;;\nesac\n"
+	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(stub), 0o700); err != nil { //nolint:gosec // an executable stub of the test
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name string
+		args []string
+		want string // "" = passes
+	}{
+		{"both tags resolve", []string{"v1.20.3", "example/app=" + one, "example/docs=" + two}, ""},
+		{"a tag names another image", []string{"v1.20.3", "example/app=" + one, "example/docs=" + one}, "example/docs:v1.20.3 resolves to " + two},
+		{"a tag does not exist", []string{"v1.20.4", "example/app=" + one}, "example/app:v1.20.4 resolves to nothing"},
+		{"no digest", []string{"v1.20.3", "example/app="}, "no image digest for example/app"},
+		{"a tag without the v", []string{"1.20.3", "example/app=" + one}, "not vX.Y.Z"},
+	} {
+		cmd := exec.Command("bash", append([]string{".github/scripts/image-tags.sh"}, c.args...)...)
+		cmd.Dir = repoRoot
+		cmd.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+		out, err := cmd.CombinedOutput()
+		if (err == nil) != (c.want == "") || !strings.Contains(string(out), c.want) {
+			t.Errorf("%s: %v\n%s", c.name, err, out)
+		}
 	}
 }

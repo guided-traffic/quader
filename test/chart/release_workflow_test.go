@@ -131,8 +131,8 @@ func TestR_HA_047_TheImageAttestationUsesThePinnedSyft(t *testing.T) {
 // TestR_HA_047_TheChartsPullTheReleasesImagesByDigest guards that the charts a release publishes name the image indexes the same
 // release pushed: the job build hands the digests of its three build steps on, the chart job writes each into the one digest line
 // of its chart's values.yaml (quader-bastion takes the Bastion's own image, R-BAS-001), and its check of the packages runs before the
-// push to gh-pages.
-func TestR_HA_047_TheChartsPullTheReleasesImagesByDigest(t *testing.T) {
+// push to gh-pages. Before a digest is written, the registry must resolve the release's tag of every image to it: the charts name both.
+func TestR_HA_047_TheChartsNameTheReleasesImagesByTagAndDigest(t *testing.T) {
 	t.Parallel()
 	w := loadBuildWorkflow(t)
 	for out, want := range map[string]string{
@@ -152,6 +152,19 @@ func TestR_HA_047_TheChartsPullTheReleasesImagesByDigest(t *testing.T) {
 	at := map[string]int{}
 	for i, s := range job.Steps {
 		switch {
+		case strings.Contains(s.Run, ".github/scripts/image-tags.sh"):
+			at["tags"] = i
+			for image, env := range map[string][2]string{
+				"quader":                      {"IMAGE_DIGEST", "${{ needs.build.outputs.image_digest }}"},
+				"quader-docs":                 {"DOCS_DIGEST", "${{ needs.build.outputs.docs_digest }}"},
+				"quader-bastion":              {"BASTION_DIGEST", "${{ needs.build.outputs.bastion_digest }}"},
+				"quader-docs-search":          {"SEARCH_DIGEST", "${{ needs.docs-search.outputs.search_digest }}"},
+				"quader-docs-search-postgres": {"POSTGRES_DIGEST", "${{ needs.docs-search.outputs.postgres_digest }}"},
+			} {
+				if arg := `"guidedtraffic/` + image + `=$` + env[0] + `"`; !strings.Contains(s.Run, arg) || s.Env[env[0]] != env[1] {
+					t.Errorf("the tag check does not take %s of %s: %q, %v", arg, env[1], s.Run, s.Env)
+				}
+			}
 		case s.ID == "version":
 			at["version"] = i
 			if s.Env["IMAGE_DIGEST"] != "${{ needs.build.outputs.image_digest }}" || s.Env["DOCS_DIGEST"] != "${{ needs.build.outputs.docs_digest }}" ||
@@ -159,6 +172,8 @@ func TestR_HA_047_TheChartsPullTheReleasesImagesByDigest(t *testing.T) {
 				t.Errorf("the step version takes the digests %v, want the outputs of the job build", s.Env)
 			}
 			for _, sed := range []string{
+				`sed -i "s/^version:.*$/version: ${VERSION}/" "deploy/helm/${chart}/Chart.yaml"`,
+				`sed -i "s/^appVersion:.*$/appVersion: \"${GITHUB_REF_NAME}\"/" "deploy/helm/${chart}/Chart.yaml"`,
 				`sed -i "s/^  digest:.*$/  digest: \"${IMAGE_DIGEST}\"/" deploy/helm/quader/values.yaml` + "\n",
 				`sed -i "s/^  digest:.*$/  digest: \"${BASTION_DIGEST}\"/" deploy/helm/quader-bastion/values.yaml`,
 				`sed -i "s/^  digest:.*$/  digest: \"${DOCS_DIGEST}\"/" deploy/helm/quader-docs/values.yaml`,
@@ -178,8 +193,8 @@ func TestR_HA_047_TheChartsPullTheReleasesImagesByDigest(t *testing.T) {
 			at["publish"] = i
 		}
 	}
-	if len(at) != 4 || at["version"] >= at["package"] || at["package"] >= at["check"] || at["check"] >= at["publish"] {
-		t.Errorf("release-helm-gh steps at %v, want version, package, the digest check and the publish in this order", at)
+	if len(at) != 5 || at["tags"] >= at["version"] || at["version"] >= at["package"] || at["package"] >= at["check"] || at["check"] >= at["publish"] {
+		t.Errorf("release-helm-gh steps at %v, want the tag check, version, package, the check of the packages and the publish in this order", at)
 	}
 	for _, chart := range []string{"quader", "quader-bastion", "quader-docs"} {
 		raw, err := os.ReadFile(filepath.Join(repoRoot, "deploy", "helm", chart, "values.yaml"))

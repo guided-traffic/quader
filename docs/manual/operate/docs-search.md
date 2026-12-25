@@ -16,8 +16,8 @@ connection of its own. The chart `quader` starts it as a Deployment of its own w
 
 | Container | Image | What it does |
 |---|---|---|
-| `docs-search` | `guidedtraffic/quader-docs-search:<version>` | Turns each question into a vector with the model and searches the index; serves HTTPS on 8443, probes on 8081 |
-| `postgres` | `guidedtraffic/quader-docs-search-postgres:<version>` | Holds the index, read-only; no network port, only a socket inside the pod |
+| `docs-search` | `guidedtraffic/quader-docs-search:v<version>` | Turns each question into a vector with the model and searches the index; serves HTTPS on 8443, probes on 8081 |
+| `postgres` | `guidedtraffic/quader-docs-search-postgres:v<version>` | Holds the index, read-only; no network port, only a socket inside the pod |
 
 ## Start it with Quader
 

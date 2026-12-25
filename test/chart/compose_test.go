@@ -77,7 +77,7 @@ func TestTheComposeSetupPinsEachImageOnce(t *testing.T) {
 	if err := yaml.Unmarshal(b, &c); err != nil {
 		t.Fatal(err)
 	}
-	quader := regexp.MustCompile(`^docker\.io/guidedtraffic/quader:\$\{QUADER_VERSION:-[0-9]+\.[0-9]+\.[0-9]+@sha256:[a-f0-9]{64}\}$`)
+	quader := regexp.MustCompile(`^docker\.io/guidedtraffic/quader:\$\{QUADER_VERSION:-v?[0-9]+\.[0-9]+\.[0-9]+@sha256:[a-f0-9]{64}\}$`)
 	if len(c.Services) == 0 {
 		t.Fatal("deploy/compose/compose.yaml names no service")
 	}

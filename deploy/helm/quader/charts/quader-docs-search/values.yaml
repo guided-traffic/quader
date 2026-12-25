@@ -16,8 +16,8 @@ commonAnnotations: {}
 image:                                  # the search: the binary quader-docs-search and the model's files
   registry: docker.io                   # Docker Hub, as the charts quader and quader-docs
   repository: guidedtraffic/quader-docs-search
-  tag: ""                               # empty = chart appVersion
-  digest: ""                            # a released chart: its image's index digest (build.yml); wins over tag
+  tag: ""                               # the version the pod names; empty = chart appVersion
+  digest: ""                            # a released chart: that tag's index digest (build.yml); it decides what is pulled, so change both
   pullPolicy: IfNotPresent
 
 # ── Pods ─────────────────────────────────────────────────────────────────────
@@ -113,8 +113,8 @@ postgres:
   image:
     registry: docker.io
     repository: guidedtraffic/quader-docs-search-postgres
-    tag: ""                             # empty = chart appVersion
-    digest: ""                          # a released chart: its image's index digest (build.yml); wins over tag
+    tag: ""                             # the version the pod names; empty = chart appVersion
+    digest: ""                          # a released chart: that tag's index digest (build.yml); it decides what is pulled, so change both
     pullPolicy: IfNotPresent
   resources:
     requests:

@@ -11,7 +11,7 @@ flowchart LR
   C["ConfigMap · imprint, privacy"] --> P
 ```
 
-Every release publishes the image `guidedtraffic/quader-docs:<version>` and the chart `quader-docs` beside the chart `quader`. The
+Every release publishes the image `guidedtraffic/quader-docs:v<version>` and the chart `quader-docs` beside the chart `quader`. The
 image holds one program that serves that release's pages, search, screenshots and diagrams. It holds no database, no session and no
 secret but its TLS key, writes nothing and opens no connection of its own.
 

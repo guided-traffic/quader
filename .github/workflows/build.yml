@@ -98,12 +98,10 @@ jobs:
         id: tag_names
         run: .github/scripts/image-meta.sh guidedtraffic/quader quader "Quader, an artifact repository manager for package formats"
 
-      - name: Extract version without v prefix
+      # The release tag as it is, with its v: the image's tag, the binary's version and the charts' appVersion are the same text (Q-HA-2131).
+      - name: The version of the images
         id: version
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "Extracted version: ${VERSION}"
+        run: echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
 
       # The build date is the commit's date, not the clock's, so that the same tag gives the same binary.
       - name: Get the commit date
@@ -231,8 +229,7 @@ jobs:
           done <<< "$TAGS"
           [ "${#args[@]}" -gt 0 ] || { echo "::error::image-meta.sh wrote no tag"; exit 1; }
           docker buildx imagetools create "${args[@]}" "guidedtraffic/quader@${DIGEST}"
-          docker buildx imagetools inspect "guidedtraffic/quader:${GITHUB_REF_NAME#v}" --format '{{ json .Manifest }}' | jq -e --arg d "$DIGEST" '.digest == $d' >/dev/null \
-            || { echo "::error::the version tag does not resolve to the asserted digest"; exit 1; }
+          .github/scripts/image-tags.sh "$GITHUB_REF_NAME" "guidedtraffic/quader=${DIGEST}"
 
       - name: The documentation image's SBOM attestations name the pinned syft
         env:
@@ -254,8 +251,7 @@ jobs:
           done <<< "$TAGS"
           [ "${#args[@]}" -gt 0 ] || { echo "::error::image-meta.sh wrote no tag"; exit 1; }
           docker buildx imagetools create "${args[@]}" "guidedtraffic/quader-docs@${DIGEST}"
-          docker buildx imagetools inspect "guidedtraffic/quader-docs:${GITHUB_REF_NAME#v}" --format '{{ json .Manifest }}' | jq -e --arg d "$DIGEST" '.digest == $d' >/dev/null \
-            || { echo "::error::the documentation image's version tag does not resolve to the asserted digest"; exit 1; }
+          .github/scripts/image-tags.sh "$GITHUB_REF_NAME" "guidedtraffic/quader-docs=${DIGEST}"
 
       - name: The Bastion image's SBOM attestations name the pinned syft
         env:
@@ -277,8 +273,7 @@ jobs:
           done <<< "$TAGS"
           [ "${#args[@]}" -gt 0 ] || { echo "::error::image-meta.sh wrote no tag"; exit 1; }
           docker buildx imagetools create "${args[@]}" "guidedtraffic/quader-bastion@${DIGEST}"
-          docker buildx imagetools inspect "guidedtraffic/quader-bastion:${GITHUB_REF_NAME#v}" --format '{{ json .Manifest }}' | jq -e --arg d "$DIGEST" '.digest == $d' >/dev/null \
-            || { echo "::error::the Bastion image's version tag does not resolve to the asserted digest"; exit 1; }
+          .github/scripts/image-tags.sh "$GITHUB_REF_NAME" "guidedtraffic/quader-bastion=${DIGEST}"
 
       # The SPDX file of the release is written by the pinned syft image (SYFT_IMAGE, the same version as the attestation above,
       # Q-HA-204). The image is read from the registry by the tag asserted above (`registry:` keeps syft off the runner's Docker
@@ -438,9 +433,9 @@ jobs:
             [registry."${{ steps.sbom_net.outputs.host }}"]
               http = true
 
-      - name: Extract version without v prefix
+      - name: The version of the images
         id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        run: echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Get the commit date
         id: time
@@ -542,8 +537,7 @@ jobs:
             done <<< "$tags"
             [ "${#args[@]}" -gt 0 ] || { echo "::error::image-meta.sh wrote no tag for $image"; exit 1; }
             docker buildx imagetools create "${args[@]}" "${image}@${digest}"
-            docker buildx imagetools inspect "${image}:${GITHUB_REF_NAME#v}" --format '{{ json .Manifest }}' | jq -e --arg d "$digest" '.digest == $d' >/dev/null \
-              || { echo "::error::the version tag of $image does not resolve to the asserted digest"; exit 1; }
+            .github/scripts/image-tags.sh "$GITHUB_REF_NAME" "${image}=${digest}"
           }
           tag guidedtraffic/quader-docs-search "$SEARCH_DIGEST" "$SEARCH_TAGS"
           tag guidedtraffic/quader-docs-search-postgres "$POSTGRES_DIGEST" "$POSTGRES_TAGS"
@@ -632,14 +626,51 @@ jobs:
         with:
           version: ${{ env.HELM_VERSION }}
 
-      # Update the chart version and the app version of the four charts to the release (R-ARCH-025, R-BAS-045, R-ARCH-039,
-      # R-AGENT-019), the image tag in the values.yaml of the chart quader (the only line that starts with two spaces
-      # and "tag:", see test/chart/image_test.go), and image.digest of each chart to the index the jobs build and docs-search pushed
+      - name: Install jq
+        run: |
+          command -v jq >/dev/null && { echo "jq is on the runner"; exit 0; }
+          .github/scripts/apt-install.sh jq
+
+      # The step below reads five tags of Docker Hub: with the account, not against the limit of the runners' shared address.
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: guidedtraffic
+          password: ${{ secrets.DOCKERHUB_PAT }}
+
+      # The token of this job can write: the download sends a placeholder in its place (data-and-secret-flow.md).
+      - name: Install the pinned Docker Buildx
+        timeout-minutes: 16
+        uses: ./.github/actions/install-buildx
+        with:
+          version: ${{ env.BUILDX_VERSION }}
+          job-token: 'false'
+
+      # A chart names each image by the release's tag and by the digest, and a container runtime never compares the two: before the pair is
+      # written, the registry must resolve each tag to the digest that goes beside it (R-HA-047, Q-HA-2130).
+      - name: The release's tag of every image resolves to its digest
+        env:
+          IMAGE_DIGEST: ${{ needs.build.outputs.image_digest }}
+          DOCS_DIGEST: ${{ needs.build.outputs.docs_digest }}
+          BASTION_DIGEST: ${{ needs.build.outputs.bastion_digest }}
+          SEARCH_DIGEST: ${{ needs.docs-search.outputs.search_digest }}
+          POSTGRES_DIGEST: ${{ needs.docs-search.outputs.postgres_digest }}
+        run: >-
+          .github/scripts/image-tags.sh "$GITHUB_REF_NAME"
+          "guidedtraffic/quader=$IMAGE_DIGEST"
+          "guidedtraffic/quader-docs=$DOCS_DIGEST"
+          "guidedtraffic/quader-bastion=$BASTION_DIGEST"
+          "guidedtraffic/quader-docs-search=$SEARCH_DIGEST"
+          "guidedtraffic/quader-docs-search-postgres=$POSTGRES_DIGEST"
+
+      # Update the four charts to the release (R-ARCH-025, R-BAS-045, R-ARCH-039, R-AGENT-019): the chart version is the bare number,
+      # the app version the release tag with its v, which is the tag of the images (Q-HA-2131), and image.digest of each chart the index
+      # the jobs build and docs-search pushed
       # (the only line that starts with two spaces and "digest:"): quader runs guidedtraffic/quader, quader-bastion
       # guidedtraffic/quader-bastion, quader-docs guidedtraffic/quader-docs, quader-docs-search guidedtraffic/quader-docs-search and,
       # in postgres.image.digest (the only line that starts with four spaces and "digest:"), guidedtraffic/quader-docs-search-postgres,
-      # so an installation pulls by digest and a moved tag reaches no one (R-HA-047). The other charts keep image.tag empty, which
-      # means their appVersion. The chart quader-docs-search is the directory charts/quader-docs-search of the chart quader, so it is
+      # so an installation pulls by digest and a moved tag reaches no one (R-HA-047). Every chart keeps image.tag empty, which means
+      # its appVersion. The chart quader-docs-search is the directory charts/quader-docs-search of the chart quader, so it is
       # packaged with these values too.
       - name: Update Chart Versions
         id: version
@@ -657,16 +688,14 @@ jobs:
           for d in "$IMAGE_DIGEST" "$DOCS_DIGEST" "$BASTION_DIGEST" "$SEARCH_DIGEST" "$POSTGRES_DIGEST"; do
             [[ "$d" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::the jobs build and docs-search passed no image digest"; exit 1; }
           done
-          # Extract the version from the release tag (without the 'v' prefix)
+          # The version of a chart is SemVer without the v
           VERSION=${GITHUB_REF_NAME#v}
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           # Update the chart version and the app version of the four charts
           for chart in quader quader-bastion quader-docs quader/charts/quader-docs-search; do
             sed -i "s/^version:.*$/version: ${VERSION}/" "deploy/helm/${chart}/Chart.yaml"
-            sed -i "s/^appVersion:.*$/appVersion: \"${VERSION}\"/" "deploy/helm/${chart}/Chart.yaml"
+            sed -i "s/^appVersion:.*$/appVersion: \"${GITHUB_REF_NAME}\"/" "deploy/helm/${chart}/Chart.yaml"
           done
-          # Update the image tag in values.yaml
-          sed -i "s/^  tag:.*$/  tag: \"${VERSION}\"/" deploy/helm/quader/values.yaml
           # Pull by the digest of the release's image
           sed -i "s/^  digest:.*$/  digest: \"${IMAGE_DIGEST}\"/" deploy/helm/quader/values.yaml
           sed -i "s/^  digest:.*$/  digest: \"${BASTION_DIGEST}\"/" deploy/helm/quader-bastion/values.yaml
@@ -684,8 +713,9 @@ jobs:
           helm repo index repo/ --url https://guided-traffic.github.io/quader/
           cd ../..
 
-      # Before anything is published: each package carries the digest of the image this release pushed, and its render pulls by it.
-      - name: The packaged charts pull the release's images by digest
+      # Before anything is published: each package carries the digest of the image this release pushed, and its render names the image by
+      # the release's tag and that digest.
+      - name: The packaged charts name the release's images by tag and digest
         env:
           VERSION: ${{ steps.version.outputs.version }}
           IMAGE_DIGEST: ${{ needs.build.outputs.image_digest }}

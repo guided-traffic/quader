@@ -20447,10 +20447,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-314 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+316 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 314 questions</summary>
+<summary>Q-HA: 316 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20768,6 +20768,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-591](spec/ha-and-helm.md#q-ha-591--the-post-restore-job-mounts-the-key-ring-when-it-replays-the-journal) | The post-restore Job mounts the key ring when it replays the journal | Decided by the development agent on 2026-12-23 | (a). | [ADR-158](#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers) |
 | [Q-HA-1100](spec/ha-and-helm.md#q-ha-1100--no-statement-puts-a-like-pattern-together) | No statement puts a LIKE pattern together | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-HA-1101](spec/ha-and-helm.md#q-ha-1101--a-package-name-holds-no-control-character) | A package name holds no control character | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-HA-2130](spec/ha-and-helm.md#q-ha-2130--a-chart-names-the-version-of-every-image-beside-its-digest) | A chart names the version of every image beside its digest | Decided by the owner on 2026-12-25 | (a). | — |
+| [Q-HA-2131](spec/ha-and-helm.md#q-ha-2131--an-image-tag-is-the-release-tag-with-its-v-and-a-charts-version-is-the-number-alone) | An image tag is the release tag with its v, and a chart's version is the number alone | Decided by the owner on 2026-12-25 | (a). | — |
 
 </details>
 

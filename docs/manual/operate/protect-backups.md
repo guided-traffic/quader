@@ -23,7 +23,7 @@ flowchart LR
 ```shell
 # example: writes signing.key and prints the public key, one long line
 docker run --rm -u "$(id -u)" -v "$PWD:/key" -w /key \
-  guidedtraffic/quader:<version> backup keygen signing.key
+  guidedtraffic/quader:v<version> backup keygen signing.key
 kubectl -n quader create secret generic quader-backup-signing \
   --from-file=signing.key
 ```

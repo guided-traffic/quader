@@ -54577,7 +54577,7 @@ export interface operations {
                      *           "state": "copying",
                      *           "trigger": "schedule",
                      *           "pod": "quader-backup-29885880-x7k2q",
-                     *           "quaderVersion": "0.4.0",
+                     *           "quaderVersion": "v0.4.0",
                      *           "target": "s3://quader-backups/quader",
                      *           "startedAt": "2026-10-28T02:00:04.112Z",
                      *           "heartbeatAt": "2026-10-28T02:41:19.870Z",
@@ -54648,7 +54648,7 @@ export interface operations {
                      *           "target": "s3://quader-backups/quader",
                      *           "pod": "quader-backup-verify-29886180-k2m4p",
                      *           "jobName": "quader-backup-verify-29886180",
-                     *           "quaderVersion": "0.4.0",
+                     *           "quaderVersion": "v0.4.0",
                      *           "state": "completed",
                      *           "newestBackup": {
                      *             "id": "20261028T020000Z-7f3a",
@@ -54726,7 +54726,7 @@ export interface operations {
                      *           {
                      *             "backupId": "20261027T020000Z-1c9e",
                      *             "snapshotAt": "2026-10-27T02:00:08.913Z",
-                     *             "quaderVersion": "0.4.0",
+                     *             "quaderVersion": "v0.4.0",
                      *             "schemaStep": 42,
                      *             "databaseBytes": 183500800,
                      *             "blobCount": 51234,

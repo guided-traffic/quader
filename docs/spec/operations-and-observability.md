@@ -396,7 +396,7 @@ Invalid credentials yield `401` in either mode.
 
 ```json
 {
-  "version": "0.3.0",
+  "version": "v0.3.0",
   "revision": "4f1c2a9e0d7b…",
   "buildTime": "2026-10-20T09:12:00Z",
   "goVersion": "go1.27.5",
@@ -567,7 +567,7 @@ API: `GET /api/v1/system/replicas` → `200`. Requires `system.read`.
     {
       "name": "quader-packages-6f9c7d8b5-x2v4q",
       "instanceUid": "8a0b…",
-      "version": "0.3.0",
+      "version": "v0.3.0",
       "revision": "4f1c2a9e0d7b…",
       "roles": ["packages"],
       "pool": null,
@@ -587,7 +587,7 @@ API: `GET /api/v1/system/replicas` → `200`. Requires `system.read`.
     {
       "name": "quader-worker-7c4d9f6b8-m3k8p",
       "instanceUid": "c19e…",
-      "version": "0.3.0",
+      "version": "v0.3.0",
       "revision": "4f1c2a9e0d7b…",
       "roles": ["worker"],
       "pool": null,
@@ -791,14 +791,14 @@ replica registry (R-OPS-003) holds the per-replica view of every replica.
   "installationId": "0b7c3f5e-…",
   "incarnation": "5d10e2a4-…",
   "answeredBy": {"replica": "quader-api-6f9c7d8b5-x2v4q", "role": "api"},
-  "version": {"version": "0.3.0", "revision": "4f1c2a9e0d7b…", "buildTime": "2026-12-11T09:12:00Z", "goVersion": "go1.27.5"},
+  "version": {"version": "v0.3.0", "revision": "4f1c2a9e0d7b…", "buildTime": "2026-12-11T09:12:00Z", "goVersion": "go1.27.5"},
   "baseUrl": "https://quader.example.com",
   "baseUrlSource": "config",
   "maintenanceMode": "normal",
   "replicas": {
     "live": 7,
     "ready": 7,
-    "versions": {"0.3.0": 7},
+    "versions": {"v0.3.0": 7},
     "roles": {
       "api": {"live": 2, "ready": 2, "degraded": 0, "nodes": 2},
       "packages": {"live": 3, "ready": 3, "degraded": 0, "nodes": 3},

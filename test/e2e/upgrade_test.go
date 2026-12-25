@@ -120,7 +120,7 @@ func TestUpgrade_R_HA_020_RollingFromThePreviousRelease(t *testing.T) {
 	prior := previousRelease(t)
 	requireUpgradable(t, prior)
 	version := underTestVersion(t)
-	t.Logf("the upgrade starts from %s (chart quader %s, image guidedtraffic/quader:%s); image under test %s", prior.tag, prior.version, prior.version, version)
+	t.Logf("the upgrade starts from %s (chart quader %s); image under test %s", prior.tag, prior.version, version)
 	t.Cleanup(func() { restoreCurrentRelease(t) })
 	upKindLoad(t)
 
@@ -167,11 +167,12 @@ func TestUpgrade_R_HA_020_RollingFromThePreviousRelease(t *testing.T) {
 	t.Run("R-HA-052 R-HA-019 rollback: the replicas list only the previous release, which serves the migrated schema", func(t *testing.T) {
 		rolloutComplete(t, deploymentNames(upDeployments(t)))
 		rs := waitReplicas(t, "the registry lists only the previous release", 3*time.Minute, func(rs []upReplica) bool {
-			return slices.Equal(upVersions(rs), []string{prior.version})
+			vs := upVersions(rs)
+			return len(vs) == 1 && strings.TrimPrefix(vs[0], "v") == prior.version
 		})
 		t.Logf("the registry lists: %s", describeReplicas(rs))
 		st := upMigrateStatus(t)
-		if !st.Servable || st.Binary.Version != prior.version || len(st.Pending) != 0 {
+		if !st.Servable || strings.TrimPrefix(st.Binary.Version, "v") != prior.version || len(st.Pending) != 0 {
 			t.Errorf("the previous release on the migrated schema: servable %v (%s), binary %s, pending %v", st.Servable, st.Verdict, st.Binary.Version, st.Pending)
 		}
 	})

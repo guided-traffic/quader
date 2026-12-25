@@ -207,7 +207,7 @@ func TestR_AGENT_019_TheDocsSearchChartRendersOnePodOfTwoContainers(t *testing.T
 			}
 		}
 	})
-	t.Run("the release's two images, by digest once the release wrote it", func(t *testing.T) {
+	t.Run("the release's two images, by tag and digest once the release wrote it", func(t *testing.T) {
 		t.Parallel()
 		if str(search, "image") != "docker.io/guidedtraffic/quader-docs-search:0.0.0-dev" || str(pg, "image") != "docker.io/guidedtraffic/quader-docs-search-postgres:0.0.0-dev" ||
 			str(copyData, "image") != str(pg, "image") {
@@ -215,7 +215,7 @@ func TestR_AGENT_019_TheDocsSearchChartRendersOnePodOfTwoContainers(t *testing.T
 		}
 		d1, d2 := "sha256:"+strings.Repeat("a", 64), "sha256:"+strings.Repeat("b", 64)
 		_, pinned := docsSearchPod(t, docsSearchRender(t, []string{docsSearchSet("required-only")}, "image.digest="+d1, "postgres.image.digest="+d2, "global.imageRegistry=mirror.example.com"), docsSearchRelease)
-		if str(pinned["docs-search"], "image") != "mirror.example.com/guidedtraffic/quader-docs-search@"+d1 || str(pinned["postgres"], "image") != "mirror.example.com/guidedtraffic/quader-docs-search-postgres@"+d2 {
+		if str(pinned["docs-search"], "image") != "mirror.example.com/guidedtraffic/quader-docs-search:0.0.0-dev@"+d1 || str(pinned["postgres"], "image") != "mirror.example.com/guidedtraffic/quader-docs-search-postgres:0.0.0-dev@"+d2 {
 			t.Errorf("pinned images %q %q", str(pinned["docs-search"], "image"), str(pinned["postgres"], "image"))
 		}
 	})
@@ -509,7 +509,7 @@ func TestR_AGENT_019_TheReleasePublishesTheDocsSearchChart(t *testing.T) {
 			t.Errorf("chart-digests.sh lacks %s", want)
 		}
 	}
-	t.Run("the digest check passes the packages the release makes and fails on a digest of another image", func(t *testing.T) {
+	t.Run("the check passes the packages the release makes and fails on a digest of another image and on another version", func(t *testing.T) {
 		t.Parallel()
 		digests := chartDigestPackages(t)
 		args := append([]string{filepath.Join(repoRoot, ".github", "scripts", "chart-digests.sh"), filepath.Join(digests.dir, "repo"), "9.9.9"}, digests.all...)
@@ -520,11 +520,21 @@ func TestR_AGENT_019_TheReleasePublishesTheDocsSearchChart(t *testing.T) {
 		if out, err := exec.Command("bash", args...).CombinedOutput(); err == nil || !strings.Contains(string(out), "quader-docs-search-postgres") {
 			t.Errorf("chart-digests.sh passes a postgres digest the package does not carry: %v\n%s", err, out)
 		}
+		// A chart whose appVersion is the bare number would name a tag no release pushes (Q-HA-2131).
+		bare := filepath.Join(digests.dir, "bare")
+		if out, err := exec.Command("helm", "package", filepath.Join(digests.dir, "helm", "quader"), "--app-version", "9.9.9", "-d", bare).CombinedOutput(); err != nil {
+			t.Fatalf("helm package: %v\n%s", err, out)
+		}
+		args[len(args)-1], args[1] = digests.all[4], bare
+		if out, err := exec.Command("bash", args...).CombinedOutput(); err == nil ||
+			!strings.Contains(string(out), "renders no pod with docker.io/guidedtraffic/quader:v9.9.9@"+digests.all[0]) {
+			t.Errorf("chart-digests.sh passes a chart whose image tag is not the release's tag: %v\n%s", err, out)
+		}
 	})
 }
 
-// chartDigestPackages packages a copy of deploy/helm as build.yml's step "Update Chart Versions" leaves it (version 9.9.9, a digest per
-// image) and returns the directory and the digests in the order chart-digests.sh takes them.
+// chartDigestPackages packages a copy of deploy/helm as build.yml's step "Update Chart Versions" leaves it (version 9.9.9, appVersion v9.9.9, a digest
+// per image) and returns the directory and the digests in the order chart-digests.sh takes them.
 func chartDigestPackages(t *testing.T) (p struct {
 	dir string
 	all []string
@@ -550,7 +560,7 @@ func chartDigestPackages(t *testing.T) (p struct {
 	}
 	charts := []string{"quader", "quader-bastion", "quader-docs", "quader/charts/quader-docs-search"}
 	for _, c := range charts {
-		rewrite(c+"/Chart.yaml", `(?m)^version:.*$`, "version: 9.9.9", `(?m)^appVersion:.*$`, `appVersion: "9.9.9"`)
+		rewrite(c+"/Chart.yaml", `(?m)^version:.*$`, "version: 9.9.9", `(?m)^appVersion:.*$`, `appVersion: "v9.9.9"`)
 	}
 	rewrite("quader/values.yaml", `(?m)^  digest:.*$`, `  digest: "`+p.all[0]+`"`)
 	rewrite("quader-docs/values.yaml", `(?m)^  digest:.*$`, `  digest: "`+p.all[1]+`"`)

@@ -235,8 +235,8 @@ in [tools/versions.env](../../tools/versions.env), pinned by digest, run on the 
 no host install and no host port is involved. `e2e.sh` refuses a `K6_IMAGE` whose tag differs from
 `K6_VERSION`.
 
-`VERSION` defaults to `dev`, or to the number of a `v0.*` tag on `HEAD`. The binary refuses a version that is
-neither `major.minor.patch` nor `dev`: with a commit hash the replicas would wait for the schema forever and never
+`VERSION` defaults to `dev`, or to a `v0.*` tag on `HEAD`. The binary refuses a version that is
+neither `v<major>.<minor>.<patch>` nor `dev`: with a commit hash the replicas would wait for the schema forever and never
 become ready, and it now logs an ERROR at start saying so ([Findings of the suite](#findings-of-the-suite)).
 
 Output: the machine-readable report is `.out/test-e2e.json` (`QUADER_E2E_REPORT=<file below .out/>` names another one; the nightly job `e2e-backup` writes the drill of `backup-pitr` to `.out/test-e2e-backup-pitr.json`) (`go test -json`, test names carry the
@@ -1264,8 +1264,8 @@ profile after the fixes (`SET=push` and `SET=failover`, above): the measurements
 4. **Fixed: `make image` produced a binary that never became ready in a checkout without tags.** `VERSION` fell back
    to `git describe --tags --always --dirty`, a commit hash, which `parseVersion`
    ([internal/meta/postgres/version.go](../../internal/meta/postgres/version.go)) refuses, so the replicas logged
-   `waiting for the schema … is not major.minor.patch` for ever. Now the Makefile's `VERSION` is the number of a
-   `v0.*` tag on `HEAD` (the `v` stripped) and `dev` otherwise; an explicit `VERSION=` (CI) still wins. The binary
+   `waiting for the schema … is not major.minor.patch` for ever. Now the Makefile's `VERSION` is a
+   `v0.*` tag on `HEAD` and `dev` otherwise; an explicit `VERSION=` (CI) still wins. The binary
    also logs one ERROR at start when its own version cannot be compared with the schema (`TestCheckBinaryVersion`
    in [internal/app/version_check_test.go](../../internal/app/version_check_test.go)): the message names the version
    and the way out. CI and this page still pass `VERSION=dev`, which is now the default and no longer needed.
@@ -4306,7 +4306,7 @@ The tests replace the installation, so they are sets of their own and end by put
    PostgreSQL, Valkey, S3 with its buckets, the IdP, the test upstreams and the Secrets of the dev profile stay.
 2. **The release to start from.** `upgrade` installs the chart of the working tree with the image of `make image-marked`
    (`guidedtraffic/quader:dev-marked`, `QUADER_IMAGE_MARKED`). `upgrade-release` installs a published release (`installPrior`): the chart `quader` at the version of the tag from the Helm
-   repository the release pipeline publishes to (`https://guided-traffic.github.io/quader/`), the image `guidedtraffic/quader:<version>` (the kind nodes pull it from Docker Hub themselves), and the dev values of that
+   repository the release pipeline publishes to (`https://guided-traffic.github.io/quader/`), the image of that chart's `appVersion` (the kind nodes pull it from Docker Hub themselves), and the dev values of that
    tag's own checkout (`git show <tag>:deploy/dev/values-dev.yaml` and `values-scatter.yaml`), with the node ranges and the edge port that
    [release-values.sh](../../deploy/dev/release-values.sh) adds. **Which release** (`previousRelease`,
    [Q-HA-311](../spec/ha-and-helm.md#q-ha-311--the-rolling-upgrade-starts-from-the-newest-release-before-the-commit-that-the-chart-repository-lists)):

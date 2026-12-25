@@ -11,8 +11,8 @@ commonAnnotations: {}
 image:
   registry: docker.io                   # Docker Hub, as the charts quader and quader-bastion
   repository: guidedtraffic/quader-docs # the release's documentation and its server, nothing else
-  tag: ""                               # empty = chart appVersion
-  digest: ""                            # a released chart: its image's index digest (build.yml); wins over tag
+  tag: ""                               # the version the pod names; empty = chart appVersion
+  digest: ""                            # a released chart: that tag's index digest (build.yml); it decides what is pulled, so change both
   pullPolicy: IfNotPresent
 
 # ── Pods ─────────────────────────────────────────────────────────────────────

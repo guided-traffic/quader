@@ -86,7 +86,7 @@ The HTTPRoute of R-HA-038 loops over the same table, see [The HTTPRoute](#the-ht
 
 ```text
 deploy/helm/quader/
-├── Chart.yaml              apiVersion v2; version = appVersion = 0.0.0-dev (the release pipeline, build.yml, rewrites both)
+├── Chart.yaml              apiVersion v2; version = appVersion = 0.0.0-dev (the release pipeline, build.yml, writes 0.1.0 and v0.1.0)
 ├── values.yaml             defaults; a value is commented only where its name does not say it
 ├── values.schema.json      draft-07, additionalProperties false for everything the chart owns
 ├── tests/rules_test.yaml   promtool test rules for the PrometheusRule (not packaged)
@@ -868,7 +868,7 @@ PodDisruptionBudget, the two topology spread constraints with `nodeTaintsPolicy:
 | `make chart-lint` → [test/chart/lint.sh](../../test/chart/lint.sh) | `helm lint --strict` and `helm template` for every `ci/` set, `examples/production.yaml`, `values-dev.yaml`, and `values-dev.yaml` with `values-pooler.yaml` |
 | `make chart-test` → [test/chart/test.sh](../../test/chart/test.sh) | the Go package [test/chart](../../test/chart/chart_test.go) with build tag `chart`; writes `.out/test-chart.json` for the coverage generator |
 | `go test -tags chart ./test/chart/...` | the same, without the wrapper |
-| [test/chart/image_test.go](../../test/chart/image_test.go) | the default image is `docker.io/guidedtraffic/quader` at the appVersion, and `values.yaml` has one `  tag:` line, which the release pipeline rewrites |
+| [test/chart/image_test.go](../../test/chart/image_test.go) | every image of the four charts names its version, a project image the chart's `appVersion`, with and without a digest and with another tag |
 
 Both need only `helm` at the version in `tools/versions.env` (the test binary and `lint.sh` fail
 with the install command when it differs) and no cluster. The tests run `helm template` and parse
@@ -982,7 +982,7 @@ validation, restricted pod security, probes on the ops port, `extraObjects` thro
 
 ```text
 deploy/helm/quader-bastion/
-├── Chart.yaml              version = appVersion = 0.0.0-dev (build.yml rewrites both with the release version)
+├── Chart.yaml              version = appVersion = 0.0.0-dev (build.yml writes 0.1.0 and v0.1.0)
 ├── values.yaml             the block of R-BAS-046, copied there verbatim
 ├── values.schema.json      draft-07, additionalProperties false outside config; config = the generated role schema (below)
 ├── chart-managed-keys.yaml generated: the config paths the chart renders and refuses (below)

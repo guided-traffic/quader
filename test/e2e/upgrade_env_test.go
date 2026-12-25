@@ -59,7 +59,7 @@ func gitOut(t testing.TB, args ...string) string {
 	return out.String()
 }
 
-// priorRelease is a released version to install: its tag, its version, and a directory with the dev values of its checkout.
+// priorRelease is a released version to install: its tag, its chart's version (the tag without the v), and a directory with the dev values of its checkout.
 type priorRelease struct {
 	tag, version, valuesDir string
 }
@@ -309,13 +309,13 @@ func installPrior(t testing.TB, rel priorRelease) time.Duration {
 	t.Helper()
 	args := []string{"install", "quader", "quader", "--repo", upgradeChartRepo, "--version", rel.version, "-n", cfg.namespace}
 	args = append(args, upReleaseValues(t, rel.valuesDir)...)
-	args = append(args, "--set", "image.tag="+rel.version, "--wait", "--timeout", "15m")
+	args = append(args, "--set-string", "image.tag=", "--wait", "--timeout", "15m") // the chart's own appVersion, not the dev values' tag
 	start := time.Now()
 	if out, err := upHelm(t, "install-"+rel.version, 20*time.Minute, args...); err != nil {
 		t.Fatalf("helm install of %s: %v\n%s", rel.tag, err, tail(out, 3000))
 	}
 	took := time.Since(start)
-	t.Logf("installed %s (chart %s, image guidedtraffic/quader:%s) in %s", rel.tag, rel.version, rel.version, took.Round(time.Second))
+	t.Logf("installed %s (chart %s) in %s", rel.tag, rel.version, took.Round(time.Second))
 	return took
 }
 

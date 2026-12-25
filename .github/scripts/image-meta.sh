@@ -4,6 +4,8 @@
 # every run, whatever its inputs, and fails with it: v0.392.2 got no image of the documentation, of the Bastion and no chart on
 # 2026-12-22 because the API was unavailable for a moment (Q-ARCH-1537).
 #
+# The version tags carry the v of the release tag, and no second tag without it is written (Q-HA-2131).
+#
 # Usage: image-meta.sh <image> <title> <description>      e.g. image-meta.sh guidedtraffic/quader quader "Quader, an artifact …"
 # Reads GITHUB_REF_NAME (vX.Y.Z), GITHUB_SHA and GITHUB_OUTPUT, as every step of a release has them.
 set -euo pipefail
@@ -19,9 +21,9 @@ created="$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ
 
 tee -a "$GITHUB_OUTPUT" <<END
 tags<<TAGS
-$image:$major.$minor.$patch
-$image:$major.$minor
-$image:$major
+$image:v$major.$minor.$patch
+$image:v$major.$minor
+$image:v$major
 $image:sha-${GITHUB_SHA:0:7}
 $image:latest
 TAGS
@@ -35,6 +37,6 @@ org.opencontainers.image.source=$home
 org.opencontainers.image.title=$title
 org.opencontainers.image.url=$home
 org.opencontainers.image.vendor=Guided Traffic
-org.opencontainers.image.version=$major.$minor.$patch
+org.opencontainers.image.version=v$major.$minor.$patch
 LABELS
 END

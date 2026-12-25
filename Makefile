@@ -16,9 +16,9 @@ space       := $(subst ,, )
 GOVERSION   := $(shell go env GOVERSION)
 GO_MOD_GO   := $(shell awk '$$1=="go"{print $$2}' go.mod)
 NODE_VERSION := $(shell tr -d '[:space:]' < web/.nvmrc)
-# The binary accepts only major.minor.patch or "dev" as its version: a commit hash would
-# never become ready. A v0.* tag on HEAD gives its number; every other checkout is "dev".
-VERSION     ?= $(or $(shell git describe --tags --exact-match 2>/dev/null | sed -n 's/^v\(0\..*\)$$/\1/p'),dev)
+# The binary accepts only vMAJOR.MINOR.PATCH or "dev" as its version: a commit hash would
+# never become ready. A v0.* tag on HEAD is the version, with its v, as build.yml sets it (Q-HA-2131); every other checkout is "dev".
+VERSION     ?= $(or $(shell git describe --tags --exact-match 2>/dev/null | sed -n '/^v0\./p'),dev)
 COMMIT      ?= $(shell git rev-parse --verify -q HEAD 2>/dev/null || echo unknown)
 # The build date is the commit's date, as build.yml sets it: the same commit builds the same binary, and an image
 # build's cache holds. The docs search's indexer carries no commit and no date, so make docs-search-index embeds the
@@ -968,7 +968,7 @@ tofu: $(TOFU_BIN) ## Fetch OpenTofu at its pin into .bin (the acceptance tests o
 .PHONY: terraform-module-archive
 terraform-module-archive: ## The release archive of the module quader-project (R-TFP-011) at .out/terraform-module/quader-project-<VERSION>.tar.gz; on a release tag, PROVIDER_SOURCE=<host>/<namespace>/quader
 	@test -n "$(PROVIDER_SOURCE)" || { echo "terraform-module-archive: PROVIDER_SOURCE=<host>/<namespace>/quader is required"; exit 2; }
-	hack/release/terraform-module.sh "$(VERSION)" "$(PROVIDER_SOURCE)" ".out/terraform-module/quader-project-$(VERSION).tar.gz"
+	hack/release/terraform-module.sh "$(VERSION)" "$(PROVIDER_SOURCE)" ".out/terraform-module/quader-project-$(VERSION:v%=%).tar.gz"
 
 # The analyser's binary out of TRIVY_IMAGE, by its index digest, for the host's architecture (R-HA-070): the binary every scanner pod
 # runs, so the container scan of the release image runs the scanner's own analyser, one version in the repository. Linux only: the

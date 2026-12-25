@@ -54,15 +54,12 @@ helm.sh/chart: {{ include "quader-docs-search.chart" .root }}
 {{- end }}
 {{- end -}}
 
-{{/* An image reference; a digest wins over the tag. Argument: dict "root" . "image" <image.* or postgres.image.*>. */}}
+{{/* An image reference: the tag names the version, the digest, when set, decides what is pulled (R-HA-047). Argument: dict "root" . "image" <image.* or postgres.image.*>. */}}
 {{- define "quader-docs-search.image" -}}
 {{- $registry := default .image.registry .root.Values.global.imageRegistry -}}
 {{- $ref := ternary (printf "%s/%s" $registry .image.repository) .image.repository (ne $registry "") -}}
-{{- if .image.digest -}}
-{{- printf "%s@%s" $ref .image.digest -}}
-{{- else -}}
 {{- printf "%s:%s" $ref (default .root.Chart.AppVersion .image.tag) -}}
-{{- end -}}
+{{- with .image.digest }}@{{ . }}{{ end -}}
 {{- end -}}
 
 {{/* The Secret of the pod's pair: tls.existingSecret, or <fullname>-tls, which cert-manager writes. */}}

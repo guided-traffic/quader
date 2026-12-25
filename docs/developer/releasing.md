@@ -1344,8 +1344,9 @@ released by the next push.
 ## The release pipeline
 
 [`build.yml`](../../.github/workflows/build.yml) ("Release Docker & Helm") runs on `release: published`.
-The tag is the version: `v0.1.0` gives each image the tags `0.1.0`, `0.1`, `0`, `sha-<7 digits of the commit>` and `latest`, and
-the four charts the `version` and `appVersion` `0.1.0`. Every job checks out the tag. The tags and the labels come from
+The tag is the version: `v0.1.0` gives each image the tags `v0.1.0`, `v0.1`, `v0`, `sha-<7 digits of the commit>` and `latest`,
+the binary the version `v0.1.0`, and the four charts the `appVersion` `v0.1.0` and the `version` `0.1.0`
+([Q-HA-2131](../spec/ha-and-helm.md#q-ha-2131--an-image-tag-is-the-release-tag-with-its-v-and-a-charts-version-is-the-number-alone)). Every job checks out the tag. The tags and the labels come from
 [image-meta.sh](../../.github/scripts/image-meta.sh), which reads the tag, the commit and the checkout and asks GitHub's API nothing
 ([Q-ARCH-1537](../spec/architecture.md#q-arch-1537--a-releases-tags-and-labels-come-from-the-checkout-not-from-githubs-api)).
 
@@ -1356,7 +1357,7 @@ the four charts the `version` and `appVersion` `0.1.0`. Every job checks out the
 | Build the Bastion image | same | the Containerfile's target `bastion` the same way, so only the binary `quader-bastion` is compiled anew; pushed by digest as `guidedtraffic/quader-bastion`, its attestations asserted, then tagged as the image ([R-BAS-001](../spec/bastion.md#r-bas-001--the-bastion-a-binary-of-its-own-behind-its-own-chart)) |
 | Build the docs search images (job `docs-search`) | `large` | beside the image job, holding none of it back ([docs-search.md](docs-search.md)): the Containerfile's targets `docs-search` (the binary `quader-docs-search` and the model's files, downloaded at the revision of [model.sums](../../internal/docssearch/granite/model.sums) and checked against their SHA-256) and `docs-search-postgres` (the index of the release's manual, built once on the build platform with the real model after the model card's check, in the PostgreSQL of `DOCS_SEARCH_POSTGRES_IMAGE`), both for `linux/amd64,linux/arm64` with the same provenance and SBOM generator; pushed by digest as `guidedtraffic/quader-docs-search` and `guidedtraffic/quader-docs-search-postgres`, asserted, tagged, their SPDX files attached to the release, scanned by Docker Scout; the docs search image's attestation of both platforms and its SPDX file must name the embedding model's package URL, with the one CPE the model's SPDX document names and none syft guessed, before the tags move ([package.sh](../../tools/sbom-generator/package.sh), [model-refs.sh](../../tools/sbom-generator/model-refs.sh)); the job answers both digests (`search_digest`, `postgres_digest`) for the docs search's chart. The index is never built on a push ([R-AGENT-016](../spec/agent.md#r-agent-016--each-release-builds-the-manuals-index)) |
 | Scan and attach the SBOM | same | the SPDX SBOM written by the image `SYFT_IMAGE` on the release tag (`docker run`, no download from GitHub, [Q-HA-204](../spec/ha-and-helm.md#q-ha-204--the-spdx-file-of-the-release-is-written-by-the-pinned-syft-image-from-the-registry-tag)), uploaded to the release; a Docker Scout CVE report; the same for `guidedtraffic/quader-docs` (`guidedtraffic-quader-docs_<version>.spdx.json`) and `guidedtraffic/quader-bastion` (`guidedtraffic-quader-bastion_<version>.spdx.json`) |
-| Release Helm Chart to GitHub Pages | same | after `build` and `docs-search`: `deploy/helm/quader`, `deploy/helm/quader-bastion`, `deploy/helm/quader-docs` and `deploy/helm/quader/charts/quader-docs-search` with `version` and `appVersion` set to the release, the image tag in the `values.yaml` of `quader` and each image's digest set to the index the jobs `build` and `docs-search` pushed, packaged together with one `helm package` (`quader` with its subchart `docsSearch`), checked to pull by those digests, added to the chart repository's `index.yaml` on the `gh-pages` branch in one push, and `quader-<version>.tgz`, `quader-bastion-<version>.tgz`, `quader-docs-<version>.tgz`, `quader-docs-search-<version>.tgz` and `index.yaml` attached to the release |
+| Release Helm Chart to GitHub Pages | same | after `build` and `docs-search`: `deploy/helm/quader`, `deploy/helm/quader-bastion`, `deploy/helm/quader-docs` and `deploy/helm/quader/charts/quader-docs-search` with `version` set to the release's number, `appVersion` to its tag and each image's digest to the index the jobs `build` and `docs-search` pushed, packaged together with one `helm package` (`quader` with its subchart `docsSearch`), checked to name each image by the release's tag and that digest, added to the chart repository's `index.yaml` on the `gh-pages` branch in one push, and `quader-<version>.tgz`, `quader-bastion-<version>.tgz`, `quader-docs-<version>.tgz`, `quader-docs-search-<version>.tgz` and `index.yaml` attached to the release |
 | Release the Terraform provider | same | needs no other job and holds nothing back: [terraform-provider.sh](../../hack/release/terraform-provider.sh) builds the provider `X.Y.Z` for five platforms from the tag, reproducibly, from modules the job downloads itself and Go checks against `go.sum`; the zips, `…_manifest.json` and `…_SHA256SUMS` are attached to the release and, when the two repository variables below are set, uploaded unsigned to the Terraform repository of the owner's installation with a CI token exchanged for the job's ID token ([terraform-provider-publish.sh](../../hack/release/terraform-provider-publish.sh), [R-TFP-002](../spec/terraform-provider.md#r-tfp-002--versions-release-and-documentation), [terraform-provider.md](terraform-provider.md#the-release)) |
 
 **The Containerfile** has these stages. `web` runs `npm ci` (with `--loglevel=http`, so a package whose download failed is
@@ -1381,30 +1382,32 @@ leaves `web/` and that the stage does not copy.
 **The chart repository** is `https://guided-traffic.github.io/quader/`, served from the `gh-pages`
 branch: every release adds the packages of the four charts and the merged `index.yaml`. The release's assets are the
 four packages of that release and the index. The Bastion's, the documentation's and the docs search's charts have no version of their own: their `version`
-and `appVersion` are the Quader version of the release (R-ARCH-025, R-BAS-045, R-ARCH-039, R-AGENT-019), so one release publishes the four at the same
-number, and each is installed with the image of its `appVersion` (its `image.tag` is empty, which means
-`appVersion`; the release job leaves that line alone). The chart's defaults point at the image: `image.registry:
+is the number of the release (R-ARCH-025, R-BAS-045, R-ARCH-039, R-AGENT-019), so one release publishes the four at the same
+number, and each is installed with the image of its `appVersion`, the release tag: `image.tag` is empty in every chart, which means
+`appVersion`, and the release job leaves that line alone. The chart's defaults point at the image: `image.registry:
 docker.io`, `image.repository: guidedtraffic/quader` ([values.yaml](../../deploy/helm/quader/values.yaml)),
-checked by [test/chart/image_test.go](../../test/chart/image_test.go). The release job rewrites the line
-`  tag:` of the `values.yaml` of the chart `quader`; the test fails when a second line of that shape appears.
+checked by [test/chart/image_test.go](../../test/chart/image_test.go).
 
-**Pull by digest.** Each released chart names its image by the digest of the index the same release pushed, so a tag moved on Docker
-Hub reaches no installation (R-HA-047):
+**Tag and digest.** Each released chart names its image `<repository>:v<version>@<digest>`: the version for people, the digest of the
+index the same release pushed for the runtime, which pulls the digest and does not compare the two. So a tag moved on Docker Hub reaches
+no installation, and the release checks the pair itself (R-HA-047,
+[Q-HA-2130](../spec/ha-and-helm.md#q-ha-2130--a-chart-names-the-version-of-every-image-beside-its-digest)):
 
 | Job | Step | What it does with the digest |
 |---|---|---|
 | `build` | `Build and push`, `Build and push the documentation image`, `Build and push the Bastion image` | pushes each index by digest; its output `image_digest`, `docs_digest`, `bastion_digest` |
-| `build` | `Tag the asserted image`, `… documentation image`, `… Bastion image` | tags the index only after its SBOM attestations are asserted, and checks the version tag resolves to the digest |
+| `build` | `Tag the asserted image`, `… documentation image`, `… Bastion image` | tags the index only after its SBOM attestations are asserted, and checks the version tag resolves to the digest ([image-tags.sh](../../.github/scripts/image-tags.sh)) |
 | `docs-search` | `Build and push the docs search image`, `Build the index and push the docs search database image`; `Tag both asserted images` | the same for `guidedtraffic/quader-docs-search` and `guidedtraffic/quader-docs-search-postgres`; its outputs `search_digest`, `postgres_digest` |
-| `release-helm-gh` (`needs: [build, docs-search]`) | `Update Chart Versions` | refuses a value that is not `sha256:<64 hex>`; rewrites the one line `  digest:` of each chart's `values.yaml` (`quader`: the product's index; `quader-bastion`: the Bastion's; `quader-docs`: the documentation's; `quader-docs-search`: the search's) and the one line `    digest:` of `quader-docs-search` (`postgres.image.digest`: the database's) |
-| `release-helm-gh` | `The packaged charts pull the release's images by digest` | [chart-digests.sh](../../.github/scripts/chart-digests.sh): each package's values carry each digest and its render names `docker.io/<repository>@<digest>`, never a tag; the package `quader` rendered with `docsSearch.enabled` pulls both docs search images by digest too; before the push to `gh-pages` |
+| `release-helm-gh` (`needs: [build, docs-search]`) | `The release's tag of every image resolves to its digest` | the same script over all five images, before a digest is written into a chart: a tag that names another image, or none, fails the job and publishes no chart |
+| `release-helm-gh` | `Update Chart Versions` | refuses a value that is not `sha256:<64 hex>`; rewrites the one line `  digest:` of each chart's `values.yaml` (`quader`: the product's index; `quader-bastion`: the Bastion's; `quader-docs`: the documentation's; `quader-docs-search`: the search's) and the one line `    digest:` of `quader-docs-search` (`postgres.image.digest`: the database's) |
+| `release-helm-gh` | `The packaged charts name the release's images by tag and digest` | [chart-digests.sh](../../.github/scripts/chart-digests.sh): each package's values carry each digest and its render names `docker.io/<repository>:v<version>@<digest>` and nothing else; the package `quader` rendered with `docsSearch.enabled` names both docs search images that way too; before the push to `gh-pages` |
 
 The chart job waits for both jobs that push images, each of which ends only after its indexes are pushed, asserted and tagged, so no
 chart is published whose digest names no pushed image; a failed `docs-search` publishes no chart at all (R-AGENT-019). The chart
 `quader` carries `quader-docs-search` in its directory `charts/quader-docs-search`, so its package holds the rewritten values too.
 [release_workflow_test.go](../../test/chart/release_workflow_test.go) and
 [docs_search_chart_test.go](../../test/chart/docs_search_chart_test.go) hold the outputs, the `sed` lines, the `digest:` lines per chart
-and the order of the steps. Locally: `helm package` the charts after the same `sed`, then `.github/scripts/chart-digests.sh <dir> <version>
+and the order of the steps. Locally: `helm package` the charts after the same `sed`, then `.github/scripts/chart-digests.sh <dir> <version without v>
 <quader digest> <quader-docs digest> <quader-bastion digest> <quader-docs-search digest> <quader-docs-search-postgres digest>`.
 
 **One syft.** `SYFT_VERSION` in [tools/versions.env](../../tools/versions.env) writes both SBOMs of each image: the SPDX file of the release

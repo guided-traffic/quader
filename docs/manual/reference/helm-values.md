@@ -19,8 +19,8 @@ Every value of the charts quader, quader-bastion, quader-docs and quader-docs-se
 | `commonAnnotations` | `{}` |
 | `image.registry` | `docker.io`; Docker Hub (build.yml publishes there) |
 | `image.repository` | `guidedtraffic/quader`; the image of the release pipeline |
-| `image.tag` | `""`; empty = chart appVersion |
-| `image.digest` | `""`; a released chart: its image's index digest (build.yml); wins over tag |
+| `image.tag` | `""`; the version the pod names; empty = chart appVersion |
+| `image.digest` | `""`; a released chart: that tag's index digest (build.yml); it decides what is pulled, so change both |
 | `image.pullPolicy` | `IfNotPresent` |
 | `highAvailability.enforce` | `true`; \>= 2 replicas, a PDB and DoNotSchedule host spreading per role; Sentinel mode with \>= 3 Sentinels |
 
@@ -1213,8 +1213,8 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `commonAnnotations` | `{}` |
 | `image.registry` | `docker.io`; Docker Hub, as the chart quader |
 | `image.repository` | `guidedtraffic/quader-bastion`; the Bastion's own image: quader-bastion and nothing else |
-| `image.tag` | `""`; empty = chart appVersion |
-| `image.digest` | `""`; a released chart: its image's index digest (build.yml); wins over tag |
+| `image.tag` | `""`; the version the pod names; empty = chart appVersion |
+| `image.digest` | `""`; a released chart: that tag's index digest (build.yml); it decides what is pulled, so change both |
 | `image.pullPolicy` | `IfNotPresent` |
 | `highAvailability.enforce` | `true`; ≥ 2 replicas, a PDB, DoNotSchedule host spreading |
 
@@ -1538,8 +1538,8 @@ No egress value exists: the chart renders no egress rule; the Bastion pods' egre
 | `commonAnnotations` | `{}` |
 | `image.registry` | `docker.io`; Docker Hub, as the charts quader and quader-bastion |
 | `image.repository` | `guidedtraffic/quader-docs`; the release's documentation and its server, nothing else |
-| `image.tag` | `""`; empty = chart appVersion |
-| `image.digest` | `""`; a released chart: its image's index digest (build.yml); wins over tag |
+| `image.tag` | `""`; the version the pod names; empty = chart appVersion |
+| `image.digest` | `""`; a released chart: that tag's index digest (build.yml); it decides what is pulled, so change both |
 | `image.pullPolicy` | `IfNotPresent` |
 
 </details>
@@ -1702,8 +1702,8 @@ The site and the ops listener serve this pair and read it again every reloadInte
 | `image` | the search: the binary quader-docs-search and the model's files |
 | `image.registry` | `docker.io`; Docker Hub, as the charts quader and quader-docs |
 | `image.repository` | `guidedtraffic/quader-docs-search` |
-| `image.tag` | `""`; empty = chart appVersion |
-| `image.digest` | `""`; a released chart: its image's index digest (build.yml); wins over tag |
+| `image.tag` | `""`; the version the pod names; empty = chart appVersion |
+| `image.digest` | `""`; a released chart: that tag's index digest (build.yml); it decides what is pulled, so change both |
 | `image.pullPolicy` | `IfNotPresent` |
 
 </details>
@@ -1792,8 +1792,8 @@ A native sidecar of the image guidedtraffic/quader-docs-search-postgres: it star
 |---|---|
 | `postgres.image.registry` | `docker.io` |
 | `postgres.image.repository` | `guidedtraffic/quader-docs-search-postgres` |
-| `postgres.image.tag` | `""`; empty = chart appVersion |
-| `postgres.image.digest` | `""`; a released chart: its image's index digest (build.yml); wins over tag |
+| `postgres.image.tag` | `""`; the version the pod names; empty = chart appVersion |
+| `postgres.image.digest` | `""`; a released chart: that tag's index digest (build.yml); it decides what is pulled, so change both |
 | `postgres.image.pullPolicy` | `IfNotPresent` |
 | `postgres.resources.requests.cpu` | `50m` |
 | `postgres.resources.requests.memory` | `128Mi` |

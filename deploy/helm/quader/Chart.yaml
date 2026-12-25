@@ -3,7 +3,7 @@ name: quader
 description: Quader, a repository manager for packages, container images and files, run as api, packages and worker Deployments with scanner pods for vulnerabilities and malware.
 type: application
 # version and appVersion are rewritten to the release version by the release pipeline (build.yml,
-# job release-helm-gh): R-HA-028, version = appVersion = quader's version.
+# job release-helm-gh): R-HA-028, version = quader's version, appVersion = the release tag (v and that version).
 version: 0.0.0-dev
 appVersion: 0.0.0-dev
 # R-HA-049: the oldest Kubernetes whose stable APIs the chart uses (PDB unhealthyPodEvictionPolicy, Job podFailurePolicy);

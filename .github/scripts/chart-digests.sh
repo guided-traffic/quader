@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Asserts that the charts a release packaged pull their images by the digests the same release pushed (R-HA-047, R-AGENT-019): each
-# package's values carry the digest of each of its images, and helm template of each package with its chart's required-only values
-# names each image as <registry>/<repository>@<digest> and never by a tag. The chart quader carries quader-docs-search as its subchart
-# docsSearch, so its package is also rendered with the docs search started and must pull the docs search's two images by digest.
+# Asserts that the charts a release packaged name their images by the release's tag and by the digests the same release pushed
+# (R-HA-047, R-AGENT-019): each package's values carry the digest of each of its images, and helm template of each package with its
+# chart's required-only values names each image as <registry>/<repository>:v<version>@<digest> and in no other way. The chart quader
+# carries quader-docs-search as its subchart docsSearch, so its package is also rendered with the docs search started and must name the
+# docs search's two images the same way. That the tag resolves to the digest is image-tags.sh's to assert: this script reads no registry.
 # build.yml runs it in the job release-helm-gh before anything is published; it runs locally against packages made with
 # `helm package`.
 #
-# Usage: chart-digests.sh <directory of the packages> <version> <digest of guidedtraffic/quader> <digest of guidedtraffic/quader-docs>
+# Usage: chart-digests.sh <directory of the packages> <version of the charts, without v> <digest of guidedtraffic/quader> <digest of guidedtraffic/quader-docs>
 #        <digest of guidedtraffic/quader-bastion> <digest of guidedtraffic/quader-docs-search>
 #        <digest of guidedtraffic/quader-docs-search-postgres>
 set -euo pipefail
@@ -23,15 +24,17 @@ for d in "$image" "$docs" "$bastion" "$search" "$postgres"; do
 done
 
 failed=0
-# pulls <name> <rendered> <repo> <digest>: the render names the image by that digest and never by a tag.
+# pulls <name> <rendered> <repo> <digest>: the render names the image by the release's tag and that digest, and never otherwise.
 pulls() {
-  local name="$1" out="$2" repo="$3" digest="$4" bad=0
-  if ! grep -q "image: \"docker.io/${repo}@${digest}\"" <<<"$out"; then
-    echo "::error::${name} renders no pod with docker.io/${repo}@${digest}"
+  local name="$1" out="$2" repo="$3" digest="$4" bad=0 ref other
+  ref="docker.io/${repo}:v${version}@${digest}"
+  if ! grep -qF "image: \"${ref}\"" <<<"$out"; then
+    echo "::error::${name} renders no pod with ${ref}"
     bad=1
   fi
-  if grep -q "image: \"docker.io/${repo}:" <<<"$out"; then
-    echo "::error::${name} renders docker.io/${repo} by tag"
+  other="$(grep -E "image: \"docker.io/${repo}[:@\"]" <<<"$out" | grep -vF "\"${ref}\"" | sort -u || true)"
+  if [ -n "$other" ]; then
+    echo "::error::${name} renders docker.io/${repo} in another way: ${other}"
     bad=1
   fi
   return "$bad"
@@ -50,7 +53,7 @@ check() {
   out="$(helm template "$chart" "$pkg" --namespace default -f "${root}/deploy/helm/${src}/ci/required-only.yaml")"
   pulls "${chart}-${version}.tgz" "$out" "$repo" "$digest" || bad=1
   if [ "$bad" -ne 0 ]; then failed=1; return; fi
-  echo "ok    ${chart}-${version}.tgz pulls docker.io/${repo}@${digest}"
+  echo "ok    ${chart}-${version}.tgz pulls docker.io/${repo}:v${version}@${digest}"
 }
 
 check quader quader guidedtraffic/quader "$image" "  "
@@ -67,6 +70,6 @@ if [ -f "$pkg" ]; then
   sub=0
   pulls "quader-${version}.tgz with docsSearch.enabled" "$out" guidedtraffic/quader-docs-search "$search" || sub=1
   pulls "quader-${version}.tgz with docsSearch.enabled" "$out" guidedtraffic/quader-docs-search-postgres "$postgres" || sub=1
-  if [ "$sub" -ne 0 ]; then failed=1; else echo "ok    quader-${version}.tgz with docsSearch.enabled pulls the docs search by digest"; fi
+  if [ "$sub" -ne 0 ]; then failed=1; else echo "ok    quader-${version}.tgz with docsSearch.enabled pulls the docs search by tag and digest"; fi
 fi
 exit "$failed"

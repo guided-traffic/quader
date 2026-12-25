@@ -6095,3 +6095,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/malware/job` | `TestR_MAL_010_ARefusalNamesTheVersionOfItsCall`, one row more in `TestR_MAL_047_APanicOfTheModelCheckEndsItsRowOnly` | under 0.01 s | rows in memory | nothing |
 
 No integration case and no client. With 25 formats nothing grows.
+
+## 263. What the versions in the image references add (FEAT-VERSION-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Chart, `test/chart` | `TestR_HA_047_EveryImageNamesItsVersion`, `TestR_HA_047_TheChartsNameTheReleasesImagesByTagAndDigest` | under 7 s for all of `TestR_HA_047` | four charts rendered | under 7 s in the job that runs `make chart-test` |
+| Unit, `internal/tools/ciworkflows` | `TestR_HA_047_AReleasesTagResolvesToTheDigestBesideIt` with a stub in place of `docker buildx imagetools` | 0.2 s | answers of bytes | none measurable |
+
+No end-to-end case and no client. With 25 formats nothing grows.

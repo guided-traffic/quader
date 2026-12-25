@@ -3393,7 +3393,8 @@ fails (on its credential) leaves the replicas serving.
 | Major | As stated in the release notes; skipping a major is not supported |
 
 - The Helm chart is the only supported installation and upgrade method (INV-13). The chart version
-  and the application version are released together. `appVersion` is the default image tag.
+  and the application version are released together. `appVersion` is the release tag, `v` and the
+  chart version, and the default image tag ([Q-HA-2131](#q-ha-2131--an-image-tag-is-the-release-tag-with-its-v-and-a-charts-version-is-the-number-alone)).
 - The compatibility window is one minor release (Q-HA-5). A contract step shipped in minor release
   N may remove only objects that N−1 no longer uses, so its header declares
   `-- quader:requires-app >= N−1` or lower ([architecture.md](architecture.md) R-ARCH-026), and its
@@ -4437,7 +4438,7 @@ Priority: **MVP** · Covers: HA-029, HA-032, HA-038, HA-021
   standard `app.kubernetes.io/*` labels, no CRDs shipped, and one subchart only: the release's documentation search
   `quader-docs-search`, rendered when `docsSearch.enabled`
   ([agent.md](agent.md) R-AGENT-019, [Q-AGENT-39](agent.md#q-agent-39--quaders-chart-carries-the-docs-search-as-its-one-subchart)).
-  It is released with `version` = `appVersion` = Quader's version.
+  It is released with `version` = Quader's version and `appVersion` = the release tag, `v` before the same number.
 - There is no bundled database, no bundled Valkey and no bundled object store, because production
   needs all three to be highly available (INV-12). The local development profile (R-HA-051)
   installs them separately.
@@ -4718,8 +4719,8 @@ commonAnnotations: {}
 image:
   registry: docker.io                   # Docker Hub (build.yml publishes there)
   repository: guidedtraffic/quader       # the image of the release pipeline
-  tag: ""                               # empty = chart appVersion
-  digest: ""                            # example: sha256:<64 hex>; wins over tag
+  tag: ""                               # the version the pod names; empty = chart appVersion
+  digest: ""                            # example: sha256:<64 hex>; it decides what is pulled, so change both
   pullPolicy: IfNotPresent
 
 highAvailability:
@@ -6916,15 +6917,17 @@ in kind with an init container that writes a file the sidecar reads.
 ### R-HA-047 · Images, private registries, air-gapped installation and attestations
 Priority: **P1** · Covers: HA-056
 
-- Images are referenced as `<global.imageRegistry or image.registry>/<image.repository>` with
-  `@<digest>` when set, otherwise `:<tag or appVersion>`. `global.imagePullSecrets` and
+- Every image is referenced as `<global.imageRegistry or image.registry>/<image.repository>:<tag or appVersion>`, with
+  `@<digest>` behind it when a digest is set, so a pod names its version and still runs exactly the image of the digest
+  ([Q-HA-2130](#q-ha-2130--a-chart-names-the-version-of-every-image-beside-its-digest)). This holds for all four charts; the images of
+  third-party tools name the tool's own version the same way. `global.imagePullSecrets` and
   `imagePullSecrets` apply to all pods, including the hook Jobs and the backup CronJob.
 - Images are multi-architecture (`linux/amd64`, `linux/arm64`).
 - **Publishing location (Q-HA-11, owner decision of 2026-10-29).** The release pipeline,
   [build.yml](../../.github/workflows/build.yml) ("Release Docker & Helm"), runs on every published
   release and publishes to two places:
-  - image `docker.io/guidedtraffic/quader` on Docker Hub, with the tags `<version>`, `<major>.<minor>`,
-    `<major>` and the commit's `sha` tag of the release (`latest` belongs to pushes to `main`);
+  - image `docker.io/guidedtraffic/quader` on Docker Hub, with the tags `v<version>`, `v<major>.<minor>`, `v<major>`,
+    `sha-<commit>` and `latest` (each other image of the release the same);
   - chart in the chart repository `https://guided-traffic.github.io/quader/`, served from the
     `gh-pages` branch: the release adds its package `quader-<version>.tgz` and the merged `index.yaml`.
 
@@ -6937,10 +6940,11 @@ Priority: **P1** · Covers: HA-056
 
   The chart's defaults are `image.registry: docker.io` and `image.repository: guidedtraffic/quader`
   ([values.yaml](../../deploy/helm/quader/values.yaml)). In the packaged charts the release job sets
-  `image.tag` to the release version and `image.digest` to the digest of the image index the same release pushed (both
+  `appVersion`, which the empty `image.tag` means, to the release tag and `image.digest` to the digest of the image index the same release pushed (both
   architectures and the attestations): `guidedtraffic/quader`'s in `quader`, `guidedtraffic/quader-bastion`'s in `quader-bastion`
-  (the Bastion's own image, [bastion.md](bastion.md) R-BAS-001), `guidedtraffic/quader-docs`'s in `quader-docs`. An installation pulls by digest by default, so a tag moved on Docker Hub reaches no one; the chart job asserts the
-  digest in every package before it publishes (`.github/scripts/chart-digests.sh`). Anonymous pulls from Docker Hub are subject to its
+  (the Bastion's own image, [bastion.md](bastion.md) R-BAS-001), `guidedtraffic/quader-docs`'s in `quader-docs`. An installation pulls by digest by default, so a tag moved on Docker Hub reaches no one; the chart job
+  asserts that the registry resolves the release's tag of every image to the digest it writes (`.github/scripts/image-tags.sh`) and that
+  every package names its images by that tag and digest (`.github/scripts/chart-digests.sh`), before it publishes. Anonymous pulls from Docker Hub are subject to its
   rate limits (Q-HA-11, option (d)). Mirrors are the operator's (air-gapped, below).
 - **Attestations, no signatures (owner decision of 2026-10-29).** The image index of each release
   carries a BuildKit SLSA provenance attestation and an SBOM attestation (`provenance: true` and
@@ -6957,14 +6961,15 @@ Priority: **P1** · Covers: HA-056
   attestation. To read the provenance of a release:
 
   ```shell
-  docker buildx imagetools inspect guidedtraffic/quader:<v> --format '{{ json .Provenance }}'   # <v>: example 0.1.0
+  docker buildx imagetools inspect guidedtraffic/quader:v<v> --format '{{ json .Provenance }}'   # <v>: example 0.1.0
   ```
 
   An attestation states what the build claims. It is not a signature, so it does not show who made the
   claim. Nothing is signed (the owner's standard, ADR-130): the digest in the chart names the image, and the chart itself is trusted
   as the chart repository serves it (H-79 closed on 2026-12-03).
 - **Air-gapped.** Mirror the chart (`helm pull quader/quader --version <v>`) and the image by digest
-  (`crane copy`, `skopeo copy --all`) into the internal registry, then set `global.imageRegistry`.
+  (`crane copy`, `skopeo copy --all`) into the internal registry, then set `global.imageRegistry`. The digest is what is pulled; copy
+  the tag along only for people who look into the mirror.
   The chart pulls no other image. No init container image, no bundled database or Valkey, no proxy
   image. Copy the image index as a whole, so that its attestation manifests come along. Whether a
   given mirror keeps them is not verified here.
@@ -7800,8 +7805,8 @@ the text described (a) with keyless signatures until then. What [build.yml](../.
 
 | Artifact | Where | Proof of origin |
 |---|---|---|
-| The images `guidedtraffic/quader` and `guidedtraffic/quader-docs`, linux/amd64 and linux/arm64, tagged with the version | Docker Hub, pushed by digest, tagged once the SBOM attestations are asserted | BuildKit's provenance and SBOM attestations (the pinned syft); **no signature**: no cosign, no OIDC token |
-| The charts `quader`, `quader-bastion` and `quader-docs` | the branch `gh-pages`, the chart repository `https://guided-traffic.github.io/quader/` | none of their own; each names its image by the digest of the index the release pushed (`image.digest`); their packages are assets of the GitHub release |
+| The images `guidedtraffic/quader` and `guidedtraffic/quader-docs`, linux/amd64 and linux/arm64, tagged with the release tag | Docker Hub, pushed by digest, tagged once the SBOM attestations are asserted | BuildKit's provenance and SBOM attestations (the pinned syft); **no signature**: no cosign, no OIDC token |
+| The charts `quader`, `quader-bastion` and `quader-docs` | the branch `gh-pages`, the chart repository `https://guided-traffic.github.io/quader/` | none of their own; each names its image by the release tag and the digest of the index the release pushed (`image.digest`); their packages are assets of the GitHub release |
 | The SPDX file of the image | an asset of the GitHub release | written by the same pinned syft |
 
 The release job logs in to Docker Hub with the organisation's access token (secret `DOCKERHUB_PAT`), which also pulls the base images in
@@ -15636,3 +15641,54 @@ for one row only while no name holds the separator. The formats' name rules keep
 **Choice:** (a). The version needs no rule: it is the last part of the text.
 
 **Applied in the spec:** [api-and-ui.md](api-and-ui.md) R-API-029. Code: [folds.go](../../internal/packages/folds.go).
+
+### Q-HA-2130 · A chart names the version of every image beside its digest
+
+Status: **Decided by the owner on 2026-12-25:** "Das Helm Chart v0.399.10 soll also immer alle Images der Version v0.399.10 deployen.
+Gerne mit SHA, aber die Version ist mir genau so wichtig." It replaces the rule that a digest stands in place of the tag.
+
+**Built:** the image helper of the four charts, [image-tags.sh](../../.github/scripts/image-tags.sh) and
+[chart-digests.sh](../../.github/scripts/chart-digests.sh) in the release's chart job.
+
+Context: a released chart rendered `docker.io/guidedtraffic/quader@sha256:…`. Whoever looked at a pod saw no version. A container
+runtime that gets a tag and a digest pulls the digest and never compares the two, so a wrong tag would go unnoticed.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `<repository>:<tag>@<digest>`, and the release checks the pair (chosen)** | The version is readable wherever the image is; what is pulled stays fixed | The tag is only a name: who sets `image.tag` alone on a released chart renames the image and still pulls the chart's |
+| (b) The tag alone | One value | A tag moved on Docker Hub reaches installations |
+| (c) The digest, and the version as a label | Nothing to check | The label `app.kubernetes.io/version` exists and is not where people look |
+
+**Choice:** (a). **Rationale:** a chart cannot ask a registry, so the pair is checked where it is written: the chart job fails when the tag
+of the release does not resolve to the digest beside it, for all five images. Another version is installed with its own chart; who sets
+the image by hand changes tag and digest together, or empties the digest.
+
+**Applied in the spec:** R-HA-047. Tests: `TestR_HA_047_EveryImageNamesItsVersion` (every chart: digest set, digest empty, tag set),
+`TestR_HA_047_TheChartsNameTheReleasesImagesByTagAndDigest`, `TestR_HA_047_AReleasesTagResolvesToTheDigestBesideIt`.
+
+### Q-HA-2131 · An image tag is the release tag with its v, and a chart's version is the number alone
+
+Status: **Decided by the owner on 2026-12-25.**
+
+**Built:** [image-meta.sh](../../.github/scripts/image-meta.sh), [build.yml](../../.github/workflows/build.yml), `VERSION` of the
+[Makefile](../../Makefile).
+
+Context: the git tag was `v0.399.10`, the image tag, the chart's `appVersion` and the version the binary reports `0.399.10`.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Image tag, `appVersion` and the binary's version carry the `v`; the chart's `version` does not (chosen)** | One name for a release wherever people read it: git, the registry, a pod, the UI, a log | The chart's number and its `appVersion` differ by a letter |
+| (b) Both tags on every image | Either spelling works | Two names for one image |
+| (c) No `v` anywhere | One spelling with the chart's | Not the name of the release |
+
+**Choice:** (a). Where the number stays bare, a protocol asks for it:
+
+| Bare number | Why |
+|---|---|
+| A chart's `version`, its package's name, `helm install --version` | SemVer 2.0.0 has no `v`; a chart repository sorts and compares it |
+| The Terraform provider and module | The registry protocol lists versions without a `v` |
+| `User-Agent: quader/<version>` | A product token, as every client writes it |
+
+Images released before keep their old tags; none is tagged again.
+
+**Applied in the spec:** R-HA-028, R-HA-047, [architecture.md](architecture.md) R-ARCH-025.

@@ -826,7 +826,7 @@ key R-AGENT-020 reads.
   Job runs before the Certificate has written the Secret
   ([Q-AGENT-40](#q-agent-40--quader-verifies-the-docs-search-with-the-ca-of-its-own-secret-never-with-trustedca)).
 - The release publishes the chart beside Quader's, with the digests of both images written into its values; `release-helm-gh` waits for
-  the job `docs-search` and its digest check fails when a digest is missing or another.
+  the job `docs-search` and fails when a digest is missing or another, or when the release's tag does not resolve to it.
 
 Acceptance criteria:
 
