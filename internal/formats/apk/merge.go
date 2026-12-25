@@ -3,6 +3,7 @@ package apk
 import (
 	"bytes"
 	"crypto"
+	"errors"
 	"fmt"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -19,7 +20,7 @@ import (
 //
 //	members' files ─▶ winners: per name and version the first member that lists it in any file of the family, among the entries it lets in
 //	               ─▶ per file: the winners' entries of that file; Packages.adb only those of the first holder's pkgname-spec,
-//	                  APKINDEX.tar.gz only those whose lines apk reads
+//	                  APKINDEX.tar.gz only those whose lines apk reads; a Packages.adb larger than its format holds is refused alone
 //	               ─▶ one holder whose every entry won: its file signed again byte for byte; else written anew, the virtual's description
 
 // indexFrame is an index file opened, a v2 APKINDEX.tar.gz or an ADB index: its signatures and what they cover are read, none of its
@@ -136,9 +137,24 @@ type mergePart struct {
 type merged struct {
 	files   [][]byte
 	winners map[string]int
+	// tooLarge marks the files of the family that would list more than their format holds: such a file is nil and refused by name
+	// (mergeTooLarge), while the others and the packages are served (Q-APK-4661).
+	tooLarge []bool
 	// dropped counts the entries a file leaves out: of an ADB index for a pkgname-spec other than the first holder's, of a v2 index for a
 	// line longer than apk reads.
 	dropped int
+}
+
+// maxMergedV3 is what a merged ADB index holds at most; a test lowers it.
+var maxMergedV3 = adb.MaxIndexBytes
+
+// mergeTooLarge is the 409 of the index file of the directory dir that would list more than its format holds.
+func mergeTooLarge(dir, file string) error {
+	return errs.E(errs.Conflict, errs.CodeAPKDirectoryFull, fmt.Sprintf(
+		"The index %s of the directory %s is not served: the packages of all members together would take more than the %d bytes one such file "+
+			"holds. The limit is the file format's; no setting raises it. The packages stay served, and so does the directory's "+IndexV2+
+			" where it has one. Delete packages the members no longer need, or take a member out of the virtual repository.", file, dir, maxMergedV3),
+		errs.WithExtension("directory", dir), errs.WithExtension("list", dirindex.ListV3), errs.WithExtension("limit", int64(maxMergedV3)))
 }
 
 // entryKey is a name and version as the winners hold them.
@@ -147,7 +163,7 @@ func entryKey(name, version string) string { return name + "\x00" + version }
 // mergeDirectory merges the parts' files of the directory dir: family names the files, v2's APKINDEX.tar.gz first when it is one of them
 // (indexFamily). description is the virtual repository's (R-APK-007), signers its keys, the primary first.
 func mergeDirectory(description, dir string, family []string, parts []mergePart, signers []dirindex.Signer) (merged, error) {
-	out := merged{files: make([][]byte, len(family)), winners: map[string]int{}}
+	out := merged{files: make([][]byte, len(family)), winners: map[string]int{}, tooLarge: make([]bool, len(family))}
 	kept := make([]map[*apkfile.Info]bool, len(parts))
 	for i, p := range parts {
 		kept[i] = map[*apkfile.Info]bool{}
@@ -170,6 +186,10 @@ func mergeDirectory(description, dir string, family []string, parts []mergePart,
 	}
 	for j, name := range family {
 		body, dropped, err := mergeFile(description, dir, name != IndexV2, j, parts, kept, out.winners, signers)
+		if errors.Is(err, adb.ErrTooLarge) {
+			out.tooLarge[j] = true
+			continue
+		}
 		if err != nil {
 			return merged{}, err
 		}
@@ -233,7 +253,7 @@ func mergeFile(description, dir string, v3 bool, j int, parts []mergePart, kept 
 	case len(holders) == 1 && whole:
 		err = one.v2.Resign(&buf, v2Signers(signers))
 	case v3:
-		err = adb.WriteIndex(&buf, adb.IndexDoc{Description: description, PkgnameSpec: spec, Packages: list}, v3Signers(signers))
+		err = adb.WriteIndex(&buf, adb.IndexDoc{Description: description, PkgnameSpec: spec, Packages: list, MaxBytes: maxMergedV3}, v3Signers(signers))
 	default:
 		err = apkindex.Write(&buf, description, dirindex.Arch(dir), list, v2Signers(signers))
 	}

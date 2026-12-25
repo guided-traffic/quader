@@ -22,13 +22,21 @@ type IndexDoc struct {
 	// PkgnameSpec is where apk fetches a package relative to the line's URL: <arch>/${name}-${version}.apk for a directory.
 	PkgnameSpec string
 	Packages    []apkfile.Info
+	// MaxBytes bounds the ADB block, 0 for what an offset reaches (MaxIndexBytes).
+	MaxBytes int
 }
+
+// MaxIndexBytes is the most an ADB block holds: an offset in it has 28 bits.
+const MaxIndexBytes = immediateMax
+
+// ErrTooLarge is the error of an index that does not fit into one ADB block.
+var ErrTooLarge = errors.New("the index is larger than an ADB block can hold")
 
 // WriteIndex writes a v3 index, compressed (ADBd): the packages sorted by name and then by apk's version order, each with the fields
 // it has, then one signature block of version 0 over SHA-512 per signer in their order, the active key's first during a rotation
 // (R-APK-012). A signer is an RSA key, which is what Quader signs with (Q-APK-4); an ECDSA P-256 key signs too. Values are written
 // as apk-v3(5) describes them, aligned as apk-tools aligns them, and nothing is deduplicated: an index apk reads need not be
-// byte-equal to apk mkndx's.
+// byte-equal to apk mkndx's. An index past MaxBytes ends with ErrTooLarge at the first package that does not fit.
 func WriteIndex(w io.Writer, ix IndexDoc, signers []crypto.Signer) error {
 	pkgs := slices.Clone(ix.Packages)
 	slices.SortStableFunc(pkgs, func(a, b apkfile.Info) int {
@@ -38,6 +46,7 @@ func WriteIndex(w io.Writer, ix IndexDoc, signers []crypto.Signer) error {
 		return version.Compare(a.Version, b.Version)
 	})
 	e := newEncoder()
+	e.max = ix.MaxBytes
 	var root [3]uint32
 	root[ndxDescription-1] = e.blob(ix.Description)
 	items := make([]uint32, 0, len(pkgs))
@@ -54,7 +63,7 @@ func WriteIndex(w io.Writer, ix IndexDoc, signers []crypto.Signer) error {
 	root[ndxPkgnameSpec-1] = e.blob(ix.PkgnameSpec)
 	payload := e.finish(e.object(root[:]))
 	if e.err == nil && len(payload)+4 > blockSizeMax {
-		e.err = errors.New("the index is larger than an ADB block can hold")
+		e.err = ErrTooLarge
 	}
 	if e.err != nil {
 		return e.err
@@ -112,6 +121,7 @@ func writeBlock(b *bytes.Buffer, typ uint32, payload []byte) {
 type encoder struct {
 	p       []byte
 	err     error
+	max     int // the largest offset, 0 for what 28 bits hold
 	measure bool
 	n       int   // the payload's bytes, where measure is set
 	spent   int64 // what Decode spends on what was written, beside the payload
@@ -164,8 +174,8 @@ func (e *encoder) align(n int) {
 }
 
 func (e *encoder) tag(typ uint32, off int) uint32 {
-	if off > immediateMax {
-		e.err = errors.New("the index is larger than an ADB block can address")
+	if off > immediateMax || (e.max > 0 && off > e.max) {
+		e.err = ErrTooLarge
 		return 0
 	}
 	return typ<<28 | uint32(off) //nolint:gosec // G115: off is at most immediateMax, checked above

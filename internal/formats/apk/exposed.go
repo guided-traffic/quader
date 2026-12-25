@@ -154,6 +154,9 @@ func (f *Format) cutLocal(ctx context.Context, rq *formats.Request, st Store, di
 	}
 	mg, err := mergeDirectory(dirindex.Description(rq.Repo.Name.String(), dir), dir, family,
 		[]mergePart{{files: files, keep: exposedKeep(rq.Endpoint)}}, signers)
+	if err == nil && slices.Contains(mg.tooLarge, true) { // not reached: a cut takes no more than the published file it is cut from
+		err = errs.E(errs.Internal, errs.CodeInternal, "The cut index of "+dir+" cannot be written.")
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -140,13 +140,15 @@ type decisionKey struct {
 	name   string
 }
 
-// vresult is a directory's merge as it is served: the files of the family, the winners, when it was made and whether it is partial.
+// vresult is a directory's merge as it is served: the files of the family, which of them are refused as too large, the winners, when it
+// was made and whether it is partial.
 type vresult struct {
-	files   [][]byte
-	winners map[string]int
-	at      time.Time
-	partial bool
-	m       *vmerge
+	files    [][]byte
+	tooLarge []bool
+	winners  map[string]int
+	at       time.Time
+	partial  bool
+	m        *vmerge
 }
 
 // handleVirtualIndex answers GET and HEAD of an index of a virtual repository (R-APK-018): the merge of its members' files of the
@@ -166,7 +168,11 @@ func (f *Format) handleVirtualIndex(ctx context.Context, rq *formats.Request, w 
 	if res.m.withheld != nil {
 		return res.m.withheld
 	}
-	body := res.files[slices.Index(family, ap.file)]
+	at := slices.Index(family, ap.file)
+	if res.tooLarge[at] {
+		return mergeTooLarge(ap.dir, ap.file)
+	}
+	body := res.files[at]
 	if body == nil {
 		return res.m.plan.Unknown(gone)
 	}
@@ -281,7 +287,7 @@ func (f *Format) virtualMerge(ctx context.Context, rq *formats.Request, dir stri
 	}
 	vm := &vmerge{f: f, rq: rq, st: st, dir: dir, family: family, plan: plan, asked: map[decisionKey]bool{}, exposed: exposedKeep(rq.Endpoint)}
 	if !plan.Admitted {
-		return &vresult{files: make([][]byte, len(family)), m: vm}, nil
+		return &vresult{files: make([][]byte, len(family)), tooLarge: make([]bool, len(family)), m: vm}, nil
 	}
 	if err := vm.collect(ctx); err != nil {
 		return nil, err
@@ -506,11 +512,15 @@ func (vm *vmerge) render(ctx context.Context) (*vresult, error) {
 			"with a line longer than apk reads",
 			"repository", repo, "dir", vm.dir, "entries", mg.dropped)
 	}
+	if at := slices.Index(mg.tooLarge, true); at >= 0 {
+		vm.log(ctx).Warn("an index of a virtual repository is refused: its members' packages together are more than the file's format holds",
+			"repository", repo, "dir", vm.dir, "file", vm.family[at])
+	}
 	winners := make(map[string]int, len(mg.winners))
 	for k, part := range mg.winners {
 		winners[k] = owners[part]
 	}
-	res := &vresult{files: mg.files, winners: winners, at: vm.f.stamps.date(vm.stampKey(), mg.files, time.Now()), m: vm}
+	res := &vresult{files: mg.files, tooLarge: mg.tooLarge, winners: winners, at: vm.f.stamps.date(vm.stampKey(), mg.files, time.Now()), m: vm}
 	res.partial = slices.ContainsFunc(vm.ms, func(m *vmember) bool { return m.failure != nil })
 	if res.partial {
 		for _, m := range vm.ms {
@@ -679,18 +689,14 @@ func (vm *vmerge) log(ctx context.Context) *slog.Logger {
 }
 
 // pack is a merge as the rendition cache keeps it: the time it was made, its decisions, its winners and its files, each a length and
-// its bytes; a file no member has is a length of -1.
+// its bytes; a file no member has is a length of -1, one refused as too large -2, so that the refusal costs no second merge.
 func (vm *vmerge) pack(res *vresult) []byte {
 	var b bytes.Buffer
-	put := func(p []byte, absent bool) {
-		n := int64(len(p))
-		if absent {
-			n = -1
-		}
-		b.Write(binary.AppendVarint(nil, n))
+	put := func(p []byte) {
+		b.Write(binary.AppendVarint(nil, int64(len(p))))
 		b.Write(p)
 	}
-	put([]byte(strconv.FormatInt(res.at.Unix(), 10)), false)
+	put([]byte(strconv.FormatInt(res.at.Unix(), 10)))
 	var d strings.Builder
 	for _, x := range vm.decisions {
 		d.WriteString(strconv.Itoa(x.member))
@@ -702,7 +708,7 @@ func (vm *vmerge) pack(res *vresult) []byte {
 		d.WriteString(x.name)
 		d.WriteByte('\n')
 	}
-	put([]byte(d.String()), false)
+	put([]byte(d.String()))
 	var wn strings.Builder
 	for k, i := range res.winners {
 		wn.WriteString(strconv.Itoa(i))
@@ -710,29 +716,43 @@ func (vm *vmerge) pack(res *vresult) []byte {
 		wn.WriteString(k)
 		wn.WriteByte('\n')
 	}
-	put([]byte(wn.String()), false)
-	for _, f := range res.files {
-		put(f, f == nil)
+	put([]byte(wn.String()))
+	for j, f := range res.files {
+		switch {
+		case res.tooLarge[j]:
+			b.Write(binary.AppendVarint(nil, keptTooLarge))
+		case f == nil:
+			b.Write(binary.AppendVarint(nil, keptAbsent))
+		default:
+			put(f)
+		}
 	}
 	return b.Bytes()
 }
+
+// What stands for the length of a file a kept merge does not hold.
+const (
+	keptAbsent   = -1
+	keptTooLarge = -2
+)
 
 // unpack reads a kept merge; ok is false when one of its decisions is no longer the answer of the claims, pin rules and patterns, or the
 // entry does not read, and the merge is made again.
 func (vm *vmerge) unpack(ctx context.Context, kept []byte) (*vresult, bool, error) {
 	var sections [][]byte
-	var absent []bool
+	var tooLarge []bool
 	for len(kept) > 0 {
 		n, k := binary.Varint(kept)
-		if k <= 0 || n < -1 || n > int64(len(kept)-k) {
+		if k <= 0 || n < keptTooLarge || n > int64(len(kept)-k) {
 			return nil, false, nil
 		}
 		kept = kept[k:]
+		tooLarge = append(tooLarge, n == keptTooLarge)
 		if n < 0 {
-			sections, absent = append(sections, nil), append(absent, true)
+			sections = append(sections, nil)
 			continue
 		}
-		sections, absent = append(sections, kept[:n]), append(absent, false)
+		sections = append(sections, kept[:n:n])
 		kept = kept[n:]
 	}
 	if len(sections) != 3+len(vm.family) {
@@ -755,13 +775,7 @@ func (vm *vmerge) unpack(ctx context.Context, kept []byte) (*vresult, bool, erro
 		}
 		res.winners[k] = at
 	}
-	for j := range vm.family {
-		if !absent[3+j] {
-			res.files = append(res.files, sections[3+j])
-		} else {
-			res.files = append(res.files, nil)
-		}
-	}
+	res.files, res.tooLarge = sections[3:], tooLarge[3:]
 	return res, true, nil
 }
 

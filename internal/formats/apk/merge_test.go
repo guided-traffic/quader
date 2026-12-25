@@ -227,6 +227,40 @@ func TestR_APK_018_AMergedV2IndexHoldsNoLineLongerThanApkReads(t *testing.T) {
 	}
 }
 
+// TestR_APK_018_AMergedPackagesAdbPastItsFormatIsRefusedAlone: the members' packages together pass what one Packages.adb holds, here
+// lowered to what one of them takes. That file alone is marked; APKINDEX.tar.gz lists both packages and both have a member to be fetched
+// from. Unit tier, two entries.
+func TestR_APK_018_AMergedPackagesAdbPastItsFormatIsRefusedAlone(t *testing.T) {
+	product := maxMergedV3
+	t.Cleanup(func() { maxMergedV3 = product })
+	foo, bar := newRemotePkg("libfoo", "1.0-r0", "x86_64"), newRemotePkg("libbar", "1.0-r0", "x86_64")
+	size, _, err := adb.EntrySize(foo.info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	maxMergedV3 = int(size) + 100
+	member := func(p remotePkg) mergePart {
+		return mergePart{files: memberFiles(t, indexV2("x86_64", upstreamKey(), p), indexV3(upstreamKey(), p))}
+	}
+	family := indexFamily(IndexV3)
+	mg, err := mergeDirectory("acme/apk-virtual "+mergeDir, mergeDir, family, []mergePart{member(foo), member(bar)}, virtualSigner())
+	if err != nil {
+		t.Fatalf("the merge of the directory fails for one file: %v", err)
+	}
+	if !slices.Equal(mg.tooLarge, []bool{false, true}) || mg.files[1] != nil || len(mg.winners) != 2 {
+		t.Fatalf("too large = %v, a Packages.adb of %d bytes, winners %v", mg.tooLarge, len(mg.files[1]), mg.winners)
+	}
+	if _, names := mergedEntries(t, mg.files[0], false); len(names) != 2 {
+		t.Errorf("APKINDEX.tar.gz lists %q, want both packages", names)
+	}
+
+	// Without the second package the file is written.
+	mg, err = mergeDirectory("acme/apk-virtual "+mergeDir, mergeDir, family, []mergePart{member(foo), member(foo)}, virtualSigner())
+	if err != nil || mg.tooLarge[1] || mg.files[1] == nil {
+		t.Errorf("a Packages.adb within the bound: %v, too large %v", err, mg.tooLarge)
+	}
+}
+
 // TestR_APK_018_AChangedMergeIsDatedAfterThePrevious: apk compares If-Modified-Since in whole seconds, so a merge whose bytes changed
 // within the second of the previous one is dated a second after it; the same bytes made again keep their date (Q-APK-47).
 func TestR_APK_018_AChangedMergeIsDatedAfterThePrevious(t *testing.T) {

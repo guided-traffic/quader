@@ -762,7 +762,8 @@ asks the upstream (R-REPO-032), each held to the keys of
   a name the claims, pin rules and patterns keep away from it (R-APK-019; that very name, [Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)), no version a remote member's delivery rules hold back
   (R-CUR-003), and for a caller who may not fill a remote member nothing that member has not stored with the identity the index names
   (Q-APK-49). The merged `Packages.adb` takes the first holder's `pkgname-spec` and drops, and counts in the log, entries of a member whose
-  `pkgname-spec` differs; the merged `APKINDEX.tar.gz` drops and counts one with a line longer than apk reads (Q-APK-4660). A file no member
+  `pkgname-spec` differs; the merged `APKINDEX.tar.gz` drops and counts one with a line longer than apk reads (Q-APK-4660). A merged
+  `Packages.adb` larger than the 256 MiB its format addresses answers `409 apk_directory_full`, alone (Q-APK-4661). A file no member
   has answers `404`.
 - **Signed** with the virtual's key and, during a rotation, its next key (R-APK-012); member keys are ignored (PKG-APK-007). A file one
   member alone holds, every entry of which won and every line of which apk reads, is that member's file signed again: the index member (v2) or the ADB block (v3) byte for
@@ -784,7 +785,8 @@ Acceptance criteria:
   client holding the merge gets `304`.
 - Unit (`internal/formats/apk`, milliseconds): [merge_test.go](../../../internal/formats/apk/merge_test.go): the winner across both files,
   a claim keeping a member's entries out, a file signed again byte for byte, an entry of another `pkgname-spec` and one with a line apk does
-  not read left out, the dating;
+  not read left out, a `Packages.adb` past its format's bound, the dating;
+  `TestR_APK_018_ATooLargeMergedPackagesAdbIsRefusedByName`: the answer, also from the kept merge;
   `TestR_APK_018_AnIndexIsSignedAgainByteForByte` in `apkindex` and `adb`;
   `TestR_APK_018_ACallerWhoMayNotFillARemoteMemberGetsWhatItStored` (0.12 s, two packages of about 600 bytes): for a caller who may not
   fill the remote member, both indexes list only the package the member stored; `TestR_APK_018_QuadersOwnIndexIsReadByItsSizeAlone`.
@@ -2415,15 +2417,37 @@ its upstream's index through unchanged. Run with the product's writer and reader
 is written byte for byte as Alpine writes it, and none is refused; the longest line that is no list has 178 bytes, the longest dependency
 212.
 
+### Q-APK-4661 · A merged `Packages.adb` past its format's bound is refused alone
+
+Status: **Decided by the development agent on 2026-12-25** (package BUNDLE-APK-1, SRF-APKV3MERGE-1) — selected from the options below; it stands
+until the owner objects. **Built:** `mergeDirectory` and `mergeTooLarge` of [merge.go](../../../internal/formats/apk/merge.go), `ErrTooLarge` of
+[adb/write.go](../../../internal/formats/apk/adb/write.go), `handleVirtualIndex` and `pack` of
+[virtual.go](../../../internal/formats/apk/virtual.go). R-APK-018. Amends H-5081.
+
+Context: an ADB block addresses 256 MiB. The members of a virtual repository are each within Quader's bounds, their merge need not be. The
+merge then failed as a whole: `500` for both indexes and for every package of the directory, without a word of the cause.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `Packages.adb` answers `409 apk_directory_full` with the directory, the limit and what helps; `APKINDEX.tar.gz` and the packages are served (chosen)** | As for CRAN's index ([Q-CRAN-123](cran.md#q-cran-123--a-virtuals-index-past-the-matrixs-bound-is-refused-as-packagesrds-alone)): what can be served is; the refusal says why | A client of `Packages.adb` has no list |
+| (b) Both indexes and the packages are refused | One rule | One file's format ends the directory for every client |
+| (c) The packages past the bound are left out | Every request is answered | A list that lacks packages without a word |
+
+**Choice:** (a). `409` as at the upload, since the state of the members is what stands in the way and what the reader can change; it is no
+fault of an upstream and none of Quader's. The refusal is kept with the merge, so it costs no second one. Alpine's largest directory
+takes 12.7 MB of it.
+
 ## What this does not cover
 
 ### H-5081 · The local members of a virtual directory together may pass what one index can hold
 
 Component: the merge of a virtual repository (R-APK-018). Subject: a directory several local members hold. Each member's directory is bounded
-(Q-APK-1590), their merge is charged to the replica's memory guard and has no bound of its own: a merged `Packages.adb` past the 256 MiB an
-ADB block addresses cannot be written, and the virtual answers `500` for the directory. The members go on. Live since APK-5. What makes it
-real: a virtual over several local members whose directories of one path are nearly full, or holders of
-`deploy` on them who mean harm. What would end it: a merge that counts what it lists and refuses it by name.
+(Q-APK-1590), their sum is not: past the 256 MiB one ADB block addresses the virtual's `Packages.adb` of that directory answers
+`409 apk_directory_full`, while its `APKINDEX.tar.gz`, its packages and the members go on (Q-APK-4661). What stays: a client that reads
+`Packages.adb` gets no list of that directory until packages or a member are gone, the publisher of the last package is not told, and what a
+merge writes is not charged to the replica's memory guard, only what it reads. Live since APK-5. What makes it real: a virtual over several
+local members whose directories of one path are nearly full, or holders of `deploy` on them who mean harm. What would end it: a sum over the
+members at the upload.
 
 ### H-4192 · A client cannot tell an endpoint's cut from the whole directory by its signature
 

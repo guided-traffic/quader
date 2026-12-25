@@ -17575,10 +17575,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-79 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+80 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 79 questions</summary>
+<summary>Q-APK: 80 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17661,6 +17661,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-1592](spec/formats/alpine.md#q-apk-1592--quader-reads-an-index-it-wrote-itself-by-its-sizes-not-by-its-compression-ratio) | Quader reads an index it wrote itself by its sizes, not by its compression ratio | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-APK-1593](spec/formats/alpine.md#q-apk-1593--a-build-reads-one-directory-at-a-time) | A build reads one directory at a time | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-APK-4660](spec/formats/alpine.md#q-apk-4660--a-long-list-stands-on-several-lines-of-a-v2-index-any-other-line-above-127-kib-is-refused-at-the-upload) | A long list stands on several lines of a v2 index, any other line above 127 KiB is refused at the upload | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-APK-4661](spec/formats/alpine.md#q-apk-4661--a-merged-packagesadb-past-its-formats-bound-is-refused-alone) | A merged `Packages.adb` past its format's bound is refused alone | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 

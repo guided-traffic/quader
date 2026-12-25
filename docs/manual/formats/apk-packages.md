@@ -56,6 +56,8 @@ apk add hello=1.0-r0
 - A package of which one field or one dependency is longer than the 127 KiB apk reads of a line of an index answers `413`; the message names
   the field. Lists may be longer.
 - An upload to a virtual repository goes to its **Deployment target**.
+- A virtual repository whose members together list more than one `Packages.adb` holds (256 MiB) answers `409 apk_directory_full` for that file.
+  Its `APKINDEX.tar.gz` and its packages are served. Delete packages, or take a member out.
 
 **Upload package** on a local repository's page takes the `.apk` without a client. It asks for **Directory**, what your hosts' line names
 after the repository's address (`v3.25/main`), and **Architecture**; both hold the directory you uploaded to last. A `noarch` package goes
