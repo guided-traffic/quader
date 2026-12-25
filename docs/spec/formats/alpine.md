@@ -81,6 +81,7 @@ the requirement names.
 | apk 3.0.12 refuses a v3 package one byte of whose `DATA` block was changed: `apk extract` prints `file integrity error` and exits 99; the package's identity, the SHA-256 of its ADB block, is unchanged | [V-docker] | H-4028 |
 | apk 3.0.12 refuses a version a number of which exceeds 2^64 − 1 (`apk version -c 1.18446744073709551616`) | [V-docker] | R-APK-005 |
 | An index of Quader's writers (Alpine's `libjpeg-9f-r0.apk` and `kea-3.2.1-r1.apk`, a test key of 2,048 bits) is accepted: the v2 index by apk 2.14.13 and 3.0.12, which fetch both packages from it; the v3 index, signed by an RSA and an ECDSA P-256 key, by apk 3.0.12 through an `ndx` line with either key alone; without a key both refuse or warn as above | [V-docker] | R-APK-007, R-APK-008, R-APK-012 |
+| apk 2.14.13 and 3.0.12 read a line of a v2 index of up to 127 KiB, and the lines of a letter `D:`, `p:` or `i:` as one list; Alpine's own indexes begin a further line where one would pass 32 KiB, its line feed included | [V-docker] 2026-12-25, lists of 12,000 names on several lines; [V] `community/x86_64` of v3.25 | R-APK-007, Q-APK-4660 |
 | apk 3.0.12 writes a v2 index entry's fields in the order `C P V A S I T U L o m t c k D p i` (apk 2.14.13 `apk index`: the same without `k`) | [V-doc] v3.0.12 `package.c` 840; [V-docker] | R-APK-007 |
 | Alpine's apk (libfetch) sends the first request without credentials; after a `401` it retries once with the URL's user information as Basic, else with `.netrc` (`NETRC`, else `$HOME/.netrc`, the line whose `machine` is the host without its port), else with `HTTP_AUTH` as the raw `Authorization`. Without any it prints `WARNING: updating <url>: HTTP 401: Unauthorized` and exits 1 | [V-doc] `libfetch/http.c` of v2.14.14, v3.0.5, v3.0.12; [V-docker] 2.14.13 and 3.0.12, `.netrc` with `machine <host>` for a URL on port 18765 | R-APK-020, R-APK-021 |
 | OpenWrt's apk 3.0.5 runs `wget -q -T <t> <url> -O -`, which is `uclient-fetch`: it reads no `.netrc` and no `HTTP_AUTH`, sends the URL's user information as Basic after a `401`, and fails with `ERROR: wget: exited with error 8`; apk prints the URL with the password masked (`u:*@`) | [V-doc] v3.0.5 `io_url_wget.c`, the meson option `url_backend`; [V-docker] | R-APK-020, R-APK-021, H-4020 |
@@ -325,8 +326,9 @@ route; the description is always `<project>/<repository> <path>`, never the repo
   architecture** (also for a `noarch` package, as Alpine writes it, so apk 2.14 and 3.0 fetch it from the directory, R-APK-002), `S:` file
   size, `I:` installed size, `T:`
   description, `U:` URL, `L:` license, `o:` origin, `m:` maintainer, `t:` build time, `c:` commit, `k:` provider priority, `D:` dependencies,
-  `p:` provides, `i:` install-if, each list space-separated; an empty line ends each entry. The reader takes a list that goes on at a further
-  line of its letter, as Alpine's own indexes write a long one (Q-APK-24).
+  `p:` provides, `i:` install-if, each list space-separated; an empty line ends each entry. A list goes on at a further line of its letter
+  where a line would pass 32 KiB, as Alpine's own indexes write a long one (Q-APK-24); no other line is longer than the 127 KiB apk reads
+  (Q-APK-4660).
 - **The signature member** ahead of it: a gzip member of one tar entry `.SIGN.RSA256.<keyfile>` (R-APK-011) holding the RSA PKCS#1 v1.5
   signature over SHA-256 of the index member's bytes, the tar cut after the entry's data as `abuild-sign` cuts it; during a key rotation
   one such member per signing key, the active key's first (R-APK-012).
@@ -335,7 +337,8 @@ Acceptance criteria:
 
 - Unit (`internal/formats/apk/apkindex`, milliseconds): an index of two packages equals, entry for entry, what `apk index --rewrite-arch`
   of apk-tools 2.14.13 writes for the same packages (a golden made once in the official image and committed with the command); the
-  signature verifies; a `noarch` package is written with the directory's architecture.
+  signature verifies; a `noarch` package is written with the directory's architecture; a long list on several lines
+  (`TestR_APK_007_NoLineIsLongerThanApkReads`).
 - e2e (`apk`, R-APK-026 cases 1 and 3): apk 3.0.12 and 2.14.13 accept the index and install from it.
 
 ### R-APK-008 · The v3 index `Packages.adb`
@@ -521,8 +524,9 @@ directories is one version of the package with one file per directory (Q-APK-26)
   each architecture directory a client reads it from, as Alpine's builders place it.
 - **A version once** (Q-APK-10): a second upload of the same name and version to the same directory answers `200` without a change when
   the file's SHA-256 is the stored one, else `409` `apk_package_exists`. Another directory is another package file.
-- **An entry has a size**: a package whose entry in either index would take more than 1 MiB is `413` `payload_too_large`, the index named. A
-  remote's fetch is not held to it: its indexes are its upstream's.
+- **An entry has a size**: a package whose entry in either index would take more than 1 MiB is `413` `payload_too_large`, the index named; so
+  is a v2 package of which one field or one dependency would be a line of more than 127 KiB, the field named (Q-APK-4660). A remote's fetch
+  is not held to either: its indexes are its upstream's.
 - **A full directory** takes no further package: `409` `apk_directory_full` (R-APK-009).
 - The answer is `201` with the package's metadata, its `directory` and the directory's `changeSeq`; the indexes list it within R-APK-009's
   bound, which `GET …/index?waitFor=<directory>:<changeSeq>` waits for (R-API-090).
@@ -534,7 +538,7 @@ Acceptance criteria:
 - Integration (`apklocal`, `TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage`, about 8 s of which the stack's start is 7, packages of about
   575 bytes built in the test and Alpine's committed `libjpeg-9f-r0.apk`): the answers above; the metadata row and the properties; a package
   whose `datahash` does not match is refused and nothing is stored.
-- Unit (`internal/formats/apk`, milliseconds): the refusals, an entry above 1 MiB in either index among them, the same bytes again, another
+- Unit (`internal/formats/apk`, milliseconds): the refusals, an entry above 1 MiB and a line apk does not read among them, the same bytes again, another
   directory, a v3 package, the deploy through `/files/`.
 
 ### R-APK-014 · Deleting a package
@@ -758,9 +762,10 @@ asks the upstream (R-REPO-032), each held to the keys of
   a name the claims, pin rules and patterns keep away from it (R-APK-019; that very name, [Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)), no version a remote member's delivery rules hold back
   (R-CUR-003), and for a caller who may not fill a remote member nothing that member has not stored with the identity the index names
   (Q-APK-49). The merged `Packages.adb` takes the first holder's `pkgname-spec` and drops, and counts in the log, entries of a member whose
-  `pkgname-spec` differs. A file no member has answers `404`.
+  `pkgname-spec` differs; the merged `APKINDEX.tar.gz` drops and counts one with a line longer than apk reads (Q-APK-4660). A file no member
+  has answers `404`.
 - **Signed** with the virtual's key and, during a rotation, its next key (R-APK-012); member keys are ignored (PKG-APK-007). A file one
-  member alone holds, every entry of which won, is that member's file signed again: the index member (v2) or the ADB block (v3) byte for
+  member alone holds, every entry of which won and every line of which apk reads, is that member's file signed again: the index member (v2) or the ADB block (v3) byte for
   byte, with the virtual's signatures. Any other merge is written as R-APK-007 and R-APK-008 write a local's, described
   `<project>/<virtual> <path>` (Q-APK-31). A virtual repository without a primary key answers `503`.
 - **When it is made**: on a request, and kept in the replica's rendition cache under a key of everything it was made of: the members in
@@ -778,7 +783,8 @@ Acceptance criteria:
   once, with the first member's identity; a remote directory the local lacks is served signed again, its index member byte for byte; a
   client holding the merge gets `304`.
 - Unit (`internal/formats/apk`, milliseconds): [merge_test.go](../../../internal/formats/apk/merge_test.go): the winner across both files,
-  a claim keeping a member's entries out, a file signed again byte for byte, an entry of another `pkgname-spec` left out, the dating;
+  a claim keeping a member's entries out, a file signed again byte for byte, an entry of another `pkgname-spec` and one with a line apk does
+  not read left out, the dating;
   `TestR_APK_018_AnIndexIsSignedAgainByteForByte` in `apkindex` and `adb`;
   `TestR_APK_018_ACallerWhoMayNotFillARemoteMemberGetsWhatItStored` (0.12 s, two packages of about 600 bytes): for a caller who may not
   fill the remote member, both indexes list only the package the member stored; `TestR_APK_018_QuadersOwnIndexIsReadByItsSizeAlone`.
@@ -2387,6 +2393,28 @@ the owner objects. **Built:** `due` and `read` of [build.go](../../../internal/f
 **Choice:** (a). The keys are opened once, after the list of due directories is read; a directory is recorded as built for the change the list
 names, so a change of the keys in between is built again.
 
+### Q-APK-4660 · A long list stands on several lines of a v2 index, any other line above 127 KiB is refused at the upload
+
+Status: **Decided by the development agent on 2026-12-25** (package BUNDLE-APK-1, SRF-APKLINE-1) — selected from the options below; it stands
+until the owner objects. **Built:** `writeEntry` and `LongLine` of [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go), `LinesFit` of
+[dirindex/bounds.go](../../../internal/formats/apk/dirindex/bounds.go), `mergeFile` of [merge.go](../../../internal/formats/apk/merge.go). R-APK-007,
+R-APK-013, R-APK-018. Closes H-4937.
+
+Context: a v2 index is read by the line, and apk has a longest line. Quader wrote every field on one, so one package could make its
+directory's index unreadable for every client.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A list is split as Alpine splits its own; a value that cannot be split is refused at the upload, and left out of a merge (chosen)** | No package with long lists is refused; the publisher of the other kind reads which field it is | Two rules |
+| (b) Every line above the bound is refused | One rule | Refuses packages whose lists apk reads on several lines |
+| (c) A long value is cut | No upload is refused | An index that says something else than its package |
+
+**Choice:** (a). The bound is the longest line both versions of apk were seen to read. A merge has no publisher to tell: it leaves the entry of
+a remote member out and counts it in the log, as one of another `pkgname-spec`, so the other packages stay installable; a remote itself passes
+its upstream's index through unchanged. Run with the product's writer and reader over Alpine v3.25 `main` and `community` (28,645 entries): each entry
+is written byte for byte as Alpine writes it, and none is refused; the longest line that is no list has 178 bytes, the longest dependency
+212.
+
 ## What this does not cover
 
 ### H-5081 · The local members of a virtual directory together may pass what one index can hold
@@ -2569,11 +2597,3 @@ replicas behind one address. Live with APK-5, for the cuts since APK-EP.
 Each replica dates the merges it makes; a client whose last answer came from a replica whose merge is dated at or after the date another
 replica gives a changed merge gets `304` from that replica and keeps its old index until the next change. What makes it real: a change
 within the same second on two replicas, or clocks that differ by more than the time between two changes.
-
-### H-4937 · A package with a list or a description of more than 128 KiB makes its directory's v2 index unreadable for apk
-
-Component: the v2 index Quader writes (R-APK-007): a local repository's, and a virtual's merge. Subject: every client of the directory. Live
-since APK-3. Quader writes each field on one line, and a package's entry may hold 1 MiB (R-APK-013), so whoever may upload to a directory can
-write such a line. apk reads no line past 128 KiB (127 KiB read, 129 KiB not, run on 2026-12-23) [V-docker]: 3.0.12 refuses the whole index
-("v2 database format error"), 2.14.13 drops the package and what follows it. What makes it real: a package with some thousand provides, or
-a hostile upload. Alpine's longest list, the provides of `rocq`, is 82 KB.

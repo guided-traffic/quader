@@ -53,6 +53,8 @@ apk add hello=1.0-r0
   `409 apk_package_exists`. The indexes `APKINDEX.tar.gz` and `Packages.adb` are built a moment later.
 - A directory holds about five times the packages of Alpine's `community`. A full one answers `409 apk_directory_full`: delete packages, or
   publish into another directory.
+- A package of which one field or one dependency is longer than the 127 KiB apk reads of a line of an index answers `413`; the message names
+  the field. Lists may be longer.
 - An upload to a virtual repository goes to its **Deployment target**.
 
 **Upload package** on a local repository's page takes the `.apk` without a client. It asks for **Directory**, what your hosts' line names

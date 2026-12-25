@@ -94,7 +94,7 @@ func readGeneration(r io.Reader, lim untrusted.Limits) (*incoming, error) {
 
 // check holds what the package declares, a file of size bytes, to the path it was uploaded to (R-APK-013): the file name is
 // `<name>-<version>.apk` of the package, its architecture is the directory's or noarch, and its entry is one every reader of the
-// directory's indexes takes.
+// directory's indexes takes, apk's of its lines among them.
 func (in *incoming) check(ap apkPath, size int64) error {
 	if err := in.checkName(ap); err != nil {
 		return err
@@ -105,6 +105,9 @@ func (in *incoming) check(ap apkPath, size int64) error {
 	var err error
 	if in.takes, err = dirindex.Entry(in.format, ap.arch, size, in.info); err != nil {
 		return apkfile.Invalid("no index can list it: " + err.Error())
+	}
+	if err := dirindex.LinesFit(in.format, in.info); err != nil {
+		return err
 	}
 	return dirindex.EntryFits(in.takes, dirindex.MaxEntryBytes)
 }

@@ -6402,3 +6402,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/formats/untrusted` | `TestR_ARCH_028_AZipMemberHasOneSize` | under 0.01 s | eleven archives of about 200 bytes | none measurable |
 
 With 25 formats nothing grows: the rule on sizes is tested once, in the reader the formats share.
+
+## 285. What the bounds and readers of Alpine's files add (BUNDLE-APK-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/apk/apkindex` | `TestR_APK_007_NoLineIsLongerThanApkReads` (Q-APK-4660) | 0.01 s | entries of up to 130 KB in memory, since their size is what is tested | none measurable |
+| Unit, `internal/formats/apk` | `TestR_APK_018_AMergedV2IndexHoldsNoLineLongerThanApkReads`; one case more in `TestR_APK_013_APackageNoIndexCanListIsRefused` | 0.01 s | a description of 130 KB in memory | none measurable |
+
+No integration case and no client. With 25 formats nothing grows: the files are apk's own.

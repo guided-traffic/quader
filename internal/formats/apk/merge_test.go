@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"crypto"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats/apk/adb"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
+	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
 )
 
@@ -193,6 +195,35 @@ func TestR_APK_018_AnEntryOfAnotherPkgnameSpecIsLeftOutOfPackagesAdb(t *testing.
 	_, names2 := mergedEntries(t, mg.files[0], false)
 	if len(names2) != 2 || mg.winners[entryKey("libbar", "1.0-r0")] != 1 {
 		t.Errorf("APKINDEX.tar.gz lists %q and winners are %v, want both and libbar from the second member", names2, mg.winners)
+	}
+}
+
+// TestR_APK_018_AMergedV2IndexHoldsNoLineLongerThanApkReads: an entry of a member with such a line is left out of the merged v2 index and
+// counted, the other packages stay; one member's file with a long line is written anew and not signed again. Unit tier, 130 KB in memory.
+func TestR_APK_018_AMergedV2IndexHoldsNoLineLongerThanApkReads(t *testing.T) {
+	foo := newRemotePkg("libfoo", "1.0-r0", "x86_64")
+	long := newRemotePkg("liblong", "1.0-r0", "x86_64")
+	long.info.Description = strings.Repeat("x", apkindex.MaxLineBytes)
+	alone := memberFiles(t, indexV2("x86_64", upstreamKey(), foo), nil)
+	alone[0].v2.LongLines = true // as of a list the upstream wrote on one line
+	for name, c := range map[string]struct {
+		parts   []mergePart
+		dropped int
+	}{
+		"an entry": {[]mergePart{
+			{files: memberFiles(t, indexV2("x86_64", upstreamKey(), foo), nil)},
+			{files: memberFiles(t, indexV2("x86_64", upstreamKey(), long), nil)},
+		}, 1},
+		"a list": {[]mergePart{{files: alone}}, 0},
+	} {
+		mg, err := mergeDirectory("acme/apk-virtual "+mergeDir, mergeDir, indexFamily(IndexV2), c.parts, virtualSigner())
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, names := mergedEntries(t, mg.files[0], false)
+		if len(names) != 1 || f.v2.LongLines || mg.dropped != c.dropped || f.v2.Description != "acme/apk-virtual "+mergeDir {
+			t.Errorf("%s: APKINDEX.tar.gz lists %q, long lines %t, %d dropped", name, names, f.v2.LongLines, mg.dropped)
+		}
 	}
 }
 

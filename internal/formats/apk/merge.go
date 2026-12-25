@@ -18,7 +18,8 @@ import (
 // package file and asks nothing: virtual.go hands it the members' parsed files and what each lets in.
 //
 //	members' files ─▶ winners: per name and version the first member that lists it in any file of the family, among the entries it lets in
-//	               ─▶ per file: the winners' entries of that file; Packages.adb only those of the first holder's pkgname-spec
+//	               ─▶ per file: the winners' entries of that file; Packages.adb only those of the first holder's pkgname-spec,
+//	                  APKINDEX.tar.gz only those whose lines apk reads
 //	               ─▶ one holder whose every entry won: its file signed again byte for byte; else written anew, the virtual's description
 
 // indexFrame is an index file opened, a v2 APKINDEX.tar.gz or an ADB index: its signatures and what they cover are read, none of its
@@ -135,7 +136,8 @@ type mergePart struct {
 type merged struct {
 	files   [][]byte
 	winners map[string]int
-	// dropped counts the entries of an ADB index left out for a pkgname-spec other than the first holder's.
+	// dropped counts the entries a file leaves out: of an ADB index for a pkgname-spec other than the first holder's, of a v2 index for a
+	// line longer than apk reads.
 	dropped int
 }
 
@@ -197,6 +199,9 @@ func mergeFile(description, dir string, v3 bool, j int, parts []mergePart, kept 
 			spec = f.v3.PkgnameSpec
 		}
 		holders = append(holders, i)
+		if !v3 && f.v2.LongLines { // a list is written on several lines, another long line is left out below
+			whole = false
+		}
 		es := f.entries()
 		for k := range es {
 			e := &es[k]
@@ -209,6 +214,8 @@ func mergeFile(description, dir string, v3 bool, j int, parts []mergePart, kept 
 				// path that holds no such package (R-APK-018).
 				dropped++
 				whole = false
+			case !v3 && f.v2.LongLines && hasLongLine(e):
+				dropped++ // apk would not read the file past the line: the other members' packages stay installable (Q-APK-4660)
 			default:
 				seen[key] = true
 				list = append(list, *e)
@@ -234,6 +241,12 @@ func mergeFile(description, dir string, v3 bool, j int, parts []mergePart, kept 
 		return nil, 0, errs.E(errs.Internal, errs.CodeInternal, "The merged index of "+dir+" cannot be written.", errs.WithCause(err))
 	}
 	return buf.Bytes(), dropped, nil
+}
+
+// hasLongLine reports whether the v2 entry of e would have a line longer than apk reads.
+func hasLongLine(e *apkfile.Info) bool {
+	_, _, ok := apkindex.LongLine(*e)
+	return ok
 }
 
 func v2Signers(ss []dirindex.Signer) []apkindex.Signer {

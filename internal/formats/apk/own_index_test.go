@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
+	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -59,7 +60,8 @@ func TestR_APK_018_QuadersOwnIndexIsReadByItsSizeAlone(t *testing.T) {
 }
 
 // TestR_APK_013_APackageNoIndexCanListIsRefused: an upload whose package has an entry above the bound of one package is 413, of either
-// generation; the fill of a remote, whose indexes are its upstream's, takes it and counts nothing. Unit tier, 1 MB in memory.
+// generation, and so is a v2 package whose description is longer than a line apk reads; the fill of a remote, whose indexes are its
+// upstream's, takes it and counts nothing. Unit tier, 1 MB in memory.
 func TestR_APK_013_APackageNoIndexCanListIsRefused(t *testing.T) {
 	ap, _ := parsePath("main/x86_64/big-1.0-r0.apk")
 	for _, format := range []string{rows.FormatV2, rows.FormatV3} {
@@ -74,6 +76,11 @@ func TestR_APK_013_APackageNoIndexCanListIsRefused(t *testing.T) {
 		}
 		if err := in.check(ap, 1); !untrusted.IsTooLarge(err) {
 			t.Errorf("a %s package above the bound: %v", format, err)
+		}
+		in.info.Description = strings.Repeat("x", apkindex.MaxLineBytes) // with its letter a line longer than apk reads
+		if err := in.check(ap, 1); (err == nil) != (format == rows.FormatV3) || err != nil &&
+			(!untrusted.IsTooLarge(err) || !strings.Contains(err.Error(), "the package's description")) {
+			t.Errorf("a %s package whose description is longer than a line apk reads: %v", format, err)
 		}
 	}
 }

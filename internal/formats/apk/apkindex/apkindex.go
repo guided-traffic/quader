@@ -28,6 +28,14 @@ import (
 // MaxDescriptionBytes is where the writer cuts a description (R-APK-007).
 const MaxDescriptionBytes = 160
 
+// The lines of an entry, their line feeds included (Q-APK-4660). Write puts a list on a further line of its letter where a line would pass
+// listLineBytes, as Alpine's own indexes write a long one; a value that is no list and a single dependency are one line, of which apk 2.14.13
+// and 3.0.12 read MaxLineBytes (run on 2026-12-25).
+const (
+	MaxLineBytes  = 127 << 10
+	listLineBytes = 32 << 10
+)
+
 // Frame is a v2 index whose members were read and of whose entries nothing was: what a signature is verified over, and what is signed
 // again (Resign).
 type Frame struct {
@@ -42,6 +50,8 @@ type Index struct {
 	*Frame
 	Description string
 	Packages    []apkfile.Info
+	// LongLines says that a line of the index is longer than MaxLineBytes: what Quader signs of it is written anew (R-APK-018).
+	LongLines bool
 }
 
 // ErrNoTrustedSignature is the error of an index that no RSA signature member verifies with a key of the set.
@@ -140,7 +150,7 @@ func (x *Frame) Decode(b *apkfile.Budget) (*Index, error) {
 	ix := &Index{Frame: x}
 	err = walkMember(tr, h, func(name string, size int64) (err error) {
 		if name == "APKINDEX" {
-			ix.Packages, err = decodeEntries(tr, b)
+			ix.Packages, ix.LongLines, err = decodeEntries(tr, b)
 			return err
 		}
 		if err := b.Spend(3 * size); err != nil { // the buffer, which grows to at most twice it, and the string
@@ -219,21 +229,22 @@ func sparse(h *tar.Header) bool {
 	return false
 }
 
-// decodeEntries decodes the entries of APKINDEX one at a time. The list grows with them; the text of one entry is held at a time.
-func decodeEntries(r io.Reader, b *apkfile.Budget) ([]apkfile.Info, error) {
+// decodeEntries decodes the entries of APKINDEX one at a time and says whether a line is longer than MaxLineBytes. The list grows with
+// them; the text of one entry is held at a time.
+func decodeEntries(r io.Reader, b *apkfile.Budget) (_ []apkfile.Info, long bool, _ error) {
 	er := &entryReader{br: bufio.NewReaderSize(r, 32<<10), budget: b}
 	var out []apkfile.Info
 	for {
 		text, err := er.next()
 		if errors.Is(err, io.EOF) {
-			return out, nil
+			return out, er.long, nil
 		}
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		info, err := entry(text, b)
 		if err != nil {
-			return nil, fmt.Errorf("entry %d: %w", len(out)+1, err)
+			return nil, false, fmt.Errorf("entry %d: %w", len(out)+1, err)
 		}
 		out = append(out, info)
 	}
@@ -244,6 +255,7 @@ type entryReader struct {
 	br     *bufio.Reader
 	budget *apkfile.Budget
 	text   []byte
+	long   bool // a line was longer than MaxLineBytes
 }
 
 // next returns the text of the next entry without its last line feed, valid until the next call; io.EOF after the last.
@@ -255,7 +267,9 @@ func (e *entryReader) next() ([]byte, error) {
 		if err != nil && !errors.Is(err, io.EOF) {
 			return nil, err
 		}
-		if line := e.text[at:]; err == nil && len(line) > 1 { // more than its line feed
+		line := e.text[at:]
+		e.long = e.long || len(line) > MaxLineBytes
+		if err == nil && len(line) > 1 { // more than its line feed
 			continue
 		} else if err == nil {
 			e.text = e.text[:at]
@@ -397,9 +411,10 @@ type Signer struct {
 
 // Write writes a v2 index of pkgs for the architecture directory arch (R-APK-007): every entry with the directory's architecture as
 // its A:, also a noarch package's, as Alpine writes it; the entries sorted by name and then by apk's version order; the fields in the
-// order of apk-tools 3.0.12, each only when the package has a value but S: and I:, which are always written; DESCRIPTION cut to 160
-// bytes; modification times 0 and owner root. Ahead of the index member one RSA256 signature member per signer, in their order, the
-// active key's first during a rotation (R-APK-012).
+// order of apk-tools 3.0.12, each only when the package has a value but S: and I:, which are always written, a long list on several
+// lines of its letter (Q-APK-4660); DESCRIPTION cut to 160 bytes; modification times 0 and owner root. Ahead of the index member one
+// RSA256 signature member per signer, in their order, the active key's first during a rotation (R-APK-012). An entry with a LongLine is the
+// caller's to keep out.
 func Write(w io.Writer, description, arch string, pkgs []apkfile.Info, signers []Signer) error {
 	member, err := IndexMember(description, arch, pkgs)
 	if err != nil {
@@ -500,13 +515,36 @@ type entryWriter interface {
 	io.StringWriter
 }
 
-// writeEntry writes the entry of p with A: set to arch and the empty line that ends it.
+// writeEntry writes the entry of p with A: set to arch and the empty line that ends it, a long list on several lines.
 func writeEntry(b entryWriter, arch string, p apkfile.Info) {
 	line := func(k byte, v string) {
 		if v != "" {
 			_ = b.WriteByte(k)
 			_ = b.WriteByte(':')
 			_, _ = b.WriteString(v)
+			_ = b.WriteByte('\n')
+		}
+	}
+	list := func(k byte, ds []version.Dependency) {
+		n := 0 // the bytes of the line that is open
+		for _, d := range ds {
+			s := d.String()
+			if n > 0 && n+len(s)+2 > listLineBytes { // the space ahead of it and the line feed
+				_ = b.WriteByte('\n')
+				n = 0
+			}
+			if n == 0 {
+				_ = b.WriteByte(k)
+				_ = b.WriteByte(':')
+				n = 2
+			} else {
+				_ = b.WriteByte(' ')
+				n++
+			}
+			_, _ = b.WriteString(s)
+			n += len(s)
+		}
+		if n > 0 {
 			_ = b.WriteByte('\n')
 		}
 	}
@@ -529,9 +567,9 @@ func writeEntry(b entryWriter, arch string, p apkfile.Info) {
 	num('t', p.BuildTime, false)
 	line('c', p.Commit)
 	num('k', p.ProviderPriority, false)
-	line('D', joined(p.Depends))
-	line('p', joined(p.Provides))
-	line('i', joined(p.InstallIf))
+	list('D', p.Depends)
+	list('p', p.Provides)
+	list('i', p.InstallIf)
 	_ = b.WriteByte('\n')
 }
 
@@ -551,13 +589,35 @@ func (c *counted) WriteByte(byte) error { *c++; return nil }
 
 func (c *counted) WriteString(s string) (int, error) { *c += counted(len(s)); return len(s), nil }
 
-func joined(ds []version.Dependency) string {
-	out := make([]string, len(ds))
-	for i, d := range ds {
-		out[i] = d.String()
-	}
-	return strings.Join(out, " ")
+// LongLine finds the first line the entry of p would have that is longer than MaxLineBytes: its letter and its bytes. ok is false where
+// there is none.
+func LongLine(p apkfile.Info) (letter byte, size int, ok bool) {
+	var m lineMeter
+	writeEntry(&m, p.Arch, p)
+	return m.long, m.size, m.long != 0
 }
+
+// lineMeter measures the lines of an entry writeEntry writes, whose first byte is the line's letter and whose last is its line feed.
+type lineMeter struct {
+	letter, long byte
+	n, size      int
+}
+
+func (m *lineMeter) WriteByte(c byte) error {
+	if m.n == 0 {
+		m.letter = c
+	}
+	m.n++
+	if c == '\n' {
+		if m.n > MaxLineBytes && m.long == 0 {
+			m.long, m.size = m.letter, m.n
+		}
+		m.n = 0
+	}
+	return nil
+}
+
+func (m *lineMeter) WriteString(s string) (int, error) { m.n += len(s); return len(s), nil }
 
 // ratio fails a member that decompresses by more than ratio:1 of the compressed bytes consumed.
 type ratio struct {

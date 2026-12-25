@@ -79,7 +79,7 @@ const statusPartial = "quader; detail=partial"
 const resolvedFromHeader = "Quader-Resolved-From"
 
 // virtualRenderVersion is part of a kept merge's key: a change of what the merge writes raises it.
-const virtualRenderVersion = 1
+const virtualRenderVersion = 2
 
 // vfile is one index file of a member: whether it has it, what identifies its bytes, and how they are read.
 type vfile struct {
@@ -502,7 +502,8 @@ func (vm *vmerge) render(ctx context.Context) (*vresult, error) {
 		return nil, err
 	}
 	if mg.dropped > 0 {
-		vm.log(ctx).Info("a virtual repository's merged index left out entries of a member whose pkgname-spec differs from the first member's",
+		vm.log(ctx).Info("a virtual repository's merged index left out entries of a member whose pkgname-spec differs from the first member's, or "+
+			"with a line longer than apk reads",
 			"repository", repo, "dir", vm.dir, "entries", mg.dropped)
 	}
 	winners := make(map[string]int, len(mg.winners))

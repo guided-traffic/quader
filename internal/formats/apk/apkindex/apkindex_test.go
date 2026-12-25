@@ -247,11 +247,72 @@ func TestR_APK_007_AListGoesOnOnAFurtherLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := ix.Packages[0]
-	if got := joined(p.Depends) + "|" + joined(p.Provides) + "|" + joined(p.InstallIf); got != "b g>2|c=1 d e|f h" {
-		t.Errorf("the lists read %q", got)
+	want := [][]version.Dependency{relations(t, "b", "g>2"), relations(t, "c=1", "d", "e"), relations(t, "f", "h")}
+	if got := [][]version.Dependency{p.Depends, p.Provides, p.InstallIf}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the lists read %v", got)
 	}
 	if _, err := read(memberOf(head+"V:1.0-r1\n\n", nil)); err == nil || !strings.Contains(err.Error(), "the field V: stands twice") {
 		t.Errorf("a version twice: %v", err)
+	}
+}
+
+// relations parses dependencies.
+func relations(t *testing.T, s ...string) (out []version.Dependency) {
+	t.Helper()
+	for _, d := range s {
+		p, err := version.ParseDependency(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// TestR_APK_007_NoLineIsLongerThanApkReads: a long list is written on lines of its letter of at most 32 KiB each, reads back whole and is
+// counted as it is written; a value that is no list and a single dependency are named where their line is longer than MaxLineBytes, not at
+// it, and so is an index that holds such a line. Unit tier, entries of up to 130 KB, since their size is what is tested.
+func TestR_APK_007_NoLineIsLongerThanApkReads(t *testing.T) {
+	bare := apkfile.Info{Name: "a", Version: "1-r0", Arch: "x86_64", Hash: bytes.Repeat([]byte{7}, 20)}
+	long := bare
+	for i := range 3000 {
+		long.Provides = append(long.Provides, relations(t, "cmd:tool-"+strconv.Itoa(i)+"=1")...)
+	}
+	long.Depends, long.InstallIf = long.Provides, long.Provides
+	text := Text("x86_64", []apkfile.Info{long})
+	lines := map[byte]int{}
+	for line := range bytes.Lines(text) {
+		lines[line[0]]++
+		if len(line) > listLineBytes {
+			t.Errorf("a line %c: of %d bytes", line[0], len(line))
+		}
+	}
+	if lines['D'] != 2 || lines['p'] != 2 || lines['i'] != 2 || lines['P'] != 1 {
+		t.Errorf("the lines by their letter: %v", lines)
+	}
+	got, longLines, err := decodeEntries(bytes.NewReader(text), apkfile.NewBudget(apkfile.MaxDecodedBytes, nil))
+	if err != nil || longLines || len(got) != 1 || !reflect.DeepEqual(got[0], long) {
+		t.Errorf("the entry does not read back: %v", err)
+	}
+	if size, _ := EntrySize("x86_64", long); size != int64(len(text)) {
+		t.Errorf("%d bytes are counted, %d written", size, len(text))
+	}
+
+	for letter, with := range map[byte]func(value string) apkfile.Info{
+		'T': func(v string) apkfile.Info { i := bare; i.Description = v; return i },
+		'D': func(v string) apkfile.Info { i := bare; i.Depends = relations(t, "b", v, "c"); return i },
+	} {
+		for over := range 2 {
+			p := with(strings.Repeat("x", MaxLineBytes-len("T:\n")+over))
+			k, size, ok := LongLine(p)
+			if ok != (over == 1) || ok && (k != letter || size != MaxLineBytes+1) {
+				t.Errorf("a line %c: %d bytes past the bound: %c %d %t", letter, over, k, size, ok)
+			}
+			_, longLines, err := decodeEntries(bytes.NewReader(Text("x86_64", []apkfile.Info{p})), apkfile.NewBudget(apkfile.MaxDecodedBytes, nil))
+			if err != nil || longLines != ok {
+				t.Errorf("an index with a line %c: %d bytes past the bound: long %t, %v", letter, over, longLines, err)
+			}
+		}
 	}
 }
 
@@ -345,22 +406,12 @@ func keys(t testing.TB) (a, b, c *rsa.PrivateKey) {
 // TestR_APK_009_AnEntrysSizeIsWhatIsWrittenAndRead: what EntrySize says an entry takes is what Text writes of it and what its decode
 // spends, field by field and for the fixtures' packages. Unit tier, a few KB.
 func TestR_APK_009_AnEntrysSizeIsWhatIsWrittenAndRead(t *testing.T) {
-	deps := func(s ...string) (out []version.Dependency) {
-		for _, d := range s {
-			p, err := version.ParseDependency(d)
-			if err != nil {
-				t.Fatal(err)
-			}
-			out = append(out, p)
-		}
-		return out
-	}
 	bare := apkfile.Info{Name: "a", Version: "1-r0", Arch: "noarch", Hash: bytes.Repeat([]byte{7}, 20)}
 	full := bare
 	full.Description, full.URL, full.License, full.Origin, full.Maintainer, full.Commit = "ünï", "https://a.example", "MIT", "o", "m <m@a.example>", "0a0b"
 	full.FileSize, full.InstalledSize, full.BuildTime, full.ProviderPriority = 1<<33, 1<<40, 1765960800, 5
-	full.Depends, full.Provides = deps("b", "c>=1.2-r3", "!d"), deps("so:a.so.1=1.0")
-	full.InstallIf, full.Replaces = deps("e=2", "f"), deps("g")
+	full.Depends, full.Provides = relations(t, "b", "c>=1.2-r3", "!d"), relations(t, "so:a.so.1=1.0")
+	full.InstallIf, full.Replaces = relations(t, "e=2", "f"), relations(t, "g")
 	pkgs := append(packages(t), bare, full)
 	var decoded, largest int64
 	for _, p := range pkgs {
@@ -377,7 +428,7 @@ func TestR_APK_009_AnEntrysSizeIsWhatIsWrittenAndRead(t *testing.T) {
 	}
 	var spent int64
 	b := apkfile.NewBudget(1<<20, func(n int64) error { spent += n; return nil })
-	if _, err := decodeEntries(bytes.NewReader(Text("x86_64", pkgs)), b); err != nil || spent < decoded || spent >= decoded+4*largest {
+	if _, _, err := decodeEntries(bytes.NewReader(Text("x86_64", pkgs)), b); err != nil || spent < decoded || spent >= decoded+4*largest {
 		t.Errorf("the whole index spends %d, its entries %d and the largest is %d: %v", spent, decoded, largest, err)
 	}
 }

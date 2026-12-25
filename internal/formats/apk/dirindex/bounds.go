@@ -105,6 +105,45 @@ func (b Bounds) Full(dir string, has rows.Entries) error {
 		errs.WithExtension("directory", dir), errs.WithExtension("list", e.List), errs.WithExtension("limit", e.Limit))
 }
 
+// fieldName is a letter of a v2 index entry whose line can be long, as a refusal names it; a name and a version stand in the path.
+func fieldName(letter byte) string {
+	switch letter {
+	case 'T':
+		return "description"
+	case 'U':
+		return "URL"
+	case 'L':
+		return "license"
+	case 'o':
+		return "origin"
+	case 'm':
+		return "maintainer"
+	case 'c':
+		return "commit"
+	case 'D':
+		return "longest dependency"
+	case 'p':
+		return "longest provided name"
+	case 'i':
+		return "longest install-if dependency"
+	}
+	return "field " + string(rune(letter)) + ":"
+}
+
+// LinesFit refuses a package of whose entry in APKINDEX.tar.gz a line would be longer than apk reads (413), naming the field. A v3 package
+// has no such entry.
+func LinesFit(format string, i apkfile.Info) error {
+	if format != rows.FormatV2 {
+		return nil
+	}
+	k, size, long := apkindex.LongLine(i)
+	if !long {
+		return nil
+	}
+	return untrusted.TooLarge(fmt.Sprintf("the package's %s would be a line of %d bytes in the directory's index %s, more than the %d apk reads",
+		fieldName(k), size, FileV2, apkindex.MaxLineBytes))
+}
+
 // EntryFits refuses a package whose entry in an index is above max bytes, MaxEntryBytes for an upload, naming the index (413).
 func EntryFits(e rows.Entries, max int64) error {
 	for _, x := range []struct {
