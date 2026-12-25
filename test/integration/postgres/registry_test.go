@@ -315,6 +315,27 @@ func TestStorageSchema(t *testing.T) {
 		if _, err := admin.Exec(ctx, `INSERT INTO quader.item_properties (item_id, key, value) VALUES ($1, 'build.note', $2)`, item, value); err == nil {
 			t.Fatal("the same key and value twice must violate item_properties_unique")
 		}
+		// Two published texts that share an MD5 are two values: no weak hash decides that a value is stored already (Q-STOR-1381).
+		for _, v := range []string{
+			"TEXTCOLLBYfGiJUETHQ4hAcKSMd5zYpgqf1YRDhkmxHkhPWptrkoyz28wnI9V0aHeAuaKnak",
+			"TEXTCOLLBYfGiJUETHQ4hEcKSMd5zYpgqf1YRDhkmxHkhPWptrkoyz28wnI9V0aHeAuaKnak",
+		} {
+			exec(`INSERT INTO quader.item_properties (item_id, key, value) VALUES ($1, 'build.pair', $2) ON CONFLICT DO NOTHING`, item, v)
+		}
+		if n := scalar[int](t, admin, `SELECT count(*) FROM quader.item_properties WHERE item_id = $1 AND key = 'build.pair'`, item); n != 2 {
+			t.Fatalf("%d of the two values with one MD5 are stored", n)
+		}
+	})
+
+	t.Run("R-STOR-003 R-OPS-056 the key of a property value and of an audit row is no MD5", func(t *testing.T) {
+		for name, def := range map[string]string{
+			"item_properties_unique": `SELECT pg_get_indexdef('quader.item_properties_unique'::regclass)`,
+			"audit_row_key":          `SELECT pg_get_functiondef(oid) FROM pg_proc WHERE proname = 'audit_row_key' AND pronamespace = 'quader'::regnamespace`,
+		} {
+			if got := scalar[string](t, admin, def); strings.Contains(got, "md5") {
+				t.Errorf("%s hashes with MD5: %s", name, got)
+			}
+		}
 	})
 
 	t.Run("R-STOR-003 paths sort bytewise: a subtree query for a/b does not return a/b0", func(t *testing.T) {

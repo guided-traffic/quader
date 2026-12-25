@@ -58,8 +58,8 @@ const (
 	ActReads = "reads"
 )
 
-// actions of each act whose events a row joins. The statements of the rows (audit.sql) and the act of the function audit_row_key of migration
-// 00196 name the same actions; TestR_OPS_056_TheStatementsNameTheGroupedActions holds them together.
+// actions of each act whose events a row joins. The statements of the rows (audit.sql) and the act of the function audit_row_key of the
+// schema name the same actions; TestR_OPS_056_TheStatementsNameTheGroupedActions holds them together.
 var actActions = map[string][]string{
 	ActDownload: {EventArtifactDownloaded},
 	ActDataKeys: {EventBastionDataKeyHanded},

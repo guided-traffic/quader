@@ -1504,7 +1504,8 @@ a backup: a restore starts empty and the next lock inserts the row again. Expand
 ## The rows of changes in the audit log (00144)
 
 [00144_audit_change_rows](../../internal/meta/postgres/migrations/00144_audit_change_rows.sql) replaces 00142's key and index with
-`audit_row_key(action, repository, unit, actor_type, actor_id, actor_name, token_id, source_ip)` (immutable SQL, the MD5 as a `uuid`)
+`audit_row_key(action, repository, unit, actor_type, actor_id, actor_name, token_id, source_ip)` (immutable SQL, a hash as a `uuid`;
+an MD5 here, since [00357](#keys-over-a-text-are-sha-256-00357) of SHA-256)
 and the partial index `audit_event_row_idx` (the key, `occurred_at`, `id`) over every grouped action of `audit.GroupedEvents` that names a
 unit: the downloads and the data keys as before, and from this step the actions of a push (`artifact.deployed`, `package.published`,
 `npm.publish`), of a delete (`artifact.deleted`, `oci.manifest.deleted`, `deb.package.deleted`, `npm.unpublish`, `package.deleted`,
@@ -2161,3 +2162,16 @@ icon changes; a project's version and a repository's `config_version` stay (Q-AP
 `namespace_claims.pattern`, 256 characters, by 1 to 1,024 bytes
 ([Q-REPO-746](../spec/repositories-and-proxy.md#q-repo-746--every-name-a-local-repository-takes-fits-a-claim-whose-pattern-has-up-to-1024-bytes)).
 `namespace_claim_owners.pattern` follows by its foreign key.
+
+## Keys over a text are SHA-256 (00357)
+
+[00357_text_keys_sha256](../../internal/meta/postgres/migrations/00357_text_keys_sha256.sql) takes MD5 out of the two places where a hash
+decides whether two texts are the same ([Q-STOR-1381](../spec/storage.md#q-stor-1381--a-hash-that-decides-whether-two-texts-are-the-same-is-sha-256)):
+
+- `item_properties_unique` is on `(item_id, key, text_sha256(value))`. `text_sha256(text)` is a wrapper marked `IMMUTABLE`, because
+  PostgreSQL refuses `convert_to` in an index; use it for an index over a text that may exceed the entry limit.
+- `audit_row_key` and `audit_event_row_idx` are those of 00243 with the first 16 bytes of the SHA-256. The function calls no function of the
+  schema (see [00144](#the-rows-of-changes-in-the-audit-log-00144)). A later migration that defines it again starts from this body; a test of
+  the schema refuses an MD5 in either. PostgreSQL no longer inlines it: 7 to 9 µs a call in place of 2 (measured over 200,000 calls).
+
+Expand phase only.

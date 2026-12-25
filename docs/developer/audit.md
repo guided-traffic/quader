@@ -204,7 +204,7 @@ are a function of the stored events, so the same events form the same rows on ev
   (`artifact.downloaded`), `datakeys` (`bastion.data_key.handed`), `upload` (`artifact.deployed`, `package.published`, `npm.publish`),
   `delete` (`artifact.deleted`, `oci.manifest.deleted`, `deb.package.deleted`, `npm.unpublish`, `package.deleted`,
   `ansible.version.deleted`), `writes` (`authz.write.allowed`) and `reads` (`authz.read.allowed`). `GroupedEvents` lists them; a new action
-  of an act is added there, in the `CASE` of `audit_row_key` (migration 00196) and in the lists of the statements and of the index, which
+  of an act is added there, in the `CASE` of `audit_row_key` (newest: migration 00357) and in the lists of the statements and of the index, which
   `TestR_OPS_056_TheStatementsNameTheGroupedActions` holds together.
 - **A run of the system.** The job worker puts the job's ID into its handler's context (`audit.WithJob`); `Writer.RecordAllTx` adds it as
   `details.job` to a delete a system actor writes there (`withRun` in [run.go](../../internal/audit/run.go)), and `audit_row_key` takes
@@ -223,8 +223,8 @@ are a function of the stored events, so the same events form the same rows on ev
   `<namespace.name>@<version>` and the name, Debian's the file's own (`rows.Published.Unit`, `rows.PackageDeleted.Unit`, set by the hook
   from the format's classification of the path). `authz.Engine.decisionEvent` names an allowed write's package, else its path's folder
   (`writeUnit`). The trace of a data key handed to a Bastion and a download a Bastion reports carry a download's unit.
-- **The key.** `audit_row_key(action, repository, unit, actor_type, actor_id, actor_name, token_id, source_ip)` of migration 00144, an
-  MD5 as `uuid` whose first part is the act (a `CASE` in its body: an index's expression is evaluated with the system's schemas as its
+- **The key.** `audit_row_key(action, repository, unit, actor_type, actor_id, actor_name, token_id, source_ip)`, since migration 00357
+  the first 16 bytes of a SHA-256 as `uuid`, whose text begins with the act (a `CASE` in its body: an index's expression is evaluated with the system's schemas as its
   search path, so it calls no function of the schema), indexed with `occurred_at` and `id` for the actions of `GroupedEvents` that name a
   unit (`audit_event_row_idx`). A statement that walks it states both predicates of the index (`action IN (…)` and
   `details ->> 'unit' IS NOT NULL`) literally, so the planner can use it.

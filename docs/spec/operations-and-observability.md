@@ -2999,8 +2999,8 @@ Nothing an auditor can prove gets weaker: `GET /api/v1/audit/events`, `GET /api/
 event and one line per file, per version and per decision.
 
 - **The acts** ([Q-OPS-447](#q-ops-447--the-key-of-a-row-holds-the-act-so-a-pushs-files-and-its-version-are-one-row)). The key of a row
-  (`audit_row_key`, migration 00144, since 00196 over the event's details) holds the act an action is part of, not the action, so that
-  the events of different actions of one act join:
+  (`audit_row_key`, migration 00144, since 00196 over the event's details, since 00357 of SHA-256) holds the act an action is
+  part of, not the action, so that the events of different actions of one act join:
 
   | Act (`group.act`) | Its actions | The row's word |
   |---|---|---|

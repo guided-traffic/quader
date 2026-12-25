@@ -8,8 +8,8 @@ import (
 // The removals of one run of the system are one row of the audit log (operations-and-observability.md R-OPS-056, H-2343): a retention
 // run, the cleanup of a remote's examined versions or the sweep of a registry removes many packages at once, each the unit of its delete,
 // and the row's key would make it a row per package. The job worker names the job of the run in the context of its handler; the writer
-// adds the job's ID to every event of a delete that a system actor writes in that context, and the key of a row (audit_row_key, migration
-// 00196) takes the job in place of the unit, so the run's removals join by it.
+// adds the job's ID to every event of a delete that a system actor writes in that context, and the key of a row (audit_row_key of the
+// schema) takes the job in place of the unit, so the run's removals join by it.
 
 type jobKey struct{}
 

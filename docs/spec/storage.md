@@ -328,7 +328,7 @@ CREATE TABLE item_properties (
     value    text NOT NULL CHECK (char_length(value) <= 2400)
 );
 -- values may exceed the btree entry limit; index a hash and a prefix instead of the full value
-CREATE UNIQUE INDEX item_properties_unique ON item_properties (item_id, key, md5(value));
+CREATE UNIQUE INDEX item_properties_unique ON item_properties (item_id, key, text_sha256(value)); -- Q-STOR-1381
 CREATE INDEX item_properties_lookup ON item_properties (key, left(value, 256));
 
 CREATE TABLE item_download_stats (
@@ -16106,6 +16106,27 @@ Cost, one run on a development machine: the commit of 256 MiB in parts of 16 MiB
 1.50 s after 1.47 s on an encrypted connection.
 
 **Applied in the spec:** R-STOR-006, R-STOR-080.
+
+### Q-STOR-1381 · A hash that decides whether two texts are the same is SHA-256
+
+Status: **Decided by the development agent on 2026-12-25** (package SRI-HASHKEY-1) — selected from the options below; it stands until the
+owner objects.
+
+**Built:** the unique index of the property values and the key of a row of the audit log (R-OPS-056) hash with SHA-256, not MD5.
+
+Context: a property value may exceed an index entry, so the index held its MD5. Pairs of short texts with one MD5 are published, and the
+statements insert with `ON CONFLICT DO NOTHING`: the second value of such a pair was dropped, and the request succeeded.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) SHA-256 in both, in one migration (chosen)** | No value is lost, and no weak hash decides anything | The audit key's function is written once more, and a call costs a few microseconds more |
+| (b) The property index alone | Closes the case that loses data | The audit screen still groups by an MD5 |
+| (c) State it as a gap | No code | Two pages explain what one migration removes |
+
+**Choice:** (a). An MD5 stays where a client asks for one, and in the change marks over counters Quader writes itself.
+
+**Applied in the spec:** R-STOR-003. Code:
+[00357_text_keys_sha256.sql](../../internal/meta/postgres/migrations/00357_text_keys_sha256.sql).
 
 ## What this does not cover
 

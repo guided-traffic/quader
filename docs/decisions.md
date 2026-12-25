@@ -23165,10 +23165,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-395 questions on [spec/storage.md](spec/storage.md).
+396 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 395 questions</summary>
+<summary>Q-STOR: 396 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23566,6 +23566,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-1220](spec/storage.md#q-stor-1220--a-cell-of-a-cleanup-runs-report-is-never-a-formula) | A cell of a cleanup run's report is never a formula | Decided by the development agent on 2026-12-25 | (a) The report's handler passes every cell through the guard the exports of the audit log, the vulnerabilities and the usage use | — |
 | [Q-STOR-1221](spec/storage.md#q-stor-1221--a-repositorys-list-says-of-an-instance-wide-rule-what-it-does-to-that-repository) | A repository's list says of an instance-wide rule what it does to that repository | Decided by the development agent on 2026-12-25 | (a) One reduced form for every caller: no `spec.repositories`, `createdBy`, `updatedBy` and `lastRun`; `marks` and `warnings` of the listed repository | — |
 | [Q-STOR-1380](spec/storage.md#q-stor-1380--a-write-from-the-spool-is-compared-with-the-upload-before-it-completes) | A write from the spool is compared with the upload before it completes | Decided by the development agent on 2026-12-25 | (a) The checksum pass also hashes the plaintext it reads; the sum is compared before the last part is sent | — |
+| [Q-STOR-1381](spec/storage.md#q-stor-1381--a-hash-that-decides-whether-two-texts-are-the-same-is-sha-256) | A hash that decides whether two texts are the same is SHA-256 | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-STOR-1420](spec/storage.md#q-stor-1420--a-principal-holds-a-bounded-number-of-live-sessions-across-every-repository) | A principal holds a bounded number of live sessions across every repository | Decided by the development agent on 2026-12-25 | (a) The statement read before a start counts the sessions too: one per 16 MiB of `max_staged_bytes`, 16,384 at least; the insert asks for a live group before it counts | [ADR-541](#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back) |
 
 </details>
