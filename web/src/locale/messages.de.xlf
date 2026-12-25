@@ -59593,8 +59593,8 @@
         <note category="location">src/app/features/repositories/terraform-signing-keys.ts:42</note>
       </notes>
       <segment>
-        <source>Quader cannot use this key. It needs an RSA primary key of at least 3072 bits that can sign, is not revoked, has no expiry, was not created in the future and has no signing subkeys.</source>
-        <target>Quader kann diesen Schlüssel nicht verwenden. Er braucht einen RSA-Primärschlüssel mit mindestens 3072 Bit, der signieren kann, nicht widerrufen ist, nicht abläuft, nicht in der Zukunft erstellt wurde und keine Unterschlüssel zum Signieren hat.</target>
+        <source>Quader cannot use this key. It needs an ECDSA key (P-256, P-384 or P-521) or an RSA key of at least 3072 bits that can sign, is not revoked, has no expiry, was not created in the future and has no signing subkeys.</source>
+        <target>Quader kann diesen Schlüssel nicht verwenden. Er braucht einen ECDSA-Schlüssel (P-256, P-384 oder P-521) oder einen RSA-Schlüssel mit mindestens 3072 Bit, der signieren kann, nicht widerrufen ist, nicht abläuft, nicht in der Zukunft erstellt wurde und keine Unterschlüssel zum Signieren hat.</target>
       </segment>
     </unit>
     <unit id="terraform.key.err.state">
@@ -59626,7 +59626,7 @@
     </unit>
     <unit id="terraform.keys.fingerprints-of">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:61</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:66</note>
       </notes>
       <segment>
         <source>Fingerprints of the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
@@ -59635,7 +59635,7 @@
     </unit>
     <unit id="terraform.keys.rotation.unsigned.one">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:67</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:72</note>
       </notes>
       <segment>
         <source>The next key has not signed 1 provider version yet.</source>
@@ -59644,7 +59644,7 @@
     </unit>
     <unit id="terraform.keys.rotation.unsigned.other">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:68</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:73</note>
       </notes>
       <segment>
         <source>The next key has not signed <ph id="0" equiv="count" disp="n"/> provider versions yet.</source>
@@ -59653,7 +59653,7 @@
     </unit>
     <unit id="terraform.keys.heading">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:86,87</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:91,92</note>
       </notes>
       <segment>
         <source>Signing keys</source>
@@ -59662,7 +59662,7 @@
     </unit>
     <unit id="terraform.keys.intro">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:88,91</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:93,96</note>
       </notes>
       <segment>
         <source> Quader signs the checksums of every provider version with this key. Terraform and OpenTofu fetch it from the repository and name its key ID when they installed a provider whose signature they verified. </source>
@@ -59671,7 +59671,7 @@
     </unit>
     <unit id="terraform.keys.rotation.heading">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:118,119</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:123,124</note>
       </notes>
       <segment>
         <source>Key rotation</source>
@@ -59680,7 +59680,7 @@
     </unit>
     <unit id="terraform.keys.rotation.hint">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:120,121</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:125,126</note>
       </notes>
       <segment>
         <source>Replace the signing key without interrupting installs.</source>
@@ -59689,7 +59689,7 @@
     </unit>
     <unit id="terraform.keys.rotation.since">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:126</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:131</note>
       </notes>
       <segment>
         <source>Both keys sign every new provider version since</source>
@@ -59698,7 +59698,7 @@
     </unit>
     <unit id="terraform.keys.rotation.signed">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:130,133</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:135,138</note>
       </notes>
       <segment>
         <source>The next key has signed every provider version: it can be promoted.</source>
@@ -59707,7 +59707,7 @@
     </unit>
     <unit id="terraform.keys.rotation.resign">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:136,137</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:141,142</note>
       </notes>
       <segment>
         <source> Sign every version with the next key </source>
@@ -59716,7 +59716,7 @@
     </unit>
     <unit id="terraform.keys.rotation.promote">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:140,142</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:145,147</note>
       </notes>
       <segment>
         <source> Promote the next key </source>
@@ -59725,7 +59725,7 @@
     </unit>
     <unit id="terraform.keys.rotation.remove">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:143,145</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:148,150</note>
       </notes>
       <segment>
         <source> Remove the next key </source>
@@ -59734,7 +59734,7 @@
     </unit>
     <unit id="terraform.keys.rotation.intro">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:148,150</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:153,155</note>
       </notes>
       <segment>
         <source> A next key signs every new provider version beside the primary key, and a job signs the stored ones with it. Once it has signed every version, promote it: the download answers name it from then on, and the old key is retired. Terraform and OpenTofu trust the key the answer names, so installs go on working and lock files keep their checksums. </source>
@@ -59743,7 +59743,7 @@
     </unit>
     <unit id="terraform.keys.rotation.generate">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:154,156</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:159,161</note>
       </notes>
       <segment>
         <source> Generate a next key </source>
@@ -59752,7 +59752,7 @@
     </unit>
     <unit id="terraform.keys.rotation.import">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:157,159</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:162,164</note>
       </notes>
       <segment>
         <source> Import a key </source>
@@ -59761,7 +59761,7 @@
     </unit>
     <unit id="terraform.keys.import.key">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:164,165</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:169,170</note>
       </notes>
       <segment>
         <source>Armored secret key</source>
@@ -59770,16 +59770,16 @@
     </unit>
     <unit id="terraform.keys.import.hint">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:176,177</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:181,182</note>
       </notes>
       <segment>
-        <source> An RSA key of at least 3072 bits. It is sent once over this connection and sealed on the server; it is never shown again. </source>
-        <target> Ein RSA-Schlüssel mit mindestens 3072 Bit. Er wird einmal über diese Verbindung gesendet und auf dem Server versiegelt; er wird nie wieder angezeigt. </target>
+        <source> An ECDSA key (P-256, P-384 or P-521) or an RSA key of at least 3072 bits. It is sent once over this connection and sealed on the server; it is never shown again. </source>
+        <target> Ein ECDSA-Schlüssel (P-256, P-384 oder P-521) oder ein RSA-Schlüssel mit mindestens 3072 Bit. Er wird einmal über diese Verbindung gesendet und auf dem Server versiegelt; er wird nie wieder angezeigt. </target>
       </segment>
     </unit>
     <unit id="terraform.keys.import.pass">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:181,183</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:186,188</note>
       </notes>
       <segment>
         <source>Passphrase</source>
@@ -59788,7 +59788,7 @@
     </unit>
     <unit id="terraform.keys.import.pass-hint">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:192,193</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:197,198</note>
       </notes>
       <segment>
         <source> Only if the key is protected. It is used once and never stored. </source>
@@ -59797,7 +59797,7 @@
     </unit>
     <unit id="terraform.keys.import.submit">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:196,197</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:201,202</note>
       </notes>
       <segment>
         <source> Import as next key </source>
@@ -59806,7 +59806,7 @@
     </unit>
     <unit id="terraform.keys.loading">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:212,214</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:217,219</note>
       </notes>
       <segment>
         <source>Loading the signing keys.</source>
@@ -59815,7 +59815,7 @@
     </unit>
     <unit id="terraform.keys.caption">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:285</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:290</note>
       </notes>
       <segment>
         <source>Signing keys of this repository</source>
@@ -59824,7 +59824,7 @@
     </unit>
     <unit id="terraform.keys.copy-public-key">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:286</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:291</note>
       </notes>
       <segment>
         <source>Copy public key</source>
@@ -59833,7 +59833,7 @@
     </unit>
     <unit id="terraform.keys.public-key">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:287</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:292</note>
       </notes>
       <segment>
         <source>Public key</source>
@@ -59842,7 +59842,7 @@
     </unit>
     <unit id="terraform.keys.rotation.note">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:288</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:293</note>
       </notes>
       <segment>
         <source>In progress</source>
@@ -59851,7 +59851,7 @@
     </unit>
     <unit id="terraform.keys.col.created">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:290</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:295</note>
       </notes>
       <segment>
         <source>Key created</source>
@@ -59860,7 +59860,7 @@
     </unit>
     <unit id="terraform.keys.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:291</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:296</note>
       </notes>
       <segment>
         <source>State</source>
@@ -59869,7 +59869,7 @@
     </unit>
     <unit id="terraform.keys.col.type">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:292</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:297</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -59878,7 +59878,7 @@
     </unit>
     <unit id="terraform.keys.done.created">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:378</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:384</note>
       </notes>
       <segment>
         <source>The next key was created. It signs every new provider version, and a job signs the stored ones.</source>
@@ -59887,7 +59887,7 @@
     </unit>
     <unit id="terraform.keys.done.imported">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:389</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:395</note>
       </notes>
       <segment>
         <source>The key was imported as the next key. It signs every new provider version, and a job signs the stored ones.</source>
@@ -59896,7 +59896,7 @@
     </unit>
     <unit id="terraform.keys.done.resign">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:401</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:407</note>
       </notes>
       <segment>
         <source>The job that signs every provider version with the next key was started.</source>
@@ -59905,7 +59905,7 @@
     </unit>
     <unit id="terraform.keys.promote.title">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:408</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:414</note>
       </notes>
       <segment>
         <source>Promote the next key</source>
@@ -59914,7 +59914,7 @@
     </unit>
     <unit id="terraform.keys.promote.line1">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:410</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:416</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, becomes the primary key: every download answer names it from then on. The old primary key is retired and its private key is erased.</source>
@@ -59923,7 +59923,7 @@
     </unit>
     <unit id="terraform.keys.promote.line2">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:411</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:417</note>
       </notes>
       <segment>
         <source>Terraform and OpenTofu trust the key the answer names, so installs go on working and lock files keep their checksums.</source>
@@ -59932,7 +59932,7 @@
     </unit>
     <unit id="terraform.keys.promote.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:413</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:419</note>
       </notes>
       <segment>
         <source>Promote</source>
@@ -59941,7 +59941,7 @@
     </unit>
     <unit id="terraform.keys.done.promoted">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:419</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:425</note>
       </notes>
       <segment>
         <source>The next key is the primary key now.</source>
@@ -59950,7 +59950,7 @@
     </unit>
     <unit id="terraform.keys.remove.title">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:427</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:433</note>
       </notes>
       <segment>
         <source>Remove the next key</source>
@@ -59959,7 +59959,7 @@
     </unit>
     <unit id="terraform.keys.remove.line1">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:429</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:435</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, stops signing and leaves the key file clients fetch. Its private key and its signatures are erased, and the key cannot be imported again.</source>
@@ -59968,7 +59968,7 @@
     </unit>
     <unit id="terraform.keys.remove.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:431</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:437</note>
       </notes>
       <segment>
         <source>Remove the key</source>
@@ -59977,7 +59977,7 @@
     </unit>
     <unit id="terraform.keys.done.removed">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:437</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:443</note>
       </notes>
       <segment>
         <source>The next key was removed.</source>

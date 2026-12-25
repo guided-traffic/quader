@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 	"github.com/guided-traffic/quader/internal/secrets"
 )
@@ -59,5 +61,52 @@ func TestR_TF_008_ASealedKeyOpensOnlyWithTheRingAndItsRow(t *testing.T) {
 	}
 	if got := SigningKeys.String(); got != "tf_signing_keys.private_key" {
 		t.Errorf("the sealed column is %q", got)
+	}
+}
+
+// TestR_TF_008_AGeneratedKeyIsECDSAOnP256: the key of a new repository, as the row, the audit event and the seal get it (Q-TF-9). One
+// key generated, milliseconds.
+func TestR_TF_008_AGeneratedKeyIsECDSAOnP256(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	k, err := newKeyMaterial("infra/tf-local", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name := algorithmName(k.algorithm, k.bits); name != "ecdsa-p256" || k.algorithm != openpgp.AlgorithmECDSA || !k.created.Equal(now.Add(-time.Hour)) {
+		t.Fatalf("the key is %s, created %s; want ecdsa-p256, an hour before %s", name, k.created, now)
+	}
+	r := ring(t)
+	const id = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20"
+	sealed, err := sealKey(r, id, k.secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opened, err := openKey(r, id, sealed, now); err != nil || opened.Fingerprint != k.fingerprint || opened.Bits != k.bits {
+		t.Fatalf("open: %v %+v", err, opened)
+	}
+}
+
+// TestR_TF_021_AnImportTakesWhatEveryClientReads: an ECDSA and an RSA key are taken as they are, an Ed25519 key, which Terraform up to
+// 1.5 cannot read, is 422 terraform_key_unsupported (Q-TF-58). The keys of internal/openpgp/openpgptest and two generated ones,
+// milliseconds.
+func TestR_TF_021_AnImportTakesWhatEveryClientReads(t *testing.T) {
+	now := time.Now()
+	ecdsa, _, _, err := openpgp.GenerateECDSA("release", now.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	eddsa, _, _, err := openpgp.Generate("release", now.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for want, armored := range map[string][]byte{"ecdsa-p256": ecdsa, "rsa3072": openpgptest.RSASecretArmored(t)} {
+		k, err := readImport(NewKey{Armored: armored}, now)
+		if err != nil || algorithmName(k.algorithm, k.bits) != want {
+			t.Errorf("the import of %s: %v, %s", want, err, algorithmName(k.algorithm, k.bits))
+		}
+	}
+	_, err = readImport(NewKey{Armored: eddsa}, now)
+	if e, ok := errs.As(err); !ok || e.Code != errs.CodeTerraformKeyUnsupported || !strings.Contains(e.Detail, "ECDSA on P-256") {
+		t.Errorf("the import of an Ed25519 key: %v, want %s", err, errs.CodeTerraformKeyUnsupported)
 	}
 }

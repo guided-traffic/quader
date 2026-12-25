@@ -44,7 +44,7 @@ func (e *env) content(op, from, to, path string) copyResult {
 // points at verifies with that key, not with the source's (R-TF-021, Q-TF-84); the same copy again finds every file unchanged. Moving the
 // version onto the copy leaves a tombstone in the source, and moving it back is refused with terraform_version_deleted (Q-TF-85).
 //
-// Integration, area terraformlocal: the two fixture zips of a few hundred bytes and two RSA-3072 keys generated at the creations; about
+// Integration, area terraformlocal: the two fixture zips of a few hundred bytes and two ECDSA keys generated at the creations; about
 // 3 s past the stack.
 func TestR_TF_011_ACopiedProviderVersionIsSignedWithTheTargetsKey(t *testing.T) {
 	e := newEnv(t)

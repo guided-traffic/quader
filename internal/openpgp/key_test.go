@@ -3,6 +3,7 @@ package openpgp
 import (
 	"bytes"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -108,6 +109,52 @@ func TestR_DEB_015_KeyNeverPrints(t *testing.T) {
 
 func sprintAll(v any) string {
 	return strings.Join([]string{fmtV("%v", v), fmtV("%+v", v), fmtV("%#v", v), fmtV("%s", v)}, " ")
+}
+
+// The kinds of key an import takes by the clients of its repository (Limits.Keys): a provider key is ECDSA on a NIST curve or RSA, a
+// package repository's EdDSALegacy or RSA. Six generated keys, one of them protected by a passphrase, and the RSA fixture, milliseconds.
+func TestR_TF_021_AnImportTakesTheKindsItsClientsRead(t *testing.T) {
+	now := time.Date(2026, 12, 10, 1, 0, 0, 0, time.UTC) // an hour after the RSA fixture was made
+	created := now.Add(-48 * time.Hour)
+	key := func(algo packet.PublicKeyAlgorithm, curve packet.Curve) *pgp.Entity {
+		return newEntity(t, string(curve), created, func(c *packet.Config) { c.Algorithm = algo; c.Curve = curve })
+	}
+	protected := key(packet.PubKeyAlgoECDSA, packet.CurveNistP256)
+	if err := protected.EncryptPrivateKeys([]byte("hunter2"), nil); err != nil {
+		t.Fatal(err)
+	}
+	rsaFixture, err := os.ReadFile("openpgptest/testdata/rsa-3072.asc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name             string
+		armor            []byte
+		passphrase       string
+		bits             int
+		provider, packag bool
+	}{
+		{"P-256", secretBlock(t, key(packet.PubKeyAlgoECDSA, packet.CurveNistP256)), "", 256, true, false},
+		{"P-384", secretBlock(t, key(packet.PubKeyAlgoECDSA, packet.CurveNistP384)), "", 384, true, false},
+		{"P-521", secretBlock(t, key(packet.PubKeyAlgoECDSA, packet.CurveNistP521)), "", 521, true, false},
+		{"P-256 with a passphrase", secretBlock(t, protected), "hunter2", 256, true, false},
+		{"another curve", secretBlock(t, key(packet.PubKeyAlgoECDSA, packet.CurveSecP256k1)), "", 0, false, false},
+		{"EdDSALegacy", secretBlock(t, key(packet.PubKeyAlgoEdDSA, packet.Curve25519)), "", 256, false, true},
+		{"RSA 3072", rsaFixture, "", 3072, true, true},
+	} {
+		for kinds, taken := range map[KeyKinds]bool{ProviderKeys: tc.provider, PackageKeys: tc.packag} {
+			k, err := ParseSecret(tc.armor, []byte(tc.passphrase), now, Limits{Keys: kinds})
+			if !taken {
+				if !errors.Is(err, ErrUnsupportedKey) {
+					t.Errorf("%s for the kinds %d: %v, want ErrUnsupportedKey", tc.name, kinds, err)
+				}
+				continue
+			}
+			if err != nil || k.Bits != tc.bits || k.Certificate().Bits != tc.bits {
+				t.Errorf("%s for the kinds %d: %v, %+v, want %d bits", tc.name, kinds, err, k, tc.bits)
+			}
+		}
+	}
 }
 
 func TestR_DEB_015_ImportRules(t *testing.T) {

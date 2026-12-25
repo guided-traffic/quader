@@ -20,14 +20,13 @@ func Generate(uid string, created time.Time) (secretArmored, publicArmored []byt
 	return generate(uid, &packet.Config{Algorithm: packet.PubKeyAlgoEdDSA, Curve: packet.Curve25519}, created)
 }
 
-// GeneratedRSABits is the modulus size of a key GenerateRSA makes (Q-TF-9).
-const GeneratedRSABits = 3072
+// GeneratedECDSABits is the size of the curve of a key GenerateECDSA makes, P-256 (Q-TF-9).
+const GeneratedECDSABits = 256
 
-// GenerateRSA makes the key Generate makes with RSA of GeneratedRSABits bits instead of EdDSALegacy: the signing key of a
-// Terraform repository (R-TF-008), which Terraform up to 1.5 must read, and whose OpenPGP library knows no EdDSA (Q-TF-9).
-// It takes about a second.
-func GenerateRSA(uid string, created time.Time) (secretArmored, publicArmored []byte, fp string, err error) {
-	return generate(uid, &packet.Config{Algorithm: packet.PubKeyAlgoRSA, RSABits: GeneratedRSABits}, created)
+// GenerateECDSA makes the key Generate makes with ECDSA on P-256 instead of EdDSALegacy: the signing key of a Terraform repository
+// (R-TF-008), which Terraform up to 1.5 must read, and whose OpenPGP library knows no EdDSA (Q-TF-9).
+func GenerateECDSA(uid string, created time.Time) (secretArmored, publicArmored []byte, fp string, err error) {
+	return generate(uid, &packet.Config{Algorithm: packet.PubKeyAlgoECDSA, Curve: packet.CurveNistP256}, created)
 }
 
 func generate(uid string, cfg *packet.Config, created time.Time) (secretArmored, publicArmored []byte, fp string, err error) {
@@ -49,8 +48,7 @@ func generate(uid string, cfg *packet.Config, created time.Time) (secretArmored,
 	return secretArmored, publicArmored, fingerprint(e.PrimaryKey), nil
 }
 
-// ParseSecret reads one armored secret key for import (R-DEB-015): version 4, EdDSALegacy over Ed25519 or RSA of at least 3072
-// bits, able to sign, not revoked, with no expiry, created and bound (BoundSince) no later than now, and with no subkey that
+// ParseSecret reads one armored secret key for import (R-DEB-015): version 4, of a kind lim.Keys names, able to sign, not revoked, with no expiry, created and bound (BoundSince) no later than now, and with no subkey that
 // would sign instead. A passphrase opens a protected key; it is used once and not kept. Input that does not parse, is too large,
 // or needs a passphrase that is wrong or missing answers ErrInvalid; a key the rules refuse answers ErrUnsupportedKey. The Key
 // carries the primary key alone: other subkeys are dropped.
@@ -81,7 +79,7 @@ func ParseSecret(armored, passphrase []byte, now time.Time, lim Limits) (*Key, e
 	if e.PrivateKey == nil {
 		return nil, invalid("the block holds no secret key material")
 	}
-	if err := checkImportRules(e, now); err != nil {
+	if err := checkImportRules(e, lim.Keys, now); err != nil {
 		return nil, err
 	}
 	if err := openPrivate(e, passphrase); err != nil {
@@ -130,24 +128,13 @@ func readEntities(body []byte, max int) ([]*pgp.Entity, error) {
 	return out, nil
 }
 
-func checkImportRules(e *pgp.Entity, now time.Time) error {
+func checkImportRules(e *pgp.Entity, kinds KeyKinds, now time.Time) error {
 	pk := e.PrimaryKey
 	if pk.Version != 4 {
 		return unsupported("version %d keys are not supported; use a version 4 key", pk.Version)
 	}
-	switch uint8(pk.PubKeyAlgo) {
-	case AlgorithmEdDSALegacy:
-		if curve, err := pk.Curve(); err != nil || curve != packet.Curve25519 {
-			return unsupported("EdDSA keys must use the curve Ed25519")
-		}
-	case AlgorithmRSA:
-		if bits, err := pk.BitLength(); err != nil || bits < MinImportRSABits {
-			return unsupported("RSA keys must have at least %d bits, this one has %d", MinImportRSABits, bits)
-		}
-	case AlgorithmEd25519:
-		return unsupported("public-key algorithm 27 (Ed25519 of RFC 9580) cannot be read by GnuPG 2.2 and 2.4; use EdDSALegacy (22) or RSA of at least %d bits", MinImportRSABits)
-	default:
-		return unsupported("public-key algorithm %d is not supported", pk.PubKeyAlgo)
+	if err := checkKind(pk, kinds); err != nil {
+		return err
 	}
 	if e.PrivateKey.Dummy() {
 		return unsupported("a key whose secret part is held elsewhere cannot sign here")
@@ -177,6 +164,40 @@ func checkImportRules(e *pgp.Entity, now time.Time) error {
 		}
 	}
 	return nil
+}
+
+// checkKind refuses a key that is not of the kinds: its algorithm, its curve or its size.
+func checkKind(pk *packet.PublicKey, kinds KeyKinds) error {
+	algo := uint8(pk.PubKeyAlgo)
+	switch {
+	case algo == AlgorithmRSA:
+		if bits, err := pk.BitLength(); err != nil || bits < MinImportRSABits {
+			return unsupported("RSA keys must have at least %d bits, this one has %d", MinImportRSABits, bits)
+		}
+		return nil
+	case kinds == ProviderKeys:
+		if nistBits(pk) == 0 {
+			return unsupported("a provider signing key is ECDSA on P-256, P-384 or P-521, or RSA of at least %d bits; this one has public-key "+
+				"algorithm %d%s", MinImportRSABits, algo, onAnotherCurve(algo))
+		}
+		return nil
+	case algo == AlgorithmEdDSALegacy:
+		if curve, err := pk.Curve(); err != nil || curve != packet.Curve25519 {
+			return unsupported("EdDSA keys must use the curve Ed25519")
+		}
+		return nil
+	case algo == AlgorithmEd25519:
+		return unsupported("public-key algorithm 27 (Ed25519 of RFC 9580) cannot be read by GnuPG 2.2 and 2.4; use EdDSALegacy (22) or RSA of at least %d bits", MinImportRSABits)
+	default:
+		return unsupported("public-key algorithm %d is not supported", algo)
+	}
+}
+
+func onAnotherCurve(algo uint8) string {
+	if algo == AlgorithmECDSA {
+		return " on another curve"
+	}
+	return ""
 }
 
 // hasExpiry reports whether the current binding self-signature of any identity, or the newest direct-key signature, sets a key

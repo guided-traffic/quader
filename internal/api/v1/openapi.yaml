@@ -28331,11 +28331,11 @@ paths:
       tags: [terraform]
       summary: Create the next signing key of a Terraform repository
       description: |
-        Creates the next key of a rotation (R-TF-021): `{"generate": true}` makes Quader generate an RSA 3072 key, `{"privateKey":
+        Creates the next key of a rotation (R-TF-021): `{"generate": true}` makes Quader generate an ECDSA P-256 key, `{"privateKey":
         "<armored>", "passphrase": "…"}` imports one (Q-TF-58). From then on every publish signs with the primary and the next key,
         `signing-key.asc` serves both, and the job `terraform-resign` that signs every stored provider version with the next key is
         queued in the same transaction. `409 terraform_key_state` while a next key exists, `409 terraform_key_in_use` for a key any
-        Terraform repository holds in any state, `422 terraform_key_unsupported` for a key the import rules refuse or that is not RSA.
+        Terraform repository holds in any state, `422 terraform_key_unsupported` for a key the import rules refuse.
         Needs `manage` on the repository.
       x-quader-permission:
         action: manage
@@ -57378,9 +57378,11 @@ components:
           description: The 64-bit key ID a download answer names (`key_id`), the fingerprint's last 16 digits.
         algorithm:
           type: string
-          enum: [rsa]
+          enum: [ecdsa, rsa]
+          description: "`ecdsa` for a key Quader generated; an imported key may be `rsa` (Q-TF-9, Q-TF-58)."
         bits:
           type: integer
+          description: The size of the key's curve (256, 384 or 521 for P-256, P-384 and P-521) or of its RSA modulus.
         keyCreatedAt:
           type: string
           format: date-time
@@ -57519,7 +57521,7 @@ components:
       additionalProperties: false
       description: |
         Either `generate: true`, or `privateKey` with the optional `passphrase` of an ASCII-armored secret key to import (R-TF-021,
-        Q-TF-58). The passphrase is used once and never stored. The import accepts RSA of at least 3072 bits without an expiry,
+        Q-TF-58). The passphrase is used once and never stored. The import accepts ECDSA on P-256, P-384 or P-521 and RSA of at least 3072 bits without an expiry,
         created no later than the request, with no signing subkeys.
       properties:
         generate:

@@ -12,8 +12,8 @@ export function terraformKey(fingerprint: string, state: TerraformSigningKey['st
   return {
     fingerprint,
     keyId: fingerprint.slice(24),
-    algorithm: 'rsa',
-    bits: 3072,
+    algorithm: 'ecdsa',
+    bits: 256,
     keyCreatedAt: '2026-11-01T08:00:00Z',
     state,
     origin: 'generated',

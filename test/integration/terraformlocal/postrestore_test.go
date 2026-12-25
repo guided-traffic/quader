@@ -25,7 +25,7 @@ import (
 // version for the journaled restore; its port holds no key ring, so the lift queues terraform-reindex in the entry's transaction, a kind
 // the replay's queue takes because the format declares it (jobs.DeclaredQueue, Q-ARCH-1513, Q-HA-587). A replica started afterwards runs
 // the reindex, which signs the version with the new primary key, and the download answer names that key. The restore point is a copy of
-// the installation's database. One installation, the two fixture zips of a few hundred bytes and two generated RSA-3072 keys; 14.4 s with a
+// the installation's database. One installation, the two fixture zips of a few hundred bytes and two generated ECDSA keys; 14.4 s with a
 // relink of the binary, most of it the two replica starts and the command.
 func TestR_TF_021_APostRestoreQueuesTheReindexThatSignsWithTheNewKey(t *testing.T) {
 	e := newEnvWith(t, envOptions{env: []string{"QUADER_BACKUP_REVOCATION_JOURNAL_SHIP_INTERVAL=1s"}})

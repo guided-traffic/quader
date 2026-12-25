@@ -28,7 +28,7 @@ const (
 	StrayFingerprint    = "6738BC9473130A84B8FCC6B897F30C056A9A39CE"
 )
 
-// keysCreated is when both keys were made (openpgp.GenerateRSA and openpgp.Generate, once); the signatures are made a minute later, so
+// keysCreated is when both keys were made (RSA 3072 and openpgp.Generate, once); the signatures are made a minute later, so
 // every signature of the stub is the same bytes on every run.
 var keysCreated = time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
 

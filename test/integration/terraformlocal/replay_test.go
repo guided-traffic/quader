@@ -17,7 +17,7 @@ import (
 // with the signatures the backup holds, served under its key, and queues the reindex that signs it with the keys that sign then
 // (Q-HA-587; TestR_TF_021_APostRestoreQueuesTheReindexThatSignsWithTheNewKey runs it through the command).
 //
-// Integration, area terraformlocal: the two fixture zips of a few hundred bytes and the RSA-3072 key generated at the creation; about
+// Integration, area terraformlocal: the two fixture zips of a few hundred bytes and the ECDSA key generated at the creation; about
 // 2 s past the stack.
 func TestR_TF_011_ABackupsReplayBringsARestoredProviderVersionBack(t *testing.T) {
 	e := newEnv(t)

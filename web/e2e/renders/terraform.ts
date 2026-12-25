@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Page, expect } from '@playwright/test';
 import { Schema, amend, problem } from './answer';
 import { locale } from './paths';
@@ -122,11 +124,12 @@ export async function* boundRepository(page: Page): AsyncGenerator<string> {
 /** The read of the seeded repository's signing keys, whose answer a walk gives a next key. */
 const signingKeysRead = /\/api\/v1\/projects\/[^/]+\/repositories\/modules\/terraform\/signing-keys(\?.*)?$/;
 
-/** The fingerprint of the next key the walk adds: the second key of internal/openpgp/openpgptest. */
+/** The next key the walk adds: the fingerprint and the public key of the second RSA key of internal/openpgp/openpgptest. */
 const nextFingerprint = 'A5500B73C5BFCB01FEC496F0F31B10CF819D2DA4';
+const nextPublicKey = readFileSync(join(__dirname, '../../../internal/openpgp/openpgptest/testdata/rsa-3072-next.pub.asc'), 'utf8');
 
 /**
- * Answers the keys' reads with a next key beside the seeded primary one, with `unsigned` versions left: an imported key made 30 days
+ * Answers the keys' reads with a next key beside the seeded primary one, with `unsigned` versions left: an imported RSA key made 30 days
  * before the primary one, so that each row is named by a date of its own (R-UI-283).
  */
 async function withNextKey(page: Page, unsigned: number): Promise<void> {
@@ -140,10 +143,12 @@ async function withNextKey(page: Page, unsigned: number): Promise<void> {
             ...primary,
             fingerprint: nextFingerprint,
             keyId: nextFingerprint.slice(24),
+            publicKey: nextPublicKey,
             state: 'next',
             origin: 'imported',
             keyCreatedAt: new Date(Date.parse(primary.keyCreatedAt) - 30 * 86_400_000).toISOString(),
-            bits: 4096,
+            algorithm: 'rsa',
+            bits: 3072,
             promotedAt: null,
             retiredAt: null,
             unsignedVersions: unsigned,

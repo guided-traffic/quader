@@ -42,7 +42,7 @@ address for a team's modules and providers, merged over its members; and a modul
   version's documentation, by the provider's `OnCommit` and the reindex, and removed with `tf_versions` by its cascade.
 - **Every local repository has a key from its creation.** `bindTerraformCreateHook` of
   [wire_formats.go](../../internal/app/wire_formats.go) registers the creation hook (Q-REPO-273, Q-REPO-520); `CreateFirstKey` of
-  [keys.go](../../internal/formatdata/terraform/keys.go) generates an RSA-3072 key dated an hour before the database's clock, seals the
+  [keys.go](../../internal/formatdata/terraform/keys.go) generates an ECDSA P-256 key dated an hour before the database's clock, seals the
   private key with the key ring bound to the row's ID and records `terraform.signing_key.created`. A repository inserted by SQL, as the
   integration fixtures do, has no key, and a provider publish to it answers `409 conflict`.
 - **Discovery is a declared bound path.** `catalog.Facts.BoundPaths` lists `/.well-known/terraform.json`; the route of that template
@@ -237,7 +237,8 @@ A remote member that serves modules (R-TF-017) composes through the same paths, 
 
 ## The signing key
 
-`tf_signing_keys` holds one row per key: fingerprint, algorithm (`1`, RSA), bits, the key's own creation time, origin (`generated`,
+`tf_signing_keys` holds one row per key: fingerprint, algorithm (`19`, ECDSA, or `1`, RSA, by
+[00359](../../internal/meta/postgres/migrations/00359_terraform_key_algorithms.sql)), bits (the curve's or the modulus size), the key's own creation time, origin (`generated`,
 `imported`), state (`primary`, `next`, `retired`), `promoted_at`, `retired_at` and `retired_by`, the armored public key and the sealed
 private key (`NULL` only when retired). A repository has one primary key and at most one next key (a unique index).
 `tf_signatures` holds the signatures of a version's `SHA256SUMS` by a key other than the publish's (`repo_id`, `name`, `version`,
@@ -268,7 +269,7 @@ flowchart LR
   N -->|RetireNext| P
 ```
 
-- `CreateNext` imports before any transaction (`openpgp.ParseSecret`, RSA only, `422 terraform_key_unsupported`), then locks the keys
+- `CreateNext` imports before any transaction (`openpgp.ParseSecret` with `openpgp.ProviderKeys`: ECDSA on a NIST curve or RSA from 3072 bits, `422 terraform_key_unsupported`), then locks the keys
   (`TerraformLockKeys`, `FOR UPDATE`), refuses a second next key (`409 terraform_key_state`) and a fingerprint any repository holds
   (`409 terraform_key_in_use`), inserts the key and queues `terraform-resign` in the same transaction.
 - `terraform-resign` (queue `index`, dedup key `terraform-resign:<repository id>`) walks the versions the next key has not signed by
@@ -288,7 +289,7 @@ GET /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys
 ```
 
 ```json
-{"keys":[{"fingerprint":"724D41837E65435A79362A028A8662EDBF94A643","keyId":"8A8662EDBF94A643","algorithm":"rsa","bits":3072,
+{"keys":[{"fingerprint":"724D41837E65435A79362A028A8662EDBF94A643","keyId":"8A8662EDBF94A643","algorithm":"ecdsa","bits":256,
   "keyCreatedAt":"2026-12-10T09:00:00Z","state":"primary","publicKey":"-----BEGIN PGP PUBLIC KEY BLOCK-----\n…","createdAt":"2026-12-10T10:00:00Z"}]}
 ```
 

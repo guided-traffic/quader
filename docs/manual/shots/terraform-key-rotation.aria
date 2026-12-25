@@ -11,18 +11,18 @@
         - columnheader "State"
         - columnheader "Type"
     - rowgroup:
-      - row "<time> Fingerprints of the key created <time> Primary RSA 3072":
+      - row "<time> Fingerprints of the key created <time> Primary ECDSA P-256":
         - rowheader "<time> Fingerprints of the key created <time>":
           - time: <time>
           - button "Fingerprints of the key created <time>"
         - cell "Primary"
-        - cell "RSA 3072"
-      - row "<time> Fingerprints of the key created <time> Next RSA 4096":
+        - cell "ECDSA P-256"
+      - row "<time> Fingerprints of the key created <time> Next RSA 3072":
         - rowheader "<time> Fingerprints of the key created <time>":
           - time: <time>
           - button "Fingerprints of the key created <time>"
         - cell "Next"
-        - cell "RSA 4096"
+        - cell "RSA 3072"
   - button "Public key Primary"
   - button "Public key Next" [expanded]
   - text: "<public key>"

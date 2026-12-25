@@ -117,7 +117,7 @@ func (e *env) publishProviderAs(token, name string, parts []providerPart) testen
 // not match 422 (R-TF-006). The download answer's three URLs carry a grant, read without a credential for a PAT and for a CI token, and
 // are refused without it; SHA256SUMS.sig verifies with the key the answer names (R-TF-007).
 //
-// Integration, area terraformlocal: the two fixture zips of a few hundred bytes, an RSA-3072 key generated at the creation; 11.9 s
+// Integration, area terraformlocal: the two fixture zips of a few hundred bytes, an ECDSA key generated at the creation; 11.9 s
 // measured with the two replicas' start and the CI exchange.
 func TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants(t *testing.T) {
 	const audience, issuer = "http://" + testenv.DefaultHost, "gitlab-main"
@@ -155,17 +155,17 @@ func TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants(t *testin
 	// Sealed is the secrets envelope "v1:<key id>:<base64>" without the armor's header line, which no base64 can hold. The three letters
 	// PGP alone are no test: they turn up by chance in the base64 of about one sealed key in seventy-five (1.35 % of 20,000 envelopes
 	// of a generated key's size), which failed this test on a key that was sealed.
-	row := e.st.Text(`SELECT k.fingerprint || ' ' || k.state || ' ' || k.bits || ' ' ||
+	row := e.st.Text(`SELECT k.fingerprint || ' ' || k.state || ' ' || k.algorithm || '/' || k.bits || ' ' ||
 		(k.private_key LIKE 'v1:%:%' AND k.private_key NOT LIKE '%-----BEGIN PGP%')::text || ' ' ||
 		(k.public_key LIKE '-----BEGIN PGP PUBLIC KEY BLOCK-----%')::text FROM tf_signing_keys k JOIN repositories r ON r.id = k.repo_id
 		WHERE r.key = $1`, providerRepo)
 	f := strings.Fields(row)
-	if len(f) != 5 || f[1] != "primary" || f[2] != "3072" || f[3] != "true" || f[4] != "true" {
-		t.Fatalf("the key row %q, want one primary RSA-3072 key, sealed, with its armored public key", row)
+	if len(f) != 5 || f[1] != "primary" || f[2] != "19/256" || f[3] != "true" || f[4] != "true" {
+		t.Fatalf("the key row %q, want one primary ECDSA P-256 key, sealed, with its armored public key", row)
 	}
 	fp := f[0]
 	if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'terraform.signing_key.created' AND details->>'fingerprint' = $1
-		AND details->>'state' = 'primary'`, fp); n != 1 {
+		AND details->>'state' = 'primary' AND details->>'algorithm' = 'ecdsa-p256'`, fp); n != 1 {
 		t.Errorf("%d events of the key's creation, want 1", n)
 	}
 	keys := e.st.Do(api, http.MethodGet, "/api/v1/projects/"+project+"/repositories/"+providerRepo+"/terraform/signing-keys", tokD, nil)

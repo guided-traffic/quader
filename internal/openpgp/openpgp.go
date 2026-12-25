@@ -7,8 +7,8 @@
 // The package is a leaf: it reads no clock (every function takes the time it decides against), writes no log line and has no
 // state. Every input is untrusted and bounded by Limits (R-DEB-034).
 //
-// Keys are version 4 and use public-key algorithm 22 (EdDSALegacy) over Ed25519, RSA of 3072 bits for a Terraform repository
-// (GenerateRSA, Q-TF-9), or RSA of at least 3072 bits when imported;
+// Keys are version 4 and use public-key algorithm 22 (EdDSALegacy) over Ed25519, ECDSA on P-256 for a Terraform repository
+// (GenerateECDSA, Q-TF-9), or, when imported, what the importer's KeyKinds names: RSA of at least 3072 bits for both;
 // algorithm 27 and version 6 keys are refused because the verifiers of Debian 12 and of Ubuntu 22.04 and 24.04 cannot read them
 // (Q-DEB-10). A generated key's binding self-signature carries the key's creation time, and a signature is never made earlier
 // than one second after the later of the key's creation and its earliest binding self-signature (Q-DEB-40).
@@ -34,6 +34,8 @@ import (
 const (
 	// AlgorithmRSA is RSA (encrypt or sign).
 	AlgorithmRSA uint8 = 1
+	// AlgorithmECDSA is ECDSA over a NIST curve (algorithm 19).
+	AlgorithmECDSA uint8 = 19
 	// AlgorithmEdDSALegacy is EdDSA over Ed25519 as GnuPG 2.1 and later write it (algorithm 22).
 	AlgorithmEdDSALegacy uint8 = 22
 	// AlgorithmEd25519 is the Ed25519 of RFC 9580 (algorithm 27), which quader never generates or imports.
@@ -52,6 +54,18 @@ const (
 // ClockSkew is how far after the verifier's now a signature's creation time may lie (Q-DEB-35).
 const ClockSkew = 10 * time.Minute
 
+// KeyKinds names the secret keys an importer takes: those the clients of its repositories read.
+type KeyKinds uint8
+
+const (
+	// PackageKeys, the zero value, are EdDSALegacy over Ed25519 and RSA from MinImportRSABits: the keys of Debian and RPM repositories,
+	// which GnuPG, sqv and rpm read (Q-DEB-10).
+	PackageKeys KeyKinds = iota
+	// ProviderKeys are ECDSA on P-256, P-384 and P-521 and RSA from MinImportRSABits: the keys of Terraform repositories, whose clients
+	// up to Terraform 1.5 read no EdDSA (Q-TF-9, Q-TF-58).
+	ProviderKeys
+)
+
 // Limits are the bounds on untrusted OpenPGP input (R-DEB-034). A zero field means the bound of DefaultLimits.
 type Limits struct {
 	// MaxCertificateBytes bounds the armored text of ParseCertificates.
@@ -60,6 +74,8 @@ type Limits struct {
 	MaxCertificates int
 	// MaxSecretBytes bounds the armored text of ParseSecret.
 	MaxSecretBytes int
+	// Keys names the kinds of key ParseSecret takes: PackageKeys unless given.
+	Keys KeyKinds
 	// MaxSignatures bounds the signature packets of one cleartext message or detached signature.
 	MaxSignatures int
 	// MaxMessageBytes bounds a signed document: the cleartext message of VerifyClear or the data of VerifyDetached.
@@ -127,7 +143,7 @@ type Key struct {
 	Fingerprint string
 	// Algorithm is the public-key algorithm number of the primary key.
 	Algorithm uint8
-	// Bits is the key size: 256 for Ed25519, the modulus size for RSA.
+	// Bits is the key size: 256 for Ed25519, the size of the curve for ECDSA, the modulus size for RSA.
 	Bits int
 	// Created is the key's creation time.
 	Created time.Time
@@ -152,7 +168,8 @@ type Certificate struct {
 	Fingerprint string
 	// Algorithm is the public-key algorithm number of the primary key.
 	Algorithm uint8
-	// Bits is the key size: 256 for the elliptic curves of the 22 and 27 algorithms, the modulus size for RSA.
+	// Bits is the key size: 256 for the elliptic curves of the 22 and 27 algorithms, the size of the curve for ECDSA, the modulus size
+	// for RSA.
 	Bits int
 	// Created is the primary key's creation time.
 	Created time.Time
@@ -244,11 +261,32 @@ func boundSince(e *pgp.Entity) (time.Time, bool) {
 	return since, !since.IsZero()
 }
 
-// keyBits is the size of a key: the curve's 256 bits for the algorithms 22 and 27, the modulus size for RSA.
+// nistBits is the size of the NIST curve of an ECDSA key: 256, 384 or 521, and 0 for a key of another curve or algorithm.
+func nistBits(pk *packet.PublicKey) int {
+	if uint8(pk.PubKeyAlgo) != AlgorithmECDSA {
+		return 0
+	}
+	switch curve, _ := pk.Curve(); curve {
+	case packet.CurveNistP256:
+		return 256
+	case packet.CurveNistP384:
+		return 384
+	case packet.CurveNistP521:
+		return 521
+	default:
+		return 0
+	}
+}
+
+// keyBits is the size of a key: the curve's 256 bits for the algorithms 22 and 27, the NIST curve's size for ECDSA, the modulus size
+// for RSA.
 func keyBits(pk *packet.PublicKey) int {
 	switch uint8(pk.PubKeyAlgo) {
 	case AlgorithmEdDSALegacy, AlgorithmEd25519:
 		return 256
+	}
+	if bits := nistBits(pk); bits > 0 {
+		return bits
 	}
 	bits, err := pk.BitLength()
 	if err != nil {

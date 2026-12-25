@@ -47,7 +47,7 @@ func (e *venv) fetchGranted(t *testing.T, raw string) testenv.Answer {
 // TestR_TF_020_AVirtualRepository runs the acceptance rules of R-TF-020 on one installation, one case each.
 //
 // Integration, area terraformvirtual: the module archives and provider zips of the format's unit tests (a few hundred bytes each), two
-// RSA-3072 keys made at the members' creation, one zip of the stub's corpus; measured in the report of the change.
+// ECDSA keys made at the members' creation, one zip of the stub's corpus; measured in the report of the change.
 func TestR_TF_020_AVirtualRepository(t *testing.T) {
 	e := newEnv(t)
 	t.Run("the module lists are merged and each version comes from the first member that holds it", e.merge)

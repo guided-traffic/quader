@@ -95,7 +95,7 @@ func (e *env) publishProviderAt(ver string, docs []byte) testenv.Answer {
 // and a delete removes it with the version (R-TF-023, R-TF-011, R-AUTHZ-034). The package search finds the provider by a resource's name
 // only for a reader of its wiki (R-API-029, Q-TF-82).
 //
-// Integration, area terraformlocal: the two fixture zips of a few hundred bytes and three archives of under 1 KB, an RSA-3072 key
+// Integration, area terraformlocal: the two fixture zips of a few hundred bytes and three archives of under 1 KB, an ECDSA key
 // generated at the creation, one reindex job; a few seconds with the two replicas' start, of which the search's five requests take
 // milliseconds.
 func TestR_TF_023_AProviderVersionShowsItsDocumentation(t *testing.T) {

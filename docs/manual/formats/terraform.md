@@ -153,13 +153,13 @@ A virtual repository has no key of its own: `init` prints the key ID of the memb
 
 ## The signing key
 
-Every local repository has its own key: RSA, generated when the repository is created. Quader signs each provider version's `SHA256SUMS` with it; an uploaded signature of the publisher is kept and judged on the **Signatures** tab. The **Details** tab lists the keys with their state, each key's fingerprint and key ID behind its button, and offers the public key, also at `<repository address>signing-key.asc`.
+Every local repository has its own key: ECDSA P-256, generated when the repository is created. Quader signs each provider version's `SHA256SUMS` with it; an uploaded signature of the publisher is kept and judged on the **Signatures** tab. The **Details** tab lists the keys with their state, each key's fingerprint and key ID behind its button, and offers the public key, also at `<repository address>signing-key.asc`.
 
 ![The key rotation of a Terraform repository: the next key beside the primary key, three provider versions left to sign](../shots/terraform-key-rotation.light.webp)
 
 **Who:** whoever has manage on the repository; the section **Key rotation** below the keys is folded and shown to no one else
 
-1. **Generate a next key**, or **Import a key**: an armored RSA secret key of 3072 bits or more, with its passphrase if it has one. Quader seals it and never shows it again. A key Quader held before, retired or not, is refused.
+1. **Generate a next key**, or **Import a key**: an armored secret key, ECDSA (P-256, P-384 or P-521) or RSA of 3072 bits or more, with its passphrase if it has one. Quader seals it and never shows it again. A key Quader held before, retired or not, is refused.
 2. A job signs every stored provider version with the next key; the jobs screen shows its progress. Meanwhile every new version is signed with both keys, and the key file serves both. If the job stopped, **Sign every version with the next key** starts it again.
 3. **Promote the next key** once it has signed every version. The old key is retired, and its private key is erased.
 

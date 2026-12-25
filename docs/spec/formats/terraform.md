@@ -98,7 +98,7 @@ published 2026-11-30). No client was run against Quader; the e2e set (R-TF-014) 
 | Signature check: Terraform tries every key the registry returned (`findSigningKey`, `ErrUnknownIssuer` moves on); HashiCorp's key makes a provider "official", a partner trust signature "partner", anything else "community"; every line of `SHA256SUMS` is recorded as a `zh:` hash in `.terraform.lock.hcl` | `internal/getproviders/package_authentication.go` (`main`) | Q-TF-8 |
 | OpenTofu skips the GPG check only for registry.opentofu.org when it returns no keys (unless `OPENTOFU_ENFORCE_GPG_VALIDATION=true`); for every other host the check is enforced; its download answer may add `packages` and `use_registry_credentials` | `package_authentication.go` (OpenTofu `main`); the OpenTofu provider protocol | R-TF-007 |
 | OpenPGP library: Terraform 1.6.0 and later use `github.com/ProtonMail/go-crypto`; 1.0.0 and 1.5.0 use `golang.org/x/crypto/openpgp`, which reads RSA, ElGamal, DSA, ECDH and ECDSA keys and no EdDSA (algorithm 22) | `go.mod` of the tags; `openpgp/packet/packet.go`, `public_key.go` of x/crypto v0.1.0 | Q-TF-9 |
-| x/crypto v0.23.0's `openpgp` (the library of Terraform up to 1.5, unchanged since its deprecation) reads a key of `openpgp.GenerateRSA` with `ReadArmoredKeyRing` and verifies a signature of `openpgp.DetachSignBinary` over a `SHA256SUMS` with `CheckDetachedSignature`, and refuses it over altered bytes | a one-off program of 2026-12-10, from the module cache, without the network | Q-TF-9, R-TF-008 |
+| x/crypto v0.23.0's `openpgp` (the library of Terraform up to 1.5, unchanged since its deprecation) reads a key of `openpgp.GenerateECDSA` with `ReadArmoredKeyRing` and verifies a signature of `openpgp.DetachSignBinary` over a `SHA256SUMS` with `CheckDetachedSignature`, and refuses it over altered bytes; the same for keys on P-384 and P-521, and for RSA 3072 | one-off programs of 2026-12-25 (ECDSA) and 2026-12-10 (RSA), from the module cache, without the network | Q-TF-9, Q-TF-58, R-TF-008 |
 | The `h1:` of a provider zip is `dirhash.Hash1` over the unpacked regular files: a zip with a directory entry got `h1:dg9x…` from Terraform, the hash of its three files, not the hash of its four entries | Terraform 1.15.8, `providers lock -fs-mirror` and `init` with a `filesystem_mirror`, both without a registry ([fixture](../../../internal/formats/terraform/testdata/provider/README.md)) | R-TF-006 |
 | "The Terraform Registry API accepts both RSA and DSA keys, but not the default ECC type"; the release layout `terraform-provider-{NAME}_{VERSION}_{OS}_{ARCH}.zip`, `_manifest.json` with `metadata.protocol_versions` (default `["5.0"]`), `_SHA256SUMS`, `_SHA256SUMS.sig` (binary); a published version is never replaced. A remote of Quader takes DSA from 2048 bits (Q-DEB-380) | the publishing page | R-TF-006, Q-TF-9 |
 | Network mirror: `:hostname/:namespace/:type/index.json` answers `{"versions":{"<v>":{}}}`, `:hostname/:namespace/:type/:version.json` answers `{"archives":{"<os>_<arch>":{"url","hashes"}}}` with optional `hashes`; enabled only in the CLI configuration's `provider_installation`; credentials of the mirror's host (with its port) go with the JSON requests and never with the archives; Terraform `main` takes `h1:` and `zh:` hashes alike (`providerreqs.PreferredHashes`) | the mirror protocol (both projects); source | R-TF-015 |
@@ -486,8 +486,10 @@ Priority: **P2** · Covers: PKG-TF-010
 Status: **Built** (TF-4, the signing-key panel TF-5, the import and the rotation TF-9, R-TF-021).
 
 - Every local Terraform repository has a signing key, generated in the transaction that creates the repository (the data port's
-  creation hook, R-REPO-009): OpenPGP version 4, RSA 3072 bits, a signing-capable primary key without expiry, user ID
-  `Quader <projectKey>/<repoKey>` ([Q-TF-9](#q-tf-9--the-key-is-rsa-3072)).
+  creation hook, R-REPO-009): OpenPGP version 4, ECDSA on P-256, a signing-capable primary key without expiry, user ID
+  `Quader <projectKey>/<repoKey>` ([Q-TF-9](#q-tf-9--a-generated-key-is-ecdsa-on-p-256)).
+- The management API names a key's `algorithm` (`ecdsa` or `rsa`) and its `bits` (the size of the curve or of the modulus); the audit
+  event says `ecdsa-p256`, `ecdsa-p384`, `ecdsa-p521` or `rsa<bits>`.
 - Stored in `tf_signing_keys`: the private key sealed with the stored-secret key (R-ARCH-021), the armored public key, fingerprint,
   creation time, its origin (`generated` or `imported`) and its state: `primary`, `next` or `retired` (R-TF-021). Every replica holds the key ring, so the publish signs on the replica
   that takes it.
@@ -498,14 +500,14 @@ Status: **Built** (TF-4, the signing-key panel TF-5, the import and the rotation
   role `publisher` ([signatures.md](../signatures.md) R-SIG-002, Q-SIG-440) and shown with the version.
 - The public key: `GET <repo URL>signing-key.asc` (`read`), and the repository's signing-key panel (each key by its creation, its fingerprint behind the key's button).
 - An existing key is imported as the next key of a rotation, never as the first key (R-TF-021,
-  [Q-TF-58](#q-tf-58--an-imported-key-is-an-rsa-key-of-3072-bits-or-more-that-quader-has-never-held)). A remote and a virtual
+  [Q-TF-58](#q-tf-58--an-imported-key-is-an-ecdsa-key-or-an-rsa-key-of-3072-bits-or-more-that-quader-has-never-held)). A remote and a virtual
   repository hold no key (R-TF-016, R-TF-020).
 - The key row and the signature rows are in the same backup class as the repository's metadata, so a restore serves signatures that
   verify with the keys it restores.
 
 Acceptance criteria:
 
-- A generated key is RSA 3072, version 4, signing-capable; its sealed form opens only with the key ring (unit, `internal/openpgp`,
+- A generated key is ECDSA on P-256, version 4, signing-capable; its sealed form opens only with the key ring (unit, `internal/openpgp`,
   `internal/formatdata/terraform`).
 - A signature over a fixture `SHA256SUMS` verifies with `openpgp.VerifyDetached` (ProtonMail go-crypto, the library of Terraform 1.6
   and later and of OpenTofu) (unit, milliseconds; the key is a test fixture, not generated per run). x/crypto's `openpgp`, the library of
@@ -516,7 +518,7 @@ Acceptance criteria:
 - **Built** (TF-4): the table `tf_signing_keys` (migration `00230_terraform_providers.sql`); the creation hook bound in
   [wire_formats.go](../../../internal/app/wire_formats.go) calls `CreateFirstKey` of
   [internal/formatdata/terraform/keys.go](../../../internal/formatdata/terraform/keys.go) for a local repository only, which generates
-  the key with `openpgp.GenerateRSA`, dated an hour before the database's clock so that a replica whose clock lags may sign at once,
+  the key with `openpgp.GenerateECDSA`, dated an hour before the database's clock so that a replica whose clock lags may sign at once,
   seals the private key with the key ring bound to the row's ID (`secrets.Register("tf_signing_keys", "id", "private_key")`, resealed by
   `ResealSigningKeys` in the key ring's rotation) and records `terraform.signing_key.created`. `Sign` opens the primary key on the
   replica that takes the publish. `GET <repo URL>signing-key.asc` (`terraform.signing_key.get`) answers the armored public keys of the
@@ -524,7 +526,7 @@ Acceptance criteria:
   `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys` (`listTerraformSigningKeys`, `read` on the
   repository; `422` `not_applicable` for any but a local Terraform repository), for TF-5's panel. The publisher's `SHA256SUMS` and its
   signature are stored below `publisher/` and declared to the signature layer (`signatures.go`, Q-SIG-440). Unit:
-  `TestR_TF_008_GenerateRSAMakesAVersion4RSA3072SigningKeyWithoutExpiry`,
+  `TestR_TF_008_AGeneratedKeyIsAVersion4ECDSASigningKeyWithoutExpiry`, `TestR_TF_008_AGeneratedKeyIsECDSAOnP256`,
   `TestR_TF_008_ABinarySignatureOverSHA256SUMSVerifiesWithTheRepositoryKey`, `TestR_TF_008_ASealedKeyOpensOnlyWithTheRingAndItsRow`,
   `TestR_TF_008_TheServedSignatureVerifiesWithTheKeyOfTheDownloadAnswer`; integration:
   `TestR_TF_006_AProviderIsPublishedSignedAndFetchedThroughItsGrants` of `terraformlocal` (the sealed row, its event, the management read
@@ -1308,7 +1310,7 @@ stateDiagram-v2
 
 | Step | Operation | What happens |
 |---|---|---|
-| Create the next key | `POST …/terraform/signing-keys` with `{"generate": true}` or `{"privateKey": "…", "passphrase": "…"}` | The key is generated (RSA 3072) or imported (Q-TF-58) as `next`, `201`; the job `terraform-resign` is queued in the same transaction. A second next key is `409` `terraform_key_state`. |
+| Create the next key | `POST …/terraform/signing-keys` with `{"generate": true}` or `{"privateKey": "…", "passphrase": "…"}` | The key is generated (ECDSA P-256, Q-TF-9) or imported (Q-TF-58) as `next`, `201`; the job `terraform-resign` is queued in the same transaction. A second next key is `409` `terraform_key_state`. |
 | Sign the stored versions | the queued job, or `POST …/signing-keys/resign` (`202`, the job's reference) | The job signs every live provider version's `SHA256SUMS` with the next key and stores the signature in `tf_signatures` (Q-TF-55); it signs only a version whose stored `SHA256SUMS` is what its zips' digests render. Resumable; its progress counts versions on the jobs screen. |
 | Publish during the overlap | the upload of R-TF-006 | The version is signed by the primary and the next key (Q-TF-56). `signing-key.asc` serves both public keys. |
 | Promote | `POST …/signing-keys/promote` | Refused with `409` `terraform_resign_incomplete` while a live version lacks the next key's signature (Q-TF-59). Otherwise, in one transaction: the old primary becomes `retired` and its private key is erased, the next key becomes `primary`, and the stored signatures of every other key are deleted but a copied version's signature by its signer (Q-TF-84). |
@@ -1666,7 +1668,7 @@ packages measure them; payloads are bytes to kilobytes.
 | Tier | What | Data | Seconds [I] |
 |---|---|---|---|
 | Unit, `internal/formats/terraform` | grammars, route table, documents, archive and zip validation, a module's README, views, inputs and outputs (R-TF-022), the HCL read's bounds and its fuzz target (Q-TF-90), multipart, `h1:`, `SHA256SUMS`, location translation, snippets; the kit (`formattest.Run`) and the fuzz target of `Match` | fixture archives of under 2 KB, a test key | 60 to 90 package seconds (mean of today's formats 88) |
-| Unit, `internal/openpgp`, `internal/auth`, `internal/api/dispatch` | RSA generation, the signature read back, the grant, the bound-host paths | one RSA 3072 test key in `testdata` | under 5 |
+| Unit, `internal/openpgp`, `internal/auth`, `internal/api/dispatch` | ECDSA generation, the signature read back, the grant, the bound-host paths | generated ECDSA keys, two RSA 3072 test keys in `testdata` | under 5 |
 | Integration, `terraformlocal` (shard a) | publish, idempotence, conflicts, grants with a token and a CI token, delete, restore, reindex, rotation, a module's README | kilobytes | 60 to 90 |
 | Integration, `terraformremote` (shard c) | fill and verification against `test/terraformstub` (stubkit), refusals, presets; a module at an HTTPS archive and one at a Git tag (`test/gitstub`) | the stub's two providers and four modules | 40 to 60 |
 | Integration, `terraformvirtual` (shard d) | merge, winning key, mirror dispatch, upload | kilobytes | 20 to 40 |
@@ -1893,21 +1895,24 @@ that proof cheap and keeps the publisher's proof where it can be judged against 
 
 **Applied in the spec:** R-TF-006, R-TF-008; signatures.md (Q-SIG-440, reserved).
 
-### Q-TF-9 · The key is RSA 3072
+### Q-TF-9 · A generated key is ECDSA on P-256
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-25** (package SRL-TFKEY-1, SR-118) — selected from the options below; it stands
+until the owner objects. It replaces RSA 3072, chosen before ECDSA was compared. Built: `GenerateECDSA` of
+[secret.go](../../../internal/openpgp/secret.go), `newKeyMaterial` of [keys.go](../../../internal/formatdata/terraform/keys.go),
+[00359_terraform_key_algorithms.sql](../../../internal/meta/postgres/migrations/00359_terraform_key_algorithms.sql).
 
-| Option | What it means | Cost [I] | For | Against |
-|---|---|---|---|---|
-| (a) RSA 3072, version 4 (chosen) | A generator beside `openpgp.Generate` | About half a day in TF-4 | x/crypto's `openpgp` (Terraform up to 1.5) reads it; the publishing page names RSA; 3072 is `MinImportRSABits` | Larger signatures |
-| (b) EdDSALegacy, Quader's default for Debian | `openpgp.Generate` as it is | None | Already built | x/crypto's `openpgp` reads no algorithm 22, so Terraform 1.5 fails |
-| (c) RSA 4096 | Same generator | Same | Margin | Slower generation per repository, no client asks for it |
+Context: Quader uses RSA only where an ecosystem forces it. The oldest supported client decides, and the library of Terraform up to 1.5
+reads ECDSA on P-256, P-384 and P-521 as well as RSA, but no EdDSA.
 
-**Choice:** (a).
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) ECDSA on P-256, version 4 (chosen) | A generator beside `openpgp.Generate`; RSA stays for imports | Every supported client reads it (the one-off program and the e2e set `terraform`); shorter signatures; a repository's creation no longer waits up to a second for a key | A provider published to HashiCorp's own registry needs another key, since that registry takes RSA and DSA only |
+| (b) RSA 3072 | As before | Sound, and named by the publishing page | Nothing forces it here; slow to generate |
+| (c) EdDSALegacy, Quader's default for Debian | `openpgp.Generate` as it is | One kind of key for every format | Terraform 1.5 cannot read algorithm 22 |
 
-**Rationale:** the oldest supported client decides the algorithm, and Terraform 1.5 reads no EdDSA key.
-
-**Applied in the spec:** R-TF-008.
+**Choice:** (a). A key that exists stays as it is; a rotation from an RSA key signs with each key's own algorithm. **Applied in the
+spec:** R-TF-008, R-TF-021, Q-TF-58.
 
 ### Q-TF-10 · A CI job exports its exchanged token as TF_TOKEN_host and needs no credentials helper
 
@@ -2242,16 +2247,17 @@ That signs whatever the bucket holds: a zip changed in the bucket would get a fr
 **Choice:** (a), with one addition: a proven version that lacks the signature of a key that signs now gets it, as `terraform-resign`
 gives it. **Applied in the spec:** R-TF-011.
 
-### Q-TF-58 · An imported key is an RSA key of 3072 bits or more that Quader has never held
+### Q-TF-58 · An imported key is an ECDSA key, or an RSA key of 3072 bits or more, that Quader has never held
 
-Status: **Decided by the development agent** (TF-9) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** (TF-9; the algorithms on 2026-12-25, package SRL-TFKEY-1, SR-118) — selected from the
+options below; it stands until the owner objects.
 
 An operator who signs providers with a key of their own (a key the clients' documentation names, a key of a former registry) imports it.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
-| (a) The import rules of `openpgp.ParseSecret`, RSA only, as the next key of a rotation; a fingerprint any Terraform repository holds in any state is `409` `terraform_key_in_use` (chosen) | The key goes through the overlap and the job like a generated one; a retired key never comes back | None beyond the parse | One way in for every key; the format's algorithm stays RSA (Q-TF-9); erasing a retired key means something | An imported key cannot be the first key |
-| (b) Any algorithm the parser takes | Ed25519 too | None | Smaller keys | Terraform up to 1.5 reads RSA only (Q-TF-9) |
+| (a) The import rules of `openpgp.ParseSecret` for provider keys (`openpgp.ProviderKeys`: ECDSA on P-256, P-384 or P-521, or RSA from 3072 bits), as the next key of a rotation; a fingerprint any Terraform repository holds in any state is `409` `terraform_key_in_use` (chosen) | The key goes through the overlap and the job like a generated one; a retired key never comes back | None beyond the parse | One way in for every key; only what every supported client reads (Q-TF-9); the RSA key an operator publishes with elsewhere stays usable; erasing a retired key means something | An imported key cannot be the first key |
+| (b) Any algorithm the parser takes | Ed25519 too | None | One rule for every format | Terraform up to 1.5 reads no EdDSA (Q-TF-9) |
 | (c) An import as the first key at creation | A creation body with a key | A second creation path | One step less | Two paths to test; the creation flow gains an expert field (CLAUDE.md, plain path first) |
 
 **Choice:** (a). **Applied in the spec:** R-TF-008, R-TF-021.
@@ -2273,7 +2279,7 @@ publish's retired key until the job ran, and one restored during the overlap hel
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
-| (a) Sign in the restore's transaction as the copy signs (chosen) | The `SHA256SUMS` rendered from the digests the version's attributes name, checked against the live files' digests, signed with the keys that sign now; an unproven version queues the reindex | One RSA signature per key and restored version; one read of the version's items | The answer names the primary key when the restore answers; the promotion never waits for a restored version | A restore races a change of the keys: it then queues the reindex |
+| (a) Sign in the restore's transaction as the copy signs (chosen) | The `SHA256SUMS` rendered from the digests the version's attributes name, checked against the live files' digests, signed with the keys that sign now; an unproven version queues the reindex | One signature per key and restored version; one read of the version's items | The answer names the primary key when the restore answers; the promotion never waits for a restored version | A restore races a change of the keys: it then queues the reindex |
 | (b) An after-commit step | The signing after the restore's commit, narrowed to the restored versions and bounded | A step outside the transaction, its own failure path | None here: nothing is read from the blobs that would need a bound | A window in which the answer names the old key |
 | (c) Keep the queued reindex | Unchanged | A walk of the whole repository per restore | No new code | The answer names a retired key until the job ran; the overlap's promotion waits |
 

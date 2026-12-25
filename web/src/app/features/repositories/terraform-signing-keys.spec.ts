@@ -66,6 +66,11 @@ describe('Terraform signing keys panel', () => {
     expect(r.root.querySelector('tbody quader-disclosure')).toBeNull();
   });
 
+  it('R-TF-008 the type names the curve of a generated key and the bits of an imported RSA key', async () => {
+    const { r } = await render([TERRAFORM_PRIMARY, { ...TERRAFORM_NEXT, origin: 'imported', algorithm: 'rsa', bits: 3072 }]);
+    expect([...r.root.querySelectorAll('tbody tr')].map((tr) => text(tr.querySelector('td:last-child')!))).toEqual(['ECDSA P-256', 'RSA 3072']);
+  });
+
   it('R-TF-013 R-UI-216 a failed read shows the error with a retry, which reads the keys again', async () => {
     const { r, fake } = await render([TERRAFORM_PRIMARY], new ApiError(503, { code: 'unavailable', detail: 'down' }, null));
     expect(r.root.querySelector('[data-testid="error-notice"]')).not.toBeNull();
@@ -172,11 +177,11 @@ describe('Terraform signing keys panel', () => {
     type(r.root.querySelector<HTMLTextAreaElement>('#terraform-import-key')!, 'ARMORED');
     type(r.root.querySelector<HTMLInputElement>('#terraform-import-pass')!, 'hunter2');
     await settle(r.fixture);
-    fake.actionFailure = new ApiError(422, { code: 'terraform_key_unsupported', detail: 'not RSA' }, null);
+    fake.actionFailure = new ApiError(422, { code: 'terraform_key_unsupported', detail: 'an EdDSA key' }, null);
     buttonByText(r.root, 'Import as next key').click();
     await settle(r.fixture);
     expect(fake.calls).toEqual(['import']);
-    expect(text(r.root.querySelector('[data-testid="terraform-key-error"]')!)).toContain('RSA primary key of at least 3072');
+    expect(text(r.root.querySelector('[data-testid="terraform-key-error"]')!)).toContain('an ECDSA key (P-256, P-384 or P-521) or an RSA key of at least 3072');
     expect(r.root.querySelector<HTMLTextAreaElement>('#terraform-import-key')!.value).toBe('');
     expect(r.root.querySelector<HTMLInputElement>('#terraform-import-pass')!.value).toBe('');
     expect(states(r.root)).toEqual(['primary']);

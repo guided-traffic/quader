@@ -102,8 +102,8 @@ type NewKey struct {
 }
 
 // importKey reads and opens an imported key before any transaction: opening a protected key costs what its protection asks for, and no
-// row lock is held while it runs. A key the rules of openpgp.ParseSecret refuse, or one that is not RSA, answers 422
-// terraform_key_unsupported: the Terraform repository signs with RSA (Q-TF-9, Q-TF-58).
+// row lock is held while it runs. A key the rules of openpgp.ParseSecret for provider keys refuse answers 422
+// terraform_key_unsupported: a Terraform repository signs with ECDSA on a NIST curve or with RSA (Q-TF-9, Q-TF-58).
 func (s *Store) importKey(ctx context.Context, in NewKey) (keyMaterial, error) {
 	var now time.Time
 	if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
@@ -112,22 +112,24 @@ func (s *Store) importKey(ctx context.Context, in NewKey) (keyMaterial, error) {
 	}); err != nil {
 		return keyMaterial{}, err
 	}
-	k, err := openpgp.ParseSecret(in.Armored, in.Passphrase, now, openpgp.Limits{})
+	return readImport(in, now)
+}
+
+// readImport reads the key of an import at the database's time now.
+func readImport(in NewKey, now time.Time) (keyMaterial, error) {
+	k, err := openpgp.ParseSecret(in.Armored, in.Passphrase, now, openpgp.Limits{Keys: openpgp.ProviderKeys})
 	if err != nil {
 		if errors.Is(err, openpgp.ErrInvalid) || errors.Is(err, openpgp.ErrUnsupportedKey) {
 			return keyMaterial{}, keyUnsupported(err.Error())
 		}
 		return keyMaterial{}, err
 	}
-	if k.Algorithm != openpgp.AlgorithmRSA {
-		return keyMaterial{}, keyUnsupported(fmt.Sprintf("a Terraform repository signs with RSA of at least 3072 bits, not with algorithm %d", k.Algorithm))
-	}
 	secret, err := k.SecretArmored()
 	if err != nil {
 		return keyMaterial{}, fmt.Errorf("terraform: serialize the imported key: %w", err)
 	}
 	return keyMaterial{
-		secret: secret, public: openpgp.ArmorCertificates(k.Certificate()), fingerprint: k.Fingerprint, bits: k.Bits,
+		secret: secret, public: openpgp.ArmorCertificates(k.Certificate()), fingerprint: k.Fingerprint, algorithm: k.Algorithm, bits: k.Bits,
 		created: k.Created, origin: rows.KeyImported,
 	}, nil
 }

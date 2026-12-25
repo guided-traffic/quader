@@ -277,7 +277,7 @@ no log line, no state.
 | File | Responsibility |
 |---|---|
 | [openpgp.go](../../internal/openpgp/openpgp.go) | `Limits` and `DefaultLimits`, the error classes, `Key` and `Certificate` (with `BoundSince`, and the primary identity's `UserID` and the key's `Expires` that the well-known repositories list and the archive keys' test reads) |
-| [secret.go](../../internal/openpgp/secret.go) | `Generate`, `GenerateRSA` (RSA 3072, a Terraform repository's key, Q-TF-9), `ParseSecret` and the import rules of R-DEB-015, `Key.SecretArmored` |
+| [secret.go](../../internal/openpgp/secret.go) | `Generate`, `GenerateECDSA` (P-256, a Terraform repository's key, Q-TF-9), `ParseSecret` and the import rules of R-DEB-015 for the kinds of key `Limits.Keys` names (`PackageKeys` by default, `ProviderKeys` for Terraform), `Key.SecretArmored` |
 | [certs.go](../../internal/openpgp/certs.go) | `ParseCertificates` (the rules of `deb.upstreamKeys`), `ParseStoredCertificates`, `ArmorCertificates`, `Certificate.KeyID` (the `key_id` of R-TF-007) |
 | [sign.go](../../internal/openpgp/sign.go) | `ClearSign`, `DetachSign`, `DetachSignBinary` (the unarmored `SHA256SUMS.sig` of R-TF-007), `Key.EarliestSignature` (Q-DEB-40) |
 | [verify.go](../../internal/openpgp/verify.go) | `VerifyClear`, `VerifyDetached`, `ClearText`, the failure reasons |

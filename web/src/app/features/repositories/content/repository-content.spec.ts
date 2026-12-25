@@ -1067,7 +1067,7 @@ describe('Repository content page', () => {
     // key behind a disclosure below the table (Q-UI-2062)
     expect(text(row)).not.toMatch(/7C1E|4B2D/);
     expect(row.querySelector('th quader-hash-details button')?.getAttribute('aria-label')).toMatch(/^Fingerprints of the key created /);
-    expect(text(row)).toContain('RSA 3072');
+    expect(text(row)).toContain('ECDSA P-256');
     expect(bound.root.querySelector('quader-terraform-signing-keys quader-public-keys quader-disclosure')).not.toBeNull();
     await expectAccessible(bound.root);
 

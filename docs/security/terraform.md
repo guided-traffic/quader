@@ -172,7 +172,8 @@ zip stored ──▶ job (queue index) ──▶ api.opentofu.org index.json ─
 
 ## The signing key
 
-Every local Terraform repository gets an RSA-3072 OpenPGP key in the transaction that creates it (R-TF-008); a remote or a virtual
+Every local Terraform repository gets an OpenPGP key, ECDSA on P-256, in the transaction that creates it (R-TF-008,
+[Q-TF-9](../spec/formats/terraform.md#q-tf-9--a-generated-key-is-ecdsa-on-p-256)); a remote or a virtual
 repository gets none. The private key is sealed with the stored-secret key ring, bound to the row's ID and the column
 `tf_signing_keys.private_key` (R-ARCH-021), and a rotation of the key ring reseals it with the other sealed columns. It is opened on the
 replica that takes a publish, for its signatures, and never leaves Quader: no route and no operation returns it; the management API's
@@ -210,8 +211,10 @@ sequenceDiagram
 ```
 
 - **An imported key** is opened once, before any transaction, and sealed like a generated one; its passphrase is never stored. The
-  import takes an RSA key of 3072 bits or more that can sign, is not revoked, does not expire, was not created in the future and has no
-  signing subkeys ([Q-TF-58](../spec/formats/terraform.md#q-tf-58--an-imported-key-is-an-rsa-key-of-3072-bits-or-more-that-quader-has-never-held));
+  import takes an ECDSA key on P-256, P-384 or P-521 or an RSA key of 3072 bits or more that can sign, is not revoked, does not expire,
+  was not created in the future and has no signing subkeys
+  ([Q-TF-58](../spec/formats/terraform.md#q-tf-58--an-imported-key-is-an-ecdsa-key-or-an-rsa-key-of-3072-bits-or-more-that-quader-has-never-held));
+  an EdDSA key is refused, because Terraform up to 1.5 cannot read it;
   a fingerprint any Terraform repository holds, in any state, is refused, so a retired key whose private half was erased never comes
   back by an import.
 - **The promotion** waits until the next key has signed every live version, so after it no answer names the retired key for a live

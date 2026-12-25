@@ -10527,12 +10527,15 @@ func (e TerraformProviderDocSource) Valid() bool {
 
 // Defines values for TerraformSigningKeyAlgorithm.
 const (
-	TerraformSigningKeyAlgorithmRsa TerraformSigningKeyAlgorithm = "rsa"
+	TerraformSigningKeyAlgorithmEcdsa TerraformSigningKeyAlgorithm = "ecdsa"
+	TerraformSigningKeyAlgorithmRsa   TerraformSigningKeyAlgorithm = "rsa"
 )
 
 // Valid indicates whether the value is a known member of the TerraformSigningKeyAlgorithm enum.
 func (e TerraformSigningKeyAlgorithm) Valid() bool {
 	switch e {
+	case TerraformSigningKeyAlgorithmEcdsa:
+		return true
 	case TerraformSigningKeyAlgorithmRsa:
 		return true
 	default:
@@ -31294,9 +31297,12 @@ type TerraformProviderDocSubcategory struct {
 
 // TerraformSigningKey A signing key of a local Terraform repository (R-TF-008, R-TF-021). The private key is never part of an answer.
 type TerraformSigningKey struct {
+	// Algorithm `ecdsa` for a key Quader generated; an imported key may be `rsa` (Q-TF-9, Q-TF-58).
 	Algorithm TerraformSigningKeyAlgorithm `json:"algorithm"`
-	Bits      int                          `json:"bits"`
-	CreatedAt time.Time                    `json:"createdAt"`
+
+	// Bits The size of the key's curve (256, 384 or 521 for P-256, P-384 and P-521) or of its RSA modulus.
+	Bits      int       `json:"bits"`
+	CreatedAt time.Time `json:"createdAt"`
 
 	// Fingerprint The v4 fingerprint, upper-case hexadecimal.
 	Fingerprint string `json:"fingerprint"`
@@ -31321,7 +31327,7 @@ type TerraformSigningKey struct {
 	UnsignedVersions *int64 `json:"unsignedVersions,omitempty"`
 }
 
-// TerraformSigningKeyAlgorithm defines model for TerraformSigningKey.Algorithm.
+// TerraformSigningKeyAlgorithm `ecdsa` for a key Quader generated; an imported key may be `rsa` (Q-TF-9, Q-TF-58).
 type TerraformSigningKeyAlgorithm string
 
 // TerraformSigningKeyOrigin defines model for TerraformSigningKey.Origin.
@@ -31331,7 +31337,7 @@ type TerraformSigningKeyOrigin string
 type TerraformSigningKeyState string
 
 // TerraformSigningKeyCreate Either `generate: true`, or `privateKey` with the optional `passphrase` of an ASCII-armored secret key to import (R-TF-021,
-// Q-TF-58). The passphrase is used once and never stored. The import accepts RSA of at least 3072 bits without an expiry,
+// Q-TF-58). The passphrase is used once and never stored. The import accepts ECDSA on P-256, P-384 or P-521 and RSA of at least 3072 bits without an expiry,
 // created no later than the request, with no signing subkeys.
 type TerraformSigningKeyCreate struct {
 	Generate   *bool   `json:"generate,omitempty"`

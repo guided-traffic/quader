@@ -20,7 +20,7 @@ func init() {
 	Register(EventType{
 		Name: EventTerraformSigningKeyCreated, Category: CategoryRepository, Mode: Transactional, Webhook: true,
 		Schema: `{"type":"object","properties":{"fingerprint":` + tfFpr + `,` +
-			`"state":{"type":"string","enum":["primary","next"]},"algorithm":{"type":"string","pattern":"^rsa[0-9]{4,5}$"},` +
+			`"state":{"type":"string","enum":["primary","next"]},"algorithm":{"type":"string","pattern":"^(ecdsa-p(256|384|521)|rsa[0-9]{4,5})$"},` +
 			`"origin":{"type":"string","enum":["generated","imported"]}},` +
 			`"required":["fingerprint","state","algorithm","origin"],"additionalProperties":false}`,
 	})

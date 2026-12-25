@@ -1,6 +1,6 @@
 // Package openpgptest holds the two RSA 3072 keys of the tests that sign as a Terraform repository does (formats/terraform.md R-TF-008):
-// the primary key and the next key of a rotation (R-TF-021). Each was made once by openpgp.GenerateRSA with the user ID
-// "Quader infra/tf-local", created 2026-12-10T00:00:00Z, so that no test but the generator's own spends a second making an RSA key.
+// the primary key and the next key of a rotation (R-TF-021). Each was made once with the user ID "Quader infra/tf-local",
+// created 2026-12-10T00:00:00Z: Quader generates no RSA key (Q-TF-9), but an operator may import one (Q-TF-58).
 // They sign nothing outside tests.
 package openpgptest
 
@@ -21,10 +21,10 @@ const RSAFingerprint = "724D41837E65435A79362A028A8662EDBF94A643"
 // RSACreated is the creation time of the fixture key: a signature is made no earlier than a second after it.
 var RSACreated = time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
 
-// RSASecretArmored is the fixture's unprotected armored secret key, the form GenerateRSA returns for its caller to seal.
+// RSASecretArmored is the fixture's unprotected armored secret key, the form a generator returns for its caller to seal.
 func RSASecretArmored(t testing.TB) []byte { return read(t, "testdata/rsa-3072.asc") }
 
-// RSAPublicArmored is the fixture's armored public key as GenerateRSA returns it.
+// RSAPublicArmored is the fixture's armored public key as a generator returns it.
 func RSAPublicArmored(t testing.TB) []byte { return read(t, "testdata/rsa-3072.pub.asc") }
 
 // RSAKey opens the fixture key.

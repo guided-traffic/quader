@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -154,6 +155,14 @@ func terraformKeyActor(r *http.Request) string {
 	return ActorFrom(httpcaller.PrincipalFrom(r.Context())).ID
 }
 
+// terraformKeyAlgorithm names an OpenPGP public-key algorithm number of a stored key; its table holds ECDSA and RSA alone.
+func terraformKeyAlgorithm(algorithm int) gen.TerraformSigningKeyAlgorithm {
+	if algorithm == int(openpgp.AlgorithmECDSA) {
+		return "ecdsa"
+	}
+	return "rsa"
+}
+
 // terraformKeyRep is the answer's form of a key: the key ID is the last 16 digits of the v4 fingerprint (RFC 4880 12.2).
 func terraformKeyRep(k rows.SigningKey) gen.TerraformSigningKey {
 	keyID := ""
@@ -161,7 +170,7 @@ func terraformKeyRep(k rows.SigningKey) gen.TerraformSigningKey {
 		keyID = k.Fingerprint[24:]
 	}
 	out := gen.TerraformSigningKey{
-		Fingerprint: k.Fingerprint, KeyId: keyID, Algorithm: gen.TerraformSigningKeyAlgorithm("rsa"), Bits: k.Bits,
+		Fingerprint: k.Fingerprint, KeyId: keyID, Algorithm: terraformKeyAlgorithm(k.Algorithm), Bits: k.Bits,
 		KeyCreatedAt: k.KeyCreated, State: gen.TerraformSigningKeyState(k.State), Origin: gen.TerraformSigningKeyOrigin(k.Origin),
 		PublicKey: k.PublicKey, CreatedAt: k.CreatedAt, PromotedAt: k.PromotedAt, RetiredAt: k.RetiredAt,
 	}

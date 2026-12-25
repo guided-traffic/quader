@@ -5849,3 +5849,23 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 What the compare of the spool costs an upload and what a call of the audit key costs were measurements, run once; nothing of them is kept.
 With 25 formats nothing grows.
+
+## 246. What the store, RPM file, SCIM connector and Terraform key fixes add (SRL-STORE-1, SRL-RPMFILES-1, SRL-SCIM-1 and SRL-TFKEY-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/downloadlinks` | rows in `TestR_STOR_072_TheLinksHost` and `TestR_STOR_074_TheConnectionOfALink` | under 0.01 s | strings | nothing |
+| Unit, `internal/config` | `TestR_STOR_031_TheSTSAddressFollowsTheEndpointsRule` | 0.33 s | strings | 0.3 s in the job `unit` |
+| Unit, `internal/blob`, `internal/limits/usage` | `TestR_STOR_026_TheSweepLeavesUploadsOutsideTheFamilies`, `TestR_LIM_028_TheBoundHoldsAcrossFailedFlushes` | under 0.01 s each | records in memory | nothing |
+| Unit, `internal/formats/rpm` | `TestR_RPM_015_ARemoteServesOfOtherFilesOnlyKeysAndTheTwoTextFiles`, `TestR_RPM_015_TheTypeOfATreesFileIsQuaders` | 0.01 s | bytes, and one body of 256 KiB | nothing |
+| Integration, `rpmremote`, `rpmvirtual` | three assertions in cases that exist: a boot image is a 404 | milliseconds | a file of a few bytes in the stub | nothing |
+| Unit, `internal/auth/token` | `TestR_AUTH_039_TheConnectorsScopeAdmitsNothing` | under 0.01 s | none | nothing |
+| Integration, `identity` | one step of `TestR_AUTH_039_SCIMProvisioning`: what the connector's token reads and what is refused to it; two cases of the marking | 0.3 s | a few requests, no payload | 0.3 s in the job `integration` |
+| Unit, `internal/openpgp`, `internal/formatdata/terraform` | `TestR_TF_008_AGeneratedKeyIsAVersion4ECDSASigningKeyWithoutExpiry` in place of the RSA one, `TestR_TF_021_AnImportTakesTheKindsItsClientsRead`, `TestR_TF_008_AGeneratedKeyIsECDSAOnP256`, `TestR_TF_021_AnImportTakesWhatEveryClientReads` | 0.1 to 0.7 s together, most of it opening a key with a passphrase | keys below 3 KB | nothing: the second an RSA key took is gone |
+| Integration, `terraformlocal`, `terraformvirtual` | the cases that exist, on the new key | less than before: no RSA key is generated | as before | nothing |
+| Web unit | one case of the signing-key panel | 0.05 s | none | nothing |
+
+The proof that Terraform 1.5's library reads ECDSA keys, the keys GnuPG makes for an import, and the 28 published RPM keys read for Q-RPM-680
+were measurements, run once; nothing of them is kept. No e2e leg. With 25 formats nothing grows: every case is one format's or the core's.

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -25,9 +26,9 @@ import (
 // neither restore queues terraform-reindex (Q-TF-59). After the rows of the versions were lost, the job terraform-reindex rebuilds them
 // from the stored files, signatures included, and the answer names the new key again (R-TF-011, R-TF-021).
 //
-// Integration, area terraformlocal: the two fixture zips of a few hundred bytes published as three providers, an RSA-3072 key generated
-// at the creation and one the test generates for the import (a fresh one per run: a fingerprint Quader holds once is never imported
-// again), three jobs; about 11 s with the two replicas' start.
+// Integration, area terraformlocal: the two fixture zips of a few hundred bytes published as three providers, an ECDSA key generated at
+// the creation and the RSA fixture of internal/openpgp/openpgptest for the import, so that each key signs with its own algorithm, three
+// jobs; about 11 s with the two replicas' start.
 func TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider(t *testing.T) {
 	e := newEnv(t)
 	api := e.st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
@@ -69,11 +70,8 @@ func TestR_TF_021_TheSigningKeyRotatesAndTheReindexRebuildsAProvider(t *testing.
 		})
 	}
 
-	// The next key, imported on the api replica; the creation queued the re-signing.
-	secret, _, _, err := openpgp.GenerateRSA("rotation test", time.Now().Add(-time.Hour))
-	if err != nil {
-		t.Fatal(err)
-	}
+	// The next key, an operator's RSA key beside the generated ECDSA one, imported on the api replica; the creation queued the re-signing.
+	secret := openpgptest.NextSecretArmored(t)
 	if a := e.st.Do(api, http.MethodPost, mgmt+"/terraform/signing-keys", e.tokAdmin, map[string]any{"privateKey": "not a key"}); a.Status != http.StatusUnprocessableEntity ||
 		!strings.Contains(string(a.Body), "terraform_key_unsupported") {
 		t.Errorf("the import of what is no key: %d %s", a.Status, a.Body)

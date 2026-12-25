@@ -39,7 +39,7 @@ export function terraformKeyErrorText(error: ApiError): string | null {
     case 'terraform_key_in_use':
       return $localize`:@@terraform.key.err.in-use:This key is already known to Quader, in this or another Terraform repository. A retired key cannot come back by import.`;
     case 'terraform_key_unsupported':
-      return $localize`:@@terraform.key.err.unsupported:Quader cannot use this key. It needs an RSA primary key of at least 3072\u00a0bits that can sign, is not revoked, has no expiry, was not created in the future and has no signing subkeys.`;
+      return $localize`:@@terraform.key.err.unsupported:Quader cannot use this key. It needs an ECDSA key (P-256, P-384 or P-521) or an RSA key of at least 3072\u00a0bits that can sign, is not revoked, has no expiry, was not created in the future and has no signing subkeys.`;
     case 'terraform_key_state':
       return $localize`:@@terraform.key.err.state:The keys are not in a state that allows this. Reload the list and try again.`;
     case 'terraform_no_next_key':
@@ -49,6 +49,11 @@ export function terraformKeyErrorText(error: ApiError): string | null {
     default:
       return null;
   }
+}
+
+/** The type of a key by the names of its standards, in every language: "ECDSA P-256", "RSA 3072" (Q-TF-9). */
+export function terraformKeyTypeText(k: Pick<TerraformSigningKey, 'algorithm' | 'bits'>): string {
+  return k.algorithm === 'ecdsa' ? `ECDSA P-${k.bits}` : `RSA ${k.bits}`;
 }
 
 /** When a key was created, the name a dialog gives it: its fingerprint is a detail behind the button of its row (R-UI-283). */
@@ -104,7 +109,7 @@ function unsignedText(n: number): string {
               <td>
                 <span class="badge" [class.info]="k.state !== 'retired'">{{ stateText(k.state) }}</span>
               </td>
-              <td translate="no">RSA {{ k.bits }}</td>
+              <td translate="no">{{ typeText(k) }}</td>
             </tr>
           }
         </quader-data-table>
@@ -173,8 +178,8 @@ function unsignedText(n: number): string {
                         (input)="secret.set($any($event.target).value); keyEdited()"
                       ></textarea>
                       <p id="terraform-import-key-d" class="hint" i18n="@@terraform.keys.import.hint">
-                        An RSA key of at least 3072&nbsp;bits. It is sent once over this connection and sealed on the server; it is never shown
-                        again.
+                        An ECDSA key (P-256, P-384 or P-521) or an RSA key of at least 3072&nbsp;bits. It is sent once over this connection
+                        and sealed on the server; it is never shown again.
                       </p>
                     </div>
                     <div class="field">
@@ -292,6 +297,7 @@ export class TerraformSigningKeys {
     { id: 'type', label: $localize`:@@terraform.keys.col.type:Type` },
   ];
   protected readonly stateText = terraformKeyStateText;
+  protected readonly typeText = terraformKeyTypeText;
   /** A refusal of the key typed leaves once the key or its passphrase changes (R-UI-044); another failure stands. */
   protected keyEdited(): void {
     const code = this.actionFailure()?.code;

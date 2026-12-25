@@ -290,7 +290,8 @@ const (
 type SigningKey struct {
 	// Fingerprint is the v4 fingerprint in 40 upper-case hexadecimal digits.
 	Fingerprint string
-	// Algorithm is the OpenPGP public-key algorithm number (1, RSA); Bits the modulus size.
+	// Algorithm is the OpenPGP public-key algorithm number (19, ECDSA, or 1, RSA); Bits the size of the curve or of
+	// the modulus.
 	Algorithm, Bits int
 	// KeyCreated is the key's own creation time: for a generated key an hour before the transaction that generated it.
 	KeyCreated time.Time

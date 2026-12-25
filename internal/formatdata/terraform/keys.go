@@ -26,11 +26,8 @@ var SigningKeys = secrets.Register("tf_signing_keys", "id", "private_key")
 // is later than the key on every client whose clock trails the database by less than that (as for the Debian keys, Q-DEB-30).
 const keyLead = time.Hour
 
-// rsaAlgorithm is the OpenPGP public-key algorithm number of RSA, the one algorithm of a generated key (Q-TF-9).
-const rsaAlgorithm = 1
-
 // CreateFirstKey generates the primary signing key of a new local repository in the transaction that creates it (R-TF-008, R-REPO-009,
-// Q-REPO-520): RSA 3072 bits, user ID "Quader <projectKey>/<repoKey>", created an hour before the transaction's time. The private key
+// Q-REPO-520): ECDSA on P-256, user ID "Quader <projectKey>/<repoKey>", created an hour before the transaction's time. The private key
 // is sealed under the new row's id; the event terraform.signing_key.created names the fingerprint.
 func (s *Store) CreateFirstKey(ctx context.Context, tx meta.Tx, repoID int64, ref string) error {
 	qs, err := txQueries(tx)
@@ -56,24 +53,30 @@ func (s *Store) CreateFirstKey(ctx context.Context, tx meta.Tx, repoID int64, re
 type keyMaterial struct {
 	secret, public []byte
 	fingerprint    string
+	algorithm      uint8 // the OpenPGP public-key algorithm number
 	bits           int
 	created        time.Time
 	origin         string
 }
 
-// generateKey makes a key as R-TF-008 has it: RSA 3072 bits, created an hour before the transaction's time.
+// generateKey makes a key as R-TF-008 has it: ECDSA on P-256 (Q-TF-9), created an hour before the transaction's time.
 func generateKey(ctx context.Context, qs *q.Queries, ref string) (keyMaterial, error) {
 	now, err := dbNow(ctx, qs)
 	if err != nil {
 		return keyMaterial{}, err
 	}
+	return newKeyMaterial(ref, now)
+}
+
+// newKeyMaterial is generateKey at the transaction's time now.
+func newKeyMaterial(ref string, now time.Time) (keyMaterial, error) {
 	created := now.Add(-keyLead)
-	secret, public, fp, err := openpgp.GenerateRSA("Quader "+ref, created)
+	secret, public, fp, err := openpgp.GenerateECDSA("Quader "+ref, created)
 	if err != nil {
 		return keyMaterial{}, fmt.Errorf("terraform: generate the signing key: %w", err)
 	}
 	return keyMaterial{
-		secret: secret, public: public, fingerprint: fp, bits: openpgp.GeneratedRSABits, created: created.UTC().Truncate(time.Second),
+		secret: secret, public: public, fingerprint: fp, algorithm: openpgp.AlgorithmECDSA, bits: openpgp.GeneratedECDSABits, created: created.UTC().Truncate(time.Second),
 		origin: rows.KeyGenerated,
 	}, nil
 }
@@ -90,7 +93,7 @@ func (s *Store) insertKey(ctx context.Context, tx meta.Tx, qs *q.Queries, repo r
 		return err
 	}
 	if err := qs.TerraformInsertKey(ctx, q.TerraformInsertKeyParams{
-		ID: id, RepoID: repo.ID, Fingerprint: k.fingerprint, Algorithm: rsaAlgorithm, Bits: int32(k.bits), //nolint:gosec // ParseSecret bounds an RSA key
+		ID: id, RepoID: repo.ID, Fingerprint: k.fingerprint, Algorithm: int16(k.algorithm), Bits: int32(k.bits), //nolint:gosec // ParseSecret bounds an RSA key
 		KeyCreated: stamp(k.created), State: state, Origin: k.origin, PublicKey: string(k.public), PrivateKey: sealed, CreatedBy: uuidOrEmpty(by),
 	}); err != nil {
 		return err
@@ -99,7 +102,15 @@ func (s *Store) insertKey(ctx context.Context, tx meta.Tx, qs *q.Queries, repo r
 		Type: audit.EventTerraformSigningKeyCreated, Outcome: audit.Success, Actor: s.actorOf(ctx, by),
 		Subject:    audit.Subject{Kind: "repository", ID: fmt.Sprint(repo.ID), Name: repo.Ref},
 		Repository: repo.Ref, Project: repo.Project,
-	}, map[string]any{"fingerprint": k.fingerprint, "state": state, "algorithm": fmt.Sprintf("rsa%d", k.bits), "origin": k.origin})
+	}, map[string]any{"fingerprint": k.fingerprint, "state": state, "algorithm": algorithmName(k.algorithm, k.bits), "origin": k.origin})
+}
+
+// algorithmName is a key's algorithm as the audit log names it: ecdsa-p256, ecdsa-p384, ecdsa-p521 or rsa<bits>.
+func algorithmName(algorithm uint8, bits int) string {
+	if algorithm == openpgp.AlgorithmECDSA {
+		return fmt.Sprintf("ecdsa-p%d", bits)
+	}
+	return fmt.Sprintf("rsa%d", bits)
 }
 
 // sealKey seals an armored secret key for the row id: the AAD binds it to the row and to the column.
@@ -118,7 +129,7 @@ func openKey(ring *secrets.KeyRing, id, sealed string, now time.Time) (*openpgp.
 		return nil, fmt.Errorf("terraform: open the signing key: %w", err)
 	}
 	defer clear(secret)
-	k, err := openpgp.ParseSecret(secret, nil, now, openpgp.Limits{})
+	k, err := openpgp.ParseSecret(secret, nil, now, openpgp.Limits{Keys: openpgp.ProviderKeys})
 	if err != nil {
 		return nil, fmt.Errorf("terraform: parse the signing key: %w", err)
 	}

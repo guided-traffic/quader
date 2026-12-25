@@ -17,11 +17,12 @@ import (
 	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 )
 
-// The one test that generates an RSA key: every other test signs with the fixture of openpgptest.
-func TestR_TF_008_GenerateRSAMakesAVersion4RSA3072SigningKeyWithoutExpiry(t *testing.T) {
+// The key of a new Terraform repository: read back by the library of Terraform 1.6 and later, opened as the store opens it, and its
+// signature checked, also over altered bytes. Milliseconds.
+func TestR_TF_008_AGeneratedKeyIsAVersion4ECDSASigningKeyWithoutExpiry(t *testing.T) {
 	const uid = "Quader infra/tf-local"
 	created := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
-	secret, public, fp, err := openpgp.GenerateRSA(uid, created)
+	secret, public, fp, err := openpgp.GenerateECDSA(uid, created)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,9 +33,9 @@ func TestR_TF_008_GenerateRSAMakesAVersion4RSA3072SigningKeyWithoutExpiry(t *tes
 		}
 		e := ents[0]
 		pk := e.PrimaryKey
-		bits, _ := pk.BitLength()
-		if pk.PubKeyAlgo != packet.PubKeyAlgoRSA || bits != 3072 || pk.Version != 4 || !pk.CreationTime.Equal(created) {
-			t.Errorf("%s: algorithm %d, %d bits, version %d, created %s; want RSA, 3072, 4, %s", name, pk.PubKeyAlgo, bits, pk.Version, pk.CreationTime, created)
+		curve, _ := pk.Curve()
+		if pk.PubKeyAlgo != packet.PubKeyAlgoECDSA || curve != packet.CurveNistP256 || pk.Version != 4 || !pk.CreationTime.Equal(created) {
+			t.Errorf("%s: algorithm %d, curve %s, version %d, created %s; want ECDSA, P-256, 4, %s", name, pk.PubKeyAlgo, curve, pk.Version, pk.CreationTime, created)
 		}
 		if len(e.Subkeys) != 0 {
 			t.Errorf("%s: %d subkeys, want none", name, len(e.Subkeys))
@@ -50,15 +51,15 @@ func TestR_TF_008_GenerateRSAMakesAVersion4RSA3072SigningKeyWithoutExpiry(t *tes
 	if armorType(secret) != "PGP PRIVATE KEY BLOCK" || armorType(public) != "PGP PUBLIC KEY BLOCK" {
 		t.Errorf("armor types %q and %q", armorType(secret), armorType(public))
 	}
-	k, err := openpgp.ParseSecret(secret, nil, time.Now(), openpgp.Limits{})
+	k, err := openpgp.ParseSecret(secret, nil, time.Now(), openpgp.Limits{Keys: openpgp.ProviderKeys})
 	if err != nil {
-		t.Fatalf("the generated key does not pass the import rules: %v", err)
+		t.Fatal(err)
 	}
-	if k.Fingerprint != fp || k.Algorithm != openpgp.AlgorithmRSA || k.Bits != openpgp.GeneratedRSABits || len(fp) != 40 || fp != strings.ToUpper(fp) {
-		t.Errorf("key %s, algorithm %d, %d bits; generator said %s", k.Fingerprint, k.Algorithm, k.Bits, fp)
+	if k.Fingerprint != fp || k.Algorithm != openpgp.AlgorithmECDSA || k.Bits != openpgp.GeneratedECDSABits || len(fp) != 40 || fp != strings.ToUpper(fp) {
+		t.Errorf("the opened key is %s, algorithm %d, %d bits; generated as %s", k.Fingerprint, k.Algorithm, k.Bits, fp)
 	}
 	certs, err := openpgp.ParseCertificates(public, time.Now(), openpgp.Limits{})
-	if err != nil || len(certs) != 1 || certs[0].UserID != uid {
+	if err != nil || len(certs) != 1 || certs[0].UserID != uid || certs[0].Bits != openpgp.GeneratedECDSABits {
 		t.Fatalf("public key: %v, %d certificates", err, len(certs))
 	}
 	sig, err := openpgp.DetachSignBinary([]byte("data\n"), []*openpgp.Key{k}, time.Now().Add(-time.Minute))
@@ -67,6 +68,9 @@ func TestR_TF_008_GenerateRSAMakesAVersion4RSA3072SigningKeyWithoutExpiry(t *tes
 	}
 	if signer, err := openpgp.VerifyDetached([]byte("data\n"), sig, certs, time.Now(), openpgp.Limits{}); err != nil || signer != fp {
 		t.Errorf("a signature of the generated key: signer %q, %v", signer, err)
+	}
+	if _, err := openpgp.VerifyDetached([]byte("date\n"), sig, certs, time.Now(), openpgp.Limits{}); !errors.Is(err, openpgp.ErrVerify) {
+		t.Errorf("the signature over other bytes: %v, want ErrVerify", err)
 	}
 }
 

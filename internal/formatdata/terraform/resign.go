@@ -20,7 +20,7 @@ import (
 // check, and the promotion waits for it. The job checkpoints by package and version and ends quietly when the repository has no next key
 // or another one than the key it started with, which starts over.
 
-// resignBatch is the number of versions one step signs in one transaction: an RSA 3072 signature costs a few milliseconds.
+// resignBatch is the number of versions one step signs in one transaction: an RSA 3072 signature costs a few milliseconds, an ECDSA one less.
 const resignBatch = 100
 
 // resignCheckpoint is the state of the job a drain resumes from: the key it signs with and the last version it handled.
