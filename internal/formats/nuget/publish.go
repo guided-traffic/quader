@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
+	"unicode"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -45,8 +47,8 @@ const symbolPackageMessage = "This is a symbol package: push it to the symbol pu
 
 // readIncoming runs steps 1 to 4 of R-NUGET-005 on a spooled package: the archive and
 // the .nuspec within the limits (nupkg.Inspect), then the identity - the ID by the rule of
-// a local repository, the version, every dependency ID by the upstream rule and every
-// dependency range - and the refusal of a symbol package. A refusal is a 400 *errs.Error;
+// a local repository, the version, every dependency ID by the upstream rule, every
+// dependency range and every dependency group's framework - and the refusal of a symbol package. A refusal is a 400 *errs.Error;
 // a cancelled context returns its own error.
 func readIncoming(ctx context.Context, sp formats.Spooled, lim nupkg.Limits) (*incoming, error) {
 	ra, err := sp.ReaderAt()
@@ -75,6 +77,9 @@ func readLocal(ctx context.Context, ra io.ReaderAt, size int64, lim nupkg.Limits
 		return nil, nuspec.Invalid(errSymbolPackage, symbolPackageMessage)
 	}
 	for _, g := range m.DependencyGroups {
+		if err := checkFramework(g.TargetFramework); err != nil {
+			return nil, err
+		}
 		for _, d := range g.Dependencies {
 			if err := id.ValidateUpstream(d.ID); err != nil {
 				return nil, dependencyError(err, "the ID of a dependency")
@@ -146,6 +151,27 @@ func embeddedWithin(ctx context.Context, a *nupkg.Archive, file, path string) (b
 
 // errSymbolPackage is the cause of the refusal of a symbol package on the package road.
 var errSymbolPackage = errors.New("the package declares the package type SymbolsPackage")
+
+// maxFramework bounds the framework a dependency group names, in bytes; the longest name of a portable profile is below 100.
+const maxFramework = 256
+
+// errFramework is the cause of the refusal of a dependency group's framework.
+var errFramework = errors.New("the framework of a dependency group holds a separator or a control character, or is too long")
+
+// checkFramework refuses the framework of a dependency group of a local package that could not stand in the v2 feed's property
+// Dependencies, which joins "<id>:<range>:<framework>" with "|" (R-NUGET-005, R-NUGET-041): it would add dependencies there that the
+// registration and the package page do not show. The ID and the range beside it cannot hold a separator by their own grammars.
+func checkFramework(fw string) error {
+	if len(fw) <= maxFramework && !strings.ContainsFunc(fw, func(r rune) bool { return r == '|' || r == ':' || unicode.IsControl(r) }) {
+		return nil
+	}
+	named := fw
+	if len(named) > maxFramework {
+		named = strings.ToValidUTF8(named[:maxFramework], "") + "..."
+	}
+	return nuspec.Invalid(errFramework, fmt.Sprintf(
+		"The .nuspec names the framework %q in a dependency group: a framework holds no \"|\", no \":\" and no control character, and at most %d bytes.", named, maxFramework))
+}
 
 // dependencyError names what is wrong with a dependency in the detail of the refusal,
 // keeping the code and the cause of the leaf that refused it.

@@ -521,8 +521,10 @@ size, spool, one-pass SHA-256, SHA-1, MD5 and SHA-512, commit). That covers prot
    `packageTypes` or `license` element is refused, as is a dependency list that mixes groups and
    plain dependencies; at most `nuget.archive.max_nuspec_bytes` (Q-NUGET-25).
 4. Validate `id` (R-NUGET-003: the local rule for content entering a local repository, the
-   upstream rule for remote cache fills), `version`, every dependency ID (upstream rule) and every
-   dependency range. On the package pipeline a
+   upstream rule for remote cache fills), `version`, and for content entering a local repository every
+   dependency ID (upstream rule), every dependency range and the `targetFramework` of every dependency group: no `|`, no
+   `:`, no control character, at most 256 bytes
+   ([Q-NUGET-930](#q-nuget-930--a-dependency-groups-framework-that-holds-a-separator-is-refused-at-the-push)). On the package pipeline a
    package whose package types include `SymbolsPackage` is rejected with 400 and the message that
    symbol packages go to the symbol publish resource (R-NUGET-020).
 5. Authorize with the declared ID and the path of the version's `.nupkg` as coordinate (R-AUTHZ-005 in
@@ -565,7 +567,7 @@ size, spool, one-pass SHA-256, SHA-1, MD5 and SHA-512, commit). That covers prot
 - **A copy is a push of the same package.** Built (package M8-3): `OnItemsCopied` of
   [copy.go](../../../internal/formats/nuget/copy.go) stores a version copied into a local repository (R-STOR-019, R-STOR-119) from the
   source's rows, in the copy's transaction; the platform links its `.nupkg`, `.nuspec`, `.snupkg` and extracted PDBs to the same blobs.
-  Sources are local repositories and remote caches; the target applies the local ID rule of R-NUGET-003. A remote's version has no
+  Sources are local repositories and remote caches; the target applies the local ID rule of R-NUGET-003 and the rule of a framework (step 4). A remote's version has no
   `.nuspec` linked to it: once the copy committed, its request stores the `.nuspec` of its first four such versions out of the copied
   `.nupkg`, and the queued job `nuget-nuspec-extract` stores the rest
   ([Q-NUGET-193](#q-nuget-193--a-version-copied-without-its-nuspec-gets-it-from-its-package-in-the-copys-request-or-by-a-job)).
@@ -3319,7 +3321,7 @@ R-NUGET-005, R-NUGET-049), never copied from an upstream's text. The properties 
 | `Tags` | the tags, separated by one space |
 | `ProjectUrl`, `IconUrl`, `LicenseUrl` | the `.nuspec`'s; a licence expression's `LicenseUrl` is the one R-NUGET-009 writes into the registration |
 | `RequireLicenseAcceptance`, `DevelopmentDependency`, `MinClientVersion` | the `.nuspec`'s |
-| `Dependencies` | `<id>:<range>:<framework>` joined by `\|`, the range in NuGet's interval notation, the framework as the `.nuspec` names it ([Q-NUGET-235](#q-nuget-235--a-dependencys-framework-is-written-as-the-nuspec-names-it)), empty for a group without one; a group without dependencies `::<framework>` (as nuget.org writes it [V-live]) |
+| `Dependencies` | `<id>:<range>:<framework>` joined by `\|`, the range in NuGet's interval notation, the framework as the `.nuspec` names it ([Q-NUGET-235](#q-nuget-235--a-dependencys-framework-is-written-as-the-nuspec-names-it); a local package's holds no separator, R-NUGET-005), empty for a group without one; a group without dependencies `::<framework>` (as nuget.org writes it [V-live]) |
 | `Published` | the publish time; `1900-01-01T00:00:00Z` for an unlisted version, which is how every v2 client tells one (`IsListed` of `V2FeedParser` is a year after 1901 [V-doc]) |
 | `Created`, `LastEdited`, `LastUpdated` | the publish time; the time of the last unlist or relist; the later of the two |
 | `IsPrerelease` | whether the version has a release label |
@@ -8160,7 +8162,8 @@ PSResourceGet reads only the ID and the range [V-doc].
 | (a) The framework as the `.nuspec` names it (chosen) | The same text the registration serves; read alike by the parser every NuGet client applies to the `.nuspec` | Not nuget.org's spelling |
 | (b) The short folder name | nuget.org's spelling | NuGet's framework tables (identifiers, profiles, their aliases) in Quader for no client that reads otherwise |
 
-**Choice:** (a). **Applied in the spec:** R-NUGET-041.
+**Choice:** (a). **Applied in the spec:** R-NUGET-041. A local package's framework cannot hold one of the property's separators
+([Q-NUGET-930](#q-nuget-930--a-dependency-groups-framework-that-holds-a-separator-is-refused-at-the-push)).
 
 ### Q-NUGET-236 · An entry names its version in the normalized forms
 
@@ -8768,6 +8771,28 @@ Portable PDBs, is `unparseable`. Measured once on 2026-12-24: 20 symbol packages
 36 older packages with PDBs inside hold 37 Windows PDBs, of ages 1 to 44. Tests:
 `TestR_NUGET_021_ALocalRepositoryServesTheFirstPushedFileTheChecksumsAdmit`, `TestR_NUGET_021_ABrokenPdbIsUnparseable` (unit),
 `TestR_NUGET_021_ALaterSymbolPackageNeitherReplacesNorHidesAFile` (integration).
+
+### Q-NUGET-930 · A dependency group's framework that holds a separator is refused at the push
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-NUGETDEPS-1, SR-243) — selected from the options below; it stands
+until the owner objects. **Built:** `checkFramework` of [publish.go](../../../internal/formats/nuget/publish.go), called by `readLocal` and
+by the copier ([copy.go](../../../internal/formats/nuget/copy.go)). R-NUGET-005, R-NUGET-041.
+
+Context: a v2 entry's `Dependencies` joins `<id>:<range>:<framework>` with `|`. The ID and the range were checked at the push, the
+framework was not, so a framework with separators in it told a v2 client of dependencies the registration and the package page do not show.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refuse such a framework at the push (chosen) | All three parts of the joined text are checked where a local package enters | A remote's entry can still carry such text, written by its own upstream |
+| (b) (a), and leave such parts out when the property is written | The writer is right whatever row it is given | It drops a dependency silently, which is itself a difference between two views |
+
+**Choice:** (a). A framework tools write (`net8.0-windows7.0`, `.NETFramework,Version=v4.8`, `portable-net45+win8`) holds none of these
+characters. A push, an upload and a reindex read a package with `readLocal`; a copy out of a remote's cache does not read it again, so the
+copier checks the stored frameworks; the API's list of a copy's codes and the copy dialog name this refusal and that of a legacy ID. A
+remote's upstream writes its whole answer and gains nothing. Tests:
+`TestR_NUGET_005_PackagesThatBreakTheRulesAre400`, `TestR_NUGET_005_TheFrameworksToolsWriteAreAccepted`,
+`TestR_NUGET_005_ACopyOfARemotesVersionIsHeldToTheFrameworkRuleOfAPush` (unit), and a step of
+`TestR_STOR_019_ANuGetVersionIsCopiedAndMovedAsAPushDecides` (integration).
 
 ## What this does not cover
 

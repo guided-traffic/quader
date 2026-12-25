@@ -26,7 +26,7 @@ func (s *Store) CopySource(ctx context.Context, tx meta.Tx, versionID int64) (ro
 	if err != nil || len(rs) == 0 {
 		return rows.CopySource{}, false, err
 	}
-	return rows.CopySource{DeclaredID: rs[0].DeclaredID, OriginalVersion: rs[0].OriginalVersion, SHA512: rs[0].Sha512}, true, nil
+	return rows.CopySource{DeclaredID: rs[0].DeclaredID, OriginalVersion: rs[0].OriginalVersion, Frameworks: rs[0].Frameworks, SHA512: rs[0].Sha512}, true, nil
 }
 
 // CopyVersion stores the NuGet row of a copied version with its dependency, runtime and symbol rows, queues the extraction of its .nuspec

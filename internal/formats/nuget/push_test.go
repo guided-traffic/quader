@@ -143,7 +143,7 @@ func TestR_NUGET_006_AMultipartBodyWithoutAPartIsRefused(t *testing.T) {
 
 // TestR_NUGET_005_PackagesThatBreakTheRulesAre400: the fixture packages of R-NUGET-005 answer
 // 400 with their code, and nothing is stored: no .nuspec, a version without its label,
-// a dependency range of two numbers, an ID with two dots, an ID outside ASCII, a symbol package
+// a dependency range of two numbers, a dependency group's framework that could not stand in the v2 feed's joined property, an ID with two dots, an ID outside ASCII, a symbol package
 // and not a ZIP at all.
 func TestR_NUGET_005_PackagesThatBreakTheRulesAre400(t *testing.T) {
 	cases := []struct {
@@ -155,6 +155,10 @@ func TestR_NUGET_005_PackagesThatBreakTheRulesAre400(t *testing.T) {
 		{"version without its label", buildNupkg(t, "Acme.Widgets", "1.0.0-"), "nuget_invalid_version"},
 		{"range of two numbers", buildNupkg(t, "Acme.Widgets", "1.0.0", withDep("Other", "(1.0)")), "nuget_invalid_version_range"},
 		{"dependency ID", buildNupkg(t, "Acme.Widgets", "1.0.0", withDep("Other..Id", "1.0.0")), "nuget_invalid_id"},
+		{"framework with a bar", buildNupkg(t, "Acme.Widgets", "1.0.0", withFramework("net8.0|Other::net8.0")), "nuget_invalid_package"},
+		{"framework with a colon", buildNupkg(t, "Acme.Widgets", "1.0.0", withFramework("net8.0:x")), "nuget_invalid_package"},
+		{"framework with a control character", buildNupkg(t, "Acme.Widgets", "1.0.0", withFramework("net8.0&#xA;x")), "nuget_invalid_package"},
+		{"framework of 257 bytes", buildNupkg(t, "Acme.Widgets", "1.0.0", withFramework(strings.Repeat("n", 257))), "nuget_invalid_package"},
 		{"ID with two dots", buildNupkg(t, "Acme..Widgets", "1.0.0"), "nuget_invalid_id"},
 		{"ID outside ASCII", buildNupkg(t, "Acme.Wïdgets", "1.0.0"), "nuget_invalid_id"},
 		{"symbol package", buildNupkg(t, "Acme.Widgets", "1.0.0", withType("SymbolsPackage")), "nuget_invalid_package"},
@@ -180,6 +184,23 @@ func TestR_NUGET_005_PackagesThatBreakTheRulesAre400(t *testing.T) {
 	r := h.push(t, buildNupkg(t, "Acme.Widgets", "1.0.0", withType("SymbolsPackage")))
 	if !strings.Contains(r.Body.String(), "symbolpackage") {
 		t.Errorf("the refusal of a symbol package does not name the symbol publish resource: %s", r.Body.String())
+	}
+	r = h.push(t, buildNupkg(t, "Acme.Widgets", "1.0.0", withFramework("net8.0:x")))
+	if !strings.Contains(r.Body.String(), "net8.0:x") {
+		t.Errorf("the refusal of a framework does not name it: %s", r.Body.String())
+	}
+}
+
+// TestR_NUGET_005_TheFrameworksToolsWriteAreAccepted: the spellings of a dependency group's framework that the .NET SDK, nuget.exe and
+// older packages write pass the check of the characters. Microseconds, bytes.
+func TestR_NUGET_005_TheFrameworksToolsWriteAreAccepted(t *testing.T) {
+	for _, fw := range []string{
+		"", "net8.0", "net8.0-windows7.0", ".NETStandard2.0", ".NETFramework4.7.2", ".NETFramework,Version=v4.8", "portable-net45+win8",
+		".NETPortable,Version=v4.5,Profile=Profile259", "any", "native0.0",
+	} {
+		if err := checkFramework(fw); err != nil {
+			t.Errorf("%q: %v", fw, err)
+		}
 	}
 }
 

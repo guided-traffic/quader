@@ -89,6 +89,15 @@ func TestR_STOR_019_ANuGetVersionIsCopiedAndMovedAsAPushDecides(t *testing.T) {
 		t.Errorf("the same copy again: %+v", again)
 	}
 
+	// A version whose dependency group names a framework no push accepts, as a remote may keep it, is not copied (R-NUGET-005).
+	e.mustPush(a, "nuget-local", e.tokDev, nupkg(t, pkgSpec{id: "Acme.Crafted", version: "1.2.5"}))
+	e.st.Exec(`UPDATE nuget_version SET metadata = metadata || '{"dependencyGroups":[{"targetFramework":"net8.0|Other::net8.0"}]}'
+		WHERE lower_id = 'acme.crafted'`)
+	refused := e.content(a, "copy", "nuget-local", "nuget-release", "acme.crafted/1.2.5", false)
+	if codes := refused.errorCodes(); len(codes) == 0 || codes[0] != "nuget_invalid_package" || e.versions("nuget-release", "acme.crafted") != 0 {
+		t.Errorf("the copy of a version with a crafted framework: %+v", refused)
+	}
+
 	e.mustPush(a, "nuget-local", e.tokDev, nupkg(t, pkgSpec{id: "Acme.Widgets", version: "1.2.6"}))
 	if moved := e.content(a, "move", "nuget-local", "nuget-release", "acme.widgets/1.2.6", false); moved.Files != 2 || len(moved.errorCodes()) != 0 {
 		t.Fatalf("the move: %+v", moved)

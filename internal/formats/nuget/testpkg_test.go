@@ -45,6 +45,11 @@ func withEntry(name string, body []byte) pkgOpt {
 		s.entries[name] = body
 	}
 }
+
+// withFramework adds an empty dependency group whose framework is fw, written into the attribute as it stands.
+func withFramework(fw string) pkgOpt {
+	return withMetadata(`<dependencies><group targetFramework="` + fw + `"/></dependencies>`)
+}
 func withoutNuspec() pkgOpt { return func(s *pkgSpec) { s.noNuspec = true } }
 
 // withMetadata adds XML to the .nuspec's metadata element: an icon, a readme or a license element.

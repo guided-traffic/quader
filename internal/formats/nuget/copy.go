@@ -17,7 +17,8 @@ var _ formats.ItemsCopier = (*Format)(nil)
 // items to the source's blobs: the .nupkg, the .nuspec, the symbol package and the PDBs its indexing extracted. The copier writes the
 // target's rows from the source's and decides what a push decides, whatever the request's overwrite says:
 //
-//   - the ID by the rule of a local repository (R-NUGET-003), which a remote's legacy ID may break;
+//   - the ID by the rule of a local repository (R-NUGET-003), which a remote's legacy ID may break, and the framework of every
+//     dependency group (checkFramework), which a remote keeps as its upstream wrote it;
 //   - a version the target holds with the same .nupkg is the same copy again: it gains the files it lacked (a symbol package with
 //     its keys) and nothing else; one it holds with other bytes is refused (nuget_version_exists), and so is a symbol package of other
 //     bytes (nuget_symbol_package_exists);
@@ -54,6 +55,11 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	}
 	if err := id.ValidateLocal(src.DeclaredID); err != nil {
 		return err
+	}
+	for _, fw := range src.Frameworks {
+		if err := checkFramework(fw); err != nil {
+			return err
+		}
 	}
 	n := number{declaredID: src.DeclaredID, lowerID: e.TargetPackage, lowerVersion: e.TargetVersion}
 	// The package row lock first, as a push takes it: the version and tombstone checks read after it (R-NUGET-006).

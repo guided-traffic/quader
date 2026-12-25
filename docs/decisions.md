@@ -21549,10 +21549,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-204 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+205 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 204 questions</summary>
+<summary>Q-NUGET: 205 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21760,6 +21760,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-265](spec/formats/nuget.md#q-nuget-265--what-is-read-of-an-upstreams-registration-is-charged-while-it-is-read) | What is read of an upstream's registration is charged while it is read | Decided by the development agent on 2026-12-23 | (a), in steps of 256 KiB. | — |
 | [Q-NUGET-266](spec/formats/nuget.md#q-nuget-266--a-remotes-symbol-file-is-decided-before-it-is-asked-for-and-a-global-claim-covers-its-routing-name) | A remote's symbol file is decided before it is asked for, and a global claim covers its routing name | Decided by the development agent on 2026-12-24 | (a) The handler decides `read` at the file's path; the host asks the refusal for the package or, where a path has none, for the routing name of `Classify` | — |
 | [Q-NUGET-267](spec/formats/nuget.md#q-nuget-267--of-several-files-under-one-symbol-key-the-one-pushed-first-answers) | Of several files under one symbol key the one pushed first answers | Decided by the development agent on 2026-12-24 | (a) The symbol package pushed first answers, and the request's checksums are asked in the statement, before its bound | — |
+| [Q-NUGET-930](spec/formats/nuget.md#q-nuget-930--a-dependency-groups-framework-that-holds-a-separator-is-refused-at-the-push) | A dependency group's framework that holds a separator is refused at the push | Decided by the development agent on 2026-12-25 | (a) Refuse such a framework at the push | — |
 
 </details>
 

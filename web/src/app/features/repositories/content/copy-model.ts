@@ -326,6 +326,8 @@ export function copyRefusals(): Record<CopyCode, string> {
     npm_invalid_name: $localize`:@@copy.refusal.npm-invalid-name:The target takes no new package of this name.`,
     npm_version_exists: $localize`:@@copy.refusal.npm-version-exists:The target holds this version with another tarball.`,
     npm_version_unpublished: $localize`:@@copy.refusal.npm-version-unpublished:This version was unpublished in the target; its number is never taken again.`,
+    nuget_invalid_id: $localize`:@@copy.refusal.nuget-invalid-id:The target takes no package with this ID.`,
+    nuget_invalid_package: $localize`:@@copy.refusal.nuget-invalid-package:The package breaks a rule that applies to every package in the target.`,
     nuget_symbol_package_exists: $localize`:@@copy.refusal.nuget-symbols:The target holds other symbols for this version.`,
     nuget_version_deleted: $localize`:@@copy.refusal.nuget-version-deleted:This version was deleted in the target; its number is never taken again.`,
     nuget_version_exists: $localize`:@@copy.refusal.nuget-version-exists:The target holds this version already.`,

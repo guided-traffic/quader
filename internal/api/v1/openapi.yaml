@@ -37869,6 +37869,8 @@ components:
             - npm_invalid_name
             - npm_version_exists
             - npm_version_unpublished
+            - nuget_invalid_id
+            - nuget_invalid_package
             - nuget_symbol_package_exists
             - nuget_version_deleted
             - nuget_version_exists

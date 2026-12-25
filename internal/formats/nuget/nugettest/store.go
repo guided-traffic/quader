@@ -432,6 +432,13 @@ func (s *Store) TakeDescribes() []DescribeJob {
 	return out
 }
 
+// SetMetadata replaces the stored metadata of a version, as a remote's fill would have written another package's.
+func (s *Store) SetMetadata(repo int64, lowerID, lowerVersion string, md []byte) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.setMetadata(s.versions[vkey{repo, lowerID, lowerVersion}], md)
+}
+
 // setMetadata replaces the stored metadata of a version, in the version and in the view; the caller holds the lock.
 func (s *Store) setMetadata(rec *verRec, md []byte) {
 	rec.in.Metadata = md
@@ -505,7 +512,15 @@ func (s *Store) CopySource(_ context.Context, _ formats.Tx, versionID int64) (ro
 	if !ok {
 		return rows.CopySource{}, false, nil
 	}
-	return rows.CopySource{DeclaredID: rec.in.DeclaredID, OriginalVersion: rec.in.OriginalVersion, SHA512: rec.in.SHA512}, true, nil
+	var md rows.Metadata
+	if err := json.Unmarshal(rec.in.Metadata, &md); err != nil {
+		return rows.CopySource{}, false, err
+	}
+	src := rows.CopySource{DeclaredID: rec.in.DeclaredID, OriginalVersion: rec.in.OriginalVersion, SHA512: rec.in.SHA512}
+	for _, g := range md.DependencyGroups {
+		src.Frameworks = append(src.Frameworks, g.TargetFramework)
+	}
+	return src, true, nil
 }
 
 // CopyVersion stores a copied version: the source's row with the target's ids, its listing, origin copy, and its symbol rows.

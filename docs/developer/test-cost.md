@@ -5903,3 +5903,14 @@ stands for, and that a CI pin is compared exactly. Measured on the development m
 | Integration, `agent`, `api` | a second stub on another port in one existing case, one expectation changed in another | 0.04 s; none | requests of a few hundred bytes | none measurable |
 
 No end-to-end case and no client. With 25 formats nothing grows.
+
+## 249. What five bounds on foreign text and on a project's rows add (SRL-NUGETDEPS-1, SRL-POLICYCOUNT-1, SRL-VSXPAGE-1, SRL-JSONMEMBERS-1 and SRI-ACCOUNTS-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/nuget` | four rows in `TestR_NUGET_005_PackagesThatBreakTheRulesAre400`, `TestR_NUGET_005_TheFrameworksToolsWriteAreAccepted`, `TestR_NUGET_005_ACopyOfARemotesVersionIsHeldToTheFrameworkRuleOfAPush` | under 0.01 s | packages of bytes | nothing |
+| Integration, `nuget` | a step of `TestR_STOR_019_ANuGetVersionIsCopiedAndMovedAsAPushDecides`: a push, a refused copy | milliseconds | a package of a few hundred bytes | nothing |
+
+No e2e leg. With 25 formats nothing grows: every case is one format's or the core's.

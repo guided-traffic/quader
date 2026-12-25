@@ -65,6 +65,10 @@ func TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList(t *testing.T) {
 	for _, v := range []string{errs.CodeOCIManifestUnknown, errs.CodeUnavailable, errs.CodeTooLarge, errs.CodeQuotaExceeded, errs.CodeNotAdmitted} {
 		add(v, "a serve check, or internal/files/copy.go")
 	}
+	// NuGet's copier holds a remote's version to the rules of a push: the ID's (package id) and the .nuspec's (package nuspec).
+	for _, v := range []string{errs.CodeNuGetInvalidID, errs.CodeNuGetInvalidPackage} {
+		add(v, "internal/formats/nuget/id or nuspec")
+	}
 	if len(want) < 20 {
 		t.Fatalf("only %d codes found: the scan reads nothing", len(want))
 	}

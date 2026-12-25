@@ -287,3 +287,15 @@ func TestR_NUGET_005_AVersionCopiedWithoutItsNuspecGetsItFromItsPackage(t *testi
 		t.Errorf("the extracted .nuspec belongs to version %d (stored %v), want %d", it.Version, ok, v.ID)
 	}
 }
+
+// TestR_NUGET_005_ACopyOfARemotesVersionIsHeldToTheFrameworkRuleOfAPush: a remote keeps a package as its upstream made it; copied into a
+// local repository, one whose dependency group names a framework with a separator is refused as its push would be. Milliseconds, the
+// in-memory host, a package of bytes.
+func TestR_NUGET_005_ACopyOfARemotesVersionIsHeldToTheFrameworkRuleOfAPush(t *testing.T) {
+	c := newCopyPair(t)
+	c.src.mustPush(t, "Acme.Widgets", "1.0.0")
+	c.src.st.SetMetadata(1, "acme.widgets", "1.0.0", []byte(`{"dependencyGroups":[{"targetFramework":"net8.0"},{"targetFramework":"net9.0|Other::net9.0"}]}`))
+	if got := codeOfErr(c.copy(t, "acme.widgets", "1.0.0")); got != errs.CodeNuGetInvalidPackage {
+		t.Errorf("OnItemsCopied answered the code %q, want %q", got, errs.CodeNuGetInvalidPackage)
+	}
+}
