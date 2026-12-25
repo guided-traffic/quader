@@ -123,7 +123,7 @@ A project has one level; a repository one for its **artifacts** and one for its 
 2. Under **Restricted visibility levels**, tick **Public**: only administrators can then choose it.
 3. **Save changes**. **Public now** lists what stays public until lowered.
 
-**Default project visibility**, in the same section, cannot be a restricted level.
+**Default project visibility** cannot be a restricted level.
 
 ## System roles
 
@@ -137,6 +137,8 @@ Fixed roles, bound to users, groups and service accounts of no project on **Admi
 | `auditor` | Reads everything not secret, also every repository's metadata (`content:metadata-read`), the audit log, limits and usage; triage; downloads and changes nothing |
 | `repository-admin` | Every repository's configuration of every project, also move; projects and endpoints: read |
 | `webhook-admin` | Reserved |
+
+Changing a role holder needs `roles:write`.
 
 `vulnerabilities:triage` sets or lifts download blocks. Without an administrator,
 [the local administrator](sign-in-and-identity.md#the-local-administrator) is the way back. A binding from the Helm values shows **Helm configuration** and no **Unbind**
@@ -173,11 +175,11 @@ A file's **Details** show its **Effective permissions** to holders of `policies:
 
 ### A team works in its project
 
-An administrator creates project `web` with **First Owners**; an Owner adds group `team-web` as **Developer**, whose members then read
+An administrator creates project `web` with **First Owners**; an Owner adds group `team-web` as **Developer**, whose members read
 and publish in `web` without a policy.
 
 ### A CI service account of a project
 
-For CI jobs, prefer [CI pipelines](../use/ci-pipelines.md). Otherwise an Owner of `web` creates `sa:web/ci` with a project policy
+Prefer [CI pipelines](../use/ci-pipelines.md). Otherwise an Owner of `web` creates `sa:web/ci` with a project policy
 of `read` and `deploy` on `npm-internal`, package include `@web/*`; a leaked token scoped the same reads no **Internal**
 repository elsewhere.

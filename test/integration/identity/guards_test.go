@@ -114,6 +114,89 @@ func TestR_AUTHZ_011_IdentitiesWriteDoesNotReachTheRoles(t *testing.T) {
 		rp = s.call(patch, "/api/v1/users/mallory", secPAT, map[string]any{"displayName": "Mallory"}, "If-Match", "*")
 		want(t, rp, 200, "")
 	})
+	t.Run("R-AUTHZ-011 R-AUTH-044 a role holder becomes external or internal through a group only by roles:write", func(t *testing.T) {
+		s := s.at(t)
+		e := e.at(t)
+		a := a.at(t)
+		auditor, plain, robot := a.user("audrey"), a.user("paul"), a.serviceAccount("robot")
+		e.bindRole("auditor", auditor.ID)
+		e.bindRole("auditor", robot.ID)
+		// A group with one member, made by an administrator, that marks its members external or not.
+		group := func(name, member string, marked bool) {
+			t.Helper()
+			var members []string
+			if member != "" {
+				members = []string{member}
+			}
+			if _, err := a.manager.CreateGroup(ctx, admin, principal.NewGroup{Name: name, Members: members}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := a.manager.UpdateGroup(ctx, admin, name, principal.GroupPatch{Expected: errs.AnyRevision, MembersExternal: &marked}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		state := func(name string) string {
+			t.Helper()
+			var got string
+			if err := e.admin.QueryRow(ctx, `SELECT coalesce((SELECT g.members_external || ' ' || (SELECT count(*) FROM group_membership m WHERE m.group_id = p.id)
+				FROM principal p JOIN user_group g ON g.principal_id = p.id WHERE p.kind = 'group' AND p.name = $1), 'none')`, name).Scan(&got); err != nil {
+				t.Fatal(err)
+			}
+			return got
+		}
+		for _, act := range []struct {
+			name           string
+			inside, marked bool
+			after          string // the state of the group after the act
+			do             func(group, member string) reply
+		}{
+			{"added-to-the-group", false, true, "true 1", func(g, m string) reply {
+				return s.call(patch, "/api/v1/groups/"+g+"/members", secPAT, map[string]any{"add": []string{m}})
+			}},
+			{"group-added-to-the-user", false, true, "true 1", func(g, m string) reply {
+				return s.call(patch, "/api/v1/users/"+m+"/groups", secPAT, map[string]any{"add": []string{g}})
+			}},
+			{"switched-on", true, false, "true 1", func(g, _ string) reply {
+				return s.call(patch, "/api/v1/groups/"+g, secPAT, map[string]any{"membersExternal": true}, "If-Match", "*")
+			}},
+			{"switched-off", true, true, "false 1", func(g, _ string) reply {
+				return s.call(patch, "/api/v1/groups/"+g, secPAT, map[string]any{"membersExternal": false}, "If-Match", "*")
+			}},
+			{"removed", true, true, "true 0", func(g, m string) reply {
+				return s.call(patch, "/api/v1/groups/"+g+"/members", secPAT, map[string]any{"remove": []string{m}})
+			}},
+			{"group-deleted", true, true, "none", func(g, _ string) reply {
+				return s.call(del, "/api/v1/groups/"+g, secPAT, nil)
+			}},
+		} {
+			for _, member := range []string{auditor.Name, plain.Name} {
+				g, inside := act.name+"-"+member, ""
+				if act.inside {
+					inside = member
+				}
+				group(g, inside, act.marked)
+				before := state(g)
+				rp := act.do(g, member)
+				if member == plain.Name {
+					if rp.Status >= 300 || state(g) != act.after {
+						t.Errorf("%s: %d, the group is %q: %s", g, rp.Status, state(g), rp.Body)
+					}
+					continue
+				}
+				if d, _ := rp.json(t)["detail"].(string); rp.Status != 403 || !strings.Contains(d, "roles:write") || !strings.Contains(d, "holds a system role") {
+					t.Errorf("%s: %d: %s", g, rp.Status, rp.Body)
+				}
+				if after := state(g); after != before {
+					t.Errorf("%s: the refused act changed the group from %q to %q", g, before, after)
+				}
+			}
+		}
+		// A service account carries no status, whatever it holds, and a patch that does not turn the switch changes nobody's.
+		group("robots", "sa:robot", true)
+		want(t, s.call(patch, "/api/v1/groups/robots", secPAT, map[string]any{"membersExternal": false}, "If-Match", "*"), 200, "")
+		group("auditors", auditor.Name, true)
+		want(t, s.call(patch, "/api/v1/groups/auditors", secPAT, map[string]any{"membersExternal": true, "description": "partners"}, "If-Match", "*"), 200, "")
+	})
 	t.Run("R-AUTHZ-011 the administrator changes a role holder", func(t *testing.T) {
 		s := s.at(t)
 		rp := s.call(patch, "/api/v1/groups/platform-admins/members", fx.adminToken, map[string]any{"add": []string{"mallory"}})

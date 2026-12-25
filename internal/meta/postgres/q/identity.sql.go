@@ -1158,6 +1158,23 @@ func (q *Queries) IdentityGroupRoles(ctx context.Context, groupID string) ([]str
 	return items, nil
 }
 
+const identityGroupUsersHoldRole = `-- name: IdentityGroupUsersHoldRole :one
+SELECT EXISTS (
+    SELECT 1 FROM group_membership gm JOIN app_user u ON u.principal_id = gm.member_id
+     WHERE gm.group_id = $1::text::uuid
+       AND EXISTS (SELECT 1 FROM authz_role_binding b
+                    WHERE b.principal_id = u.principal_id
+                       OR b.principal_id IN (SELECT m.group_id FROM group_membership m WHERE m.member_id = u.principal_id)))::bool AS held
+`
+
+// Whether a user in the group holds a system role, directly or through a group (Q-AUTHZ-1180).
+func (q *Queries) IdentityGroupUsersHoldRole(ctx context.Context, groupID string) (bool, error) {
+	row := q.db.QueryRow(ctx, identityGroupUsersHoldRole, groupID)
+	var held bool
+	err := row.Scan(&held)
+	return held, err
+}
+
 const identityGroupsByName = `-- name: IdentityGroupsByName :many
 SELECT p.id::text AS id, p.name FROM principal p JOIN user_group g ON g.principal_id = p.id
  WHERE p.kind = 'group' AND p.name = ANY($1::text[]) AND NOT g.sync_detached
@@ -2846,6 +2863,30 @@ func (q *Queries) IdentityMarkRejectionLogged(ctx context.Context, id string) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const identityMarkedGroupChangeHoldsRole = `-- name: IdentityMarkedGroupChangeHoldsRole :one
+SELECT EXISTS (
+    SELECT 1 FROM user_group g, app_user u
+     WHERE g.principal_id = $1::text::uuid AND g.members_external
+       AND u.principal_id = ANY($2::text[]::uuid[])
+       AND EXISTS (SELECT 1 FROM authz_role_binding b
+                    WHERE b.principal_id = u.principal_id
+                       OR b.principal_id IN (SELECT m.group_id FROM group_membership m WHERE m.member_id = u.principal_id)))::bool AS held
+`
+
+type IdentityMarkedGroupChangeHoldsRoleParams struct {
+	GroupID   string
+	MemberIds []string
+}
+
+// Whether one of the users among member_ids holds a system role, directly or through a group, while the group marks its members
+// external (R-AUTH-044, Q-AUTHZ-1180). Service accounts carry no such status and do not count.
+func (q *Queries) IdentityMarkedGroupChangeHoldsRole(ctx context.Context, arg IdentityMarkedGroupChangeHoldsRoleParams) (bool, error) {
+	row := q.db.QueryRow(ctx, identityMarkedGroupChangeHoldsRole, arg.GroupID, arg.MemberIds)
+	var held bool
+	err := row.Scan(&held)
+	return held, err
 }
 
 const identityMemberSources = `-- name: IdentityMemberSources :many

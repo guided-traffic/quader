@@ -32,6 +32,44 @@ func guardRoleHolder(ctx context.Context, qs *q.Queries, c Caller, id string) er
 	return c.RoleHolders(ctx)
 }
 
+// guardExternalChange refuses a membership change of the users and service accounts ids in a group that marks its members external
+// (R-AUTH-044) when a user among them holds a system role and the caller may not change role bindings: who holds a role becomes
+// external or internal only by who may bind roles, through a group as through the user's own flag (Q-AUTHZ-1180). It is asked after the
+// memberships are written: the insert waits for a change of the group that is under way, so the switch it reads is the one that applies.
+func guardExternalChange(ctx context.Context, qs *q.Queries, c Caller, groupID string, ids []string) error {
+	if c.RoleHolders == nil {
+		return nil
+	}
+	held, err := qs.IdentityMarkedGroupChangeHoldsRole(ctx, q.IdentityMarkedGroupChangeHoldsRoleParams{GroupID: groupID, MemberIds: ids})
+	if err != nil || !held {
+		return err
+	}
+	return refuseExternalChange(ctx, c)
+}
+
+// guardGroupExternal is guardExternalChange for an act that changes the status of everybody in the group: the switch turned on or off,
+// and the delete of a group that marks its members external.
+func guardGroupExternal(ctx context.Context, qs *q.Queries, c Caller, groupID string) error {
+	if c.RoleHolders == nil {
+		return nil
+	}
+	held, err := qs.IdentityGroupUsersHoldRole(ctx, groupID)
+	if err != nil || !held {
+		return err
+	}
+	return refuseExternalChange(ctx, c)
+}
+
+// refuseExternalChange is RoleHolders with a sentence that says why: the caller named a group, and the role is a member's.
+func refuseExternalChange(ctx context.Context, c Caller) error {
+	refused := c.RoleHolders(ctx)
+	if e, ok := errs.As(refused); ok && e.Code == errs.CodeForbidden {
+		return errs.E(errs.Forbidden, errs.CodeForbidden,
+			"A user concerned holds a system role: making it external or internal through a group needs the permission roles:write.")
+	}
+	return refused
+}
+
 // guardNewLogin refuses another way to sign in on a user who has a linked identity when the caller may not change role bindings
 // (Q-AUTHZ-550): whoever adds it signs in as a person who already uses the account, whatever that person holds. A caller without the
 // check (the admin command, SCIM) passes, and so does a user without a linked identity, whose first login is the caller's to give.

@@ -18331,10 +18331,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-203 questions on [spec/authorization.md](spec/authorization.md).
+204 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 203 questions</summary>
+<summary>Q-AUTHZ: 204 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18541,6 +18541,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-540](spec/authorization.md#q-authz-540--while-public-is-unavailable-the-default-level-counts-as-at-most-internal) | While public is unavailable, the default level counts as at most internal | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-AUTHZ-541](spec/authorization.md#q-authz-541--a-ci-subject-without-its-bundle-is-not-internal-and-an-unreadable-repository-document-is-disabled-and-hidden) | A CI subject without its bundle is not internal, and an unreadable repository document is disabled and hidden | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-AUTHZ-550](spec/authorization.md#q-authz-550--another-login-on-an-account-in-use-needs-roleswrite) | Another login on an account in use needs roles:write | Decided by the development agent on 2026-12-24 | (a) Once a user has a linked identity, another way to sign in needs `roles:write` | — |
+| [Q-AUTHZ-1180](spec/authorization.md#q-authz-1180--a-role-holder-becomes-external-or-internal-through-a-group-only-by-roleswrite) | A role holder becomes external or internal through a group only by roles:write | Decided by the development agent on 2026-12-25 | (a) The external status of a role holder needs `roles:write` on every road, in both directions | — |
 
 </details>
 

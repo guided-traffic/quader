@@ -1521,6 +1521,9 @@ The `auditor` role is MVP (owner, [Q-AUTHZ-172](#q-authz-172--the-auditor-reads-
     holder of `admin` without a binding, and nobody changes it through these operations
     ([Q-AUTHZ-465](#q-authz-465--the-role-holder-guard-counts-the-local-administrator),
     [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-014);
+  - a user who holds a system role becomes external or internal through a group that marks its members external
+    only with `roles:write`: joining or leaving such a group, turning the group's switch and deleting the group
+    ([Q-AUTHZ-1180](#q-authz-1180--a-role-holder-becomes-external-or-internal-through-a-group-only-by-roleswrite));
   - a user who has a linked login identity, whatever it holds, is given another way to sign in only with `roles:write`: an identity at
     another provider, a subject for a pending link, or another e-mail address while a pending link waits. A new user's first login
     stays with `identities:write` ([Q-AUTHZ-550](#q-authz-550--another-login-on-an-account-in-use-needs-roleswrite));
@@ -5023,7 +5026,8 @@ claim it at the next login, or rename an administrator group so the identity pro
 | (b) Every change of a role holder needs `roles:write` (chosen) | A group that carries any role (membership from either side, name, description, auto-join, delete); a user or service account that holds any role directly or through a group (profile, identity links, disable, enable, delete) | One rule a reviewer can check: who holds a role is changed only by who may bind roles | A `security-admin` cannot correct the e-mail address of an administrator |
 
 **Choice:** (b). The check runs in the transaction of the change and asks the decision point for `roles:write` only when the
-principal it changes holds a role, so the refusal (403 naming `roles:write`) and its `authz.denied` event appear only where
+principal it changes holds a role (or, for the external status a group gives, a user concerned does,
+[Q-AUTHZ-1180](#q-authz-1180--a-role-holder-becomes-external-or-internal-through-a-group-only-by-roleswrite)), so the refusal (403 naming `roles:write`) and its `authz.denied` event appear only where
 they apply. Ending sessions and revoking tokens stay outside it: `tokens:revoke` covers every principal (R-AUTHZ-010), and
 both only take access away. The admin command runs with full rights.
 
@@ -9355,6 +9359,36 @@ and for the e-mail address a pending link at a public issuer is claimed by.
 the change added in `identitiesAdded`: the provider, and the subject when one was given. A user who never signed in stays with whoever
 manages identities ([H-2881](../security/login-and-sessions.md#h-2881--at-a-private-issuer-whoever-the-provider-gives-the-name-claims-the-pending-account)).
 **Applied in the spec:** R-AUTHZ-011; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-016, Q-AUTH-671.
+
+### Q-AUTHZ-1180 · A role holder becomes external or internal through a group only by roles:write
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-GROUPGUARD-1, SR-070) — selected from the options below; it stands
+until the owner objects. It extends [Q-AUTHZ-69](#q-authz-69--what-identitieswrite-may-change-on-a-principal-that-holds-a-system-role).
+
+Context: a user is external through its own flag or through a group that marks its members external (R-AUTH-044). The flag of a user who
+holds a system role changed only with `roles:write`; the group did not ask. A holder of `identities:write` could therefore take
+`internal` content away from an administrator or an auditor, or give it back to one an administrator had marked.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The external status of a role holder needs `roles:write` on every road, in both directions (chosen) | One rule: who holds a role is changed only by who may bind roles | One auditor in a partner group and a security administrator can no longer turn that group's switch |
+| (b) Guard only the marking | Smaller | Leaves the direction that widens what the user reads, and the delete of the group |
+| (c) Document it | No refusal | Two roads to one status keep different rules |
+
+| Act on a group that marks its members external | Asks for `roles:write` when |
+|---|---|
+| Add or remove members, from the group's or the user's side | a user added or removed holds a system role, directly or through a group |
+| Turn the switch on or off | a user in the group holds one |
+| Delete the group | a user in the group holds one |
+
+**Choice:** (a). The check runs in the transaction of the change, one query per act whatever the number of members; the refusal is the
+`403` that names `roles:write` and says that a user concerned holds a role, with its `authz.denied` event. A service account carries no
+external status and does not count. SCIM and `quader admin` are not asked, as in Q-AUTHZ-69. A new group cannot carry the switch, and
+auto-join reaches new users only. The sign-in's group synchronization has no caller to ask
+([H-5030](../security/permissions.md#h-5030--the-identity-providers-groups-mark-a-role-holder-external-without-roleswrite)).
+**Applied in the spec:** R-AUTHZ-011, Q-AUTHZ-69; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-044. Code:
+`guardExternalChange` and `guardGroupExternal` of [guards.go](../../internal/auth/principal/guards.go). Test:
+`TestR_AUTHZ_011_IdentitiesWriteDoesNotReachTheRoles` (integration, area `identity`).
 
 ### Q-AUTHZ-540 · While public is unavailable, the default level counts as at most internal
 

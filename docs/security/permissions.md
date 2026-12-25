@@ -358,6 +358,13 @@ is administrator without a binding, is changed by no caller at all
 ([login-and-sessions.md](login-and-sessions.md#the-local-administrator-and-the-login-providers)). Ending sessions and
 revoking tokens stay with `identities:write` and `tokens:revoke`; they only take access away.
 
+The external status of a role holder follows the same rule through a group
+([Q-AUTHZ-1180](../spec/authorization.md#q-authz-1180--a-role-holder-becomes-external-or-internal-through-a-group-only-by-roleswrite)).
+Adding or removing a user of a group that marks its members external, turning that switch and deleting such a group ask for
+`roles:write` when a user concerned holds a system role (`guardExternalChange`, `guardGroupExternal`; the same test). Without it,
+`identities:write` would decide whether an administrator or an auditor reads `internal` content. The sign-in's group synchronization
+asks nobody ([H-5030](#h-5030--the-identity-providers-groups-mark-a-role-holder-external-without-roleswrite)).
+
 A user who already signs in is given another login only by a caller that may bind roles, whatever the user holds
 ([Q-AUTHZ-550](../spec/authorization.md#q-authz-550--another-login-on-an-account-in-use-needs-roleswrite)). `guardNewLogin` asks for `roles:write` when a change adds an
 identity at another provider, gives the subject of a pending link, or changes the e-mail address while a pending link waits; without it,
@@ -615,6 +622,15 @@ in one request do so on one begun index. The package dispatcher resolves one hol
 (`rq.Index`, [formathost/host.go](../../internal/formathost/host.go)) and re-checks a request's writes on one index begun before the
 commit ([formathost/state.go](../../internal/formathost/state.go), `Decider.Begin`); the management API decides on the holder of its
 shared step. Nothing enforces the rule for a new caller: it becomes live with code that calls `Decide` more than once per request.
+
+### H-5030 · The identity provider's groups mark a role holder external without roles:write
+
+Stage: the group synchronization of a sign-in (R-AUTH-008) and SCIM, on a group that marks its members external (R-AUTH-044). Subject: a
+user who holds a system role. Dormant until an administrator turns the switch on for a group the identity provider fills; from then on
+the provider's groups decide who is external, role holders included, and Quader asks for no `roles:write`: a sign-in has no caller to
+ask, and SCIM reaches every user by the owner's decision (Q-AUTHZ-380). What makes it real: whoever manages that group at the provider
+adds or removes an administrator or an auditor. What bounds it: the status decides only what a level `internal` admits; roles, grants
+and memberships stay, and the membership's event is in the audit log.
 
 ### H-396 · A project administrator's policy write is decided on the replica's index
 

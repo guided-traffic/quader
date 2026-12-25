@@ -1821,6 +1821,10 @@ flowchart LR
 | The group's `membersExternal` | `PATCH /api/v1/groups/{name}` (`identities:write`), on a group of any origin (`admin`, `oidc`, `scim`) | yes, for every `PATCH` (R-API-007) | `group.external_changed`; the members are not each logged |
 | Membership of a marked group | every membership source (manual, auto-join, group synchronization, SCIM) | as the membership | the membership's event, with `membersExternal: true` or `externalAdded: true` |
 
+- **A role holder's status needs `roles:write`.** Each act of the table that changes the status of a user who holds a system role, and
+  the delete of a marked group with one in it, answers `403` without `roles:write`
+  ([Q-AUTHZ-1180](authorization.md#q-authz-1180--a-role-holder-becomes-external-or-internal-through-a-group-only-by-roleswrite)); SCIM
+  and the group synchronization of a sign-in are not asked.
 - **Nothing else sets it.** A new user's flag is `false` unless an administrator names it in `POST /api/v1/users`; no
   identity-provider claim, no SCIM attribute and no installation default writes it. The local administrator is never external: its
   flag answers 409 and no group makes it so. A project Owner can neither set the flag nor turn a group's switch.

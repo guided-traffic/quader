@@ -466,6 +466,26 @@ SELECT (EXISTS (
     OR (sqlc.arg(role)::text IN ('', 'admin')
         AND EXISTS (SELECT 1 FROM app_user u WHERE u.principal_id = sqlc.arg(id)::text::uuid AND u.is_break_glass)))::bool AS held;
 
+-- name: IdentityMarkedGroupChangeHoldsRole :one
+-- Whether one of the users among member_ids holds a system role, directly or through a group, while the group marks its members
+-- external (R-AUTH-044, Q-AUTHZ-1180). Service accounts carry no such status and do not count.
+SELECT EXISTS (
+    SELECT 1 FROM user_group g, app_user u
+     WHERE g.principal_id = sqlc.arg(group_id)::text::uuid AND g.members_external
+       AND u.principal_id = ANY(sqlc.arg(member_ids)::text[]::uuid[])
+       AND EXISTS (SELECT 1 FROM authz_role_binding b
+                    WHERE b.principal_id = u.principal_id
+                       OR b.principal_id IN (SELECT m.group_id FROM group_membership m WHERE m.member_id = u.principal_id)))::bool AS held;
+
+-- name: IdentityGroupUsersHoldRole :one
+-- Whether a user in the group holds a system role, directly or through a group (Q-AUTHZ-1180).
+SELECT EXISTS (
+    SELECT 1 FROM group_membership gm JOIN app_user u ON u.principal_id = gm.member_id
+     WHERE gm.group_id = sqlc.arg(group_id)::text::uuid
+       AND EXISTS (SELECT 1 FROM authz_role_binding b
+                    WHERE b.principal_id = u.principal_id
+                       OR b.principal_id IN (SELECT m.group_id FROM group_membership m WHERE m.member_id = u.principal_id)))::bool AS held;
+
 -- name: IdentityAdminHolders :one
 -- The active users and service accounts that hold the role admin, directly or
 -- through a group: who can still act as an administrator, not the bindings. The

@@ -305,6 +305,11 @@ func (m *Manager) UpdateGroup(ctx context.Context, c Caller, name string, p Grou
 			return err
 		}
 		fields = append(fields, changed...)
+		if p.MembersExternal != nil && *p.MembersExternal != locked[0].MembersExternal {
+			if err := guardGroupExternal(ctx, qs, c, g.ID); err != nil {
+				return err
+			}
+		}
 		if err := m.recordMembersExternal(ctx, tx, c, p, g.ID, name, locked[0].MembersExternal); err != nil {
 			return err
 		}
@@ -438,6 +443,11 @@ func (m *Manager) DeleteGroup(ctx context.Context, c Caller, name string) error 
 		}
 		if err := guardRoleHolder(ctx, qs, c, g.ID); err != nil {
 			return err
+		}
+		if g.MembersExternal {
+			if err := guardGroupExternal(ctx, qs, c, g.ID); err != nil {
+				return err
+			}
 		}
 		if err := guardDeclaredBinding(ctx, qs, g.ID, "deleting"); err != nil {
 			return err
@@ -627,6 +637,9 @@ func (m *Manager) changeMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 	}
 	if len(ids) == 0 {
 		return nil
+	}
+	if err := guardExternalChange(ctx, qs, c, g.id, ids); err != nil {
+		return err
 	}
 	if err := NotifyPrincipals(m.notify, tx, ChangeMembership, ids...); err != nil {
 		return err
