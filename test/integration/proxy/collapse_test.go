@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -21,20 +22,14 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// pgSample watches the database while a test runs: R-REPO-026 allows no advisory lock
-// and no connection that sits idle in a transaction (R-ARCH-019). A transaction is open
-// for microseconds between its BEGIN and its first statement, so a connection counts
-// when it has been idle in a transaction for 250 ms: the transfers of these tests last
-// seconds, and a transaction held across one would show.
-type pgSample struct {
-	advisory, idleInTx atomic.Int64
-	detail             atomic.Value
-	stop               chan struct{}
-	done               chan struct{}
+// advisorySample watches the database while a test runs: R-REPO-026 allows no advisory lock (R-ARCH-017).
+type advisorySample struct {
+	seen       atomic.Int64
+	stop, done chan struct{}
 }
 
-func (e *env) sampleDatabase() *pgSample {
-	s := &pgSample{stop: make(chan struct{}), done: make(chan struct{})}
+func (e *env) sampleAdvisoryLocks() *advisorySample {
+	s := &advisorySample{stop: make(chan struct{}), done: make(chan struct{})}
 	go func() {
 		defer close(s.done)
 		for {
@@ -44,30 +39,59 @@ func (e *env) sampleDatabase() *pgSample {
 			case <-time.After(25 * time.Millisecond):
 			}
 			e.mu.Lock()
-			var adv, idle int64
+			var n int64
 			_ = e.admin.QueryRow(context.Background(),
-				`SELECT (SELECT count(*) FROM pg_locks l JOIN pg_database d ON d.oid = l.database WHERE l.locktype = 'advisory' AND d.datname = $1),
-				        (SELECT count(*) FROM pg_stat_activity WHERE datname = $1 AND state LIKE 'idle in transaction%' AND now() - state_change > interval '250 milliseconds')`, e.db).Scan(&adv, &idle)
+				`SELECT count(*) FROM pg_locks l JOIN pg_database d ON d.oid = l.database WHERE l.locktype = 'advisory' AND d.datname = $1`, e.db).Scan(&n)
 			e.mu.Unlock()
-			s.advisory.Add(adv)
-			s.idleInTx.Add(idle)
-			if idle > 0 && s.detail.Load() == nil {
-				e.mu.Lock()
-				var app, q string
-				var age float64
-				_ = e.admin.QueryRow(context.Background(), `SELECT application_name, left(query, 200), extract(epoch FROM now() - xact_start) FROM pg_stat_activity WHERE datname = $1 AND state LIKE 'idle in transaction%' AND now() - state_change > interval '250 milliseconds' LIMIT 1`, e.db).Scan(&app, &q, &age)
-				e.mu.Unlock()
-				s.detail.Store(app + " | " + q + " | " + time.Duration(age*float64(time.Second)).String())
-			}
+			s.seen.Add(n)
 		}
 	}()
 	return s
 }
 
-func (s *pgSample) finish() (advisory, idleInTx int64) {
+func (s *advisorySample) finish() int64 {
 	close(s.stop)
 	<-s.done
-	return s.advisory.Load(), s.idleInTx.Load()
+	return s.seen.Load()
+}
+
+// transactionsEnd waits until every transaction that is open on the database now has ended, while the caller holds the upstream back:
+// one that waits for the upstream, or for the replica that asks it, cannot end before the upstream goes on (R-REPO-026 step 5,
+// R-ARCH-019). A short transaction whose goroutine waits for a processor ends as soon as it gets one, however busy the host is.
+func (e *env) transactionsEnd(t *testing.T, while string) {
+	t.Helper()
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	var since time.Time
+	if err := e.admin.QueryRow(t.Context(), `SELECT clock_timestamp()`).Scan(&since); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		var open int64
+		var which string
+		if err := e.admin.QueryRow(t.Context(), `SELECT count(*), COALESCE(string_agg(application_name || ' | ' || state || ' | ' || left(query, 200), E'\n'), '')
+			FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid() AND backend_type = 'client backend' AND xact_start <= $2`,
+			e.db, since).Scan(&open, &which); err != nil {
+			t.Fatal(err)
+		}
+		if open == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%d transactions stay open while %s:\n%s", open, while, which)
+		}
+	}
+}
+
+// countedWaits counts the waits for another replica's flight that began.
+type countedWaits struct {
+	kv.FlightLock
+	n *atomic.Int64
+}
+
+func (w countedWaits) Wait(ctx context.Context, f kv.FlightKey) (kv.Outcome, error) {
+	w.n.Add(1)
+	return w.FlightLock.Wait(ctx, f)
 }
 
 // burst sends n requests for one artifact, half to each replica, and returns what the
@@ -140,16 +164,47 @@ func TestCollapse(t *testing.T) {
 	t.Run("R-REPO-026 100 concurrent misses over two replicas cause one upstream GET and one populate event", func(t *testing.T) {
 		e := newEnv(t)
 		up := e.upstream()
-		up.Set("/"+path, slow)
+		// The upstream answers, and sends the second half, when the test lets it.
+		answer, rest := make(chan struct{}), make(chan struct{})
+		held := func(r *http.Request, until <-chan struct{}) {
+			select {
+			case <-until:
+			case <-r.Context().Done():
+			}
+		}
+		up.Set("/"+path, proxytest.Route{Handler: func(w http.ResponseWriter, r *http.Request) {
+			held(r, answer)
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Header().Set("Content-Length", strconv.Itoa(len(tarball)))
+			_, _ = w.Write(tarball[:len(tarball)/2])
+			w.(http.Flusher).Flush()
+			held(r, rest)
+			_, _ = w.Write(tarball[len(tarball)/2:])
+		}})
 		rem := e.remote("collapse", up)
-		a, b := e.newReplica("a", replicaOpts{}), e.newReplica("b", replicaOpts{})
+		var waits atomic.Int64
+		received := &receivedBytes{}
+		opts := replicaOpts{downloads: received, flights: func(l kv.FlightLock) kv.FlightLock { return countedWaits{l, &waits} }}
+		a, b := e.newReplica("a", opts), e.newReplica("b", opts)
 		pop := proxytest.Allowed()
-		sample := e.sampleDatabase()
-		got := burst(100, []*replica{a, b}, rem, path, func(rq *proxy.Request) { rq.Populate = pop })
-		advisory, idle := sample.finish()
+		sample := e.sampleAdvisoryLocks()
+		answers := make(chan []served, 1)
+		go func() {
+			answers <- burst(100, []*replica{a, b}, rem, path, func(rq *proxy.Request) { rq.Populate = pop })
+		}()
+		waitFor(t, "one replica to ask the upstream and the other to wait for it, all 100 requests past the cache", 30*time.Second, func() bool {
+			return up.Count("GET", "/"+path) > 0 && waits.Load() > 0 && pop.Asks() >= 100
+		})
+		e.transactionsEnd(t, "the upstream has not answered")
+		close(answer)
+		waitFor(t, "the first half of the body", 30*time.Second, func() bool { return received.n.Load() >= int64(len(tarball)/2) })
+		e.transactionsEnd(t, "the upstream sends the body")
+		close(rest)
+		got := <-answers
+		advisory := sample.finish()
 
 		if n := up.Count("GET", "/"+path); n != 1 {
-			t.Fatalf("the upstream saw %d GETs, want exactly 1", n)
+			t.Fatalf("the upstream saw %d GETs, want exactly 1 (%s)", n, bypasses(a, b))
 		}
 		collapsed := 0
 		for i, s := range got {
@@ -166,8 +221,8 @@ func TestCollapse(t *testing.T) {
 		if pop.Records() != 1 {
 			t.Fatalf("populate events = %d, want exactly 1: the number follows the fetches, not the requesters", pop.Records())
 		}
-		if advisory != 0 || idle != 0 {
-			t.Fatalf("advisory locks seen %d times, connections idle in a transaction seen %d times (%v)", advisory, idle, sample.detail.Load())
+		if advisory != 0 {
+			t.Fatalf("advisory locks seen %d times", advisory)
 		}
 		if _, ok := getKey(t, e.valkeyAdmin(a), e.lockKey(rem, path, "")); ok {
 			t.Fatal("the flight lock outlived the fetch")
