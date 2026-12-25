@@ -158,7 +158,9 @@ Built (2026-12-17, package RPM-4): the grammar of a path (Q-RPM-41), the roots a
 `TestR_RPM_002_PathsAndRoots`. Built (2026-12-17, package RPM-5): the change of the depth, checked in the transaction of the
 repository's update (`DepthChanged` of [depth.go](../../../internal/formatdata/rpm/depth.go), Q-RPM-45), and the retirement of the roots
 it left (`retireRoot` of [build.go](../../../internal/formatdata/rpm/build.go), Q-RPM-46); unit `TestR_RPM_002_ADepthChangeIsChecked`,
-integration `TestR_RPM_002_AChangeOfTheFolderDepth`. Built (2026-12-17, package RPM-6): the dot files of a tree (Q-RPM-54).
+integration `TestR_RPM_002_AChangeOfTheFolderDepth`. Built (2026-12-17, package RPM-6): the dot files of a tree (Q-RPM-54). Built
+(2026-12-25, package SRF-RPMROOTSUM-1): the bounds of a folder at the change, `depthFits` of
+[bounds.go](../../../internal/formatdata/rpm/bounds.go).
 
 - **A path** is at most 16 directories and a file, at most 1,024 bytes; each segment 1 to 255 bytes of letters, digits and `._+~^-`,
   starting with a letter, a digit or `_` (Q-RPM-41). Any other path answers `404` `rpm_not_found` before anything is read.
@@ -174,8 +176,8 @@ integration `TestR_RPM_002_AChangeOfTheFolderDepth`. Built (2026-12-17, package 
   silently (Q-RPM-2).
 - **A change of the depth** is taken when every stored package, live or in the trash can, lies at least as deep as the new depth, and
   refused with `409` `rpm_depth_conflict` naming how many do not and the first of them. It is refused as well while a root holds an attached
-  document (R-RPM-011), which belongs to the root it was uploaded at, and when two live packages of one `<NEVRA>` would share a new root
-  (R-RPM-010). A taken change moves every package's row to its new root with the location of its `primary` entry rewritten (no package file
+  document (R-RPM-011), which belongs to the root it was uploaded at, when two live packages of one `<NEVRA>` would share a new root
+  (R-RPM-010), and when the packages of a new root would pass a root's bounds (R-RPM-009). A taken change moves every package's row to its new root with the location of its `primary` entry rewritten (no package file
   is read, no entry held uncompressed), builds every new root at once and retires the old roots: their files stay served for
   `rpm.metadata_keep` and then go (Q-RPM-46). An upload that read the old depth and commits after the change answers `409`
   `rpm_depth_conflict` and is uploaded again (Q-RPM-45). Clients then need their `baseurl` changed; the settings page says so before it
@@ -195,10 +197,12 @@ Acceptance criteria:
   `PUT el10/hello-1.0-1.noarch.rpm` answers `422` `rpm_path_depth`.
 - Unit (`formatdata/rpm`, `TestR_RPM_002_ADepthChangeIsChecked`; `rpm/repodata`, `TestR_RPM_002_RelocatePrimary`): a package above the
   new depth and two live packages of one `<NEVRA>` that would share a root refuse the change; a taken change moves live and trashed rows
-  to their new root, and a relocated entry is the one `Render` writes for the new `href`.
+  to their new root, and a relocated entry is the one `Render` writes for the new `href` and counts as many bytes.
 - Integration `rpmlocal` (`TestR_RPM_002_AChangeOfTheFolderDepth`): both packages are listed in `el10/x86_64/repodata/`; a change to
   depth 3 answers `409` naming 1 package; a change to depth 1 builds `el10/repodata/`, whose `primary` names `x86_64/…`; the old root's
   `repomd.xml` answers `200` until the retention passed and `404` after it, and the index state lists `el10` alone.
+- Integration `rpmlocal` (`TestR_RPM_009_AFullFolderRefuses`): a change that would join a full root with another answers `409`
+  `rpm_depth_conflict` and moves no row.
 
 ### R-RPM-003 · An RPM file and what Quader reads of it
 Priority: **P2** · Covers: quader-only
@@ -412,7 +416,10 @@ Priority: **P2** · Covers: PKG-RPM-016
 
 Built (2026-12-17, package RPM-4) for a local repository: `publish` of [upload.go](../../../internal/formats/rpm/upload.go), the commit
 of [hooks.go](../../../internal/formats/rpm/hooks.go), the row of `rpm_packages` with the package's three entries rendered once
-(Q-RPM-6, migration `00299_rpm.sql`); unit `TestR_RPM_009_*`, integration `TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore`. The
+(Q-RPM-6, migration `00299_rpm.sql`); unit `TestR_RPM_009_*`, integration `TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore`. Built
+(2026-12-25, package SRF-RPMROOTSUM-1): the bounds of a folder, `RootLimits` of
+[root.go](../../../internal/formats/rpm/repodata/root.go) and [bounds.go](../../../internal/formatdata/rpm/bounds.go), migration
+`00361_rpm_root_sums.sql`; integration `TestR_RPM_009_AFullFolderRefuses`. The
 metadata that list the package are RPM-5's (R-RPM-012), the deploy through a virtual repository RPM-8's; the screen's upload (package
 RPM-11) sends the file to this route (Q-RPM-73).
 
@@ -443,6 +450,17 @@ sequenceDiagram
   "the description takes more than 262144 bytes in the repository's metadata"), its name is valid (R-RPM-004, `rpm_name_invalid`), the file
   name is the header's (`rpm_file_name`), and the path lies at the depth or below (R-RPM-002, `rpm_path_depth`); a path below
   `repodata/` answers `409` `generated_item`.
+- **A folder has a size** ([Q-RPM-4250](#q-rpm-4250--a-local-root-lists-no-more-than-quaders-readers-take-of-one-root)): what a root's live
+  packages list together stays within what Quader's own readers take of one root. An upload that would pass a bound answers `409`
+  `rpm_root_full` and stores nothing; the line names the folder, the list, both numbers, that the limit is Quader's own, and what helps:
+  deleting packages, or another folder. At its nearest bound a folder holds 2.4 times the packages of Fedora 43 `Everything`.
+
+  | A root's live packages | At most |
+  |---|---|
+  | the entries of `primary`, of `filelists` and of `other`, each uncompressed | 2,147,481,600 bytes |
+  | each of the three as stored | 268,431,360 bytes |
+  | what a reader keeps of the rows of `primary` (Q-RPM-209) | 134,217,728 bytes, some 320,000 packages at the lengths of Fedora's |
+  | their number | 2,000,000 |
 - **Source packages** (`.src.rpm`, arch `src`) are taken and indexed as `createrepo_c` indexes them (Q-RPM-17).
 - **The answer** is `201` with a JSON object of the package: `path`, `root`, `nevra`, `name`, `evr`, `arch`, `sha256`, `size` and
   `changeSeq`, the root's `change_seq` the upload raised; `200` with the same object for a repeat (R-RPM-010). The metadata follow within
@@ -456,6 +474,12 @@ Acceptance criteria:
 - Unit (`formats/rpm`): a text file at a package's path answers `422` `rpm_malformed`, a package whose architecture holds a dot or has 65
   bytes, one whose version has 257 and one whose description passes 256 KiB once escaped too, the last naming the description; a package
   under another name `422` `rpm_file_name` naming its own; `PUT el10/x86_64/repodata/hello-1.0-1.noarch.rpm` answers `409`.
+- Unit (`rpm/repodata`, `TestR_RPM_009_TheBoundsOfARootAreTheReaders`, `TestR_RPM_009_TwoFullRootsMerge`; `formatdata/rpm`,
+  `TestR_RPM_009_AFullFolderSaysWhatHelps`), with lowered bounds: a root at each bound is taken and one past it named; two roots at their
+  bounds read back and merge within the bounds the members share.
+- Integration `rpmlocal` (`TestR_RPM_009_AFullFolderRefuses`): after uploads, a trash, a restore, a purge and changes of the depth a root's
+  sums are those of its live rows; an upload into a full folder answers `409` `rpm_root_full`, also when another transaction fills the
+  folder while it waits, stores nothing and leaves the root's `change_seq`; a repeat of stored bytes answers `200`.
 - Integration `rpmlocal`: the `PUT` of a package under its own name (the request `curl -T` sends to a URL ending in `/`) answers `201`,
   writes its row with its entries and its properties, and marks its root; a reader without credentials gets `401`, one without
   `deploy` `403`.
@@ -562,6 +586,9 @@ sequenceDiagram
   publication port, which commits them in one transaction with the root's `built_seq` and generation: a reader sees a root's previous
   generation or its new one, never a mixture. A root whose build fails keeps its published generation and reads `failed` with the
   reason; the others are built.
+- **What a root lists is summed as it changes**: a package's row keeps the size of its three entries, counted while they are written, and
+  what a reader keeps of it; the root's row keeps the sums over its live packages and their number, written by the triggers that raise
+  `change_seq`, so they are exact whatever runs side by side (Q-RPM-4250). A backup carries both.
 - **Time.** `revision`, every `timestamp` and the signature's creation time are the build's PostgreSQL time minus 60 s in whole
   seconds, and at least the previous `revision` plus one (Q-DEB-30's rule); `Last-Modified` of `repomd.xml` is the same time.
 - **Retention.** A superseded generation's files stay for `rpm.metadata_keep` (and the three newest generations always), so a client
@@ -574,8 +601,8 @@ sequenceDiagram
   files and every other root are served.
 - **Recalculation** is the platform's `POST /api/v1/projects/{p}/repositories/{r}/reindex` (R-REPO-016), which rebuilds every root of
   the repository from its rows, and a virtual repository's from its members (R-RPM-021); a build never reads a package file (PKG-RPM-006).
-- **Cost** [I]: a root of 10,000 packages writes about 25 MB of `primary`, 110 MB of `filelists` and 20 MB of `other` uncompressed,
-  about 15 MB as frames, copied without compressing; 100,000 packages about 150 MB per build. The build's time grows with the root's
+- **Cost**: at the sizes of Fedora 43 `Everything` (Q-RPM-4250) a root of 10,000 packages writes about 25 MB of `primary`, 113 MB of
+  `filelists` and 16 MB of `other` uncompressed, 24 MB as frames, copied without compressing; 100,000 packages 242 MB per build. The build's time grows with the root's
   compressed size, not with the number of changes (H-4008).
 - **Delay bound**: from the answer of an upload to the commit of a generation that lists it, p99 at most `rpm.index_delay` + 5 s while
   Valkey is available, for a root of 10,000 packages under ten uploads per second (reference sizes, proposed); measured by
@@ -593,6 +620,9 @@ rpm:
 
 Acceptance criteria:
 
+- Integration `postgres` (`TestR_RPM_012_TheSumsOfARoot`): the sums of a root are those of its live rows after the migration, after each
+  statement over rows of several roots, after the cascade of an item's and a repository's deletion, and when two transactions open one
+  root; `backup` (`TestR_BAK_021_RestoreEndToEnd`): a restored root keeps the sums the source had.
 - Unit (`rpm/build`, `TestR_RPM_012_RetentionAndRetiredRoots`; `config`, `TestR_RPM_012_Config`): the retention keeps the current, the
   three newest and those within the keep; a retired root goes once the keep has passed; the configuration's bounds.
 - Integration `rpmlocal` (`TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild`,
@@ -618,12 +648,16 @@ rebuild, `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`.
   to the trash can with its last live file. A purge deletes the item, and its row goes with it by the item's foreign key; the root is
   marked again.
 - A restore from the trash can puts it back at its path, refused with `409` `rpm_nevra_exists` while another path of the root holds its
-  `<NEVRA>`; where the whole version was published again, the platform skips the files before that with `version_republished` (R-STOR-023).
+  `<NEVRA>` and with `409` `rpm_root_full` while the root is full (R-RPM-009); where the whole version was published again, the platform
+  skips the files before that with `version_republished` (R-STOR-023). A refused package stays in the trash can, and the restore's answer
+  names it with its code. The replay of a restore after a backup's repeats what the source took and refuses nothing for its size.
 
 Acceptance criteria:
 
 - Unit (`formats/rpm`): a delete trashes the row and marks the root; a restore whose `<NEVRA>` another path of the root took meanwhile
-  answers `409` `rpm_nevra_exists`.
+  answers `409` `rpm_nevra_exists`, and one into a full folder `409` `rpm_root_full`.
+- Integration `rpmlocal` (`TestR_RPM_009_AFullFolderRefuses`): a restore into a full folder leaves the package in the trash can and names
+  `rpm_root_full`; the journal's replay of a restore brings it back.
 - Integration `rpmlocal`: after a `DELETE` the path answers `404`, its row is `trashed` and its root marked; a restore serves it again;
   a purge removes the row, and the path then takes other bytes.
 - Integration `rpmlocal`: the next generation's `primary` lacks the package; a restore lists it again.
@@ -1080,8 +1114,8 @@ repository (package RPM-REINDEX): `KeepsIndex` of [index.go](../../../internal/f
   `Everything`, 1.2 GB uncompressed, takes seconds of CPU [I]).
 - **A member that fails** with a stored copy contributes it; one without fails the build, which keeps the previous generation (Q-DEB-21's
   rule): the root reads `failed` with the reason `member_unavailable` (an upstream that could not be asked, retried) or `member_invalid`
-  (metadata that do not read, do not hold to their checksums or pass a bound together, rebuilt by the member's next change; the log names
-  the member, or the virtual where no member is at fault alone). `member_withheld` is a local member
+  (metadata that do not read, do not hold to their checksums or pass a bound, a member's file or the merged lists, rebuilt by the member's
+  next change; the log names the member, or the virtual where no member is at fault alone). `member_withheld` is a local member
   whose metadata are withheld after a restore (Q-ARCH-1534): the member's build queues this one again.
 - **Inputs.** A root records the fingerprint of what its merge read: the virtual's configuration and its members', the claims, the
   signing keys and each member's `repomd.xml`. A build whose inputs did not change publishes nothing and records the check (Q-RPM-68), so
@@ -1098,6 +1132,8 @@ Acceptance criteria:
   and a reindex of the remote member answers `400`.
 - Unit `TestR_RPM_021_AReindexOfAVirtualRepositoryMergesItsRootsAgain` (`formatdata/rpm`): a local and a virtual repository keep an index
   of their own and a remote does not; a reindex's build of a root whose inputs did not change publishes, an automatic one records the check.
+- Unit `TestR_RPM_021_AListTooLargeToMergeFailsUnderAName` (`formatdata/rpm`), with lowered bounds: a local member's file above the bound
+  of a stored file reads `member_invalid` with the member's name, a merged list above its bound with the virtual's.
 
 ### R-RPM-022 · Virtual: uploads go to the deploy target
 Priority: **P2** · Covers: quader-only
@@ -3296,7 +3332,7 @@ a megabyte reaches [I].
 
 - **The members of a virtual's root share the sum**, some eight members of that size. Past it the refusal names the virtual repository: the
   member read last may be small and valid. The read of that member goes on without keeping anything, and one that passes the bound by itself
-  is named.
+  is named. A local member's root holds at most half of it (Q-RPM-4250).
 - **What Quader writes reads back.** An upload is held to the same lengths, and its entries to the readers' bounds of a token and of an
   element (Q-RPM-2900); before, an architecture of up to 245 bytes passed. The cut for an endpoint (R-RPM-029) reads published files, whose
   location a virtual lengthens by `members/<memberKey>/`, and keeps one checksum a package: it has a bound of 1,097 bytes for a location and
@@ -3710,9 +3746,95 @@ three lists [V, measured 2026-12-25]:
   are two header strings, 128 KiB. A package of 290,000 files, about what a header holds, fits while its paths average below some 214 bytes.
 - **The cut for an endpoint** reads what a virtual's merge wrote. An element of a remote member at the reader's bound grows where its
   location is written anew, by the member path and by escapes the upstream did not need; `Expose` takes that much more.
-- **A remote's lists** keep the readers' numbers (R-RPM-016, H-4014). The sum of a root's entries is not held (H-5068).
+- **A remote's lists** keep the readers' numbers (R-RPM-016, H-4014). The sum of a root's entries is held by Q-RPM-4250.
 
 **Applied in the spec:** R-RPM-002, R-RPM-005, R-RPM-009, R-RPM-029, Q-RPM-206, Q-RPM-209, Q-RPM-1750.
+
+### Q-RPM-4250 · A local root lists no more than Quader's readers take of one root
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-RPMROOTSUM-1) — selected from the options below; it stands until
+the owner objects. **Built:** `RootLimits`, `RootSums` and `Excess` of [root.go](../../../internal/formats/rpm/repodata/root.go), `RootTakes`,
+`rootHolds` and `depthFits` of [bounds.go](../../../internal/formatdata/rpm/bounds.go), the sums of migration
+[00361_rpm_root_sums.sql](../../../internal/meta/postgres/migrations/00361_rpm_root_sums.sql), `data` and `merge` of
+[virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go); tests: R-RPM-009, R-RPM-012, R-RPM-013, R-RPM-021.
+
+Context: the readers of a root's metadata (a virtual's merge, the cut for an endpoint with rules, a remote that points at the repository)
+hold a whole list to bounds of memory and time, and Q-RPM-2900 holds each entry to them. Nothing held the sum: a root whose packages pass a
+bound together was published on, and those readers refused it, without a word to the publisher.
+
+**What holds a root to the readers**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The sums kept with the root, and a refusal at each write that adds to it (chosen)** | The publisher holds the package and reads what helps; no reader changes; one row read per write, no list; it caps what the local build holds (H-4017) | A folder can be full |
+| (b) Higher bounds, or a merge and a cut that keep nothing | No upload is refused | The bounds are memory and time; a merge that keeps nothing is a second design of the virtual, for lists 2.4 times those of the largest root measured |
+| (c) The virtual and the cut leave a root out that is too large | The others go on | A package missing without a word makes a client install another one (Q-RPM-2900) |
+| (d) A setting | An installation with memory to spare goes further | The bounds are constants of every installation that reads the list; the setting would promise what they do not keep |
+
+**The numbers**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) All of what a reader takes of each file, half of what the members of a virtual's root share (chosen)** | One full member leaves the others as much room again; derived from `Limits` by one division | Half the room of (b) on two bounds |
+| (b) The readers' whole numbers | The most room | A full member leaves a second one none |
+| (c) A quarter of what the members share | Room for more full members | The largest real root measured would stand at 82 % |
+| (d) A number of packages, say 100,000 | A sentence anyone understands | A second source, and the number is not what the readers bound |
+
+An entry counts with the line feed a merge writes after it, one of `primary` also with `members/<memberKey>/` at its longest, 73 bytes; a
+list keeps 4 KiB free for its head and end, a stored file as much for their frames. Fedora 43 `Everything`, 77,664 packages, as a local
+root of Quader holds it [V, measured 2026-12-25 with the renderer's encoder over the three lists]:
+
+| What is counted | The root | The bound | Factor |
+|---|---|---|---|
+| `filelists`, entries | 875,367,076 bytes | 2,147,481,600 | 2.45 |
+| `primary`, entries | 197,054,390 bytes | 2,147,481,600 | 10.9 |
+| `other`, entries | 123,727,477 bytes | 2,147,481,600 | 17.4 |
+| The rows kept | 32,603,922 bytes, 420 a package | 134,217,728 | 4.1 |
+| `filelists`, stored, a frame a package | 78,071,358 bytes | 268,431,360 | 3.4 |
+| `primary`, stored | 68,851,997 bytes | 268,431,360 | 3.9 |
+| `other`, stored | 40,970,524 bytes | 268,431,360 | 6.6 |
+| Packages | 77,664 | 2,000,000 | 25.8 |
+
+Two whole copies in one folder still fit. Not measured: a tree that keeps every update, a tree of debug information, other distributions.
+
+**Where the sum is kept and checked**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) An entry's size with its row, the sums with the root by the triggers that raise `change_seq`, the check in the data port after the statement (chosen)** | Exact by the row lock an upload takes anyway; every writer counted, the cascade of a deletion included; the numbers stay beside the readers' | Twelve columns |
+| (b) An aggregate over the root's rows at each write | No column | Reads every row of the root per upload, and is exact only under a lock taken first |
+| (c) The trigger refuses | One place | The numbers in SQL are a second source; no sentence says what helps |
+| (d) The build refuses to publish | The write path stays | The package is stored, the root stops, and nobody who could act is told |
+
+An upload asks once more before its commit, without a lock, so that a full folder is refused before the other checks run.
+
+**The answer**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `409` with a code of its own, `rpm_root_full` (chosen)** | The folder's state refuses the package, as with `rpm_nevra_exists`; deleting a package ends both | One more code |
+| (b) `507` `quota_exceeded` | A size that is used up | Its text says an administrator raises the limit; none raises this one |
+| (c) `422` `rpm_malformed` | The code of an entry's bound | Nothing is wrong with the package; another folder takes it |
+| (d) `413` | A size | The file is not too large |
+
+A change of the folder depth keeps `rpm_depth_conflict`: it is one more thing the stored packages do not allow.
+
+**Whom it reaches**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The three writes that add to a local root: the upload, the restore from the trash, the change of the depth (chosen)** | There is no other | A package taken once can be refused on its way out of the trash |
+| (b) The roots of a remote and of a virtual too | One rule for every class | A remote lists what its upstream lists, held at the parse (R-RPM-016, H-4014); a virtual's merge has Q-RPM-209 |
+
+**Choice:** (a) in each.
+
+- **The replay of a restore** after a backup's is not refused: it repeats what the source took, in an order that may pass a bound on the
+  way. A root it leaves past a bound takes no upload until packages go.
+- **What the merge refuses** reads `member_invalid`: a local member's file above 256 MiB under the member's name, a merged list too long for
+  one file under the virtual's. What several members list together stays open (H-5068).
+- **Packages an earlier release stored** count with the size of their frames until they are published again; pre-alpha, no data path.
+
+**Applied in the spec:** R-RPM-002, R-RPM-009, R-RPM-012, R-RPM-013, R-RPM-021, Q-RPM-209, Q-RPM-2900.
 
 ## What this does not cover
 
@@ -3763,7 +3885,7 @@ again (about 2 MB per 10,000 packages compressed [I]). What makes it real: large
 
 ### H-4008 · A build's cost grows with the root, not with the change
 
-Component: R-RPM-012. Subject: a root of 100,000 packages, whose build copies about 150 MB of frames [I]. With uploads every few seconds
+Component: R-RPM-012. Subject: a root of 100,000 packages, whose build copies 242 MB of frames at the sizes of Fedora's (Q-RPM-4250). With uploads every few seconds
 the builds follow each other. What makes it real: a CI that publishes into one large root; roots by release and architecture keep each
 small.
 
@@ -3858,19 +3980,19 @@ RPM-5. What makes it real: a root that changes every few minutes, read through a
 ### H-4017 · A build holds one root's metadata in memory
 
 Component: the build (R-RPM-012). Subject: a root of many packages. A build reads the root's frames, renders its three files and hands
-them to the publication port in memory: about 15 MB for 10,000 packages and 150 MB for 100,000 [I], beside the replica's other work.
-Live since RPM-5. Not measured. What makes it real: a root of 100,000 packages on a replica with a tight memory limit; roots by release
+them to the publication port in memory. The frames take 24 MB for 10,000 packages and 242 MB for 100,000 at the sizes of Fedora's
+(Q-RPM-4250), and the build holds them about twice, in the rows and in the files, beside the replica's other work. A full root (R-RPM-009)
+caps it. Live since RPM-5. The build's memory is not measured. What makes it real: a root of 100,000 packages on a replica with a tight memory limit; roots by release
 and architecture keep each small (H-4008).
 
-### H-5068 · The lists of a local root together are not held to the readers' bounds
+### H-5068 · The members of a virtual root together may pass the bounds of its merge
 
-Component: the upload (R-RPM-009) and the readers of a root's metadata (R-RPM-016). Subject: a local root whose packages, each within the
-bounds of an entry (Q-RPM-2900), together pass what `DefaultLimits` of [stream.go](../../../internal/formats/rpm/repodata/stream.go) lets a
-whole list hold: 4 GiB decompressed, 2,000,000 elements, 256 MiB of rows. The repository goes on publishing the root; its build in every
-virtual repository above fails with `member_invalid` and keeps the last good generation, and the cut for an endpoint with rules fails. Read in
-the code, not run. Live since RPM-4. What makes it real: a holder of `deploy` on a member who means harm; Fedora's `Everything`, one of the
-largest real roots, stands at a fifth of the first bound. What would end it: the size of each entry kept with its row and their sum with
-the root, and a refusal at the upload, the restore and the change of the folder depth that says the root is full.
+Component: the merge of a virtual repository (R-RPM-019, Q-RPM-209). Subject: a root several members hold. What one local root lists is
+bounded by the readers' bounds, and by half of the two the members share: the rows a merge keeps, 256 MiB, and a merged list, 4 GiB
+(Q-RPM-4250). Members whose roots pass them together stop the virtual's root: it keeps its last good generation and reads `member_invalid`,
+the log naming the virtual. Each member goes on. Live since RPM-8. What makes it real: holders of `deploy` on two members of one virtual
+who mean harm, or members that are large together; Fedora's `Everything`, the largest real root measured, takes an eighth of the rows and a
+fifth of a list. What would end it: a merge that keeps no rows and writes its lists as it reads them.
 
 ### H-4018 · A remote's refused metadata are recorded but shown nowhere
 

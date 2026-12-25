@@ -155,7 +155,7 @@ SELECT id FROM repositories WHERE id = sqlc.arg(id)::bigint FOR UPDATE;
 
 -- name: RpmRerootRows :many
 -- Every package row of a repository, live and in the trash, with its primary frame: what a change of the folder depth moves.
-SELECT item_id, path, root, nevra, state, primary_xml
+SELECT item_id, path, root, nevra, state, primary_xml, kept_bytes
   FROM rpm_packages
  WHERE repo_id = sqlc.arg(repo_id)::bigint
  ORDER BY path;
@@ -166,10 +166,11 @@ SELECT item_id, path, root, nevra, state, primary_xml
 SELECT count(*)::bigint FROM rpm_root_files WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
 -- name: RpmReroot :exec
--- Moves package rows to their roots at a new folder depth with their relocated primary frames; the update's trigger marks the old and
--- the new roots changed.
+-- Moves package rows to their roots at a new folder depth with their relocated primary frames and the sizes of those; the update's
+-- trigger marks the old and the new roots changed and moves the rows' sizes from the ones to the others.
 UPDATE rpm_packages p
-   SET root = u.root, primary_xml = u.primary_xml
+   SET root = u.root, primary_xml = u.primary_xml, primary_bytes = u.primary_bytes, kept_bytes = u.kept_bytes
   FROM (SELECT unnest(sqlc.arg(item_ids)::bigint[]) AS item_id, unnest(sqlc.arg(roots)::text[]) AS root,
-               unnest(sqlc.arg(frames)::bytea[]) AS primary_xml) u
+               unnest(sqlc.arg(frames)::bytea[]) AS primary_xml, unnest(sqlc.arg(primary_bytes)::bigint[]) AS primary_bytes,
+               unnest(sqlc.arg(kept_bytes)::bigint[]) AS kept_bytes) u
  WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.item_id = u.item_id;

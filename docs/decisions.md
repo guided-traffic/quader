@@ -22804,10 +22804,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-113 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+114 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 113 questions</summary>
+<summary>Q-RPM: 114 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22924,6 +22924,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-680](spec/formats/rpm.md#q-rpm-680--of-the-other-files-of-a-tree-a-remote-serves-only-what-quader-has-read-as-what-it-is) | Of the other files of a tree a remote serves only what Quader has read as what it is | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-RPM-1750](spec/formats/rpm.md#q-rpm-1750--a-packages-entries-are-written-straight-into-their-frames) | A package's entries are written straight into their frames | Decided by the development agent on 2026-12-25 | (a) Each entry through a streaming encoder with a window of 2 MiB, each dependency made as it is written | — |
 | [Q-RPM-2900](spec/formats/rpm.md#q-rpm-2900--an-entry-is-held-to-its-readers-bounds-while-it-is-written) | An entry is held to its readers' bounds while it is written | Decided by the development agent on 2026-12-25 | (a) in each. | — |
+| [Q-RPM-4250](spec/formats/rpm.md#q-rpm-4250--a-local-root-lists-no-more-than-quaders-readers-take-of-one-root) | A local root lists no more than Quader's readers take of one root | Decided by the development agent on 2026-12-25 | (a) in each. | — |
 
 </details>
 

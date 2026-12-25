@@ -107,7 +107,7 @@ func TestR_RPM_029_MetadataAVirtualPublishedReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	local, err := build.Render([]build.Frames{e}, nil, time.Unix(1, 0))
+	local, err := build.Render([]build.Frames{e.Frames}, nil, time.Unix(1, 0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func exposeFrames(t *testing.T, specs ...rpmtest.Spec) []build.Frames {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out = append(out, e)
+		out = append(out, e.Frames)
 	}
 	return out
 }

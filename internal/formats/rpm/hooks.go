@@ -226,7 +226,8 @@ func settleVersions(ctx context.Context, tx formats.Tx, st Store, e formats.Item
 
 // OnItemsRestored runs in the transaction that restored package files from the trash (R-RPM-013, storage.md R-STOR-022): a restored
 // file's row is live again and its root marked changed, so the next build lists it; the item store brings its version back. A file whose
-// <NEVRA> another live path of its root holds meanwhile is refused with 409 rpm_nevra_exists naming that path, and the restore with it.
+// <NEVRA> another live path of its root holds meanwhile is refused with 409 rpm_nevra_exists naming that path, one whose root is full by now
+// with 409 rpm_root_full (Restore), and the restore of its unit with it.
 func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if e.Repo.Class != formats.Local || len(e.Items) == 0 {
 		return nil

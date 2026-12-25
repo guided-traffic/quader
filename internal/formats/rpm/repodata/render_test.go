@@ -49,7 +49,7 @@ func frames(t *testing.T) []repodata.Frames {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out = append(out, e)
+		out = append(out, e.Frames)
 	}
 	return out
 }
@@ -161,7 +161,7 @@ func TestR_RPM_005_FramesConcatenateToOneDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fs = append(fs, e)
+	fs = append(fs, e.Frames)
 	for _, k := range []repodata.Kind{repodata.Primary, repodata.Filelists, repodata.Other} {
 		plain, _ := build(t, k, fs)
 		var doc struct {

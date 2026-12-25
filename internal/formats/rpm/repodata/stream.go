@@ -33,8 +33,10 @@ func invalid(file, format string, args ...any) *Error {
 	return &Error{File: file, Rule: fmt.Sprintf(format, args...)}
 }
 
-// Limits bound the streaming read of one metadata file.
+// Limits bound the streaming read of one metadata file. What a local root may list follows from them (Limits.Root).
 type Limits struct {
+	// FileBytes is what the file may take as it is stored: a member's or an upstream's is read whole into memory.
+	FileBytes int64
 	// Bytes is what the file may decompress to.
 	Bytes int64
 	// Elements is how many child elements of the root (packages, updates, groups) the file may hold.
@@ -65,13 +67,13 @@ const (
 	MaxLocationBytes = 1024
 )
 
-// DefaultLimits are the bounds of R-RPM-016 and R-RPM-020: 2,000,000 elements per file, 4 GiB decompressed, an element of 64 MiB, a
-// token of 256 KiB, a value of 64 KiB, 64 levels; of primary a location of 1,024 bytes and 256 MiB of rows, some 640,000 packages at
+// DefaultLimits are the bounds of R-RPM-016 and R-RPM-020: a file of 256 MiB as stored (Fedora's Everything: 16 MB), 2,000,000 elements,
+// 4 GiB decompressed, an element of 64 MiB, a token of 256 KiB, a value of 64 KiB, 64 levels; of primary a location of 1,024 bytes and 256 MiB of rows, some 640,000 packages at
 // Fedora's lengths; of a modules file a document of 4 MiB and 100,000 indicators, where the largest of CentOS Stream 8 has 57 KB and
 // 1,700 and of Fedora 38 57 KB and 1,816 [measured 2026-12-23].
 func DefaultLimits() Limits {
 	return Limits{
-		Bytes: 4 << 30, Elements: 2_000_000, ElementBytes: 64 << 20, TokenBytes: 256 << 10, StringBytes: 64 << 10, Depth: 64,
+		FileBytes: 256 << 20, Bytes: 4 << 30, Elements: 2_000_000, ElementBytes: 64 << 20, TokenBytes: 256 << 10, StringBytes: 64 << 10, Depth: 64,
 		LocationBytes: MaxLocationBytes, KeptBytes: 256 << 20, ModuleBytes: 4 << 20, ModuleIndicators: 100_000,
 	}
 }

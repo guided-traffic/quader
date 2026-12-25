@@ -27,7 +27,7 @@ func TestR_RPM_005_AnEntryIsNeverHeldUncompressed(t *testing.T) {
 	for i := range p.Suggests {
 		p.Suggests[i].Name = "a"
 	}
-	var e repodata.Frames
+	var e repodata.Entries
 	var moved []byte
 	for _, c := range []struct {
 		what string
@@ -37,7 +37,7 @@ func TestR_RPM_005_AnEntryIsNeverHeldUncompressed(t *testing.T) {
 			e, err = repodata.Render(p, repodata.Facts{PkgID: strings.Repeat("0", 64), Href: "x.rpm"})
 			return err
 		}},
-		{"RelocatePrimary", func() (err error) { moved, err = repodata.RelocatePrimary(e.Primary, "a/x.rpm"); return err }},
+		{"RelocatePrimary", func() (err error) { moved, _, err = repodata.RelocatePrimary(e.Primary, "a/x.rpm"); return err }},
 	} {
 		var before, after runtime.MemStats
 		runtime.ReadMemStats(&before)

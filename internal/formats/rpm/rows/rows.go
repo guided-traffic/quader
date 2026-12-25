@@ -32,7 +32,10 @@ type Package struct {
 	Size   int64
 	// Primary, Filelists and Other are the package's entries of the three metadata files, one zstd frame each (Q-RPM-6).
 	Primary, Filelists, Other []byte
-	State                     string
+	// PrimaryBytes, FilelistsBytes and OtherBytes are the entries' sizes uncompressed, KeptBytes what a reader keeps of the package's row
+	// of primary: what the package counts against the bounds of its root (repodata.Sizes, Q-RPM-4250). Only a row being stored has them.
+	PrimaryBytes, FilelistsBytes, OtherBytes, KeptBytes int64
+	State                                               string
 }
 
 // Published is the event package.published of a publish (R-RPM-009).

@@ -48,11 +48,15 @@ func (s *source) at(t *testing.T) *source {
 	return &c
 }
 
-func newSource(t *testing.T, files int) *source {
+// newSource seeds an installation with files and with what more adds, and takes its backup.
+func newSource(t *testing.T, files int, more ...func(*testenv.Stack)) *source {
 	t.Helper()
 	src := testenv.NewStack(t, testenv.StackOptions{Name: "bksrc"})
 	ring, _ := keyRingOf(t, src, "2026-10", 42)
 	seed := seedSource(t, src, files, ring)
+	for _, add := range more {
+		add(src)
+	}
 	cfg := targetConfig(t, testenv.Get(t, "QUADER_TEST_S3_BUCKET_BACKUPS"), "none")
 	tgt := newTarget(t, cfg)
 	cleanup(t, tgt, cfg.Target.Prefix+"/")

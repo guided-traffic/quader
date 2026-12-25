@@ -19,8 +19,8 @@ const rerootBatch = 500
 
 // DepthChanged takes a change of a local repository's folder depth in the transaction of the repository's update (R-RPM-002, Q-RPM-45).
 // It refuses with 409 rpm_depth_conflict when a stored package, live or in the trash, lies above the new depth, when two live packages of
-// one <NEVRA> would share a new root (R-RPM-010), or when a root holds an attached document, which belongs to the root of the depth it
-// was uploaded at. It takes the repository's row FOR UPDATE first, so it waits for the uploads that read the old depth and the next
+// one <NEVRA> would share a new root (R-RPM-010), when the packages of a new root would list more than Quader's readers take of one
+// (Q-RPM-4250), or when a root holds an attached document, which belongs to the root of the depth it was uploaded at. It takes the repository's row FOR UPDATE first, so it waits for the uploads that read the old depth and the next
 // ones wait for it (LockDepth). Otherwise every row moves to its root at the new depth with its primary entry's location relocated, every existing
 // root is marked changed, and the build is enqueued without delay: it builds the new roots and retires the old ones (Q-RPM-46).
 func (s *Store) DepthChanged(ctx context.Context, tx meta.Tx, repoID int64, depth int) error {
@@ -52,9 +52,13 @@ func (s *Store) DepthChanged(ctx context.Context, tx meta.Tx, repoID int64, dept
 		j := min(i+rerootBatch, len(arg.ItemIds))
 		if err := qs.RpmReroot(ctx, q.RpmRerootParams{
 			RepoID: repoID, ItemIds: arg.ItemIds[i:j], Roots: arg.Roots[i:j], Frames: arg.Frames[i:j],
+			PrimaryBytes: arg.PrimaryBytes[i:j], KeptBytes: arg.KeptBytes[i:j],
 		}); err != nil {
 			return err
 		}
+	}
+	if err := depthFits(ctx, qs, repoID, depth); err != nil {
+		return err
 	}
 	if err := qs.RpmRaiseChangeSeq(ctx, repoID); err != nil {
 		return err
@@ -82,13 +86,15 @@ func reroot(rs []q.RpmRerootRowsRow, depth int) (q.RpmRerootParams, error) {
 			}
 			live[key] = r.Path
 		}
-		frame, err := repodata.RelocatePrimary(r.PrimaryXml, href)
+		frame, size, err := repodata.RelocatePrimary(r.PrimaryXml, href)
 		if err != nil {
 			return out, fmt.Errorf("rpm: the entry of %s cannot move to the depth %d: %w", r.Path, depth, err)
 		}
 		out.ItemIds = append(out.ItemIds, r.ItemID)
 		out.Roots = append(out.Roots, root)
 		out.Frames = append(out.Frames, frame)
+		out.PrimaryBytes = append(out.PrimaryBytes, size)
+		out.KeptBytes = append(out.KeptBytes, movedKept(r, href))
 	}
 	if len(above) > 0 {
 		return out, errs.E(errs.Conflict, errs.CodeRPMDepthConflict, fmt.Sprintf(

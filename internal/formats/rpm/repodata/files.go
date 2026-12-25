@@ -65,6 +65,18 @@ type Frames struct {
 	Primary, Filelists, Other []byte
 }
 
+// Entries are a package's entries as Render writes them, with what they count against the bounds of the root that lists them.
+type Entries struct {
+	Frames
+	Size Sizes
+}
+
+// Sizes are what a package's entries take of a reader: the bytes of each, uncompressed, and what the row of its primary entry keeps
+// (PackageRow.KeptBytes). They are counted where the entries are written and stored with the package's row (Q-RPM-4250).
+type Sizes struct {
+	Primary, Filelists, Other, Kept int64
+}
+
 // entryWindow is the window of an entry's frame: what the encoder keeps of an entry it writes, and a reader of the frame allocates.
 const entryWindow = 2 << 20
 
@@ -86,9 +98,9 @@ func entryEncoder() (enc *zstd.Encoder, release func()) {
 	}
 }
 
-// frameOf returns the frame of the entry of kind k that write writes, compressed by enc as it is written. An entry of more than max bytes or
+// frameOf returns the frame of the entry of kind k that write writes, compressed by enc as it is written, and the entry's bytes. An entry of more than max bytes or
 // with a token of more than token bytes is an *rpmfile.Error that names the part of the package (Q-RPM-2900).
-func frameOf(enc *zstd.Encoder, k Kind, token, max int, write func(*xmlw)) ([]byte, error) {
+func frameOf(enc *zstd.Encoder, k Kind, token, max int, write func(*xmlw)) (compressed []byte, size int64, err error) {
 	var frame bytes.Buffer
 	enc.Reset(&frame)
 	out := bufio.NewWriter(enc)
@@ -97,12 +109,12 @@ func frameOf(enc *zstd.Encoder, k Kind, token, max int, write func(*xmlw)) ([]by
 	x.out = entry
 	write(x)
 	if entry.err != nil {
-		return nil, entry.err
+		return nil, 0, entry.err
 	}
 	if err := errors.Join(out.Flush(), enc.Close()); err != nil {
-		return nil, fmt.Errorf("repodata: an entry does not compress: %w", err)
+		return nil, 0, fmt.Errorf("repodata: an entry does not compress: %w", err)
 	}
-	return frame.Bytes(), nil
+	return frame.Bytes(), int64(entry.n), nil
 }
 
 // Of returns the frame of kind k.

@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmver"
 )
 
 // The namespaces of the metadata files.
@@ -43,18 +44,18 @@ type Facts struct {
 //
 // Each entry is written straight into its frame and never held uncompressed: escaped paths take up to five times the header's (Q-RPM-1750).
 // What it writes, every reader of DefaultLimits reads: an entry past one of their bounds is an *rpmfile.Error too (Q-RPM-2900).
-func Render(p *rpmfile.Package, f Facts) (Frames, error) { return render(p, f, DefaultLimits()) }
+func Render(p *rpmfile.Package, f Facts) (Entries, error) { return render(p, f, DefaultLimits()) }
 
-func render(p *rpmfile.Package, f Facts, lim Limits) (Frames, error) {
+func render(p *rpmfile.Package, f Facts, lim Limits) (Entries, error) {
 	if err := checkIdentifiers(p, f); err != nil {
-		return Frames{}, err
+		return Entries{}, err
 	}
 	deps := dependencies(p)
 	for _, list := range deps {
 		for d := range list.entries {
 			for _, s := range []string{d.name, d.epoch, d.ver, d.rel} {
 				if forbidden(s) {
-					return Frames{}, &rpmfile.Error{Part: "header", Rule: "a dependency holds a control character"}
+					return Entries{}, &rpmfile.Error{Part: "header", Rule: "a dependency holds a control character"}
 				}
 			}
 		}
@@ -62,18 +63,24 @@ func render(p *rpmfile.Package, f Facts, lim Limits) (Frames, error) {
 	epoch := strconv.FormatUint(uint64(p.Epoch), 10)
 	enc, release := entryEncoder()
 	defer release()
-	var out Frames
+	var out Entries
+	row := PackageRow{
+		Name: p.Name, Arch: p.Arch, EVR: rpmver.EVR{Epoch: epoch, Version: p.Version, Release: p.Release},
+		ChecksumType: "sha256", Checksum: f.PkgID, Location: f.Href,
+	}
+	out.Size.Kept = row.KeptBytes()
 	for k, e := range []struct {
 		frame *[]byte
+		size  *int64
 		write func(*xmlw)
 	}{
-		{&out.Primary, func(w *xmlw) { primary(w, p, f, epoch, deps) }},
-		{&out.Filelists, func(w *xmlw) { filelists(w, p, f, epoch) }},
-		{&out.Other, func(w *xmlw) { other(w, p, f, epoch) }},
+		{&out.Primary, &out.Size.Primary, func(w *xmlw) { primary(w, p, f, epoch, deps) }},
+		{&out.Filelists, &out.Size.Filelists, func(w *xmlw) { filelists(w, p, f, epoch) }},
+		{&out.Other, &out.Size.Other, func(w *xmlw) { other(w, p, f, epoch) }},
 	} {
 		var err error
-		if *e.frame, err = frameOf(enc, Kind(k), lim.TokenBytes, lim.EntryBytes(), e.write); err != nil {
-			return Frames{}, err
+		if *e.frame, *e.size, err = frameOf(enc, Kind(k), lim.TokenBytes, lim.EntryBytes(), e.write); err != nil {
+			return Entries{}, err
 		}
 	}
 	return out, nil

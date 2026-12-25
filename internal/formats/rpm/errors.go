@@ -22,7 +22,7 @@ const challenge = `Basic realm="quader"`
 // The codes are the format's
 //
 //	404  rpm_not_found
-//	409  rpm_package_exists, rpm_nevra_exists, generated_item
+//	409  rpm_package_exists, rpm_nevra_exists, rpm_root_full, generated_item
 //	422  rpm_malformed, rpm_name_invalid, rpm_file_name, rpm_path_depth
 //
 // beside the platform's, whose kind fixes the status in internal/errs. A 401 offers Basic alone, whoever refused. The chain's refusals on

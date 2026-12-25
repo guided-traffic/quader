@@ -76,26 +76,26 @@ func CheckAttached(ctx context.Context, name string, data []byte, lim Limits) er
 // locationStart is how the line of the location element of a primary entry starts, as Render writes it.
 const locationStart = `  <location href="`
 
-// RelocatePrimary returns a package's primary frame with its location href replaced: what a change of the folder depth makes of a stored
-// entry whose root moved (R-RPM-002, Q-RPM-45). The entry is one Render wrote, whose text and attributes are escaped, so its one location
-// element is the only line that starts with locationStart. It is copied line by line into its new frame and never held uncompressed; the
-// room Render left holds the longest location (Limits.EntryBytes).
-func RelocatePrimary(frame []byte, href string) ([]byte, error) {
+// RelocatePrimary returns a package's primary frame with its location href replaced, and the new entry's bytes: what a change of the
+// folder depth makes of a stored entry whose root moved (R-RPM-002, Q-RPM-45). The entry is one Render wrote, whose text and attributes
+// are escaped, so its one location element is the only line that starts with locationStart. It is copied line by line into its new frame
+// and never held uncompressed; the room Render left holds the longest location (Limits.EntryBytes).
+func RelocatePrimary(frame []byte, href string) (moved []byte, size int64, err error) {
 	lim := DefaultLimits()
 	zr, err := untrusted.NewZstdReaderMax(bytes.NewReader(frame), int64(lim.ElementBytes))
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	enc, release := entryEncoder()
 	defer release()
 	var moveErr error
-	moved, err := frameOf(enc, Primary, lim.TokenBytes, lim.ElementBytes, func(w *xmlw) {
+	moved, size, err = frameOf(enc, Primary, lim.TokenBytes, lim.ElementBytes, func(w *xmlw) {
 		moveErr = relocate(w, bufio.NewReader(zr), href)
 	})
 	if moveErr != nil {
-		return nil, moveErr
+		return nil, 0, moveErr
 	}
-	return moved, err
+	return moved, size, err
 }
 
 // relocate copies the primary entry of r to w with the location href.

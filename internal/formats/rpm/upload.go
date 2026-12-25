@@ -31,7 +31,7 @@ type incoming struct {
 	nevra     string
 	sha256    []byte
 	size      int64
-	frames    repodata.Frames
+	entries   repodata.Entries
 	// depth is the folder depth the root was cut at; changeSeq the root's change sequence after the commit (R-RPM-012), set in the
 	// commit's pre-commit step, 0 for a repeat, which changed nothing.
 	depth     int
@@ -58,7 +58,9 @@ func (in *incoming) row(c formats.CommitEvent) rows.Package {
 	r := rows.Package{
 		ItemID: c.Item.ID, RepoID: c.Repo.ID, Path: in.rp.path(), Root: in.root, Name: in.name, EVR: in.evr, Arch: in.pkg.Arch,
 		NEVRA: in.nevra, Source: in.pkg.Source, SourceRPM: storedtext.Clean(in.pkg.SourceRPM), Size: c.Size,
-		Primary: in.frames.Primary, Filelists: in.frames.Filelists, Other: in.frames.Other, State: rows.StateLive,
+		Primary: in.entries.Primary, Filelists: in.entries.Filelists, Other: in.entries.Other,
+		PrimaryBytes: in.entries.Size.Primary, FilelistsBytes: in.entries.Size.Filelists, OtherBytes: in.entries.Size.Other,
+		KeptBytes: in.entries.Size.Kept, State: rows.StateLive,
 	}
 	copy(r.SHA256[:], c.Digests.SHA256)
 	return r
@@ -130,8 +132,9 @@ func (f *Format) handlePut(ctx context.Context, rq *formats.Request, w http.Resp
 // repodata/ (409 generated_item), deploy on the package and version its file name says, and the folder depth (422 rpm_path_depth). The
 // body is read once, as a stream into the spool; nothing is held in a transaction while bytes arrive (R-ARCH-019). What the header
 // declares decides next, outside any transaction: the file is an RPM (422 rpm_malformed), its name is valid (422 rpm_name_invalid), the
-// file name is the one rpm gives it (422 rpm_file_name), the path once and the <NEVRA> once per root, the ownership and the shadowing
-// check of a name's first version. What makes the commit safe runs again in OnCommit under the package row lock.
+// file name is the one rpm gives it (422 rpm_file_name), the path once and the <NEVRA> once per root, the root has room for its entries
+// (409 rpm_root_full), the ownership and the shadowing check of a name's first version. What makes the commit safe runs again in OnCommit
+// under the package row lock.
 func (f *Format) publish(ctx context.Context, rq *formats.Request) (*incoming, bool, error) {
 	if rq.Repo.Class != formats.Local {
 		return nil, false, notLocal()
@@ -184,6 +187,10 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request) (*incoming, b
 	repo := rq.RepoRef()
 	if repeat, err := admit(ctx, st, nil, repo.ID, in); err != nil || repeat {
 		return in, repeat, err
+	}
+	// A full root is answered before the checks that ask other repositories; the commit decides (PutPackage).
+	if err := st.RootTakes(ctx, repo.ID, in.root, in.entries.Sums()); err != nil {
+		return nil, false, err
 	}
 	live, _, err := rq.Host.Packages().Versions(ctx, repo, in.name)
 	if err != nil {
@@ -242,7 +249,7 @@ func (f *Format) read(ctx context.Context, sp formats.Spooled, rp rpmPath, root,
 	in := &incoming{
 		pkg: pkg, rp: rp, root: root, name: pkg.Name, evr: evrOf(pkg), nevra: nevraOf(pkg), sha256: sp.Digests().SHA256, size: sp.Size(),
 	}
-	in.frames, err = repodata.Render(pkg, repodata.Facts{PkgID: hex.EncodeToString(in.sha256), Size: in.size, FileTime: fileTime, Href: href})
+	in.entries, err = repodata.Render(pkg, repodata.Facts{PkgID: hex.EncodeToString(in.sha256), Size: in.size, FileTime: fileTime, Href: href})
 	if err != nil {
 		return nil, refusal(err)
 	}

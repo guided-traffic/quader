@@ -391,7 +391,10 @@ func (vb *virtualBuild) data(ctx context.Context, root string, in memberInput, d
 	path := build.Under(root, d.Location)
 	var body []byte
 	if in.local() {
-		b, found, err := vb.readLocal(ctx, in.m, path, maxPrimaryDownload)
+		b, found, err := vb.readLocal(ctx, in.m, path, vb.lim.FileBytes)
+		if untrusted.IsTooLarge(err) {
+			return nil, bad(fmt.Errorf("its %s is larger than %d bytes", path, vb.lim.FileBytes))
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -400,7 +403,7 @@ func (vb *virtualBuild) data(ctx context.Context, root string, in memberInput, d
 		}
 		body = b
 	} else {
-		b, found, err := vb.x.Remote.Read(ctx, in.up, path, maxPrimaryDownload)
+		b, found, err := vb.x.Remote.Read(ctx, in.up, path, vb.lim.FileBytes)
 		switch {
 		case errors.Is(err, repodata.ErrInvalid):
 			return nil, bad(err) // the remote refused the file (Q-RPM-212): asking again ends the same
@@ -409,7 +412,7 @@ func (vb *virtualBuild) data(ctx context.Context, root string, in memberInput, d
 		case !found:
 			return nil, bad(fmt.Errorf("the upstream has no %s, which its repomd.xml names", path))
 		case b == nil:
-			return nil, bad(fmt.Errorf("the upstream's %s is larger than 256 MiB", path))
+			return nil, bad(fmt.Errorf("the upstream's %s is larger than %d bytes", path, vb.lim.FileBytes))
 		case !matches(b, d.ChecksumType, d.Checksum):
 			return nil, bad(fmt.Errorf("the upstream's %s is not the file its repomd.xml names", path))
 		}
@@ -485,10 +488,11 @@ func (vb *virtualBuild) merge(ctx context.Context, root string, inputs []memberI
 			return build.Merged{}, nil, err
 		}
 	}
-	for _, c := range merged {
+	for k, c := range merged {
 		c.Flush()
-		if c.Bytes > vb.lim.Bytes {
-			return build.Merged{}, nil, fmt.Errorf("rpm: a merged file of %s is larger than %d bytes", rootName(root), vb.lim.Bytes)
+		if c.Bytes > vb.lim.MergedBytes() {
+			return build.Merged{}, nil, vb.together(fmt.Errorf("the %s of the members of %s together holds more than %d bytes, the most Quader merges",
+				repodata.Kind(k).Type(), rootName(root), vb.lim.MergedBytes()))
 		}
 	}
 	attached, err := vb.attached(ctx, root, inputs)

@@ -56,6 +56,19 @@ touched, so no writer can forget it, the item's cascade included; a change of th
 (`generation`, `dirty_since`, `published_at`, `state`, `reason`, `signed_by`) and `retired_at`, and adds `rpm_root_generations` (the
 files of each published generation, for the retention) and `rpm_root_files` (a root's attached documents with their bytes, Q-RPM-44),
 whose row trigger marks the root as the package triggers do.
+[00361_rpm_root_sums.sql](../../internal/meta/postgres/migrations/00361_rpm_root_sums.sql) gives a package's row the uncompressed size of
+each entry and what a reader keeps of it, and the root's row the sums over its live packages, their frames and their number, kept by the
+same three triggers (Q-RPM-4250). A backup's load runs with the triggers off, so the sums are restored, not counted again.
+
+**A root's bounds** (R-RPM-009, Q-RPM-4250). The numbers derive from the readers' `Limits`, and `RootLimits.Excess` alone compares:
+
+| Who | Where | When |
+|---|---|---|
+| an upload | `RootTakes`, then `PutPackage` | before the commit without a lock, then in the commit after the statement |
+| a restore from the trash | `Restore` | in its transaction; a journal's replay is not refused |
+| a change of the folder depth | `depthFits` | after the rows have moved, in the update's transaction |
+
+The three and their sentences are in [formatdata/rpm/bounds.go](../../internal/formatdata/rpm/bounds.go).
 
 ## The build
 
@@ -384,6 +397,7 @@ flowchart LR
 | [repodata/entry.go](../../internal/formats/rpm/repodata/entry.go) | `entryWriter`: counts an entry's bytes and its current token while it is written, as `guard` of stream.go counts them when it is read; past a bound the refusal names the part of the package (`partOf`). An element that can grow long gets its words there (Q-RPM-2900) |
 | [repodata/files.go](../../internal/formats/rpm/repodata/files.go) | `Frame`, `frameOf` (a frame compressed as it is written), `Writer` (a metadata file from its frames, its checksum and size), `Attached` (a group, module or advisory file), `RepoMD` (R-RPM-005) |
 | [repodata/stream.go](../../internal/formats/rpm/repodata/stream.go) | `Decompress` by the location's suffix (zchunk by [zchunk.go](../../internal/formats/rpm/repodata/zchunk.go), Q-RPM-214), `Limits`, the streaming reader over `encoding/xml` with its token, element, depth and namespace bounds (R-RPM-016, Q-RPM-38); the lengths of a package's values as constants the upload shares; `EntryBytes`, the bound of an entry Quader writes (Q-RPM-2900) |
+| [repodata/root.go](../../internal/formats/rpm/repodata/root.go) | `Limits.Root` and `MergedBytes`: what a local root and a merged list may hold; `RootSums` and `Excess`, the bound a root's sums pass (Q-RPM-4250) |
 | [repodata/upstream.go](../../internal/formats/rpm/repodata/upstream.go) | `ReadRepoMD` (checksum kinds, relative locations, one entry per type), `Lists` (a list and its zchunk form), `Named` (what `CheckAddresses` holds a file to, Q-RPM-216) and `ReadPrimary` (a `PackageRow` per package with the element's own bytes; each element once, the lengths, and the sum of what a reader keeps, `PackageRow.KeptBytes`) (R-RPM-016, Q-RPM-209) |
 | [repodata/merge.go](../../internal/formats/rpm/repodata/merge.go) | `Merge` (a NEVRA once, the first member wins, a claimed name only from its owner), `MergeUpdateinfo`, `MergeComps`; a member's document is a `Document`, opened when the merge comes to it (R-RPM-019, R-RPM-020, Q-RPM-40) |
 | [repodata/modules.go](../../internal/formats/rpm/repodata/modules.go) | `eachModule`, the one reader of a modules file for `CheckAttached` and `MergeModules`: a document at a time, bounded and scanned before the YAML module sees it, its tree charged and dropped, its identity read from the nodes (Q-RPM-39, Q-RPM-210) |
@@ -395,7 +409,7 @@ rpm 6.1's. Which dependencies enter `primary.xml`, the `pre` mark, the `libc.so.
 changelog entries and the cleaning of text are createrepo_c 1.2.6's, read from its source and pinned by the goldens. Quader's own: the
 bounds (64 KiB signature header, 32 MiB header, 1,000,000 entries and array items, 64 KiB strings, 64 MiB of joined paths), the refusal of a
 header two readers could read differently (Q-RPM-36), MD5 refused in an upstream's `repomd.xml`, the bounds of an upstream's XML (Q-RPM-38),
-of a package's values and of the rows a reader keeps (Q-RPM-209), of an entry it writes (Q-RPM-2900), of a module document (Q-RPM-210), and the merge keys of comps and modules
+of a package's values and of the rows a reader keeps (Q-RPM-209), of an entry it writes (Q-RPM-2900), of what a local root lists (Q-RPM-4250), of a module document (Q-RPM-210), and the merge keys of comps and modules
 (Q-RPM-39, Q-RPM-40).
 
 **Errors.** `rpmfile.Read` returns an `*Error` (`errors.Is(err, ErrMalformed)`) naming the part (lead, signature, header) and the rule,
@@ -454,6 +468,8 @@ trained dictionary, written by [make-zchunk-fixtures.sh](../../internal/formats/
 | Unit | `repodata`, `formats/rpm` (SRF-RPMZCKSAME-1): what `repomd.xml` holds each file to (`TestR_RPM_016_BothFormsOfPrimary…`), the scan with a checksum of each type over five forms of one text and three of another (`TestR_RPM_016_AListIsHeldToTheText…`), 14 roots at both fills (`TestR_RPM_016_TheTwoFormsOfPrimary…`) | the fixtures of 1 to 4 KB | 0.03 each at most |
 | Unit | `formats/rpm` (SRF-RPMPRIMARYDB-1): createrepo_c's database passes as each SQLite form, in four compressions, under a name with its digest and without, held to its checksum; `repomd.xml` keeps its entries (`TestR_RPM_016_TheSQLiteFormOfAList…`) | one fixture of 2.4 KB, 104 KB decompressed | 0.04 |
 | Integration | `rpmremote` (SRF-RPMBASE-1): a `primary` that names another server is `502` naming it, twice, and not stored (the subtest "R-RPM-016 a primary that sends dnf to another server …") | the stub's `primary` with a base, 2 KB | 0.13 |
+| Unit | `repodata`, `formats/rpm`, `formatdata/rpm` (SRF-RPMROOTSUM-1): a root's bounds, two full roots read back and merged (`TestR_RPM_009_TheBoundsOfARoot…`, `TestR_RPM_009_TwoFullRootsMerge`); an upload and a restore into a full folder, the sentences (`TestR_RPM_009_AFullFolderTakesNoPackage`, `…SaysWhatHelps`); a member's file and a merged list past their bounds (`TestR_RPM_021_AListTooLarge…`) | entries of some hundred bytes under lowered bounds | 0.01 each at most |
+| Integration | `rpmlocal`, `postgres`, `backup` (SRF-RPMROOTSUM-1): the sums after every write, the refusals, an upload that waits while the folder fills, a replay (`TestR_RPM_009_AFullFolderRefuses`); the migration's step and the triggers (`TestR_RPM_012_TheSumsOfARoot`); the sums of a restored root (a subtest of `TestR_BAK_021_RestoreEndToEnd`) | packages of a few hundred bytes; a row's recorded size fills the folder | 3.3, 0.3 and under 0.1 |
 | Unit and kit | `formats/rpm`, `repodata`, `rpm/build` (RPM-8): the member path's kinds, a merged file of the fixtures' elements relocated and read back, a `location`'s other attributes dropped, a `filelists` element without `pkgid` refused, a merged generation (`TestR_RPM_019_*`), the probes through a virtual (`TestR_REPO_065_WhatAProbeOfRPMIsThroughAVirtualRepository`), the member route's refusal in the kit | the createrepo_c goldens, elements of a few dozen bytes | each under 0.01 |
 | Integration | `rpmvirtual` (RPM-8): the roots of both members, a local `<NEVRA>` first, the member paths, the gate, the merged advisories and modules, the virtual's own key, a claim, a remote member's changed `repomd.xml`, the upload through the deployment target and `405` without one, a path of `rpm.paths` the stub lacks settling the shadowing check once; a reindex of the virtual (`202`, the job succeeds, a new generation of a root no member holds) and `422` for the remote member (RPM-REINDEX) (`TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_*`) | the stub with an advisory and a module file, five packages of a few hundred bytes | 13.2 and 21.6 the package on two local runs, the second beside a lint; the test 12.0 and 20.3; the reindex's subtest 0.6 |
 | Unit | `formats/rpm` (OFFLINE-NAMES): the lookup of an offline remote over what it stores, a parse that ends between two reads (`TestR_RPM_018_AnOfflineRemoteServesOnlyWhatItStores`); an offline miss serves the stored snapshot (`TestR_RPM_016_AnOfflineRemotesMissIsNoAnswerOfItsUpstream`) | the port's twin, a `repomd.xml` | each about 0.01 |

@@ -9,6 +9,7 @@ The answer is `201` for a new package and `200` when the identical bytes were st
 | `422` `rpm_file_name` | The file is not named after its header. |
 | `409` `rpm_package_exists` | The path holds other bytes, or has a package in the trash can. |
 | `409` `rpm_nevra_exists` | Another path of the folder holds the same name, version, release and architecture; delete it first, or raise the release. |
+| `409` `rpm_root_full` | The folder lists as much as Quader's metadata take of one folder; the answer names the list. Delete packages the folder no longer needs, or publish into another one. |
 {{if .PublishTarget}}
 Uploads through this repository are stored in `{{.PublishTarget}}`.
 {{end}}

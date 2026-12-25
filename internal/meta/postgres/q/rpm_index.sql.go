@@ -398,33 +398,38 @@ func (q *Queries) RpmPutDocument(ctx context.Context, arg RpmPutDocumentParams) 
 
 const rpmReroot = `-- name: RpmReroot :exec
 UPDATE rpm_packages p
-   SET root = u.root, primary_xml = u.primary_xml
+   SET root = u.root, primary_xml = u.primary_xml, primary_bytes = u.primary_bytes, kept_bytes = u.kept_bytes
   FROM (SELECT unnest($2::bigint[]) AS item_id, unnest($3::text[]) AS root,
-               unnest($4::bytea[]) AS primary_xml) u
+               unnest($4::bytea[]) AS primary_xml, unnest($5::bigint[]) AS primary_bytes,
+               unnest($6::bigint[]) AS kept_bytes) u
  WHERE p.repo_id = $1::bigint AND p.item_id = u.item_id
 `
 
 type RpmRerootParams struct {
-	RepoID  int64
-	ItemIds []int64
-	Roots   []string
-	Frames  [][]byte
+	RepoID       int64
+	ItemIds      []int64
+	Roots        []string
+	Frames       [][]byte
+	PrimaryBytes []int64
+	KeptBytes    []int64
 }
 
-// Moves package rows to their roots at a new folder depth with their relocated primary frames; the update's trigger marks the old and
-// the new roots changed.
+// Moves package rows to their roots at a new folder depth with their relocated primary frames and the sizes of those; the update's
+// trigger marks the old and the new roots changed and moves the rows' sizes from the ones to the others.
 func (q *Queries) RpmReroot(ctx context.Context, arg RpmRerootParams) error {
 	_, err := q.db.Exec(ctx, rpmReroot,
 		arg.RepoID,
 		arg.ItemIds,
 		arg.Roots,
 		arg.Frames,
+		arg.PrimaryBytes,
+		arg.KeptBytes,
 	)
 	return err
 }
 
 const rpmRerootRows = `-- name: RpmRerootRows :many
-SELECT item_id, path, root, nevra, state, primary_xml
+SELECT item_id, path, root, nevra, state, primary_xml, kept_bytes
   FROM rpm_packages
  WHERE repo_id = $1::bigint
  ORDER BY path
@@ -437,6 +442,7 @@ type RpmRerootRowsRow struct {
 	Nevra      string
 	State      string
 	PrimaryXml []byte
+	KeptBytes  int64
 }
 
 // Every package row of a repository, live and in the trash, with its primary frame: what a change of the folder depth moves.
@@ -456,6 +462,7 @@ func (q *Queries) RpmRerootRows(ctx context.Context, repoID int64) ([]RpmRerootR
 			&i.Nevra,
 			&i.State,
 			&i.PrimaryXml,
+			&i.KeptBytes,
 		); err != nil {
 			return nil, err
 		}

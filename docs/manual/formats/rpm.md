@@ -9,8 +9,8 @@ Install and upload RPM packages with dnf, yum and zypper, and cache the reposito
 | Virtual | its members' packages merged per folder and signed with its own key; a remote member's folders only as **Paths of remote members** name them | a `.repo` file per folder; an upload goes to its deployment target |
 
 A client reads a repository at a folder, not at its address. A local repository's **Folder depth** (0 by default, at most 8) says how
-many levels below the repository have an index of their own: with 2, `el10/x86_64` is a folder, and a package uploaded to
-`el10/x86_64/debug/` is listed in it. A package is named by its name, a version by its `<EVR>` (`1.3.0-1.el10`).
+many levels down a folder has its index: with 2, `el10/x86_64` is a folder and lists a package uploaded to `el10/x86_64/debug/`. A folder
+holds about twice a whole Fedora release. A version is named by its `<EVR>` (`1.3.0-1.el10`).
 
 ## Configure the client
 
@@ -143,8 +143,9 @@ Quader answers a refusal with one line `<code>: <message>`, which `curl` prints;
 
 | Code | Means |
 |---|---|
-| `rpm_package_exists` | the folder holds a file of that name with other bytes: build a new release |
+| `rpm_package_exists` | the path holds other bytes: build a new release |
 | `rpm_nevra_exists` | the same name, version and architecture lie elsewhere in the folder |
-| `rpm_path_depth` | the path lies above the repository's folder depth: upload into a folder at the depth |
+| `rpm_root_full` | the folder is full: delete packages, or publish into another folder |
+| `rpm_path_depth` | the path lies above the folder depth: upload into a folder at the depth |
 | `rpm_file_name` | the file is not named as `rpmbuild` names it, `<name>-<version>-<release>.<arch>.rpm` |
-| `rpm_name_invalid`, `rpm_malformed` | the answer names what is malformed or too large |
+| `rpm_name_invalid`, `rpm_malformed` | the answer names the fault |

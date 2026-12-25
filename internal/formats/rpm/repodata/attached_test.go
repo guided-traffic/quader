@@ -60,19 +60,22 @@ func TestR_RPM_002_RelocatePrimary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	moved, err := repodata.RelocatePrimary(from.Primary, "el10/x86_64/a&b-1.0-1.noarch.rpm")
+	moved, size, err := repodata.RelocatePrimary(from.Primary, "el10/x86_64/a&b-1.0-1.noarch.rpm")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got, want := plain(t, moved), plain(t, want.Primary); got != want {
 		t.Fatalf("relocated entry:\n%s\nwant:\n%s", got, want)
 	}
+	if size != want.Size.Primary || size != int64(len(plain(t, moved))) {
+		t.Errorf("the relocated entry counts %d bytes, Render's %d, and it holds %d", size, want.Size.Primary, len(plain(t, moved)))
+	}
 	if !bytes.Equal(moved, want.Primary) {
 		t.Error("the relocated entry's frame is not the one Render writes")
 	}
 	const line = "  <location href=\"x.rpm\"/>\n"
 	for _, entry := range []string{"<package/>", "<package>\n" + line + line + "</package>\n", "<package>\n" + strings.TrimSuffix(line, "/>\n")} {
-		if _, err := repodata.RelocatePrimary(repodata.Frame([]byte(entry)), "x.rpm"); !errors.Is(err, repodata.ErrInvalid) {
+		if _, _, err := repodata.RelocatePrimary(repodata.Frame([]byte(entry)), "x.rpm"); !errors.Is(err, repodata.ErrInvalid) {
 			t.Errorf("an entry without one location: %v; want ErrInvalid: %s", err, entry)
 		}
 	}

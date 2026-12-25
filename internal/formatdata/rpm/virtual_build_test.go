@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -107,6 +108,44 @@ func TestR_RPM_019_TheMembersOfARootShareTheSumOfTheirRows(t *testing.T) {
 	_, _, err = vb.merge(t.Context(), "", in)
 	if member, message := memberFailure(t, err); member != "os/b" {
 		t.Errorf("a member past the bound by itself names %s: %s; want os/b", member, message)
+	}
+}
+
+// TestR_RPM_021_AListTooLargeToMergeFailsUnderAName: a local member's list larger than a stored file may be fails the root under the
+// member's name, and a merged list past what one file may hold, with room for its head and end, under the virtual repository's; at each
+// bound the members merge. A list never fails the build by itself, which would run it again. Three files of a few hundred bytes per
+// member, microseconds.
+func TestR_RPM_021_AListTooLargeToMergeFailsUnderAName(t *testing.T) {
+	files := memberFiles{}
+	onePackage(files, "a")
+	onePackage(files, "b")
+	files["b/filelists.xml"] += strings.Repeat(" ", 1<<10)
+	lim := repodata.DefaultLimits()
+	lim.FileBytes = int64(len(files["b/filelists.xml"]))
+	vb, in := virtualOf(lim, files)
+	merged, _, err := vb.merge(t.Context(), "", in)
+	if err != nil {
+		t.Fatalf("the members at the bound of a stored file: %v", err)
+	}
+
+	lim.FileBytes--
+	vb, in = virtualOf(lim, files)
+	_, _, err = vb.merge(t.Context(), "", in)
+	if member, message := memberFailure(t, err); member != "os/b" || !strings.Contains(message, fmt.Sprintf("its filelists.xml is larger than %d bytes", lim.FileBytes)) {
+		t.Errorf("a member's file past the bound names %s: %s", member, message)
+	}
+
+	lim = repodata.DefaultLimits()
+	lim.Bytes += merged[repodata.Primary].Bytes - lim.MergedBytes()
+	vb, in = virtualOf(lim, files)
+	if _, _, err := vb.merge(t.Context(), "", in); err != nil {
+		t.Fatalf("a merged list at its bound: %v", err)
+	}
+	lim.Bytes--
+	vb, in = virtualOf(lim, files)
+	_, _, err = vb.merge(t.Context(), "", in)
+	if member, message := memberFailure(t, err); member != "os/all" || !strings.Contains(message, "the primary of the members of the top of the tree together holds more than") {
+		t.Errorf("a merged list past the bound names %s: %s", member, message)
 	}
 }
 

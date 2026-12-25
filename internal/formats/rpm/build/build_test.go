@@ -59,7 +59,7 @@ func frames(t *testing.T, names ...string) []build.Frames {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out = append(out, e)
+		out = append(out, e.Frames)
 	}
 	return out
 }

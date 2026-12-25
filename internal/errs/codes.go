@@ -954,6 +954,9 @@ const (
 	// CodeRPMNEVRAExists: rpm_nevra_exists (Conflict), an upload or a restore of a package whose <NEVRA> another path of the same
 	// root holds (R-RPM-010, R-RPM-013).
 	CodeRPMNEVRAExists = "rpm_nevra_exists"
+	// CodeRPMRootFull: rpm_root_full (Conflict), an upload or a restore of a package whose root would list more than Quader's own readers
+	// take of one root (R-RPM-009, R-RPM-013).
+	CodeRPMRootFull = "rpm_root_full"
 	// CodeRPMDepthConflict: rpm_depth_conflict (Conflict), a change of a local repository's folder depth that its stored packages or
 	// attached documents do not allow, or an upload that a change of the depth overtook (R-RPM-002).
 	CodeRPMDepthConflict = "rpm_depth_conflict"
@@ -1924,7 +1927,8 @@ var registry = []CodeInfo{
 	{CodeRPMPathDepth, Unprocessable, "Package above the folder depth", "The repository indexes a package in the root at its folder depth (rpm.depth): a package goes into a directory at that depth or below it. The detail names the depth. Nothing was stored."},
 	{CodeRPMPackageExists, Conflict, "RPM package exists", "The path holds a package with other bytes, or has one in the trash. A package's bytes never change, since the metadata name its digest: publish it under a new release, or delete or restore the stored one."},
 	{CodeRPMNEVRAExists, Conflict, "RPM package exists in the root", "Another path of the same metadata root holds a package of this name, epoch, version, release and architecture; one root lists each once. The detail names the path: delete that package, or publish a new release."},
-	{CodeRPMDepthConflict, Conflict, "Folder depth conflict", "The folder depth cannot change to this value: packages lie above it, two packages of one name, epoch, version, release and architecture would share a root, or the roots hold attached documents (comps.xml, modules.yaml, updateinfo.xml), which belong to the roots of the depth they were uploaded at. The detail says which. An upload that a change of the depth overtook is refused too: upload it again."},
+	{CodeRPMRootFull, Conflict, "RPM folder is full", "With this package the metadata of its root would hold more than Quader itself reads of one root. The limit is Quader's own and no setting raises it. The detail names the folder, the list and the limit: delete packages the folder no longer needs, or publish into another folder. Nothing was stored."},
+	{CodeRPMDepthConflict, Conflict, "Folder depth conflict", "The folder depth cannot change to this value: packages lie above it, two packages of one name, epoch, version, release and architecture would share a root, the folders joined to one root would list more than Quader reads of one root, or the roots hold attached documents (comps.xml, modules.yaml, updateinfo.xml), which belong to the roots of the depth they were uploaded at. The detail says which. An upload that a change of the depth overtook is refused too: upload it again."},
 	{CodeRPMDocumentInvalid, Unprocessable, "Invalid attached document", "The file is not of the kind its name says: comps.xml is XML whose root element is comps, updateinfo.xml XML whose root element is updates, modules.yaml YAML documents of the kinds modulemd, modulemd-defaults, modulemd-obsoletes and modulemd-translations; each at most 16 MiB and placed directly in a root. The detail names what failed. Nothing was stored."},
 	{CodeRPMUpstreamSignatureInvalid, UpstreamFailed, "Upstream metadata not signed", "No key of rpm.upstreamKeys of the remote repository verifies the root's repomd.xml with its repomd.xml.asc, and no pair a key verified is stored for the root. Nothing was stored. Add the upstream's key to rpm.upstreamKeys if it signs with a new one; the detail names the key its signature names."},
 	{CodeRPMMembersUnreadable, Forbidden, "RPM members unreadable", "The metadata of a virtual RPM repository are one merge for every caller, so reading them needs read without package restriction on every member."},

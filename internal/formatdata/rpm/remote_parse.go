@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"hash"
 	"log/slog"
 	"path"
@@ -32,10 +33,9 @@ import (
 // (R-RPM-016, Q-RPM-21, Q-RPM-57): queue index, coalesce, key parse:<repository id>. Its handler is [RemoteParse.Run], the runtime the indexer of the replica holds (Indexer.Remote).
 const RemoteParseJobKind = "rpm-remote-parse"
 
-// The bounds of a parse (R-RPM-016, Q-RPM-38): the compressed primary is held in memory up to 256 MiB (Fedora's Everything: 16 MB as
-// zstd), and read decompressed within repodata.DefaultLimits (4 GiB, 2,000,000 packages). A batch of rows is one statement.
+// The bounds of a parse (R-RPM-016, Q-RPM-38): the compressed primary is held in memory and read decompressed within
+// repodata.DefaultLimits. A batch of rows is one statement.
 const (
-	maxPrimaryDownload = 256 << 20
 	remoteParseTimeout = 10 * time.Minute
 	packageBatch       = 1000
 )
@@ -230,14 +230,15 @@ var errNoList = errors.New("rpm: the upstream does not have the list")
 
 // readList reads the list d names at loc, compressed, held to its checksum.
 func readList(ctx context.Context, up discover.Upstream, read RootReader, loc string, d repodata.UpstreamData) ([]byte, error) {
-	body, found, err := read(ctx, up, loc, maxPrimaryDownload)
+	lim := repodata.DefaultLimits()
+	body, found, err := read(ctx, up, loc, lim.FileBytes)
 	switch {
 	case err != nil:
 		return nil, err
 	case !found:
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream has no "+loc+", which its repomd.xml names.", errs.WithCause(errNoList))
 	case body == nil:
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream's "+loc+" is larger than 256 MiB.")
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, fmt.Sprintf("The upstream's %s is larger than %d bytes.", loc, lim.FileBytes))
 	case !matches(body, d.ChecksumType, d.Checksum):
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The upstream's "+loc+" is not the file its repomd.xml names.")
 	}

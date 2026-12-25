@@ -65,7 +65,7 @@ type Options struct {
 	// IndexDelay is rpm.index_delay; 0 is DefaultIndexDelay.
 	IndexDelay time.Duration
 	// Replay says that the store works in a restore's replay: the metadata of a root a file left are withheld until the next build
-	// (indexjob.Raiser.Left, Q-ARCH-1534).
+	// (indexjob.Raiser.Left, Q-ARCH-1534), and a root takes back what it held at the source, whatever it lists meanwhile (rootHolds).
 	Replay bool
 }
 
@@ -173,34 +173,42 @@ func (s *Store) NEVRAPath(ctx context.Context, tx meta.Tx, repoID int64, root, n
 	return paths[0], true, nil
 }
 
-// PutPackage implements the port; the insert's trigger marks the root changed and the build is enqueued at the commit.
+// PutPackage implements the port; the insert's trigger marks the root changed and counts the package, and the build is enqueued at the
+// commit.
 func (s *Store) PutPackage(ctx context.Context, tx meta.Tx, p rows.Package) error {
 	arg := q.RpmPutPackageParams{
 		ItemID: p.ItemID, RepoID: p.RepoID, VersionID: p.VersionID, Path: p.Path, Root: p.Root, Name: p.Name, Evr: p.EVR, Arch: p.Arch,
 		Nevra: p.NEVRA, Source: p.Source, SourceRpm: p.SourceRPM, Sha256: p.SHA256[:], Size: p.Size,
 		PrimaryXml: p.Primary, FilelistsXml: p.Filelists, OtherXml: p.Other,
+		PrimaryBytes: p.PrimaryBytes, FilelistsBytes: p.FilelistsBytes, OtherBytes: p.OtherBytes, KeptBytes: p.KeptBytes,
 	}
-	return s.changing(ctx, tx, p.RepoID, func(qs *q.Queries) error { return qs.RpmPutPackage(ctx, arg) })
-}
-
-func (s *Store) setState(ctx context.Context, tx meta.Tx, repoID, itemID int64, state string) (bool, error) {
-	var paths []string
-	err := s.changing(ctx, tx, repoID, func(qs *q.Queries) (err error) {
-		paths, err = qs.RpmSetState(ctx, q.RpmSetStateParams{State: state, RepoID: repoID, ItemID: itemID})
-		return err
+	return s.changing(ctx, tx, p.RepoID, func(qs *q.Queries) error {
+		if err := qs.RpmPutPackage(ctx, arg); err != nil {
+			return err
+		}
+		return s.rootHolds(ctx, qs, p.RepoID, p.Root)
 	})
-	return len(paths) > 0, err
 }
 
 // Trash implements the port; the update's trigger marks the root changed.
 func (s *Store) Trash(ctx context.Context, tx meta.Tx, repoID, itemID int64) (bool, error) {
-	return s.setState(ctx, tx, repoID, itemID, rows.StateTrashed)
+	var roots []string
+	err := s.changing(ctx, tx, repoID, func(qs *q.Queries) (err error) {
+		roots, err = qs.RpmSetState(ctx, q.RpmSetStateParams{State: rows.StateTrashed, RepoID: repoID, ItemID: itemID})
+		return err
+	})
+	return len(roots) > 0, err
 }
 
-// Restore implements the port; the update's trigger marks the root changed.
+// Restore implements the port; the update's trigger marks the root changed and counts the package.
 func (s *Store) Restore(ctx context.Context, tx meta.Tx, repoID, itemID int64) error {
-	_, err := s.setState(ctx, tx, repoID, itemID, rows.StateLive)
-	return err
+	return s.changing(ctx, tx, repoID, func(qs *q.Queries) error {
+		roots, err := qs.RpmSetState(ctx, q.RpmSetStateParams{State: rows.StateLive, RepoID: repoID, ItemID: itemID})
+		if err != nil || len(roots) == 0 {
+			return err
+		}
+		return s.rootHolds(ctx, qs, repoID, roots[0])
+	})
 }
 
 // Left implements the port: in a restore's replay it withholds the metadata of the roots above the files that left, a retired root's

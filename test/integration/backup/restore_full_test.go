@@ -71,8 +71,20 @@ func exportedTables(src *source) []string {
 	return out
 }
 
+// seedRPM gives the installation a local rpm repository with one stored package, whose write the triggers add to its root's sums.
+func seedRPM(s *testenv.Stack) {
+	s.Repository("rpm-local", "local", "rpm", "{}")
+	repo := s.Number("SELECT id FROM repositories WHERE key = 'rpm-local'")
+	const path, frame, digest = "el10/x86_64/hello-1.0-1.x86_64.rpm", "frame", "\\x0101010101010101010101010101010101010101010101010101010101010101"
+	item := s.Number(`INSERT INTO items (repo_id, path, parent_path, kind, blob_sha256, size) SELECT $1, $2, '', 'file', sha256, size FROM blobs LIMIT 1 RETURNING id`, repo, path)
+	s.Exec(`INSERT INTO rpm_packages (item_id, repo_id, version_id, path, root, name, evr, arch, nevra, source, sha256, size, primary_xml, filelists_xml, other_xml,
+			primary_bytes, filelists_bytes, other_bytes, kept_bytes)
+		VALUES ($1, $2, 1, $3, 'el10/x86_64', 'hello', '1.0-1', 'x86_64', 'hello-0:1.0-1.x86_64', false, $4::text::bytea, 9, $5::text::bytea, $5::text::bytea, $5::text::bytea, 900, 800, 700, 360)`,
+		item, repo, path, digest, frame)
+}
+
 func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
-	src := newSource(t, 40)
+	src := newSource(t, 40, seedRPM)
 	// What the source says before the restore, for the comparisons.
 	oldKeyspace := src.stack.Text("SELECT value #>> '{}' FROM system_state WHERE key = 'keyspace_id'")
 	oldIncarnation := src.stack.Text("SELECT value #>> '{}' FROM system_state WHERE key = 'incarnation'")
@@ -111,7 +123,8 @@ func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
 			}
 		}
 		// audit_event and system_state gain rows of the restore itself; the others are as exported.
-		for _, name := range []string{"items", "blobs", "packages", "package_versions", "repositories", "job"} {
+		// So does job: the restore queues a full build of the rpm repository.
+		for _, name := range []string{"items", "blobs", "packages", "package_versions", "repositories", "job WHERE kind <> 'rpm-index'"} {
 			if got, want := s.Number("SELECT count(*) FROM "+name), src.stack.Number("SELECT count(*) FROM "+name); got != want {
 				t.Errorf("%s: %d rows, the source has %d", name, got, want)
 			}
@@ -224,6 +237,14 @@ func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
 		}
 		if got := s.Number("SELECT coalesce(max(epoch), 0) FROM cluster_epoch"); got != oldEpoch+(1<<32) {
 			t.Errorf("cluster_epoch.epoch = %d, the source had %d", got, oldEpoch)
+		}
+	})
+
+	t.Run("R-RPM-012 the sums of an rpm root are those the source had, not counted again while its packages load", func(t *testing.T) {
+		const sums = `SELECT concat_ws(' ', packages, primary_bytes, filelists_bytes, other_bytes, kept_bytes, primary_frame_bytes, filelists_frame_bytes, other_frame_bytes) FROM rpm_roots`
+		s, src := s.For(t), src.at(t)
+		if got, want := s.Text(sums), "1 900 800 700 360 5 5 5"; got != want || src.stack.Text(sums) != want {
+			t.Errorf("the restored root's sums are %s, want %s as in the source", got, want)
 		}
 	})
 

@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
 )
@@ -35,6 +36,8 @@ type twin struct {
 	// left are the files a removal named as left; held the roots whose metadata are withheld after a restore.
 	left []string
 	held map[string]bool
+	// full are the roots that take no package more, each with the refusal of the port.
+	full map[string]error
 }
 
 var (
@@ -78,9 +81,21 @@ func (t *twin) NEVRAPath(_ context.Context, _ formats.Tx, repoID int64, root, ne
 	return "", false, nil
 }
 
+func (t *twin) RootTakes(_ context.Context, _ int64, root string, _ repodata.RootSums) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.full[root]
+}
+
 func (t *twin) PutPackage(_ context.Context, _ formats.Tx, p rows.Package) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if err := t.full[p.Root]; err != nil {
+		return err
+	}
+	if p.PrimaryBytes <= 0 || p.FilelistsBytes <= 0 || p.OtherBytes <= 0 || p.KeptBytes <= 0 {
+		return fmt.Errorf("twin: the row of %s has no sizes", p.Path)
+	}
 	for id, o := range t.rows {
 		if o.RepoID == p.RepoID && id != p.ItemID && (o.Path == p.Path || o.State == rows.StateLive && o.Root == p.Root && o.NEVRA == p.NEVRA) {
 			return fmt.Errorf("twin: %s or %s in %q holds a row", p.Path, p.NEVRA, p.Root)
@@ -155,6 +170,9 @@ func (t *twin) Restore(_ context.Context, _ formats.Tx, repoID, itemID int64) er
 	p, ok := t.rows[itemID]
 	if !ok || p.RepoID != repoID {
 		return nil
+	}
+	if err := t.full[p.Root]; err != nil {
+		return err
 	}
 	p.State = rows.StateLive
 	t.rows[itemID] = p

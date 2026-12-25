@@ -157,6 +157,34 @@ func TestR_RPM_009_WhatAnUploadRefuses(t *testing.T) {
 	}
 }
 
+// TestR_RPM_009_AFullFolderTakesNoPackage: an upload into a folder the port calls full answers the port's 409 as one line and stores
+// nothing, another folder takes it, the bytes a path of the full folder holds answer 200 as before, and a restore from the trash is
+// refused the same. What fills a folder is the data port's and repodata's to test. Milliseconds.
+func TestR_RPM_009_AFullFolderTakesNoPackage(t *testing.T) {
+	h := newHost(t, 1)
+	tw := twinOf(h)
+	stored := pkg("hello", "1.0", "1", "noarch")
+	mustServe(t, h, http.MethodPut, "el10/hello-1.0-1.noarch.rpm", stored, http.StatusCreated, "")
+	tw.full = map[string]error{"el10": errs.E(errs.Conflict, errs.CodeRPMRootFull, `The folder "el10" is full.`)}
+	body := pkg("tool", "1.0", "1", "noarch")
+	r := mustServe(t, h, http.MethodPut, "el10/tool-1.0-1.noarch.rpm", body, http.StatusConflict, "rpm_root_full")
+	if got := r.Body.String(); got != "rpm_root_full: The folder \"el10\" is full." {
+		t.Errorf("the client reads %q", got)
+	}
+	if len(tw.rows) != 1 || len(tw.published) != 1 || tw.changes[rootKey(1, "el10")] != 1 {
+		t.Errorf("the refused upload left %d rows, %d events and the marks %v", len(tw.rows), len(tw.published), tw.changes)
+	}
+	mustServe(t, h, http.MethodGet, "el10/tool-1.0-1.noarch.rpm", nil, http.StatusNotFound, "")
+	mustServe(t, h, http.MethodPut, "el10/hello-1.0-1.noarch.rpm", stored, http.StatusOK, "")
+	mustServe(t, h, http.MethodPut, "el9/tool-1.0-1.noarch.rpm", body, http.StatusCreated, "")
+	if err := h.Remove(context.Background(), nil, "trash", "el10/hello-1.0-1.noarch.rpm"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Restore(context.Background(), nil, "el10/hello-1.0-1.noarch.rpm"); err == nil || !strings.Contains(err.Error(), `"el10" is full`) {
+		t.Errorf("the restore into the full folder: %v", err)
+	}
+}
+
 // TestR_RPM_010_APackageOnce: the same bytes again answer 200 and write nothing; other bytes at the path 409; the same <NEVRA> under
 // another path of the root 409 naming that path, under another root 201; a package in the trash keeps its path. Milliseconds.
 func TestR_RPM_010_APackageOnce(t *testing.T) {

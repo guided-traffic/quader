@@ -246,7 +246,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>153 codes</summary>
+<summary>154 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -366,9 +366,10 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `repository_not_distributed` | **Repository not distributed.** The Bastion named for the client setup does not distribute the repository, so it would refuse every read of it; the project's Owner chooses the Bastion in the repository's settings first. |
 | `repository_referenced` | **Repository referenced.** Virtual repositories list this repository as a member or deployment target; delete with detach=true or remove the references first. |
 | `role_binding_managed_by_configuration` | **Role binding managed by the Helm configuration.** The binding is declared in config.authz.role\_bindings of the Helm configuration and is applied by quader migrate; remove it there. |
-| `rpm_depth_conflict` | **Folder depth conflict.** The folder depth cannot change to this value: packages lie above it, two packages of one name, epoch, version, release and architecture would share a root, or the roots hold attached documents (comps.xml, modules.yaml, updateinfo.xml), which belong to the roots of the depth they were uploaded at. The detail says which. An upload that a change of the depth overtook is refused too: upload it again. |
+| `rpm_depth_conflict` | **Folder depth conflict.** The folder depth cannot change to this value: packages lie above it, two packages of one name, epoch, version, release and architecture would share a root, the folders joined to one root would list more than Quader reads of one root, or the roots hold attached documents (comps.xml, modules.yaml, updateinfo.xml), which belong to the roots of the depth they were uploaded at. The detail says which. An upload that a change of the depth overtook is refused too: upload it again. |
 | `rpm_nevra_exists` | **RPM package exists in the root.** Another path of the same metadata root holds a package of this name, epoch, version, release and architecture; one root lists each once. The detail names the path: delete that package, or publish a new release. |
 | `rpm_package_exists` | **RPM package exists.** The path holds a package with other bytes, or has one in the trash. A package's bytes never change, since the metadata name its digest: publish it under a new release, or delete or restore the stored one. |
+| `rpm_root_full` | **RPM folder is full.** With this package the metadata of its root would hold more than Quader itself reads of one root. The limit is Quader's own and no setting raises it. The detail names the folder, the list and the limit: delete packages the folder no longer needs, or publish into another folder. Nothing was stored. |
 | `rubygems_name_taken` | **Gem name taken.** The repository holds a gem whose name differs from the push's only by case: one spelling per name. Push under the spelling the detail names. Nothing was stored. |
 | `rubygems_version_exists` | **Gem version exists.** The file of this name, version and platform is published with other bytes, is in the trash, or was deleted within 90 days with other bytes; or the version equals a published one in RubyGems' order (1.0 and 1.0.0). A published file never changes, since every Gemfile.lock that uses it holds its checksum: publish a new version. |
 | `rule_disabled` | **Rule disabled.** The cleanup rule is disabled: it can be previewed, edited and deleted, but a run that changes content needs it enabled. |

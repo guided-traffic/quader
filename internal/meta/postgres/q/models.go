@@ -2606,24 +2606,28 @@ type RevocationOutboxShipped struct {
 }
 
 type RpmPackage struct {
-	ItemID       int64
-	RepoID       int64
-	VersionID    int64
-	Path         string
-	Root         string
-	Name         string
-	Evr          string
-	Arch         string
-	Nevra        string
-	Source       bool
-	SourceRpm    string
-	Sha256       []byte
-	Size         int64
-	PrimaryXml   []byte
-	FilelistsXml []byte
-	OtherXml     []byte
-	StoredAt     pgtype.Timestamptz
-	State        string
+	ItemID         int64
+	RepoID         int64
+	VersionID      int64
+	Path           string
+	Root           string
+	Name           string
+	Evr            string
+	Arch           string
+	Nevra          string
+	Source         bool
+	SourceRpm      string
+	Sha256         []byte
+	Size           int64
+	PrimaryXml     []byte
+	FilelistsXml   []byte
+	OtherXml       []byte
+	StoredAt       pgtype.Timestamptz
+	State          string
+	PrimaryBytes   int64
+	FilelistsBytes int64
+	OtherBytes     int64
+	KeptBytes      int64
 }
 
 type RpmRemoteAbsentRoot struct {
@@ -2663,19 +2667,27 @@ type RpmRemoteRoot struct {
 }
 
 type RpmRoot struct {
-	RepoID      int64
-	Root        string
-	ChangeSeq   int64
-	BuiltSeq    int64
-	Generation  int64
-	DirtySince  pgtype.Timestamptz
-	PublishedAt pgtype.Timestamptz
-	State       string
-	Reason      pgtype.Text
-	SignedBy    []string
-	RetiredAt   pgtype.Timestamptz
-	Inputs      string
-	CheckedAt   pgtype.Timestamptz
+	RepoID              int64
+	Root                string
+	ChangeSeq           int64
+	BuiltSeq            int64
+	Generation          int64
+	DirtySince          pgtype.Timestamptz
+	PublishedAt         pgtype.Timestamptz
+	State               string
+	Reason              pgtype.Text
+	SignedBy            []string
+	RetiredAt           pgtype.Timestamptz
+	Inputs              string
+	CheckedAt           pgtype.Timestamptz
+	Packages            int64
+	PrimaryBytes        int64
+	FilelistsBytes      int64
+	OtherBytes          int64
+	KeptBytes           int64
+	PrimaryFrameBytes   int64
+	FilelistsFrameBytes int64
+	OtherFrameBytes     int64
 }
 
 type RpmRootFile struct {

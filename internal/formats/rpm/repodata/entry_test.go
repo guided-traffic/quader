@@ -47,7 +47,7 @@ func refusedAs(t *testing.T, what string, err error, part string) {
 }
 
 // rendered is what Render writes of p without a bound, and what it says to p within lim.
-func rendered(t *testing.T, p *rpmfile.Package, lim repodata.Limits) (repodata.Frames, error) {
+func rendered(t *testing.T, p *rpmfile.Package, lim repodata.Limits) (repodata.Entries, error) {
 	t.Helper()
 	unbounded, err := repodata.Render(p, entryFacts("x.rpm"))
 	if err != nil {
@@ -99,12 +99,12 @@ func TestR_RPM_005_WhatRenderWritesEveryReaderReads(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := readBack(t, e, lim); err != nil {
+		if err := readBack(t, e.Frames, lim); err != nil {
 			t.Errorf("%s at the bound: Render writes what a reader refuses: %v", part, err)
 		}
 		e, err = rendered(t, of(n), lim)
 		refusedAs(t, "one byte past the bound", err, "header: "+part+" takes more than 256 bytes")
-		if err := readBack(t, e, lim); err == nil || !strings.Contains(err.Error(), "a token is larger") {
+		if err := readBack(t, e.Frames, lim); err == nil || !strings.Contains(err.Error(), "a token is larger") {
 			t.Errorf("%s one byte past the bound: Render refuses what a reader answers with %v", part, err)
 		}
 	}
@@ -135,7 +135,7 @@ func TestR_RPM_005_AnEntryLeavesRoomForItsLocation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := readBack(t, e, lim); err != nil || len(plain(t, e.Of(c.kind))) > lim.EntryBytes() {
+		if err := readBack(t, e.Frames, lim); err != nil || len(plain(t, e.Of(c.kind))) > lim.EntryBytes() {
 			t.Errorf("%s at the bound has %d bytes and reads with %v", c.list, len(plain(t, e.Of(c.kind))), err)
 		}
 		e, err = rendered(t, of(n), lim)
@@ -155,10 +155,10 @@ func TestR_RPM_005_AnEntryLeavesRoomForItsLocation(t *testing.T) {
 		t.Fatalf("an entry of exactly the bound: %v", err)
 	}
 	longest := strings.Repeat("b", repodata.MaxLocationBytes-len(".rpm")) + ".rpm"
-	if e.Primary, err = repodata.RelocatePrimary(e.Primary, longest); err != nil {
+	if e.Primary, _, err = repodata.RelocatePrimary(e.Primary, longest); err != nil {
 		t.Fatal(err)
 	}
-	if err := readBack(t, e, lim); err != nil {
+	if err := readBack(t, e.Frames, lim); err != nil {
 		t.Errorf("the entry at its longest location: %v", err)
 	}
 	file := strings.NewReader(string(repodata.Primary.Head(1)) + plain(t, e.Primary) + string(repodata.Primary.Tail()))

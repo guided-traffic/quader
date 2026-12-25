@@ -7,6 +7,8 @@ package q
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const rpmDescribe = `-- name: RpmDescribe :many
@@ -138,7 +140,8 @@ type RpmPackageRow struct {
 
 // The statements of the rpm data port (internal/formatdata/rpm; formats/rpm.md R-RPM-009, R-RPM-010, R-RPM-013): the row of a package
 // file an upload writes with its frames, its move to the trash and back, the <NEVRA> of a root, the files of a version, a package's stored
-// versions, and the change mark of a key change. The triggers of migration 00299 mark a root changed with every change of its live rows.
+// versions, and the change mark of a key change. The triggers of migration 00361 mark a root changed with every change of its live rows and
+// keep the sums of what it lists.
 // The row of a path, in any state, without its frames.
 func (q *Queries) RpmPackage(ctx context.Context, arg RpmPackageParams) ([]RpmPackageRow, error) {
 	rows, err := q.db.Query(ctx, rpmPackage, arg.RepoID, arg.Path)
@@ -177,33 +180,38 @@ func (q *Queries) RpmPackage(ctx context.Context, arg RpmPackageParams) ([]RpmPa
 
 const rpmPutPackage = `-- name: RpmPutPackage :exec
 INSERT INTO rpm_packages (item_id, repo_id, version_id, path, root, name, evr, arch, nevra, source, source_rpm, sha256, size,
-                          primary_xml, filelists_xml, other_xml)
+                          primary_xml, filelists_xml, other_xml, primary_bytes, filelists_bytes, other_bytes, kept_bytes)
 VALUES ($1::bigint, $2::bigint, $3::bigint, $4::text,
         $5::text, $6::text, $7::text, $8::text, $9::text,
         $10::boolean, $11::text, $12::bytea, $13::bigint,
-        $14::bytea, $15::bytea, $16::bytea)
+        $14::bytea, $15::bytea, $16::bytea,
+        $17::bigint, $18::bigint, $19::bigint, $20::bigint)
 `
 
 type RpmPutPackageParams struct {
-	ItemID       int64
-	RepoID       int64
-	VersionID    int64
-	Path         string
-	Root         string
-	Name         string
-	Evr          string
-	Arch         string
-	Nevra        string
-	Source       bool
-	SourceRpm    string
-	Sha256       []byte
-	Size         int64
-	PrimaryXml   []byte
-	FilelistsXml []byte
-	OtherXml     []byte
+	ItemID         int64
+	RepoID         int64
+	VersionID      int64
+	Path           string
+	Root           string
+	Name           string
+	Evr            string
+	Arch           string
+	Nevra          string
+	Source         bool
+	SourceRpm      string
+	Sha256         []byte
+	Size           int64
+	PrimaryXml     []byte
+	FilelistsXml   []byte
+	OtherXml       []byte
+	PrimaryBytes   int64
+	FilelistsBytes int64
+	OtherBytes     int64
+	KeptBytes      int64
 }
 
-// Records a stored package file as live with its frames (R-RPM-009).
+// Records a stored package file as live with its frames and the sizes of its entries (R-RPM-009, Q-RPM-4250).
 func (q *Queries) RpmPutPackage(ctx context.Context, arg RpmPutPackageParams) error {
 	_, err := q.db.Exec(ctx, rpmPutPackage,
 		arg.ItemID,
@@ -222,6 +230,10 @@ func (q *Queries) RpmPutPackage(ctx context.Context, arg RpmPutPackageParams) er
 		arg.PrimaryXml,
 		arg.FilelistsXml,
 		arg.OtherXml,
+		arg.PrimaryBytes,
+		arg.FilelistsBytes,
+		arg.OtherBytes,
+		arg.KeptBytes,
 	)
 	return err
 }
@@ -236,11 +248,66 @@ func (q *Queries) RpmRaiseChangeSeq(ctx context.Context, repoID int64) error {
 	return err
 }
 
+const rpmRootSums = `-- name: RpmRootSums :many
+SELECT root, packages, primary_bytes, filelists_bytes, other_bytes, kept_bytes, primary_frame_bytes, filelists_frame_bytes, other_frame_bytes
+  FROM rpm_roots
+ WHERE repo_id = $1::bigint AND ($2::text IS NULL OR root = $2::text)
+ ORDER BY root
+`
+
+type RpmRootSumsParams struct {
+	RepoID int64
+	Root   pgtype.Text
+}
+
+type RpmRootSumsRow struct {
+	Root                string
+	Packages            int64
+	PrimaryBytes        int64
+	FilelistsBytes      int64
+	OtherBytes          int64
+	KeptBytes           int64
+	PrimaryFrameBytes   int64
+	FilelistsFrameBytes int64
+	OtherFrameBytes     int64
+}
+
+// What the live packages of a repository's roots list together, as the triggers of migration 00361 keep it: of one root, or of all.
+func (q *Queries) RpmRootSums(ctx context.Context, arg RpmRootSumsParams) ([]RpmRootSumsRow, error) {
+	rows, err := q.db.Query(ctx, rpmRootSums, arg.RepoID, arg.Root)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RpmRootSumsRow{}
+	for rows.Next() {
+		var i RpmRootSumsRow
+		if err := rows.Scan(
+			&i.Root,
+			&i.Packages,
+			&i.PrimaryBytes,
+			&i.FilelistsBytes,
+			&i.OtherBytes,
+			&i.KeptBytes,
+			&i.PrimaryFrameBytes,
+			&i.FilelistsFrameBytes,
+			&i.OtherFrameBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rpmSetState = `-- name: RpmSetState :many
 UPDATE rpm_packages
    SET state = $1::text
  WHERE repo_id = $2::bigint AND item_id = $3::bigint
-RETURNING path
+RETURNING root
 `
 
 type RpmSetStateParams struct {
@@ -249,7 +316,7 @@ type RpmSetStateParams struct {
 	ItemID int64
 }
 
-// Moves the row of an item to the trash or back (R-RPM-013); returns its path when it had one.
+// Moves the row of an item to the trash or back (R-RPM-013); returns its root when it had one.
 func (q *Queries) RpmSetState(ctx context.Context, arg RpmSetStateParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, rpmSetState, arg.State, arg.RepoID, arg.ItemID)
 	if err != nil {
@@ -258,11 +325,11 @@ func (q *Queries) RpmSetState(ctx context.Context, arg RpmSetStateParams) ([]str
 	defer rows.Close()
 	items := []string{}
 	for rows.Next() {
-		var path string
-		if err := rows.Scan(&path); err != nil {
+		var root string
+		if err := rows.Scan(&root); err != nil {
 			return nil, err
 		}
-		items = append(items, path)
+		items = append(items, root)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
