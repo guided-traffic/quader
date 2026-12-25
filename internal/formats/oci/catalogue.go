@@ -465,12 +465,15 @@ type quayCursor struct {
 }
 
 // quayNamespace lists a namespace of Quay, `GET /api/v1/repository?public=true&namespace=`; the API's pages are of 100, so a smaller
-// page continues within one.
+// page continues within one. A cursor Quader did not write, one that does not read or skips a negative number of rows, starts at the
+// namespace's first page (Q-OCI-921).
 func quayNamespace(ctx context.Context, u discover.Upstream, ns string, rq discover.LevelRequest) (discover.LevelPage, error) {
 	limit := clampLimit(rq.Limit, quayPageMax)
 	var cur quayCursor
 	if len(rq.Cursor) > 0 {
-		_ = json.Unmarshal(rq.Cursor, &cur) //nolint:errcheck // a cursor that does not read starts at the namespace's first page
+		if err := json.Unmarshal(rq.Cursor, &cur); err != nil || cur.Skip < 0 {
+			cur = quayCursor{}
+		}
 	}
 	q := url.Values{"namespace": {ns}, "public": {"true"}}
 	if cur.Token != "" {

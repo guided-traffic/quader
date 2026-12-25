@@ -173,6 +173,40 @@ func TestR_CUR_007_ALevelTheRegistryDoesNotHaveIsUnknown(t *testing.T) {
 	})
 }
 
+// TestR_CUR_009_AQuayCursorQuaderDidNotWriteStartsAtTheFirstPage: a cursor of a Quay namespace that is no JSON, that reads only in part or
+// that skips a negative number of rows asks for the namespace's first page and answers it (Q-OCI-921); the cursor of a page answers the next
+// one. Unit, milliseconds, one canned answer of three rows.
+func TestR_CUR_009_AQuayCursorQuaderDidNotWriteStartsAtTheFirstPage(t *testing.T) {
+	const listing = "https://quay.io/api/v1/repository?namespace=acme&public=true"
+	children := func(t *testing.T, cursor string) (names []string, next string) {
+		t.Helper()
+		c := &canned{base: "https://quay.io/", answers: map[string]discover.Response{listing: {Status: http.StatusOK, Body: []byte(
+			`{"repositories":[{"namespace":"acme","name":"a"},{"namespace":"acme","name":"b"},{"namespace":"acme","name":"c"}]}`)}}}
+		p, err := remoteAdapter{}.Children(context.Background(), c, discover.LevelRequest{
+			Level: discover.LevelRef{Path: []string{"acme"}}, Limit: 2, Cursor: discover.Cursor(cursor),
+		})
+		if err != nil || len(c.asked) != 1 || c.asked[0] != listing {
+			t.Fatalf("cursor %q: %v, asked %v", cursor, err, c.asked)
+		}
+		for _, h := range p.Packages {
+			names = append(names, h.Name)
+		}
+		return names, string(p.Cursor)
+	}
+	first, next := children(t, "")
+	if !slices.Equal(first, []string{"acme/a", "acme/b"}) || next == "" {
+		t.Fatalf("the first page: %v, cursor %q", first, next)
+	}
+	if second, end := children(t, next); !slices.Equal(second, []string{"acme/c"}) || end != "" {
+		t.Fatalf("the second page: %v, cursor %q", second, end)
+	}
+	for _, cursor := range []string{`{"skip":-1}`, `{"token":"x","skip":-1}`, `{"skip":`, `{"token":"x","skip":"1"}`} {
+		if got, n := children(t, cursor); !slices.Equal(got, first) || n != next {
+			t.Errorf("cursor %s: %v, cursor %q; want the first page", cursor, got, n)
+		}
+	}
+}
+
 // TestR_SIG_024_AttachmentTagsAreNoVersionsOfTheUpstreamCatalogue: an attachment tag (the referrers tag, cosign's .sig, .att, .sbom) is
 // no version the upstream catalogue offers (R-SIG-024, R-CUR-007): neither from a distribution registry's tags list nor from Docker Hub's
 // or Quay's API, so the Upstream tab and "download every version" never take a signature for a version. Milliseconds, canned answers of a

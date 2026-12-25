@@ -7137,6 +7137,22 @@ repository that its owner, but not the token, may read.
 **Choice:** (a). Read in Ollama's source and seen in a run of v0.40.22: it asks the token service for every scope the challenge names, and
 the mount of a derived model's base layer answers 201. **Applied in the spec:** R-OCI-012, R-OLL-008, Q-OCI-102.
 
+### Q-OCI-921 · A cursor of a Quay namespace that Quader did not write starts at the first page
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-QUAYCURSOR-1, SR-105 of the security review) — selected from the
+options below; it stands until the owner objects. Code: `quayNamespace` of [catalogue.go](../../../internal/formats/oci/catalogue.go).
+Test: `TestR_CUR_009_AQuayCursorQuaderDidNotWriteStartsAtTheFirstPage`.
+
+Context: the cursor of a level of the tab **Upstream** holds the position in Quay's page. It travels in the URL, and a negative position
+ended the request with 500.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A cursor that does not read, or skips a negative number of rows, is the first page (chosen) | One rule, the one the function had for a cursor that does not read | None of weight |
+| (b) 400 on `cursor`, as a list of the API answers ([api-and-ui.md](../api-and-ui.md) R-API-010) | More explicit | Two rules in one function; the position is the upstream's, not a list's of Quader |
+
+**Choice:** (a). **Applied in the spec:** none; R-CUR-009 ([remote-curation.md](../remote-curation.md)) names no cursor's content.
+
 ### H-2117 · A deprecated chart is not marked in the tab Upstream before it is cached
 
 A chart's `deprecated` marks its version page, the table of versions, the switch, the package lists and the search suggestions, and the

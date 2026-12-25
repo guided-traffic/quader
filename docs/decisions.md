@@ -21749,10 +21749,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-194 questions on [spec/formats/oci.md](spec/formats/oci.md).
+195 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 194 questions</summary>
+<summary>Q-OCI: 195 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21950,6 +21950,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-366](spec/formats/oci.md#q-oci-366--a-manifest-that-names-one-digest-with-two-sizes-is-refused) | A manifest that names one digest with two sizes is refused | Decided by the development agent on 2026-12-23 | (a) The parser refuses it, for a push and for what a remote fetches | — |
 | [Q-OCI-367](spec/formats/oci.md#q-oci-367--every-layer-type-a-runtime-unpacks-makes-an-image-erofs-and-encrypted-layers-included) | Every layer type a runtime unpacks makes an image, EROFS and encrypted layers included | Decided by the development agent on 2026-12-23 | (a) The family `application/vnd.erofs.layer.` beside the two known ones, in both functions | — |
 | [Q-OCI-920](spec/formats/oci.md#q-oci-920--the-pull-check-on-a-mounts-source-is-made-for-every-route-that-takes-a-mount) | The pull check on a mount's source is made for every route that takes a mount | Decided by the development agent on 2026-12-25 | (a) The enforcement point holds one parser of `from` per route; a route without one takes no mount | — |
+| [Q-OCI-921](spec/formats/oci.md#q-oci-921--a-cursor-of-a-quay-namespace-that-quader-did-not-write-starts-at-the-first-page) | A cursor of a Quay namespace that Quader did not write starts at the first page | Decided by the development agent on 2026-12-25 | (a) A cursor that does not read, or skips a negative number of rows, is the first page | — |
 
 </details>
 
