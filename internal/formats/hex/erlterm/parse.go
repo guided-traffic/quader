@@ -21,21 +21,29 @@ import (
 //
 // Strings written side by side are one string, as erl_parse joins them.
 type parser struct {
-	toks []token
-	i    int
+	lex  lexer
+	tok  token // the token to read next, while have
+	have bool
+	err  error // the lexer's: there is no token to read, and every fault is this one
 	lim  Limits
 }
 
-func (p *parser) done() bool { return p.i >= len(p.toks) }
-
-func (p *parser) peek() (token, bool) {
-	if p.done() {
-		return token{}, false
-	}
-	return p.toks[p.i], true
+func newParser(l lexer, lim Limits) *parser {
+	p := &parser{lex: l, lim: lim}
+	p.next()
+	return p
 }
 
+func (p *parser) next() { p.tok, p.have, p.err = p.lex.next() }
+
+func (p *parser) done() bool { return !p.have }
+
+func (p *parser) peek() (token, bool) { return p.tok, p.have }
+
 func (p *parser) fail(format string, a ...any) error {
+	if p.err != nil {
+		return p.err
+	}
 	where := "at the end"
 	if t, ok := p.peek(); ok {
 		where = fmt.Sprintf("at %d", t.pos)
@@ -45,7 +53,7 @@ func (p *parser) fail(format string, a ...any) error {
 
 func (p *parser) expect(k tokKind) error {
 	if t, ok := p.peek(); ok && t.kind == k {
-		p.i++
+		p.next()
 		return nil
 	}
 	if k == tokDot {
@@ -56,7 +64,7 @@ func (p *parser) expect(k tokKind) error {
 
 func (p *parser) punct(s string) bool {
 	if t, ok := p.peek(); ok && t.is(s) {
-		p.i++
+		p.next()
 		return true
 	}
 	return false
@@ -69,14 +77,14 @@ func (p *parser) term(depth int) (etf.Term, error) {
 	}
 	switch {
 	case t.kind == tokAtom:
-		p.i++
+		p.next()
 		return etf.Atom(t.text), nil
 	case t.kind == tokString:
 		return etf.List(intList(p.strings())), nil
 	case t.kind == tokInteger, t.is("-"), t.is("+"):
 		return p.integer()
 	case t.is("<<"):
-		p.i++
+		p.next()
 		return p.binary()
 	case t.is("["), t.is("{"), t.is("#"):
 		if depth > p.lim.MaxDepth {
@@ -92,7 +100,7 @@ func (p *parser) strings() []rune {
 	var s []rune
 	for t, ok := p.peek(); ok && t.kind == tokString; t, ok = p.peek() {
 		s = append(s, t.str...)
-		p.i++
+		p.next()
 	}
 	return s
 }
@@ -117,7 +125,7 @@ func (p *parser) integer() (int64, error) {
 	if !ok || t.kind != tokInteger {
 		return 0, p.fail("a sign without an integer")
 	}
-	p.i++
+	p.next()
 	switch {
 	case t.big && neg && strings.TrimLeft(t.text, "0") == "9223372036854775808":
 		return math.MinInt64, nil
@@ -130,8 +138,8 @@ func (p *parser) integer() (int64, error) {
 }
 
 func (p *parser) container(depth int) (etf.Term, error) {
-	open := p.toks[p.i]
-	p.i++
+	open := p.tok
+	p.next()
 	if open.is("#") && !p.punct("{") {
 		return nil, p.fail("a # without a map")
 	}
@@ -236,7 +244,7 @@ func (p *parser) segmentType() (bool, error) {
 	if !ok || t.kind != tokAtom {
 		return false, p.fail("a / without a type")
 	}
-	p.i++
+	p.next()
 	if t.text != "utf8" {
 		return false, fmt.Errorf("%w: the segment type %q at %d", ErrUnsupported, t.text, t.pos)
 	}

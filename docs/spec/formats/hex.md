@@ -252,7 +252,7 @@ checksums, its metadata and its README, [tarball](../../../internal/formats/hex/
   of the whole tarball. Both are stored with the release and written into `Package` (R-HEX-004); a tarball is stored as it came and
   never rebuilt.
 - **`metadata.config`** is a file of Erlang terms read by the bounded reader of the leaf `internal/formats/hex/erlterm` (Q-HEX-14): at
-  most 128 KiB, at most 32 levels deep, `{<<"key">>, Value}.` forms of binaries (`/utf8` segments too), strings, atoms, integers,
+  most 1 MiB, of it at most 128 KiB beside the list `files` (Q-HEX-600), at most 32 levels deep, `{<<"key">>, Value}.` forms of binaries (`/utf8` segments too), strings, atoms, integers,
   lists, tuples and maps, read as hex_core's lexer and `erl_parse` read them (Q-HEX-40); a key twice, an integer outside int64 and a
   segment type other than `utf8` are refused, an atom is read as its text (Q-HEX-41, H-4522). Read: `name`,
   `version`, `app`, `description`, `licenses`, `links`, `build_tools`, `elixir`, `files`, `requirements` (both forms Hex has written: a
@@ -275,7 +275,8 @@ Acceptance criteria:
 - Unit (`hex/tarball`, `hex/erlterm`): hex.pm's `jason-1.4.4.tar` (26,112 bytes, a fixture) gives its metadata and both checksums as
   `mix.lock` records them, and its README; a `CHECKSUM` that does not match, a fifth member, a member twice, `VERSION` `2`, a
   `contents.tar.gz` past its bound (a declared size, no data) or its ratio, an entry that leaves the directory, a term nested past 32
-  levels and a `metadata.config` past its bound are refused, each bound marked; both requirement forms; the members in any order.
+  levels and a `metadata.config` past its bound are refused, each bound marked; both requirement forms; the members in any order; a list
+  of 9,000 files is read, 128 KiB of a description are not.
 
 ### R-HEX-006 · The repository's signing key and its public key
 Priority: **P2** · Covers: PKG-HEX-007, PKG-HEX-009
@@ -2675,6 +2676,43 @@ three fields were charged 212,430 bytes and kept 230,384; at 96 no shape of 850 
 charge of their own.
 
 **Applied in the spec:** R-HEX-016, Q-HEX-46, the figures of R-HEX-018.
+
+### Q-HEX-600 · `metadata.config` may take 1 MiB, its list of files most of it
+
+Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it stands until the owner objects.
+
+Context: `metadata.config` was read up to 128 KiB. It lists every file of the package, so an icon package needs more: `phosphor_icons` 2.1.0
+and `lucide_icons` 2.4.13 could neither be published nor fetched through a remote. hex_core 0.22.0 writes and reads at most 1 MiB
+(`MAX_METADATA_SIZE` of its `hex_tarball.erl`) [V-doc].
+
+Measured once on 2026-12-25: 66 packages of hex.pm, chosen for their many files, all of them read since [V-run].
+
+| Package | `metadata.config` | Of it the list of files | Files |
+|---|---|---|---|
+| `phosphor_icons` 2.1.0 | 408,495 bytes | 408,109 | 9,079 |
+| `ex_fontawesome` 0.7.2 | 167,767 | 166,804 | 2,132 |
+| `lucide_icons` 2.4.13 | 163,564 | 162,477 | 2,538 |
+| `google_api_ai_platform` 0.27.0 | 122,920 | 122,168 | 1,139 |
+| The most of any package beside its list of files | 4,114 | — | — |
+
+| Option | For | Against |
+|---|---|---|
+| (a) 1 MiB for the file, 128 KiB for what is not its list of files (chosen) | 2.5 times the largest found, and no client reads more; what a release keeps in the database stays as small as it was, for Quader reads the list of files and does not store it | Two bounds for one member |
+| (b) 1 MiB for the whole | One bound | A release might keep eight times as much, and every list of a package's releases reads it |
+| (c) 512 KiB | Less to read | 1.3 times the largest found; a package Hex takes would still be refused |
+
+**Choice:** (a). The reader takes the terms' tokens one by one. Before, it held all of them, which at 1 MiB came to 143 MiB for a file
+made for it. The largest live heap of a read, measured with files made to cost the most:
+
+| | At its bound |
+|---|---|
+| Before, 128 KiB | 19 MiB |
+| Now, 1 MiB | 24 MiB |
+| Now, 1 MiB of a list of files as Hex writes it | 6.5 MiB, of which 1.8 MiB stay until the release is stored |
+
+The dependencies are compared through a map, so their number does not multiply the work.
+
+**Applied in the spec:** R-HEX-005.
 
 ## What this does not cover
 

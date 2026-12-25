@@ -45,64 +45,87 @@ type Limits struct {
 	MaxDepth int // lists, tuples and maps inside each other; the outermost counts as 1
 }
 
-// DefaultLimits are the bounds of R-HEX-005: 128 KiB and 32 levels.
-func DefaultLimits() Limits { return Limits{MaxBytes: 128 << 10, MaxDepth: 32} }
+// DefaultLimits are the bounds of R-HEX-005: 1 MiB, hex_core's own bound of metadata.config (Q-HEX-600), and 32 levels.
+func DefaultLimits() Limits { return Limits{MaxBytes: 1 << 20, MaxDepth: 32} }
 
 // maxAtomChars is Erlang's own limit of an atom.
 const maxAtomChars = 255
 
 // Parse reads every form of the file, each a term followed by a dot, in the file's order.
 func Parse(data []byte, lim Limits) ([]etf.Term, error) {
-	if len(data) > lim.MaxBytes {
-		return nil, fmt.Errorf("%w: %d bytes, at most %d", ErrTooLarge, len(data), lim.MaxBytes)
-	}
-	toks, err := lex(decodeText(data), len(data))
+	var forms []etf.Term
+	err := each(data, lim, func(t etf.Term, _ int) error {
+		forms = append(forms, t)
+		return nil
+	})
 	if err != nil {
 		return nil, err
-	}
-	p := parser{toks: toks, lim: lim}
-	var forms []etf.Term
-	for !p.done() {
-		t, err := p.term(1)
-		if err != nil {
-			return nil, err
-		}
-		if err := p.expect(tokDot); err != nil {
-			return nil, err
-		}
-		forms = append(forms, t)
-	}
-	if len(forms) == 0 {
-		return nil, fmt.Errorf("%w: no term", ErrSyntax)
 	}
 	return forms, nil
 }
 
-// ReadConfig reads metadata.config as a map of its keys, each form a pair {<<"key">>, Value} with a binary key, in the file's
-// order. hex_core takes the last of a key written twice; this reader refuses it.
-func ReadConfig(data []byte, lim Limits) (etf.Map, error) {
-	forms, err := Parse(data, lim)
-	if err != nil {
-		return nil, err
+// each hands every form of the file and its bytes, from its first character to its dot in UTF-8, to take, which ends the read with an
+// error. The tokens are read one by one and never held together: a file of one-character tokens would cost 72 times its size.
+func each(data []byte, lim Limits, take func(t etf.Term, size int) error) error {
+	if len(data) > lim.MaxBytes {
+		return fmt.Errorf("%w: %d bytes, at most %d", ErrTooLarge, len(data), lim.MaxBytes)
 	}
-	m := make(etf.Map, 0, len(forms))
-	seen := make(map[string]bool, len(forms))
-	for i, f := range forms {
-		pair, ok := f.(etf.Tuple)
+	p := newParser(lexer{src: decodeText(data), budget: 4*len(data) + 64}, lim)
+	if p.done() && p.err == nil {
+		return fmt.Errorf("%w: no term", ErrSyntax)
+	}
+	for !p.done() {
+		start := p.tok.pos
+		t, err := p.term(1)
+		if err != nil {
+			return err
+		}
+		end := p.tok.pos
+		if err := p.expect(tokDot); err != nil {
+			return err
+		}
+		size := 1
+		for _, c := range p.lex.src[start:end] {
+			size += utf8.RuneLen(c)
+		}
+		if err := take(t, size); err != nil {
+			return err
+		}
+	}
+	return p.err
+}
+
+// Config is a metadata.config: its keys with their values in the file's order, and the bytes each key's form takes of the file.
+type Config struct {
+	etf.Map
+	Bytes map[string]int
+}
+
+// ReadConfig reads metadata.config as a map of its keys, each form a pair {<<"key">>, Value} with a binary key. hex_core takes the
+// last of a key written twice; this reader refuses it.
+func ReadConfig(data []byte, lim Limits) (Config, error) {
+	c := Config{Bytes: map[string]int{}}
+	err := each(data, lim, func(t etf.Term, size int) error {
+		form := len(c.Map) + 1
+		pair, ok := t.(etf.Tuple)
 		if !ok || len(pair) != 2 {
-			return nil, fmt.Errorf("%w: the form %d is no pair", ErrNotKeyValue, i+1)
+			return fmt.Errorf("%w: the form %d is no pair", ErrNotKeyValue, form)
 		}
 		key, ok := pair[0].(string)
 		if !ok {
-			return nil, fmt.Errorf("%w: the key of the form %d is no binary", ErrNotKeyValue, i+1)
+			return fmt.Errorf("%w: the key of the form %d is no binary", ErrNotKeyValue, form)
 		}
-		if seen[key] {
-			return nil, fmt.Errorf("%w: the key %q twice", ErrNotKeyValue, key)
+		if _, twice := c.Bytes[key]; twice {
+			return fmt.Errorf("%w: the key %q twice", ErrNotKeyValue, key)
 		}
-		seen[key] = true
-		m = append(m, etf.Pair{Key: key, Value: pair[1]})
+		c.Bytes[key] = size
+		c.Map = append(c.Map, etf.Pair{Key: key, Value: pair[1]})
+		return nil
+	})
+	if err != nil {
+		return Config{}, err
 	}
-	return m, nil
+	return c, nil
 }
 
 // decodeText returns the file's characters: its UTF-8, or each byte as a Latin-1 character when it is not UTF-8, as hex_core

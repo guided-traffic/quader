@@ -101,7 +101,7 @@ func TestR_HEX_005_ReadConfigTakesKeyValueFormsAlone(t *testing.T) {
 	}
 }
 
-func field(t *testing.T, m etf.Map, key string) etf.Term {
+func field(t *testing.T, m Config, key string) etf.Term {
 	t.Helper()
 	v, ok := m.Get(key)
 	if !ok {
@@ -164,13 +164,13 @@ func TestR_HEX_005_HexCoresWriterHasTheNewerRequirementForm(t *testing.T) {
 	}
 }
 
-// R-HEX-005: the bounds: a file past 128 KiB, a term nested past 32 levels, an atom past 255 characters, quoted or not.
+// R-HEX-005: the bounds: a file past 1 MiB, a term nested past 32 levels, an atom past 255 characters, quoted or not.
 func TestR_HEX_005_ParseRefusesPastItsBounds(t *testing.T) {
 	lim := DefaultLimits()
-	big := append([]byte(`{<<"a">>,<<"`), bytes.Repeat([]byte("x"), 128<<10)...)
+	big := append([]byte(`{<<"a">>,<<"`), bytes.Repeat([]byte("x"), 1<<20)...)
 	big = append(big, `">>}.`...)
 	cases := map[string][]byte{
-		"past 128 KiB":                       big,
+		"past 1 MiB":                         big,
 		"nested past 32 levels":              read(t, "testdata/cases/strict-deep33.config"),
 		"a quoted atom of 256 characters":    []byte("'" + strings.Repeat("a", 256) + "'."),
 		"an unquoted atom of 256 characters": []byte(strings.Repeat("a", 256) + "."),

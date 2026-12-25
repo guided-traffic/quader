@@ -70,8 +70,10 @@ type Limits struct {
 	ContentsEntries int
 	// Ratio is the largest ratio of contents.tar.gz's unpacked bytes to its compressed bytes so far, over the whole stream.
 	Ratio int
-	// Metadata bounds metadata.config: erlterm's 128 KiB and 32 levels.
+	// Metadata bounds metadata.config: erlterm's 1 MiB and 32 levels (Q-HEX-600).
 	Metadata erlterm.Limits
+	// MetadataKept is the most metadata.config may take beside its list of files, 128 KiB: a release keeps those fields.
+	MetadataKept int
 	// ReadmeBytes is the most of the README kept; a longer one is cut (Q-HEX-55).
 	ReadmeBytes int
 }
@@ -80,7 +82,7 @@ type Limits struct {
 func DefaultLimits() Limits {
 	return Limits{
 		Bytes: 16 << 20, ContentsBytes: 128 << 20, ContentsEntries: 10_000, Ratio: untrusted.DefaultLimits().Ratio,
-		Metadata: erlterm.DefaultLimits(), ReadmeBytes: 64 << 10,
+		Metadata: erlterm.DefaultLimits(), MetadataKept: 128 << 10, ReadmeBytes: 64 << 10,
 	}
 }
 
@@ -227,7 +229,7 @@ func (rd *reader) finish() (*Tarball, error) {
 		return nil, refuse(ErrChecksum, fmt.Sprintf("The tarball's CHECKSUM is %s; its members' checksum is %s.",
 			short(string(rd.checksum)), FormatChecksum(rd.tb.InnerChecksum)))
 	}
-	md, err := readMetadata(rd.tb.MetadataConfig, rd.lim.Metadata, rd.loose)
+	md, err := readMetadata(rd.tb.MetadataConfig, rd.lim, rd.loose)
 	if err != nil {
 		return nil, err
 	}

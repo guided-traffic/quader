@@ -15,7 +15,6 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/formats/hex/erlterm"
 	"github.com/guided-traffic/quader/internal/formats/hex/etf"
 	"github.com/guided-traffic/quader/internal/formats/hex/hexver"
 )
@@ -250,7 +249,7 @@ func TestR_HEX_005_BothRequirementFormsAreRead(t *testing.T) {
 	// The map form of the requirements and links, and build tools guessed from the files at the root.
 	md, err := readMetadata([]byte(tinyMetadata+`{<<"links">>,#{<<"Docs">>=><<"https://example.org">>}}.
 {<<"extra">>,#{}}.
-`), erlterm.DefaultLimits(), false)
+`), DefaultLimits(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,6 +334,48 @@ func TestR_HEX_005_ATarballHexDoesNotReadIsRefused(t *testing.T) {
 	// hex_erl_tar strips a leading "/" from a name and keeps the entry; so does this reader.
 	if _, err := read(t, withContents(file{name: "/lib/x.ex", data: []byte("x")}), DefaultLimits()); err != nil {
 		t.Errorf("an entry with a leading slash: %v", err)
+	}
+}
+
+// listing is a metadata.config with a list of n files as an icon package has them, 46 bytes a file.
+func listing(n int) string {
+	var b strings.Builder
+	b.WriteString(`{<<"name">>,<<"acme_tiny">>}. {<<"version">>,<<"0.1.0">>}. {<<"files">>,[<<"mix.exs">>`)
+	for i := range n - 1 {
+		fmt.Fprintf(&b, ",\n  <<\"assets/regular/an-icon-of-%06d.svg\">>", i)
+	}
+	b.WriteString("]}.\n")
+	return b.String()
+}
+
+// R-HEX-005, Q-HEX-600: a list of files takes metadata.config far past what its other fields may take: 9,000 files are read, as the
+// largest list measured has them. What is kept per release, all but that list, has its own bound, and so has the whole.
+func TestR_HEX_005_ALongListOfFilesIsRead(t *testing.T) {
+	contents := tinyContents(t)
+	long := listing(9000)
+	if len(long) < 390_000 {
+		t.Fatalf("a metadata.config of %d bytes", len(long))
+	}
+	tb, err := read(t, tarball(t, long, contents), DefaultLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if md := tb.Metadata; md.Name != "acme_tiny" || len(md.Files) != 9000 || md.Check("acme_tiny", "0.1.0") != nil {
+		t.Errorf("%q with %d files, %v", md.Name, len(md.Files), md.Check("acme_tiny", "0.1.0"))
+	}
+	describe := func(n int) string {
+		return tinyMetadata + `{<<"description">>,<<"` + strings.Repeat("x", n) + `">>}.`
+	}
+	if _, err := read(t, tarball(t, describe(127<<10), contents), DefaultLimits()); err != nil {
+		t.Errorf("a description of 127 KiB: %v", err)
+	}
+	for name, metadata := range map[string]string{
+		"a description past 128 KiB": describe(128 << 10), "a list of files past 1 MiB": listing(25_000),
+	} {
+		_, err := read(t, tarball(t, metadata, contents), DefaultLimits())
+		if b, ok := errs.BoundOf(err); !ok || b.Key != errs.BoundHexTarballMemberBytes {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }
 

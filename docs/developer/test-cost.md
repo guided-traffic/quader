@@ -5790,13 +5790,16 @@ A new format adds nothing here: none of these goes through a format's client.
 
 ## 242. What the reads of three large packages add (SRF-ENTRIES-3, 2026-12-25)
 
-A Go remote checks a zip as the go command does, and a module's names may take 32 MiB (formats/go.md Q-GO-780, Q-GO-781). Measured on the development machine (`darwin/arm64`) [V].
+A Go remote checks a zip as the go command does, and a module's names may take 32 MiB (formats/go.md Q-GO-780, Q-GO-781); the metadata of
+a Hex package may take 1 MiB (formats/hex.md Q-HEX-600). Measured on the development machine (`darwin/arm64`) [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/formats/go/modzip` | `TestR_GO_010_AServedZipIsReadAsTheGoCommandChecksIt`, `TestR_GO_010_AServedZipIsRefusedWhereAPublishLeavesOut`, `TestR_GO_005_NothingDeflatePacksIsPastTheRatio` | 0.08 s; 0.9 s with the race detector and coverage | twelve zips of a few hundred bytes; 20 MiB of zeros in a zip of 21 KiB | 0.9 s in the job `unit` |
 | Unit, `internal/formats/go/modzip`, `internal/formats/untrusted` | `TestR_GO_005_TheNamesOfAModuleHaveABoundOfTheirOwn`, and three cases of `TestR_ARCH_028_ZipDeclaredLimits` | under 0.01 s | a zip of twelve entries, 1.5 KB | none measurable |
 | Integration, `goremote` | one step for another: a zip with a vendored package is served, stored and verified | 0.06 s | a zip below 600 bytes | none |
+| Unit, `internal/formats/hex/tarball` | `TestR_HEX_005_ALongListOfFilesIsRead` | 0.02 s; 0.15 s with the race detector | five tarballs, their `metadata.config` 414 KB, 128 KB twice, 1.1 MB | 0.2 s in the job `unit` |
+| Unit, `web` | one line of the existing case of `hex-api.spec.ts` | 0.02 s for the file | a text of 400 KB | none measurable |
 
-The read of a module cache of 3,896 zips, the memory of a read and the go command's own fetch of a toolchain were measurements, run once; nothing of them is
+The read of a module cache of 3,896 zips, the memory of a read the go command's own fetch of a toolchain and the read of 66 Hex packages were measurements, run once; nothing of them is
 kept. No e2e leg. With 25 formats nothing grows.

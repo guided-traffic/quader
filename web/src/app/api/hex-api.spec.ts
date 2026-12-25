@@ -40,6 +40,9 @@ describe("The screens' upload of a Hex release (R-HEX-011, R-HEX-023)", () => {
     expect(await readHexMetadata(tarball(metadata))).toEqual({ name: 'acme_hello', version: '1.2.0' });
     const spaced = '{<<"name">>, <<"acme_core"/utf8>>}.\n{<<"version">>, <<"1.0.0-rc.1">>}.\n';
     expect(await readHexMetadata(tarball(spaced))).toEqual({ name: 'acme_core', version: '1.0.0-rc.1' });
+    // An icon package's list of files stands before its name and version, and may be hundreds of KB (Q-HEX-600).
+    const files = `{<<"files">>,[${Array.from({ length: 9000 }, (_, i) => `<<"assets/regular/an-icon-of-${i}.svg">>`).join(',\n  ')}]}.\n`;
+    expect(await readHexMetadata(tarball(files + metadata))).toEqual({ name: 'acme_hello', version: '1.2.0' });
     expect(await readHexMetadata(tarball('{<<"name">>,<<"acme_hello">>}.\n'))).toBeNull();
     expect(await readHexMetadata(new Blob([new Uint8Array(1024)]))).toBeNull();
     expect(await readHexMetadata(new Blob(['no tar at all']))).toBeNull();

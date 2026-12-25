@@ -152,7 +152,7 @@ curl --fail-with-body -H "Authorization: Bearer $HEX_REPOS_KEY" -T acme_billing-
 | `422` "… is published; a published version is never replaced" | the version holds other bytes; `--replace` does not change that |
 | `422`, the field `tarball` or `metadata` | the file is no Hex tarball Quader reads |
 | `403` | the token lacks **deploy** |
-| `413` | the tarball is larger than 16 MiB |
+| `413` | a tarball over 16 MiB, a `metadata.config` over 1 MiB |
 
 The same tarball again changes nothing.
 

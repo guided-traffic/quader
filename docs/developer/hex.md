@@ -21,7 +21,7 @@ Two facts to have in your head first:
 ```mermaid
 flowchart LR
   body["an API body<br/>application/vnd.hex+erlang"] --> dec["etf.Decode<br/>64 KiB, 32 levels"] --> t[("etf.Term<br/>Atom, int64, string,<br/>List, Tuple, Map")]
-  meta["metadata.config"] --> p["erlterm.Parse<br/>UTF-8 or Latin-1, safe_erl_term's tokens,<br/>erl_parse's terms; 128 KiB, 32 levels"] --> t
+  meta["metadata.config"] --> p["erlterm.Parse<br/>UTF-8 or Latin-1, safe_erl_term's tokens,<br/>erl_parse's terms, token by token; 1 MiB, 32 levels"] --> t
   p --> rc["erlterm.ReadConfig<br/>{&lt;&lt;key&gt;&gt;, Value} once each"]
   t --> enc["etf.Encode<br/>term_to_binary's bytes"]
 ```
@@ -105,7 +105,7 @@ members may come in any order.
 ```mermaid
 flowchart LR
   in["tarball<br/>16 MiB"] --> src["source<br/>counted, outer SHA-256"] --> outer["outer tar<br/>4 members, once each"]
-  outer --> v["VERSION = 3"] & c["CHECKSUM"] & m["metadata.config<br/>erlterm, 128 KiB"]
+  outer --> v["VERSION = 3"] & c["CHECKSUM"] & m["metadata.config<br/>erlterm, 1 MiB, 128 KiB beside files"]
   outer --> ct["contents.tar.gz<br/>10,000 entries, 128 MiB, 100:1"] --> rd["README<br/>64 KiB"]
   v & m & ct --> inner["inner SHA-256"] --> c
 ```
@@ -119,6 +119,7 @@ flowchart LR
 
 | Question | Answer |
 |---|---|
+| Why two bounds for `metadata.config`? | Its list `files` is read and not stored, and is what makes the file large; the other fields are kept per release, 128 KiB at most (`Limits.MetadataKept`, Q-HEX-600) |
 | What if `contents.tar.gz` comes before `metadata.config`? | Its compressed bytes are held, at most the tarball's 16 MiB, and hashed once the other two are there |
 | Which errors carry a bound? | Every `413`: the tarball's bytes, a member's, the unpacked bytes, the entries, the ratio, the levels of `metadata.config` (`errs.BoundOf`) |
 | Does `Read` check the name and the version? | No: `Metadata.Check` does, against the path; a new package's name is the publish's to hold to `hexver.CheckNewName` |
@@ -315,7 +316,7 @@ flowchart LR
 | Unit, `etf` | `TestR_HEX_008_*` (six) and `FuzzR_HEX_008_Decode` in [etf_test.go](../../internal/formats/hex/etf/etf_test.go): every shape against OTP 29.2's bytes, the retire body, Latin-1 atoms, the refused kinds, the bounds | [testdata](../../internal/formats/hex/etf/testdata/README.md): `term_to_binary/1` of 14 terms, of the Latin-1 atoms of older releases and of 10 refused terms, 2.7 KB |
 | Unit, `erlterm` | `TestR_HEX_005_*` (five) and `FuzzR_HEX_005_Parse` in [erlterm_test.go](../../internal/formats/hex/erlterm/erlterm_test.go): 37 cases against hex_core 0.22.0's verdict and terms, jason's and hex_core's metadata, the bounds | [testdata](../../internal/formats/hex/erlterm/testdata/README.md): two `metadata.config` from real tarballs, one hex_core wrote, 34 written for the test; each under 2 KB |
 | Unit, `hexver` | `TestR_HEX_003_*` (six) and `FuzzR_HEX_003_ParseRequirement` in [hexver_test.go](../../internal/formats/hex/hexver/hexver_test.go): Elixir's verdicts, hex.pm's release and requirement rules, the names at their bounds, reserved and older | [testdata](../../internal/formats/hex/hexver/testdata/README.md): 305 cases ported from Elixir 1.20.5's `version_test.exs` and beyond, with Elixir's recorded verdict, 19 KB |
-| Unit, `tarball` | `TestR_HEX_005_*` (seven) and `FuzzR_HEX_005_Read` in [tarball_test.go](../../internal/formats/hex/tarball/tarball_test.go): jason 1.4.4 with both checksums, its metadata and README; both requirement forms; the members in any order; 18 refusals; 7 bounds marked; the README's choice and cut; `Check` | [testdata](../../internal/formats/hex/tarball/testdata/README.md): hex.pm's `jason-1.4.4.tar`, 26 KB; the other tarballs built in the test, a few hundred bytes, the ratio's 1 MiB of zeros packed into about 1 KiB |
+| Unit, `tarball` | `TestR_HEX_005_*` (eight) and `FuzzR_HEX_005_Read` in [tarball_test.go](../../internal/formats/hex/tarball/tarball_test.go): jason 1.4.4 with both checksums, its metadata and README; both requirement forms; the members in any order; 18 refusals; 7 bounds marked; a list of 9,000 files; the README's choice and cut; `Check` | [testdata](../../internal/formats/hex/tarball/testdata/README.md): hex.pm's `jason-1.4.4.tar`, 26 KB; the other tarballs built in the test, a few hundred bytes, the ratio's 1 MiB of zeros packed into about 1 KiB, a `metadata.config` of 414 KB and two past its bounds |
 | Unit, `registry` | `TestR_HEX_004_*` (five), `TestR_HEX_016_*` (four) and `FuzzR_HEX_004_Decode` in [registry_test.go](../../internal/formats/hex/registry/registry_test.go) and [hexpm_test.go](../../internal/formats/hex/registry/hexpm_test.go): hex.pm's files read, written again and verified both ways; hex_core's encoding and its signed repository; unknown fields; the refusals and bounds; root keys made in the test | [testdata](../../internal/formats/hex/registry/testdata/README.md): hex.pm's `packages/jason`, key lists, freshness header and RSA key, 4.2 KB; hex_core 0.22.0's payloads and a signed repository, 6.7 KB |
 | Unit, `hex` | `TestR_HEX_010_*`, `TestR_HEX_005_*`, `TestR_HEX_012_*` in [publish_test.go](../../internal/formats/hex/publish_test.go): the publish's answers and refusals with their fields, the bound before the spool, the registry verified and rendered twice to the same bytes | tarballs of [hextest](../../internal/formats/hex/hextest/hextest.go), about 5 KB |
 | Unit, `hex` | `TestR_HEX_012_*` (three), `TestR_HEX_016_ARemotesResourceFollowsItsRows`, `TestR_HEX_019_AVirtualsResourceFollowsItsMembers` in [render_cache_test.go](../../internal/formats/hex/render_cache_test.go): the twin counts its signatures; one per input, none for a `304` or after an eviction's `304`, one per event of R-HEX-012's table, none for an unrelated change, two views two inputs, a key promoted during the read `503` | tarballs of a few hundred bytes; 0.2 s |

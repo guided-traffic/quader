@@ -19,7 +19,7 @@ const UNREAD_PATH = 'tarballs/upload.tar';
 /** A tar header, the entries of a tarball the screen walks at most, and the largest metadata.config it reads (the server's own bound). */
 const BLOCK = 512;
 const MAX_ENTRIES = 8;
-const MAX_METADATA = 128 << 10;
+const MAX_METADATA = 1 << 20;
 
 @Injectable({ providedIn: 'root', useClass: forwardRef(() => HttpHexApi) })
 export abstract class HexApi {

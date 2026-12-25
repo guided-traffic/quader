@@ -53,17 +53,31 @@ var buildToolFiles = [...][2]string{
 	{"mix.exs", "mix"}, {"rebar.config", "rebar3"}, {"rebar", "rebar3"}, {"Makefile", "make"}, {"Makefile.win", "make"},
 }
 
+// keyFiles is the key of the list of files, the one field Quader reads and does not keep.
+const keyFiles = "files"
+
 // readMetadata reads metadata.config. Its terms are read by erlterm; a term nested past the bound is a bound crossed, every other
 // fault a refusal with ErrMetadata as its cause. loose leaves a field that is not Hex's empty (ReadPublished).
-func readMetadata(data []byte, lim erlterm.Limits, loose bool) (Metadata, error) {
-	m, err := erlterm.ReadConfig(data, lim)
+func readMetadata(data []byte, lim Limits, loose bool) (Metadata, error) {
+	c, err := erlterm.ReadConfig(data, lim.Metadata)
 	switch {
 	case errors.Is(err, erlterm.ErrTooDeep):
-		return Metadata{}, bound(fmt.Sprintf("A term of metadata.config is nested deeper than %d levels.", lim.MaxDepth),
-			errs.BoundHexMetadataLevels, int64(lim.MaxDepth), int64(lim.MaxDepth)+1, err)
+		return Metadata{}, bound(fmt.Sprintf("A term of metadata.config is nested deeper than %d levels.", lim.Metadata.MaxDepth),
+			errs.BoundHexMetadataLevels, int64(lim.Metadata.MaxDepth), int64(lim.Metadata.MaxDepth)+1, err)
 	case err != nil:
 		return Metadata{}, refuse(fmt.Errorf("%w: %w", ErrMetadata, err), "The tarball's metadata.config is not read: "+err.Error()+".")
 	}
+	kept := 0
+	for key, n := range c.Bytes {
+		if key != keyFiles {
+			kept += n
+		}
+	}
+	if kept > lim.MetadataKept {
+		return Metadata{}, bound(fmt.Sprintf("The tarball's metadata.config holds %d bytes beside its list of files, at most %d.", kept,
+			lim.MetadataKept), errs.BoundHexTarballMemberBytes, int64(lim.MetadataKept), int64(kept), nil)
+	}
+	m := c.Map
 	var md Metadata
 	var f fields
 	md.Name = f.binary(m, "name", true)
@@ -72,7 +86,7 @@ func readMetadata(data []byte, lim erlterm.Limits, loose bool) (Metadata, error)
 	md.Description = f.binary(m, "description", false)
 	md.Elixir = f.binary(m, "elixir", false)
 	md.Licenses = f.binaries(m, "licenses")
-	md.Files = f.binaries(m, "files")
+	md.Files = f.binaries(m, keyFiles)
 	md.Links = f.links(m)
 	md.Requirements = f.requirements(m)
 	md.BuildTools = f.buildTools(m, md.Files)
@@ -285,10 +299,12 @@ func (md *Metadata) Check(name, version string) error {
 	if _, err := hexver.CheckRelease(md.Version); err != nil {
 		return refuse(fmt.Errorf("%w: %w", ErrMetadata, err), "The tarball's version is not a release's: "+err.Error()+".")
 	}
-	for i, r := range md.Requirements {
-		if slices.ContainsFunc(md.Requirements[:i], func(o Requirement) bool { return o.Name == r.Name }) {
+	named := make(map[string]bool, len(md.Requirements))
+	for _, r := range md.Requirements {
+		if named[r.Name] {
 			return refuse(ErrMetadata, fmt.Sprintf("The tarball's metadata names the dependency %q twice.", short(r.Name)))
 		}
+		named[r.Name] = true
 		if err := hexver.ValidLegacyName(r.Name); err != nil {
 			return refuse(fmt.Errorf("%w: %w", ErrMetadata, err), "A dependency's name is not one Hex reads: "+err.Error()+".")
 		}
