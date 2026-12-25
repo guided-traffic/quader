@@ -62,6 +62,8 @@ type SubjectUsage struct {
 	Figure      string
 	Place       string
 	Unlimited   bool
+	// Places are the place keys the subject's rows of the last 24 hours recorded in the scope: its budget keys there.
+	Places []string
 }
 
 // Reader reads the usage store for the API.
@@ -147,6 +149,7 @@ func (r Reader) Subjects(ctx context.Context, p Period, s Scope, kinds []limits.
 				continue
 			}
 			u := get(pl.SubjectKind, pl.SubjectRef)
+			u.Places = append(u.Places, pl.Place)
 			if !pl.Unlimited {
 				u.Unlimited = false
 			}

@@ -14,7 +14,8 @@ import (
 // instance's budget and again under a rule of its own at the repository. The sum of its two budget keys is its row, and the detail
 // lists each key (R-LIM-014); its project's Owner reads the project's usage with the reader's name and not the instance's, a member
 // that is no Owner and the reader itself read their own usage only, and a technical token reads none through its own credential
-// (R-LIM-029). One replica, three downloads of 64 KiB.
+// (R-LIM-029). A block marks its row in the project only at a place its usage there was counted at (R-LIM-034). One replica, three
+// downloads of 64 KiB.
 func TestR_LIM_029_R_LIM_014_WhoSeesWhichUsageAndTheSumOfASubject(t *testing.T) {
 	var owner, developer, technical string
 	e := newEnvWith(t, envOptions{valkey: true, seed: func(st *testenv.Stack) {
@@ -25,6 +26,7 @@ func TestR_LIM_029_R_LIM_014_WhoSeesWhichUsageAndTheSumOfASubject(t *testing.T) 
 		owner = st.Token(o, scope.Scope{Inherit: true, Admin: true})
 		developer = st.Token(d, scope.Scope{Inherit: true, Admin: true})
 		technical = st.Token(bot, scope.Scope{Inherit: true})
+		st.Repository("other/files", "local", "generic", `{}`)
 	}})
 	cached := `SELECT COALESCE(sum(cached_bytes), 0) FROM usage_bucket WHERE granularity = '5m' AND subject_kind = 'user' AND subject_ref = $1`
 	places := `SELECT count(DISTINCT place) FROM usage_bucket WHERE granularity = '5m' AND subject_kind = 'user' AND subject_ref = $1`
@@ -89,6 +91,28 @@ func TestR_LIM_029_R_LIM_014_WhoSeesWhichUsageAndTheSumOfASubject(t *testing.T) 
 		}
 		if a := e.st.Do(e.r, "GET", "/api/v1/usage", owner, nil); a.Status != 403 {
 			t.Fatalf("an Owner reads the instance's usage: %d", a.Status)
+		}
+	})
+	t.Run("R-LIM-034 a block marks the row of a project's list only at a place of the usage it shows", func(t *testing.T) {
+		e := e.at(t)
+		block := func(project string) {
+			e.st.Exec(`INSERT INTO limit_block (id, subject_kind, subject_ref, place, started_at, until, refused_count, refused_limit)
+				SELECT gen_random_uuid(), 'user', $1, 'repository:' || r.id, now(), now() + interval '1 hour', 1, 1 FROM repositories r
+				JOIN project p ON p.id = r.project_id WHERE p.key = $2 AND r.key = $3`, e.readerPrincipl, project, rFiles)
+		}
+		list := func() map[string]any {
+			return readerRow(t, e.st.Do(e.r, "GET", "/api/v1/projects/"+testenv.DefaultProject+"/usage?kind=user", owner, nil))
+		}
+		block("other")
+		if row := list(); row["state"] == "blocked" || row["blockedUntil"] != nil {
+			t.Errorf("a block at another project's repository marks the row: %v", row)
+		}
+		if row := readerRow(t, e.st.Do(e.r, "GET", "/api/v1/usage?kind=user", e.admin, nil)); row["state"] != "blocked" {
+			t.Errorf("the instance's list does not show the block: %v", row)
+		}
+		block(testenv.DefaultProject)
+		if row := list(); row["state"] != "blocked" || row["blockedUntil"] == nil {
+			t.Errorf("a block at the project's own repository does not mark the row: %v", row)
 		}
 	})
 	t.Run("R-LIM-029 a member that is no Owner and a reader read their own usage only", func(t *testing.T) {

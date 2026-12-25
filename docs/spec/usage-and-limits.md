@@ -1938,7 +1938,9 @@ A profile:
 ```
 
 *(example)* Every member of `figures` is present in an answer; `null` is unlimited. A write sends `key` (create only), `name`,
-`description` and `figures`; a figure missing from a write is `null`. `usedBy`, `builtin`, `version` and the times are read-only.
+`description` and `figures`; a figure missing from a write is `null`. `usedBy`, `builtin`, `version` and the times are read-only. An Owner
+without `limits:read` gets `usedBy`, `createdBy` and `updatedBy` as `null`
+([Q-LIM-663](#q-lim-663--a-profiles-use-and-authors-are-for-a-holder-of-limitsread)).
 
 ### R-LIM-032 · Assignments and ceilings API
 Priority: **MVP** · Covers: BEYOND-030
@@ -2031,7 +2033,7 @@ Priority: **MVP** · Covers: BEYOND-030
 | `GET /api/v1/projects/{projectKey}/limits/maximum` | The project's maximum, or `maximum` `null` and no `ETag` while it has none ([api-and-ui.md](api-and-ui.md) Q-API-356) | 200; 404 (no project) | `limits:read` or an Owner of the project |
 | `PUT /api/v1/projects/{projectKey}/limits/maximum` | Set or replace it: a first maximum without `If-Match` (201), a replace with it (200; 428 without) ([api-and-ui.md](api-and-ui.md) Q-API-354) | 200, 201; 412; 422; 428 | `limits:write` |
 | `DELETE /api/v1/projects/{projectKey}/limits/maximum` | Remove it | 204; 404; 412 | `limits:write` |
-| `GET /api/v1/limits/blocks?active=&place=` | Blocks (active by default), newest first; `place` is `project:<projectKey>` (the project and its repositories) or `repository:<projectKey>/<repoKey>` | 200 | `limits:read`; an Owner with `place` of its project |
+| `GET /api/v1/limits/blocks?active=&place=` | Blocks (active by default), newest first; `place` is `project:<projectKey>` (the project and its repositories) or `repository:<projectKey>/<repoKey>` | 200 | `limits:read`; an Owner with `place` of its project, decided before the place is looked up: another project's place is one `403`, whether it exists or not ([Q-LIM-664](#q-lim-664--the-blocks-of-a-place-are-refused-before-the-place-is-looked-up)) |
 | `GET /api/v1/limits/projects` | Per project its maximum (`null` without one) and the number of rules at the project and at its repositories ([api-and-ui.md](api-and-ui.md) Q-API-351) | 200 | `limits:read` |
 | `DELETE /api/v1/limits/blocks/{id}` | Lift an active block | 204; 404; 409 `block_ended` | `limits:write`, or an Owner of the block's project |
 
@@ -2102,7 +2104,8 @@ percent-encoded>`, `system/system`.
 ([Q-UI-732](api-and-ui.md#q-ui-732--the-meter-shows-the-tightest-hour-or-day-figure-now-not-the-periods)): the highest ratio,
 over the subject's budget keys in the scope, of the last 60 minutes' requests, cached bytes, uncached bytes and upstream requests
 to the hour limits the rows recorded, and of the last 24 hours' bytes to the day limit. `state` is `blocked` while a block is
-active, `limitReached` with a `limited` event in the last 60 minutes or a ratio of at least 1 in `enforce`, `wouldBeLimited` with a
+active, in the list of a project, a repository or a place only one at a place the subject's rows there recorded in the last 24 hours
+([Q-LIM-666](#q-lim-666--a-block-marks-a-row-of-a-narrowed-usage-list-only-at-a-place-the-rows-usage-was-counted-at)); `limitReached` with a `limited` event in the last 60 minutes or a ratio of at least 1 in `enforce`, `wouldBeLimited` with a
 `would_limit` event or a ratio of at least 1 in `audit`, `close` from 0.7, `unlimited` when every hour and day figure is unlimited,
 else `normal`.
 
@@ -2171,7 +2174,9 @@ estimate of the Valkey window (one pipeline of reads for the subject's budget ke
 (`profileName`, [Q-LIM-53](#q-lim-53--a-rule-of-the-detail-and-the-explanation-names-its-profile)); `history` holds the five-minute
 points of the last 24 hours whatever `period` is; `repositories` and `credentials` follow
 `period`; `credentials` only for a user. A project Owner's detail holds only the budgets, history, repositories and credentials of
-the project's repositories.
+the project's repositories. Without `usage:read` an Owner opens itself and every subject the project's usage of the last 30 days shows;
+any other name answers one `404`, whether it exists or not
+([Q-LIM-662](#q-lim-662--an-owner-opens-the-detail-of-a-subject-its-projects-usage-of-the-last-30-days-shows)).
 
 **CSV columns**: `subject_kind, subject, display_name, account, from, to, requests, refused, cached_bytes, uncached_bytes,
 upstream_requests, limited_events, would_limit_events, utilisation, utilisation_figure, state`.
@@ -2208,10 +2213,11 @@ the rule's profile, `override`, `group:<name>` (several group rules) or `clamp`;
 remote. An Owner's explanation of a subject at an instance rule shows the instance rule, since that is what applies in its
 repository.
 
-The resolution of a user or a technical token reads its administrator role and its groups, which an Owner may not read of anyone. An
-Owner without `limits:read` therefore explains itself, and another such subject only where its project's usage already shows the rule
-that applies to it (R-LIM-034: usage at the project's repositories in the last 24 hours); any other name, an unknown one included,
-answers the same `404`, so the answer says nothing of who exists or what they hold.
+The resolution of a user or a technical token reads its administrator role and its groups, and the answer names a CI project's path;
+an Owner may read neither of anyone. An Owner without `limits:read` therefore explains itself, and another user, technical token or CI
+project only where its project's usage already shows it (R-LIM-034: usage at the project's repositories in the last 24 hours,
+[Q-LIM-665](#q-lim-665--the-explanation-of-a-ci-project-follows-the-bound-of-a-users)); any other name, an unknown one included, answers
+the same `404`, so the answer says nothing of who exists or what they hold.
 
 ## Formats and later work
 
@@ -4262,6 +4268,76 @@ Context: every operation of the limits and every replica's index reads all rules
 **Choice:** (a). The figure is that of an endpoint's exposure rules. The count is taken inside the create's transaction, so a repeated
 `Idempotency-Key` still gets the answer of the last rule that fits. **Applied in the spec:** R-LIM-011, R-LIM-032. Code:
 `projectRulesBound` in [limits_api.go](../../internal/api/v1/limits_api.go).
+
+### Q-LIM-662 · An Owner opens the detail of a subject its project's usage of the last 30 days shows
+
+Status: **Decided by the development agent on 2026-12-25** (SR-093) — selected from the options below; it stands until the owner objects.
+
+Context: the project's subject detail answered for every user and CI issuer of the installation, so it told an Owner who exists.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Without `usage:read` a subject of any kind opens when the project's usage list can show it, its longest period included; everything else is one 404, the caller's own user excepted (chosen) | The bound is read with the list's own function | Every row of the list opens in every period; no list of kinds to keep right | One more read for an Owner on a page that makes five |
+| (b) The bound of the explanation, 24 hours (R-LIM-035) | One bound for both | No second sentence | A row of the 30-day list opens to a 404 |
+
+**Choice:** (a). **Applied in the spec:** R-LIM-034. Code: `ownerOpensSubject` in [usage_api.go](../../internal/api/v1/usage_api.go).
+
+### Q-LIM-663 · A profile's use and authors are for a holder of `limits:read`
+
+Status: **Decided by the development agent on 2026-12-25** (SR-227) — selected from the options below; it stands until the owner objects.
+
+Context: an Owner of any project reads the profiles to pick one, and read with them how many rules of the installation use each and which
+administrators wrote it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `usedBy`, `createdBy` and `updatedBy` are `null` without `limits:read` (chosen) | Key, name, description and figures stay | An Owner needs no more to pick a profile; no screen loses anything | `usedBy` is nullable |
+| (b) Count only the rules of the caller's project | — | A number that fits its reader | Another query for a number nobody asked for |
+
+**Choice:** (a). **Applied in the spec:** R-LIM-031. Code: `profileRep` in [limits_api.go](../../internal/api/v1/limits_api.go).
+
+### Q-LIM-664 · The blocks of a place are refused before the place is looked up
+
+Status: **Decided by the development agent on 2026-12-25** (SR-092) — selected from the options below; it stands until the owner objects.
+
+Context: the place filter was resolved first, so a missing place of another project was a 404 and an existing one a 403.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The project is read from the filter's text and the caller's right to it decided first (chosen) | A place outside the caller's projects is one 403 | The order the explanation has | — |
+| (b) Answer 404 for both | — | Same effect | Another answer than every other refusal of a project's Owner, and the lookup still happens |
+
+**Choice:** (a). **Applied in the spec:** R-LIM-033. Code: `blockPlace`, `blockPlaceKeys` in
+[usage_api.go](../../internal/api/v1/usage_api.go).
+
+### Q-LIM-665 · The explanation of a CI project follows the bound of a user's
+
+Status: **Decided by the development agent on 2026-12-25** (SR-228) — selected from the options below; it stands until the owner objects.
+
+Context: the explanation names a CI project's path, and an Owner could ask for any issuer and project ID.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Without `limits:read` a CI project is explained only when it used the project's repositories in the last 24 hours, as a user and a technical token (chosen) | Anything else is the same 404 | One more kind in an existing check | An Owner explains no pipeline before its first request |
+| (b) Answer without the path | — | Allows a look ahead | The matched rules' `who` can name the same CI project |
+
+**Choice:** (a). A rule may therefore name a CI project (Q-LIM-660, 30 days) whose explanation is a 404 after a day without use; its
+sentence names the 24 hours. **Applied in the spec:** R-LIM-035. Code: `ownerSeesSubject` in
+[usage_api.go](../../internal/api/v1/usage_api.go).
+
+### Q-LIM-666 · A block marks a row of a narrowed usage list only at a place the row's usage was counted at
+
+Status: **Decided by the development agent on 2026-12-25** (SR-270) — selected from the options below; it stands until the owner objects.
+
+Context: a project's usage list marked a subject `blocked`, with the end, for a block anywhere in the installation.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) In a list of a project, a repository or a place a block counts only at the places the subject's rows there recorded in the last 24 hours; the instance's list counts every block (chosen) | The places the subject's detail shows | List and detail agree; no row cap on the blocks read | A block whose subject's rows are older than 24 hours marks no row there |
+| (b) Only the blocks at the project and its repositories | — | Simple | A block at the instance's budget, which does stop the caller in the project, would not show |
+
+**Choice:** (a). **Applied in the spec:** R-LIM-034. Code: `blockedUntil` in [usage_api.go](../../internal/api/v1/usage_api.go),
+`ActiveBlocks` in [store.go](../../internal/limits/store/store.go).
 
 ## What this does not cover
 

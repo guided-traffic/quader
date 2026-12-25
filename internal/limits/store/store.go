@@ -661,6 +661,30 @@ func (s *Store) Blocks(ctx context.Context, active bool, places []string, limit 
 	return out, err
 }
 
+// BlockedSubject names the subject of a block.
+type BlockedSubject struct {
+	Kind limits.SubjectKind
+	Ref  string
+}
+
+// ActiveBlocks are the active blocks of every subject for the state of the overview (R-LIM-034): per subject the place keys it is
+// blocked at, each with the latest end.
+func (s *Store) ActiveBlocks(ctx context.Context) (map[BlockedSubject]map[string]time.Time, error) {
+	out := map[BlockedSubject]map[string]time.Time{}
+	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
+		rows, err := qs.ActiveLimitBlocks(ctx)
+		for _, r := range rows {
+			k := BlockedSubject{Kind: limits.SubjectKind(r.SubjectKind), Ref: r.SubjectRef}
+			if out[k] == nil {
+				out[k] = map[string]time.Time{}
+			}
+			out[k][r.Place] = r.Until.Time
+		}
+		return err
+	})
+	return out, err
+}
+
 // isUUID reports whether s is a UUID in its text form.
 func isUUID(s string) bool { return uuid.Validate(s) == nil }
 

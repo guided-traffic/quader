@@ -69,7 +69,7 @@ what the last 24 hours would have been in Enforce: callers limited, requests ref
 project and place, sort every column, and **Export CSV**. A caller's page shows its limits per place with the rule that applies, **Explain for a repository**, the last 24 hours,
 its usage per repository and credential, and **Lift block**.
 
-A project's Owner sees the same for the project's repositories; **Usage of this repository** in a repository's settings narrows it.
+A project's Owner sees the same for the project's repositories and opens the callers who used them in the last 30 days; **Usage of this repository** in a repository's settings narrows it.
 Single callers' usage is kept 30 days, then daily sums per repository and kind of caller.
 
 ## Set limits

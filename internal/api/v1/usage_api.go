@@ -142,26 +142,38 @@ func (s *Server) owns(ctx context.Context, projectKey string) bool {
 	return err == nil && owns
 }
 
-// placeParam reads the place filter of the blocks: project:<key> or repository:<project>/<key>, into the project it belongs
-// to and its store keys.
-func (s *Server) placeParam(ctx context.Context, l LimitsServices, v string) (project string, keys []string, err error) {
-	switch {
-	case strings.HasPrefix(v, "project:"):
-		project = strings.TrimPrefix(v, "project:")
-		keys, err = s.ownerPlaces(ctx, l, project)
-		return project, keys, err
-	case strings.HasPrefix(v, "repository:"):
-		name, ok := parseRepoName(strings.TrimPrefix(v, "repository:"))
-		if !ok {
-			return "", nil, refusedParam(errs.InvalidValue("place", errs.ReasonPattern, "must be project:<key> or repository:<project>/<key>"))
+// blockPlace is the place filter of the blocks as it is written, project:<key> or repository:<project>/<key>: the project it belongs to
+// and the repository when it names one. It looks nothing up, so the caller's right to the project is decided before anything says
+// whether the place exists.
+func blockPlace(v string) (project string, repo *qname.Repo, err error) {
+	if key, ok := strings.CutPrefix(v, "project:"); ok {
+		return key, nil, nil
+	}
+	if key, ok := strings.CutPrefix(v, "repository:"); ok {
+		if name, ok := parseRepoName(key); ok {
+			return name.Project, &name, nil
 		}
-		repo, err := l.Repos.ByName(ctx, name)
-		if err != nil {
-			return "", nil, err
-		}
-		return name.Project, []string{"repository:" + repo.ID}, nil
 	}
 	return "", nil, refusedParam(errs.InvalidValue("place", errs.ReasonPattern, "must be project:<key> or repository:<project>/<key>"))
+}
+
+// blockPlaceKeys are the store keys a place filter selects, for a caller who holds limits:read (reader) or owns the place's project.
+func (s *Server) blockPlaceKeys(ctx context.Context, l LimitsServices, v string, reader bool) ([]string, error) {
+	project, name, err := blockPlace(v)
+	if err != nil {
+		return nil, err
+	}
+	if !reader && !s.owns(ctx, project) {
+		return nil, errs.E(errs.Forbidden, errs.CodeForbidden, "An Owner reads the blocks of its own project only.")
+	}
+	if name == nil {
+		return s.ownerPlaces(ctx, l, project)
+	}
+	repo, err := l.Repos.ByName(ctx, *name)
+	if err != nil {
+		return nil, err
+	}
+	return []string{"repository:" + repo.ID}, nil
 }
 
 func (s *Server) blockRep(ctx context.Context, l LimitsServices, n store.Names, b store.BlockRow) map[string]any {
@@ -186,11 +198,7 @@ func (s *Server) ListLimitBlocks(w http.ResponseWriter, r *http.Request, params 
 	}
 	var places []string
 	if err == nil && params.Place != nil && *params.Place != "" {
-		var project string
-		project, places, err = s.placeParam(ctx, l, *params.Place)
-		if err == nil && !reader && !s.owns(ctx, project) {
-			err = errs.E(errs.Forbidden, errs.CodeForbidden, "An Owner reads the blocks of its own project only.")
-		}
+		places, err = s.blockPlaceKeys(ctx, l, *params.Place, reader)
 	} else if err == nil && !reader {
 		err = refusedParam(errs.Required("place", "is required for an Owner of a project"))
 	}
@@ -483,12 +491,14 @@ func (s *Server) ExplainLimits(w http.ResponseWriter, r *http.Request, params ge
 }
 
 // ownerSeesSubject is the Owner's bound on the explanation (R-LIM-035): the resolution of a user or a technical token reads its
-// administrator role and its groups, which an Owner may not read of anyone. So an Owner explains itself, and another such subject
-// only where the usage of its project already shows the rule that applies to it, resolved on that role and those groups (R-LIM-034,
-// the usage of the last 24 hours at its repositories); any other subject answers as an unknown one, so the answer says nothing of
-// who exists or what they hold.
+// administrator role and its groups, and the answer names a CI project's path, which an Owner may not read of anyone. So an Owner
+// explains itself, and another such subject only where the usage of its project already shows it with the rule that applies to it
+// (R-LIM-034, the usage of the last 24 hours at its repositories); any other answers as an unknown one, so the answer says nothing of
+// who exists or what they hold. An address, a kind's own subject and a certificate's name are what the caller typed.
 func (s *Server) ownerSeesSubject(ctx context.Context, l LimitsServices, project string, subj limits.Subject) error {
-	if subj.Kind != limits.KindUser && subj.Kind != limits.KindTechnicalToken {
+	switch subj.Kind {
+	case limits.KindUser, limits.KindTechnicalToken, limits.KindCI:
+	default:
 		return nil
 	}
 	if subj.Kind == limits.KindUser && subj.Ref != "" && subj.Ref == callerID(ctx) {
@@ -544,6 +554,24 @@ func (s *Server) projectKnows(ctx context.Context, l LimitsServices, project str
 func ownerUnknownCaller() error {
 	return errs.E(errs.NotFound, errs.CodeNotFound,
 		"No technical token or CI project of this name belongs to this project or used its repositories in the last 30 days.")
+}
+
+// ownerOpensSubject is the Owner's bound on the subject detail (R-LIM-034, Q-LIM-662): itself, and a subject of any kind the project's
+// usage list can show, so every row of the list opens in every period.
+func (s *Server) ownerOpensSubject(ctx context.Context, l LimitsServices, project string, subj limits.Subject) error {
+	if subj.Kind == limits.KindUser && subj.Ref != "" && subj.Ref == callerID(ctx) {
+		return nil
+	}
+	shown, err := s.projectUsageShows(ctx, l, project, subj.Kind, subj.Ref)
+	if err == nil && !shown {
+		err = ownerUnlistedSubject()
+	}
+	return err
+}
+
+// ownerUnlistedSubject is the Owner's answer for a subject whose detail it may not open, the same for one that does not exist.
+func ownerUnlistedSubject() error {
+	return errs.E(errs.NotFound, errs.CodeNotFound, "No subject of this name used the repositories of this project in the last 30 days.")
 }
 
 func limitParam(p *string) string {
@@ -869,16 +897,9 @@ func (s *Server) usageRows(ctx context.Context, l LimitsServices, uq usageQuery,
 	if err != nil {
 		return nil, mode, time.Time{}, time.Time{}, err
 	}
-	blocks, err := l.Store.Blocks(ctx, true, nil, 10_000)
+	blocks, err := l.Store.ActiveBlocks(ctx)
 	if err != nil {
 		return nil, mode, time.Time{}, time.Time{}, err
-	}
-	blocked := map[string]time.Time{}
-	for _, b := range blocks {
-		k := string(b.Subject.Kind) + ":" + b.Subject.Ref
-		if b.Until.After(blocked[k]) {
-			blocked[k] = b.Until
-		}
 	}
 	var refs nameRefs
 	for _, u := range rows {
@@ -894,7 +915,8 @@ func (s *Server) usageRows(ctx context.Context, l LimitsServices, uq usageQuery,
 	for _, u := range rows {
 		rep := s.subjectRep(ctx, l, n, u.Kind, u.Ref)
 		name, order, text := subjectNames(rep)
-		until, isBlocked := blocked[string(u.Kind)+":"+u.Ref]
+		until := blockedUntil(blocks[store.BlockedSubject{Kind: u.Kind, Ref: u.Ref}], u.Places, scope)
+		isBlocked := !until.IsZero()
 		state := usageState(u, mode, isBlocked, now)
 		var util any
 		if u.Figure != "" {
@@ -911,6 +933,20 @@ func (s *Server) usageRows(ctx context.Context, l LimitsServices, uq usageQuery,
 		}})
 	}
 	return out, mode, from, now, nil
+}
+
+// blockedUntil is the latest end of a subject's active blocks (by place key) that mark its row in a scope, the zero time without one.
+// In a list of some repositories or of one place a block counts only at a place the subject's rows there recorded, the budget keys its
+// detail shows: a block at another project's place is that project's to read (R-LIM-033). The instance's list counts every block.
+func blockedUntil(blocks map[string]time.Time, places []string, scope usage.Scope) time.Time {
+	instance := len(scope.Repos) == 0 && scope.Place == ""
+	var until time.Time
+	for place, end := range blocks {
+		if (instance || slices.Contains(places, place)) && end.After(until) {
+			until = end
+		}
+	}
+	return until
 }
 
 // usageState is the state of a row (R-LIM-034).
@@ -1437,7 +1473,7 @@ func (s *Server) budgetRep(ctx context.Context, l LimitsServices, n store.Names,
 
 // GetUsageSubject implements GET /api/v1/usage/subjects/{kind}/{id}.
 func (s *Server) GetUsageSubject(w http.ResponseWriter, r *http.Request, kind, id string, params gen.GetUsageSubjectParams) {
-	s.subjectDetail(w, r, kind, id, periodOf(params.Period), usage.Scope{}, false)
+	s.subjectDetail(w, r, kind, id, periodOf(params.Period), usage.Scope{}, "")
 }
 
 // GetProjectUsageSubject implements GET /api/v1/projects/{projectKey}/usage/subjects/{kind}/{id}.
@@ -1447,11 +1483,19 @@ func (s *Server) GetProjectUsageSubject(w http.ResponseWriter, r *http.Request, 
 	if err == nil {
 		scope, err = s.projectScope(r.Context(), l, projectKey, "")
 	}
+	reader := false
+	if err == nil {
+		reader, err = s.holds(r.Context(), string(authz.UsageRead))
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	s.subjectDetail(w, r, kind, id, periodOf(params.Period), scope, true)
+	owned := projectKey
+	if reader {
+		owned = ""
+	}
+	s.subjectDetail(w, r, kind, id, periodOf(params.Period), scope, owned)
 }
 
 func periodOf[T ~string](p *T) usage.Period {
@@ -1461,7 +1505,9 @@ func periodOf[T ~string](p *T) usage.Period {
 	return usage.Period(*p)
 }
 
-func (s *Server) subjectDetail(w http.ResponseWriter, r *http.Request, kind, id string, period usage.Period, scope usage.Scope, _ bool) {
+// subjectDetail answers one subject's detail in the scope. owned is the project of a caller who reads it as its Owner, without
+// usage:read: it opens only what the project's usage list can show (ownerOpensSubject).
+func (s *Server) subjectDetail(w http.ResponseWriter, r *http.Request, kind, id string, period usage.Period, scope usage.Scope, owned string) {
 	ctx := r.Context()
 	l, err := s.limitsServices()
 	var subj limits.Subject
@@ -1471,6 +1517,13 @@ func (s *Server) subjectDetail(w http.ResponseWriter, r *http.Request, kind, id 
 			raw = id
 		}
 		subj, err = s.subjectOfParam(ctx, l, kind, raw)
+		if owned != "" {
+			if errs.KindOf(err) == errs.NotFound {
+				err = ownerUnlistedSubject()
+			} else if err == nil {
+				err = s.ownerOpensSubject(ctx, l, owned, subj)
+			}
+		}
 	}
 	var out map[string]any
 	if err == nil {

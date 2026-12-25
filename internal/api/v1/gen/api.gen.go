@@ -22324,7 +22324,9 @@ type LimitProfile struct {
 	Name      string       `json:"name"`
 	UpdatedAt time.Time    `json:"updatedAt"`
 	UpdatedBy *string      `json:"updatedBy"`
-	UsedBy    struct {
+
+	// UsedBy How many rules and project maxima of the installation name the profile; `null` without `limits:read`.
+	UsedBy *struct {
 		Assignments     int `json:"assignments"`
 		ProjectMaximums int `json:"projectMaximums"`
 	} `json:"usedBy"`
@@ -33043,6 +33045,8 @@ type UsagePoint struct {
 
 // UsageRow defines model for UsageRow.
 type UsageRow struct {
+	// BlockedUntil The latest end of the blocks that make the state `blocked`. The list of a project, a repository or a place counts a block
+	// only at a place the subject's usage there was counted at in the last 24 hours; the instance's list counts every block.
 	BlockedUntil  *time.Time `json:"blockedUntil"`
 	CachedBytes   int64      `json:"cachedBytes"`
 	LimitedEvents int64      `json:"limitedEvents"`

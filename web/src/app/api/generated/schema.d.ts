@@ -11973,6 +11973,7 @@ export interface paths {
         /**
          * List the profiles of the download limits
          * @description Every profile, built-in and own, with every figure (`null` is unlimited) and how many rules and project maxima name it (R-LIM-031).
+         *     An Owner without `limits:read` gets `usedBy`, `createdBy` and `updatedBy` as `null`.
          */
         get: operations["listLimitProfiles"];
         put?: never;
@@ -11998,7 +11999,7 @@ export interface paths {
         };
         /**
          * Read a profile
-         * @description One profile (R-LIM-031).
+         * @description One profile (R-LIM-031). An Owner without `limits:read` gets `usedBy`, `createdBy` and `updatedBy` as `null`.
          */
         get: operations["getLimitProfile"];
         /**
@@ -12418,7 +12419,8 @@ export interface paths {
         };
         /**
          * List blocks
-         * @description Blocks after refused requests, newest first, the active ones by default (R-LIM-025, R-LIM-033). An Owner names `place` of its project or one of its repositories.
+         * @description Blocks after refused requests, newest first, the active ones by default (R-LIM-025, R-LIM-033). An Owner names `place` of its project or one of its repositories;
+         *     a place of another project answers `403`, whether it exists or not.
          */
         get: operations["listLimitBlocks"];
         put?: never;
@@ -12461,8 +12463,8 @@ export interface paths {
         /**
          * Which limit applies
          * @description The resolution of R-LIM-013 for a subject on a repository, step by step (R-LIM-035). An Owner without `limits:read` asks for a
-         *     repository of its project and explains itself, or a user or technical token its project's usage of the last 24 hours shows;
-         *     any other name answers `404`.
+         *     repository of its project and explains itself, or a user, technical token or CI project its project's usage of the last 24 hours
+         *     shows; any other name answers `404`.
          */
         get: operations["explainLimits"];
         put?: never;
@@ -12637,7 +12639,8 @@ export interface paths {
         };
         /**
          * One subject's usage in a project
-         * @description R-LIM-034.
+         * @description One subject's usage in the project's repositories (R-LIM-034). An Owner without `usage:read` opens itself and every subject the
+         *     project's usage of the last 30 days shows; any other subject answers `404`, the same whether it exists or not.
          */
         get: operations["getProjectUsageSubject"];
         put?: never;
@@ -29454,10 +29457,11 @@ export interface components {
             description: string;
             builtin: boolean;
             figures: components["schemas"]["LimitFigures"];
+            /** @description How many rules and project maxima of the installation name the profile; `null` without `limits:read`. */
             usedBy: {
                 assignments: number;
                 projectMaximums: number;
-            };
+            } | null;
             /** Format: int64 */
             version: number;
             /** Format: date-time */
@@ -29845,7 +29849,11 @@ export interface components {
             wouldLimitEvents: number;
             utilisation: components["schemas"]["UsageUtilisation"] | null;
             state: components["schemas"]["UsageState"];
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description The latest end of the blocks that make the state `blocked`. The list of a project, a repository or a place counts a block
+             *     only at a place the subject's usage there was counted at in the last 24 hours; the instance's list counts every block.
+             */
             blockedUntil: string | null;
         };
         UsageList: {

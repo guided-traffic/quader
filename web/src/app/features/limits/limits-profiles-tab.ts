@@ -17,8 +17,8 @@ import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 /** "4 rules, 1 project maximum", "Nothing" (R-UI-178). */
 export function usedByText(p: LimitProfile, locale: string): string {
   const parts: string[] = [];
-  const a = p.usedBy.assignments;
-  const m = p.usedBy.projectMaximums;
+  const a = p.usedBy?.assignments ?? 0;
+  const m = p.usedBy?.projectMaximums ?? 0;
   if (a > 0) parts.push(a === 1 ? $localize`:@@limits.profiles.one-rule:1\u00a0rule` : $localize`:@@limits.profiles.rules:${formatCount(a, locale)}:count:\u00a0rules`);
   if (m > 0)
     parts.push(
@@ -88,7 +88,7 @@ export function usedByText(p: LimitProfile, locale: string): string {
           @if (canWrite()) {
             <td class="actions">
               @if (!p.builtin) {
-                @let inUse = p.usedBy.assignments + p.usedBy.projectMaximums > 0;
+                @let inUse = usedBy(p) !== '';
                 <button quaderBusy
                   class="btn btn-tertiary"
                   type="button"

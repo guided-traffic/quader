@@ -110,11 +110,18 @@ project's own accounts and the callers its repositories saw in the last 30 days;
 answers one 404 (`whoToCreate` in [limits_api.go](../../internal/api/v1/limits_api.go),
 `TestR_LIM_032_AnOwnersRuleNamesOnlyCallersItsProjectKnows`).
 
-What an Owner's explanation (R-LIM-035) shows of a user or a technical token: its resolution reads the subject's administrator role
-and groups, which an Owner may not read of anyone, so an Owner explains itself and another subject only where its project's usage
-already shows the rule that applies to it (usage at the project's repositories in the last 24 hours, R-LIM-034); any other name answers
-the 404 of a name nobody holds (`ownerSeesSubject` in [usage_api.go](../../internal/api/v1/usage_api.go),
-`TestR_LIM_035_AnOwnersExplanationTellsNoRoleOfAnotherUser`).
+What an Owner learns outside its project: nothing, and what lies outside answers the same whether it exists or not. The functions are in
+[usage_api.go](../../internal/api/v1/usage_api.go) and [limits_api.go](../../internal/api/v1/limits_api.go), the tests in
+[usage_owner_test.go](../../internal/api/v1/usage_owner_test.go) and
+[explain_owner_test.go](../../test/integration/limits/explain_owner_test.go).
+
+| An Owner asks for | It gets | Everything else |
+|---|---|---|
+| The explanation of a user, a technical token or a CI project (R-LIM-035), which reads roles, groups and the CI project's path | itself, and a subject that used the project's repositories in the last 24 hours (`ownerSeesSubject`) | one 404 |
+| A subject's usage detail (R-LIM-034) | itself, and a subject of any kind the project's usage of the last 30 days shows (`ownerOpensSubject`) | one 404 |
+| The blocks of a place (R-LIM-033) | the places of its project; the right is decided before the place is looked up (`blockPlaceKeys`) | one 403 |
+| The usage list's state `blocked` (R-LIM-034) | a block at a place the subject's usage in the project was counted at, the instance's budget included (`blockedUntil`) | the row carries no mark |
+| The profiles (R-LIM-031) | key, name, description, figures | how many rules use one and who wrote it are `null` (`profileRep`) |
 
 ## Personal data in the usage store
 

@@ -29809,6 +29809,7 @@ paths:
       summary: List the profiles of the download limits
       description: |
         Every profile, built-in and own, with every figure (`null` is unlimited) and how many rules and project maxima name it (R-LIM-031).
+        An Owner without `limits:read` gets `usedBy`, `createdBy` and `updatedBy` as `null`.
       x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
@@ -29897,7 +29898,7 @@ paths:
       tags: [limits]
       summary: Read a profile
       description: |
-        One profile (R-LIM-031).
+        One profile (R-LIM-031). An Owner without `limits:read` gets `usedBy`, `createdBy` and `updatedBy` as `null`.
       x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
@@ -31441,7 +31442,8 @@ paths:
       tags: [limits]
       summary: List blocks
       description: |
-        Blocks after refused requests, newest first, the active ones by default (R-LIM-025, R-LIM-033). An Owner names `place` of its project or one of its repositories.
+        Blocks after refused requests, newest first, the active ones by default (R-LIM-025, R-LIM-033). An Owner names `place` of its project or one of its repositories;
+        a place of another project answers `403`, whether it exists or not.
       x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
@@ -31530,8 +31532,8 @@ paths:
       summary: Which limit applies
       description: |
         The resolution of R-LIM-013 for a subject on a repository, step by step (R-LIM-035). An Owner without `limits:read` asks for a
-        repository of its project and explains itself, or a user or technical token its project's usage of the last 24 hours shows;
-        any other name answers `404`.
+        repository of its project and explains itself, or a user, technical token or CI project its project's usage of the last 24 hours
+        shows; any other name answers `404`.
       x-quader-ci: provisioning
       x-quader-permission:
         permission: limits:read
@@ -32054,7 +32056,8 @@ paths:
       tags: [limits]
       summary: One subject's usage in a project
       description: |
-        R-LIM-034.
+        One subject's usage in the project's repositories (R-LIM-034). An Owner without `usage:read` opens itself and every subject the
+        project's usage of the last 30 days shows; any other subject answers `404`, the same whether it exists or not.
       x-quader-permission:
         permission: usage:read
         project: path.projectKey
@@ -58218,7 +58221,8 @@ components:
         builtin: {type: boolean}
         figures: {$ref: "#/components/schemas/LimitFigures"}
         usedBy:
-          type: object
+          type: [object, "null"]
+          description: How many rules and project maxima of the installation name the profile; `null` without `limits:read`.
           required: [assignments, projectMaximums]
           properties:
             assignments: {type: integer}
@@ -58670,7 +58674,12 @@ components:
             - $ref: "#/components/schemas/UsageUtilisation"
             - type: "null"
         state: {$ref: "#/components/schemas/UsageState"}
-        blockedUntil: {type: [string, "null"], format: date-time}
+        blockedUntil:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            The latest end of the blocks that make the state `blocked`. The list of a project, a repository or a place counts a block
+            only at a place the subject's usage there was counted at in the last 24 hours; the instance's list counts every block.
     UsageList:
       type: object
       required: [period, mode, items, nextCursor]

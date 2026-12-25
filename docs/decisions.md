@@ -21051,10 +21051,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-LIM
 
-88 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
+93 questions on [spec/usage-and-limits.md](spec/usage-and-limits.md).
 
 <details>
-<summary>Q-LIM: 88 questions</summary>
+<summary>Q-LIM: 93 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21146,6 +21146,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-LIM-315](spec/usage-and-limits.md#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts) | A probe's background download is the system's work; the caller's step 9a only decides whether it starts | Decided by the development agent on 2026-12-04; revised the same day by the owner's answer "b" (the download counts in the remote's ceiling of the caller's class) | (a) The system pays; step 9a of the caller is checked and counts nothing | [ADR-207](#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7) |
 | [Q-LIM-660](spec/usage-and-limits.md#q-lim-660--an-owner-names-in-a-rule-only-the-tokens-and-ci-projects-its-project-knows) | An Owner names in a rule only the tokens and CI projects its project knows | Decided by the development agent on 2026-12-25 | (a) At the create, a caller without `limits:read` and `limits:write` names a technical token of the project's own accounts, or a token or CI project the project's usage of the last 30 days shows; anything else is one 404 | — |
 | [Q-LIM-661](spec/usage-and-limits.md#q-lim-661--a-project-and-its-repositories-hold-at-most-1000-rules) | A project and its repositories hold at most 1,000 rules | Decided by the development agent on 2026-12-25 | (a) 1,000 rules per project, its repositories' included, for every writer; no setting | — |
+| [Q-LIM-662](spec/usage-and-limits.md#q-lim-662--an-owner-opens-the-detail-of-a-subject-its-projects-usage-of-the-last-30-days-shows) | An Owner opens the detail of a subject its project's usage of the last 30 days shows | Decided by the development agent on 2026-12-25 | (a) Without `usage:read` a subject of any kind opens when the project's usage list can show it, its longest period included; everything else is one 404, the caller's own user excepted | — |
+| [Q-LIM-663](spec/usage-and-limits.md#q-lim-663--a-profiles-use-and-authors-are-for-a-holder-of-limitsread) | A profile's use and authors are for a holder of `limits:read` | Decided by the development agent on 2026-12-25 | (a) `usedBy`, `createdBy` and `updatedBy` are `null` without `limits:read` | — |
+| [Q-LIM-664](spec/usage-and-limits.md#q-lim-664--the-blocks-of-a-place-are-refused-before-the-place-is-looked-up) | The blocks of a place are refused before the place is looked up | Decided by the development agent on 2026-12-25 | (a) The project is read from the filter's text and the caller's right to it decided first | — |
+| [Q-LIM-665](spec/usage-and-limits.md#q-lim-665--the-explanation-of-a-ci-project-follows-the-bound-of-a-users) | The explanation of a CI project follows the bound of a user's | Decided by the development agent on 2026-12-25 | (a) Without `limits:read` a CI project is explained only when it used the project's repositories in the last 24 hours, as a user and a technical token | — |
+| [Q-LIM-666](spec/usage-and-limits.md#q-lim-666--a-block-marks-a-row-of-a-narrowed-usage-list-only-at-a-place-the-rows-usage-was-counted-at) | A block marks a row of a narrowed usage list only at a place the row's usage was counted at | Decided by the development agent on 2026-12-25 | (a) In a list of a project, a repository or a place a block counts only at the places the subject's rows there recorded in the last 24 hours; the instance's list counts every block | — |
 
 </details>
 

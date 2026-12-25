@@ -148,13 +148,18 @@ func (s *Server) principalName(ctx context.Context, l LimitsServices, id string)
 	return p.Name
 }
 
-func (s *Server) profileRep(ctx context.Context, l LimitsServices, p limits.Profile, used [2]int64) map[string]any {
-	return map[string]any{
-		"key": p.Key, "name": p.Name, "description": p.Description, "builtin": p.Builtin, "figures": p.Figures,
-		"usedBy": map[string]int64{"assignments": used[0], "projectMaximums": used[1]}, "version": p.Version,
-		"createdAt": p.CreatedAt.UTC(), "createdBy": s.principalName(ctx, l, p.CreatedBy),
-		"updatedAt": p.UpdatedAt.UTC(), "updatedBy": s.principalName(ctx, l, p.UpdatedBy),
+// profileRep is a profile's answer. How many rules and maxima of the installation name it and which administrators wrote it are for a
+// holder of limits:read (reader); a project's Owner, who picks a profile for its rule, gets them null (Q-LIM-663).
+func (s *Server) profileRep(ctx context.Context, l LimitsServices, p limits.Profile, used [2]int64, reader bool) map[string]any {
+	out := map[string]any{
+		"key": p.Key, "name": p.Name, "description": p.Description, "builtin": p.Builtin, "figures": p.Figures, "version": p.Version,
+		"createdAt": p.CreatedAt.UTC(), "updatedAt": p.UpdatedAt.UTC(), "usedBy": nil, "createdBy": nil, "updatedBy": nil,
 	}
+	if reader {
+		out["usedBy"] = map[string]int64{"assignments": used[0], "projectMaximums": used[1]}
+		out["createdBy"], out["updatedBy"] = s.principalName(ctx, l, p.CreatedBy), s.principalName(ctx, l, p.UpdatedBy)
+	}
+	return out
 }
 
 func findProfile(snap limits.Snapshot, key string) (limits.Profile, bool) {
@@ -178,13 +183,17 @@ func (s *Server) ListLimitProfiles(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		used, err = l.Store.ProfileUsage(ctx)
 	}
+	reader := false
+	if err == nil {
+		reader, err = s.holds(ctx, string(authz.LimitsRead))
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
 	items := make([]map[string]any, 0, len(snap.Profiles))
 	for _, p := range snap.Profiles {
-		items = append(items, s.profileRep(ctx, l, p, used[p.Key]))
+		items = append(items, s.profileRep(ctx, l, p, used[p.Key], reader))
 	}
 	writeJSON(w, r, http.StatusOK, map[string]any{"items": items, "nextCursor": nil})
 }
@@ -208,6 +217,10 @@ func (s *Server) CreateLimitProfile(w http.ResponseWriter, r *http.Request, _ ge
 	if err == nil && s.idem == nil {
 		err = unavailable("The idempotency store")
 	}
+	reader := false
+	if err == nil {
+		reader, err = s.holds(r.Context(), string(authz.LimitsRead))
+	}
 	if err == nil {
 		actor := limitsActor(r)
 		err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
@@ -223,7 +236,7 @@ func (s *Server) CreateLimitProfile(w http.ResponseWriter, r *http.Request, _ ge
 				return Outcome{}, profileNotFound()
 			}
 			return Outcome{
-				Status: http.StatusCreated, Body: s.profileRep(ctx, l, created, [2]int64{}),
+				Status: http.StatusCreated, Body: s.profileRep(ctx, l, created, [2]int64{}, reader),
 				Header: map[string]string{"ETag": ETag(created.Version, ""), "Location": "/api/v1/limits/profiles/" + created.Key},
 			}, nil
 		}})
@@ -266,6 +279,10 @@ func (s *Server) answerProfile(w http.ResponseWriter, r *http.Request, l LimitsS
 	if err == nil && !ok {
 		err = profileNotFound()
 	}
+	reader := false
+	if err == nil {
+		reader, err = s.holds(ctx, string(authz.LimitsRead))
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -274,7 +291,7 @@ func (s *Server) answerProfile(w http.ResponseWriter, r *http.Request, l LimitsS
 	if status == http.StatusCreated {
 		w.Header().Set("Location", "/api/v1/limits/profiles/"+p.Key)
 	}
-	writeJSON(w, r, status, s.profileRep(ctx, l, p, used[p.Key]))
+	writeJSON(w, r, status, s.profileRep(ctx, l, p, used[p.Key], reader))
 }
 
 // GetLimitProfile implements GET /api/v1/limits/profiles/{key}.
