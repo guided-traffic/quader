@@ -5869,3 +5869,20 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 The proof that Terraform 1.5's library reads ECDSA keys, the keys GnuPG makes for an import, and the 28 published RPM keys read for Q-RPM-680
 were measurements, run once; nothing of them is kept. No e2e leg. With 25 formats nothing grows: every case is one format's or the core's.
+
+## 247. What six small checks at the edges add (BUNDLE-EDGE-1, 2026-12-25)
+
+A failed connection test, the probe of a remote for a new package's name, a Bastion's registration, SSH module sources, the external
+status of a role holder, and three rules of reading a signature. Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/outbound` | `TestR_OPS_013_AFailedStageShowsNoValueOfAHandedAddress` | 0.03 s | four answers of a server in process | none measurable |
+| Unit, `internal/outbound` | `TestR_TF_017_NoSHA1SignatureOverSSH` | 0.08 to 0.12 s | one RSA key of 2048 bits, an SSH server in process | 0.1 s in the job `unit` |
+| Unit, `internal/repository`, `internal/proxy` | two rows of a sign-in key's check, a location's key of 1024 bits, one row of the errors of a fetch | about 0.2 s | two RSA keys | 0.2 s in the job `unit` |
+| Unit, `internal/formathost` | `TestR_CUR_002_TheShadowingProbeAsksNoUpstreamForANameTheRulesBlock` | under 0.01 s | none; ten cases in memory | none measurable |
+| Unit, `internal/api/v1`, `internal/bastionmain` | lines of the configuration's permission test, `TestR_BAS_093_EveryMemberOfAPatchIsKnownToThePermission` | under 0.01 s | none | none measurable |
+| Unit, `internal/openpgp`, `internal/signatures/scheme` | `TestR_DEB_020_ACriticalNotationIsNotRead`, `TestR_SIG_006_TheDeclaredContentTypeIsTheSignedOne`, a case each of `TestR_SIG_013_AWeakHashAndAHostileObjectAreRefused` and `TestR_OCI_060_AChartsProvenanceIsHeldToItsChartLayer` | 0.01 s | signatures of a few hundred bytes, packages of a few KB | none measurable |
+| Integration, `identity` | one case of `TestR_AUTHZ_011_IdentitiesWriteDoesNotReachTheRoles`: 14 groups, 14 requests | 0.3 to 0.8 s | three principals | under 1 s in the job `integration` |
+
+No end-to-end case and no client. With 25 formats nothing grows.
