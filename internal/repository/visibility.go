@@ -189,8 +189,8 @@ func (s *Service) resolveLevels(ctx context.Context, qs *q.Queries, v *validatio
 		return o.out, nil
 	}
 	rises := visibility.Above(o.out.Artifacts, o.baseline.Artifacts) || visibility.Above(o.out.Wiki, o.baseline.Wiki)
-	if rises && c.RaiseGate != nil {
-		if err := c.RaiseGate(ctx); err != nil {
+	if rises {
+		if err := c.askRecent(ctx); err != nil {
 			return Visibility{}, err
 		}
 	}

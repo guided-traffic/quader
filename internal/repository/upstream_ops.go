@@ -747,8 +747,8 @@ func (s *Service) SetUpstreamClients(ctx context.Context, c Caller, key string, 
 		if level == "" {
 			level = LevelPublic
 		}
-		if c.RaiseGate != nil && !f.ClientsEnabled {
-			if err := c.RaiseGate(ctx); err != nil {
+		if !f.ClientsEnabled {
+			if err := c.askRecent(ctx); err != nil {
 				return err
 			}
 		}

@@ -98,13 +98,17 @@ func allowedBastions(ctx context.Context, qs *q.Queries, projectID string, refs 
 }
 
 // createBastions resolves and stores the member of a create, in its transaction after the repository's row: the whole create is
-// refused with the 422 of allowedBastions for a Bastion that does not allow the project.
+// refused with the 422 of allowedBastions for a Bastion that does not allow the project, and asks a session for a recent sign-in
+// (Q-AUTHZ-1300), since a Bastion serves people outside the network.
 func (s *Service) createBastions(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, project string, refs []BastionRef) error {
 	if len(refs) == 0 {
 		return nil
 	}
 	ids, err := allowedBastions(ctx, qs, row.ProjectID.String(), refs)
 	if err != nil {
+		return err
+	}
+	if err := c.askRecent(ctx); err != nil {
 		return err
 	}
 	created, err := toRepository(row, project, s.cat)

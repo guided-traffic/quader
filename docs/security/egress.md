@@ -365,6 +365,8 @@ Subject: the requests of every team whose virtual repository lists the repositor
   its hosts, the write needs recent authentication and is audited, and the admin page marks the repository **Differs from Quader's**;
   nothing tells the teams, and nothing compares what the new host serves with the public registry (an integrity check against the
   upstream's own digests still applies where the format has one, R-REPO-041).
+- A remote repository of a project asks a session for the same recent sign-in when its url moves or a host is added
+  ([Q-AUTHZ-1300](../spec/authorization.md#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write)).
 - What makes it real: a compromised administrator session or a mistyped host. Reset it to the product's address
   (`resetUpstreamRepositoryAddress`); the audit filter `repository.updated` with `remote.url` finds every override.
 

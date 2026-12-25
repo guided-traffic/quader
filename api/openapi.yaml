@@ -12034,6 +12034,8 @@ paths:
         An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
         `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
         caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+        A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a create that names a level above the one an
+        absent member takes, or a Bastion (R-AUTHZ-033, Q-AUTHZ-1300).
         A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
         claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
         repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
@@ -12115,7 +12117,7 @@ paths:
         entry (`/repositories/2/format`; `/repositories/2` itself for a refusal without a field, such as `409 already_exists`,
         Q-API-542). An entry whose change shadows names answers `409 shadowing_unconfirmed` for that entry at once, its pointer in
         `errors`; `confirmShadowing` takes its `confirmation` under the entry's key (R-REPO-048). The answer is the stored documents
-        in request order.
+        in request order. An entry that names a higher level or a Bastion needs a recent sign-in of a session, as its single create does.
       x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
@@ -12181,7 +12183,8 @@ paths:
         `ETag` of the read, or `*` to overwrite deliberately; an entry without it answers `428 precondition_required`, a stale one
         `412`, both pointing at the entry (Q-API-543). A key named twice is `422`. The refusals are reported as in batch-create, under
         `/updates/<index>`. A batch in the project `upstream` answers `409 managed_by_product` for every entry (R-REPO-069). More
-        entries than `repositories.batch_limit` answer `400 batch_too_large`.
+        entries than `repositories.batch_limit` answer `400 batch_too_large`. An entry that raises a level or widens needs a recent sign-in
+        of a session, as its single `PATCH` does; without one the whole batch answers `401 reauthentication_required`.
       x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
@@ -12496,6 +12499,9 @@ paths:
         An Owner's replace that weakens the member `vulnerabilities`, which includes leaving out a member that sets
         stricter values than the defaults, answers `403 vulnerability_weakening_refused` unless the caller also holds
         `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+        A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a replace that raises a level or widens: another
+        `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
+        other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
         A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
         claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
         repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
@@ -12566,6 +12572,9 @@ paths:
         An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
         matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
         unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+        A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
+        `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
+        other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
         A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
         claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
         repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and

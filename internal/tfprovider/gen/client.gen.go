@@ -5372,6 +5372,8 @@ type ClientInterface interface {
 	// An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
 	// `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
 	// caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+	// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a create that names a level above the one an
+	// absent member takes, or a Bastion (R-AUTHZ-033, Q-AUTHZ-1300).
 	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
 	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
@@ -5404,6 +5406,8 @@ type ClientInterface interface {
 	// An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
 	// `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
 	// caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+	// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a create that names a level above the one an
+	// absent member takes, or a Bastion (R-AUTHZ-033, Q-AUTHZ-1300).
 	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
 	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
@@ -5460,6 +5464,9 @@ type ClientInterface interface {
 	// An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
 	// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
 	// unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+	// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
+	// `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
+	// other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
 	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
@@ -5481,6 +5488,9 @@ type ClientInterface interface {
 	// An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
 	// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
 	// unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+	// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
+	// `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
+	// other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
 	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
@@ -6361,6 +6371,8 @@ func (c *Client) PatchProjectPermissionPolicyWithApplicationMergePatchPlusJSONBo
 // An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
 // `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
 // caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a create that names a level above the one an
+// absent member takes, or a Bastion (R-AUTHZ-033, Q-AUTHZ-1300).
 // A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 // claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
 // repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
@@ -6403,6 +6415,8 @@ func (c *Client) CreateProjectRepositoryWithBody(ctx context.Context, projectKey
 // An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
 // `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
 // caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a create that names a level above the one an
+// absent member takes, or a Bastion (R-AUTHZ-033, Q-AUTHZ-1300).
 // A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 // claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
 // repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
@@ -6489,6 +6503,9 @@ func (c *Client) GetRepository(ctx context.Context, projectKey ProjectKey, repoK
 // An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
 // matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
 // unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
+// `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
+// other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 // A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 // claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
 // repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
@@ -6520,6 +6537,9 @@ func (c *Client) UpdateRepositoryWithBody(ctx context.Context, projectKey Projec
 // An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
 // matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
 // unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
+// `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
+// other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 // A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 // claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
 // repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
@@ -9135,6 +9155,8 @@ type ClientWithResponsesInterface interface {
 	// An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
 	// `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
 	// caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+	// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a create that names a level above the one an
+	// absent member takes, or a Bastion (R-AUTHZ-033, Q-AUTHZ-1300).
 	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
 	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
@@ -9167,6 +9189,8 @@ type ClientWithResponsesInterface interface {
 	// An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
 	// `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
 	// caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+	// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a create that names a level above the one an
+	// absent member takes, or a Bastion (R-AUTHZ-033, Q-AUTHZ-1300).
 	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
 	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
@@ -9227,6 +9251,9 @@ type ClientWithResponsesInterface interface {
 	// An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
 	// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
 	// unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+	// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
+	// `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
+	// other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
 	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
@@ -9248,6 +9275,9 @@ type ClientWithResponsesInterface interface {
 	// An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
 	// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
 	// unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+	// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
+	// `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
+	// other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
 	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
@@ -14453,6 +14483,8 @@ func (c *ClientWithResponses) PatchProjectPermissionPolicyWithApplicationMergePa
 // An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
 // `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
 // caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a create that names a level above the one an
+// absent member takes, or a Bastion (R-AUTHZ-033, Q-AUTHZ-1300).
 // A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 // claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
 // repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
@@ -14491,6 +14523,8 @@ func (c *ClientWithResponses) CreateProjectRepositoryWithBodyWithResponse(ctx co
 // An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
 // `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
 // caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a create that names a level above the one an
+// absent member takes, or a Bastion (R-AUTHZ-033, Q-AUTHZ-1300).
 // A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 // claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
 // repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
@@ -14569,6 +14603,9 @@ func (c *ClientWithResponses) GetRepositoryWithResponse(ctx context.Context, pro
 // An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
 // matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
 // unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
+// `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
+// other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 // A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 // claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
 // repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
@@ -14596,6 +14633,9 @@ func (c *ClientWithResponses) UpdateRepositoryWithBodyWithResponse(ctx context.C
 // An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
 // matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
 // unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+// A session must have signed in recently (`401 reauthentication_required`, R-API-007) for a patch that raises a level or widens: another
+// `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
+// other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 // A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 // claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
 // repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and

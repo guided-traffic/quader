@@ -238,8 +238,8 @@ type Caller struct {
 	Restricted bool
 	// MayWeakenVulnerabilities is set for a caller who holds vulnerabilities:triage (Q-VULN-69).
 	MayWeakenVulnerabilities bool
-	// RaiseGate is set by the API layer. A write that raises a level (R-AUTHZ-033 rule 4) calls it, in the transaction of the
-	// write, before anything is stored; it returns the refusal that asks the caller to authenticate again (R-API-007). Nil
+	// RaiseGate is set by the API layer. A write that raises a level or widens (R-AUTHZ-033 rule 4, widening.go) calls it, in the
+	// transaction of the write, before anything is stored; it returns the refusal that asks the caller to authenticate again (R-API-007). Nil
 	// asks nothing.
 	RaiseGate func(context.Context) error
 	// MayChooseRestricted is set by the API layer for an administrator, a caller who holds security-settings:write
@@ -581,6 +581,9 @@ func (s *Service) updateTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 	}
 	bastionIDs, err := allowedBastions(ctx, qs, row.ProjectID.String(), nd.Bastions)
 	if err != nil {
+		return Stored{}, err
+	}
+	if err := c.askIfWider(ctx, &cur, &nd); err != nil {
 		return Stored{}, err
 	}
 	newCfg, err := nd.marshalConfig()

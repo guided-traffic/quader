@@ -65,6 +65,10 @@ in-process copy of PostgreSQL rows, rebuilt in full when a change of the area `r
 - **Strict documents.** A configuration document with an unknown or duplicate member is refused (400
   `invalid_document`), so a misspelt `hideExistence` can never be dropped silently and leave the operator
   believing a repository hides its existence.
+- **An open session does not widen a repository.** A session's update that moves a remote to another upstream or a further host, weakens a
+  gate or adds a Bastion is refused until a recent sign-in, inside the write's transaction ([widening.go](../../internal/repository/widening.go),
+  [Q-AUTHZ-1300](../spec/authorization.md#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write)). A remote added to a virtual
+  repository's members, `remote.integrity` and `remote.privateAddresses` ask nothing.
 - **Every change is audited with the change.** The audit event is inserted in the transaction of the write
   (R-OPS-015), so no repository exists, changes or disappears without its record. Until the audit recorder is wired
   into the composition root, the service is built with a recorder that discards events; that is a wiring state, not a

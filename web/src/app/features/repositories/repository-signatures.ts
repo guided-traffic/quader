@@ -6,6 +6,7 @@ import { SessionStore } from '../../core/session-store';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
+import { sectionDraft } from '../../shared/section-draft';
 import { gateReasonWord, previewQuestion, previewReasonLines, previewRefused, previewStateLine } from '../../views/signatures/gate-words';
 import { anchorKindWords, anchorScopeWords } from '../../views/signatures/signature-words';
 import { keyOwnerName } from '../../shared/signatures/key-name';
@@ -28,6 +29,14 @@ export interface GateAnchorOption {
 
 /** The members of `signatures` a save changes; an absent member stays as stored. */
 export type SignatureSettingsChange = Partial<RepositorySignatureSettings>;
+
+/** The fields of the section, as a recent sign-in keeps them. */
+interface GateDraft {
+  readonly onlyVerified: boolean;
+  readonly chosen: boolean;
+  readonly refs: readonly string[];
+  readonly fetch: boolean;
+}
 
 /** The anchors of the repository's scope, as options; the stored references that name none are removed ones (R-SIG-061). */
 export function anchorOptions(
@@ -79,6 +88,7 @@ export function anchorOptions(
       heading="Signatures"
       [hint]="hint()"
       [note]="dirty() ? unsavedNote : ''"
+      [(expanded)]="expanded"
       (expandedChange)="opened.set(opened() || $event)"
     >
       <form data-agent-form="updateRepository" (submit)="submit($event)" novalidate data-testid="repo-signatures">
@@ -319,6 +329,7 @@ export class RepositorySignaturesSection {
   readonly failure = input<ApiError | null>(null);
   readonly save = output<SignatureSettingsChange>();
 
+  protected readonly expanded = signal(false);
   protected readonly opened = signal(false);
   protected readonly asking = signal(false);
   protected readonly onlyVerified = signal(false);
@@ -400,10 +411,20 @@ export class RepositorySignaturesSection {
   });
 
   constructor() {
+    // Loosening the gate asks for a recent sign-in (R-AUTHZ-033): the unsaved choice is back in the open section after it.
+    let kept = sectionDraft<GateDraft>('signatures', () =>
+      this.dirty() ? { onlyVerified: this.onlyVerified(), chosen: this.chosen(), refs: this.refs(), fetch: this.fetch() } : null,
+    );
+    if (kept) {
+      this.expanded.set(true);
+      this.opened.set(true);
+    }
     // The draft follows what is stored, after the load and after a save.
     effect(() => {
       const stored = this.stored();
-      untracked(() => this.adopt(stored));
+      const draft = kept;
+      kept = null;
+      untracked(() => (draft ? this.show(draft) : this.adopt(stored)));
     });
     effect(() => {
       if (!this.saving()) untracked(() => this.previewStamp.update((n) => n + 1));
@@ -411,10 +432,15 @@ export class RepositorySignaturesSection {
   }
 
   private adopt(stored: RepositorySignatureSettings | null | undefined): void {
-    this.onlyVerified.set(stored?.onlyVerified ?? false);
-    this.chosen.set((stored?.anchors ?? []).length > 0);
-    this.refs.set(stored?.anchors ?? []);
-    this.fetch.set(stored?.fetch ?? true);
+    const refs = stored?.anchors ?? [];
+    this.show({ onlyVerified: stored?.onlyVerified ?? false, chosen: refs.length > 0, refs, fetch: stored?.fetch ?? true });
+  }
+
+  private show(d: GateDraft): void {
+    this.onlyVerified.set(d.onlyVerified);
+    this.chosen.set(d.chosen);
+    this.refs.set(d.refs);
+    this.fetch.set(d.fetch);
   }
 
   protected reset(): void {

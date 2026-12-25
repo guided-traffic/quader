@@ -114,8 +114,8 @@ func (s *Server) writeCaller(r *http.Request) (repository.Caller, error) {
 	if c.MayChooseRestricted, err = s.holds(ctx, string(authz.SecuritySettingsWrite)); err != nil {
 		return repository.Caller{}, err
 	}
-	// A write that raises a level asks for a recent authentication (R-AUTHZ-033 rule 4, R-API-057): the service calls this, in the
-	// transaction of the write, when it finds one.
+	// A write that raises a level or widens (another upstream, a weaker gate, a further Bastion) asks for a recent authentication
+	// (R-AUTHZ-033 rule 4, R-API-057): the service calls this, in the transaction of the write, when it finds one.
 	c.RaiseGate = func(context.Context) error { return s.requireRecentAuth(r) }
 	return c, nil
 }

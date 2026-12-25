@@ -3336,7 +3336,8 @@ The owner's decision ([Q-SIG-9](#q-sig-9--display-or-gate)): a detail setting pe
   [Q-SIG-93](#q-sig-93--a-project-anchor-counts-for-the-gate-of-its-projects-repositories)).
 - **Who** (the rule of the malware setting, [malware-scanning.md](malware-scanning.md) Q-MAL-31): every writer of the repository's settings
   may narrow the gate, an Owner of the project included; a weakening needs `repositories:write-config` or `vulnerabilities:triage`, and an
-  Owner gets 403 `signature_weakening_refused`. The order:
+  Owner gets 403 `signature_weakening_refused`; a session needs a recent sign-in for it
+  ([Q-AUTHZ-1300](authorization.md#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write)). The order:
 
   | Change | Is |
   |---|---|

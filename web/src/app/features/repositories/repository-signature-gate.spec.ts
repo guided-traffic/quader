@@ -3,7 +3,8 @@ import { PackagesApi } from '../../api/packages-api';
 import { RepositorySignatureSettings, SignaturesApi } from '../../api/signatures-api';
 import { FakePackagesApi } from '../../api/testing/fakes-packages';
 import { FakeSignaturesApi, gatePreview, signatureAnchor, signatureBlock, signatureRefusal, signatureRelease } from '../../api/testing/fakes-signatures';
-import { button, buttonByText, expectAccessible, helpSigns, inProject, openSection, renderScreen, settle, text } from '../../testing/screen';
+import { SessionStore } from '../../core/session-store';
+import { browserStorage, button, buttonByText, expectAccessible, helpSigns, inProject, openSection, renderScreen, settle, text } from '../../testing/screen';
 import { PackageVersionPage } from '../packages/package-version';
 import { SignatureRefusals } from '../vulnerabilities/signature-refusals';
 import { SignatureReleases } from '../vulnerabilities/signature-releases';
@@ -325,5 +326,31 @@ describe('The releases of every repository in the dashboard (R-SIG-074)', () => 
     expect(text(page.root)).toContain('Signer');
     expect(text(page.root)).toContain('C0FFEE');
     expect([...page.root.querySelectorAll('button')].map((b) => text(b))).not.toContain('Withdraw release');
+  });
+});
+
+describe('The gate after a recent sign-in (R-AUTHZ-033, R-UI-042)', () => {
+  it('R-UI-042 keeps its unsaved choice under its own key and opens with it again, once', async () => {
+    browserStorage.clear('session');
+    const drafts = (): string[] => browserStorage.entries('session').map(([k]) => k).filter((k) => k.startsWith('quader.draft:'));
+    const stored = { onlyVerified: true, anchors: ['installation/company-ca'] };
+    const { root, fixture, get } = await section(stored);
+    const ticks = (r: HTMLElement): boolean[] => [...r.querySelectorAll<HTMLInputElement>('[data-testid="gate-anchor-list"] input')].map((i) => i.checked);
+    root.querySelectorAll<HTMLInputElement>('[data-testid="gate-anchor-list"] input')[1]!.click();
+    await settle(fixture);
+    get(SessionStore).markReauthRequired();
+    await settle(fixture);
+    expect(drafts()).toEqual(['quader.draft:/#signatures']);
+
+    const again = await renderScreen(RepositorySignaturesSection, {
+      capabilities: ADMIN,
+      inputs: { repository: 'web/files-internal', project: 'web', format: 'generic', repoClass: 'local', stored, canChange: true, canWeaken: true },
+      setup: (g) => scope(g(SignaturesApi) as FakeSignaturesApi),
+    });
+    await settle(again.fixture);
+    expect(again.root.querySelector('quader-disclosure button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('true');
+    expect(ticks(again.root)).toEqual([true, true, false]);
+    expect(again.root.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false);
+    expect(drafts()).toEqual([]);
   });
 });

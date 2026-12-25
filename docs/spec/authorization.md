@@ -394,7 +394,9 @@ Where a level is set and who sets it ([Q-AUTHZ-264](#q-authz-264--a-level-is-sto
    lowers its levels to the target project's level the same way, in the move's transaction.
 4. **Who opens.** The project's level is the administrator's decision; the Owner chooses its repositories' levels up to it
    and cannot change the project's. A write that raises a level needs recent authentication ([api-and-ui.md](api-and-ui.md)
-   R-API-007). A level the installation restricts is chosen by an administrator only (R-AUTHZ-037), and the refusals of a level
+   R-API-007), and so does an update that widens a repository otherwise: a remote's other url or further host, a weaker signature,
+   malware or vulnerability gate, a further Bastion ([Q-AUTHZ-1300](#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write)).
+   The write asks behind every other rule and before it stores anything; any other edit asks nothing. A level the installation restricts is chosen by an administrator only (R-AUTHZ-037), and the refusals of a level
    come in the order of R-AUTHZ-038.
 5. **`public` needs an anonymous door.** `public` can be set only while the default endpoint admits requests without a
    credential (`endpoints.default.auth.anonymous`, [endpoints.md](endpoints.md) R-EP-010); otherwise every write that sets it
@@ -7751,6 +7753,37 @@ The development agent would revisit this with the repository document's `PUT` se
 to revert here as well.
 
 **Applied in the spec:** R-AUTHZ-033 rule 4, R-API-057.
+
+### Q-AUTHZ-1300 · A repository write that widens asks for a recent sign-in inside the write
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Built: `widens` of
+[widening.go](../../internal/repository/widening.go), called in `updateTx` and, for a create, `createBastions`; the sections' drafts,
+[section-draft.ts](../../web/src/app/shared/section-draft.ts). Tests: `TestR_AUTHZ_033_AnUpdateThatWidensIsToldFromOneThatDoesNot` (unit),
+`TestR_AUTHZ_033_AWriteThatWidensAsksForARecentSignInBeforeItStores` (integration area `repository`), a case in each section's spec.
+
+Context: a session left open could point a remote repository at another upstream, lower one of its gates or send it out through a Bastion
+(SR-251), while the same move of a well-known repository, and a raised level, asked for a recent sign-in.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The write asks when the document widens (chosen) | One function compares the stored document with the new one; the update asks behind every other rule, a create only for a Bastion it names | The form of Q-AUTHZ-281; only the edit that widens asks | The mark in the API document does not show it, so the operations' descriptions say it |
+| (b) The mark on the replace, the patch and the batch | `x-quader-recent-auth: true` | One line per operation | A changed description asks for a sign-in after an hour |
+| (c) A documented gap | No code | No work | The same act asks on a well-known repository, without a reason for the difference |
+
+**Choice:** (a).
+
+| Asks | Does not ask |
+|---|---|
+| another `remote.url`; an `extraHosts` pattern the stored document lacks; a stored `remote` section that does not load | a host removed; a cache time, a description, any other member |
+| a signature gate switched off or accepting more anchors; `malware.onlyChecked` off; a weaker member of `vulnerabilities` | the gates tightened |
+| a Bastion the stored document does not name; a create that names one | a Bastion taken off; a create of a remote, or with a gate left at its default |
+
+Not asked on purpose: a remote added to the members of a virtual repository, `remote.integrity` and `remote.privateAddresses`; the function is
+the place to add them. The product's own writes carry no question, and a token is never asked.
+**Applied in the spec:** R-AUTHZ-033 rule 4; [api-and-ui.md](api-and-ui.md) R-API-007, R-API-057;
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-004, R-REPO-011, R-REPO-033; [bastion.md](bastion.md) R-BAS-134;
+[signatures.md](signatures.md) R-SIG-061; [malware-scanning.md](malware-scanning.md) R-MAL-020;
+[vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-002.
 
 ### Q-AUTHZ-282 · The cascade of a lowered project runs under the project's row lock, and a repository write takes the project's lock first
 

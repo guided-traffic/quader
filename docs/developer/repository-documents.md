@@ -8,6 +8,13 @@ every other format with settings are its `<Format>Settings` schema there (the fo
 integer, however it was sent (`7.0` and `7e0` as `7`,
 [Q-REPO-735](../spec/repositories-and-proxy.md#q-repo-735--a-whole-number-of-a-formats-settings-is-stored-as-a-plain-integer)).
 
+## What asks for a recent sign-in
+
+`widens` of [widening.go](../../internal/repository/widening.go) compares the stored document with the new one, and `updateTx` asks the
+caller's `RaiseGate` when it reports a widening, behind every other rule and before the first write ([Q-AUTHZ-1300](../spec/authorization.md#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write)):
+another `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. `createBastions` asks for
+a create that names a Bastion, `resolveLevels` for a raised level. A member whose change widens a repository gets its line there.
+
 ## Vulnerability scanning
 
 Members of the repository document of `POST /api/v1/projects/{projectKey}/repositories`, `PUT` and `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}` (JSON, shown as YAML), not keys of

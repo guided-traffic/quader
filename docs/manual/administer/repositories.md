@@ -5,7 +5,7 @@ Create a repository, set what all share, order a virtual one's members, edit or 
 ## Where repositories are
 
 **Your work › Repositories** lists the repositories of every project you see, filtered by project, format, class or
-**Disabled only**; the admin area has none of its own. A project's **Repositories** shows its own and offers **New repository**.
+**Disabled only**; the admin area has none. A project's **Repositories** shows its own and offers **New repository**.
 The badge **System** marks the two repositories Quader keeps for its scanners ([Upstream registries](upstream-registries.md#where-the-system-repositories-show)).
 
 Classes, keys and addresses: [Repositories](../use/repositories.md). A remote's upstream, cache and mirror:
@@ -21,10 +21,10 @@ Classes, keys and addresses: [Repositories](../use/repositories.md). A remote's 
 4. A remote repository adds its **Upstream**, a virtual one its **Members** and **Deployment target**.
 5. Select **Create repository**, or **Show as API request** for JSON and curl.
 
-**Repository set**, the first choice, adds a remote and a virtual repository over the local one (`<format>-local`, `-remote`,
+**Repository set** adds a remote and a virtual repository over the local one (`<format>-local`, `-remote`,
 `-virtual`).
 
-Everything else waits in the closed **Advanced settings**, defaults filled in. A key is unique in its project until a deleted
+**Advanced settings** hold the rest, defaults filled in. A key is unique in its project until a deleted
 repository is gone; `batch-create`, `batch-update`, `batch-get`, `batch-delete` and `quick-setup`
 are reserved.
 
@@ -48,7 +48,7 @@ A pattern matches paths of generic files and package or image names elsewhere (`
 
 **Visibility level** (**Private**, **Internal**, **Public**) says who reads the packages besides the project's members and those a
 policy names ([Permissions](permissions.md)). A new repository starts at the lower of the installation's default and the project's
-level; a level above the project's is disabled, and raising one asks for a recent sign-in. An Owner may keep, but not choose again, a level the installation restricts to administrators.
+level; a level above the project's is disabled. An Owner may keep, but not choose again, a level the installation restricts to administrators.
 
 Where the format has a README or documentation, **Wiki visibility** gives it a lower level; it opens by itself when the two differ.
 
@@ -65,7 +65,7 @@ Own settings, under **Advanced settings**: [npm](../formats/npm.md#settings), [N
 
 A virtual repository asks its members, repositories of its project and format, in order; the first answer wins. A virtual
 member's members stand in its place, under its rules.
-**Deployment target** names the local member that takes a publish; **None** makes it read-only. **Explain a path** shows each member's answer to a path and the document it reads.
+**Deployment target** names the local member that takes a publish; **None** makes it read-only. **Explain a path** shows each member's answer and the document it reads.
 
 A member may also be a registry of the project Upstream that is switched on, written `upstream/<key>`.
 One switched off later stays listed as a placeholder and is skipped:
@@ -80,7 +80,7 @@ own level ([Upstream registries](upstream-registries.md#who-reads-a-registry)).
 
 ## Protection against dependency confusion
 
-In a virtual repository with local and remote members, a public package could stand in for an internal one of the same name.
+In a virtual repository, a public package could stand in for an internal one of the same name.
 
 | Defence | What it does |
 |---|---|
@@ -121,7 +121,8 @@ repository that could otherwise serve more than before is disabled and listed as
 ## Edit, disable or delete
 
 Each section of the settings page has its own **Save changes**. If someone saved in between, **Changed by someone else since you
-opened it** offers **Copy my changes**, **Reload (discard mine)** and **Overwrite**.
+opened it** offers **Copy my changes**, **Reload (discard mine)** and **Overwrite**. A higher visibility level, a further Bastion, another
+upstream address or host, and a looser malware, signature or vulnerability setting ask for a recent sign-in.
 
 **Advanced**, last, holds **Disable repository**, **Move to another project** ([Projects](projects.md)) and **Delete repository**.
 A disabled remote keeps its cache: **Delete cache** there empties it in a background job and needs `delete`

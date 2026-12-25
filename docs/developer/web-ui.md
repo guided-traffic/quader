@@ -2403,7 +2403,8 @@ Conventions these screens follow:
   `Quader-Authz-Min-Epoch` on whatever follows, so the screens re-read without extra code ([access-http.spec.ts](../../web/src/app/api/access-http.spec.ts) proves the hand-off for a
   policy `PUT` and a role binding). After such a write the screen also calls `SessionStore.refreshCapabilities()`.
 - **Re-authentication and expiry.** An editor that gets 401 `reauthentication_required` stores its non-secret entries with `DraftStore.keep` (session storage, keyed by route);
-  after the sign-in returns to the route, `DraftStore.take` fills the form again. A page with several forms names each by a section (`keep(draft, section)`), and
+  after the sign-in returns to the route, `DraftStore.take` fills the form again. A page with several forms names each by a section (`sectionDraft` of [section-draft.ts](../../web/src/app/shared/section-draft.ts), which
+  also brings the restored section into view), and
   `unsavedChangesGuard` does not ask on the way to that sign-in while the route holds a draft. Editors register their unsaved state with `DraftStore.track`, which is what "Copy draft as JSON"
   in the "Your session has ended" dialog copies. A secret in a form (a password, a private key, a pasted token) is left out of both.
 - **Secrets.** A created or rotated token value lives in a signal of the owning component and is passed to `<quader-token-secret>` as an input; it is shown in a password input with a

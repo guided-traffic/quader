@@ -372,7 +372,7 @@ operations that require it when called with a session; the OpenAPI document mark
 | Signatures | Adding or changing a trust anchor of the installation or of a project, lifting a block of a signer, the switch for project anchors ([signatures.md](signatures.md) R-SIG-021); the signing identity's writes (R-SIG-056) |
 | Outbound proxies | Creating and changing a named outbound proxy ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-037) |
 | Signing keys | Creating or importing a repository's next signing key (`createNextSigningKey`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-080; `createTerraformSigningKey`, [formats/terraform.md](formats/terraform.md) R-TF-021) |
-| Repositories | Deleting a repository (R-API-022), one or several (`batchDeleteRepositories`, R-API-023); setting and resetting the address and setting and removing the account of a well-known repository, and raising its level ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-073, R-API-083) |
+| Repositories | Deleting a repository (R-API-022), one or several (`batchDeleteRepositories`, R-API-023); setting and resetting the address and setting and removing the account of a well-known repository, and raising its level ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-073, R-API-083); inside the write of any repository, an update that moves a remote to another url or a further host, weakens the signature, malware or vulnerability gate, or adds a Bastion, and a create that names a Bastion ([authorization.md](authorization.md) R-AUTHZ-033 rule 4) |
 | Endpoints | Creating, replacing, changing and deleting exposure rules ([endpoints.md](endpoints.md) R-EP-016) |
 | Links | Making a link and showing it again (`createFileLink`, `revealFileLink`; R-API-088, [storage.md](storage.md) R-STOR-112) |
 | Configuration | Applying configuration as code (R-API-044) |
@@ -2745,7 +2745,7 @@ Owned by [authorization.md](authorization.md) R-AUTHZ-033 and R-AUTHZ-035:
 |---|---|---|---|---|
 | PUT | `/api/v1/projects/{projectKey}/visibility` | `setProjectVisibility` | Set the project's level: `{"level": "internal"}`; `If-Match` with the project's `ETag` | `projects:write`; recent authentication |
 | POST | `/api/v1/projects` | `createProject` | `visibility` in the body, default the installation's `defaultLevel` | `projects:write`; recent authentication |
-| PATCH, PUT | `/api/v1/projects/{projectKey}/repositories/{repoKey}` | `updateRepository`, `replaceRepository` | the member `visibility` of the document ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-004) | as for the document; the project's Owner or `repositories:write-config`; recent authentication when a level rises |
+| PATCH, PUT | `/api/v1/projects/{projectKey}/repositories/{repoKey}` | `updateRepository`, `replaceRepository` | the member `visibility` of the document ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-004) | as for the document; the project's Owner or `repositories:write-config`; recent authentication when a level rises or the write widens (R-AUTHZ-033 rule 4) |
 
 - **The project's answer.** `setProjectVisibility` answers 200 with the project and a member `lowered`: the qualified names of
   the repositories whose levels the change lowered, with their levels before (`[{"repository": "web/npm-public", "before":

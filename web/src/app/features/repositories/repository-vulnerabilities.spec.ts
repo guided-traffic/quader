@@ -1,5 +1,6 @@
 import { ApiError } from '../../api/problem';
-import { helpSigns, renderScreen, settle, text } from '../../testing/screen';
+import { SessionStore } from '../../core/session-store';
+import { browserStorage, helpSigns, renderScreen, settle, text } from '../../testing/screen';
 import { RepositoryVulnerabilitiesSection, VULNERABILITY_DEFAULTS, weakenedMembers } from './repository-vulnerabilities';
 
 async function render(inputs: Record<string, unknown>) {
@@ -131,5 +132,32 @@ describe("The repository's vulnerability scanning (R-VULN-002)", () => {
     ]);
     expect(weakenedMembers({ ...d, onMissingData: 'block' }, d)).toEqual(['onMissingData']);
     expect(weakenedMembers(d, { ...d, matchPublicAdvisories: 'always', onMissingData: 'block' })).toEqual([]);
+  });
+});
+
+describe('The section after a recent sign-in (R-AUTHZ-033, R-UI-042)', () => {
+  it('R-UI-042 keeps its unsaved values under its own key and opens with them again, once', async () => {
+    browserStorage.clear('session');
+    const keys = (): string[] => browserStorage.entries('session').map(([k]) => k).filter((k) => k.startsWith('quader.draft:'));
+    const r = await render({ stored: undefined });
+    boxes(r.root)[1]!.click();
+    radio(r.root, 'never').click();
+    await settle(r.fixture);
+    r.get(SessionStore).markReauthRequired();
+    await settle(r.fixture);
+    expect(keys()).toEqual(['quader.draft:/#vulnerabilities']);
+
+    const again = await renderScreen(RepositoryVulnerabilitiesSection, { inputs: { canChange: true, canWeaken: true, stored: undefined } });
+    expect(again.root.querySelector('quader-disclosure button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('true');
+    expect(boxes(again.root).map((b) => b.checked)).toEqual([true, false, false]);
+    expect(radio(again.root, 'never').checked).toBe(true);
+    expect(again.root.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(false);
+    expect(keys()).toEqual([]);
+
+    // A section without an edit keeps nothing: another section's save asked for the sign-in.
+    const untouched = await render({ stored: undefined });
+    untouched.get(SessionStore).markReauthRequired();
+    await settle(untouched.fixture);
+    expect(keys()).toEqual([]);
   });
 });

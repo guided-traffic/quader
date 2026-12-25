@@ -103,8 +103,8 @@ the worst first or last; a package whose grade is not stored yet comes last. An 
 **Who:** the project's Owner, or the permission to write repository configuration
 
 A Bastion serves chosen repositories to the internet or a partner. **Settings › Visibility › Bastions** lists the Bastions an
-administrator allowed for the project: tick them and **Save changes**. The page says what each one sends out beyond the level.
-Readers see a tower beside the repository's level, which names the Bastion and its address ([Bastion](../bastion/what-a-bastion-is.md)).
+administrator allowed for the project: tick them and **Save changes**, after a recent sign-in. The page says what each sends beyond the level.
+Readers see a tower beside the level, naming the Bastion and its address ([Bastion](../bastion/what-a-bastion-is.md)).
 
 ## Guides
 

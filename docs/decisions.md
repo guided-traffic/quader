@@ -18335,10 +18335,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-208 questions on [spec/authorization.md](spec/authorization.md).
+209 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 208 questions</summary>
+<summary>Q-AUTHZ: 209 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18550,6 +18550,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-1142](spec/authorization.md#q-authz-1142--who-added-an-owner-is-named-to-an-internal-caller) | Who added an owner is named to an internal caller | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-AUTHZ-1180](spec/authorization.md#q-authz-1180--a-role-holder-becomes-external-or-internal-through-a-group-only-by-roleswrite) | A role holder becomes external or internal through a group only by roles:write | Decided by the development agent on 2026-12-25 | (a) The external status of a role holder needs `roles:write` on every road, in both directions | — |
 | [Q-AUTHZ-1220](spec/authorization.md#q-authz-1220--a-project-holds-at-most-500-policies-and-5000-patterns) | A project holds at most 500 policies and 5,000 patterns | Decided by the development agent on 2026-12-25 | (a), with 500 policies, so that a policy per repository and role fits; the count only bounds the grants a decision walks. | — |
+| [Q-AUTHZ-1300](spec/authorization.md#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write) | A repository write that widens asks for a recent sign-in inside the write | Decided by the development agent | (a) The write asks when the document widens | — |
 
 </details>
 

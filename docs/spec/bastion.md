@@ -8842,7 +8842,8 @@ while it is chosen there ([Q-BAS-520](#q-bas-520--every-level-needs-the-choice-n
   does not exist, and for a removal of a project the Bastion does not allow.
 - **The Owner's choice** ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-004, Q-REPO-491). The repository document's
   member `bastions`, rows of `repository_bastion`: written with the document by the project's Owner or a holder of
-  `repositories:write-config` (the people who set its levels, [authorization.md](authorization.md) R-AUTHZ-033), never a Maintainer. A
+  `repositories:write-config` (the people who set its levels, [authorization.md](authorization.md) R-AUTHZ-033), never a Maintainer; a session that adds one needs a
+  recent sign-in, as a raised level does ([Q-AUTHZ-1300](authorization.md#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write)). A
   name of a Bastion that does not allow the project answers `422 validation_failed` with `bastion_not_allowed` at `/bastions/<i>`.
   `GET /api/v1/projects/{projectKey}/bastions` (the Owner, or `repositories:read-config`) lists what may be chosen: each Bastion that
   allows the project with whether it is disabled, whether its web interface is on, and its `addresses`. Every reader of a repository reads

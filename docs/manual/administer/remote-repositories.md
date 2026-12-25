@@ -33,7 +33,7 @@ The group **Upstream** of the creation form, and the open section of the setting
 | Part | What it does |
 |---|---|
 | Well-known registries | One button per public registry of the format; the first is the default. OCI offers **Docker Hub**, **Quay**, **GitHub (ghcr.io)** and **GitLab** |
-| Registries of this installation | The organization's own registries an administrator keeps ([Upstream registries](upstream-registries.md#registries-of-this-installation)); in the creation form only |
+| Registries of this installation | Registries an administrator keeps ([Upstream registries](upstream-registries.md#registries-of-this-installation)); in the creation form only |
 | **Upstream URL** | `http` or `https`, without user information or a query; plain `http` is saved with a warning |
 | **Authentication** | **None**, **Username and password** or **Bearer token**; the line under the password names every host that receives it |
 | **Upstream details** | **Further hosts**, each with **Receives the credential** (then one host or `*.example.com`, never `*.com`); **Metadata cache period in seconds**, **Negative cache period in seconds** and **Largest file in bytes**; **Start the download when a version is asked for** ([Downloads into a remote's cache](remote-downloads.md#downloads-a-client-only-asked-about)); **Outbound proxy** ([Outbound proxies](outbound-proxies.md)); on the settings page **Offline** |
@@ -44,8 +44,8 @@ periods start at the format's values. A registry whose provider attaches terms s
 Saving such an address (or one on `repo.anaconda.com`) asks you to confirm them, audited. Packagist asks for a
 contact: add the custom header `User-Agent` *(example: `acme-build ops@acme.example`)*.
 
-**The password is write-only.** It is sealed when saved, never shown again: leave the field empty to keep it, type a new one, or
-tick **Remove the stored password**. A new URL or receiving host needs it typed again.
+**The password is write-only.** Sealed when saved, never shown again: leave the field empty to keep it, replace it, or
+tick **Remove the stored password**. A new URL or receiving host needs it typed again; a new URL or further host, a recent sign-in.
 A change of the URL, the hosts or the credential discards the cached metadata and remembered misses; stored files stay.
 **Invalidate cache** (section **Cache**, `manage`) does this by hand, narrowed in **Advanced** to a path prefix, metadata or misses
 ([refused files](../operate/troubleshooting.md#a-remotes-file-is-refused) too).

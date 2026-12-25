@@ -6,6 +6,7 @@ import { Schema } from '../../api/types';
 import { ErrorNotice } from '../../shared/error-notice';
 import { SettlesOnEdit } from '../../shared/field-edit';
 import { fieldErrorAt } from '../../shared/field-errors';
+import { sectionDraft } from '../../shared/section-draft';
 import { Busy } from '../../shared/ui/busy';
 import { Checkbox } from '../../shared/ui/checkbox';
 import { Disclosure } from '../../shared/ui/disclosure';
@@ -279,10 +280,14 @@ export class RepositoryVulnerabilitiesSection {
   });
 
   constructor() {
+    // Loosening it asks for a recent sign-in (R-AUTHZ-033): the unsaved values are back in the open section after it.
+    let kept = sectionDraft<Required<VulnerabilitySettings>>('vulnerabilities', () => (this.dirty() ? this.edited() : null));
+    if (kept) this.open.set(true);
     // The fields follow what is stored, after the load and after a save.
     effect(() => {
-      this.current();
-      untracked(() => this.reset());
+      const current = this.current();
+      untracked(() => this.show(kept ?? current));
+      kept = null;
     });
     // The vulnerability report's reasons lead here with `#vulnerabilities`: the section opens and comes into view.
     effect(() => {
@@ -354,7 +359,10 @@ export class RepositoryVulnerabilitiesSection {
   );
 
   protected reset(): void {
-    const c = this.current();
+    this.show(this.current());
+  }
+
+  private show(c: Required<VulnerabilitySettings>): void {
     this.enabled.set(c.enabled);
     this.match.set(c.matchPublicAdvisories);
     this.blockMalicious.set(c.blockMalicious);
