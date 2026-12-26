@@ -390,7 +390,8 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
   integrity check alone, a key the upstream itself announces (npm's `-/npm/v1/keys` of a remote, a Galaxy signing service's key, Debian's
   `deb.upstreamKeys`, R-SIG-030, the keys a Terraform remote's stored download answer names, Q-SIG-499, an RPM remote's `rpm.upstreamKeys`
   and an apk remote's `apk.upstreamKeys`, [Q-SIG-515](#q-sig-515--an-rpm-or-apk-remotes-upstream-keys-check-its-packages-signatures-and-are-no-anchor),
-  the key a VS Code extension remote stored for the version, [formats/vsx.md](formats/vsx.md) Q-VSX-66),
+  a VS Code extension remote's `vsx.upstreamKeys` and the key it stored for the version, [formats/vsx.md](formats/vsx.md) Q-VSX-66 and
+  Q-VSX-9660),
   each only for the signatures that remote attaches. A key that only the upstream announces makes the signature `valid` and leaves it untrusted
   ([Q-SIG-24](#q-sig-24--a-signature-without-a-key-or-with-a-blocked-signer-reads-signed--signer-not-trusted)).
 - **The committed digest is kept** ([Q-SIG-23](#q-sig-23--a-keyless-scheme-keeps-the-digest-its-signature-commits-to)). For a keyless

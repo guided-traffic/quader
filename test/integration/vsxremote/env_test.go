@@ -44,6 +44,8 @@ const (
 	chain  = "vsx-chain"
 	// fresh is a remote over the stub's registry hub whose minimum release age is 0 (R-VSX-022).
 	fresh = "vsx-fresh"
+	// pinned is a remote over the stub's registry hub whose one upstream key is env.second (R-VSX-015).
+	pinned = "vsx-pinned"
 	// published is the timestamp of every version, as Open VSX writes it.
 	published = "2026-12-01T10:00:00.250250Z"
 )
@@ -61,7 +63,8 @@ type env struct {
 	admin string
 	// run is the running stub, whose registries' URLs a seed names.
 	run *vsxstub.Running
-	key vsxtest.Key
+	// key signs the stub's versions; second is another key, the one the remote pinned trusts.
+	key, second vsxtest.Key
 	// self is the address of the replica's default endpoint, which the forwarder passes to.
 	self *atomic.Value
 }
@@ -91,7 +94,7 @@ func newEnvWith(t *testing.T, o options) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{t: t, stub: vsxstub.New(), key: vsxtest.NewKey(5), self: &atomic.Value{}}
+	e := &env{t: t, stub: vsxstub.New(), key: vsxtest.NewKey(5), second: vsxtest.NewKey(9), self: &atomic.Value{}}
 	run, err := e.stub.Start("127.0.0.1:0", ss.ServerConfig())
 	if err != nil {
 		t.Fatal(err)
@@ -109,10 +112,11 @@ func newEnvWith(t *testing.T, o options) *env {
 	e.repo(public, run.URL("hub"))
 	e.repo(chain, "http://"+testenv.DefaultHost+"/api/vsx/"+project+"/"+public+"/")
 	e.repo(fresh, run.URL("hub"), map[string]any{"minimumReleaseAge": 0})
+	e.repo(pinned, run.URL("hub"), map[string]any{"upstreamKeys": string(e.second.PEM())})
 	e.st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
 	e.st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = $1", public)
 	alice := e.st.User("alice")
-	e.st.Policy("vsx-remote-readers", []string{"read"}, []string{remote, chain, fresh}, alice)
+	e.st.Policy("vsx-remote-readers", []string{"read"}, []string{remote, chain, fresh, pinned}, alice)
 	e.alice = e.st.Token(alice, scope.Scope{Inherit: true})
 	lead := e.st.User("lead")
 	e.st.Policy("vsx-remote-managers", []string{"read", "manage"}, []string{remote}, lead)

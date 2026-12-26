@@ -2,8 +2,10 @@ package vsx
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -192,8 +194,82 @@ func TestR_VSX_017_TheExtensionStageReadsOneDocument(t *testing.T) {
 	}
 }
 
+// TestR_VSX_017_TheSigningKeyStageHoldsTheRegistrysKeyToTheUpstreamKeys: the stage reads the key of the extension the stage before it
+// read, or of the search's hit where the registry holds no redhat.vscode-yaml, and names its ID: a listed key passes, one outside the
+// list fails with the fill's code and is offered beside the listed ones with its fingerprint, which no fact of the stage shows (R-UI-283),
+// a remote without keys passes, and so do an extension without a signature, a key that is not served and a registry without an extension.
+// Milliseconds; documents of a few hundred bytes.
+func TestR_VSX_017_TheSigningKeyStageHoldsTheRegistrysKeyToTheUpstreamKeys(t *testing.T) {
+	const base = "https://vsx.example/"
+	other := vsxtest.NewKey(8)
+	yaml := vsxtest.Spec{Namespace: "redhat", Name: "vscode-yaml", Version: "1.18.0"}
+	own := vsxtest.Spec{Namespace: "Acme", Name: "One", Version: "1.0.0"}
+	signed := map[string][]byte{
+		"api/redhat/vscode-yaml": vsxtest.Document(vsxtest.Object(base, yaml, &kitKey, kitPublished)),
+		"api/acme/one":           vsxtest.Document(vsxtest.Object(base, own, &kitKey, kitPublished)),
+		kitKey.Path():            kitKey.PEM(),
+	}
+	without := func(paths ...string) map[string][]byte {
+		m := maps.Clone(signed)
+		for _, p := range paths {
+			delete(m, p)
+		}
+		return m
+	}
+	unsigned := without()
+	unsigned["api/redhat/vscode-yaml"] = vsxtest.Document(vsxtest.Object(base, yaml, nil, kitPublished))
+	hit := []byte(`{"offset":0,"totalSize":1,"extensions":[{"namespace":"Acme","name":"One"}]}`)
+	for _, c := range []struct {
+		name, keys string
+		docs       map[string][]byte
+		code       string
+		facts      map[string]string
+	}{
+		{"a listed key", string(kitKey.PEM()), signed, "", map[string]string{factExtensionAsked: "redhat.vscode-yaml", factKeyID: kitKey.ID, factUpstreamKeys: "1", factKeyTrusted: factYes}},
+		{"a key outside the list", string(other.PEM()), signed, ReasonKeyUntrusted, map[string]string{factKeyTrusted: factNo}},
+		{"no keys", "", signed, "", map[string]string{factUpstreamKeys: factNone, factKeyTrusted: ""}},
+		{"the search's hit", string(other.PEM()), without("api/redhat/vscode-yaml"), ReasonKeyUntrusted, map[string]string{factExtensionAsked: "acme.one"}},
+		{"no signature", string(other.PEM()), unsigned, "", map[string]string{factSignatureListed: factNo, factKeyID: ""}},
+		{"a key that is not served", string(other.PEM()), without(kitKey.Path()), "", map[string]string{factKeyServed: factNo}},
+		{"no extension", string(other.PEM()), nil, "", map[string]string{factExtensionAsked: factNone}},
+	} {
+		fetch := func(_ context.Context, p string, w io.Writer) (formats.ProbeAnswer, error) {
+			a := formats.ProbeAnswer{Address: base + p, Status: http.StatusOK, ContentType: mediaJSON, Header: http.Header{}, Body: c.docs[p]}
+			if a.Body == nil {
+				a.Status, a.Body = http.StatusNotFound, vsxtest.NotFoundJSON(p)
+			}
+			_, err := w.Write(a.Body)
+			return a, err
+		}
+		member, err := json.Marshal(map[string]string{"upstreamKeys": c.keys})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := formats.ProbeRun{Answer: formats.ProbeAnswer{Address: base + probeSearch, Status: http.StatusOK, Body: hit}, Settings: member, Fetch: fetch}
+		r.Carry = remoteAdapter{}.ProbeStage(t.Context(), StageExtension, r).Carry
+		v := remoteAdapter{}.ProbeStage(t.Context(), StageSigningKey, r)
+		if v.Code != c.code || v.Err != nil || (v.Offer != nil) != (c.code != "") {
+			t.Errorf("%s: %+v, want the code %q", c.name, v, c.code)
+		}
+		for name, want := range c.facts {
+			if got := factOf(v, name); got != want {
+				t.Errorf("%s: %s %q, want %q", c.name, name, got, want)
+			}
+		}
+		if got := factOf(v, factFingerprint); got != "" {
+			t.Errorf("%s: the stage shows the fingerprint %s as a fact, want it in the offer alone", c.name, got)
+		}
+		if v.Offer != nil {
+			keys, err := settings{UpstreamKeys: v.Offer.Value}.trustedKeys()
+			if err != nil || len(keys) != 2 || v.Offer.Setting != "/vsx/upstreamKeys" {
+				t.Errorf("%s: offered %+v (%d keys, %v), want the listed key and the registry's", c.name, v.Offer, len(keys), err)
+			}
+		}
+	}
+}
+
 // TestR_VSX_017_TheRegistrationCarriesTheTest: the catalog's entry of vsx has the probe path api/-/search?size=1, the hint and the stages
-// registry and extension (R-VSX-017, Q-VSX-109). Microseconds.
+// registry, extension and signingKey (R-VSX-017, Q-VSX-109). Microseconds.
 func TestR_VSX_017_TheRegistrationCarriesTheTest(t *testing.T) {
 	reg := catalog.NewRegistry()
 	reg.Register(formats.CatalogEntry(New())) // panics on a stage the catalog refuses
@@ -201,9 +277,9 @@ func TestR_VSX_017_TheRegistrationCarriesTheTest(t *testing.T) {
 	if !ok {
 		t.Fatal("vsx is not registered")
 	}
-	if e.ProbePath != "api/-/search?size=1" || e.Hint == nil || e.Stage == nil || !slices.Equal(e.Stages, []string{StageRegistry, StageExtension}) ||
+	if e.ProbePath != "api/-/search?size=1" || e.Hint == nil || e.Stage == nil || !slices.Equal(e.Stages, []string{StageRegistry, StageExtension, StageSigningKey}) ||
 		e.StageBodyBytes != maxFileDocBytes {
-		t.Errorf("probe %q, stages %v bounded at %d (hint %v, stage %v), want the search, registry and extension", e.ProbePath, e.Stages,
+		t.Errorf("probe %q, stages %v bounded at %d (hint %v, stage %v), want the search, registry, extension and signingKey", e.ProbePath, e.Stages,
 			e.StageBodyBytes, e.Hint != nil, e.Stage != nil)
 	}
 }

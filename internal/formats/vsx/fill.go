@@ -3,6 +3,8 @@ package vsx
 import (
 	"bytes"
 	"context"
+	"errors"
+	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -19,8 +21,9 @@ import (
 //	GET <…>.vsix ─▶ BeforeArtifact ─┬▶ the extension's document (404 where the upstream has none), its pages until one lists the version
 //	                                ├▶ the .sha256 it lists ─▶ the digest the engine holds the bytes to, whatever the checksum policy
 //	                                └▶ the .sigzip and the key it lists, stored as documents before a byte of the .vsix is fetched
+//	                                └▶ a key outside vsx.upstreamKeys: 502 vsx_upstream_key_untrusted
 //	             ─▶ InspectFill: vsix.Read and Against (502 upstream_package_mismatch); the signature over the spooled bytes (502
-//	                vsx_upstream_signature_invalid; No signature; Key unavailable)
+//	                vsx_upstream_signature_invalid, vsx_upstream_key_untrusted; No signature; Key unavailable)
 //	             ─▶ OnCommit: the version, the file's row with its check (hooks.go)
 
 var (
@@ -86,9 +89,23 @@ func prepareVSIX(ctx context.Context, h formats.Host, rq *formats.Request, l loc
 	} else if !found {
 		return formats.Digests{}, signatureInvalid("The upstream lists a signature of " + l.ext.id() + " " + l.version + " and serves no .sigzip; nothing is stored.")
 	}
-	if id := o.keyID(); id != "" {
-		// A key that cannot be fetched leaves the version's key unavailable (Q-VSX-14): the fill goes on, and the check says so.
-		_, _, _ = document(ctx, h, rq, keyPath(id))
+	id := o.keyID()
+	if id == "" {
+		return d, nil
+	}
+	doc, found, err := document(ctx, h, rq, keyPath(id))
+	if err != nil || !found {
+		// A key that cannot be fetched does not end the fill: the check goes on with the remote's upstream keys, or says that the
+		// version's key is unavailable (Q-VSX-14).
+		return d, nil //nolint:nilerr // see above
+	}
+	trusted, err := settingsOf(rq.Repo.Config).trustedKeys()
+	if err != nil {
+		return formats.Digests{}, err
+	}
+	// A key that is not trusted is known before the .vsix is asked for; the check of the fill decides the same (checkSignature).
+	if key, err := sigzip.ParseKey(doc); err == nil && len(trusted) > 0 && !slices.ContainsFunc(trusted, key.Equal) {
+		return formats.Digests{}, keyUntrusted(l.ext.id() + " " + l.version)
 	}
 	return d, nil
 }
@@ -153,7 +170,7 @@ type filled struct {
 
 // InspectFill holds a fetched .vsix to the request and to its signature (R-VSX-014, R-VSX-015). A .vsix that does not read or names
 // another extension, version or platform is 502 upstream_package_mismatch; one whose listed signature does not verify it is 502
-// vsx_upstream_signature_invalid; neither is stored.
+// vsx_upstream_signature_invalid, one that no key of vsx.upstreamKeys signs 502 vsx_upstream_key_untrusted; none is stored.
 func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	l, ok := fetchedVSIX(p)
 	if !ok {
@@ -171,7 +188,11 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "vsx: the fill has no repository")
 	}
 	fa := &filled{info: info, signature: rows.SignatureNotSigned}
-	if err := a.checkSignature(ctx, st, rc.Repo.NumericID(), l, sp, fa); err != nil {
+	trusted, err := memberSettings(rc.Settings).trustedKeys()
+	if err != nil {
+		return nil, err
+	}
+	if err := a.checkSignature(ctx, st, rc.Repo.NumericID(), l, sp, trusted, fa); err != nil {
 		return nil, err
 	}
 	return &formats.Inspection{
@@ -205,7 +226,10 @@ func (a remoteAdapter) identity(ctx context.Context, l location, sp formats.Spoo
 // checkSignature checks the signature the version's row lists over the spooled bytes, with the .sigzip and the key BeforeArtifact had
 // stored: verified, No signature where the row lists none, Key unavailable where the key does not read or is not stored (Q-VSX-14). A
 // .sigzip that yields no signature of 64 bytes, and a signature that does not verify, refuse the fill (Q-VSX-40).
-func (remoteAdapter) checkSignature(ctx context.Context, st Store, repoID int64, l location, sp formats.Spooled, fa *filled) error {
+//
+// With trusted keys, the remote's vsx.upstreamKeys, only they verify (Q-VSX-9660): the version's key has to be one of them, and where the
+// upstream serves none each of them is tried, so that leaving the key out gets nothing past the check.
+func (remoteAdapter) checkSignature(ctx context.Context, st Store, repoID int64, l location, sp formats.Spooled, trusted []*sigzip.Key, fa *filled) error {
 	row, found, err := st.ListedVersion(ctx, nil, repoID, l.ext.id(), l.version, string(l.platform))
 	if err != nil {
 		return err
@@ -233,15 +257,27 @@ func (remoteAdapter) checkSignature(ctx context.Context, st Store, repoID int64,
 	}
 	fa.keyID, fa.signature = row.KeyID, rows.SignatureKeyUnavailable
 	key, err := storedKey(ctx, st, repoID, row.KeyID)
-	if err != nil || key == nil {
+	if err != nil {
 		return err
+	}
+	with := trusted
+	switch {
+	case key == nil && len(trusted) == 0:
+		return nil
+	case key != nil && len(trusted) > 0 && !slices.ContainsFunc(trusted, key.Equal):
+		return keyUntrusted(what)
+	case key != nil:
+		with = []*sigzip.Key{key}
 	}
 	r, err := sp.Open()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = r.Close() }()
-	if err := sigzip.Verify(key, sig, r); err != nil {
+	if err := sigzip.VerifyAny(with, sig, r); err != nil {
+		if key == nil && errors.Is(err, sigzip.ErrMismatch) {
+			return keyUntrusted(what)
+		}
 		if sigzip.Invalid(err) {
 			return signatureInvalid("The upstream's signature does not verify the .vsix of "+what+"; it is not stored.", errs.WithCause(err))
 		}

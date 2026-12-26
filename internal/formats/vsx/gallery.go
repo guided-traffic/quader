@@ -335,7 +335,7 @@ func (f *Format) chosen(ctx context.Context, rq *formats.Request, st Store, ls [
 	r := renderer{
 		flags: flags, repo: rq.Host.Links(rq).Repository(), asked: asked,
 		keep: func(id string, v rows.Version) bool {
-			return (view == nil || view.Version(id, v.Version)) && aged(v)
+			return (view == nil || view.Version(id, v.Version)) && aged(id, v)
 		},
 	}
 	var cs []chosen

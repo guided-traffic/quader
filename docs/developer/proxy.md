@@ -175,7 +175,9 @@ new key.
 (Q-ARCH-224); then the host of `u` must be the upstream's (same host name and effective port, with the default ports of the two schemes treated
 as equal, so an `http` upstream's document may move to `https`) or match an `extraHosts` pattern (`path.Match` over the lower-case host);
 otherwise the answer is `502 foreign_host_denied` and the engine sends no request. It is for URLs that come out of upstream metadata; redirects
-are decided by the hop policy and the egress rules.
+are decided by the hop policy and the egress rules. A format that declares `catalog.Facts.RedirectsHeldToHosts` (VS Code extensions,
+[Q-VSX-9661](../spec/formats/vsx.md#q-vsx-9661--a-redirect-leads-only-to-the-upstreams-host-and-its-extra-hosts)) has the same host rule on each redirect too: `build` adds
+`outbound.WithRedirectCheck`, whose refusal is `502 foreign_host_denied`, and names the host in the connection test's `foreign_redirect`.
 
 ### The upstream test
 

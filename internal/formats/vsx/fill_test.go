@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"io"
 	"net/http"
 	"testing"
@@ -98,6 +99,53 @@ func TestR_VSX_015_TheSignatureOfAFetchedVsixIsCheckedBeforeItIsStored(t *testin
 				t.Errorf("key %q, want %q", fa.keyID, kitKey.ID)
 			}
 		})
+	}
+}
+
+// TestR_VSX_015_OnlyAnUpstreamKeySignsAVsix: a remote with vsx.upstreamKeys stores a signed .vsix only when one of them verifies it: the
+// upstream's key outside the list is 502 vsx_upstream_key_untrusted although its signature verifies, before the .vsix is fetched too; a key
+// the upstream does not serve leaves the listed keys to check with. A version without a signature stays No signature. Unit over the twin,
+// .vsix files of under a kilobyte and keys of a seed.
+func TestR_VSX_015_OnlyAnUpstreamKeySignsAVsix(t *testing.T) {
+	signed, unsigned := kitSpec(kitKept, ""), kitSpec(kitKept, "linux-x64")
+	other := vsxtest.NewKey(8)
+	noKey := func(m *formattest.MemRemote) { delete(m.Docs, kitKey.Path()) }
+	for _, c := range []struct {
+		name string
+		spec vsxtest.Spec
+		pins string
+		edit func(m *formattest.MemRemote)
+		want string // the signature's state, or the code of the refusal
+	}{
+		{"the upstream's key is listed", signed, string(kitKey.PEM()), nil, rows.SignatureVerified},
+		{"the upstream's key is one of two", signed, string(other.PEM()) + string(kitKey.PEM()), nil, rows.SignatureVerified},
+		{"the upstream's key is not listed", signed, string(other.PEM()), nil, errs.CodeVSXUpstreamKeyUntrusted},
+		{"the key is not served, a listed one verifies", signed, string(other.PEM()) + string(kitKey.PEM()), noKey, rows.SignatureVerified},
+		{"the key is not served, none verifies", signed, string(other.PEM()), noKey, errs.CodeVSXUpstreamKeyUntrusted},
+		{"no signature", unsigned, string(other.PEM()), nil, rows.SignatureNotSigned},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, rc := fillHost(t, c.edit)
+			member, err := json.Marshal(map[string]string{"upstreamKeys": c.pins})
+			if err != nil {
+				t.Fatal(err)
+			}
+			rc.Settings = member
+			fa, err := inspect(t, rc, c.spec, spool(vsxtest.VSIX(c.spec)))
+			if got := codeOf(err); err != nil && got != c.want || err == nil && fa.signature != c.want {
+				t.Errorf("%+v %v, want %s", fa, err, c.want)
+			}
+		})
+	}
+	o := remoteOptions()
+	o.Remote, o.Document = kitRemote(kitKept, kitRefused), map[string]any{"vsx": map[string]any{"upstreamKeys": string(other.PEM())}}
+	h := formattest.NewHost(New(), o)
+	rq, err := h.NewRequest(context.Background(), http.MethodGet, signed.VSIXPath(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New().Remote().BeforeArtifact(context.Background(), h, rq, formats.Path{Path: signed.VSIXPath()}); codeOf(err) != errs.CodeVSXUpstreamKeyUntrusted {
+		t.Errorf("before the fetch: %v, want 502 vsx_upstream_key_untrusted", err)
 	}
 }
 

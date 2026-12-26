@@ -28,6 +28,7 @@ const STAGES: Readonly<Record<string, string>> = {
   file: $localize`:@@conntest.stage.file:Package file`,
   registry: $localize`:@@conntest.stage.registry:Registry`,
   extension: $localize`:@@conntest.stage.extension:Extension API`,
+  signingKey: $localize`:@@conntest.stage.signing-key:Signing key`,
   names: $localize`:@@conntest.stage.names:Package list`,
 };
 
@@ -133,6 +134,7 @@ const REASONS: Readonly<Record<string, string>> = {
   vsx_rate_limited: $localize`:@@upstream.test.hint.vsx-rate-limited:The registry limits the requests from Quader for now; the server's note names when to try again.`,
   vsx_registry_unreadable: $localize`:@@upstream.test.vsx-registry-unreadable:The registry did not answer its search or api/version as an Open VSX registry does; the server's note says which.`,
   vsx_extension_unreadable: $localize`:@@upstream.test.vsx-extension-unreadable:The registry did not answer an extension's document as Open VSX's API does; the server's note says why.`,
+  vsx_upstream_key_untrusted: $localize`:@@upstream.test.vsx-key-untrusted:The registry signs its extensions with a key that is not one of the repository's upstream keys, so Quader would refuse them.`,
   hex_web_page: $localize`:@@upstream.test.hint.hex-web-page:The address answered with a web page, not as a Hex repository. Use the repository's address, not its website's: hex.pm's is https://repo.hex.pm/.`,
   hex_no_names: $localize`:@@upstream.test.hint.hex-no-names:The address is no Hex repository: it serves no names, the list of packages every Hex repository has. Use the address mix hex.repo add takes, such as https://repo.hex.pm/.`,
   hex_key_missing: $localize`:@@upstream.test.hex-key-missing:This remote has no key it could verify the upstream's files with. Enter the upstream root keys or the upstream public key; whoever runs the upstream names them.`,
@@ -252,6 +254,9 @@ const FACTS: Readonly<Record<string, string>> = {
   registryVersion: $localize`:@@conntest.fact.registry-version:Registry version`,
   extensionAsked: $localize`:@@conntest.fact.extension-asked:Extension asked`,
   held: $localize`:@@conntest.fact.held:The registry holds it`,
+  signatureListed: $localize`:@@conntest.fact.signature-listed:The registry signs it`,
+  keyServed: $localize`:@@conntest.fact.key-served:The registry publishes the key`,
+  keyTrusted: $localize`:@@conntest.fact.key-trusted:One of the upstream keys`,
   rateLimit: $localize`:@@conntest.fact.rate-limit:Request limit`,
   rateLimitRemaining: $localize`:@@conntest.fact.rate-limit-remaining:Requests left`,
   expectedKey: $localize`:@@conntest.fact.expected-key:Key expected`,

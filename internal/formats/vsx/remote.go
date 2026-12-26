@@ -48,6 +48,8 @@ func remoteFacts(d *formats.Descriptor) {
 	d.MaxDocumentBytes = maxAnswerBytes
 	// The .sha256 the version lists binds the fill whatever the checksum policy (R-VSX-014): ovsx checks it too [V-doc].
 	d.ChecksumAlwaysVerified, d.VerifyAnnouncedDigests = true, true
+	// A redirect leads to the upstream's host or an extra host, nowhere else (Q-VSX-9661): open-vsx.org's files lie on the one the preset names.
+	d.RedirectsHeldToHosts = true
 	// A HEAD of a .vsix names that file of one version and platform without its bytes (R-REPO-065).
 	d.Probes = []formats.ProbeRoute{
 		{Route: routeFile, Method: http.MethodHead, What: "a HEAD of a version's universal .vsix", File: true},

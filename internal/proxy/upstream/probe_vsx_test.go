@@ -1,6 +1,7 @@
 package upstream
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -21,13 +22,15 @@ import (
 // every caller (Q-VSX-110), a wrong token fails the stage Credential with credential_refused and no token with login_required, each with
 // the search's request and answer and nothing asked after it; the right token passes, the stage Registry naming what the search lists
 // and the version it asks, each request asked once in order; a repository that does not exist fails the stage Format with the format's
-// hint; open-vsx.org's anonymous search passes (R-VSX-017, R-UI-288). Milliseconds; answers of a few hundred bytes.
+// hint; open-vsx.org's anonymous search passes, and a remote whose upstream keys lack the registry's key fails the stage signingKey, which
+// offers it for the setting (Q-VSX-9663) (R-VSX-017, R-UI-288). Milliseconds; answers of a few hundred bytes.
 func TestR_VSX_017_TheStageCredentialJudgesAVSXRemotesCredential(t *testing.T) {
 	const right = "qdr_pat_right"
+	key, other := vsxtest.NewKey(5), vsxtest.NewKey(8)
 	page := string(vsxtest.Page(0, 7, vsxtest.Object("https://open-vsx.example/", vsxtest.Spec{Namespace: "acme", Name: "one", Version: "1.0.0"}, nil,
 		"2026-12-01T10:00:00.250250Z")))
 	yaml := vsxtest.Document(vsxtest.Object("https://open-vsx.example/", vsxtest.Spec{Namespace: "redhat", Name: "vscode-yaml", Version: "1.18.0"},
-		nil, "2026-12-01T10:00:00.250250Z"))
+		&key, "2026-12-01T10:00:00.250250Z"))
 	var (
 		mu    sync.Mutex
 		asked []string
@@ -50,6 +53,8 @@ func TestR_VSX_017_TheStageCredentialJudgesAVSXRemotesCredential(t *testing.T) {
 			http.Error(w, "the probe's query is missing", http.StatusBadRequest)
 		case repo == "openvsx" && rel == "api/-/search":
 			_, _ = w.Write([]byte(page))
+		case repo == "openvsx" && rel == key.Path():
+			_, _ = w.Write(key.PEM())
 		case repo == "openvsx":
 			_, _ = w.Write(yaml)
 		case r.Header.Get("Authorization") == "":
@@ -107,7 +112,7 @@ func TestR_VSX_017_TheStageCredentialJudgesAVSXRemotesCredential(t *testing.T) {
 			!strings.Contains(st.Detail, search) {
 			t.Errorf("%s: the stage Credential %+v, want the search's request and answer", c.name, st)
 		}
-		notReached(res, StageFormat, vsx.StageRegistry, vsx.StageExtension)
+		notReached(res, StageFormat, vsx.StageRegistry, vsx.StageExtension, vsx.StageSigningKey)
 		if !slices.Equal(requests(), []string{"/quader/api/-/search?size=1"}) {
 			t.Errorf("%s: asked %v, want the search alone", c.name, requests())
 		}
@@ -119,7 +124,7 @@ func TestR_VSX_017_TheStageCredentialJudgesAVSXRemotesCredential(t *testing.T) {
 		factOf(reg, "request") != "GET "+srv.URL+"/quader/api/version" {
 		t.Errorf("the stage Registry %+v, want the search's 7 extensions and the version it asks", reg)
 	}
-	if want := []string{"/quader/api/-/search?size=1", "/quader/api/version", "/quader/api/redhat/vscode-yaml"}; !slices.Equal(requests(), want) {
+	if want := []string{"/quader/api/-/search?size=1", "/quader/api/version", "/quader/api/redhat/vscode-yaml", "/quader/api/acme/one"}; !slices.Equal(requests(), want) {
 		t.Errorf("asked %v, want %v: each once, in order", requests(), want)
 	}
 
@@ -128,7 +133,7 @@ func TestR_VSX_017_TheStageCredentialJudgesAVSXRemotesCredential(t *testing.T) {
 		!strings.Contains(st.Detail, "does not exist") {
 		t.Errorf("a repository that does not exist: %+v", st)
 	}
-	notReached(res, vsx.StageRegistry, vsx.StageExtension)
+	notReached(res, vsx.StageRegistry, vsx.StageExtension, vsx.StageSigningKey)
 
 	res = test(704, "openvsx", "")
 	wantPassed(t, res)
@@ -137,5 +142,13 @@ func TestR_VSX_017_TheStageCredentialJudgesAVSXRemotesCredential(t *testing.T) {
 	}
 	if e := stageOf(t, res, vsx.StageExtension); factOf(e, "latest") != "1.18.0" {
 		t.Errorf("the stage Extension %+v, want redhat.vscode-yaml at 1.18.0", e)
+	}
+
+	r := repo(705, "vsxpinned", 1)
+	r.Format, r.Config = "vsx", fmt.Appendf(nil, `{"vsx":{"upstreamKeys":%q}}`, other.PEM())
+	res = f.clients.TestSaved(t.Context(), r, settings(srv.URL+"/openvsx/", repository.AuthNone), "", nil)
+	if st := wantFailure(t, res, vsx.StageSigningKey, vsx.ReasonKeyUntrusted); st.Offer == nil || st.Offer.Setting != "/vsx/upstreamKeys" ||
+		!strings.Contains(st.Offer.Value, string(key.PEM())) || factOf(st, "request") != "GET "+srv.URL+"/openvsx/"+key.Path() {
+		t.Errorf("a key outside the upstream keys: %+v, want the registry's key offered", st)
 	}
 }

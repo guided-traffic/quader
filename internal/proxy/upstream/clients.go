@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"net/netip"
 	"net/url"
 	"strconv"
@@ -315,11 +316,11 @@ func (c *Clients) retireAll() {
 // is the inline secret of the request; a reference in the settings is resolved
 // like a saved one. The caller closes it.
 func (c *Clients) Ephemeral(key string, s repository.RemoteSettings, password *observability.Secret) (*Client, error) {
-	return c.ephemeral(key, s, password, nil)
+	return c.ephemeral(key, "", s, password, nil)
 }
 
-// ephemeral is [Clients.Ephemeral] with the inline values of sensitive headers, by repository.Header.Field.
-func (c *Clients) ephemeral(key string, s repository.RemoteSettings, password *observability.Secret, values repository.HeaderValues) (*Client, error) {
+// ephemeral is [Clients.Ephemeral] for a remote of the format, with the inline values of sensitive headers, by repository.Header.Field.
+func (c *Clients) ephemeral(key, format string, s repository.RemoteSettings, password *observability.Secret, values repository.HeaderValues) (*Client, error) {
 	var sec *secretValue
 	switch {
 	case password != nil:
@@ -344,7 +345,7 @@ func (c *Clients) ephemeral(key string, s repository.RemoteSettings, password *o
 		custom = append(custom, ch)
 	}
 	// The unsaved upstream test asks the upstream alone: no source of a module is fetched with it, so the source credentials stay out.
-	return c.build(key, s, sec, nil, custom, sources{knownHosts: knownHostsOf(s)})
+	return c.build(key, format, s, sec, nil, custom, sources{knownHosts: knownHostsOf(s)})
 }
 
 // knownHostsOf is remote.sources.ssh.knownHosts, "" for none.
@@ -389,7 +390,7 @@ func (c *Clients) buildSaved(ctx context.Context, id int64, r repository.Reposit
 	if err != nil {
 		return nil, err
 	}
-	return c.build(key, s, sec, nil, custom, src)
+	return c.build(key, r.Format, s, sec, nil, custom, src)
 }
 
 // sourcesOf is resolveSources with the failure of a secret that cannot be resolved.
@@ -468,7 +469,7 @@ func (c *Clients) buildConfigured(ctx context.Context, id int64, r repository.Re
 	if err != nil {
 		return nil, err
 	}
-	return c.build(key, s, sec, user, custom, src)
+	return c.build(key, r.Format, s, sec, user, custom, src)
 }
 
 // seen is the hook that hands a value read from a file of a declared account to the audit trail's ledger; nil without one.
@@ -505,8 +506,9 @@ func (c *Clients) secretOf(id int64, key string, rows []repository.StoredSecret,
 	return nil, errors.New("the repository has no stored value for " + field)
 }
 
-// build applies the settings to an outbound client. user is the username from a declared account's file, nil for the settings'.
-func (c *Clients) build(key string, s repository.RemoteSettings, sec, user *secretValue, custom []customHeader, src sources) (*Client, error) {
+// build applies the settings to an outbound client, with the redirect rule of the format's catalog entry ("" for none). user is the
+// username from a declared account's file, nil for the settings'.
+func (c *Clients) build(key, format string, s repository.RemoteSettings, sec, user *secretValue, custom []customHeader, src sources) (*Client, error) {
 	origin, err := url.Parse(s.URL)
 	if err != nil {
 		return nil, fmt.Errorf("upstream: the url of repository %q: %w", key, err)
@@ -524,6 +526,7 @@ func (c *Clients) build(key string, s repository.RemoteSettings, sec, user *secr
 			policy.SendCredentials = append(policy.SendCredentials, h.Pattern)
 		}
 	}
+	entry, _ := c.cat.Lookup(format)
 	opts := func(header time.Duration) []outbound.ClientOption {
 		o := []outbound.ClientOption{
 			outbound.WithConnectTimeout(time.Duration(s.ConnectTimeoutMs) * time.Millisecond),
@@ -531,6 +534,14 @@ func (c *Clients) build(key string, s repository.RemoteSettings, sec, user *secr
 			outbound.WithMaxRedirects(c.o.Proxy.MaxRedirects),
 			outbound.WithLogAttrs(slog.String("repo", key)),
 			outbound.WithHopPolicy(policy),
+		}
+		if entry.RedirectsHeldToHosts {
+			o = append(o, outbound.WithRedirectCheck(func(req *http.Request, _ []*http.Request) error {
+				if reachable(origin, s.ExtraHosts, req.URL) {
+					return nil
+				}
+				return fmt.Errorf("%w: %w", outbound.ErrForeignRedirect, &RefusedTarget{Address: observability.ScrubURLPath(req.URL)})
+			}))
 		}
 		if s.SourceNetwork != nil {
 			o = append(o, outbound.WithLocalPrefix(*s.SourceNetwork, c.o.Interfaces))

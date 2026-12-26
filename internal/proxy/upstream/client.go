@@ -112,17 +112,16 @@ func (c *Client) Allowed(u *url.URL) error {
 
 // allowedHost is the host rule of [Client.Allowed]: the upstream's host or an extraHosts entry.
 func (c *Client) allowedHost(u *url.URL) error {
-	if sameHost(c.origin, u) {
+	if reachable(c.origin, c.settings.ExtraHosts, u) {
 		return nil
 	}
-	host := strings.ToLower(u.Hostname())
-	for _, h := range c.settings.ExtraHosts {
-		if ok, _ := path.Match(h.Pattern, host); ok {
-			return nil
-		}
-	}
 	return errs.E(errs.UpstreamFailed, errs.CodeForeignHostDenied,
-		"The upstream document points to the host "+host+", which is neither the upstream of the repository "+c.key+" nor one of its extraHosts.", refusedTarget(u))
+		"The upstream document points to the host "+strings.ToLower(u.Hostname())+", which is neither the upstream of the repository "+c.key+" nor one of its extraHosts.", refusedTarget(u))
+}
+
+// reachable is the host rule itself: u is on the origin's host, or on one an entry of extra matches.
+func reachable(origin *url.URL, extra []repository.ExtraHost, u *url.URL) bool {
+	return sameHost(origin, u) || extraHostOf(extra, u) != nil
 }
 
 // extraHostOf names the extraHosts pattern that lets a request reach u, for the upstream test's answer (Q-REPO-489); nil for the
@@ -131,8 +130,13 @@ func (c *Client) extraHostOf(u *url.URL) *string {
 	if sameHost(c.origin, u) {
 		return nil
 	}
+	return extraHostOf(c.settings.ExtraHosts, u)
+}
+
+// extraHostOf names the pattern of extra that matches u's host, nil for none.
+func extraHostOf(extra []repository.ExtraHost, u *url.URL) *string {
 	host := strings.ToLower(u.Hostname())
-	for _, h := range c.settings.ExtraHosts {
+	for _, h := range extra {
 		if ok, _ := path.Match(h.Pattern, host); ok {
 			p := h.Pattern
 			return &p
@@ -145,7 +149,8 @@ func refusedTarget(u *url.URL) errs.Option {
 	return errs.WithCause(&RefusedTarget{Address: observability.ScrubURLPath(u)})
 }
 
-// RefusedTarget is the cause of an [Client.Allowed] refusal: the address the
+// RefusedTarget is the cause of an [Client.Allowed] refusal, and of a refused redirect of a format that holds redirects to the
+// repository's hosts (catalog.Facts.RedirectsHeldToHosts): the address the
 // upstream named and Quader did not ask, scheme, host, port and path without the
 // query, user information and fragment (a signed address of a CDN carries a
 // credential in its query), rendered by observability.ScrubURLPath (R-OPS-013
@@ -162,6 +167,15 @@ func (t *RefusedTarget) Error() string {
 // RefusedAddress is the address that was not asked: a format that read through a document, and does not know the address the
 // engine derived, names its host from it (formats.UnreachedHost, remote-curation.md R-CUR-028).
 func (t *RefusedTarget) RefusedAddress() string { return t.Address }
+
+// Host is the host name of the address that was not asked.
+func (t *RefusedTarget) Host() string {
+	u, err := url.Parse(t.Address)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(u.Hostname())
+}
 
 // sameHost compares the host names and the effective ports. A port that is the
 // default of its scheme equals the other default, so that an upstream document of

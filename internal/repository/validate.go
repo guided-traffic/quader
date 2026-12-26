@@ -175,6 +175,7 @@ func validateSections(v *validation, info catalog.Entry, d *Document) {
 	validateRPM(v, info, d)
 	validateAPK(v, info, d)
 	validateHex(v, info, d)
+	validateVSX(v, info, d)
 	validateAnsible(v, info, d)
 	validateVulnerabilities(v, info, d, na)
 	validateSignatures(v, info, d, na)

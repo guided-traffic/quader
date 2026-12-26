@@ -641,7 +641,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 502 Bad Gateway
 
 <details>
-<summary>45 codes</summary>
+<summary>46 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -659,7 +659,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `deb_release_invalid` | **Invalid upstream release.** The upstream's release document is malformed, too old, dated too far ahead or beyond a bound. |
 | `deb_upstream_signature_invalid` | **Upstream signature invalid.** The upstream's release document is not signed by a key of deb.upstreamKeys that was valid then and now. With deb.acceptExpiredKeys, for an archive that no longer changes, a key that has expired since counts for what it signed while it was valid. |
 | `egress_denied` | **Egress denied.** The address policy of the outbound client refuses the upstream address. |
-| `foreign_host_denied` | **Foreign host denied.** The upstream document points to a host that is neither the upstream origin nor an entry of the remote repository's extraHosts; Quader did not send a request. |
+| `foreign_host_denied` | **Foreign host denied.** The upstream document points, or the upstream redirects, to a host that is neither the upstream origin nor an entry of the remote repository's extraHosts; Quader did not send a request. |
 | `helm_provenance_unavailable` | **Helm provenance file unavailable.** The chart version is copied out of a remote repository that holds no provenance file of it, and asking the upstream for one failed: it did not answer, answered with an error, or the remote is offline. A chart is not copied without the signature it may have: copy it again once the upstream answers. The detail names the failure. |
 | `hex_upstream_unverified` | **Hex upstream not verified.** A file of the upstream did not pass the check a Hex remote makes before it stores one: no key of hex.upstreamRootKeys or hex.upstreamPublicKey signed it, a key list is older than one read before or has expired, the answer carries no proof that it is current, or the file names another package or repository. The detail names the file and what is wrong. Nothing was stored; what the remote stored before is still served. |
 | `insecure_redirect` | **Insecure redirect.** The upstream sent a request from https to http, by a redirect or by a URL in its metadata, which Quader refuses. |
@@ -689,6 +689,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `upstream_tls_failed` | **Upstream TLS handshake failed.** The upstream ended the TLS handshake with an alert, for example because it requires a client certificate the repository does not present or does not accept the one it presents. |
 | `upstream_unexpected_status` | **Unexpected upstream status.** The upstream answered with a status Quader does not act on (another 4xx, or a 3xx without a followable target). Nothing is cached and the circuit is not counted. |
 | `upstream_unreachable` | **Upstream unreachable.** The connection to the upstream failed (connection, DNS or TLS handshake failure). A stored copy, if any, is served instead of this error. |
+| `vsx_upstream_key_untrusted` | **Upstream key not trusted.** The extension's .vsix is signed with a key that is not one of the remote's vsx.upstreamKeys. Nothing was stored. When the registry has a new key, add it to the repository's upstream keys after comparing it with the one the registry publishes. |
 | `vsx_upstream_signature_invalid` | **Upstream signature invalid.** The upstream lists a signature of the extension's .vsix that does not verify it, or a .sigzip that holds no signature of 64 bytes. Nothing was stored; the version is not served until the upstream serves a .vsix its signature verifies. |
 
 </details>

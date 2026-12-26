@@ -66,7 +66,7 @@ func blockRows() map[string]string {
 			"architectures": ["arm64"], "translations": ["de"], "sources": true}}`,
 		"apk":      `{"upstreamKeys": "-----BEGIN PUBLIC KEY-----", "mirror": {"directories": ["v3.25/main/x86_64"]}}`,
 		"composer": `{"securityAdvisories": "off"}`,
-		"vsx":      `{"minimumReleaseAge": 3}`,
+		"vsx":      `{"upstreamKeys": "PEM", "minimumReleaseAge": 3, "minimumReleaseAgeExceptions": ["acme.hello"]}`,
 		"hex": `{"upstreamRootKeys": "-----BEGIN PUBLIC KEY-----", "upstreamPublicKey": "-----BEGIN RSA PUBLIC KEY-----",
 			"upstreamRepositoryName": "acme"}`,
 		"ansible":     `{"authUrl": "https://sso.example.com/token", "clientId": "hub", "fetchDocumentation": false}`,

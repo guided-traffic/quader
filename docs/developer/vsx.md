@@ -40,7 +40,7 @@ They import nothing of Quader but `errs`, `untrusted` and each other; `sigzip` a
 | File | Responsibility |
 |---|---|
 | [vsix/vsix.go](../../internal/formats/vsx/vsix/vsix.go), [compare.go](../../internal/formats/vsx/vsix/compare.go) | `Read`: `extension/package.json` and `extension.vsixmanifest` through the untrusted zip, JSON object and XML readers, up to 4 MiB (`MaxPackage`, its memory charged to the guard first, Q-VSX-4430) and 1 MiB (`MaxMember`), both as written (`Info.Package`, `Info.Manifest`); `Disagreements` reports what they state differently, never resolves it; `Against` names each field of either member that differs from the requested publisher, name, version and platform (R-VSX-014, R-VSX-028, Q-VSX-41). `open` refuses an archive in which an entry could take the place of one of the two when an editor unpacks it, also for `ReadAssets` (Q-VSX-118) |
-| [sigzip/sigzip.go](../../internal/formats/vsx/sigzip/sigzip.go) | `Read`: `.signature.sig` of Open VSX's `.sigzip` (at most 16 members of 64 KiB); `ParseKey`: a PEM Ed25519 SubjectPublicKeyInfo; `Verifier`: an `io.Writer` beside the storage that checks pure Ed25519 while the `.vsix` streams, on `filippo.io/edwards25519`; `Invalid` refuses a fill, `KeyUnavailable` stores **Key unavailable** (R-VSX-015, Q-VSX-39, Q-VSX-40) |
+| [sigzip/sigzip.go](../../internal/formats/vsx/sigzip/sigzip.go) | `Read`: `.signature.sig` of Open VSX's `.sigzip` (at most 16 members of 64 KiB); `ParseKey`, `ParseKeys`: one or up to 8 PEM Ed25519 SubjectPublicKeyInfos; `VerifyAny`: a signature by one of several keys; `Verifier`: an `io.Writer` beside the storage that checks pure Ed25519 while the `.vsix` streams, on `filippo.io/edwards25519`; `Invalid` refuses a fill, `KeyUnavailable` stores **Key unavailable** (R-VSX-015, Q-VSX-39, Q-VSX-40) |
 
 Which member a fact comes from is the caller's choice: Open VSX takes the engine from `package.json` and the identity, platform, pre-release
 flag, dependencies and pack from the manifest. The fixtures are real `vsce package` output (vsce 4.1.1) and one real open-vsx.org `.sigzip`
@@ -52,10 +52,10 @@ with its key; their versions, URLs and hashes are in each package's `testdata/RE
 flowchart LR
   c["GET …/api/redhat/vscode-yaml/1.18.0/file/….vsix"] --> m["match + refusal<br/>400 vsx_invalid_*"]
   m --> p["prepareVSIX: the version listed?<br/>.sha256, .sigzip, key stored"]
-  p --> e["engine: one fetch,<br/>302 to the content host followed"]
+  p --> e["engine: one fetch,<br/>302 to the upstream's or an extra host only"]
   e --> d["held to the .sha256<br/>502 upstream_integrity_mismatch"]
   d --> i["InspectFill: identity<br/>502 upstream_package_mismatch"]
-  i --> s["signature over the spool<br/>502 vsx_upstream_signature_invalid"]
+  i --> s["signature over the spool, by a key of upstreamKeys<br/>502 vsx_upstream_signature_invalid, vsx_upstream_key_untrusted"]
   s --> o["OnCommit: rows,<br/>Verified · No signature · Key unavailable"]
 ```
 
@@ -75,16 +75,17 @@ flowchart LR
 | [ids.go](../../internal/formats/vsx/ids.go) | The `ExtensionId` criterion: Quader's UUIDs from the rows' IDs, a foreign one through the stored answer `api/v2/-/query/-/uuid/<uuid>` (Q-VSX-51) |
 | [assets.go](../../internal/formats/vsx/assets.go) | `vscode/asset`: the `.vsix` as `handleFile` serves it, a version's documents (Q-VSX-52), a web resource; `vscode/unpkg`: a member of the stored `.vsix` read in ranged blocks, filled first (Q-VSX-53) |
 | [control.go](../../internal/formats/vsx/control.go) | `vscode/control`: the manifest of the remote's rules from `rules.Set.BlockedNames`, an extension or a publisher only while the set delivers nothing of it (Q-VSX-60), `private, max-age=300` (Q-VSX-62) |
-| [fill.go](../../internal/formats/vsx/fill.go) | `prepareVSIX` (the version listed, its `.sha256` as the digest the engine holds the bytes to, the `.sigzip` and the key stored first); `InspectFill`: `vsix.Read` and `Against`, then `checkSignature` over the spool (Q-VSX-43); `Inspect` of a stored `.vsix` |
+| [fill.go](../../internal/formats/vsx/fill.go) | `prepareVSIX` (the version listed, its `.sha256` as the digest the engine holds the bytes to, the `.sigzip` and the key stored first, a key outside `upstreamKeys` refused there); `InspectFill`: `vsix.Read` and `Against`, then `checkSignature` over the spool (Q-VSX-43), with the trusted keys alone where the remote has some (Q-VSX-9660); `Inspect` of a stored `.vsix` |
 | [hooks.go](../../internal/formats/vsx/hooks.go) | `OnCommit`: the version's row per platform with the file and its signature's result (R-VSX-013) |
 | [signatures.go](../../internal/formats/vsx/signatures.go) | The declaration (`openvsx-ed25519`, role `registry`, `Attests` every `.vsix`), `Detect` of the `.sigzip` beside its `.vsix`, `AttestationSubjects` (Q-VSX-45) |
 | [catalogue.go](../../internal/formats/vsx/catalogue.go) | `Search` through the upstream's `api/-/search` (first page of 50, an exact ID pinned first, hint `vsxSearch`, Q-ARCH-1465); the lookup by exact ID over the pages with each version's summed `downloadSizes`; the guide `vsx` (Q-ARCH-1443) |
 | [mirror.go](../../internal/formats/vsx/mirror.go) | `discover.Lister`: `MirrorNames` (the literal IDs, then each wildcard pattern's literal prefix through `api/-/search`, at most 1,000 hits a pass, Q-VSX-69); `MirrorPlan` (the newest kept version of every platform, Q-VSX-68; a pre-release by `Bounds.LeavesOut` of the number and the upstream's `preRelease`, which marks the item, Q-REPO-730) |
-| [probe_hint.go](../../internal/formats/vsx/probe_hint.go) | The connection test, whose probe is `probeSearch` (Q-VSX-109): `ProbeHint` (Marketplace host, gallery address, absent repository, no registry, `429`) and the own stages `registry` and `extension` (`ProbeStager`, Q-VSX-67); the table below |
+| [probe_hint.go](../../internal/formats/vsx/probe_hint.go) | The connection test, whose probe is `probeSearch` (Q-VSX-109): `ProbeHint` (Marketplace host, gallery address, absent repository, no registry, `429`) and the own stages `registry`, `extension` and `signingKey` (`ProbeStager`, Q-VSX-67, Q-VSX-9663); the table below |
 | [errors.go](../../internal/formats/vsx/errors.go) | `WriteError`: `{"error", "code"}` as Open VSX's `ResultJson`; the challenge; the refusals of a fill (Q-VSX-44) |
 | [filter.go](../../internal/formats/vsx/filter.go) | `versionFilter`: the release age every listed version passes beside `DocumentView` (the delivery rules and the endpoint's exposure) |
-| [releaseage.go](../../internal/formats/vsx/releaseage.go) | `releaseAge` of the remote's setting; `heldBack` at a clock, from the upstream's `timestamp`, else the row's `seen_at` (Q-VSX-61); `objectHeldBack` before a fill of a `.vsix` or a version's document |
-| [settings.go](../../internal/formats/vsx/settings.go), [settings.schema.json](../../internal/formats/vsx/settings.schema.json) | `minimumReleaseAge`: 7 days in the field, 0 to 365, a remote's alone; a value out of range or malformed reads as 7 |
+| [releaseage.go](../../internal/formats/vsx/releaseage.go) | `releaseAges`: the remote's age and its exceptions, `of` an extension (Q-VSX-9662); `heldBack` at a clock, from the upstream's `timestamp`, else the row's `seen_at` (Q-VSX-61); `objectHeldBack` before a fill of a `.vsix` or a version's document |
+| [settings.go](../../internal/formats/vsx/settings.go), [settings.schema.json](../../internal/formats/vsx/settings.schema.json) | `minimumReleaseAge`: 7 days in the field, 0 to 365, a remote's alone; a value out of range or malformed reads as 7. `minimumReleaseAgeExceptions` and `upstreamKeys`, whose keys [validate_vsx.go](../../internal/repository/validate_vsx.go) reads when they are saved |
+| [openvsxkeys](../../internal/formats/vsx/openvsxkeys/openvsxkeys.go) | open-vsx.org's key as served, the preset's `upstreamKeys`; a new key is a new file beside it, with its fingerprint in the test |
 | [bastion.go](../../internal/formats/vsx/bastion.go), [presets.go](../../internal/formats/vsx/presets.go) | The Bastion's facts (`npm`'s error shape, the query a read with a body); the preset `open-vsx` with its content host |
 | [store.go](../../internal/formats/vsx/store.go), [rows/rows.go](../../internal/formats/vsx/rows/rows.go) | The data port and its row types (leaf layer) |
 | [formatdata/vsx/store.go](../../internal/formatdata/vsx/store.go) | The statements of [queries/vsx.sql](../../internal/meta/postgres/queries/vsx.sql) over the tables of [00328_vsx.sql](../../internal/meta/postgres/migrations/00328_vsx.sql) and the column `seen_at` of [00330_vsx_seen_at.sql](../../internal/meta/postgres/migrations/00330_vsx_seen_at.sql) ([database.md](database.md#the-vs-code-extension-tables-00328)) |
@@ -101,6 +102,7 @@ also against another Quader, whose `api/version` is a constant (Q-VSX-110):
 | Format | none: the probe's answer (`ProbeHint`) | `probePath` | `vsx_marketplace`, `vsx_gallery_address`, `vsx_registry_absent` (JSON `404`), `vsx_not_registry`, `vsx_rate_limited` |
 | `registry` | `GET api/version` | `extensionsListed` (from the probe), `registryVersion` | `vsx_registry_unreadable`, `vsx_rate_limited` |
 | `extension` | `GET api/redhat/vscode-yaml` | `held`, `latest`, the rate limit | `vsx_extension_unreadable`, `vsx_rate_limited` |
+| `signingKey` | the document of the search's hit where the registry lacks that extension, then `GET api/-/public-key/<id>` | `extensionAsked`, `signatureListed`, `keyId`, `upstreamKeys`, `keyTrusted` or `keyServed` | `vsx_upstream_key_untrusted` with the key offered, `vsx_rate_limited` |
 
 A version the upstream drops stays served from what is stored: a first page that holds every version speaks for every version, a longer
 list's page names only the versions it lists (`Partial`), and the 404 of the extension's document names the extension as gone.
@@ -173,7 +175,7 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-  a["any answer that lists versions"] --> v["DocumentView:<br/>rules + exposure"] --> f["versionFilter:<br/>timestamp or seen_at ≥ age"] --> r["render"]
+  a["any answer that lists versions"] --> v["DocumentView:<br/>rules + exposure"] --> f["versionFilter:<br/>timestamp or seen_at ≥ age,<br/>or an exception"] --> r["render"]
   g["asset, file, document"] --> u["Undelivered: 403<br/>not_allowed_in_repository"] --> h["objectHeldBack: 404<br/>before the upstream is asked"]
   c["vscode/control"] --> b["rules.Set.BlockedNames"] --> m["malicious + learnMoreLinks"]
 ```
@@ -198,7 +200,7 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [scheme/openvsx/openvsx.go](../../internal/signatures/scheme/openvsx/openvsx.go) | `Check`: the `.sigzip` read with `sigzip.Read`, one `sigzip.Verifier` per known Ed25519 key, the `.vsix` streamed once; `valid` with the key's SHA-256 and Open VSX's ID, else `no_key`; no `signed_digest` (Q-VSX-66) |
-| [store/checks.go](../../internal/signatures/store/checks.go), [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql) | `UpstreamKeys`: a vsx remote's key is the stored document at `api/-/public-key/<id>` of the `.vsix`'s `vsx_files.key_id`, read by `vsxKey`; only for the signatures that remote attaches. `RecheckVSXKey` (`SignatureRecheckVSXKey`): a key the remote stores later makes that remote's `no_key` signatures of the key due (Q-VSX-70), called through the data port's `KeyStored`, wired in `recordedPorts` of [wire_formats.go](../../internal/app/wire_formats.go) |
+| [store/checks.go](../../internal/signatures/store/checks.go), [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql) | `UpstreamKeys`: a vsx remote's key is the stored document at `api/-/public-key/<id>` of the `.vsix`'s `vsx_files.key_id`, read by `vsxKey`, then the remote's `vsx.upstreamKeys`; only for the signatures that remote attaches. `RecheckVSXKey` (`SignatureRecheckVSXKey`): a key the remote stores later makes that remote's `no_key` signatures of the key due (Q-VSX-70), called through the data port's `KeyStored`, wired in `recordedPorts` of [wire_formats.go](../../internal/app/wire_formats.go) |
 | [sigzip/sigzip.go](../../internal/formats/vsx/sigzip/sigzip.go) | `KeyOf`: an anchor's parsed Ed25519 key as a `Key` the `Verifier` takes |
 | [vulnerability.go](../../internal/formats/vsx/vulnerability.go) | The adapter of OSV's `VSCode`: the plain ecosystem and `VSCode:https://open-vsx.org`, the ID folded by `names.ParseID`, versions by SemVer's precedence (R-VSX-019, Q-VSX-65) |
 

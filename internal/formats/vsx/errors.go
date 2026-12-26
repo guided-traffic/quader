@@ -91,6 +91,12 @@ func signatureInvalid(detail string, opts ...errs.Option) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeVSXUpstreamSignatureInvalid, detail, opts...)
 }
 
+// keyUntrusted is the 502 of a signed .vsix that no key of vsx.upstreamKeys verifies (R-VSX-015, Q-VSX-9660): nothing is stored.
+func keyUntrusted(what string) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeVSXUpstreamKeyUntrusted, "The upstream signs "+what+" with a key that is not one of the "+
+		"repository's upstream keys (vsx.upstreamKeys); it is not stored.")
+}
+
 // short cuts a client's text for a sentence.
 func short(s string) string {
 	const most = 200

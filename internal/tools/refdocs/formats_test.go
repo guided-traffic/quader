@@ -86,6 +86,7 @@ var notShown = map[string]map[string]string{
 		"RefusedKeys":               "keys a repository cannot have; the format's own page names them with the reason",
 		"RefusedKeysReason":         "the reason of RefusedKeys",
 		"Bastion":                   "facts a Bastion reads in its handshake, an inner detail of bastion.md",
+		"RedirectsHeldToHosts":      "how a remote follows a redirect; the format's own page says it",
 		"UpstreamEvidence":          "the settings whose change drops a remote's documents; the format's own page says which",
 	},
 	"Descriptor": {

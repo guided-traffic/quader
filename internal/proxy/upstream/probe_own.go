@@ -46,6 +46,7 @@ func (p *probeCheck) own(ctx context.Context, s *outbound.Step, name string) err
 	for _, f := range v.Facts {
 		s.Fact(f.Name, f.Value)
 	}
+	p.offer(s, v.Offer)
 	p.carry = v.Carry
 	if v.Err != nil {
 		return v.Err

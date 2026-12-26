@@ -14,13 +14,16 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"crypto/sha512"
 	"crypto/x509"
+	"encoding/hex"
 	"encoding/pem"
 	"errors"
 	"fmt"
 	"hash"
 	"io"
+	"slices"
 
 	"filippo.io/edwards25519"
 
@@ -43,6 +46,9 @@ const (
 	MaxKey     = 64 << 10
 )
 
+// MaxKeys is the most keys [ParseKeys] reads: each one that has to be tried is a SHA-512 over the whole .vsix. open-vsx.org has one.
+const MaxKeys = 8
+
 // SignatureSize is the length of an Ed25519 signature.
 const SignatureSize = ed25519.SignatureSize
 
@@ -58,6 +64,8 @@ var (
 	ErrKeyUnreadable = errors.New("the key is no PEM public key Quader reads")
 	// ErrKeyType: the key is a SubjectPublicKeyInfo of another algorithm than Ed25519.
 	ErrKeyType = errors.New("the key is not an Ed25519 key")
+	// ErrTooManyKeys: a text of more than [MaxKeys] keys.
+	ErrTooManyKeys = errors.New("more keys than Quader checks a .vsix with")
 )
 
 // Invalid reports whether err says the signature cannot stand for the .vsix: a .sigzip without a signature or one the zip reader
@@ -117,6 +125,61 @@ type Key struct {
 // Bytes returns the 32 bytes of the key.
 func (k *Key) Bytes() []byte { return bytes.Clone(k.raw[:]) }
 
+// Equal reports whether both are the same key.
+func (k *Key) Equal(o *Key) bool { return o != nil && k.raw == o.raw }
+
+// Fingerprint is the SHA-256 of the key's SubjectPublicKeyInfo in hex, what "openssl pkey -pubin -outform DER | sha256sum" prints of the
+// key's PEM.
+func (k *Key) Fingerprint() string {
+	der, err := x509.MarshalPKIXPublicKey(ed25519.PublicKey(k.raw[:]))
+	if err != nil {
+		panic("sigzip: an Ed25519 key does not marshal: " + err.Error()) // 32 bytes always marshal
+	}
+	sum := sha256.Sum256(der)
+	return hex.EncodeToString(sum[:])
+}
+
+// PEM is the key as Open VSX serves it: one PEM block PUBLIC KEY.
+func (k *Key) PEM() string {
+	der, err := x509.MarshalPKIXPublicKey(ed25519.PublicKey(k.raw[:]))
+	if err != nil {
+		panic("sigzip: an Ed25519 key does not marshal: " + err.Error()) // 32 bytes always marshal
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: pemPublicKey, Bytes: der}))
+}
+
+// pemPublicKey is the type of the PEM block of a SubjectPublicKeyInfo.
+const pemPublicKey = "PUBLIC KEY"
+
+// ParseKeys reads the keys a remote trusts (vsx.upstreamKeys, R-VSX-015): one PEM block PUBLIC KEY of Ed25519 or several, one after the
+// other, with any text around them; a key given twice counts once. A text without a block, a block of another type and one that is cut are
+// ErrKeyUnreadable, a key of another algorithm ErrKeyType, more than MaxKeys keys ErrTooManyKeys.
+func ParseKeys(data []byte) ([]*Key, error) {
+	var out []*Key
+	blocks := 0
+	for block, rest := pem.Decode(data); block != nil; block, rest = pem.Decode(rest) {
+		blocks++
+		key, err := keyOfBlock(block)
+		if err != nil {
+			return nil, err
+		}
+		if slices.ContainsFunc(out, key.Equal) {
+			continue
+		}
+		if len(out) == MaxKeys {
+			return nil, fmt.Errorf("%w: at most %d", ErrTooManyKeys, MaxKeys)
+		}
+		out = append(out, key)
+	}
+	switch {
+	case bytes.Count(data, []byte("-----BEGIN ")) != blocks: // pem.Decode skips a block it cannot read
+		return nil, fmt.Errorf("%w: a PEM block is cut or does not decode", ErrKeyUnreadable)
+	case len(out) == 0:
+		return nil, fmt.Errorf("%w: no PEM block %s", ErrKeyUnreadable, pemPublicKey)
+	}
+	return out, nil
+}
+
 // ParseKey reads a key as Open VSX serves it at api/-/public-key/<id>: one PEM block "PUBLIC KEY" holding a SubjectPublicKeyInfo of
 // Ed25519, at most MaxKey bytes. Anything else is ErrKeyUnreadable, a key of another algorithm ErrKeyType.
 func ParseKey(data []byte) (*Key, error) {
@@ -124,8 +187,16 @@ func ParseKey(data []byte) (*Key, error) {
 		return nil, fmt.Errorf("%w: it is larger than %d bytes", ErrKeyUnreadable, MaxKey)
 	}
 	block, _ := pem.Decode(data)
-	if block == nil || block.Type != "PUBLIC KEY" {
-		return nil, fmt.Errorf("%w: no PEM block PUBLIC KEY", ErrKeyUnreadable)
+	if block == nil {
+		return nil, fmt.Errorf("%w: no PEM block %s", ErrKeyUnreadable, pemPublicKey)
+	}
+	return keyOfBlock(block)
+}
+
+// keyOfBlock reads the key of a PEM block.
+func keyOfBlock(block *pem.Block) (*Key, error) {
+	if block.Type != pemPublicKey {
+		return nil, fmt.Errorf("%w: a PEM block %.40q in place of %s", ErrKeyUnreadable, block.Type, pemPublicKey)
 	}
 	pub, err := x509.ParsePKIXPublicKey(block.Bytes)
 	if err != nil {
@@ -200,13 +271,27 @@ func (v *Verifier) Verify() error {
 }
 
 // Verify checks sig with key over the bytes of r, read to their end and kept nowhere. A failure of r passes through.
-func Verify(key *Key, sig []byte, r io.Reader) error {
-	v, err := NewVerifier(key, sig)
-	if err != nil {
+func Verify(key *Key, sig []byte, r io.Reader) error { return VerifyAny([]*Key{key}, sig, r) }
+
+// VerifyAny checks sig over the bytes of r with every key in one read: nil when one of them verifies it, else ErrMismatch. The key is
+// hashed before the message, so each key costs a SHA-512 of its own.
+func VerifyAny(keys []*Key, sig []byte, r io.Reader) error {
+	vs := make([]*Verifier, len(keys))
+	ws := make([]io.Writer, len(keys))
+	for i, k := range keys {
+		v, err := NewVerifier(k, sig)
+		if err != nil {
+			return err // the signature's own fault, the same with every key
+		}
+		vs[i], ws[i] = v, v
+	}
+	if _, err := io.Copy(io.MultiWriter(ws...), r); err != nil {
 		return err
 	}
-	if _, err := io.Copy(v, r); err != nil {
-		return err
+	for _, v := range vs {
+		if v.Verify() == nil {
+			return nil
+		}
 	}
-	return v.Verify()
+	return ErrMismatch
 }

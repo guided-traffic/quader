@@ -7,11 +7,14 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/vsx/names"
+	"github.com/guided-traffic/quader/internal/formats/vsx/sigzip"
 )
 
 // The connection test of a remote (R-VSX-017, Q-VSX-23, Q-VSX-67, Q-VSX-109): the probe is the first page of the registry's search with one
@@ -33,6 +36,10 @@ import (
 //	extension   GET api/redhat/vscode-yaml (≤ 8 MiB)                    ─▶ its newest version and the rate limit's headers named;
 //	                                                                       Open VSX's 404 passes: the API answers, without the extension;
 //	                                                                       429 ─▶ HintRateLimited; anything else ─▶ ReasonExtensionUnreadable
+//	signingKey  the key that document names, else that of the search's hit (its document, then GET api/-/public-key/<id>)
+//	                                                                    ─▶ its ID named, and whether vsx.upstreamKeys holds it;
+//	                                                                       outside them ─▶ ReasonKeyUntrusted, with the key offered for them;
+//	                                                                       no signature listed, or no key served, passes and says so
 //
 // Each request is asked once. A hint and a stage's code fail the stage, and the screen says them in its language by the code
 // (connection-test-words.ts).
@@ -48,12 +55,15 @@ const (
 const (
 	ReasonRegistryUnreadable  = "vsx_registry_unreadable"
 	ReasonExtensionUnreadable = "vsx_extension_unreadable"
+	// ReasonKeyUntrusted is the code the fill of such an extension is refused with (R-VSX-015).
+	ReasonKeyUntrusted = errs.CodeVSXUpstreamKeyUntrusted
 )
 
 // The format's own stages of the test.
 const (
-	StageRegistry  = "registry"
-	StageExtension = "extension"
+	StageRegistry   = "registry"
+	StageExtension  = "extension"
+	StageSigningKey = "signingKey"
 )
 
 // probeSearch is the connection test's probe (Q-VSX-109): the first page of the registry's search with one hit, a JSON object of a few
@@ -69,6 +79,19 @@ const (
 	factLatest             = "latest"
 	factRateLimit          = "rateLimit"
 	factRateLimitRemaining = "rateLimitRemaining"
+	factSignatureListed    = "signatureListed"
+	factKeyID              = "keyId"
+	factKeyServed          = "keyServed"
+	factFingerprint        = "fingerprint"
+	factUpstreamKeys       = "upstreamKeys"
+	factKeyTrusted         = "keyTrusted"
+)
+
+// The values of a fact that is a yes or a no, and of one that names nothing.
+const (
+	factYes  = "yes"
+	factNo   = "no"
+	factNone = "none"
 )
 
 // probeExtension is the extension the stage extension asks for (Q-VSX-23): one of open-vsx.org's most read, whose document every remote
@@ -137,8 +160,10 @@ func rateLimited(address string, h http.Header) string {
 	return msg + ". Try again later."
 }
 
-// ProbeStages implements [formats.ProbeStager]: the registry's search and version, then one extension's document.
-func (remoteAdapter) ProbeStages() []string { return []string{StageRegistry, StageExtension} }
+// ProbeStages implements [formats.ProbeStager]: the registry's search and version, one extension's document, then the key it is signed with.
+func (remoteAdapter) ProbeStages() []string {
+	return []string{StageRegistry, StageExtension, StageSigningKey}
+}
 
 // ProbeStageBytes implements [formats.ProbeStager]: the search's page of one hit is a small JSON object.
 func (remoteAdapter) ProbeStageBytes() int64 { return maxFileDocBytes }
@@ -150,6 +175,8 @@ func (remoteAdapter) ProbeStage(ctx context.Context, name string, r formats.Prob
 		return probeRegistry(ctx, r)
 	case StageExtension:
 		return probeDocument(ctx, r)
+	case StageSigningKey:
+		return probeSigningKey(ctx, r)
 	}
 	return formats.ProbeVerdict{Code: ReasonRegistryUnreadable, Message: "The VS Code extension format has no stage " + name + "."}
 }
@@ -235,7 +262,7 @@ func probeDocument(ctx context.Context, r formats.ProbeRun) formats.ProbeVerdict
 	case a.Status == http.StatusTooManyRequests:
 		return formats.ProbeVerdict{Facts: facts, Code: HintRateLimited, Message: rateLimited(a.Address, a.Header)}
 	case (a.Status == http.StatusNotFound || a.Status == http.StatusGone) && !a.WebPage() && json.Valid(body.b.Bytes()):
-		return formats.ProbeVerdict{Facts: append(facts, formats.ProbeFact{Name: factHeld, Value: "no"})}
+		return formats.ProbeVerdict{Facts: append(facts, formats.ProbeFact{Name: factHeld, Value: factNo})}
 	case a.Status < http.StatusOK || a.Status >= http.StatusMultipleChoices:
 		return formats.ProbeVerdict{Facts: facts, Code: ReasonExtensionUnreadable, Message: a.Address + " answered " + strconv.Itoa(a.Status) +
 			", not with an extension's document or Open VSX's answer that it has none."}
@@ -245,6 +272,125 @@ func probeDocument(ctx context.Context, r formats.ProbeRun) formats.ProbeVerdict
 		return formats.ProbeVerdict{Facts: facts, Code: ReasonExtensionUnreadable, Message: a.Address + " answered, but not with the " +
 			"extension's document Open VSX writes, which a remote reads for every extension."}
 	}
-	facts = append(facts, formats.ProbeFact{Name: factHeld, Value: "yes"}, formats.ProbeFact{Name: factLatest, Value: o.Version})
-	return formats.ProbeVerdict{Facts: facts}
+	facts = append(facts, formats.ProbeFact{Name: factHeld, Value: factYes}, formats.ProbeFact{Name: factLatest, Value: o.Version})
+	return formats.ProbeVerdict{Facts: facts, Carry: &probedExtension{ext: probeExtension, object: o}}
+}
+
+// probedExtension is what the stage extension hands the stage signingKey: the extension the registry holds and its document.
+type probedExtension struct {
+	ext    extension
+	object upstreamObject
+}
+
+// probeSigningKey reads the key the registry signs an extension with and holds it to vsx.upstreamKeys as a fill does (R-VSX-015,
+// Q-VSX-9663): a key outside them fails the stage, since every signed .vsix of the remote would be refused, and is offered beside those
+// the remote has. The extension is the stage extension's, else the one the search listed, so that a registry of the organization's own
+// extensions is tested too.
+func probeSigningKey(ctx context.Context, r formats.ProbeRun) formats.ProbeVerdict {
+	if r.Fetch == nil {
+		return formats.ProbeVerdict{Code: ReasonExtensionUnreadable, Message: "The test cannot ask the upstream."}
+	}
+	of, err := signedExtension(ctx, r)
+	if err != nil {
+		return formats.ProbeVerdict{Err: err}
+	}
+	if of == nil {
+		return formats.ProbeVerdict{Facts: []formats.ProbeFact{{Name: factExtensionAsked, Value: factNone}}}
+	}
+	facts := []formats.ProbeFact{{Name: factExtensionAsked, Value: of.ext.id()}}
+	fact := func(name, value string) { facts = append(facts, formats.ProbeFact{Name: name, Value: value}) }
+	id := of.object.keyID()
+	if of.object.Files["signature"] == "" || id == "" {
+		fact(factSignatureListed, factNo)
+		return formats.ProbeVerdict{Facts: facts}
+	}
+	fact(factSignatureListed, factYes)
+	fact(factKeyID, id)
+	body := &boundedBuffer{max: maxFileDocBytes}
+	a, err := r.Fetch(ctx, keyPath(id), body)
+	switch {
+	case err != nil && !errors.Is(err, errProbeDocumentBound):
+		return formats.ProbeVerdict{Facts: facts, Err: err}
+	case a.Status == http.StatusTooManyRequests:
+		return formats.ProbeVerdict{Facts: facts, Code: HintRateLimited, Message: rateLimited(a.Address, a.Header)}
+	}
+	var key *sigzip.Key
+	if err == nil && a.Status == http.StatusOK {
+		if key, err = sigzip.ParseKey(body.b.Bytes()); err != nil {
+			key = nil // served, and not one a fill checks with
+		}
+	}
+	v := keyVerdict(memberSettings(r.Settings), id, key, a.Address, of.ext)
+	v.Facts = append(facts, v.Facts...)
+	return v
+}
+
+// keyVerdict holds the key id the registry serves at address, nil for one it does not serve or that does not read, to the remote's
+// upstream keys: facts for the stage, and its failure where a fill refuses what the key signs. Without a key a fill checks with the
+// upstream keys, or stores the extension as Key unavailable (Q-VSX-14), so the stage passes.
+func keyVerdict(set settings, id string, key *sigzip.Key, address string, of extension) formats.ProbeVerdict {
+	trusted, err := set.trustedKeys()
+	if err != nil {
+		return formats.ProbeVerdict{Err: err}
+	}
+	held := factNone
+	if len(trusted) > 0 {
+		held = strconv.Itoa(len(trusted))
+	}
+	if key == nil {
+		return formats.ProbeVerdict{Facts: []formats.ProbeFact{{Name: factKeyServed, Value: factNo}, {Name: factUpstreamKeys, Value: held}}}
+	}
+	// The key's fingerprint is a detail of the offer, no fact of the stage (R-UI-283): the ID names the key.
+	v := formats.ProbeVerdict{Facts: []formats.ProbeFact{{Name: factUpstreamKeys, Value: held}}}
+	switch {
+	case len(trusted) == 0:
+		return v
+	case slices.ContainsFunc(trusted, key.Equal):
+		v.Facts = append(v.Facts, formats.ProbeFact{Name: factKeyTrusted, Value: factYes})
+		return v
+	}
+	v.Facts = append(v.Facts, formats.ProbeFact{Name: factKeyTrusted, Value: factNo})
+	v.Code, v.Message = ReasonKeyUntrusted, address+" is the key the registry signs "+of.id()+
+		" with, and none of the remote's upstream keys: the remote refuses every extension signed with it."
+	if len(trusted) < sigzip.MaxKeys {
+		v.Offer = &formats.ProbeOffer{
+			Setting: "/" + string(ID) + "/upstreamKeys", Value: set.UpstreamKeys + "\n" + key.PEM(),
+			Facts: []formats.ProbeFact{{Name: factKeyID, Value: id}, {Name: factFingerprint, Value: key.Fingerprint()}},
+		}
+	}
+	return v
+}
+
+// signedExtension is the extension whose key the stage signingKey reads: the one the stage extension read, else the search's hit with its
+// document; nil where the registry lists none whose document reads.
+func signedExtension(ctx context.Context, r formats.ProbeRun) (*probedExtension, error) {
+	if of, ok := r.Carry.(*probedExtension); ok {
+		return of, nil
+	}
+	var page struct {
+		Extensions []struct{ Namespace, Name string }
+	}
+	if json.Unmarshal(r.Answer.Body, &page) != nil || len(page.Extensions) == 0 {
+		return nil, nil //nolint:nilerr // a page that does not read, or an empty registry, names no key
+	}
+	hit, err := names.ParseID(page.Extensions[0].Namespace + "." + page.Extensions[0].Name)
+	if err != nil {
+		return nil, nil //nolint:nilerr // a hit whose ID no remote asks for has no key to read
+	}
+	e := extension{ns: names.Fold(hit.Namespace), name: names.Fold(hit.Name)}
+	body := &boundedBuffer{max: maxAnswerBytes}
+	a, err := r.Fetch(ctx, e.document(), body)
+	switch {
+	case errors.Is(err, errProbeDocumentBound):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	case a.Status != http.StatusOK:
+		return nil, nil
+	}
+	o, err := readObject(e, body.b.Bytes())
+	if err != nil {
+		return nil, nil //nolint:nilerr // the document says nothing of a key
+	}
+	return &probedExtension{ext: e, object: o}, nil
 }

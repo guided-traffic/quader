@@ -187,7 +187,7 @@ func (c *Clients) TestUnsaved(ctx context.Context, p repository.UnsavedProbe, pr
 	if reason, detail, off := c.offline(p.Settings); off {
 		return c.refused(p.Settings, stages, reason, detail, progress)
 	}
-	cl, err := c.ephemeral("upstream-test", p.Settings, p.Password, p.Headers)
+	cl, err := c.ephemeral("upstream-test", p.Format, p.Settings, p.Password, p.Headers)
 	if err != nil {
 		return c.refusedBuild(p.Settings, stages, err, progress)
 	}
@@ -477,7 +477,11 @@ func redirectFailure(err error) error {
 	case errors.Is(err, outbound.ErrInsecureRedirect):
 		return outbound.Failed(ReasonInsecureRedirect, "the upstream redirected from https to http, which Quader refuses")
 	case errors.Is(err, outbound.ErrForeignRedirect):
-		return outbound.Failed(ReasonForeignRedirect, "the upstream redirected to a host the repository may not reach")
+		at := "a host"
+		if t := (*RefusedTarget)(nil); errors.As(err, &t) {
+			at = "the host " + t.Host() + ","
+		}
+		return outbound.Failed(ReasonForeignRedirect, "the upstream redirected to "+at+" the repository may not reach")
 	}
 	return err
 }
@@ -659,13 +663,7 @@ func (p *probeCheck) signature(ctx context.Context, s *outbound.Step) error {
 	for _, f := range v.Facts {
 		s.Fact(f.Name, f.Value)
 	}
-	if o := v.Offer; o != nil && strings.HasPrefix(o.Setting, p.member) {
-		offer := outbound.Offer{Setting: o.Setting, Value: o.Value}
-		for _, f := range o.Facts {
-			offer.Facts = append(offer.Facts, outbound.Fact{Name: f.Name, Value: f.Value})
-		}
-		s.Offer(offer)
-	}
+	p.offer(s, v.Offer)
 	switch {
 	case v.Code != "":
 		return outbound.Failed(v.Code, v.Message)
@@ -673,6 +671,18 @@ func (p *probeCheck) signature(ctx context.Context, s *outbound.Step) error {
 		s.Skip(ReasonNothingSigned, "GET "+p.asked+" asks the upstream's address and no file it signs, so there is no signature to verify")
 	}
 	return nil
+}
+
+// offer puts the value a verdict of the format offers for a setting of its member into the stage; nil offers none.
+func (p *probeCheck) offer(s *outbound.Step, o *catalog.ProbeOffer) {
+	if o == nil || !strings.HasPrefix(o.Setting, p.member) {
+		return
+	}
+	offer := outbound.Offer{Setting: o.Setting, Value: o.Value}
+	for _, f := range o.Facts {
+		offer.Facts = append(offer.Facts, outbound.Fact{Name: f.Name, Value: f.Value})
+	}
+	s.Offer(offer)
 }
 
 // beside asks a file beside the probe's file, the probe's address with the format's suffix: the detached signature (Q-ARCH-1339) or the

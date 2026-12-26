@@ -293,7 +293,7 @@ func readRemotePart(ctx context.Context, rq *formats.Request, st Store, e extens
 		switch {
 		case part.rules != nil && !part.rules.Set.Decide(e.id(), v.Version).Delivered:
 			part.refused = append(part.refused, v.Version)
-		case !aged(v), (d.Restricted || part.cause != nil) && !part.stored(v):
+		case !aged(e.id(), v), (d.Restricted || part.cause != nil) && !part.stored(v):
 		default:
 			part.listed.Versions = append(part.listed.Versions, v)
 		}

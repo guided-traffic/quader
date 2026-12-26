@@ -15,9 +15,8 @@ per target platform (`universal`, `linux-x64`, `darwin-arm64`, …).
 
 | Act | State |
 |---|---|
-| the editors' gallery: install, updates, search, details | works; tried with code-server 4.151.0 |
-| Open VSX's API for `ovsx get` and `ovsx publish`, Theia and another Quader's remote | works; tried with ovsx 1.5.0 |
-| local, remote and virtual repositories; **Set up client**; **Upload extension**; the extension's page | works |
+| the editors' gallery | works; tried with code-server 4.151.0 |
+| Open VSX's API for `ovsx`, Theia and another Quader's remote | works; tried with ovsx 1.5.0 |
 
 ## Create a repository
 
@@ -33,9 +32,9 @@ administrator switches on `upstream/open-vsx` in [Upstream registries](../admini
 |---|---|---|---|
 | **Registry** | `api/version` | the extensions listed, the version | no search page or no version |
 | **Extension API** | `api/redhat/vscode-yaml` | its newest version, the request limit, what is left | `429` or no Open VSX document; a registry without it passes |
+| **Signing key** | the key an extension is signed with | its ID | it is none of the **Upstream keys**; **Use this key** adds it |
 
-**Format** names a mistyped address, such as the Visual Studio Marketplace, whose terms allow Microsoft's products only, or a
-missing repository of another Quader.
+**Format** names a mistyped address, such as the Visual Studio Marketplace's, or a missing repository of another Quader.
 
 ## Publish an extension
 
@@ -77,7 +76,7 @@ public ones, and takes your pipeline's publish. Give your editors its address: *
 
 - Each member keeps its rules and its wiki: a block or a release age of a remote holds back that remote's versions only.
 - The first publish of an ID that a remote member serves needs **manage**.
-- An editor without a token reads it only when every member is **Public**, your local one included.
+- An editor without a token reads it only when every member is **Public**.
 - The page of a version names the **Member** it comes from, if you may read that one.
 - A remote that does not answer is left out; what only it may hold answers `502`.
 
@@ -127,7 +126,7 @@ repository: a token as `Authorization: Bearer`, or none where the repository is 
 | Devin Desktop | two user settings; not tested by Quader |
 | Theia | `VSX_REGISTRY_URL` |
 
-All but code-server send no token: they read only a **Public** repository. VS Code reads only Microsoft's Marketplace.
+Only code-server sends a token; the others need a **Public** repository. VS Code reads only Microsoft's Marketplace.
 
 ![Set up client of a VS Code extension repository, the tab VSCodium](../shots/setup-vsx.light.webp)
 
@@ -150,7 +149,7 @@ code-server --install-extension redhat.vscode-yaml@1.18.0
 
 ## The extension's page
 
-A version's tab **Details** shows each platform's signature, and whether the rules deliver each member of the pack and each dependency.
+A version's tab **Details** shows each platform's signature, and whether the rules deliver the pack's members and the dependencies.
 
 ## Read it with ovsx or Theia
 
@@ -166,10 +165,10 @@ Neither `ovsx get` nor Theia sends a token.
 
 | Request | Answer |
 |---|---|
-| `api/<namespace>/<name>` | the newest version: its files, its versions, its platforms |
+| `api/<namespace>/<name>` | the newest version |
 | `api/<namespace>/<name>/<version>`, `…/latest`, `…/pre-release` | that version |
-| `api/v2/-/query?extensionId=<namespace>.<name>` | the extension's versions, at most 100 a page; a query that names no extension is refused |
-| `api/-/search?query=<text>` | a remote asks Open VSX each time; a local searches its own |
+| `api/v2/-/query?extensionId=<namespace>.<name>` | the extension's versions, at most 100 a page |
+| `api/-/search?query=<text>` | a remote asks Open VSX; a local searches its own |
 
 ## Block a publisher or an extension
 
@@ -190,38 +189,47 @@ The version's **Details** offer both blocks with **manage**. An editor sees:
 | an extension pack with a blocked member | the pack installs without it |
 | an installed extension that is blocked later | VSCodium and code-server with `controlUrl` remove it |
 
-`<repository URL>/vscode/control` lists for the editors the extensions and publishers of which the repository, or no member of a virtual
-one, serves any version; editors keep it five minutes. A local repository's names extensions whose every version is reported as malicious.
+Editors read the blocked extensions and publishers from `<repository URL>/vscode/control` and keep the list five minutes. A local
+repository's names extensions whose every version is reported as malicious.
 
 ## Minimum release age
 
-A version the upstream published fewer days ago than **Minimum release age** (**Advanced settings**) is not offered: the editor installs the
-version before, and a download of the young one answers `404`. The upstream writes the date. The field starts at **7** days; 0 offers every version at once.
+A version the upstream published fewer days ago than **Minimum release age** (**Advanced settings**, **7** at first) is not offered: the
+editor installs the version before, and a download answers `404`. 0 offers every version at once.
 
 | Case | Answer |
 |---|---|
-| the version was stored before the setting was raised | its `.vsix` stays served; it is listed once old enough |
+| stored before the setting was raised | its `.vsix` stays served; listed once old enough |
 | the upstream names no date | the age counts from the repository's first read |
+| the ID is in **Extensions without a minimum release age** | offered at once |
 
 ## What a remote checks
 
-The first request for a `.vsix` fetches it from Open VSX. Before it is stored:
+Before a `.vsix` is stored:
 
 | Check | Refused with |
 |---|---|
 | The file's SHA-256 is the one Open VSX's `.sha256` states | `upstream_integrity_mismatch` |
 | `extension/package.json` and `extension.vsixmanifest` name the ID, version and platform asked for; no other file unpacks over them | `upstream_package_mismatch` |
 | Where Open VSX lists a signature, its `.sigzip` verifies the file by the registry's key | `vsx_upstream_signature_invalid` |
+| That key is one of the **Upstream keys**, if there are any | `vsx_upstream_key_untrusted` |
+| A redirect leads to the registry's host or a further host of the repository | `foreign_host_denied` |
 
-A file without a listed signature shows **No signature**; one whose key is missing **Key unavailable**.
+A file without a listed signature shows **No signature**; one whose key is missing, without upstream keys, **Key unavailable**.
+
+### Upstream keys
+
+**Upstream keys** (**Advanced settings**) names whose signature counts. **Open VSX** fills in its own; for another registry **Test
+connection** offers the key: compare its fingerprint with the one its operator names. Add a new key below the old one, up to 8. Without
+keys Quader takes the one the registry names.
 
 ## Signature, advisories and malware
 
 | What | What you see |
 |---|---|
 | Open VSX's signature | The stored `.vsix`'s page, section **Signatures**: **Origin confirmed by registry**, checked by the stored key ([Signatures](../security/signatures.md)) |
-| Malicious extensions | osv.dev's reports of OpenSSF's malicious-packages, of Open VSX's extensions and of the Marketplace's, matched by ID and version; another registry's remote, and a claimed name of a local, once `vulnerabilities.matchPublicAdvisories` is `always` ([Management API](../reference/api.md#repositories)). A malicious version is refused before it is fetched ([Vulnerabilities](../security/vulnerabilities.md)) |
-| Malware | Every `.vsix` is scanned with the files inside it. Malware refuses the `.vsix` and each file read from it ([Malware scanning](../security/malware-scanning.md)) |
+| Malicious extensions | osv.dev's reports of Open VSX's and the Marketplace's extensions, matched by ID and version; for another registry, and a claimed name of a local, once `vulnerabilities.matchPublicAdvisories` is `always` ([Management API](../reference/api.md#repositories)). Refused before it is fetched ([Vulnerabilities](../security/vulnerabilities.md)) |
+| Malware | A `.vsix` with malware inside is refused, and each file read from it ([Malware scanning](../security/malware-scanning.md)) |
 
 A remote also serves a stored file when Open VSX drops the version or is unreachable.
 
@@ -229,13 +237,13 @@ A remote also serves a stored file when Open VSX drops the version or is unreach
 
 | Code | Means |
 |---|---|
-| `unauthenticated`, `invalid_token` | no token, or an unknown, expired or revoked one |
-| `vsx_invalid_name`, `vsx_invalid_version`, `vsx_invalid_platform` | the path names no ID, version or target platform Open VSX accepts |
+| `unauthenticated`, `invalid_token` | no valid token |
+| `vsx_invalid_name`, `vsx_invalid_version`, `vsx_invalid_platform` | the path names none Open VSX accepts |
 | `not_allowed_in_repository` | the delivery rules block the extension or the version |
-| `malformed_request` | a query or search parameter Open VSX refuses, or a query that names no extension |
-| `upstream_integrity_mismatch`, `upstream_package_mismatch`, `vsx_upstream_signature_invalid` | the upstream's file failed a check above; nothing was stored |
-| `upstream_error` | Open VSX answered with an error, not at all, or with more than 100 versions in one page |
-| `no_deploy_target` | publish to a local repository; the virtual one has no deployment target |
+| `malformed_request` | a parameter Open VSX refuses, or a query without an extension |
+| `upstream_integrity_mismatch`, `upstream_package_mismatch`, `vsx_upstream_signature_invalid`, `vsx_upstream_key_untrusted` | the upstream's file failed a check above; nothing was stored |
+| `foreign_host_denied` | a redirect led elsewhere; add the host as a further host if it is the registry's |
+| `upstream_error` | Open VSX answered with an error, not at all, or beyond a bound |
 | `shadows_remote_package` | a remote member of a virtual serves this ID |
 | `vulnerability_blocked` | a malicious-extension report names the version |
 | `malware_found` | the scan found malware |

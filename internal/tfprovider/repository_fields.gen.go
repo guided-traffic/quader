@@ -1456,7 +1456,7 @@ func repositoryFields() []field {
 			json:        "vsx",
 			kind:        kindObject,
 			block:       blockFormat,
-			description: "The settings of the VS Code extension format, the `vsx` member of a repository document (R-REPO-004, formats/vsx.md R-VSX-022). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two.",
+			description: "The settings of the VS Code extension format, the `vsx` member of a repository document (R-REPO-004, formats/vsx.md R-VSX-015 and R-VSX-022). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two.",
 			fields: []field{
 				{
 					name:        "minimum_release_age",
@@ -1466,6 +1466,26 @@ func repositoryFields() []field {
 					def:         "7",
 					min:         bound(0),
 					max:         bound(365),
+				},
+				{
+					name:        "minimum_release_age_exceptions",
+					json:        "minimumReleaseAgeExceptions",
+					kind:        kindStrings,
+					description: "The class remote (R-VSX-022, Q-VSX-9662): the IDs of extensions `minimumReleaseAge` does not hold back, each `<publisher>.<name>`, compared without regard to case. Their versions are offered at once.",
+					maxItems:    256,
+					unique:      true,
+					item: &field{
+						kind:      kindString,
+						pattern:   "^[A-Za-z0-9_+$~-]{1,255}\\.[A-Za-z0-9_+$~-]{1,255}$",
+						maxLength: 511,
+					},
+				},
+				{
+					name:        "upstream_keys",
+					json:        "upstreamKeys",
+					kind:        kindString,
+					description: "The class remote (R-VSX-015, Q-VSX-9660): the public keys the registry signs its extensions with, as PEM: up to 8 Ed25519 keys. A `.vsix` the upstream lists a signature of is stored only when one of them verifies it, otherwise the download answers 502 `vsx_upstream_key_untrusted`. Without keys the key the upstream names decides. A create from the preset's URL has open-vsx.org's. A text that holds no such key is `422` `invalid_value` with the reason `public_key`.",
+					maxLength:   16384,
 				},
 			},
 		},

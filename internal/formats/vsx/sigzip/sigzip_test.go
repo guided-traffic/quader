@@ -267,7 +267,7 @@ func TestR_VSX_015_ReadsTheSigzipOfOpenVSX(t *testing.T) {
 	if len(sig) != SignatureSize {
 		t.Fatalf("signature of %d bytes", len(sig))
 	}
-	pemData, err := os.ReadFile("testdata/open-vsx-14ccb407.pem")
+	pemData, err := os.ReadFile("../openvsxkeys/open-vsx-14ccb407.pem")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +338,7 @@ func FuzzR_VSX_015_Read(f *testing.F) {
 		f.Add(data)
 		f.Add(data[:len(data)/2])
 	}
-	if data, err := os.ReadFile("testdata/open-vsx-14ccb407.pem"); err == nil {
+	if data, err := os.ReadFile("../openvsxkeys/open-vsx-14ccb407.pem"); err == nil {
 		f.Add(data)
 	}
 	f.Add([]byte("PK\x05\x06"))

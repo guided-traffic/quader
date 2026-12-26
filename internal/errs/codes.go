@@ -1434,6 +1434,9 @@ const (
 	// CodeVSXUpstreamSignatureInvalid: vsx_upstream_signature_invalid (UpstreamFailed), a .vsix whose upstream lists a signature that
 	// does not verify it, or a .sigzip that holds none (R-VSX-015, Q-VSX-40).
 	CodeVSXUpstreamSignatureInvalid = "vsx_upstream_signature_invalid"
+	// CodeVSXUpstreamKeyUntrusted: vsx_upstream_key_untrusted (UpstreamFailed), a .vsix no key of vsx.upstreamKeys signs (R-VSX-015,
+	// Q-VSX-9660).
+	CodeVSXUpstreamKeyUntrusted = "vsx_upstream_key_untrusted"
 	// CodeVSXInvalidPackage: vsx_invalid_package (Invalid), a publish whose body is no .vsix Quader reads, or whose package.json and
 	// manifest name another extension or version (R-VSX-028).
 	CodeVSXInvalidPackage = "vsx_invalid_package"
@@ -1846,7 +1849,7 @@ var registry = []CodeInfo{
 	// >>> M2 upstream
 	{CodeUpstreamSecretUnavailable, UpstreamFailed, "Upstream secret unavailable", "A secret of the remote repository's upstream configuration cannot be unsealed or resolved on this replica, for example a reference to a file that is missing or a sealed value that was copied from another row. Other repositories are unaffected; the repository's administrator re-enters the secret or fixes the reference. A file that cannot be used is also found after start without a request: the repository's settings name the replica, and quader_remote_secret_unresolved{repo} is 1."},
 	{CodeSourceNetworkUnavailable, UpstreamFailed, "Source network unavailable", "This replica has no interface address inside the remote repository's sourceNetwork, so it does not connect to the upstream. The failure does not count toward the circuit; another replica may have such an address."},
-	{CodeForeignHostDenied, UpstreamFailed, "Foreign host denied", "The upstream document points to a host that is neither the upstream origin nor an entry of the remote repository's extraHosts; Quader did not send a request."},
+	{CodeForeignHostDenied, UpstreamFailed, "Foreign host denied", "The upstream document points, or the upstream redirects, to a host that is neither the upstream origin nor an entry of the remote repository's extraHosts; Quader did not send a request."},
 	// <<< M2 upstream
 	//
 	// >>> M2 proxy
@@ -2101,6 +2104,7 @@ var registry = []CodeInfo{
 	{CodeVSXInvalidQuery, Invalid, "Invalid extension query", "The body of extensionquery is not the JSON an editor sends: an object with filters of criteria, each criterion a filterType number and a value string, a page number and size of zero or more, and flags. The detail names what is wrong."},
 	{CodeVSXQueryTooLarge, TooLarge, "Extension query too large", "The body of extensionquery is past one of its bounds: 64 KiB, 10 filters, 1,024 criteria in a filter, a page size of 1,024, a value of 511 characters. The detail names the bound."},
 	{CodeVSXUpstreamSignatureInvalid, UpstreamFailed, "Upstream signature invalid", "The upstream lists a signature of the extension's .vsix that does not verify it, or a .sigzip that holds no signature of 64 bytes. Nothing was stored; the version is not served until the upstream serves a .vsix its signature verifies."},
+	{CodeVSXUpstreamKeyUntrusted, UpstreamFailed, "Upstream key not trusted", "The extension's .vsix is signed with a key that is not one of the remote's vsx.upstreamKeys. Nothing was stored. When the registry has a new key, add it to the repository's upstream keys after comparing it with the one the registry publishes."},
 	{CodeVSXInvalidPackage, Invalid, "Invalid extension package", "The body is not a .vsix Quader reads: no zip with extension/package.json and extension.vsixmanifest, a member that does not read, a package.json and a manifest that name another publisher, name or version, or more dependencies than an extension may name. The detail names what is wrong. Nothing was stored."},
 	{CodeVSXVersionExists, Conflict, "Extension version published", "The repository holds this version for this target platform with other bytes, or holds it in the trash: a published .vsix is never replaced. Publish a new version, or restore the one in the trash."},
 	{CodeMavenFileExists, Conflict, "Maven file exists", "The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build."},

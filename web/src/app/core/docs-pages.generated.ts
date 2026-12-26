@@ -280,6 +280,7 @@ export interface DocPages {
     | 'set-up-an-editor'
     | 'signature-advisories-and-malware'
     | 'the-extensions-page'
+    | 'upstream-keys'
     | 'what-a-remote-checks'
     | 'what-works-today'
     | 'who-reads-the-readme';

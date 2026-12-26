@@ -10,7 +10,7 @@ An editor shows no status or code; it reports a refused install as an extension 
 | 400 | `vsx_invalid_name`, `vsx_invalid_version`, `vsx_invalid_platform` | The path names no ID, version or target platform Open VSX accepts | Check the ID, such as `redhat.vscode-yaml` |
 | 403 | `vulnerability_blocked`, `malware_found` | A malicious-extension report names the version, or the scan found malware | Do not install it |
 {{if ne .Class "local"}}| 502 | `upstream_error` | The upstream answered with an error, and nothing is stored | Retry later; tell an administrator when it persists |
-| 502 | `upstream_integrity_mismatch`, `vsx_upstream_signature_invalid` | The upstream's file failed a check; nothing was kept | Tell an administrator; do not work around it |{{end}}{{if eq .Class "virtual"}}
+| 502 | `upstream_integrity_mismatch`, `vsx_upstream_signature_invalid`, `vsx_upstream_key_untrusted` | The upstream's file failed a check; nothing was kept | Tell an administrator; do not work around it |{{end}}{{if eq .Class "virtual"}}
 {{end}}{{if ne .Class "remote"}}| 400 | `vsx_invalid_package` | The published file is no `.vsix`, or its manifest and its `package.json` name different extensions or versions | Package the extension again with vsce |
 | 403 | `shadows_remote_package` | A public extension of the same ID is served beside this repository | Publish under a publisher of your own, or ask a manager of the repository |
 | 409 | `vsx_version_exists` | The version was published before with other bytes, or it lies in the trash | Publish a new version, or restore it from the trash |

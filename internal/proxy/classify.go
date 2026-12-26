@@ -196,6 +196,12 @@ func (e *Engine) classifyTransport(rem Remote, target *url.URL, err error, idle 
 	case upstream.CodeInsecureRedirect:
 		return failure{err: errs.E(errs.UpstreamFailed, errs.CodeInsecureRedirect, "The upstream redirected from https to http, which Quader refuses.")}
 	case upstream.CodeForeignHostDenied:
+		if t := (*upstream.RefusedTarget)(nil); errors.As(err, &t) {
+			// A format that holds redirects to the repository's hosts (catalog.Facts.RedirectsHeldToHosts): the failure names the target.
+			return failure{err: errs.E(errs.UpstreamFailed, errs.CodeForeignHostDenied, "The upstream redirected to the host "+t.Host()+
+				", which is neither the upstream of the repository "+rem.Repo.Name.String()+" nor one of its extraHosts; Quader did not follow.",
+				errs.WithCause(t))}
+		}
 		return failure{err: errs.E(errs.UpstreamFailed, errs.CodeForeignHostDenied, "The discovery host "+host+" redirected to another host, which Quader does not follow.")}
 	case upstream.CodeConnectTimeout:
 		return failure{count: true, err: errs.E(errs.UpstreamTimeout, errs.CodeUpstreamTimeout,

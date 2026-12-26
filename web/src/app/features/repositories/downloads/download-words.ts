@@ -554,6 +554,8 @@ export function contentSentence(code: string): string | null {
       return $localize`:@@downloads.why.rpm-signature:No key of the repository's upstream keys verifies the upstream's repomd.xml, so Quader read none of its metadata. A Maintainer or Owner can check the upstream keys in the repository's settings.`;
     case 'vsx_upstream_signature_invalid':
       return $localize`:@@downloads.why.vsx-signature:The upstream lists a signature of the extension that does not verify it with the registry's key, so it was not stored.`;
+    case 'vsx_upstream_key_untrusted':
+      return $localize`:@@downloads.why.vsx-key:The upstream signs the extension with a key that is not one of the repository's upstream keys, so it was not stored. If the registry has a new key, a Maintainer or Owner can add it to the upstream keys in the repository's settings.`;
     case 'hex_upstream_unverified':
       return $localize`:@@downloads.why.hex-unverified:The upstream's Hex registry did not pass the check of its signature, its keys or its freshness, so nothing of it was stored. A Maintainer or Owner can check the upstream keys in the repository's settings.`;
     case 'apk_identity_mismatch':

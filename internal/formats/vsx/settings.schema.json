@@ -6,6 +6,13 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
+    "upstreamKeys": {
+      "title": "Upstream keys",
+      "description": "The public keys the registry signs its extensions with, pasted as PEM: up to 8 Ed25519 keys; a preset fills in the registry's key. A signed extension is stored only when one of them verifies it; without keys Quader trusts whichever key the registry names.",
+      "type": "string",
+      "x-quader-classes": ["remote"],
+      "maxLength": 16384
+    },
     "minimumReleaseAge": {
       "title": "Minimum release age in days",
       "description": "A version the upstream published fewer days ago than this is not offered or downloaded, so editors get the version before it; a version already stored stays available. 0 offers every version at once.",
@@ -14,6 +21,16 @@
       "maximum": 365,
       "default": 7,
       "x-quader-classes": ["remote"]
+    },
+    "minimumReleaseAgeExceptions": {
+      "title": "Extensions without a minimum release age",
+      "description": "The IDs of extensions whose new versions are offered at once, each the publisher and the name with a dot between them; upper and lower case do not matter. Use it for a publisher you trust or for an urgent fix.",
+      "type": "array",
+      "maxItems": 256,
+      "uniqueItems": true,
+      "default": [],
+      "x-quader-classes": ["remote"],
+      "items": { "type": "string", "maxLength": 511, "pattern": "^[A-Za-z0-9_+$~-]{1,255}\\.[A-Za-z0-9_+$~-]{1,255}$" }
     }
   }
 }

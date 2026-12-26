@@ -17,12 +17,13 @@ import (
 //	answer (gallery, REST, search) ─▶ the caller's right ─▶ DocumentView.Package ─▶ per version: DocumentView.Version ∧ versionFilter
 //	file (.vsix, document, member)  ─▶ the caller's right ─▶ Undelivered ─▶ DocumentView ─▶ not stored: objectHeldBack before the fetch
 
-// versionFilter is the filter of one request's versions: false for a version the minimum release age holds back at the request's clock.
-func versionFilter(rq *formats.Request) func(rows.Version) bool {
-	age := releaseAge(rq)
-	if age == 0 {
-		return func(rows.Version) bool { return true }
+// versionFilter is the filter of one request's versions, each with the folded ID of its extension: false for a version the minimum
+// release age holds back at the request's clock.
+func versionFilter(rq *formats.Request) func(folded string, v rows.Version) bool {
+	ages := releaseAgesOf(rq)
+	if ages.age == 0 {
+		return func(string, rows.Version) bool { return true }
 	}
 	now := time.Now()
-	return func(v rows.Version) bool { return !heldBack(age, v, now) }
+	return func(folded string, v rows.Version) bool { return !heldBack(ages.of(folded), v, now) }
 }

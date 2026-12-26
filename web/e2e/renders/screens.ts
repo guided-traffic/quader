@@ -4312,14 +4312,76 @@ const vsxPassed: TestResult = (() => {
       ...probed.stages,
       stage('registry', 41, { request: 'GET https://open-vsx.org/api/version', status: '200 OK', extensionsListed: '25709', registryVersion: 'v1.5.0-ef.1' }),
       stage('extension', 96, { extensionAsked: 'redhat.vscode-yaml', rateLimit: '10800', rateLimitRemaining: '10798', held: 'yes', latest: '1.19.0' }),
+      stage('signingKey', 38, {
+        extensionAsked: 'redhat.vscode-yaml',
+        signatureListed: 'yes',
+        keyId: '14ccb407-4e79-41ed-be5a-6d608325c45a',
+        request: 'GET https://open-vsx.org/api/-/public-key/14ccb407-4e79-41ed-be5a-6d608325c45a',
+        status: '200 OK',
+        upstreamKeys: '1',
+        keyTrusted: 'yes',
+      }),
     ],
   };
+})();
+
+/** The public key of a registry of the organization's own, made for the render. */
+const vsxOwnKey = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAE5jeRWXnp7YqPWWWZxJxGXyxFEHXXXuMcsAGpwJVFSU=
+-----END PUBLIC KEY-----
+`;
+
+/** A registry that signs with a key the remote does not list: the stage signingKey fails and offers the key (Q-VSX-9663). */
+const vsxKeyUntrusted: TestResult = (() => {
+  const id = '5c0de1f2-8f3a-4b52-9d0e-2b7a61c4e8f7';
+  const key = `https://extensions.example.com/api/-/public-key/${id}`;
+  const fingerprint = '3b1f6c0d9a2e47588e0c5d7f1a6b94c2d8e3f7051b4a69cc27e8d0f35a917b64';
+  const probed = passedTest({
+    asked: 'https://extensions.example.com/api/-/search',
+    status: '200 OK',
+    format: { probePath: 'api/-/search?size=1', contentType: 'application/json' },
+  });
+  const staged = {
+    ...probed,
+    stages: [
+      ...probed.stages,
+      stage('registry', 12, { request: 'GET https://extensions.example.com/api/version', status: '200 OK', extensionsListed: '12', registryVersion: 'v1.5.0' }),
+      stage('extension', 9, { extensionAsked: 'redhat.vscode-yaml', held: 'no' }),
+      stage('signingKey', 11, {}),
+    ],
+  };
+  return failedTest(
+    staged,
+    'signingKey',
+    'vsx_upstream_key_untrusted',
+    `${key} is the key the registry signs acme.build-tools with, and none of the remote's upstream keys: the remote refuses every extension signed with it.`,
+    {
+      facts: [
+        { name: 'extensionAsked', value: 'acme.build-tools' },
+        { name: 'signatureListed', value: 'yes' },
+        { name: 'keyId', value: id },
+        { name: 'request', value: `GET ${key}` },
+        { name: 'status', value: '200 OK' },
+        { name: 'upstreamKeys', value: '1' },
+        { name: 'keyTrusted', value: 'no' },
+      ],
+      exchange: exchange(key, 200, { 'Content-Type': 'text/plain' }, vsxOwnKey),
+      offer: {
+        setting: '/vsx/upstreamKeys',
+        value: vsxOwnKey,
+        facts: [
+          { name: 'keyId', value: id },
+          { name: 'fingerprint', value: fingerprint },
+        ],
+      },
+    },
+  );
 })();
 
 /** The stages of a test of a repository of another Quader whose search answered `status`, the format's own after them. */
 function vsxOfQuader(asked: string, status: string): TestResult {
   const probed = passedTest({ asked, status, credential: 'bearer', format: { probePath: 'api/-/search?size=1', contentType: 'application/json' } });
-  return { ...probed, stages: [...probed.stages, stage('registry', 0, {}), stage('extension', 0, {})] };
+  return { ...probed, stages: [...probed.stages, stage('registry', 0, {}), stage('extension', 0, {}), stage('signingKey', 0, {})] };
 }
 
 /** Another Quader refuses the remote's token at the search: the stage Credential fails with the search's request and answer (Q-VSX-109). */
@@ -4355,7 +4417,7 @@ const vsxNoVersion: TestResult = (() => {
   const asked = 'https://extensions.example.com/api/-/search';
   const version = 'https://extensions.example.com/api/version';
   const probed = passedTest({ asked, status: '200 OK', format: { probePath: 'api/-/search?size=1', contentType: 'application/json' } });
-  const staged = { ...probed, stages: [...probed.stages, stage('registry', 0, {}), stage('extension', 0, {})] };
+  const staged = { ...probed, stages: [...probed.stages, stage('registry', 0, {}), stage('extension', 0, {}), stage('signingKey', 0, {})] };
   return failedTest(
     staged,
     'registry',
@@ -4470,7 +4532,7 @@ async function* vsxRemoteForm(page: Page): AsyncGenerator<string> {
   const upstream = page.locator('quader-upstream-settings');
   await page.route('**/upstream-tests', (route) => testStream(route, vsxPassed));
   await upstream.locator('.test > button').click();
-  await expect(upstream.locator('[data-stage="extension"]')).toBeVisible();
+  await expect(upstream.locator('[data-stage="signingKey"]')).toBeVisible();
   yield 'test';
   await page.unroute('**/upstream-tests');
   await page.locator('#f-remote-url').fill('https://quader.example.com/api/vsx/tools/vsx-extensions/');
@@ -4492,6 +4554,11 @@ async function* vsxRemoteForm(page: Page): AsyncGenerator<string> {
   await upstream.locator('.test > button').click();
   await expect(upstream.locator('[data-stage="registry"] [data-testid="connection-test-reason"]')).toBeVisible();
   yield 'test-registry';
+  await page.unroute('**/upstream-tests');
+  await page.route('**/upstream-tests', (route) => testStream(route, vsxKeyUntrusted));
+  await upstream.locator('.test > button').click();
+  await expect(upstream.locator('[data-stage="signingKey"] [data-testid="upstream-use-offer"]')).toBeVisible();
+  yield 'test-key';
   await page.unroute('**/upstream-tests');
   await page.locator('#f-remote-url').fill('https://open-vsx.org/');
   await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();

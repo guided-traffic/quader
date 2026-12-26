@@ -19543,7 +19543,7 @@ type ConnectionTestStage struct {
 	// Name `address`, `dns`, `tcp`, `tls`, then the protocol's: the language model's `http`, `authentication`, `models`, `tool_call`;
 	// a remote repository's upstream's `http`, `credential`, `format`, and `signature` for a format that verifies its upstream
 	// with keys of its settings (apk, RPM, Debian; Q-ARCH-1335, Q-ARCH-1339, Q-DEB-1321), then the format's own stages (Q-ARCH-1462): CRAN's
-	// `index` and `file`, VS Code extensions' `registry` and `extension`, Hex's `keys` and `names`.
+	// `index` and `file`, VS Code extensions' `registry`, `extension` and `signingKey`, Hex's `keys` and `names`.
 	Name string `json:"name"`
 
 	// Offer A value the stage offers for an empty setting of the form tested, absent for none (Q-REPO-678): an RPM remote's stage
@@ -19569,7 +19569,7 @@ type ConnectionTestStage struct {
 	// signs (Q-DEB-1321). The format's own
 	// stages (Q-ARCH-1462): `response_too_large`, `probe_error`, the request's reasons for a file a stage asks, and CRAN's
 	// `cran_index_unreadable`, `cran_file_absent` or `cran_file_mismatch`, VS Code extensions' `vsx_registry_unreadable`,
-	// `vsx_extension_unreadable` or `vsx_rate_limited`, Hex's `hex_key_missing`, `hex_key_list_absent`, `hex_key_list_expired`,
+	// `vsx_extension_unreadable`, `vsx_rate_limited` or `vsx_upstream_key_untrusted`, Hex's `hex_key_missing`, `hex_key_list_absent`, `hex_key_list_expired`,
 	// `hex_key_list_unverified`, `hex_names_unverified`, `hex_names_not_current`, `hex_names_expired`, `hex_names_unreadable` or
 	// `hex_other_repository`. The formats' hints, of the
 	// upstream's stage `format` (ADR-329), whose `detail` is the format's sentence naming the address asked:
@@ -27818,7 +27818,7 @@ type Repository struct {
 	Visibility *RepositoryVisibility `json:"visibility,omitempty"`
 
 	// Vsx The settings of the VS Code extension format, the `vsx` member of a repository document (R-REPO-004, formats/vsx.md
-	// R-VSX-022). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+	// R-VSX-015 and R-VSX-022). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
 	// `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two.
 	Vsx *VsxSettings `json:"vsx,omitempty"`
 
@@ -33815,7 +33815,7 @@ type VisibilitySettingsPatch struct {
 }
 
 // VsxSettings The settings of the VS Code extension format, the `vsx` member of a repository document (R-REPO-004, formats/vsx.md
-// R-VSX-022). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
+// R-VSX-015 and R-VSX-022). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`;
 // `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two.
 type VsxSettings struct {
 	// MinimumReleaseAge The class remote (R-VSX-022, Q-VSX-19, Q-VSX-61): a version the upstream published fewer days ago than this is not offered
@@ -33823,6 +33823,16 @@ type VsxSettings struct {
 	// file. The age counts from the upstream's timestamp, or, where the upstream writes none, from when the remote first read
 	// the version. 0 offers every version at once.
 	MinimumReleaseAge *int `json:"minimumReleaseAge,omitempty"`
+
+	// MinimumReleaseAgeExceptions The class remote (R-VSX-022, Q-VSX-9662): the IDs of extensions `minimumReleaseAge` does not hold back, each
+	// `<publisher>.<name>`, compared without regard to case. Their versions are offered at once.
+	MinimumReleaseAgeExceptions *[]string `json:"minimumReleaseAgeExceptions,omitempty"`
+
+	// UpstreamKeys The class remote (R-VSX-015, Q-VSX-9660): the public keys the registry signs its extensions with, as PEM: up to 8 Ed25519
+	// keys. A `.vsix` the upstream lists a signature of is stored only when one of them verifies it, otherwise the download
+	// answers 502 `vsx_upstream_key_untrusted`. Without keys the key the upstream names decides. A create from the preset's URL
+	// has open-vsx.org's. A text that holds no such key is `422` `invalid_value` with the reason `public_key`.
+	UpstreamKeys *string `json:"upstreamKeys,omitempty"`
 }
 
 // VulnerabilityAdvisory One advisory (R-VULN-020). `details` is Markdown from an untrusted source and has to be rendered through the sanitizer (R-UI-008).

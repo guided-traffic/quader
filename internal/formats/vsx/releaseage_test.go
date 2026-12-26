@@ -54,7 +54,7 @@ func TestR_VSX_022_TheReleaseAgeHoldsBackAYoungVersionAtAFixedClock(t *testing.T
 
 // TestR_VSX_022_AYoungVersionIsNotListedNotFetchedAndAnswers404: a remote whose upstream published its newest version an hour ago names
 // the version before in the gallery's latest and in Open VSX's document, and answers 404 for the young .vsix without fetching it; with
-// the setting 0 it names the young version.
+// the setting 0, and where vsx.minimumReleaseAgeExceptions names the extension in any case, it names the young version.
 func TestR_VSX_022_AYoungVersionIsNotListedNotFetchedAndAnswers404(t *testing.T) {
 	old := time.Now().Add(-30 * day).UTC().Format(time.RFC3339Nano)
 	young := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339Nano)
@@ -78,10 +78,16 @@ func TestR_VSX_022_AYoungVersionIsNotListedNotFetchedAndAnswers404(t *testing.T)
 
 	for _, c := range []struct {
 		setting int
+		except  []string
 		want    string
-	}{{DefaultMinimumReleaseAge, kitKept}, {0, kitRefused}} {
+	}{
+		{DefaultMinimumReleaseAge, nil, kitKept},
+		{0, nil, kitRefused},
+		{DefaultMinimumReleaseAge, []string{"kit.other", "kit.core-tools"}, kitKept},
+		{DefaultMinimumReleaseAge, []string{"Kit.Core"}, kitRefused},
+	} {
 		o := remoteOptions()
-		o.Remote, o.Document = up, map[string]any{"vsx": map[string]any{"minimumReleaseAge": c.setting}}
+		o.Remote, o.Document = up, map[string]any{"vsx": map[string]any{"minimumReleaseAge": c.setting, "minimumReleaseAgeExceptions": c.except}}
 		h := formattest.NewHost(New(), o)
 		if err := listedUpstream(h, up); err != nil {
 			t.Fatal(err)
@@ -97,13 +103,13 @@ func TestR_VSX_022_AYoungVersionIsNotListedNotFetchedAndAnswers404(t *testing.T)
 		var latest galleryExtension
 		if resp := get("vscode/gallery/kit/core/latest"); resp.Code != http.StatusOK || json.Unmarshal(resp.Body.Bytes(), &latest) != nil ||
 			!slices.Equal(versionsOf(latest), []string{c.want + "@universal"}) {
-			t.Errorf("setting %d: latest %d %s, want %s", c.setting, resp.Code, resp.Body, c.want)
+			t.Errorf("setting %d but %v: latest %d %s, want %s", c.setting, c.except, resp.Code, resp.Body, c.want)
 		}
 		var doc struct{ Version string }
 		if resp := get(e.document()); resp.Code != http.StatusOK || json.Unmarshal(resp.Body.Bytes(), &doc) != nil || doc.Version != c.want {
-			t.Errorf("setting %d: the document %d %s, want %s", c.setting, resp.Code, resp.Body, c.want)
+			t.Errorf("setting %d but %v: the document %d %s, want %s", c.setting, c.except, resp.Code, resp.Body, c.want)
 		}
-		if c.setting == 0 {
+		if c.want == kitRefused {
 			continue
 		}
 		young := kitSpec(kitRefused, "")

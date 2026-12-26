@@ -171,6 +171,10 @@ type Facts struct {
 	// or updated with them: 422 not_applicable (Q-NPM-79). Register holds it equal to
 	// formats.Descriptor.VerifyAnnouncedDigests.
 	ChecksumAlwaysVerified bool
+	// RedirectsHeldToHosts is true for a format whose remote follows a redirect only to the upstream's own host and an entry of
+	// remote.extraHosts (R-REPO-039 "A format page MAY restrict redirect targets further"; formats/vsx.md Q-VSX-9661); any other target is
+	// 502 foreign_host_denied and is not asked. False follows a redirect to every host the egress rules allow, without the credential.
+	RedirectsHeldToHosts bool
 	// LowerCasePaths is true for a format whose canonical package paths are lower case (NuGet's layout,
 	// R-NUGET-005). The decision point compares the path dimension of a grant, a token scope, a CI inline grant
 	// and an exposure rule in lower case for a repository of the format, pattern and path alike (Q-AUTHZ-254),
@@ -698,7 +702,7 @@ type ProbeVerdict struct {
 	Code    string
 	Message string
 	// Offer is a value the test offers for a setting of the format's member, nil for none (Q-REPO-678): the key the upstream publishes
-	// beside its signature, for a remote without keys.
+	// beside its signature, for a remote without keys, or the keys a remote has with the one its upstream signs with (Q-VSX-9663).
 	Offer *ProbeOffer
 	// Carry is what a format's own stage hands the next one (Entry.Stages): what it read, so that the next does not read it again.
 	Carry any

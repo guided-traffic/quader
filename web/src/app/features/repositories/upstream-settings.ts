@@ -72,6 +72,7 @@ import { SourceAccess, SourceHostChoice, SourceHosts, withSourceHosts } from './
 const SETTING_OF_REASON: Readonly<Record<string, string>> = {
   rpm_upstream_keys_missing: '/rpm/upstreamKeys',
   hex_key_missing: '/hex/upstreamPublicKey',
+  vsx_upstream_key_untrusted: '/vsx/upstreamKeys',
 };
 
 /** The setting a failed stage of a test of the format leads to, undefined for a reason that asks for none. */

@@ -191,7 +191,8 @@ func (s *Store) RecordInvalid(ctx context.Context, tx meta.Tx, id int64) error {
 // check alone (R-SIG-006, Q-SIG-24): a Debian remote's deb.upstreamKeys and an RPM remote's rpm.upstreamKeys, an apk remote's
 // apk.upstreamKeys (Q-SIG-515), an npm remote's stored keys document at -/npm/v1/keys converted with shipped.NPMKeys, the OpenPGP
 // keys a Terraform remote's stored download answer of the signed version names (Q-SIG-499), and the Ed25519 key a VS Code extension
-// remote stored for the version whose .vsix the signature covers, named by Open VSX's ID of it (formats/vsx.md Q-VSX-66). A
+// remote stored for the version whose .vsix the signature covers, named by Open VSX's ID of it (formats/vsx.md Q-VSX-66), with those of
+// its vsx.upstreamKeys, which verify where the upstream served no key (Q-VSX-9660). A
 // repository's keys reach only the signatures it attaches. Keys that do not parse are left out; an error of the blob store is an error
 // (the check spends an attempt).
 func (s *Store) UpstreamKeys(ctx context.Context, signatureIDs []int64) (map[int64]scheme.Keys, error) {
@@ -211,7 +212,6 @@ func (s *Store) UpstreamKeys(ctx context.Context, signatureIDs []int64) (map[int
 	for _, r := range rows {
 		k := out[r.SignatureID]
 		k.OpenPGP = append(k.OpenPGP, armoredKeys(r.OpenpgpKeys)...)
-		k.Public = append(k.Public, pemKeys(r.PemKeys)...)
 		if len(r.NpmKeysBlob) == 32 {
 			keys, err := s.npmKeys(ctx, digest(r.NpmKeysBlob))
 			if err != nil {
@@ -233,6 +233,8 @@ func (s *Store) UpstreamKeys(ctx context.Context, signatureIDs []int64) (map[int
 			}
 			k.Public = append(k.Public, keys...)
 		}
+		// After the key a VS Code extension remote stored, which carries the ID the signature is named by.
+		k.Public = append(k.Public, pemKeys(r.PemKeys)...)
 		out[r.SignatureID] = k
 	}
 	return out, nil

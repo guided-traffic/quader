@@ -115,7 +115,7 @@ func catalogueCases(t *testing.T, e *env) {
 	t.Run("R-VSX-017 R-UI-288 the connection test reads the registry's version and one extension's document", func(t *testing.T) {
 		e := e.at(t)
 		got := e.connectionTest(catalogue)
-		for _, name := range []string{"http", "format", "registry", "extension"} {
+		for _, name := range []string{"http", "format", "registry", "extension", "signingKey"} {
 			if got[name].State != "passed" {
 				t.Errorf("the stage %s: %+v, want passed", name, got[name])
 			}

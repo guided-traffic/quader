@@ -1426,6 +1426,7 @@ catalog.Facts: field ProbeChallengeReachable bool
 catalog.Facts: field ProbeFallbackPath string
 catalog.Facts: field ProbePath string
 catalog.Facts: field ProtocolBasePath string
+catalog.Facts: field RedirectsHeldToHosts bool
 catalog.Facts: field RefusedKeys []string
 catalog.Facts: field RefusedKeysReason string
 catalog.Facts: field RegistryRoot bool

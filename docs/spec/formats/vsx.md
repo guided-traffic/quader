@@ -503,9 +503,10 @@ the engine's (R-REPO-024) and was not run against a vsx upstream).
   search `api/-/search` passed through (UpstreamQuery) unless the search guard keeps a word of it (Q-VSX-1690); the files `api/{ns}/{ext}/[{tp}/]{v}/file/{name}` as content.
 - The upstream's gallery adapter (`vscode/gallery`) is never read, so no upstream that speaks only the gallery API can be a remote's
   upstream (R-VSX-016).
-- **Redirects**: open-vsx.org answers a file with `302` to its content host `openvsx.eclipsecontent.org` [V-live]; the remote follows the
-  redirect as every remote does (R-REPO-039) and sends the credential only to the upstream's own host and to an extra host marked to
-  receive it; the preset's extra host is not (R-VSX-016, Q-VSX-48, H-4520).
+- **Redirects**: open-vsx.org answers a file with `302` to its content host `openvsx.eclipsecontent.org` [V-live]; the remote follows a
+  redirect only to the upstream's own host and to an entry of `remote.extraHosts` (Q-VSX-9661). Any other target is not asked: `502`
+  `foreign_host_denied`, whose detail names the host. The credential goes to the upstream's own host and to an extra host marked to receive
+  it; the preset's extra host is not (R-VSX-016).
 - **The upstream's limits**: open-vsx.org answers an anonymous caller with `x-ratelimit-limit: 10800` [V-live] and with a `429` problem
   document beyond it [V-doc]; a `429` opens the circuit for its `Retry-After` and stored answers are served stale (R-REPO-029); Quader keeps no counter of
   its own of the upstream's limit (H-4441).
@@ -517,6 +518,8 @@ Acceptance criteria:
 
 - Integration `vsxremote` (`remote_test.go`) against the counting stub `test/vsxstub`: one upstream request per period, an absence
   remembered, the redirect to an extra host followed without the credential, a `429` with `Retry-After`, a removed version held.
+- Unit (`upstream`, `redirect_hosts_test.go`): a redirect to the upstream's host and to an extra host followed, one to another host not
+  asked.
 
 ### R-VSX-013 · Rows and rendering
 Priority: **P2** · Covers: quader-only
@@ -599,7 +602,9 @@ in the version's row, `checkSignature` of [fill.go](../../../internal/formats/vs
 admitted by the store (Q-VSX-45); integration `vsxremote` (`fill_test.go`). VSX-6: the store's check of `openvsx-ed25519` with the key
 the remote stored, `Check` of [openvsx.go](../../../internal/signatures/scheme/openvsx/openvsx.go) and the query
 `SignatureUpstreamKeys` (Q-VSX-66), shown in the section **Signatures** of the stored `.vsix`'s page; unit `TestR_SIG_006_OpenVSXSignatureIsCheckedOverTheWholeVsix`,
-integration `signatures` and `vsxremote` (`remote_test.go`)).
+integration `signatures` and `vsxremote` (`remote_test.go`). 2026-12-26, package GAP-35: the setting `upstreamKeys`, `trustedKeys` of
+[settings.go](../../../internal/formats/vsx/settings.go), and the preset's key,
+[openvsxkeys](../../../internal/formats/vsx/openvsxkeys/openvsxkeys.go)).
 
 - **What Open VSX signs** [V-doc]: the whole `.vsix` with Ed25519 (RFC 8032, not the pre-hashed variant); the signature is the 64 bytes of
   the member `.signature.sig` of the version's `.sigzip`, beside `.signature.manifest` and an empty `.signature.p7s`; the key is a PEM
@@ -610,8 +615,19 @@ integration `signatures` and `vsxremote` (`remote_test.go`)).
   signature of another length than 64 bytes (Q-VSX-40). A version whose document lists no signature is stored and shown with **No signature**; a
   key that is no Ed25519 key, or that cannot be read or fetched, stores the version as **Key unavailable** and retries the check with the
   next fill of a document (Q-VSX-14).
-- **What it proves**: that the `.vsix` is the one the upstream's API host signed, though open-vsx.org serves the file from another host
-  [V-live]; the key comes from the same upstream, so it proves nothing against that upstream itself (H-4511).
+- **The keys that may sign** are the remote's setting `upstreamKeys` (Q-VSX-9660): up to 8 Ed25519 keys as PEM, read when they are saved
+  (`422`, `public_key`), open-vsx.org's from the preset (R-VSX-016).
+
+  | The remote's keys | The version's key | A listed signature |
+  |---|---|---|
+  | some | is one of them | has to verify with it |
+  | some | is another | `502` `vsx_upstream_key_untrusted`, before the `.vsix` is asked for; nothing is stored |
+  | some | not served, or not readable | has to verify with one of the remote's, else `502` `vsx_upstream_key_untrusted` |
+  | none | any | has to verify with it; a key that cannot be read is **Key unavailable** |
+
+  A version that lists no signature is stored as **No signature** in every row (H-4433). What is stored stays served when the setting changes.
+- **What it proves**: with upstream keys, that the holder of one of them signed the `.vsix`, whoever answers at the upstream's address.
+  Without, only that it is the one the upstream's API host signed, though open-vsx.org serves the file from another host [V-live].
 - **The store**: a signature object of the scheme `openvsx-ed25519`, role `registry`, subject the `.vsix` by its SHA-256 (R-SIG-003). The
   store's check reads it with the key the remote stored for the version, an upstream's key: **Valid**, no trust anchor knowing it
   (Q-VSX-66). The section **Signatures** of the stored `.vsix`'s page shows it as **Origin confirmed by registry**, **Registry
@@ -627,16 +643,18 @@ Acceptance criteria:
 
 - Unit `vsx/sigzip`: a key pair generated in the test, a good and an altered `.vsix`, a short signature, a key of another type; kit check 18
   (the declaration equals R-SIG-002's row); integration `vsxremote` (`fill_test.go`): a signed fill, an altered one refused, an unsigned one
-  stored with **No signature**.
+  stored with **No signature**, a remote with upstream keys that takes what one of them signs and refuses another key's.
+- Unit (`vsx`, `fill_test.go`): each row of the table of the keys.
 
 ### R-VSX-016 · The upstream preset and the Visual Studio Marketplace
 Priority: **P2** · Covers: PKG-AI-018
 
 Status: **Built** (VSX-3: the preset `open-vsx` with its extra host, [presets.go](../../../internal/formats/vsx/presets.go); unit
-`checkPresets`, kit. 2026-12-21, package VSX-8: the hint of a Marketplace host, R-VSX-017).
+`checkPresets`, kit. 2026-12-21, package VSX-8: the hint of a Marketplace host, R-VSX-017. 2026-12-26, package GAP-35: the preset's key).
 
 - **One preset** (R-REPO-062, Q-VSX-8): `open-vsx`, **Open VSX**, `https://open-vsx.org/`, the default, with the extra host
-  `openvsx.eclipsecontent.org` that receives no credential [V-live]; no terms mark (Q-VSX-8).
+  `openvsx.eclipsecontent.org` that receives no credential [V-live]; no terms mark (Q-VSX-8). It fills `upstreamKeys` with open-vsx.org's
+  key `14ccb407-4e79-41ed-be5a-6d608325c45a`, as open-vsx.org served it on 2026-12-21 [V-live] (Q-VSX-9660).
 - **No preset of the Visual Studio Marketplace**, and none of Cursor's or Devin Desktop's galleries. The Marketplace's Terms of Use (last
   updated December 2026) [V-live] allow its offerings with Microsoft's products alone: "Marketplace Offerings are intended for use only with
   In-Scope Products and Services and you may not install, reverse-engineer, import or use Marketplace Offerings in products and services
@@ -655,7 +673,7 @@ Status: **Built** (VSX-3: the preset `open-vsx` with its extra host, [presets.go
 
 Acceptance criteria:
 
-- Unit (the catalog's `checkPresets`): the preset; kit: the preset's URL normalized.
+- Unit (the catalog's `checkPresets`): the preset; `openvsxkeys`: the key's fingerprint; kit: the preset's URL normalized.
 
 ### R-VSX-017 · The connection test
 Priority: **P2** · Covers: PKG-AI-018
@@ -669,12 +687,13 @@ The probe is the search since 2026-12-22 (package VSX-CRED, Q-VSX-109).
 The probe is `GET api/-/search?size=1` with the remote's credential (Q-VSX-109): the search, which Open VSX answers to whoever may read
 the registry and a Quader repository answers itself, unlike its constant `api/version` (Q-VSX-110). The stages of R-UI-288 judge it: a
 `401` or `403` fails **Credential** with `credential_refused`, or `login_required` without a credential, with the search's request and
-answer. Then two stages of the format, each asking once what no stage before asked:
+answer. Then three stages of the format, each asking once what no stage before asked:
 
 | Stage | Asks | Passes with | Fails with |
 |---|---|---|---|
 | **Registry** | reads the probe's answer, then `GET api/version` | `extensionsListed` (the search's `totalSize`), `registryVersion` | `vsx_registry_unreadable`: no search page, or no version; `429`: the hint below |
 | **Extension API** | `GET api/redhat/vscode-yaml` (Q-VSX-23) | `held`, `latest`, `x-ratelimit-limit` and `x-ratelimit-remaining` where sent; a JSON `404` passes with `held: no` (Q-VSX-67) | `vsx_extension_unreadable`; `429`: the hint below |
+| **Signing key** (Q-VSX-9663) | `GET api/-/public-key/<id>`, the key that extension names; where the registry does not hold it, the document of the search's first hit before | `extensionAsked`, `signatureListed`, `keyId`, `upstreamKeys` (their number, or `none`), `keyTrusted`; without a signature, or with `keyServed: no`, it passes and says so | `vsx_upstream_key_untrusted`, with the key offered for `upstreamKeys`, its fingerprint in the offer's details (R-UI-283); `429`: the hint below |
 
 The format's hints, of the stage **Format**:
 
@@ -1129,12 +1148,15 @@ Status: **Built** (VSX-3: the setting with its default, [settings.schema.json](.
 VSX-7: `releaseAge`, `heldBack` and `objectHeldBack` of [releaseage.go](../../../internal/formats/vsx/releaseage.go), `versionFilter` of
 [filter.go](../../../internal/formats/vsx/filter.go) in every answer that lists versions, the check before a fill of the `.vsix` and of
 a version's document, the column `seen_at` (Q-VSX-61); unit `TestR_VSX_022_*`, integration `vsxremote` (`rules_test.go`)). The owner's
-decision of 2026-12-20, Q-VSX-19.
+decision of 2026-12-20, Q-VSX-19. 2026-12-26, package GAP-35: the exceptions, `releaseAges` of `releaseage.go`.
 
 - The format setting `minimumReleaseAge` of a remote, in days, **7** in the field when a repository is created (Q-VSX-19), 0 to 365, in the
   details of the repository, not in its creation flow: a version whose upstream `timestamp` is younger is not listed, not filled and
   answers `404` at its asset, as a version the upstream does not hold. A version already stored stays served at its files and is listed
   once it is old enough (Q-VSX-61). The age is the upstream's word (H-4579).
+- The format setting `minimumReleaseAgeExceptions` of a remote names extensions the age does not hold back, each `<ns>.<name>` compared
+  folded, at most 256, none by default (Q-VSX-9662): their versions are listed, filled and mirrored at once. The delivery rules, the
+  signature, the advisories and the malware gate decide them as before.
 - It is a setting of the remote alone: a local repository has none, as its versions are the organization's own, and a virtual repository
   has none of its own; each remote member holds back what it contributes by its own setting (R-VSX-033, Q-VSX-33).
 - It holds back the newest version of an extension an editor would update to: VS Code family editors update extensions automatically by
@@ -1145,7 +1167,7 @@ decision of 2026-12-20, Q-VSX-19.
 
 Acceptance criteria:
 
-- Unit (`vsx`, `releaseage_test.go`): the bound at a fixed clock; integration `vsxremote` (`rules_test.go`): a version of the stub one day
+- Unit (`vsx`, `releaseage_test.go`): the bound at a fixed clock, an extension of the exceptions; integration `vsxremote` (`rules_test.go`): a version of the stub one day
   old left out with the setting 7 and listed with 0.
 
 ### R-VSX-023 · The control manifest
@@ -1341,7 +1363,7 @@ Q-API-433 of [api-and-ui.md](../api-and-ui.md), R-CUR-007 and R-CUR-010 of [remo
 - **An extension runs with the developer's rights**, unsandboxed, from the moment the editor activates it: it reads the workspace, the
   credentials of the user's tools and the network. Quader's part is to decide what reaches the editor: the delivery rules by publisher and
   name (R-VSX-021), the release age (R-VSX-022), the malware gate (R-VSX-020), the malicious records (R-VSX-019), the identity and signature
-  checks of every `.vsix` (R-VSX-014, R-VSX-015), and the control manifest that has editors remove what Quader blocks (R-VSX-023).
+  checks of every `.vsix` (R-VSX-014, R-VSX-015) against the keys the remote was given (Q-VSX-9660), and the control manifest that has editors remove what Quader blocks (R-VSX-023).
 - **What happened, and what each answers.** A fake "Solidity Language" extension on Open VSX, pushed up the search by its download count,
   stole about USD 500,000 from a developer using Cursor, reported in July 2025
   ([BleepingComputer](https://www.bleepingcomputer.com/news/security/malicious-vscode-extension-in-cursor-ide-led-to-500k-crypto-theft/));
@@ -2002,7 +2024,7 @@ package (NuGet, pub, RubyGems, Conda, Debian), `upstream_integrity_mismatch` for
 | (a) `upstream_package_mismatch` for the identity, the engine's `upstream_integrity_mismatch` for the `.sha256`, `vsx_upstream_signature_invalid` for the signature, classed with the integrity failures (chosen) | One code per meaning across the formats; the download screen's words and the failure's class come with them | The spec's two names change |
 | (b) New platform codes `upstream_mismatch` and `upstream_signature_invalid` | The spec's names | Two codes beside existing ones that mean the same; a signature code without the format's prefix that three formats do not use |
 
-**Choice:** (a). **Applied in the spec:** R-VSX-014, R-VSX-015. Built: `upstreamMismatch` and `signatureInvalid` of
+**Choice:** (a); the code `vsx_upstream_key_untrusted` of a key outside the remote's came with Q-VSX-9660. **Applied in the spec:** R-VSX-014, R-VSX-015. Built: `upstreamMismatch` and `signatureInvalid` of
 [errors.go](../../../internal/formats/vsx/errors.go), `CodeVSXUpstreamSignatureInvalid` of [codes.go](../../../internal/errs/codes.go) and
 its row of [failure.go](../../../internal/proxy/failure.go).
 
@@ -2062,8 +2084,8 @@ unit `TestR_VSX_002_EveryPathOfTheTableIsOneRoute`, integration `vsxremote` (`ro
 
 ### Q-VSX-48 · The redirect to the content host follows the platform's rule for every remote
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-3 — selected from the options below; it stands until
-the owner objects.
+Status: **Superseded** on 2026-12-26 by [Q-VSX-9661](#q-vsx-9661--a-redirect-leads-only-to-the-upstreams-host-and-its-extra-hosts).
+Decided by the development agent on 2026-12-21 in building package VSX-3.
 
 Context: R-VSX-012 said a remote follows a redirect to an extra host only. The engine follows a redirect to any host for every format
 (R-REPO-039) and sends the credential only to the upstream's host and to the extra hosts that are marked to receive it; no format limits
@@ -2071,7 +2093,7 @@ the hosts a redirect may name.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The platform's rule: any host, the credential only where R-REPO-039 sends it (chosen) | One rule for every remote; the content host gets no credential; a private Open VSX behind another CDN works without a setting | A taken-over upstream can send the remote to any host (H-4520); the `.sha256` and the signature still hold the bytes |
+| (a) The platform's rule: any host, the credential only where R-REPO-039 sends it (chosen) | One rule for every remote; the content host gets no credential; a private Open VSX behind another CDN works without a setting | A taken-over upstream can send the remote to any host (answered by Q-VSX-9661); the `.sha256` and the signature still hold the bytes |
 | (b) A format hook that refuses a redirect to a host that is not an extra host | What R-VSX-012 said | A change of the platform's contract for one format, which the plan rules out; an upstream that moves its content host breaks every remote |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-012. Built: no code of the format; integration `vsxremote` (`remote_test.go`): the redirect
@@ -3253,6 +3275,91 @@ charged to the replica's memory guard before it is read (Q-ARCH-1080): without r
 [vsix.go](../../../internal/formats/vsx/vsix/vsix.go). Tested by `TestR_VSX_014_AnExtensionWithManyCommandsIsRead` and
 `TestR_VSX_014_AMemberAboveItsBoundCarriesTheBound` (unit).
 
+### Q-VSX-9660 · A remote's upstream keys say who may sign, and the preset carries Open VSX's
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-35) — selected from the options below; it stands until the owner
+objects.
+
+Context: the check of R-VSX-015 took the key from the upstream it checks, so an upstream that is taken over signs with a key of its own.
+RPM, Debian, apk and Hex remotes hold their upstream's keys as a setting. The key of open-vsx.org was read once, on 2026-12-21, for one
+extension [V-live]; that every version there is signed with it is not measured [I]. A registry of an organization's own has its own key,
+and one that signs nothing has none.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) An optional setting `upstreamKeys`; where it holds keys, a listed signature has to verify with one of them; the preset fills in open-vsx.org's (chosen)** | A new remote of Open VSX trusts one key from the start; a registry of another key, or of none, works as before | A new key of open-vsx.org stops new versions until it is added; the test and the refusal name it |
+| (b) The first key seen is kept | No setting to fill | Trusts whoever answers first; a changed key still needs a person |
+| (c) The setting is required | No remote without keys | A registry that signs nothing could not be a remote |
+| (d) With keys, a version without a signature is refused too | An upstream could not leave the signature out | Refuses what Open VSX published before it signed (Q-VSX-14) |
+
+**Choice:** (a). Up to 8 keys, so a new key stands beside the old one for a while. The key's ID is not compared, only the key itself. What
+the remote stored before stays served, and the store checks a stored signature with the setting's keys and the one the remote stored.
+A URL that leaves the preset takes its key out of the form, and a create with the preset's URL stores it (R-REPO-062).
+
+**Applied in the spec:** R-VSX-015, R-VSX-016, H-4433, H-4580, signatures.md R-SIG-006. Code: `ParseKeys` and `VerifyAny` of
+[sigzip.go](../../../internal/formats/vsx/sigzip/sigzip.go), `checkSignature` of [fill.go](../../../internal/formats/vsx/fill.go),
+[validate_vsx.go](../../../internal/repository/validate_vsx.go). Tested by `TestR_VSX_015_OnlyAnUpstreamKeySignsAVsix` (unit) and
+`vsxremote` (`fill_test.go`).
+
+### Q-VSX-9661 · A redirect leads only to the upstream's host and its extra hosts
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-35) — selected from the options below; it stands until the owner
+objects. Supersedes [Q-VSX-48](#q-vsx-48--the-redirect-to-the-content-host-follows-the-platforms-rule-for-every-remote).
+
+Context: a remote followed a redirect to any host the egress rules admit, so an upstream could have Quader ask a host nobody named.
+R-REPO-039 lets a format hold redirects to fewer hosts. open-vsx.org redirects its files to `openvsx.eclipsecontent.org` alone [V-live],
+which the preset lists.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A fact of the format, `RedirectsHeldToHosts`; the outbound client refuses the hop before it is sent (chosen)** | One rule for metadata, files, the connection test and the mirror; another format can declare it | A registry that moves its content host needs the new host as an extra host |
+| (b) A check in the format after the answer | No change of the contract | The foreign host was asked already |
+| (c) The rule for every format | One rule | Registries that redirect to object storage under changing names would fail |
+
+**Choice:** (a). A registry whose files stand on another host, such as another Quader that answers with signed storage links, needs that
+host among the remote's further hosts; the refusal and the connection test name it.
+
+**Applied in the spec:** R-VSX-012, repositories-and-proxy.md R-REPO-039. Code: `RedirectsHeldToHosts` of
+[catalog.go](../../../internal/formats/catalog/catalog.go), `build` of [clients.go](../../../internal/proxy/upstream/clients.go). Tested by
+`TestR_VSX_012_ARedirectLeadsOnlyToTheUpstreamAndItsExtraHosts` (unit).
+
+### Q-VSX-9662 · The release age has exceptions by exact extension ID
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-35) — selected from the options below; it stands until the owner
+objects.
+
+Context: a fix that an organization needs at once was reached only by lowering the release age for the whole repository.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A list of exact IDs in the advanced settings (chosen)** | One extension passes, every other waits; the list shows who was let through | An entry stays until somebody removes it |
+| (b) Patterns such as `redhat.*` | A publisher in one line | Lets through names the publisher has not published yet, which a taken-over account would use |
+| (c) One version of one extension | The narrowest | A new entry for each fix; an editor needs the version now, not after a second setting |
+
+**Choice:** (a), at most 256 IDs, compared folded as every ID is (Q-VSX-21).
+
+**Applied in the spec:** R-VSX-022, R-VSX-018. Code: `releaseAges` of [releaseage.go](../../../internal/formats/vsx/releaseage.go). Tested
+by `TestR_VSX_022_AYoungVersionIsNotListedNotFetchedAndAnswers404` (unit).
+
+### Q-VSX-9663 · The connection test reads the signing key and offers it
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-35) — selected from the options below; it stands until the owner
+objects.
+
+Context: a remote whose keys do not fit its registry passes a test that asks only documents, and then refuses every download.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A stage of its own, **Signing key**, that reads the key as a fill does, fails where it is none of the remote's, and offers it (chosen)** | The mismatch shows before the repository is saved, with the fingerprint to compare and one click to take the key, as RPM's (Q-RPM-95) | One request more, two where the registry lacks `redhat.vscode-yaml` |
+| (b) A fact of the stage Extension API | No stage more | A failure of the key reads as a failure of the API |
+| (c) Nothing | No request | The first editor finds it |
+
+**Choice:** (a). The offer adds the key to those the remote has. A remote without keys passes and shows the key's ID.
+
+**Applied in the spec:** R-VSX-017, repositories-and-proxy.md R-REPO-065. Code: `probeSigningKey` of
+[probe_hint.go](../../../internal/formats/vsx/probe_hint.go). Tested by
+`TestR_VSX_017_TheSigningKeyStageHoldsTheRegistrysKeyToTheUpstreamKeys` (unit).
+
 ## What this does not cover
 
 ### H-4430 · VS Code itself is not served
@@ -3272,8 +3379,9 @@ SHA-256 in storage, and no editor checks it again.
 
 ### H-4433 · Versions from before Open VSX signed are unsigned
 
-Component: the fill (Q-VSX-14). Subject: older versions on open-vsx.org. **Live**: they are checked by identity and digest alone and shown
-with **No signature**.
+Component: the fill (Q-VSX-14). Subject: older versions on open-vsx.org, and any version an upstream lists without a signature, also on a
+remote with upstream keys (Q-VSX-9660). **Live**: they are checked by identity and digest alone and shown with **No signature**, so an
+upstream that is taken over can leave the signature of a new version out. The release age and the delivery rules hold it back.
 
 ### H-4434 · A Marketplace UUID is resolved by nobody
 
@@ -3298,11 +3406,6 @@ delivered and reports the one that fails; Quader cannot make the editor refuse t
 ### H-4438 · Ratings, reviews and install counts are not served
 
 Component: R-VSX-007 (Q-VSX-22). **Live**: the editors' lists show no counts or stars.
-
-### H-4439 · The release age holds no exception per extension
-
-Component: R-VSX-022. **Live**: a fix an organization needs at once is reached by lowering the setting for the repository, not for one
-extension.
 
 ### H-4440 · A search needs the upstream
 
@@ -3385,20 +3488,6 @@ local members' hits stand before the remote's whatever their match; a remote hit
 holds is left out of its page, which is then shorter, and `TotalCount` counts it while more hits follow the page (Q-VSX-2800). An extension
 that two remote members find is one hit of a page and may come again on a later one; `TotalCount` counts it twice there too.
 
-### H-4511 · Open VSX's key comes from the upstream it vouches for
-
-Component: signatures (R-VSX-015). Subject: the key of `api/-/public-key/<id>`, fetched from the same upstream as the `.vsix` and its
-`.sigzip`. **Dormant** until VSX-3 checks a fill, then **live** for every remote: the check proves that the `.vsix` is the one the
-upstream's API host signed, though another host serves it; an upstream whose API host is taken over signs and serves what it likes, and
-no key is pinned in the repository's settings.
-
-### H-4520 · A remote follows a redirect to any host
-
-Component: the remote's reads (R-VSX-012, Q-VSX-48, R-REPO-039). Subject: an upstream that answers `302` to a host that is not its own
-and not an extra host. **Live** for every remote: the remote fetches from that host without the credential; where the version lists a `.sha256` and a
-signature, the bytes are held to what the upstream's API host served, so a host that serves other bytes is refused; an upstream that
-serves both is H-4511.
-
 ### H-4539 · Quader's UUID of an extension a repository has not read is asked upstream
 
 Component: the IDs (R-VSX-009). Subject: an editor that installed an extension from one Quader repository and checks for updates against
@@ -3461,7 +3550,8 @@ setting's days.
 
 Component: the store's check of `openvsx-ed25519` (R-VSX-015, Q-VSX-66, Q-VSX-70). Subject: a `.vsix` whose signature read **No key**.
 **Live** for every remote: a key the remote stores later has the signature checked again (Q-VSX-70), but an Ed25519 anchor added later does
-not decide it again, since pure Ed25519 keeps no digest for the trust step to check against (R-SIG-012).
+not decide it again, since pure Ed25519 keeps no digest for the trust step to check against (R-SIG-012). Nor does a key added to the
+remote's `upstreamKeys` later (Q-VSX-9660).
 
 ### H-4581 · An extension's readme and icon show once its `.vsix` is stored
 

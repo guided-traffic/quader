@@ -7207,3 +7207,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `formats/deb` | `TestR_DEB_036_ASpellingThatDiffersByCaseAloneIsHeldToTheSameRules`, one row more in `TestClassify` | 0.01 s | bytes | none measurable |
 
 No client, no integration and no end-to-end case. With 25 formats nothing grows: the rule is Debian's own.
+
+## 343. What the trust of a VS Code extension remote adds (GAP-35, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/vsx` with `openvsxkeys` | `TestR_VSX_015_OnlyAnUpstreamKeySignsAVsix`, `TestR_VSX_017_TheSigningKeyStageHoldsTheRegistrysKeyToTheUpstreamKeys`, `TestR_VSX_016_OpenVSXsKeyIsPinned`, one case more in `TestR_VSX_022_AYoungVersionIsNotListedNotFetchedAndAnswers404` | 0.09 s, 0.02 s, under 0.01 s, under 0.03 s | `.vsix` files of under 2 KB, keys of 113 bytes | 0.1 s in the unit leg |
+| Unit, `internal/proxy/upstream` | `TestR_VSX_012_ARedirectLeadsOnlyToTheUpstreamAndItsExtraHosts` | 0.12 s | answers of a few bytes from loopback servers | 0.1 s in the unit leg |
+| Unit, `internal/repository` | `TestR_VSX_022_ARemotesUpstreamKeysAreReadWhenTheyAreSaved` | under 0.01 s | none | none measurable |
+| Integration, `vsxremote` | one subtest with a second key of the stub, and one remote more in the area's installation | 1.5 s | `.vsix` files of under 2 KB | 1.5 s in the area's shard |
+| Renders, `new-vsx-remote` | one state more: the registry signs with another key | about 2 s [I] | fakes | 2 s in the renders' leg of a change under `web/` |
+
+No client and no end-to-end case: an editor sees a version that is offered or not. With 25 formats nothing grows: the settings are the
+format's own.

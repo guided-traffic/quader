@@ -5,27 +5,30 @@ package vsxremote
 import (
 	"crypto/sha256"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats/vsx/vsxtest"
 	"github.com/guided-traffic/quader/test/integration/testenv"
+	"github.com/guided-traffic/quader/test/stubkit"
 	"github.com/guided-traffic/quader/test/vsxstub"
 )
 
 // Integration, area vsxremote: what refuses a fill through the whole stack. A .vsix whose .sha256, whose listed signature or whose
-// identity does not hold answers 502 with its code and stores nothing; a .vsix whose key the upstream does not serve is stored as Key
+// identity does not hold answers 502 with its code and stores nothing, and so does one no key of the remote's upstream keys signs; a .vsix whose key the upstream does not serve is stored as Key
 // unavailable, and its signature, No key at first, is checked again once the remote stores the key. Each check's cases are the unit tests' (internal/formats/vsx fill_test.go); here one case each shows the engine's answer.
 func TestR_VSX_014_And_R_VSX_015_AFillThatDoesNotHoldIsNotStored(t *testing.T) {
 	e := newEnv(t)
 	spec := func(name string) vsxtest.Spec { return vsxtest.Spec{Namespace: "acme", Name: name, Version: "1.0.0"} }
 	misstated, forged, other, keyless := spec("misstated"), spec("forged"), spec("other"), spec("keyless")
-	lost := vsxtest.NewKey(9)
+	unserved, lost := spec("unserved"), e.second
 	e.stub.Add("hub",
 		vsxstub.Version{Spec: misstated, Key: &e.key, Published: published, WrongSHA256: true},
 		vsxstub.Version{Spec: forged, Key: &e.key, Published: published, WrongSignature: true},
 		vsxstub.Version{Spec: other, Key: &e.key, Published: published, Serve: vsxtest.VSIX(spec("another"))},
 		vsxstub.Version{Spec: keyless, Key: &lost, Published: published},
+		vsxstub.Version{Spec: unserved, Key: &lost, Published: published},
 	)
 	e.stub.ForgetKey("hub", lost.ID)
 
@@ -49,6 +52,29 @@ func TestR_VSX_014_And_R_VSX_015_AFillThatDoesNotHoldIsNotStored(t *testing.T) {
 			}
 		})
 	}
+
+	// The remote's vsx.upstreamKeys decide (Q-VSX-9660): the registry's own signature by another key does not count, and a listed key
+	// verifies where the registry serves none, in the fill and in the signature's check afterwards.
+	t.Run("a remote with upstream keys stores what one of them signs, and nothing else", func(t *testing.T) {
+		e := e.at(t)
+		good := spec("signed")
+		e.stub.Add("hub", vsxstub.Version{Spec: good, Key: &e.key, Published: published})
+		e.refused(e.get(pinned, good.VSIXPath(), e.alice), good.VSIXPath(), http.StatusBadGateway, "vsx_upstream_key_untrusted")
+		fetched := e.stub.Counts().Sum(func(x stubkit.Entry) bool { return strings.HasSuffix(x.Path, good.FileName(".vsix")) })
+		if n := e.items(pinned, good.VSIXPath()); n != 0 || fetched != 0 {
+			t.Errorf("the refused .vsix is stored %d times and was fetched %d times, want neither", n, fetched)
+		}
+		if a := e.get(pinned, unserved.VSIXPath(), e.alice); a.Status != http.StatusOK {
+			t.Fatalf("a .vsix a listed key signs: %d %.300s", a.Status, a.Body)
+		}
+		if got := e.st.Text(`SELECT signature FROM vsx_files WHERE repo_id = $1 AND folded = 'acme.unserved'`, e.repoID(pinned)); got != "verified" {
+			t.Errorf("the file's row %q, want verified", got)
+		}
+		sum := sha256.Sum256(vsxtest.VSIX(unserved))
+		testenv.WaitFor(t, "the verdict by the listed key", 30*time.Second, func() bool {
+			return e.st.Text(`SELECT coalesce(string_agg(s.state, ','), '') FROM signatures s WHERE s.subject_sha256 = $1`, sum[:]) == "valid"
+		})
+	})
 
 	t.Run("a .vsix whose key the upstream does not serve is stored as Key unavailable", func(t *testing.T) {
 		e := e.at(t)

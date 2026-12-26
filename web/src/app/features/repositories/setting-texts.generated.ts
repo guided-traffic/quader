@@ -276,5 +276,13 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
       title: $localize`:@@format-setting.vsx.minimumReleaseAge.title:Minimum release age in days`,
       description: $localize`:@@format-setting.vsx.minimumReleaseAge.description:A version the upstream published fewer days ago than this is not offered or downloaded, so editors get the version before it; a version already stored stays available. 0\u00a0offers every version at once.`,
     },
+    '/vsx/minimumReleaseAgeExceptions': {
+      title: $localize`:@@format-setting.vsx.minimumReleaseAgeExceptions.title:Extensions without a minimum release age`,
+      description: $localize`:@@format-setting.vsx.minimumReleaseAgeExceptions.description:The IDs of extensions whose new versions are offered at once, each the publisher and the name with a dot between them; upper and lower case do not matter. Use it for a publisher you trust or for an urgent fix.`,
+    },
+    '/vsx/upstreamKeys': {
+      title: $localize`:@@format-setting.vsx.upstreamKeys.title:Upstream keys`,
+      description: $localize`:@@format-setting.vsx.upstreamKeys.description:The public keys the registry signs its extensions with, pasted as PEM: up to 8\u00a0Ed25519 keys; a preset fills in the registry's key. A signed extension is stored only when one of them verifies it; without keys Quader trusts whichever key the registry names.`,
+    },
   };
 }

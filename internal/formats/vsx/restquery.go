@@ -115,7 +115,7 @@ func keptVersions(rq *formats.Request, l rows.Listed) []rows.Version {
 	view, aged := formats.DocumentView(rq), versionFilter(rq)
 	var out []rows.Version
 	for _, v := range newest(l.Versions) {
-		if (view == nil || view.Version(l.Folded, v.Version)) && aged(v) {
+		if (view == nil || view.Version(l.Folded, v.Version)) && aged(l.Folded, v) {
 			out = append(out, v)
 		}
 	}

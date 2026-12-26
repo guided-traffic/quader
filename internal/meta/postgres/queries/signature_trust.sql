@@ -322,16 +322,18 @@ SELECT s.object_sha256, s.subject_sha256, COALESCE(s.subject_name, '')::text AS 
 -- name: SignatureUpstreamKeys :many
 -- The keys the upstreams of the remote repositories that attach the signatures announce, for the integrity check alone (R-SIG-006),
 -- each from the repository that attaches the signature and from no other: the armored OpenPGP keys of a Debian remote's
--- deb.upstreamKeys or an RPM remote's rpm.upstreamKeys, the PEM keys of an apk remote's apk.upstreamKeys (Q-SIG-515), the blob of an
--- npm remote's stored keys document at keys_path, and the blob of a Terraform remote's latest stored download answer of the version
--- whose SHA256SUMS.sig the attachment's location names (the answer lies at <version folder>/download/<os>/<arch> and names the keys in
--- signing_keys, Q-SIG-499), and the blob and the ID of the key a VS Code extension remote stored at <vsx_key_prefix><id> for the .vsix the
--- signature covers, the key its version names (formats/vsx.md R-VSX-015, Q-VSX-66).
+-- deb.upstreamKeys or an RPM remote's rpm.upstreamKeys, the PEM keys of an apk remote's apk.upstreamKeys (Q-SIG-515) or a VS Code
+-- extension remote's vsx.upstreamKeys (formats/vsx.md Q-VSX-9660), the blob of an npm remote's stored keys document at keys_path, and
+-- the blob of a Terraform remote's latest stored download answer of the version whose SHA256SUMS.sig the attachment's location names
+-- (the answer lies at <version folder>/download/<os>/<arch> and names the keys in signing_keys, Q-SIG-499), and the blob and the ID of
+-- the key a VS Code extension remote stored at <vsx_key_prefix><id> for the .vsix the signature covers, the key its version names
+-- (formats/vsx.md R-VSX-015, Q-VSX-66).
 -- trash: a trashed .vsix keeps the key its version names, so a check while it lies in the trash reads the verdict its fill proved (R-STOR-022).
 SELECT DISTINCT a.signature_id, r.id AS repo_id, r.format,
        COALESCE(CASE r.format WHEN 'deb' THEN r.config -> 'deb' ->> 'upstreamKeys'
                               WHEN 'rpm' THEN r.config -> 'rpm' ->> 'upstreamKeys' END, '')::text AS openpgp_keys,
-       COALESCE(CASE WHEN r.format = 'apk' THEN r.config -> 'apk' ->> 'upstreamKeys' END, '')::text AS pem_keys,
+       COALESCE(CASE r.format WHEN 'apk' THEN r.config -> 'apk' ->> 'upstreamKeys'
+                              WHEN 'vsx' THEN r.config -> 'vsx' ->> 'upstreamKeys' END, '')::text AS pem_keys,
        (SELECT e.blob_sha256 FROM remote_cache_entries e
          WHERE r.format = 'npm' AND e.repo_id = r.id AND e.path = sqlc.arg(keys_path)::text AND e.kind = 'metadata'
          ORDER BY e.fetched_at DESC LIMIT 1)::bytea AS npm_keys_blob,

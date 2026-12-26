@@ -191,6 +191,7 @@ func TestR_CUR_011_TheFailureOfAnExchangeInPreciseWords(t *testing.T) {
 		}{
 			{"integrity", errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "x"), want{remotecuration.ClassIntegrity, remotecuration.StepVerify, errs.CodeUpstreamIntegrityMismatch, 0}},
 			{"rpm metadata unsigned", errs.E(errs.UpstreamFailed, errs.CodeRPMUpstreamSignatureInvalid, "x"), want{remotecuration.ClassIntegrity, remotecuration.StepVerify, errs.CodeRPMUpstreamSignatureInvalid, 0}},
+			{"vsx key untrusted", errs.E(errs.UpstreamFailed, errs.CodeVSXUpstreamKeyUntrusted, "x"), want{remotecuration.ClassIntegrity, remotecuration.StepVerify, errs.CodeVSXUpstreamKeyUntrusted, 0}},
 			{"vsx signature invalid", errs.E(errs.UpstreamFailed, errs.CodeVSXUpstreamSignatureInvalid, "x"), want{remotecuration.ClassIntegrity, remotecuration.StepVerify, errs.CodeVSXUpstreamSignatureInvalid, 0}},
 			{"hex resource unverified", errs.E(errs.UpstreamFailed, errs.CodeHexUpstreamUnverified, "x"), want{remotecuration.ClassIntegrity, remotecuration.StepVerify, errs.CodeHexUpstreamUnverified, 0}},
 			{"content type", errs.E(errs.UpstreamFailed, errs.CodeUpstreamContentTypeBlocked, "x"), want{remotecuration.ClassContentRefused, remotecuration.StepVerify, errs.CodeUpstreamContentTypeBlocked, 0}},
@@ -229,6 +230,12 @@ func TestR_CUR_011_TheFailureOfAnExchangeInPreciseWords(t *testing.T) {
 		asked := Describe(context.Background(), withExchange(refused, Exchange{Step: remotecuration.StepStatus, Address: "https://registry.npmjs.org/left-pad"}))
 		if asked.Target != named || asked.Address != "https://registry.npmjs.org/left-pad" {
 			t.Errorf("target %q, address %q after an exchange", asked.Target, asked.Address)
+		}
+		// A redirect refused by the format's rule (RedirectsHeldToHosts, R-VSX-012) names its target the same way.
+		redirect := transport(fmt.Errorf("%w: %w", outbound.ErrForeignRedirect, &upstream.RefusedTarget{Address: named}), "https://open-vsx.org/x", false)
+		check(t, "foreign redirect", redirect, want{remotecuration.ClassUpstreamUnexpected, remotecuration.StepRequest, errs.CodeForeignHostDenied, 0})
+		if redirect.Target != named {
+			t.Errorf("target %q of a refused redirect, want %q", redirect.Target, named)
 		}
 		if plain := Describe(context.Background(), errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "x")); plain.Target != "" {
 			t.Errorf("a failure without a refused address has the target %q", plain.Target)

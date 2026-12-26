@@ -229,7 +229,7 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 	bounds := discover.BoundsOf(u)
 	keep := max(bounds.MaxVersions, 1)
 	delivers := discover.DeliveredBy(u)
-	age := time.Duration(mirrorSettings(u).MinimumReleaseAge) * day
+	age := memberSettings(u.Settings()).releaseAges().of(e.id())
 	now := time.Now()
 	kept := 0
 	for _, v := range versions {
@@ -247,15 +247,6 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 		}
 	}
 	return plan, nil
-}
-
-// mirrorSettings reads the format's member of the repository document the pass lends.
-func mirrorSettings(u discover.Upstream) settings {
-	member := u.Settings()
-	if len(member) == 0 {
-		return settingsOf(nil)
-	}
-	return settingsOf([]byte(`{"vsx":` + string(member) + `}`))
 }
 
 // youngerThan reports whether the release age holds back an upstream's object by its timestamp; an object without one is left to the

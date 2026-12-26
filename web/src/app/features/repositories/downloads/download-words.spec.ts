@@ -197,6 +197,10 @@ describe('The sentence of a download failure', () => {
     expect(says({ class: 'integrity', code: 'vsx_upstream_signature_invalid' })).toContain(
       "registry's key",
     );
+    // A .vsix signed with a key outside the remote's upstream keys names the setting that decides it (R-VSX-015).
+    expect(says({ class: 'integrity', code: 'vsx_upstream_key_untrusted' })).toContain(
+      "not one of the repository's upstream keys",
+    );
     // A Hex registry's file no key of the remote's settings verifies, or one that is not current (R-HEX-016).
     expect(says({ class: 'integrity', code: 'hex_upstream_unverified' })).toContain(
       'did not pass the check of its signature',
@@ -773,7 +777,7 @@ describe('The sentence of a download failure', () => {
     const translations = Object.fromEntries(
       [...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]),
     );
-    expect(Object.keys(translations)).toHaveLength(78 + BOUND_KEYS.length);
+    expect(Object.keys(translations)).toHaveLength(79 + BOUND_KEYS.length);
     const english = BOUND_KEYS.map((k) => boundWords(k));
     loadTranslations(translations);
     try {

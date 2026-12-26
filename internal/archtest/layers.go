@@ -409,6 +409,8 @@ func layerTable() []layerRule {
 		// (formats/vsx.md R-VSX-014, R-VSX-015, Q-VSX-39).
 		{"internal/formats/vsx/vsix", layerLeaf},
 		{"internal/formats/vsx/sigzip", layerLeaf},
+		// The key open-vsx.org signs with, the preset's vsx.upstreamKeys (formats/vsx.md R-VSX-016): one embedded file.
+		{"internal/formats/vsx/openvsxkeys", layerLeaf},
 		// The values that cross the VS Code extension data port; the format (edge) and internal/formatdata/vsx (domain) import it and
 		// neither imports the other.
 		{"internal/formats/vsx/rows", layerLeaf},

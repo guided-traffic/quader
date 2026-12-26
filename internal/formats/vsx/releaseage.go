@@ -16,18 +16,38 @@ import (
 //	        │
 //	        └▶ younger than the setting's days at the request's clock ─▶ held back: not listed, not fetched, 404 at its files
 //
+// The extensions of vsx.minimumReleaseAgeExceptions, exact IDs compared without regard to case, are held to no age (Q-VSX-9662).
+//
 // The setting is the remote's alone: a local repository's versions are the organization's own and a virtual repository has none of its
 // own (Q-VSX-33); the system's reads (the scanners') are held to none, as the delivery rules hold them to none (Q-CUR-7).
 
 const day = 24 * time.Hour
 
-// releaseAge is the age the request's repository holds a version to: zero for a repository that is no remote, for a system read and for
-// the setting 0.
-func releaseAge(rq *formats.Request) time.Duration {
-	if rq == nil || rq.Repo == nil || formats.SystemRead(rq) || rq.Repo.Class != formats.Remote {
+// releaseAges are the ages a repository holds the versions of its extensions to.
+type releaseAges struct {
+	age    time.Duration
+	exempt map[string]bool
+}
+
+// of is the age of the extension with the folded ID: zero for one the settings exempt.
+func (a releaseAges) of(folded string) time.Duration {
+	if a.exempt[folded] {
 		return 0
 	}
-	return time.Duration(settingsOf(rq.Repo.Config).MinimumReleaseAge) * day
+	return a.age
+}
+
+// releaseAges reads the ages out of the settings.
+func (s settings) releaseAges() releaseAges {
+	return releaseAges{age: time.Duration(s.MinimumReleaseAge) * day, exempt: s.AgeExceptions}
+}
+
+// releaseAgesOf are the ages of the request's repository: none for a repository that is no remote, for a system read and for the setting 0.
+func releaseAgesOf(rq *formats.Request) releaseAges {
+	if rq == nil || rq.Repo == nil || formats.SystemRead(rq) || rq.Repo.Class != formats.Remote {
+		return releaseAges{}
+	}
+	return settingsOf(rq.Repo.Config).releaseAges()
 }
 
 // heldBack reports whether a version is younger than age at now. It counts from the upstream's timestamp; a version whose document names
@@ -49,7 +69,7 @@ func heldBack(age time.Duration, v rows.Version, now time.Time) bool {
 // objectHeldBack reports whether the release age holds back the version of an upstream's object at l, before its files are fetched: by
 // the object's timestamp, else by the version's row, which the page that listed the object wrote.
 func objectHeldBack(ctx context.Context, h formats.Host, rq *formats.Request, l location, o upstreamObject) (bool, error) {
-	age := releaseAge(rq)
+	age := releaseAgesOf(rq).of(l.ext.id())
 	if age == 0 {
 		return false, nil
 	}
