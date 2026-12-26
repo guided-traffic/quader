@@ -65,7 +65,8 @@ test('R-UI-041 an administrator creates a project; a member of its Owner group a
     const created = await admin.post(repositories(key), { data: { key: repoKey, class: 'local', format: 'generic' } });
     expect(created.status(), await created.text()).toBe(201);
     await page.reload();
-    await openSection(page.getByRole('button', { name: 'Details', exact: true }));
+    // Details opens as the administrator left it before the reload (R-UI-067), so it is not clicked: a click would close it.
+    await expect(page.getByRole('button', { name: 'Details', exact: true })).toHaveAttribute('aria-expanded', 'true');
     await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     // A project that holds a repository cannot be deleted; the page says why.
     await expect(page.getByRole('button', { name: 'Delete project' })).toBeDisabled();

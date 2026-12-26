@@ -849,7 +849,8 @@ the handler fulfilled it. A walk that adds rows to a paged list's answer adds th
 a live list reads its pages again, and rows added to every page stood twice in it (NG0955, `failure-system-jobs`). A walk or a
 journey that opens a fold waits for `aria-expanded` and the end of the fold's animation before it acts on the page: a click while the
 fold still opens can be lost (`setup-npm-virtual`, journey 19). A journey does both with `openSection(toggle)` of
-[support.ts](../../web/e2e/support.ts).
+[support.ts](../../web/e2e/support.ts); a section the page remembers (`remember`, R-UI-067) it expects open after a reload, because a
+click would close it.
 The seed writes some rows by SQL (`psql` of `seed.ts`, used by
 `seed.ts`, `malware.ts`, `scanners.ts` and `signatures.ts`), which no compiler and no unit test checks against the schema, so a
 migration that renames or removes a column is followed by a search of `web/e2e/renders/` for it and by a render run (on 2026-11-21

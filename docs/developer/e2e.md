@@ -1092,6 +1092,8 @@ and in the Go test's log. To see it for real, rotate by hand and start the run a
   security tier of R-UI-047).
 - **Act on a settled page.** A journey acts only after the state its action depends on is on the page, never right after
   the action that starts it. A section it acts in is opened with `openSection(toggle)`, which waits until the section has unfolded.
+  A section the page remembers ([R-UI-067](../spec/api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator),
+  `remember` of `quader-disclosure`) is open again after a reload: the journey expects it open and does not click it.
   The repository creation form's key is the exception it once was not: a suggestion that arrives
   while the key has the focus waits until the field is left
   ([Q-UI-702](../spec/api-and-ui.md#q-ui-702--a-default-that-arrives-while-its-field-has-the-focus-waits-until-the-field-is-left)),
