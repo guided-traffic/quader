@@ -21,7 +21,8 @@ type PathClass struct {
 	Package string
 	Version string
 	// RoutingName is the name the format derives for an artifact that belongs to no package (R-REPO-003). The refusal of a globally
-	// claimed name reads it (kept), a permission and the patterns do not.
+	// claimed name (kept) and the routing of a virtual repository (servingMember) read it, a permission and the repository's own
+	// patterns do not.
 	RoutingName string
 	// ByName says the format's include and exclude patterns match package names
 	// (its pattern subject): they are applied to Package, and a path the format

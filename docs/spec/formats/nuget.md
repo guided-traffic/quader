@@ -2113,7 +2113,8 @@ Priority: **P1** · Covers: PKG-NUGET-031, PKG-NUGET-032
   nothing stored), so a cached file is served only to requests whose checksum it matches (R-NUGET-021).
 - Claims, pin rules and a virtual repository's patterns see the routing name of a symbol request (the key's first segment
   without its last extension, R-NUGET-015). A virtual repository in which `Acme.*` is claimed or pinned to local members never asks
-  the upstream symbol server for `acme.widgets.pdb` (nor for its `.pd_` probe). A `global` claim holds on the remote addressed
+  the upstream symbol server for `acme.widgets.pdb` (nor for its `.pd_` probe), and `/files/` and the item API through it route the
+  stored file the same way ([Q-NUGET-13580](#q-nuget-13580--files-through-a-virtual-repository-routes-a-symbol-file-by-its-routing-name)). A `global` claim holds on the remote addressed
   directly too, for what its cache holds as well: 404 without an upstream request (R-REPO-023 "Remote refusal"). An internal
   assembly whose name nothing covers is still requested upstream when a local member does not hold it (Security notes).
 - Addressed directly, a remote decides `read` at the file's canonical path, as a file of no package (R-NUGET-013), before the cache
@@ -8764,6 +8765,23 @@ archives has a routing name Debian's rule cannot fold, and none of the 138 PDBs 
 Tests: `TestR_NUGET_022_ARemotesSymbolFileIsDecidedBeforeItIsAskedFor`,
 `TestR_REPO_023_ARemoteRefusesAFileOfNoPackageByItsRoutingName`, `TestR_REPO_023_AFileOfNoPackageIsKeptByItsRoutingName` (unit), and the
 claim in `TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers` (integration).
+
+### Q-NUGET-13580 · /files/ through a virtual repository routes a symbol file by its routing name
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-SYMBOLVIRT-1) — selected from the options below; it stands until
+the owner objects. **Built:** `servingMember` of [properties.go](../../../internal/files/properties.go). Test:
+`TestR_REPO_023_AVirtualRepositoryRoutesAFileOfNoPackageByItsRoutingName` (unit).
+
+Context: the symbol server's road through a virtual repository asks claims, pin rules and patterns for the routing name of a symbol file
+(Q-NUGET-177). `/files/` and the item API asked for the package alone, which a symbol file has none of, so a remote member's stored file
+was served although a `members` claim of a local member covers its name.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Route by the package, else by the routing name (chosen) | One answer on both roads; a Debian pool file of an unusual name is covered too | A member's include and exclude patterns now decide such a file on `/files/` as well, as they do on the format's road |
+| (b) Ask the claims alone for the routing name | The patterns stay out | A second rule beside the routing; a pin rule stays unread |
+
+**Choice:** (a). A read of the member itself does not change. **Applied in the spec:** R-NUGET-022.
 
 ### Q-NUGET-267 · Of several files under one symbol key the one pushed first answers
 

@@ -7285,5 +7285,6 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | SRF-FINDPLACE-1 | Integration, `malware` | a subtest of `TestR_MAL_022_TheOperationsAnswerByRole` (7 filters) | 0.2 s | four files of 8 bytes, 250 rows that name one of them | the same in the area's shard |
 | SRF-FINDPLACE-1 | Unit, `internal/api/v1` | `TestR_SIG_038_ARepositoryFilterIsMetByAFileTheCallerSees` | 0.01 s | none | none measurable |
 | SRF-MALWAREVIEWS-1 | Unit, `internal/api/v1` | `TestR_MAL_041_TheControllersFilesAreThoseTheCallerSees` (2 callers) | 0.02 s | none | none measurable |
+| SRF-SYMBOLVIRT-1 | Unit, `internal/files` | `TestR_REPO_023_AVirtualRepositoryRoutesAFileOfNoPackageByItsRoutingName` | under 0.01 s | none | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the rules are the same for every format.

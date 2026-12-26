@@ -282,6 +282,44 @@ func TestR_REPO_023_AFileOfNoPackageIsKeptByItsRoutingName(t *testing.T) {
 	}
 }
 
+// membersClaim routes a name of @team, which no global claim covers, to the local members alone, as a claim of scope members of one of them does.
+type membersClaim struct{ claimRouter }
+
+func (membersClaim) Route(_ context.Context, v repository.Repository, req repository.RouteRequest) (repository.Route, error) {
+	out := repository.Route{Admitted: true}
+	for _, m := range v.Members() {
+		if m.Class == repository.Local || !strings.HasPrefix(req.Name, "@team/") {
+			out.Members = append(out.Members, m)
+		}
+	}
+	return out, nil
+}
+
+// TestR_REPO_023_AVirtualRepositoryRoutesAFileOfNoPackageByItsRoutingName: a read of /files/ and the item API through a virtual repository
+// ask the claims and pin rules for the routing name of a file that belongs to no package, as the format's own road does. Unit, no data.
+func TestR_REPO_023_AVirtualRepositoryRoutesAFileOfNoPackageByItsRoutingName(t *testing.T) {
+	const claimed, free = ".symbols/@team/widgets.pdb/-/1", ".symbols/@corp/lib.pdb/-/1"
+	remote := member(1, "pkg-remote", "pkgfmt", repository.Remote)
+	st := &searchStore{treeStore{paths: map[int64][]string{1: {claimed, free}}}}
+	st.stored.SHA256[0], st.stored.Size = 0xAB, 1
+	all := repository.Assemble(member(8, "pkg-all", "pkgfmt", repository.Virtual), []repository.Repository{remote}, nil, 0)
+	svc, err := New(Options{
+		Items: st, Repos: repos{"pkg-remote": remote, "pkg-all": all}, Catalog: filesCatalog(), Formats: &routedSeam{}, Router: membersClaim{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, served := range map[string]bool{claimed: false, free: true} {
+		_, download := svc.Stat(t.Context(), caller2(&access{allow: true}), qr("pkg-all"), repository.Cleaned{Path: path})
+		_, described := svc.Properties(t.Context(), caller2(&access{allow: true}), qr("pkg-all"), path, nil)
+		for road, err := range map[string]error{"a download": download, "the properties": described} {
+			if served && err != nil || !served && errs.KindOf(err) != errs.NotFound {
+				t.Errorf("%s of %s: %v, want it served %v", road, path, err, served)
+			}
+		}
+	}
+}
+
 // keptRoad is a read of a file: whether it finds the file at the path.
 type keptRoad struct {
 	name string

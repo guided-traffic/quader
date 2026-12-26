@@ -1,6 +1,7 @@
 package files
 
 import (
+	"cmp"
 	"context"
 	"slices"
 
@@ -113,7 +114,7 @@ func (s *Service) resolveItem(ctx context.Context, c Caller, repo repository.Rep
 }
 
 // servingMember is the member of a virtual repository whose item a read through it answers, with that item: the members the routing
-// admits for the path (claims, pin rules, the members' patterns) that take part, the local ones in their order and then the remote
+// admits for the path (claims, pin rules, the members' patterns, asked for its package, else its routing name) that take part, the local ones in their order and then the remote
 // ones' stored items, the first that holds a live item at the path and whose item the caller may read. The read of a member is decided
 // as a read through the virtual repository (the coordinate's Addressed, R-AUTHZ-009 rule 2): the member's grants, the gates of nested
 // virtual repositories, a token scope that names the virtual repository and the endpoint's exposure of it, as the format's resolution
@@ -123,7 +124,8 @@ func (s *Service) resolveItem(ctx context.Context, c Caller, repo repository.Rep
 func (s *Service) servingMember(ctx context.Context, c Caller, v repository.Repository, path string, download bool) (served, bool, error) {
 	members := v.Members()
 	if s.router != nil {
-		route, err := s.router.Route(ctx, v, repository.RouteRequest{Name: s.classify(v, path, false).Package, Path: path})
+		pc := s.classify(v, path, false)
+		route, err := s.router.Route(ctx, v, repository.RouteRequest{Name: cmp.Or(pc.Package, pc.RoutingName), Path: path})
 		if err != nil || !route.Admitted {
 			return served{}, false, err
 		}
