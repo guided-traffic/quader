@@ -21,7 +21,7 @@ import (
 //	members' files ─▶ winners: per name and version the first member that lists it in any file of the family, among the entries it lets in
 //	               ─▶ per file: the winners' entries of that file; Packages.adb only those of the first holder's pkgname-spec,
 //	                  APKINDEX.tar.gz only those whose lines apk reads; a Packages.adb larger than its format holds is refused alone
-//	               ─▶ one holder whose every entry won: its file signed again byte for byte; else written anew, the virtual's description
+//	               ─▶ one holder whose every entry reads and won: its file signed again byte for byte; else written anew, the virtual's description
 
 // indexFrame is an index file opened, a v2 APKINDEX.tar.gz or an ADB index: its signatures and what they cover are read, none of its
 // entries is. An upstream's is verified (verify) before it is decoded (Q-APK-81).
@@ -73,6 +73,9 @@ func readOwn(doc []byte, v3 bool, charge func(int64) error) (*indexFile, error) 
 	if err != nil {
 		return nil, ownUnreadable(err)
 	}
+	if s := out.skipped(); s.Count > 0 { // Quader wrote every entry: one it does not read back is no upstream's to leave out
+		return nil, ownUnreadable(s.First)
+	}
 	return out, nil
 }
 
@@ -88,8 +91,8 @@ func ownUnreadable(err error) error {
 }
 
 // decode decodes the entries of an upstream's index, which build at most apkfile.MaxDecodedBytes, charged with charge as openIndex charges.
-// An entry that does not read is 502 upstream_error, and so is a v3 index whose pkgname-spec sends apk elsewhere (checkPkgnameSpec): no index is stored,
-// merged or signed without passing here.
+// An entry that does not read is left out (Q-APK-8170); an index of which none reads is 502 upstream_error, and so is a v3 index whose
+// pkgname-spec sends apk elsewhere (checkPkgnameSpec): no index is stored, merged or signed without passing here.
 func (f *indexFrame) decode(charge func(int64) error) (*indexFile, error) {
 	out, err := f.entriesWith(charge)
 	if err != nil {
@@ -123,6 +126,14 @@ func (f *indexFile) entries() []apkfile.Info {
 	return f.v2.Packages
 }
 
+// skipped counts the entries of the file that do not read, which entries leaves out.
+func (f *indexFile) skipped() apkfile.Skipped {
+	if f.v3 != nil {
+		return f.v3.Skipped
+	}
+	return f.v2.Skipped
+}
+
 // mergePart is one member's part of a directory's merge.
 type mergePart struct {
 	// files are the member's files of the family, by the family's order; nil for a file it does not have.
@@ -141,7 +152,7 @@ type merged struct {
 	// (mergeTooLarge), while the others and the packages are served (Q-APK-4661).
 	tooLarge []bool
 	// dropped counts the entries a file leaves out: of an ADB index for a pkgname-spec other than the first holder's, of a v2 index for a
-	// line longer than apk reads.
+	// line longer than MaxLineBytes, of either one that does not read.
 	dropped int
 }
 
@@ -220,6 +231,10 @@ func mergeFile(description, dir string, v3 bool, j int, parts []mergePart, kept 
 		}
 		holders = append(holders, i)
 		if !v3 && f.v2.LongLines { // a list is written on several lines, another long line is left out below
+			whole = false
+		}
+		if n := f.skipped().Count; n > 0 { // the virtual repository's key signs no entry Quader did not read (Q-APK-8170)
+			dropped += n
 			whole = false
 		}
 		es := f.entries()

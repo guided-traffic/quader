@@ -508,8 +508,8 @@ func (vm *vmerge) render(ctx context.Context) (*vresult, error) {
 		return nil, err
 	}
 	if mg.dropped > 0 {
-		vm.log(ctx).Info("a virtual repository's merged index left out entries of a member whose pkgname-spec differs from the first member's, or "+
-			"with a line longer than apk reads",
+		vm.log(ctx).Info("a virtual repository's merged index left out entries of a member that do not read, whose pkgname-spec differs from the "+
+			"first member's, or with a line past the bound of an index's line",
 			"repository", repo, "dir", vm.dir, "entries", mg.dropped)
 	}
 	if at := slices.Index(mg.tooLarge, true); at >= 0 {

@@ -52,6 +52,9 @@ func (b *Budget) Spend(n int64) error {
 	return b.err
 }
 
+// Err is what ended the budget, nil while there is some left: an entry that failed for it is no entry that does not read.
+func (b *Budget) Err() error { return b.err }
+
 // Refusal is the error a decode that failed with err ends with: the budget's own where it ended the decode, else what refuse makes of err.
 func (b *Budget) Refusal(err error, refuse func(detail string) *errs.Error) error {
 	if b.err != nil {

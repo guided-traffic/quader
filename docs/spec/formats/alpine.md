@@ -319,8 +319,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-APK-003
 
 Built (2026-12-17, package APK-1): [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go) writes the index member, the entries and the
-signature members, and reads an index for the remote in three steps: `Open`, `Verify`, `Decode` (R-APK-015, R-APK-016); one entry outside
-R-APK-005 refuses the whole index (Q-APK-20). Built (2026-12-17, package APK-3): the generation from the rows ([dirindex.go](../../../internal/formats/apk/dirindex/dirindex.go)) and the
+signature members, and reads an index for the remote in three steps: `Open`, `Verify`, `Decode` (R-APK-015, R-APK-016); an
+upstream's entry that does not read is left out, alone (Q-APK-8170). Built (2026-12-17, package APK-3): the generation from the rows ([dirindex.go](../../../internal/formats/apk/dirindex/dirindex.go)) and the
 route; the description is always `<project>/<repository> <path>`, never the repository's own description (Q-APK-31).
 
 - **The index member** is a gzip of a tar of `DESCRIPTION` (`<project>/<repository> <path>`, cut to 160 bytes, Q-APK-31) and
@@ -337,14 +337,16 @@ route; the description is always `<project>/<repository> <path>`, never the repo
   signature over SHA-256 of the index member's bytes, the tar cut after the entry's data as `abuild-sign` cuts it; during a key rotation
   one such member per signing key, the active key's first (R-APK-012).
 - **Read** (an upstream's index, and Quader's own for a merge) with the rules of the shared tar reader, stated in Q-APK-4662: an entry with
-  two extension headers of a kind, a sparse one, or anything but zeros after the end of a member's tar refuses the index.
+  two extension headers of a kind, a sparse one, or anything but zeros after the end of a member's tar refuses the index. An empty line ends
+  an entry, so one that does not read costs only itself (Q-APK-8170).
 
 Acceptance criteria:
 
 - Unit (`internal/formats/apk/apkindex`, milliseconds): an index of two packages equals, entry for entry, what `apk index --rewrite-arch`
   of apk-tools 2.14.13 writes for the same packages (a golden made once in the official image and committed with the command); the
   signature verifies; a `noarch` package is written with the directory's architecture; a long list on several lines
-  (`TestR_APK_007_NoLineIsLongerThanApkReads`); the rules of a member's tar (`TestR_APK_007_EveryMemberIsHeldToTheTarRules`).
+  (`TestR_APK_007_NoLineIsLongerThanApkReads`); the rules of a member's tar (`TestR_APK_007_EveryMemberIsHeldToTheTarRules`); one entry that
+  does not read between two that do (`TestR_APK_007_AnUnreadableEntryCostsOnlyItself`).
 - e2e (`apk`, R-APK-026 cases 1 and 3): apk 3.0.12 and 2.14.13 accept the index and install from it.
 
 ### R-APK-008 · The v3 index `Packages.adb`
@@ -369,7 +371,8 @@ Acceptance criteria:
 
 - Unit (`internal/formats/apk/adb`, milliseconds): a written index read back by Quader's reader gives the same entries; an index of two
   packages written by `apk mkndx --pkgname-spec` of apk-tools 3.0.12 with a test key (about 1 KiB, committed with the command that made it)
-  reads, and its signature verifies with Go's `crypto/rsa` over the message Quader computes.
+  reads, and its signature verifies with Go's `crypto/rsa` over the message Quader computes; one entry that does not read between two that
+  do (`TestR_APK_008_AnUnreadableEntryCostsOnlyItself`).
 - e2e (`apk`, R-APK-026 cases 2 and 5): apk 3.0.12 through a `v3` line and OpenWrt's apk through a `v3` line accept it and install from it.
 
 ### R-APK-009 · Index generation: the job, its delay, the recalculation
@@ -582,7 +585,7 @@ flowchart LR
   r -->|fetch, period 600 s| up[(upstream)]
   up --> v{"a key of apk.upstreamKeys<br/>verifies it"}
   v -->|no| e502[502, nothing stored]
-  v -->|yes| d{"its entries decode<br/>within 256 MiB"}
+  v -->|yes| d{"an entry reads,<br/>within 256 MiB"}
   d -->|no| e502
   d -->|yes| s{"its pkgname-spec stays<br/>below the directory"}
   s -->|no| e502
@@ -605,8 +608,11 @@ flowchart LR
   |---|---|---|---|
   | Open | the file's frame: the signatures and the digest they cover; of a v2 index the names in its tar and the rules of Q-APK-4662 | `MaxDocumentBytes` (64 MiB), 64 MiB uncompressed, 100:1 | `502 upstream_error` with the reader's reason (Q-APK-42) |
   | Verify | a signature with `apk.upstreamKeys` (R-APK-016) | R-APK-016's keys | `502 apk_upstream_signature_invalid` |
-  | Decode | the entries (R-APK-007, R-APK-008) | 256 MiB of what they decode to, 64 bytes for an identity and a commit of a v3 index (Q-APK-82) | `502 upstream_error` with the reader's reason; past the 256 MiB it names Quader's bound `apk_decoded_bytes` (R-CUR-034) |
+  | Decode | the entries (R-APK-007, R-APK-008); one that does not read is left out | 256 MiB of what they decode to, 64 bytes for an identity and a commit of a v3 index (Q-APK-82) | `502 upstream_error` with the reader's reason where no entry reads; past the 256 MiB it names Quader's bound `apk_decoded_bytes` (R-CUR-034) |
   | Place | the `pkgname-spec` of a v3 index | none, or a relative pattern below the directory (Q-APK-84) | `502 upstream_error` naming the value: apk would fetch the packages past Quader |
+
+  **An entry that does not read costs only its package** (Q-APK-8170): it gets no row, its package answers `404` unless the remote stored it
+  before, and the fill writes the number of such entries and the first reason to the log. The index is passed through with it, as the upstream signed it.
 
   After a refusal the stored copy, if any, keeps being served until it expires. What the reading holds is charged to the replica's memory
   guard while it is held (Q-APK-83).
@@ -641,7 +647,8 @@ Acceptance criteria:
   `TestR_APK_015_NoChecksumPolicyButTheDefaultApplies`, the bounds and the charge in `TestR_APK_015_ADecodeIsBoundedInWhatItBuilds`,
   `TestR_APK_015_AnIndexIsReadWithoutItsTextInMemory` and `TestR_APK_015_AnIndexIsChargedWhileItsEntriesAreUsed` (unit), the
   `pkgname-spec` in `TestR_APK_015_AnIndexThatSendsApkElsewhereIsRefused` and `TestR_APK_015_APkgnameSpecStaysBelowItsDirectory` (unit), OpenWrt's feed
-  in `TestR_APK_015_AnOpenWrtFeedPassesThroughARemote` (unit), the delivery rules, the pass-through and the rows in the kit's checks 4,
+  in `TestR_APK_015_AnOpenWrtFeedPassesThroughARemote` (unit), an entry that does not read, from the fill to a virtual's merge, in
+  `TestR_APK_015_R_APK_018_AnUnreadableEntryCostsOnlyItself` (unit), the delivery rules, the pass-through and the rows in the kit's checks 4,
   23, 24, 28, 32 and 34.
 
 ### R-APK-016 · Remote: the upstream keys
@@ -695,8 +702,8 @@ leaves [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go) and 
 - **The connection test** (R-UI-288) names its stages: the connection, TLS, the answer of the probe path, then **the index's signature**
   (the stage `signature`, [Q-ARCH-1335](../architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own)):
   a key of the form's `apk.upstreamKeys` verifies the probe index and its entries read ("Signed by a key of the upstream keys", with the key's
-  algorithm and size, its key id and the packages the index lists), or the stage fails with `apk_upstream_signature_invalid` naming the key
-  the index names, or with `apk_index_unreadable` for an answer that is no index and for a verified one whose entries do not read or whose `pkgname-spec` Quader refuses, which its message names (Q-APK-84). The test of an unsaved section takes the form's member as `settings`
+  algorithm and size, its key id and the number of packages Quader reads in the index), or the stage fails with `apk_upstream_signature_invalid` naming the key
+  the index names, or with `apk_index_unreadable` for an answer that is no index and for a verified one of which no entry reads or whose `pkgname-spec` Quader refuses, which its message names (Q-APK-84). The test of an unsaved section takes the form's member as `settings`
   ([Q-API-601](../api-and-ui.md#q-api-601--the-test-of-an-unsaved-upstream-takes-the-formats-settings-member)); a section without keys
   reaches the stage, which says that none verifies the index.
 - **The probe** of a remote (R-REPO-065) is a `HEAD` of a package file.
@@ -768,11 +775,12 @@ asks the upstream (R-REPO-032), each held to the keys of
   a name the claims, pin rules and patterns keep away from it (R-APK-019; that very name, [Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)), no version a remote member's delivery rules hold back
   (R-CUR-003), and for a caller who may not fill a remote member nothing that member has not stored with the identity the index names
   (Q-APK-49). The merged `Packages.adb` takes the first holder's `pkgname-spec` and drops, and counts in the log, entries of a member whose
-  `pkgname-spec` differs; the merged `APKINDEX.tar.gz` drops and counts one with a line longer than apk reads (Q-APK-4660). A merged
+  `pkgname-spec` differs; the merged `APKINDEX.tar.gz` drops and counts one with a line past the bound of Q-APK-4660; neither lists an
+  entry that does not read (Q-APK-8170). A merged
   `Packages.adb` larger than the 256 MiB its format addresses answers `409 apk_directory_full`, alone (Q-APK-4661). A file no member
   has answers `404`.
 - **Signed** with the virtual's key and, during a rotation, its next key (R-APK-012); member keys are ignored (PKG-APK-007). A file one
-  member alone holds, every entry of which won and every line of which apk reads, is that member's file signed again: the index member (v2) or the ADB block (v3) byte for
+  member alone holds, every entry of which Quader reads and won and no line of which is past that bound, is that member's file signed again: the index member (v2) or the ADB block (v3) byte for
   byte, with the virtual's signatures. Any other merge is written as R-APK-007 and R-APK-008 write a local's, described
   `<project>/<virtual> <path>` (Q-APK-31). A virtual repository without a primary key answers `503`.
 - **When it is made**: on a request, and kept in the replica's rendition cache under a key of everything it was made of: the members in
@@ -1450,13 +1458,14 @@ Context: OpenWrt's `464xlat-13.apk` tags the arrays of its package info as objec
 
 ### Q-APK-20 · One entry outside the grammar refuses the whole index
 
-Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below. **Superseded** on 2026-12-26 by Q-APK-8170: such
+an entry costs only itself.
 
 Context: the index readers check every entry against R-APK-005 and its identity. A remote passes an index through byte for byte (Q-APK-7).
 
 | Option | For | Against |
 |---|---|---|
-| (a) The whole index is refused (chosen) | What a remote passes through names nothing it could not keep; Alpine's v3.25 `main/x86_64` (6,101 and 6,118 entries) and OpenWrt's 25.12.6 `base` (743) read whole [V-live] | One bad entry costs the directory (H-4029) |
+| (a) The whole index is refused (chosen) | What a remote passes through names nothing it could not keep; Alpine's v3.25 `main/x86_64` (6,101 and 6,118 entries) and OpenWrt's 25.12.6 `base` (743) read whole [V-live] | One bad entry costs the directory |
 | (b) The entry is skipped and counted | The other packages stay | The index passed through still names it; a client fetches a package Quader refuses |
 | (c) Entries read without the grammar | Nothing refused | A version the order cannot place, a name a path cannot hold |
 
@@ -1513,7 +1522,7 @@ Context: Alpine's v3.25 index uses only the 17 letters of R-APK-007 [V-live]; an
 
 | Option | For | Against |
 |---|---|---|
-| (a) Unknown letters ignored, a letter twice refused (chosen) | A newer writer's field does not refuse a whole upstream index (Q-APK-20); two readers never disagree about which value counts | An unknown field is lost |
+| (a) Unknown letters ignored, a letter twice refused (chosen) | A newer writer's field does not cost the package; two readers never disagree about which value counts | An unknown field is lost |
 | (b) Unknown letters refused | Strict | A remote stops at the first new field |
 | (c) Unknown letters kept | Nothing lost | Nothing reads them |
 
@@ -1766,7 +1775,7 @@ Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — s
 | (b) A code of apk's own | Filterable | One more code for the same failure class |
 
 **Choice:** (a). **Applied in the spec:** R-APK-015. *Narrowed on 2026-12-23 by Q-APK-81:* it is the answer for a file that is no index and
-for a verified index whose entries do not read. An index no key verifies answers `apk_upstream_signature_invalid`, whatever its entries hold.
+for a verified index of which no entry reads (Q-APK-8170). An index no key verifies answers `apk_upstream_signature_invalid`, whatever its entries hold.
 
 ### Q-APK-43 · The upstream catalogue reads the stored indexes
 
@@ -2486,6 +2495,36 @@ stands later, or whose name an extension header gives, is not seen.
 
 **Choice:** (a).
 
+### Q-APK-8170 · An entry of an upstream's index that does not read costs only itself
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-51a) — selected from the options below; it stands until the owner
+objects. **Built:** `Skipped` of [skipped.go](../../../internal/formats/apk/apkfile/skipped.go), `Decode` of
+[apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go) and [decode.go](../../../internal/formats/apk/adb/decode.go), `mergeFile` of
+[merge.go](../../../internal/formats/apk/merge.go). R-APK-007, R-APK-008, R-APK-015, R-APK-018. Supersedes Q-APK-20.
+
+Context: one entry with a version, a name, a dependency or an identity Quader does not read refused the directory's index, and no package
+of the directory was served. For Cargo the owner had such a gap closed ([Q-CARGO-49](cargo.md#q-cargo-49--an-unreadable-line-of-an-upstreams-index-file-is-left-out-alone)).
+As a rule the format's own client, too, goes on past an entry it does not read (measured offline on 2026-12-26 [V-docker]). A remote passes the
+upstream's signed index through unchanged (Q-APK-7), so a client sees there exactly what it would see at the upstream; a virtual
+repository's merge lists only entries Quader read.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The entry is left out of what Quader reads, and counted in the log; a remote passes the index through with it, a virtual's merge does not list it (chosen)** | Every other package of the directory is served; nothing Quader could not read is stored, or signed with a key of Quader's | A remote's index names a package that answers `404` |
+| (b) The whole index is refused (Q-APK-20) | Every package the index names can be fetched | One bad entry costs the directory |
+| (c) The remote writes the index anew without the entry | The index lists what is served | It would need a key of Quader's, while a remote's clients trust the upstream's (Q-APK-7) |
+
+**Choice:** (a). What stays a refusal of the whole index:
+
+| Case | Why |
+|---|---|
+| No entry reads, of an index that has some | It is no index of apk packages |
+| The bytes a decode may build are spent, or an ADB block's values refer to each other too often (Q-APK-82) | The bound is the file's, not the entry's; each entry left out is spent as one that reads |
+| An entry of an index Quader built itself | Quader's failure, `500` (Q-APK-1592) |
+
+A member's file with such an entry is never signed again byte for byte: the merge writes it anew. A name and version whose entry in one member does
+not read is served from the next member that lists it.
+
 ## What this does not cover
 
 ### H-5091 · The names in a v2 package's data member are not checked
@@ -2606,12 +2645,6 @@ files the ADB block lists, so a package whose data was changed keeps its identit
 extracts it (`file integrity error` [V-docker]), so no client installs the changed files; the repository holds a package no client can
 install, and the malware verdict is on bytes apk never installs. What makes it real: an upstream or a path that changes a `DATA` block of
 an OpenWrt package.
-
-### H-4029 · One entry outside the grammar refuses an upstream's whole index
-
-Component: the index readers (R-APK-007, R-APK-008, Q-APK-20). Subject: a remote whose upstream names a package whose name, version,
-architecture or dependency R-APK-005 refuses. Live with APK-4. The remote refuses the directory's index, and no package of the directory is served until
-the entry is gone. What makes it real: a private upstream whose index another tool than apk wrote.
 
 ### H-4030 · An index signed by another key kind than RSA or ECDSA P-256 is not verified
 

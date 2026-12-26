@@ -203,10 +203,7 @@ func TestR_APK_007_RefusedIndexes(t *testing.T) {
 		{"a signature after the index member", slices.Concat(member, sig), 422},
 		{"nine signatures", slices.Concat(bytes.Repeat(sig, 9), member), 422},
 		{"no index member", sig, 422},
-		{"an entry without C:", tarGz("APKINDEX", "P:a\nV:1.0-r0\nA:x86_64\n\n"), 422},
-		{"a field twice", tarGz("APKINDEX", strings.Replace(text, "P:kea\n", "P:kea\nP:kea\n", 1)), 422},
-		{"a version outside the grammar", tarGz("APKINDEX", strings.Replace(text, "V:3.2.1-r1", "V:3.2.1-1", 1)), 422},
-		{"a line that is no field", tarGz("APKINDEX", strings.Replace(text, "P:kea\n", "kea\n", 1)), 422},
+		{"no entry but one without C:", tarGz("APKINDEX", "P:a\nV:1.0-r0\nA:x86_64\n\n"), 422},
 		{"a third entry in the tar", tarGz("DESCRIPTION", "d", "APKINDEX", text, "EXTRA", "x"), 422},
 		{"APKINDEX twice", tarGz("APKINDEX", text, "APKINDEX", text), 422},
 		{"no APKINDEX", tarGz("DESCRIPTION", "d"), 422},
@@ -349,8 +346,9 @@ func TestR_APK_007_NoLineIsLongerThanApkReads(t *testing.T) {
 	if lines['D'] != 2 || lines['p'] != 2 || lines['i'] != 2 || lines['P'] != 1 {
 		t.Errorf("the lines by their letter: %v", lines)
 	}
-	got, longLines, err := decodeEntries(bytes.NewReader(text), apkfile.NewBudget(apkfile.MaxDecodedBytes, nil))
-	if err != nil || longLines || len(got) != 1 || !reflect.DeepEqual(got[0], long) {
+	var got Index
+	err := got.decodeEntries(bytes.NewReader(text), apkfile.NewBudget(apkfile.MaxDecodedBytes, nil))
+	if err != nil || got.LongLines || len(got.Packages) != 1 || !reflect.DeepEqual(got.Packages[0], long) {
 		t.Errorf("the entry does not read back: %v", err)
 	}
 	if size, _ := EntrySize("x86_64", long); size != int64(len(text)) {
@@ -367,9 +365,10 @@ func TestR_APK_007_NoLineIsLongerThanApkReads(t *testing.T) {
 			if ok != (over == 1) || ok && (k != letter || size != MaxLineBytes+1) {
 				t.Errorf("a line %c: %d bytes past the bound: %c %d %t", letter, over, k, size, ok)
 			}
-			_, longLines, err := decodeEntries(bytes.NewReader(Text("x86_64", []apkfile.Info{p})), apkfile.NewBudget(apkfile.MaxDecodedBytes, nil))
-			if err != nil || longLines != ok {
-				t.Errorf("an index with a line %c: %d bytes past the bound: long %t, %v", letter, over, longLines, err)
+			var ix Index
+			err := ix.decodeEntries(bytes.NewReader(Text("x86_64", []apkfile.Info{p})), apkfile.NewBudget(apkfile.MaxDecodedBytes, nil))
+			if err != nil || ix.LongLines != ok {
+				t.Errorf("an index with a line %c: %d bytes past the bound: long %t, %v", letter, over, ix.LongLines, err)
 			}
 		}
 	}
@@ -415,6 +414,49 @@ func TestR_APK_015_AnIndexIsReadWithoutItsTextInMemory(t *testing.T) {
 	})
 	if _, err := Open(hole, limits); err == nil || !strings.Contains(err.Error(), "is a sparse file") {
 		t.Errorf("an APKINDEX of 1 GB of holes: %v", err)
+	}
+}
+
+// TestR_APK_007_AnUnreadableEntryCostsOnlyItself: of an index of three entries whose second does not read, whatever makes it so, the other two
+// are read, and the one left out is counted with its reason (Q-APK-8170); an index none of whose entries reads is refused, and a budget
+// that ends inside an entry ends the whole read. Unit tier, indexes of under 1 KB, one of 2 KB.
+func TestR_APK_007_AnUnreadableEntryCostsOnlyItself(t *testing.T) {
+	entry := func(name, more string) string {
+		return "C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=\nP:" + name + "\nV:1.0-r0\nA:x86_64\n" + more + "\n"
+	}
+	first, last := entry("first", ""), entry("last", "")
+	for _, c := range []struct{ bad, reason string }{
+		{"P:bad\nV:1.0-r0\nA:x86_64\n\n", "the entry has no identity (C:)"},
+		{strings.Replace(entry("bad", ""), "C:Q1A", "C:Q9A", 1), "the field C: not an apk identity"},
+		{entry("-bad", ""), `the name "-bad" is not an apk package name`},
+		{strings.Replace(entry("bad", ""), "1.0-r0", "1.0-1", 1), `the version "1.0-1" is not an apk version`},
+		{strings.Replace(entry("bad", ""), "A:x86_64", "A:../x", 1), `the architecture "../x" is not an architecture name`},
+		{entry("bad", "D:a=\n"), `the field D: "a=" is not a dependency`},
+		{entry("bad", "S:-1\n"), `the field S: "-1" is not a number`},
+		{entry("bad", "V:1.1-r0\n"), "the field V: stands twice"},
+		{entry("bad", "no field\n"), `the line "no field" is not <letter>:<value>`},
+	} {
+		ix, err := read(memberOf(first+c.bad+last, nil))
+		if err != nil {
+			t.Errorf("%s: %v, want the others read", c.reason, err)
+			continue
+		}
+		if len(ix.Packages) != 2 || ix.Packages[0].Name != "first" || ix.Packages[1].Name != "last" ||
+			ix.Skipped.Count != 1 || ix.Skipped.First.Error() != "entry 2: "+c.reason {
+			t.Errorf("%s: %d packages read, skipped %+v", c.reason, len(ix.Packages), ix.Skipped)
+		}
+		_, err = read(memberOf(c.bad+c.bad, nil))
+		if e, _ := errs.As(err); e == nil || e.Code != errs.CodeContentRefused || !strings.Contains(e.Detail, "none of the index's 2 entries reads; entry 1: "+c.reason) {
+			t.Errorf("%s, in every entry: %v", c.reason, err)
+		}
+	}
+
+	x, err := Open(memberOf(first+entry("bad", "D:"+strings.Repeat("b ", 1000)+"\n")+last, nil), limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.Decode(apkfile.NewBudget(64<<10, nil)); err == nil || !untrusted.IsTooLarge(err) {
+		t.Errorf("a budget that ends inside the second entry: %v, want 413", err)
 	}
 }
 
@@ -488,7 +530,7 @@ func TestR_APK_009_AnEntrysSizeIsWhatIsWrittenAndRead(t *testing.T) {
 	}
 	var spent int64
 	b := apkfile.NewBudget(1<<20, func(n int64) error { spent += n; return nil })
-	if _, _, err := decodeEntries(bytes.NewReader(Text("x86_64", pkgs)), b); err != nil || spent < decoded || spent >= decoded+4*largest {
+	if err := new(Index).decodeEntries(bytes.NewReader(Text("x86_64", pkgs)), b); err != nil || spent < decoded || spent >= decoded+4*largest {
 		t.Errorf("the whole index spends %d, its entries %d and the largest is %d: %v", spent, decoded, largest, err)
 	}
 }

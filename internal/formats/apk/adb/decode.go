@@ -4,6 +4,7 @@ import (
 	"crypto"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 
@@ -100,6 +101,8 @@ type Index struct {
 	Description string
 	PkgnameSpec string
 	Packages    []apkfile.Info
+	// Skipped are the entries that do not read, which Packages leaves out.
+	Skipped apkfile.Skipped
 }
 
 // OpenIndex reads the frame of a v3 index from r within lim, as ReadPackage reads a package's; an index holds no DATA block. It charges
@@ -128,7 +131,8 @@ func openIndex(r io.Reader, data dataBlocks, lim untrusted.Limits, charge func(n
 func (x *Frame) Verify(keys []crypto.PublicKey) (int, error) { return x.f.verify(keys) }
 
 // Decode decodes the index's values, spending what it builds from b: a caller that got the index from an upstream verifies it first
-// (Q-APK-81). Every package must have a valid name, version and architecture (R-APK-005). A refusal is 422 content_refused, a spent
+// (Q-APK-81). Every package has a valid name, version and architecture (R-APK-005); an entry that does not read is left out, alone, and
+// counted in Skipped (Q-APK-8170). A refusal, of an index with entries of which none reads among them, is 422 content_refused, a spent
 // budget 413.
 func (x *Frame) Decode(b *apkfile.Budget) (*Index, error) {
 	d, err := newDoc(x.f.adb, b)
@@ -162,17 +166,23 @@ func (ix *Index) decode(d *doc) error {
 		return err
 	}
 	// The list grows with the packages decoded: the file declares its length for nothing.
-	for _, pv := range pkgs {
+	for n, pv := range pkgs {
 		info, err := d.info(pv)
-		if err != nil {
-			return err
+		if err == nil {
+			err = info.Check()
 		}
-		if err := info.Check(); err != nil {
+		switch {
+		case d.budget.Err() != nil:
+			return d.budget.Err()
+		case errors.Is(err, errTooOften):
 			return err
+		case err != nil:
+			ix.Skipped.Skip(n+1, err)
+		default:
+			ix.Packages = append(ix.Packages, info)
 		}
-		ix.Packages = append(ix.Packages, info)
 	}
-	return nil
+	return ix.Skipped.Refusal(len(ix.Packages))
 }
 
 // root returns the slots of the root object.
@@ -180,14 +190,21 @@ func (d *doc) root() ([]uint32, error) {
 	return d.slots(binary.LittleEndian.Uint32(d.p[4:8]), "object")
 }
 
-// info decodes a package info object.
+// errNoInfo is the error of a null among an index's packages. It is made once: a list may hold very many.
+var errNoInfo = errors.New("a null stands where a package info is expected")
+
+// info decodes a package info object. Its bytes are spent before it is read, so that a long list of values that are none meets
+// the budget as well.
 func (d *doc) info(v uint32) (apkfile.Info, error) {
 	var i apkfile.Info
-	obj, err := d.slots(v, "object")
-	if err != nil {
+	if err := d.budget.Spend(apkfile.InfoBytes); err != nil {
 		return i, err
 	}
-	if err := d.budget.Spend(apkfile.InfoBytes); err != nil {
+	if v == 0 {
+		return i, errNoInfo
+	}
+	obj, err := d.slots(v, "object")
+	if err != nil {
 		return i, err
 	}
 	blobs := []struct {

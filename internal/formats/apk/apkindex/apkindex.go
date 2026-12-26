@@ -51,6 +51,8 @@ type Index struct {
 	*Frame
 	Description string
 	Packages    []apkfile.Info
+	// Skipped are the entries that do not read, which Packages leaves out.
+	Skipped apkfile.Skipped
 	// LongLines says that a line of the index is longer than MaxLineBytes: what Quader signs of it is written anew (R-APK-018).
 	LongLines bool
 }
@@ -137,8 +139,9 @@ func open(doc []byte, lim untrusted.Limits, own bool) (*Frame, error) {
 }
 
 // Decode inflates the index member again and decodes its entries one at a time, spending what it builds from b: a caller that got the
-// index from an upstream verifies it first (formats/alpine.md Q-APK-81). Every package must have a valid name, version and architecture
-// and an identity (C:). A refusal is 422 content_refused, a spent budget 413.
+// index from an upstream verifies it first (formats/alpine.md Q-APK-81). Every package has a valid name, version and architecture and an
+// identity (C:); an entry that does not read is left out, alone, and counted in Skipped (Q-APK-8170). A refusal, of an index with entries
+// of which none reads among them, is 422 content_refused, a spent budget 413.
 func (x *Frame) Decode(b *apkfile.Budget) (*Index, error) {
 	zr, err := gzip.NewReader(bytes.NewReader(x.member))
 	if err != nil {
@@ -152,8 +155,7 @@ func (x *Frame) Decode(b *apkfile.Budget) (*Index, error) {
 	ix := &Index{Frame: x}
 	err = walkMember(tr, h, func(name string, size int64) (err error) {
 		if name == "APKINDEX" {
-			ix.Packages, ix.LongLines, err = decodeEntries(tr, b)
-			return err
+			return ix.decodeEntries(tr, b)
 		}
 		if err := b.Spend(3 * size); err != nil { // the buffer, which grows to at most twice it, and the string
 			return err
@@ -221,24 +223,28 @@ func walkMember(tr *untrusted.GuardedTar, h *tar.Header, read func(name string, 
 	return nil
 }
 
-// decodeEntries decodes the entries of APKINDEX one at a time and says whether a line is longer than MaxLineBytes. The list grows with
-// them; the text of one entry is held at a time.
-func decodeEntries(r io.Reader, b *apkfile.Budget) (_ []apkfile.Info, long bool, _ error) {
+// decodeEntries decodes the entries of APKINDEX one at a time and notes whether a line is longer than MaxLineBytes. The list grows with
+// them; the text of one entry is held at a time. An empty line ends an entry, so one that does not read says nothing about the next.
+func (ix *Index) decodeEntries(r io.Reader, b *apkfile.Budget) error {
 	er := &entryReader{br: bufio.NewReaderSize(r, 32<<10), budget: b}
-	var out []apkfile.Info
-	for {
+	for n := 1; ; n++ {
 		text, err := er.next()
 		if errors.Is(err, io.EOF) {
-			return out, er.long, nil
+			ix.LongLines = er.long
+			return ix.Skipped.Refusal(len(ix.Packages))
 		}
 		if err != nil {
-			return nil, false, err
+			return err
 		}
 		info, err := entry(text, b)
-		if err != nil {
-			return nil, false, fmt.Errorf("entry %d: %w", len(out)+1, err)
+		switch {
+		case b.Err() != nil:
+			return b.Err()
+		case err != nil:
+			ix.Skipped.Skip(n, err)
+		default:
+			ix.Packages = append(ix.Packages, info)
 		}
-		out = append(out, info)
 	}
 }
 

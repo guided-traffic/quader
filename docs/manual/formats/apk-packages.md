@@ -68,7 +68,8 @@ into each architecture's directory, one upload each.
 **New Alpine (apk) repository** asks the class and the key. A local repository's key is generated with it. A remote offers
 **Alpine Linux** and **OpenWrt** with one click; their keys come with the choice and stand under **Advanced settings** as **Upstream
 keys**, which an upstream of another address needs. **Test connection** ends with the check of the index's signature. An
-upstream whose index sends apk to another server for its packages is refused. A virtual asks
+upstream whose index sends apk to another server for its packages is refused. An entry of its index that Quader cannot read costs only that
+package, which answers `404`; a virtual repository does not list it. A virtual asks
 its **Members** and its **Deployment target**. Remote and virtual say which key their clients trust.
 
 The tab **Upstream** of a remote lists its directories, each with **Read the index** while Quader has not read it. A lookup you type

@@ -6604,3 +6604,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `conanlocal` | one case turned from a refusal into an upload and a download | none measurable | an archive of a few hundred bytes | nothing |
 
 No client and no end-to-end case. With 25 formats nothing grows: the rule is tested once, in the reader the formats share.
+
+## 298. What an unreadable entry of an apk index adds (GAP-51a, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/apk/apkindex` | `TestR_APK_007_AnUnreadableEntryCostsOnlyItself`, nine kinds of entry; three cases of `TestR_APK_007_RefusedIndexes` went | under 0.01 s | indexes of under 3 KB | none measurable |
+| Unit, `internal/formats/apk/adb` | `TestR_APK_008_AnUnreadableEntryCostsOnlyItself`, six kinds of entry and two bounds | under 0.01 s | indexes of under 10 KB | none measurable |
+| Unit, `internal/formats/apk` | `TestR_APK_015_R_APK_018_AnUnreadableEntryCostsOnlyItself` | 0.13 s, most of it two RSA keys made once | three packages of about 600 bytes | none measurable |
+
+No integration case and no client. With 25 formats nothing grows: the files are apk's own.

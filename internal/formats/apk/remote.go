@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/version"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
@@ -158,15 +159,17 @@ func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 	return false
 }
 
-// indexFill is the fill's Data: the record of the index and the rows of its packages.
+// indexFill is the fill's Data: the record of the index and the rows of its packages, and what of it did not read, which has no row.
 type indexFill struct {
 	record  rows.RemoteIndex
 	entries []rows.RemoteEntry
+	skipped apkfile.Skipped
 }
 
 // PrepareFill reads a fetched upstream index before anything is stored (R-APK-015, R-APK-016): an index above MaxDocumentBytes, one that
 // no key of apk.upstreamKeys verifies (502 apk_upstream_signature_invalid) and one that does not read (502 upstream_error, Q-APK-42) are
-// not stored, and the stored copy is served until it expires. What it reads and builds is charged to the fetch while it does; the rows it
+// not stored, and the stored copy is served until it expires. A single entry that does not read costs its package alone and is counted in
+// the log (Q-APK-8170). What it reads and builds is charged to the fetch while it does; the rows it
 // returns hold the index's text, so the charge is given back when the fetch ends, at once only where the index is refused (Q-APK-83). A
 // detached `.adb.asc` is stored as it came.
 func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
@@ -187,7 +190,21 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 		work.Release()
 		return formats.Prepared{}, err
 	}
+	logSkipped(ctx, rc, p, fill.skipped)
 	return formats.Prepared{Data: fill}, nil
+}
+
+// logSkipped names the entries a fetched index lost, which no answer to a client does: how many, and why the first.
+func logSkipped(ctx context.Context, rc formats.RemoteContext, p formats.Path, s apkfile.Skipped) {
+	if s.Count == 0 {
+		return
+	}
+	repo := ""
+	if rc.Repo != nil {
+		repo = rc.Repo.Name.String()
+	}
+	observability.LoggerFrom(ctx).Warn("an upstream's index has entries Quader does not read: their packages are not fetched, the others are",
+		"repository", repo, "path", p.Path, "entries", s.Count, "first", s.First.Error())
 }
 
 // readFill reads, verifies and decodes a fetched index of size bytes into the record and the rows of its fill.
@@ -206,6 +223,7 @@ func readFill(path, dir string, v3 bool, keys upstreamKeys, body io.ReaderAt, si
 	return &indexFill{
 		record:  rows.RemoteIndex{Path: path, Dir: dir, DocSHA256: sha256Of(doc), KeysSHA256: keys.sum},
 		entries: entriesOf(path, dir, f.entries()),
+		skipped: f.skipped(),
 	}, nil
 }
 
@@ -283,7 +301,7 @@ func saysNothing(err error) bool {
 	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }
 
-// unreadableIndex is the 502 of an index that does not read (Q-APK-42, H-4029): the reader's refusal, named. The memory guard's refusal
+// unreadableIndex is the 502 of an index that does not read (Q-APK-42): the reader's refusal, named. The memory guard's refusal
 // and the end of the request say nothing about the index and stay as they are.
 func unreadableIndex(err error) error {
 	if saysNothing(err) {
@@ -362,8 +380,8 @@ func directoryIndexes(dir string) []string {
 // BeforeArtifact is the road every package file of a remote takes (R-APK-015, Q-APK-38): a file the remote holds is served as it is
 // stored; for any other a row of the directory's stored indexes must name it, and when none does the directory's indexes are read
 // through the engine (fresh, revalidated or fetched and verified), which writes their rows. A file no index of its directory lists is
-// 404, so a client that asks for a package before its index triggers the index's fill. The identity is checked by InspectFill. The cache
-// view never contacts the upstream.
+// 404, and so is one whose entry does not read (Q-APK-8170); a client that asks for a package before its index triggers the index's fill.
+// The identity is checked by InspectFill. The cache view never contacts the upstream.
 func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
 	ap, ok := parsePath(p.Path)
 	if !ok || ap.kind != kindPackage || rq.CacheView {
@@ -376,8 +394,8 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 	if err != nil || listed {
 		return formats.Digests{}, err
 	}
-	return formats.Digests{}, errs.E(errs.NotFound, errs.CodeNotFound, "No index of the directory "+ap.dir+" lists "+ap.file+".",
-		errs.WithCause(errors.New("apk: no upstream index lists the file")))
+	return formats.Digests{}, errs.E(errs.NotFound, errs.CodeNotFound, "No index of the directory "+ap.dir+" lists "+ap.file+
+		" in an entry Quader reads.", errs.WithCause(errors.New("apk: no upstream index lists the file")))
 }
 
 // listedFile reports whether a row of the directory's stored indexes names the file, reading the indexes through the engine until one

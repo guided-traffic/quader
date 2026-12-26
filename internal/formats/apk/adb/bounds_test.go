@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // indexOf is an unsigned v3 index whose list of packages holds the values items returns.
@@ -97,5 +98,69 @@ func TestR_APK_015_WhatAnIndexKeepsIsChargedBeforeItIsRead(t *testing.T) {
 	}
 	if _, err := x.Decode(apkfile.NewBudget(apkfile.MaxDecodedBytes, refuse)); !errors.Is(err, full) {
 		t.Errorf("decoded without room: %v", err)
+	}
+}
+
+// TestR_APK_008_AnUnreadableEntryCostsOnlyItself: of a v3 index of three entries whose second does not read, whatever makes it so, the other
+// two are read, and the one left out is counted with its reason (Q-APK-8170); an index none of whose entries reads is refused. What bounds
+// the whole block ends the whole read, wherever it is crossed: the budget, and the values that refer to each other too often. Unit
+// tier, indexes of under 10 KB.
+func TestR_APK_008_AnUnreadableEntryCostsOnlyItself(t *testing.T) {
+	entry := func(e *encoder, name string, more map[int]uint32) uint32 {
+		obj := make([]uint32, piRecommends)
+		obj[piName-1], obj[piVersion-1], obj[piArch-1] = e.blob(name), e.blob("1.0-r0"), e.blob("x86_64")
+		for field, v := range more {
+			obj[field-1] = v
+		}
+		return e.object(obj)
+	}
+	three := func(bad func(e *encoder) uint32) func(e *encoder) []uint32 {
+		return func(e *encoder) []uint32 { return []uint32{entry(e, "first", nil), bad(e), entry(e, "last", nil)} }
+	}
+	const outside = uint32(typeObject<<28 | immediateMax)
+	for _, c := range []struct {
+		reason string
+		bad    func(e *encoder) uint32
+	}{
+		{"a null stands where a package info is expected", func(*encoder) uint32 { return 0 }},
+		{"lies outside the ADB block", func(*encoder) uint32 { return outside }},
+		{`the name "-bad" is not an apk package name`, func(e *encoder) uint32 { return entry(e, "-bad", nil) }},
+		{`the version "1.0-1" is not an apk version`, func(e *encoder) uint32 { return entry(e, "bad", map[int]uint32{piVersion: e.blob("1.0-1")}) }},
+		{"an identity is longer than 64 bytes", func(e *encoder) uint32 {
+			return entry(e, "bad", map[int]uint32{piHashes: e.blob(strings.Repeat("h", 65))})
+		}},
+		{`a dependency "a=" is not one apk writes`, func(e *encoder) uint32 {
+			return entry(e, "bad", map[int]uint32{piDepends: e.array([]uint32{e.object([]uint32{e.blob("a=")})})})
+		}},
+	} {
+		ix, err := readIndex(indexOf(three(c.bad)))
+		if err != nil {
+			t.Errorf("%s: %v, want the others read", c.reason, err)
+			continue
+		}
+		if len(ix.Packages) != 2 || ix.Packages[0].Name != "first" || ix.Packages[1].Name != "last" ||
+			ix.Skipped.Count != 1 || !strings.HasPrefix(ix.Skipped.First.Error(), "entry 2: ") || !strings.Contains(ix.Skipped.First.Error(), c.reason) {
+			t.Errorf("%s: %d packages read, skipped %+v", c.reason, len(ix.Packages), ix.Skipped)
+		}
+		_, err = readIndex(indexOf(func(e *encoder) []uint32 { return []uint32{c.bad(e), c.bad(e)} }))
+		if e, _ := errs.As(err); e == nil || e.Code != errs.CodeContentRefused || !strings.Contains(e.Detail, "none of the index's 2 entries reads; entry 1: ") {
+			t.Errorf("%s, in every entry: %v", c.reason, err)
+		}
+	}
+
+	// Entries that share one list of 1,000 nulls: each reads the list and does not read itself, until the block's values are read too often.
+	doc := indexOf(func(e *encoder) []uint32 {
+		bad := entry(e, "bad", map[int]uint32{piDepends: e.array(make([]uint32, 1000))})
+		return slices.Concat([]uint32{entry(e, "first", nil)}, slices.Repeat([]uint32{bad}, 50), []uint32{entry(e, "last", nil)})
+	})
+	if _, err := readIndex(doc); err == nil || !strings.Contains(err.Error(), "refer to each other too often") {
+		t.Errorf("values read too often: %v, want the index refused", err)
+	}
+	x, err := OpenIndex(bytes.NewReader(doc), limits, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.Decode(apkfile.NewBudget(12<<10, nil)); err == nil || !untrusted.IsTooLarge(err) {
+		t.Errorf("a budget that ends inside an entry: %v, want 413", err)
 	}
 }

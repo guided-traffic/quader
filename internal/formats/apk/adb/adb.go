@@ -10,6 +10,7 @@ package adb
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
@@ -109,6 +110,9 @@ type doc struct {
 	budget *apkfile.Budget
 }
 
+// errTooOften ends the read of a file whose values refer to each other without end: it is the block's, not that of the value read last.
+var errTooOften = errors.New("the ADB block's values refer to each other too often")
+
 func newDoc(p []byte, b *apkfile.Budget) (*doc, error) {
 	if err := b.Spend(int64(len(p))); err != nil {
 		return nil, err
@@ -139,7 +143,7 @@ func (d *doc) slots(v uint32, kind string) ([]uint32, error) {
 		return nil, fmt.Errorf("an %s at %d overruns the ADB block", kind, off)
 	}
 	if d.slot -= int(n); d.slot < 0 {
-		return nil, fmt.Errorf("the ADB block's values refer to each other too often")
+		return nil, errTooOften
 	}
 	if err := d.budget.Spend(4 * int64(n)); err != nil {
 		return nil, err
