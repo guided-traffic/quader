@@ -19,7 +19,7 @@ import (
 const probeIndexBytes = 16 << 20
 
 // probeIndexLimits bound what the probe's index decompresses to: the test charges no work memory, so it reads less than a fill.
-var probeIndexLimits = untrusted.Limits{UncompressedBytes: 64 << 20, Ratio: 100}
+var probeIndexLimits = untrusted.Limits{UncompressedBytes: 64 << 20}
 
 // probeIndexUnreadable is the stage's code of an answer that is no index apk reads: the probe path's file is something else.
 const probeIndexUnreadable = "apk_index_unreadable"

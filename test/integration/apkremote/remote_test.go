@@ -154,7 +154,11 @@ func TestR_APK_015_R_APK_016_ARemoteStoresWhatItsKeysAndIndexesVouchFor(t *testi
 		if n := e.gets(libfoo.File()); n != 1 {
 			t.Errorf("the stub served the package %d times, want once", n)
 		}
-		// A package of a directory whose index the remote has not read: the index is fetched first, then the package.
+		// A package of a directory whose index the remote has not read: the index is fetched first, then the package. The index compresses
+		// better than a package may, and is read by its sizes (Q-APK-16630).
+		if err := e.stub.Repeat(200); err != nil {
+			t.Fatal(err)
+		}
 		if a := e.get("apk-a", tool.File()); a.Status != http.StatusOK {
 			t.Fatalf("a package before its index: %d %.200s", a.Status, a.Body)
 		}

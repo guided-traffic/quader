@@ -27,6 +27,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 
@@ -85,6 +86,7 @@ type Server struct {
 	forged  bool   // the packages' bytes differ from what the indexes list
 	openwrt []byte // the feed's v3 package, nil before OpenWrt
 	added   []added
+	repeats int // how often the index of CommunityDir lists its first package beside the once
 	files   map[string][]byte
 }
 
@@ -155,6 +157,15 @@ func (s *Server) Add(p Package, pkg []byte, origin bool) error {
 	return s.build()
 }
 
+// Repeat lists the first package of CommunityDir n times more in its indexes from now on, with a description of 4 KB: an index
+// that compresses better than a package may.
+func (s *Server) Repeat(n int) error {
+	s.mu.Lock()
+	s.repeats = n
+	s.mu.Unlock()
+	return s.build()
+}
+
 // SignWith signs the indexes with the stub key name from now on.
 func (s *Server) SignWith(name string) error {
 	s.mu.Lock()
@@ -213,6 +224,12 @@ func (s *Server) build() error {
 		a.Dir = s.dirOf(a.Dir)
 		byDir[a.Dir] = append(byDir[a.Dir], info)
 		files[a.File()] = a.body
+	}
+	if s.repeats > 0 {
+		dir := s.dirOf(CommunityDir)
+		again := byDir[dir][0]
+		again.Description = strings.Repeat("d", 4<<10)
+		byDir[dir] = append(byDir[dir], slices.Repeat([]apkfile.Info{again}, s.repeats)...)
 	}
 	for dir, infos := range byDir {
 		var v2, v3 bytes.Buffer

@@ -606,7 +606,7 @@ flowchart LR
 
   | Step | What is read | Bounds | Refusal |
   |---|---|---|---|
-  | Open | the file's frame: the signatures and the digest they cover; of a v2 index the names in its tar and the rules of Q-APK-4662 | `MaxDocumentBytes` (64 MiB), 64 MiB uncompressed, 100:1 | `502 upstream_error` with the reader's reason (Q-APK-42) |
+  | Open | the file's frame: the signatures and the digest they cover; of a v2 index the names in its tar and the rules of Q-APK-4662 | `MaxDocumentBytes` (64 MiB), 64 MiB uncompressed, 64 KiB for a signature; no compression ratio (Q-APK-16630) | `502 upstream_error` with the reader's reason (Q-APK-42) |
   | Verify | a signature with `apk.upstreamKeys` (R-APK-016) | R-APK-016's keys | `502 apk_upstream_signature_invalid` |
   | Decode | the entries (R-APK-007, R-APK-008); one that does not read is left out | 256 MiB of what they decode to, 64 bytes for an identity and a commit of a v3 index (Q-APK-82) | `502 upstream_error` with the reader's reason where no entry reads; past the 256 MiB it names Quader's bound `apk_decoded_bytes` (R-CUR-034) |
   | Place | the `pkgname-spec` of a v3 index | none, or a relative pattern below the directory (Q-APK-84) | `502 upstream_error` naming the value: apk would fetch the packages past Quader |
@@ -646,6 +646,7 @@ Acceptance criteria:
   `TestR_APK_015_AFetchedPackageIsTheOneItsIndexLists` and `TestR_APK_016_AnIndexIsStoredOnlyIfAnUpstreamKeyVerifiesIt`, the policy's facts in
   `TestR_APK_015_NoChecksumPolicyButTheDefaultApplies`, the bounds and the charge in `TestR_APK_015_ADecodeIsBoundedInWhatItBuilds`,
   `TestR_APK_015_AnIndexIsReadWithoutItsTextInMemory` and `TestR_APK_015_AnIndexIsChargedWhileItsEntriesAreUsed` (unit), the
+  sizes and no ratio in `TestR_APK_015_AnIndexIsHeldToItsSizesAlone` (`apkindex`, `adb`), the
   `pkgname-spec` in `TestR_APK_015_AnIndexThatSendsApkElsewhereIsRefused` and `TestR_APK_015_APkgnameSpecStaysBelowItsDirectory` (unit), OpenWrt's feed
   in `TestR_APK_015_AnOpenWrtFeedPassesThroughARemote` (unit), an entry that does not read, from the fill to a virtual's merge, in
   `TestR_APK_015_R_APK_018_AnUnreadableEntryCostsOnlyItself` (unit), the delivery rules, the pass-through and the rows in the kit's checks 4,
@@ -767,7 +768,7 @@ same path** (Q-APK-9):
   engine (fresh within its period, fetched when it is over) for a caller who may fill it, otherwise from its cache view, which never
 asks the upstream (R-REPO-032), each held to the keys of
   `apk.upstreamKeys` now in force before an entry of it is read (Q-APK-37, Q-APK-81). A member without a file at the path contributes nothing. A local member's file
-  is held to the sizes and to no compression ratio, and one that does not read is `500`, Quader's failure and no upstream's (Q-APK-1592). A remote member
+  that does not read is `500`, Quader's failure and no upstream's (Q-APK-1592). A remote member
   whose upstream fails, whose file does not parse or sends apk elsewhere (Q-APK-84) or whose keys no longer verify it is left out: the answer carries
   `Cache-Status: quader; detail=partial` and is not kept (R-REPO-020); when every member is left out, the first failure answers.
 - **The merge** decides each name and version once for the directory's two files together: the first member that lists it in either file,
@@ -803,7 +804,7 @@ Acceptance criteria:
   `TestR_APK_018_ATooLargeMergedPackagesAdbIsRefusedByName`: the answer, also from the kept merge;
   `TestR_APK_018_AnIndexIsSignedAgainByteForByte` in `apkindex` and `adb`;
   `TestR_APK_018_ACallerWhoMayNotFillARemoteMemberGetsWhatItStored` (0.12 s, two packages of about 600 bytes): for a caller who may not
-  fill the remote member, both indexes list only the package the member stored; `TestR_APK_018_QuadersOwnIndexIsReadByItsSizeAlone`.
+  fill the remote member, both indexes list only the package the member stored; `TestR_APK_015_R_APK_018_AnIndexIsReadByItsSizesWhoeverWroteIt`.
 
 ### R-APK-019 · Virtual: packages, claims and the deploy target
 Priority: **P2** · Covers: PKG-APK-007
@@ -1187,8 +1188,8 @@ R-APK-018.
   name's first publish is checked against what the remote members stored of it, not against directories they never fetched (H-4036).
 - **Credentials stay out of world-readable files** on Alpine (`.netrc`, mode 0600, R-APK-021). On OpenWrt the token stands in a file
   only root reads (H-4020).
-- **Untrusted input.** Packages and upstream indexes are read with bounds on members, entries, sizes and ratios (R-APK-003, R-APK-004,
-  R-APK-015) and on what they decode to (Q-APK-82); an upstream's index is verified before an entry of it is read (Q-APK-81); install scripts
+- **Untrusted input.** Packages and upstream indexes are read with bounds on members, entries and sizes, a package also on its compression
+  ratio (R-APK-003, R-APK-004, R-APK-015, Q-APK-16630), and on what they decode to (Q-APK-82); an upstream's index is verified before an entry of it is read (Q-APK-81); install scripts
   are kept, never run.
 
 ## Decisions
@@ -2394,15 +2395,15 @@ write overtakes between the two ends whole with the `409` and can be repeated.
 ### Q-APK-1592 · Quader reads an index it wrote itself by its sizes, not by its compression ratio
 
 Status: **Decided by the development agent on 2026-12-25** (package SRF-APKROOTSUM-1) — selected from the options below; it stands until
-the owner objects. **Built:** `readOwn` and `ownUnreadable` of [merge.go](../../../internal/formats/apk/merge.go), `OpenOwn` of `apkindex`,
-`OpenOwnIndex` of `adb`. R-APK-018, R-APK-025.
+the owner objects. **Built:** `readOwn` and `ownUnreadable` of [merge.go](../../../internal/formats/apk/merge.go). R-APK-018, R-APK-025.
+**Amended on 2026-12-26** by [Q-APK-16630](#q-apk-16630--an-index-is-read-by-its-sizes-whoever-wrote-it): an upstream's index has no ratio either.
 
 | Option | For | Against |
 |---|---|---|
 | **(a) No ratio for a local member's file and the repository's own, the sizes as before (chosen)** | The ratio guards against a file whose size nobody knows; what a directory's index decompresses to is known (Q-APK-1590) | The reader has two doors |
 | (b) The ratio for every file | One door | How well a directory compresses is no sum: no upload could be told that it goes too far, and a directory within its sizes could stop its virtual |
 
-**Choice:** (a). An upstream's file keeps the ratio. An own file that does not read is `500` with a sentence that names Quader and what helps
+**Choice:** (a). An own file that does not read is `500` with a sentence that names Quader and what helps
 (a reindex), never `upstream_error` (R-UI-299); the memory guard's refusal and the end of a request stay what they are.
 
 ### Q-APK-1593 · A build reads one directory at a time
@@ -2464,7 +2465,7 @@ takes 12.7 MB of it.
 ### Q-APK-4662 · The reader of `APKINDEX.tar.gz` holds the rules of the shared tar reader
 
 Status: **Decided by the development agent on 2026-12-25** (package BUNDLE-APK-1, SRF-APKTAR-1) — selected from the options below; it stands
-until the owner objects. **Built:** `open`, `Decode` and `padding` of [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go).
+until the owner objects. **Built:** `Open`, `Decode` and `padding` of [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go).
 R-APK-007, R-APK-015.
 
 Context: an index is gzip members of small tars, which the shared `TarReader` does not read. Its reader walked them with `archive/tar` itself and
@@ -2473,8 +2474,8 @@ did not say which rules of R-ARCH-028 it holds. Two were missing.
 | Rule | Held by |
 |---|---|
 | Entries: `DESCRIPTION` and `APKINDEX`, or one signature; regular files, neither twice, no other name, so no path and no link | `walkMember`, `readSignature`, before |
-| Sizes, and 100:1 for an upstream's | `open`, before |
-| No bytes and no member after the index member | `open`, before |
+| Sizes (Q-APK-16630) | `Open`, before |
+| No bytes and no member after the index member | `Open`, before |
 | One extension header of a kind before an entry, no global header, no sparse entry ([Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)) | `GuardedTar`, new |
 | After the end of a member's tar only zeros ([Q-ARCH-1395](../architecture.md#q-arch-1395--the-zeros-after-a-tars-end-are-held-to-the-ratio-of-an-entry-and-compared-a-chunk-at-a-time)) | `padding`, new |
 
@@ -2580,6 +2581,27 @@ data name it, and those are there after the fetch. The indexes `main` and `commu
 
 **Choice:** (a). A package already refused by its name is not fetched, as before. A package in a directory that names no branch is compared
 with nothing and holds nothing. **Applied in the spec:** R-APK-023, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-015.
+
+### Q-APK-16630 · An index is read by its sizes, whoever wrote it
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-APKREMOTERATIO-1) — selected from the options below; it stands until
+the owner objects. **Built:** `Open` and `bounded` of [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go), `OpenIndex` of
+[decode.go](../../../internal/formats/apk/adb/decode.go), `ReadLimits` of [dirindex/bounds.go](../../../internal/formats/apk/dirindex/bounds.go),
+`readFrame` of [merge.go](../../../internal/formats/apk/merge.go). R-APK-015, R-APK-018. Amends Q-APK-1592.
+
+Context: an upstream's index was held to a compression ratio of 100:1 beside its sizes, Quader's own no longer (Q-APK-1592). A remote of
+another installation's repository could so refuse a directory that installation serves within its bounds, and with it every package of it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) No ratio for an index (chosen)** | Every index within the sizes is read. The sizes hold what a read costs: 64 MiB as sent, 64 MiB uncompressed, 256 MiB decoded, each charged to the memory guard | None found |
+| (b) A larger ratio | One number | Any number below what the compression can reach refuses a directory within its sizes, more rarely and harder to explain |
+| (c) The ratio stays for an upstream's | No change | How well a directory compresses is no sum: nobody who publishes into it can be told that it goes too far |
+
+**Choice:** (a). One reader opens every index. A signature member is held to a signature's 64 KiB and the end of its tar, as in a package,
+no longer to the index's 64 MiB. A package keeps its ratio (R-APK-003, R-APK-004). The connection test's bounds (Q-APK-44) lose the
+ratio too. Alpine v3.25 `main` and `community` and OpenWrt 25.12.6 `packages`, in the forms each has, are read as before: every entry,
+none left out [V, copies of 2026-12-23].
 
 ## What this does not cover
 

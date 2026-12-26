@@ -39,33 +39,31 @@ type indexFile struct {
 // openIndex opens an upstream's index file within lim; v3 says that it is an ADB index. The memory it holds beside doc is charged with
 // charge, nil for nobody. A file whose frame does not read is 502 upstream_error with the reader's reason (Q-APK-42).
 func openIndex(doc []byte, v3 bool, lim untrusted.Limits, charge func(int64) error) (*indexFrame, error) {
-	f := &indexFrame{}
-	var err error
-	if v3 {
-		f.v3, err = adb.OpenIndex(bytes.NewReader(doc), lim, charge)
-	} else {
-		f.v2, err = apkindex.Open(doc, lim)
-	}
+	f, err := readFrame(doc, v3, lim, charge)
 	if err != nil {
 		return nil, unreadableIndex(err)
 	}
 	return f, nil
 }
 
-// readOwn opens and decodes an index file Quader built for a local repository, as openIndex and decode do an upstream's: within the same
-// sizes, which the uploads into the directory are held to (R-APK-009), but by no compression ratio (Q-APK-1592). Its signatures are not
-// verified, since Quader wrote it. A file that does not read is Quader's failure (ownUnreadable).
+// readFrame is the one reader of an index file's frame; whose failure a file is that does not read, its callers say.
+func readFrame(doc []byte, v3 bool, lim untrusted.Limits, charge func(int64) error) (f *indexFrame, err error) {
+	f = &indexFrame{}
+	if v3 {
+		f.v3, err = adb.OpenIndex(bytes.NewReader(doc), lim, charge)
+	} else {
+		f.v2, err = apkindex.Open(doc, lim)
+	}
+	return f, err
+}
+
+// readOwn opens and decodes an index file Quader built for a local repository, as openIndex and decode do an upstream's, within the
+// same sizes, which the uploads into the directory are held to (R-APK-009). Its signatures are not verified, since Quader wrote it. A file that does not read is Quader's failure (ownUnreadable).
 func readOwn(doc []byte, v3 bool, charge func(int64) error) (*indexFile, error) {
 	if len(doc) > MaxDocumentBytes {
 		return nil, ownUnreadable(untrusted.TooLarge(fmt.Sprintf("the file is larger than %d bytes", MaxDocumentBytes)))
 	}
-	f := &indexFrame{}
-	var err error
-	if v3 {
-		f.v3, err = adb.OpenOwnIndex(bytes.NewReader(doc), indexLimits, charge)
-	} else {
-		f.v2, err = apkindex.OpenOwn(doc, indexLimits)
-	}
+	f, err := readFrame(doc, v3, indexLimits, charge)
 	if err != nil {
 		return nil, ownUnreadable(err)
 	}

@@ -276,6 +276,48 @@ func TestR_APK_007_EveryMemberIsHeldToTheTarRules(t *testing.T) {
 	}
 }
 
+// TestR_APK_015_AnIndexIsHeldToItsSizesAlone: an index that compresses by more than a package may is read, one past the uncompressed bytes is
+// 413, and a signature member holds a signature and the end of its tar, not the index's bytes (Q-APK-16630). Unit tier, 900 KB of text
+// built in memory.
+func TestR_APK_015_AnIndexIsHeldToItsSizesAlone(t *testing.T) {
+	a, _, _ := keys(t)
+	pkgs := slices.Repeat([]apkfile.Info{{
+		Name: "a", Version: "1.0-r0", Arch: "x86_64", Hash: make([]byte, 20), Description: strings.Repeat("d", 1000),
+	}}, 800)
+	var doc bytes.Buffer
+	if err := Write(&doc, "d", "x86_64", pkgs, []Signer{{"k.rsa.pub", a}}); err != nil {
+		t.Fatal(err)
+	}
+	if text := len(Text("x86_64", pkgs)); text < 200*doc.Len() {
+		t.Fatalf("%d bytes in %d: the index does not compress as the test needs it", text, doc.Len())
+	}
+	if ix, err := read(doc.Bytes()); err != nil || len(ix.Packages) != len(pkgs) {
+		t.Errorf("an index within its sizes: %v", err)
+	}
+	if _, err := Open(doc.Bytes(), untrusted.Limits{UncompressedBytes: 800 << 10}); !untrusted.IsTooLarge(err) {
+		t.Errorf("an index past its uncompressed bytes: %v, want 413", err)
+	}
+
+	signature := func(zeros int) []byte {
+		var b bytes.Buffer
+		zw := gzip.NewWriter(&b)
+		tw := tar.NewWriter(zw)
+		_ = tw.WriteHeader(&tar.Header{Name: ".SIGN.RSA256.k.rsa.pub", Mode: 0o644, Size: 1, Typeflag: tar.TypeReg})
+		_, _ = tw.Write([]byte("s"))
+		_ = tw.Close()
+		_, _ = zw.Write(make([]byte, zeros))
+		_ = zw.Close()
+		return b.Bytes()
+	}
+	index := memberOf("", nil)
+	if _, err := Open(slices.Concat(signature(20<<10), index), limits); err != nil {
+		t.Errorf("a signature in a record of tar's: %v", err)
+	}
+	if _, err := Open(slices.Concat(signature(apkfile.MaxSignatureBytes+8<<10), index), limits); !untrusted.IsTooLarge(err) {
+		t.Errorf("a signature member past a signature's bytes: %v, want 413", err)
+	}
+}
+
 // memberOf is an index member of an APKINDEX of text, stored uncompressed. sparse are the records of a sparse file, "map" and so on, which
 // Go's writer drops under their own name: they are written as XNU.sparse and renamed.
 func memberOf(text string, sparse map[string]string) []byte {

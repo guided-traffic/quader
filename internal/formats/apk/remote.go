@@ -29,7 +29,7 @@ import (
 // file is what apk adds to it. Every path below remote.url is the same path upstream: Alpine's and OpenWrt's trees are passed through.
 //
 //	GET <dir>/APKINDEX.tar.gz, <dir>/*.adb ─▶ the stored upstream index (fresh 600 s), byte for byte (handlers_remote.go)
-//	                  PrepareFill: at most 64 MiB and 64 MiB uncompressed (100:1), a signature verified with apk.upstreamKeys, then decoded
+//	                  PrepareFill: at most 64 MiB and 64 MiB uncompressed, a signature verified with apk.upstreamKeys, then decoded
 //	                  OnFill: the index's record (its sum, the keys' sum) and the rows of its packages
 //	                  the handler: a key change since the record verifies the stored bytes again with the keys now in force (Q-APK-37)
 //	                  remote-cache-cleanup: DropDocumentRows takes the record and the rows with the index (R-STOR-045)
@@ -48,8 +48,9 @@ const (
 // which every Alpine mirror serves.
 const ProbePath = "latest-stable/main/x86_64/" + IndexV2
 
-// indexLimits bound the reading of an upstream index (R-APK-015): 64 MiB uncompressed at most, by at most 100:1. What its entries decode
-// to has a bound of its own, apkfile.MaxDecodedBytes. A local directory's entries are held to them at the upload (dirindex.Bounds).
+// indexLimits bound the reading of an upstream index (R-APK-015): 64 MiB uncompressed at most, and no compression ratio
+// (Q-APK-16630). What its entries decode to has a bound of its own, apkfile.MaxDecodedBytes. A local directory's entries are held to
+// them at the upload (dirindex.Bounds).
 var indexLimits = dirindex.ReadLimits
 
 // workStep is the step in which the reading of an index is charged to the replica's memory guard (workmem.Meter).

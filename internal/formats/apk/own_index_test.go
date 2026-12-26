@@ -1,6 +1,7 @@
 package apk
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net/http"
@@ -17,15 +18,21 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
-// TestR_APK_018_QuadersOwnIndexIsReadByItsSizeAlone: under a lowered ratio an index of a local member is read and a remote member's of the
-// same bytes refused; an own index that does not read is Quader's failure and never the upstream's, and the end of a request or a refusal
-// of the memory guard stays what it is. Unit tier, 4,000 small entries in memory.
-func TestR_APK_018_QuadersOwnIndexIsReadByItsSizeAlone(t *testing.T) {
+// TestR_APK_015_R_APK_018_AnIndexIsReadByItsSizesWhoeverWroteIt: with a ratio of 1:1 in the bounds an index of a local member is read, and so
+// is the same file as a remote's upstream serves it (Q-APK-16630); cut short it is Quader's failure in a local member and the upstream's in a
+// remote, and the end of a request or a refusal of the memory guard stays what it is. Unit tier, 4,000 small entries in memory.
+func TestR_APK_015_R_APK_018_AnIndexIsReadByItsSizesWhoeverWroteIt(t *testing.T) {
 	product := indexLimits
 	t.Cleanup(func() { indexLimits = product })
 	indexLimits.Ratio = 1
 	local := &vmember{pm: formats.PlannedMember{Tier: formats.TierLocal}}
-	remote := &vmember{pm: formats.PlannedMember{Tier: formats.TierRemote}}
+	keys, err := keysOf(keyMember(upstreamKey()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fill := func(doc []byte, v3 bool) (*indexFill, error) {
+		return readFill("main/x86_64/index", "main/x86_64", v3, keys, bytes.NewReader(doc), int64(len(doc)), func(int64) error { return nil })
+	}
 	pkgs := make([]rows.Package, 4000)
 	for i := range pkgs {
 		pkgs[i] = rows.Package{
@@ -33,7 +40,7 @@ func TestR_APK_018_QuadersOwnIndexIsReadByItsSizeAlone(t *testing.T) {
 			Description: "The library " + strconv.Itoa(i),
 		}
 	}
-	ix, err := dirindex.Render("p/r", "x86_64", pkgs, virtualSigner())
+	ix, err := dirindex.Render("p/r", "x86_64", pkgs, []dirindex.Signer{{KeyName: "upstream.rsa.pub", Key: upstreamKey()}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,8 +49,11 @@ func TestR_APK_018_QuadersOwnIndexIsReadByItsSizeAlone(t *testing.T) {
 		if f, err := readMember(t.Context(), local, vfile{}, doc, v3, nil); err != nil || len(f.entries()) != len(pkgs) {
 			t.Errorf("a local member's index, v3 %t: %v", v3, err)
 		}
-		if _, err := readMember(t.Context(), remote, vfile{}, doc, v3, nil); errs.KindOf(err) != errs.UpstreamFailed {
-			t.Errorf("a remote member's index, v3 %t: %v, want it refused", v3, err)
+		if f, err := fill(doc, v3); err != nil || len(f.entries) != len(pkgs) {
+			t.Errorf("an upstream's index, v3 %t: %v", v3, err)
+		}
+		if _, err := fill(doc[:len(doc)-1], v3); errs.KindOf(err) != errs.UpstreamFailed {
+			t.Errorf("an upstream's index cut short, v3 %t: %v, want its failure", v3, err)
 		}
 		_, err := readOwn(doc[:len(doc)-1], v3, nil)
 		e, _ := errs.As(err)

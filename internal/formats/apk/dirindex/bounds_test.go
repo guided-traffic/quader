@@ -42,14 +42,14 @@ func TestR_APK_009_ADirectoryWithinItsBoundsIsRead(t *testing.T) {
 		t.Errorf("at the bounds: %v", err)
 	}
 	lim := untrusted.Limits{UncompressedBytes: at.Index + frameBytes}
-	v2, err := apkindex.OpenOwn(ix.V2, lim)
+	v2, err := apkindex.Open(ix.V2, lim)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if x, err := v2.Decode(apkfile.NewBudget(at.Decoded+frameBytes, nil)); err != nil || len(x.Packages) != len(pkgs) {
 		t.Errorf("the v2 index: %v", err)
 	}
-	v3, err := adb.OpenOwnIndex(bytes.NewReader(ix.V3), lim, nil)
+	v3, err := adb.OpenIndex(bytes.NewReader(ix.V3), lim, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

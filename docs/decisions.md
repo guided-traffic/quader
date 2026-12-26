@@ -17720,10 +17720,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-85 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+86 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 85 questions</summary>
+<summary>Q-APK: 86 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17812,6 +17812,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-8170](spec/formats/alpine.md#q-apk-8170--an-entry-of-an-upstreams-index-that-does-not-read-costs-only-itself) | An entry of an upstream's index that does not read costs only itself | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-APK-11840](spec/formats/alpine.md#q-apk-11840--a-directory-names-a-release-only-where-alpines-data-has-an-entry-of-its-branch) | A directory names a release only where Alpine's data has an entry of its branch | Decided by the development agent on 2026-12-26 | (b). | — |
 | [Q-APK-11880](spec/formats/alpine.md#q-apk-11880--a-package-whose-index-row-names-no-origin-is-judged-by-its-stored-file-before-the-first-byte) | A package whose index row names no origin is judged by its stored file before the first byte | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-APK-16630](spec/formats/alpine.md#q-apk-16630--an-index-is-read-by-its-sizes-whoever-wrote-it) | An index is read by its sizes, whoever wrote it | Decided by the development agent on 2026-12-26 | (a). | — |
 
 </details>
 

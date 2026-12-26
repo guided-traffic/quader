@@ -69,10 +69,8 @@ func (c *counter) ReadByte() (byte, error) {
 type dataBlocks uint8
 
 const (
-	// noData refuses a DATA block (an index).
+	// noData refuses a DATA block and holds the ADB block to no compression ratio (an index, Q-APK-16630).
 	noData dataBlocks = iota
-	// ownIndex refuses a DATA block and holds the ADB block to no compression ratio (an index Quader wrote itself).
-	ownIndex
 	// readData reads each DATA block and drops its content (a package).
 	readData
 	// headOnly stops at the first DATA block: the ADB block and the signature blocks of a package, the rest unread.
@@ -80,7 +78,7 @@ const (
 )
 
 // readFile reads the blocks of an ADB file of the given schema. data tells whether DATA blocks may follow and whether they are read
-// (their content dropped) or end the read. lim bounds the ADB block (UncompressedBytes), its compression ratio, but for an own index, and
+// (their content dropped) or end the read. lim bounds the ADB block (UncompressedBytes), its compression ratio, but for an index's, and
 // the bytes a compressed file inflates to in all (StreamBytes). charge, where it is not nil, is asked for the ADB block's memory before the block is read.
 func readFile(r io.Reader, schema string, data dataBlocks, lim untrusted.Limits, charge func(int64) error) (*file, error) {
 	lim = untrusted.DefaultLimits().Tighten(lim)
@@ -158,7 +156,7 @@ func (f *file) blocks(src io.Reader, data dataBlocks, lim untrusted.Limits, infl
 		}
 		switch typ {
 		case blockADB:
-			if data == ownIndex {
+			if data == noData {
 				lim.Ratio = 0
 			}
 			if err := f.readADB(src, payload, lim, inflated); err != nil {

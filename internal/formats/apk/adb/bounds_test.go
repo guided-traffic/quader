@@ -2,6 +2,7 @@ package adb
 
 import (
 	"bytes"
+	"compress/flate"
 	"errors"
 	"net/http"
 	"runtime"
@@ -98,6 +99,35 @@ func TestR_APK_015_WhatAnIndexKeepsIsChargedBeforeItIsRead(t *testing.T) {
 	}
 	if _, err := x.Decode(apkfile.NewBudget(apkfile.MaxDecodedBytes, refuse)); !errors.Is(err, full) {
 		t.Errorf("decoded without room: %v", err)
+	}
+}
+
+// TestR_APK_015_AnIndexIsHeldToItsSizesAlone: a v3 index that compresses by more than a package may is read, one whose ADB block is past the
+// uncompressed bytes is 413, and a package of the same block is refused by its ratio (R-APK-004, Q-APK-16630). Unit tier, 800 KB built
+// in memory.
+func TestR_APK_015_AnIndexIsHeldToItsSizesAlone(t *testing.T) {
+	pkgs := slices.Repeat([]apkfile.Info{{Name: "a", Version: "1.0-r0", Arch: "x86_64", Description: strings.Repeat("d", 4000)}}, 200)
+	var doc bytes.Buffer
+	if err := WriteIndex(&doc, IndexDoc{Packages: pkgs}, nil); err != nil {
+		t.Fatal(err)
+	}
+	plain := inflate(t, doc.Bytes())
+	if len(plain) < 100*doc.Len()+2*ratioSlack {
+		t.Fatalf("%d bytes in %d: the index does not compress as the test needs it", len(plain), doc.Len())
+	}
+	if ix, err := readIndex(doc.Bytes()); err != nil || len(ix.Packages) != len(pkgs) {
+		t.Errorf("an index within its sizes: %v", err)
+	}
+	if _, err := OpenIndex(bytes.NewReader(doc.Bytes()), untrusted.Limits{UncompressedBytes: 700 << 10}, nil); !untrusted.IsTooLarge(err) {
+		t.Errorf("an ADB block past its bytes: %v, want 413", err)
+	}
+
+	pkg := bytes.NewBufferString("ADBd")
+	zw, _ := flate.NewWriter(pkg, flate.BestCompression)
+	_, _ = zw.Write(bytes.Replace(plain, []byte(SchemaIndex), []byte(SchemaPackage), 1))
+	_ = zw.Close()
+	if _, err := ReadPackage(pkg, limits); !untrusted.IsTooLarge(err) || !strings.Contains(err.Error(), "compresses by more than 100:1") {
+		t.Errorf("a package of the same block: %v, want it refused by its ratio", err)
 	}
 }
 

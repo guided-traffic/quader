@@ -18,8 +18,8 @@ import (
 // MaxIndexBytes bounds an index file, as it is stored and as it decompresses: the text of a v2 index's member, the ADB block of a v3 one.
 const MaxIndexBytes = 64 << 20
 
-// ReadLimits bound the reading of an index file (R-APK-015). What its entries decode to has a bound of its own, apkfile.MaxDecodedBytes.
-var ReadLimits = untrusted.Limits{UncompressedBytes: MaxIndexBytes, Ratio: 100}
+// ReadLimits bound the reading of an index file, an upstream's and Quader's own, by its sizes alone (R-APK-015, Q-APK-16630). What its entries decode to has a bound of its own, apkfile.MaxDecodedBytes.
+var ReadLimits = untrusted.Limits{UncompressedBytes: MaxIndexBytes}
 
 // MaxEntryBytes bounds the entry of one package in either index.
 const MaxEntryBytes = 1 << 20

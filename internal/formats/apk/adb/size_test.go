@@ -55,7 +55,7 @@ func TestR_APK_009_AnEntrysSizeHoldsWhereverItStands(t *testing.T) {
 		if err := WriteIndex(&b, IndexDoc{Description: "p/r", PkgnameSpec: "noarch/${name}-${version}.apk", Packages: pkgs}, nil); err != nil {
 			t.Fatal(err)
 		}
-		x, err := OpenOwnIndex(&b, limits, nil)
+		x, err := OpenIndex(&b, limits, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

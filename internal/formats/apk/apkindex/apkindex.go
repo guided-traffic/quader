@@ -57,6 +57,10 @@ type Index struct {
 	LongLines bool
 }
 
+// signatureMemberBytes is what a signature member decompresses to after its entry's header: the signature and the end of its tar, as in a
+// package (apkfile).
+const signatureMemberBytes = apkfile.MaxSignatureBytes + 4<<10
+
 // ErrNoTrustedSignature is the error of an index that no RSA signature member verifies with a key of the set.
 var ErrNoTrustedSignature = errors.New("no signature member verifies with a key of the set")
 
@@ -75,17 +79,11 @@ func (x *Frame) Verify(keys []*rsa.PublicKey) (int, error) {
 }
 
 // Open reads the frame of the v2 index doc within lim: its signature members and the digests of its index member, which decompresses to
-// at most UncompressedBytes and by at most Ratio:1 and whose tar holds DESCRIPTION and APKINDEX, APKINDEX always, neither twice and
-// nothing else. The tar of every member is held to the rules of the shared reader that a second reader could break (Q-APK-4662): the guard
+// at most UncompressedBytes and whose tar holds DESCRIPTION and APKINDEX, APKINDEX always, neither twice and nothing else. An index is held
+// to its sizes and to no compression ratio, whoever wrote it (Q-APK-16630): lim's Ratio is not read. The tar of every member is held to the rules of the shared reader that a second reader could break (Q-APK-4662): the guard
 // over its header blocks, and nothing but zeros after its end. It keeps none of what the index member holds. A refusal is 422 content_refused (apkfile.InvalidIndex), a crossed bound
 // 413. The frame refers to doc.
-func Open(doc []byte, lim untrusted.Limits) (*Frame, error) { return open(doc, lim, false) }
-
-// OpenOwn is Open of an index Quader wrote itself, whose compression is held to no ratio: the ratio guards against a file whose size nobody
-// knows, and what a directory lists is bounded where it is written (formats/alpine.md R-APK-009, Q-APK-1592). lim's sizes hold.
-func OpenOwn(doc []byte, lim untrusted.Limits) (*Frame, error) { return open(doc, lim, true) }
-
-func open(doc []byte, lim untrusted.Limits, own bool) (*Frame, error) {
+func Open(doc []byte, lim untrusted.Limits) (*Frame, error) {
 	lim = untrusted.DefaultLimits().Tighten(lim)
 	m := apkfile.NewMembers(bytes.NewReader(doc))
 	x := &Frame{}
@@ -100,11 +98,8 @@ func open(doc []byte, lim untrusted.Limits, own bool) (*Frame, error) {
 		case err != nil:
 			return nil, err
 		}
-		if !own {
-			body = &ratio{r: body, m: m, ratio: int64(lim.Ratio)}
-		}
-		bounded := untrusted.Limit(body, lim.UncompressedBytes)
-		tr := untrusted.NewGuardedTar(bounded)
+		b := &bounded{r: body, max: lim.UncompressedBytes}
+		tr := untrusted.NewGuardedTar(b)
 		h, err := tr.Next()
 		if err != nil {
 			return nil, refusal(err, "a member holds no tar entry")
@@ -114,6 +109,7 @@ func open(doc []byte, lim untrusted.Limits, own bool) (*Frame, error) {
 			if len(x.Signatures) == apkfile.MaxSignatures {
 				return nil, apkfile.InvalidIndex(fmt.Sprintf("the index has more than %d signatures", apkfile.MaxSignatures))
 			}
+			b.max = min(b.max, b.n+signatureMemberBytes)
 			sig, err := readSignature(tr, h, typ, key)
 			if err != nil {
 				return nil, err
@@ -122,7 +118,7 @@ func open(doc []byte, lim untrusted.Limits, own bool) (*Frame, error) {
 		} else if err := walkMember(tr, h, nil); err != nil {
 			return nil, err
 		}
-		if err := padding(bounded); err != nil {
+		if err := padding(b); err != nil {
 			return nil, err
 		}
 		if d := m.Digests(); !signature {
@@ -617,21 +613,20 @@ func (m *lineMeter) WriteByte(c byte) error {
 
 func (m *lineMeter) WriteString(s string) (int, error) { m.n += len(s); return len(s), nil }
 
-// ratio fails a member that decompresses by more than ratio:1 of the compressed bytes consumed.
-type ratio struct {
-	r     io.Reader
-	m     *apkfile.Members
-	n     int64
-	ratio int64
+// bounded fails a member that decompresses to more than max bytes, which the kind of the member lowers once its first header is read.
+type bounded struct {
+	r      io.Reader
+	n, max int64
 }
 
-const ratioSlack = 128 << 10
-
-func (r *ratio) Read(p []byte) (int, error) {
-	n, err := r.r.Read(p)
-	r.n += int64(n)
-	if r.n > r.ratio*r.m.InMember()+ratioSlack {
-		return n, untrusted.TooLarge(fmt.Sprintf("the index compresses by more than %d:1", r.ratio))
+func (b *bounded) Read(p []byte) (int, error) {
+	if room := b.max - b.n + 1; int64(len(p)) > room { // one byte over is how an excess is noticed
+		p = p[:max(room, 0)]
+	}
+	n, err := b.r.Read(p)
+	b.n += int64(n)
+	if b.n > b.max {
+		return n, untrusted.TooLarge(fmt.Sprintf("a member decompresses to more than %d bytes", b.max))
 	}
 	return n, err
 }
