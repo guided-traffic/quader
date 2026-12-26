@@ -160,6 +160,7 @@ does not start. The daily task `backup-check` checks both (`QuaderBackupCheckFai
 3. Still on hold, upgrade with the new `config.database.host`, `postRestore.enabled=true` and `postRestore.restoredTo=<t>`. Its Job ends
    sessions, verifies blobs, replays the journal from *t*, pauses deletions and queues builds of the Debian, RPM and Alpine indexes.
 4. If it reported missing blobs, `quader admin storage restore-versions --before <t>` removes the newer delete markers.
+   [Download links](../administer/download-links.md) are off: re-enable them once `quader admin storage verify` lists nothing.
 5. Upgrade with the normal values and the new database host. Backups exit `4` until `backup.adoptTarget: true` is set once; `apt` and
    `apk` 2 may meet a 404 until an index is built.
 6. Verify, then resume deletions:

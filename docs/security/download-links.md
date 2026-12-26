@@ -47,6 +47,11 @@ between the client and the object store.
   connection whose link host is the host the client reached Quader by or lies below it ([links.go](../../internal/downloadlinks/links.go),
   `Sign`), so an unlisted alias of the ingress gets a streamed download instead.
 
+- After a restore of the database by the platform, a failover to a recovery site included, no link names a copy nobody has looked for:
+  `quader admin post-restore` asks the store for every copy before a replica serves and switches the links off unless it found them all
+  ([Q-STOR-9110](../spec/storage.md#q-stor-9110--a-post-restore-switches-the-links-off-unless-it-found-every-copy)). A download of a missing object then
+  answers Quader's `503`, never the store's `404`. Switching on again is an administrator's act, with its audit event.
+
 ## Integrity: the client's
 
 A link replaces the check of R-STOR-013 (Quader holds back the last bytes until the SHA-256 matches) with the client's own. The format
@@ -174,18 +179,6 @@ or `corrupt` after that lookup is not seen, so the link may name the object that
 (H-1277) or gets the store's `404`. A streamed download in the same window meets the copy and falls over to the next before its first byte
 (R-STOR-055). What makes it real: a damaged copy on the first connection of the read order beside a sound one on another, and a link issued
 in the milliseconds after the mark; the client's retry asks Quader again and gets the next copy.
-
-### H-3644 · After a failover onto a bucket the store replicates, a link may name an object that has not arrived
-
-Component: the copy rows the link's choice reads (R-STOR-074) at a recovery site ([ha-and-helm.md](../spec/ha-and-helm.md) R-HA-026).
-Subject: a client of a package published in the replication's lag window. Dormant: live only with the switch on, after a failover onto a
-bucket that the store fills by its own replication. The replicated database says the copy is `present`, and nothing marks it until a read
-or the scrub asks the store: `post-restore` reports the missing objects and marks nothing (R-STOR-058). A streamed download answers `503`
-(R-HA-024) and marks the blob, so the next request is refused before a link; the first one gets a `307` and the store's `404`, which a client
-takes for good. With a connection at the recovery site (Q-HA-392) the copy rows are the reconciliation's and tell the truth, and the lost
-site's connection is left out of the recovery release ([Q-HA-561](../spec/ha-and-helm.md#q-ha-561--the-recovery-sites-release-leaves-the-lost-sites-connection-out-until-that-site-is-back)). What makes it real: links on, store replication,
-a request for a package of the lag window before any other read of it. The way out until it is built: the switch off for the failover, on
-again once `quader admin storage verify` reports no missing object.
 
 ### H-1352 · A caller that is slowed through Quader is not slowed by a link
 

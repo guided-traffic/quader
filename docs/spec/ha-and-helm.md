@@ -3890,7 +3890,8 @@ keyspace.
      subject tokens issued up to `clock_skew` after it ([ci-federation.md](ci-federation.md)
      R-CI-018);
    - runs `quader admin storage verify` over every live blob (no `--since`, Q-HA-213) and prints the
-     number of referenced blobs whose objects are missing;
+     number of referenced blobs whose objects are missing; unless it found every copy, it switches the delivery by signed links off
+     ([storage.md](storage.md#q-stor-9110--a-post-restore-switches-the-links-off-unless-it-found-every-copy) Q-STOR-9110);
    - re-applies the revocation journal entries newer than *t* (R-HA-054) and prints one line per
      entry, including every object it suspended, and one per object it did not apply because it carries no signature of this
      installation. It needs the key ring for this and exits `2` before its first transaction without one; an entry signed with a key the ring
@@ -4019,8 +4020,11 @@ Priority: **P1** · Covers: OPS-033
   `503` (R-HA-024) until the object arrives, if it ever does: through a format's route, through `/files/` and as a `HEAD`
   once a read has marked it missing. Remote-repository content heals by
   re-fetching. Local content written in the lag window is lost if the primary site's bucket is lost
-  too. AWS S3 Replication Time Control bounds that window. A download link (R-STOR-070) points past Quader at the store, which
-  answers its own `404` for such an object ([download-links.md](../security/download-links.md) H-3644).
+  too. AWS S3 Replication Time Control bounds that window. A download link (R-STOR-070) would point past Quader at the store, whose
+  `404` for such an object a client takes for good; so step 3's `post-restore` switches the links off unless it found every copy, and an
+  administrator switches them on again once `quader admin storage verify` lists no missing copy and none not checked
+  ([storage.md](storage.md#q-stor-9110--a-post-restore-switches-the-links-off-unless-it-found-every-copy) Q-STOR-9110,
+  the integration case in `TestR_STOR_014_TheSwitchReachesEveryReplica`).
 - **Recovery point and time:**
   - RPO = max(database replication lag, bucket replication lag);
   - RTO = promotion + DNS TTL + pod start + post-restore, typically minutes.

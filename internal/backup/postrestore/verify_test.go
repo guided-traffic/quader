@@ -37,3 +37,45 @@ func TestR_HA_025_StorageVerifyLine(t *testing.T) {
 		t.Errorf("a post-restore without the check printed a line")
 	}
 }
+
+// TestR_HA_026_LinksGoOffUnlessEveryCopyWasFound: the delivery by signed links stays as it is only after a check that asked every copy and
+// found its object; a missing copy of a blob another copy serves, a copy not checked and a check that could not run switch it off, and a
+// failure to switch it off fails the run. No I/O.
+func TestR_HA_026_LinksGoOffUnlessEveryCopyWasFound(t *testing.T) {
+	broken := errors.New("no answer")
+	for _, tc := range []struct {
+		name  string
+		check StorageCheck
+		err   error
+		on    bool
+		calls int
+		line  bool
+	}{
+		{"every copy found", StorageCheck{Checked: 9}, nil, true, 0, false},
+		{"a lost blob", StorageCheck{Checked: 9, Missing: 1, DamagedCopies: 1}, nil, true, 1, true},
+		{"a missing copy beside a sound one", StorageCheck{Checked: 9, DamagedCopies: 1}, nil, true, 1, true},
+		{"a copy not checked", StorageCheck{Checked: 9, Unchecked: 1}, nil, true, 1, true},
+		{"no check", StorageCheck{}, broken, true, 1, true},
+		{"the links were off", StorageCheck{Checked: 9, Unchecked: 1}, nil, false, 1, false},
+	} {
+		calls := 0
+		p := New(Options{
+			VerifyStorage: func(context.Context) (StorageCheck, error) { return tc.check, tc.err },
+			LinksOff:      func(context.Context) (bool, error) { calls++; return tc.on, nil },
+		})
+		var lines []string
+		if err := p.checkStorage(context.Background(), func(s string) { lines = append(lines, s) }); err != nil {
+			t.Errorf("%s: %v", tc.name, err)
+		}
+		if said := strings.Contains(strings.Join(lines, "\n"), "download links switched off"); calls != tc.calls || said != tc.line {
+			t.Errorf("%s: asked %d times, said so %v, want %d and %v", tc.name, calls, said, tc.calls, tc.line)
+		}
+	}
+	p := New(Options{
+		VerifyStorage: func(context.Context) (StorageCheck, error) { return StorageCheck{}, broken },
+		LinksOff:      func(context.Context) (bool, error) { return false, broken },
+	})
+	if err := p.checkStorage(context.Background(), func(string) {}); !errors.Is(err, broken) {
+		t.Errorf("a switch that did not change: %v, want the run to fail", err)
+	}
+}

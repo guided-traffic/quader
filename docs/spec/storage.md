@@ -1857,7 +1857,9 @@ switched per Bastion registration ([bastion.md](bastion.md) R-BAS-071).
   `If-Match` (`428` without, `412` stale) and, from a session, a recent sign-in ([api-and-ui.md](api-and-ui.md) R-API-007), for the public
   addresses of R-STOR-074 as for the switch, and records `storage.download_links.changed` with `before` and `after`. A change that switches
   the delivery off carries the journal flag ([authorization.md](authorization.md) R-AUTHZ-031), so a restore to an earlier point keeps
-  links off; switching on and the details are not journaled.
+  links off; switching on and the details are not journaled. `quader admin post-restore` makes the same change as the actor
+  `post-restore` when it did not find every copy in its store
+  ([Q-STOR-9110](#q-stor-9110--a-post-restore-switches-the-links-off-unless-it-found-every-copy)).
 
   | Method | Path | What | Permission |
   |---|---|---|---|
@@ -1913,6 +1915,11 @@ Acceptance criteria:
   the journal flag (`TestR_STOR_014_TheSwitchReachesEveryReplica`). *As built: package 2 wrote the switch through the store
   ([Q-STOR-353](#q-stor-353--the-cases-of-package-2-write-the-switch-through-the-store-and-the-end-to-end-cases-are-named-after-their-legs-sets));
   since package 3 the case switches on and off through `PATCH` on the first replica and checks the `428` and an auditor's `403` first.*
+- Integration (the same test, 3.3 s more): with the switch on, `quader admin post-restore` on a copy of the database whose object is gone
+  from the store switches the links off, keeps the details and says so; a replica on that database answers the blob's `GET` with `503`
+  twice, never with a link. Unit (`internal/backup/postrestore`): a missing copy, a copy beside a sound one, a copy not checked and a check
+  that could not run switch the links off, a check that found every copy leaves them, and a switch that fails fails the run
+  (`TestR_HA_026_LinksGoOffUnlessEveryCopyWasFound`).
 - Unit (`internal/api/v1`): the settings carry their `ETag`, the defaults and the routes whose clients check (`oci.blob.get`,
   `ansible.artifact.get`, `terraform.provider.zip`, not `npm.tarball.get`); the switch names `ansible`, `oci` and `terraform` for every
   signed-in caller; a change without `If-Match` is `428`, with a stale one `412`, by a caller without `settings:write` `403`; values
@@ -16425,6 +16432,34 @@ flowchart LR
 
 **Applied in the spec:** R-STOR-019, R-ARCH-008, R-ARCH-010, R-OPS-019, R-NPM-050, R-GEMS-017, R-DEB-037, R-PYPI-013, R-MVN-014, R-PUB-016,
 R-APK-015.
+
+### Q-STOR-9110 · A post-restore switches the links off unless it found every copy
+
+Status: **Decided by the development agent on 2026-12-26** (GAP-12) — selected from the options below; it stands until the owner objects.
+
+**Built:** `Store.SwitchOff` of [downloadlinks/store.go](../../internal/downloadlinks/store.go), `checkStorage` of
+[postrestore.go](../../internal/backup/postrestore/postrestore.go), wired in
+[admin_postrestore.go](../../cmd/quader/admin_postrestore.go). Tests: unit `TestR_HA_026_LinksGoOffUnlessEveryCopyWasFound`; integration
+(area `blob`) a case of `TestR_STOR_014_TheSwitchReachesEveryReplica`.
+
+Context: at a recovery site whose bucket the store replicates, the database can say `present` for an object that has not arrived
+([ha-and-helm.md](ha-and-helm.md) R-HA-026). A streamed download finds that out and answers `503`; a link sent the client to the store,
+whose `404` it takes for good. The same holds after a restore to an earlier time, until step 5 of R-HA-025 repaired the bucket.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `post-restore`, which asks the store for every copy anyway, switches the installation's links off unless it found them all (chosen) | No request more, no new state; the settings page shows it, the audit log has it, and it is in place before a replica serves | An administrator switches on again; one missing copy holds the links of every package back |
+| (b) `post-restore` marks the missing copies | The links of every other package stay | `restore-versions` and `storage verify` look at `present` copies alone, so the repair of step 5 would find nothing to do; a copy the store did not answer for would still get a link |
+| (c) A hold of its own that `quader admin storage verify` clears | Nobody has to switch on again | `storage verify` writes nothing (R-STOR-058), and a state that no screen shows |
+| (d) A `HEAD` before each link | Always true | A request to the store per download, which the issue of a link does without (R-STOR-070) |
+
+**Choice:** (a). "Found every copy" is no missing copy, none of another size and none not checked; a check that failed counts as not found,
+also a missing copy of a blob that another connection still serves, since the link may name either. The change is the one an administrator
+makes: the details stay, the event is `storage.download_links.changed` with the actor `post-restore`, and it is journaled. If it cannot be
+written, the run fails and is repeated. Links that were off stay off and nothing is recorded. A handover to a Bastion is not governed by the
+switch and needs none of this: a Bastion that gets the store's `404` asks Quader for the file.
+
+**Applied in the spec:** R-STOR-014, R-HA-025, R-HA-026.
 
 ## What this does not cover
 

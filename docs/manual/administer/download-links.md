@@ -40,6 +40,10 @@ serve links** and **Cannot serve links**, and the switch. **Details**, closed:
 A change is recorded as `storage.download_links.changed` and reaches every replica within two seconds. Switching off is in the restore
 journal, so a restore keeps links off.
 
+After a point-in-time restore or a failover, Quader switches links off by itself if it did not find every file in the object store. The
+output of `quader admin post-restore` says so. Downloads then go through Quader. Switch links on again once `quader admin storage verify`
+lists no missing copy and none not checked.
+
 ## What a link costs
 
 - **The bytes no longer pass Quader.** It cannot stop a download of an object changed in the bucket; the client's digest check does.

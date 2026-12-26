@@ -42,6 +42,10 @@ type Options struct {
 	// nil leaves the check out of the report. It checks every blob and not only those changed since t, because an object that
 	// the old database's collector deleted after t belongs to a row of any age (Q-HA-213).
 	VerifyStorage func(ctx context.Context) (StorageCheck, error)
+	// LinksOff switches the delivery by signed links off and reports whether it was on (storage.md Q-STOR-9110): called when VerifyStorage
+	// did not find every copy of the database in its store, before a replica serves. A link names the copy a row calls present, and the
+	// store's 404 for a missing object is the client's, not Quader's 503. Nil switches nothing.
+	LinksOff func(ctx context.Context) (bool, error)
 	// ClaimMarkers writes the new incarnation into the marker of every configured connection that has one and returns the ids of the
 	// connections whose marker it changed (blob.ClaimMarker, backup-and-restore.md Q-BAK-133): the replicas of the restored database
 	// start with the new incarnation, and their start check refuses a marker of the old. Nil claims nothing.
@@ -59,6 +63,8 @@ type StorageCheck struct {
 	// Checked is the number of blobs whose object was asked for; Missing those without an object; SizeMismatch those of another
 	// size; Unchecked those the store did not answer for; ItemsAffected the items that reference a damaged blob.
 	Checked, Missing, SizeMismatch, Unchecked, ItemsAffected int64
+	// DamagedCopies are the copies whose object is missing or not the stored one, those of a blob another copy still serves included.
+	DamagedCopies int64
 	// Unreachable names the connections whose store could not be reached, whose checks ended (R-STOR-058).
 	Unreachable []string
 }
@@ -155,7 +161,9 @@ func (p *PostRestorer) PostRestore(ctx context.Context, opts backup.PostRestoreO
 		return nil, backup.Fail(backup.ExitFailed, backup.CodeInternal, err)
 	}
 	step("the replicas are held not ready until the replay and system.restored are done (" + MarkerKey + ")")
-	p.verifyStorage(ctx, step)
+	if err := p.checkStorage(ctx, step); err != nil {
+		return rep, backup.Fail(backup.ExitFailed, backup.CodeInternal, err)
+	}
 	p.reportQuarantine(ctx, step)
 
 	journalState, warning := "skipped", ""
@@ -345,16 +353,16 @@ func (p *PostRestorer) claimMarkers(ctx context.Context, step func(string)) erro
 	return nil
 }
 
-// verifyStorage reports the referenced blobs whose objects are missing (R-HA-025 step 4). A check that cannot run is a line, not an
-// error: the restore is done, and the operator repeats `quader admin storage verify` after step 5.
-func (p *PostRestorer) verifyStorage(ctx context.Context, step func(string)) {
+// verifyStorage reports the referenced blobs whose objects are missing (R-HA-025 step 4) and whether every copy was found in its store. A
+// check that cannot run is a line, not an error: the restore is done, and the operator repeats `quader admin storage verify` after step 5.
+func (p *PostRestorer) verifyStorage(ctx context.Context, step func(string)) (allThere bool) {
 	if p.o.VerifyStorage == nil {
-		return
+		return false
 	}
 	c, err := p.o.VerifyStorage(ctx)
 	if err != nil {
 		step(fmt.Sprintf("storage verify failed: %v; run `quader admin storage verify` before step 6", err))
-		return
+		return false
 	}
 	step(fmt.Sprintf("storage verify: %d blobs checked, %d without object, %d of another size, %d not checked, %d items affected",
 		c.Checked, c.Missing, c.SizeMismatch, c.Unchecked, c.ItemsAffected))
@@ -364,6 +372,31 @@ func (p *PostRestorer) verifyStorage(ctx context.Context, step func(string)) {
 	if c.Missing > 0 || c.SizeMismatch > 0 {
 		step("referenced blobs without their object: repair them (step 5, `quader admin storage restore-versions` on a versioned bucket) and run `quader admin storage verify` before step 6")
 	}
+	return c.DamagedCopies == 0 && c.Unchecked == 0
+}
+
+// checkStorage runs the check and switches the links off unless it found every copy (storage.md Q-STOR-9110).
+func (p *PostRestorer) checkStorage(ctx context.Context, step func(string)) error {
+	if p.verifyStorage(ctx, step) {
+		return nil
+	}
+	return p.linksOff(ctx, step)
+}
+
+// linksOff switches the delivery by signed links off where it was on. A failure fails the run, which is resumed here: with the links on, a
+// replica would send clients to objects that are not there.
+func (p *PostRestorer) linksOff(ctx context.Context, step func(string)) error {
+	if p.o.LinksOff == nil {
+		return nil
+	}
+	off, err := p.o.LinksOff(ctx)
+	if err != nil {
+		return fmt.Errorf("switching the delivery by signed links off: %w", err)
+	}
+	if off {
+		step("download links switched off: not every copy was found in its object store, and a link to a missing object would answer the store's 404; downloads go through Quader. Switch them on again (Settings › Storage) once `quader admin storage verify` lists no missing copy and none not checked")
+	}
+	return nil
 }
 
 // reportQuarantine says when the journal has rows that could never be shipped (audit finding L4): the revocations they

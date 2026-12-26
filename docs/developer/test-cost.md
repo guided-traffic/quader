@@ -7234,3 +7234,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `mirror` | one subtest in the installation of `TestR_DEB_024_TheVersionBoundKeepsTheNewestVersionOfEachNameAcrossTheSuites` | 0.10 s of the test's 9.9 s | the stub's files for `amd64` and the icons, each under 100 bytes and read by two hashes | 0.1 s in the area's shard, and the few requests of the pass |
 
 No client and no end-to-end case. With 25 formats nothing grows: the files are Debian's own.
+
+## 345. What the links after a restore that misses an object add (GAP-12, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/backup/postrestore` | `TestR_HA_026_LinksGoOffUnlessEveryCopyWasFound` (7 cases) | under 0.01 s | none | none measurable |
+| Integration, `blob` | one subtest in the installation of `TestR_STOR_014_TheSwitchReachesEveryReplica`: `quader admin post-restore` as a process on a copy of the database, a third replica | 3.3 s with the binary up to date, 18.4 s when it relinked | one blob of 40 bytes | about 3 s in the area's shard [I] |
+
+No client and no end-to-end case. With 25 formats nothing grows: the case is the installation's, whatever the format.

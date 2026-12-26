@@ -584,7 +584,8 @@ a one-off pod of the release's configuration.
 It writes nothing: no state, no audit event. Exit codes follow [R-BAK-013](../spec/backup-and-restore.md#r-bak-013--exit-codes-interruption-and-resumption):
 `5` for a lost blob or, with `--connection`, a missing copy there, `2` for usage and configuration (a store that refused a connection's checks
 included), `75` when nothing is lost but a check was not answered or a store was unreachable, `1` otherwise. A caller in Go (the post-restore step of R-HA-025, which
-prints a count from it) calls `verify.Run` with every connection and reads `Report.Missing` and `Report.SizeMismatch`. Tests: the unit tests in
+prints a count from it) calls `verify.Run` with every connection and reads `Report.Missing` and `Report.SizeMismatch`, and `Report.Copies` and
+`Report.NotChecked` for the download links (Q-STOR-9110). Tests: the unit tests in
 [verify_test.go](../../internal/blob/verify/verify_test.go) (pages, findings per connection, lost, retries, the refused connection, the
 unreachable connection, the cut-off) and [test/integration/storageverify](../../test/integration/storageverify/verify_test.go) (real PostgreSQL and S3: objects deleted
 behind the installation's back, a trashed item, `--since`, two connections on two prefixes of the stack's bucket); the end-to-end use is

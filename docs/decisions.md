@@ -23525,10 +23525,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-405 questions on [spec/storage.md](spec/storage.md).
+406 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 405 questions</summary>
+<summary>Q-STOR: 406 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23937,6 +23937,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-3800](spec/storage.md#q-stor-3800--a-copy-or-a-move-whose-target-no-request-could-name-is-refused-whole) | A copy or a move whose target no request could name is refused whole | Decided by the development agent on 2026-12-25 (SRF-LONGPATH-1, SRF-COPYPATH-1) | (a) The plan refuses the whole copy or move and names the first source concerned | — |
 | [Q-STOR-8750](spec/storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed) | A marked file is read again once per release, and after its limits changed | Decided by the development agent on 2026-12-26 | (a) An entry of the task `describe` per format that marks; (i) The running release and a fingerprint of the reader's limits, compared with the stamp `<prefix>unreadBy` | — |
 | [Q-STOR-8790](spec/storage.md#q-stor-8790--an-anonymous-callers-upload-sessions-belong-to-its-address) | An anonymous caller's upload sessions belong to its address | Decided by the development agent on 2026-12-26 | (a) The sessions are recorded with a key of the caller's address as the rate limiter counts it, IPv4 whole and IPv6 by its `/64` (R-LIM-002) | — |
+| [Q-STOR-9110](spec/storage.md#q-stor-9110--a-post-restore-switches-the-links-off-unless-it-found-every-copy) | A post-restore switches the links off unless it found every copy | Decided by the development agent on 2026-12-26 | (a). "Found every copy" is no missing copy, none of another size and none not checked; a check that failed counts as not found, also a missing copy of a blob that another connection still serves, since the link may name either. | — |
 
 </details>
 

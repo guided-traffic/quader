@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob/verify"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/downloadlinks"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/journal/replay"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -136,8 +137,12 @@ func (r postRestoreRunner) PostRestore(ctx context.Context, opts backup.PostRest
 			}
 			return postrestore.StorageCheck{
 				Checked: rep.Checked, Missing: rep.Missing, SizeMismatch: rep.SizeMismatch, Unchecked: rep.NotChecked, ItemsAffected: rep.ItemsAffected,
-				Unreachable: rep.Unreachable(),
+				DamagedCopies: int64(len(rep.Copies)), Unreachable: rep.Unreachable(),
 			}, err
+		},
+		LinksOff: func(ctx context.Context) (bool, error) {
+			links := downloadlinks.NewStore(downloadlinks.StoreOptions{Runner: db, Changes: changes, Audit: rec, Log: r.env.log})
+			return links.SwitchOff(ctx, audit.Actor{Kind: "system", Name: "post-restore"})
 		},
 		ClaimMarkers: func(ctx context.Context, installation, incarnation string) ([]string, error) {
 			clients, err := connectionClients(ctx, cfg.Storage, out, nil)

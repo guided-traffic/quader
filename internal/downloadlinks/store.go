@@ -142,6 +142,19 @@ func (s *Store) Update(ctx context.Context, actor audit.Actor, next Settings, ve
 	return s.Settings(ctx)
 }
 
+// SwitchOff turns the delivery by signed links off as actor and reports whether it was on. It is the change an administrator makes, with
+// its audit event and its journal entry; the details stay as they are.
+func (s *Store) SwitchOff(ctx context.Context, actor audit.Actor) (bool, error) {
+	cur, err := s.Settings(ctx)
+	if err != nil || !cur.Enabled {
+		return false, err
+	}
+	next := cur
+	next.Enabled = false
+	_, err = s.Update(ctx, actor, next, cur.Version)
+	return err == nil, err
+}
+
 func marshal(v any) json.RawMessage {
 	b, _ := json.Marshal(v) // maps of strings, numbers and booleans always marshal
 	return b

@@ -171,4 +171,32 @@ func TestR_STOR_014_TheSwitchReachesEveryReplica(t *testing.T) {
 			t.Fatalf("%d audit events, want 2", n)
 		}
 	})
+
+	// The recovery site of a cross-site failover: the database with the links on, and a bucket that has not received the object.
+	t.Run("R-HA-026 after a post-restore that misses an object the download answers 503 and is no link", func(t *testing.T) {
+		st := st.For(t)
+		cur := st.Do(web1, "GET", "/api/v1/download-links/settings", tok, nil)
+		if a := patch(tok, `{"enabled": true}`, cur.Header.Get("ETag")); a.Status != http.StatusOK {
+			t.Fatalf("switching on again: %d %s", a.Status, a.Body)
+		}
+		st.Exec(`DELETE FROM revocation_outbox`) // the switch-off above is not this case's: its replay would switch the links off as well
+		database, at := st.RestorePoint(t)
+		st.DeleteObject(t, sum[:])
+		out := st.PostRestore(t, database, at)
+		if !strings.Contains(out, "download links switched off") {
+			t.Errorf("the command does not say that it switched the links off:\n%s", out)
+		}
+		site := st.Start(t, testenv.ReplicaOptions{Name: "recovery", Env: []string{"QUADER_DATABASE_NAME=" + database}})
+		if s := st.Do(site, "GET", "/api/v1/download-links/settings", tok, nil).JSON(t); s["enabled"] != false || s["minSize"] != float64(0) {
+			t.Errorf("the settings after the post-restore: %v, want the switch off and the details kept", s)
+		}
+		for _, read := range []string{"the first read", "a read of the marked blob"} {
+			resp := get(site)
+			_, _ = io.Copy(io.Discard, resp.Body)
+			_ = resp.Body.Close()
+			if resp.StatusCode != http.StatusServiceUnavailable {
+				t.Errorf("%s: %d (Location %q), want 503", read, resp.StatusCode, resp.Header.Get("Location"))
+			}
+		}
+	})
 }
