@@ -6,10 +6,12 @@ import { SessionStore } from '../../core/session-store';
 import { TimePipe } from '../../shared/time-pipe';
 import { Busy } from '../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
+import { HashDetails, HashFact, checksumsOf } from '../../shared/ui/hash-details';
 import { NoValue } from '../../shared/ui/no-value';
 import {
   CleanupUnit,
   isTag,
+  itemHashes,
   itemVersion,
   keptReasonText,
   runKindText,
@@ -242,20 +244,30 @@ export class CleanupRuns {
   }
 }
 
+/** The units of a list as a person knows them, a commit's hash as a fact for the button beside its name (R-UI-283). */
+function named<T extends { readonly version: string }>(units: readonly T[], unit: CleanupUnit): readonly (T & { readonly name: string; readonly hashes: readonly HashFact[] })[] {
+  return units.map((u) => ({ ...u, name: itemVersion({ version: u.version, createdAt: null }), hashes: itemHashes(u.version, unit) }));
+}
+
 /**
  * The versions a rule holds scheduled for deletion (storage.md R-STOR-041), the oldest mark first: the package, the version, when it was
  * scheduled and when it is deleted (a time, or the button), with **Keep** at the row's end for whoever may change the rule.
  */
 @Component({
   selector: 'quader-cleanup-marks',
-  imports: [DataTable, TimePipe, Busy],
+  imports: [DataTable, HashDetails, TimePipe, Busy],
   template: `
     <quader-data-table group="cleanup-units" [caption]="caption()" [columns]="columns()" [empty]="marks().length === 0" [emptyText]="emptyText()">
-      @for (m of marks(); track m.id) {
+      @for (m of rows(); track m.id) {
         <tr>
           <th scope="row" translate="no" class="wrap">{{ m.package || m.version }}</th>
           @if (unit() !== 'file') {
-            <td translate="no">{{ m.version }}</td>
+            <td>
+              <span translate="no">{{ m.name }}</span>
+              @if (m.hashes.length > 0) {
+                &ngsp;<quader-hash-details [hashes]="m.hashes" [label]="checksumsOf(m.package)" />
+              }
+            </td>
           }
           @if (ruleOf(); as of) {
             <td translate="no">{{ of(m) }}</td>
@@ -288,6 +300,9 @@ export class CleanupMarks {
   readonly keep = output<CleanupMark>();
   /** A list of several rules' marks names each mark's rule in a column. */
   readonly ruleOf = input<((m: CleanupMark) => string) | null>(null);
+
+  protected readonly checksumsOf = checksumsOf;
+  protected readonly rows = computed(() => named(this.marks(), this.unit()));
 
   protected readonly caption = computed(() =>
     this.unit() === 'file'
@@ -328,13 +343,20 @@ export class CleanupMarks {
 /** The versions kept against a rule (storage.md R-STOR-041), newest first, each with **Remove** for whoever may change the rule. */
 @Component({
   selector: 'quader-cleanup-exceptions',
-  imports: [DataTable, TimePipe, Busy],
+  imports: [DataTable, HashDetails, TimePipe, Busy],
   template: `
     <quader-data-table group="cleanup-units" [caption]="caption" [columns]="columns()" [empty]="exceptions().length === 0" [emptyText]="emptyText">
-      @for (e of exceptions(); track e.id) {
+      @for (e of rows(); track e.id) {
         <tr>
           <th scope="row" translate="no" class="wrap">{{ e.package || e.version }}</th>
-          <td translate="no">{{ e.package ? e.version : '' }}</td>
+          <td>
+            @if (e.package) {
+              <span translate="no">{{ e.name }}</span>
+              @if (e.hashes.length > 0) {
+                &ngsp;<quader-hash-details [hashes]="e.hashes" [label]="checksumsOf(e.package)" />
+              }
+            }
+          </td>
           <td><time [attr.datetime]="e.createdAt">{{ e.createdAt | time: 'stamp' }}</time></td>
           @if (canRemove()) {
             <td class="actions">
@@ -350,9 +372,13 @@ export class CleanupMarks {
 })
 export class CleanupExceptions {
   readonly exceptions = input.required<readonly CleanupException[]>();
+  readonly unit = input<CleanupUnit>('version');
   readonly canRemove = input(false);
   readonly removing = input<string | null>(null);
   readonly remove = output<CleanupException>();
+
+  protected readonly checksumsOf = checksumsOf;
+  protected readonly rows = computed(() => named(this.exceptions(), this.unit()));
 
   protected readonly caption = $localize`:@@cleanup.exceptions.caption:Kept versions`;
   protected readonly emptyText = $localize`:@@cleanup.exceptions.empty:No version is kept against this rule.`;

@@ -1219,16 +1219,16 @@ WITH walk AS (
          max(qr.rank)::integer AS q_rank,
          (array_agg(v.vid ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
                                         WHEN v.sort_key >= '\x01'::bytea THEN 1
-                                        WHEN v.format = 'oci' AND v.version ~ '^[0-9a-f]{7,64}$' AND v.version ~ '[0-9]'
-                                             AND v.version ~ '[a-f]' THEN 3 ELSE 2 END,
+                                        WHEN v.format = 'oci' AND (v.version ~ '^sha-[0-9a-f]{7,64}$' OR (v.version ~ '^[0-9a-f]{7,64}$'
+                                             AND v.version ~ '[0-9]' AND v.version ~ '[a-f]')) THEN 3 ELSE 2 END,
                                    CASE WHEN v.sort_key >= '\x01'::bytea THEN v.sort_key END DESC NULLS LAST,
                                    CASE WHEN v.sort_key >= '\x01'::bytea THEN v.created_at END, CASE WHEN v.sort_key >= '\x01'::bytea THEN v.vid END,
                                    v.created_at DESC, v.version DESC)
             FILTER (WHERE $26::boolean OR $27::boolean))[1]::bigint AS latest_vid,
          (array_agg(v.version ORDER BY CASE WHEN v.sort_key >= '\x01'::bytea AND NOT v.prerelease THEN 0
                                             WHEN v.sort_key >= '\x01'::bytea THEN 1
-                                            WHEN v.format = 'oci' AND v.version ~ '^[0-9a-f]{7,64}$' AND v.version ~ '[0-9]'
-                                                 AND v.version ~ '[a-f]' THEN 3 ELSE 2 END,
+                                            WHEN v.format = 'oci' AND (v.version ~ '^sha-[0-9a-f]{7,64}$' OR (v.version ~ '^[0-9a-f]{7,64}$'
+                                                 AND v.version ~ '[0-9]' AND v.version ~ '[a-f]')) THEN 3 ELSE 2 END,
                                        CASE WHEN v.sort_key >= '\x01'::bytea THEN v.sort_key END DESC NULLS LAST,
                                        CASE WHEN v.sort_key >= '\x01'::bytea THEN v.created_at END, CASE WHEN v.sort_key >= '\x01'::bytea THEN v.vid END,
                                        v.created_at DESC, v.version DESC)

@@ -208,7 +208,7 @@
   @if (d.exceptions.length > 0) {
     <section class="cleanup-section" aria-labelledby="cleanup-kept-heading">
       <h2 id="cleanup-kept-heading" i18n="@@cleanup.exceptions.heading">Kept versions</h2>
-      <quader-cleanup-exceptions [exceptions]="d.exceptions" [canRemove]="canWrite()" [removing]="removing()" (remove)="removeException($event)" />
+      <quader-cleanup-exceptions [exceptions]="d.exceptions" [unit]="unit()" [canRemove]="canWrite()" [removing]="removing()" (remove)="removeException($event)" />
     </section>
   }
 } @else {

@@ -3435,7 +3435,7 @@ test.describe('a hash is a detail (R-UI-283)', () => {
     ]);
   });
 
-  test('R-UI-283 each shape of a hash is found: a digest with its algorithm, an SRI, hex in either case, a cut one, a key fingerprint', async ({
+  test('R-UI-283 each shape of a hash is found: a digest with its algorithm, an SRI, hex in either case, a cut one, a key fingerprint, an image\'s commit tag', async ({
     page,
   }) => {
     const shapes = [
@@ -3447,6 +3447,10 @@ test.describe('a hash is a detail (R-UI-283)', () => {
       'ABCD 1234 EF56 7890 1A2B',
       'ab:cd:ef:01:23:45:67:89:ab',
       'SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s',
+      // An image's commit tag (formats/oci.md Q-OCI-356): the prefix says that seven digits are a hash, digits alone too.
+      'sha-4f2a9c1',
+      'sha-1234567',
+      `sha-${commit}`,
     ];
     const found = await hashes(page, shapes.map((s, i) => `<p class="s${i}">Key <span>${s}</span></p>`).join(''));
     expect(
@@ -3490,7 +3494,7 @@ test.describe('a hash is a detail (R-UI-283)', () => {
        <pre class="code-block">huggingface-cli download acme/llama --revision ${commit}</pre>
        <p>Pull https://quader.example/v2/web/app/manifests/sha256:${commit} by its address</p>
        <p>What you may read that matches “sha256:${commit}”.</p><p>Was Sie lesen dürfen und zu „${commit}“ passt.</p>
-       <p>The image's tags: <span>sha-${commit.slice(0, 12)}</span>, <span>v0.0.0-20261211-${commit.slice(0, 12)}</span>, <span>1.0.0+${commit.slice(0, 12)}</span></p>
+       <p>The image's tags: <span>main-${commit.slice(0, 12)}</span>, <span>sha-4f2a9c1-amd64</span>, <span>SHA-4f2a9c1</span>, <span>sha-4f2a9c</span>, <span>v0.0.0-20261211-${commit.slice(0, 12)}</span>, <span>1.0.0+${commit.slice(0, 12)}</span></p>
        <p>Run <span>7c9e6679-7425-40de-944b-e07fc1f90ae7</span>, stored 2026-12-11, <span>123456789012345</span> bytes, <span>Deadbeefcafe12</span>, <span>a1b2c3</span></p>`,
     );
     expect(found, describe(found)).toEqual([]);
@@ -3509,10 +3513,11 @@ test.describe('a hash is a detail (R-UI-283)', () => {
          <tr class="link"><td><a href="/f">acme-net/2.4.1/_/_/${rrev}/export/conanfile.py</a></td><td>1.2 KiB</td></tr>
          <tr class="button"><td><button type="button" class="link-button">acme-net/2.4.1/_/_/${rrev}/package/${pkg}</button></td></tr>
          <tr class="named"><td><button type="button" aria-label="Download ${rrev}/conaninfo.txt">⤓</button></td></tr>
+         <tr class="tag"><td><a href="/t">portal/web/sha-4f2a9c1</a></td></tr>
        </tbody></table>
        <p class="value">Stored at <code>acme-net/2.4.1/_/_/${rrev}/export/conanfile.py</code></p>
        <p class="url"><a href="/u">https://center2.conan.io/v2/conans/zlib/1.3.1/_/_/revisions/${rrev}/files</a></p>
-       <p class="file"><a href="/b">builds/${rrev.slice(0, 12)}.tar.gz</a> <a href="/t">sha-${rrev.slice(0, 12)}/app</a></p>`,
+       <p class="file"><a href="/b">builds/${rrev.slice(0, 12)}.tar.gz</a> <a href="/t">main-${rrev.slice(0, 12)}/app</a></p>`,
     );
     expect(
       found.map((f) => [f.what, f.detail.replace(/,? (for a screen reader, )?outside.*/, '')]),
@@ -3520,6 +3525,7 @@ test.describe('a hash is a detail (R-UI-283)', () => {
     ).toEqual([
       ['tbody > tr.link > td > a', `shows the hash "${rrev.slice(0, 24)}"`],
       ['tbody > tr.button > td > button.link-button', `shows the hash "${rrev.slice(0, 24)}"`],
+      ['tbody > tr.tag > td > a', 'shows the hash "sha-4f2a9c1"'],
       ['tbody > tr.named > td > button (aria-label)', `is named by the hash "${rrev.slice(0, 24)}"`],
     ]);
   });

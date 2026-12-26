@@ -777,6 +777,18 @@ td.class-cell .material-icons {
       white-space: normal;
     }
 
+    // An image's leading tag that is a long name (a branch's, up to 128 characters) breaks where the cell alone is narrower than it, as
+    // the image's other tags do, and asks for 14 characters (Q-UI-1150): on one line it made the whole list stand as cards, and at 24
+    // characters still did in German at 1,024 px. At 14 (129 px) the table fits there with the column Repositories too.
+    th[scope='row'] .long-tag {
+      min-inline-size: 14ch;
+    }
+
+    th[scope='row'] .long-tag a {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
     td > .ok,
     td > .bad,
     td > .warn {

@@ -999,7 +999,7 @@ func (s *Service) packages(ctx context.Context, sc Scope, p q.PackageViewListPar
 
 // latestOf is the latest visible version (R-API-029, Q-API-431): the highest stable version, the highest pre-release while no stable version
 // is visible, and while the format ranks none of the visible versions the newest of the others by its time (an image whose tags are
-// latest and sha-5ccfd1a alone).
+// latest and main alone).
 func latestOf(a Adapter, rows []q.PackageViewVersionsRow) (q.PackageViewVersionsRow, bool) {
 	class := func(v string) int {
 		switch {

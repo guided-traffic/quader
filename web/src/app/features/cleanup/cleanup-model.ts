@@ -12,7 +12,8 @@ import { FormatName, perFormat } from '../../shared/per-format';
 import { isToday, stampSentence } from '../../shared/time-format';
 import { formatSize } from '../packages/format-size';
 import { commitName } from '../../views/packages/commit-name';
-import { isCommitTag } from '../../shared/commit-tag';
+import { commitTagFact, isCommitTag } from '../../shared/commit-tag';
+import { HashFact, revisionFact } from '../../shared/ui/hash-details';
 
 /*
  * The words and the form of the cleanup rules (storage.md R-STOR-037 to R-STOR-042): which conditions a format offers, a rule as
@@ -484,6 +485,15 @@ export function itemVersion(i: { readonly version: string; readonly createdAt: s
   if (!isCommitTag(i.version)) return i.version;
   const refs = (i.reasons ?? []).filter((r) => r.kind === 'ref').map((r) => ({ kind: 'branch' as const, name: r.detail }));
   return commitName(refs, null, i.createdAt);
+}
+
+/**
+ * The hash of a unit that itemVersion names without it, for the button beside the name in a list that has no other fact to tell two such
+ * rows apart (the scheduled and the kept units, R-UI-283): an image's commit tag, a model's commit; none for a version that is a name.
+ */
+export function itemHashes(version: string, unit: CleanupUnit): readonly HashFact[] {
+  if (!isCommitTag(version)) return [];
+  return [unit === 'tag' ? commitTagFact(version) : revisionFact(version)];
 }
 
 /** A run's outcome in one line of counts: what it selected, marked, deleted, found no longer matching, failed on, and the bytes. */

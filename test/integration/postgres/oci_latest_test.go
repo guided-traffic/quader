@@ -5,6 +5,8 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"os"
 	"slices"
 	"testing"
 
@@ -16,7 +18,8 @@ import (
 // their commit alone, newer than every named tag (formats/oci.md Q-OCI-357). The order of the versions picks the newest tag no order ranks,
 // a commit tag; the format's statement OCINamedLatest names latest, edge and main in its place, newest first, for any commit tag asked,
 // and nothing for a named tag; the package list's own latest (the filter deprecated, the sort grade) reads latest. An image of commit tags
-// alone keeps its newest commit tag. Integration in process against the stack's PostgreSQL, rows of bytes, no image pushed;
+// alone keeps its newest commit tag. Each tag of internal/formats/oci/testdata/commit-tags.json, pushed after main, is a commit tag to
+// both statements where commitTag says so. Integration in process against the stack's PostgreSQL, rows of bytes, no image pushed;
 // milliseconds after the database's clone.
 func TestR_OCI_031_ACommitTagIsTheLatestOnlyOfAnImageThatHasNothingElse(t *testing.T) {
 	st := getStack(t)
@@ -28,7 +31,7 @@ func TestR_OCI_031_ACommitTagIsTheLatestOnlyOfAnImageThatHasNothingElse(t *testi
 
 	// tags writes an image's tags as a push does, the first the oldest, a second apart: a version row each, its key and pre-release flag by
 	// the format's rule as the database states it (00123, 00126), and the manifest it names. It returns the ids by tag.
-	tags := func(name string, tags ...string) map[string]int64 {
+	tags := func(repo int64, name string, tags ...string) map[string]int64 {
 		t.Helper()
 		pkg := scalar[int64](t, admin, "INSERT INTO quader.packages (repo_id, name, display_name) VALUES ($1, $2, $2) RETURNING id", repo, name)
 		ids := map[string]int64{}
@@ -47,8 +50,8 @@ func TestR_OCI_031_ACommitTagIsTheLatestOnlyOfAnImageThatHasNothingElse(t *testi
 		"076e1794aa2de8bde4445d532c7910cebb94ab6a", "c2c3a1d", "5d866c373cfc983c2ec4455f36bc6388f64e9aaa",
 		"5a337316c145c553847662d19cbb92f94d336a6b", "645ebf09fc555762a0494baa30edc08c38435368",
 	}
-	cosign := tags("signing/cosign", append([]string{"main", "edge", "latest"}, commits...)...)
-	nightly := tags("signing/nightly", "84c94b6361848bfac9e083483b66f41e55c3d613", "c85db3a32445a742f7d3632e911e6152e6797c4e")
+	cosign := tags(repo, "signing/cosign", append([]string{"main", "edge", "latest"}, commits...)...)
+	nightly := tags(repo, "signing/nightly", "84c94b6361848bfac9e083483b66f41e55c3d613", "c85db3a32445a742f7d3632e911e6152e6797c4e")
 	newest, newestNightly := cosign[commits[4]], nightly["c85db3a32445a742f7d3632e911e6152e6797c4e"]
 
 	t.Run("the format names the newest named tags in place of a commit tag", func(t *testing.T) {
@@ -74,21 +77,28 @@ func TestR_OCI_031_ACommitTagIsTheLatestOnlyOfAnImageThatHasNothingElse(t *testi
 		}
 	})
 
+	// list reads the package list of a repository: with the filter deprecated the packages whose latest is among ids, the list's own choice
+	// of the latest (latest_vid); by the sort grade every package, its key the stored grade's rank where that grade is the latest's
+	// (latest_version).
+	list := func(repo int64, sort string, ids ...int64) []q.PackageViewListRow {
+		t.Helper()
+		rows, err := qs.PackageViewList(ctx, q.PackageViewListParams{
+			Sort: sort, MaxRows: 100, Deprecated: sort != "grade", DeprecatedIds: append([]int64{}, ids...),
+			WalkRepos: []int64{}, Withheld: []int64{}, Whole: []int64{repo}, Rows: []string{}, Readable: json.RawMessage(`{}`),
+			Formats: []string{}, Repos: []int64{}, QIds: []int64{}, Names: []string{}, QRanks: []int32{}, KeywordIds: []int64{},
+			DependsIds: []int64{}, AnyFile: []string{}, LeadName: []string{}, Document: []string{"oci"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+
 	t.Run("the package list's latest passes over the commit tags", func(t *testing.T) {
-		// The filter deprecated keeps a package whose latest is among the ids: the list's own choice of the latest (latest_vid).
 		kept := func(ids ...int64) []string {
 			t.Helper()
-			rows, err := qs.PackageViewList(ctx, q.PackageViewListParams{
-				Sort: "name", MaxRows: 10, Deprecated: true, DeprecatedIds: ids,
-				WalkRepos: []int64{}, Withheld: []int64{}, Whole: []int64{repo}, Rows: []string{}, Readable: json.RawMessage(`{}`),
-				Formats: []string{}, Repos: []int64{}, QIds: []int64{}, Names: []string{}, QRanks: []int32{}, KeywordIds: []int64{},
-				DependsIds: []int64{}, AnyFile: []string{}, LeadName: []string{}, Document: []string{"oci"},
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
 			var names []string
-			for _, r := range rows {
+			for _, r := range list(repo, "name", ids...) {
 				names = append(names, r.Name)
 			}
 			return names
@@ -98,6 +108,70 @@ func TestR_OCI_031_ACommitTagIsTheLatestOnlyOfAnImageThatHasNothingElse(t *testi
 		}
 		if got := kept(newest); len(got) != 0 {
 			t.Errorf("the packages whose latest is cosign's newest commit tag: %v, want none", got)
+		}
+	})
+
+	casesRepo := f.repo("oci-commit-tag-cases", "oci", "local")
+	t.Run("the statements call the tags commit tags that the format does", func(t *testing.T) {
+		raw, err := os.ReadFile("../../../internal/formats/oci/testdata/commit-tags.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var cases []struct {
+			Tag, Why string
+			Commit   bool
+		}
+		if err := json.Unmarshal(raw, &cases); err != nil || len(cases) == 0 {
+			t.Fatalf("the cases: %d, %v", len(cases), err)
+		}
+		// An image per tag, main pushed before it: main is the latest beside a commit tag, and never beside a name, which is newer or a version.
+		const rank = 7
+		var asked, mains []int64
+		for i, c := range cases {
+			name := fmt.Sprintf("cases/%02d", i)
+			ids := tags(casesRepo, name, "main", c.Tag)
+			asked, mains = append(asked, ids[c.Tag]), append(mains, ids["main"])
+			mustExec(t, admin, "UPDATE quader.packages SET grade_rank = $3, grade_version = 'main' WHERE repo_id = $1 AND name = $2", casesRepo, name, rank)
+		}
+		// And an image that carries every tag of the table: in place of a commit tag it is named by its names alone.
+		all, names := []string{commits[0]}, []string{}
+		for _, c := range cases {
+			if c.Tag != commits[0] {
+				all = append(all, c.Tag)
+			}
+			if !c.Commit {
+				names = append(names, c.Tag)
+			}
+		}
+		every := tags(casesRepo, "every-case", all...)[commits[0]]
+		named, err := qs.OCINamedLatest(ctx, q.OCINamedLatestParams{VersionIds: append(asked, every), CacheType: manifest.MediaTypeBuildCacheConfig, PerPackage: 100})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var inPlace []string
+		for _, r := range named {
+			if r.VersionID == every {
+				inPlace = append(inPlace, r.Version)
+			}
+		}
+		slices.Sort(inPlace)
+		slices.Sort(names)
+		if !slices.Equal(inPlace, names) {
+			t.Errorf("named in place of a commit tag: %q, want the names %q", inPlace, names)
+		}
+		filtered, sorted := list(casesRepo, "name", mains...), list(casesRepo, "grade")
+		for i, c := range cases {
+			is := func(r q.PackageViewListRow) bool { return r.Name == fmt.Sprintf("cases/%02d", i) }
+			got := map[string]bool{
+				"OCINamedLatest":             slices.ContainsFunc(named, func(r q.OCINamedLatestRow) bool { return r.VersionID == asked[i] }),
+				"PackageViewList, a filter":  slices.ContainsFunc(filtered, is),
+				"PackageViewList, the grade": slices.ContainsFunc(sorted, func(r q.PackageViewListRow) bool { return is(r) && r.GradeKey == rank }),
+			}
+			for statement, commit := range got {
+				if commit != c.Commit {
+					t.Errorf("%s: %q is a commit tag: %v, want %v: %s", statement, c.Tag, commit, c.Commit, c.Why)
+				}
+			}
 		}
 	})
 }

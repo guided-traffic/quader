@@ -426,9 +426,9 @@ describe('The package page: its versions (R-UI-110)', () => {
     expect(versions(r)).toEqual(['5.4.7', '5.4.6', '5.4.5']);
     expect(rows(r)[0]!.querySelector('th .size-line quader-hash-details button')!.getAttribute('aria-label')).toBe('Checksums of 5.4.7');
     expect(text(r.root.querySelector('.pkg-versions')!)).not.toMatch(/[0-9a-f]{12}/);
-    // Every tag of the image, none counted away.
+    // Every name of the image, none counted away; its commit tag stands beside the digest, and the filter finds it.
     const others = (tr: Element) => [...tr.querySelectorAll('.other [translate="no"]')].map((t) => text(t));
-    expect(others(rows(r)[0]!)).toEqual(['5.4', '5', 'latest', 'sha-f00cf6c', 'stable']);
+    expect(others(rows(r)[0]!)).toEqual(['5.4', '5', 'latest', 'stable']);
     expect(rows(r)[1]!.querySelector('[data-testid="signature-badge"]')?.getAttribute('data-state')).toBe('verified_internal');
     expect(text(r.root.querySelector('.pkg-versions')!)).not.toMatch(/sha256:/);
     expect(filter(r).getAttribute('aria-label')).toBe('Filter tags');
@@ -458,6 +458,12 @@ describe('The package page: its versions (R-UI-110)', () => {
       filter(r).dispatchEvent(new Event('input'));
       await settle(r.fixture);
     };
+
+    it('R-UI-110 R-UI-171 a leading tag longer than 24 characters may break in its cell; a version, a short branch and Commit tag never do', async () => {
+      const r = await image([['v1.1.0'], ['feature-customer-portal-checkout-redesign', 'sha-0d8c5b2'], ['release-2026.12-rc-build'], ['sha-4f2a9c1d3e5b7a90c2d4e6f8a1b3c5d7e9f0a2b4']]);
+      const long = [...r.root.querySelectorAll('.pkg-versions .lead.long-tag')].map((t) => text(t));
+      expect(long).toEqual(['feature-customer-portal-checkout-redesign']);
+    });
 
     it('R-UI-110 R-UI-283 the images a name names stand first; those only commit tags name stand below, behind Commit tags with their count', async () => {
       const r = await image(built);

@@ -242,11 +242,12 @@ ORDER BY t.id;
 -- name: OCINamedLatest :many
 -- The tags named an image's latest in place of the one the order chose (formats/oci.md R-OCI-053, Q-OCI-311, R-OCI-031, Q-OCI-357): for
 -- each of the given versions whose manifest is BuildKit's cache (the row's artifact type, both forms) or whose tag is a commit tag
--- (wholly 7 to 64 lowercase hex digits with a digit and a letter, commitTag of internal/formats/oci/commit_tag.go), the versions of its
--- package row that are neither, in the order the core picks a latest (R-API-029, Q-API-431): releases highest first, then pre-releases
--- highest first, then the tags no order ranks newest first; a cache's commit tags after them, newest first, since a commit tag is still
--- an image. At most per_package each. A version of a local repository is its row, a remote's tag its cache entry
--- (package_version_listing); the version's document is its manifest. The core reads the named rows again with the caller's visibility.
+-- (wholly 7 to 64 lowercase hex digits with a digit and a letter, or sha- and 7 to 64 such digits, commitTag of
+-- internal/formats/oci/commit_tag.go), the versions of its package row that are neither, in the order the core picks a latest (R-API-029,
+-- Q-API-431): releases highest first, then pre-releases highest first, then the tags no order ranks newest first; a cache's commit tags
+-- after them, newest first, since a commit tag is still an image. At most per_package each. A version of a local repository is its row, a
+-- remote's tag its cache entry (package_version_listing); the version's document is its manifest. The core reads the named rows again
+-- with the caller's visibility.
 WITH picked AS (
   SELECT l.id, l.package_id, m.artifact_type IS NOT DISTINCT FROM sqlc.arg(cache_type)::text AS cache
     FROM package_version_listing l
@@ -254,6 +255,7 @@ WITH picked AS (
     JOIN oci_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = l.document_sha256
    WHERE l.id = ANY(sqlc.arg(version_ids)::bigint[])
      AND (m.artifact_type = sqlc.arg(cache_type)::text
+          OR l.version ~ '^sha-[0-9a-f]{7,64}$'
           OR (l.version ~ '^[0-9a-f]{7,64}$' AND l.version ~ '[0-9]' AND l.version ~ '[a-f]'))
 )
 SELECT k.id AS version_id, o.version
@@ -265,7 +267,8 @@ SELECT k.id AS version_id, o.version
                       CASE WHEN c.sort_key >= '\x01'::bytea THEN c.sort_key END DESC NULLS LAST,
                       c.created_at DESC, c.version DESC) AS n
       FROM (SELECT l.version::text AS version, l.sort_key, l.prerelease, l.created_at,
-                   (l.version ~ '^[0-9a-f]{7,64}$' AND l.version ~ '[0-9]' AND l.version ~ '[a-f]') AS commit
+                   (l.version ~ '^sha-[0-9a-f]{7,64}$'
+                    OR (l.version ~ '^[0-9a-f]{7,64}$' AND l.version ~ '[0-9]' AND l.version ~ '[a-f]')) AS commit
               FROM package_version_listing l
               JOIN packages p ON p.id = l.package_id
               JOIN oci_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = l.document_sha256

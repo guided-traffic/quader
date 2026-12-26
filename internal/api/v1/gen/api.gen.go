@@ -32494,9 +32494,9 @@ type UpstreamPackage struct {
 	// version filter (Q-CUR-288). `null` where the text named none, and for a page asked with a `filter` or a `cursor`.
 	AskedVersion *string `json:"askedVersion"`
 
-	// CommitTags How many of the versions the filter keeps are an image's tags that are a hash, a git commit's or a SHA-256 (formats/oci.md
-	// Q-OCI-356): each is flagged `commit` and listed after every other version, so a page holds them only once the other versions
-	// are listed. The screen shows them as a detail of the list (R-UI-283). 0 for a format without them.
+	// CommitTags How many of the versions the filter keeps are an image's tags that are a hash, a git commit's or a SHA-256, alone or after
+	// `sha-` (formats/oci.md Q-OCI-356): each is flagged `commit` and listed after every other version, so a page holds them only
+	// once the other versions are listed. The screen shows them as a detail of the list (R-UI-283). 0 for a format without them.
 	CommitTags int `json:"commitTags"`
 
 	// Delivery The decision of R-CUR-001 and what made it.

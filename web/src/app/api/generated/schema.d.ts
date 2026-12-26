@@ -31457,9 +31457,9 @@ export interface components {
              */
             partial: boolean;
             /**
-             * @description How many of the versions the filter keeps are an image's tags that are a hash, a git commit's or a SHA-256 (formats/oci.md
-             *     Q-OCI-356): each is flagged `commit` and listed after every other version, so a page holds them only once the other versions
-             *     are listed. The screen shows them as a detail of the list (R-UI-283). 0 for a format without them.
+             * @description How many of the versions the filter keeps are an image's tags that are a hash, a git commit's or a SHA-256, alone or after
+             *     `sha-` (formats/oci.md Q-OCI-356): each is flagged `commit` and listed after every other version, so a page holds them only
+             *     once the other versions are listed. The screen shows them as a detail of the list (R-UI-283). 0 for a format without them.
              */
             commitTags: number;
             about?: components["schemas"]["UpstreamAbout"];

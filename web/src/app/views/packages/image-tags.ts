@@ -13,6 +13,9 @@ export function listsByContent(format: string): boolean {
   return format === 'oci';
 }
 
+/** The longest leading tag that never breaks, in characters: a version with its pre-release, a branch of a few words. */
+const LEAD_ON_ONE_LINE = 24;
+
 /** What a row shows of an image's other tags: the tags, how many it leaves out, and whether the answer named all of them. */
 export interface ShownTags {
   readonly shown: readonly string[];
@@ -46,7 +49,7 @@ export function shownTags(aliases: readonly string[], more: boolean, limit: numb
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <span class="tags dot-separated">
-      <span class="lead"
+      <span class="lead" [class.long-tag]="longLead()"
         >@if (lead().named) {<a [routerLink]="linkOf()(lead().tag)" translate="no">{{ lead().tag }}</a>} @else {<a [routerLink]="linkOf()(lead().tag)">{{ commitTag }}</a>}@if (
           prerelease() && lead().tag === tag()
         ) {&ngsp;<span class="badge" i18n="@@pkg.badge.prerelease">Pre-release</span>}</span
@@ -117,6 +120,8 @@ export class ImageTags {
     const { named, commits } = this.split();
     return named.length > 0 ? { tag: named[0]!, named: true } : { tag: commits[0] ?? this.tag(), named: false };
   });
+  /** The leading tag is a long name (a branch's): it wraps where the cell is narrower than it, as the other tags do (Q-UI-1150). */
+  protected readonly longLead = computed(() => this.lead().named && this.lead().tag.length > LEAD_ON_ONE_LINE);
   protected readonly commitTag = commitTagName();
   protected readonly view = computed(() => shownTags(this.split().named.slice(1), this.more(), this.limit()));
   /** The leading tag as the row writes it. */

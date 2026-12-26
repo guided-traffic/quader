@@ -585,8 +585,9 @@ const publicDownloadFiles: readonly { project: string; repo: string; path: strin
 export const genericFolders: readonly { repo: string; path: string }[] = [{ repo: 'assets', path: 'drafts' }];
 
 /**
- * The images tagged by their commits (Q-OCI-356): in the platform team's base images, the commits of sigstore/cosign/cosign's tags; an
- * image whose branch tag is older than its builds named by their commit alone, whose Latest is the branch (Q-OCI-357).
+ * The images tagged by their commits (Q-OCI-356): in the platform team's base images, the commits of sigstore/cosign/cosign's tags, one
+ * as docker/metadata-action writes it (`sha-` and the short commit); an image whose branch tag is older than its builds named by their
+ * commit alone, whose Latest is the branch (Q-OCI-357).
  */
 export const commitTagImages = {
   repo: 'base-images',
@@ -599,7 +600,7 @@ export const commitTagImages = {
     '5d866c373cfc983c2ec4455f36bc6388f64e9aaa',
     '5a337316c145c553847662d19cbb92f94d336a6b',
     '645ebf09fc555762a0494baa30edc08c38435368',
-    '84c94b6361848bfac9e083483b66f41e55c3d613',
+    'sha-84c94b6',
     'c85db3a32445a742f7d3632e911e6152e6797c4e',
     'f2b1c4e0a9d38b7766e5a4c3b2d1e0f9a8b7c6d5',
     '9b1e3d7f0a2c4e6b8d0f1a3c5e7b9d1f3a5c7e9b',
@@ -2190,7 +2191,7 @@ export async function pushImage(ctx: APIRequestContext, edge: string, pat: strin
   await upload(layer);
   for (const [i, tags] of image.images.entries()) {
     const labels: Record<string, string> = { 'org.opencontainers.image.title': image.name };
-    // The commit of a `sha-` tag, else a tag that is a whole commit's hash (Q-OCI-356).
+    // The commit of a `sha-` tag, else a tag that is a whole commit's hash (both commit tags, Q-OCI-356).
     const commit = tags.find((t) => t.startsWith('sha-'))?.slice(4) ?? tags.find((t) => /^[0-9a-f]{40}$/.test(t));
     if (i > 0 && commit) labels['org.opencontainers.image.revision'] = commit;
     const config = Buffer.from(JSON.stringify({ architecture: 'amd64', os: 'linux', config: { Labels: labels }, rootfs: { type: 'layers', diff_ids: [] } }));

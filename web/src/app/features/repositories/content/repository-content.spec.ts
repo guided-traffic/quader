@@ -204,7 +204,7 @@ describe('Repository content page', () => {
 
   it('R-UI-052 R-SIG-035 an opened image is one row per image: the leading tag, its other tags muted after it (four, then +N more), its signature badge, asked as the list by content', async () => {
     const r = await open(OCI_REPO, ({ packages }) => {
-      ociImagesFixture(packages, [['5.4.7', '5.4', '5', 'latest', 'stable', 'sha-f00cf6c'], ['5.4.6', 'sha-6b24a87'], ['5.4.5', 'sha-ed7fd56']], [0]);
+      ociImagesFixture(packages, [['5.4.7', '5.4', '5', 'latest', 'stable', 'edge'], ['5.4.6', 'main-6b24a87'], ['5.4.5', 'sha-ed7fd56']], [0]);
     });
     const packages = r.get(PackagesApi) as FakePackagesApi;
     r.root.querySelector<HTMLButtonElement>('.name-cell button[aria-expanded]')!.click();
@@ -217,12 +217,12 @@ describe('Repository content page', () => {
     const first = rows[0]!.querySelector('th quader-image-tags')!;
     expect(text(first.querySelector('.lead')!)).toBe('5.4.7');
     // The version tags first, then those that are no version, newest first; the sixth tag is counted, not named.
-    expect([...first.querySelectorAll('.other [translate="no"]')].map((t) => text(t))).toEqual(['5.4', '5', 'latest', 'sha-f00cf6c']);
+    expect([...first.querySelectorAll('.other [translate="no"]')].map((t) => text(t))).toEqual(['5.4', '5', 'edge', 'latest']);
     expect(text(first.querySelector('.more')!)).toBe('+1 more');
     expect(spokenText(first.querySelector('.other')!)).toBe('Other tags of team/app 5.4.7: 5.4');
     expect(first.querySelector('[data-testid="signature-badge"]')?.getAttribute('data-state')).toBe('verified_internal');
     expect(rows[1]!.querySelector('[data-testid="signature-badge"]')).toBeNull();
-    expect([...rows[1]!.querySelectorAll('.other [translate="no"]')].map((t) => text(t))).toEqual(['sha-6b24a87']);
+    expect([...rows[1]!.querySelectorAll('.other [translate="no"]')].map((t) => text(t))).toEqual(['main-6b24a87']);
     // Every row opens its manifest's digest from its checksums button (R-UI-283); Pull is the leading tag's.
     expect(rows.every((tr) => tr.querySelector('.size-line quader-hash-details') !== null)).toBe(true);
     expect(spokenText(rows[0]!.querySelector('quader-client-command-menu button')!)).toBe('5.4.7: Pull');
@@ -235,7 +235,7 @@ describe('Repository content page', () => {
     const c1 = '076e1794aa2de8bde4445d532c7910cebb94ab6a';
     const c2 = '5a337316c145c553847662d19cbb92f94d336a6b';
     const r = await open(OCI_REPO, ({ packages }) => {
-      ociImagesFixture(packages, [[c1, 'main', 'sha-4f2a9c1'], [c2]]);
+      ociImagesFixture(packages, [[c1, 'main', 'sha-4f2a9c1', 'main-1a2b3c4'], [c2]]);
     });
     r.root.querySelector<HTMLButtonElement>('.name-cell button[aria-expanded]')!.click();
     await settle(r.fixture);
@@ -246,7 +246,7 @@ describe('Repository content page', () => {
     const named = tags.find((t) => text(t.querySelector('.lead')!) === 'main')!;
     const hashes = tags.find((t) => t !== named)!;
     // A name that holds a hash is a name; the commit tags are no "other tag".
-    expect([...named.querySelectorAll('.other [translate="no"]')].map((t) => text(t))).toEqual(['sha-4f2a9c1']);
+    expect([...named.querySelectorAll('.other [translate="no"]')].map((t) => text(t))).toEqual(['main-1a2b3c4']);
     expect(hashes.querySelector('.lead a')?.getAttribute('href')).toBe(`/projects/web/packages/oci/team/app@${c2}`);
     expect(tags.some((t) => (t.textContent ?? '').includes(c1.slice(0, 7)) || (t.textContent ?? '').includes(c2.slice(0, 7)))).toBe(false);
     // The commit tags stand beside the digest in the card of the row's checksums button, which the row's name labels.
@@ -255,8 +255,8 @@ describe('Repository content page', () => {
     buttons.find((b) => b.getAttribute('aria-label') === 'Checksums of main')!.click();
     await settle(r.fixture);
     const card = document.querySelector('.hash-facts')!;
-    expect([...card.querySelectorAll('dt')].map((dt) => text(dt))).toEqual(['Digest', 'Commit tag']);
-    expect(text(card.querySelectorAll('dd code')[1]!)).toBe(c1);
+    expect([...card.querySelectorAll('dt')].map((dt) => text(dt))).toEqual(['Digest', 'Commit tag', 'Commit tag']);
+    expect([...card.querySelectorAll('dd code')].slice(1).map((c) => text(c)).sort()).toEqual([c1, 'sha-4f2a9c1']);
     await expectAccessible(r.root);
   });
 

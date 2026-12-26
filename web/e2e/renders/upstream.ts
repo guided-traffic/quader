@@ -648,7 +648,7 @@ function cosignPart(): Schema<'UpstreamVersion'>[] {
  */
 function cosignTags(): Schema<'UpstreamVersion'>[] {
   const named = ['v3.1.7', 'v3.1.6', 'v3.1.5', 'latest'];
-  const commits = ['076e1794aa2de8bde4445d532c7910cebb94ab6a', 'c2c3a1d992c79775d7f18400e39678e1fbaf98ae', '5d866c373cfc983c2ec4455f36bc6388f64e9aaa', '5a337316c145c553847662d19cbb92f94d336a6b', '645ebf09fc555762a0494baa30edc08c38435368'];
+  const commits = ['076e1794aa2de8bde4445d532c7910cebb94ab6a', 'c2c3a1d992c79775d7f18400e39678e1fbaf98ae', '5d866c373cfc983c2ec4455f36bc6388f64e9aaa', '5a337316c145c553847662d19cbb92f94d336a6b', 'sha-645ebf0'];
   return [...named, ...commits].map((version) => ({
     version, published: null, size: null, unpackedSize: null, flags: commits.includes(version) ? ['commit'] : [], platforms: [],
     digest: null, delivery: allExceptBlocked, stored: 'none', queued: null, request: null,

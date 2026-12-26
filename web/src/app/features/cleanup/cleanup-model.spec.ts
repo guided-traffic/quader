@@ -181,9 +181,10 @@ describe('The cleanup rules in words and as a form (R-STOR-037, R-STOR-038)', ()
     expect(itemVersion({ version: hash, createdAt: null, reasons: [{ kind: 'ref', detail: 'main' }, { kind: 'ref', detail: 'v1.0' }] })).toBe('main, v1.0');
     expect(itemVersion({ version: hash, createdAt: null, reasons: [] })).toBe('Commit');
     expect(itemVersion({ version: '1.2.3', createdAt: null })).toBe('1.2.3');
-    // An image's short commit tag too (formats/oci.md Q-OCI-356); a name that holds a hash stays.
+    // An image's short commit tag too, sha- before it or not (formats/oci.md Q-OCI-356); a name that holds a hash stays.
     expect(itemVersion({ version: '076e179', createdAt: null })).toBe('Commit');
-    expect(itemVersion({ version: 'sha-076e179', createdAt: null })).toBe('sha-076e179');
+    expect(itemVersion({ version: 'sha-076e179', createdAt: null })).toBe('Commit');
+    expect(itemVersion({ version: 'main-076e179', createdAt: null })).toBe('main-076e179');
   });
 
   it('R-STOR-042 says under the kept fold how many kept units the report lists with why and how many are only counted', () => {

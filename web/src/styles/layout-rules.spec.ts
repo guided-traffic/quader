@@ -41,6 +41,12 @@ describe('Shared layout rules (R-UI-145)', () => {
     expect(listScss.slice(at, listScss.indexOf('}', at))).toContain('white-space: nowrap');
   });
 
+  it('R-UI-171 an image\'s long leading tag breaks in its cell and asks for 14 characters: the rule stands after the one that keeps names on one line', () => {
+    expect(block(listScss, /th\[scope='row'\] \.long-tag \{/)).toContain('min-inline-size: 14ch');
+    expect(block(listScss, /th\[scope='row'\] \.long-tag a \{/)).toContain('white-space: normal');
+    expect(listScss.indexOf("th[scope='row'] .long-tag a {")).toBeGreaterThan(listScss.indexOf("th[scope='row']:not(.wrap-name) a,"));
+  });
+
   it('R-UI-171 a date or a time never breaks inside itself, in a fact or a sentence as in a list\'s cell', () => {
     expect(block(mainScss, /^time \{/m)).toContain('white-space: nowrap');
   });

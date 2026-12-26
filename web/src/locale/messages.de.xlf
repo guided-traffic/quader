@@ -20064,7 +20064,7 @@
     </unit>
     <unit id="cleanup.col.image">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:138</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:139</note>
       </notes>
       <segment>
         <source>Image</source>
@@ -20073,7 +20073,7 @@
     </unit>
     <unit id="cleanup.col.model">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:140</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:141</note>
       </notes>
       <segment>
         <source>Model</source>
@@ -20082,7 +20082,7 @@
     </unit>
     <unit id="cleanup.col.file">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:142</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:143</note>
       </notes>
       <segment>
         <source>File</source>
@@ -20091,8 +20091,8 @@
     </unit>
     <unit id="cleanup.col.package">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:144</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:360</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:145</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:386</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -20101,7 +20101,7 @@
     </unit>
     <unit id="cleanup.col.tag">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:155</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:156</note>
       </notes>
       <segment>
         <source>Tag</source>
@@ -20110,8 +20110,8 @@
     </unit>
     <unit id="cleanup.col.version">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:155</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:361</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:156</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:387</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -20120,7 +20120,7 @@
     </unit>
     <unit id="cleanup.unit.day-one">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:161</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:162</note>
       </notes>
       <segment>
         <source>1 day</source>
@@ -20129,7 +20129,7 @@
     </unit>
     <unit id="cleanup.unit.day-other">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:161</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:162</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> days</source>
@@ -20138,7 +20138,7 @@
     </unit>
     <unit id="cleanup.unit.tag-one">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:170</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:171</note>
       </notes>
       <segment>
         <source>1 tag</source>
@@ -20147,7 +20147,7 @@
     </unit>
     <unit id="cleanup.unit.tag-other">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:170</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:171</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> tags</source>
@@ -20156,7 +20156,7 @@
     </unit>
     <unit id="cleanup.unit.file-one">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:172</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:173</note>
       </notes>
       <segment>
         <source>1 file</source>
@@ -20165,7 +20165,7 @@
     </unit>
     <unit id="cleanup.unit.file-other">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:172</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:173</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> files</source>
@@ -20174,7 +20174,7 @@
     </unit>
     <unit id="cleanup.unit.version-one">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:174</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:175</note>
       </notes>
       <segment>
         <source>1 version</source>
@@ -20183,7 +20183,7 @@
     </unit>
     <unit id="cleanup.unit.version-other">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:174</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:175</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> versions</source>
@@ -20192,7 +20192,7 @@
     </unit>
     <unit id="cleanup.cond.not-downloaded-one">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:192</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:193</note>
       </notes>
       <segment>
         <source>not downloaded for 1 day</source>
@@ -20201,7 +20201,7 @@
     </unit>
     <unit id="cleanup.cond.not-downloaded">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:193</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:194</note>
       </notes>
       <segment>
         <source>not downloaded for <ph id="0" equiv="count" disp="count"/> days</source>
@@ -20210,7 +20210,7 @@
     </unit>
     <unit id="cleanup.cond.older-than-one">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:200</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:201</note>
       </notes>
       <segment>
         <source>older than 1 day</source>
@@ -20219,7 +20219,7 @@
     </unit>
     <unit id="cleanup.cond.older-than">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:200</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:201</note>
       </notes>
       <segment>
         <source>older than <ph id="0" equiv="count" disp="count"/> days</source>
@@ -20228,7 +20228,7 @@
     </unit>
     <unit id="cleanup.cond.keep-newest-tags-one">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:206</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:207</note>
       </notes>
       <segment>
         <source>all but the newest tag of each image</source>
@@ -20237,7 +20237,7 @@
     </unit>
     <unit id="cleanup.cond.keep-newest-model-tags-one">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:208</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:209</note>
       </notes>
       <segment>
         <source>all but the newest tag of each model</source>
@@ -20246,7 +20246,7 @@
     </unit>
     <unit id="cleanup.cond.keep-newest-one">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:209</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:210</note>
       </notes>
       <segment>
         <source>all but the newest version of each package</source>
@@ -20255,7 +20255,7 @@
     </unit>
     <unit id="cleanup.cond.keep-newest-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:215</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:216</note>
       </notes>
       <segment>
         <source>all but the newest <ph id="0" equiv="units" disp="n"/> of each image</source>
@@ -20264,7 +20264,7 @@
     </unit>
     <unit id="cleanup.cond.keep-newest-model-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:217</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:218</note>
       </notes>
       <segment>
         <source>all but the newest <ph id="0" equiv="units" disp="n"/> of each model</source>
@@ -20273,7 +20273,7 @@
     </unit>
     <unit id="cleanup.cond.keep-newest">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:218</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:219</note>
       </notes>
       <segment>
         <source>all but the newest <ph id="0" equiv="units" disp="n"/> of each package</source>
@@ -20282,7 +20282,7 @@
     </unit>
     <unit id="cleanup.cond.not-current-major">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:221</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:222</note>
       </notes>
       <segment>
         <source>not in the current major version</source>
@@ -20291,7 +20291,7 @@
     </unit>
     <unit id="cleanup.cond.older-patch">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:222</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:223</note>
       </notes>
       <segment>
         <source>older patch levels of older minor versions</source>
@@ -20300,7 +20300,7 @@
     </unit>
     <unit id="cleanup.cond.prereleases">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:223</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:224</note>
       </notes>
       <segment>
         <source>pre-releases only</source>
@@ -20309,7 +20309,7 @@
     </unit>
     <unit id="cleanup.action.deletes">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:230</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:231</note>
       </notes>
       <segment>
         <source>Deletes</source>
@@ -20318,7 +20318,7 @@
     </unit>
     <unit id="cleanup.action.schedules">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:231</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:232</note>
       </notes>
       <segment>
         <source>Schedules for deletion</source>
@@ -20327,7 +20327,7 @@
     </unit>
     <unit id="cleanup.when.daily">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:253</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:254</note>
       </notes>
       <segment>
         <source>Every day at <ph id="0" equiv="time" disp="at"/> UTC</source>
@@ -20336,7 +20336,7 @@
     </unit>
     <unit id="cleanup.when.weekly">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:258</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:259</note>
       </notes>
       <segment>
         <source>Every Sunday at <ph id="0" equiv="time" disp="at"/> UTC</source>
@@ -20345,7 +20345,7 @@
     </unit>
     <unit id="cleanup.when.custom">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:260</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:261</note>
       </notes>
       <segment>
         <source>On the schedule <ph id="0" equiv="schedule" disp="s"/> (UTC)</source>
@@ -20354,7 +20354,7 @@
     </unit>
     <unit id="cleanup.next">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:268</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:269</note>
       </notes>
       <segment>
         <source>Next run</source>
@@ -20363,7 +20363,7 @@
     </unit>
     <unit id="cleanup.when.once-today">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:280</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:281</note>
       </notes>
       <segment>
         <source>Once, <ph id="0" equiv="today" disp="at"/></source>
@@ -20372,7 +20372,7 @@
     </unit>
     <unit id="cleanup.when.once-at">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:280</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:281</note>
       </notes>
       <segment>
         <source>Once, at <ph id="0" equiv="time" disp="at"/></source>
@@ -20381,7 +20381,7 @@
     </unit>
     <unit id="cleanup.when.once">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:284</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:285</note>
       </notes>
       <segment>
         <source>Once</source>
@@ -20390,7 +20390,7 @@
     </unit>
     <unit id="cleanup.execute.tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:292</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:293</note>
       </notes>
       <segment>
         <source>Delete scheduled tags now</source>
@@ -20399,7 +20399,7 @@
     </unit>
     <unit id="cleanup.execute.files">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:293</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:294</note>
       </notes>
       <segment>
         <source>Delete scheduled files now</source>
@@ -20408,7 +20408,7 @@
     </unit>
     <unit id="cleanup.execute">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:294</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:295</note>
       </notes>
       <segment>
         <source>Delete scheduled versions now</source>
@@ -20417,7 +20417,7 @@
     </unit>
     <unit id="cleanup.marks.first-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:299</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:300</note>
       </notes>
       <segment>
         <source>The first 100 scheduled tags, those scheduled longest ago first.</source>
@@ -20426,7 +20426,7 @@
     </unit>
     <unit id="cleanup.marks.first-files">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:300</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:301</note>
       </notes>
       <segment>
         <source>The first 100 scheduled files, those scheduled longest ago first.</source>
@@ -20435,7 +20435,7 @@
     </unit>
     <unit id="cleanup.marks.first">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:301</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:302</note>
       </notes>
       <segment>
         <source>The first 100 scheduled versions, those scheduled longest ago first.</source>
@@ -20444,7 +20444,7 @@
     </unit>
     <unit id="cleanup.confirm-delete.final-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:311</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:312</note>
       </notes>
       <segment>
         <source>A deleted tag cannot be brought back from here. The newest tag of every image stays.</source>
@@ -20453,7 +20453,7 @@
     </unit>
     <unit id="cleanup.confirm-delete.final-model-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:313</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:314</note>
       </notes>
       <segment>
         <source>A deleted tag cannot be brought back from here. The newest tag of every model stays.</source>
@@ -20462,7 +20462,7 @@
     </unit>
     <unit id="cleanup.confirm-delete.final-files">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:315</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:316</note>
       </notes>
       <segment>
         <source>A deleted file cannot be brought back from here.</source>
@@ -20471,7 +20471,7 @@
     </unit>
     <unit id="cleanup.confirm-delete.final">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:317</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:318</note>
       </notes>
       <segment>
         <source>A deleted version cannot be brought back from here. The newest version of every package stays.</source>
@@ -20480,7 +20480,7 @@
     </unit>
     <unit id="cleanup.confirm-execute.text-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:325</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:326</note>
       </notes>
       <segment>
         <source>The rule <ph id="0" equiv="rule" disp="key"/> scheduled <ph id="1" equiv="units" disp="n"/> for deletion. Each is checked again: one downloaded since it was scheduled, or now the newest of its image, stays.</source>
@@ -20489,7 +20489,7 @@
     </unit>
     <unit id="cleanup.confirm-execute.text-model-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:327</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:328</note>
       </notes>
       <segment>
         <source>The rule <ph id="0" equiv="rule" disp="key"/> scheduled <ph id="1" equiv="units" disp="n"/> for deletion. Each is checked again: one downloaded since it was scheduled, or now the newest of its model, stays.</source>
@@ -20498,7 +20498,7 @@
     </unit>
     <unit id="cleanup.confirm-execute.text-files">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:329</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:330</note>
       </notes>
       <segment>
         <source>The rule <ph id="0" equiv="rule" disp="key"/> scheduled <ph id="1" equiv="units" disp="n"/> for deletion. Each is checked again: one downloaded since it was scheduled stays.</source>
@@ -20507,7 +20507,7 @@
     </unit>
     <unit id="cleanup.confirm-execute.text">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:331</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:332</note>
       </notes>
       <segment>
         <source>The rule <ph id="0" equiv="rule" disp="key"/> scheduled <ph id="1" equiv="units" disp="n"/> for deletion. Each is checked again: one downloaded since it was scheduled, or now the newest of its package, stays.</source>
@@ -20516,7 +20516,7 @@
     </unit>
     <unit id="cleanup.execute.today">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:345</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:346</note>
       </notes>
       <segment>
         <source>Deletion <ph id="0" equiv="today" disp="at"/></source>
@@ -20525,7 +20525,7 @@
     </unit>
     <unit id="cleanup.execute.at">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:345</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:346</note>
       </notes>
       <segment>
         <source>Deletion on <ph id="0" equiv="time" disp="at"/></source>
@@ -20534,7 +20534,7 @@
     </unit>
     <unit id="cleanup.execute.after">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:351</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:352</note>
       </notes>
       <segment>
         <source>Deleted <ph id="0" equiv="days" disp="d"/> after being scheduled</source>
@@ -20543,7 +20543,7 @@
     </unit>
     <unit id="cleanup.execute.button">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:354</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:355</note>
       </notes>
       <segment>
         <source>Deleted when someone presses <ph id="0" equiv="button" disp="button"/></source>
@@ -20552,7 +20552,7 @@
     </unit>
     <unit id="cleanup.status.deletions-paused">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:370</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:371</note>
       </notes>
       <segment>
         <source>Deletions paused</source>
@@ -20561,7 +20561,7 @@
     </unit>
     <unit id="cleanup.status.queued">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:374</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:375</note>
       </notes>
       <segment>
         <source>Queued</source>
@@ -20570,7 +20570,7 @@
     </unit>
     <unit id="cleanup.status.running">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:376</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:377</note>
       </notes>
       <segment>
         <source>Running</source>
@@ -20579,7 +20579,7 @@
     </unit>
     <unit id="cleanup.status.stopping">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:378</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:379</note>
       </notes>
       <segment>
         <source>Stopping</source>
@@ -20588,7 +20588,7 @@
     </unit>
     <unit id="cleanup.status.completed">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:380</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:381</note>
       </notes>
       <segment>
         <source>Completed</source>
@@ -20597,7 +20597,7 @@
     </unit>
     <unit id="cleanup.status.completed-errors">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:382</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:383</note>
       </notes>
       <segment>
         <source>Completed with errors</source>
@@ -20606,7 +20606,7 @@
     </unit>
     <unit id="cleanup.status.stopped">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:384</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:385</note>
       </notes>
       <segment>
         <source>Stopped</source>
@@ -20615,7 +20615,7 @@
     </unit>
     <unit id="cleanup.status.stopped-limit">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:386</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:387</note>
       </notes>
       <segment>
         <source>Stopped at a limit</source>
@@ -20624,7 +20624,7 @@
     </unit>
     <unit id="cleanup.status.failed">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:388</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:389</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -20633,7 +20633,7 @@
     </unit>
     <unit id="cleanup.kind.preview">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:399</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:400</note>
       </notes>
       <segment>
         <source>Preview</source>
@@ -20642,7 +20642,7 @@
     </unit>
     <unit id="cleanup.kind.execute">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:400</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:401</note>
       </notes>
       <segment>
         <source>Scheduled deletion</source>
@@ -20651,7 +20651,7 @@
     </unit>
     <unit id="cleanup.kind.delete">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:402</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:403</note>
       </notes>
       <segment>
         <source>Deletion</source>
@@ -20660,7 +20660,7 @@
     </unit>
     <unit id="cleanup.kind.mark">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:402</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:403</note>
       </notes>
       <segment>
         <source>Scheduling</source>
@@ -20669,7 +20669,7 @@
     </unit>
     <unit id="cleanup.skipped">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:416</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:417</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="repository" disp="repository"/> was not judged: a Bastion that distributes it has not reported the downloads it served lately, so &quot;not downloaded for&quot; cannot tell yet.</source>
@@ -20678,7 +20678,7 @@
     </unit>
     <unit id="cleanup.outcome.selected">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:425</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:426</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="units" disp="n"/> selected</source>
@@ -20687,7 +20687,7 @@
     </unit>
     <unit id="cleanup.outcome.bytes-freed">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:429</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:430</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="size" disp="bytes"/>, <ph id="1" equiv="freed" disp="freed"/> freed</source>
@@ -20696,7 +20696,7 @@
     </unit>
     <unit id="cleanup.outcome.kept">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:438</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:439</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="units" disp="u"/> kept</source>
@@ -20705,7 +20705,7 @@
     </unit>
     <unit id="cleanup.kept.first-bounded">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:449</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:450</note>
       </notes>
       <segment>
         <source>The first <ph id="0" equiv="first" disp="first"/> of them; the report lists <ph id="1" equiv="listed" disp="listed"/> with why, the other <ph id="2" equiv="rest" disp="rest"/> are only counted.</source>
@@ -20714,7 +20714,7 @@
     </unit>
     <unit id="cleanup.reason.latest-tag">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:460</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:461</note>
       </notes>
       <segment>
         <source>The newest tag of its image</source>
@@ -20723,7 +20723,7 @@
     </unit>
     <unit id="cleanup.reason.latest-model-tag">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:461</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:462</note>
       </notes>
       <segment>
         <source>The newest tag of its model</source>
@@ -20732,7 +20732,7 @@
     </unit>
     <unit id="cleanup.reason.latest-module">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:462</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:463</note>
       </notes>
       <segment>
         <source>The latest version of its module</source>
@@ -20741,7 +20741,7 @@
     </unit>
     <unit id="cleanup.reason.latest">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:463</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:464</note>
       </notes>
       <segment>
         <source>The latest version of its package</source>
@@ -20750,7 +20750,7 @@
     </unit>
     <unit id="cleanup.reason.exception">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:465</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:466</note>
       </notes>
       <segment>
         <source>Kept against this rule by a person</source>
@@ -20759,7 +20759,7 @@
     </unit>
     <unit id="cleanup.reason.withheld">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:467</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:468</note>
       </notes>
       <segment>
         <source>Withheld since a restore, for an administrator to decide</source>
@@ -20768,7 +20768,7 @@
     </unit>
     <unit id="cleanup.reason.dist-tag">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:469</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:470</note>
       </notes>
       <segment>
         <source>Named by the npm tag <ph id="0" equiv="tag" disp="detail"/></source>
@@ -20777,7 +20777,7 @@
     </unit>
     <unit id="cleanup.reason.suite-newest">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:471</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:472</note>
       </notes>
       <segment>
         <source>The newest version in <ph id="0" equiv="suite" disp="detail"/></source>
@@ -20786,7 +20786,7 @@
     </unit>
     <unit id="cleanup.reason.ref">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:473</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:474</note>
       </notes>
       <segment>
         <source>Named by the branch or tag <ph id="0" equiv="ref" disp="detail"/></source>
@@ -20795,7 +20795,7 @@
     </unit>
     <unit id="cleanup.outcome.marked">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:497</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:507</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="units" disp="n"/> scheduled for deletion</source>
@@ -20804,7 +20804,7 @@
     </unit>
     <unit id="cleanup.outcome.unmarked">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:500</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:510</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="units" disp="u"/> no longer scheduled</source>
@@ -20813,7 +20813,7 @@
     </unit>
     <unit id="cleanup.outcome.removed">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:504</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:514</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="units" disp="n"/> deleted</source>
@@ -20822,7 +20822,7 @@
     </unit>
     <unit id="cleanup.outcome.freed">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:505</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:515</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="freed" disp="freed"/> freed</source>
@@ -20831,7 +20831,7 @@
     </unit>
     <unit id="cleanup.outcome.unmatched">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:509</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:519</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="units" disp="u"/> no longer matching</source>
@@ -20840,7 +20840,7 @@
     </unit>
     <unit id="cleanup.outcome.failed">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:513</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:523</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="units" disp="u"/> failed</source>
@@ -20849,7 +20849,7 @@
     </unit>
     <unit id="cleanup.check.range">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:791</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:801</note>
       </notes>
       <segment>
         <source>Enter a whole number from 1 to <ph id="0" equiv="max" disp="top"/>.</source>
@@ -20858,7 +20858,7 @@
     </unit>
     <unit id="cleanup.check.key">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:800</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:810</note>
       </notes>
       <segment>
         <source>Use 3 to 64 letters, digits, hyphens or underscores.</source>
@@ -20867,7 +20867,7 @@
     </unit>
     <unit id="cleanup.check.condition">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:809</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:819</note>
       </notes>
       <segment>
         <source>Tick at least one condition, so that the rule never selects everything.</source>
@@ -20876,7 +20876,7 @@
     </unit>
     <unit id="cleanup.check.schedule">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:824</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:834</note>
       </notes>
       <segment>
         <source>Enter a time of day such as 02:30, or a schedule of five fields.</source>
@@ -20885,8 +20885,8 @@
     </unit>
     <unit id="cleanup.check.date">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:827</note>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:830</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:837</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:840</note>
       </notes>
       <segment>
         <source>Choose a date and a time.</source>
@@ -20895,7 +20895,7 @@
     </unit>
     <unit id="cleanup.check.formats">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:837</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:847</note>
       </notes>
       <segment>
         <source>Choose at least one format.</source>
@@ -20904,7 +20904,7 @@
     </unit>
     <unit id="cleanup.check.repositories">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-model.ts:839</note>
+        <note category="location">src/app/features/cleanup/cleanup-model.ts:849</note>
       </notes>
       <segment>
         <source>Name at least one repository selector, such as @any-local.</source>
@@ -21372,7 +21372,7 @@
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:218</note>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:291</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:425</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:451</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -21755,7 +21755,7 @@
     <unit id="cleanup.instance-wide">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.html:8,9</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:51,53</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:53,55</note>
       </notes>
       <segment>
         <source>Instance-wide</source>
@@ -21783,7 +21783,7 @@
     <unit id="cleanup.disabled">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.html:18,21</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:48,50</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:50,52</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -21912,7 +21912,7 @@
     <unit id="cleanup.run.report">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.html:161,163</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:180,182</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:182,184</note>
       </notes>
       <segment>
         <source>Report (CSV)</source>
@@ -22114,7 +22114,7 @@
     </unit>
     <unit id="cleanup.last-run.administrators">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:73,75</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:75,77</note>
       </notes>
       <segment>
         <source>Administrators only</source>
@@ -22123,7 +22123,7 @@
     </unit>
     <unit id="cleanup.rules.empty">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:95</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:97</note>
       </notes>
       <segment>
         <source>No cleanup rule yet.</source>
@@ -22132,7 +22132,7 @@
     </unit>
     <unit id="cleanup.rules.caption">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:97</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:99</note>
       </notes>
       <segment>
         <source>Cleanup rules</source>
@@ -22141,9 +22141,9 @@
     </unit>
     <unit id="cleanup.col.rule">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:100</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:217</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:317</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:102</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:219</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:332</note>
       </notes>
       <segment>
         <source>Rule</source>
@@ -22152,7 +22152,7 @@
     </unit>
     <unit id="cleanup.col.what">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:101</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:103</note>
       </notes>
       <segment>
         <source>What it does</source>
@@ -22161,7 +22161,7 @@
     </unit>
     <unit id="cleanup.col.when">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:102</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:104</note>
       </notes>
       <segment>
         <source>When</source>
@@ -22170,7 +22170,7 @@
     </unit>
     <unit id="cleanup.col.last-run">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:103</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:105</note>
       </notes>
       <segment>
         <source>Last run</source>
@@ -22179,7 +22179,7 @@
     </unit>
     <unit id="cleanup.col.scheduled">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:106</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:108</note>
       </notes>
       <segment>
         <source>Scheduled</source>
@@ -22188,7 +22188,7 @@
     </unit>
     <unit id="cleanup.col.scheduled-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:109</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:111</note>
       </notes>
       <segment>
         <source>The versions the rule holds scheduled for deletion.</source>
@@ -22197,7 +22197,7 @@
     </unit>
     <unit id="cleanup.run.deletion-pause">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:164,167</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:166,169</note>
       </notes>
       <segment>
         <source>See the deletion pause</source>
@@ -22206,7 +22206,7 @@
     </unit>
     <unit id="cleanup.run.stop">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:171,172</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:173,174</note>
       </notes>
       <segment>
         <source>Stop</source>
@@ -22215,7 +22215,7 @@
     </unit>
     <unit id="cleanup.run.details">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:177,178</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:179,180</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -22224,7 +22224,7 @@
     </unit>
     <unit id="cleanup.runs.caption">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:213</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:215</note>
       </notes>
       <segment>
         <source>Runs, newest first</source>
@@ -22233,7 +22233,7 @@
     </unit>
     <unit id="cleanup.runs.empty">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:214</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:216</note>
       </notes>
       <segment>
         <source>No run yet.</source>
@@ -22242,7 +22242,7 @@
     </unit>
     <unit id="cleanup.col.started">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:216</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:218</note>
       </notes>
       <segment>
         <source>Started</source>
@@ -22251,7 +22251,7 @@
     </unit>
     <unit id="cleanup.col.kind">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:218</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:220</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -22260,7 +22260,7 @@
     </unit>
     <unit id="cleanup.col.status">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:219</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:221</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -22269,7 +22269,7 @@
     </unit>
     <unit id="cleanup.col.outcome">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:220</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:222</note>
       </notes>
       <segment>
         <source>Outcome</source>
@@ -22278,9 +22278,9 @@
     </unit>
     <unit id="cleanup.col.actions">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:221</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:324</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:363</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:223</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:339</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:389</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -22289,7 +22289,7 @@
     </unit>
     <unit id="cleanup.marks.on-button">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:268,271</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:280,283</note>
       </notes>
       <segment>
         <source>On the button</source>
@@ -22298,7 +22298,7 @@
     </unit>
     <unit id="cleanup.keep">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:274,275</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:286,287</note>
         <note category="location">src/app/features/packages/cleanup-mark-acts.ts:40,41</note>
       </notes>
       <segment>
@@ -22308,7 +22308,7 @@
     </unit>
     <unit id="cleanup.marks.caption-files">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:294</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:309</note>
       </notes>
       <segment>
         <source>Files scheduled for deletion</source>
@@ -22317,7 +22317,7 @@
     </unit>
     <unit id="cleanup.marks.caption-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:296</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:311</note>
       </notes>
       <segment>
         <source>Tags scheduled for deletion</source>
@@ -22326,7 +22326,7 @@
     </unit>
     <unit id="cleanup.marks.caption">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:297</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:312</note>
       </notes>
       <segment>
         <source>Versions scheduled for deletion</source>
@@ -22335,7 +22335,7 @@
     </unit>
     <unit id="cleanup.marks.empty-files">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:301</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:316</note>
       </notes>
       <segment>
         <source>No file is scheduled for deletion.</source>
@@ -22344,7 +22344,7 @@
     </unit>
     <unit id="cleanup.marks.empty-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:303</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:318</note>
       </notes>
       <segment>
         <source>No tag is scheduled for deletion.</source>
@@ -22353,7 +22353,7 @@
     </unit>
     <unit id="cleanup.marks.empty">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:304</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:319</note>
       </notes>
       <segment>
         <source>No version is scheduled for deletion.</source>
@@ -22362,7 +22362,7 @@
     </unit>
     <unit id="cleanup.col.executes-help-files">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:309</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:324</note>
       </notes>
       <segment>
         <source>When the file is deleted: at a time the rule sets, or when someone deletes the rule&apos;s scheduled files. A file downloaded since stays.</source>
@@ -22371,7 +22371,7 @@
     </unit>
     <unit id="cleanup.col.executes-help-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:311</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:326</note>
       </notes>
       <segment>
         <source>When the tag is deleted: at a time the rule sets, or when someone deletes the rule&apos;s scheduled tags. A tag downloaded since stays.</source>
@@ -22380,7 +22380,7 @@
     </unit>
     <unit id="cleanup.col.executes-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:312</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:327</note>
       </notes>
       <segment>
         <source>When the version is deleted: at a time the rule sets, or when someone deletes the rule&apos;s scheduled versions. A version downloaded since stays.</source>
@@ -22389,7 +22389,7 @@
     </unit>
     <unit id="cleanup.col.marked">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:318</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:333</note>
       </notes>
       <segment>
         <source>Scheduled on</source>
@@ -22398,7 +22398,7 @@
     </unit>
     <unit id="cleanup.col.executes">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:321</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:336</note>
       </notes>
       <segment>
         <source>Deletion on</source>
@@ -22407,7 +22407,7 @@
     </unit>
     <unit id="cleanup.exception.remove">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:342,343</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:364,365</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -22416,7 +22416,7 @@
     </unit>
     <unit id="cleanup.exceptions.caption">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:357</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:383</note>
       </notes>
       <segment>
         <source>Kept versions</source>
@@ -22425,7 +22425,7 @@
     </unit>
     <unit id="cleanup.exceptions.empty">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:358</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:384</note>
       </notes>
       <segment>
         <source>No version is kept against this rule.</source>
@@ -22434,7 +22434,7 @@
     </unit>
     <unit id="cleanup.col.kept">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:362</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:388</note>
       </notes>
       <segment>
         <source>Kept on</source>
@@ -22443,7 +22443,7 @@
     </unit>
     <unit id="cleanup.kept.unmarked">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:393,395</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:419,421</note>
       </notes>
       <segment>
         <source>Its scheduled deletion was removed.</source>
@@ -22452,7 +22452,7 @@
     </unit>
     <unit id="cleanup.kept.caption">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:423</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:449</note>
       </notes>
       <segment>
         <source>What the rule matched but kept, and why</source>
@@ -22461,7 +22461,7 @@
     </unit>
     <unit id="cleanup.col.why">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:428</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:454</note>
       </notes>
       <segment>
         <source>Why it was kept</source>
@@ -98619,7 +98619,7 @@
     </unit>
     <unit id="hash.commit-tag">
       <notes>
-        <note category="location">src/app/shared/commit-tag.ts:26</note>
+        <note category="location">src/app/shared/commit-tag.ts:27</note>
       </notes>
       <segment>
         <source>Commit tag</source>
@@ -98628,7 +98628,7 @@
     </unit>
     <unit id="hash.copy-commit-tag">
       <notes>
-        <note category="location">src/app/shared/commit-tag.ts:26</note>
+        <note category="location">src/app/shared/commit-tag.ts:27</note>
       </notes>
       <segment>
         <source>Copy commit tag</source>
@@ -98637,7 +98637,7 @@
     </unit>
     <unit id="pkg.commit-tag.plain">
       <notes>
-        <note category="location">src/app/shared/commit-tag.ts:37</note>
+        <note category="location">src/app/shared/commit-tag.ts:38</note>
       </notes>
       <segment>
         <source>Commit tag</source>
@@ -98646,7 +98646,7 @@
     </unit>
     <unit id="pkg.commit-tag.today">
       <notes>
-        <note category="location">src/app/shared/commit-tag.ts:42</note>
+        <note category="location">src/app/shared/commit-tag.ts:43</note>
       </notes>
       <segment>
         <source>Commit tag from <ph id="0" equiv="today" disp="time"/></source>
@@ -98655,7 +98655,7 @@
     </unit>
     <unit id="pkg.commit-tag.of">
       <notes>
-        <note category="location">src/app/shared/commit-tag.ts:42</note>
+        <note category="location">src/app/shared/commit-tag.ts:43</note>
       </notes>
       <segment>
         <source>Commit tag from <ph id="0" equiv="date" disp="time"/></source>
@@ -98664,7 +98664,7 @@
     </unit>
     <unit id="hash.commit-tags.of">
       <notes>
-        <note category="location">src/app/shared/commit-tag.ts:49</note>
+        <note category="location">src/app/shared/commit-tag.ts:50</note>
       </notes>
       <segment>
         <source>Commit tags of <ph id="0" equiv="name" disp="name"/></source>
@@ -113009,7 +113009,7 @@
     </unit>
     <unit id="pkg.badge.prerelease">
       <notes>
-        <note category="location">src/app/views/packages/image-tags.ts:52,54</note>
+        <note category="location">src/app/views/packages/image-tags.ts:55,57</note>
         <note category="location">src/app/views/packages/package-detail-view.html:158,160</note>
         <note category="location">src/app/views/packages/package-version-view.html:31,33</note>
         <note category="location">src/app/views/packages/version-switch.ts:55,57</note>
@@ -113021,7 +113021,7 @@
     </unit>
     <unit id="repo.content.other-tags">
       <notes>
-        <note category="location">src/app/views/packages/image-tags.ts:124</note>
+        <note category="location">src/app/views/packages/image-tags.ts:129</note>
       </notes>
       <segment>
         <source>Other tags of <ph id="0" equiv="name" disp="this.name()"/> <ph id="1" equiv="tag" disp="this.leadName()"/></source>
@@ -113030,7 +113030,7 @@
     </unit>
     <unit id="pkg.ver.more-tags-unnamed">
       <notes>
-        <note category="location">src/app/views/packages/image-tags.ts:128</note>
+        <note category="location">src/app/views/packages/image-tags.ts:133</note>
         <note category="location">src/app/views/packages/package-version-view.html:22,26</note>
       </notes>
       <segment>
@@ -113040,7 +113040,7 @@
     </unit>
     <unit id="repo.content.more-tags">
       <notes>
-        <note category="location">src/app/views/packages/image-tags.ts:129</note>
+        <note category="location">src/app/views/packages/image-tags.ts:134</note>
       </notes>
       <segment>
         <source>+<ph id="0" equiv="count" disp="v.hidden"/> more</source>

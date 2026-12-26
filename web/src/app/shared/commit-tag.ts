@@ -4,16 +4,17 @@ import { TimeOptions, formatTime, isToday, stampSentence } from './time-format';
 /*
  * An image's tag that is a hash is a detail, not a name (R-UI-283, formats/oci.md Q-OCI-356): a pipeline that tags each build with its
  * git commit gives tags no person reads as a version. The rule is the server's catalogue's (internal/formats/oci/commit_tag.go), applied
- * here to the tags the package screens list. Pure functions, so the rule is tested without a screen.
+ * here to the tags the package screens list; one table of tags holds both to it (testdata/commit-tags.json beside it). Pure functions, so
+ * the rule is tested without a screen.
  */
 
 /**
  * Whether a tag is a hash: wholly 7 to 64 lowercase hexadecimal digits with at least one digit and one letter, a git commit short or
- * whole or a SHA-256. A hash inside a name a person chose (`v1.2-abc1234`, `sha-4f2a9c1`), a number (`20261219`) and a word (`deadbeef`)
- * are names.
+ * whole or a SHA-256, or `sha-` and 7 to 64 such digits, whatever they are (what docker/metadata-action writes). A hash inside another
+ * name (`v1.2-abc1234`, `main-1a2b3c4`), a number (`20261219`) and a word (`deadbeef`) are names.
  */
 export function isCommitTag(tag: string): boolean {
-  return /^(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,64}$/.test(tag);
+  return /^(?:sha-|(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f]))[0-9a-f]{7,64}$/.test(tag);
 }
 
 /** An image's tags split in the order given: the names a person reads, and the tags that are a hash. */

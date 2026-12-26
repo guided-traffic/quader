@@ -299,6 +299,27 @@ describe('A cleanup rule\'s page (R-STOR-041, R-STOR-042)', () => {
     expect(text(root)).not.toContain(hash);
   });
 
+  it('R-STOR-041 R-UI-283 a scheduled and a kept commit tag of an image read Commit, the tag behind the button beside it', async () => {
+    const { root, fixture } = await renderScreen(CleanupRulePage, {
+      inputs: { project: 'web', key: 'images', rule: 'stale-versions' },
+      setup: (g) => {
+        withRepository(g, 'images', 'oci', 'local');
+        const api = cleanup(g);
+        api.stored = [cleanupRule({ marks: 2 })];
+        api.markList = [cleanupMark({ package: 'team/app', version: 'sha-4f2a9c1' }), cleanupMark({ id: '0193f000-0000-7000-8000-0000000000b2', package: 'team/app', version: '1.1.0' })];
+        api.exceptionList = [{ id: '0193f000-0000-7000-8000-0000000000e1', repository: 'web/images', package: 'team/app', version: 'sha-5a33731', createdAt: '2026-12-19T02:30:00Z', createdBy: null }];
+      },
+    });
+    const cells = (at: string) => [...root.querySelectorAll(`${at} tbody tr`)].map((tr) => text(tr.querySelector('td [translate="no"]')!));
+    expect(cells('quader-cleanup-marks')).toEqual(['Commit', '1.1.0']);
+    expect(cells('quader-cleanup-exceptions')).toEqual(['Commit']);
+    expect(text(root)).not.toMatch(/sha-[0-9a-f]{7}/);
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('quader-hash-details button')];
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Checksums of team/app', 'Checksums of team/app']);
+    await answerOf(fixture, () => buttons[0]!.click());
+    expect(text(document.querySelector('.hash-facts code')!)).toBe('sha-4f2a9c1');
+  });
+
   it('R-STOR-041 keeps a scheduled version: the mark goes and the list is read again', async () => {
     const { root, fixture, get } = await renderScreen(CleanupRulePage, { inputs: { project: 'web', key: 'npm-internal', rule: 'stale-versions' }, setup: seeded });
     await answerOf(fixture, () => button(root.querySelector('quader-cleanup-marks')!, 'Keep').click());

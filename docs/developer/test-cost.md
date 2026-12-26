@@ -6949,3 +6949,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | E2e, npm's own set | none more: the login the matrix has runs beside a token line that no longer authenticates | 0 s | a line | none |
 
 With 25 formats only one whose client logs in through its registry adds anything: the milliseconds of check 37.
+
+## 324. What the commit tags of the form `sha-<hex>` add (SRF-SHATAGS-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/oci` and `commit-tag.spec.ts` | the table of tags of the test each has, now one file with 28 tags | under 0.01 s | strings, 3 KB | none measurable |
+| Unit, `cleanup.spec.ts` | a scheduled and a kept commit tag of an image, named without its hash | 0.1 s | fakes of three rows | 0.1 s in `web` |
+| Unit, `package-detail.spec.ts` and `layout-rules.spec.ts` | a leading tag longer than 24 characters may break, a shorter one not, and the rule that does it | under 0.1 s | fakes of four images | none measurable |
+| Integration, `postgres` | the same table asked of `OCINamedLatest` and `PackageViewList` in `TestR_OCI_031_ACommitTagIsTheLatestOnlyOfAnImageThatHasNothingElse` | 0.4 s | 29 images of rows, no blob | 0.4 s in the area's shard |
+| Layout check on a fixture page | four rows more in three cases of `hash-primary` | none measurable | a page of 1 KB | none measurable |
+
+No screen, no client: the renders of the commit tags show the form on tags the seed has. With 25 formats nothing grows: only an image has
+commit tags.

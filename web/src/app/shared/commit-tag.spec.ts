@@ -1,3 +1,4 @@
+import tagCases from '../../../../internal/formats/oci/testdata/commit-tags.json';
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import { TIME_FORMATS, TimeFormat, formatTime } from './time-format';
 import { commitTagFact, commitTagName, imageHashes, imageTitle, isCommitTag, splitCommitTags } from './commit-tag';
@@ -5,16 +6,15 @@ import { commitTagFact, commitTagName, imageHashes, imageTitle, isCommitTag, spl
 const BERLIN = 'Europe/Berlin';
 
 describe("An image's tag that is a hash (R-UI-283, R-OCI-038)", () => {
-  it('R-UI-283 a tag wholly of 7 to 64 lowercase hex digits with a digit and a letter is a commit tag; a name is not', () => {
-    for (const tag of ['076e1794aa2de8bde4445d532c7910cebb94ab6a', '076e179', 'ab12'.repeat(16)]) expect(isCommitTag(tag), tag).toBe(true);
-    for (const tag of ['076e17', `${'ab12'.repeat(16)}a`, '076E1794AA2DE8BD', '20261219', 'deadbeef', 'v1.6.0', 'sha-4f2a9c1', 'main-1a2b3c4', 'latest'])
-      expect(isCommitTag(tag), tag).toBe(false);
+  it('R-UI-283 a tag is a commit tag or a name as the server has it: a hash, or sha- and a hash (the shared table of tags)', () => {
+    expect(tagCases.length).toBeGreaterThan(0);
+    for (const c of tagCases) expect(isCommitTag(c.tag), `${c.tag}: ${c.why}`).toBe(c.commit);
   });
 
   it('R-UI-283 the tags split into the names and the commit tags, each in the order given', () => {
     const c1 = '076e1794aa2de8bde4445d532c7910cebb94ab6a';
     const c2 = '5a33731';
-    expect(splitCommitTags([c1, 'main', c2, 'latest'])).toEqual({ named: ['main', 'latest'], commits: [c1, c2] });
+    expect(splitCommitTags([c1, 'main', c2, 'latest', 'sha-4f2a9c1'])).toEqual({ named: ['main', 'latest'], commits: [c1, c2, 'sha-4f2a9c1'] });
   });
 
   it('R-UI-283 a commit tag is named by its time, its hash a fact with its copy action', () => {

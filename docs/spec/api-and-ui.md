@@ -2016,7 +2016,7 @@ remain as their owners define them.)
   ([Q-ARCH-1507](architecture.md#q-arch-1507--a-format-declares-a-pre-release-of-its-data-once-and-every-place-reads-the-stored-flag)).
   `latestVersion` is the highest visible stable version, or the highest visible
   pre-release while no stable version is visible, or, while the format ranks none of the visible versions, the newest of them by its time
-  (an image whose tags are `latest` and `sha-5ccfd1a` alone). A format whose order says nothing of which version is current names its
+  (an image whose tags are `latest` and `main` alone). A format whose order says nothing of which version is current names its
   latest itself (`formats.ViewLatestNamer`, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version)):
   the list, the search, the package's page and the version the page opens on show the first version it names that the caller may read in
   the package row the order chose, else the order's choice. Hugging Face names the commit its default branch names
@@ -33055,6 +33055,15 @@ R-UI-110. Code: [image-tags.ts](../../web/src/app/views/packages/image-tags.ts),
 image's other tags…` ([package-versions-model.spec.ts](../../web/src/app/views/packages/package-versions-model.spec.ts)); rendered
 `repository-oci`, `repository-oci-signed`, `package-oci`, `package-oci-many`.
 
+**Amended on 2026-12-26** (the development agent, with `sha-<hex>` as a commit tag, [formats/oci.md](formats/oci.md) Q-OCI-356): the leading tag
+follows the same rule. It stayed on one line whatever its length, so an image whose only name is a long branch tag made its whole list stand
+as cards at 1,440 px once its commit tag no longer led. A leading tag longer than 24 characters breaks in its cell where the cell alone is
+narrower than it, and the column asks for 14 characters for it; a shorter one, a version above all, never breaks. At 24 characters (222 px)
+the German table needed 725 px of the 697 at 1,024 px beside the side bar and stood as cards; at 14 (129 px) it needs 633, and 693 with the
+column **Repositories** (Q-UI-2057). Where the list has more room the tag takes it. Tests: `R-UI-110 R-UI-171 a leading tag longer than 24
+characters…` ([package-detail.spec.ts](../../web/src/app/features/packages/package-detail.spec.ts)), `R-UI-171 an image's long leading
+tag…` ([layout-rules.spec.ts](../../web/src/styles/layout-rules.spec.ts)); rendered `package-oci`.
+
 ### Q-UI-1151 · An opened item reads its versions again every 3 s while one it shows waits for its scan
 
 Status: **Decided by the development agent** (2026-11-25), closing H-1890 with the rows of Q-UI-1130; it stands until the
@@ -41537,6 +41546,7 @@ both widths and schemes; a check inside them costs no new picture.
 `<details>` but not its `summary`, `.detail-popover`, `quader-tooltip`, `[role="tooltip"]`, `pre` and `.code-block`; a list's cell, a heading,
 a caption or a link of a detail place is none ([Q-UI-2173](#q-ui-2173--a-detail-places-own-list-heading-and-link-name-things-a-hash-there-is-a-finding)); a word holding `://` is
 an address; text in typographic quotes (“…”, „…“) is the reader's query echoed back. The check runs in the light scheme only (the text is the same in the dark) and adds milliseconds per picture.
+*Amended on 2026-12-26:* `sha-` and 7 to 64 hex digits, an image's commit tag ([formats/oci.md](formats/oci.md) Q-OCI-356), is a hash.
 *Amended on 2026-12-19 (HFDS-FOLLOW):* the check reads what a screen reader names a thing by as well, an `aria-label`, an image's `alt`
 and visually hidden text of an element that is not hidden, inert or a tooltip's description; a row's button had been named
 "<commit hash>: Download". A `title` is a tooltip, a detail.
@@ -45946,7 +45956,7 @@ pullable; what changes is how a screen writes it.
 | An image's row (a package's versions, a repository's opened image, the Bastion's image) | the first tag that is a name leads; the commit tags stand beside the digest in the card of the row's checksums button (Q-UI-1959), which the row's name labels, each whole with its copy action; an image of commit tags alone leads with "Commit tag", its time in the row |
 | A tag's page opened by a commit tag | heading and trail "Commit tag from 19.12.2026 10:00", "Commit tag from today 10:00" (pushed or fetched; the words of [Q-UI-2418](#q-ui-2418--a-commit-tags-name-reads-as-a-sentence-with-todays-word-in-lower-case)), the trail "Commit tag" where the version cannot be read; the commit tags behind the button after the other tags |
 | Latest of a package's lists and head | the newest other tag ([formats/oci.md](formats/oci.md) Q-OCI-357); "Commit tag", its time under it, of an image only commit tags name |
-| A cleanup run's unit | as a model's commit: "Commit stored …" (`itemVersion` of [cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts)) |
+| A cleanup run's unit | as a model's commit: "Commit stored …" (`itemVersion` of [cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts)); a unit scheduled for deletion or kept against a rule "Commit", its hash behind the button beside it (`itemHashes`) |
 | The copy dialog (R-UI-013) | the title and the line of the version it copies by the tag's page's name, "Commit tag from 19.12.2026 10:00"; another line's commit tag "Commit tag"; the line's commit tags behind its checksums button (`versionLine` of [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts)) |
 
 | Option | For | Against |

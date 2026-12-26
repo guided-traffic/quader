@@ -111,10 +111,11 @@ describe('A Hugging Face commit is named as a person knows it, never by its hash
     expect(latestName({ format: 'npm', latestVersion: '1.4.0', updatedAt })).toBe('1.4.0');
   });
 
-  it("R-UI-283 an image's latest tag that is a hash is named Commit tag; a name that holds a hash as it is written", () => {
+  it("R-UI-283 an image's latest tag that is a hash, or sha- and a hash, is named Commit tag; a name that holds a hash as it is written", () => {
     const updatedAt = stored;
     expect(latestName({ format: 'oci', latestVersion: '076e1794aa2de8bde4445d532c7910cebb94ab6a', updatedAt })).toBe('Commit tag');
-    expect(latestName({ format: 'oci', latestVersion: 'sha-4f2a9c1', updatedAt })).toBe('sha-4f2a9c1');
+    expect(latestName({ format: 'oci', latestVersion: 'sha-4f2a9c1', updatedAt })).toBe('Commit tag');
+    expect(latestName({ format: 'oci', latestVersion: 'main-1a2b3c4', updatedAt })).toBe('main-1a2b3c4');
     expect(latestName({ format: 'generic', latestVersion: '076e1794aa2de8bd', updatedAt })).toBe('076e1794aa2de8bd');
   });
 

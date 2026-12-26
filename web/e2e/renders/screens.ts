@@ -6962,7 +6962,7 @@ export const screens: readonly Screen[] = [
   { id: 'setup-generic-virtual', path: `${P}/repositories/${genericClasses.virtual}/setup`, kinds: ['power'] },
   { id: 'new-generic-remote', path: `${P}/repositories/new/generic`, kinds: ['power'], walk: genericRemoteForm, de: true },
   { id: 'new-generic-virtual', path: `${P}/repositories/new/generic`, kinds: ['power'], walk: genericVirtualForm, de: true },
-  // The image of twelve images and 26 tags opened (Q-UI-1130): ten rows, the highest version first, its commit tag muted beside it, and
+  // The image of twelve images and 26 tags opened (Q-UI-1130): ten rows, the highest version first, its commit tag in the card of its checksums, and
   // the link to all its tags; then the image of six with the signed 1.4.0 (its badge on the row), a main without a version and a tag of
   // 95 characters, in German too.
   { id: 'repository-oci', path: `${P}/repositories/images`, kinds: all, walk: imageOpened('portal/worker', true) },

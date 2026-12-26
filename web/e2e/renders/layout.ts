@@ -2763,8 +2763,8 @@ export function sidebarScroll(): LayoutFinding[] {
  * `hash-primary`: a hash that stands as a primary feature of a screen (R-UI-283, Q-UI-1958; run in the page once per picture, light
  * scheme). The owner, 2026-12-11: "Hashes sind ab sofort immer Detail." Visible text that looks like a hash (an algorithm-prefixed
  * digest, `sha256:4f2a…` or an SRI `sha512-…`; a run of twelve hex digits or more, letters and digits mixed; seven to eleven cut with
- * an ellipsis; a key fingerprint in groups of four hex digits or in colon-separated pairs) is a finding unless it stands in a detail
- * place: an opened `<details>` (not its `summary`), the body of a `quader-disclosure`, a detail popover, a tooltip, a code block (`pre`,
+ * an ellipsis; an image's commit tag `sha-4f2a9c1`, formats/oci.md Q-OCI-356; a key fingerprint in groups of four hex digits or in
+ * colon-separated pairs) is a finding unless it stands in a detail place: an opened `<details>` (not its `summary`), the body of a `quader-disclosure`, a detail popover, a tooltip, a code block (`pre`,
  * a snippet or an API request as it is copied) or an element marked `[data-detail]` (a Details tab, a dialog of technical details). A
  * detail place does not make a list's cell, a heading, a caption or a link's text of its own a place for a hash (Q-UI-2173): a key's
  * fingerprint as the column of a table on the tab Details is a finding, a find's digest inside the row it opens is not. A
@@ -2772,8 +2772,8 @@ export function sidebarScroll(): LayoutFinding[] {
  * artifact's own text the screen quotes as it stands `[data-quoted]` (an image's labels and environment: a label may be a commit). A
  * hash in typographic quotes is the reader's own words echoed back (a search's query). A
  * hash inside a URL (its word holds `://`) is an address and stays; a hex run joined to a word by `-`, `_`, `.` or `+` is a part of a
- * name the user gave (an image's tag `sha-4f2a9c1`, a pseudo-version), not a hash the screen shows; in a link's or a button's text or
- * name a whole step of a path is a hash all the same, since the path names what the control opens (Q-UI-2567), and a gem's file whose name
+ * name the user gave (an image's tag `main-1a2b3c4d5e6f`, a pseudo-version), not a hash the screen shows; in a link's or a button's text
+ * or name a whole step of a path is a hash all the same, since the path names what the control opens (Q-UI-2567), and a gem's file whose name
  * ends in a content address (`acme-1.0-a6fa4896.gem`) is one everywhere, since its upstream gave the name (Q-UI-2625). What a screen reader names a thing by
  * is read too: an `aria-label`, an image's `alt` and visually hidden text (a row's icon button was named "<hash>: Download"); a `title`
  * is a tooltip, a detail.
@@ -2833,6 +2833,8 @@ export function hashPrimary(): LayoutFinding[] {
     new RegExp(`${before}(?=[0-9a-f]*\\d)(?=[0-9a-f]*[a-f])[0-9a-f]{12,}${after}`, 'g'),
     new RegExp(`${before}(?=[0-9A-F]*\\d)(?=[0-9A-F]*[A-F])[0-9A-F]{12,}${after}`, 'g'),
     new RegExp(`${before}(?=[0-9a-f]*\\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,11}(?:…|\\.\\.\\.)`, 'g'),
+    // An image's tag of `sha-` and a commit, whose prefix says that seven digits are a hash (formats/oci.md Q-OCI-356).
+    new RegExp(`${before}sha-[0-9a-f]{7,64}${after}`, 'g'),
     new RegExp(String.raw`(?<![\w:])[0-9A-Fa-f]{4}(?:[  ][0-9A-Fa-f]{4}){3,}(?!\w)`, 'g'),
     new RegExp(String.raw`(?<![\w:])[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){7,}(?![\w:])`, 'g'),
     // The content address after a gem's version, by which rubygems.org names a file built for one Ruby (formats/rubygems.md Q-GEMS-63);
@@ -2849,6 +2851,7 @@ export function hashPrimary(): LayoutFinding[] {
     new RegExp(String.raw`(?<=/)(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{12,}(?![\w\-.+])`, 'g'),
     new RegExp(String.raw`(?:(?<=/)|(?<!\S))(?=[0-9A-F]*\d)(?=[0-9A-F]*[A-F])[0-9A-F]{12,}(?=/)`, 'g'),
     new RegExp(String.raw`(?<=/)(?=[0-9A-F]*\d)(?=[0-9A-F]*[A-F])[0-9A-F]{12,}(?![\w\-.+])`, 'g'),
+    new RegExp(String.raw`(?<=/)sha-[0-9a-f]{7,64}(?![\w\-.+])`, 'g'),
   ];
   /** The first hash of a text that is no part of a URL; null for none. `path`: a hash as a step of a path counts too (PATH_STEP). */
   const hashIn = (raw: string, path = false): string | null => {

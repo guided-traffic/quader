@@ -257,8 +257,8 @@ func TestR_SIG_024_AttachmentTagsAreNoVersionsOfTheUpstreamCatalogue(t *testing.
 
 // TestR_CUR_007_DockerHubsAndQuaysTagsComeInTheTagOrder: the catalogue lists an image's tags newest first by the format's order whatever
 // order the operator's API answers in (Q-CUR-180): Docker Hub up to five pages and Quay whole are read and sorted, the versions by the
-// tag order (4.16.6 above 4.2.8), the tags that are no version below them, newest first by the upstream's time; an image with more
-// tags than five pages of Docker Hub hold gets the rest from the distribution tags list. Milliseconds, canned answers of a few hundred
+// tag order (4.16.6 above 4.2.8), the tags that are no version below them, newest first by the upstream's time, the commit tags last; an
+// image with more tags than five pages of Docker Hub hold gets the rest from the distribution tags list. Milliseconds, canned answers of a few hundred
 // bytes; nothing asks Docker Hub or Quay.
 func TestR_CUR_007_DockerHubsAndQuaysTagsComeInTheTagOrder(t *testing.T) {
 	const hub = "https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page="
@@ -278,7 +278,7 @@ func TestR_CUR_007_DockerHubsAndQuaysTagsComeInTheTagOrder(t *testing.T) {
 		at, _ := time.Parse(time.RFC3339, p.at)
 		quayRows = append(quayRows, fmt.Sprintf(`{"name":%q,"last_modified":%q,"size":1}`, p.tag, at.Format("Mon, 02 Jan 2006 15:04:05 -0700")))
 	}
-	want := []string{"4.16.6", "4.16.6-rc1", "4.2.8", "main", "sha-5ccfd1a", "latest", "sha-d4591ff"}
+	want := []string{"4.16.6", "4.16.6-rc1", "4.2.8", "main", "latest", "sha-5ccfd1a", "sha-d4591ff"}
 	versions := func(t *testing.T, c *canned) []string {
 		t.Helper()
 		p, err := remoteAdapter{}.Package(context.Background(), c, "acme/app", discover.VersionsRequest{Limit: 100})
