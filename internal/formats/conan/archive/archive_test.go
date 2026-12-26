@@ -121,6 +121,7 @@ type entry struct {
 func file(name, body string) entry  { return entry{name: name, body: body, kind: tar.TypeReg} }
 func dir(name string) entry         { return entry{name: name + "/", kind: tar.TypeDir} }
 func symlink(name, to string) entry { return entry{name: name, link: to, kind: tar.TypeSymlink} }
+func hard(name, to string) entry    { return entry{name: name, link: to, kind: tar.TypeLink} }
 
 // build writes a tar of the entries compressed as the extension says.
 func build(t *testing.T, ext string, entries ...entry) []byte {
@@ -221,6 +222,16 @@ func TestR_CONAN_012_ARevisionIsHeldToItsManifest(t *testing.T) {
 			file("lib/a.so.1", "a\n"), symlink("lib/a.so", "a.so.1"), symlink("libs", "lib"), symlink("l2", "libs/."),
 			symlink("top", "."), dir("share/empty"),
 		}}}, ""},
+		"a file under three names": {true, []string{"conaninfo.txt", a, "lib/a.a", a, "lib/b.a", a, "lib/c.a", a}, a, []archive{
+			{"conan_package.tgz", []entry{file("lib/a.a", "a\n"), hard("lib/b.a", "lib/a.a"), hard("lib/c.a", "lib/a.a")}},
+		}, ""},
+		"a second name listed with another MD5": {
+			true,
+			[]string{"conaninfo.txt", a, "lib/a.a", a, "lib/b.a", b},
+			a,
+			[]archive{{"conan_package.tgz", []entry{file("lib/a.a", "a\n"), hard("lib/b.a", "lib/a.a")}}},
+			"The archive conan_package.tgz holds lib/b.a, which the manifest does not name with that MD5.",
+		},
 		"a broken link listed": {
 			true,
 			[]string{"conaninfo.txt", a, "lib/gone", md5hex([]byte("nowhere"))},
@@ -360,7 +371,7 @@ func TestR_CONAN_012_ARevisionIsHeldToItsManifest(t *testing.T) {
 }
 
 // R-CONAN-012, R-ARCH-028, Q-CONAN-39: an archive Conan cannot have written, or whose extraction would write elsewhere than it says, is
-// refused at the read and named: a path through "..", a link out of the archive, a hard link, a member beneath a link, a path twice,
+// refused at the read and named: a path through "..", a link out of the archive, a hard link to no file of it, a member beneath a link, a path twice,
 // a damaged stream in each compression, a member compressed past 100:1 (a gzip of 4 MiB of zeros, 4 KiB), a header that declares more
 // than the pass's bound of inflated bytes, more members than its bound (lowered to 3). Milliseconds; archives under 5 KiB.
 func TestR_CONAN_012_AnArchiveConanDoesNotWriteIsRefused(t *testing.T) {
@@ -376,7 +387,7 @@ func TestR_CONAN_012_AnArchiveConanDoesNotWriteIsRefused(t *testing.T) {
 		"a backslash":       {"conan_package.tgz", build(t, "tgz", file(`lib\x`, "x")), `is not one Conan writes`},
 		"a link out":        {"conan_package.tgz", build(t, "tgz", symlink("lib/x", "../../y")), `which leaves the archive`},
 		"an absolute link":  {"conan_package.tgz", build(t, "tgz", symlink("lib/x", "/usr/lib/x")), `is a link to the absolute path`},
-		"a hard link":       {"conan_package.tgz", build(t, "tgz", file("a", "x"), entry{name: "b", link: "a", kind: tar.TypeLink}), "is a hard link"},
+		"a hard link out":   {"conan_package.tgz", build(t, "tgz", file("a", "x"), hard("b", "../a")), "which is no earlier file of the archive"},
 		"a member beneath a link": {
 			"conan_package.tgz", build(t, "tgz", symlink("inc", "include"), file("inc/x.h", "x")),
 			`entry "inc/x.h" lies below the link "inc"`,

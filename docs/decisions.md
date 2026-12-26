@@ -17715,10 +17715,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-502 questions on [spec/architecture.md](spec/architecture.md).
+503 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 502 questions</summary>
+<summary>Q-ARCH: 503 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18224,6 +18224,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-10761](spec/architecture.md#q-arch-10761--a-loaded-revocation-list-stays-in-use-until-a-newer-one-loads) | A loaded revocation list stays in use until a newer one loads | Decided by the development agent on 2026-12-26 | (a) Keep it, with a gauge and an alert | — |
 | [Q-ARCH-10762](spec/architecture.md#q-arch-10762--a-revocation-list-is-asked-about-every-certificate-below-the-ca-of-the-bundle) | A revocation list is asked about every certificate below the CA of the bundle | Decided by the development agent on 2026-12-26 | (a) Admit when one verified chain holds no certificate that a list of its issuer names; the CA of the bundle is looked up in no list | — |
 | [Q-ARCH-10763](spec/architecture.md#q-arch-10763--the-reason-of-a-refused-handshake-is-read-from-the-servers-own-line) | The reason of a refused handshake is read from the server's own line | Decided by the development agent on 2026-12-26 | (a) Compare the reason's beginning in that line with a fixed table | — |
+| [Q-ARCH-10800](spec/architecture.md#q-arch-10800--a-hard-link-to-an-earlier-file-reads-as-that-file-for-a-format-that-asks) | A hard link to an earlier file reads as that file, for a format that asks | Decided by the development agent on 2026-12-26 | (a) An option of the shared tar reader, taken by the formats whose tool writes hard links | — |
 
 </details>
 

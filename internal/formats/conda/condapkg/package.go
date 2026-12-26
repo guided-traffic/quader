@@ -117,6 +117,7 @@ func refusal(ctx context.Context, err error) error {
 // infoFiles are the info files a reader found.
 type infoFiles struct {
 	index, runExports, about []byte
+	linked                   map[string]string // an info file that is a hard link, the earlier file of the archive it is a name of
 }
 
 // keep takes the content of an info file the reader found, checked as a JSON object within l; run_exports.json, which goes into the
@@ -182,12 +183,13 @@ func readConda(ctx context.Context, src Source, f FileName, l untrusted.Limits, 
 	if err := checkMetadata(z, *members["metadata.json"]); err != nil {
 		return infoFiles{}, err
 	}
-	rc, err := z.OpenEntry(*members["info-"+f.Stem()+".tar.zst"], maxInfo)
-	if err != nil {
-		return infoFiles{}, err
-	}
-	defer rc.Close()
-	return walkInfo(ctx, rc, l, work)
+	return readInfo(l, func(lim untrusted.Limits) (*infoTar, error) {
+		rc, err := z.OpenEntry(*members["info-"+f.Stem()+".tar.zst"], maxInfo)
+		if err != nil {
+			return nil, err
+		}
+		return infoMember(ctx, rc, lim, work), nil
+	})
 }
 
 // checkMetadata reads metadata.json: a JSON object whose conda_pkg_format_version is 2, or no byte at all, which conda-package-handling
@@ -209,71 +211,103 @@ func checkMetadata(z *untrusted.ZipReader, e untrusted.ZipEntry) error {
 	return nil
 }
 
-// walkInfo walks a .conda's info member to its end: every entry lies below info/, the info files Quader reads are regular files read
-// whole, and the tar reader's rules hold for every entry (a name used twice, a second spelling of an info file Quader reads, a link that
-// leaves the archive, a hard link). It keeps nothing else, so its bounds are those of a pass: l's StreamBytes and [MaxInfoEntries]
-// (Q-CONDA-86). The decoder's window is the malware walk's (Q-ARCH-7330); what it allocates is charged to work before it does.
-func walkInfo(ctx context.Context, r io.Reader, l untrusted.Limits, work *workmem.Meter) (infoFiles, error) {
-	lim := l.Tighten(untrusted.Limits{ManifestEntryBytes: MaxInfoFileBytes})
-	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ZstdCharged(untrusted.MaxNeededWindow, work.Add), untrusted.PassBounds(infoEntries, 0),
-		untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved))
-	var fs infoFiles
-	for {
-		e, err := tr.Next()
-		if errors.Is(err, io.EOF) {
-			return fs, nil
-		}
-		if err != nil {
-			return infoFiles{}, err
-		}
-		name, err := entryName(e.Name)
-		if err != nil {
-			return infoFiles{}, err
-		}
-		if e.Dir && name == "" { // the root ./ of a tar written from inside the package
-			continue
-		}
-		if !inInfo(name) {
-			return infoFiles{}, invalid("the info member holds %s, which lies outside info/", quote(e.Name))
-		}
-		if err := readWanted(tr, e, name, lim, &fs); err != nil {
-			return infoFiles{}, err
-		}
+// infoTar is the tar that holds info/, opened at its start.
+type infoTar struct {
+	*untrusted.TarReader
+	io.Closer
+	// pass is shown the cleaned name of every entry before it is read, and refuses it.
+	pass func(name string, e untrusted.Entry) error
+}
+
+// next is the next entry with its cleaned name; io.EOF after the last.
+func (t *infoTar) next() (untrusted.Entry, string, error) {
+	e, err := t.Next()
+	if err != nil {
+		return e, "", err
 	}
+	name, err := entryName(e.Name)
+	if err == nil {
+		err = t.pass(name, e)
+	}
+	return e, name, err
+}
+
+// infoMember is a .conda's info member: every entry lies below info/, the info files Quader reads are files read whole, and the tar
+// reader's rules hold for every entry (a name used twice, a second spelling of an info file Quader reads, a link that leaves the archive,
+// a hard link to no earlier file). The walk keeps nothing else, so its bounds are those of a pass: the StreamBytes of lim and
+// [MaxInfoEntries] (Q-CONDA-86). The decoder's window is the malware walk's (Q-ARCH-7330); what it allocates is charged to work before it
+// does.
+func infoMember(ctx context.Context, rc io.ReadCloser, lim untrusted.Limits, work *workmem.Meter) *infoTar {
+	work.Release() // the decoder of the walk before
+	tr := untrusted.NewTarGz(ctx, rc, lim, untrusted.ZstdCharged(untrusted.MaxNeededWindow, work.Add), untrusted.PassBounds(infoEntries, 0),
+		untrusted.ContainedSymlinks(), untrusted.HardLinks(), untrusted.ReservedNames(reserved))
+	return &infoTar{TarReader: tr, Closer: rc, pass: func(name string, e untrusted.Entry) error {
+		if !inInfo(name) && (name != "" || !e.Dir) { // the root ./ of a tar written from inside the package lies above info/
+			return invalid("the info member holds %s, which lies outside info/", quote(e.Name))
+		}
+		return nil
+	}}
 }
 
 // readTarBz2 reads a .tar.bz2 until the run of info/ entries has ended (Q-CONDA-26): conda-package-handling writes info/ first, so the
 // walk stops before the first entry outside info/ after one inside it, and decompresses the whole file only when info/ lies at its end
-// (H-4050). Its bounds are walkInfo's (Q-CONDA-86). Every entry the walk passes is held to the tar reader's rules; the entry it stops
-// before and every one after it are not seen (H-4051), so a hard link of the content to a file of info/, which Python's tarfile writes
-// after info/, never refuses the file (H-4053).
+// (H-4050). Its bounds are infoMember's (Q-CONDA-86). Every entry the walk passes is held to the tar reader's rules; the entry it stops
+// before and every one after it are not seen (H-4051).
 func readTarBz2(ctx context.Context, src Source, l untrusted.Limits) (infoFiles, error) {
-	rc, err := src.Open()
-	if err != nil {
-		return infoFiles{}, err
-	}
-	defer rc.Close()
+	return readInfo(l, func(lim untrusted.Limits) (*infoTar, error) {
+		rc, err := src.Open()
+		if err != nil {
+			return nil, err
+		}
+		inRun := false
+		runEnds := func(name string) bool { return inRun && !inInfo(strings.TrimPrefix(name, "./")) }
+		tr := untrusted.NewTarGz(ctx, rc, lim, untrusted.Bzip2Compressed(), untrusted.PassBounds(infoEntries, 0), untrusted.ContainedSymlinks(),
+			untrusted.HardLinks(), untrusted.SourceSize(src.Size()), untrusted.StopBefore(runEnds), untrusted.ReservedNames(reserved))
+		return &infoTar{TarReader: tr, Closer: rc, pass: func(name string, _ untrusted.Entry) error {
+			inRun = inInfo(name)
+			return nil
+		}}, nil
+	})
+}
+
+// readInfo walks the tar open hands out to its end and reads the info files Quader reads. One that is a hard link has its content in an
+// earlier file, which has passed when the link is met: a second walk reads it there and ends at the last such file (Q-ARCH-10800).
+func readInfo(l untrusted.Limits, open func(untrusted.Limits) (*infoTar, error)) (infoFiles, error) {
 	lim := l.Tighten(untrusted.Limits{ManifestEntryBytes: MaxInfoFileBytes})
-	inRun := false
-	runEnds := func(name string) bool { return inRun && !inInfo(strings.TrimPrefix(name, "./")) }
-	tr := untrusted.NewTarGz(ctx, rc, lim, untrusted.Bzip2Compressed(), untrusted.PassBounds(infoEntries, 0), untrusted.ContainedSymlinks(),
-		untrusted.SourceSize(src.Size()), untrusted.StopBefore(runEnds), untrusted.ReservedNames(reserved))
-	var fs infoFiles
+	fs := infoFiles{linked: map[string]string{}}
+	err := walkInfo(lim, open, func(tr *untrusted.TarReader, e untrusted.Entry, name string) (bool, error) {
+		return false, readWanted(tr, e, name, lim, &fs)
+	})
+	if err != nil || len(fs.linked) == 0 {
+		return fs, err
+	}
+	err = walkInfo(lim, open, func(tr *untrusted.TarReader, _ untrusted.Entry, name string) (bool, error) {
+		err := fs.readLinked(tr, name, lim)
+		return len(fs.linked) == 0, err
+	})
+	return fs, err
+}
+
+// infoVisitor is shown an entry with its cleaned name; done ends the walk.
+type infoVisitor func(tr *untrusted.TarReader, e untrusted.Entry, name string) (done bool, err error)
+
+// walkInfo opens the tar and shows see each entry, to the archive's end or until see is done.
+func walkInfo(lim untrusted.Limits, open func(untrusted.Limits) (*infoTar, error), see infoVisitor) error {
+	tr, err := open(lim)
+	if err != nil {
+		return err
+	}
+	defer tr.Close()
 	for {
-		e, err := tr.Next()
+		e, name, err := tr.next()
 		if errors.Is(err, io.EOF) {
-			return fs, nil
+			return nil
 		}
 		if err != nil {
-			return infoFiles{}, err
+			return err
 		}
-		name, err := entryName(e.Name)
-		if err != nil {
-			return infoFiles{}, err
-		}
-		inRun = inInfo(name)
-		if err := readWanted(tr, e, name, lim, &fs); err != nil {
-			return infoFiles{}, err
+		if done, err := see(tr.TarReader, e, name); done || err != nil {
+			return err
 		}
 	}
 }
@@ -283,7 +317,8 @@ func inInfo(name string) bool {
 	return name == strings.TrimSuffix(infoDir, "/") || strings.HasPrefix(name, infoDir)
 }
 
-// readWanted reads the current entry when it is an info file Quader reads; such a file is a regular file.
+// readWanted reads the current entry when it is an info file Quader reads; such a file is a regular file or a hard link to one, which it
+// notes for readLinked.
 func readWanted(tr *untrusted.TarReader, e untrusted.Entry, name string, l untrusted.Limits, fs *infoFiles) error {
 	if !wanted(name) {
 		return nil
@@ -291,11 +326,36 @@ func readWanted(tr *untrusted.TarReader, e untrusted.Entry, name string, l untru
 	if e.Dir || e.Link {
 		return invalid("%s is not a regular file", name)
 	}
+	if e.Hard {
+		fs.linked[name] = e.Target
+		return nil
+	}
 	data, err := tr.ReadEntry(MaxInfoFileBytes)
 	if err != nil {
 		return err
 	}
 	return fs.keep(name, data, l)
+}
+
+// readLinked reads the current entry, the file name, as each info file that is a hard link to it.
+func (fs *infoFiles) readLinked(tr *untrusted.TarReader, name string, l untrusted.Limits) error {
+	var data []byte
+	for _, info := range [...]string{indexJSON, runExportsJSON, aboutJSON} {
+		if target, ok := fs.linked[info]; !ok || target != name {
+			continue
+		}
+		if data == nil {
+			var err error
+			if data, err = tr.ReadEntry(MaxInfoFileBytes); err != nil {
+				return err
+			}
+		}
+		if err := fs.keep(info, data, l); err != nil {
+			return err
+		}
+		delete(fs.linked, info)
+	}
+	return nil
 }
 
 // entryName is an entry's name cleaned, so info/./index.json is the info/index.json it unpacks to, and "" for the root "./". It is

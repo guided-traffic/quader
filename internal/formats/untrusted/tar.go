@@ -36,8 +36,8 @@ const (
 	maxTargetTotal = maxNameTotal
 )
 
-// Entry is an archive entry a reader hands out: a regular file, a directory or, when the reader was made with [ContainedSymlinks], a
-// symbolic link whose target stays inside the archive.
+// Entry is an archive entry a reader hands out: a regular file, a directory, with [ContainedSymlinks] a symbolic link whose target stays
+// inside the archive, or with [HardLinks] a hard link to an earlier file.
 type Entry struct {
 	// Name is the name as the archive spells it.
 	Name string
@@ -48,10 +48,12 @@ type Entry struct {
 	// Link is true for a symbolic link. A link has no content: Read, Stream and ReadEntry answer as for a directory, and the reader
 	// never opens what it points at.
 	Link bool
-	// Target is the path a link points at, resolved against the link's own directory and cleaned: a relative path of the archive
-	// ("." is its root). Empty for any other entry.
+	// Hard is true for a hard link: a second name of the earlier regular file Target. Like a symbolic link it has no content.
+	Hard bool
+	// Target is the path a symbolic link points at, resolved against the link's own directory and cleaned: a relative path of the
+	// archive ("." is its root). For a hard link it is the cleaned name of its file. Empty for any other entry.
 	Target string
-	// Linkname is the target as the link spells it, for a format that checks the steps of the resolution and not only its end.
+	// Linkname is the target as a symbolic link spells it, for a format that checks the steps of the resolution and not only its end.
 	Linkname string
 	// Mode is the permission and mode bits of the header, for a format that writes the entry again.
 	Mode int64
@@ -79,7 +81,7 @@ func PassBounds(entries int, inflated int64) TarOption {
 
 // ContainedSymlinks admits a symbolic link whose target, resolved against the link's own directory, is relative and stays inside the
 // archive (Q-ANS-91, R-ARCH-028). It is the rule of a format whose own client writes such links and checks them so on extraction; a link
-// with an absolute target or one that leaves the archive stays refused, and so does every hard link. The reader never follows a link: it
+// with an absolute target or one that leaves the archive stays refused. The reader never follows a link: it
 // hands the entry out with its [Entry.Target], a link counts against Limits.Entries like any entry, and the targets of an archive's
 // links count together against 16 MiB (R-ARCH-028).
 //
@@ -140,7 +142,8 @@ func ResolveLink(links map[string]string, name string) (string, bool) {
 // It refuses what two readers could resolve differently: a name used twice (a
 // directory's trailing slash does not make a second name, and [EqualCopies] and
 // [EqualCopiesAndModes] pass over an equal copy of a file), a link (a contained
-// symbolic link only when [ContainedSymlinks] admits it), an entry a client would
+// symbolic link only when [ContainedSymlinks] admits it, a hard link to an earlier
+// file only with [HardLinks]), an entry a client would
 // write through such a link, a device, another spelling of a name the format
 // reserves ([ReservedNames]), data after the archive's end but zero padding (and
 // one CR LF with [LineBreakAtEnd]), and what
@@ -170,6 +173,7 @@ type TarReader struct {
 	regular  int
 	names    map[string]struct{}
 	linked   archiveLinks  // ContainedSymlinks: the links so far
+	hard     *hardLinks    // HardLinks
 	nameTot  int64         // the names so far, and what linked keeps of the links'
 	nameMax  int64         // maxNameTotal; a test lowers it
 	reserved *reservedSeen // ReservedNames
@@ -289,7 +293,7 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 		return Entry{}, TooLarge(fmt.Sprintf("the archive holds more than %d entries", t.l.Entries))
 	}
 	var dir bool
-	var target string
+	var target, file string // of a symbolic link, of a hard link
 	switch h.Typeflag {
 	case tar.TypeReg:
 	case tar.TypeDir:
@@ -306,7 +310,10 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 			return Entry{}, TooLarge("the link targets are larger than " + fmt.Sprint(t.targetMax) + " bytes")
 		}
 	case tar.TypeLink:
-		return Entry{}, Refused(fmt.Sprintf("entry %q is a hard link", shorten(h.Name)))
+		var err error
+		if file, err = t.hard.target(h, &t.linked); err != nil {
+			return Entry{}, err
+		}
 	default:
 		return Entry{}, Refused(fmt.Sprintf("entry %q has an unsupported type (%q)", shorten(h.Name), string(h.Typeflag)))
 	}
@@ -340,7 +347,13 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 	if target != "" {
 		return Entry{Name: h.Name, Link: true, Target: target, Linkname: h.Linkname, Mode: h.Mode}, nil
 	}
+	if file != "" {
+		return Entry{Name: h.Name, Hard: true, Target: file, Mode: h.Mode}, t.admitFile(key, file, true)
+	}
 	if !dir {
+		if err := t.admitFile(key, key, false); err != nil {
+			return Entry{}, err
+		}
 		t.regular++
 		if t.declared += h.Size; t.declared > t.l.StreamBytes || t.declared < 0 {
 			return Entry{}, TooLarge(fmt.Sprintf("the archive unpacks to more than %d bytes", t.l.StreamBytes))
@@ -348,6 +361,15 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 		t.copies.begin(key, h)
 	}
 	return Entry{Name: h.Name, Size: h.Size, Dir: dir, Mode: h.Mode}, nil
+}
+
+// admitFile records a regular file or a hard link to file for [HardLinks].
+func (t *TarReader) admitFile(key, file string, hard bool) error {
+	kept, err := t.hard.admit(key, file, hard, t.reserved)
+	if t.nameTot += kept; err == nil && t.nameTot > t.nameMax {
+		return t.namesTooLarge()
+	}
+	return err
 }
 
 func (t *TarReader) namesTooLarge() error {
@@ -371,11 +393,14 @@ func containedTarget(name, linkname string) (string, error) {
 	return target, nil
 }
 
+// content is whether the current entry is a regular file.
+func (t *TarReader) content() bool { return t.cur != nil && !t.cur.Dir && !t.cur.Link && !t.cur.Hard }
+
 // Read reads the content of the current entry. The bytes count against
 // Limits.UncompressedBytes, and an entry that shows a compression ratio above
 // Limits.Ratio fails with TooLarge.
 func (t *TarReader) Read(p []byte) (int, error) {
-	if t.cur == nil || t.cur.Dir || t.cur.Link {
+	if !t.content() {
 		return 0, io.EOF
 	}
 	n, err := t.tr.Read(p)
@@ -408,7 +433,7 @@ func (t *TarReader) overRead() error {
 // entry as in Read (Q-ARCH-1401, Q-ARCH-4300): one stream is compressed, so what an entry by itself compresses to only says where the
 // decoder stood, and xz and Zstandard decode ahead in blocks. It returns the bytes copied.
 func (t *TarReader) Stream(dst io.Writer) (int64, error) {
-	if t.cur == nil || t.cur.Dir || t.cur.Link {
+	if !t.content() {
 		return 0, Refused("the current entry has no content")
 	}
 	buf := make([]byte, 32<<10)
@@ -440,7 +465,7 @@ func (t *TarReader) Stream(dst io.Writer) (int64, error) {
 // it, or above what remains of Limits.UncompressedBytes, fails before a byte is
 // read.
 func (t *TarReader) ReadEntry(max int64) ([]byte, error) {
-	if t.cur == nil || t.cur.Dir || t.cur.Link {
+	if !t.content() {
 		return nil, Refused("the current entry has no content")
 	}
 	if max <= 0 {

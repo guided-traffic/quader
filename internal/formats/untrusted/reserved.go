@@ -99,6 +99,15 @@ func (s *reservedSeen) check(own string, others ...string) error {
 	return nil
 }
 
+// has is whether a cleaned name is a reserved one as written.
+func (s *reservedSeen) has(name string) bool {
+	segments := strings.Split(name, "/")
+	return slices.ContainsFunc(s.patterns, func(p []reservedSegment) bool {
+		hit, other := match(p, segments)
+		return hit && !other
+	})
+}
+
 // match compares a name with a reserved one segment by segment: hit for the reserved name itself, other for a name whose segments are
 // the reserved ones, or those of a folder above it, only after folding.
 func match(p []reservedSegment, segments []string) (hit, other bool) {

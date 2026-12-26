@@ -145,7 +145,7 @@ func TestR_CONAN_012_ARevisionIsCheckedWhenItsManifestArrives(t *testing.T) {
 			"conan_revision_mismatch: The archive conan_package.tgz holds " + lib + ", which the manifest does not name with that MD5.",
 		},
 		{
-			"a hard link", binary, binary.With("conan_package.tgz", tgz(conantest.Member{Name: lib, Body: "one"}, conantest.Member{Name: "lib/b.a", Hard: lib})),
+			"a hard link to no file", binary, binary.With("conan_package.tgz", tgz(conantest.Member{Name: "lib/b.a", Hard: lib}, conantest.Member{Name: lib, Body: "one"})),
 			"conan_invalid_archive: The archive conan_package.tgz is not one Quader reads: ",
 		},
 		{

@@ -3,6 +3,7 @@
 package conanlocal
 
 import (
+	"bytes"
 	"encoding/base64"
 	"net/http"
 	"slices"
@@ -151,16 +152,15 @@ func TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes(t *testing.T) {
 			t.Fatalf("a file of a complete revision: %d", a.Status)
 		}
 
-		// A package that holds a hard link (H-4354): refused at its manifest.
+		// A package with one file under two names, which its archive holds as a hard link (Q-ARCH-10800): complete, and served as sent.
 		lib := "lib/libacme-net.a"
 		hard := conantest.BinaryOf(other, "Linux", map[string]string{lib: "one", "lib/b.a": "one"},
 			conantest.Member{Name: lib, Body: "one"}, conantest.Member{Name: "lib/b.a", Hard: lib})
-		for _, f := range hard.Without("conanmanifest.txt").Files {
-			if a := e.put(e.alice, hard, f); a.Status != http.StatusCreated {
-				t.Fatalf("%s: %d %s", f.Name, a.Status, a.Body)
-			}
+		e.upload(hard)
+		raw = "/files/" + project + "/" + repo + "/" + hard.Stored("conan_package.tgz")
+		if a := e.send(http.MethodGet, raw, e.alice, nil); a.Status != http.StatusOK || !bytes.Equal(a.Body, hard.File("conan_package.tgz").Data) {
+			t.Fatalf("a package with a hard link: %d", a.Status)
 		}
-		refused(t, e.put(e.alice, hard, hard.File("conanmanifest.txt")), http.StatusBadRequest, "conan_invalid_archive", "conan_package.tgz")
 	})
 
 	t.Run("the paths that are no route, a raw write and the reindex", func(t *testing.T) {

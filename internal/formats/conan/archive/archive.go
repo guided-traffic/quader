@@ -129,8 +129,8 @@ func (f File) Key(member string) string {
 type Member struct {
 	// Name is the member's path as the archive spells it, a folder's without its trailing "/".
 	Name string
-	// MD5 is the MD5 of a file's content or of a link's target as the link spells it, as Conan's manifest names them; "" for a
-	// folder.
+	// MD5 is the MD5 of a file's content, for a hard link that of the file it is a second name of, or of a symbolic link's target as
+	// the link spells it, as Conan's manifest names them; "" for a folder.
 	MD5 string
 	// Folder and Link tell a folder and a symbolic link from a file.
 	Folder, Link bool
@@ -148,13 +148,16 @@ type Members struct {
 // Read reads an archive in r to its end and digests every member, within l, the pass's own bounds ([MaxMembers], [MaxInflated],
 // [MaxLinkWork]) and the deadline of l: the untrusted tar reader with links contained (R-ARCH-028). It refuses what Conan cannot have
 // written and what a client's extraction would write elsewhere than the archive says: a damaged stream, a bound crossed, a link that
-// leaves the archive, a hard link, a device, a path used twice, a path Conan does not write ([manifest.ValidPath]) and a member beneath
-// a link (Conan's walk does not enter a linked folder). The error is 400 conan_invalid_archive naming the member; the end of ctx and a
+// leaves the archive, a hard link to no earlier file, a device, a path used twice, a path Conan does not write ([manifest.ValidPath]) and a member beneath
+// a link (Conan's walk does not enter a linked folder). A hard link to an earlier file, which Python's tarfile writes for a file with two
+// paths, is that file under its second name (Q-ARCH-10800). The error is 400 conan_invalid_archive naming the member; the end of ctx and a
 // failure of r pass through.
 func Read(ctx context.Context, r io.Reader, f File, l untrusted.Limits) (*Members, error) {
 	ctx, cancel := l.Context(ctx)
 	defer cancel()
-	opts := []untrusted.TarOption{untrusted.ContainedSymlinks(), untrusted.PassBounds(bounds.members, bounds.inflated)}
+	opts := []untrusted.TarOption{
+		untrusted.ContainedSymlinks(), untrusted.HardLinks(), untrusted.PassBounds(bounds.members, bounds.inflated),
+	}
 	switch f.Compression {
 	case Xz:
 		opts = append(opts, untrusted.XzCompressed())
@@ -171,6 +174,7 @@ func Read(ctx context.Context, r io.Reader, f File, l untrusted.Limits) (*Member
 func walk(ctx context.Context, tr *untrusted.TarReader, f File) (*Members, error) {
 	ms := &Members{File: f}
 	links := map[string]string{}
+	sums := map[string]string{} // the MD5 of each file so far, for the hard links to it
 	for {
 		e, err := tr.Next()
 		if errors.Is(err, io.EOF) {
@@ -193,12 +197,15 @@ func walk(ctx context.Context, tr *untrusted.TarReader, f File) (*Members, error
 		case e.Link:
 			m.MD5 = sum([]byte(e.Linkname))
 			links[m.Name] = e.Target
+		case e.Hard:
+			m.MD5 = sums[e.Target]
 		case !e.Dir:
 			h := md5.New() //nolint:gosec // Conan's manifest
 			if _, err := tr.Stream(h); err != nil {
 				return nil, err
 			}
 			m.MD5 = hex.EncodeToString(h.Sum(nil))
+			sums[m.Name] = m.MD5
 		}
 		ms.Members = append(ms.Members, m)
 	}

@@ -255,7 +255,7 @@ flowchart LR
   Refused beyond the client (Q-PUB-36): a name with `\` or `:` (on Windows the client reads it as another path), a second spelling of
   `pubspec.yaml` such as `Pubspec.yaml`, a link included (Q-ARCH-1586), an entry a client would write through a link of the archive
   ([Q-ARCH-1597](../architecture.md#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)), and
-  a hard link, a device and an entry with two extension headers of a kind (Q-ARCH-1600), which `untrusted` refuses for every format. A
+  a hard link, a device and an entry with two extension headers of a kind (Q-ARCH-1600), which `untrusted` refuses. A
   symbolic link inside the package is kept. Every entry streams through; only four files at the root are kept. The read ends at the first
   rule or bound an entry breaks.
 - **`pubspec.yaml`** at the root is a file, required, at most 256 KiB (a larger one is passed over and the archive refused at its end, so
@@ -1631,7 +1631,7 @@ Status: **Decided by the development agent** on 2026-12-19 — selected from the
 
 Context: the client's extraction splits a name at `/` and joins it with the platform's separator; on Windows a `\` in a name is a
 separator and a `:` a drive or a stream [V-doc]. It skips a link that leaves the package and turns a hard link into a symbolic one;
-`untrusted` refuses every hard link and device for every format.
+`untrusted` refuses every device, and a hard link unless a format asks for it.
 
 | Option | For | Against |
 |---|---|---|

@@ -7942,7 +7942,12 @@ Priority: **MVP** · Covers: quader-only
   target is relative and stays in the package, and refuses an archive with an entry a client would write through one of its links
   ([Q-ARCH-1597](#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)). Built:
   [tar_links.go](../../internal/formats/untrusted/tar_links.go); unit `TestR_ARCH_028_NoEntryIsWrittenThroughALink`,
-  `TestR_ARCH_028_TheNamesOfLinksCountAgainstTheBoundOfTheNames`. A hard link is always refused.
+  `TestR_ARCH_028_TheNamesOfLinksCountAgainstTheBoundOfTheNames`.
+- A hard link is refused unless the format asks for it (the option `HardLinks`: Conan and conda). One to an earlier regular file of the
+  archive then reads as that file under a second name; any other stays refused
+  ([Q-ARCH-10800](#q-arch-10800--a-hard-link-to-an-earlier-file-reads-as-that-file-for-a-format-that-asks)). Built:
+  [tar_hardlinks.go](../../internal/formats/untrusted/tar_hardlinks.go); unit `TestR_ARCH_028_AHardLinkIsASecondNameOfAnEarlierFile`,
+  `TestR_ARCH_028_AFileThatIsOneWithAReservedMemberHasOneSpelling`.
 - A document held in memory is capped by the smallest of the format's `MaxDocumentBytes`, `proxy.max_metadata_bytes` and the
   repository's `limits.maxMetadataBytes` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040). `Register` refuses a remote
   format that declares no `MaxDocumentBytes`. A stored remote document a format reads as a
@@ -21157,10 +21162,39 @@ guard of 1 GiB:
 **Applied in the spec:** R-ARCH-028, [formats/conda.md](formats/conda.md) R-CONDA-004, [malware-scanning.md](malware-scanning.md) R-MAL-007,
 [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-036.
 
+### Q-ARCH-10800 · A hard link to an earlier file reads as that file, for a format that asks
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-22a) — selected from the options below; it stands until the owner
+objects. Built: `HardLinks` of [tar_hardlinks.go](../../internal/formats/untrusted/tar_hardlinks.go), taken by `Read` of
+[archive.go](../../internal/formats/conan/archive/archive.go) and by `infoMember` and `readTarBz2` of
+[package.go](../../internal/formats/conda/condapkg/package.go).
+
+Context: Python's `tarfile`, with which Conan and conda-package-handling write, stores a file with two paths once and its second path as a
+hard link without content [V-run]. The shared tar reader refused every hard link, so such packages could not be uploaded.
+
+| A hard link | Answer, for a format that asks |
+|---|---|
+| To an earlier regular file, or to an earlier hard link to one | A second name of that file. Conan: the file's MD5 is held to the manifest's line of the second name. Conda: an info file Quader reads is read from that file by a second walk |
+| To a later entry, to none, to a folder or a symbolic link, out of the archive, through `..` | Refused: `entry "b" is a hard link to "x", which is no earlier file of the archive` |
+| To a file at whose place an earlier symbolic link lies in another spelling | Refused under `ErrThroughLink` (Q-ARCH-1597): a client may link the link |
+| That declares content | Refused: one reader skips the bytes, another reads them as headers |
+| That makes a file one with a reserved member (Q-ARCH-1586), when a name of that file has a second spelling in the archive | Refused: a client that writes the second spelling to the same place overwrites the member |
+
+| Option | For | Against |
+|---|---|---|
+| (a) An option of the shared tar reader, taken by the formats whose tool writes hard links (chosen) | One rule in one place; a format whose client reads a hard link otherwise keeps its refusal | A format must ask |
+| (b) Every format | No option | pub's client turns a hard link into a symbolic one, Hex's passes over it: Quader would check another package than they unpack |
+| (c) Hard links passed over unread | The smallest change | Conan's manifest lists the second name, which nothing would hold; an `index.json` that is a hard link would be missing |
+
+**Choice:** (a). The second walk of conda ends at the last file it needs and runs within the deadline of the read; only a package one of
+whose three info files is a hard link has it.
+
+**Applied in the spec:** R-ARCH-028, [formats/conan.md](formats/conan.md) R-CONAN-012, [formats/conda.md](formats/conda.md) R-CONDA-004.
+
 ### Q-ARCH-7330 · A conda package and the malware walk are read with a window of up to 128 MiB
 
 Status: **Decided by the development agent on 2026-12-25** (package SRF-CONDAWINDOW-1) — selected from the options below; it stands until
-the owner objects. It amends the bound of Q-ARCH-1598 for two of its readers. Built: `untrusted.MaxNeededWindow`, taken by `walkInfo` of
+the owner objects. It amends the bound of Q-ARCH-1598 for two of its readers. Built: `untrusted.MaxNeededWindow`, taken by `infoMember` of
 [package.go](../../internal/formats/conda/condapkg/package.go) and by [unpack.go](../../internal/malware/unpack/unpack.go); the memory limit
 of the chart's `malwareScannerClamav`. Tests: `TestR_CONDA_004_ALargeInfoIsRead`,
 `TestR_MAL_008_ContentThatNeedsMoreThanMaxWindowIsUnreadable`, `TestR_HA_068_*`.

@@ -1,8 +1,8 @@
 #!/bin/sh
 # Builds the reader's real-tool fixtures (R-CONDA-004) in the Miniforge image of conda 26.9.4, pinned by digest below: one package tree
-# written as a .conda and as a .tar.bz2 by conda-package-handling 2.6.0, the library conda packs and unpacks files with, and four
+# written as a .conda and as a .tar.bz2 by conda-package-handling 2.6.0, the library conda packs and unpacks files with, and five
 # .tar.bz2 files written by Python's tarfile and bz2 (libbzip2) that conda-package-handling would not write: index.json twice, no
-# index.json, info/ after the content, and 4 MiB of zeros before info/. Two more trees with hard links, each written in both forms by
+# index.json, info/ after the content, 4 MiB of zeros before info/, and an index.json that is a hard link to a file before info/. Two more trees with hard links, each written in both forms by
 # conda-package-handling: infolink_0, whose content file is a hard link of a file of info/ (tarfile writes the info/ file first and the
 # content as the link), and ininfo_0, two files of info/ that are one. The standard library of Go writes no bzip2. Run it from anywhere;
 # it writes the files next to itself.
@@ -42,7 +42,12 @@ def write(name, entries):
     with tarfile.open(name, "w:bz2", format=tarfile.USTAR_FORMAT) as t:
         for arc, data in entries:
             ti = tarfile.TarInfo(arc)
-            ti.size, ti.mtime, ti.mode = len(data), 0, 0o644
+            ti.mtime, ti.mode = 0, 0o644
+            if isinstance(data, str):
+                ti.type, ti.linkname = tarfile.LNKTYPE, data
+                t.addfile(ti)
+                continue
+            ti.size = len(data)
             t.addfile(ti, io.BytesIO(data))
 index = open(src + "/info/index.json", "rb").read()
 hello = b"hello\n"
@@ -50,6 +55,7 @@ write("crafted-twice.tar.bz2", [("info/index.json", index), ("info/index.json", 
 write("crafted-no-index.tar.bz2", [("info/files", b"share/acme/hello.txt\n"), ("share/acme/hello.txt", hello)])
 write("crafted-info-last.tar.bz2", [("share/acme/hello.txt", hello), ("info/index.json", index)])
 write("crafted-zeros-first.tar.bz2", [("share/zeros", bytes(4 << 20)), ("info/index.json", index)])
+write("crafted-index-link.tar.bz2", [("share/acme/index.json", index), ("info/files", b"share/acme/index.json\n"), ("info/index.json", "share/acme/index.json")])
 PY
 	chown "$(stat -c %u:%g /out)" ./*.conda ./*.tar.bz2
 '

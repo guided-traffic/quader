@@ -300,20 +300,64 @@ func TestR_CONDA_004_ATarBz2(t *testing.T) {
 	wantRefused(t, err, "bzip2-compressed tar")
 }
 
-// R-CONDA-004: hard links as conda-package-handling 2.6.0 writes them (testdata/make-fixtures.sh, H-4053). A content file that is a
+// R-CONDA-004: hard links as conda-package-handling 2.6.0 writes them (testdata/make-fixtures.sh). A content file that is a
 // hard link of a file of info/ is read in both forms: the .tar.bz2 holds it as the first entry after info/, where the walk stops, the
-// .conda in its pkg member, which is never opened. Two files of info/ that are one hold a hard link in info/ in both forms, and the file
-// is refused. Milliseconds; files of 435 to 1,004 bytes.
+// .conda in its pkg member, which is never opened. Two files of info/ that are one hold a hard link in info/ in both forms, and are read
+// (Q-ARCH-10800). Milliseconds; files of 435 to 1,004 bytes.
 func TestR_CONDA_004_HardLinksTheToolWrites(t *testing.T) {
-	for _, file := range []string{"acme-links-1.0.0-infolink_0.conda", "acme-links-1.0.0-infolink_0.tar.bz2"} {
-		if p, err := read(t, fixture(t, file), file, "noarch"); err != nil || p.Index.Build != "infolink_0" {
-			t.Errorf("%s: %+v, %v", file, p.Index, err)
+	for _, build := range []string{"infolink_0", "ininfo_0"} {
+		for _, ext := range []string{".conda", ".tar.bz2"} {
+			file := "acme-links-1.0.0-" + build + ext
+			if p, err := read(t, fixture(t, file), file, "noarch"); err != nil || p.Index.Build != build {
+				t.Errorf("%s: %+v, %v", file, p.Index, err)
+			}
 		}
 	}
-	for _, file := range []string{"acme-links-1.0.0-ininfo_0.conda", "acme-links-1.0.0-ininfo_0.tar.bz2"} {
-		t.Run(file, func(t *testing.T) {
-			_, err := read(t, fixture(t, file), file, "noarch")
-			wantRefused(t, err, `"info/recipe/meta.yaml" is a hard link`)
+}
+
+// R-CONDA-004, Q-ARCH-10800: an info file that is a hard link reads as the earlier file it is a second name of, in both forms: a file
+// Quader does not read otherwise, one it does, and one before info/. It is held to the bounds and rules of the info file it is, and an
+// info file that is one with another has one spelling under each name. Milliseconds; files under 2 KB.
+func TestR_CONDA_004_AnInfoFileThatIsAHardLinkReadsAsItsTarget(t *testing.T) {
+	const file = "acme-hello-1.0.0-py_0.tar.bz2"
+	if p, err := read(t, fixture(t, "crafted-index-link.tar.bz2"), file, "noarch"); err != nil || p.Index.Name != "acme-hello" {
+		t.Errorf("a .tar.bz2: %+v, %v", p.Index, err)
+	}
+	const stem = "acme-hello-1.0.0-py_0"
+	hard := func(name, to string) entry { return entry{name: name, body: to, typ: tar.TypeLink} }
+	exports := `{"weak":["acme-hello >=1.0.0"]}`
+	about := entry{name: "info/about.json", body: `{"summary":"Says hello."}`}
+	index := entry{name: "info/index.json", body: indexHello}
+	p, err := read(t, condaOf(t, stem, []entry{
+		{name: "info/recipe/run_exports.json", body: exports},
+		about, hard("info/run_exports.json", "info/recipe/run_exports.json"),
+		{name: "info/recipe/index.json", body: indexHello},
+		hard("info/test/index.json", "info/recipe/index.json"),
+		hard("info/index.json", "info/test/index.json"), hard("info/recipe/about.json", "info/about.json"),
+	}), helloConda, "noarch")
+	if err != nil || p.Index.Name != "acme-hello" || string(p.RunExports) != exports || string(p.About) != about.body {
+		t.Fatalf("a .conda: %+v, %v", p, err)
+	}
+	if p, err = read(t, condaOf(t, stem, []entry{about, index, hard("info/run_exports.json", "info/about.json")}), helloConda, "noarch"); err != nil ||
+		string(p.RunExports) != about.body || string(p.About) != about.body {
+		t.Fatalf("one file under two of the names: %+v, %v", p, err)
+	}
+	for _, c := range []struct {
+		name    string
+		entries []entry
+		what    string
+	}{
+		{"no JSON", []entry{index, {name: "info/x", body: "x"}, hard("info/about.json", "info/x")}, "info/about.json is not a JSON object"},
+		{"empty", []entry{index, {name: "info/x"}, hard("info/run_exports.json", "info/x")}, "info/run_exports.json is not a JSON object"},
+		{"above 1 MiB", []entry{index, {name: "info/x", body: "{", zeros: condapkg.MaxInfoFileBytes}, hard("info/about.json", "info/x")}, "larger than 1048576 bytes"},
+		{"to a later file", []entry{hard("info/index.json", "info/x"), {name: "info/x", body: indexHello}}, "no earlier file"},
+		{"its file in another letter case", []entry{
+			{name: "info/x", body: indexHello}, hard("info/index.json", "info/x"), {name: "info/X", body: "{}"},
+		}, `one with "info/index.json"`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := read(t, condaOf(t, stem, c.entries), helloConda, "noarch")
+			wantRefused(t, err, c.what)
 		})
 	}
 }
@@ -331,7 +375,7 @@ func FuzzR_CONDA_004_ReadConda(f *testing.F) {
 // FuzzR_CONDA_004_ReadTarBz2: whatever the bytes, the reader of a .tar.bz2 returns a package or an error and never panics, and a
 // package it returns names the file it was read as.
 func FuzzR_CONDA_004_ReadTarBz2(f *testing.F) {
-	for _, n := range []string{"acme-hello-1.0.0-py_0.tar.bz2", "crafted-info-last.tar.bz2", "crafted-twice.tar.bz2", "acme-links-1.0.0-infolink_0.tar.bz2"} {
+	for _, n := range []string{"acme-hello-1.0.0-py_0.tar.bz2", "crafted-info-last.tar.bz2", "crafted-twice.tar.bz2", "crafted-index-link.tar.bz2", "acme-links-1.0.0-infolink_0.tar.bz2"} {
 		f.Add([]byte(fixture(f, n)))
 	}
 	f.Add([]byte("BZh9"))

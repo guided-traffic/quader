@@ -91,7 +91,7 @@ requirement names.
 | conda-forge (`linux-64`, `noarch`), bioconda (`linux-64`, `noarch`) and Anaconda's `main` (`linux-64`, `noarch`, `osx-64`, `win-64`), `r` (`linux-64`, `noarch`) and `msys2` (`win-64`, `noarch`): of 1,901,239 records none holds a name twice, a text that is no UTF-8, a typed member of another kind, `url` or `urls`, or another `name`, `version`, `build`, `subdir` or `fn` than its file name's | [V-live] 2026-12-23 | Q-CONDA-76, Q-CONDA-77 |
 | Which server a package comes from when a classic index names another place for it: the table [below](#an-index-that-names-another-place-for-its-files) | [V-run] 2026-12-24 | R-CONDA-013, Q-CONDA-80 |
 | conda-forge (`linux-64`, `linux-aarch64`, `linux-ppc64le`, `noarch`, `osx-64`, `osx-arm64`, `win-64`), bioconda (five subdirs), Anaconda's `main` (ten), `r` (six) and `msys2` (six), nvidia's and pytorch's `linux-64`: no `base_url`, `url` or `urls` in any letter case at any depth of the 36 indexes, their `info` holds `subdir` alone, none has a member beside CEP-36's; nor do 22 shards of conda-forge's `linux-64` (13,921 records) | [V-live] 2026-12-24 | Q-CONDA-80 |
-| Python's `tarfile` (3.14.10, under conda-package-handling 2.6.0) writes the second path of one file as a hard link entry after the first. conda-package-handling writes `info/` first, so in a `.tar.bz2` a content file that is one with a file of `info/` is the link, after `info/`; a `.conda`'s two tars hold no link between them; two files of `info/` that are one are a link inside `info/` in both forms. conda-package-handling extracts every such file | [V-run] | R-CONDA-004, H-4053 |
+| Python's `tarfile` (3.14.10, under conda-package-handling 2.6.0) writes the second path of one file as a hard link entry after the first. conda-package-handling writes `info/` first, so in a `.tar.bz2` a content file that is one with a file of `info/` is the link, after `info/`; a `.conda`'s two tars hold no link between them; two files of `info/` that are one are a link inside `info/` in both forms. conda-package-handling extracts every such file | [V-run] | R-CONDA-004, Q-ARCH-10800 |
 | conda-package-handling 1.7.0 writes a `metadata.json` of 0 bytes. It and 2.0.1 compress both tars at level 22 without stating the size, so each declares a window of 128 MiB whatever it holds. The changelog fixes the first in 1.8.0; 2.0.2 compresses at level 19, and 2.1.0 states the size [V-doc] | [V-run] 2026-12-24 | R-CONDA-004, Q-ARCH-1598, Q-CONDA-82 |
 | conda 26.9.4, mamba 2.9.0 and pixi 0.87.0 each install a package of conda-package-handling 1.7.0 and one of 2.0.1, its file linked, without a warning | [V-run] 2026-12-24 | R-CONDA-004, Q-CONDA-82 |
 | A channel's `info` may hold `channel_relations`: `base` and `overrides`, channels a client reads beside this one, before or after it, each a path from this channel's address that starts with `../`, also `../../<x>/<y>`; both index forms carry the same. Whether a client asks its user before it reads such a channel is left open | [V-doc] CEP-42, read on 2026-12-24 | R-CONDA-006, R-CONDA-012, R-CONDA-013, Q-CONDA-83 |
@@ -267,12 +267,13 @@ Quader reads a package file it stores (an upload, a remote's fill, a copy) with 
 | `.tar.bz2` (Q-CONDA-26) | one bzip2 tar, read until its run of `info/` entries has ended: conda-package-handling writes `info/` first [V-run], so the walk stops before the first entry outside `info/` after one inside, whose header is not held to the tar reader's rules; when `info/` lies last, the whole stream (H-4050). That entry and every one after it are not seen (H-4051) | the same `StreamBytes`, deadline and 50,000 entries, those before an `info/` that lies last included; the ratio of a file read 100:1 |
 
 - **What it reads** of `info/`: `index.json` (required), `run_exports.json`, `about.json`, each a regular file of at most 1 MiB and a JSON
-  object within R-ARCH-028's bounds. Every entry the walk passes is held to the tar reader's rules: a name used twice (`./info/index.json`
+  object within R-ARCH-028's bounds. One that is a hard link to an earlier file reads as that file, whose content a second walk within the
+  same deadline fetches ([Q-ARCH-10800](../architecture.md#q-arch-10800--a-hard-link-to-an-earlier-file-reads-as-that-file-for-a-format-that-asks)).
+  Every entry the walk passes is held to the tar reader's rules: a name used twice (`./info/index.json`
   beside `info/index.json` included), a second spelling of one of the three (`info/Index.json`, Q-ARCH-1586), a name outside the package,
-  a hard link, a link out of the package, an entry a client would write through a link
+  a hard link to anything but an earlier file, a link out of the package, an entry a client would write through a link
   ([Q-ARCH-1597](../architecture.md#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)) and one with two
-  extension headers of a kind (Q-ARCH-1600) are refused
-  (H-4053).
+  extension headers of a kind (Q-ARCH-1600) are refused.
 - **What it checks**: `index.json` names `name`, `version`, `build`, `build_number` (an integer from 0) and `subdir`, each valid by
   R-CONDA-003; `depends` and `constrains` are lists of strings and `license` a string where present; `noarch` is read as conda's
   `NoarchType` (`python`, `generic`, `true` as `generic`, `false` or null as none). The other members the clients' readers type are of
@@ -287,8 +288,10 @@ Acceptance criteria:
   each read; `.conda` files built in the test: an info member deflated, a fourth member, a missing one, format version 1, an info file
   above its bound or past the ratio, `index.json` twice, in another letter case or missing, an entry outside `info/` or the package, a link out of it;
   `.tar.bz2` files Python's `tarfile` wrote: `info/` last, `index.json` twice and missing, a walk past its bound; the
-  hard links conda-package-handling writes: a content file that is one with a file of `info/` read in both forms, two files of `info/`
-  that are one refused in both; an index that names another file, another subdir, or `noarch` in `linux-64`. Fuzz targets for both readers.
+  hard links conda-package-handling writes: a content file that is one with a file of `info/`, and two files of `info/` that are one,
+  each read in both forms; an info file Quader reads that is itself a hard link
+  (`TestR_CONDA_004_AnInfoFileThatIsAHardLinkReadsAsItsTarget`); an index that names another file, another subdir,
+  or `noarch` in `linux-64`. Fuzz targets for both readers.
 - Unit: an `info/` of 65 MiB and one of 10,001 entries are read (`TestR_CONDA_004_ALargeInfoIsRead`); a walk past the caller's
   `StreamBytes`, compressed or decompressed, and one past the bound of entries are refused, the last in both forms
   (`TestR_CONDA_004_TheWalkOfInfoIsBounded`).
@@ -2329,7 +2332,7 @@ index. **Applied in the spec:** R-CONDA-012, R-CONDA-013, R-CONDA-018; H-4103.
 ### Q-CONDA-81 · The decoder of a `.conda`'s info member is charged to the replica's memory
 
 Status: **Decided by the development agent on 2026-12-24** (package SRF-CONDAZSTD-1) — selected from the options below; it stands until the
-owner objects. Built: `Read` and `walkInfo` of [package.go](../../../internal/formats/conda/condapkg/package.go) over
+owner objects. Built: `Read` and `infoMember` of [package.go](../../../internal/formats/conda/condapkg/package.go) over
 `untrusted.ZstdCharged`.
 
 Context: most old packages cost a read under 1 MiB
@@ -2448,7 +2451,7 @@ Measured on the development machine with Anaconda's `main` of 2026-12-24:
 ### Q-CONDA-86 · What `info/` holds is bounded as a pass that keeps nothing, in both forms
 
 Status: **Decided by the development agent** on 2026-12-24 (package SRF-CONDAINFO-1) — selected from the options below; it stands until the
-owner objects. It amends the bounds of Q-CONDA-25 and Q-CONDA-26. Built: `readConda`, `walkInfo` and `readTarBz2` of
+owner objects. It amends the bounds of Q-CONDA-25 and Q-CONDA-26. Built: `readConda`, `infoMember` and `readTarBz2` of
 [package.go](../../../internal/formats/conda/condapkg/package.go), test `TestR_CONDA_004_ALargeInfoIsRead`.
 
 Context: a package may carry its test suite and its licence texts in `info/`. Three bounds of the reader refused such packages: 64 MiB of a
@@ -2733,16 +2736,6 @@ from an older channel `502`. Measured once, on 2026-12-17, against
 Quader's parser refuses none, and conda 26.9.4's `VersionOrder` refuses none; no version holds a capital letter, `-` or `*`, the longest
 has 55 characters, and Quader's file name parser refuses none of the 406,250 file names [V-live]. conda-forge's platform subdirs and
 bioconda are not measured. What makes it real: a channel whose versions are older than CEP-26, installed through a remote.
-
-### H-4053 · A hard link inside `info/` refuses the file
-
-Component: the readers of R-CONDA-004. Subject: a file whose `info/` holds two paths of one file, or a `.tar.bz2` with `info/` after
-content that holds a hard link or a link out of the package. Dormant until CONDA-6 calls the reader. Python's `tarfile`, which
-conda-package-handling 2.6.0 writes with, writes the second path of one file as a hard link entry after the first [V-run], and the tar reader
-of R-ARCH-028 refuses every hard link it hands out. A content file that is one with a file of `info/` is the link, after `info/`: the walk
-of a `.tar.bz2` stops before it and a `.conda` never opens its content, so such a file is read [V-run]. Two files of `info/` that are one
-are a link inside `info/` in both forms, and the file is refused `400` although conda-package-handling extracts it [V-run]. What makes it real: a build
-tool that links files of `info/` to each other, or one that writes `info/` last.
 
 ### H-4054 · A record whose file name Quader cannot read is left out of a built index
 

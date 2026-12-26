@@ -12,7 +12,7 @@ conan prints Quader's code and sentence for a refused upload, such as `conan_rev
 | 400 | `conan_invalid_reference` | A name, version, user or channel outside Conan's rule | Use lower-case letters, digits, `_`, `+`, `.` and `-` |
 | 400 | `conan_invalid_upload` | A file conan does not upload, one that arrived damaged, or a binary whose recipe revision is not here | Upload the recipe first, then its binaries |
 | 400 | `conan_revision_mismatch` | The revision's files are not what its manifest says | Create the package again and upload it |
-| 400 | `conan_invalid_manifest`, `conan_invalid_conaninfo`, `conan_invalid_archive` | A file cannot be read, or an archive holds a hard link or is too large | Create the package again; the sentence names the file and the rule |
+| 400 | `conan_invalid_manifest`, `conan_invalid_conaninfo`, `conan_invalid_archive` | A file cannot be read, or an archive holds a link out of the package or is too large | Create the package again; the sentence names the file and the rule |
 | 400 | `conan_revision_complete` | The revision is complete and the file has other bytes | Create a new revision |
 | 400 | `conan_search_too_large` | The pattern matches more than 10,000 references, or a revision's binaries are too many to list | Name more of the recipe, or ask for one binary |
 | 400 | `quota_exceeded` | The repository or its project is full | Delete what nobody needs; ask an administrator about the quota |

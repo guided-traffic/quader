@@ -6591,3 +6591,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Chart, `test/chart` | four renders more in `TestTLS` and `TestEndpoints`, one promtool case of `QuaderTLSRevocationListStale` | about 0.1 s a render, beside the others | none | under 1 s in the chart job |
 
 No integration case, no end-to-end case and no client. With 25 formats nothing grows: a listener is the same for every format.
+
+## 297. What reading hard links in Conan and conda packages adds (GAP-22a, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_AHardLinkIsASecondNameOfAnEarlierFile`, `TestR_ARCH_028_AFileThatIsOneWithAReservedMemberHasOneSpelling` | under 0.01 s each | archives of a few hundred bytes | none measurable |
+| Unit, `internal/formats/conda/condapkg` | `TestR_CONDA_004_AnInfoFileThatIsAHardLinkReadsAsItsTarget`; two fixtures now read instead of refused | 0.03 s | files under 2 KB, one new fixture of 332 bytes | none measurable |
+| Unit, `internal/formats/conan/archive` | two cases of `TestR_CONAN_012_ARevisionIsHeldToItsManifest` | under 0.01 s | archives under 1 KiB | none measurable |
+| Integration, `conanlocal` | one case turned from a refusal into an upload and a download | none measurable | an archive of a few hundred bytes | nothing |
+
+No client and no end-to-end case. With 25 formats nothing grows: the rule is tested once, in the reader the formats share.
