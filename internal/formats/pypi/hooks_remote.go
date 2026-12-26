@@ -31,10 +31,13 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	// The file's provenance is fetched in the background (R-PYPI-029, signatures.md R-SIG-026): the job reads the stored page and asks
 	// only for a provenance its entry names, so a file without one costs no upstream request. A file stored anew after an eviction is
 	// fetched again, and a gate waits for that run, not an earlier one.
-	var subject [32]byte
-	copy(subject[:], c.Digests.SHA256)
-	if err := st.EnqueueSignatureFetchAgain(ctx, tx, c.Repo.ID, c.Path.Path+suffixProvenance, subject); err != nil {
-		return err
+	// The second read of a stored file asks the upstream for nothing (CommitEvent.Reread).
+	if !c.Reread {
+		var subject [32]byte
+		copy(subject[:], c.Digests.SHA256)
+		if err := st.EnqueueSignatureFetchAgain(ctx, tx, c.Repo.ID, c.Path.Path+suffixProvenance, subject); err != nil {
+			return err
+		}
 	}
 	meta, unread := inspected(c)
 	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, d.Project, d.Project)
@@ -49,6 +52,9 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	for _, v := range live {
 		if v.Version == d.Version.Canonical() {
 			if err := c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0); err != nil {
+				return err
+			}
+			if err := rereadFacts(ctx, tx, st, c, v, meta); err != nil {
 				return err
 			}
 			linked = true
@@ -107,4 +113,21 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		}
 	}
 	return st.PutFile(ctx, tx, row)
+}
+
+// rereadFacts gives the version v the facts of its first file once a second read took the file (CommitEvent.Reread): what the insert of the
+// version writes when the first read takes it.
+func rereadFacts(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, v formats.VersionRow, meta *dist.Metadata) error {
+	if !c.Reread || meta == nil || v.LeadItem != c.Item.ID {
+		return nil
+	}
+	facts := attributesOf(*meta)
+	attrs, err := json.Marshal(facts)
+	if err != nil {
+		return err
+	}
+	if err := c.Packages.SetVersionAttributes(ctx, v.ID, attrs); err != nil {
+		return err
+	}
+	return st.PutVersionFacts(ctx, tx, int64(v.ID), facts.RequiresPython, facts.RequiresDist)
 }

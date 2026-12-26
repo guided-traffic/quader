@@ -9,12 +9,15 @@ WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text;
 
 -- name: MavenPutFile :exec
 -- Records a stored file. A deploy's tombstone of the path holds the same bytes (the format checked them under the package's lock) and
--- becomes live again; a remote's file fetched again after a removal takes the bytes its upstream holds now (R-MVN-014).
+-- becomes live again; a remote's file fetched again after a removal takes the bytes its upstream holds now (R-MVN-014). A live row of these
+-- bytes is a remote's POM read a second time (storage.md Q-STOR-8750): it keeps the time of its first.
 INSERT INTO maven_files (repo_id, path, group_id, artifact_id, version, build_number, build_time, classifier, extension, sha256, archetype)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(group_id)::text, sqlc.arg(artifact_id)::text,
         sqlc.arg(version)::text, sqlc.arg(build_number)::integer, sqlc.narg(build_time), sqlc.arg(classifier)::text,
         sqlc.arg(extension)::text, sqlc.arg(sha256)::bytea, sqlc.arg(archetype)::boolean)
-ON CONFLICT (repo_id, path) DO UPDATE SET stored_at = now(), removed_at = NULL, sha256 = EXCLUDED.sha256, archetype = EXCLUDED.archetype;
+ON CONFLICT (repo_id, path) DO UPDATE
+   SET stored_at = CASE WHEN maven_files.removed_at IS NULL AND maven_files.sha256 = EXCLUDED.sha256 THEN maven_files.stored_at ELSE now() END,
+       removed_at = NULL, sha256 = EXCLUDED.sha256, archetype = EXCLUDED.archetype;
 
 -- name: MavenPutBuild :exec
 -- Records a snapshot build at its first file, stamped when a base-version deploy opened it (R-MVN-028); a recorded build stays as it is.

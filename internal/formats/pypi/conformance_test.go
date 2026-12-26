@@ -49,6 +49,7 @@ func conformance() formattest.Fixture {
 		return h.Remove(context.Background(), nil, "trash", FilePath("six", sixWheel))
 	})
 	return formattest.Fixture{
+		Reread: rereadFixture(), // check 39
 		Host: func() formattest.HostOptions {
 			// The members of the merge cases, so that a virtual repository's page is read per member as in production (R-PYPI-018).
 			o := hostOptions()

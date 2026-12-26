@@ -194,6 +194,11 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
+	if c.Reread {
+		if at, err = storedSince(ctx, st, tx, c.Repo.ID, g.full, at); err != nil {
+			return err
+		}
+	}
 	row := g.row(c, at)
 	if row.Line, err = filledLine(ctx, st, tx, g, row); err != nil {
 		return err
@@ -204,6 +209,21 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	// What the version declares is what its live files declare together, read from the specifications the fills kept: no request to the
 	// upstream beyond the .gem's own (R-GEMS-025).
 	return st.PutVersionFacts(ctx, tx, int64(vid), c.Repo.ID, names.Fold(name), version)
+}
+
+// storedSince is when the live file the remote holds was recorded, which a second read of it does not change (CommitEvent.Reread); at for one
+// without a row.
+func storedSince(ctx context.Context, st Store, tx formats.Tx, repoID int64, full names.Full, at time.Time) (time.Time, error) {
+	held, err := st.Files(ctx, tx, repoID, names.Fold(full.Name))
+	if err != nil {
+		return at, err
+	}
+	for _, f := range held {
+		if f.State == rows.StateLive && f.Version == full.Version.String() && f.Platform == full.Platform {
+			return f.PublishedAt, nil
+		}
+	}
+	return at, nil
 }
 
 // filledLine is the line the row of a filled .gem keeps: the upstream's own where its stored info file lists these bytes, else ownLine's. A

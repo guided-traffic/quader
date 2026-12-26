@@ -20,7 +20,8 @@ type Store interface {
 	LockGem(ctx context.Context, tx formats.Tx, repoID int64, fold, name string) (held string, err error)
 	// Files reads every file of a gem, in any state, without its specification.
 	Files(ctx context.Context, tx formats.Tx, repoID int64, fold string) ([]rows.File, error)
-	// PutFile records a stored file as live in tx; a tombstone of the same name, version and platform becomes live with it.
+	// PutFile records a stored file as live in tx; a tombstone of the same name, version and platform becomes live with it. A live file is
+	// refused, unless it is these bytes and Quader had not read them (R-GEMS-017): the row then takes what a second read found.
 	PutFile(ctx context.Context, tx formats.Tx, f rows.File) error
 	// SetInfoMD5 writes the MD5 of the gem's info as served in tx ("" for a gem none of whose files is listed).
 	SetInfoMD5(ctx context.Context, tx formats.Tx, repoID int64, fold, md5 string) error

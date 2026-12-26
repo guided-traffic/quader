@@ -75,8 +75,10 @@ func (t *twin) PutPackage(_ context.Context, _ formats.Tx, p rows.Package) error
 			return fmt.Errorf("twin: %s holds a row", p.Path)
 		}
 	}
+	if _, again := t.rows[p.ItemID]; !again {
+		t.order = append(t.order, p.ItemID)
+	}
 	t.rows[p.ItemID] = p
-	t.order = append(t.order, p.ItemID)
 	return nil
 }
 

@@ -142,6 +142,7 @@ formats.CommitEvent: field Replaced bool
 formats.CommitEvent: field ReplacedSHA256 []byte
 formats.CommitEvent: field Replay bool
 formats.CommitEvent: field Repo RepoRef
+formats.CommitEvent: field Reread bool
 formats.CommitEvent: field Size int64
 formats.CommitEvent: field UpstreamURL string
 formats.CommitEvent: field Verified Digests
@@ -233,6 +234,7 @@ formats.Descriptor: field DocumentRows bool
 formats.Descriptor: field DownloadUnit DownloadUnit
 formats.Descriptor: field FileProperties []string
 formats.Descriptor: field Limits Limits
+formats.Descriptor: field MarksUnread bool
 formats.Descriptor: field MaxDocumentBytes int64
 formats.Descriptor: field Names catalog.Names
 formats.Descriptor: field NoCopy string
@@ -686,6 +688,7 @@ formats.RemoteCaps: field Versions VersionLister
 formats.RemoteContext: field Data any
 formats.RemoteContext: field Discovery any
 formats.RemoteContext: field Repo *repository.Repository
+formats.RemoteContext: field Reread bool
 formats.RemoteContext: field Settings json.RawMessage
 formats.RemoteContext: field Upstream *url.URL
 formats.RemoteDocument: field Bytes func(context.Context) ([]byte, error)
@@ -1109,6 +1112,7 @@ formats.CapabilitiesOf: func(Format) Capabilities
 formats.CatalogEntry: func(Format) catalog.Entry
 formats.CheckPath: func(string) error
 formats.CleanPath: func(string) (Path, error)
+formats.CommitReread: func(context.Context, Tx, Format, CommitEvent, VersionID, func(context.Context) (string, VersionID, error)) (string, error)
 formats.DefaultSignatureFetchLimits: func() SignatureFetchLimits
 formats.Delivery: func(*Request) *rules.Set
 formats.DeliveryView: func(*Request) ExposureView
@@ -1195,6 +1199,7 @@ formats.DownloadUnitVersion: value = (repeated, place 2 of its group)
 formats.EmbeddedIcon: value = "icon"
 formats.EmbeddedLicense: value = "license"
 formats.ErrOffline: value = errors.New("formats: the remote repository may not contact its upstream")
+formats.ErrStillUnread: value = errors.New("the format's reader refuses the stored file still")
 formats.FetchAnyFile: value = (repeated, place 2 of its group)
 formats.FetchDocument: value = (repeated, place 3 of its group)
 formats.FetchLeadFile: value = (repeated, place 1 of its group)
@@ -1246,6 +1251,7 @@ formats.PathMetadata: value = (repeated, place 1 of its group)
 formats.PathVolatile: value = (repeated, place 3 of its group)
 formats.ProbeFilesListed: value = MaxProbeFiles + 1
 formats.PropertyUnread: value = untrusted.PropertyUnread
+formats.PropertyUnreadBy: value = untrusted.PropertyUnreadBy
 formats.ProtectedDistTag: value = "dist-tag"
 formats.ProtectedRef: value = "ref"
 formats.ProtectedSuiteNewest: value = "suite-newest"

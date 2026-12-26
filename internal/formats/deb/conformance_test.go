@@ -158,6 +158,7 @@ func conformance(t testing.TB) formattest.Fixture {
 		pool["pool/main/h/hello/hello_"+v+"_amd64.deb"] = d.Bytes
 	}
 	return formattest.Fixture{
+		Reread:     rereadFixture(), // check 39
 		Signatures: signatureCases(t),
 		GateCases:  gateCases(),
 		Rejects:    []string{"pool/%2e%2e/x", "../pool/h/hello/hello_2.10-3_amd64.deb", "dists/stable/InRelease%00"},

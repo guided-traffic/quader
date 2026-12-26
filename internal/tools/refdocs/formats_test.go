@@ -102,6 +102,7 @@ var notShown = map[string]map[string]string{
 		"NoProbe":                "the reason a format has no Probes",
 		"VersionCanon":           "the canonical version, an inner detail of the rules",
 		"DownloadUnit":           "what a download link names, an inner detail of the links",
+		"MarksUnread":            "a commit hook that marks what an upload would refuse, held by kit check 39; file-transfer.md names the remotes that mark",
 		"DocumentRows":           "rows a fill parses from a document, an inner detail of the cache",
 		"QueryCredential":        "a query parameter the authentication stage refuses, named in the format's page and R-AUTH-001",
 	},

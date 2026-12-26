@@ -162,10 +162,10 @@ func newVersion(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEv
 }
 
 // joinLive links the committed file to its live version cur: a POM becomes its lead with its facts when the version has none or the POM
-// is a newer build's (R-MVN-008), the main JAR's facts the version holds kept; a main JAR's plugin prefix and Java line join the
-// version's facts (R-MVN-010, R-MVN-023). Changed attributes rewrite the version's rows of the runtime and the dependencies.
+// is a newer build's (R-MVN-008) or the lead itself, read a second time, the main JAR's facts the version holds kept; a main JAR's plugin
+// prefix and Java line join the version's facts (R-MVN-010, R-MVN-023). Changed attributes rewrite the version's rows of the runtime and the dependencies.
 func joinLive(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, cur *formats.VersionRow, up *upload) error {
-	lead := isPOM(up.file) && (cur.LeadItem == 0 || up.file.File.Build.Number > buildOf(cur.Attributes))
+	lead := isPOM(up.file) && (cur.LeadItem == 0 || up.file.File.Build.Number > buildOf(cur.Attributes) || c.Reread && cur.LeadItem == c.Item.ID)
 	if err := c.Packages.LinkItem(ctx, c.Item, cur.ID, lead); err != nil {
 		return err
 	}

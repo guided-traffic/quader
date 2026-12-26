@@ -72,6 +72,7 @@ func conformance() formattest.Fixture {
 	attPath := gemtest.Path(demo) + attestationsSuffix
 	versions := []string{"0.1.0", "0.9", "1.0.0.a", "1.0.0.rc1", "1.0.0", "1.0.1", "2.0.0"}
 	fx := formattest.Fixture{
+		Reread:          rereadFixture(), // check 39
 		Host:            hostOptions,
 		OptionNames:     optionNames(),
 		NoLocalDocument: "the virtual handlers take each name from one member themselves and never ask Resolver.Metadata, so the merged-metadata cache keeps no RubyGems document (R-GEMS-019)",

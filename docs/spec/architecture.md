@@ -1761,6 +1761,10 @@ type Descriptor struct {
 	// a Helm index's entries, a Debian index's rows), which the task remote-cache-cleanup takes with the document's cache entry
 	// (storage.md R-STOR-045, Q-STOR-787). Kit check 34 holds the statement and a DocumentRowsDropper on the remote adapter to each other.
 	DocumentRows bool
+	// MarksUnread states that the format's commit hook marks a file a remote fetched and an upload would refuse with PropertyUnread. The
+	// job remote-reread reads such a file again from the store, with RemoteContext.Reread and CommitEvent.Reread, once per release and once
+	// after the reader's limits changed (storage.md Q-STOR-8750). It takes a FillInspector; kit check 39 holds the hook to it.
+	MarksUnread bool
 	// StoredJournal states that the platform journals each file a person stores in a local repository of the format, by a publish, a copy
 	// or a move (Q-ARCH-1523), so that a backup's replay brings back from the trash what was stored again after its deletion; an ItemLinker
 	// narrows it to the files a write was about (Q-ARCH-1533). Removals and restores from the trash it journals for every format
@@ -2675,6 +2679,13 @@ type RemovalLocker interface {
 type ItemsCopier interface {
 	OnItemsCopied(ctx context.Context, tx Tx, e CopyEvent) error
 }
+
+// CommitReread runs the commit hook on a marked file that was read again (Descriptor.MarksUnread, storage.md Q-STOR-8750): CommitEvent.Reread
+// is true, nothing was committed, and the hook ends as a fill of the same bytes ends. It answers ErrStillUnread when the hook marked the
+// file again, and an upstream_package_mismatch when the file would move to another version; on every error the caller rolls back and writes
+// the stamp alone, the property <PropertyPrefix> + PropertyUnreadBy. RemoteContext.Reread tells the FillInspector that nothing was fetched.
+func CommitReread(ctx context.Context, tx Tx, f Format, e CommitEvent, was VersionID,
+	after func(ctx context.Context) (unread string, version VersionID, err error)) (unread string, err error)
 
 // VersionCopier names the closure of a version a copy takes and each item's target path (R-STOR-119, ADR-480); another name or
 // version reaches it only where the format states Descriptor.CopyRenames (Q-STOR-771).
@@ -4877,6 +4888,15 @@ built in [checks_caller.go](../../internal/formats/formattest/checks_caller.go))
     route is `Volatile`, and its answer lets no shared HTTP cache keep it. It asks what check 12 leaves out: `Volatile` and identity routes,
     the routes in `NoContent` and the cases that answer `401`. Skipped by a format without such a route. In process, bytes, milliseconds.
 
+Check 39 is specified with the mark of an unread file ([Q-STOR-8750](storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed),
+built in [checks_reread.go](../../internal/formats/formattest/checks_reread.go)):
+
+39. Second read, for a format that declares `Descriptor.MarksUnread`: a file stored with the mark is read again as the job `remote-reread`
+    reads it. One the reader takes ends as a first fetch of the same bytes ends, held to a digest or not: the same items, versions,
+    attributes, properties, facts of the package page and rows of the format (`Fixture.Reread`). One it refuses keeps what it had and gets
+    the stamp, and a second run changes nothing. The in-memory host refuses the mark of a format that does not declare it. Skipped by a
+    format without the declaration. In process, a few hundred bytes, milliseconds.
+
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
 later class cannot pass a check vacuously. The kit also refuses a skip that the format contradicts:
@@ -4886,7 +4906,7 @@ answers `FirstMatch` for every path), check 6 with an `Upload` route, check 8 wi
 package names or a route that writes, check 10 with package names, check 11 with a view adapter, check 14 with a
 vulnerability adapter, check 15 with wiki content, checks 16 and 17 with a `Download` route, check 26 on a format that declares
 `ChecksumSidecars`, check 27 on one with package names and a route that writes or `PinsAndClaims`, check 34 on one that states
-`DocumentRows`. Checks 2, 18, 29 and 35 are never
+`DocumentRows`, check 39 on one that states `MarksUnread`. Checks 2, 18, 29 and 35 are never
 skipped. A check with nothing to run over (an empty fixture) fails unless it
 is skipped. npm and NuGet skip no check (`TestR_ARCH_010_NoCheckIsSkipped`); what a check of theirs does not look at
 is an entry of `NoRevision` or `NoContent`, each with its reason, in the format's `conformance_test.go`.
@@ -5636,6 +5656,7 @@ Normative rules:
 | `retention-run` | [storage.md](storage.md) R-STOR-040 (P1) | Queue `default`. Dedup key `retention:<policy key>`, `exclusive`. `MaxAttempts: 1`, so the reaper fails a run whose worker was lost instead of re-queueing it. The kind name is fixed here, because storage.md names none. |
 | `secrets-reencrypt` | R-ARCH-021 | Manual task without a schedule, `exclusive`. It refuses to start while the replicas' key rings are incompatible. |
 | `data_migration_<name>` | R-ARCH-026 | Resumable through `checkpoint` |
+| `remote-reread` | [storage.md](storage.md) R-STOR-019, [Q-STOR-8750](storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed) | Queue `index`, dedup key `remote-reread:<item id>`, `coalesce`: one job per file of a remote that is marked `<prefix>unread` and due, enqueued by the task `describe` alone. It reads the stored object, never the upstream, and commits in one transaction. `MaxAttempts: 5`. |
 | `nuget-symbol-index` | [formats/nuget.md](formats/nuget.md) R-NUGET-021 (P1) | Queue `index`, dedup key `nuget-symbol-index:<version id>`, `exclusive`: one job per symbol package, enqueued in the symbol push's commit, by a reindex of the repository (`nuget-reindex`, queue `index`, `coalesce` on `index:<repository id>`) and, for a package that waits without a job, by the task `describe` ([formats/nuget.md](formats/nuget.md) Q-NUGET-181). The handler re-checks `indexed_at` under the `nuget_symbol_package` row lock, so a released, retried or reindex-started run commits nothing twice; a package that cannot be indexed ends with `index_error` instead of failing the job. |
 | `nuget-nuspec-extract` | [formats/nuget.md](formats/nuget.md) Q-NUGET-193 | Queue `index`, dedup key `nuget-nuspec-extract:<version id>`, `exclusive`: one job per version a copy gave a local repository without its `.nuspec`, enqueued in the copy's transaction five seconds ahead, behind the copy's request, which extracts its first four versions itself. The handler reads the `.nuspec` entry of the stored `.nupkg` and commits it as the version's item; a version that left or a `.nuspec` held already ends the job without a write. |
 | `rubygems-index` | [formats/rubygems.md](formats/rubygems.md) R-GEMS-020 | Queue `index`, dedup key `index:<repository id>`, `coalesce`: one build per virtual RubyGems repository or remote with delivery rules, asked for by a request whose members moved on since the stored build and delayed so two builds are `rubygems.virtual_index_interval` apart. A run reads what each remote member appended since its cursor, appends a line per changed name to `versions` and writes the file anew on the month's first run; it holds no transaction while it reads. `MaxAttempts: 5`. |

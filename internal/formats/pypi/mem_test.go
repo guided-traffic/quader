@@ -171,9 +171,13 @@ func (t *twin) PutFile(_ context.Context, _ formats.Tx, f rows.File) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	f.State = rows.StateLive
+	k := fileKey{f.RepoID, f.Project, f.Filename}
+	if held, ok := t.files[k]; ok && held.State == rows.StateLive && held.SHA256 == f.SHA256 { // a second read, as the statement has it
+		f.UploadedAt, t.files[k] = held.UploadedAt, f
+		return nil
+	}
 	t.clock = t.clock.Add(time.Second)
 	f.UploadedAt = t.clock
-	k := fileKey{f.RepoID, f.Project, f.Filename}
 	t.files[k] = f
 	t.order = append(t.order, k)
 	return nil

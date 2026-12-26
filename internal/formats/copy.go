@@ -30,6 +30,10 @@ type ItemsCopier interface {
 // platform refuses to copy a version that holds it, once for every format, before the target's [ItemsCopier] runs.
 const PropertyUnread = untrusted.PropertyUnread
 
+// PropertyUnreadBy ends the property beside [PropertyUnread] that names the release and the limits that refused the file last. The platform
+// writes it after a second read ([Descriptor.MarksUnread]); a format neither reads nor writes it.
+const PropertyUnreadBy = untrusted.PropertyUnreadBy
+
 // CopyEvent is one unit of a copy as the target's format meets it. Packages is bound to Target; Data is the format's data port, which
 // reads the source's rows as well, since one port serves every repository of the format.
 type CopyEvent struct {

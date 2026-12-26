@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -208,8 +209,13 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		return err
 	}
 	copy(row.SHA256[:], c.Digests.SHA256)
-	if inListing && !listed.published.IsZero() {
+	switch {
+	case inListing && !listed.published.IsZero():
 		row.PublishedAt = listed.published
+	case c.Reread:
+		if row.PublishedAt, err = storedSince(ctx, st, tx, row, at); err != nil {
+			return err
+		}
 	}
 	if err := st.PutVersion(ctx, tx, row); err != nil {
 		return err
@@ -220,13 +226,33 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	return st.MirrorListing(ctx, tx, c.Repo.ID, names.Fold(name), name, up.listed())
 }
 
+// storedSince is when the live version of row was recorded, which a second read of its archive does not change (CommitEvent.Reread); at for
+// one without a row.
+func storedSince(ctx context.Context, st Store, tx formats.Tx, row rows.Version, at time.Time) (time.Time, error) {
+	held, err := st.Versions(ctx, tx, row.RepoID, row.Fold)
+	if err != nil {
+		return at, err
+	}
+	for _, v := range held {
+		if v.State == rows.StateLive && v.Canonical == row.Canonical {
+			return v.PublishedAt, nil
+		}
+	}
+	return at, nil
+}
+
 // joinFilled links the archive to the live version of its string, or creates the version with the archive as its lead and the search's
-// attributes of its pubspec; it returns the version.
+// attributes of its pubspec; it returns the version. A second read of the version's lead (CommitEvent.Reread) writes its attributes again: the
+// first one's were the listing's.
 func joinFilled(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, live []formats.VersionRow, version string, spec []byte) (formats.VersionID, error) {
 	for _, v := range live {
-		if v.Version == version {
-			return v.ID, c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0)
+		if v.Version != version {
+			continue
 		}
+		if err := c.Packages.LinkItem(ctx, c.Item, v.ID, v.LeadItem == 0); err != nil || !c.Reread || v.LeadItem != c.Item.ID {
+			return v.ID, err
+		}
+		return v.ID, c.Packages.SetVersionAttributes(ctx, v.ID, versionAttributes(spec))
 	}
 	return c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{
 		Version: version, DisplayVersion: version, LeadItem: &c.Item, Attributes: versionAttributes(spec), CreatedBy: c.Actor,

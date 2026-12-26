@@ -324,6 +324,11 @@ type Descriptor struct {
 	// entry (storage.md R-STOR-045, Q-STOR-787). Kit check 34 holds a format that states it to a [DocumentRowsDropper] on its remote
 	// adapter, and a format with the hook to the statement.
 	DocumentRows bool
+	// MarksUnread states that the format's commit hook marks a file a remote fetched and an upload would refuse with [PropertyUnread].
+	// The job remote-reread reads such a file again from the store, once per release and once after the reader's limits changed: it hands
+	// the file to the [FillInspector] with [RemoteContext.Reread] and to OnCommit with [CommitEvent.Reread] (storage.md Q-STOR-8750).
+	// Validate refuses it of a format without a FillInspector; kit check 39 holds the hook to it.
+	MarksUnread bool
 	// StoredJournal states that the platform journals each file a person stores in a local repository of the format, by a publish, a copy or
 	// a move (architecture.md Q-ARCH-1523): one object of the revocation journal per file. A backup's replay then brings bytes back from
 	// the trash that were stored again after their deletion. It is for a format whose files are few, or whose files name each other, so
@@ -908,6 +913,17 @@ func validateProperties(id ID, d Descriptor) error {
 	return nil
 }
 
+// validateStored holds what a format states of its stored files to the hooks that answer for it.
+func validateStored(id ID, d Descriptor, c Capabilities) error {
+	if !d.StoredJournal && c.ItemLinker != nil {
+		return fmt.Errorf("%q has an ItemLinker and no StoredJournal whose entries it would answer for (Q-ARCH-1533)", id)
+	}
+	if d.MarksUnread && (c.Remote.Fill == nil || d.PropertyPrefix == "") {
+		return fmt.Errorf("%q declares MarksUnread and needs a FillInspector and a property prefix (Q-STOR-8750)", id)
+	}
+	return nil
+}
+
 // Validate runs the contract checks of Register on a format without registering
 // it: the checks that need no registry. The conformance kit runs it too, so a
 // format's own tests fail with the message the process would exit with.
@@ -935,8 +951,8 @@ func Validate(f Format) error {
 	if d.VerifyAnnouncedDigests != d.ChecksumAlwaysVerified {
 		return fmt.Errorf("%q: VerifyAnnouncedDigests (%t) and Facts.ChecksumAlwaysVerified (%t) must agree", id, d.VerifyAnnouncedDigests, d.ChecksumAlwaysVerified)
 	}
-	if !d.StoredJournal && CapabilitiesOf(f).ItemLinker != nil {
-		return fmt.Errorf("%q has an ItemLinker and no StoredJournal whose entries it would answer for (Q-ARCH-1533)", id)
+	if err := validateStored(id, d, CapabilitiesOf(f)); err != nil {
+		return err
 	}
 	if d.DataPort != nil && d.DataPort.Kind() != reflect.Interface {
 		return fmt.Errorf("%q: the data port %v is no interface type", id, d.DataPort)

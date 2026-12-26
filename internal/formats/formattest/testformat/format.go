@@ -788,6 +788,7 @@ func (f Format) Descriptor() formats.Descriptor {
 		DataPort:         reflect.TypeFor[Store](),
 		NotifyAreas:      []string{catalog.MetadataChangedArea},
 		DocumentRows:     f.has(string(DropsDocumentRows)) || f.has(string(KeepsDocumentRows)),
+		MarksUnread:      f.marksUnread() && !f.has(string(MarkUndeclared)),
 	}
 }
 
@@ -1166,6 +1167,9 @@ func (f Format) OnCommit(ctx context.Context, _ formats.Tx, c formats.CommitEven
 	}
 	if c.Inspection == nil {
 		return f.fillCommitted(ctx, c)
+	}
+	if c.Origin == formats.OriginFill && f.marksUnread() {
+		return f.commitMarked(ctx, c)
 	}
 	pkg, created, err := c.Packages.EnsureLocked(ctx, c.Repo, c.Inspection.Package, c.Inspection.Package)
 	if err != nil {

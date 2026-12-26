@@ -303,7 +303,8 @@ VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::text,
 ON CONFLICT (repo_id, project, filename) DO UPDATE
    SET version = EXCLUDED.version, kind = EXCLUDED.kind, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
        requires_python = EXCLUDED.requires_python, core_metadata_sha256 = EXCLUDED.core_metadata_sha256,
-       provenance_sha256 = EXCLUDED.provenance_sha256, uploaded_at = now(), state = 'live', removed_at = NULL
+       provenance_sha256 = EXCLUDED.provenance_sha256, state = 'live', removed_at = NULL,
+       uploaded_at = CASE WHEN pypi_files.state = 'live' AND pypi_files.sha256 = EXCLUDED.sha256 THEN pypi_files.uploaded_at ELSE now() END
 `
 
 type PyPIPutFileParams struct {
@@ -320,7 +321,8 @@ type PyPIPutFileParams struct {
 }
 
 // Records a stored file. A row of the name that is deleted or in the trash holds the same digest (the format checked it under the
-// package's lock) and becomes live again with the new upload's facts, its provenance included (R-PYPI-027).
+// package's lock) and becomes live again with the new upload's facts, its provenance included (R-PYPI-027). A live row of these bytes is a
+// remote's file read a second time (storage.md Q-STOR-8750): it keeps the time of its first.
 func (q *Queries) PyPIPutFile(ctx context.Context, arg PyPIPutFileParams) error {
 	_, err := q.db.Exec(ctx, pyPIPutFile,
 		arg.RepoID,

@@ -48,6 +48,7 @@ func conformance() formattest.Fixture {
 	}
 	versions := []string{"0.1.0", "1.0.0-dev.1", "1.0.0", "1.0.0+1", "1.0.1", "2.0.0-beta", "2.0.0"}
 	fx := formattest.Fixture{
+		Reread:      rereadFixture(), // check 39
 		OptionNames: optionNames(),
 		// The scanning's data holds a record of acme_core, so that every listing names advisoriesUpdated and the advisories answer
 		// (R-PUB-020).

@@ -11,7 +11,8 @@ FROM apk_packages
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text;
 
 -- name: ApkPutPackage :exec
--- Records a stored package file as live (R-APK-013).
+-- Records a stored package file as live (R-APK-013). An item has a row already when a remote's file is read a second time (storage.md
+-- Q-STOR-8750): the row takes what the read found and keeps its path, its identity and the time it was stored.
 INSERT INTO apk_packages (item_id, repo_id, path, dir, arch, name, version, package_arch, format, identity, datahash, sha256, size,
                           installed_size, description, url, license, origin, maintainer, commit, build_time, provider_priority, depends,
                           provides, install_if, replaces, signatures, v2_bytes, v2_decoded, v3_bytes, v3_decoded)
@@ -22,7 +23,12 @@ VALUES (sqlc.arg(item_id)::bigint, sqlc.arg(repo_id)::bigint, sqlc.arg(path)::te
         sqlc.arg(origin)::text, sqlc.arg(maintainer)::text, sqlc.arg(commit)::text, sqlc.arg(build_time)::bigint,
         sqlc.arg(provider_priority)::bigint, sqlc.arg(depends)::text[], sqlc.arg(provides)::text[], sqlc.arg(install_if)::text[],
         sqlc.arg(replaces)::text[], sqlc.arg(signatures)::jsonb, sqlc.arg(v2_bytes)::bigint, sqlc.arg(v2_decoded)::bigint,
-        sqlc.arg(v3_bytes)::bigint, sqlc.arg(v3_decoded)::bigint);
+        sqlc.arg(v3_bytes)::bigint, sqlc.arg(v3_decoded)::bigint)
+ON CONFLICT (item_id) DO UPDATE
+   SET installed_size = EXCLUDED.installed_size, description = EXCLUDED.description, url = EXCLUDED.url, license = EXCLUDED.license,
+       origin = EXCLUDED.origin, maintainer = EXCLUDED.maintainer, commit = EXCLUDED.commit, build_time = EXCLUDED.build_time,
+       provider_priority = EXCLUDED.provider_priority, depends = EXCLUDED.depends, provides = EXCLUDED.provides,
+       install_if = EXCLUDED.install_if, replaces = EXCLUDED.replaces, signatures = EXCLUDED.signatures;
 
 -- name: ApkSetState :many
 -- Moves the row of an item to the trash or back (R-APK-014); returns what it takes of its directory's indexes when it had one.

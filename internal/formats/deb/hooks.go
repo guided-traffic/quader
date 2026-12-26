@@ -136,6 +136,12 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err := st.RecordCoordinates(ctx, tx, c.Repo.ID, c.Item.ID); err != nil {
 		return err
 	}
+	if c.Reread {
+		// The row the job wrote for the file nobody could read goes, so that the job reads the file's own control paragraph (R-DEB-037).
+		if err := st.ForgetCached(ctx, tx, c.Repo.ID, []int64{c.Item.ID}); err != nil {
+			return err
+		}
+	}
 	return st.QueueDescribe(ctx, tx, c.Repo.ID, name)
 }
 

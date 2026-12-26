@@ -27,6 +27,9 @@ func (a remoteAdapter) InspectsFill(p formats.Path) bool {
 // the spool's size and SHA-256 alone, and records nothing: the commit lists the version as a fetched file's.
 func (a remoteAdapter) InspectFill(_ context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	want, _ := a.built(p)
+	if a.f.marksUnread() && strings.HasSuffix(p.Path, ".tgz") {
+		return a.f.inspectMarked(p, sp)
+	}
 	if sum := sha256.Sum256(want); sp.Size() != int64(len(want)) || !bytes.Equal(sp.Digests().SHA256, sum[:]) {
 		code := errs.CodeUpstreamIntegrityMismatch
 		if a.f.has(string(FillRefusesAsUpstream)) {

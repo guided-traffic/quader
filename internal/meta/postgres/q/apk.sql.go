@@ -193,6 +193,11 @@ VALUES ($1::bigint, $2::bigint, $3::text, $4::text, $5::text,
         $22::bigint, $23::text[], $24::text[], $25::text[],
         $26::text[], $27::jsonb, $28::bigint, $29::bigint,
         $30::bigint, $31::bigint)
+ON CONFLICT (item_id) DO UPDATE
+   SET installed_size = EXCLUDED.installed_size, description = EXCLUDED.description, url = EXCLUDED.url, license = EXCLUDED.license,
+       origin = EXCLUDED.origin, maintainer = EXCLUDED.maintainer, commit = EXCLUDED.commit, build_time = EXCLUDED.build_time,
+       provider_priority = EXCLUDED.provider_priority, depends = EXCLUDED.depends, provides = EXCLUDED.provides,
+       install_if = EXCLUDED.install_if, replaces = EXCLUDED.replaces, signatures = EXCLUDED.signatures
 `
 
 type ApkPutPackageParams struct {
@@ -229,7 +234,8 @@ type ApkPutPackageParams struct {
 	V3Decoded        int64
 }
 
-// Records a stored package file as live (R-APK-013).
+// Records a stored package file as live (R-APK-013). An item has a row already when a remote's file is read a second time (storage.md
+// Q-STOR-8750): the row takes what the read found and keeps its path, its identity and the time it was stored.
 func (q *Queries) ApkPutPackage(ctx context.Context, arg ApkPutPackageParams) error {
 	_, err := q.db.Exec(ctx, apkPutPackage,
 		arg.ItemID,

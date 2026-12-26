@@ -529,7 +529,9 @@ INSERT INTO maven_files (repo_id, path, group_id, artifact_id, version, build_nu
 VALUES ($1::bigint, $2::text, $3::text, $4::text,
         $5::text, $6::integer, $7, $8::text,
         $9::text, $10::bytea, $11::boolean)
-ON CONFLICT (repo_id, path) DO UPDATE SET stored_at = now(), removed_at = NULL, sha256 = EXCLUDED.sha256, archetype = EXCLUDED.archetype
+ON CONFLICT (repo_id, path) DO UPDATE
+   SET stored_at = CASE WHEN maven_files.removed_at IS NULL AND maven_files.sha256 = EXCLUDED.sha256 THEN maven_files.stored_at ELSE now() END,
+       removed_at = NULL, sha256 = EXCLUDED.sha256, archetype = EXCLUDED.archetype
 `
 
 type MavenPutFileParams struct {
@@ -547,7 +549,8 @@ type MavenPutFileParams struct {
 }
 
 // Records a stored file. A deploy's tombstone of the path holds the same bytes (the format checked them under the package's lock) and
-// becomes live again; a remote's file fetched again after a removal takes the bytes its upstream holds now (R-MVN-014).
+// becomes live again; a remote's file fetched again after a removal takes the bytes its upstream holds now (R-MVN-014). A live row of these
+// bytes is a remote's POM read a second time (storage.md Q-STOR-8750): it keeps the time of its first.
 func (q *Queries) MavenPutFile(ctx context.Context, arg MavenPutFileParams) error {
 	_, err := q.db.Exec(ctx, mavenPutFile,
 		arg.RepoID,

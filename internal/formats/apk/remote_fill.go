@@ -60,27 +60,40 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	if err := in.checkName(ap); err != nil {
 		return nil, identityMismatch(p.Path, "is not the package its file name names", err)
 	}
-	st, err := portOf(rc.Data)
-	if err != nil {
+	if err := listedIdentity(ctx, rc, ap, in, p.Path); err != nil {
 		return nil, err
 	}
+	at := fetchedAt(ap, in.info)
+	if in, err = in.recorded(at, sp.Size()); err != nil {
+		return nil, err
+	}
+	return &formats.Inspection{Package: in.info.Name, Version: in.info.Version, Properties: in.fetched(at), Payload: in}, nil
+}
+
+// listedIdentity refuses a fetched package whose identity no row of its directory's stored indexes names for its name and version. A stored
+// file read a second time was held to them when it was fetched; its directory lists the package's newest version alone, so the indexes
+// may name it no more.
+func listedIdentity(ctx context.Context, rc formats.RemoteContext, ap apkPath, in *incoming, path string) error {
+	if rc.Reread {
+		return nil
+	}
+	st, err := portOf(rc.Data)
+	if err != nil {
+		return err
+	}
 	if rc.Repo == nil {
-		return nil, errs.E(errs.Internal, errs.CodeInternal, "apk: the fill has no repository")
+		return errs.E(errs.Internal, errs.CodeInternal, "apk: the fill has no repository")
 	}
 	es, err := st.RemoteFileEntries(ctx, nil, rc.Repo.NumericID(), ap.dir, in.info.Name, in.info.Version)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for _, e := range es {
 		if bytes.Equal(e.Identity, in.info.Hash) {
-			at := fetchedAt(ap, in.info)
-			if in, err = in.recorded(at, sp.Size()); err != nil {
-				return nil, err
-			}
-			return &formats.Inspection{Package: in.info.Name, Version: in.info.Version, Properties: in.fetched(at), Payload: in}, nil
+			return nil
 		}
 	}
-	return nil, identityMismatch(p.Path, "has the identity "+in.info.Checksum()+", which no index of its directory names for it", nil)
+	return identityMismatch(path, "has the identity "+in.info.Checksum()+", which no index of its directory names for it", nil)
 }
 
 // recorded is what the remote records of the package, a file of size bytes fetched to at: all of it, or what names the file, marked,

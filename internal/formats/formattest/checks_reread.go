@@ -1,0 +1,245 @@
+package formattest
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+)
+
+// CheckReread is check 39 (storage.md Q-STOR-8750): a file a remote stored and marked unread is read again by the job remote-reread. One the
+// format's reader takes by now loses the mark, and the repository ends as after a first fetch of the same bytes: the same items, versions,
+// attributes, properties, facts of the package page and rows of the format. One it refuses still keeps what it had and gets the stamp,
+// and a second run with the same stamp does nothing. It is run for every format that declares Descriptor.MarksUnread; a format that
+// writes the mark without the declaration fails at the write. In process, a few hundred bytes, milliseconds.
+const CheckReread Check = 39
+
+// RereadFixture is the file of check 39, required of a format that declares Descriptor.MarksUnread.
+type RereadFixture struct {
+	// Path is the canonical path of the file in a remote repository.
+	Path string
+	// Taken are bytes the format's reader takes at Path. Unread are bytes it stores there and marks. The check stores Taken with what the
+	// reader said of Unread: what an older release, whose reader refused Taken, left behind.
+	Taken, Unread []byte
+	// Seed stores what the fill reads beside the file (the upstream's listing or index); nil stores nothing.
+	Seed func(h *Host) error
+	// Rows are the format's own rows of the file as its twin holds them, which encoding/json writes; times are left out of the comparison.
+	Rows func(h *Host) any
+}
+
+// rereadStamp is what the kit's reader leaves at a file it refuses.
+const rereadStamp = "v1.0.0 kit"
+
+// reread is check 39.
+func (r *run) reread() {
+	fx := r.fx.Reread
+	switch {
+	case !r.d.MarksUnread && fx != nil:
+		r.failf("%s: the fixture has Reread and the format does not declare Descriptor.MarksUnread", CheckReread)
+		return
+	case !r.d.MarksUnread:
+		r.res.Skipped = "the format's remotes mark no file unread"
+		return
+	case fx == nil || fx.Rows == nil:
+		r.failf("%s: the format declares Descriptor.MarksUnread and its fixture has no Reread with the format's rows", CheckReread)
+		return
+	}
+	for _, held := range []bool{true, false} {
+		name := "a file nothing held to a digest"
+		if held {
+			name = "a file held to a digest"
+		}
+		if err := r.rereadTaken(fx, held); err != nil {
+			r.failf("%s: %s: %v", CheckReread, name, err)
+		}
+	}
+	if err := r.rereadRefused(fx); err != nil {
+		r.failf("%s: a file the reader refuses still: %v", CheckReread, err)
+	}
+}
+
+// rereadHost is a remote with the fixture's file stored as fill says: the bytes, and the bytes whose inspection they are stored with.
+func (r *run) rereadHost(fx *RereadFixture, body, read []byte, held bool) (*Host, error) {
+	at := time.Date(2026, time.January, 2, 3, 4, 5, 0, time.UTC)
+	h := r.hostWith(formats.Remote, func(o *HostOptions) { o.Now = func() time.Time { return at } })
+	if fx.Seed != nil {
+		if err := fx.Seed(h); err != nil {
+			return nil, fmt.Errorf("the seed: %w", err)
+		}
+	}
+	ctx, p := context.Background(), formats.Path{Path: fx.Path}
+	ins, err := h.inspectFill(ctx, p, read, false)
+	if err != nil {
+		return nil, fmt.Errorf("the first read: %w", err)
+	}
+	var verified formats.Digests
+	if held {
+		verified = formats.Digests{SHA256: digests(body).SHA256}
+	}
+	_, err = h.FillHeld(ctx, p, "application/octet-stream", body, ins, verified)
+	return h, err
+}
+
+func (r *run) rereadTaken(fx *RereadFixture, held bool) error {
+	fresh, err := r.rereadHost(fx, fx.Taken, fx.Taken, held)
+	if err != nil {
+		return fmt.Errorf("a first fetch of Taken: %w", err)
+	}
+	if code := fresh.unread(fx.Path); code != "" {
+		return fmt.Errorf("the reader marks Taken with %s", code)
+	}
+	h, err := r.rereadHost(fx, fx.Taken, fx.Unread, held)
+	if err != nil {
+		return fmt.Errorf("a first fetch of Unread: %w", err)
+	}
+	if h.unread(fx.Path) == "" {
+		return errors.New("the reader does not mark Unread")
+	}
+	if taken, err := h.Reread(context.Background(), fx.Path, rereadStamp); err != nil || !taken {
+		return fmt.Errorf("the second read did not take the file: %w", err)
+	}
+	if got, want := r.rereadEnd(fx, h), r.rereadEnd(fx, fresh); got != want {
+		return fmt.Errorf("the repository does not end as after a first fetch of the same bytes:\n%s", lineDiff(got, want))
+	}
+	return nil
+}
+
+func (r *run) rereadRefused(fx *RereadFixture) error {
+	h, err := r.rereadHost(fx, fx.Unread, fx.Unread, true)
+	if err != nil {
+		return err
+	}
+	mark, stamp := h.unread(fx.Path), r.d.PropertyPrefix+formats.PropertyUnreadBy
+	before := r.rereadEnd(fx, h)
+	for i, want := range []error{formats.ErrStillUnread, nil} {
+		taken, err := h.Reread(context.Background(), fx.Path, rereadStamp)
+		if taken || !errors.Is(err, want) {
+			return fmt.Errorf("run %d took the file: %t, %w", i+1, taken, err)
+		}
+		props := h.propertiesAt(fx.Path)
+		if props[stamp] != rereadStamp || h.unread(fx.Path) != mark {
+			return fmt.Errorf("after run %d the properties are %v, want the mark %s and the stamp %s", i+1, props, mark, rereadStamp)
+		}
+		h.unstamp(fx.Path, stamp)
+		if after := r.rereadEnd(fx, h); after != before {
+			return fmt.Errorf("run %d changed more than the stamp:\n%s", i+1, lineDiff(after, before))
+		}
+		h.stamp(fx.Path, stamp, rereadStamp)
+	}
+	return nil
+}
+
+// rereadEnd is where a Host stands: the generic rows, the facts of the package page and the format's rows.
+func (r *run) rereadEnd(fx *RereadFixture, h *Host) string {
+	rows, err := json.MarshalIndent(fx.Rows(h), "", " ")
+	return (&twice{h: h}).state() + r.pageFacts(h) + fmt.Sprintf("\nrows %s %v", timeless(rows), err)
+}
+
+// inspectFill hands data to the format's FillInspector as the remote engine does.
+func (h *Host) inspectFill(ctx context.Context, p formats.Path, data []byte, again bool) (*formats.Inspection, error) {
+	fi := formats.CapabilitiesOf(h.f).Remote.Fill
+	if fi == nil || !fi.InspectsFill(p) {
+		return nil, fmt.Errorf("formattest: the format inspects no fill at %s", p.Path)
+	}
+	base := "https://upstream.kit.test/"
+	if rs, ok := h.Repo().Remote(); ok && rs.URL != "" {
+		base = rs.URL
+	}
+	bu, err := url.Parse(base)
+	if err != nil {
+		return nil, err
+	}
+	rc := formats.RemoteContext{Repo: h.Repo(), Upstream: bu, Settings: h.settings(), Data: h.opts.Data, Reread: again}
+	return fi.InspectFill(ctx, rc, p, storedSpool{data})
+}
+
+// Reread reads the live file at the canonical path p again as the job remote-reread does (storage.md Q-STOR-8750), for a file that is
+// marked unread and does not carry the stamp: taken says that it lost the mark. A file the reader refuses still gets the stamp and answers
+// formats.ErrStillUnread; any other refusal is returned with the stamp written as well.
+func (h *Host) Reread(ctx context.Context, p, stamp string) (taken bool, err error) {
+	prefix := h.f.Descriptor().PropertyPrefix
+	h.mu.Lock()
+	rec, ok := h.items[p]
+	if !ok || rec.removed || h.props[rec.ref.ID][prefix+formats.PropertyUnread] == "" || h.props[rec.ref.ID][prefix+formats.PropertyUnreadBy] == stamp {
+		h.mu.Unlock()
+		return false, nil
+	}
+	was := rec.version
+	unchecked := h.props[rec.ref.ID][prefix+"unchecked"] != ""
+	h.mu.Unlock()
+	path := formats.Path{Path: p}
+	ins, err := h.inspectFill(ctx, path, rec.data, true)
+	if err == nil {
+		err = h.transact(ctx, nil, func(tx formats.Tx, w formats.PackageWriter) error {
+			ev := formats.CommitEvent{
+				Repo: h.ref, Item: rec.ref, Path: path, Size: int64(len(rec.data)), Digests: rec.digests, Inspection: ins, Packages: w, Data: h.opts.Data,
+			}
+			if !unchecked {
+				ev.Verified = rec.digests
+			}
+			_, err := formats.CommitReread(ctx, tx, h.f, ev, was, func(context.Context) (string, formats.VersionID, error) {
+				h.mu.Lock()
+				defer h.mu.Unlock()
+				return h.props[rec.ref.ID][prefix+formats.PropertyUnread], rec.version, nil
+			})
+			return err
+		})
+	}
+	if err != nil {
+		h.stamp(p, prefix+formats.PropertyUnreadBy, stamp)
+		return false, err
+	}
+	return true, nil
+}
+
+func (h *Host) stamp(p, key, value string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.props[h.items[p].ref.ID][key] = value
+}
+
+func (h *Host) unstamp(p, key string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.props[h.items[p].ref.ID], key)
+}
+
+// propertiesAt are the properties of the file at p; none for a path that holds none.
+func (h *Host) propertiesAt(p string) map[string]string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if rec, ok := h.items[p]; ok {
+		return maps0(h.props[rec.ref.ID])
+	}
+	return nil
+}
+
+func (h *Host) unread(p string) string {
+	return h.propertiesAt(p)[h.f.Descriptor().PropertyPrefix+formats.PropertyUnread]
+}
+
+// marksUndeclared refuses the mark of a format that does not declare that it writes it: the job would never read its files again.
+func marksUndeclared(d formats.Descriptor, props map[string]string) error {
+	for k := range props {
+		if !d.MarksUnread && strings.TrimPrefix(k, d.PropertyPrefix) == formats.PropertyUnread {
+			return errs.E(errs.Internal, errs.CodeInternal, "formattest: the format writes the property "+k+" and does not declare Descriptor.MarksUnread (kit check 39)")
+		}
+	}
+	return nil
+}
+
+// storedSpool is a stored file as a reader of a fill sees it.
+type storedSpool struct{ data []byte }
+
+func (s storedSpool) Digests() formats.Digests       { return digests(s.data) }
+func (s storedSpool) Size() int64                    { return int64(len(s.data)) }
+func (s storedSpool) Open() (io.ReadCloser, error)   { return io.NopCloser(bytes.NewReader(s.data)), nil }
+func (s storedSpool) ReaderAt() (io.ReaderAt, error) { return bytes.NewReader(s.data), nil }

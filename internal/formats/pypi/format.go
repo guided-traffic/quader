@@ -78,6 +78,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		Clients:         clients(), // pip with Twine, uv and Poetry, and their setup (setup.go, R-PYPI-020)
 		Names:           projectNames{},
 		PropertyPrefix:  "pypi.",
+		MarksUnread:     true,
 		// Each wheel and the sdist is the whole version for its platform; the .metadata beside a wheel is no fetch (R-PYPI-008).
 		VersionFetch: formats.FetchAnyFile,
 		DataPort:     reflect.TypeFor[Store](),

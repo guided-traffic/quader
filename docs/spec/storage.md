@@ -2969,6 +2969,9 @@ Content-Type: application/json
   it with `<format's property prefix>unread` and the code of the upload's refusal (`npm.unread` = `npm_bad_publish`). A copy or a promotion
   of a version with a marked file is refused with `upload_would_be_refused`, and the text names the file and the reason. Nothing is read
   at the copy. A generic target takes the file as a plain file ([Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
+  The task `describe` reads a marked file again from the store, once per release the installation runs and once after the reader's limits
+  changed: one the reader takes by now ends as a fetch of it ends, without the mark
+  ([Q-STOR-8750](#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)).
 - A format may also refuse an item with its own per-item codes, whatever `overwrite` says. NuGet
   refuses a version that the target holds with other bytes (`nuget_version_exists`) and a version
   that is tombstoned there (`nuget_version_deleted`); a version the target holds with identical
@@ -16353,9 +16356,72 @@ decides a copy as a publish.
 of `<file>` would be refused: `<reason>`", the first sentence the list of codes says of it. Only a refusal of the content marks a file: a
 store that fails marks nothing and fails the fill or the job. A read that did not end within the reader's deadline marks the file, since
 its upload does not pass either. A whole version is refused for one marked file. A file cached before the marks existed carries none
-until it is fetched again.
+until it is fetched again. When the mark ends is [Q-STOR-8750](#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed).
 
 **Applied in the spec:** R-STOR-019, Q-STOR-741, R-ARCH-008, R-NPM-050, R-PYPI-012, R-PYPI-013, R-MVN-014, R-MVN-025, R-CONAN-015.
+
+### Q-STOR-8750 · A marked file is read again once per release, and after its limits changed
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-REREAD-1) — selected from the options below; it stands until the
+owner objects.
+
+**Built:** the selection and the stamp in [internal/packages/reread](../../internal/packages/reread/reread.go), the job `remote-reread` in
+[formathost/reread.go](../../internal/formathost/reread.go), `formats.CommitReread`, `Descriptor.MarksUnread`, `CommitEvent.Reread` and
+`RemoteContext.Reread`, npm's second read in [describe.go](../../internal/formatdata/npm/describe.go). Tests: kit check 39 for apk, Debian,
+Maven, pub, PyPI and RubyGems; unit `TestR_STOR_019_AMarkedFileIsDueForEachReleaseAndItsLimitsOnce`,
+`TestR_STOR_019_ASecondReadWritesNothingItCannotStandFor`; integration `TestR_STOR_019_TheMarkedFilesThatAreDue` (postgres),
+`TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied` (npm), a step of `TestR_GEMS_015_ARemoteOfRubygemsOrg` (rubygemsremote).
+
+Context: the mark of [Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it) says what the reader of
+one release, with the limits of that day, refused. A later release may take the file, and nothing read it again: a fetch of a stored file
+runs no hook. The version kept its missing facts, and its copy was refused for a reason that no longer held.
+
+```mermaid
+flowchart LR
+  t["task describe:<br/>daily, and at a worker's start"] --> d{"marked, and not stamped by<br/>this release and these limits,<br/>nor by a newer release?"}
+  d -- no --> n[nothing]
+  d -- yes --> j["job remote-reread:<br/>the stored file, read as a fetched one"]
+  j -- "the reader takes it" --> f["rows, facts and properties of a fetch;<br/>mark and stamp go"]
+  j -- "it refuses it" --> s["the mark stays, the stamp<br/>names this release and its limits"]
+  j -- "the store or the database fails" --> r["the job's next attempt"]
+```
+
+**Which way a marked file is read again**
+
+| Option | For | Against |
+|---|---|---|
+| (a) An entry of the task `describe` per format that marks (chosen) | The task exists for what a raised reader left undescribed, with its batches, its bounds and its run at a worker's start; no request of a client waits; the upstream is asked for nothing | One job per marked file |
+| (b) At the file's next download | No task | A read in a client's request; a file nobody downloads keeps the mark, and the promotion is what needs it gone |
+| (c) Leave it until the cached file is removed | No code | The copy is refused for a reason that is no longer true; the upstream may have dropped the file |
+| (d) Drop the cached file after an upgrade | The next fetch reads it | A remote gives up what it holds; a version the upstream dropped is lost |
+
+**What makes a file due**
+
+| Option | For | Against |
+|---|---|---|
+| (i) The running release and a fingerprint of the reader's limits, compared with the stamp `<prefix>unreadBy` (chosen) | Nobody has to remember it: every change of a reader comes with a release, and a changed limit is found as well | Each marked file is read once more after an upgrade that changed nothing for it; a refused read stops at its refusal |
+| (ii) A number per format, raised by hand with its reader | A read only when it can help | A forgotten number leaves the files behind, and the readers share code across formats |
+| (iii) Every daily run | No stamp | Every marked file is read daily, for ever |
+
+**Choice:** (a) with (i).
+
+- **The stamp** is a property beside the mark, `v0.412.0 9f86d081`: the release, and eight digits over the limits. The jobs alone write
+  it, no fill. A stamp of a newer release is not due, so the replicas of two releases do not take turns while an upgrade rolls out.
+- **How the hook is reached.** The job calls the format's fill inspection over the stored object and then its `OnCommit` for the stored
+  file with `CommitEvent.Reread`, in one transaction that holds the file's lock and has found the same SHA-256. The hook ends with exactly
+  what a first fetch of these bytes ends with; the time of the first fetch stays. A commit of identical bytes runs no hook, and changing
+  that for this case would change every upload.
+- **What it does not do.** It records no `package.published`, charges no quota and counts no download. A re-read never removes or replaces
+  a file.
+- **A refusal** of the read or of the hook leaves what the file had and writes the stamp, so a file is tried once and not for ever; the
+  log names the repository and the path. So does an object the store lost.
+- **npm** reads its tarballs in its own job, `npm-remote-describe` (R-NPM-050), which stamps a tarball when it marks it and is queued for a
+  package with a due one. A format that marks declares `Descriptor.MarksUnread`; the kit refuses the mark without it.
+- **What a run says.** The result of the task's run counts the files it queued by format (`rereads`); each job's result and its log line say
+  `taken`, `unread` or `refused`.
+
+**Applied in the spec:** R-STOR-019, R-ARCH-008, R-ARCH-010, R-OPS-019, R-NPM-050, R-GEMS-017, R-DEB-037, R-PYPI-013, R-MVN-014, R-PUB-016,
+R-APK-015.
 
 ## What this does not cover
 

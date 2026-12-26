@@ -551,10 +551,17 @@ func (w *writer) SetProperties(_ context.Context, it formats.ItemRef, props map[
 			return errs.E(errs.Internal, errs.CodeInternal, "formattest: the property "+k+" is outside the namespace "+w.prefix)
 		}
 	}
+	if err := marksUndeclared(w.h.f.Descriptor(), props); err != nil {
+		return err
+	}
 	w.h.mu.Lock()
 	defer w.h.mu.Unlock()
 	old, had := w.h.props[it.ID]
-	w.h.props[it.ID] = maps0(props)
+	if len(props) > 0 {
+		w.h.props[it.ID] = maps0(props)
+	} else {
+		delete(w.h.props, it.ID)
+	}
 	w.tx.undo = append(w.tx.undo, func() {
 		if had {
 			w.h.props[it.ID] = old

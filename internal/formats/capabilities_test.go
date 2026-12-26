@@ -79,6 +79,37 @@ func TestR_ARCH_008_ValidateRefusesAnItemLinkerWithoutAStoredJournal(t *testing.
 	}
 }
 
+// inspecting is a remote whose adapter reads a fetched file.
+type inspecting struct{ RemoteAdapter }
+
+func (inspecting) InspectsFill(Path) bool { return true }
+func (inspecting) InspectFill(context.Context, RemoteContext, Path, Spooled) (*Inspection, error) {
+	return nil, nil //nolint:nilnil // accepted, nothing to record
+}
+
+// reading is a format with that adapter.
+type reading struct{ fake }
+
+func (reading) Remote() RemoteAdapter { return inspecting{} }
+
+// TestR_ARCH_008_ValidateRefusesAMarkNoReaderWrites: a format that declares MarksUnread has the reader whose refusal the mark is, and the
+// prefix of the property (Q-STOR-8750).
+func TestR_ARCH_008_ValidateRefusesAMarkNoReaderWrites(t *testing.T) {
+	d := valid("marking")
+	d.MarksUnread, d.PropertyPrefix, d.Classes = true, "marking.", []Class{Local, Remote}
+	d.DownloadUnit = DownloadUnitVersion
+	if err := Validate(fake{d: d}); err == nil || !strings.Contains(err.Error(), "MarksUnread") {
+		t.Errorf("without a FillInspector: %v", err)
+	}
+	if err := Validate(reading{fake{d: d}}); err != nil {
+		t.Errorf("with one: %v", err)
+	}
+	d.PropertyPrefix = ""
+	if err := Validate(reading{fake{d: d}}); err == nil || !strings.Contains(err.Error(), "MarksUnread") {
+		t.Errorf("without a prefix: %v", err)
+	}
+}
+
 // scannable is a format with the optional vulnerability adapter (R-VULN-009, ADR-150).
 type scannable struct{ fake }
 

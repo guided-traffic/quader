@@ -85,6 +85,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		Clients:         clients(),
 		Names:           pubNames{},
 		PropertyPrefix:  "pub.",
+		MarksUnread:     true,
 		// The archive is the version; a resolution reads listings and no archive, which is no fetch (R-PUB-001).
 		VersionFetch: formats.FetchLeadFile,
 		DataPort:     reflect.TypeFor[Store](),

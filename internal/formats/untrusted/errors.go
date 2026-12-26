@@ -65,6 +65,10 @@ func IsRefused(err error) bool {
 // import the contract, writes the same key.
 const PropertyUnread = "unread"
 
+// PropertyUnreadBy ends the property beside [PropertyUnread] that says which release and which limits of a reader refused the file last. The
+// job that reads a marked file again writes it, no fill does (storage.md Q-STOR-8750).
+const PropertyUnreadBy = "unreadBy"
+
 // UnreadCode is the value of [PropertyUnread] for what an upload's reader or check returned: the code of a refusal of the file's content,
 // which a second read repeats. ok is false for nil and any other failure (a store that is unavailable, the end of the context, a
 // defect), which marks nothing.

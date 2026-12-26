@@ -35,7 +35,8 @@ ORDER BY f.version, f.platform;
 
 -- name: RubyGemsPutFile :execrows
 -- Records a stored .gem as live, published at the time of the commit in microseconds since the epoch. A row of the same name, version and platform that is no longer live (a tombstone the format checked
--- under the gem's lock) becomes live again with the new push's fields.
+-- under the gem's lock) becomes live again with the new push's fields. A live row changes only when it says that Quader did not read these
+-- bytes: a second read of a remote's file writes what it found (R-GEMS-017, storage.md Q-STOR-8750).
 INSERT INTO rubygems_files (repo_id, name_fold, version, platform, sha256, size, prerelease, spec, unread, info_line,
                             attestations, yanked, yank_reason, published_at)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name_fold)::text, sqlc.arg(version)::text, sqlc.arg(platform)::text,
@@ -47,7 +48,7 @@ ON CONFLICT (repo_id, name_fold, version, platform) DO UPDATE
        prerelease = EXCLUDED.prerelease, spec = EXCLUDED.spec, unread = EXCLUDED.unread, info_line = EXCLUDED.info_line, attestations = EXCLUDED.attestations,
        yanked = EXCLUDED.yanked, yank_reason = EXCLUDED.yank_reason, published_at = EXCLUDED.published_at, changed_at = now(),
        state = 'live', removed_at = NULL
- WHERE rubygems_files.state <> 'live';
+ WHERE rubygems_files.state <> 'live' OR (rubygems_files.unread AND rubygems_files.sha256 = EXCLUDED.sha256);
 
 -- name: RubyGemsSetInfoMD5 :execrows
 -- Writes the MD5 of a gem's info as served, after its files changed.

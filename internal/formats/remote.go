@@ -30,6 +30,9 @@ type RemoteContext struct {
 	// (R-OLL-011) in every request the engine makes, a mirror pass's and the catalogue's among them. nil without
 	// Descriptor.DataPort, and in the credential exchange of a request the engine makes without the format's adapter.
 	Data any
+	// Reread is true when InspectFill reads a file the remote stores already ([CommitEvent.Reread]). The file was held to its upstream's
+	// index when it was fetched; the index may have dropped it since, which is no reason to refuse it now.
+	Reread bool
 }
 
 // Prepared is what PrepareFill derived from a fetched document outside any

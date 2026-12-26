@@ -53,6 +53,7 @@ func conformance() formattest.Fixture {
 	held := seed(uploaded(dir, lib, "1.0-r0", "x86_64"), uploaded(dir, lib, "1.1-r0", "x86_64"))
 	versions := []string{"0.9-r0", "1.0_rc1-r0", "1.0-r0", "1.0-r1", "1.0_p1-r0", "1.1-r0"}
 	return formattest.Fixture{
+		Reread:      rereadFixture(), // check 39
 		Host:        remoteHost,
 		OptionNames: optionNames(),
 		Rejects: []string{

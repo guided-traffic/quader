@@ -199,6 +199,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		Names:            names{},
 		Clients:          clients(),
 		PropertyPrefix:   "deb.",
+		MarksUnread:      true,
 		MaxDocumentBytes: MaxDocumentBytes,
 		// A by-hash digest is verified because it addresses the file (R-DEB-021) and a pool file when a parsed index names its digest
 		// (R-DEB-022): the format's own gate announces them, not the checksum policy's blanket rule (R-DEB-001).

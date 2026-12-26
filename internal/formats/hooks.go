@@ -182,6 +182,11 @@ type CommitEvent struct {
 	// Replay is true when a backup's replay links a pointer of an [ItemLinker] again (Q-ARCH-1533): Payload is nil, nobody pushed it, so
 	// nothing is claimed or published.
 	Replay bool
+	// Reread is true when nothing was committed: the job remote-reread read a stored file again that carried [PropertyUnread]
+	// ([Descriptor.MarksUnread], storage.md Q-STOR-8750). Origin is OriginFill, Replaced is false, and the item has lost the format's
+	// properties, but keeps its version and the rows its fill wrote. The hook ends with exactly the rows, version, facts and properties
+	// a fill of the same bytes ends with; a time the first fill recorded stays, and nothing is asked of the upstream.
+	Reread bool
 	// Packages writes the generic package rows in this transaction (C-2).
 	Packages PackageWriter
 	// Data is the format's bound data port (C-3); nil without Descriptor.DataPort.

@@ -11,7 +11,8 @@ WHERE repo_id = sqlc.arg(repo_id)::bigint AND project = sqlc.arg(project)::text 
 
 -- name: PyPIPutFile :exec
 -- Records a stored file. A row of the name that is deleted or in the trash holds the same digest (the format checked it under the
--- package's lock) and becomes live again with the new upload's facts, its provenance included (R-PYPI-027).
+-- package's lock) and becomes live again with the new upload's facts, its provenance included (R-PYPI-027). A live row of these bytes is a
+-- remote's file read a second time (storage.md Q-STOR-8750): it keeps the time of its first.
 INSERT INTO pypi_files (repo_id, project, filename, version, kind, sha256, size, requires_python, core_metadata_sha256,
                         provenance_sha256)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(project)::text, sqlc.arg(filename)::text, sqlc.arg(version)::text, sqlc.arg(kind)::text,
@@ -20,7 +21,8 @@ VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(project)::text, sqlc.arg(filename)::
 ON CONFLICT (repo_id, project, filename) DO UPDATE
    SET version = EXCLUDED.version, kind = EXCLUDED.kind, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
        requires_python = EXCLUDED.requires_python, core_metadata_sha256 = EXCLUDED.core_metadata_sha256,
-       provenance_sha256 = EXCLUDED.provenance_sha256, uploaded_at = now(), state = 'live', removed_at = NULL;
+       provenance_sha256 = EXCLUDED.provenance_sha256, state = 'live', removed_at = NULL,
+       uploaded_at = CASE WHEN pypi_files.state = 'live' AND pypi_files.sha256 = EXCLUDED.sha256 THEN pypi_files.uploaded_at ELSE now() END;
 
 -- name: PyPIRemoveFile :many
 -- Moves a file's row to the trash or to its tombstone and returns its version; a row that is a tombstone already stays one, and a

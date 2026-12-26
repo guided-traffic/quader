@@ -72,6 +72,10 @@ func (t *twin) PutFile(_ context.Context, _ formats.Tx, f rows.File) error {
 		f.StoredAt = at
 	}
 	k := fileKey{f.RepoID, f.Path}
+	if held, ok := t.files[k]; ok && !held.Removed && held.SHA256 == f.SHA256 { // a second read of the same bytes, as the statement has it
+		f.StoredAt, t.files[k] = held.StoredAt, f
+		return nil
+	}
 	t.files[k] = f
 	t.order = append(t.order, k)
 	return nil

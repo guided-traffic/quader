@@ -126,7 +126,7 @@ func (t *twin) PutFile(_ context.Context, _ formats.Tx, f rows.File) error {
 		return x.RepoID == f.RepoID && x.Fold == f.Fold && x.Version == f.Version && x.Platform == f.Platform
 	})
 	if i >= 0 {
-		if t.files[i].State == rows.StateLive {
+		if t.files[i].State == rows.StateLive && (!t.files[i].Unread || t.files[i].SHA256 != f.SHA256) {
 			return fmt.Errorf("twin: %s %s %s is live", f.Fold, f.Version, f.Platform)
 		}
 		t.files = slices.Delete(t.files, i, i+1)
