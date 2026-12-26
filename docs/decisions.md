@@ -4166,9 +4166,8 @@ authentication stage, which runs before the dispatcher, has to know where such a
 
 **Consequences.** An addition: no format changes code to keep building. The Terraform format declares its archive, zip, `SHA256SUMS` and
 signature routes and calls `rq.Host.DownloadGrants().URL(rq, link)` on the URLs it renders for them. A grant is a bearer credential for its
-lifetime ([H-2961](security/terraform.md#h-2961--a-download-grant-works-for-whoever-holds-its-url-until-it-expires)), and a holder of the
-key ring can mint one for any token whose ID it knows
-([H-3003](security/tokens-and-credentials.md#h-3003--a-holder-of-the-key-ring-mints-a-download-grant-for-any-token-it-knows-the-id-of)).
+lifetime ([H-2961](security/terraform.md#h-2961--a-download-grant-works-for-whoever-holds-its-url-until-it-expires)); minting one needs the
+key ring and the token's stored hash ([Q-EP-11780](spec/endpoints.md#q-ep-11780--a-grant-carries-two-macs-one-checked-without-a-lookup-one-over-the-tokens-stored-hash)).
 
 **Alternatives considered.** The grant minted by the dispatcher on every answer of a declaring format: the dispatcher does not know which
 URLs of a document a client fetches without its credential. A grant on every route of a format: a grant would open what its clients send
@@ -20372,10 +20371,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-74 questions on [spec/endpoints.md](spec/endpoints.md).
+75 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 74 questions</summary>
+<summary>Q-EP: 75 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20453,6 +20452,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-119](spec/endpoints.md#q-ep-119--a-file-stored-under-a-digest-is-exposed-as-the-format-exposes-the-digest) | A file stored under a digest is exposed as the format exposes the digest | Decided by the development agent on 2026-12-23 (package SRF-FILES-1, SR-013) | (a) The files layer asks the format, with the endpoint's view, which of the admitted paths it does not expose | — |
 | [Q-EP-3280](spec/endpoints.md#q-ep-3280--the-link-builder-reads-the-repository-a-registrys-address-names-on-every-endpoint) | The link builder reads the repository a registry's address names, on every endpoint | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-EP-6670](spec/endpoints.md#q-ep-6670--a-further-endpoints-class-has-the-request-figures-of-standard-by-default-and-follows-the-token-services-caller) | A further endpoint's class has the request figures of Standard by default and follows the token service's caller | Decided by the development agent on 2026-12-26 | (a) in both. | — |
+| [Q-EP-11780](spec/endpoints.md#q-ep-11780--a-grant-carries-two-macs-one-checked-without-a-lookup-one-over-the-tokens-stored-hash) | A grant carries two MACs, one checked without a lookup, one over the token's stored hash | Decided by the development agent on 2026-12-26 | (a). 128 bits are far beyond guessing at a server that counts each failure against the address. | [ADR-340](#adr-340--the-format-contract-gains-the-download-grant-of-a-route-and-the-hosts-grants) |
 
 </details>
 

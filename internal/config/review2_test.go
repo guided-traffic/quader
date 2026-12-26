@@ -5,17 +5,22 @@ import (
 	"testing"
 )
 
-// TestR_REPO_038_ANAT64PrefixIsAnIPv6Slash96: a NAT64 prefix of the address policy that is not an IPv6 /96 is refused at load, because
-// the IPv4 address is read from its last 32 bits; a network-specific /96 is taken.
-func TestR_REPO_038_ANAT64PrefixIsAnIPv6Slash96(t *testing.T) {
-	for _, p := range []string{"64:ff9b::/64", "10.0.0.0/8", "nonsense"} {
+// TestR_REPO_038_ANAT64PrefixHasALengthOfRFC6052: a NAT64 prefix of the address policy is an IPv6 prefix of one of the six lengths the
+// RFC gives the embedded IPv4 address a place in; any other is refused at load.
+func TestR_REPO_038_ANAT64PrefixHasALengthOfRFC6052(t *testing.T) {
+	load := func(p string) error {
 		_, err := loadEdge(t, "proxy:\n  outbound:\n    address_policy:\n      nat64_prefixes: [\""+p+"\"]\n")
-		if err == nil || !strings.Contains(err.Error(), "nat64_prefixes") {
+		return err
+	}
+	for _, p := range []string{"2001:db8::/33", "2001:db8::/72", "2001:db8::/128", "::/0", "10.0.0.0/8", "10.0.0.0/32", "::ffff:10.0.0.0/96", "nonsense"} {
+		if err := load(p); err == nil || !strings.Contains(err.Error(), "nat64_prefixes") {
 			t.Errorf("%s: %v", p, err)
 		}
 	}
-	if _, err := loadEdge(t, "proxy:\n  outbound:\n    address_policy:\n      nat64_prefixes: [\"64:ff9b::/96\", \"2001:db8:64::/96\"]\n"); err != nil {
-		t.Errorf("a network-specific /96: %v", err)
+	for _, p := range []string{"2001:db8::/32", "2001:db8:100::/40", "2001:db8:122::/48", "2001:db8:122:300::/56", "2001:db8:122:344::/64", "2001:db8:64::/96"} {
+		if err := load(p); err != nil {
+			t.Errorf("%s: %v", p, err)
+		}
 	}
 }
 

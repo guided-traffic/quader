@@ -398,20 +398,21 @@ sequenceDiagram
     participant C as terraform init
     participant Q as Quader
     C->>Q: GET …/download (Bearer token)
-    Q->>Q: Host.DownloadGrants().URL: MAC(host, path, qdr_exp, qdr_tid)
+    Q->>Q: Host.DownloadGrants().URL: MAC(host, path, qdr_exp, qdr_tid), MAC(the same, hash of the token)
     Q-->>C: archive URL ?qdr_exp&qdr_tid&qdr_sig
     C->>Q: GET archive URL (no credential)
-    Q->>Q: MAC and qdr_exp (no lookup), then the token by its ID as presented
+    Q->>Q: first MAC and qdr_exp (no lookup)
+    Q->>Q: the token's row by its ID: second MAC, then the token as presented
     Q-->>C: 200, or 401 invalid_grant
 ```
 
 | Property | Rule | Where |
 |---|---|---|
 | key | HKDF-SHA-256 of the stored-secret key `<key ID>` with the info `quader download-grant v1`; the active key signs, every key of the ring verifies, so a rotation keeps outstanding grants | [downloadgrant](../../internal/auth/downloadgrant/grant.go) |
-| bound to | the host name of the response base URL (lower case, no port), the escaped path, `qdr_exp`, `qdr_tid`; the query's other parameters are not covered | `Signer.Verify` |
+| bound to | the host name of the response base URL (lower case, no port), the escaped path, `qdr_exp`, `qdr_tid`; the query's other parameters are not covered. A second MAC covers the same and the SHA-256 of the token's secret, which its row holds, so whoever has a key of the ring and no copy of the database mints no grant ([Q-EP-11780](../spec/endpoints.md#q-ep-11780--a-grant-carries-two-macs-one-checked-without-a-lookup-one-over-the-tokens-stored-hash)) | `Signer.Verify`, `Grant.Binds` |
 | lifetime | `server.download_grant_ttl` (300 s, at most an hour), or the route's own `DownloadGrantTTL` (at most 24 hours, [R-EP-023](../spec/endpoints.md#r-ep-023--a-grant-for-a-registry-tokens-request-with-a-routes-own-life)); never past the credential's expiry | `Signer.Mint` |
 | minted for | a PAT, a SAT or a CI token presented through `Authorization` or the API-key header; a registry token's request only on a route that declares `RegistryTokenGrant`, for its own path and naming the token or Ollama key the registry token narrows (R-EP-023), a Hugging Face Xet token's on its reconstruction alone; never for a session, a certificate, a registry token elsewhere (whose ceiling it would drop) or a request a grant authenticated (so a grant cannot renew itself) | [formathost/grants.go](../../internal/formathost/grants.go) |
-| at use | the MAC and the expiry first, without a query; then one read of the token's hash by its ID and the presented token's path: the cache, the revocation bound, the throttle, the owner's status and groups now, the endpoint's token types and bindings | [grant.go](../../internal/auth/grant.go), `token.Service.CheckID` |
+| at use | the first MAC and the expiry, without a query; then one read of the token's hash by its ID, the second MAC, and the presented token's path: the cache, the revocation bound, the throttle, the owner's status and groups now, the endpoint's token types and bindings | [grant.go](../../internal/auth/grant.go), `token.Service.CheckID` |
 | refusals | every one `401 invalid_grant`, never anonymous; a refusal of the grant itself counts against the address; an expired grant on a route that takes the Xet token answers `403 invalid_grant` and counts nothing, so hf_xet asks for a new reconstruction ([huggingface.md](huggingface.md#xet-downloads)) | `byGrant` |
 | logs | `qdr_sig` redacted by a fixed pattern, whatever `log.request.redact_query_params` holds; `qdr_tid` and `qdr_exp` stay | [redact.go](../../internal/observability/redact.go) |
 
@@ -529,16 +530,3 @@ to renew credentials. Taking the Owner role away, or disabling or deleting the O
 the Owner issued, and saw once, stays valid until its expiry with the account's full rights, because it belongs to the account, not to its
 issuer (`RemoveMember` in [members.go](../../internal/project/members.go) removes the membership only). The lever is to revoke the
 account's secrets or to delete or disable the account, which an Owner or an administrator of Quader does.
-
-
-### H-3003 · A holder of the key ring mints a download grant for any token it knows the ID of
-
-Component: `downloadgrant.Signer` and `byGrant` ([grant.go](../../internal/auth/grant.go)). Subject: every PAT, SAT and CI token that is
-valid. Live since R-EP-021 is built, whether or not a format declares a grant route yet: a declaring route only decides what such a grant
-reads. A grant names its token by the ID alone, and a token's ID is no secret (the request log, audit events and the token listings name
-it), so whoever holds a key of the stored-secret key ring can mint a grant that reads, as that token, what the token may read on a route that
-declares the grant, for up to `server.download_grant_ttl` per grant and as often as wanted while the token is valid. A registry token is
-bound to its token's secret hash as well, which only a database dump gives. What makes it real: a key file of the ring copied without a
-copy of the database. The ring already opens every sealed secret (R-ARCH-021), so whoever holds it is treated as holding the installation;
-the gap is that it also needs no database to act as a token on the declaring routes. Revoking the token ends every grant within
-`auth.revocation_bound`; rotating the ring ends the grants of the removed key.

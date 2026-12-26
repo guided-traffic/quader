@@ -13,17 +13,18 @@ import (
 )
 
 // GrantVerifier verifies a download grant without a lookup (endpoints.md R-EP-021): the form, the key, the MAC over the host, the
-// escaped path, qdr_exp and qdr_tid, and the expiry; it returns the ID of the token the grant names. *downloadgrant.Signer implements
-// it.
+// escaped path, qdr_exp and qdr_tid, and the expiry; it returns the grant with the ID of the token it names, which binds only that
+// token's hash. *downloadgrant.Signer implements it.
 type GrantVerifier interface {
-	Verify(host, escapedPath, rawQuery string) (tokenID string, err error)
+	Verify(host, escapedPath, rawQuery string) (downloadgrant.Grant, error)
 }
 
 // IDValidator is what the stage needs of the token package to load the token a grant names by its ID as a presented token is
-// loaded (R-AUTH-023): the cache, the freshness gate, the throttle and the rejection events. *token.Service implements it. A
-// validator without it refuses every grant's token as unknown.
+// loaded (R-AUTH-023): the cache, the freshness gate, the throttle and the rejection events, once binds has confirmed the hash of the
+// token's secret (token.ErrNotBound otherwise). *token.Service implements it. A validator without it refuses every grant's token as
+// unknown.
 type IDValidator interface {
-	CheckID(ctx context.Context, id string, req token.Request) (token.Info, error)
+	CheckID(ctx context.Context, id string, binds func(secretSHA256 [32]byte) bool, req token.Request) (token.Info, error)
 }
 
 // grantable reports whether a grant may name a token of the type: the tokens of R-AUTH-022 a client presents to a registry's API, and
@@ -35,9 +36,10 @@ func grantable(t token.Type) bool {
 
 // byGrant authenticates a request whose query carries a download grant and no Authorization header (R-EP-021), or an upload grant on a
 // route that declares it (ADR-486), each verified with its own keys. On a route that declares neither, the grant is refused. On one that
-// does, the MAC and the expiry are checked first, without a lookup, so a forged grant costs no query; then the token it names is loaded
-// by its ID as a presented token is, with the endpoint's token types and bindings, and the request is decided as that token's own: its
-// owner's groups and status now, its scope, a CI token's bundle.
+// does, the first MAC and the expiry are checked first, without a lookup, so a forged grant costs no query; then the token it names is
+// read by its ID, the second MAC is checked against the hash of its secret, so a grant minted with the key ring and without the
+// database is refused (Q-EP-11780), and the token is loaded as a presented token is, with the endpoint's token types and bindings. The
+// request is decided as that token's own: its owner's groups and status now, its scope, a CI token's bundle.
 // Every refusal is 401 invalid_grant, never a fall-through to the session cookie or to anonymous; a refusal of the form, the key, the
 // MAC, the expiry or the route counts as a failed credential of the address, a token's refusal as the validator counts it (R-AUTH-038).
 func (s *Stage) byGrant(r *http.Request, path string, ep EndpointRules) (Result, error) {
@@ -65,7 +67,7 @@ func (s *Stage) byGrant(r *http.Request, path string, ep EndpointRules) (Result,
 	if verifier == nil {
 		return counted("malformed")
 	}
-	id, err := verifier.Verify(s.grantHost(r), r.URL.EscapedPath(), r.URL.RawQuery)
+	grant, err := verifier.Verify(s.grantHost(r), r.URL.EscapedPath(), r.URL.RawQuery)
 	if errors.Is(err, downloadgrant.ErrExpired) && ep.XetTokenRoute != nil && ep.XetTokenRoute(r) {
 		// A xorb link that has expired answers 403, on which hf_xet asks for the reconstruction again (formats/huggingface.md R-HF-034).
 		// It is no failed credential of the address: a long download meets links that expired on its way, one per xorb.
@@ -78,7 +80,7 @@ func (s *Stage) byGrant(r *http.Request, path string, ep EndpointRules) (Result,
 	if !ok {
 		return counted("unknown")
 	}
-	info, err := iv.CheckID(ctx, id, s.tokenRequest(r))
+	info, err := iv.CheckID(ctx, grant.TokenID, grant.Binds, s.tokenRequest(r))
 	if err != nil {
 		return s.mapGrantTokenErr(r, path, err, reject)
 	}
@@ -101,6 +103,8 @@ func (s *Stage) mapGrantTokenErr(r *http.Request, path string, err error, reject
 		return s.mapTokenErr(r, path, MethodGrant, err)
 	case errors.Is(err, token.ErrOwnerDormant), errors.Is(err, token.ErrOwner):
 		return reject("principal_disabled")
+	case errors.Is(err, token.ErrNotBound):
+		return reject("signature")
 	case errors.Is(err, token.ErrMalformed), errors.Is(err, token.ErrUnknown), errors.Is(err, token.ErrRevoked), errors.Is(err, token.ErrExpired):
 		return reject(rejectionReason(err))
 	}

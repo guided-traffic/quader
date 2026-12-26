@@ -1,6 +1,9 @@
 package app
 
 import (
+	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,4 +49,27 @@ func TestTheRegistryGrantCrossesTheSeam(t *testing.T) {
 			t.Fatal("a nil grant converted to one")
 		}
 	})
+}
+
+// TestR_EP_021_TheTokensHashCrossesTheSeamAndRendersNothing: the hash of a presented token's secret, which a download grant of the
+// request is bound to, reaches the format host, and no print or JSON document of the principal shows it; a credential without a token
+// holds none.
+func TestR_EP_021_TheTokensHashCrossesTheSeamAndRendersNothing(t *testing.T) {
+	sum := [32]byte{0xab, 0xcd, 0xef, 31: 0xab}
+	p := principalFromResult(auth.Result{Credential: auth.Credential{Method: auth.MethodBearer, TokenID: "t1", TokenType: "pat", SecretSHA256: sum}})
+	if got, ok := p.Credential.TokenHash.Sum(); !ok || got != sum {
+		t.Fatalf("the hash at the edge: %x %v", got, ok)
+	}
+	doc, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, out := range []string{fmt.Sprintf("%v", p), fmt.Sprintf("%+v", p), fmt.Sprintf("%#v", p), string(doc)} {
+		if low := strings.ToLower(out); strings.Contains(low, "abcdef") || strings.Contains(low, "171") || strings.Contains(low, "0xab") {
+			t.Errorf("the principal renders its token's hash: %s", out)
+		}
+	}
+	if _, ok := principalFromResult(auth.Result{Credential: auth.Credential{Method: auth.MethodSession, SessionID: "s1"}}).Credential.TokenHash.Sum(); ok {
+		t.Error("a session carries a token's hash")
+	}
 }

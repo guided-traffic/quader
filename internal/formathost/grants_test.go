@@ -49,9 +49,14 @@ func requestOf(p caller.Principal) *formats.Request {
 func tokenCaller(m caller.AuthMethod, typ caller.TokenType, expires *time.Time) caller.Principal {
 	return caller.Principal{
 		Kind: caller.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: "alice",
-		Credential: caller.Credential{Method: m, TokenID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20", TokenType: typ, ExpiresAt: expires},
+		Credential: caller.Credential{
+			Method: m, TokenID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20", TokenType: typ, TokenHash: caller.HashOf(tokenHash), ExpiresAt: expires,
+		},
 	}
 }
+
+// tokenHash stands in for the SHA-256 of the secret of the token of tokenCaller.
+var tokenHash = [32]byte{1, 2, 3}
 
 // TestR_EP_021_TheHostPutsTheRequestsTokenOnTheURL: Host.DownloadGrants().URL appends the grant of the token that authenticated the
 // request to an absolute URL, which the authentication stage then verifies on that URL's host and path, the URL's own query kept; the
@@ -70,9 +75,9 @@ func TestR_EP_021_TheHostPutsTheRequestsTokenOnTheURL(t *testing.T) {
 			if !strings.HasPrefix(u.RawQuery, "a=1&qdr_exp=") || u.Path != strings.TrimPrefix(grantedArchive, "https://quader.example.com") {
 				t.Fatalf("%s %s: %s", m, typ, got)
 			}
-			id, err := s.Verify(u.Hostname(), u.EscapedPath(), u.RawQuery)
-			if err != nil || id != "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20" {
-				t.Fatalf("%s %s: the stage's check of %s: %q %v", m, typ, got, id, err)
+			g, err := s.Verify(u.Hostname(), u.EscapedPath(), u.RawQuery)
+			if err != nil || g.TokenID != "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20" || !g.Binds(tokenHash) {
+				t.Fatalf("%s %s: the stage's check of %s: %q %v", m, typ, got, g.TokenID, err)
 			}
 		}
 	}
@@ -111,6 +116,11 @@ func TestR_EP_021_ARequestNoTokenAuthenticatedGetsTheURLUnchanged(t *testing.T) 
 	if _, err := h.DownloadGrants().URL(requestOf(tokenCaller(caller.MethodBearer, caller.TokenPAT, nil)), "/api/terraform/x"); err == nil {
 		t.Error("a relative URL got a grant")
 	}
+	hashless := tokenCaller(caller.MethodBearer, caller.TokenPAT, nil)
+	hashless.Credential.TokenHash = caller.TokenHash{}
+	if got, err := h.DownloadGrants().URL(requestOf(hashless), grantedArchive); err == nil {
+		t.Errorf("a caller without its token's hash got %q, which the stage would refuse", got)
+	}
 }
 
 // TestR_EP_023_ARegistryTokensRequestGetsAGrantOfItsRoutesLife: on a route that declares RegistryTokenGrant, a request a registry token
@@ -138,9 +148,9 @@ func TestR_EP_023_ARegistryTokensRequestGetsAGrantOfItsRoutesLife(t *testing.T) 
 	expOf := func(t *testing.T, got string) string {
 		t.Helper()
 		u, _ := url.Parse(got)
-		id, err := s.Verify(u.Hostname(), u.EscapedPath(), u.RawQuery)
-		if err != nil || id != "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20" {
-			t.Fatalf("the stage's check of %s: %q %v", got, id, err)
+		g, err := s.Verify(u.Hostname(), u.EscapedPath(), u.RawQuery)
+		if err != nil || g.TokenID != "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20" || !g.Binds(tokenHash) {
+			t.Fatalf("the stage's check of %s: %q %v", got, g.TokenID, err)
 		}
 		return u.Query().Get(downloadgrant.ParamExpires)
 	}

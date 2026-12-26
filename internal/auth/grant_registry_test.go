@@ -18,9 +18,12 @@ import (
 )
 
 // CheckID loads a key a grant names by its ID, as the token service does (R-EP-023); a key in revoked is refused as revoked.
-func (o *olkTokens) CheckID(_ context.Context, id string, _ token.Request) (token.Info, error) {
-	for _, info := range o.keys {
+func (o *olkTokens) CheckID(_ context.Context, id string, binds func([32]byte) bool, _ token.Request) (token.Info, error) {
+	for hash, info := range o.keys {
 		if info.ID == id {
+			if !binds(hash) {
+				return token.Info{}, token.ErrNotBound
+			}
 			if o.revoked[id] {
 				return token.Info{}, token.ErrRevoked
 			}
@@ -72,12 +75,13 @@ func TestR_EP_023_ARegistryTokensRequestGetsAGrantOfItsRoutesLife(t *testing.T) 
 		t.Fatal(err)
 	}
 	c := res.Credential
-	if c.Registry == nil || c.NarrowedExpiresAt == nil || !c.NarrowedExpiresAt.Equal(keyEnds) || !c.ExpiresAt.Equal(now.Add(5*time.Minute)) {
+	if c.Registry == nil || c.NarrowedExpiresAt == nil || !c.NarrowedExpiresAt.Equal(keyEnds) || !c.ExpiresAt.Equal(now.Add(5*time.Minute)) ||
+		c.SecretSHA256 != key.Hash() {
 		t.Fatalf("the registry token's request: %+v", c)
 	}
 
 	// What formathost mints on a route of a day's life for that request.
-	u := "https://models.test" + blob + "?" + grants.Mint("models.test", blob, c.TokenID, 24*time.Hour, c.NarrowedExpiresAt)
+	u := "https://models.test" + blob + "?" + grants.Mint("models.test", blob, c.TokenID, c.SecretSHA256, 24*time.Hour, c.NarrowedExpiresAt)
 	now = now.Add(24*time.Hour - time.Second)
 	res, err = s.Authenticate(httptest.NewRequest("GET", u, nil), rules)
 	if err != nil || res.Principal.ID != alice.ID || res.Credential.Method != MethodGrant || res.Credential.TokenID != "t-olk" ||

@@ -11,10 +11,17 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
-// GrantMinter mints the query of a download grant for a token on a host name and an escaped path (endpoints.md R-EP-021): qdr_exp is
-// now plus life (zero: the configured lifetime, R-EP-023) and never later than tokenExpires. *downloadgrant.Signer implements it.
+// GrantMinter mints the query of a download grant for a token, by its ID and the SHA-256 of its secret, on a host name and an escaped
+// path (endpoints.md R-EP-021): qdr_exp is now plus life (zero: the configured lifetime, R-EP-023) and never later than tokenExpires.
+// *downloadgrant.Signer implements it.
 type GrantMinter interface {
-	Mint(host, escapedPath, tokenID string, life time.Duration, tokenExpires *time.Time) string
+	Mint(host, escapedPath, tokenID string, secretSHA256 [32]byte, life time.Duration, tokenExpires *time.Time) string
+}
+
+// errNoTokenHash is the error of a request whose caller names a token without its hash, which the authentication stage never builds: a
+// grant without it would be refused at its use.
+func errNoTokenHash() error {
+	return errs.E(errs.Internal, errs.CodeInternal, "A grant needs the hash of the token that authenticated the request.")
 }
 
 // XetTokens implements [formats.Host]: the issuer the composition root wired (Options.XetTokens), or [formats.NoXetTokens] (ADR-486).
@@ -57,7 +64,11 @@ func (g hostGrants) URL(rq *formats.Request, rawURL string) (string, error) {
 		// request mints for the links of its answer below the same repository (ADR-486).
 		return "", errs.E(errs.Internal, errs.CodeInternal, "A registry token's request gets a download grant for its own path only.")
 	}
-	q := g.m.Mint(u.Hostname(), u.EscapedPath(), tokenID, route.DownloadGrantTTL, expires)
+	sum, ok := p.Credential.TokenHash.Sum()
+	if !ok {
+		return "", errNoTokenHash()
+	}
+	q := g.m.Mint(u.Hostname(), u.EscapedPath(), tokenID, sum, route.DownloadGrantTTL, expires)
 	if u.RawQuery != "" {
 		q = u.RawQuery + "&" + q
 	}
@@ -132,7 +143,11 @@ func (g hostUploadGrants) URL(rq *formats.Request, rawURL string) (string, time.
 	default:
 		return rawURL, time.Time{}, nil
 	}
-	q := g.m.Mint(u.Hostname(), u.EscapedPath(), c.TokenID, 0, c.ExpiresAt)
+	sum, ok := c.TokenHash.Sum()
+	if !ok {
+		return "", time.Time{}, errNoTokenHash()
+	}
+	q := g.m.Mint(u.Hostname(), u.EscapedPath(), c.TokenID, sum, 0, c.ExpiresAt)
 	exp, _ := url.ParseQuery(q)
 	secs, _ := strconv.ParseInt(exp.Get("qdr_exp"), 10, 64)
 	if u.RawQuery != "" {

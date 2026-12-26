@@ -38,13 +38,17 @@ type idTokens struct {
 	byID map[string]string // token ID -> value
 }
 
-func (f idTokens) CheckID(ctx context.Context, id string, req token.Request) (token.Info, error) {
+func (f idTokens) CheckID(ctx context.Context, id string, binds func([32]byte) bool, req token.Request) (token.Info, error) {
 	raw, ok := f.byID[id]
-	if !ok {
-		if req.Throttle != nil {
-			req.Throttle.Count(ctx)
-		}
+	bound := ok && binds(token.Hash(raw))
+	if !bound && req.Throttle != nil {
+		req.Throttle.Count(ctx)
+	}
+	switch {
+	case !ok:
 		return token.Info{}, token.ErrUnknown
+	case !bound:
+		return token.Info{}, token.ErrNotBound
 	}
 	return f.Check(ctx, raw, req)
 }
@@ -115,7 +119,7 @@ func grantRules(asked *atomic.Int64) EndpointRules {
 
 // grantURL is the URL of path on the host with a grant for the token ID minted for mintPath.
 func (c *grantCast) grantURL(host, path, mintPath, tokenID string) string {
-	return "https://" + host + path + "?" + c.signer.Mint(grantHostName, mintPath, tokenID, 0, nil)
+	return "https://" + host + path + "?" + c.signer.Mint(grantHostName, mintPath, tokenID, token.Hash(c.tokens.byID[tokenID]), 0, nil)
 }
 
 // TestR_EP_021_AGrantIsDecidedAsItsTokensOwnRequest: a grant minted for a token on a declaring route authenticates the request as that
@@ -135,7 +139,10 @@ func TestR_EP_021_AGrantIsDecidedAsItsTokensOwnRequest(t *testing.T) {
 		if res.Credential.Method != MethodGrant {
 			t.Fatalf("%s: method %q, want grant", host, res.Credential.Method)
 		}
-		res.Credential.Method = presented.Credential.Method
+		if res.Credential.SecretSHA256 != ([32]byte{}) || presented.Credential.SecretSHA256 != token.Hash(c.pat) {
+			t.Fatalf("%s: a request carries the hash a grant is minted with only when its token was presented", host)
+		}
+		res.Credential.Method, res.Credential.SecretSHA256 = presented.Credential.Method, presented.Credential.SecretSHA256
 		if !reflect.DeepEqual(res, presented) {
 			t.Fatalf("%s: the grant's result\n%+v\ndiffers from the presented token's\n%+v", host, res, presented)
 		}
@@ -200,7 +207,10 @@ func TestR_EP_021_EveryRefusalOfAGrantIsInvalidGrant(t *testing.T) {
 			return u[:len(u)-2] + "AA"
 		}, nil, 1},
 		{"R-EP-021 a key the ring does not hold", func(c *grantCast) string {
-			return "https://" + grantHostName + grantArchive + "?" + grantSigner(t, c.now, "k9").Mint(grantHostName, grantArchive, "t-pat", 0, nil)
+			return "https://" + grantHostName + grantArchive + "?" + grantSigner(t, c.now, "k9").Mint(grantHostName, grantArchive, "t-pat", token.Hash(c.pat), 0, nil)
+		}, nil, 1},
+		{"R-EP-021 a grant minted with the key ring and without the token's stored hash", func(c *grantCast) string {
+			return "https://" + grantHostName + grantArchive + "?" + c.signer.Mint(grantHostName, grantArchive, "t-pat", [32]byte{}, 0, nil)
 		}, nil, 1},
 		{"R-EP-021 a passed qdr_exp", func(c *grantCast) string {
 			u := archive("t-pat")(c)
@@ -317,10 +327,10 @@ func TestR_HF_028_TheStageTakesAnUploadGrantOnlyOnAnUploadRoute(t *testing.T) {
 	rules := grantRules(nil)
 	rules.UploadGrantRoute = func(r *http.Request) bool { return strings.HasPrefix(r.URL.Path, "/api/huggingface/") }
 	at := func(path string, s interface {
-		Mint(string, string, string, time.Duration, *time.Time) string
+		Mint(string, string, string, [32]byte, time.Duration, *time.Time) string
 	},
 	) string {
-		return "https://" + grantHostName + path + "?" + s.Mint(grantHostName, path, "t-pat", 0, nil)
+		return "https://" + grantHostName + path + "?" + s.Mint(grantHostName, path, "t-pat", token.Hash(c.pat), 0, nil)
 	}
 	res, err := stage.Authenticate(req("PUT", at(grantLFSPart, up)), rules)
 	if err != nil || res.Principal.Name != "alice" || res.Credential.Method != MethodGrant {

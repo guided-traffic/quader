@@ -6,6 +6,8 @@ import (
 	"net"
 	"net/netip"
 	"syscall"
+
+	"github.com/guided-traffic/quader/internal/config"
 )
 
 // ErrEgressDenied is matched by errors.Is for a connection refused by the
@@ -47,14 +49,71 @@ var localNAT64 = netip.MustParsePrefix("64:ff9b:1::/48")
 // everything else is permitted. Before the CIDR rules run, a zoned IPv6
 // address is refused, an IPv4-mapped IPv6 address is unmapped (so
 // ::ffff:127.0.0.1 is checked as 127.0.0.1), and an address of a NAT64
-// prefix is checked as the IPv4 address in its last 32 bits as well (so
-// 64:ff9b::a9fe:a9fe is refused like 169.254.169.254). The NAT64 prefixes
-// are /96: the gateway reaches the IPv4 address in the last 32 bits. An
-// address of the local-use NAT64 range in none of them is refused.
+// prefix is checked as the IPv4 address it embeds as well (so
+// 64:ff9b::a9fe:a9fe is refused like 169.254.169.254), read where RFC 6052
+// puts it for the prefix's length ([embeddedIPv4]). An address of the
+// local-use NAT64 range in none of the prefixes is refused.
 type addressPolicy struct {
 	deny, allow, nat64 []netip.Prefix
 	// private are the ranges a client built with [WithoutPrivateAddresses] refuses beside the rules above (privatePrefixes).
 	private []netip.Prefix
+}
+
+// embeddedIPv4 is the IPv4 address the IPv6 address a of a NAT64 prefix of the length bits embeds (RFC 6052 section 2.2): the 32 bits
+// after the prefix, the eighth byte (bits 64 to 71) skipped, which no IPv4 address reaches into. ok is false for a length the RFC does
+// not define.
+func embeddedIPv4(a netip.Addr, bits int) (v4 netip.Addr, ok bool) {
+	b := a.As16()
+	var at [4]int
+	switch bits {
+	case 32:
+		at = [4]int{4, 5, 6, 7}
+	case 40:
+		at = [4]int{5, 6, 7, 9}
+	case 48:
+		at = [4]int{6, 7, 9, 10}
+	case 56:
+		at = [4]int{7, 9, 10, 11}
+	case 64:
+		at = [4]int{9, 10, 11, 12}
+	case 96:
+		at = [4]int{12, 13, 14, 15}
+	default:
+		return netip.Addr{}, false
+	}
+	return netip.AddrFrom4([4]byte{b[at[0]], b[at[1]], b[at[2]], b[at[3]]}), true
+}
+
+// throughNAT64 calls refuses with the IPv4 address a embeds under each NAT64 prefix that holds it, and returns the first refusal, which
+// names the prefix; listed reports whether a prefix holds a.
+func (p *addressPolicy) throughNAT64(a netip.Addr, refuses func(v4 netip.Addr) (rule string, refused bool)) (listed bool, err error) {
+	for _, pre := range p.nat64 {
+		if !pre.Contains(a) {
+			continue
+		}
+		listed = true
+		v4, ok := embeddedIPv4(a, pre.Bits())
+		if !ok {
+			continue // [parseNAT64Prefixes] admits no such length
+		}
+		if rule, refused := refuses(v4); refused {
+			return true, &EgressDeniedError{Addr: a, Rule: rule + " through the NAT64 prefix " + pre.String()}
+		}
+	}
+	return listed, nil
+}
+
+// parseNAT64Prefixes reads nat64_prefixes: IPv6 prefixes of a length RFC 6052 defines (config.NAT64Prefix).
+func parseNAT64Prefixes(cidrs []string) ([]netip.Prefix, error) {
+	out := make([]netip.Prefix, 0, len(cidrs))
+	for _, c := range cidrs {
+		p, err := config.NAT64Prefix(c)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, nil
 }
 
 func parsePrefixes(cidrs []string) ([]netip.Prefix, error) {
@@ -84,16 +143,14 @@ func (p *addressPolicy) check(a netip.Addr) error {
 	if !a.Is6() {
 		return nil
 	}
-	listed := false
-	for _, pre := range p.nat64 {
-		if pre.Contains(a) {
-			listed = true
-			b := a.As16()
-			v4 := netip.AddrFrom4([4]byte{b[12], b[13], b[14], b[15]})
-			if _, denied := p.match(v4); denied != nil {
-				return &EgressDeniedError{Addr: a, Rule: denied.Rule + " through the NAT64 prefix " + pre.String()}
-			}
+	listed, err := p.throughNAT64(a, func(v4 netip.Addr) (string, bool) {
+		if _, denied := p.match(v4); denied != nil {
+			return denied.Rule, true
 		}
+		return "", false
+	})
+	if err != nil {
+		return err
 	}
 	if !listed && localNAT64.Contains(a) {
 		return &EgressDeniedError{Addr: a, Rule: ruleLocalNAT64}
@@ -133,7 +190,7 @@ func privatePrefixes() []netip.Prefix {
 const rulePrivate = "%s, a private range this remote reaches only with remote.privateAddresses"
 
 // checkPrivate refuses an address in the private ranges: the IPv4-mapped form as the IPv4 address it maps to, an address of a
-// NAT64 prefix as the IPv4 address in its last 32 bits. allow_cidrs does not lift it: the flag is the repository's.
+// NAT64 prefix as the IPv4 address it embeds. allow_cidrs does not lift it: the flag is the repository's.
 func (p *addressPolicy) checkPrivate(a netip.Addr) error {
 	a = a.WithZone("").Unmap()
 	if pre, ok := p.inPrivate(a); ok {
@@ -142,15 +199,11 @@ func (p *addressPolicy) checkPrivate(a netip.Addr) error {
 	if !a.Is6() {
 		return nil
 	}
-	for _, nat := range p.nat64 {
-		if nat.Contains(a) {
-			b := a.As16()
-			if pre, ok := p.inPrivate(netip.AddrFrom4([4]byte{b[12], b[13], b[14], b[15]})); ok {
-				return &EgressDeniedError{Addr: a, Rule: fmt.Sprintf(rulePrivate, pre) + " through the NAT64 prefix " + nat.String()}
-			}
-		}
-	}
-	return nil
+	_, err := p.throughNAT64(a, func(v4 netip.Addr) (string, bool) {
+		pre, ok := p.inPrivate(v4)
+		return fmt.Sprintf(rulePrivate, pre), ok
+	})
+	return err
 }
 
 func (p *addressPolicy) inPrivate(a netip.Addr) (netip.Prefix, bool) {

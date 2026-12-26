@@ -7173,3 +7173,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `bastionreg` | `TestR_BAS_004_ADeletedRegistrationsTokenIsStillLoggedWhenUsed`; a deleted registration's value declared again, twice | 0.6 s and 0.4 s | rows alone | the same in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: all of it is the Bastion's, not a format's.
+
+## 340. What a grant bound to its token's hash and the NAT64 prefix lengths add (GAP-10, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/auth/downloadgrant`, `internal/auth`, `internal/app` | `TestR_EP_021_TheKeyRingAloneMintsNoGrantOfAToken`; one case more among the refusals; the hash at the seam | under 0.01 s each | bytes | none measurable |
+| Unit, `internal/outbound`, `internal/config` | the six lengths of RFC 6052; which lengths the configuration takes | under 0.1 s together | bytes | none measurable |
+| Integration, `identity` | one request more in `TestR_EP_021_AGrantIsCheckedAgainstTheTokenTable` | none measurable | one token | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: both rules are the same for every format.

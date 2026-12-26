@@ -21,8 +21,8 @@ import (
 const grantArchive = "/api/terraform/infra/tf-local/v1/modules/acme/network/aws/1.2.0/archive.tar.gz"
 
 // TestR_EP_021_AGrantIsCheckedAgainstTheTokenTable is the grant against the real token table: the token it names is read by its ID
-// (IdentityTokenSecretByID) and then decided as presented, a forged grant costs no statement, and a revocation ends the grant within the
-// revocation bound (R-AUTH-023). The route's declaration stands in for the dispatcher's match.
+// (IdentityTokenSecretByID) and then decided as presented, a forged grant costs no statement, one minted with the installation's keys and
+// not bound to the row's hash is refused, and a revocation ends the grant within the revocation bound (R-AUTH-023). The route's declaration stands in for the dispatcher's match.
 func TestR_EP_021_AGrantIsCheckedAgainstTheTokenTable(t *testing.T) {
 	e := newEnv(t)
 	counter := &marked{}
@@ -40,7 +40,7 @@ func TestR_EP_021_AGrantIsCheckedAgainstTheTokenTable(t *testing.T) {
 	rules.DownloadGrantRoute = func(r *http.Request) bool { return strings.HasPrefix(r.URL.Path, "/api/terraform/") }
 	alice := a.user("alice")
 	pat := a.pat(alice)
-	grant := signer.Mint("quader.test", grantArchive, pat.Record.ID, 0, pat.Record.ExpiresAt)
+	grant := signer.Mint("quader.test", grantArchive, pat.Record.ID, token.Hash(pat.Secret), 0, pat.Record.ExpiresAt)
 	get := func(ctx context.Context, query string) (auth.Result, error) {
 		return stage.Authenticate(httptest.NewRequestWithContext(ctx, http.MethodGet, "https://quader.test"+grantArchive+"?"+query, nil), rules)
 	}
@@ -57,6 +57,10 @@ func TestR_EP_021_AGrantIsCheckedAgainstTheTokenTable(t *testing.T) {
 	}
 	if n := counter.n.Load() - before; n != 0 {
 		t.Fatalf("%d statements for a forged grant", n)
+	}
+	_, err = get(context.Background(), signer.Mint("quader.test", grantArchive, pat.Record.ID, [32]byte{}, 0, pat.Record.ExpiresAt))
+	if ee, ok := errs.As(err); !ok || ee.Code != errs.CodeInvalidGrant {
+		t.Fatalf("a grant minted with the key ring and without the token's stored hash: %v", err)
 	}
 	if _, err := a.tokens.Revoke(context.Background(), admin, pat.Record.ID, token.ReasonOwner); err != nil {
 		t.Fatal(err)

@@ -4877,9 +4877,9 @@ Priority: **MVP** · Covers: quader-only
   whatever `allow_cidrs` says, because a zone scopes an address to an interface of this host and no prefix
   contains a zoned address ([Q-REPO-10](#q-repo-10--zoned-ipv6-and-the-nat64-prefix-in-the-egress-rules)).
   An IPv4-mapped IPv6 address is checked as the IPv4 address it maps to. An address of a NAT64 prefix of
-  `nat64_prefixes` (the well-known `64:ff9b::/96` by default, `/96` only) that no rule decides is checked as
-  the IPv4 address in its last 32 bits, so `64:ff9b::a9fe:a9fe` is refused like `169.254.169.254`; a shorter
-  prefix is not checked ([H-78](../security/egress.md#h-78--a-nat64-prefix-shorter-than-96-is-not-checked)). An address of the
+  `nat64_prefixes` (the well-known `64:ff9b::/96` by default; `/32`, `/40`, `/48`, `/56`, `/64` or `/96`, the lengths of
+  [RFC 6052](https://www.rfc-editor.org/rfc/rfc6052)) that no rule decides is checked as the IPv4 address it embeds at its length's
+  place, so `64:ff9b::a9fe:a9fe` is refused like `169.254.169.254`; a prefix of another length is refused at the start. An address of the
   local-use NAT64 range `64:ff9b:1::/48` ([RFC 8215](https://www.rfc-editor.org/rfc/rfc8215)) in no listed prefix is refused, and
   the refusal names `nat64_prefixes`; an `allow_cidrs` entry permits it as it does every range.
 - Private ranges ([RFC 1918](https://www.rfc-editor.org/rfc/rfc1918)), shared address space and
@@ -4919,7 +4919,7 @@ proxy:
         - 255.255.255.255/32
       allow_cidrs: []             # default (proposed)
       # allow_cidrs: [127.0.0.1/32]  # example: a local sidecar registry
-      nat64_prefixes: ["64:ff9b::/96"]   # default; add the cluster's own /96, e.g. 2001:db8:64::/96 or 64:ff9b:1::/96
+      nat64_prefixes: ["64:ff9b::/96"]   # default; add the cluster's own, e.g. 2001:db8:64::/96 or 64:ff9b:1::/48
 ```
 
 Acceptance criteria:
@@ -7656,6 +7656,8 @@ two metadata addresses of other clouds. *Amended on 2026-11-29:* the prefixes ar
 IPv4-translated `::ffff:0:0:0/96`, on which no package registry lives, as `::/96` before. The local-use NAT64 range `64:ff9b:1::/48` is
 refused by a fixed rule where no listed prefix holds the address, not by a deny entry: the deny list is matched first and would refuse
 the listed `/96` too. Reading the embedded address of each form in code was not taken: more code for forms no known installation uses.
+*Amended on 2026-12-26* (package GAP-10): `nat64_prefixes` takes every prefix length RFC 6052 defines and reads the IPv4 address at that
+length's place. A gateway may use any of them, and a table of six places costs less than a prefix that cannot be covered.
 
 **Rationale:** A zoned address is a local-host address and no remote repository needs one, so refusing it costs nothing. The NAT64
 check follows the translation of the well-known prefix, which is the one the cluster DNS64 setups use by default. The development

@@ -173,10 +173,11 @@ func TestR_EP_021_TheTokenOfAGrantIsReadByItsIDAndAnOutageIsNoRefusal(t *testing
 	db := &downDB{}
 	s := newTestService(t, db, &freshness{fresh: true}, nil)
 	th := &countThrottle{}
-	if _, err := s.CheckID(context.Background(), "not-an-id", Request{Throttle: th}); !errors.Is(err, ErrUnknown) || db.reads != 0 || th.counted != 1 {
+	binds := func([32]byte) bool { return true }
+	if _, err := s.CheckID(context.Background(), "not-an-id", binds, Request{Throttle: th}); !errors.Is(err, ErrUnknown) || db.reads != 0 || th.counted != 1 {
 		t.Fatalf("CheckID(not-an-id) = %v, %d reads, %d counted", err, db.reads, th.counted)
 	}
-	_, err := s.CheckID(context.Background(), "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20", Request{Throttle: th})
+	_, err := s.CheckID(context.Background(), "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20", binds, Request{Throttle: th})
 	if e, ok := errs.As(err); !ok || e.Status() != 503 || db.reads != 1 || th.counted != 1 {
 		t.Fatalf("CheckID with the database down = %v, %d reads, %d counted", err, db.reads, th.counted)
 	}

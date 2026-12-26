@@ -71,6 +71,8 @@ var (
 	ErrRevoked   = errors.New("token: revoked")
 	ErrExpired   = errors.New("token: expired")
 	ErrOwner     = errors.New("token: owner not active")
+	// ErrNotBound is the refusal of [Service.CheckID] for a grant that names the token and is not bound to its secret (R-EP-021).
+	ErrNotBound = errors.New("token: the grant is not bound to the token's secret")
 	// ErrOwnerDormant is ErrOwner for a user disabled for dormancy (R-AUTH-021): one sign-in re-enables it.
 	ErrOwnerDormant = fmt.Errorf("%w: dormant", ErrOwner)
 )

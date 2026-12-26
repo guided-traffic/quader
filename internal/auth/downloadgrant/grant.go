@@ -2,12 +2,14 @@
 // sends its credential to a registry's API and none to the files the API names (Terraform's and OpenTofu's archives, provider zips,
 // SHA256SUMS and its signature), and the upload grant of ADR-486 in the same form under keys of its own (the URLs a Hugging Face client
 // writes an LFS object to). The grant names a token by its ID and carries no authority of its own: the authentication stage
-// verifies its MAC and expiry without a lookup and then decides the request as the token's own request.
+// verifies its first MAC and expiry without a lookup, then its second against the token's stored hash, and decides the request as the
+// token's own request.
 //
-// The form is qdr_exp=<unix seconds>&qdr_tid=<token ID>&qdr_sig=v1.<key ID>.<base64url HMAC-SHA-256>. The MAC covers the host name,
-// the escaped path, qdr_exp and qdr_tid, under a key derived with HKDF-SHA-256 from the stored-secret key <key ID> with the info
-// [KeyInfo] (secrets.KeyRing.Derive, R-ARCH-021): the active key signs, every key of the ring verifies, so a rotation keeps
-// outstanding grants valid until they expire.
+// The form is qdr_exp=<unix seconds>&qdr_tid=<token ID>&qdr_sig=v1.<key ID>.<base64url of two MACs>. Each MAC is the first 16 bytes
+// of an HMAC-SHA-256 under a key derived with HKDF-SHA-256 from the stored-secret key <key ID> with the info [KeyInfo]
+// (secrets.KeyRing.Derive, R-ARCH-021): the active key signs, every key of the ring verifies, so a rotation keeps outstanding grants
+// valid until they expire. The first covers the host name, the escaped path, qdr_exp and qdr_tid; the second covers the same and the
+// SHA-256 of the token's secret, which only the token's holder and the database have, so the key ring alone mints no grant (Q-EP-11780).
 package downloadgrant
 
 import (
@@ -16,6 +18,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -48,6 +51,8 @@ const MaxUploadTTL = 24 * time.Hour
 const (
 	sigVersion = "v1"
 	keySize    = 32
+	// macSize is the length of each of the two MACs of a signature: 128 bits.
+	macSize = sha256.Size / 2
 	// maxTokenID bounds qdr_tid: a token ID is a UUID; anything longer is no grant.
 	maxTokenID = 64
 )
@@ -99,10 +104,10 @@ func newSigner(ring *secrets.KeyRing, info string, ttl, maxTTL time.Duration, no
 // TTL is the configured lifetime of a grant.
 func (s *Signer) TTL() time.Duration { return s.ttl }
 
-// Mint returns the grant's query for the token tokenID on host and the escaped path: qdr_exp is now plus life, never later than
-// tokenExpires (nil: the token does not expire), in whole seconds. life is the route's own (R-EP-023, at most 24 hours, which
-// Register holds); zero is the configured lifetime.
-func (s *Signer) Mint(host, escapedPath, tokenID string, life time.Duration, tokenExpires *time.Time) string {
+// Mint returns the grant's query for the token tokenID, whose secret has the SHA-256 secretSHA256 (an Ollama key's: its public key's),
+// on host and the escaped path: qdr_exp is now plus life, never later than tokenExpires (nil: the token does not expire), in whole
+// seconds. life is the route's own (R-EP-023, at most 24 hours, which Register holds); zero is the configured lifetime.
+func (s *Signer) Mint(host, escapedPath, tokenID string, secretSHA256 [32]byte, life time.Duration, tokenExpires *time.Time) string {
 	if life <= 0 {
 		life = s.ttl
 	}
@@ -112,7 +117,8 @@ func (s *Signer) Mint(host, escapedPath, tokenID string, life time.Duration, tok
 	}
 	expires := strconv.FormatInt(exp.Unix(), 10)
 	kid, key := s.keys.Active()
-	sig := base64.RawURLEncoding.EncodeToString(mac(key, host, escapedPath, expires, tokenID))
+	signed := covered(host, escapedPath, expires, tokenID)
+	sig := base64.RawURLEncoding.EncodeToString(append(mac(key, signed), mac(key, bound(signed, secretSHA256))...))
 	return ParamExpires + "=" + expires + "&" + ParamToken + "=" + tokenID + "&" + ParamSignature + "=" + sigVersion + "." + kid + "." + sig
 }
 
@@ -131,30 +137,45 @@ func Present(rawQuery string) bool {
 	return false
 }
 
-// Verify checks the grant of a raw query for a request on host and the escaped path and returns the ID of the token it names. It
-// makes no lookup: the form, the key, the MAC and then the expiry. Each of the three parameters must be there once, as minted; the
-// query's other parameters are not covered and are ignored.
-func (s *Signer) Verify(host, escapedPath, rawQuery string) (string, error) {
+// Grant is a grant whose form, first MAC and expiry [Signer.Verify] checked. It admits nothing until [Grant.Binds] has confirmed the
+// token it names.
+type Grant struct {
+	// TokenID is the ID of the token the grant names.
+	TokenID string
+
+	key, signed, second []byte
+}
+
+// Binds reports whether the grant was minted for the token whose secret has the SHA-256 secretSHA256, read from the token's row.
+func (g Grant) Binds(secretSHA256 [32]byte) bool {
+	return len(g.key) > 0 && hmac.Equal(g.second, mac(g.key, bound(g.signed, secretSHA256)))
+}
+
+// Verify checks the grant of a raw query for a request on host and the escaped path and returns the grant with the ID of the token it
+// names, which the caller reads and hands to [Grant.Binds]. It makes no lookup: the form, the key, the first MAC and then the expiry.
+// Each of the three parameters must be there once, as minted; the query's other parameters are not covered and are ignored.
+func (s *Signer) Verify(host, escapedPath, rawQuery string) (Grant, error) {
 	expires, tokenID, sig, err := parse(rawQuery)
 	if err != nil {
-		return "", err
+		return Grant{}, err
 	}
 	kid, raw, err := splitSignature(sig)
 	if err != nil {
-		return "", err
+		return Grant{}, err
 	}
 	key, ok := s.keys.Key(kid)
 	if !ok {
-		return "", ErrUnknownKey
+		return Grant{}, ErrUnknownKey
 	}
-	if !hmac.Equal(raw, mac(key, host, escapedPath, expires, tokenID)) {
-		return "", ErrSignature
+	signed := covered(host, escapedPath, expires, tokenID)
+	if !hmac.Equal(raw[:macSize], mac(key, signed)) {
+		return Grant{}, ErrSignature
 	}
 	exp, _ := strconv.ParseInt(expires, 10, 64) // parse checked the digits and the range
 	if !s.now().Before(time.Unix(exp, 0)) {
-		return "", ErrExpired
+		return Grant{}, ErrExpired
 	}
-	return tokenID, nil
+	return Grant{TokenID: tokenID, key: key, signed: signed, second: raw[macSize:]}, nil
 }
 
 // parse reads the three parameters of a grant from a raw query, each exactly once and in the form Mint writes it.
@@ -191,31 +212,37 @@ func parse(rawQuery string) (expires, tokenID, sig string, err error) {
 	return expires, tokenID, sig, nil
 }
 
-// splitSignature reads v1.<key ID>.<base64url MAC>. A key ID may hold dots, so the MAC is the part after the last one.
+// splitSignature reads v1.<key ID>.<base64url of the two MACs>. A key ID may hold dots, so the MACs are the part after the last one.
 func splitSignature(sig string) (kid string, raw []byte, err error) {
 	rest, ok := strings.CutPrefix(sig, sigVersion+".")
 	i := strings.LastIndexByte(rest, '.')
 	if !ok || i <= 0 {
-		return "", nil, fmt.Errorf("%w: %s is not v1.<key ID>.<MAC>", ErrMalformed, ParamSignature)
+		return "", nil, fmt.Errorf("%w: %s is not v1.<key ID>.<MACs>", ErrMalformed, ParamSignature)
 	}
 	raw, err = base64.RawURLEncoding.DecodeString(rest[i+1:])
 	if err != nil || len(raw) != sha256.Size {
-		return "", nil, fmt.Errorf("%w: the MAC of %s is not 32 bytes of base64url", ErrMalformed, ParamSignature)
+		return "", nil, fmt.Errorf("%w: the MACs of %s are not 32 bytes of base64url", ErrMalformed, ParamSignature)
 	}
 	return rest[:i], raw, nil
 }
 
-// mac is the HMAC-SHA-256 over the host, the escaped path, qdr_exp and qdr_tid. None of them can hold a NUL byte (a host name, an
-// escaped path, digits and a token ID), so the joined input is unambiguous.
-func mac(key []byte, host, escapedPath, expires, tokenID string) []byte {
+// covered is what the first MAC covers: the host, the escaped path, qdr_exp and qdr_tid, joined by NUL bytes. None of them can hold
+// one (a host name, an escaped path, digits and a token ID), so the joined input is unambiguous.
+func covered(host, escapedPath, expires, tokenID string) []byte {
+	return []byte(strings.Join([]string{strings.ToLower(host), escapedPath, expires, tokenID}, "\x00"))
+}
+
+// bound is what the second MAC covers: the input of the first, a NUL byte and the token's hash. The fourth NUL byte tells it from every
+// input of the first, which holds three.
+func bound(signed []byte, secretSHA256 [32]byte) []byte {
+	return slices.Concat(signed, []byte{0}, secretSHA256[:])
+}
+
+// mac is the first macSize bytes of the HMAC-SHA-256 over the input.
+func mac(key, input []byte) []byte {
 	h := hmac.New(sha256.New, key)
-	for i, p := range []string{strings.ToLower(host), escapedPath, expires, tokenID} {
-		if i > 0 {
-			h.Write([]byte{0})
-		}
-		h.Write([]byte(p))
-	}
-	return h.Sum(nil)
+	h.Write(input)
+	return h.Sum(nil)[:macSize]
 }
 
 func digits(s string) bool {

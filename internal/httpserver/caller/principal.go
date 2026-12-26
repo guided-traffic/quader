@@ -1,6 +1,7 @@
 package caller
 
 import (
+	"log/slog"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
@@ -102,6 +103,31 @@ const (
 	TokenOLK TokenType = "olk" // an Ollama key, a server's public key without a secret or a prefix (R-AUTH-049)
 )
 
+// TokenHash is the SHA-256 of a token's secret. It is no secret of a client, and with a key of the key ring it is what mints a
+// credential for the token, so it sits behind a pointer and renders nothing: no print, log line or JSON document of a [Principal] shows
+// it. The zero value holds none.
+type TokenHash struct{ sum *[32]byte }
+
+// HashOf is the token hash sum.
+func HashOf(sum [32]byte) TokenHash { return TokenHash{sum: &sum} }
+
+// Sum is the hash; ok is false for the zero value.
+func (h TokenHash) Sum() (sum [32]byte, ok bool) {
+	if h.sum == nil {
+		return sum, false
+	}
+	return *h.sum, true
+}
+
+// String, GoString and LogValue render nothing of the hash.
+func (TokenHash) String() string { return "[REDACTED]" }
+
+// GoString implements fmt.GoStringer.
+func (TokenHash) GoString() string { return "[REDACTED]" }
+
+// LogValue implements slog.LogValuer.
+func (TokenHash) LogValue() slog.Value { return slog.StringValue("[REDACTED]") }
+
 // GroupRef names a group the caller belongs to.
 type GroupRef struct {
 	// ID is the immutable ID in the principal table (R-AUTHZ-002).
@@ -110,8 +136,8 @@ type GroupRef struct {
 }
 
 // Credential is what proved the principal. The zero value is the anonymous
-// request. It holds IDs and states, never a token value, hash or session secret
-// (R-AUTH-041).
+// request. It holds IDs and states, never a token value or session secret; the one
+// hash it carries renders nothing ([TokenHash], R-AUTH-041).
 type Credential struct {
 	Method AuthMethod
 	// SessionID is the ID of the UI session (MethodSession).
@@ -122,6 +148,9 @@ type Credential struct {
 	// TokenID and TokenType identify the token (MethodBearer, MethodBasic, MethodAPIKey).
 	TokenID   string
 	TokenType TokenType
+	// TokenHash is what a download grant of the request is bound to beside TokenID (endpoints.md R-EP-021): set for a token presented
+	// itself or through a registry token, for an Ollama key through its registry token.
+	TokenHash TokenHash
 	// TechnicalTokenID is the technical token a service-account token is a secret of (R-AUTH-045): the subject of the
 	// request's budget, the same across rotations and new secrets (usage-and-limits.md R-LIM-001). Read from the token
 	// cache entry, so it costs no query; empty for every credential that is no service-account token. For a registry

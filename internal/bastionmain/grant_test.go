@@ -38,7 +38,7 @@ func TestR_BAS_019_ABastionReadsTheFormOfEveryGrantTheMainInstallationMints(t *t
 		t.Fatal(err)
 	}
 	const host, path, tokenID = "models.example.com", "/v2/team/llama/blobs/sha256:00", "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20"
-	q := s.Mint(host, path, tokenID, time.Hour, nil)
+	q := s.Mint(host, path, tokenID, [32]byte{1}, time.Hour, nil)
 	if exp, ok := iface.DownloadGrantExpiry(q); !iface.DownloadGrantPresent(q) || !ok || !exp.Equal(now.Add(time.Hour)) {
 		t.Fatalf("the Bastion reads the minted grant %q as %v %v", q, exp, ok)
 	}

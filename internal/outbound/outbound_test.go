@@ -337,6 +337,38 @@ func TestEgressPolicy(t *testing.T) {
 		}
 	})
 
+	t.Run("R-REPO-038 a NAT64 prefix of every length of RFC 6052 is checked as the IPv4 address it embeds", func(t *testing.T) {
+		// The addresses embed 192.0.2.33 as the table of RFC 6052 section 2.4 has them, then 169.254.169.254 and 10.0.0.33 in its place.
+		for _, c := range []struct{ prefix, public, metadata, private string }{
+			{"2001:db8::/32", "2001:db8:c000:221::", "2001:db8:a9fe:a9fe::", "2001:db8:a00:21::"},
+			{"2001:db8:100::/40", "2001:db8:1c0:2:21::", "2001:db8:1a9:fea9:fe::", "2001:db8:10a:0:21::"},
+			{"2001:db8:122::/48", "2001:db8:122:c000:2:2100::", "2001:db8:122:a9fe:a9:fe00::", "2001:db8:122:a00:0:2100::"},
+			{"2001:db8:122:300::/56", "2001:db8:122:3c0:0:221::", "2001:db8:122:3a9:fe:a9fe::", "2001:db8:122:30a:0:21::"},
+			{"2001:db8:122:344::/64", "2001:db8:122:344:c0:2:2100::", "2001:db8:122:344:a9:fea9:fe00::", "2001:db8:122:344:a:0:2100::"},
+			{"2001:db8:122:344::/96", "2001:db8:122:344::c000:221", "2001:db8:122:344::a9fe:a9fe", "2001:db8:122:344::a00:21"},
+		} {
+			cfg := defaultCfg()
+			cfg.AddressPolicy.NAT64Prefixes = []string{c.prefix}
+			f := New(cfg)
+			if v4, ok := embeddedIPv4(netip.MustParseAddr(c.public), netip.MustParsePrefix(c.prefix).Bits()); !ok || v4.String() != "192.0.2.33" {
+				t.Errorf("%s: %s embeds %s", c.prefix, c.public, v4)
+			}
+			for _, a := range []string{c.public, c.private} {
+				if err := f.CheckAddr(netip.MustParseAddr(a)); err != nil {
+					t.Errorf("%s: %s refused: %v", c.prefix, a, err)
+				}
+			}
+			var ed *EgressDeniedError
+			if err := f.CheckAddr(netip.MustParseAddr(c.metadata)); !errors.As(err, &ed) || ed.Rule != "169.254.0.0/16 through the NAT64 prefix "+c.prefix {
+				t.Errorf("%s: %s: %v", c.prefix, c.metadata, err)
+			}
+			private := addressPolicy{nat64: []netip.Prefix{netip.MustParsePrefix(c.prefix)}, private: privatePrefixes()}
+			if err := private.checkPrivate(netip.MustParseAddr(c.private)); !errors.As(err, &ed) || !strings.Contains(ed.Rule, "10.0.0.0/8") || !strings.Contains(ed.Rule, c.prefix) {
+				t.Errorf("%s: %s as a private address: %v", c.prefix, c.private, err)
+			}
+		}
+	})
+
 	t.Run("R-REPO-038 the forms that carry an IPv4 address elsewhere are refused by default", func(t *testing.T) {
 		f := New(defaultCfg())
 		for a, rule := range map[string]string{

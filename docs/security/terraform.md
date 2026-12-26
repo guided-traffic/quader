@@ -265,7 +265,7 @@ a revoked or expired token, or a permission withdrawn since, ends it at once; th
 An anonymous caller of a public repository and a session get the URL without a grant, and a request a grant authenticated gets none
 either, so a grant never renews itself. The module and provider paths are drawn from the grammar of R-TF-003 (letters, digits, `-`, `_`,
 `.`), so the escaped path the grant covers is the path the clients send. What the URL gives whoever holds it is H-2961 below; how the
-grant's key is held is [tokens-and-credentials.md](tokens-and-credentials.md#what-this-does-not-cover).
+grant's key is held is [tokens-and-credentials.md](tokens-and-credentials.md#download-grants).
 
 **A zip by a signed link.** With the installation's delivery by signed links on, the grant's request for a provider zip may be answered
 `307` to a link of the object store ([download-links.md](download-links.md)): the zip then reaches the client without Quader's download

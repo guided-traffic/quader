@@ -4498,6 +4498,7 @@
                   "default": [
                     "64:ff9b::/96"
                   ],
+                  "description": "The IPv6 prefixes the cluster's NAT64 gateway translates, each /32, /40, /48, /56, /64 or /96 (RFC 6052): an address of one is checked as the IPv4 address it embeds as well (R-REPO-038).",
                   "items": {
                     "type": "string"
                   },

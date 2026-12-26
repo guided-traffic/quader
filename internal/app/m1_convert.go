@@ -45,7 +45,7 @@ func endpointRules(rt *endpointRuntime) auth.EndpointRules {
 
 // principalFromResult is the one conversion from the authentication stage's
 // result to the value the chain stores. The identity area owns it; it holds IDs
-// and states only, never a token value or a hash.
+// and states, never a token value, and a token's hash only as the value that renders nothing.
 func principalFromResult(r auth.Result) caller.Principal {
 	if r.Anonymous {
 		p := caller.AnonymousPrincipal()
@@ -79,6 +79,10 @@ func principalFromResult(r auth.Result) caller.Principal {
 			// The scan's ID of a scan token, for the request log of the scan listener (R-OCI-037).
 			ScanID: r.Credential.ScanID,
 		},
+	}
+	if sum := r.Credential.SecretSHA256; sum != ([32]byte{}) {
+		// What a download grant of the request is bound to (endpoints.md R-EP-021).
+		p.Credential.TokenHash = caller.HashOf(sum)
 	}
 	if c := r.Credential.Certificate; c != nil {
 		// The leaf of the certificate subject (R-CLAMAV-010): its subject stands where a user stands, its serial where a token stands.

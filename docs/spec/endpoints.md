@@ -969,8 +969,10 @@ archive, a provider zip, its `SHA256SUMS` and its signature without one ([format
 such a URL the answer to a request authenticated by a token puts a grant in the query, bound to that token
 ([Q-EP-100](#q-ep-100--a-url-a-client-fetches-without-its-credential-carries-a-grant-bound-to-the-token)).
 
-- **Form.** `qdr_exp=<unix seconds>&qdr_tid=<token ID>&qdr_sig=v1.<key ID>.<base64url HMAC-SHA-256>`, appended to the URL's query.
-  The MAC covers the URL's host, its escaped path, `qdr_exp` and `qdr_tid`. Its key is derived with HKDF-SHA-256 from the
+- **Form.** `qdr_exp=<unix seconds>&qdr_tid=<token ID>&qdr_sig=v1.<key ID>.<base64url of two MACs>`, appended to the URL's query.
+  Each MAC is the first 16 bytes of an HMAC-SHA-256. The first covers the URL's host, its escaped path, `qdr_exp` and `qdr_tid`; the
+  second covers the same and the SHA-256 of the token's secret as its row holds it, so the key ring alone mints no grant
+  ([Q-EP-11780](#q-ep-11780--a-grant-carries-two-macs-one-checked-without-a-lookup-one-over-the-tokens-stored-hash)). Their key is derived with HKDF-SHA-256 from the
   stored-secret key `<key ID>` of [architecture.md](architecture.md) R-ARCH-021 with the info `quader download-grant v1`; the content
   origin's grant of R-ARCH-029 uses another info, so neither grant is the other's. `qdr_exp` is the time of signing plus
   `server.download_grant_ttl` (# default `300s`, at most `3600s`) and never later than the token's own expiry. The host is the host
@@ -982,8 +984,8 @@ such a URL the answer to a request authenticated by a token puts a grant in the 
   `Authorization` or the API-key header; an anonymous request, a session, a client certificate, a registry token and a request a grant
   authenticated get the URL without one ([Q-EP-107](#q-ep-107--a-request-a-grant-or-a-registry-token-authenticated-gets-no-grant)).
 - **At use.** A request without `Authorization` whose query carries a parameter of a grant: on a declaring route the authentication
-  stage checks the MAC and `qdr_exp` without a lookup, then reads the token `qdr_tid` by its ID and checks it as R-AUTH-001 checks a
-  presented token ([Q-EP-106](#q-ep-106--the-token-of-a-grant-is-read-by-its-id-and-checked-by-its-secrets-hash)): it exists, is
+  stage checks the first MAC and `qdr_exp` without a lookup, then reads the token `qdr_tid` by its ID, checks the second MAC against its
+  hash, and checks the token as R-AUTH-001 checks a presented token ([Q-EP-106](#q-ep-106--the-token-of-a-grant-is-read-by-its-id-and-checked-by-its-secrets-hash)): it exists, is
   neither revoked nor expired, its owner is active, and the endpoint accepts its type and binding (R-EP-010). The request is decided as
   that token's own request: its scope, its owner's groups now, the endpoint's exposure. A permission removed or a token revoked after
   the signing takes effect within the bound of R-AUTH-023. With `Authorization` on the request, the header decides and the grant is
@@ -1012,7 +1014,8 @@ Acceptance criteria:
 
 - A grant minted for a token on `GET /api/terraform/infra/tf-local/v1/modules/acme/network/aws/1.2.0/archive.tar.gz` admits the request;
   the same grant on another path, another host, after `qdr_exp`, with another `qdr_tid` or an unknown key ID is refused with
-  `invalid_grant`; a grant whose token was revoked after the minting is refused (unit, `internal/auth`, milliseconds).
+  `invalid_grant`; a grant whose token was revoked after the minting is refused, and so is one signed with the ring's key for a token
+  whose stored hash the signer did not know (unit, `internal/auth`, milliseconds).
 - A grant on a route that declares none is refused; `Authorization` wins over a grant; an anonymous request receives no grant (unit).
 - The scrubber redacts `qdr_sig` and keeps `qdr_tid` (unit, `internal/observability`).
 - Tests: `TestR_EP_021_*` in [downloadgrant](../../internal/auth/downloadgrant/grant_test.go), [internal/auth](../../internal/auth/grant_test.go),
@@ -3168,8 +3171,8 @@ token's secret.
 | (b) A second cache by token ID | No read for a cached token | Fewer reads | A second invalidation path for revocations, which a change message names by hash |
 | (c) The row by ID on every use, without the cache | Revocation seen at once | Simplest | A second validation path beside R-AUTH-023 |
 
-**Choice:** (a). The ID and the hash of a token never change, so the read cannot disagree with the cache; a forged grant fails the MAC
-before it, so the read costs only a grant Quader minted.
+**Choice:** (a). The ID and the hash of a token never change, so the read cannot disagree with the cache; a forged grant fails the first
+MAC before it, so the read costs only a grant signed with a key of the ring.
 
 ### Q-EP-107 · A request a grant or a registry token authenticated gets no grant
 
@@ -3549,6 +3552,30 @@ requests, 14 s) and their push (3,063 requests) finish; with the old default a p
 [endpoint_ratelimit.go](../../internal/api/v1/endpoint_ratelimit.go), `EndpointClass` of
 [httplimit.go](../../internal/limits/httplimit/httplimit.go), `Token.charge` of [token.go](../../internal/api/registry/token.go), the
 default in [server.go](../../internal/config/server.go).
+
+### Q-EP-11780 · A grant carries two MACs, one checked without a lookup, one over the token's stored hash
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-10) — selected from the options below; it stands until the owner
+objects.
+
+Context: a grant named its token by the ID alone, which is no secret, so a copied key file of the ring sufficed to mint a grant for any
+live token. A registry token is bound to its token's stored hash
+([H-579](formats/oci.md#h-579--a-holder-of-the-stored-secret-key-ring-can-mint-registry-tokens)). The hash is known only after a read, and until then a forged grant cost no read
+([Q-EP-106](#q-ep-106--the-token-of-a-grant-is-read-by-its-id-and-checked-by-its-secrets-hash)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Two MACs of 128 bits in the place of one of 256: the first as before, the second over the same and the hash (chosen)** | A forged grant still costs no read; the form and its length stay, so a Bastion reads it as before | Two HMACs per grant |
+| (b) One MAC over the hash too | One HMAC | Every forged grant costs a read before it is refused, and its expiry is not yet verified when the answer depends on it (R-HF-034) |
+| (c) The hash in the URL, as a registry token carries it | No read by the ID | The hash stands in every URL, and with it in proxies' logs |
+
+**Choice:** (a). 128 bits are far beyond guessing at a server that counts each failure against the address.
+
+**Consequence:** the authentication stage hands the hash to the format host with the request's credential, in a type that renders nothing
+(`caller.TokenHash`).
+
+**Applied in the spec:** R-EP-021. Code: [downloadgrant](../../internal/auth/downloadgrant/grant.go), `CheckID` of
+[validate.go](../../internal/auth/token/validate.go), [formathost/grants.go](../../internal/formathost/grants.go).
 
 ## What this does not cover
 

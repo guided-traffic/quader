@@ -111,7 +111,7 @@ func TestR_HF_034_AnExpiredXorbLinkAnswers403(t *testing.T) {
 	c := newGrantCast(t)
 	xorb := "/api/huggingface/web/hf-local/api/xet/read/acme/tiny/7ae557604adf67be50417f59c2c2f167def9a775/xorbs/" +
 		"4c2b0f0b5bd2b9c0bdbe5d7b9d1e3f4a5b6c7d8e9f00112233445566778899aa/0"
-	u := "https://" + grantHostName + xorb + "?" + c.signer.Mint(grantHostName, xorb, "t-pat", time.Hour, nil)
+	u := "https://" + grantHostName + xorb + "?" + c.signer.Mint(grantHostName, xorb, "t-pat", token.Hash(c.pat), time.Hour, nil)
 	if res, err := c.stage.Authenticate(req("GET", u), xetRules()); err != nil || res.Credential.Method != MethodGrant {
 		t.Fatalf("a live link: %+v %v", res, err)
 	}

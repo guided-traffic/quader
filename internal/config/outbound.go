@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"net"
 	"net/netip"
 	"strings"
@@ -99,7 +100,7 @@ type OutboundTLS struct {
 // OutboundAddressPolicy is the egress address policy, checked at connect time.
 // Independent of the lists, internal/outbound refuses zoned IPv6 addresses,
 // checks IPv4-mapped addresses as IPv4 and checks an address of a NAT64 prefix
-// of nat64_prefixes as the IPv4 address in its last 32 bits as well; an address of the
+// of nat64_prefixes as the IPv4 address it embeds as well; an address of the
 // local-use NAT64 range 64:ff9b:1::/48 in no such prefix is refused. The default deny
 // list holds loopback, unspecified, link-local (with 169.254.169.254), the IPv6
 // metadata address of one cloud, the metadata addresses of two others
@@ -109,9 +110,9 @@ type OutboundTLS struct {
 type OutboundAddressPolicy struct {
 	DenyCIDRs  []string `yaml:"deny_cidrs" default:"[\"127.0.0.0/8\",\"::1/128\",\"0.0.0.0/8\",\"::/128\",\"::/96\",\"2002::/16\",\"2001::/32\",\"::ffff:0:0:0/96\",\"169.254.0.0/16\",\"fe80::/10\",\"fd00:ec2::254/128\",\"100.100.100.200/32\",\"168.63.129.16/32\",\"224.0.0.0/4\",\"ff00::/8\",\"255.255.255.255/32\"]"`
 	AllowCIDRs []string `yaml:"allow_cidrs" default:"[]"`
-	// NAT64Prefixes are the /96 prefixes the cluster's NAT64 gateway translates: the well-known one of RFC 6052 and a
-	// network-specific one of the cluster's DNS64.
-	NAT64Prefixes []string `yaml:"nat64_prefixes" default:"[\"64:ff9b::/96\"]"`
+	// NAT64Prefixes are the prefixes the cluster's NAT64 gateway translates: the well-known one of RFC 6052 and a
+	// network-specific one of the cluster's DNS64, of a length RFC 6052 defines.
+	NAT64Prefixes []string `yaml:"nat64_prefixes" default:"[\"64:ff9b::/96\"]" doc:"The IPv6 prefixes the cluster's NAT64 gateway translates, each /32, /40, /48, /56, /64 or /96 (RFC 6052): an address of one is checked as the IPv4 address it embeds as well (R-REPO-038)."`
 }
 
 // LockPollInterval is proxy.lock_poll_interval_ms as a duration.
@@ -176,10 +177,24 @@ func (o *Outbound) Validate(r *Report) {
 		}
 	}
 	for _, c := range o.AddressPolicy.NAT64Prefixes {
-		if p, err := netip.ParsePrefix(c); err != nil || !p.Addr().Is6() || p.Addr().Is4In6() || p.Bits() != 96 {
-			r.Add("address_policy.nat64_prefixes", "%q is not an IPv6 /96 prefix: the IPv4 address is read from the last 32 bits", c)
+		if _, err := NAT64Prefix(c); err != nil {
+			r.Add("address_policy.nat64_prefixes", "%v", err)
 		}
 	}
+}
+
+// NAT64Prefix reads one entry of nat64_prefixes: an IPv6 prefix of a length RFC 6052 section 2.2 defines, each of which embeds the IPv4
+// address at a place of its own.
+func NAT64Prefix(c string) (netip.Prefix, error) {
+	p, err := netip.ParsePrefix(c)
+	if err != nil || !p.Addr().Is6() || p.Addr().Is4In6() {
+		return netip.Prefix{}, fmt.Errorf("%q is not an IPv6 prefix", c)
+	}
+	switch p.Bits() {
+	case 32, 40, 48, 56, 64, 96:
+		return p.Masked(), nil
+	}
+	return netip.Prefix{}, fmt.Errorf("%q has no NAT64 prefix length: RFC 6052 defines /32, /40, /48, /56, /64 and /96", c)
 }
 
 func validCIDR(c string) bool {

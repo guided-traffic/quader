@@ -52,9 +52,11 @@ The order of the rules in `check` ([policy.go](../../internal/outbound/policy.go
 2. An **IPv4-mapped** IPv6 address is unmapped and checked as the IPv4 address (`::ffff:127.0.0.1` is checked as `127.0.0.1`).
 3. An **allow** rule that contains the address permits it, even inside a denied range.
 4. A **deny** rule that contains it refuses it.
-5. An address of a **NAT64 prefix** of `address_policy.nat64_prefixes` (default the well-known `64:ff9b::/96`; a network-specific
-   `/96` of the cluster's DNS64 is added there) that is not decided by 1 to 4 is checked as the IPv4 address in its last 32 bits
-   (`64:ff9b::a9fe:a9fe` is checked as `169.254.169.254`). An address of the local-use NAT64 range `64:ff9b:1::/48` in no listed
+5. An address of a **NAT64 prefix** of `address_policy.nat64_prefixes` (default the well-known `64:ff9b::/96`; the prefix of the
+   cluster's DNS64 is added there) that is not decided by 1 to 4 is checked as the IPv4 address it embeds (`64:ff9b::a9fe:a9fe` is
+   checked as `169.254.169.254`). The prefix has one of the lengths of [RFC 6052](https://www.rfc-editor.org/rfc/rfc6052), `/32`, `/40`,
+   `/48`, `/56`, `/64` or `/96`, and the address stands right after it, bits 64 to 71 skipped (`embeddedIPv4`); any other length stops the
+   start. An address of the local-use NAT64 range `64:ff9b:1::/48` in no listed
    prefix is refused, because nothing says where in it the IPv4 address stands; the refusal names `nat64_prefixes`.
 6. A client of a remote of a format without package names whose `remote.privateAddresses` is off (`WithoutPrivateAddresses`,
    `checkPrivate`) refuses what 1 to 5 permitted in the **private ranges** `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
@@ -137,7 +139,6 @@ IPv6 addresses are refused before it is consulted, so an allow entry cannot open
 
 ## What is not covered by the check
 
-- A NAT64 prefix shorter than `/96`, which embeds the IPv4 address elsewhere: see [H-78](#h-78--a-nat64-prefix-shorter-than-96-is-not-checked).
 - The object store and the backup target, by design ([H-56](../spec/architecture.md#h-56--the-object-store-endpoint-skips-the-egress-address-policy)).
 - The OTLP span export ([H-53](../spec/operations-and-observability.md#h-53--span-export-bypasses-the-egress-address-policy)).
 - The connection a proxy makes after Quader checked the target ([H-40](../spec/operations-and-observability.md#h-40--outbound-address-checks-are-weaker-through-an-outbound-proxy)).
@@ -398,16 +399,6 @@ Stage: the reconcile of `quader migrate` ([repositories-and-proxy.md](../spec/re
   installation trusts its releases' choice of registry hosts as it trusts their code.
 - What makes it real: a release with a wrong or hijacked registry host. An administrator's override keeps the old address until it is
   reset.
-
-### H-78 · A NAT64 prefix shorter than /96 is not checked
-
-Stage: the address check of every checked client after DNS resolution ([policy.go](../../internal/outbound/policy.go), `nat64`).
-
-Dormant: `address_policy.nat64_prefixes` takes `/96` prefixes, whose IPv4 address is the last 32 bits. RFC 6052 also allows `/32` to
-`/64`, which place it elsewhere and skip bits 64 to 71; a cluster whose DNS64 uses one is not covered by step 5. Subject: the metadata
-and internal addresses that the deny list protects, reached through a translated address. A shorter prefix inside the local-use range
-`64:ff9b:1::/48` is refused, not missed; `allow_cidrs` can only permit it whole, without a look at the embedded address. What makes it real: such a prefix together
-with an upstream name that resolves to an internal IPv4 address through it.
 
 ### H-282 · The upstream test tells its caller what it sees of an address
 

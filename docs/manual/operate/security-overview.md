@@ -53,7 +53,8 @@ rotate without a restart ([TLS and certificates](tls-and-certificates.md)). The 
 Outgoing requests to upstreams, identity providers, advisory sources and, once a day, the public chart repository
 ([the check for newer versions](../administer/dashboard.md#the-check-for-newer-versions), which you can turn off) pass the egress address policy
 (`proxy.outbound.address_policy`). By default it refuses loopback, link-local and the clouds' metadata addresses, also behind a NAT64
-prefix; a cluster whose NAT64 prefix lies in `64:ff9b:1::/48` lists it in `nat64_prefixes`, or its upstreams are refused. Private ranges are allowed until you add them to `deny_cidrs`. The object store is not checked.
+prefix. A cluster with a NAT64 prefix of its own (`/32`, `/40`, `/48`, `/56`, `/64` or `/96`) lists it in `nat64_prefixes`; upstreams behind
+one in `64:ff9b:1::/48` are refused until it is listed. Private ranges are allowed until you add them to `deny_cidrs`. The object store is not checked.
 
 ## The security architecture
 

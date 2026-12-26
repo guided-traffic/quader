@@ -1,6 +1,7 @@
 package downloadgrant
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"os"
@@ -18,6 +19,9 @@ const (
 	archive = "/api/terraform/infra/tf-local/v1/modules/acme/network/aws/1.2.0/archive.tar.gz"
 	tokenID = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20"
 )
+
+// secretHash stands in for the SHA-256 of the secret of the token tokenID.
+var secretHash = sha256.Sum256([]byte("the token's secret"))
 
 var t0 = time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 
@@ -51,21 +55,21 @@ func signerAt(t *testing.T, now *time.Time, active string, files ...string) *Sig
 }
 
 // TestR_EP_021_AGrantVerifiesOnlyForItsHostPathAndToken is the acceptance of R-EP-021 for the form: a grant minted for a token on the
-// module archive admits the request and names the token; on another path, another host, with another qdr_tid, an altered expiry or
+// module archive names the token and binds its hash; on another path, another host, with another qdr_tid, an altered expiry or
 // signature, and after qdr_exp it is refused with the reason the metrics name.
 func TestR_EP_021_AGrantVerifiesOnlyForItsHostPathAndToken(t *testing.T) {
 	now := t0
 	dir := t.TempDir()
 	s := signerAt(t, &now, "k1", keyFile(t, dir, "k1", 1))
-	q := s.Mint(host, archive, tokenID, 0, nil)
+	q := s.Mint(host, archive, tokenID, secretHash, 0, nil)
 	if !strings.HasPrefix(q, "qdr_exp=1796904300&qdr_tid="+tokenID+"&qdr_sig=v1.k1.") {
 		t.Fatalf("minted %q, want qdr_exp the minting time plus 300 s, the token and the signature of key k1", q)
 	}
-	if id, err := s.Verify(host, archive, q); err != nil || id != tokenID {
-		t.Fatalf("Verify = %q, %v; want the token", id, err)
+	if g, err := s.Verify(host, archive, q); err != nil || g.TokenID != tokenID || !g.Binds(secretHash) {
+		t.Fatalf("Verify = %q, %v; want the token and its hash bound", g.TokenID, err)
 	}
-	if id, err := s.Verify("Quader.Example.COM", archive, "a=1&"+q+"&b=2"); err != nil || id != tokenID {
-		t.Fatalf("a host name in another case and further parameters: %q, %v", id, err)
+	if g, err := s.Verify("Quader.Example.COM", archive, "a=1&"+q+"&b=2"); err != nil || g.TokenID != tokenID || !g.Binds(secretHash) {
+		t.Fatalf("a host name in another case and further parameters: %q, %v", g.TokenID, err)
 	}
 	for _, c := range []struct {
 		name, host, path, query string
@@ -77,7 +81,7 @@ func TestR_EP_021_AGrantVerifiesOnlyForItsHostPathAndToken(t *testing.T) {
 		{"R-EP-021 another host", "evil.example.com", archive, q, ErrSignature},
 		{"R-EP-021 another token", host, archive, strings.Replace(q, tokenID, "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a21", 1), ErrSignature},
 		{"R-EP-021 a later expiry", host, archive, strings.Replace(q, "1796904300", "1796907900", 1), ErrSignature},
-		{"R-EP-021 an altered signature", host, archive, flipLast(q), ErrSignature},
+		{"R-EP-021 an altered signature", host, archive, flipAt(q, len(q)-base64.RawURLEncoding.EncodedLen(sha256.Size)), ErrSignature},
 		{"R-EP-021 an unknown key ID", host, archive, strings.Replace(q, "v1.k1.", "v1.k9.", 1), ErrUnknownKey},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -92,14 +96,38 @@ func TestR_EP_021_AGrantVerifiesOnlyForItsHostPathAndToken(t *testing.T) {
 	}
 }
 
-// flipLast changes the last character of the signature, which stays base64url of 32 bytes.
-func flipLast(q string) string {
-	last := q[len(q)-1]
-	repl := byte('A')
-	if last == 'A' {
-		repl = 'B'
+// flipAt changes the character of the signature at i, which stays base64url of 32 bytes.
+func flipAt(q string, i int) string {
+	repl := "A"
+	if q[i] == 'A' {
+		repl = "B"
 	}
-	return q[:len(q)-1] + string(repl)
+	return q[:i] + repl + q[i+1:]
+}
+
+// TestR_EP_021_TheKeyRingAloneMintsNoGrantOfAToken: a grant minted with the installation's own keys for a token whose stored hash the
+// minter does not know has a form, a path and an expiry that verify and does not bind the token, and neither does a grant whose second
+// MAC was altered, one of another token's hash, or the zero [Grant].
+func TestR_EP_021_TheKeyRingAloneMintsNoGrantOfAToken(t *testing.T) {
+	now := t0
+	s := signerAt(t, &now, "k1", keyFile(t, t.TempDir(), "k1", 1))
+	good := s.Mint(host, archive, tokenID, secretHash, 0, nil)
+	for name, q := range map[string]string{
+		"no hash":              s.Mint(host, archive, tokenID, [32]byte{}, 0, nil),
+		"another token's hash": s.Mint(host, archive, tokenID, sha256.Sum256([]byte("another secret")), 0, nil),
+		"an altered MAC":       flipAt(good, len(good)-2),
+	} {
+		g, err := s.Verify(host, archive, q)
+		if err != nil || g.TokenID != tokenID {
+			t.Fatalf("%s: Verify = %q, %v; want the first MAC to hold", name, g.TokenID, err)
+		}
+		if g.Binds(secretHash) {
+			t.Errorf("%s: the grant binds the token", name)
+		}
+	}
+	if (Grant{}).Binds([32]byte{}) {
+		t.Error("the zero grant binds a token")
+	}
 }
 
 // TestR_EP_021_TheExpiryIsTheLifetimeAndNeverAfterTheToken: qdr_exp is the minting time plus server.download_grant_ttl, and the token's
@@ -108,12 +136,12 @@ func TestR_EP_021_TheExpiryIsTheLifetimeAndNeverAfterTheToken(t *testing.T) {
 	now := t0
 	s := signerAt(t, &now, "k1", keyFile(t, t.TempDir(), "k1", 1))
 	soon := t0.Add(90*time.Second + 500*time.Millisecond)
-	q := s.Mint(host, archive, tokenID, 0, &soon)
+	q := s.Mint(host, archive, tokenID, secretHash, 0, &soon)
 	if !strings.HasPrefix(q, "qdr_exp=1796904090&") {
 		t.Fatalf("minted %q, want the token's expiry in whole seconds", q)
 	}
 	later := t0.Add(24 * time.Hour)
-	if q := s.Mint(host, archive, tokenID, 0, &later); !strings.HasPrefix(q, "qdr_exp=1796904300&") {
+	if q := s.Mint(host, archive, tokenID, secretHash, 0, &later); !strings.HasPrefix(q, "qdr_exp=1796904300&") {
 		t.Fatalf("minted %q, want the lifetime", q)
 	}
 	now = soon
@@ -128,12 +156,12 @@ func TestR_EP_021_AKeyRotationKeepsOutstandingGrants(t *testing.T) {
 	now := t0
 	dir := t.TempDir()
 	k1, k2 := keyFile(t, dir, "k1", 1), keyFile(t, dir, "k2.2026-12", 2)
-	q := signerAt(t, &now, "k1", k1, k2).Mint(host, archive, tokenID, 0, nil)
+	q := signerAt(t, &now, "k1", k1, k2).Mint(host, archive, tokenID, secretHash, 0, nil)
 	rotated := signerAt(t, &now, "k2.2026-12", k1, k2)
 	if _, err := rotated.Verify(host, archive, q); err != nil {
 		t.Fatalf("a grant of the old active key after the rotation: %v", err)
 	}
-	q2 := rotated.Mint(host, archive, tokenID, 0, nil)
+	q2 := rotated.Mint(host, archive, tokenID, secretHash, 0, nil)
 	if !strings.Contains(q2, "qdr_sig=v1.k2.2026-12.") {
 		t.Fatalf("minted %q, want the new active key, whose ID holds dots", q2)
 	}
@@ -149,7 +177,7 @@ func TestR_EP_021_AKeyRotationKeepsOutstandingGrants(t *testing.T) {
 func TestR_EP_021_AMalformedGrantIsRefused(t *testing.T) {
 	now := t0
 	s := signerAt(t, &now, "k1", keyFile(t, t.TempDir(), "k1", 1))
-	q := s.Mint(host, archive, tokenID, 0, nil)
+	q := s.Mint(host, archive, tokenID, secretHash, 0, nil)
 	exp, _, _ := strings.Cut(q, "&")
 	for name, query := range map[string]string{
 		"R-EP-021 no signature":           exp + "&qdr_tid=" + tokenID,
@@ -229,9 +257,9 @@ func TestR_HF_028_AnUploadGrantIsBoundToItsPartAndItsOwnKeys(t *testing.T) {
 	}
 	const object = "/api/huggingface/ml/hf-local/acme/tiny.git/info/lfs/objects/4c2b0f0b5bd2b9c0bdbe5d7b9d1e3f4a5b6c7d8e9f00112233445566778899aa/10485760"
 	part1 := object + "/1"
-	q := up.Mint(host, part1, tokenID, 0, nil)
-	if id, err := up.Verify(host, part1, q); err != nil || id != tokenID {
-		t.Fatalf("Verify on its part = %q, %v", id, err)
+	q := up.Mint(host, part1, tokenID, secretHash, 0, nil)
+	if g, err := up.Verify(host, part1, q); err != nil || g.TokenID != tokenID || !g.Binds(secretHash) {
+		t.Fatalf("Verify on its part = %q, %v", g.TokenID, err)
 	}
 	for name, path := range map[string]string{
 		"part 2": object + "/2", "the completion": object, "another object": strings.Replace(part1, "4c2b", "5c2b", 1),
@@ -243,7 +271,7 @@ func TestR_HF_028_AnUploadGrantIsBoundToItsPartAndItsOwnKeys(t *testing.T) {
 	if _, err := down.Verify(host, part1, q); !errors.Is(err, ErrSignature) {
 		t.Errorf("the download signer took an upload grant: %v", err)
 	}
-	if _, err := up.Verify(host, part1, down.Mint(host, part1, tokenID, 0, nil)); !errors.Is(err, ErrSignature) {
+	if _, err := up.Verify(host, part1, down.Mint(host, part1, tokenID, secretHash, 0, nil)); !errors.Is(err, ErrSignature) {
 		t.Errorf("the upload signer took a download grant: %v", err)
 	}
 	now = t0.Add(MaxUploadTTL)

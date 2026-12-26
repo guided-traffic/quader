@@ -73,7 +73,7 @@ const (
 // auth.clients.nuget_api_key_header is on ([Options.APIKeyHeader]).
 const HeaderAPIKey = "X-NuGet-ApiKey" //nolint:gosec // G101: a header name, not a credential
 
-// Credential is what proved the principal: IDs and states only.
+// Credential is what proved the principal: IDs and states, and the hash of a token's secret, never the secret.
 type Credential struct {
 	Method    Method
 	SessionID string
@@ -82,6 +82,10 @@ type Credential struct {
 	SecurityKey string
 	TokenID     string
 	TokenType   token.Type
+	// SecretSHA256 is the SHA-256 of the secret of the token TokenID names, or of an Ollama key's public key, when the token itself or a
+	// registry token issued for it was presented: what a download grant of the request is bound to (endpoints.md R-EP-021). Zero for
+	// every other credential, a grant included, whose request is handed no new grant.
+	SecretSHA256 [32]byte
 	// TechnicalTokenID is the technical token of a service-account token (R-AUTH-045), from the token cache entry; empty for
 	// every other credential.
 	TechnicalTokenID string
