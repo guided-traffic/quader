@@ -1,11 +1,18 @@
-# What yaml 3.1.3 makes of YAML
+# YAML documents as Dart reads them
 
-`yaml313.json` lists YAML documents, each with `json`, the `jsonEncode` of what yaml 3.1.3's `loadYaml` read, or `error`, the type of what
-either threw. It was written once, on 2026-12-19, in the official image
-`dart@sha256:d8305614715c7638d847ad57904cd96e4f407363b5cd11984010ec66ab8e0f47` (Dart SDK 3.14.4, `linux/arm64`) by the program below,
-with `yaml: 3.1.3` in its pubspec and `dart pub get` against pub.dev, in two runs of `dart run bin/yaml2json.dart <cases> [<pubspec>…]`,
-each over a JSON list of documents; their outputs were joined and written one document per line. The first run also wrote the
-`<archive>.pubspec.json` files of [../../archive/testdata](../../archive/testdata/README.md).
+`dartyaml.json` lists YAML documents, each with `json`, the `jsonEncode` of what `loadYaml` of Dart's YAML reader read, or `error`, the type
+of what either threw. The reader is the one the Dart SDK 3.14.4 builds its `pub` with: the package `yaml` in `pkgs/yaml` of
+[dart-lang/tools](https://github.com/dart-lang/tools) at `d87eaf7946e7939592c876ea6fb2fa1d72929efe`, the `tools_rev` of the SDK's `DEPS`
+(its version there is 3.2.0-wip). Both runs were made by the program below with `dart run bin/yaml2json.dart <cases>` over a JSON list of
+documents, in the official image `dart@sha256:d8305614715c7638d847ad57904cd96e4f407363b5cd11984010ec66ab8e0f47` (`linux/arm64`):
+
+| Run | `yaml` in the program's pubspec | Documents |
+|---|---|---|
+| 2026-12-19 | `3.1.3` from pub.dev | 296, and the `<archive>.pubspec.json` files of [../../archive/testdata](../../archive/testdata/README.md) |
+| 2026-12-26 | the revision above, `git: {url: https://github.com/dart-lang/tools, ref: <revision>, path: pkgs/yaml}`, read from a checkout of it | the 296, those added for what changed between the two, and the two archives' pubspecs |
+
+The file is the second run, one document per line. When the Dart image's pin moves, both are run again
+([developer/pub.md](../../../../../docs/developer/pub.md#the-pubspecs-reader)).
 
 ```dart
 // Reads a JSON list of YAML documents and writes, for each, jsonEncode(loadYaml(doc)) or the error loadYaml or jsonEncode raised.
@@ -24,10 +31,5 @@ void main(List<String> args) {
     }
   }
   stdout.write(const JsonEncoder.withIndent(' ').convert(out));
-  if (args.length > 1) {
-    for (final f in args.sublist(1)) {
-      File('$f.json').writeAsStringSync(jsonEncode(loadYaml(File(f).readAsStringSync())));
-    }
-  }
 }
 ```

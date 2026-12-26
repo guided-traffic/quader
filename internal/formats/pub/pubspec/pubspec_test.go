@@ -14,9 +14,9 @@ import (
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
-// refusedHere are the documents of testdata/yaml313.json that yaml 3.1.3 loads and Parse refuses: the YAML module refuses a %YAML 1.2
-// directive and reads a few tags otherwise than yaml 3.1.3's scanner, and a tag of a %TAG handle or with an escape is refused rather
-// than resolved. Each is a refusal, never another JSON.
+// refusedHere are the documents of testdata/dartyaml.json with a JSON that Parse refuses: the YAML module refuses a
+// %YAML 1.2 directive and a flow collection right after a key's colon, and it reads a few tags otherwise than Dart's scanner; a tag of a
+// %TAG handle or with an escape is refused rather than resolved. Each is a refusal, never another JSON.
 var refusedHere = map[string]string{
 	"%YAML 1.2\n---\na: 1\n":                          "is not YAML",
 	"a: !foo_bar y\n":                                 "holds a tag Quader does not read",
@@ -25,14 +25,15 @@ var refusedHere = map[string]string{
 	"a: [!!str, 1]\n":                                 "holds a tag Quader does not read",
 	"a: {b: !, c: 1}\n":                               "is not YAML",
 	"a: &x!y 1\n":                                     "is not YAML",
+	"a: {b:[1]}\n":                                    "is not YAML",
 }
 
-// R-PUB-004: every document of testdata/yaml313.json, which yaml 3.1.3's loadYaml and Dart's jsonEncode read in dart:3.14.4
+// R-PUB-004: every document of testdata/dartyaml.json, which loadYaml of the pinned Dart SDK's YAML reader and Dart's jsonEncode read
 // (testdata/README.md), is written as the same JSON, byte for byte, where they make a mapping of it, and refused where they refuse it,
 // make no mapping or make one JSON cannot hold: YAML's null, booleans and numbers by the loader's rules, the non-specific and
-// YAML's own tags, keys, aliases, strings and numbers as jsonEncode writes them.
-func TestR_PUB_004_ScalarsAsYAML313(t *testing.T) {
-	b, err := os.ReadFile("testdata/yaml313.json")
+// YAML's own tags, keys, aliases, block scalars, flow collections, strings and numbers as jsonEncode writes them.
+func TestR_PUB_004_ThePubspecAsDartReadsIt(t *testing.T) {
+	b, err := os.ReadFile("testdata/dartyaml.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +41,7 @@ func TestR_PUB_004_ScalarsAsYAML313(t *testing.T) {
 	if err := json.Unmarshal(b, &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) < 290 {
+	if len(cases) < 330 {
 		t.Fatalf("%d cases", len(cases))
 	}
 	for _, c := range cases {
@@ -56,7 +57,7 @@ func TestR_PUB_004_ScalarsAsYAML313(t *testing.T) {
 		case mapping && string(w.out) != c.JSON:
 			t.Errorf("%q:\n got %s\nwant %s", c.YAML, w.out, c.JSON)
 		case !mapping && err == nil:
-			t.Errorf("%q: %s, want a refusal (yaml 3.1.3: %s%s)", c.YAML, w.out, c.JSON, c.Error)
+			t.Errorf("%q: %s, want a refusal (Dart: %s%s)", c.YAML, w.out, c.JSON, c.Error)
 		case !mapping && !isInvalid(err):
 			t.Errorf("%q: %v, want pub_invalid_archive", c.YAML, err)
 		}
@@ -169,7 +170,9 @@ func TestR_PUB_004_TheDepthIsBounded(t *testing.T) {
 	parsed(t, "a depth of 32", nested(MaxDepth))
 	refused(t, "a depth of 33", nested(MaxDepth+1), "nests deeper than 32")
 	refused(t, "a depth of 40", nested(40), "nests deeper than 32")
-	refused(t, "an anchor in itself", []byte(head+"a: &a [*a]\n"), "nests deeper than 32")
+	refused(t, "an anchor in itself", []byte(head+"a: &a [*a]\n"), `uses the anchor "a" within the collection it stands on`)
+	refused(t, "a key of its own at the bound", []byte(head+"d: "+strings.Repeat("[", MaxDepth-1)+"b:"+strings.Repeat("]", MaxDepth-1)+"\n"),
+		"nests deeper than 32")
 }
 
 // R-PUB-004: an anchor is used at most MaxAliasUses times.

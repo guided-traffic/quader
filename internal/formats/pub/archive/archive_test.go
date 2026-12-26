@@ -19,7 +19,7 @@ import (
 )
 
 // R-PUB-004: the archives `dart pub publish --to-archive` 3.14.4 wrote (testdata/README.md) are read: the pubspec as the JSON
-// yaml 3.1.3 and jsonEncode write of it, byte for byte; the identity; the digest and size of the bytes; README.md, CHANGELOG.md and
+// Dart's YAML reader and jsonEncode write of it, byte for byte; the identity; the digest and size of the bytes; README.md, CHANGELOG.md and
 // the license file the client's validator takes.
 func TestR_PUB_004_TheClientsArchivesAreRead(t *testing.T) {
 	for _, c := range []struct {

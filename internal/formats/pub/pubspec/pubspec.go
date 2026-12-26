@@ -1,7 +1,7 @@
-// Package pubspec reads a package's pubspec.yaml as yaml 3.1.3, the YAML library of the pub client and of pub.dev, reads it, and
-// writes it as the JSON a listing carries for the version (formats/pub.md R-PUB-004, Q-PUB-7). The YAML is never decoded into Go values
-// by tag: the YAML module builds its node tree within bounds, and one walk checks the tree and writes the JSON by yaml 3.1.3's rules for
-// tags and plain scalars and by the rules of Dart's jsonEncode for strings and numbers.
+// Package pubspec reads a package's pubspec.yaml as Dart's YAML reader reads it, at the revision the pinned Dart SDK builds its pub with
+// (the header of formats/pub.md), and writes it as the JSON a listing carries for the version (R-PUB-004, Q-PUB-7). The YAML is never
+// decoded into Go values by tag: the YAML module builds its node tree within bounds, and one walk checks the tree and writes the JSON by
+// that reader's rules for tags and scalars and by the rules of Dart's jsonEncode for strings and numbers.
 //
 //	pubspec.yaml ─▶ 256 KiB ─▶ yamlscan (indicators ≤ MaxNodes) ─▶ charge ─▶ yaml.Node ─▶ walk: bounds, tags, scalars ─▶ JSON
 //
@@ -46,7 +46,7 @@ type Pubspec struct {
 	Name, Version string
 	// SDK and Flutter are environment's sdk and flutter constraints as written, empty where the pubspec names none or no string.
 	SDK, Flutter string
-	// JSON is the pubspec as Dart's jsonEncode writes what yaml 3.1.3's loadYaml reads of it: compact, the keys in the order of the
+	// JSON is the pubspec as Dart's jsonEncode writes what loadYaml reads of it: compact, the keys in the order of the
 	// document.
 	JSON []byte
 }
@@ -97,7 +97,7 @@ func convert(doc []byte) (*yaml.Node, *writer, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	w := &writer{src: newSource(doc), uses: map[*yaml.Node]int{}, tags: map[*yaml.Node]tagInfo{}}
+	w := newWriter(doc)
 	if err := w.value(root, 0); err != nil {
 		return nil, nil, err
 	}

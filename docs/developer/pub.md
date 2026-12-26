@@ -205,6 +205,32 @@ flowchart LR
 | [act-words.ts](../../web/src/app/features/packages/act-words.ts), [deprecation-mark.ts](../../web/src/app/shared/ui/deprecation-mark.ts) | pub's words: **Retract version**, **Retracted**, **Mark as discontinued**, **Discontinued** (Q-UI-2424) |
 | [package-version.ts](../../web/src/app/features/packages/package-version.ts) | No act for one who may publish through the virtual alone: one sentence names the repository that holds the version (Q-UI-2425) |
 
+## The pubspec's reader
+
+```mermaid
+flowchart LR
+  d["pubspec.yaml<br/>at most 256 KiB"] --> s["yamlscan<br/>indicators, charge"] --> m["YAML module<br/>node tree"] --> w["yaml.go walk<br/>bounds, keys, aliases"] --> j["JSON of the listing"]
+  src["the source"] -- "tags.go: tags<br/>scanner.go: scalars" --> w
+  r["dart.go<br/>numbers, strings"] --> w
+```
+
+The reference is Dart's YAML reader at the revision the pinned SDK builds its `pub` with ([Q-PUB-2420](../spec/formats/pub.md#q-pub-2420--the-pubspec-is-read-as-the-yaml-reader-of-the-pinned-sdk-reads-it)).
+[dartyaml.json](../../internal/formats/pub/pubspec/testdata/dartyaml.json) holds documents with what that reader and `jsonEncode` write of
+them; `TestR_PUB_004_ThePubspecAsDartReadsIt` holds Quader's reader to it, and names the documents Quader refuses.
+
+When the pin of the Dart image (`E2E_PUBCLIENTS_IMAGE` in [versions.env](../../tools/versions.env)) moves:
+
+1. Read `tools_rev` in the `DEPS` of dart-lang/sdk at the new tag, and in dart-lang/tools at that revision the version and the change log
+   of `pkgs/yaml`. The same revision holds `pkgs/pub_semver`.
+2. Run the program of the [test data's README](../../internal/formats/pub/pubspec/testdata/README.md) in the new image over the documents
+   and over a few hundred real pubspecs, once with the old revision and once with the new one, and compare.
+3. For a change, add one minimal document, write the test data again from the new revision, and let the reader follow it, or refuse where
+   the YAML module cannot give the JSON.
+4. Name the revision and the version in the head of the [spec page](../spec/formats/pub.md), the one place that does.
+
+Measured on 2026-12-26 in `dart:3.14.4`: of 437 pubspecs of 149 packages of pub.dev, each is read to the same JSON by yaml 3.1.3, by the
+SDK's revision and by Quader.
+
 ## Tests
 
 | Tier | Where | Seconds | Data |

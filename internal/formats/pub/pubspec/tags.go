@@ -9,7 +9,7 @@ import (
 
 // The YAML module keeps a node's tag only when it is a specific one: it drops the non-specific "!", which makes loadYaml read a plain
 // scalar as a string, and it reads some tags loadYaml refuses. So the tag is read where the node begins in the source, by the rules of
-// yaml 3.1.3's scanner (Scanner._scanTag): "!<…>" is refused, as loadYaml refuses every verbatim tag; "!!<suffix>" is one of YAML's own
+// Dart's scanner (Scanner._scanTag): "!<…>" is refused, as loadYaml refuses every verbatim tag; "!!<suffix>" is one of YAML's own
 // tags; "!<handle>!<suffix>" needs a %TAG directive and is refused; "!" followed by anything else is the non-specific tag, since the
 // scanner drops a primary handle's suffix.
 
@@ -23,6 +23,7 @@ const (
 type tagInfo struct {
 	kind   int
 	suffix string // the suffix of a tag of YAML's own, "int" of !!int
+	end    int    // the offset of what follows the node's anchor and tag, -1 where the source does not hold the node
 }
 
 // tag reads the tag of n from the source, once per node.
@@ -44,7 +45,7 @@ func (w *writer) readTag(n *yaml.Node) (tagInfo, error) {
 		if explicit {
 			return tagInfo{}, invalid("line %d holds a tag Quader does not read", n.Line)
 		}
-		return tagInfo{}, nil
+		return tagInfo{end: -1}, nil
 	}
 	t, err := w.src.props(off, n.Line)
 	if err != nil {
@@ -111,7 +112,7 @@ func (s *source) offset(line, column int) (int, bool) {
 	return off, true
 }
 
-// props reads the anchor and the tag that may begin a node at off, in either order.
+// props reads the anchor and the tag that may begin a node at off, in either order, and where they end.
 func (s *source) props(off, line int) (tagInfo, error) {
 	var t tagInfo
 	for range 2 {
@@ -133,19 +134,21 @@ func (s *source) props(off, line int) (tagInfo, error) {
 				return tagInfo{}, err
 			}
 		default:
+			t.end = off
 			return t, nil
 		}
 		off = s.skipSpace(off)
 	}
+	t.end = off
 	return t, nil
 }
 
-// scanTag reads the tag at off, which begins with "!", as yaml 3.1.3's scanner does; a tag that does not end before white space is
+// scanTag reads the tag at off, which begins with "!", as Dart's scanner does; a tag that does not end before white space is
 // refused, since the two scanners would end it at different characters (the YAML module takes "_", "!", "," and brackets into a tag).
 func (s *source) scanTag(off, line int) (tagInfo, int, error) {
 	b := s.b
 	if off+1 < len(b) && b[off+1] == '<' {
-		return tagInfo{}, 0, invalid("line %d holds a verbatim tag, which yaml 3.1.3 refuses", line)
+		return tagInfo{}, 0, invalid("line %d holds a verbatim tag", line)
 	}
 	end := tagChars(b, off+1)
 	t := tagInfo{kind: tagNonSpecific}
@@ -167,7 +170,7 @@ func (s *source) scanTag(off, line int) (tagInfo, int, error) {
 	return t, end, nil
 }
 
-// tagChars is the end of the run of the characters yaml 3.1.3's scanner takes into a tag (Scanner._isTagChar) from off.
+// tagChars is the end of the run of the characters Dart's scanner takes into a tag (Scanner._isTagChar) from off.
 func tagChars(b []byte, off int) int {
 	for off < len(b) {
 		c := b[off]

@@ -330,7 +330,7 @@ func layerTable() []layerRule {
 		{"internal/formats/pub/pubver", layerLeaf},
 		// The pub readers of a package archive import only errs, workmem and internal/formats/yamlscan (pubspec, for the YAML tree's
 		// bound and charge), internal/formats/untrusted (archive), go.yaml.in/yaml/v3 (pubspec alone, its node API), the standard library
-		// and each other: the pubspec as JSON by yaml 3.1.3's rules (pubspec) and the archive with its paths, links and texts (archive)
+		// and each other: the pubspec as JSON as Dart reads it (pubspec) and the archive with its paths, links and texts (archive)
 		// (formats/pub.md R-PUB-004, Q-PUB-7).
 		{"internal/formats/pub/pubspec", layerLeaf},
 		{"internal/formats/pub/archive", layerLeaf},

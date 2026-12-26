@@ -489,8 +489,8 @@ Normative rules:
      `formats/rubygems/gemfile`, `formats/rubygems/marshal` and `formats/rubygems/index` (RubyGems' names and the index paths, versions,
      platforms and requirements, the `.gem` and its specification read as a YAML node tree, the Marshal writer of the `.rz` and the specs
      files, the compact index's lines, [formats/rubygems.md](formats/rubygems.md) R-GEMS-003 to R-GEMS-006, Q-GEMS-4, Q-GEMS-5).
-     The pub readers of a package archive are leaves by list entry: `formats/pub/pubspec` and `formats/pub/archive` (the pubspec as JSON by
-     yaml 3.1.3's rules, the archive with its paths, links and texts, [formats/pub.md](formats/pub.md) R-PUB-004, Q-PUB-7).
+     The pub readers of a package archive are leaves by list entry: `formats/pub/pubspec` and `formats/pub/archive` (the pubspec as JSON as
+     Dart's YAML reader reads it, the archive with its paths, links and texts, [formats/pub.md](formats/pub.md) R-PUB-004, Q-PUB-7).
      The pub rule libraries `formats/pub/names` and `formats/pub/pubver` are leaves by list entry (the client's name rule, versions and
      constraints after pub_semver 2.2.1, [formats/pub.md](formats/pub.md) R-PUB-003).
      The Conan rule libraries `formats/conan/refs` and `formats/conan/version` are leaves by list entry (references, their two forms and the

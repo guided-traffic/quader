@@ -7,9 +7,9 @@ import (
 	"strings"
 )
 
-// The rules of yaml 3.1.3's Loader for plain and tagged scalars and of Dart's int.tryParse, double.tryParse, double.toString and
-// jsonEncode that they rest on, each checked against the library in the official image dart:3.14.4 on 2026-12-19 (the table of
-// TestR_PUB_004_ScalarsAsYAML313).
+// The rules of the Loader of Dart's YAML reader for plain and tagged scalars and of Dart's int.tryParse, double.tryParse, double.toString
+// and jsonEncode that they rest on, each checked against the reader in the pinned Dart image (testdata/README.md, the table of
+// TestR_PUB_004_ThePubspecAsDartReadsIt).
 
 // resolvePlain is Loader._tryParseScalar of a plain scalar without a tag: the empty scalar and "~" are null; "null", "Null" and "NULL"
 // null; "true", "True", "TRUE", "false", "False" and "FALSE" booleans; a scalar that begins with a digit, ".", "+" or "-" a number where

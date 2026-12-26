@@ -2,18 +2,29 @@ package pubspec
 
 import (
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
 )
 
-// writer walks the tree once, aliases followed, and writes the JSON of what yaml 3.1.3 loads.
+// writer walks the tree once, aliases followed, and writes the JSON of what Dart's YAML reader loads.
 type writer struct {
 	src   *source
 	out   []byte
 	nodes int
 	uses  map[*yaml.Node]int
 	tags  map[*yaml.Node]tagInfo
+	keys  map[*yaml.Node]struct{} // the scalars flowKey found to be keys
+	open  map[string]struct{}     // the anchors of the collections the walk is in
+	alias int                     // how many aliases the walk is in
+}
+
+func newWriter(doc []byte) *writer {
+	return &writer{
+		src: newSource(doc), uses: map[*yaml.Node]int{}, tags: map[*yaml.Node]tagInfo{},
+		keys: map[*yaml.Node]struct{}{}, open: map[string]struct{}{},
+	}
 }
 
 // value writes the JSON of n at the nesting depth.
@@ -22,13 +33,17 @@ func (w *writer) value(n *yaml.Node, depth int) error {
 		return invalid("holds more than %d YAML nodes", MaxNodes)
 	}
 	if n.Kind == yaml.AliasNode {
-		if n.Alias == nil {
-			return invalid("line %d holds an alias without its anchor", n.Line)
+		target, err := w.follow(n)
+		if err != nil {
+			return err
 		}
-		if w.uses[n.Alias]++; w.uses[n.Alias] > MaxAliasUses {
-			return invalid("uses the anchor %q more than %d times", cut(n.Value), MaxAliasUses)
-		}
-		return w.value(n.Alias, depth)
+		w.alias++
+		defer func() { w.alias-- }()
+		return w.value(target, depth)
+	}
+	if n.Kind != yaml.ScalarNode && n.Anchor != "" && w.alias == 0 {
+		w.open[n.Anchor] = struct{}{}
+		defer delete(w.open, n.Anchor)
 	}
 	var err error
 	switch n.Kind {
@@ -47,6 +62,21 @@ func (w *writer) value(n *yaml.Node, depth int) error {
 	return err
 }
 
+// follow is the node the alias n stands for. An alias is refused in the collection its anchor stands on, by the anchor's name; what an
+// alias stands for was read where it is written.
+func (w *writer) follow(n *yaml.Node) (*yaml.Node, error) {
+	if n.Alias == nil {
+		return nil, invalid("line %d holds an alias without its anchor", n.Line)
+	}
+	if _, open := w.open[n.Value]; open && w.alias == 0 {
+		return nil, invalid("line %d uses the anchor %q within the collection it stands on", n.Line, cut(n.Value))
+	}
+	if w.uses[n.Alias]++; w.uses[n.Alias] > MaxAliasUses {
+		return nil, invalid("uses the anchor %q more than %d times", cut(n.Value), MaxAliasUses)
+	}
+	return n.Alias, nil
+}
+
 func (w *writer) sequence(n *yaml.Node, depth int) error {
 	if err := w.collection(n, depth, "seq"); err != nil {
 		return err
@@ -55,6 +85,13 @@ func (w *writer) sequence(n *yaml.Node, depth int) error {
 	for i, c := range n.Content {
 		if i > 0 {
 			w.out = append(w.out, ',')
+		}
+		if n.Style&yaml.FlowStyle != 0 {
+			if done, err := w.flowItem(c, depth); err != nil {
+				return err
+			} else if done {
+				continue
+			}
 		}
 		if err := w.value(c, depth); err != nil {
 			return err
@@ -72,44 +109,59 @@ func (w *writer) mapping(n *yaml.Node, depth int) error {
 	seen := make(map[string]struct{}, len(n.Content)/2)
 	w.out = append(w.out, '{')
 	for i := 0; i+1 < len(n.Content); i += 2 {
-		if w.nodes++; w.nodes > MaxNodes {
-			return invalid("holds more than %d YAML nodes", MaxNodes)
-		}
-		kn := n.Content[i]
-		if kn.Kind == yaml.AliasNode {
-			if kn.Alias == nil {
-				return invalid("line %d holds an alias without its anchor", kn.Line)
-			}
-			if w.uses[kn.Alias]++; w.uses[kn.Alias] > MaxAliasUses {
-				return invalid("uses the anchor %q more than %d times", cut(kn.Value), MaxAliasUses)
-			}
-			kn = kn.Alias
-		}
-		if kn.Kind != yaml.ScalarNode {
-			return invalid("line %d holds a key that is not a string", kn.Line)
-		}
-		k, err := w.scalar(kn)
+		k, err := w.key(n.Content[i], n.Style&yaml.FlowStyle != 0)
 		if err != nil {
 			return err
 		}
-		if k.kind != kindString {
-			return invalid("line %d holds a key that is not a string", kn.Line)
+		if _, dup := seen[k]; dup {
+			return invalid("line %d names the key %q twice", n.Content[i].Line, cut(k))
 		}
-		if _, dup := seen[k.s]; dup {
-			return invalid("line %d names the key %q twice", kn.Line, cut(k.s))
-		}
-		seen[k.s] = struct{}{}
+		seen[k] = struct{}{}
 		if i > 0 {
 			w.out = append(w.out, ',')
 		}
-		w.out = appendString(w.out, k.s)
+		w.out = appendString(w.out, k)
 		w.out = append(w.out, ':')
+		if n.Style&yaml.FlowStyle != 0 {
+			if err := w.flowValue(n.Content[i+1]); err != nil {
+				return err
+			}
+		}
 		if err := w.value(n.Content[i+1], depth); err != nil {
 			return err
 		}
 	}
 	w.out = append(w.out, '}')
 	return w.sized()
+}
+
+// key reads a mapping's key, which is a string; flow says that the mapping is a flow mapping.
+func (w *writer) key(n *yaml.Node, flow bool) (string, error) {
+	if w.nodes++; w.nodes > MaxNodes {
+		return "", invalid("holds more than %d YAML nodes", MaxNodes)
+	}
+	if n.Kind == yaml.AliasNode {
+		target, err := w.follow(n)
+		if err != nil {
+			return "", err
+		}
+		n = target
+	} else if flow {
+		if _, err := w.flowKey(n); err != nil {
+			return "", err
+		}
+	}
+	if n.Kind != yaml.ScalarNode {
+		return "", invalid("line %d holds a key that is not a string", n.Line)
+	}
+	k, err := w.scalar(n)
+	if err != nil {
+		return "", err
+	}
+	if k.kind != kindString {
+		return "", invalid("line %d holds a key that is not a string", n.Line)
+	}
+	return k.s, nil
 }
 
 // collection checks a sequence's or a mapping's depth and tag: none, the non-specific "!" or YAML's own !!seq or !!map, as loadYaml
@@ -166,20 +218,35 @@ func (w *writer) scalar(n *yaml.Node) (scalarValue, error) {
 	if err != nil {
 		return scalarValue{}, err
 	}
-	str := scalarValue{kind: kindString, s: n.Value}
+	s, err := w.text(n, t)
+	if err != nil {
+		return scalarValue{}, err
+	}
 	switch {
 	case t.kind == tagNonSpecific:
-		return str, nil
+		return scalarValue{kind: kindString, s: s}, nil
 	case t.kind == tagCore:
-		v, ok := resolveTagged(t.suffix, n.Value)
+		v, ok := resolveTagged(t.suffix, s)
 		if !ok {
-			return scalarValue{}, invalid("line %d holds %q, which is no !!%s", n.Line, cut(n.Value), cut(t.suffix))
+			return scalarValue{}, invalid("line %d holds %q, which is no !!%s", n.Line, cut(s), cut(t.suffix))
 		}
 		return v, nil
-	case n.Style&(yaml.DoubleQuotedStyle|yaml.SingleQuotedStyle|yaml.LiteralStyle|yaml.FoldedStyle) != 0:
-		return str, nil
+	case !plain(n):
+		return scalarValue{kind: kindString, s: s}, nil
 	}
-	return resolvePlain(n.Value), nil
+	return resolvePlain(s), nil
+}
+
+// text is the scalar's text, put right where the YAML module's is not the reference's.
+func (w *writer) text(n *yaml.Node, t tagInfo) (string, error) {
+	if _, key := w.keys[n]; key {
+		return strings.TrimSuffix(n.Value, ":"), nil
+	}
+	open, err := w.endsWithTheFile(n, t)
+	if open {
+		return n.Value + "\n", err
+	}
+	return n.Value, err
 }
 
 // write appends the JSON of v as Dart's jsonEncode writes it; a number that is not finite has no JSON form and refuses the pubspec.

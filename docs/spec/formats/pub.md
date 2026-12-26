@@ -36,8 +36,9 @@ External references, normative wherever this page does not say otherwise: the
 "the repository specification"), read in the source of [dart-lang/pub](https://github.com/dart-lang/pub) at the revision the Dart SDK
 3.14.4 pins (`eca8f8ada939be70f0be3189db31e421dd0be7fd`); [pub_semver](https://pub.dev/packages/pub_semver) 2.2.1, read
 in [dart-lang/tools](https://github.com/dart-lang/tools) at the revision the same SDK's `DEPS` pins
-(`d87eaf7946e7939592c876ea6fb2fa1d72929efe`); [yaml](https://pub.dev/packages/yaml) 3.1.3, the version pub's revision
-locks; `flutter_tools` of Flutter 3.50.3 (`packages/flutter_tools/lib/src/dart/pub.dart`); [pub.dev's policy](https://pub.dev/policy).
+(`d87eaf7946e7939592c876ea6fb2fa1d72929efe`); Dart's YAML reader, the package [yaml](https://pub.dev/packages/yaml), 3.2.0-wip at that
+revision, which the SDK builds its `pub` with (Q-PUB-2420); `flutter_tools` of Flutter 3.50.3
+(`packages/flutter_tools/lib/src/dart/pub.dart`); [pub.dev's policy](https://pub.dev/policy).
 
 ## Conventions on this page
 
@@ -51,8 +52,8 @@ locks; `flutter_tools` of Flutter 3.50.3 (`packages/flutter_tools/lib/src/dart/p
 Tags: [V] read in this repository's code at `f5ad9cc8e`; [V-doc] read on 2026-12-19 in the source of pub at the revision the Dart SDK
 3.14.4 pins (`doc/repository-spec-v2.md`, `lib/src/source/hosted.dart`, `lib/src/http.dart`, `lib/src/authentication/{client,credential,
 token_store}.dart`, `lib/src/command/{lish,token_add}.dart`, `lib/src/validator/{name,size}.dart`, `lib/src/io.dart`, `lib/src/utils.dart`),
-of pub_semver 2.2.1 (on 2026-12-24) and yaml 3.1.3, or of `flutter_tools` 3.50.3; [V-live] one request to the upstream named, on
-2026-12-19; [V-run] `dart pub` 3.14.4 in the official image `dart:3.14.4` (`linux/arm64`), run on 2026-12-19 against a stand-in repository that logged every
+of pub_semver 2.2.1 (on 2026-12-24) and of Dart's YAML reader (on 2026-12-26), or of `flutter_tools` 3.50.3; [V-live] one request to the
+upstream named, on 2026-12-19; [V-run] `dart pub` 3.14.4 in the official image `dart:3.14.4` (`linux/arm64`), run on 2026-12-19 against a stand-in repository that logged every
 request and answered as this page specifies; [I] inferred, proven by the test the requirement names.
 
 ## Client behaviour this page relies on
@@ -241,7 +242,7 @@ An archive is read once, at its commit (a publish, a deploy, an upload, a remote
 ```mermaid
 flowchart LR
   A["package.tar.gz<br/>at most 100 MiB"] --> D["SHA-256 and size"] --> T["tar.gz through untrusted<br/>files at most 256 MiB, 100:1 as a whole"]
-  T --> P["pubspec.yaml at the root<br/>256 KiB"] --> J["node tree, bounded<br/>→ JSON by yaml 3.1.3's rules"]
+  T --> P["pubspec.yaml at the root<br/>256 KiB"] --> J["node tree, bounded<br/>→ JSON as Dart reads it"]
   T --> K["README.md, CHANGELOG.md, the license file<br/>kept, cut at 512 KiB"]
   T --> S["every other entry: path and link checked, streamed"]
 ```
@@ -268,7 +269,8 @@ flowchart LR
   stands for), a nesting of 32, an anchor used 64 times, a scalar of 64 KiB and 1 MiB of JSON, as RubyGems' reader bounds a specification
   ([yaml.go](../../../internal/formats/rubygems/gemfile/yaml.go) [V]), the tree bounded and charged before it is built by the scan RubyGems
   shares ([formats/rubygems.md](rubygems.md) Q-GEMS-34). It must be one mapping with `name` and `version` as strings. Every
-  scalar is read as yaml 3.1.3's `Loader` reads it and written as Dart's `jsonEncode` writes it, both checked in `dart:3.14.4` [V-run]:
+  scalar is read as Dart's YAML reader reads it, at the revision the head of this page names (Q-PUB-2420), and written as Dart's
+  `jsonEncode` writes it, both checked in `dart:3.14.4` [V-run]:
 
   | Scalar | JSON |
   |---|---|
@@ -277,13 +279,15 @@ flowchart LR
   | plain: decimal of 64 bits, `0x` of up to 64 bits (wrapped as the Dart VM does: `0xFFFFFFFFFFFFFFFF` is `-1`), `0o` of 64 bits | an integer |
   | plain: a decimal beyond 64 bits, a fraction or an exponent (`1.`, `.5`, `1e3`) | Dart's `double.toString`: `1000.0`, `1e+21`, `1e-7` |
   | plain: `.inf`, `.nan` and their spellings, a number beyond the largest double | refused: no JSON form |
-  | quoted, block, tagged `!` or `!name` (yaml 3.1.3's scanner drops a primary handle's suffix), anything else plain | a string, `"`, `\` and control characters escaped, the rest as it is |
+  | quoted, block, tagged `!` or `!name` (the name is dropped), anything else plain | a string, `"`, `\` and control characters escaped, the rest as it is |
+  | block, its last line ended by the file instead of a line break | the string with its last line break, unless the header strips it (`-`) |
   | tagged `!!str`, `!!null`, `!!bool`, `!!int`, `!!float` | read by that tag; a value it does not read is refused |
   | tagged otherwise: `!!binary`, `!!timestamp`, a verbatim `!<…>`, a `%TAG` handle | refused |
 
-  A key that is not a string, a key given twice, a tag other than `!!seq` or `!!map` on a collection and a second document refuse the
-  archive. The YAML module refuses a few documents yaml 3.1.3 reads (a `%YAML 1.2` directive, a tag that yaml 3.1.3 ends at a `_`, `,` or
-  `!`); each such difference is a refusal, never other JSON (Q-PUB-35). The JSON is compact with the keys in the document's order, the
+  A key that is not a string, a key given twice, a tag other than `!!seq` or `!!map` on a collection, an alias within the collection its
+  anchor stands on and a second document refuse the archive. In a flow collection a `:` right before `,`, `]` or `}` ends a key whose value
+  is null: `{a:, b:}`. Where the YAML module's tree is not that of the reference, the pubspec is put right from the source or refused: a
+  `%YAML 1.2` directive, a tag that ends at a `_`, `,` or `!` (Q-PUB-35). The JSON is compact with the keys in the document's order, the
   `pubspec` of the listing (Q-PUB-7).
 - **The identity** is the pubspec's `name` and `version`, which must be valid by R-PUB-003; a publish takes them from the pubspec whatever
   the client named the file.
@@ -294,8 +298,8 @@ flowchart LR
 Acceptance criteria:
 
 - Unit (`pub/pubspec`, `pub/archive`, milliseconds; archives made by `dart pub publish --to-archive` 3.14.4 and committed as `testdata` of
-  1.2 KB with their pubspecs as yaml 3.1.3 writes them, 296 documents as yaml 3.1.3 reads them, and archives built in the test): a package
-  and a Flutter plugin read with their pubspecs as JSON byte for byte; every document of the 296 written as yaml 3.1.3 writes it or
+  1.2 KB with their pubspecs as Dart writes them, the documents of `pubspec/testdata` as Dart reads them, and archives built in the test): a package
+  and a Flutter plugin read with their pubspecs as JSON byte for byte; every one of those documents written as Dart writes it or
   refused; an alias bomb, a depth of 40, a duplicate key, `.nan`, a pubspec of 256 KiB and a byte, a missing pubspec, a duplicate entry,
   a `Pubspec.yaml` beside `pubspec.yaml`, a `../x` path and a link to `/etc` are refused with their reasons; every bound at its edge, the
   100 MiB streamed; a file of 1 MiB of zeros behind 64 KiB of other content is read, forty small files of zeros and a README of zeros are
@@ -1099,7 +1103,7 @@ api-and-ui.md (PUB-8, made); R-API-030's token variable, R-API-085's words and t
 ## Security notes
 
 - **No object is made from a client's YAML.** `pubspec.yaml` is parsed as a node tree within node, depth, alias, scalar and JSON bounds
-  and converted to JSON by yaml 3.1.3's scalar rules (R-PUB-004); a duplicate key or a tag yaml 3.1.3 does not resolve refuses the
+  and converted to JSON by the scalar rules of Dart's YAML reader (R-PUB-004); a duplicate key or a tag it does not resolve refuses the
   archive.
 - **An archive extracts safely** for every client: the paths the client's extraction refuses (duplicates, paths outside, links that
   leave the package) are refused at a publish and at a remote's fill, so a stored archive never stops a resolution midway (R-PUB-004), and
@@ -1223,8 +1227,8 @@ walks a node tree within bounds ([yaml.go](../../../internal/formats/rubygems/ge
 
 | Option | For | Against |
 |---|---|---|
-| (a) The node API of `go.yaml.in/yaml/v3` within node, depth, alias and scalar bounds, scalars resolved as yaml 3.1.3 resolves them, kept as JSON (chosen) | The listing holds what pub.dev would; no object from a client's tags; the bounds of the precedent | A resolver of its own for plain scalars |
-| (b) Decode into Go maps | Short | Go's YAML 1.1 rules read `yes` and `on` as booleans, which yaml 3.1.3 keeps as strings |
+| (a) The node API of `go.yaml.in/yaml/v3` within node, depth, alias and scalar bounds, scalars resolved as Dart's YAML reader resolves them, kept as JSON (chosen) | The listing holds what the client reads in the archive; no object from a client's tags; the bounds of the precedent | A resolver of its own for plain scalars |
+| (b) Decode into Go maps | Short | Go's YAML 1.1 rules read `yes` and `on` as booleans, which Dart's YAML reader keeps as strings |
 | (c) Keep the YAML text and convert per request | No stored JSON | A parse per listing request |
 
 **Choice:** (a). **Applied in the spec:** R-PUB-004.
@@ -1618,19 +1622,18 @@ Context: the three files are shown on the version's page; the client publishes t
 
 **Choice:** (a). **Applied in the spec:** R-PUB-004.
 
-### Q-PUB-35 · A node's tag is read from the source; where the YAML module and yaml 3.1.3 differ, the pubspec is refused
+### Q-PUB-35 · A node's tag is read from the source; a tag the YAML module ends elsewhere is refused
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
 
-Context: `go.yaml.in/yaml/v3` drops the non-specific tag `!`, under which yaml 3.1.3 reads `! 3` as the string `"3"`, and its scanner
-ends some tags at other characters; it refuses `%YAML 1.2`, which yaml 3.1.3 reads. 296 documents were read by both in `dart:3.14.4`
-[V-run].
+Context: `go.yaml.in/yaml/v3` drops the non-specific tag `!`, under which `! 3` is the string `"3"`, its scanner ends some tags at other
+characters than Dart's YAML reader does, and it refuses `%YAML 1.2` [V-run in `dart:3.14.4`].
 
 | Option | For | Against |
 |---|---|---|
-| (a) The tag read at the node's line and column by yaml 3.1.3's scanner rules; a tag it ends elsewhere, a `%TAG` handle and an escaped tag refused; the JSON bounded at 1 MiB, as aliases repeat what they stand for (chosen) | Every pubspec taken is the JSON pub.dev would write; every difference a refusal | A few documents yaml 3.1.3 reads are refused; a second reading of the source |
-| (b) The YAML module's tags | No reading of the source | `! 3` and `!foo 3` become the number `3`: another JSON than pub.dev's |
-| (c) A YAML parser after yaml 3.1.3 | No difference | A parser of a hostile client's input to keep in step with another library |
+| (a) The tag read at the node's line and column by the rules of Dart's scanner; a tag the module ends elsewhere, a `%TAG` handle and an escaped tag refused; the JSON bounded at 1 MiB, as aliases repeat what they stand for (chosen) | A tag read is read as the client reads it; every difference a refusal | A few valid documents are refused; a second reading of the source |
+| (b) The YAML module's tags | No reading of the source | `! 3` and `!foo 3` become the number `3`: another JSON than the client's |
+| (c) A YAML parser after Dart's | No difference | A parser of a hostile client's input to keep in step with another library |
 
 **Choice:** (a). **Applied in the spec:** R-PUB-004.
 
@@ -2243,6 +2246,27 @@ the version as written, so a rule typed `0.0.01`, as an old pubspec writes it, w
 pub.dev lists each sampled version in its canonical form (H-5018), so nothing it lists is named otherwise than before. What Quader still
 compares as text for a remote of another upstream is H-5018. **Applied in the spec:** R-PUB-001, R-PUB-003, R-PUB-017, R-PUB-022,
 R-CUR-006.
+
+### Q-PUB-2420 · The pubspec is read as the YAML reader of the pinned SDK reads it
+
+Status: **Decided by the development agent** on 2026-12-26 — selected from the options below; it stands until the owner objects.
+
+Context: a listing carries each version's pubspec as the JSON Quader wrote (Q-PUB-7) and the client resolves with it; from the archive it
+reads the same pubspec with its own reader. The Dart SDK builds its `pub` from the revisions of its `DEPS` [V-doc: `DEPS` at the tag
+3.14.4], which name dart-lang/tools at the revision of this page's head; the lock file of pub's own repository, which this page followed
+until 2026-12-26, names 3.1.3. Over 437 pubspecs of pub.dev both readers write the same JSON [V-run]; over documents made for the changes
+between the two they do not.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The revision the pinned SDK's `DEPS` names (chosen) | The listing's JSON is what the client reads in the archive; the same source as pub_semver's | The comparison is run again when the pin of the Dart image moves |
+| (b) The version pub's lock file names | Nothing to change | The SDK does not build with it |
+| (c) The version pub.dev runs | The JSON pub.dev would write | A version nobody installs; a repository of Quader is read by the client |
+| (d) The published release nearest to the revision | No source from a repository | The SDK builds from a revision, which need not be a release |
+
+**Choice:** (a). What must agree is Quader's JSON and the client's reading of the same archive. A client of another SDK reads with its own
+revision; the pin is the reference, as for everything on this page. **Applied in the spec:** R-PUB-004; how the reference is kept:
+[developer/pub.md](../../developer/pub.md#the-pubspecs-reader).
 
 ## What this does not cover
 

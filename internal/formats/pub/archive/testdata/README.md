@@ -11,5 +11,5 @@ The two archives were written once, on 2026-12-19, by `dart pub publish --to-arc
 The plugin's command skips the validation: without a Flutter SDK in the image the client cannot resolve a package that needs one, and the
 archive is written the same way after it.
 
-`<archive>.pubspec.json` is `jsonEncode(loadYaml(pubspec.yaml))` of the archive's pubspec by yaml 3.1.3 in the same image, the program of
-[../../pubspec/testdata/README.md](../../pubspec/testdata/README.md).
+`<archive>.pubspec.json` is `jsonEncode(loadYaml(pubspec.yaml))` of the archive's pubspec in the same image, the program of
+[../../pubspec/testdata/README.md](../../pubspec/testdata/README.md); the YAML reader of the SDK's revision writes the same (2026-12-26).
