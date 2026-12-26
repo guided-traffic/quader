@@ -3,6 +3,7 @@
 package endpoints
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 
 	"golang.org/x/oauth2"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -94,9 +96,9 @@ func (rt toReplica) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 // TestR_AUTH_037_TerraformLoginOnAClosedInstallation: with endpoints.default.auth.anonymous false, a standard OAuth client logs in from
-// the discovery document of a host bound to a Terraform repository to a token, and sends no credential before it holds one; the document
-// without a credential holds the login alone whatever the repository's level, and with the token the services (R-AUTH-036, R-TF-002,
-// R-EP-010 item 4).
+// the discovery document of a host bound to a Terraform repository to a token; the document without a credential holds the login alone
+// whatever the repository's level, and with the token the services. The token and the browser's session of an earlier login, both run
+// out, change nothing on the way, and the token opens nothing else (R-AUTH-036, R-TF-002, R-EP-010 item 4).
 func TestR_AUTH_037_TerraformLoginOnAClosedInstallation(t *testing.T) {
 	const host = "tf.quader.test"
 	const discovery = "/.well-known/terraform.json"
@@ -104,6 +106,10 @@ func TestR_AUTH_037_TerraformLoginOnAClosedInstallation(t *testing.T) {
 	st.Repository("tf-local", "local", "terraform", "")
 	alice := st.User("alice")
 	st.Policy("tf-readers", []string{"read"}, []string{"tf-local"}, alice)
+	// What an earlier login left behind: the client's stored token and the browser's session, both run out.
+	stale, lapsed := st.Token(alice, scope.Default()), st.BrowserSession(alice)
+	st.Exec("UPDATE api_token SET created_at = now() - interval '2 days', expires_at = now() - interval '1 day'")
+	st.Exec("UPDATE ui_session SET absolute_expires_at = now() - interval '1 minute'")
 	browser := st.BrowserSession(alice)
 	st.Exec("UPDATE project SET visibility = 'public' WHERE key = 'it'")
 	st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = 'tf-local'")
@@ -126,12 +132,17 @@ func TestR_AUTH_037_TerraformLoginOnAClosedInstallation(t *testing.T) {
 	if a.Status != http.StatusOK || len(doc) != 1 || json.Unmarshal(doc["login.v1"], &login) != nil || login.Client == "" {
 		t.Fatalf("the document without a credential: %d %s, want login.v1 alone", a.Status, a.Body)
 	}
+	if b, _ := document(host, stale); b.Status != http.StatusOK || !bytes.Equal(b.Body, a.Body) {
+		t.Fatalf("the document with a token that has run out: %d %s, want the one without a credential", b.Status, b.Body)
+	}
 	if a, _ := document(testenv.DefaultHost, ""); a.Status != http.StatusNotFound {
 		t.Errorf("a host bound to no repository: %d %s, want 404", a.Status, a.Body)
 	}
 	for _, p := range []string{"/api/terraform/it/tf-local" + discovery, "/api/terraform/it/tf-local/v1/modules/acme/network/aws/versions"} {
-		if a := st.DoAt(r.Addr("default"), host, http.MethodGet, p, "", nil); a.Status != http.StatusUnauthorized {
-			t.Errorf("%s without a credential: %d %s, want 401", p, a.Status, a.Body)
+		for what, tok := range map[string]string{"without a credential": "", "with a token that has run out": stale} {
+			if a := st.DoAt(r.Addr("default"), host, http.MethodGet, p, tok, nil); a.Status != http.StatusUnauthorized {
+				t.Errorf("%s %s: %d %s, want 401", p, what, a.Status, a.Body)
+			}
 		}
 	}
 
@@ -148,6 +159,7 @@ func TestR_AUTH_037_TerraformLoginOnAClosedInstallation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("Cookie", lapsed.Cookie)
 	res, err := client.Do(req)
 	if err != nil {
 		t.Fatal(err)

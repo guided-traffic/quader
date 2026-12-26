@@ -203,7 +203,9 @@ document (TF-8); the service `login.v1` and the document an anonymous caller get
   the host serves. Below `/api/terraform/<project>/<key>/`, where the clients never ask for the document, that caller hears the challenge
   for every name, before the repository is looked up
   ([Q-ARCH-1602](../architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)).
-  A hidden repository's `404` and a signed-in caller's refusal stand as for every read.
+  A hidden repository's `404` and a signed-in caller's refusal stand as for every read. Where the host offers the login, a token that is
+  refused (run out, revoked, its owner disabled) gets at the root the document of an anonymous caller, so that the login can replace it
+  ([Q-AUTH-13850](../identity-and-authentication.md#q-auth-13850--a-login-is-not-stopped-by-the-credential-it-replaces)).
 - A host binds one repository; a second Terraform registry needs a second host. The main host may be bound
   ([Q-TF-3](#q-tf-3--the-main-host-may-be-bound-so-the-first-registry-needs-no-new-name-or-certificate)), and a binding is the only
   way to address a repository by module or provider address
@@ -573,7 +575,10 @@ the CI snippet and the CI token's case (TF-5).
   they receive in `credentials.tfrc.json` of the user's home: a PAT that reads every Terraform repository its owner reads, for
   `auth.cli_login.token_ttl` (identity-and-authentication.md R-AUTH-036, "Terraform's login";
   [Q-AUTH-688](../identity-and-authentication.md#q-auth-688--a-terraform-logins-token-is-a-pat-that-reads-every-terraform-repository-of-the-person)).
-  The person sees and revokes it with their tokens as "Terraform login on <time>".
+  The person sees and revokes it with their tokens as "Terraform login on <time>". Once it has run out, the same command replaces it.
+  Until then `init` finds at a repository that is not public the document of a caller without a token, `login.v1` alone, and at a public
+  one the services, whose first route answers the `401`
+  ([Q-AUTH-13850](../identity-and-authentication.md#q-auth-13850--a-login-is-not-stopped-by-the-credential-it-replaces)).
 
 Acceptance criteria:
 
@@ -2769,7 +2774,9 @@ owner objects. Built: `discovery` of [handlers.go](../../../internal/formats/ter
 [Q-ARCH-1602](../architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside):
 the refusal reaches the handler on a bound host alone. **Extended** on 2026-12-26 by
 [Q-AUTH-3980](../identity-and-authentication.md#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential):
-an endpoint that admits no anonymous request answers the same.
+an endpoint that admits no anonymous request answers the same; and by
+[Q-AUTH-13850](../identity-and-authentication.md#q-auth-13850--a-login-is-not-stopped-by-the-credential-it-replaces): a caller
+whose token is refused gets the same answer, where the login is offered.
 
 ### Q-TF-93 · The setup offers the client's login of the host as a fold beside the variable
 

@@ -72,8 +72,9 @@ type Operation struct {
 	// wiki operations from the document, and the check that runs before the handler reads it.
 	Part string
 	// CredentialsIgnored is x-quader-credentials: ignored. The operation answers as the endpoint's anonymous caller whatever the request
-	// carries: the authentication stage reads no token, cookie or certificate on it (a status badge, R-API-087), so that another site's
-	// page that embeds it learns nothing of who views it. Only a public GET declares it.
+	// carries: the authentication stage reads no token, cookie or certificate on it. A status badge declares it so that another site's
+	// page that embeds it learns nothing of who views it (R-API-087), the browser's start of terraform login so that an ended session
+	// does not stop the login (R-AUTH-036). Only a public GET declares it.
 	CredentialsIgnored bool
 	// SecretAnswer is derived: a success answer of the operation can carry a property marked x-quader-secret, so it is never
 	// compressed (R-API-017, Q-API-560).

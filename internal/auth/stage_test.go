@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/auth/session"
@@ -636,8 +638,85 @@ func TestR_AUTH_037_AClosedEndpointOpensTheStartOfTheLoginsItOffers(t *testing.T
 	} {
 		check("no start of a login", ep, r.m, r.p, false)
 	}
-	_, err := s.Authenticate(req("GET", "/.well-known/terraform.json", "Authorization", "Bearer "+newToken(t, token.TypePAT)), ep)
-	wantErr(t, err, 401, errs.CodeInvalidToken)
+}
+
+// TestR_AUTH_036_ALoginIsNotStoppedByTheTokenItReplaces: Terraform's login begins with the discovery document, and a client that still
+// holds a token sends it there. Where the endpoint offers the login, a token the stage refuses is counted as refused and the request
+// answered as the same request without a credential, on an open and on a closed endpoint. A valid token decides as before, and every
+// other refusal stands.
+func TestR_AUTH_036_ALoginIsNotStoppedByTheTokenItReplaces(t *testing.T) {
+	const discovery = "/.well-known/terraform.json"
+	valid, expired, disabled, down := newToken(t, token.TypePAT), newToken(t, token.TypePAT), newToken(t, token.TypePAT), newToken(t, token.TypePAT)
+	fixture := func(o Options) (*Stage, *prometheus.Registry) {
+		reg := prometheus.NewRegistry()
+		m, err := principal.NewMetrics(reg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		o.Metrics = m
+		return newStage(&fakeTokens{
+			known:  map[string]token.Info{valid: {ID: "t1", Type: token.TypePAT, Owner: alice, Scope: token.Scope{Inherit: true}}},
+			errFor: map[string]error{expired: token.ErrExpired, disabled: token.ErrOwner, down: errors.New("connection reset")},
+		}, o), reg
+	}
+	open, closed := defaultRules(), closedRules()
+	open.CodeLogin, closed.CodeLogin = true, true
+	s, _ := fixture(Options{})
+
+	for what, ep := range map[string]EndpointRules{"open": open, "closed": closed} {
+		for _, m := range []string{"GET", "HEAD"} {
+			for name, h := range map[string]string{
+				"an expired token": "Bearer " + expired, "an unknown token": "Bearer " + newToken(t, token.TypePAT),
+				"a disabled owner's token": "Bearer " + disabled, "a value that is no token": "Bearer x",
+			} {
+				if got := outcomeOf(s.Authenticate(req(m, discovery, "Authorization", h), ep)); !got.Anonymous {
+					t.Errorf("%s: %s with %s: %+v, want the anonymous result", what, m, name, got)
+				}
+			}
+		}
+		if res, err := s.Authenticate(req("GET", discovery, "Authorization", "Bearer "+valid), ep); err != nil || res.Anonymous || res.Principal.Name != "alice" {
+			t.Errorf("%s: a valid token: %+v %v, want its owner", what, res, err)
+		}
+		_, err := s.Authenticate(req("GET", discovery, "Authorization", "Bearer "+down), ep)
+		wantErr(t, err, 503, errs.CodeDatabaseUnavailable)
+		for _, r := range []struct{ m, p string }{
+			{"POST", discovery},
+			{"GET", "/.well-known/terraform%2Ejson"},
+			{"GET", "/api/terraform/infra/tf-local" + discovery},
+			{"GET", "/api/terraform/infra/tf-local/v1/modules/acme/network/aws/versions"},
+			{"POST", "/api/v1/auth/code/token"},
+		} {
+			_, err := s.Authenticate(req(r.m, r.p, "Authorization", "Bearer "+expired), ep)
+			wantErr(t, err, 401, errs.CodeInvalidToken)
+		}
+		ep.CodeLogin = false
+		_, err = s.Authenticate(req("GET", discovery, "Authorization", "Bearer "+expired), ep)
+		wantErr(t, err, 401, errs.CodeInvalidToken)
+	}
+
+	t.Run("R-AUTH-038 the refused token is counted once and throttled", func(t *testing.T) {
+		s, reg := fixture(Options{Limiter: NewLocalLimiter(1, time.Minute, nil, nil), ClientAddr: clientAddr("203.0.113.9")})
+		if res, err := s.Authenticate(req("GET", discovery, "Authorization", "Bearer "+expired), closed); err != nil || !res.Anonymous {
+			t.Fatalf("the first: %+v %v", res, err)
+		}
+		if got := attempts(t, reg); len(got) != 1 || got["bearer/failure/expired"] != 1 {
+			t.Errorf("quader_auth_attempts_total: %v, want one refused token", got)
+		}
+		_, err := s.Authenticate(req("GET", discovery, "Authorization", "Bearer "+expired), closed)
+		wantErr(t, err, 429, errs.CodeRateLimited)
+	})
+	t.Run("R-AUTH-036 the browser's start reads neither a cookie nor a header", func(t *testing.T) {
+		const authorize = "/api/v1/auth/code/authorize"
+		s, _ := fixture(Options{Sessions: fakeSessions{err: session.ErrInvalid}})
+		for what, ep := range map[string]EndpointRules{"open": open, "closed": closed} {
+			ep.CredentialsIgnored = func(r *http.Request) bool { return r.URL.Path == authorize } // declared in the API document
+			for _, hdr := range [][]string{{"Cookie", SessionCookie + "=sess"}, {"Authorization", "Bearer " + expired}} {
+				if got := outcomeOf(s.Authenticate(req("GET", authorize, hdr...), ep)); !got.Anonymous {
+					t.Errorf("%s with %s: %+v, want the anonymous result", what, hdr[0], got)
+				}
+			}
+		}
+	})
 }
 
 // TestR_AUTH_035_TheHeaderIsNoCredentialOnTheRoutesOfNpmsLogin: npm's start, its legacy login, its logout and the poll of the web login

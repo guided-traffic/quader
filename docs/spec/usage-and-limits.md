@@ -232,7 +232,8 @@ Priority: **MVP** · Covers: BEYOND-030
   refused request (R-LIM-008), which reach the refused window at the next flush and the usage store. It is not checked against the
   request windows or a block (it never reaches stage 7); the failed-credential throttle of R-AUTH-038 bounds such requests per
   address. It is never charged to the subject the credential names, so a wrong or revoked token does not spend the budget of the
-  token's owner.
+  token's owner. A refused token at the start of Terraform's login is answered as a request without a credential and recorded as one
+  ([Q-AUTH-13850](identity-and-authentication.md#q-auth-13850--a-login-is-not-stopped-by-the-credential-it-replaces)).
 - **The registry's token service.** `/v2/_token` authenticates its own credential in its handler
   ([formats/oci.md](formats/oci.md) R-OCI-004, Q-OCI-51), so stage 7 sees it as anonymous and leaves its request figures to the
   handler. That takes them as stage 7 does for every other request, before a name is looked up: for the subject of the presented

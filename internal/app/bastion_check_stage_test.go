@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth"
 	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
 )
@@ -47,5 +48,33 @@ func TestR_BAS_052_TheCheckDecidesItsPathsAsAReplicaThatServesThePackageFamilies
 	}
 	if asked.Served == nil || asked.Served(httptest.NewRequest(http.MethodGet, "/v2/bastion-check", nil)) {
 		t.Fatal("the chain's stage of a replica that serves no package family serves /v2/")
+	}
+}
+
+// TestR_AUTH_036_ABastionsForwardIsOfferedNoCodeLogin: the default endpoint offers terraform login to its own callers and not to a
+// request a Bastion forwards, whose discovery document names no login: a refused token stays a 401 there (R-BAS-003).
+func TestR_AUTH_036_ABastionsForwardIsOfferedNoCodeLogin(t *testing.T) {
+	var asked auth.EndpointRules
+	a := &App{cfg: &config.Config{}, parts: &wiring{}}
+	a.parts.put(reflect.ValueOf(authArea{stage: rulesStage{rules: &asked}}))
+	cfg := config.ResolvedEndpoint{Name: "default", Default: true, Surface: []string{config.SurfaceUI, config.SurfaceAPI, config.SurfacePackages}, TokenTypes: []string{"pat"}}
+	ep, err := httpserver.NewEndpoint(cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stage := a.credentialStage(&endpointRuntime{cfg: cfg, ep: ep})
+	own := httptest.NewRequest(http.MethodGet, "/.well-known/terraform.json", nil)
+	forward := own.WithContext(bastionmain.WithRecognition(own.Context(), bastionmain.Recognition{Bastion: "partners", BastionID: "b-1"}))
+	for _, c := range []struct {
+		what string
+		r    *http.Request
+		want bool
+	}{{"the endpoint's own caller", own, true}, {"a Bastion's forward", forward, false}, {"the next caller", own, true}} {
+		if _, err := stage(c.r); err != nil {
+			t.Fatal(err)
+		}
+		if asked.CodeLogin != c.want {
+			t.Errorf("%s: CodeLogin %v, want %v", c.what, asked.CodeLogin, c.want)
+		}
 	}
 }

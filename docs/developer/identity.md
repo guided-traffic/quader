@@ -103,8 +103,8 @@ request ─► chain stage 6 ─► app.authenticate ─► auth.Stage.Authentic
   nothing                          ─► anonymous | 401 credentials_required
 ```
 
-- A credential that is present and invalid is a 401 and never falls through. Unknown Bearer values (JWTs, passwords,
-  the local administrator's password) are refused at the syntax step without a database query.
+- A credential that is present and invalid is a 401 and never falls through, but at the start of Terraform's login (below).
+  Unknown Bearer values (JWTs, passwords, the local administrator's password) are refused at the syntax step without a database query.
 - Errors: `invalid_token` for malformed, unknown, revoked, expired and wrongly bound tokens (the response does not say
   which), `principal_disabled` for a disabled owner, `credentials_required` without a credential, `session_expired`,
   `rate_limited` (429 with `Retry-After`) when the address is throttled, 503 when PostgreSQL does not answer.
@@ -127,6 +127,12 @@ request ─► chain stage 6 ─► app.authenticate ─► auth.Stage.Authentic
   `/files/x` is ignored as on an unknown path instead of answering `session_expired`.
 - npm's start, poll, legacy login and logout (`ownCredential`) carry their credential in the body or the path: `loginStep` reads no
   other and yields the anonymous result (Q-AUTH-8170).
+- Terraform's discovery document at a host's root (`replacingLogin`): `Authenticate` turns a 401 of the header into `noCredential` where
+  `EndpointRules.CodeLogin` holds, after the throttle, the metric and the audit event took the refusal; a 429 and a 503 stand
+  (Q-AUTH-13850). `credentialStage` ([wire_identity.go](../../internal/app/wire_identity.go)) sets `CodeLogin` to false for a Bastion's
+  forward. A later client that sends the token its login replaces is one more line there.
+- An operation that declares `x-quader-credentials: ignored` in the API document reads none (`EndpointRules.CredentialsIgnored`):
+  `getStatusBadge` and `authorizeCode`.
 - Anonymous: the endpoint allows it (`EndpointRules.Anonymous`, the operator's ceiling of public content, R-AUTH-037), and
   the method is safe if the path is under `/api/v1/`. There is no runtime switch: what the anonymous subject reads is decided by
   the visibility levels in the decision point. What passes besides (`noCredential`):

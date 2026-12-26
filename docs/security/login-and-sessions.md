@@ -168,7 +168,8 @@ Tested by `TestR_AUTH_014_NoLoginProviderReachesTheLocalAdministrator`, which pl
   ([H-2521](#h-2521--a-sign-in-through-an-older-replica-during-the-rollout-that-removes-a-provider-keeps-its-synchronized-groups)).
 - **The cookie of an ended session** ([stage.go](../../internal/auth/stage.go), `endedSessionAnswer`, Q-AUTH-410 to Q-AUTH-414):
   the browser keeps the `HttpOnly` cookie after a session ends without a sign-out, and every route that accepts it answers
-  `401 session_expired`, never as a request without a credential; every reader of the cookie validates it, so it opens nothing.
+  `401 session_expired`, never as a request without a credential (the sign-in screen's reads and the browser's start of Terraform's login
+  do not accept it); every reader of the cookie validates it, so it opens nothing.
   The UI shows the sign-in screen with the notice that the session has ended (R-UI-004). No answer of a page's load clears the
   cookie, so none can remove the cookie a sign-in in another tab has just set:
 
@@ -213,7 +214,8 @@ browser login (`loginStart`) on an endpoint that offers it
 ([Q-AUTH-3980](../spec/identity-and-authentication.md#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential)).
 Everything else is 401, the operations declared public included. What an opened route of a format reads is refused once more:
 `Host.Authorize` of [host.go](../../internal/formathost/host.go) turns the anonymous subject away on an endpoint that admits none, before it
-asks the decision point, which does not see the endpoint's door.
+asks the decision point, which does not see the endpoint's door. A refused credential stays a 401 on an opened route, but at the starts of
+npm's and Terraform's login ([command-line-login.md](command-line-login.md#what-an-anonymous-caller-can-do)).
 
 A further endpoint cannot hold `ui`. By default it offers no browser login either and answers every request without a credential alike;
 one that accepts unbound personal tokens and names a page opens the rows marked *login* below, and nothing else.

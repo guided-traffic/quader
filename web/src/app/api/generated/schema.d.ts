@@ -5619,12 +5619,12 @@ export interface paths {
          * Start terraform login or tofu login (authorization code grant)
          * @description The authorization request of RFC 6749 section 4.1.1 with PKCE (RFC 7636), which `terraform login` and `tofu login` open in
          *     the browser from the `login.v1` service of a host's discovery document (R-AUTH-036, formats/terraform.md R-TF-002). No
-         *     credential is needed and a session is ignored; the start is limited per client address by `auth.flow_starts`
-         *     (R-AUTH-038). `response_type` is `code`, `client_id` the announced `terraform-cli`, `redirect_uri` a loopback address
-         *     `http://localhost:<port>/login` (or `127.0.0.1`, `[::1]`) with a port of the announced range 10000 to 10010,
-         *     `code_challenge_method` `S256` with its `code_challenge`, and `state` what the redirect echoes (Q-AUTH-690). The answer
-         *     is `302` to the approval page `/ui/cli-login/{publicId}` on the installation's base URL. A refused request is never
-         *     redirected to the loopback: it answers `400` with the OAuth error response (Q-AUTH-689).
+         *     credential is needed, and a presented session cookie or token is ignored, not checked; the start is limited per client
+         *     address by `auth.flow_starts` (R-AUTH-038). `response_type` is `code`, `client_id` the announced `terraform-cli`,
+         *     `redirect_uri` a loopback address `http://localhost:<port>/login` (or `127.0.0.1`, `[::1]`) with a port of the announced
+         *     range 10000 to 10010, `code_challenge_method` `S256` with its `code_challenge`, and `state` what the redirect echoes
+         *     (Q-AUTH-690). The answer is `302` to the approval page `/ui/cli-login/{publicId}` on the installation's base URL. A refused
+         *     request is never redirected to the loopback: it answers `400` with the OAuth error response (Q-AUTH-689).
          */
         get: operations["authorizeCode"];
         put?: never;

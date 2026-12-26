@@ -150,11 +150,17 @@ it is the link subject without a file, which the route answers with its one refu
 logout (R-AUTH-034, R-AUTH-035): each is decided as a request without a credential, whatever token line the client keeps for the registry
 ([Q-AUTH-8170](#q-auth-8170--on-a-route-of-npms-login-the-authorization-header-is-no-credential)).
 
+**Terraform's login** begins at two addresses a client or its browser reaches with an old credential
+([Q-AUTH-13850](#q-auth-13850--a-login-is-not-stopped-by-the-credential-it-replaces)). At the discovery document of the host's
+root a valid token decides, and one the stage refuses is counted as refused and leaves the request without a credential, where the endpoint
+offers the login. The browser's `GET /api/v1/auth/code/authorize` reads no credential at all (`x-quader-credentials: ignored`,
+[api-and-ui.md](api-and-ui.md) R-API-087).
+
 Normative rules:
 
 - If the selected credential is invalid (malformed, unknown, expired, revoked, or belonging to a
   disabled principal), the request MUST be rejected with 401 (R-AUTH-002). It MUST NOT fall
-  through to a lower-ranked source or to anonymous.
+  through to a lower-ranked source or to anonymous. The one exception is the discovery document above.
 - **The one request that takes a refused session cookie away.** When the session cookie is the selected credential and names no
   live session, the 401 `session_expired` of `GET` and `HEAD` `/api/v1/auth/whoami?forgetEnded=true`, which the UI sends only once
   the person has chosen to go on without a session (R-UI-004), also clears `__Host-qdr_session` and `__Host-qdr_csrf` with the two
@@ -253,7 +259,9 @@ Acceptance criteria:
 Priority: **MVP** · Covers: TOK-033, TOK-034, PKG-NPM-007, PKG-NUGET-016
 
 - An unauthenticated request for a protected resource MUST get 401, as MUST a request with a
-  rejected credential. 403 and 404 are decisions of [authorization.md](authorization.md) for
+  rejected credential, but at the discovery document where Terraform's login begins
+  ([Q-AUTH-13850](#q-auth-13850--a-login-is-not-stopped-by-the-credential-it-replaces)).
+  403 and 404 are decisions of [authorization.md](authorization.md) for
   authenticated principals only. Package clients send configured credentials only after a 401.
 - The 401 challenge MUST follow the endpoint family:
 
@@ -3821,11 +3829,11 @@ sequenceDiagram
   participant C as terraform login / tofu login
   participant B as Browser
   participant Q as Quader
-  C->>Q: GET /.well-known/terraform.json (anonymous)
+  C->>Q: GET /.well-known/terraform.json (no token, or the one the login replaces)
   Q-->>C: login.v1: client, authz, token, ports
   Note over C: listens on 127.0.0.1, a port of 10000-10010
   C->>B: opens authz with client_id, redirect_uri, state, S256 challenge
-  B->>Q: GET /api/v1/auth/code/authorize
+  B->>Q: GET /api/v1/auth/code/authorize (cookie and header ignored)
   Q-->>B: 302 to server.base_url/ui/cli-login/{publicId}
   B->>Q: POST /api/v1/auth/cli-logins/{publicId}/approve (session, CSRF, recent sign-in)
   Q-->>B: 200 redirectUrl = http://localhost:port/login?code&state
@@ -3839,8 +3847,11 @@ sequenceDiagram
 | `GET /api/v1/auth/code/authorize` | query `response_type=code`, `client_id=terraform-cli`, `redirect_uri`, `state`, `code_challenge`, `code_challenge_method=S256` | 302 to the approval page on `server.base_url` ([Q-AUTH-690](#q-auth-690--a-terraform-logins-redirect-is-the-loopback-of-the-announced-ports-and-its-approval-page-opens-on-serverbase_url)); 400 `invalid_request`, `unauthorized_client` or `unsupported_response_type`, shown in the browser and never sent to the redirect, `unauthorized_client` also on an endpoint that offers no browser login, whose discovery lists no `login.v1` ([endpoints.md](endpoints.md) Q-EP-113), and on a further endpoint the approval page opens on its `ui_base_url`; 429 `slow_down` over `auth.flow_starts` |
 | `POST /api/v1/auth/code/token` | form `grant_type=authorization_code`, `code`, `code_verifier`, `client_id`, `redirect_uri` | 200 `{"access_token": "qdr_pat_…", "token_type": "Bearer", "expires_in": …}`; 400 `invalid_grant` for a code that is unknown, spent or expired or whose verifier or redirect does not match, `invalid_client`, `unsupported_grant_type`, `invalid_request` |
 
-Both endpoints need no credential, ignore a session and answer in the OAuth error shape of the device endpoints
-([Q-API-566](api-and-ui.md#q-api-566--terraforms-login-has-two-endpoints-of-its-own-below-apiv1authcode)). The approval answers 200 with
+Both endpoints need no credential, and the first reads none: a browser whose earlier session has ended reaches the approval page and signs
+in there. Nor does the token a client still holds for the host stop the login once it has run out, was revoked or its owner was disabled
+([Q-AUTH-13850](#q-auth-13850--a-login-is-not-stopped-by-the-credential-it-replaces)). Both answer in the OAuth error shape of the
+device endpoints ([Q-API-566](api-and-ui.md#q-api-566--terraforms-login-has-two-endpoints-of-its-own-below-apiv1authcode)).
+The approval answers 200 with
 `redirectUrl`, which the page opens ([Q-API-567](api-and-ui.md#q-api-567--the-approval-answers-200-and-names-a-terraform-logins-redirect)).
 A denial sends nothing to the loopback: both clients ignore an `error` there and keep waiting, so the page tells the person to stop the
 client. The code, its single use and its refusals are
@@ -3871,8 +3882,14 @@ Acceptance criteria:
 - `terraform login` and `tofu login` of a bound host whose repository is private complete through the approval page and store a
   `qdr_pat_` token that signs the approver in.
 - With `endpoints.default.auth.anonymous: false` a standard OAuth client gets from the discovery document of a bound host to a token that
-  works there, and sends no credential before it holds it (`TestR_AUTH_037_TerraformLoginOnAClosedInstallation`,
-  [closed_default_test.go](../../test/integration/endpoints/closed_default_test.go), integration, 2.2 s).
+  works there, without a credential as with a token and a browser session that have run out
+  (`TestR_AUTH_037_TerraformLoginOnAClosedInstallation`,
+  [closed_default_test.go](../../test/integration/endpoints/closed_default_test.go), integration, 2.4 s).
+- A refused token at the discovery document is counted once by the metric and the throttle and answered as no token, on an open and on a
+  closed endpoint; 429 and 503 stand, and so does the 401 for another method, below a repository's path, on every other route and where the
+  endpoint offers no login (`TestR_AUTH_036_ALoginIsNotStoppedByTheTokenItReplaces`,
+  [stage_test.go](../../internal/auth/stage_test.go), unit), a Bastion's forward included
+  (`TestR_AUTH_036_ABastionsForwardIsOfferedNoCodeLogin`, unit).
 
 ## Ollama keys
 
@@ -4039,7 +4056,7 @@ The start of a browser login, where the endpoint names a page of the web interfa
 - npm's login start (R-AUTH-034) and the device endpoints (R-AUTH-036);
 - where its surface also holds `api`, Terraform's login (R-AUTH-036): `GET` and `HEAD` of `/.well-known/terraform.json`,
   `GET /api/v1/auth/code/authorize` and `POST /api/v1/auth/code/token`. The document then holds `login.v1` alone
-  ([formats/terraform.md](formats/terraform.md) R-TF-002).
+  ([formats/terraform.md](formats/terraform.md) R-TF-002). A refused token is answered there as none (R-AUTH-001).
 
 What [api-and-ui.md](api-and-ui.md) declares public, for example the OpenAPI document, is reachable without a credential on an
 endpoint that admits anonymous requests only: the reads of projects, packages and search are declared so too.
@@ -8710,7 +8727,8 @@ Where npm's login and the device grant start:
 - Behind an opened route the format host refuses every read of the anonymous subject on an endpoint that admits none, before the decision
   point is asked: the levels never decide there.
 - A credential sent to an opened route is evaluated as everywhere; a refused one stays 401, but at npm's login
-  ([Q-AUTH-8170](#q-auth-8170--on-a-route-of-npms-login-the-authorization-header-is-no-credential)).
+  ([Q-AUTH-8170](#q-auth-8170--on-a-route-of-npms-login-the-authorization-header-is-no-credential)) and at the start of Terraform's
+  ([Q-AUTH-13850](#q-auth-13850--a-login-is-not-stopped-by-the-credential-it-replaces)).
 
 **Applied in the spec:** R-AUTH-034, R-AUTH-036, R-AUTH-037; [endpoints.md](endpoints.md) R-EP-010, Q-EP-113;
 [formats/terraform.md](formats/terraform.md) R-TF-002, Q-TF-91, Q-TF-92; [formats/npm.md](formats/npm.md) R-NPM-020. Code:
@@ -8737,7 +8755,8 @@ longer authenticated was refused there, so a person whose 30 days were over coul
 - The logout revokes the token in its path by value, with its own reason and without following a rotation.
 - An endpoint that admits no anonymous request and holds no `ui` opens the logout to a token it accepts, and to nothing else; its legacy
   login stays closed, because the token there goes into the client's configuration.
-- The user document `GET -/user/org.couchdb.user:<name>` keeps the header: it answers for the caller.
+- The user document `GET -/user/org.couchdb.user:<name>` keeps the header: it answers for the caller. So does Terraform's discovery
+  document, by a rule of its own ([Q-AUTH-13850](#q-auth-13850--a-login-is-not-stopped-by-the-credential-it-replaces)).
 
 **Applied in the spec:** R-AUTH-001, R-AUTH-035, R-AUTH-037, R-AUTH-038; [formats/npm.md](formats/npm.md) R-NPM-021. Code:
 `ownCredential` and `loginStep` of [stage.go](../../internal/auth/stage.go), `RevokeAtLogout` of
@@ -8806,6 +8825,45 @@ of a repository's account are part of the authorization index, which every repli
 transaction of its create, on both paths; creates at the same moment may pass the bound by their number, which does no harm. Not counted
 are the accounts of the instance and of the SCIM connector. A repository that moves brings its accounts along, whatever the project holds.
 **Applied in the spec:** R-AUTH-020, R-AUTH-046.
+
+### Q-AUTH-13850 · A login is not stopped by the credential it replaces
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-TFLOGINSTALE-1) — selected from the options below; it stands until
+the owner objects. It amends Q-AUTH-3980.
+
+Context: `terraform login` and `tofu login` read the discovery document first and send it the token they hold for the host. Once that
+token had run out, the 401 ended the login before the browser opened. The browser's step failed the same way on a session that had ended.
+
+What the discovery document answers to a refused token:
+
+| Option | For | Against |
+|---|---|---|
+| (a) The header is no credential there, as at npm's login (Q-AUTH-8170) | Smallest | A valid token decides what the document lists: every `init` at a repository that is not public would fail |
+| (b) The refusal is counted, then the request is answered as one without a credential, only where the endpoint offers the login (chosen) | The login works with the client as it is; a valid token still decides; the caller learns nothing a caller without a token does not | One more exception to "a refused credential is a 401"; `init` with such a token at a repository that is not public finds no registry instead of the 401 |
+| (c) The document names the services to everyone | The refusal comes at the registry's own route, where it is clearest | Reverses [Q-TF-92](formats/terraform.md#q-tf-92--an-anonymous-caller-who-may-not-read-the-repository-gets-loginv1-alone): a stranger learns which repository the host serves |
+| (d) Say in the documentation to remove the token first | No code | The person has to find that page first |
+
+What the browser's start does with an ended session:
+
+| Option | For | Against |
+|---|---|---|
+| (a) The operation declares `x-quader-credentials: ignored` (chosen) | The mechanism exists, and the operation never used the caller; a stray header stops mattering too | None found |
+| (b) The path rule of the session cookie leaves the route out | One line | A header is still judged; a second place to keep in step |
+| (c) Sign in again and start over | No code | The login a person started to get a token ends in a JSON error |
+
+**Choice:** (b) for the document and (a) for the browser's start: a refused token buys nothing, since the answer is the one any caller
+without a token gets.
+
+- The failed-credential throttle, the metric and the audit event of the rejected token see the refusal as before. `429` of the throttle
+  and `503` of the storage stay: neither says that the token is bad.
+- The 401 stays for every other method, for the document below a repository's path, where no login starts, and where the endpoint offers no
+  login. A Bastion's forward is offered none, whatever the endpoint it arrives on offers.
+- `init` with such a token gets at a public repository the whole document and the 401 one request later, at the registry's route.
+
+**Applied in the spec:** R-AUTH-001, R-AUTH-002, R-AUTH-036, R-AUTH-037; [formats/terraform.md](formats/terraform.md) R-TF-002, R-TF-009,
+Q-TF-92; [api-and-ui.md](api-and-ui.md) R-API-087; [usage-and-limits.md](usage-and-limits.md) R-LIM-003. Code: `Authenticate` and
+`replacingLogin` of [stage.go](../../internal/auth/stage.go), `credentialStage` of
+[wire_identity.go](../../internal/app/wire_identity.go), `authorizeCode` of [openapi.yaml](../../api/openapi.yaml).
 
 ## What this does not cover
 

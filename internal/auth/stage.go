@@ -117,7 +117,8 @@ type Options struct {
 // credential of a request in the order of R-AUTH-001, validates it, applies the
 // rules of the endpoint, and yields the principal, the anonymous principal or a
 // rejection. A credential that is present but invalid is a rejection; it never
-// falls through to a lower source or to anonymous.
+// falls through to a lower source or to anonymous, but at the start of a login
+// that replaces it ([replacingLogin]).
 type Stage struct {
 	o   Options
 	log *slog.Logger
@@ -179,7 +180,12 @@ func (s *Stage) Authenticate(r *http.Request, ep EndpointRules) (Result, error) 
 	}
 	scheme := schemeAnswer{ask: ep.SchemeRoute, r: r}
 	if secret, method, user, present := credentialHeader(r, &scheme); present {
-		return s.byHeader(r, p, raw, ep, fromHubSpelling(r, ep, secret), method, user)
+		res, err := s.byHeader(r, p, raw, ep, fromHubSpelling(r, ep, secret), method, user)
+		if p != "" && errs.KindOf(err) == errs.Unauthenticated && ep.offers(replacingLogin(r.Method, raw)) {
+			// The refusal is counted; a login is not stopped by the token it replaces (R-AUTH-036, Q-AUTH-13850).
+			return s.noCredential(r, p, raw, ep)
+		}
+		return res, err
 	}
 	if downloadgrant.Present(r.URL.RawQuery) {
 		// A grant in the query of a request without Authorization (R-EP-021): the credential on a route that declares it, a 401
@@ -1165,9 +1171,20 @@ func loginStart(method, p string) browserLogin {
 	switch {
 	case strings.HasPrefix(p, "/api/v1/auth/device/"), npmLoginStart(p):
 		return pollLogin
-	case p == "/.well-known/terraform.json" && (method == http.MethodGet || method == http.MethodHead),
+	case replacingLogin(method, p) == codeLogin,
 		p == "/api/v1/auth/code/authorize" && method == http.MethodGet,
 		p == "/api/v1/auth/code/token" && method == http.MethodPost:
+		return codeLogin
+	}
+	return noLogin
+}
+
+// replacingLogin is the login that begins at a route where a client still sends the token it holds for the host, which the login
+// replaces: Terraform's, at the discovery document of the host's root. A valid token decides the document there, so the header is not
+// ignored as on the routes of [ownCredential]; a refused one leaves the request without a credential (Q-AUTH-13850). p is the escaped
+// path of [rulePaths], as for [alwaysOpen].
+func replacingLogin(method, p string) browserLogin {
+	if p == "/.well-known/terraform.json" && (method == http.MethodGet || method == http.MethodHead) {
 		return codeLogin
 	}
 	return noLogin

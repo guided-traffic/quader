@@ -39,11 +39,11 @@ sequenceDiagram
   participant C as terraform / tofu login
   participant B as Browser of the user
   participant Q as Quader
-  C->>Q: GET /.well-known/terraform.json
+  C->>Q: GET /.well-known/terraform.json (a refused token counts, then as none)
   Q-->>C: login.v1 (anonymous: login.v1 alone)
   Note over C: listens on 127.0.0.1, a port of 10000-10010
   C->>B: opens authz with redirect http://localhost:port/login, state, S256 challenge
-  B->>Q: GET /api/v1/auth/code/authorize
+  B->>Q: GET /api/v1/auth/code/authorize (cookie and header not read)
   Note over Q: checks; row terraform keeps challenge, redirect, state
   Q-->>B: 302 server.base_url/ui/cli-login/{publicId}
   B->>Q: POST approve (session, CSRF, recent sign-in)
@@ -109,6 +109,17 @@ sequenceDiagram
 npm's start, poll, legacy login and logout read no `Authorization` header
 ([Q-AUTH-8170](../spec/identity-and-authentication.md#q-auth-8170--on-a-route-of-npms-login-the-authorization-header-is-no-credential)):
 each acts on the secret it carries itself, so no request names two callers.
+
+Terraform's login begins where a valid token decides the answer, so the header is read there
+([Q-AUTH-13850](../spec/identity-and-authentication.md#q-auth-13850--a-login-is-not-stopped-by-the-credential-it-replaces)):
+
+| Request | A valid token | A refused token | An ended session |
+|---|---|---|---|
+| `GET`, `HEAD` of the discovery document at a host's root, where the endpoint offers the login | decides the document | counted by the failed-credential throttle, the metric and the audit log, then the answer of a request without a credential | not read |
+| the same document below a repository's path, on an endpoint that offers no login, or forwarded by a Bastion | decides the document | `401` | as for every route |
+| the browser's `GET /api/v1/auth/code/authorize` | not read | not read | not read |
+
+A refused token opens nothing by it: the answer is the one whoever sends no token gets. The throttle's `429` and the storage's `503` stay.
 
 ## What a login says of the repository in its address
 

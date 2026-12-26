@@ -7354,3 +7354,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Renders | no screen and no picture more: three seeded finds carry a later check | none | three rows of the seed | none |
 
 No client and no end-to-end case. With 25 formats nothing grows: a verdict is the bytes', whatever format holds them.
+
+## 354. What a login past the token it replaces adds (SRF-TFLOGINSTALE-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/auth` | `TestR_AUTH_036_ALoginIsNotStoppedByTheTokenItReplaces` | 0.01 s | bytes | none measurable |
+| Unit, `internal/app` | `TestR_AUTH_036_ABastionsForwardIsOfferedNoCodeLogin`, one assertion more in `TestR_API_002_ThePublicOperationsAreTheDocumentsDeclarations` | under 0.01 s | bytes | none measurable |
+| Integration, `endpoints` | four requests more in `TestR_AUTH_037_TerraformLoginOnAClosedInstallation`, no new installation | under 0.1 s of its 2.4 s | bytes, two rows | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the rule is that of one login.

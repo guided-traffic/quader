@@ -248,6 +248,8 @@ anonymous caller gets that answer: the format host refuses the anonymous subject
 because it is declared `AnswersAnonymous`, which the format contract allows on a computed `GET` read of a bound path alone, and the
 handler asks the decision again, so a hidden repository's `404` and a signed-in caller's refusal never reach it
 ([ADR-550](../decisions.md#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login)).
+A refused token is counted and then answered there as an anonymous caller, where the host offers the login
+([command-line-login.md](command-line-login.md#what-an-anonymous-caller-can-do)).
 The document is also served below the repository's path, `/api/terraform/<project>/<key>/`, to whoever may read it. An anonymous caller,
 who chooses the name there, hears the `401` before any lookup, for every name alike
 ([Q-ARCH-1602](../spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)).

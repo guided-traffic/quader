@@ -402,7 +402,7 @@ func (a *App) publicRoute(rt *endpointRuntime) func(*http.Request) bool {
 }
 
 // credentialsIgnoredRoute tells the stage which requests reach an operation that answers every caller as the anonymous one: a status
-// badge (R-API-087), by the router's own match as for the public operations, and a format route that declares a constant answer
+// badge (R-API-087) or the browser's start of terraform login (R-AUTH-036), by the router's own match as for the public operations, and a format route that declares a constant answer
 // (Q-ARCH-1500, Q-REPO-723), by the dispatcher's own match as for the API-key header. A replica without the format host serves no
 // format route.
 func (a *App) credentialsIgnoredRoute(rt *endpointRuntime) func(*http.Request) bool {
@@ -587,9 +587,16 @@ func (a *App) authenticate(rt *endpointRuntime) func(*http.Request) (caller.Prin
 // it on behalf of the registration, whose request the log line stays (R-BAS-008, R-BAS-011, Q-BAS-119).
 func (a *App) credentialStage(rt *endpointRuntime) func(*http.Request) (caller.Principal, error) {
 	rules := a.credentialRules(rt)
+	// A Bastion's forward is offered no login (hostLogins.CodeLogin, R-BAS-003), so a refused token stays a 401 there.
+	forwarded := rules
+	forwarded.CodeLogin = false
 	stage := a.authStage().stage
 	return withMinEpoch(func(r *http.Request) (caller.Principal, error) {
-		res, err := stage.Authenticate(r, rules)
+		ep := rules
+		if _, ok := bastionmain.RecognitionFrom(r.Context()); ok {
+			ep = forwarded
+		}
+		res, err := stage.Authenticate(r, ep)
 		if err != nil {
 			return caller.Principal{}, err
 		}

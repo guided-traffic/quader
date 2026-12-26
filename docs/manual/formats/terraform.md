@@ -48,6 +48,8 @@ mkdir -p ~/.terraform.d                    # Terraform saves the token only into
 terraform login tf.nordwind-logistik.de    # example; tofu login likewise
 ```
 
+When the token has run out, `init` finds no modules or providers at the host of a repository that is not public, as without a token; at a public one it is refused with `401`. Log in again: the new token replaces the old one.
+
 ## Install and publish
 
 `terraform init` (`tofu init`) gets a provider as the zip of your platform with its `SHA256SUMS` and Quader's signature, checks both and prints the key ID. `.terraform.lock.hcl` records the `zh:` hash of every platform and the `h1:` hash of the one installed; commit it.

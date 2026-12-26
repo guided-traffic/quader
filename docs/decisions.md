@@ -18384,10 +18384,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-170 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+171 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 170 questions</summary>
+<summary>Q-AUTH: 171 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18561,6 +18561,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-3980](spec/identity-and-authentication.md#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential) | An endpoint offers a browser login where it takes its token, and the login's start then needs no credential | Decided by the development agent on 2026-12-26 | (a) and (c), without a setting of its own: `ui_base_url`, `auth.token_types` and `auth.bound_tokens_only` already say it. | — |
 | [Q-AUTH-8170](spec/identity-and-authentication.md#q-auth-8170--on-a-route-of-npms-login-the-authorization-header-is-no-credential) | On a route of npm's login the Authorization header is no credential | Decided by the development agent on 2026-12-26 | (b) The start, the poll, the legacy login and the logout are decided as requests without a credential; each acts on the credential it carries itself | — |
 | [Q-AUTH-8180](spec/identity-and-authentication.md#q-auth-8180--the-approval-of-npms-web-login-checks-the-address-the-start-does-not) | The approval of npm's web login checks the address, the start does not | Decided by the development agent on 2026-12-26 | (c) The record and the approval check it for the approver | [ADR-334](#adr-334--the-format-contract-gains-identity-routes-and-the-hosts-command-line-login) |
+| [Q-AUTH-13850](spec/identity-and-authentication.md#q-auth-13850--a-login-is-not-stopped-by-the-credential-it-replaces) | A login is not stopped by the credential it replaces | Decided by the development agent on 2026-12-26 | (b) for the document and (a) for the browser's start: a refused token buys nothing, since the answer is the one any caller without a token gets. | — |
 
 </details>
 

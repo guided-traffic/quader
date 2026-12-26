@@ -3331,6 +3331,8 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
   rate-limit class `api_anonymous`. An endpoint that admits no anonymous request answers `401` to every caller (R-EP-010 item 4). Every
   other refusal (an unknown repository, package, version or file, one that is not public, a virtual repository with a private member, one
   an exposure rule hides, no public content at the endpoint) answers the same `200` picture **not found**, the same headers and `ETag`.
+  The one other operation with the declaration is `authorizeCode`, the browser's start of Terraform's login
+  ([Q-AUTH-13850](identity-and-authentication.md#q-auth-13850--a-login-is-not-stopped-by-the-credential-it-replaces)).
 - **What a request costs** ([Q-API-484](#q-api-484--a-badge-is-rendered-once-kept-in-a-row-and-in-each-replicas-memory)): nothing is
   rendered and, in the steady state, nothing is read. The decision is the request's index in memory; the kept pictures are the replica's
   cache (`status_badge`, 4,096 addresses, safety TTL 10 minutes), which the change area `status_badge` empties; after a change the next

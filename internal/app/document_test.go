@@ -73,4 +73,8 @@ func TestR_API_002_ThePublicOperationsAreTheDocumentsDeclarations(t *testing.T) 
 	if !maps.Equal(ignored, wantIgnored) {
 		t.Errorf("operations that ignore credentials: table %v, document %v", ignored, wantIgnored)
 	}
+	// The browser's start of terraform login: an ended session's cookie does not stand before the approval page (R-AUTH-036).
+	if !ignored["GET /api/v1/auth/code/authorize"] {
+		t.Error("the authorization request of terraform login reads the caller's credential")
+	}
 }

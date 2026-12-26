@@ -164,7 +164,8 @@ type EndpointRules struct {
 	// stay open there (R-AUTH-037, Q-AUTH-3980).
 	BrowserLogin bool
 	// CodeLogin is true when the endpoint offers Terraform's login too (httpserver.Endpoint.OffersCodeLogin): while Anonymous is
-	// false, its discovery document and its two endpoints stay open there.
+	// false, its discovery document and its two endpoints stay open there, and whatever Anonymous is, a refused token does not stop
+	// the login at the document (Q-AUTH-13850). False for a request a Bastion forwards, which is offered no login.
 	CodeLogin bool
 	// ClientCertificates is auth.client_certificates (R-EP-010 item 5): a request without a token whose connection carries a chain
 	// the listener verified is the certificate subject. Configuration allows it on a further endpoint with tls.client_ca_file only.
@@ -183,7 +184,7 @@ type EndpointRules struct {
 	// operations are the reads of projects, packages and search. Nil: none is.
 	PublicRoute func(*http.Request) bool
 	// CredentialsIgnored reports whether the request matches a management API operation that declares x-quader-credentials: ignored
-	// (a status badge, R-API-087) or a format route that declares a constant answer (formats.Route.Constant, Q-ARCH-1500, Q-REPO-723):
+	// (a status badge, R-API-087, or the browser's start of terraform login, R-AUTH-036) or a format route that declares a constant answer (formats.Route.Constant, Q-ARCH-1500, Q-REPO-723):
 	// the stage reads none of its credentials and decides it as a request without one, so a presented token, cookie or certificate
 	// changes neither its answer nor its rate-limit class, and an invalid one is no 401. Nil: none is.
 	CredentialsIgnored func(*http.Request) bool

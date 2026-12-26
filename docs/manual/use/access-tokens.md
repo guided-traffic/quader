@@ -115,8 +115,9 @@ and `yarn npm login` take an existing token as password instead ([npm, per clien
 `terraform login <host>` and `tofu login <host>` ask to proceed (`yes`) and open **Approve Terraform login**, which names the host
 ([Terraform](../formats/terraform.md#configure-the-client)). After **Approve** the client stores a token in `~/.terraform.d/credentials.tfrc.json`
 that lasts 30 days, or the shorter lifetime you choose. It reads every Terraform repository you can read and writes nothing: publishing takes a
-token you create. **Personal tokens** lists it as "Terraform login on" with the time of the login; revoke it there. After **Deny**, stop the
-waiting client with Ctrl+C. Terraform saves the token only into an existing `~/.terraform.d`; without it, it reports "Failed to save API token".
+token you create. **Personal tokens** lists it as "Terraform login on" with the time of the login; revoke it there. When it
+has run out or was revoked, run the same command again: the new token replaces it. After **Deny**, stop the waiting client with Ctrl+C.
+Terraform saves the token only into an existing `~/.terraform.d`; without it, it reports "Failed to save API token".
 
 These logins also work on an installation that answers nothing else without a credential (`endpoints.default.auth.anonymous: false`). An
 address that does not accept the token they create does not offer them: create one it accepts and store it in the client's configuration.
