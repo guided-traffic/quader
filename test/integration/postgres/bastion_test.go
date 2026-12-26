@@ -297,6 +297,48 @@ func TestBastionMigration(t *testing.T) {
 		mustExec(t, admin, "DELETE FROM quader.bastion_contact WHERE bastion_id = $1", bastionPrincipal)
 	})
 
+	t.Run("R-BAS-138 a contact counts as a deployment only from the networks the registration lists, once it lists any", func(t *testing.T) {
+		qs := q.New(admin)
+		const window = 180
+		contact := func(replica, baseURL, addr string) (before, after, live int64) {
+			t.Helper()
+			row, err := qs.BastionContactUpsert(ctx, q.BastionContactUpsertParams{
+				BastionID: bastionPrincipal, Replica: replica, InterfaceVersion: 1, BaseUrl: baseURL, ClientAddress: addr, WindowSecs: window,
+			})
+			if err != nil || row.Written != 1 {
+				t.Fatalf("the contact of %s: %+v %v", replica, row, err)
+			}
+			n, err := qs.BastionLiveDeployments(ctx, q.BastionLiveDeploymentsParams{BastionID: bastionPrincipal, WindowSecs: window})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return row.DeploymentsBefore, row.DeploymentsAfter, n
+		}
+		egress := scalar[string](t, admin, "SELECT egress::text FROM quader.bastion WHERE principal_id = $1", bastionPrincipal)
+		mustExec(t, admin, "UPDATE quader.bastion SET egress = '{198.51.100.16/28,2001:db8:4::/64}' WHERE principal_id = $1", bastionPrincipal)
+		for _, c := range []struct {
+			replica, baseURL, addr string
+			before, after          int64
+		}{
+			{"a-1", "https://a.packages.example.com", "198.51.100.20", 0, 1}, // inside the IPv4 network
+			{"x-1", "https://x.packages.example.com", "203.0.113.9", 1, 1},   // outside: recorded, never counted
+			{"x-2", "https://y.packages.example.com", "", 1, 1},              // no address at all
+			{"b-1", "https://b.packages.example.com", "2001:db8:4::7", 1, 2}, // inside the IPv6 network
+			{"b-1", "https://b.packages.example.com", "2001:db8:5::7", 2, 1}, // the same replica from outside no longer counts
+		} {
+			if before, after, live := contact(c.replica, c.baseURL, c.addr); before != c.before || after != c.after || live != c.after {
+				t.Fatalf("the contact of %s from %q: %d before, %d after, %d live; want %d and %d", c.replica, c.addr, before, after, live, c.before, c.after)
+			}
+		}
+		// The list is read at the count: without one every address counts again.
+		mustExec(t, admin, "UPDATE quader.bastion SET egress = '{}' WHERE principal_id = $1", bastionPrincipal)
+		if n, err := qs.BastionLiveDeployments(ctx, q.BastionLiveDeploymentsParams{BastionID: bastionPrincipal, WindowSecs: window}); err != nil || n != 4 {
+			t.Fatalf("without a list %d live deployments, want 4: %v", n, err)
+		}
+		mustExec(t, admin, "UPDATE quader.bastion SET egress = $2::text::cidr[] WHERE principal_id = $1", bastionPrincipal, egress)
+		mustExec(t, admin, "DELETE FROM quader.bastion_contact WHERE bastion_id = $1", bastionPrincipal)
+	})
+
 	t.Run("the feed statements read the journaled events behind and ahead of a cursor", func(t *testing.T) { // R-BAS-015
 		qs := q.New(admin)
 		mustExec(t, admin, "SELECT quader.audit_maintain_partitions()")

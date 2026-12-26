@@ -11,7 +11,7 @@ Set what a Bastion lets each client address do and draw from the main installati
 
 A request passes the coarse limit of HAProxy Ingress (`edgeLimit` of the chart), then the Bastion's own limits per client address,
 which know credentials and misses. The Bastion's figures belong to its registration, not to its chart. Every replica receives them
-within a few seconds, without a restart. A replica that starts without reaching the main installation uses the figures it stored last,
+within seconds, without a restart. A replica that starts without reaching the main installation uses the figures it stored last,
 or strict defaults.
 
 | Figure | A new registration | What a normal command needs |
@@ -33,7 +33,7 @@ Without a Valkey of its own each replica holds its share: every figure divided b
 ## The anonymous ceiling
 
 All anonymous clients together may send the main installation 100 requests a second, a burst of 2,000 and 36,000 an hour by default.
-What the Bastion serves from its cache does not count. Above it an anonymous client gets `503` with a time to retry, while signed-in
+What the Bastion serves from its cache does not count. Above it an anonymous client gets `503` with a time to retry; signed-in
 clients and cached content are served on. The hour holds about 75 cold `npm ci` of 475 packages.
 
 ## Anonymous clients and remote repositories
@@ -45,7 +45,7 @@ anonymous visitors new versions, make the remote a [mirror](../administer/remote
 ## The throughput
 
 A Bastion reads at most 200 MB/s from the main installation and the object store together, its anonymous clients a quarter of it, by
-default. Set it to the Bastion's share of the link between the two networks; what it serves from its cache does not cross that link.
+default. Set it to its share of the link between the two networks; what it serves from its cache does not cross it.
 At the cap running downloads slow down and share it. A new download that would wait longer than the queue time, 5 s, gets `503` with
 `Retry-After`.
 
@@ -80,8 +80,8 @@ says "2 addresses · each holds half of the ceiling, slots and throughput".
 | Anonymous ceiling, slots, throughput, each class's hourly volume | Half each |
 | Flood figures, a caller's budgets, blocks, cache | Each deployment's own, in full |
 
-A new deployment takes its share at its first handshake; one silent for three minutes leaves its share to the others.
-`quader_bastion_deployments` shows the count.
+A new deployment takes its share at its first handshake; one silent for three minutes leaves it to the others. Once networks are
+listed on the card, only deployments from them count: list all. `quader_bastion_deployments` shows the count.
 
 ## What a client is told
 
@@ -90,11 +90,11 @@ wait in words. On the ClamAV definitions it is `503`. NuGet and Ansible clients 
 wait is over.
 
 A token the installation rejected is refused by the Bastion itself for five minutes by default (`bastion.answers.period`), at
-`docker login` too. If you enable its owner again, it works there after that time at the latest. In that time it counts as one failed
+`docker login` too. If you enable its owner again, it works there after that time at the latest. Meanwhile it counts as one failed
 sign-in, however many requests a build sends, so colleagues behind the same address keep signing in. A missing or mistyped token, or
 an account password, does not count.
-With `auth.clients.basic.enabled` off, a token sent as a password counts as a failed sign-in at a Bastion too. The same token sent as
-`Bearer` keeps working.
+With `auth.clients.basic.enabled` off, a token sent as a password counts as a failed sign-in at a Bastion too; sent as `Bearer` it
+works.
 
 Nothing a client receives names your main installation: no address, no other repository, no request ID, no rule. A write answers
 "This address is read-only: it serves downloads and accepts no uploads." without saying where to publish. An upstream's failure

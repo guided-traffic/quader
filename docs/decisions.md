@@ -18851,10 +18851,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-515 questions on [spec/bastion.md](spec/bastion.md).
+516 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 515 questions</summary>
+<summary>Q-BAS: 516 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19373,6 +19373,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-6310](spec/bastion.md#q-bas-6310--the-signing-key-comes-from-a-secret-the-operator-names-and-no-render-makes-one) | The signing key comes from a Secret the operator names, and no render makes one | Decided by the development agent on 2026-12-26 | (B) — the operator names the Secret, and a render without it fails with the command that creates it. | [ADR-079](#adr-079--the-chart-validates-before-it-renders-and-never-creates-secrets) |
 | [Q-BAS-10460](spec/bastion.md#q-bas-10460--an-answer-that-names-its-caller-is-volatile-and-the-kit-asks-two-signed-in-callers) | An answer that names its caller is Volatile, and the kit asks two signed-in callers | Decided by the development agent on 2026-12-26 | (b) Every route that answers by who asks has the kind `Volatile`, and the kit holds it | — |
 | [Q-BAS-15530](spec/bastion.md#q-bas-15530--an-answer-that-names-another-caller-is-passed-on-and-not-kept) | An answer that names another caller is passed on and not kept | Decided by the development agent on 2026-12-26 | (b) Keep nothing of an answer whose marking names another caller, and pass it on | — |
+| [Q-BAS-15531](spec/bastion.md#q-bas-15531--a-contact-counts-as-a-deployment-only-from-the-networks-its-registration-lists) | A contact counts as a deployment only from the networks its registration lists | Decided by the development agent on 2026-12-26 | (b) Record every contact, count those from the listed networks, and all while none is listed | — |
 
 </details>
 

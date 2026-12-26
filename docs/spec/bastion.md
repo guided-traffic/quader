@@ -9043,7 +9043,7 @@ sequenceDiagram
 
 | What | Rule |
 |---|---|
-| A live deployment | A distinct base URL of the registration's contact rows (R-BAS-010) written within the last 3 minutes (`iface.DeploymentWindow`) |
+| A live deployment | A distinct base URL of the registration's contact rows (R-BAS-010) written within the last 3 minutes (`iface.DeploymentWindow`) from one of the networks the registration lists (`egress`, R-BAS-017); from any address while it lists none ([Q-BAS-15531](#q-bas-15531--a-contact-counts-as-a-deployment-only-from-the-networks-its-registration-lists)) |
 | The count | `configuration.deployments` of every handshake, counted after the contact is recorded (statement `BastionLiveDeployments`), at least 1 (the caller is live), at most 1,000; interface version 15 |
 | A join | A written contact row that raises the count above 1 records `bastion.deployments.changed` (transactional, the registration, `before`, `after`, the base URL and the replica; not journaled) in the contact's transaction; the feed maps it to `settings` (R-BAS-015). A repeat, a new replica of a live deployment and the only deployment's return record none |
 | A departure | No event: a deployment silent for 3 minutes leaves the count, and the others read it at their next handshake |
@@ -9075,7 +9075,8 @@ Acceptance criteria:
   `TestR_BAS_138_TheHandshakeCarriesTheRegistrationsLiveDeployments` (the count of the recognized registration; an unreadable count `500`);
   ([feed_test.go](../../internal/bastionmain/feed_test.go)) the event's `settings` row of `TestR_BAS_015_TheMappingTableOfTheFeed`.
 - Integration (`postgres`, [bastion_test.go](../../test/integration/postgres/bastion_test.go), under 0.5 s, four rows): the count and
-  `before`/`after` over a first deployment, a repeat, a new replica, a second deployment, and its return after four minutes' silence.
+  `before`/`after` over a first deployment, a repeat, a new replica, a second deployment, and its return after four minutes' silence; and,
+  with networks listed, contacts from inside (IPv4 and IPv6), from outside and without an address.
 - Integration (`bastioniface`, [deployments_test.go](../../test/integration/bastioniface/deployments_test.go), about 1 s, rows):
   `TestR_BAS_138_ASecondDeploymentsFirstContactPutsASettingsEntryInTheFeed` (the first handshake counts 1; the second deployment's first
   contact is one settings entry and the event; the next handshake counts 2; a new replica of it adds nothing).
@@ -19844,6 +19845,27 @@ rules. A background refresh asks the check instead, which names the credential i
 
 **Applied in the spec:** R-BAS-020; code: `credential.names` of [credential.go](../../internal/bastion/engine/credential.go),
 `recordSubject` of [forward.go](../../internal/bastion/engine/forward.go).
+
+### Q-BAS-15531 · A contact counts as a deployment only from the networks its registration lists
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-7) — selected from the options below; it stands until the owner
+objects. It narrows [H-2480](../security/bastion.md#h-2480--a-stolen-bastion-token-counts-as-one-more-deployment-through-another-base-url-of-the-main-installation).
+
+Context: R-BAS-138 divides a registration's figures by the base URLs its contacts name. A contact was counted from any address, so whoever
+held the token could shrink the share of the real deployments.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refuse the handshake from an address outside the networks | Closes more | A Bastion whose address changed stops serving; the networks decide what a Bastion may say of its callers (R-BAS-017), not whether it is one |
+| (b) Record every contact, count those from the listed networks, and all while none is listed (chosen) | The real deployments keep their share; the card still shows the contact and warns of its address | A real deployment from a network nobody listed is not counted and takes the figures as if alone, until its network is listed |
+| (c) Count nothing while no network is listed | One rule | A new registration lists none, so a pair would never share |
+
+**Choice:** (b). The list is read when the deployments are counted, so a network added or removed holds from the next handshake on. The card
+counts by the same rule ([R-UI-240](api-and-ui.md)).
+
+**Applied in the spec:** R-BAS-138; code: `BastionLiveDeployments` and `BastionContactUpsert` of
+[bastion_contact.sql](../../internal/meta/postgres/queries/bastion_contact.sql), `contactHealth` of
+[bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts).
 
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 

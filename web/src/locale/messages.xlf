@@ -9782,7 +9782,7 @@
     </unit>
     <unit id="bastion.block-reason.refusals">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:142</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:143</note>
       </notes>
       <segment>
         <source>Too many requests refused by its flood protection</source>
@@ -9790,7 +9790,7 @@
     </unit>
     <unit id="bastion.block-reason.failed-auth">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:144</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:145</note>
       </notes>
       <segment>
         <source>Too many failed sign-ins</source>
@@ -9798,7 +9798,7 @@
     </unit>
     <unit id="bastion.block-reason.refused-requests">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:146</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:147</note>
       </notes>
       <segment>
         <source>Too many requests refused by its download limits</source>
@@ -9806,7 +9806,7 @@
     </unit>
     <unit id="bastion.state.cache">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:168</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:169</note>
       </notes>
       <segment>
         <source>Cache <ph id="0" equiv="used" disp="used"/> of <ph id="1" equiv="capacity" disp="gigabytes(s.capacityBytes, locale)"/></source>
@@ -9814,7 +9814,7 @@
     </unit>
     <unit id="bastion.state.hits">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:170</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:171</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="percent" disp="formatNumber(s.hitRatio * 100, locale, &apos;1.0-0&apos;)"/> % hits</source>
@@ -9822,7 +9822,7 @@
     </unit>
     <unit id="bastion.state.protected">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:172</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:173</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="bytes" disp="gigabytes(s.protectedBytes, locale)"/> protected</source>
@@ -9830,7 +9830,7 @@
     </unit>
     <unit id="bastion.state.read">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:173</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:174</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="rate" disp="megabytesPerSecond(s.bytesPerSecond, locale)"/> from the main installation</source>
@@ -9838,7 +9838,7 @@
     </unit>
     <unit id="bastion.state.limited-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:180</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:181</note>
       </notes>
       <segment>
         <source>1 caller limited</source>
@@ -9846,7 +9846,7 @@
     </unit>
     <unit id="bastion.state.limited">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:181</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:182</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n, locale)"/> callers limited</source>
@@ -9854,7 +9854,7 @@
     </unit>
     <unit id="bastion.state.blocked-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:187</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:188</note>
       </notes>
       <segment>
         <source>1 address blocked</source>
@@ -9862,7 +9862,7 @@
     </unit>
     <unit id="bastion.state.blocked">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:188</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:189</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n, locale)"/> addresses blocked</source>

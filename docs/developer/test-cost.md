@@ -7166,5 +7166,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/bastion/engine` | `TestR_BAS_020_AnAnswerForAnotherCallerIsNotKept` (3 cases) | 0.01 s | documents of a few bytes | none measurable |
+| Unit, `web` | four expectations more in the test of the card's replicas | under 0.01 s | none | none measurable |
+| Integration, `postgres` | the count of deployments with networks listed | 0.02 s | five rows | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: all of it is the Bastion's, not a format's.

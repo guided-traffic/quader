@@ -15,7 +15,8 @@
 -- deployments_before and deployments_after are the registration's live deployments (BastionLiveDeployments) before and after this
 -- contact: after counts this replica's base URL in place of its old row. after above before is a deployment that joined, a base URL
 -- without a contact within the window (R-BAS-138, Q-BAS-540); it is equal for a repeat, a new replica of a live deployment and a
--- replica that moved to another base URL alone.
+-- replica that moved to another base URL alone. While the registration lists the networks its Bastion connects from (egress), a contact
+-- from any other address is written and shown but counts as no deployment, before or after (Q-BAS-15531).
 WITH old AS (
     SELECT client_address, release, interface_version, base_url, edge_limit, catalogue_kept
       FROM bastion_contact
@@ -25,14 +26,18 @@ WITH old AS (
       FROM bastion_contact
      WHERE bastion_id = sqlc.arg(bastion_id)::text::uuid AND base_url <> '' AND contact_at > now() - interval '24 hours'
 ), live AS (
-    SELECT replica, base_url
-      FROM bastion_contact
-     WHERE bastion_id = sqlc.arg(bastion_id)::text::uuid AND base_url <> ''
-       AND contact_at > now() - make_interval(secs => sqlc.arg(window_secs)::float8)
+    SELECT c.replica, c.base_url
+      FROM bastion_contact c JOIN bastion b ON b.principal_id = c.bastion_id
+     WHERE c.bastion_id = sqlc.arg(bastion_id)::text::uuid AND c.base_url <> ''
+       AND c.contact_at > now() - make_interval(secs => sqlc.arg(window_secs)::float8)
+       AND (cardinality(b.egress) = 0 OR c.client_address <<= ANY (b.egress))
 ), live_after AS (
     SELECT base_url FROM live WHERE replica <> sqlc.arg(replica)::text
     UNION
-    SELECT sqlc.arg(base_url)::text WHERE sqlc.arg(base_url)::text <> ''
+    SELECT sqlc.arg(base_url)::text
+      FROM bastion b
+     WHERE b.principal_id = sqlc.arg(bastion_id)::text::uuid AND sqlc.arg(base_url)::text <> ''
+       AND (cardinality(b.egress) = 0 OR NULLIF(sqlc.arg(client_address)::text, '')::inet <<= ANY (b.egress))
 ), up AS (
     INSERT INTO bastion_contact AS c (bastion_id, replica, contact_at, client_address, release, interface_version, base_url, token_id,
                                       edge_limit, catalogue_kept)
@@ -64,12 +69,14 @@ SELECT (SELECT count(*) FROM up)::bigint AS written,
 
 -- name: BastionLiveDeployments :one
 -- The deployments of a registration the main installation heard within the last window_secs seconds (3 minutes): the distinct base
--- URLs its replicas' contacts reported (R-BAS-138, Q-BAS-540). The handshake sends it as the configuration's member deployments, at
--- least 1, since the calling replica is live whatever its row says.
-SELECT count(DISTINCT base_url)::bigint AS deployments
-  FROM bastion_contact
- WHERE bastion_id = sqlc.arg(bastion_id)::text::uuid AND base_url <> ''
-   AND contact_at > now() - make_interval(secs => sqlc.arg(window_secs)::float8);
+-- URLs its replicas' contacts reported (R-BAS-138, Q-BAS-540), from the networks the registration lists once it lists any
+-- (Q-BAS-15531). The handshake sends it as the configuration's member deployments, at least 1, since the calling replica is live
+-- whatever its row says.
+SELECT count(DISTINCT c.base_url)::bigint AS deployments
+  FROM bastion_contact c JOIN bastion b ON b.principal_id = c.bastion_id
+ WHERE c.bastion_id = sqlc.arg(bastion_id)::text::uuid AND c.base_url <> ''
+   AND c.contact_at > now() - make_interval(secs => sqlc.arg(window_secs)::float8)
+   AND (cardinality(b.egress) = 0 OR c.client_address <<= ANY (b.egress));
 
 -- name: BastionContactList :many
 -- The contacts of one registration, the most recent first (the registration's document, R-BAS-004).

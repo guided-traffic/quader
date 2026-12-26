@@ -1,6 +1,7 @@
 import { formatNumber } from '@angular/common';
 import { Bastion, BastionTokenSummary } from '../../api/bastions-api';
 import { formatCount } from '../limits/figures';
+import { inNetworks } from './egress';
 
 /** How long a replica's report counts as its state now (R-UI-240): an older one is no report. */
 export const REPORT_FRESH_MS = 5 * 60_000;
@@ -357,7 +358,8 @@ export function heardAt(bastion: Pick<Bastion, 'contacts' | 'status'>): (c: Bast
  * registration is not disabled, which is exactly when the badge says **Contact lost**; otherwise `current` with the replicas heard in the
  * last five minutes, when the newest was heard and the newest contact's version, the versions those replicas run (newest first, each
  * once), the number of deployments they report, the deployments that divide the registration's figures (`sharing`, those whose contact
- * lies within `DEPLOYMENT_WINDOW_MS`, as the main installation counts them, Q-UI-1668), and the deployments heard within 24 hours but not
+ * lies within `DEPLOYMENT_WINDOW_MS` and came from a network the registration lists once it lists any, as the main installation counts
+ * them, Q-UI-1668, Q-BAS-15531), and the deployments heard within 24 hours but not
  * in the last five minutes beside a current one (`silentDeployments`, each a warning). A replica not heard beside current ones of its
  * deployment is no warning: every rollout leaves its old pods' contacts for 30 days. Different base URLs are no warning: they are a pair
  * of deployments.
@@ -376,7 +378,7 @@ export type ContactHealth =
       readonly silentDeployments: readonly { readonly host: string; readonly since: string }[];
     };
 
-export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled' | 'status'>, now: number): ContactHealth {
+export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled' | 'egress' | 'status'>, now: number): ContactHealth {
   const newest = newestContact(bastion.contacts);
   if (!newest) return { kind: 'none' };
   const heard = heardAt(bastion);
@@ -393,8 +395,9 @@ export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled' | '
       return age > REPORT_FRESH_MS && age <= DEPLOYMENT_HEARD_MS;
     });
   const live = new Set(current.map((c) => c.baseUrl).filter((u) => u !== '')).size;
+  const counted = (c: BastionContact): boolean => bastion.egress.length === 0 || inNetworks(c.clientAddress ?? '', bastion.egress);
   const sharing = new Set(
-    current.filter((c) => c.baseUrl !== '' && now - Date.parse(c.contactAt) <= DEPLOYMENT_WINDOW_MS).map((c) => c.baseUrl),
+    current.filter((c) => c.baseUrl !== '' && now - Date.parse(c.contactAt) <= DEPLOYMENT_WINDOW_MS && counted(c)).map((c) => c.baseUrl),
   ).size;
   return {
     kind: 'current',

@@ -106,7 +106,8 @@ func Release(userAgent string) string {
 // bastion.contact (asynchronous) when the row is new or a reported value changed, and raises bastion_base_url when the written row
 // brings the registration a base URL its catalogue's builder does not read yet (R-BAS-105). A written row that raises the
 // registration's live deployments records bastion.deployments.changed in its transaction (R-BAS-138); a repeat the memory or the
-// statement skips writes no row, and its deployment is live already.
+// statement skips writes no row, and its deployment is live already. Once the registration lists the networks its Bastion connects
+// from, a contact from any other address is stored and shown but is no deployment (Q-BAS-15531).
 func (c *Contacts) Record(ctx context.Context, rec Recognition, rep Report) error {
 	replica := rec.Replica
 	if replica == "" {
@@ -219,9 +220,9 @@ func deploymentJoined(row q.BastionContactUpsertRow) bool {
 	return row.Written > 0 && row.DeploymentsAfter > row.DeploymentsBefore && row.DeploymentsAfter > 1
 }
 
-// Deployments counts the deployments of the registration bastionID heard within iface.DeploymentWindow (R-BAS-138, Q-BAS-540): the
-// handshake's member deployments. It is at least 1, since the replica that asks is live whatever its row says (a contact that
-// could not be written), and at most iface.MaxDeployments.
+// Deployments counts the deployments of the registration bastionID heard within iface.DeploymentWindow, from the networks it lists
+// once it lists any (R-BAS-138, Q-BAS-540, Q-BAS-15531): the handshake's member deployments. It is at least 1, since the replica that
+// asks is live whatever its row says (a contact that could not be written), and at most iface.MaxDeployments.
 func (c *Contacts) Deployments(ctx context.Context, bastionID string) (int, error) {
 	var n int64
 	err := c.o.DB.InTx(ctx, func(tx meta.Tx) error {

@@ -50886,9 +50886,11 @@ components:
         The networks the Bastion connects from (R-BAS-017, R-UI-243): the main installation believes the caller's address and the
         host a Bastion forwards, and the caller's address of its check, only on a request of this registration that comes from one
         of them, as `server.trusted_proxies` resolves the request's address. Empty for a new registration: then every caller through
-        the Bastion counts as the Bastion's own address, with one budget and one block for all. An entry is an IPv4 or IPv6 address
-        (read as its `/32` or `/128`) or a network in CIDR form; the answer gives each with its prefix length. Refused are more than
-        32, a network listed twice, a `/0` and a network with bits set beyond its prefix (`422` with a field error at the entry).
+        the Bastion counts as the Bastion's own address, with one budget and one block for all. A deployment shares the registration's
+        figures only while its contacts come from one of them (R-BAS-138); from any address while the list is empty. An entry is an
+        IPv4 or IPv6 address (read as its `/32` or `/128`) or a network in CIDR form; the answer gives each with its prefix length.
+        Refused are more than 32, a network listed twice, a `/0` and a network with bits set beyond its prefix (`422` with a field
+        error at the entry).
       items:
         type: string
         maxLength: 49

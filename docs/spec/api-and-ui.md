@@ -39519,7 +39519,8 @@ owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-138.
 | (b) Show each figure divided in **Limits** | The applied figure at a glance | The field would show something other than what the administrator typed and saves |
 | (c) Nothing on the card | Shortest | A pair's halved figures are invisible until a refusal |
 
-**Choice:** (a). The count is the deployments with a contact within 3 minutes, the main installation's window (`iface.DeploymentWindow`);
+**Choice:** (a). The count is the deployments with a contact within 3 minutes, the main installation's window (`iface.DeploymentWindow`),
+from a listed network once any is listed ([bastion.md](bastion.md) Q-BAS-15531);
 a deployment heard 3 to 5 minutes ago still stands in "2 addresses" without the share. **Applied in the spec:** R-UI-240; code:
 `contactHealth` of [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts), `currentLine` of
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts).
