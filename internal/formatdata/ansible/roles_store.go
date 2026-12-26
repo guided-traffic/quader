@@ -123,6 +123,50 @@ func (s roleStore) EnqueueRoleReadme(ctx context.Context, tx meta.Tx, repoID, id
 	return err
 }
 
+// UnlistRoles implements ansible.RoleStore.
+func (s roleStore) UnlistRoles(ctx context.Context, tx meta.Tx, repoID int64, l rows.RoleLookup, listed []int64) error {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	return qs.AnsibleRolesUnlist(ctx, q.AnsibleRolesUnlistParams{
+		RepoID: repoID, OwnerPattern: exactPattern(l.Owner), NamePattern: exactPattern(l.Name), Listed: append([]int64{}, listed...),
+	})
+}
+
+// UnheldRoles implements ansible.RoleStore.
+func (s roleStore) UnheldRoles(ctx context.Context, tx meta.Tx, repoID int64, ids []int64) ([]rows.UnheldRole, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := qs.AnsibleRolesUnheld(ctx, q.AnsibleRolesUnheldParams{RepoID: repoID, Ids: ids})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]rows.UnheldRole, len(list))
+	for i, r := range list {
+		out[i] = rows.UnheldRole{ID: r.RoleID, Owner: r.Owner, Name: r.Name, Listed: r.Listed, Recorded: r.Recorded}
+	}
+	return out, nil
+}
+
+// DropRoleFacts implements ansible.RoleStore.
+func (s roleStore) DropRoleFacts(ctx context.Context, tx meta.Tx, repoID int64, roles []rows.UnheldRole) error {
+	if len(roles) == 0 {
+		return nil
+	}
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	p := q.AnsibleRolesDropFactsParams{RepoID: repoID, Ids: make([]int64, len(roles)), Recorded: make([]string, len(roles))}
+	for i, r := range roles {
+		p.Ids[i], p.Recorded[i] = r.ID, r.Recorded
+	}
+	return qs.AnsibleRolesDropFacts(ctx, p)
+}
+
 // ViewRoles implements ansible.ViewStore: the facts of the roles of the given generic versions.
 func (s viewStore) ViewRoles(ctx context.Context, ids []int64, readme bool) ([]rows.RoleView, error) {
 	var out []rows.RoleView

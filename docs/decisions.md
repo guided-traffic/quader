@@ -17266,10 +17266,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-150 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+151 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 150 questions</summary>
+<summary>Q-ANS: 151 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17350,7 +17350,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-76](spec/formats/ansible.md#q-ans-76--a-remote-repositorys-cache-is-listed-by-the-generic-rows-and-described-by-a-row-of-the-manifest-that-the-commit-of-a-fill-writes) | A remote repository's cache is listed by the generic rows and described by a row of the manifest that the commit of a fill writes | Decided by the development agent | (b) `CommitFill` also writes the row of `ansible_collection_versions` from the manifest the inspection read (`PutCachedVersion`: no event, no tombstone, no claim) | — |
 | [Q-ANS-77](spec/formats/ansible.md#q-ans-77--a-virtual-repository-lists-the-collections-of-its-remote-members-through-the-rows-of-the-members) | A virtual repository lists the collections of its remote members through the rows of the members | Decided by the development agent | (a) The view lists the holders of a version through the topology: a virtual repository holds what its members hold, so the rows of Q-ANS-76 are listed under the virtual repository without a row of its own | — |
 | [Q-ANS-78](spec/formats/ansible.md#q-ans-78--a-remote-version-is-listed-when-its-archive-is-cached-not-when-its-version-document-is-filled) | A remote version is listed when its archive is cached, not when its version document is filled | Decided by the development agent | (a) The row is written by the commit of the archive's fill | — |
-| [Q-ANS-79](spec/formats/ansible.md#q-ans-79--the-eviction-of-a-cached-archive-removes-the-generic-version-as-the-core-does-and-leaves-the-formats-documentation-rows) | The eviction of a cached archive removes the generic version as the core does and leaves the format's documentation rows | Decided by the development agent | (a) The core's removal of the item and its version stands; the documentation rows stay until the repository or the cache is purged | — |
+| [Q-ANS-79](spec/formats/ansible.md#q-ans-79--the-eviction-of-a-cached-archive-removes-the-generic-version-as-the-core-does-and-leaves-the-formats-documentation-rows) | The eviction of a cached archive removes the generic version as the core does and leaves the format's documentation rows | Decided by the development agent | (a) The core's removal of the item stands (it leaves the generic version, Q-ANS-14850); the documentation rows stay until the repository or the cache is purged | — |
 | [Q-ANS-80](spec/formats/ansible.md#q-ans-80--the-version-document-and-a-head-of-an-archive-are-probes) | The version document and a HEAD of an archive are probes | Decided by the development agent | (a) The version document (`GET` and `HEAD`) and a `HEAD` of a collection's or a role's archive; the content is the archive | [ADR-207](#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7) |
 | [Q-ANS-91](spec/formats/ansible.md#q-ans-91--a-symbolic-link-that-stays-inside-a-collection-is-admitted-and-never-followed) | A symbolic link that stays inside a collection is admitted and never followed | Decided by the coordinator of the run | (a), with two rules the client's lexical check does not make and its build never needs: a target whose resolution passes through another link before its last step, and an entry below a link, are refused (the rule of npm's [Q-NPM-55](spec/formats/npm.md#q-npm-55--a-link-target-may-not-pass-through-another-link)); a hard link stays refused, as the build writes none. | — |
 | [Q-ANS-92](spec/formats/ansible.md#q-ans-92--a-collection-version-with-a-pre-release-part-is-a-pre-release-on-the-screens) | A collection version with a pre-release part is a pre-release on the screens | Decided by the development agent on 2026-11-25 | (a) A semantic version with a pre-release part (a `-` before any build metadata, R-ANS-002) is a pre-release; build metadata alone is none | — |
@@ -17423,6 +17423,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-5393](spec/formats/ansible.md#q-ans-5393--galaxys-patch-is-answered-with-a-task-that-is-completed) | Galaxy's PATCH is answered with a task that is completed | Decided by the development agent on 2026-12-26 | (c). | — |
 | [Q-ANS-5394](spec/formats/ansible.md#q-ans-5394--the-client-images-install-every-package-by-its-hash) | The client images install every package by its hash | Decided by the development agent on 2026-12-26 | (b). | — |
 | [Q-ANS-9940](spec/formats/ansible.md#q-ans-9940--an-entry-takes-over-the-fragments-of-other-collections-when-it-is-read-from-any-repository-its-reader-may-read) | An entry takes over the fragments of other collections when it is read, from any repository its reader may read | Decided by the development agent on 2026-12-26 | (c) and (f). | — |
+| [Q-ANS-14850](spec/formats/ansible.md#q-ans-14850--what-a-remote-keeps-beside-an-archive-goes-with-the-last-of-what-it-was-read-from) | What a remote keeps beside an archive goes with the last of what it was read from | Decided by the development agent on 2026-12-26 | (d); the table of R-ANS-018 names the source of each row. | — |
 
 </details>
 

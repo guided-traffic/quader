@@ -211,8 +211,9 @@ where the tombstone withheld a live archive (Q-ANS-172, Q-ARCH-1515).
 
 **How the other classes hook in.** A class file registers `registerClass`, its handlers with `registerHandler(class, route, build)` and `registerBinder` (per-replica metrics), all from `init`.
 The remote adapter implements `FillCommitter` (the commit of a cached archive) and `RemovalHook` (the removal of its items), which `OnCommit` and
-`OnItemsRemoved` find on it. The remote's `ItemsRemoved` ([remote_rows.go](../../internal/formats/ansible/remote_rows.go)) drops the documentation
-and the announced digest of a removed archive whose stored documents are gone (Q-ANS-5390). A virtual adapter may implement `RemovalHook` too.
+`OnItemsRemoved` find on it. The remote's `ItemsRemoved` ([remote_rows.go](../../internal/formats/ansible/remote_rows.go)) deletes the
+generic version of a removed archive first and then drops every row no stored document and no other archive stands for (Q-ANS-14850). A new
+row a remote keeps names its source there: one read from the archive references the archive's item with `ON DELETE CASCADE` and needs no line. A virtual adapter may implement `RemovalHook` too.
 
 ## Tests
 

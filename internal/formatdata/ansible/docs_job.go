@@ -26,8 +26,8 @@ type Background interface {
 // repository and one that does not fetch documentation end the job at once. The same job fetches the README of a role (R-ANS-056): its
 // name is the role's package "role/<id>" and it names no version. fill counts the outcome of a version's fill that the job decides itself
 // (none, or the reason it is unavailable) in quader_ansible_docs_fill_total; an available document is counted by the format's fill. A nil
-// fill counts nothing.
-func DocsFillHandler(st *Store, bg Background, fill func(outcome string)) jobs.Handler {
+// fill counts nothing. readme reads a role's content document (ansible.RoleReadmeOf).
+func DocsFillHandler(st *Store, bg Background, readme RoleReadmeReader, fill func(outcome string)) jobs.Handler {
 	if fill == nil {
 		fill = func(string) {}
 	}
@@ -45,7 +45,7 @@ func DocsFillHandler(st *Store, bg Background, fill func(outcome string)) jobs.H
 			return nil // the repository is gone, or is none of a remote Ansible Galaxy
 		}
 		if id, ok := strings.CutPrefix(a.Name, rolePackagePrefix); ok {
-			return roleReadme(ctx, run, st, bg, a.RepoID, id)
+			return roleReadme(ctx, run, st, bg, readme, a.RepoID, id)
 		}
 		if _, found, err := st.Announced(ctx, a.RepoID, a.Name, a.Version); err != nil || !found {
 			return err // the version is gone: the job ends, and its fetch row goes with the version's removal
@@ -78,9 +78,13 @@ func DocsFillHandler(st *Store, bg Background, fill func(outcome string)) jobs.H
 	}
 }
 
+// RoleReadmeReader reads the README a role's content document holds, as the document's fill does.
+type RoleReadmeReader func(doc []byte) (rows.RoleReadme, error)
+
 // roleReadme fetches the content document of a role, whose fill records the README (R-ANS-056); the role's facts must be there, which a
-// lookup wrote. A failure is recorded as the version documentation's is, with the same reasons.
-func roleReadme(ctx context.Context, run *jobs.Run, st *Store, bg Background, repoID int64, id string) error {
+// lookup wrote. A document answered as it was stored runs no fill, so the job records its README itself: the facts it stood on may have gone
+// and come back meanwhile (Q-ANS-14850). A failure is recorded as the version documentation's is, with the same reasons.
+func roleReadme(ctx context.Context, run *jobs.Run, st *Store, bg Background, readme RoleReadmeReader, repoID int64, id string) error {
 	n, err := strconv.ParseInt(id, 10, 64)
 	if err != nil || n < 1 {
 		return jobs.Permanent(fmt.Errorf("ansible-docs-fill: %q is no role id", id))
@@ -95,7 +99,7 @@ func roleReadme(ctx context.Context, run *jobs.Run, st *Store, bg Background, re
 	if !fetchesDocumentation(up.Settings()) {
 		return st.SetRoleReadme(ctx, nil, repoID, n, rows.RoleReadme{State: rows.RoleReadmeNone})
 	}
-	_, found, err := up.Document(ctx, "roles/"+id+"/content.json", "doc")
+	doc, found, err := up.Document(ctx, "roles/"+id+"/content.json", "doc")
 	switch {
 	case err != nil:
 		reason := galaxydoc.FetchFailure(err)
@@ -109,7 +113,17 @@ func roleReadme(ctx context.Context, run *jobs.Run, st *Store, bg Background, re
 	case !found:
 		return st.SetRoleReadme(ctx, nil, repoID, n, rows.RoleReadme{State: rows.RoleReadmeAbsent})
 	}
-	return nil
+	switch r, held, err := st.Role(ctx, nil, repoID, n); {
+	case err != nil || !held:
+		return err
+	case r.Readme.State == rows.RoleReadmeAvailable || r.Readme.State == rows.RoleReadmeAbsent:
+		return nil // the document's fill recorded it
+	}
+	rd, err := readme(doc)
+	if err != nil {
+		return jobs.Permanent(err) // the fill took this document, so a retry reads the same
+	}
+	return st.SetRoleReadme(ctx, nil, repoID, n, rd)
 }
 
 // fetchesDocumentation reads ansible.fetchDocumentation from the format's member of the repository document (default true).

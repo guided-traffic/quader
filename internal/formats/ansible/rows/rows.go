@@ -246,5 +246,8 @@ func (d RemovedDocuments) Empty() bool {
 // VersionKey names a version of a collection, "<ns>.<name>" and the version.
 type VersionKey struct{ Name, Version string }
 
+// DocumentKey names a stored document of a remote repository: its canonical path and the variant it is stored with.
+type DocumentKey struct{ Path, Variant string }
+
 // RoleLookup is the owner and the role name a lookup asked for (the variant of its stored document).
 type RoleLookup struct{ Owner, Name string }

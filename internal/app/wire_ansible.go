@@ -100,7 +100,7 @@ func (a *App) startAnsibleReindex(in infra, ports map[formats.ID]any) error {
 		return fmt.Errorf("formats: the Ansible Galaxy data port is not the PostgreSQL store")
 	}
 	a.ansibleReindex.set(ansibledata.ReindexHandler(st, ansibleArchives{blobs: ansibleBlobs(in.blobs)}))
-	a.ansibleDocsFill.set(ansibledata.DocsFillHandler(st, ansibleBackground{a}, a.ansibleDocsMetrics().Fill))
+	a.ansibleDocsFill.set(ansibledata.DocsFillHandler(st, ansibleBackground{a}, ansibleformat.RoleReadmeOf, a.ansibleDocsMetrics().Fill))
 	a.ansibleDescribe.set(ansibledata.DescribeHandler(ansibleBackground{a}, func(ctx context.Context, up discover.Upstream, repoID int64, name string) error {
 		return ansibleformat.DescribeCached(ctx, up, st, repoID, name)
 	}))

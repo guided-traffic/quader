@@ -107,34 +107,85 @@ func (q *Queries) AnsibleRemoteDropFetches(ctx context.Context, arg AnsibleRemot
 }
 
 const ansibleRemoteStoredDocuments = `-- name: AnsibleRemoteStoredDocuments :many
-SELECT e.path::text AS path
+SELECT e.path::text AS path, e.variant::text AS variant
   FROM remote_cache_entries e
- WHERE e.repo_id = $1::bigint AND e.path = ANY ($2::text[]) AND e.kind = 'metadata'
- ORDER BY e.path
+  JOIN (SELECT unnest($1::text[]) AS path, unnest($2::text[]) AS variant) k
+    ON e.path = k.path AND e.variant = k.variant
+ WHERE e.repo_id = $3::bigint AND e.kind = 'metadata'
+ ORDER BY e.path, e.variant
    FOR KEY SHARE OF e
 `
 
 type AnsibleRemoteStoredDocumentsParams struct {
-	RepoID int64
-	Paths  []string
+	Paths    []string
+	Variants []string
+	RepoID   int64
 }
 
-// Which of the documents at the paths the remote has stored: the documents of the versions whose archives a removal takes
-// (formats/ansible.md Q-ANS-5390). A document found is held against its removal until the transaction ends, and one whose removal runs is
-// waited for, so of a removal of the archive and one of the document at the same time the later drops the rows of both.
-func (q *Queries) AnsibleRemoteStoredDocuments(ctx context.Context, arg AnsibleRemoteStoredDocumentsParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, ansibleRemoteStoredDocuments, arg.RepoID, arg.Paths)
+type AnsibleRemoteStoredDocumentsRow struct {
+	Path    string
+	Variant string
+}
+
+// Which of the documents the remote has stored: what the rows of the archives a removal takes were read from (formats/ansible.md
+// Q-ANS-5390, Q-ANS-14850). paths and variants name the documents side by side. A document found is held against its removal until the
+// transaction ends, and one whose removal runs is waited for, so of a removal of the archive and one of the document at the same time the
+// later drops the rows of both.
+func (q *Queries) AnsibleRemoteStoredDocuments(ctx context.Context, arg AnsibleRemoteStoredDocumentsParams) ([]AnsibleRemoteStoredDocumentsRow, error) {
+	rows, err := q.db.Query(ctx, ansibleRemoteStoredDocuments, arg.Paths, arg.Variants, arg.RepoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AnsibleRemoteStoredDocumentsRow{}
+	for rows.Next() {
+		var i AnsibleRemoteStoredDocumentsRow
+		if err := rows.Scan(&i.Path, &i.Variant); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ansibleRemoteVariants = `-- name: AnsibleRemoteVariants :many
+SELECT e.variant::text AS variant
+  FROM remote_cache_entries e
+ WHERE e.repo_id = $1::bigint AND e.path = $2::text AND e.variant > $3::text AND e.kind = 'metadata'
+ ORDER BY e.variant
+ LIMIT $4::int
+`
+
+type AnsibleRemoteVariantsParams struct {
+	RepoID   int64
+	Path     string
+	After    string
+	RowLimit int32
+}
+
+// The variants stored of one document path after a cursor: the role lookups of a remote, which a removal of role archives compares with
+// the owners and names of the roles (formats/ansible.md Q-ANS-14850).
+func (q *Queries) AnsibleRemoteVariants(ctx context.Context, arg AnsibleRemoteVariantsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, ansibleRemoteVariants,
+		arg.RepoID,
+		arg.Path,
+		arg.After,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	items := []string{}
 	for rows.Next() {
-		var path string
-		if err := rows.Scan(&path); err != nil {
+		var variant string
+		if err := rows.Scan(&variant); err != nil {
 			return nil, err
 		}
-		items = append(items, path)
+		items = append(items, variant)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

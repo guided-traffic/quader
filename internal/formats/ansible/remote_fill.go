@@ -83,7 +83,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 			"ansible.namespace": arc.Namespace, "ansible.name": arc.Name, "ansible.requires_ansible": arc.RequiresAnsible,
 			"ansible.dependency_count": strconv.Itoa(len(arc.Dependencies)),
 		},
-		Payload: &inspected{archive: arc, texts: &read},
+		Payload: &inspected{archive: arc, texts: &read, fetchDocs: memberSettings(rc.Settings).FetchDocumentation},
 	}, nil
 }
 
@@ -148,7 +148,26 @@ func (a remoteAdapter) CommitFill(ctx context.Context, tx formats.Tx, c formats.
 	if err != nil {
 		return err
 	}
+	if ins, ok := in.Payload.(*inspected); ok && ins.fetchDocs {
+		if err := queueMissingDocs(ctx, tx, st, c.Repo.ID, in.Package, in.Version); err != nil {
+			return err
+		}
+	}
 	return st.QueueDescribe(ctx, tx, c.Repo.ID, in.Package)
+}
+
+// queueMissingDocs queues the fetch of the documentation of a version whose archive is cached again (Q-ANS-14850): its rows went with the
+// archive before, and the version document, whose fill queues the fetch otherwise (queueDocs), is stored still. A version whose documentation
+// is there, queued, unavailable or known to be none is not asked for, nor one whose version document announced nothing.
+func queueMissingDocs(ctx context.Context, tx formats.Tx, st Store, repoID int64, name, ver string) error {
+	state, err := st.DocState(ctx, repoID, name, ver)
+	if err != nil || state.State != rows.DocNone || state.NoneKnown {
+		return err
+	}
+	if _, announced, err := st.Announced(ctx, repoID, name, ver); err != nil || !announced {
+		return err
+	}
+	return st.EnqueueDocsFill(ctx, tx, repoID, name, ver)
 }
 
 // putManifest records the manifest the inspection read, as a local publish records it (Q-ANS-76): the screens read the description, the

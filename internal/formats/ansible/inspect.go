@@ -21,6 +21,8 @@ type inspected struct {
 	texts *rows.ArchiveTexts
 	// noChangelog says that the archive of a publish has no changelog member: its import task warns (R-ANS-062).
 	noChangelog bool
+	// fetchDocs says that the remote whose archive this is fetches the documentation of its versions (R-ANS-035).
+	fetchDocs bool
 }
 
 // Inspect reads an upload that enters the repository (R-ANS-010, FMT-008): a collection archive is untrusted input and is read within

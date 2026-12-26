@@ -64,7 +64,7 @@ A playbook then uses `acme.platform.agent`, and the collection's documentation l
 
 ## Roles from a Galaxy
 
-A remote lists each role a client installed through it, `geerlingguy.pip`, with the Galaxy's description, tags, dependencies and README, fetched again when the Galaxy names a new commit. Delivery rules, patterns and permissions see a role by the Galaxy's number, `role/16`, which its page names. On the tab **Upstream**, look a role up by `geerlingguy.pip`, its Galaxy page or `role/16`: it is titled `geerlingguy.pip`, with its number in the line below. `role search` and `role info` ask the Galaxy and leave out roles the rules refuse. A block or a claim of `acme.*` keeps every lookup of an `acme` role from the Galaxy.
+A remote lists each role a client installed through it, `geerlingguy.pip`, with the Galaxy's description, tags, dependencies and README, fetched again when the Galaxy names a new commit. A role or a collection version leaves the list with its cached archive. Delivery rules, patterns and permissions see a role by the Galaxy's number, `role/16`, which its page names. On the tab **Upstream**, look a role up by `geerlingguy.pip`, its Galaxy page or `role/16`: it is titled `geerlingguy.pip`, with its number in the line below. `role search` and `role info` ask the Galaxy and leave out roles the rules refuse. A block or a claim of `acme.*` keeps every lookup of an `acme` role from the Galaxy.
 
 ## Sign a collection
 

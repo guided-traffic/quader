@@ -111,11 +111,23 @@ DELETE FROM ansible_doc_fetches f
                          || '/' || replace(f.name, '.', '-') || '-' || f.version || '.tar.gz');
 
 -- name: AnsibleRemoteStoredDocuments :many
--- Which of the documents at the paths the remote has stored: the documents of the versions whose archives a removal takes
--- (formats/ansible.md Q-ANS-5390). A document found is held against its removal until the transaction ends, and one whose removal runs is
--- waited for, so of a removal of the archive and one of the document at the same time the later drops the rows of both.
-SELECT e.path::text AS path
+-- Which of the documents the remote has stored: what the rows of the archives a removal takes were read from (formats/ansible.md
+-- Q-ANS-5390, Q-ANS-14850). paths and variants name the documents side by side. A document found is held against its removal until the
+-- transaction ends, and one whose removal runs is waited for, so of a removal of the archive and one of the document at the same time the
+-- later drops the rows of both.
+SELECT e.path::text AS path, e.variant::text AS variant
   FROM remote_cache_entries e
- WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = ANY (sqlc.arg(paths)::text[]) AND e.kind = 'metadata'
- ORDER BY e.path
+  JOIN (SELECT unnest(sqlc.arg(paths)::text[]) AS path, unnest(sqlc.arg(variants)::text[]) AS variant) k
+    ON e.path = k.path AND e.variant = k.variant
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.kind = 'metadata'
+ ORDER BY e.path, e.variant
    FOR KEY SHARE OF e;
+
+-- name: AnsibleRemoteVariants :many
+-- The variants stored of one document path after a cursor: the role lookups of a remote, which a removal of role archives compares with
+-- the owners and names of the roles (formats/ansible.md Q-ANS-14850).
+SELECT e.variant::text AS variant
+  FROM remote_cache_entries e
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text AND e.variant > sqlc.arg(after)::text AND e.kind = 'metadata'
+ ORDER BY e.variant
+ LIMIT sqlc.arg(row_limit)::int;

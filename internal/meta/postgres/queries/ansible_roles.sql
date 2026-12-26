@@ -24,10 +24,13 @@ ON CONFLICT (repo_id, role_id) DO UPDATE
        imported_at = EXCLUDED.imported_at, recorded_at = now(), search = EXCLUDED.search;
 
 -- name: AnsibleRoleGet :many
--- The facts of a role, and whether the repository has the role's package (a version of it was cached).
+-- The facts of a role, and whether the repository holds a version of it, whose page shows them.
 SELECT r.role_id, r.owner, r.name, r.description, r.github_user, r.github_repo, r.github_branch, r.tags, r.dependencies, r.downloads,
        r.commit_sha, r.imported_at, r.readme_state, r.readme_reason, r.readme_file, r.readme_commit, r.recorded_at,
-       EXISTS (SELECT 1 FROM packages pk WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text) AS packaged
+       EXISTS (SELECT 1
+                 FROM packages pk
+                 JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
+                WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text) AS packaged
   FROM ansible_roles r
  WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.role_id = sqlc.arg(role_id)::bigint;
 
@@ -117,3 +120,42 @@ UPDATE ansible_roles r
                      FROM packages pk
                      JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
                     WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text);
+
+-- name: AnsibleRolesUnlist :exec
+-- A lookup's answer replaces what an earlier one of the same owner and name said (formats/ansible.md Q-ANS-14850): the facts of the roles
+-- of that owner and name it no longer lists go, but those of a role the repository holds a live version of, which are marked with
+-- recorded_at '-infinity', the mark that no stored lookup names them any more, and go with the role's last archive. The patterns are those
+-- of AnsibleRolesDropLookups.
+WITH gone AS (
+  SELECT r.role_id, EXISTS (SELECT 1
+                              FROM packages pk
+                              JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
+                             WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text) AS held
+    FROM ansible_roles r
+   WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.owner ~ sqlc.arg(owner_pattern)::text AND r.name ~ sqlc.arg(name_pattern)::text
+     AND r.role_id <> ALL (sqlc.arg(listed)::bigint[])
+), dropped AS (
+  DELETE FROM ansible_roles r USING gone WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.role_id = gone.role_id AND NOT gone.held
+)
+UPDATE ansible_roles r SET recorded_at = '-infinity'
+  FROM gone
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.role_id = gone.role_id AND gone.held;
+
+-- name: AnsibleRolesUnheld :many
+-- Those of the roles the repository holds no live version of, after a removal of role archives: the owner and name a lookup asks for them
+-- by, whether a lookup that was stored last still named them, and the time their facts were recorded, for AnsibleRolesDropFacts.
+SELECT r.role_id, r.owner, r.name, isfinite(r.recorded_at)::boolean AS listed, r.recorded_at::text AS recorded
+  FROM ansible_roles r
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.role_id = ANY (sqlc.arg(ids)::bigint[])
+   AND NOT EXISTS (SELECT 1
+                     FROM packages pk
+                     JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
+                    WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text)
+ ORDER BY r.role_id;
+
+-- name: AnsibleRolesDropFacts :exec
+-- The facts and READMEs of roles whose last archive a removal took and no stored lookup names (formats/ansible.md Q-ANS-14850). recorded is
+-- what AnsibleRolesUnheld read: facts a lookup recorded anew since then stay.
+DELETE FROM ansible_roles r
+ USING (SELECT unnest(sqlc.arg(ids)::bigint[]) AS role_id, unnest(sqlc.arg(recorded)::text[]) AS recorded) k
+ WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.role_id = k.role_id AND r.recorded_at = k.recorded::timestamptz;

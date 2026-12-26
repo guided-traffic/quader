@@ -149,9 +149,12 @@ type RemoteStore interface {
 	// the digest and the documentation of a version whose archive is cached (R-ANS-018), the facts and the README of a role it holds a
 	// version of.
 	DropDocuments(ctx context.Context, tx formats.Tx, repoID int64, d rows.RemovedDocuments) error
-	// StoredDocuments answers, in tx, which of the canonical paths hold a stored document of the remote, and keeps each it found from
-	// being removed until tx ends (Q-ANS-5390).
-	StoredDocuments(ctx context.Context, tx formats.Tx, repoID int64, paths []string) (map[string]bool, error)
+	// StoredDocuments answers, in tx, which of the documents the remote has stored, and keeps each it found from being removed until tx
+	// ends (Q-ANS-5390).
+	StoredDocuments(ctx context.Context, tx formats.Tx, repoID int64, docs []rows.DocumentKey) (map[rows.DocumentKey]bool, error)
+	// StoredVariants lists, in tx, at most limit variants stored of a document path in their order, after the variant after ("" for the
+	// first page).
+	StoredVariants(ctx context.Context, tx formats.Tx, repoID int64, path, after string, limit int) ([]string, error)
 }
 
 // RoleStore is the part of the data port that keeps the facts of the roles a remote read from its upstream (R-ANS-056): the table
@@ -168,6 +171,14 @@ type RoleStore interface {
 	// EnqueueRoleReadme marks the README of a role queued and queues the job ansible-docs-fill for it in tx; it queues nothing when a job
 	// for the role exists.
 	EnqueueRoleReadme(ctx context.Context, tx formats.Tx, repoID, id int64) error
+	// UnlistRoles drops, in the transaction of a lookup's fill, the facts of the roles of the lookup's owner and name, compared without
+	// case, that its answer does not list (listed are the ids it lists). A role the repository holds a version of keeps its facts until
+	// its last archive goes (UnheldRole.Listed).
+	UnlistRoles(ctx context.Context, tx formats.Tx, repoID int64, lookup rows.RoleLookup, listed []int64) error
+	// UnheldRoles reads, in tx, those of the roles that have facts and of which the repository holds no version.
+	UnheldRoles(ctx context.Context, tx formats.Tx, repoID int64, ids []int64) ([]rows.UnheldRole, error)
+	// DropRoleFacts drops, in tx, the facts of the roles with their READMEs, as UnheldRoles read them.
+	DropRoleFacts(ctx context.Context, tx formats.Tx, repoID int64, roles []rows.UnheldRole) error
 }
 
 // DocsStore is the part of the data port that keeps the documentation of a collection version (R-ANS-033 to R-ANS-036): the tables

@@ -179,25 +179,49 @@ func parseRoleContent(doc []byte) (roleContent, error) {
 	return out, nil
 }
 
+// readme is the README a content document says the role has.
+func (c roleContent) readme() rows.RoleReadme {
+	if c.HTML == "" {
+		return rows.RoleReadme{State: rows.RoleReadmeAbsent}
+	}
+	return rows.RoleReadme{State: rows.RoleReadmeAvailable, File: c.File, HTML: c.HTML}
+}
+
+// RoleReadmeOf reads the README of a role from its content document, as the document's fill records it: for the job ansible-docs-fill,
+// whose request for a document that is stored runs no fill.
+func RoleReadmeOf(doc []byte) (rows.RoleReadme, error) {
+	c, err := parseRoleContent(doc)
+	if err != nil {
+		return rows.RoleReadme{}, err
+	}
+	return c.readme(), nil
+}
+
 // onRoleLookup records the facts of the roles of a lookup in the transaction that stores it (R-ANS-056): the rows, the display name of a
 // role's package that exists (a version of it was cached before its facts came), and the fetch of the README of such a role when it has
-// none for the role's commit.
+// none for the role's commit. The facts an earlier answer gave of a role this one no longer lists go (UnlistRoles, Q-ANS-14850). The
+// packages are written before the facts, the order in which a removal of role archives locks them.
 func (a remoteAdapter) onRoleLookup(ctx context.Context, tx formats.Tx, ev formats.FillEvent, data fillData) error {
-	if len(data.roles) == 0 {
-		return nil
-	}
 	st, err := storeOf(ev.Data)
 	if err != nil {
 		return err
+	}
+	listed := make([]int64, len(data.roles))
+	for i, r := range data.roles {
+		listed[i] = r.ID
+		if _, err := ev.Packages.SetDisplayName(ctx, ev.Repo, RolePackage(strconv.FormatInt(r.ID, 10)), r.Owner+"."+r.Name); err != nil {
+			return err
+		}
+	}
+	if owner, name, ok := parseLookupVariant(ev.Variant); ok {
+		if err := st.UnlistRoles(ctx, tx, ev.Repo.ID, rows.RoleLookup{Owner: owner, Name: name}, listed); err != nil {
+			return err
+		}
 	}
 	if err := st.PutRoles(ctx, tx, ev.Repo.ID, data.roles); err != nil {
 		return err
 	}
 	for _, r := range data.roles {
-		id := strconv.FormatInt(r.ID, 10)
-		if _, err := ev.Packages.SetDisplayName(ctx, ev.Repo, RolePackage(id), r.Owner+"."+r.Name); err != nil {
-			return err
-		}
 		if err := queueRoleReadme(ctx, tx, st, ev.Repo.ID, r.ID, data.fetchDocs); err != nil {
 			return err
 		}
@@ -240,11 +264,7 @@ func onRoleContent(ctx context.Context, tx formats.Tx, ev formats.FillEvent, dat
 	if err != nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "The content document of a role names no role id.", errs.WithCause(err))
 	}
-	r := rows.RoleReadme{State: rows.RoleReadmeAbsent}
-	if data.content.HTML != "" {
-		r = rows.RoleReadme{State: rows.RoleReadmeAvailable, File: data.content.File, HTML: data.content.HTML}
-	}
-	if err := st.SetRoleReadme(ctx, tx, ev.Repo.ID, id, r); err != nil {
+	if err := st.SetRoleReadme(ctx, tx, ev.Repo.ID, id, data.content.readme()); err != nil {
 		return err
 	}
 	return ev.Packages.Notify(catalog.MetadataChangedArea, catalog.PackageChanged(ev.Repo.ID, data.pkg))

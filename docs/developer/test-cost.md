@@ -7116,3 +7116,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `postgres` | `TestR_MVN_4900_TheCataloguesPageReadsItsIndex` | 0.3 s | rows alone | 0.3 s in the area's shard |
 
 No client and no end-to-end case: `mvn archetype:generate` was run once by hand. With 25 formats nothing grows: the catalogue is Maven's own.
+
+## 336. What an Ansible remote's removed archives add (SRF-ANSIBLELEFTOVER-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/ansible` | `TestR_ANS_018_WhatARemoteShowsOfARemovedArchiveGoesWithIt` (7 cases), `TestR_ANS_018_ACachedArchivesDocumentationIsFetchedAgain` | 0.01 s together | none | none measurable |
+| Integration, `ansibleremote` | `TestR_ANS_018_WhatARemoteKeepsOfAVersionGoesWithWhatItWasReadFrom` (3 cases) | 10.3 s, of which 7.6 s are the two instances starting | two archives and five documents of about 1 KiB | the same in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: the rows are Ansible's own.

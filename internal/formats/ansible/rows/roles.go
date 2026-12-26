@@ -30,8 +30,8 @@ type Role struct {
 	Commit   string
 	Imported time.Time
 	Readme   RoleReadme
-	// Packaged says that the repository has the role's package: a version of the role was cached, so the role has a page whose README
-	// is wanted. Read by RoleStore.Role only.
+	// Packaged says that the repository holds a version of the role, an archive it cached, so the role has a page whose README is wanted.
+	// Read by RoleStore.Role only.
 	Packaged bool
 }
 
@@ -48,4 +48,15 @@ type RoleView struct {
 	VersionID int64
 	Package   string
 	Role
+}
+
+// UnheldRole is a role with facts whose last archive left the repository (Q-ANS-14850).
+type UnheldRole struct {
+	ID int64
+	// Owner and Name are what a lookup asks for the role by.
+	Owner, Name string
+	// Listed is false when a later answer to the role's lookup no longer listed the role: no stored lookup stands for its facts.
+	Listed bool
+	// Recorded is when the facts were recorded, as the data port wrote it; DropRoleFacts leaves facts recorded anew since then.
+	Recorded string
 }

@@ -2,6 +2,7 @@ package ansible
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -162,8 +163,8 @@ func TestR_ANS_043_ARemovedArchiveTakesTheRowsOfItsVersionThatNoStoredDocumentSt
 					t.Fatal(err)
 				}
 			}
-			twin.SetStored(repo, DocsDocumentPath("acme", "tools", "1.0.0"), tc.docs)
-			twin.SetStored(repo, VersionDocumentPath("acme", "tools", "1.0.0"), tc.version)
+			twin.SetStored(repo, rows.DocumentKey{Path: DocsDocumentPath("acme", "tools", "1.0.0"), Variant: documentVariant}, tc.docs)
+			twin.SetStored(repo, rows.DocumentKey{Path: VersionDocumentPath("acme", "tools", "1.0.0"), Variant: documentVariant}, tc.version)
 			remove := func(path string) {
 				t.Helper()
 				err := h.Write(ctx, nil, func(tx formats.Tx, w formats.PackageWriter) error {
@@ -201,5 +202,136 @@ func TestR_ANS_043_ARemovedArchiveTakesTheRowsOfItsVersionThatNoStoredDocumentSt
 				t.Errorf("the version that stays: documentation %v, digest %v; want both", docs, digest)
 			}
 		})
+	}
+}
+
+// TestR_ANS_018_WhatARemoteShowsOfARemovedArchiveGoesWithIt: the removal of a cached archive takes the version out of the package list, and
+// with the last version what was read from a document that is no longer stored: the upstream's flag of the collection, the facts of the role
+// and its README. A stored document keeps what was read from it, a lookup in another spelling of the case too, and a version that stays
+// keeps everything. Unit tier against the twin, no data, milliseconds.
+func TestR_ANS_018_WhatARemoteShowsOfARemovedArchiveGoesWithIt(t *testing.T) {
+	ctx := context.Background()
+	lookup := func(owner, name string) rows.DocumentKey {
+		return rows.DocumentKey{Path: RoleLookupDocument, Variant: lookupVariant(owner, name)}
+	}
+	for _, tc := range []struct {
+		name                string
+		stored              []rows.DocumentKey
+		unlisted, held      bool // the lookup was answered again without the role; another version of each stays
+		flag, facts, readme bool // what stays
+	}{
+		{name: "R-ANS-018 no document is stored"},
+		{name: "R-ANS-018 another version is held", held: true, flag: true, facts: true, readme: true},
+		{name: "R-ANS-018 the collection document is stored", stored: []rows.DocumentKey{{Path: CollectionDocumentPath("acme", "tools"), Variant: documentVariant}}, flag: true},
+		{name: "R-ANS-018 a lookup in another spelling is stored", stored: []rows.DocumentKey{lookup("ACME", "Web")}, facts: true},
+		{name: "R-ANS-018 the lookup and the content are stored", stored: []rows.DocumentKey{lookup("acme", "web"), {Path: RoleContentDocumentPath("16"), Variant: documentVariant}}, facts: true, readme: true},
+		{name: "R-ANS-018 only the lookup of another role is stored", stored: []rows.DocumentKey{lookup("acme", "webs")}},
+		{name: "R-ANS-018 the stored lookup no longer lists the role", stored: []rows.DocumentKey{lookup("acme", "web")}, unlisted: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			twin := &ansibletest.Store{}
+			h := formattest.NewHost(New(), formattest.HostOptions{
+				Class: formats.Remote, RemoteURL: "https://galaxy.example/api/", Data: twin, Resolver: noShadow{},
+			})
+			repo := h.Ref().ID
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			must(twin.SetUpstreamDeprecated(ctx, nil, repo, "acme.tools", true))
+			must(twin.PutRoles(ctx, nil, repo, []rows.Role{{ID: 16, Owner: "acme", Name: "web"}}))
+			must(twin.SetRoleReadme(ctx, nil, repo, 16, rows.RoleReadme{State: rows.RoleReadmeAvailable, HTML: "<p>x</p>"}))
+			twin.MarkPackaged(repo, 16)
+			if tc.unlisted {
+				must(twin.UnlistRoles(ctx, nil, repo, rows.RoleLookup{Owner: "acme", Name: "web"}, nil))
+			}
+			for _, d := range tc.stored {
+				twin.SetStored(repo, d, true)
+			}
+			versions := map[string]formats.VersionID{}
+			must(h.Write(ctx, nil, func(_ formats.Tx, w formats.PackageWriter) error {
+				for _, name := range []string{"acme.tools", RolePackage("16")} {
+					pkg, _, err := w.EnsureLocked(ctx, h.Ref(), name, name)
+					if err != nil {
+						return err
+					}
+					for _, v := range []string{"1.0.0", "2.0.0"} {
+						if v == "2.0.0" && !tc.held {
+							continue
+						}
+						id, err := w.InsertVersion(ctx, pkg, formats.NewVersion{Version: v, DisplayVersion: v})
+						if err != nil {
+							return err
+						}
+						versions[name+" "+v] = id
+					}
+				}
+				return nil
+			}))
+			if tc.held {
+				must(twin.PutCachedVersion(ctx, nil, rows.VersionRow{RepoID: repo, Name: "acme.tools", Version: "2.0.0"}))
+			} else {
+				twin.EvictRole(repo, 16)
+			}
+			must(h.Write(ctx, nil, func(tx formats.Tx, w formats.PackageWriter) error {
+				return New().OnItemsRemoved(ctx, tx, formats.ItemsEvent{
+					Repo: h.Ref(), Reason: "delete", Packages: w, Data: twin,
+					Items: []formats.RemovedItem{
+						{Item: formats.ItemRef{ID: 7, Path: RoleArchivePath("16", "1.0.0")}, Version: versions[RolePackage("16")+" 1.0.0"]},
+						{Item: formats.ItemRef{ID: 8, Path: ArtifactPath("acme", "tools", "1.0.0")}, Version: versions["acme.tools 1.0.0"]},
+					},
+				})
+			}))
+			for _, name := range []string{"acme.tools", RolePackage("16")} {
+				if _, _, ok := h.VersionRows(name, "1.0.0"); ok {
+					t.Errorf("%s 1.0.0 is still listed", name)
+				}
+				if _, _, ok := h.VersionRows(name, "2.0.0"); ok != tc.held {
+					t.Errorf("%s 2.0.0 listed %v, want %v", name, ok, tc.held)
+				}
+			}
+			_, flag, err := twin.CollectionDeprecation(ctx, nil, repo, "acme.tools")
+			must(err)
+			r, facts := twin.RoleFacts(repo, 16)
+			got := []bool{flag, facts, r.Readme.State == rows.RoleReadmeAvailable}
+			if want := []bool{tc.flag, tc.facts, tc.readme}; !slices.Equal(got, want) {
+				t.Errorf("flag, facts, README stay %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// TestR_ANS_018_ACachedArchivesDocumentationIsFetchedAgain: the documentation that went with an archive is asked for again when the archive
+// is cached again, though the version document that announced it is stored still and its fill does not run; not when it is there or known to
+// be none, nor for a version nothing announced. Unit tier against the twin, no data, milliseconds.
+func TestR_ANS_018_ACachedArchivesDocumentationIsFetchedAgain(t *testing.T) {
+	ctx := context.Background()
+	st := &ansibletest.Store{}
+	var known []rows.Announced
+	for _, v := range []string{"1.0.0", "2.0.0", "3.0.0"} {
+		known = append(known, rows.Announced{Name: "acme.tools", Version: v, SHA256: [32]byte{1}})
+	}
+	if _, err := st.RecordAnnounced(ctx, nil, 1, known); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.PutDocs(ctx, nil, 1, "acme.tools", "2.0.0", rows.DocSet{Source: rows.DocSourceUpstream}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetDocFetch(ctx, nil, 1, "acme.tools", "3.0.0", rows.DocFetchNone, ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []string{"1.0.0", "2.0.0", "3.0.0", "4.0.0"} {
+		if err := queueMissingDocs(ctx, nil, st, 1, "acme.tools", v); err != nil {
+			t.Fatal(err)
+		}
+		s, err := st.DocState(ctx, 1, "acme.tools", v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if queued := s.State == rows.DocPending; queued != (v == "1.0.0") {
+			t.Errorf("%s: %+v; want only 1.0.0 queued", v, s)
+		}
 	}
 }

@@ -808,9 +808,26 @@ Priority: **P1** · Covers: PKG-ANSIBLE-009
 - **Cache.** The archive is an item of the remote repository, counted in its usage; its commit writes the generic package rows and the row
   of its manifest ([Q-ANS-76](#q-ans-76--a-remote-repositorys-cache-is-listed-by-the-generic-rows-and-described-by-a-row-of-the-manifest-that-the-commit-of-a-fill-writes))
   and queues `ansible-remote-describe` of the collection (R-ANS-060).
+- **What goes with the archive.** Whatever removes a cached archive (the cache cleanup, a mirror's retention, a person) removes, in its own
+  transaction, the version from every list, and each row beside it that nothing stored stands for any more; the removal of a document does the
+  same from its side, so whichever goes last takes the row ([Q-ANS-14850](#q-ans-14850--what-a-remote-keeps-beside-an-archive-goes-with-the-last-of-what-it-was-read-from)).
+
+| What Quader keeps | Read from | Stays while the remote holds |
+|---|---|---|
+| The listed version of a collection or a role; a collection version's manifest, changelog, fragments and signatures | the archive | the archive |
+| The documentation of a version | its `docs-blob/` document | that document or the archive |
+| The announced digest and the documentation's fetch row | the version document | that document or the archive |
+| The upstream's deprecation of a collection | the collection document | that document or an archive of the collection |
+| The facts of a role | `roles/lookup.json` | a lookup of its owner and name that lists it, or an archive of the role |
+| The README of a role | `roles/<id>/content.json` | that document or an archive of the role |
+
+- **An archive that comes back** has all of it again: what a document that is still stored says is read from that document, though no fill runs,
+  and the rest is fetched.
 
 Acceptance criteria:
 
+- Archives removed after or before their documents leave no version in the list and no row the table does not name, and a second install
+  brings every row back (`TestR_ANS_018_WhatARemoteKeepsOfAVersionGoesWithWhatItWasReadFrom`, integration `ansibleremote`).
 - The stub serves an archive that differs from its document's `sha256`: `ansible-galaxy collection install` fails, no item exists,
   `quader_remote_integrity_failures_total` increments.
 - The stub changes the `sha256` of a cached version: the cached archive keeps being served and a `proxy.upstream_digest_changed` event exists.
@@ -2311,8 +2328,7 @@ source). The general rule is [api-and-ui.md](../api-and-ui.md) R-API-085.
   collection, key `ansible-describe:<repository id>:<namespace>.<name>`, 5 attempts, 5 minutes): it reads the collection document through
   the remote as a background request, the stored copy while it is fresh, and records its flag
   ([Q-ANS-152](#q-ans-152--a-fill-of-a-collection-archive-queues-a-job-that-reads-the-collection-document-through-the-remote)).
-  When the cache cleanup removes the collection document, the flag goes with it unless the remote holds a version of the collection
-  ([Q-ANS-162](#q-ans-162--the-cache-cleanup-takes-the-rows-a-removed-galaxy-document-wrote-but-what-a-cached-archive-needs)).
+  The flag goes with the last of the collection document and the collection's cached archives (R-ANS-018).
 
 | Event at a remote | What reads the collection document | What is recorded |
 |---|---|---|
@@ -2371,9 +2387,9 @@ Galaxy of 2026-11-25, recorded in `internal/formats/ansible/testdata/roles/`):
   upstream's id, the owner (`username`, else `summary_fields.namespace.name`), the name (both of the lookup's grammar), the description (at
   most 4,096 characters), the GitHub user, repository and branch (at most 256 bytes each, no control character), the tags and the
   dependencies (at most 64 of 64 and 129 bytes), the download count and the commit. A role the upstream sends without a usable id, owner or
-  name is left out. A role whose package exists gets the display name `<owner>.<name>` there and then. When the cache cleanup removes the
-  lookup, the facts of the roles it matched go, and with the content document the README, unless the remote holds a version of the role
-  ([Q-ANS-162](#q-ans-162--the-cache-cleanup-takes-the-rows-a-removed-galaxy-document-wrote-but-what-a-cached-archive-needs)).
+  name is left out. A role whose package exists gets the display name `<owner>.<name>` there and then. The facts of a role an earlier answer to
+  the same lookup listed and this one does not go, or with the role's last archive when the remote holds one. The facts and the README go with
+  the last of their document and the role's cached archives (R-ANS-018).
 - **The package.** The fill of a role archive records the package `role/<id>` (display name `<owner>.<name>` when the facts are there,
   `role/<id>` otherwise) and the version named as the upstream names it, with the archive as its file, as a cached collection's are
   (Q-ANS-76). A version that is no semantic version sorts before the others (the order of R-ANS-002).
@@ -2382,6 +2398,7 @@ Galaxy of 2026-11-25, recorded in `internal/formats/ansible/testdata/roles/`):
   Its fill records the HTML (at most 512 KiB as stored, Q-ANS-220; a larger one is `unavailable` with the reason `too_large`) and the file name; a document
   without `readme_html` is a role without a README. The job is queued when a role has a page and no README for its commit: at the fill of
   an archive, and at a lookup that names another commit ([Q-ANS-111](#q-ans-111--a-roles-readme-is-fetched-by-the-documentation-job-once-per-commit-of-a-role-with-a-page)).
+  The job reads the README from the document it gets, also when that is the stored one, whose fill does not run.
   `ansible.fetchDocumentation: false` fetches none. The README is wiki content, as a collection's (R-ANS-037).
 - **The search.** `GET v1/search/roles/` of a remote passes the client's `autocomplete`, `tags_autocomplete`, `platforms_autocomplete` and
   `username_autocomplete` (each at most 128 characters of text) and `page` and `page_size` (1 to 1,000) to the upstream's
@@ -4040,7 +4057,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The core's removal of the item and its version stands; the documentation rows stay until the repository or the cache is purged (chosen) | R-ANS-040 | No removal hook for a cache | A viewer can reach rows of a version that is no longer listed (they need the package id, which is gone) |
+| (a) The core's removal of the item stands (it leaves the generic version, Q-ANS-14850); the documentation rows stay until the repository or the cache is purged (chosen) | R-ANS-040 | No removal hook for a cache | A viewer can reach rows of a version that is no longer listed (they need the package id, which is gone) |
 | (b) A `RemovalHook` for the remote class | Rows follow items | Clean | A hook for every eviction of a cache |
 
 **Choice:** (a).
@@ -5365,6 +5382,8 @@ the archive went later, nothing removed them. The announced digest and the fetch
 **Choice:** (b). Whichever of the two goes last takes the rows: the document through `DropDocumentRows`, the archive through `ItemsRemoved`.
 The documentation follows the `docs-blob/` document, the announced digest the version document; each takes the fetch row with it. The read
 locks the stored documents it finds, so a cleanup that removes one at the same moment waits and sees the archive gone. Supersedes Q-ANS-79.
+[Q-ANS-14850](#q-ans-14850--what-a-remote-keeps-beside-an-archive-goes-with-the-last-of-what-it-was-read-from)
+holds every other row a remote keeps to the same rule.
 
 **Applied:** `ItemsRemoved` of [remote_rows.go](../../../internal/formats/ansible/remote_rows.go), the statement
 `AnsibleRemoteStoredDocuments`. Tests: `TestR_ANS_043_ARemovedArchiveTakesTheRowsOfItsVersionThatNoStoredDocumentStandsFor` (unit),
@@ -5489,7 +5508,46 @@ ansible-core's). Supersedes the rejection of option (c) of Q-ANS-96.
 [ansible_fragments.go](../../../internal/api/v1/ansible_fragments.go), `withFragments` of
 [docs_fragments.go](../../../internal/formats/ansible/docs_fragments.go), the table `ansible_doc_fragments`.
 
+### Q-ANS-14850 · What a remote keeps beside an archive goes with the last of what it was read from
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-ANSIBLELEFTOVER-1) — selected from the options below; it stands until
+the owner objects. **Built.** R-ANS-018, R-ANS-056, R-ANS-060.
+
+Context: Q-ANS-5390 made the documentation and the digest leave with the last of archive and document. The rest stayed: the generic version of a
+removed archive was still listed, without a file, and because the statements of Q-ANS-162 keep the rows of a held version, the upstream's
+deprecation, the facts of a role and its README stayed for good. A document that is fresh or answered as unchanged runs no fill, so a
+row dropped beside a stored document would not come back either.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each row goes with the archive, whatever is stored | One rule, no read of the documents | A stored lookup would name a role whose facts are gone, until the upstream's answer changes |
+| (b) Each row goes with its document, whatever is held | One rule | The page of a held version loses its deprecation, facts, README and documentation while clients still install it |
+| (c) Each row goes with either and is read again at the next request | Nothing outlives its source | A page view would ask the upstream, or show nothing until a client comes |
+| **(d) Each row goes with the last of the two, in the transaction that removes it, and comes back with the archive (chosen)** | Nothing shown is without a source; a held version keeps its page | A removal reads which documents are stored; a role's removal reads the names of the stored lookups |
+
+**Choice:** (d); the table of R-ANS-018 names the source of each row. The generic version comes from the archive alone and always goes
+with it, first: the statements then see what is still held. A lookup is stored as it was asked, so its owner and name are compared with the
+facts without case. A lookup whose answer no longer lists a role drops its facts; those of a held role are marked (`recorded_at` is
+`-infinity`) and go with its last archive. A cached archive queues the fetch of its documentation when it has none, and the README's job reads
+a stored content document itself. No migration.
+
+**Applied:** `ItemsRemoved`, `dropVersions` and `dropRoleFacts` of [remote_rows.go](../../../internal/formats/ansible/remote_rows.go),
+`onRoleLookup` of [roles.go](../../../internal/formats/ansible/roles.go), `queueMissingDocs` of
+[remote_fill.go](../../../internal/formats/ansible/remote_fill.go), `roleReadme` of
+[docs_job.go](../../../internal/formatdata/ansible/docs_job.go). Tests: `TestR_ANS_018_WhatARemoteShowsOfARemovedArchiveGoesWithIt`,
+`TestR_ANS_018_ACachedArchivesDocumentationIsFetchedAgain` (unit), `TestR_ANS_018_WhatARemoteKeepsOfAVersionGoesWithWhatItWasReadFrom`
+(integration `ansibleremote`).
+
 ## What this does not cover
+
+### H-5112 · The facts of a role are matched to a stored lookup by owner and name
+
+Stage: the removal of a role's last archive and of a lookup at a remote (R-ANS-018, Q-ANS-14850). A lookup's row records what was asked, not the
+ids it was answered with. An upstream that answers with a role of another owner or name than asked keeps that role's facts after the lookup
+went, or loses them while it is stored; and a removed lookup takes the facts of a role the remote holds no archive of though the same lookup in
+another spelling of the case is stored. The role is then shown as `role/<id>` until its next changed lookup. Dormant with the public Galaxy, which
+answers the owner and name asked; the second case needs two spellings and is live but shows nothing until an archive of the role is cached.
+What makes it real: an upstream with aliases for owners.
 
 ### H-2182 · The screen's upload needs the packages family on the UI's own endpoint
 

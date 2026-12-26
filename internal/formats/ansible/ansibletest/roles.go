@@ -4,19 +4,20 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 )
 
 // The facts of the roles a remote read (R-ANS-056), in memory. A role counts as packaged once MarkPackaged named it, which stands for the
-// package row the host's writer keeps.
+// live version the host's writer keeps.
 
 type roleKey struct{ repo, id int64 }
 
 func (s *Store) roleInit() {
 	if s.roles == nil {
-		s.roles, s.packaged = map[roleKey]rows.Role{}, map[roleKey]bool{}
+		s.roles, s.packaged, s.unlisted = map[roleKey]rows.Role{}, map[roleKey]bool{}, map[roleKey]bool{}
 	}
 }
 
@@ -33,6 +34,48 @@ func (s *Store) PutRoles(_ context.Context, _ formats.Tx, repoID int64, roles []
 			r.Readme = old.Readme
 		}
 		s.roles[k] = r
+		delete(s.unlisted, k)
+	}
+	return nil
+}
+
+// UnlistRoles drops the facts of the roles of the lookup's owner and name that are not listed, and marks those of a held role.
+func (s *Store) UnlistRoles(_ context.Context, _ formats.Tx, repoID int64, l rows.RoleLookup, listed []int64) error {
+	defer s.lock()()
+	s.roleInit()
+	for k, r := range s.roles {
+		switch {
+		case k.repo != repoID || !strings.EqualFold(r.Owner, l.Owner) || !strings.EqualFold(r.Name, l.Name) || slices.Contains(listed, k.id):
+		case s.packaged[k]:
+			s.unlisted[k] = true
+		default:
+			delete(s.roles, k)
+		}
+	}
+	return nil
+}
+
+// UnheldRoles reads those of the roles that have facts and are not packaged.
+func (s *Store) UnheldRoles(_ context.Context, _ formats.Tx, repoID int64, ids []int64) ([]rows.UnheldRole, error) {
+	defer s.lock()()
+	s.roleInit()
+	var out []rows.UnheldRole
+	for _, id := range ids {
+		k := roleKey{repoID, id}
+		if r, ok := s.roles[k]; ok && !s.packaged[k] {
+			out = append(out, rows.UnheldRole{ID: id, Owner: r.Owner, Name: r.Name, Listed: !s.unlisted[k]})
+		}
+	}
+	return out, nil
+}
+
+// DropRoleFacts drops the facts of the roles.
+func (s *Store) DropRoleFacts(_ context.Context, _ formats.Tx, repoID int64, roles []rows.UnheldRole) error {
+	defer s.lock()()
+	s.roleInit()
+	for _, r := range roles {
+		delete(s.roles, roleKey{repoID, r.ID})
+		delete(s.unlisted, roleKey{repoID, r.ID})
 	}
 	return nil
 }
@@ -78,11 +121,16 @@ func (s *Store) EnqueueRoleReadme(_ context.Context, _ formats.Tx, repoID, id in
 	return nil
 }
 
-// MarkPackaged says that the repository has the role's package.
-func (s *Store) MarkPackaged(repoID, id int64) {
+// MarkPackaged says that the repository holds a version of the role; EvictRole that it holds none any more.
+func (s *Store) MarkPackaged(repoID, id int64) { s.setPackaged(repoID, id, true) }
+
+// EvictRole is the end of MarkPackaged.
+func (s *Store) EvictRole(repoID, id int64) { s.setPackaged(repoID, id, false) }
+
+func (s *Store) setPackaged(repoID, id int64, held bool) {
 	defer s.lock()()
 	s.roleInit()
-	s.packaged[roleKey{repoID, id}] = true
+	s.packaged[roleKey{repoID, id}] = held
 }
 
 // RoleFacts reads the facts of a role with its README's HTML, for a test.

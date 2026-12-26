@@ -147,6 +147,98 @@ func TestR_ANS_043_ARemovedArchiveTakesTheDocumentationOnlyOnceTheDocumentIsGone
 	}
 }
 
+// TestR_ANS_018_WhatARemoteKeepsOfAVersionGoesWithWhatItWasReadFrom: the removal of a remote's cached archives through the item store, run
+// against PostgreSQL. The version leaves the package lists with its archive. The upstream's deprecation of a collection, the facts of a
+// role and its README go in the same transaction when the documents they were read from went before; while those are stored they stay, for
+// the next request for a stored document writes no row again. An archive fetched again brings every one of them back, the documentation
+// whose stored document had gone while the version document stayed too, and the README of a role whose content document had stayed.
+// Integration, about 8 s beside the stack: one collection archive and one role archive of the stub, a few hundred bytes each, in three
+// repositories.
+func TestR_ANS_018_WhatARemoteKeepsOfAVersionGoesWithWhatItWasReadFrom(t *testing.T) {
+	e := newEnv(t, options{})
+	r := e.jobsReplica()
+	api := e.st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
+	const versionDoc, archive = "v3/collections/acme/tools/versions/1.0.0/", "v3/artifacts/collections/acme-tools-1.0.0.tar.gz"
+	for _, tc := range []struct {
+		name string
+		gone string // the stored documents that went before the archives, a condition on their entries
+		// What stays once the archives went: the flag, the role's facts, its README, the documentation.
+		flag, facts, readme, docs int64
+	}{
+		{name: "R-ANS-018 the documents went before", gone: "true"},
+		{name: "R-ANS-018 the documents are stored", gone: "false", flag: 1, facts: 1, readme: 1, docs: 1},
+		{name: "R-ANS-018 the lookup and the docs-blob document went before", gone: "path LIKE 'roles/lookup.json' OR path LIKE '%/docs/%'", flag: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := e.at(t)
+			repo := e.fresh()
+			id := e.repoID(repo)
+			install := func() {
+				t.Helper()
+				for _, p := range []string{"v3/collections/acme/tools/", versionDoc, archive} {
+					if a := e.get(r, repo, p); a.Status != http.StatusOK {
+						t.Fatalf("%s: %d %.300s", p, a.Status, a.Body)
+					}
+				}
+				e.installRole(r, repo)
+			}
+			// state is the rows of the flag, the facts, the README and the documentation.
+			state := func() [4]int64 {
+				return [4]int64{
+					e.st.Number(`SELECT count(*) FROM ansible_collection_deprecations WHERE repo_id = $1`, id),
+					e.st.Number(`SELECT count(*) FROM ansible_roles WHERE repo_id = $1`, id),
+					e.st.Number(`SELECT count(*) FROM ansible_roles WHERE repo_id = $1 AND readme_state = 'available' AND readme_html <> ''`, id),
+					e.st.Number(`SELECT count(*) FROM ansible_version_docs WHERE repo_id = $1`, id),
+				}
+			}
+			listed := func() int {
+				a := e.st.Do(api, http.MethodGet, "/api/v1/packages?format=ansible&repository="+project+"/"+repo, e.admin, nil)
+				if a.Status != http.StatusOK {
+					t.Fatalf("the list: %d %.300s", a.Status, a.Body)
+				}
+				return len(listOf(a.JSON(t)["items"]))
+			}
+			install()
+			// The stub deprecates no collection: the flag is written as the fill of a document that says so writes it, once the job of the
+			// archive's fill, which records the stub's word, has run.
+			eventually(t, 30*time.Second, "the jobs of the archives", func() bool {
+				s := state()
+				return s[1] == 1 && s[2] == 1 && s[3] == 1 &&
+					e.st.Number(`SELECT count(*) FROM job WHERE kind = 'ansible-remote-describe' AND state IN ('queued', 'running')`) == 0
+			})
+			e.st.Exec(`INSERT INTO ansible_collection_deprecations (repo_id, name) VALUES ($1, 'acme.tools') ON CONFLICT DO NOTHING`, id)
+			if n := listed(); n != 2 {
+				t.Fatalf("%d packages listed, want the collection and the role", n)
+			}
+
+			e.st.Exec(`DELETE FROM remote_cache_entries WHERE repo_id = $1 AND kind = 'metadata' AND (`+tc.gone+`)`, id)
+			if got := state(); got != [4]int64{1, 1, 1, 1} {
+				t.Fatalf("while the archives are cached: flag, facts, README, documentation = %v, want one each", got)
+			}
+			for _, p := range []string{"collections/acme/tools/acme-tools-1.0.0.tar.gz", "roles/16/2.0.0.tar.gz"} {
+				if a := e.st.Do(r, http.MethodDelete, "/files/"+project+"/"+repo+"/"+p, e.admin, nil); a.Status/100 != 2 {
+					t.Fatalf("the removal of %s: %d %.300s", p, a.Status, a.Body)
+				}
+			}
+			if n := listed(); n != 0 {
+				t.Errorf("%d packages listed without an archive, want none", n)
+			}
+			if got, want := state(), [4]int64{tc.flag, tc.facts, tc.readme, tc.docs}; got != want {
+				t.Errorf("after the removal of the archives: flag, facts, README, documentation = %v, want %v", got, want)
+			}
+
+			install()
+			eventually(t, 30*time.Second, "the facts, the README and the documentation of the archives fetched again", func() bool {
+				s := state()
+				return s[1] == 1 && s[2] == 1 && s[3] == 1
+			})
+			if n := listed(); n != 2 {
+				t.Errorf("%d packages listed after the second install, want 2", n)
+			}
+		})
+	}
+}
+
 // noEvents is the audit recorder of a data port whose statements write no event.
 type noEvents struct{}
 

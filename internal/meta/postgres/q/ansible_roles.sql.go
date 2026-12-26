@@ -15,7 +15,10 @@ import (
 const ansibleRoleGet = `-- name: AnsibleRoleGet :many
 SELECT r.role_id, r.owner, r.name, r.description, r.github_user, r.github_repo, r.github_branch, r.tags, r.dependencies, r.downloads,
        r.commit_sha, r.imported_at, r.readme_state, r.readme_reason, r.readme_file, r.readme_commit, r.recorded_at,
-       EXISTS (SELECT 1 FROM packages pk WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text) AS packaged
+       EXISTS (SELECT 1
+                 FROM packages pk
+                 JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
+                WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text) AS packaged
   FROM ansible_roles r
  WHERE r.repo_id = $1::bigint AND r.role_id = $2::bigint
 `
@@ -46,7 +49,7 @@ type AnsibleRoleGetRow struct {
 	Packaged     bool
 }
 
-// The facts of a role, and whether the repository has the role's package (a version of it was cached).
+// The facts of a role, and whether the repository holds a version of it, whose page shows them.
 func (q *Queries) AnsibleRoleGet(ctx context.Context, arg AnsibleRoleGetParams) ([]AnsibleRoleGetRow, error) {
 	rows, err := q.db.Query(ctx, ansibleRoleGet, arg.RepoID, arg.RoleID)
 	if err != nil {
@@ -343,6 +346,25 @@ func (q *Queries) AnsibleRoleViewRows(ctx context.Context, arg AnsibleRoleViewRo
 	return items, nil
 }
 
+const ansibleRolesDropFacts = `-- name: AnsibleRolesDropFacts :exec
+DELETE FROM ansible_roles r
+ USING (SELECT unnest($1::bigint[]) AS role_id, unnest($2::text[]) AS recorded) k
+ WHERE r.repo_id = $3::bigint AND r.role_id = k.role_id AND r.recorded_at = k.recorded::timestamptz
+`
+
+type AnsibleRolesDropFactsParams struct {
+	Ids      []int64
+	Recorded []string
+	RepoID   int64
+}
+
+// The facts and READMEs of roles whose last archive a removal took and no stored lookup names (formats/ansible.md Q-ANS-14850). recorded is
+// what AnsibleRolesUnheld read: facts a lookup recorded anew since then stay.
+func (q *Queries) AnsibleRolesDropFacts(ctx context.Context, arg AnsibleRolesDropFactsParams) error {
+	_, err := q.db.Exec(ctx, ansibleRolesDropFacts, arg.Ids, arg.Recorded, arg.RepoID)
+	return err
+}
+
 const ansibleRolesDropLookups = `-- name: AnsibleRolesDropLookups :exec
 DELETE FROM ansible_roles r
  USING (SELECT unnest($1::text[]) AS owner, unnest($2::text[]) AS name) l
@@ -466,6 +488,96 @@ func (q *Queries) AnsibleRolesPut(ctx context.Context, arg AnsibleRolesPutParams
 		arg.AWords,
 		arg.BWords,
 		arg.CWords,
+	)
+	return err
+}
+
+const ansibleRolesUnheld = `-- name: AnsibleRolesUnheld :many
+SELECT r.role_id, r.owner, r.name, isfinite(r.recorded_at)::boolean AS listed, r.recorded_at::text AS recorded
+  FROM ansible_roles r
+ WHERE r.repo_id = $1::bigint AND r.role_id = ANY ($2::bigint[])
+   AND NOT EXISTS (SELECT 1
+                     FROM packages pk
+                     JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
+                    WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text)
+ ORDER BY r.role_id
+`
+
+type AnsibleRolesUnheldParams struct {
+	RepoID int64
+	Ids    []int64
+}
+
+type AnsibleRolesUnheldRow struct {
+	RoleID   int64
+	Owner    string
+	Name     string
+	Listed   bool
+	Recorded string
+}
+
+// Those of the roles the repository holds no live version of, after a removal of role archives: the owner and name a lookup asks for them
+// by, whether a lookup that was stored last still named them, and the time their facts were recorded, for AnsibleRolesDropFacts.
+func (q *Queries) AnsibleRolesUnheld(ctx context.Context, arg AnsibleRolesUnheldParams) ([]AnsibleRolesUnheldRow, error) {
+	rows, err := q.db.Query(ctx, ansibleRolesUnheld, arg.RepoID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AnsibleRolesUnheldRow{}
+	for rows.Next() {
+		var i AnsibleRolesUnheldRow
+		if err := rows.Scan(
+			&i.RoleID,
+			&i.Owner,
+			&i.Name,
+			&i.Listed,
+			&i.Recorded,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ansibleRolesUnlist = `-- name: AnsibleRolesUnlist :exec
+WITH gone AS (
+  SELECT r.role_id, EXISTS (SELECT 1
+                              FROM packages pk
+                              JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
+                             WHERE pk.repo_id = r.repo_id AND pk.name = 'role/' || r.role_id::text) AS held
+    FROM ansible_roles r
+   WHERE r.repo_id = $1::bigint AND r.owner ~ $2::text AND r.name ~ $3::text
+     AND r.role_id <> ALL ($4::bigint[])
+), dropped AS (
+  DELETE FROM ansible_roles r USING gone WHERE r.repo_id = $1::bigint AND r.role_id = gone.role_id AND NOT gone.held
+)
+UPDATE ansible_roles r SET recorded_at = '-infinity'
+  FROM gone
+ WHERE r.repo_id = $1::bigint AND r.role_id = gone.role_id AND gone.held
+`
+
+type AnsibleRolesUnlistParams struct {
+	RepoID       int64
+	OwnerPattern string
+	NamePattern  string
+	Listed       []int64
+}
+
+// A lookup's answer replaces what an earlier one of the same owner and name said (formats/ansible.md Q-ANS-14850): the facts of the roles
+// of that owner and name it no longer lists go, but those of a role the repository holds a live version of, which are marked with
+// recorded_at '-infinity', the mark that no stored lookup names them any more, and go with the role's last archive. The patterns are those
+// of AnsibleRolesDropLookups.
+func (q *Queries) AnsibleRolesUnlist(ctx context.Context, arg AnsibleRolesUnlistParams) error {
+	_, err := q.db.Exec(ctx, ansibleRolesUnlist,
+		arg.RepoID,
+		arg.OwnerPattern,
+		arg.NamePattern,
+		arg.Listed,
 	)
 	return err
 }

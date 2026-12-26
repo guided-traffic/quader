@@ -2,6 +2,7 @@ package ansibletest
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -61,25 +62,38 @@ func (s *Store) DropDocuments(_ context.Context, _ formats.Tx, repoID int64, d r
 	return nil
 }
 
-// StoredDocuments answers which of the paths SetStored named: the twin keeps no cache of its own.
-func (s *Store) StoredDocuments(_ context.Context, _ formats.Tx, repoID int64, paths []string) (map[string]bool, error) {
+// StoredDocuments answers which of the documents SetStored named: the twin keeps no cache of its own.
+func (s *Store) StoredDocuments(_ context.Context, _ formats.Tx, repoID int64, docs []rows.DocumentKey) (map[rows.DocumentKey]bool, error) {
 	defer s.lock()()
-	out := map[string]bool{}
-	for _, p := range paths {
-		if s.stored[storedDocument{repoID, p}] {
-			out[p] = true
+	out := map[rows.DocumentKey]bool{}
+	for _, d := range docs {
+		if s.stored[storedDocument{repoID, d}] {
+			out[d] = true
 		}
 	}
 	return out, nil
 }
 
-// SetStored says whether the remote holds a stored document at the canonical path.
-func (s *Store) SetStored(repoID int64, path string, stored bool) {
+// StoredVariants lists the variants SetStored named of a path.
+func (s *Store) StoredVariants(_ context.Context, _ formats.Tx, repoID int64, path, after string, limit int) ([]string, error) {
+	defer s.lock()()
+	var out []string
+	for d, stored := range s.stored {
+		if stored && d.repo == repoID && d.doc.Path == path && d.doc.Variant > after {
+			out = append(out, d.doc.Variant)
+		}
+	}
+	slices.Sort(out)
+	return out[:min(limit, len(out))], nil
+}
+
+// SetStored says whether the remote holds the stored document.
+func (s *Store) SetStored(repoID int64, doc rows.DocumentKey, stored bool) {
 	defer s.lock()()
 	if s.stored == nil {
 		s.stored = map[storedDocument]bool{}
 	}
-	s.stored[storedDocument{repoID, path}] = stored
+	s.stored[storedDocument{repoID, doc}] = stored
 }
 
 // EvictCachedVersion drops the row PutCachedVersion wrote, as the removal of the cached item does in the database.
@@ -90,5 +104,5 @@ func (s *Store) EvictCachedVersion(repoID int64, name, version string) {
 
 type storedDocument struct {
 	repo int64
-	path string
+	doc  rows.DocumentKey
 }

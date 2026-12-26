@@ -61,21 +61,36 @@ func (s remoteStore) DropDocuments(ctx context.Context, tx meta.Tx, repoID int64
 	return nil
 }
 
-// StoredDocuments implements ansible.RemoteStore: the stored documents among the paths, each locked against its removal in tx (Q-ANS-5390).
-func (s remoteStore) StoredDocuments(ctx context.Context, tx meta.Tx, repoID int64, paths []string) (map[string]bool, error) {
+// StoredDocuments implements ansible.RemoteStore: the stored documents among docs, each locked against its removal in tx (Q-ANS-5390).
+func (s remoteStore) StoredDocuments(ctx context.Context, tx meta.Tx, repoID int64, docs []rows.DocumentKey) (map[rows.DocumentKey]bool, error) {
 	qs, err := txQueries(tx)
 	if err != nil {
 		return nil, err
 	}
-	stored, err := qs.AnsibleRemoteStoredDocuments(ctx, q.AnsibleRemoteStoredDocumentsParams{RepoID: repoID, Paths: paths})
+	p := q.AnsibleRemoteStoredDocumentsParams{RepoID: repoID, Paths: make([]string, len(docs)), Variants: make([]string, len(docs))}
+	for i, d := range docs {
+		p.Paths[i], p.Variants[i] = d.Path, d.Variant
+	}
+	stored, err := qs.AnsibleRemoteStoredDocuments(ctx, p)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]bool, len(stored))
-	for _, p := range stored {
-		out[p] = true
+	out := make(map[rows.DocumentKey]bool, len(stored))
+	for _, d := range stored {
+		out[rows.DocumentKey{Path: d.Path, Variant: d.Variant}] = true
 	}
 	return out, nil
+}
+
+// StoredVariants implements ansible.RemoteStore.
+func (s remoteStore) StoredVariants(ctx context.Context, tx meta.Tx, repoID int64, path, after string, limit int) ([]string, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return nil, err
+	}
+	return qs.AnsibleRemoteVariants(ctx, q.AnsibleRemoteVariantsParams{
+		RepoID: repoID, Path: path, After: after, RowLimit: int32(min(limit, 1<<20)), //nolint:gosec // bounded above
+	})
 }
 
 // exactPattern matches a whole text equal to s but for case, folded by Quader (R-HA-013): the upstream compares a lookup's owner and
