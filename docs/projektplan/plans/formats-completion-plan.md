@@ -285,8 +285,8 @@ tags in `hf_api.py` [NV].
   a run-time binding, OpenTofu 1.6; Hugging Face's datasets and the link of an unchanged file (Q-HF-6); generic's R-GENERIC-014 (no work:
   a plain repository) and R-GENERIC-015 (the platform's operations).
 - **Parked**, until the owner names one: #37 NuGet's upstream digests (R-NUGET-029, H-35), #110 (H-2081), #118 (H-2183), #127
-  (H-2200). He named #120 (H-891), #125 (H-2120, H-2141) and #126 (H-2170) on 2026-12-26: GAP-98 to GAP-100 of
-  [gaps-plan.md](gaps-plan.md).
+  (H-2200). He named #120 (H-891), #125 (H-2120, H-2141) and #126 (H-2170) on 2026-12-26: GAP-99, GAP-100 and GAP-98 of
+  [gaps-plan.md](gaps-plan.md), the last landed.
 - **Gaps that are limits**, not work: npm's H-32 and later bounds; Hugging Face's H-2923, H-2924, H-2930, H-3067; Ansible's H-839, H-2100,
   H-2101, H-2164; Maven's H-3410 to H-3470 as [maven-plan.md](maven-plan.md) left them; Terraform's H-2964 (Q-TF-17), H-3048 (the owner).
   H-31 (npm) becomes live with FC-5 and stays a gap with its text updated.

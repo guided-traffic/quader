@@ -5,13 +5,62 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-26 · The expiry of a trust anchor shows the state of its set
+
+He asked whether the shipped trust anchors on his installation are right, since two of them read as expired. They are: the
+column **Expires** showed the first expiry of a set of several keys or certificates, of which at least one is valid; the expired
+ones are kept to judge older signatures. The owner: "Spalte zeigt den Zustand des Satzes, bitte bauen". While one member is
+valid, the column shows the next expiry among the valid ones without the warning colour, and a small line says how many have
+expired and that they are kept for older signatures. The warning stands only where every member has expired. Not taken: also
+each member with its own date behind the row, and an explanation in the manual alone. It is built as SRF-ANCHOREXPIRY-1 of [the
+fix run](plans/security-fixes-plan.md), and its renders go to him before it lands.
+
+## 2026-12-26 · The option of a state backend in Quader leaves the specification
+
+Open since 2026-12-19: whether the option not taken in
+[Q-TF-19](../spec/formats/terraform.md#q-tf-19--the-provisioning-pipeline-keeps-its-state-in-an-s3-bucket-beside-quader), a
+state backend in Quader, stays there as the record of why there is none. The development agent recommended to keep it. The
+owner: "Raus". The row left the table with chain 36 (SRF-TF19ROW-1), and the specification names no state backend in Quader any
+more.
+
+## 2026-12-26 · No signing identity with an RSA key on his installation
+
+Open since 2026-12-23: whether his installation holds a signing identity with an RSA key that was made in the web interface.
+Such an identity stays listed and signs nothing since v0.401.0
+([Q-SIG-2201](../spec/signatures.md#q-sig-2201--a-stored-identity-with-an-rsa-key-is-not-carried-over)). The owner, who alone
+reads that page: "Nein, keine RSA-Identität". Nothing of his installation is touched, and nothing is to be done.
+
+## 2026-12-26 · A tag of sha and a hash is a commit tag
+
+A tag wholly of hex digits is a commit tag
+([Q-OCI-356](../spec/formats/oci.md#q-oci-356--a-tag-that-is-a-hash-is-a-commit-tag-a-detail-never-a-name)); one of the form
+`sha-<hex>`, which a common pipeline action writes by default, counted as a name and led an image's page. The owner: "Ja, genau
+`sha-<hex>`". A tag of `sha-` followed by 7 to 64 hex digits is a commit tag: it stands behind the row "Commit tags", is never a
+name and never Latest. Not taken: every word that ends in a dash and a hash, which would hide names a person chose. It landed
+with chain 36 as SRF-SHATAGS-1; the cleanup lists name such a tag without its hash too.
+
+## 2026-12-26 · The renders of a Debian package's scripts and of an image's page are released
+
+He saw the renders of GAP-98 (the note in the head of a Debian version's page, and the text of its scripts in the details) and
+of SRF-COMMITTAGORDER-1 (the images a tag names first, the builds of commit tags behind one row). The owner: "freigegeben." Both
+landed with chain 36 as he saw them.
+
 ## 2026-12-26 · Pins that belong together move in one pull request
 
 Asked on 2026-12-23: whether a pin with a release date waits for the undated pin that `make versions-check` ties to it. The
-owner on 2026-12-26: "option b". Such a pair is one group of Renovate and gets one pull request, which waits the seven days of
-the dated half: `SYFT_VERSION` with `SYFT_IMAGE`, and the cert-manager and HAProxy Ingress charts with their images. It is built
-as SRF-RENOVATEPAIRS-1 of [the fix run](plans/security-fixes-plan.md), which also changes
-[releasing.md](../developer/releasing.md#renovate).
+owner in the morning of 2026-12-26: "option b", one group for each such pair, which waits the seven days of the dated half. That
+could not be built: the pairs were groups already, and Renovate leaves a member that still waits out of its group and opens the
+pull request with the rest. Shown that, he answered at 10:15: "minimumGroupSize + Syft ohne Wartezeit".
+
+- **Go, the cert-manager chart and the HAProxy Ingress chart:** no pull request of a new version opens before every pin of the
+  set is ready.
+- **Syft:** the wait comes off its version, as he decided on 2026-12-20 that a new analyser reaches its review on the day of its
+  release.
+
+Not taken: both halves read from one dated source, and leaving it as it was, with a pull request that is red for about seven
+days. It landed with chain 36 as SRF-RENOVATEPAIRS-1; the sets, their counts and the case the count does not catch stand in
+[releasing.md](../developer/releasing.md#pins-that-belong-together), the options in
+[ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard).
 
 ## 2026-12-26 · Named tags stand first on a package's page
 
@@ -19,8 +68,8 @@ Open since 2026-12-19
 ([Q-UI-2395](../spec/api-and-ui.md#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag)):
 whether a build that only a commit tag names may stand above an older version with a name. The owner: "option b". The versions a
 name names stand first. Builds that only a commit tag names stand below them behind one row "Commit tags" with their count, as
-the tab Upstream has it; an image of commit tags alone lists them directly. It is built as SRF-COMMITTAGORDER-1 of [the fix
-run](plans/security-fixes-plan.md), and the renders of the page go to him before it lands.
+the tab Upstream has it; an image of commit tags alone lists them directly. It landed with chain 36 as SRF-COMMITTAGORDER-1,
+after he had [seen the renders](#2026-12-26--the-renders-of-a-debian-packages-scripts-and-of-an-images-page-are-released).
 
 ## 2026-12-26 · A generic remote without a gate fetches no signature files by itself
 
@@ -41,13 +90,13 @@ The question of [the gaps plan](plans/gaps-plan.md#questions-for-the-owner), whe
 put to him one item at a time. It is answered whole.
 
 - **H-2170, a Debian package's maintainer scripts:** "Hinweis oben und Text in den Details, bitte bauen: option a". A note in
-  the head of the version's page says which scripts the package runs as root, and the details show their text. GAP-98; renders
-  of both places go to him first.
+  the head of the version's page says which scripts the package runs as root, and the details show their text. GAP-98, landed
+  with chain 36 after he had [seen the
+  renders](#2026-12-26--the-renders-of-a-debian-packages-scripts-and-of-an-images-page-are-released).
 - **H-891, the shared documentation fragments of an Ansible collection:** "option b". The fragments of the collections the
   installation holds are merged and the others named; no text of `ansible.builtin` is shipped in Quader. GAP-99.
 - **H-2120 and H-2141, the facts of an Ansible role:** "option a", against the recommendation to leave them parked. The page of
-  a role shows its minimum Ansible version, its platforms, its licence and its entry points. GAP-100, after GAP-98; renders go
-  to him first.
+  a role shows its minimum Ansible version, its platforms, its licence and its entry points. GAP-100; renders go to him first.
 - **H-2183, the checks of Galaxy's own import:** "option c". They are not built, and it stays parked.
 - **H-35, a cached NuGet package against a digest of its upstream's catalogue:** "option b". The repository signature Quader
   verifies (R-SIG-029) and the signature gate stand for it, and it stays parked.
@@ -62,7 +111,21 @@ these hosts only or for every measurement of the kind: "option a", for every one
 
 So a measurement at a public registry or mirror may send the address. It is a few read requests that the package's brief names,
 and never an install. The address stands in no file of the repository. What waited for it goes on: the bounds of the three
-formats (SRF-ENTRIESMEASURE-1), GAP-18a, GAP-21b, and the bound on the text of a maintainer script in GAP-98.
+formats (SRF-ENTRIESMEASURE-1), GAP-18a, GAP-21b, and the bound on the text of a maintainer script in GAP-98; the last three
+have landed.
+
+## 2026-12-25 · The pages say which client logins work at a Bastion
+
+Decided by the deciding agent, not by him, and his to reverse. It follows his recorded rule that a Bastion starts no login and
+opens no browser flow (R-BAS-003). It was built on 2026-12-26 as SRF-BASTIONLOGIN-1 and landed with chain 36.
+
+- **A Bastion passes no start of a login on**
+  ([Q-BAS-5950](../spec/bastion.md#q-bas-5950--a-bastion-passes-no-start-of-a-login-on)). The approval is a page of the main
+  installation, which a person outside cannot reach. The manual lists which logins work there, because they hand over a token,
+  and what to do in the place of the others.
+- **A refused login gets the sentence of every refused write**
+  ([Q-BAS-5951](../spec/bastion.md#q-bas-5951--a-refused-login-gets-the-sentence-of-every-refused-write)). A sentence of its own
+  would need a new member of the Bastion's interface for the routes of one family of clients.
 
 ## 2026-12-25 · The 88 packages of the gaps plan belong to the current fix run
 
