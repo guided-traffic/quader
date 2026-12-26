@@ -1413,9 +1413,9 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
    refusal by its rules, or of an item its cache holds and may not have checked for the caller (`403 populate_not_permitted`,
    [Q-GO-5321](formats/go.md#q-go-5321--a-stored-version-the-request-may-not-have-checked-is-403-populate_not_permitted)), is the answer
    instead of `404`, because "not found" would hide the act that changes it (Q-CUR-8); a transient failure is a `502` or `504`, or a `503` with
-   `upstream_assumed_offline`, `upstream_rate_limited`, `fetch_queue_timeout`, `content_unavailable` or `unavailable`. In tier (b),
-   which contacts no upstream for the file, only a lost object is a transient failure: a `502` of the member's format, whose check of the
-   stored item failed, ends the walk with that answer. Every other
+   `upstream_assumed_offline`, `upstream_rate_limited`, `fetch_queue_timeout`, `content_unavailable` or `unavailable`. The rule holds in
+   tier (b) too, where a member's format can fail its check of a stored item; tier (c) does not ask that member again
+   ([Q-REPO-24640](#q-repo-24640--a-member-whose-check-of-a-stored-item-fails-is-passed-over-as-one-whose-fetch-fails)). Every other
    answer of a member, a gate's pending answer and a refusal written later included, ends the walk with that answer
    ([formats/oci.md](formats/oci.md) Q-OCI-245, the one rule of every format).
 
@@ -16697,6 +16697,36 @@ longer only where the installation paces its downloads below that ([usage-and-li
 file at least as long. The size is bounded by the remote's `limits.maxArtifactBytes`, all files together by `storage.spool.max_bytes`.
 
 **Applied in the spec:** R-REPO-026; [storage.md](storage.md) R-STOR-004.
+
+### Q-REPO-24640 · A member whose check of a stored item fails is passed over as one whose fetch fails
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-VIRTUALCACHE502-1) — selected from the options below; it stands
+until the owner objects. **Built:** `walkMisses.passes` and `Stored` of [virtual/artifact.go](../../internal/virtual/artifact.go). Tests:
+`TestR_REPO_019_AFailedCheckOfAStoredItemLetsTheWalkGoOn`, `TestR_SIG_068_StoredAnswersTheFirstStoredHitWithoutServingIt`.
+
+Context: a remote member's format can check a stored item before it is served, and the check can fail for the upstream's sake. Tier (b) of
+R-REPO-019 then ended the walk with the `502`, while tier (c) went on at the same member's same `502` for a file it did not hold.
+
+| Format | When its check of a stored item answers a `502`, `504` or a named `503` |
+|---|---|
+| Go | the checksum database contradicts the file; under `require` also where it cannot be asked or lacks the version, or no database is named ([formats/go.md](formats/go.md) R-GO-012) |
+| npm | with `serveRemovedVersions` off: nothing is recorded of the version and its package document cannot be read, or the document announces only a digest Quader does not compute ([formats/npm.md](formats/npm.md) R-NPM-025, R-NPM-026) |
+| Ansible Galaxy | no digest is recorded for the archive, and its version document cannot be read ([formats/ansible.md](formats/ansible.md) R-ANS-018) |
+| every other | never: a stored file is served without a question, or whatever the question comes to (generic files) |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Tier (b) follows the one rule of step 7 (chosen) | A client is served whenever a member can serve it; the answer does not depend on whether the failing member holds the file | A file one member's check contradicts is passed over for another member's, as in tier (c) already |
+| (b) The failed check ends the walk | The loudest answer | A request is refused though the file is at hand; two rules for one failure |
+| (c) Go on where the check could not be made, stop where it contradicts the file | A tampered copy stops everything | The walk would have to read a format's reasons, and tier (c) does not stop for a contradicted fetch either |
+
+**Choice:** (a). A virtual repository exists so that one member's trouble is not the client's. Nobody gets the file the check refused: what
+the client gets passed another member's check. The member is asked once per request, so its check runs once and its security event is
+written once; a member whose object is lost is still asked in tier (c), which fills it again (Q-REPO-204). A check of the stored item at a
+document ([signatures.md](signatures.md) Q-SIG-241) walks the same way; the failure is its answer only when no member is left that the
+download would ask.
+
+**Applied in the spec:** R-REPO-019 step 7; [formats/oci.md](formats/oci.md) Q-OCI-245; [formats/go.md](formats/go.md) R-GO-012.
 
 ## What this does not cover
 

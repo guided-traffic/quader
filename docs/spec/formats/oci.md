@@ -5265,7 +5265,9 @@ caller" (a miss) and which say "this member could not be asked" (a failure); the
 | (b) Keep the lists of what ends the walk (`isBlock`, the pending codes of `isTransient`) | — | Nothing to change | Safe only while every author of a refusal remembers two lists |
 
 **Choice:** (a). A miss lets the walk go on in every tier: a local member, a remote member's cache, a remote member's fetch, and the
-metadata fan-out of the merge. A `503` that no rule names, such as a gate's pending answer or a `503` of the replica's own database,
+metadata fan-out of the merge. A failure does so at every remote member: its cache
+([Q-REPO-24640](../repositories-and-proxy.md#q-repo-24640--a-member-whose-check-of-a-stored-item-fails-is-passed-over-as-one-whose-fetch-fails)),
+its fetch and the fan-out. A `503` that no rule names, such as a gate's pending answer or a `503` of the replica's own database,
 ends the walk with that answer: a pending gate holds the item and decides (Q-OCI-240, R-MAL-018, signatures.md R-SIG-065), and the
 database of the replica is no statement about the member, so the next member would meet the same `503`.
 

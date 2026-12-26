@@ -438,7 +438,17 @@ version) is a miss of its tier in the bridge's tiers ([virtual.go](../../interna
 cached copy whose object turns out to be missing (`content_unavailable` before the first byte), or that the engine's `Cached` already answers as lost
 (`proxy.IsLost`), is a miss of the cache tier too and the member's transient failure: the walk goes on to the fetch tier, which fills it again, and
 the `503` is the answer when nothing serves the item, also for a caller who may not fill the member ([Q-REPO-205](../spec/repositories-and-proxy.md#q-repo-205--a-lost-item-that-cannot-be-filled-is-a-503-everywhere-and-a-fill-that-cannot-restore-it-is-not-repeated-for-5-minutes));
-a local member's lost object is the answer ([Q-REPO-204](../spec/repositories-and-proxy.md#q-repo-204--through-a-virtual-repository-a-remote-members-lost-cached-copy-is-a-miss-of-the-cache-tier-a-local-members-loss-is-the-answer)). Each tier costs one statement
+a local member's lost object is the answer ([Q-REPO-204](../spec/repositories-and-proxy.md#q-repo-204--through-a-virtual-repository-a-remote-members-lost-cached-copy-is-a-miss-of-the-cache-tier-a-local-members-loss-is-the-answer)).
+What an error of a remote member's stored item does (`walkMisses.passes`, `Stored` alike):
+
+| Error of `RemoteCached`, or of the hit before its first byte | The walk | The member's fetch tier |
+|---|---|---|
+| a miss (`errs.IsMemberMiss`) | goes on | asked |
+| a lost object (`errs.ContentLost`) | goes on, the failure kept | asked: it fills the item again |
+| another failure the walk names (`errs.IsMemberFailure`): its format's check of the item failed | goes on, the failure kept | not asked: the check would run again ([Q-REPO-24640](../spec/repositories-and-proxy.md#q-repo-24640--a-member-whose-check-of-a-stored-item-fails-is-passed-over-as-one-whose-fetch-fails)) |
+| anything else | ends with it | – |
+
+Each tier costs one statement
 (the item lookup of the member, which carries the check's rows; `Cached` and `GateWith` for a remote member), so a file of the second member costs two ([Q-ARCH-290](../spec/architecture.md#q-arch-290--what-does-a-download-of-a-file-of-a-virtual-repository-cost-in-statements),
 [download-statements.md](download-statements.md)).
 The first hit is served with `Quader-Resolved-From: <member>` (never on an endpoint with rules). A member
@@ -665,7 +675,7 @@ The management API already takes the engine (`Options.Resolution`, set in `start
 
 | Test | Covers |
 |---|---|
-| [artifact_test.go](../../internal/virtual/artifact_test.go) | R-REPO-019 tiers, header, 404 and 502, step 1 to 5, R-AUTHZ-009 rules 3 and 5 to 8 with the real decision point (rules 2 and 4 are in the next row) |
+| [artifact_test.go](../../internal/virtual/artifact_test.go) | R-REPO-019 tiers, header, 404 and 502, a failed check of a stored item, step 1 to 5, R-AUTHZ-009 rules 3 and 5 to 8 with the real decision point (rules 2 and 4 are in the next row) |
 | [metadata_test.go](../../internal/virtual/metadata_test.go) | R-REPO-020 (different readable members, shared entries, the rev_seq check without any signal, partial merges, the fingerprint of D-7, expiry, early eviction, the areas), R-ARCH-015 across two engines |
 | [shadow_test.go](../../internal/virtual/shadow_test.go) | R-REPO-048: every outcome row, one probe per remote repository, no negative entry, concurrent probes |
 | [shadow_config_test.go](../../internal/virtual/shadow_config_test.go) | R-REPO-048 of a configuration change: stored state answers without a probe, the bound of the probes, unchecked beyond it |

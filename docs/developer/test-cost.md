@@ -7387,3 +7387,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `formats/untrusted` | `TestR_ARCH_028_AZipMembersHeadersAgree` (24 cases), `TestR_ARCH_028_ADataDescriptorIsOneRead` | under 0.01 s | archives of one member, 150 to 400 bytes | none measurable |
 
 No client, no integration and no end-to-end case. With 25 formats nothing grows: the rules are tested once, in the reader the formats share.
+
+## 357. What a failed check of a virtual member's stored file adds (SRF-VIRTUALCACHE502-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/virtual` | `TestR_REPO_019_AFailedCheckOfAStoredItemLetsTheWalkGoOn` (7 cases), one case more in `TestR_SIG_068_StoredAnswersTheFirstStoredHitWithoutServingIt` | under 0.01 s | strings | none measurable |
+
+No integration, client or end-to-end case. With 25 formats nothing grows: the walk is the engine's, whatever the format.

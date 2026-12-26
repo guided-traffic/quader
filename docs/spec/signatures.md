@@ -4006,7 +4006,8 @@ Acceptance criteria:
   (`TestR_SIG_068_TheVersionDocumentAnswersWhatTheArchivesDownloadWould`); a remote's asks it of a cached archive only, a virtual's through
   `Resolver.Check` (`TestR_SIG_068_ARemotesAndAVirtualsVersionDocumentAnswerWhatTheirArchivesDownloadWould`).
 - Unit (`internal/virtual`, milliseconds): `Stored` takes the first stored hit of the local members and the remote members' caches, asks no
-  upstream, passes over a lost cache, ends at another failure and counts no resolution
+  upstream, passes over a lost cache and a failed check of a cached item ([repositories-and-proxy.md](repositories-and-proxy.md)
+  Q-REPO-24640), ends at an answer the walk does not name and counts no resolution
   (`TestR_SIG_068_StoredAnswersTheFirstStoredHitWithoutServingIt`).
 - Integration (area `ansiblelocal`, in `TestR_SIG_031_…`, under a second): with the gate switched on, the version document of a version
   without a signature answers `403 signature_not_verified` with the gate's text, and its archive `403`.

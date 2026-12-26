@@ -5,6 +5,7 @@ import (
 	"context"
 	"maps"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -60,8 +61,10 @@ func (r *Resolver) Artifact(ctx context.Context, c Caller, p *Plan, t Tiers, w h
 	failure, refusal := miss.failure, miss.refusal
 	for _, m := range remotes {
 		d := p.descriptor(m)
-		if d.StoredOnly {
-			continue // the path means nothing to the member's upstream: its stored files were the cache tier's
+		if d.StoredOnly || miss.hasFailed(m) {
+			// The path means nothing to the member's upstream: its stored files were the cache tier's. Or the check of the member's
+			// stored item failed there, and the fetch would only run it again (Q-REPO-24640).
+			continue
 		}
 		if !m.MayFill {
 			// A member the caller may not fill counts as a miss (R-AUTHZ-009 rule 3).
@@ -113,7 +116,8 @@ func (r *Resolver) Artifact(ctx context.Context, c Caller, p *Plan, t Tiers, w h
 // members) and answers the first hit without running it and without the third tier's fetch: what Artifact would serve first when an
 // item is stored, for a check of the item at a document a client reads before it (signatures.md Q-SIG-241). No hit (nothing stored,
 // a plan that admits nothing) is ok false and no error; a remote member's cache whose object is lost is passed over, as Artifact's
-// walk passes it. It records no resolution in the metrics: nothing is served.
+// walk passes it, and so is one whose check of its item failed. That failure is the answer only where Artifact's would be it: no cache
+// holds the item and no other member is left for the third tier. It records no resolution in the metrics: nothing is served.
 func (r *Resolver) Stored(ctx context.Context, p *Plan, t Tiers) (Hit, bool, error) {
 	if !p.Admitted {
 		return nil, false, nil
@@ -127,15 +131,21 @@ func (r *Resolver) Stored(ctx context.Context, p *Plan, t Tiers) (Hit, bool, err
 			return hit, ok, err
 		}
 	}
+	var ms walkMisses
+	left := false // a member the third tier would ask
 	for _, m := range p.Remote() {
-		hit, ok, err := t.RemoteCached(ctx, m, p.descriptor(m))
+		d := p.descriptor(m)
+		hit, ok, err := t.RemoteCached(ctx, m, d)
 		switch {
-		case errs.IsMemberMiss(err):
-		case err != nil && !contentLost(err):
-			return nil, false, err
 		case err == nil && ok:
 			return hit, true, nil
+		case err != nil && !errs.IsMemberMiss(err) && !ms.passes(ctx, m, err):
+			return nil, false, err
 		}
+		left = left || m.MayFill && !d.StoredOnly && !ms.hasFailed(m)
+	}
+	if len(ms.failed) > 0 && !left {
+		return nil, false, ms.failure
 	}
 	return nil, false, nil
 }
@@ -205,8 +215,29 @@ func heldBack(err error) bool {
 }
 
 // walkMisses is what the walk keeps of the members that did not serve: the first transient failure and the first refusal of a member's
-// delivery rules or of its stored item (step 7, Q-CUR-8, Q-GO-5321).
-type walkMisses struct{ failure, refusal error }
+// delivery rules or of its stored item (step 7, Q-CUR-8, Q-GO-5321), and the members whose check of their stored item failed.
+type walkMisses struct {
+	failure, refusal error
+	failed           []int64
+}
+
+// passes keeps the error of a remote member's stored item that lets the walk go on, and reports whether it does (step 7, Q-REPO-24640).
+// A lost object is a miss of the cache tier (Q-REPO-205): the member's fetch fills it again for a caller who may, and a caller who may
+// not gets this 503, not a 404. Any other failure the walk names is the member's check of the item, which the walk does not repeat
+// ([walkMisses.hasFailed]). An answer it does not name ends the walk, and so does a failed check once the request has ended.
+func (ms *walkMisses) passes(ctx context.Context, m Member, err error) bool {
+	if !contentLost(err) {
+		if !errs.IsMemberFailure(err) || ctx.Err() != nil {
+			return false
+		}
+		ms.failed = append(ms.failed, m.ID)
+	}
+	ms.failure = cmp.Or(ms.failure, err)
+	return true
+}
+
+// hasFailed reports whether the member's check of its stored item failed in this walk.
+func (ms *walkMisses) hasFailed(m Member) bool { return slices.Contains(ms.failed, m.ID) }
 
 // cacheTier is the second tier of R-REPO-019 step 6: the caches of the remote members, without contacting an upstream. done reports that
 // the walk ends with err (a member served the item, or an answer the walk does not name); otherwise ms holds what the next tier and the
@@ -221,16 +252,10 @@ func (r *Resolver) cacheTier(ctx context.Context, c Caller, p *Plan, t Tiers, w 
 			}
 			continue // the member's cache does not have it for the caller
 		}
-		if err != nil && !contentLost(err) {
+		if err != nil && !ms.passes(ctx, m, err) {
 			return true, err
 		}
-		if err != nil {
-			// The member's cache holds the item and its object is lost (Q-REPO-205): the walk goes on, its fetch tier
-			// included, which fills it again for a caller who may; a caller who may not gets this 503, not a 404.
-			ms.failure = cmp.Or(ms.failure, err)
-			continue
-		}
-		if !ok {
+		if err != nil || !ok {
 			continue
 		}
 		tw := &trackWriter{ResponseWriter: w}
@@ -245,15 +270,12 @@ func (r *Resolver) cacheTier(ctx context.Context, c Caller, p *Plan, t Tiers, w 
 			tw.Header().Del(ResolvedFromHeader)
 			continue
 		}
-		if herr == nil || tw.wrote || !contentLost(herr) {
+		if herr == nil || tw.wrote || !ms.passes(ctx, m, herr) {
 			r.m.resolved(repo.String(), sourceCache)
 			return true, herr
 		}
-		ms.failure = cmp.Or(ms.failure, herr)
-		// The read found the cached copy's object missing or damaged and marked it, before anything was written: the
-		// member's cache does not have the item, and the walk goes on, its fetch tier included, which fills it again
-		// (storage.md R-STOR-027, Q-REPO-204); the loss is the answer when nothing serves it (Q-REPO-205). A local member's
-		// lost object stays its answer: that is data loss.
+		// Nothing was written, and the walk goes on. A lost object is one the read found missing or damaged and marked
+		// (storage.md R-STOR-027, Q-REPO-204). A local member's lost object stays its answer: that is data loss.
 		tw.Header().Del(ResolvedFromHeader)
 	}
 	return false, nil

@@ -262,6 +262,69 @@ func TestR_REPO_019_NotFoundAndFailure(t *testing.T) {
 	})
 }
 
+// TestR_REPO_019_AFailedCheckOfAStoredItemLetsTheWalkGoOn (Q-REPO-24640): a remote member that holds the item and whose check of it
+// fails (a 502 or 504 of its gate) is treated as one whose fetch fails. The next member serves, from its cache or its upstream; the first
+// failure is the answer when none does; and the member is asked once, so its check and its security event run once. An answer the walk
+// does not name ends it (TestR_REPO_019_ArtifactTiers). Unit, milliseconds, a few bytes.
+func TestR_REPO_019_AFailedCheckOfAStoredItemLetsTheWalkGoOn(t *testing.T) {
+	refused := errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "the stored file is contradicted")
+	three := func(o *worldOpts) { o.members = []repository.Repository{local, remote, remote2} }
+	failing := map[string]func(w *world, err error){
+		"at the lookup": func(w *world, err error) { w.arts.CachedErr["npm-remote"] = err },
+		"before the first byte": func(w *world, err error) {
+			vt.Put(w.arts.CachedItems, "npm-remote", tgz, "refused-bytes")
+			w.arts.HitErr["npm-remote"] = err
+		},
+	}
+	for name, fail := range failing {
+		t.Run("the next member's cache serves, failed "+name, func(t *testing.T) {
+			w := newWorld(t, three)
+			fail(w, refused)
+			vt.Put(w.arts.CachedItems, "npm-remote2", tgz, "second")
+			rec, err := w.artifact(alice, "left-pad", "1.0.0")
+			if err != nil || rec.Body.String() != "second" || rec.Header().Get(virtual.ResolvedFromHeader) != "npm-remote2" {
+				t.Fatalf("body %q err %v headers %v", rec.Body.String(), err, rec.Header())
+			}
+		})
+		t.Run("the next member's upstream serves and the member is asked once, failed "+name, func(t *testing.T) {
+			w := newWorld(t, three)
+			fail(w, refused)
+			vt.Put(w.arts.UpstreamItems, "npm-remote", tgz, "never")
+			vt.Put(w.arts.UpstreamItems, "npm-remote2", tgz, "second")
+			rec, err := w.artifact(alice, "left-pad", "1.0.0")
+			if err != nil || rec.Body.String() != "second" || rec.Header().Get(virtual.ResolvedFromHeader) != "npm-remote2" {
+				t.Fatalf("body %q err %v headers %v", rec.Body.String(), err, rec.Header())
+			}
+			want := []string{"local:npm-local", "cached:npm-remote", "cached:npm-remote2", "fetch:npm-remote2"}
+			if got := w.arts.Calls(); !slices.Equal(got, want) {
+				t.Fatalf("calls %v, want %v", got, want)
+			}
+		})
+		t.Run("the first failure is the answer when no member serves, failed "+name, func(t *testing.T) {
+			w := newWorld(t, three)
+			fail(w, errs.E(errs.UpstreamTimeout, errs.CodeUpstreamTimeout, "the check had no answer in time"))
+			w.arts.FetchErr["npm-remote2"] = errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "down")
+			rec, err := w.artifact(alice, "left-pad", "1.0.0")
+			if k, code := kind(err); k != errs.UpstreamTimeout || code != errs.CodeUpstreamTimeout || rec.Header().Get(virtual.ResolvedFromHeader) != "" {
+				t.Fatalf("err = %v headers %v, want the first member's 504", err, rec.Header())
+			}
+			if n := counter(t, w.reg, "quader_virtual_resolutions_total", map[string]string{"source": "none"}); n != 1 {
+				t.Fatalf("source none = %v", n)
+			}
+		})
+	}
+	t.Run("a request that ended asks no further member", func(t *testing.T) {
+		w := newWorld(t, three)
+		w.arts.CachedErr["npm-remote"] = refused
+		c, p := w.plan(alice, artifactOf("left-pad", "1.0.0"))
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		if err := w.r.Artifact(ctx, c, p, w.arts, httptest.NewRecorder()); !errors.Is(err, refused) || slices.Contains(w.arts.Calls(), "cached:npm-remote2") {
+			t.Fatalf("err %v calls %v", err, w.arts.Calls())
+		}
+	})
+}
+
 func TestR_REPO_019_StepsOneToFive(t *testing.T) {
 	t.Run("R-REPO-019 step 1 the patterns of the virtual repository refuse: 404 and no member is asked", func(t *testing.T) {
 		w := newWorld(t)
@@ -502,6 +565,23 @@ func TestR_SIG_068_StoredAnswersTheFirstStoredHitWithoutServingIt(t *testing.T) 
 		w.arts.CachedErr["npm-remote"] = errs.E(errs.Unavailable, errs.CodeContentUnavailable, "lost")
 		if _, ok, err := stored(w, alice); ok || err != nil {
 			t.Fatalf("ok %v err %v", ok, err)
+		}
+	})
+	t.Run("a failed check of a cached item goes on to the next cache, and is the answer when no member is left to serve it", func(t *testing.T) {
+		refused := errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "the stored file is contradicted")
+		w := newWorld(t, func(o *worldOpts) { o.members = []repository.Repository{local, remote, remote2} })
+		w.arts.CachedErr["npm-remote"] = refused
+		if _, ok, err := stored(w, alice); ok || err != nil {
+			t.Fatalf("the next member's upstream may serve it: ok %v err %v, want no hit and no error", ok, err)
+		}
+		vt.Put(w.arts.CachedItems, "npm-remote2", tgz, "second")
+		if body, ok, err := stored(w, alice); err != nil || !ok || body != "second" {
+			t.Fatalf("the next member's cache: %q %v %v", body, ok, err)
+		}
+		w = newWorld(t)
+		w.arts.CachedErr["npm-remote"] = refused
+		if _, ok, err := stored(w, alice); ok || !errors.Is(err, refused) {
+			t.Fatalf("the only member that holds it: ok %v err %v, want its failure", ok, err)
 		}
 	})
 	t.Run("another failure of a cache ends the walk", func(t *testing.T) {

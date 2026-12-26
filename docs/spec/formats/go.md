@@ -612,6 +612,9 @@ flowchart LR
 | may not be made: the caller may not fill the remote, or the remote is offline | `403 populate_not_permitted` with the reason and what ends it ([Q-GO-5321](#q-go-5321--a-stored-version-the-request-may-not-have-checked-is-403-populate_not_permitted)) |
 | is not sent, because the delivery rules hold the module back | their `403 not_allowed_in_repository` |
 
+  In a virtual repository each of these, and a contradicted stored file, passes the member over; the refusal is the answer only when no
+  member serves the version ([R-REPO-019](../repositories-and-proxy.md#r-repo-019--virtual-resolution-algorithm) step 7).
+
 - **`require` is the format's** (Q-GO-32): the engine leaves it to this check (`ChecksumFormatChecked`, R-REPO-041); a remote whose policy
   is `require` and that names no database refuses every module but a private one with `502 upstream_digest_missing`, and one that
   names a database refuses every version the database lacks, stored or not, and every stored one not verified (above).
