@@ -19892,10 +19892,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CRAN
 
-81 questions on [spec/formats/cran.md](spec/formats/cran.md).
+83 questions on [spec/formats/cran.md](spec/formats/cran.md).
 
 <details>
-<summary>Q-CRAN: 81 questions</summary>
+<summary>Q-CRAN: 83 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19980,6 +19980,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CRAN-121](spec/formats/cran.md#q-cran-121--an-upstreams-archiverds-is-read-one-data-frame-at-a-time-and-what-is-kept-of-it-is-bounded) | An upstream's `archive.rds` is read one data frame at a time, and what is kept of it is bounded | Decided by the development agent on 2026-12-23 in building package SRF-CRAN-1 | (a) Each data frame is turned into its files as soon as it is read and dropped, the names matched by position at the end; at most 1,000,000 files and 64 MiB of paths and package names kept | — |
 | [Q-CRAN-122](spec/formats/cran.md#q-cran-122--the-readers-of-an-upstreams-lists-charge-themselves-and-a-replica-parses-a-document-once-at-a-time) | The readers of an upstream's lists charge themselves, and a replica parses a document once at a time | Decided by the development agent on 2026-12-23 in building package SRF-CRAN-1 | (a) The readers charge what they build, in steps, a sequence before it is expanded; who asks for a document another request parses waits for that parse and takes its answer | — |
 | [Q-CRAN-123](spec/formats/cran.md#q-cran-123--a-virtuals-index-past-the-matrixs-bound-is-refused-as-packagesrds-alone) | A virtual's index past the matrix's bound is refused as `PACKAGES.rds` alone | Decided by the development agent on 2026-12-23 in building package SRF-CRAN-1 | (a) `PACKAGES.rds` answers `502 upstream_item_too_large` with the bound (256 field names, 8,000,000 cells); `PACKAGES` and `PACKAGES.gz` are served with every entry and field | — |
+| [Q-CRAN-5270](spec/formats/cran.md#q-cran-5270--a-signature-that-leaves-files-of-the-package-out-is-not-verified-and-says-which) | A signature that leaves files of the package out is not verified, and says which | Decided by the development agent on 2026-12-26 | (a) The package is taken; its signature is `unsupported` with a reason of its own, `content_uncovered`, and the verifier's note names the files | — |
+| [Q-CRAN-5271](spec/formats/cran.md#q-cran-5271--a-direct-remote-lists-what-it-stores-to-a-caller-who-may-not-fill-it) | A direct remote lists what it stores to a caller who may not fill it | Decided by the development agent on 2026-12-26 | (a) The virtual's rule for the remote too, as a second rendition; the right asked anywhere in the repository | — |
 
 </details>
 

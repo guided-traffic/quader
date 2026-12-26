@@ -29335,8 +29335,9 @@ type SignatureEntry struct {
 
 	// State The state of a signature's read and integrity check (R-SIG-003): `pending` not checked yet, `valid` the signature matches its
 	// subject (the trust decides the rest), `no_key` no key of the signer is known, `invalid` it does not match (`reason`),
-	// `unsupported` a scheme or version Quader does not read, or a key or a hash algorithm too weak to trust (`reason`
-	// `weak_algorithm`), `malformed` the object does not parse, `failed` the check could not run.
+	// `unsupported` a scheme or version Quader does not read, a key or a hash algorithm too weak to trust (`reason`
+	// `weak_algorithm`), or a signature that leaves files of the artifact out (`content_uncovered`), `malformed` the object does not
+	// parse, `failed` the check could not run.
 	State             SignatureIntegrityState `json:"state"`
 	StatementSubjects *[]string               `json:"statementSubjects,omitempty"`
 
@@ -29611,8 +29612,9 @@ type SignatureImpactRequestChange string
 
 // SignatureIntegrityState The state of a signature's read and integrity check (R-SIG-003): `pending` not checked yet, `valid` the signature matches its
 // subject (the trust decides the rest), `no_key` no key of the signer is known, `invalid` it does not match (`reason`),
-// `unsupported` a scheme or version Quader does not read, or a key or a hash algorithm too weak to trust (`reason`
-// `weak_algorithm`), `malformed` the object does not parse, `failed` the check could not run.
+// `unsupported` a scheme or version Quader does not read, a key or a hash algorithm too weak to trust (`reason`
+// `weak_algorithm`), or a signature that leaves files of the artifact out (`content_uncovered`), `malformed` the object does not
+// parse, `failed` the check could not run.
 type SignatureIntegrityState string
 
 // SignatureIssuedBy The signing identity of this installation that made the signature (R-SIG-054, R-SIG-055): present only on a signature Quader

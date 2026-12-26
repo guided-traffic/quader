@@ -332,12 +332,7 @@ func (vm *vmerge) indexPart(ctx context.Context, m *vmember, dir contribDir) (*v
 		x = &upstreamIndex{dir: dir, files: map[string]int{}}
 	}
 	if m.restricted() {
-		var stored []*rows.File
-		err := m.directory(ctx, vm.st, dir.String())(func(rows.Revision) error { return nil }, func(r *rows.File) error {
-			c := *r
-			stored = append(stored, &c)
-			return nil
-		})
+		stored, err := storedFiles(m.directory(ctx, vm.st, dir.String()), nil)
 		if err != nil {
 			return nil, err
 		}

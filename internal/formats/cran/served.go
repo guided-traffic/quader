@@ -30,6 +30,9 @@ import (
 //	                                then the newest stored version of each name the upstream no longer lists (Q-CRAN-19)
 //	GET src/contrib/Meta/archive.rds ─▶ the same over the stored archive.rds ─▶ the upstream's archived files joined with the stored
 //	                                source versions that are not the current one of their name (Q-CRAN-21)
+//
+// A caller who may not fill the remote is listed what it stores alone, by the rule a virtual repository's part of it follows (storedIndex,
+// Q-CRAN-81): every other entry would answer it 403.
 
 // remoteListView decides a caller's read of a remote's list (R-CRAN-008, R-CRAN-016): listView's, and for a caller whose read depends on
 // the name the request whose fetch of the document decides the populate check anywhere in the repository (formats.Request.
@@ -40,6 +43,13 @@ func remoteListView(ctx context.Context, rq *formats.Request, path string) (*for
 		return rq, filter, err
 	}
 	return rq.WithRepositoryFill(), filter, nil
+}
+
+// storedOnly reports a caller of the list who may bring nothing into the remote's cache (R-AUTHZ-008): the list then names what the remote
+// stores. The right is asked anywhere in the repository, as a virtual's plan asks it: a caller who may fill the packages of one name
+// alone keeps the whole list, since it can fetch what the list names of them.
+func storedOnly(ctx context.Context, rq *formats.Request, path string) bool {
+	return !rq.Host.Remote().MayAsk(ctx, rq.WithRepositoryFill(), formats.Path{Path: path})
 }
 
 // absentList is the 404 of a list the upstream does not have, with the engine's Cache-Status.
@@ -55,6 +65,8 @@ type remoteList struct {
 	path, media string
 	// docs are the digests of the stored documents the list is rendered from, "-" for one the upstream does not have.
 	docs []string
+	// stored says that the list names what the remote stores alone (storedOnly): another rendition.
+	stored bool
 	// status is the engine's Cache-Status of the first document; fetched the newest fetch of them.
 	status  string
 	fetched time.Time
@@ -75,8 +87,12 @@ func serveRemoteList(ctx context.Context, rq *formats.Request, w http.ResponseWr
 	if err != nil {
 		return err
 	}
+	part := ""
+	if l.stored {
+		part = "!stored"
+	}
 	key := formats.RenditionKey{
-		Repo: rq.RepoRef(), Variant: l.path + "@" + strings.Join(l.docs, "+") + "#" + formats.DocumentFingerprint(rq), Encoding: "identity",
+		Repo: rq.RepoRef(), Variant: l.path + part + "@" + strings.Join(l.docs, "+") + "#" + formats.DocumentFingerprint(rq), Encoding: "identity",
 		Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint, Settings: strconv.FormatInt(rq.Repo.Version, 10),
 		RenderVersion: RenderVersion, RevSeq: formats.RevSeq(rev.Revision),
 	}
@@ -139,11 +155,24 @@ func (f *Format) handleRemoteIndex(ctx context.Context, rq *formats.Request, w h
 		logOf(ctx, rq).Warn("cran remote index left out entries whose file would leave the repository's root", "dir", loc.dir.String(),
 			"entries", x.dropped)
 	}
-	view := formats.DocumentView(rq)
+	view, stored := formats.DocumentView(rq), storedOnly(ctx, rq, loc.path())
 	return serveRemoteList(ctx, rq, w, filter, remoteList{
-		path: loc.path(), media: media, docs: []string{docDigest(doc)}, status: doc.Status.Header, fetched: doc.FetchedAt,
+		path: loc.path(), media: media, docs: []string{docDigest(doc)}, stored: stored, status: doc.Status.Header, fetched: doc.FetchedAt,
 		dir: loc.dir.String(),
 		render: func(ctx context.Context, st Store, filter nameFilter) ([]byte, error) {
+			if stored {
+				files, err := storedFiles(filesView(rq).directory(func(begin func(rows.Revision) error, file func(*rows.File) error) error {
+					return st.Directory(ctx, rq.RepoRef().ID, loc.dir.String(), begin, file)
+				}), filter)
+				if err != nil {
+					return nil, err
+				}
+				ix, err := storedIndex(x, files, view)
+				if err != nil {
+					return nil, err
+				}
+				return ix.form(ctx, loc.file)
+			}
 			held, err := heldFiles(ctx, st, rq.RepoRef().ID, x, filter, view)
 			if err != nil {
 				return nil, err
@@ -233,7 +262,7 @@ func recordsIndex(dir contribDir, union string, names []string, recs []dcf.Recor
 // handleRemoteArchive is GET and HEAD of src/contrib/Meta/archive.rds of a remote (R-CRAN-018): the upstream's archived versions read by
 // the strict reader, joined with the source versions the remote holds that are not the current one of their name, rendered by R-CRAN-009's
 // writer for the caller's view. An upstream without the file serves the stored versions alone, an empty list where there are none
-// (H-4424).
+// (H-4424), and so does a caller who may not fill the remote.
 func (f *Format) handleRemoteArchive(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	rq, filter, err := remoteListView(ctx, rq, archivePath)
 	if err != nil {
@@ -248,7 +277,12 @@ func (f *Format) handleRemoteArchive(ctx context.Context, rq *formats.Request, w
 		return err
 	}
 	view := formats.DocumentView(rq)
-	l := remoteList{path: archivePath, media: mediaRDS, docs: []string{docDigest(adoc), docDigest(idoc)}, dir: dirSources}
+	l := remoteList{
+		path: archivePath, media: mediaRDS, docs: []string{docDigest(adoc), docDigest(idoc)}, dir: dirSources, stored: storedOnly(ctx, rq, archivePath),
+	}
+	if l.stored {
+		arch, x = nil, nil
+	}
 	for _, d := range []*formats.RemoteDocument{adoc, idoc} {
 		if d != nil && l.status == "" {
 			l.status = d.Status.Header

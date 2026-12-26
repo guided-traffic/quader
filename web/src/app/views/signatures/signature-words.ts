@@ -130,18 +130,25 @@ export function noPublisherSignature(): { readonly word: string; readonly senten
 
 /**
  * The words of the state `unsupported` by why its signatures were not accepted (R-SIG-009 rule 5): a publisher Quader does not compare
- * (R-SIG-083), a weak algorithm where every signature that gives the state has one (Q-SIG-542), else the state's own. "Scheme not
- * supported" would blame a scheme Quader reads.
+ * (R-SIG-083), a weak algorithm or files left uncovered where every signature that gives the state has that reason (Q-SIG-542,
+ * formats/cran.md Q-CRAN-5270), else the state's own. "Scheme not supported" would blame a scheme Quader reads.
  */
 export function unsupportedWords(signatures: readonly Pick<SignatureEntry, 'role' | 'state' | 'reason'>[]): { readonly word: string; readonly sentence: string } {
   if (signatures.some((e) => e.reason === 'publisher_unknown')) return unknownPublisherState();
   const deciding = signatures.filter(
     (e) => (e.role === 'publisher' || e.role === 'provenance') && (e.state === 'unsupported' || e.state === 'malformed'),
   );
-  if (deciding.length > 0 && deciding.every((e) => e.reason === 'weak_algorithm')) {
+  const all = (reason: string): boolean => deciding.length > 0 && deciding.every((e) => e.reason === reason);
+  if (all('weak_algorithm')) {
     return {
       word: $localize`:@@sig.state.weak:Weak signature algorithm`,
       sentence: $localize`:@@sig.sentence.weak:Its signature is made with a weak algorithm, which Quader does not accept, so it carries no badge.`,
+    };
+  }
+  if (all('content_uncovered')) {
+    return {
+      word: $localize`:@@sig.state.uncovered:Not verified: files without a signature`,
+      sentence: $localize`:@@sig.sentence.uncovered:The artifact holds files its signature does not cover, so it carries no badge.`,
     };
   }
   return { word: signatureStateWord('unsupported'), sentence: signatureStateSentence('unsupported') };
@@ -454,6 +461,8 @@ export function signatureReason(reason: string | null): string {
       return $localize`:@@sig.reason.subject-missing:the signed content is not stored yet`;
     case 'content_unreadable':
       return $localize`:@@sig.reason.content:the signed content could not be read`;
+    case 'content_uncovered':
+      return $localize`:@@sig.reason.uncovered:the artifact holds files the signature does not cover`;
     case 'publisher_mismatch':
       return $localize`:@@sig.reason.publisher-mismatch:not signed by the publisher the package names`;
     case 'publisher_unknown':
@@ -488,6 +497,10 @@ export function entrySentence(e: SignatureEntry): string {
         : $localize`:@@sig.entry.invalid:The signature does not match the content.`;
     }
     case 'unsupported':
+      // The files' names are the verifier's note, in the technical details.
+      if (e.reason === 'content_uncovered') {
+        return $localize`:@@sig.entry.uncovered:Not verified: the artifact holds files this signature does not cover.`;
+      }
       return e.reason === 'weak_algorithm'
         ? $localize`:@@sig.entry.weak:Quader does not accept this signature: it relies on a key or a hash algorithm that is too weak to trust.`
         : $localize`:@@sig.entry.unsupported:Scheme not supported.`;

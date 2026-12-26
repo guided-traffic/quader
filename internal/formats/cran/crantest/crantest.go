@@ -34,6 +34,9 @@ type Spec struct {
 	// Sign, when set, adds SHA256 over every other file as R CMD build --sign writes it, and SHA256.sig, what Sign returns for it
 	// (R-CRAN-027).
 	Sign func(sha256 []byte) []byte
+	// Hidden are files added after SHA256 was written, by their path below the top directory: R's sums name no path with a name that starts
+	// with a dot (R-CRAN-027).
+	Hidden []string
 	// Tamper changes R/hello.R after SHA256 named it: a package whose signed sums no longer hold.
 	Tamper bool
 	// Fields are lines the DESCRIPTION holds after the standard ones, each ending in a line break: "Imports: Rcpp (>= 1.0.7)\n".
@@ -101,6 +104,9 @@ func Build(s Spec) []byte {
 			fmt.Fprintf(&b, "%x %d %s\n", sha256.Sum256([]byte(m[1])), len(m[1]), m[0])
 		}
 		members = append(members, [2]string{"SHA256", b.String()}, [2]string{"SHA256.sig", string(s.Sign([]byte(b.String())))})
+	}
+	for _, h := range s.Hidden {
+		members = append(members, [2]string{h, "hidden\n"})
 	}
 	if s.Tamper {
 		members[2][1] = strings.Replace(members[2][1], "Hello", "Hullo", 1)

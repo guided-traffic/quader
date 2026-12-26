@@ -79,13 +79,19 @@ func newEnv(t *testing.T) *tenv {
 	return e
 }
 
-// repo writes a remote of a root of the stub.
+// repo writes a remote of a root of the stub that every reader fills.
 func (e *tenv) repo(key, root string) {
+	e.t.Helper()
+	e.filledBy(key, root, "read")
+}
+
+// filledBy writes a remote of a root of the stub whose cache a caller with the action fills (R-AUTHZ-008).
+func (e *tenv) filledBy(key, root, action string) {
 	e.t.Helper()
 	remote := map[string]any{
 		"url": e.run.URL(root), "extraHosts": []any{}, "authMode": "none", "username": "", "password": nil,
 		"clientCertificate": nil, "headers": []any{}, "forwardAuthOnRedirect": false, "outboundProxy": map[string]any{"mode": "direct"},
-		"connectTimeoutMs": 5000, "readTimeoutMs": 15000, "sourceNetwork": nil, "cacheFillAction": "read",
+		"connectTimeoutMs": 5000, "readTimeoutMs": 15000, "sourceNetwork": nil, "cacheFillAction": action,
 		"cache": map[string]any{
 			"storeArtifacts": true, "metadataTtlSeconds": 600, "metadataRefreshTimeoutSeconds": 10, "notFoundTtlSeconds": 600,
 			"maxStaleSeconds": 0, "unusedRetentionHours": 0,

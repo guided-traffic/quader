@@ -246,7 +246,8 @@ held, each within its bound. The pass has bounds of its own: 100,000 members and
   signature check (R-CRAN-027).
 - **The sums** where present (Q-CRAN-46): every line of `SHA256` (`<sha256> <size> <path>`) and of `MD5` (`<md5> *<path>`) is checked
   against the member it names; a member missing, another size or another sum, a file `SHA256` does not name, and a `SHA256.sig` without
-  `SHA256` refuse the file as damaged. A hidden file is outside both, as R's `dir()` lists none (H-4506).
+  `SHA256` refuse the file as damaged. A hidden file is outside both, as R's `dir()` lists
+  none: the package is taken, and a signature over `SHA256` does not verify it (R-CRAN-027).
 
 ```mermaid
 flowchart LR
@@ -621,8 +622,8 @@ Priority: **P2** · Covers: PKG-CRAN-012
 
 Status: **Built** (2026-12-21, package CRAN-7): `servedIndex` and `heldFiles` of [served.go](../../../internal/formats/cran/served.go), the entry's check of
 [upstream.go](../../../internal/formats/cran/upstream.go); unit `TestR_CRAN_016_ServedIndex`, integration area `cranremote`. A dropped entry is logged with the
-remote; the screen that counts it is R-CRAN-024's (CRAN-11). The caller's view of a direct remote is R-AUTHZ-008's
-([Q-CRAN-66](#q-cran-66--a-direct-remotes-index-is-the-stored-one-for-every-reader-the-stored-files-view-is-a-virtuals)).
+remote; the screen that counts it is R-CRAN-024's (CRAN-11). The view of a caller who may not fill the remote: `storedOnly` of `served.go`
+(2026-12-26, package GAP-36, [Q-CRAN-5271](#q-cran-5271--a-direct-remote-lists-what-it-stores-to-a-caller-who-may-not-fill-it)).
 
 The three forms of R-CRAN-005 are rendered from the stored document per request, through the rendition cache (Q-CRAN-19):
 
@@ -635,16 +636,17 @@ The three forms of R-CRAN-005 are rendered from the stored document per request,
   entry's `SHA256` (R-CRAN-017).
 - **Held names**: a name the upstream's index no longer lists, of which the remote stores a version, keeps its newest stored version in
   the served index, rendered from that version's stored DESCRIPTION, and the screen marks it as no longer offered (R-REPO-079).
-- **The caller's view**: a caller who may not fill the remote is served the stored index as it stands, and a file that is not stored
-  answers `403 populate_not_permitted` (R-AUTHZ-008, Q-CRAN-66); a virtual serves such a caller the entries whose files a member stores
-  (Q-REPO-113, R-CRAN-020). A name the caller may not read is left out (R-AUTHZ-009).
+- **The caller's view**: a caller who may not fill the remote is listed what the remote stores, as a virtual lists its part (R-CRAN-020,
+  Q-CRAN-81): the upstream's entries whose files are stored, and of another name its newest stored version. Every file it is listed can be
+  downloaded; another answers `403 populate_not_permitted`, and so does an index the remote never stored (R-AUTHZ-008). A caller who may
+  fill some package of the remote sees every entry. A name the caller may not read is left out (R-AUTHZ-009).
 
 Acceptance criteria:
 
 - Unit (`cran`, `TestR_CRAN_016_ServedIndex`): CRAN's first 30 entries with the 15 `Path: 4.7.0/Recommended` ones kept, R-universe's
   `Path` removed, pak's `File` dropped, a held entry appended.
-- Integration (`cranremote`): the three forms from one fetch; a file below an entry's `Path` fetched there. The view of a caller without
-  the fill right is the engine's (R-AUTHZ-008) and is proven with the virtual (`cranvirtual`, CRAN-9).
+- Integration (`cranremote`): the three forms from one fetch; a file below an entry's `Path` fetched there; a caller without the fill
+  right is listed the stored files alone, in the index and in `archive.rds`, and downloads each.
 
 ### R-CRAN-017 · Remote: every file is checked against its entry
 Priority: **P2** · Covers: PKG-CRAN-012
@@ -688,7 +690,8 @@ document with its periods and absences and the join with the stored versions, `h
   anew by R-CRAN-009's writer: the upstream's row names and times, joined with the remote's stored source versions that are not the
   newest of their name.
 - An upstream without the file (Bioconductor and R-universe [V-live]) serves the stored versions alone, an empty list where there are
-  none (H-4424).
+  none (H-4424). So is a caller who may not fill the remote
+  ([Q-CRAN-5271](#q-cran-5271--a-direct-remote-lists-what-it-stores-to-a-caller-who-may-not-fill-it)).
 
 Acceptance criteria:
 
@@ -1083,6 +1086,8 @@ check of the content `r-sha256` in the OpenPGP scheme,
   archive and the check holds again before it verifies. Quader verifies it with the
   OpenPGP keys an administrator trusts for publishers (R-SIG-022's trust anchors, role `publisher`): **Verified** with the key, **Not
   verified** with the reason (no trusted key, a bad signature), and a package without the files shows "This package has no signature".
+  A package with hidden files, which `SHA256` never names, is not verified by a signature that holds: `unsupported`, `content_uncovered`,
+  with the first three named ([Q-CRAN-5270](#q-cran-5270--a-signature-that-leaves-files-of-the-package-out-is-not-verified-and-says-which)).
   Quader ships no keyring of R's own (H-4422). R-SIG-002's row is made with this page. `Attests` "every package file": Quader's receipt
   attestation of each (R-SIG-044's row).
 - **The Bastion** (bastion.md) serves a CRAN repository by its rules alone: package files are Downloads, immutable, with
@@ -1092,7 +1097,8 @@ check of the content `r-sha256` in the OpenPGP scheme,
 Acceptance criteria:
 
 - Unit (`internal/signatures/scheme/openpgp`, `TestR_CRAN_027_Signature`): a package of each archive signed by a key made in the test
-  (`internal/openpgp`), verified; a file changed after the signing `invalid`, `digest_mismatch`; an unknown key `no_key`. A changed
+  (`internal/openpgp`), verified; a file changed after the signing `invalid`, `digest_mismatch`; a hidden file added `unsupported`,
+  `content_uncovered`, and named, with and without the key; an unknown key `no_key`. A changed
   `SHA256` line is refused by R-CRAN-004 (`pkgfile`'s units).
 - Kit: the signature declaration and the Bastion facts.
 
@@ -2123,7 +2129,8 @@ once it is archived, and `src/contrib/<path>/<file>` where an entry's `Path` nam
 ### Q-CRAN-66 · A direct remote's index is the stored one for every reader; the stored-files view is a virtual's
 
 Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-7 — selected from the options below; it stands until
-the owner objects. Built: the engine's R-AUTHZ-008, which [served.go](../../../internal/formats/cran/served.go) leaves in place.
+the owner objects. Changed on 2026-12-26 (package GAP-36): a direct remote lists what it stores to a caller who may not fill it
+([Q-CRAN-5271](#q-cran-5271--a-direct-remote-lists-what-it-stores-to-a-caller-who-may-not-fill-it)).
 
 Context: R-CRAN-016 said a caller who may not fill the remote is served the entries whose files are stored. The engine serves such a
 caller of a direct remote the stored document as it stands and answers an uncached file `403 populate_not_permitted` (R-AUTHZ-008); only a
@@ -2131,7 +2138,7 @@ virtual restricts a member's view by whether the caller may fill it (Q-REPO-113)
 
 | Option | For | Against |
 |---|---|---|
-| (a) A direct remote follows R-AUTHZ-008 as every format's does; the view of stored files alone comes through a virtual (R-CRAN-020) (chosen) | One rule for every format; R's usual setup names a virtual (R-CRAN-023) | Such a caller of the remote itself sees entries whose files answer `403` (H-4560) |
+| (a) A direct remote follows R-AUTHZ-008 as every format's does; the view of stored files alone comes through a virtual (R-CRAN-020) (chosen) | One rule for every format; R's usual setup names a virtual (R-CRAN-023) | Such a caller of the remote itself sees entries whose files answer `403` |
 | (b) The format filters the served index by the caller's fill right | R installs only what it can fetch | A second rule beside the engine's; each request renders per caller where the rendition cache serves one form |
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-016's caller's view and its acceptance criteria.
@@ -2334,7 +2341,7 @@ files; its stored upstream index lists versions it holds no file of, and a versi
 | Option | For | Against |
 |---|---|---|
 | (a) The upstream entries whose files the remote stores; a name with none of them, its newest stored version rendered from its DESCRIPTION, as a held name (R-CRAN-016) (chosen) | Every entry the caller is shown can be fetched; an entry keeps the upstream's fields (`Path`, the digests) | A second merge kept beside the one of a caller who may fill |
-| (b) The stored upstream index as it stands | One form for every caller | `install.packages` ends in `403` through the virtual too (H-4560) |
+| (b) The stored upstream index as it stands | One form for every caller | `install.packages` ends in `403` |
 | (c) Every stored version rendered from its DESCRIPTION | No upstream index read | A `Path` entry and the upstream's digests are lost |
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-020.
@@ -2536,6 +2543,45 @@ add up. The matrix was built for every form, though only `PACKAGES.rds` needs it
 **Choice:** (a). The text forms never need the matrix. A local's own index has Quader's columns alone and no such bound. No real members come
 near: CRAN has 17 field names and 444,771 cells. **Applied in the spec:** R-CRAN-020.
 
+### Q-CRAN-5270 · A signature that leaves files of the package out is not verified, and says which
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-36) — selected from the options below; it stands until the owner
+objects. Built: `Package.Uncovered` of [sha256.go](../../../internal/formats/cran/pkgfile/sha256.go), `uncoveredRefusal` of
+[cran.go](../../../internal/signatures/scheme/openpgp/cran.go), `unsupportedWords` and `entrySentence` of
+[signature-words.ts](../../../web/src/app/views/signatures/signature-words.ts); unit `TestR_CRAN_027_Signature`.
+
+Context: R's `dir()` lists no hidden file, so `SHA256` names none, and a hidden file added to a signed package left the signature valid.
+`R CMD build` keeps hidden files authors put there, such as `.aspell/` and `vignettes/.install_extras` [I].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The package is taken; its signature is `unsupported` with a reason of its own, `content_uncovered`, and the verifier's note names the files (chosen) | No package R builds is refused or called forged; nothing reads **Verified** for bytes nobody signed; the screens and a gate say why | One reason more in the list and four texts |
+| (b) `invalid`, `digest_mismatch`, as a collection with a file its list does not name | No new word | R's own signed packages with such a file read **Invalid signature** and record `signature.invalid`, though nothing was changed |
+| (c) The upload refuses a signed package with a hidden file | The signature covers all that is stored | A package R builds and installs is refused |
+| (d) `valid`, with a note | Nothing changes | The badge says more than was signed |
+
+**Choice:** (a). The signature is verified first: a wrong one stays `invalid`. One without a known key is `content_uncovered` too, since a key
+added later is matched with the signed digest alone. **Applied in the spec:** R-CRAN-004, R-CRAN-027,
+[signatures.md](../signatures.md) R-SIG-003, R-SIG-006, R-SIG-009, R-SIG-035, R-SIG-068.
+
+### Q-CRAN-5271 · A direct remote lists what it stores to a caller who may not fill it
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-36) — selected from the options below; it stands until the owner
+objects. Built: `storedOnly` of [served.go](../../../internal/formats/cran/served.go), `storedIndex` of
+[virtual.go](../../../internal/formats/cran/virtual.go); integration area `cranremote`.
+
+Context: Q-CRAN-66 left such a caller the upstream's whole index, and `install.packages` of an entry not stored ended in `403`. The virtual
+has had the narrower list since (Q-CRAN-81).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The virtual's rule for the remote too, as a second rendition; the right asked anywhere in the repository (chosen) | One rule for both classes; every listed file can be fetched; a caller who may fill the packages of one name keeps the whole list | Two renditions of an index where both kinds of caller read it |
+| (b) The right asked per name | Exact for a caller who may fill some names | A decision per entry, 26,000 for CRAN, and a rendition per caller |
+| (c) As before | Nothing to build | R offers what it cannot install |
+
+**Choice:** (a). An index the remote never stored stays `403 populate_not_permitted`: an empty list would hide why. **Applied in the spec:**
+R-CRAN-016, R-CRAN-018.
+
 ## What this does not cover
 
 ### H-4563 · The search by Title reads the DESCRIPTIONs without an index
@@ -2682,13 +2728,6 @@ Component: the remote's check (R-CRAN-017, Q-CRAN-65). Subject: an archived vers
 **Live** for every archived file of a CRAN remote: `Meta/archive.rds` names no digest [V-live], so the file is stored as the upstream sent
 it over TLS; its DESCRIPTION's name and version are still held to its path.
 
-### H-4560 · A direct remote shows a reader who may not fill it entries it cannot fetch
-
-Component: the caller's view (R-CRAN-016, Q-CRAN-66). Subject: a caller with read but not fill on the remote itself. **Live**: the index
-lists the upstream's every entry, and `install.packages` of one not stored ends in `403 populate_not_permitted`. A virtual over the remote
-serves such a caller the stored entries alone (R-CRAN-020, Q-CRAN-81), so a reader whose R names the virtual, as the setup does
-(R-CRAN-023), does not meet it.
-
 ### H-4561 · An upstream file of a version R holds equal to a stored one is refused
 
 Component: the remote's commit (R-CRAN-017, Q-CRAN-15). Subject: an upstream directory with two files of one name whose versions R holds
@@ -2724,13 +2763,6 @@ Component: the package file (R-CRAN-004, Q-CRAN-46). Subject: a package file who
 another size or with another sum, or whose `SHA256` leaves out a file. **Dormant** until such a file is uploaded or fetched: R installs it
 and only leaves out its line "sums checked" [V-doc `install.R`]; Quader refuses it as damaged with the member's name. R's own tools write
 sums that hold [V-run].
-
-### H-4506 · A hidden file of a package is outside its sums and its signature
-
-Component: the sums and the signature (R-CRAN-004, R-CRAN-027, Q-CRAN-46). Subject: a package file with a member whose path has a name
-that starts with `.`. **Live** for such files since R-CRAN-027's signature check is built (CRAN-6): R's `dir()` lists no hidden file, so `SHA256`
-names none and a signature verified over `SHA256` says nothing of it, in R as in Quader; a hidden file added to a signed package leaves
-the signature valid.
 
 ### H-4507 · A latin1 DESCRIPTION's bytes 0x80 to 0x9F read as Windows-1252
 

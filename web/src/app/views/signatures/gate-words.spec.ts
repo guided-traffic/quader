@@ -29,7 +29,7 @@ describe('the question of a signature change (R-SIG-071)', () => {
 describe('the reasons of a refusal (R-SIG-068)', () => {
   it('R-SIG-068 a signature the gate counts as not checked may be one whose algorithm Quader does not accept, and the sentence says so', () => {
     expect(gateReasonSentence('not_checked')).toBe(
-      "Its publisher's or its build's signature could not be checked: Quader cannot read it, does not accept its algorithm, or its check failed.",
+      "Its publisher's or its build's signature could not be checked: Quader cannot read it, does not accept its algorithm, it does not cover every file, or its check failed.",
     );
   });
 });

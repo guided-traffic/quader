@@ -112,7 +112,9 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
   text no signature covers beside an inline signed message is `malformed`
   ([Q-SIG-1251](../spec/signatures.md#q-sig-1251--the-signed-text-of-an-inline-signature-is-the-message-the-object-itself-is)); a NuGet
   signature whose signed attribute names another content type than its content is `invalid`
-  ([Q-SIG-1252](../spec/signatures.md#q-sig-1252--a-nuget-signatures-content-type-is-id-data-and-its-attribute-says-so)).
+  ([Q-SIG-1252](../spec/signatures.md#q-sig-1252--a-nuget-signatures-content-type-is-id-data-and-its-attribute-says-so)); an R package
+  with hidden files, which R's signed list leaves out, is `unsupported` and the files are named
+  ([Q-CRAN-5270](../spec/formats/cran.md#q-cran-5270--a-signature-that-leaves-files-of-the-package-out-is-not-verified-and-says-which)).
 - **A Sigstore signature is verified with the hash its signer used**, SHA-256, SHA-384 or SHA-512: the one a message signature names, else
   the hash of the key's curve or SHA-256, by the check and by an ECDSA or RSA key added later alike. `invalid` means that a key
   Quader reads does not verify it; a key of another curve, size or kind is `unsupported` and named, and called weak only where it is

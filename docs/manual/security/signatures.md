@@ -19,8 +19,8 @@ A signed version carries a badge beside its number and in its page's head; a sig
 | **Invalid signature** | The only signatures do not match the content or the named publisher |
 
 Without one the details say **Not checked yet**, **Scheme not supported** (or its key, see **Verifier's note**),
-**Weak signature algorithm** (key or hash) or **No signature**; beside a registry's signature or a receipt, **No signature of the
-publisher**. A registry's signature is no badge; a file's **Signature** and its entry name it: **Registry signature verified**.
+**Weak signature algorithm**, **Not verified: files without a signature** or **No signature**. A registry's signature or a receipt alone
+reads **No signature of the publisher**. A registry's signature is no badge; its entry says **Registry signature verified**.
 
 The tab **Signatures** names the origin, to your company the uploader, and each signature's signer, time, certificate, anchor and CI job
 (**Published from**). A virtual repository lists each readable member.

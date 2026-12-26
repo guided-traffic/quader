@@ -196,10 +196,23 @@ func archivedBy(parts []varchive, name string, away func(member int, name string
 	return -1
 }
 
-// storedIndex is the part of a remote member for a caller who may not fill it (R-AUTHZ-008, Q-REPO-113, Q-CRAN-81): of each name, the
-// upstream's entries whose files the remote stores, else the newest version it stores of the name, rendered from that file's DESCRIPTION
-// as a held name is (R-CRAN-016). Every version it lists can be downloaded by that caller. x is the stored upstream index, an empty one
-// where none is stored; stored are the remote's files of the directory the view admits.
+// storedFiles are the files read yields whose names the filter lets pass, copied: what a remote stores of a directory, for storedIndex.
+func storedFiles(read func(begin func(rows.Revision) error, file func(*rows.File) error) error, filter nameFilter) ([]*rows.File, error) {
+	var out []*rows.File
+	err := read(func(rows.Revision) error { return nil }, func(r *rows.File) error {
+		if filter == nil || filter(r.Name) {
+			c := *r
+			out = append(out, &c)
+		}
+		return nil
+	})
+	return out, err
+}
+
+// storedIndex is what a remote lists to a caller who may not fill it, directly or as a member (R-AUTHZ-008, Q-REPO-113, Q-CRAN-81): of
+// each name, the upstream's entries whose files the remote stores, else the newest version it stores of the name, rendered from that
+// file's DESCRIPTION as a held name is (R-CRAN-016). Every version it lists can be downloaded by that caller. x is the stored upstream
+// index, an empty one where none is stored; stored are the remote's files of the directory the view and the caller's filter admit.
 func storedIndex(x *upstreamIndex, stored []*rows.File, view formats.ExposureView) (*index, error) {
 	have := make(map[string]bool, len(stored))
 	for _, r := range stored {

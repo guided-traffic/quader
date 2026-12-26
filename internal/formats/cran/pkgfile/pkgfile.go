@@ -148,6 +148,9 @@ type Package struct {
 	SHA256 []byte
 	// Signature is SHA256.sig as read, a detached OpenPGP signature of SHA256 not verified here (R-CRAN-027); nil without one.
 	Signature []byte
+	// Uncovered are the hidden files of a package with a SHA256, below the top directory and sorted: R's list of files leaves them out, so
+	// SHA256 names none and its signature says nothing of them (R-CRAN-027).
+	Uncovered []string
 	// MD5 reports an MD5 file, every line held to the members.
 	MD5 bool
 	// Src reports a directory src/ below the top directory, a member of it or the directory's own entry: the package has code to compile,
@@ -349,6 +352,7 @@ func (c *collector) finish() (*Package, error) {
 		if err := c.holdSHA256(p.SHA256); err != nil {
 			return nil, err
 		}
+		p.Uncovered = c.hiddenFiles()
 	}
 	if data, ok := c.kept[md5File]; ok {
 		if err := c.holdMD5(data); err != nil {

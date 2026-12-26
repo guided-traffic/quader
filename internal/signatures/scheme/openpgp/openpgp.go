@@ -93,7 +93,12 @@ func check(ctx context.Context, in scheme.Input, rd *pki.Reading) (scheme.Output
 		return scheme.Output{}, pki.Invalid(signatures.ReasonDigestMismatch, "the content is not what the signature was made over")
 	}
 	ev := &scheme.Evidence{Key: &scheme.KeyEvidence{Kind: KindOpenPGP, Signature: raw, KeyID: rd.Signer.KeyID, Hash: hashKey(sig)}}
-	return verifyKnown(in, rd, sig, raw, digest, ev)
+	out, err := verifyKnown(in, rd, sig, raw, digest, ev)
+	if err == nil && len(obj.uncovered) > 0 {
+		// A no_key signature too: a key added later is matched with the signed digest alone, which knows nothing of these files.
+		return scheme.Output{}, uncoveredRefusal(obj.uncovered)
+	}
+	return out, err
 }
 
 // read fills what a packet says of its signer (R-SIG-005): the issuer's fingerprint and key ID, the creation time, the algorithms.

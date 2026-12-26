@@ -90,6 +90,8 @@ const (
 	ReasonLimitsExceeded     = "limits_exceeded"
 	ReasonSubjectMissing     = "subject_missing"
 	ReasonContentUnreadable  = "content_unreadable"
+	// ReasonContentUncovered is a signature that holds for what it signs while the artifact has files it does not cover (unsupported).
+	ReasonContentUncovered = "content_uncovered"
 	// ReasonPublisherMismatch and ReasonPublisherUnknown are a publisher statement's (R-SIG-080): the certificate names another publisher
 	// than the statement (invalid), or the statement is of a kind Quader does not compare (unsupported).
 	ReasonPublisherMismatch = "publisher_mismatch"

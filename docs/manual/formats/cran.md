@@ -1,6 +1,6 @@
 # CRAN
 
-Keep the R packages you build, source and binaries, in a repository R installs from like CRAN, and fetch CRAN's and Bioconductor's
+Keep your R packages, source and binaries, in a repository R installs from like CRAN, and fetch CRAN's and Bioconductor's
 through Quader.
 
 | Class | What it serves | How a client reaches it |
@@ -130,10 +130,10 @@ A private remote needs the netrc file of [Install from the repository](#install-
 | a package file, also from `Archive/` | fetched once, checked against the index's `MD5sum` or `SHA256`; an archived file unchecked, as CRAN names no sum |
 | the upstream is down | what Quader stored is still listed and installed, also after the upstream drops it |
 
-A reader who may not fetch new packages through the remote gets `403` for a file Quader does not hold yet. `checksumPolicy: require`
+A reader who may not fetch new packages is listed what the remote stores; another file answers `403`. `checksumPolicy: require`
 cannot be set: CRAN names MD5 sums only.
 
-**Test connection** reads the upstream as the remote does, in stages:
+**Test connection** reads the upstream in stages:
 
 | Stage | Checks | Fails on |
 |---|---|---|
@@ -141,16 +141,16 @@ cannot be set: CRAN names MD5 sums only.
 | Index | R reads the whole index; the number of packages | an index R cannot read |
 | Package file | the first package's file against its sum; a redirect's host | a missing file, other bytes |
 
-An R-universe's files come from `r2.ropensci.org`; the remote follows that redirect, so add no host. A file past 64 MiB is checked
+An R-universe's files come from `r2.ropensci.org`; the remote follows that redirect. A file past 64 MiB is checked
 at its first install.
 
 ### Mirror
 
 In the mode [**Mirror**](../administer/remote-repositories.md#mirror) a remote stores, in background passes, the current source package
-of each name **Mirror only these packages** lists, such as `ggplot2`. A pattern with `*` mirrors nothing: name packages exactly.
+of each name **Mirror only these packages** lists. A pattern with `*` mirrors nothing: name packages exactly.
 Binaries and older versions come when a client first asks.
 
-The tab **Upstream** [searches the index](../security/remote-curation.md#the-tab-upstream) for a part of a name, the exact name first.
+The tab **Upstream** [searches the index](../security/remote-curation.md#the-tab-upstream) for a part of a name.
 **Look up by exact name** lists a package's versions, the archived ones included.
 
 ## One URL for R: a virtual repository
@@ -189,7 +189,8 @@ A file in the trash blocks its version's upload and copy until it is restored or
 ## Signatures
 
 A package R 4.6 built with `--sign` carries `SHA256.sig` over its `SHA256` file. Quader checks it with the OpenPGP keys an administrator
-trusts for publishers, and shows **Verified** or why not. Quader attests every package file it receives.
+trusts for publishers, and shows **Verified** or why not. A package with hidden files, which R does not
+sign, reads **Not verified: files without a signature**. Quader attests every package file it receives.
 
 ## Advisories
 

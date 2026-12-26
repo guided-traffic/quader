@@ -213,8 +213,9 @@ describe('The details of the signatures (R-SIG-035)', () => {
     await expectAccessible(root);
   });
 
-  it('R-SIG-035 the words name the weak algorithm only where every signature that gives the state has one; an unread scheme keeps its own', () => {
+  it('R-SIG-035 the words name the weak algorithm, or the files left uncovered, only where every signature that gives the state has that reason', () => {
     const unread = weakGem({ scheme: 'unknown', reason: 'scheme_unknown' });
+    const uncovered = weakGem({ scheme: 'openpgp', reason: 'content_uncovered' });
     const weak = 'Weak signature algorithm';
     const cases: [string, readonly SignatureEntry[], string][] = [
       ['one weak signature', [weakGem()], weak],
@@ -222,11 +223,14 @@ describe('The details of the signatures (R-SIG-035)', () => {
       ['a weak one beside a scheme Quader does not read', [weakGem(), unread], 'Scheme not supported'],
       ['a weak one beside an object that does not parse', [weakGem(), weakGem({ state: 'malformed', reason: null })], 'Scheme not supported'],
       ["a weak one beside a registry's of an unread version", [weakGem(), weakGem({ role: 'registry', reason: 'version_unsupported' })], weak],
+      ['files the signature does not cover', [uncovered], 'Not verified: files without a signature'],
+      ['one that covers not every file beside a weak one', [uncovered, weakGem()], 'Scheme not supported'],
       ['an unread scheme', [unread], 'Scheme not supported'],
       ['a publisher Quader does not compare beside a weak one', [weakGem(), weakGem({ reason: 'publisher_unknown' })], 'Publisher not compared'],
       ['no signature listed', [], 'Scheme not supported'],
     ];
     for (const [name, signatures, word] of cases) expect(unsupportedWords(signatures).word, name).toBe(word);
+    expect(entrySentence(uncovered)).toBe('Not verified: the artifact holds files this signature does not cover.');
     for (const reason of ['scheme_unknown', 'version_unsupported']) expect(entrySentence(weakGem({ reason })), reason).toBe('Scheme not supported.');
   });
 

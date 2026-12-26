@@ -214,7 +214,7 @@ describe('A refused artifact at its version and in the dashboard (R-SIG-074)', (
   it('R-SIG-074 the banner of a signature that is not checked names the algorithm Quader does not accept as a cause', async () => {
     const { root } = await version(['content:metadata-read'], true, 'not_checked');
     expect(text(root.querySelector('[data-testid="signature-banner"] p')!)).toBe(
-      'Downloads are refused in web/npm-local: it serves only artifacts with a verified signature, and @team-a/ui 1.4.0 has a signature of its publisher or its build that Quader cannot read, does not accept because of its algorithm, or could not check.',
+      'Downloads are refused in web/npm-local: it serves only artifacts with a verified signature, and @team-a/ui 1.4.0 has a signature of its publisher or its build that Quader cannot read, does not accept because of its algorithm, or could not check, or that does not cover every file.',
     );
   });
 

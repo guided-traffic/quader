@@ -47,11 +47,12 @@ func TestR_SIG_068_ARefusalOnAnEndpointWithoutPageLinksKeepsItsSentence(t *testi
 }
 
 // TestR_SIG_068_ANotCheckedRefusalNamesTheAlgorithmAsACause: a signature with an algorithm Quader does not accept (a gem's over SHA-1,
-// formats/rubygems.md R-GEMS-027) refuses with not_checked, so the client's sentence names that cause beside the unread and the failed.
+// formats/rubygems.md R-GEMS-027) and one that leaves files of the artifact out (an R package's hidden ones, formats/cran.md R-CRAN-027)
+// refuse with not_checked, so the client's sentence names both causes beside the unread and the failed.
 // Unit, microseconds.
 func TestR_SIG_068_ANotCheckedRefusalNamesTheAlgorithmAsACause(t *testing.T) {
 	const want = "Quader refused old-gem 1.0.0 of ruby/gems: its publisher's or its build's signature could not be checked: " +
-		"Quader cannot read it, does not accept its algorithm, or its check failed."
+		"Quader cannot read it, does not accept its algorithm, it does not cover every file, or its check failed."
 	if got := RefusalText("old-gem 1.0.0", qname.Repo{Project: "ruby", Key: "gems"}, ReasonNotChecked); got != want {
 		t.Fatalf("%q", got)
 	}

@@ -22,7 +22,7 @@ import (
 //	                                  fails on a file missing or another sum
 //
 // dir(recursive = TRUE) lists no hidden file and enters no hidden directory, so neither file names one and a hidden file is never
-// "not named". R installs a package whose sums fail and only leaves out its message "sums checked"; Quader refuses it as damaged: a
+// "not named": the package is read, and says which it holds (Package.Uncovered). R installs a package whose sums fail and only leaves out its message "sums checked"; Quader refuses it as damaged: a
 // file whose signed list does not hold is not the file that was signed.
 
 // excluded reports a file SHA256 never names (.hash.excluded.paths).
@@ -175,6 +175,18 @@ func finishLine(sum, p string, size int64) (sumLine, string) {
 		return sumLine{}, "names a path that is not a clean relative path"
 	}
 	return sumLine{path: p, size: size, sum: b}, ""
+}
+
+// hiddenFiles are the files of the archive no sums file names, sorted.
+func (c *collector) hiddenFiles() []string {
+	var out []string
+	for rel := range c.files {
+		if hidden(rel) {
+			out = append(out, rel)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // hidden reports a path dir(recursive = TRUE) does not list: one of its names starts with '.'.

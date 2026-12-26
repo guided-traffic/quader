@@ -29,6 +29,9 @@ const tagSignature = 2
 type object struct {
 	packets [][]byte
 	clear   *clearsign.Block
+	// uncovered are the files of the signed artifact the signature does not cover, found while its content was read (an R package's hidden
+	// files).
+	uncovered []string
 }
 
 // split finds the signature packets of an object: a cleartext message's signature block, armored signature blocks, or binary packets.

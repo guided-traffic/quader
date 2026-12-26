@@ -7185,3 +7185,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `identity` | one request more in `TestR_EP_021_AGrantIsCheckedAgainstTheTokenTable` | none measurable | one token | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: both rules are the same for every format.
+
+## 341. What a CRAN signature's uncovered files and a reader without fill add (GAP-36, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `signatures/scheme/openpgp` | `TestR_CRAN_027_Signature`: a package with one hidden file, with four, with a changed file, with another signature | under 0.01 s | five packages of a few hundred bytes | none measurable |
+| Unit, `web` | two rows and one sentence more in `signatures.spec.ts` | none measurable | the fakes' answers | none measurable |
+| Integration, `cranremote` | one subtest in the area's one installation: a reader who may not fill the remote | 0.3 s | five files of a few hundred bytes | 0.3 s in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: both rules are CRAN's own.
