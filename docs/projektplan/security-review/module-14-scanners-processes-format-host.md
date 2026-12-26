@@ -538,8 +538,8 @@ is in `go.mod`: where is it used) and what a format implementation can do to the
   .discinfo, and answers 404 for every other file of the tree" (package SRL-RPMFILES-1; R-RPM-014 to R-RPM-016, Q-RPM-680). A
   key file is known by its content, the two text files by their name; the `404` names the generic remote, which serves any file
   of the tree, scanned. Unit tests and cases of the integration areas `rpmremote` and `rpmvirtual` hold it. Of 28 published key
-  files the builder read, the 27 armored ones pass. A few documents below `repodata/` still pass unread: the gap H-5054 of
-  [rpm.md](../../spec/formats/rpm.md).
+  files the builder read, the 27 armored ones pass. The few documents below `repodata/` that this change still passed on unread
+  are read since SRF-RPMREPODATA-1 (Q-RPM-6120 of [rpm.md](../../spec/formats/rpm.md)).
 - **Module:** Scanners, external processes, the format host
 - **Location:** 
   - `internal/formats/rpm/routes.go:124-128` (`routeFileGet`, template `/{path...}`, `Kind: formats.Metadata`)

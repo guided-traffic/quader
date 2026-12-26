@@ -567,7 +567,7 @@ names the difference.
 - **Gate:** vulnsync, vulnfindings, vulnaudit
 - **Docs:** `docs/spec/vulnerability-scanning.md` R-VULN-006 and R-VULN-009 with a decision block;
   `docs/developer/vulnerabilities.md`.
-- **Depends on / collides with:** Not side by side with SRF-MATCHCANON-1, which raises adapter versions too.
+- **Depends on / collides with:** SRF-MATCHCANON-1 has landed; it raised the matcher's version and no adapter's.
 - **What a user or administrator notices:** Such an advisory gives findings, blocks and client audit results for the versions
   between its limits. After the update each ecosystem's advisories are imported again in full once.
 - **Why:** One rule at the one writer in place of five readers that must agree. Read differently from the report: the renderers
