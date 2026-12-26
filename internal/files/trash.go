@@ -59,10 +59,12 @@ func (s *Service) trashStore() (TrashStore, error) {
 	return st, nil
 }
 
-// TrashRepo resolves the repository a trash request names, with the path it names: a repository the caller cannot see is the 404 of a
-// missing one, as for a copy's target; what the caller may do there is decided per entry.
-func (s *Service) TrashRepo(ctx context.Context, c Caller, name qname.Repo, path string) (int64, error) {
-	at := coordinate(name, path, PathClass{}, authz.KindWrite, authz.Deploy)
+// TrashRepo resolves the repository a trash request names: a repository the caller cannot see is the 404 of a missing one, as for a
+// copy's target. It asks for the repository as a whole, which a grant on some of its packages or paths passes, and not for the path a
+// request narrows to: the path may be a folder above what the caller holds, and what it may see and do there is decided per entry
+// (Q-STOR-9230).
+func (s *Service) TrashRepo(ctx context.Context, c Caller, name qname.Repo) (int64, error) {
+	at := coordinate(name, "", PathClass{}, authz.KindWrite, authz.Deploy)
 	if err := c.sees(ctx, at, c.Access.Decide(ctx, at)); err != nil {
 		return 0, err
 	}

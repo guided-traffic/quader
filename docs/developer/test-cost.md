@@ -7286,5 +7286,6 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | SRF-FINDPLACE-1 | Unit, `internal/api/v1` | `TestR_SIG_038_ARepositoryFilterIsMetByAFileTheCallerSees` | 0.01 s | none | none measurable |
 | SRF-MALWAREVIEWS-1 | Unit, `internal/api/v1` | `TestR_MAL_041_TheControllersFilesAreThoseTheCallerSees` (2 callers) | 0.02 s | none | none measurable |
 | SRF-SYMBOLVIRT-1 | Unit, `internal/files` | `TestR_REPO_023_AVirtualRepositoryRoutesAFileOfNoPackageByItsRoutingName` | under 0.01 s | none | none measurable |
+| SRF-TRASHDEPLOY-1 | Integration, `files` | a subtest of `TestR_STOR_023_RestoreAndPermanentRemoval` (5 lists, 2 restores) | 0.06 s | one file of one byte | the same in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: the rules are the same for every format.

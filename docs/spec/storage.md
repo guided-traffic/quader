@@ -3461,6 +3461,8 @@ flowchart LR
 - Denied permissions answer `403`, before anything changes; a selection that names nothing in the trash can answers `404`. What lies in a
   repository the caller cannot see is not in the trash can for it: it is left out of the selection as an unknown id is
   ([Q-STOR-868](#q-stor-868--what-lies-in-a-repository-the-caller-cannot-see-is-not-in-the-trash-can-for-it)).
+  Whether it sees the repository is asked of the repository as a whole, also where a request names a path
+  ([Q-STOR-9230](#q-stor-9230--a-trash-request-asks-whether-the-caller-sees-the-repository-not-the-path)).
   Above `storage.delete.max_sync_items` files the restore runs as the job `trash-restore`, one per request and caller
   ([Q-STOR-867](#q-stor-867--a-queued-file-operation-is-one-job-per-request-and-caller)), which plans the units again and decides every
   batch on what the subject that asked holds then; a caller who sees none of it any more ends the job with that `404`. A unit that fails with an error that is no refusal does not keep the others in the trash can: the
@@ -15998,6 +16000,24 @@ id, so any signed-in caller could read the names of hidden repositories from a r
 **Choice:** (a). The caller sees a repository when it may read it, or holds `deploy` or `manage` on a file of the unit, which the listing
 shows it (R-STOR-022); a refused unit there stays the `403` with the name. The job of a large restore carries only the ids of the units it
 was queued for, and decides by the same rule. **Applied in the spec:** R-STOR-023, Q-STOR-768.
+
+### Q-STOR-9230 · A trash request asks whether the caller sees the repository, not the path
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-TRASHDEPLOY-1) — selected from the options below; it stands until
+the owner objects. **Built:** `TrashRepo` of [files/trash.go](../../internal/files/trash.go). Test: the deployer of one folder in
+`TestR_STOR_023_RestoreAndPermanentRemoval` (integration, area `files`).
+
+Context: a request that names a repository and a path was decided at that path, without the package it belongs to. Whoever holds `deploy`
+only through a pattern and no `read` got the `404` of a missing repository for the path of its own entry or for the folder above it, although
+the list without the path showed the entry.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Ask for the repository as a whole; each entry is decided on its own path and package as before (chosen) | The list shows the same entries with a path as without one, a folder above them included | None found: by its name alone the repository already answered |
+| (b) Classify the path and decide at its package | One line | A folder above the packages (a scope, a group) belongs to none and stays a `404` |
+
+**Choice:** (a). An entry the caller does not see is left out of the list, and a restore of it is the `404` of a path that holds nothing.
+**Applied in the spec:** R-STOR-023.
 
 ### Q-STOR-869 · The projects take turns at the cleanup's waiting places, slots and dispatch
 

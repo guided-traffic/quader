@@ -467,7 +467,7 @@ func TestR_AUTHZ_016_ARepositoryTheCallerMayNotKnowIsMissing(t *testing.T) {
 	ask := func(c Caller, target func(*repository.Repository), key string) (copied, trash error) {
 		svc, _ := heldSource(t, items.Item{ID: 1}, nil, target, false)
 		_, copied = svc.Copy(t.Context(), c, CopyRequest{Source: qr("held"), SourcePath: "ui", Target: qr(key)})
-		_, trash = svc.TrashRepo(t.Context(), c, qr(key), "")
+		_, trash = svc.TrashRepo(t.Context(), c, qr(key))
 		return copied, trash
 	}
 	text := func(err error) string {

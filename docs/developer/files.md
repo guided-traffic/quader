@@ -294,7 +294,7 @@ flowchart TD
   own format through its `ItemsCopier` (else `422 copy_not_supported` with the format's `NoCopy`) and refuses another format
   (`not_a_package`, Q-STOR-751).
 - The source's side is [files/copy_source.go](../../internal/files/copy_source.go) (Q-STOR-865, Q-STOR-866). `Caller.sees` answers whether the
-  caller may know a repository, for the target and for `TrashRepo`. `planSight` is `PlanSpec.See`: the store leaves out the rows it calls
+  caller may know a repository, for the target and for `TrashRepo`, which asks it without the path a request names (Q-STOR-9230). `planSight` is `PlanSpec.See`: the store leaves out the rows it calls
   kept and names none it calls unread. `asDownload` asks of one file what `Stat` and the gates would answer, for a copy and for a deploy by
   checksum; `sourceGates` asks it once per source path and run, one read of the item each, and compares the digest with the plan's.
   `lockSources` of items/copy.go compares it again in the transaction.

@@ -19,7 +19,8 @@ import (
 // TestR_STOR_023_RestoreAndPermanentRemoval runs the trash can's listing, restore and permanent removal over the management API against
 // PostgreSQL and the object store, in process: a folder's deletion listed as one and restored whole with its folder, a restore into an
 // occupied path skipped and then replaced with overwrite, a permanent removal, the job of a restore above storage.delete.max_sync_items,
-// a hidden repository that answers as a missing one, and emptying the trash can. About 3 s; eleven files of at most five bytes.
+// a hidden repository that answers as a missing one, a deployer of one folder that finds its entries there, and emptying the trash can.
+// About 3 s; twelve files of at most five bytes.
 func TestR_STOR_023_RestoreAndPermanentRemoval(t *testing.T) {
 	e := newEnv(t)
 	e.breakGlass()
@@ -28,10 +29,13 @@ func TestR_STOR_023_RestoreAndPermanentRemoval(t *testing.T) {
 	r.createRepository("vault", nil) // granted to nobody
 	e.user("keeper")
 	e.user("viewer")
+	e.user("packer")
 	e.grant(r, "trash-keeper", []string{"bin"}, authz.PatternLists{}, map[string][]string{"user:keeper": {"read", "deploy", "delete", "overwrite"}})
 	e.grant(r, "trash-viewer", []string{"bin"}, authz.PatternLists{}, map[string][]string{"user:viewer": {"read"}})
+	e.grant(r, "trash-packer", []string{"vault"}, authz.PatternLists{Include: []string{"team/in/**"}}, map[string][]string{"user:packer": {"deploy"}})
 	waitFor(t, "the policies", 10*time.Second, func() bool {
-		return r.get("viewer", "/files/it/bin/").status == 200 && r.get("keeper", "/files/it/bin/").status == 200
+		return r.get("viewer", "/files/it/bin/").status == 200 && r.get("keeper", "/files/it/bin/").status == 200 &&
+			r.get("packer", "/api/v1/trash-can/items?repository=it/vault").status == 200
 	})
 	for path, content := range map[string]string{"b/c.bin": "cee", "b/d.bin": "dee", "a.bin": "one"} {
 		if res := r.put("keeper", "/files/it/bin/"+path, content); res.status != http.StatusCreated {
@@ -227,6 +231,34 @@ func TestR_STOR_023_RestoreAndPermanentRemoval(t *testing.T) {
 		}
 		if n := e.number(`SELECT count(*) FROM items WHERE path = 'secret.bin' AND trashed_at IS NOT NULL`); n != 1 {
 			t.Errorf("%d hidden entries left in the trash can, want one", n)
+		}
+	})
+
+	t.Run("R-STOR-023 a deployer of one folder finds its entries by the repository and a folder above", func(t *testing.T) {
+		r := r.at(t)
+		if res := r.put("admin", "/files/it/vault/team/in/own.bin", "x"); res.status != http.StatusCreated {
+			t.Fatalf("%d %s", res.status, res.body)
+		}
+		if res := r.do("admin", http.MethodDelete, "/files/it/vault/team", nil); res.status != http.StatusNoContent {
+			t.Fatalf("%d %s", res.status, res.body)
+		}
+		for query, want := range map[string]int{"": 1, "?repository=it/vault": 1, "?repository=it/vault&path=team/in/own.bin": 1, "?repository=it/vault&path=team": 1, "?repository=it/vault&path=secret.bin": 0} {
+			res := r.get("packer", "/api/v1/trash-can/items"+query)
+			var got []any
+			if res.status == http.StatusOK {
+				got, _ = res.json(t)["items"].([]any)
+			}
+			if res.status != http.StatusOK || len(got) != want {
+				t.Errorf("%q: %d with %d entries, want %d: %s", query, res.status, len(got), want, res.body)
+			}
+		}
+		const restorations = "/api/v1/trash-can/restorations"
+		at := func(path string) response {
+			return r.postJSON("packer", restorations, map[string]any{"source": map[string]any{"repository": "it/vault", "path": path}})
+		}
+		hidden, none := at("secret.bin"), at("nothing.bin")
+		if hidden.status != http.StatusNotFound || none.status != http.StatusNotFound || requestID.ReplaceAllString(hidden.text(), "") != requestID.ReplaceAllString(none.text(), "") {
+			t.Errorf("a restore of an entry it does not see: %d %s, of a path that holds nothing: %d %s", hidden.status, hidden.body, none.status, none.body)
 		}
 	})
 

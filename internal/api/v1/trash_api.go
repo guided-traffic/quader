@@ -133,7 +133,7 @@ func (s *Server) trashScope(r *http.Request, svc *files.Service, repo, path, at 
 	if err != nil {
 		return 0, "", err
 	}
-	id, err := svc.TrashRepo(r.Context(), c, name, path)
+	id, err := svc.TrashRepo(r.Context(), c, name)
 	return id, path, err
 }
 
