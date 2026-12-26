@@ -352,6 +352,9 @@ type IngestOptions struct {
 	// Fill marks a remote's fill (R-REPO-025): [Store.Ingest] bounds it by MaxSize, the remote's limit, and the spool, not by
 	// storage.upload.max_size, which bounds what clients upload (R-STOR-114, Q-STOR-700). Zero MaxSize bounds it by the spool alone.
 	Fill bool
+	// Arriving, when set, receives the body of an announced length before its first byte is read: what arrived of it can be read from
+	// then on ([Arrival]). It is not called for a body of unknown length, nor for one the admission refuses.
+	Arriving func(*Arrival)
 }
 
 // AnonymousUploader is the key all anonymous callers share as uploaders: one principal, as for the upload sessions (H-592).
@@ -381,6 +384,7 @@ type Spooled struct {
 	reserved int64
 	uploader string // whose share reserved counts against, empty for none
 	closed   bool
+	arrival  *Arrival // the readers of the body beside its owner, nil for none (IngestOptions.Arriving)
 }
 
 // InMemory reports whether the body was small enough to stay in memory.
@@ -426,28 +430,32 @@ func (s *Spooled) Section(off, n int64) io.ReadSeeker {
 	return io.NewSectionReader(s.file, off, n)
 }
 
-// Close removes the spool file and returns the reserved budget. It is safe to
+// Close removes the spool file and returns the reserved budget, once the last reader of its [Arrival] has let go too. It is safe to
 // call more than once.
 func (s *Spooled) Close() error {
 	if s == nil || s.closed {
 		return nil
 	}
 	s.closed = true
-	var err error
-	if s.file != nil {
-		name := s.file.Name()
-		err = s.file.Close()
-		if rerr := os.Remove(name); rerr != nil && !errors.Is(rerr, os.ErrNotExist) {
-			err = errors.Join(err, rerr)
+	file, spool, reserved, uploader := s.file, s.spool, s.reserved, s.uploader
+	s.file, s.data, s.reserved = nil, nil, 0
+	free := func() error {
+		var err error
+		if file != nil {
+			err = file.Close()
+			if rerr := os.Remove(file.Name()); rerr != nil && !errors.Is(rerr, os.ErrNotExist) {
+				err = errors.Join(err, rerr)
+			}
 		}
-		s.file = nil
+		if spool != nil {
+			spool.release(reserved, uploader)
+		}
+		return err
 	}
-	s.data = nil
-	if s.spool != nil {
-		s.spool.release(s.reserved, s.uploader)
+	if s.arrival != nil {
+		return s.arrival.letGo(free)
 	}
-	s.reserved = 0
-	return err
+	return free()
 }
 
 // hashers is the fan-out of the single pass.
@@ -525,6 +533,7 @@ func (s *Spool) Ingest(ctx context.Context, body io.Reader, o IngestOptions) (ou
 	out = &Spooled{spool: s, uploader: o.Uploader}
 	work := out // the return statements clear out before the deferred function runs
 	defer func() {
+		work.arrival.finish(err)
 		if err != nil {
 			_ = work.Close()
 		}
@@ -533,18 +542,13 @@ func (s *Spool) Ingest(ctx context.Context, body io.Reader, o IngestOptions) (ou
 	h := newHashers()
 	switch {
 	case known && o.ContentLength <= s.memThreshold:
-		buf := make([]byte, 0, o.ContentLength)
-		b := bytes.NewBuffer(buf)
-		// One byte more than declared tells a body that is too long.
-		n, cerr := io.Copy(b, io.LimitReader(&ctxReader{ctx, body}, o.ContentLength+1))
-		if cerr != nil {
-			return nil, cerr
+		buf := make([]byte, o.ContentLength)
+		out.arrive(o, buf)
+		if err := readWhole(&ctxReader{ctx, body}, buf, out.arrival); err != nil {
+			return nil, err
 		}
-		if n != o.ContentLength {
-			return nil, lengthMismatch(fmt.Sprintf("the body differs from the declared Content-Length of %d", o.ContentLength))
-		}
-		h.write(b.Bytes())
-		out.data = b.Bytes()
+		h.write(buf)
+		out.data = buf
 	default:
 		if known {
 			if err := s.reserve(o.ContentLength, o.Uploader); err != nil {
@@ -557,6 +561,7 @@ func (s *Spool) Ingest(ctx context.Context, body io.Reader, o IngestOptions) (ou
 			return nil, fmt.Errorf("create spool file: %w", cerr)
 		}
 		out.file = f
+		out.arrive(o, nil)
 		if err := s.copyHashed(ctx, body, f, h, out, o, known, maxSize); err != nil {
 			return nil, err
 		}
@@ -571,6 +576,39 @@ func (s *Spool) Ingest(ctx context.Context, body io.Reader, o IngestOptions) (ou
 		return nil, err
 	}
 	return out, nil
+}
+
+// arrive hands the body to who wants to read it while it arrives (IngestOptions.Arriving): from the file of out, or from mem.
+func (s *Spooled) arrive(o IngestOptions, mem []byte) {
+	if o.Arriving == nil || o.ContentLength < 0 {
+		return
+	}
+	s.arrival = newArrival(o.ContentLength, s.file, mem)
+	o.Arriving(s.arrival)
+}
+
+// readWhole fills buf from body, which must end with it.
+func readWhole(body io.Reader, buf []byte, a *Arrival) error {
+	n, over := 0, make([]byte, 1) // one byte more than declared tells a body that is too long
+	for {
+		dst := buf[n:]
+		if len(dst) == 0 {
+			dst = over
+		}
+		m, err := body.Read(dst)
+		if n += m; n > len(buf) || errors.Is(err, io.EOF) && n < len(buf) {
+			return lengthMismatch(fmt.Sprintf("the body differs from the declared Content-Length of %d", len(buf)))
+		}
+		if m > 0 {
+			a.advance(int64(n))
+		}
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
 }
 
 func (s *Spool) copyHashed(ctx context.Context, body io.Reader, f *os.File, h *hashers, out *Spooled, o IngestOptions, known bool, maxSize int64) error {
@@ -622,6 +660,7 @@ func (s *Spool) copyHashed(ctx context.Context, body io.Reader, f *os.File, h *h
 				return fmt.Errorf("write spool file: %w", werr)
 			}
 			h.write(buf[:n])
+			out.arrival.advance(h.n)
 		}
 		if rerr != nil {
 			if errors.Is(rerr, io.EOF) {

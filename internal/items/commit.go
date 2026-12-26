@@ -53,6 +53,8 @@ type IngestOptions struct {
 	// Fill marks a remote's fill, bounded by MaxSize and the spool and not by storage.upload.max_size (blob.IngestOptions.Fill,
 	// R-STOR-114).
 	Fill bool
+	// Arriving receives the body while it arrives (blob.IngestOptions.Arriving): a remote's fill that its clients read meanwhile.
+	Arriving func(*blob.Arrival)
 }
 
 // UploaderOf is the uploader of a caller whose key is key (authz.Subject.UploaderKey), all anonymous callers sharing one
@@ -65,6 +67,7 @@ func UploaderOf(key string) string { return blob.UploaderOf(key) }
 func (s *Store) Spool(ctx context.Context, body io.Reader, o IngestOptions) (*Spooled, error) {
 	return s.blobs.Ingest(ctx, body, blob.IngestOptions{
 		ContentLength: o.ContentLength, MaxSize: o.MaxSize, Expect: o.Expect, Uploader: o.Uploader, Fill: o.Fill,
+		Arriving: o.Arriving,
 	})
 }
 
