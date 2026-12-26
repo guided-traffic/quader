@@ -5,6 +5,65 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-26 · Pins that belong together move in one pull request
+
+Asked on 2026-12-23: whether a pin with a release date waits for the undated pin that `make versions-check` ties to it. The
+owner on 2026-12-26: "option b". Such a pair is one group of Renovate and gets one pull request, which waits the seven days of
+the dated half: `SYFT_VERSION` with `SYFT_IMAGE`, and the cert-manager and HAProxy Ingress charts with their images. It is built
+as SRF-RENOVATEPAIRS-1 of [the fix run](plans/security-fixes-plan.md), which also changes
+[releasing.md](../developer/releasing.md#renovate).
+
+## 2026-12-26 · Named tags stand first on a package's page
+
+Open since 2026-12-19
+([Q-UI-2395](../spec/api-and-ui.md#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag)):
+whether a build that only a commit tag names may stand above an older version with a name. The owner: "option b". The versions a
+name names stand first. Builds that only a commit tag names stand below them behind one row "Commit tags" with their count, as
+the tab Upstream has it; an image of commit tags alone lists them directly. It is built as SRF-COMMITTAGORDER-1 of [the fix
+run](plans/security-fixes-plan.md), and the renders of the page go to him before it lands.
+
+## 2026-12-26 · A generic remote without a gate fetches no signature files by itself
+
+The deciding agent had recommended it for GAP-14, and it was put to the owner: "option a". Without a signature gate nothing
+judges such files, and every stored file would cost further requests to its upstream. So it stands as it was built
+([Q-GENERIC-3801](../spec/formats/generic.md#q-generic-3801--a-gate-asks-for-the-signature-files-beside-a-file)), and it is his
+decision now.
+
+## 2026-12-26 · Four builders stay
+
+Asked on 2026-12-24 whether up to six builders may work at once. He was shown the planner's calculation, 95 hours with four
+builders and 82 with five, and the recommendation of five. The owner: "VIER BUILDER". At most four work at once and the lander's
+gate counts as one of them, as [rules.md](rules.md#2--hard-rules), rule 10, has it. The question is not put again.
+
+## 2026-12-26 · Four of the parked gaps are built, three stay parked
+
+The question of [the gaps plan](plans/gaps-plan.md#questions-for-the-owner), whether item 9 pulls any of the parked items, was
+put to him one item at a time. It is answered whole.
+
+- **H-2170, a Debian package's maintainer scripts:** "Hinweis oben und Text in den Details, bitte bauen: option a". A note in
+  the head of the version's page says which scripts the package runs as root, and the details show their text. GAP-98; renders
+  of both places go to him first.
+- **H-891, the shared documentation fragments of an Ansible collection:** "option b". The fragments of the collections the
+  installation holds are merged and the others named; no text of `ansible.builtin` is shipped in Quader. GAP-99.
+- **H-2120 and H-2141, the facts of an Ansible role:** "option a", against the recommendation to leave them parked. The page of
+  a role shows its minimum Ansible version, its platforms, its licence and its entry points. GAP-100, after GAP-98; renders go
+  to him first.
+- **H-2183, the checks of Galaxy's own import:** "option c". They are not built, and it stays parked.
+- **H-35, a cached NuGet package against a digest of its upstream's catalogue:** "option b". The repository signature Quader
+  verifies (R-SIG-029) and the signature gate stand for it, and it stays parked.
+- **H-22, a second person for a change of permissions:** "option c". Every change stays in the audit log in its own transaction,
+  and it stays parked.
+
+## 2026-12-26 · A contact address may go with every measurement at a public registry
+
+Asked on 2026-12-25, since the public registries of Cargo, Composer and Maven ask automated clients for a contact address and
+none had been sent. The owner: "Option A", with a contact address of the owner's company. Asked then whether that holds for
+these hosts only or for every measurement of the kind: "option a", for every one.
+
+So a measurement at a public registry or mirror may send the address. It is a few read requests that the package's brief names,
+and never an install. The address stands in no file of the repository. What waited for it goes on: the bounds of the three
+formats (SRF-ENTRIESMEASURE-1), GAP-18a, GAP-21b, and the bound on the text of a maintainer script in GAP-98.
+
 ## 2026-12-25 · The 88 packages of the gaps plan belong to the current fix run
 
 At 17:19 the owner wrote "Alles bis W42 freigegeben" ([below](#2026-12-25--everything-until-the-start-of-w-42-is-released)).
@@ -18,8 +77,9 @@ So the 88 packages are released into the current fix run and are planned into [i
 order](plans/security-fixes-plan.md#the-order-of-the-follow-ups); a planner took the count of the open gaps again on `main` the
 same day ([the result](plans/gaps-plan.md#read-against-main-on-2026-12-25)). This word replaces his rule of 2026-12-21: no
 package waits for a discussion of its own. What only he can decide, the parked OWNER rows and the plan's question for him, is
-still put to him, one at a time. What a package changes is shown to him as the finds on the way are. At most four builders work
-at once, as before, and W-42 stays postponed.
+still put to him, one at a time (answered since, [above](#2026-12-26--four-of-the-parked-gaps-are-built-three-stay-parked)).
+What a package changes is shown to him as the finds on the way are. At most four builders work at once, as before, and W-42
+stays postponed.
 
 ## 2026-12-25 · Civitai as a source of models: planned, and three answers
 

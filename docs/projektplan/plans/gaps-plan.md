@@ -1,18 +1,20 @@
 # Item 9 · The open H gaps, planned as one effort
 
-**State (2026-12-26): planned on 2026-12-21; five of its 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
-freigegeben"), GAP-49 with chain 30, GAP-23 with chain 31 and GAP-50 and GAP-39 with chain 33, which also landed the parts
-GAP-22a, GAP-51a and GAP-18b; chain 34 lands the parts GAP-51c, GAP-21a and GAP-21c. The triage of 2026-12-26 [added
-eight](#the-30-headings-triaged-on-2026-12-26), GAP-90 to GAP-97, so 92 packages are left, about 168 builder-days [I]. The owner
-released them into the current fix run on 2026-12-25** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen
-fix lauf mit ein.", [step 4](#continue-in-a-separate-session)); 90 are to build, since GAP-47 and GAP-96 go into packages of
-[the fix run](security-fixes-plan.md). GAP-14 is in work, GAP-90 is built and held for an addendum, and GAP-21b, GAP-4a, GAP-73a
-and GAP-18a are decided and wait for a builder. A planner took the count again on 2026-12-25 (step 5) and placed them [beside
-the run's other packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of `05ce724f4` are triaged and
+**State (2026-12-26): planned on 2026-12-21; eight of its 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
+freigegeben"), GAP-49 with chain 30, GAP-23 with chain 31, GAP-50 and GAP-39 with chain 33, and GAP-13, GAP-14 and GAP-18 with
+chain 35. Chain 33 also landed the parts GAP-22a and GAP-51a, chain 34 the parts GAP-51c, GAP-21a and GAP-21c. The triage of
+2026-12-26 [added eight](#the-30-headings-triaged-on-2026-12-26), GAP-90 to GAP-97, of which GAP-90 landed with chain 35, and
+the owner pulled three more the same day, [GAP-98 to GAP-100](#g--pulled-by-the-owner-on-2026-12-26). So 91 packages are left,
+about 163.5 builder-days [I]. The owner released them into the current fix run on 2026-12-25** ("Ist hiermit teil der aktuellen
+Session. Plan das also in den aktuellen fix lauf mit ein.", [step 4](#continue-in-a-separate-session)); 89 are to build, since
+GAP-47 and GAP-96 go into packages of [the fix run](security-fixes-plan.md). GAP-98 and GAP-21b are in work, and GAP-4a and
+GAP-73a are decided and wait for a builder. A planner took the count again on 2026-12-25 (step 5) and placed them [beside the
+run's other packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of `05ce724f4` are triaged and
 consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages of 173.5 builder-days [I]
-(80 code packages of 163.5 days, 9 documentation packages of 10 days), **one question for the owner** (the parked items,
-[question 1](#questions-for-the-owner)). Once every package has landed about 935 headings remain [I]: the 829 accepted limits
-that stay, the 90 dormant gaps, the 9 parked OWNER rows and 8 headings of other verdicts narrowed to their rest.
+(80 code packages of 163.5 days, 9 documentation packages of 10 days). The plan's one question for the owner, on the parked
+items, [is answered](#questions-for-the-owner). Once every package has landed about 930 headings remain [I]: the 829 accepted
+limits that stay, the 90 dormant gaps, the 3 OWNER rows that stay parked and 8 headings of other verdicts narrowed to their
+rest.
 
 The owner, 2026-12-21: "Starte die Planung für die H-Lücken", and the same hour: "Das Ergebnis der H-Lücken muss unbedingt in einer
 seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren kann." This file and the folder
@@ -39,11 +41,11 @@ seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter 
    [decisions.md](../decisions.md#2026-12-25--the-88-packages-of-the-gaps-plan-belong-to-the-current-fix-run)). They are planned
    into [the order of that run](security-fixes-plan.md#the-order-of-the-follow-ups), [lane by
    lane](#read-against-main-on-2026-12-25), and at most four builders work at once, as before. No package waits for a discussion
-   of its own any more. What only he can decide is still put to him, one question at a time: the parked OWNER rows and the
-   [question on the parked items](#questions-for-the-owner). What a package changes is shown to him as the finds on the way are.
-   Until that day another rule held (the owner, 2026-12-21: "Punkt 9: Jede der 89 Lücken muss mit mir leider einzeln besprochen
-   werden. Aber nicht jetzt. Bitte dokumentiere alles und fahre mit deinen anderen Aufgaben fort."): each package was to be
-   discussed with him before it was built.
+   of its own any more. What only he can decide is still put to him, one question at a time; the [question on the parked
+   items](#questions-for-the-owner) is answered since 2026-12-26. What a package changes is shown to him as the finds on the way
+   are. Until that day another rule held (the owner, 2026-12-21: "Punkt 9: Jede der 89 Lücken muss mit mir leider einzeln
+   besprochen werden. Aber nicht jetzt. Bitte dokumentiere alles und fahre mit deinen anderen Aufgaben fort."): each package was
+   to be discussed with him before it was built.
 5. Before the first package, and again before the documentation packages, the [count](#count) is taken again on `main`. A heading
    added since `05ce724f4` is triaged with the columns of [gaps-triage/README.md](gaps-triage/README.md) into its group's file and
    planned here; a heading that went has its row deleted.
@@ -73,15 +75,17 @@ H-5085; chain 30 removes H-4283, H-4304, H-4775 and H-5055, narrows H-3304 and a
 H-4067, H-4069, H-4937 and H-5020 and adds H-5091; chain 32 removes H-5086, narrows H-4199, rewrites H-3048 and adds H-5094 and
 H-5096, which left 1,524 open headings; chain 33 removes H-650, H-1178, H-3761, H-4029, H-4053 and H-5054, narrows or rewrites
 H-67, H-1177, H-1180, H-4354, H-4393 and H-5024, and adds H-5098 and H-5099, which left 1,520; chain 34 removes H-4014, H-4159,
-H-4162 and H-4163, extends H-4120, rewrites H-5018 and adds H-5101, which leaves 1,517.
+H-4162 and H-4163, extends H-4120, rewrites H-5018 and adds H-5101, which left 1,517; chain 35 removes H-865, H-900, H-901,
+H-2473, H-3596 and H-4303, narrows H-3231, H-3233, H-4871 and H-5016, amends H-4057 and adds H-5100, H-5102 and H-5103, which
+leaves 1,514.
 
 **The packages:** other work has finished none of them. GAP-47 is taken over by SRF-RANGEWAIT-1. Nine are narrower than their
 sections say (GAP-2, GAP-3, GAP-10, GAP-33, GAP-35, GAP-37, GAP-41, GAP-55 and GAP-77), 78 are unchanged. 87 are to build: 38 of
 size S, 38 M and 11 L. The large ones (GAP-1, GAP-4, GAP-17, GAP-21, GAP-22, GAP-51, GAP-60, GAP-67, GAP-71, GAP-72 and GAP-73)
-are cut into 23 parts, so there are 99 builds. The decisions of 2026-12-26 made two packages of GAP-18, of which GAP-18b has
-landed, and a third part of GAP-21, of which only GAP-21b is left. Decided packages of the run take single gaps over:
-SRF-LOGINNAMES-1 H-2720 from GAP-10, the bundles FAILWORDS and BOUNDWORDS H-4538 from GAP-41, SRF-RPMBUILDSTREAM-1 and
-SRF-VIRTSHARED-1 H-4017 and H-4137 from GAP-55. SRF-FORMATCACHE-1 comes before GAP-53, GAP-54, GAP-60, GAP-20 and GAP-45.
+are cut into 23 parts, so there are 99 builds. The decisions of 2026-12-26 made two packages of GAP-18, which have both landed,
+and a third part of GAP-21, of which only GAP-21b is left. Decided packages of the run take single gaps over: SRF-LOGINNAMES-1
+H-2720 from GAP-10, the bundles FAILWORDS and BOUNDWORDS H-4538 from GAP-41, SRF-RPMBUILDSTREAM-1 and SRF-VIRTSHARED-1 H-4017
+and H-4137 from GAP-55. SRF-FORMATCACHE-1 comes before GAP-53, GAP-54, GAP-60, GAP-20 and GAP-45.
 
 **The time** [I]; no package of this plan had been built when it was read, so the first few show whether it holds. GAP-49,
 planned with 1.5 builder-days, took one builder about an hour, without its part on H-4199, which SRF-UPSTREAMPACE-1 took. The
@@ -95,44 +99,33 @@ lane, with this plan's packages alone:
 | Lane | Order |
 |---|---|
 | CI and tests | GAP-38, GAP-65, GAP-64, GAP-80 |
-| Malware, models, images, advisories | GAP-90, GAP-26, GAP-27, GAP-29, GAP-16, GAP-30, GAP-46, GAP-28, GAP-43, GAP-77, GAP-72a, GAP-68 |
-| Single formats (only the packages of one format follow each other) | GAP-17a, GAP-14, GAP-18a, GAP-17b, GAP-19, GAP-58, GAP-62, GAP-44, GAP-35, GAP-13, GAP-75, GAP-72b, GAP-71b, GAP-79, GAP-93 |
-| The shared readers of archives | GAP-24 (after GAP-90), GAP-22b, GAP-25, GAP-92 |
+| Malware, models, images, advisories | GAP-26, GAP-27 (after SRF-SCANZIPLOCAL-1), GAP-29, GAP-16, GAP-30, GAP-46, GAP-28, GAP-43, GAP-77, GAP-72a, GAP-68 |
+| Single formats (only the packages of one format follow each other) | GAP-99, then GAP-100 (after GAP-98 and SRF-ANSIBLELEFTOVER-1 too); GAP-17a, GAP-17b, GAP-19, GAP-58, GAP-62, GAP-44, GAP-35, GAP-75, GAP-72b, GAP-71b, GAP-79, GAP-93 |
+| The shared readers of archives | GAP-24 (after SRF-SCANZIPNESTED-1), GAP-22b, GAP-25, GAP-92 |
 | Sign-in, endpoints, limits | GAP-10, GAP-33, GAP-9, GAP-45 |
 | Alpine | GAP-15, GAP-20, GAP-52, GAP-55, GAP-78 |
 | RubyGems, npm, Maven, pub | GAP-3, GAP-59, GAP-61, GAP-73a, GAP-73b |
 | Screens (only the packages of one screen follow each other) | GAP-32, GAP-40, GAP-67a, GAP-69, GAP-70, GAP-66, GAP-71a, GAP-67b, GAP-97 |
 | Bastion | GAP-7, GAP-34, GAP-5, GAP-4a, GAP-4b, GAP-8, GAP-57, GAP-42, GAP-63 |
-| RPM and Debian | GAP-21b, GAP-41, GAP-2, GAP-31, GAP-56, GAP-76, GAP-74; GAP-94 in any free slot |
+| RPM and Debian | GAP-21b, GAP-41, GAP-2, GAP-31, GAP-56, GAP-76, GAP-74; GAP-98 and GAP-94 in any free slot |
 | Conda and CRAN | GAP-51b, GAP-36, GAP-53, GAP-60b, GAP-95, GAP-60a, GAP-54; GAP-96, inside SRF-FORMATCACHE-1 |
 | Downloads from a remote | GAP-47, inside SRF-RANGEWAIT-1 |
 | Restore, storage, files | GAP-37, GAP-12, GAP-6, GAP-1a, GAP-11, GAP-1b; GAP-91 after the bundle CLAIMS |
 | Documentation | GAP-81 to GAP-89 |
 
 **Free to start, no two of them share a file:** GAP-7 (a migration, and the Bastion's interface), GAP-37, GAP-10, GAP-36,
-GAP-41, GAP-35, GAP-74, GAP-12 and GAP-67a. GAP-90, which lets something real through, comes before them; it is built, and its
-addendum is in work. The others start as soon as what they wait for stands in an assembled chain: GAP-51b after the bundle
-CONDA, and GAP-22b after the bundle FAILWORDS and GAP-24.
+GAP-41, GAP-35, GAP-74, GAP-12 and GAP-67a. The others start as soon as what they wait for stands in an assembled chain: GAP-51b
+after the bundle CONDA, and GAP-22b after the bundle FAILWORDS and GAP-24.
 
-**Decided by the deciding agent on 2026-12-26:** GAP-90 and GAP-14, in work, and GAP-21b, GAP-4a, GAP-73a and GAP-18a, which
-wait for a builder, GAP-18a and GAP-21b also for the owner's answer to the first question below. What each builds, and what the
-plan had otherwise, stands in its section. **Left to decide:** GAP-53, once SRF-FORMATCACHE-1 has landed (GAP-54 follows its
-answer).
+**Decided by the deciding agent on 2026-12-26:** GAP-98 and GAP-21b, in work, and GAP-4a and GAP-73a, which wait for a builder.
+What each builds, and what the plan had otherwise, stands in its section. **Left to decide:** GAP-53, once SRF-FORMATCACHE-1 has
+landed (GAP-54 follows its answer), and SRF-SCANBROKENINNER-1 of [the fix run](security-fixes-plan.md) before GAP-25.
 
-**For the owner, one at a time.** Only the first holds anything back: one measurement of GAP-64, GAP-18a and GAP-21b.
-
-| Question | Recommended |
-|---|---|
-| Whether a measurement at public registries may name a contact address, and which (the question of SRF-MAVENENTRIES-1, open in [open.md](../open.md#4--waiting-for-the-owner)) | yes, with an address he names |
-| H-2170: a Debian package's page says that it runs scripts at installation | yes, with the scripts' text |
-| H-891: the shared documentation fragments of an Ansible collection | merge those of collections the installation holds, name the others |
-| H-2120 and H-2141: a role's page shows its platforms, its licence and its entry points | leave it parked |
-| H-2183: an upload of an Ansible collection is checked as Galaxy's own import checks it | leave it parked |
-| H-35: a cached NuGet package is compared with a digest of its upstream | leave it parked |
-| H-22: a change of permissions needs a second person | leave it parked |
-
-No questions any more: H-46 (signed backups, built by the security fixes) and H-746 (landed). Eleven parked headings are not
-asked and come back when he names one: H-1, H-2, H-803, H-810, H-821, H-1188, H-1189, H-1192, H-1215, H-2081 and H-2200.
+**Nothing of this plan waits for the owner.** He answered on 2026-12-26: a measurement at a public registry may send a contact
+address ([decisions.md](../decisions.md#2026-12-26--a-contact-address-may-go-with-every-measurement-at-a-public-registry)), and
+[the parked items](#questions-for-the-owner) are answered whole. H-46 (signed backups, built by the security fixes) and H-746
+(landed) are no questions any more. Eleven parked headings are not asked and come back when he names one: H-1, H-2, H-803,
+H-810, H-821, H-1188, H-1189, H-1192, H-1215, H-2081 and H-2200.
 
 ### The 30 headings triaged on 2026-12-26
 
@@ -143,7 +136,7 @@ H-4973 stays as Q-GEMS-60 decided it: no real gem is known to be refused.
 
 | Heading | Verdict | What follows |
 |---|---|---|
-| [H-4871](../../security/malware-scanning.md#h-4871--a-large-pytorch-archive-that-holds-more-than-torchsave-writes-stays-unscannable) | CLOSE | GAP-90, built, its addendum in work |
+| [H-4871](../../security/malware-scanning.md#h-4871--a-large-pytorch-archive-that-holds-more-than-torchsave-writes-stays-unscannable) | CLOSE | GAP-90 narrowed it with chain 35; its other two parts stay |
 | [H-4969](../../spec/vulnerability-scanning.md#h-4969--a-debian-or-alpine-name-is-not-evaluated-again-when-a-claim-changes) | CLOSE | GAP-91 |
 | [H-4988](../../spec/architecture.md#h-4988--a-link-whose-target-passes-through-another-link-is-admitted) | CLOSE | GAP-92 |
 | [H-5007](../../spec/architecture.md#h-5007--a-record-of-a-pax-header-that-go-passes-over-is-not-judged) | CLOSE | GAP-92 |
@@ -159,9 +152,9 @@ H-4973 stays as Q-GEMS-60 decided it: no real gem is known to be refused.
 | [H-4805](../../spec/architecture.md#h-4805--no-check-finds-a-write-that-hands-the-database-foreign-text-as-it-came) | PLANNED in part | SRF-TEXT-3; the rest is accepted |
 | [H-4776](../../security/malware-scanning.md#h-4776--a-burst-of-files-that-need-much-memory-holds-up-the-checks-behind-them), [H-4852](../../security/image-scanning.md#h-4852--a-runtime-that-reads-a-layer-by-a-second-description-or-with-another-reader-runs-what-the-scan-did-not-read), [H-4973](../../spec/formats/rubygems.md#h-4973--a-gem-whose-name-ends-in-a-version-and-a-platform-is-neither-stored-nor-proxied), [H-4981](../../security/command-line-login.md#h-4981--an-approval-given-while-the-approvers-credentials-are-withdrawn-still-mints-its-token), [H-5002](../../spec/formats/rpm.md#h-5002--a-form-of-primary-stored-while-no-snapshot-held-it-is-served-as-stored), [H-5017](../../spec/formats/huggingface.md#h-5017--a-small-shard-can-make-a-replica-write-a-file-of-the-largest-size), [H-5027](../../security/search.md#h-5027--a-long-path-glob-still-costs-up-to-ninety-times-a-usual-one), [H-5035](../../security/data-and-secret-flow.md#h-5035--the-helm-push-plugin-and-four-charts-of-the-dev-profile-are-fetched-without-a-digest-of-the-repositorys-own), [H-5037](../../spec/ci-federation.md#h-5037--an-issuer-created-again-has-forgotten-the-id-tokens-it-exchanged), [H-5045](../../security/repository-model.md#h-5045--a-name-first-published-at-the-bound-of-the-automatic-claims-is-not-claimed), [H-5047](../../security/agent.md#h-5047--what-a-turn-holds-in-memory-is-bounded-and-not-charged-to-the-replicas-memory-guard), [H-5049](../../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated), [H-5052](../../security/api-edge.md#h-5052--a-replay-does-not-ask-again-what-the-operation-asked-inside-its-change), [H-5060](../../spec/formats/ansible.md#h-5060--an-import-task-read-through-a-virtual-repository-asks-no-read-on-the-deployment-target), [H-5064](../../security/audit.md#h-5064--a-download-that-leaves-out-the-first-byte-or-is-cut-writes-no-download-event), [H-5065](../../security/remote-curation.md#h-5065--a-file-whose-name-does-not-carry-its-version-still-tells-a-reader-who-may-not-fill-whether-it-is-stored) | ACCEPT | they stay, each as a limit its page or a decision gives the reason for |
 
-The nine CLOSE headings make eight packages, [GAP-90 to GAP-97](#f--from-the-triage-of-2026-12-26), in this order. Their sizes
-are the reader's estimates, that of GAP-90 its decision's. None adds a leg, a set or a cost that grows with the number of
-formats.
+The nine CLOSE headings make eight packages, [GAP-90 to GAP-97](#f--from-the-triage-of-2026-12-26), in this order; GAP-90 has
+landed. Their sizes are the reader's estimates, that of GAP-90 its decision's. None adds a leg, a set or a cost that grows with
+the number of formats.
 
 ## Triage
 
@@ -254,20 +247,17 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-10](#gap-10--grants-and-addresses) | GRANTS-AND-ADDRESSES | H-3003, H-2720, H-78 | 1.5 | — | — |
 | [GAP-11](#gap-11--backup-checks) | BACKUP-CHECKS | H-564, H-792, H-793 | 2 | — | — |
 | [GAP-12](#gap-12--links-after-failover) | LINKS-AFTER-FAILOVER | H-3644 | 1.5 | — | — |
-| [GAP-13](#gap-13--ansible-docs) | ANSIBLE-DOCS | H-900, H-901, H-2473, H-3596, H-865 | 2.5 | — | — |
-| [GAP-14](#gap-14--generic-remote) | GENERIC-REMOTE | H-3231, H-3233 | 2 | — | — |
 | [GAP-15](#gap-15--apk-remote) | APK-REMOTE | H-4028, H-4032 | 2 | — | — |
 | [GAP-16](#gap-16--scanner-robustness) | SCANNER-ROBUSTNESS | H-2474, H-1661 | 1.75 | — | — |
 | [GAP-17](#gap-17--terraform-remote-trust) | TERRAFORM-REMOTE-TRUST | H-3734, H-3738, H-3583, H-3046 | 3 | — | — |
-| [GAP-18](#gap-18--gates-hold-stored) | GATES-HOLD-STORED | H-4303 | 1.5 | — | — |
 | [GAP-19](#gap-19--nuget-and-pub-answers) | NUGET-AND-PUB-ANSWERS | H-3575, H-4321, H-345 | 2.5 | — | — |
 | [GAP-20](#gap-20--shadowing-asks-upstream) | SHADOWING-ASKS-UPSTREAM | H-4036, H-4110, H-4123 | 2.5 | — | — |
 | [GAP-21](#gap-21--advisory-coverage) | ADVISORY-COVERAGE | narrows H-4003 | 1.5 | — | — |
 | [GAP-22](#gap-22--archive-walk) | ARCHIVE-WALK | H-4051 | 2 | GAP-24 | GAP-25, GAP-41 |
-| [GAP-24](#gap-24--malware-walk-depth) | MALWARE-WALK-DEPTH | H-2541, H-4057 | 1.75 | — | — |
-| [GAP-25](#gap-25--malware-walk-inner) | MALWARE-WALK-INNER | H-2540 | 2.75 | GAP-24 | GAP-22, GAP-41 |
+| [GAP-24](#gap-24--malware-walk-depth) | MALWARE-WALK-DEPTH | H-2541, H-4057 | 1.75 | SRF-SCANZIPNESTED-1 | — |
+| [GAP-25](#gap-25--malware-walk-inner) | MALWARE-WALK-INNER | H-2540 | 2.75 | GAP-24, SRF-SCANBROKENINNER-1 decided | GAP-22, GAP-41 |
 | [GAP-26](#gap-26--model-check-forms) | MODEL-CHECK-FORMS | H-3061; narrows H-3062 | 2 | — | — |
-| [GAP-27](#gap-27--model-check-nested) | MODEL-CHECK-NESTED | H-3062, H-3145 | 2.5 | GAP-26 | — |
+| [GAP-27](#gap-27--model-check-nested) | MODEL-CHECK-NESTED | H-3062, H-3145 | 2.5 | GAP-26, SRF-SCANZIPLOCAL-1 | — |
 | [GAP-28](#gap-28--signature-trust) | SIGNATURE-TRUST | H-2478, H-2477, H-2476, H-1205 | 2 | — | — |
 | [GAP-29](#gap-29--advisory-sync) | ADVISORY-SYNC | H-575, H-523 | 1.75 | — | — |
 | [GAP-30](#gap-30--image-blocks-and-releases) | IMAGE-BLOCKS-AND-RELEASES | H-811, H-4387, H-2840 | 1.5 | — | — |
@@ -331,7 +321,6 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-88](#gap-88--limits-newer-formats) | LIMITS-NEWER-FORMATS | 35 headings | 1 | GAP-82; never beside another documentation package | — |
 | [GAP-89](#gap-89--limits-formats-in-build) | LIMITS-FORMATS-IN-BUILD | 30 headings | 1 | the plans of CRAN, the editor extensions and Hex built whole; GAP-82; never beside another documentation package | — |
 | **F** | **From the triage of 2026-12-26** | | | | |
-| [GAP-90](#gap-90--scanner-file-bound) | SCANNER-FILE-BOUND | narrows H-4871 | 1.5 | — | GAP-16, GAP-24, GAP-27 |
 | [GAP-91](#gap-91--claim-rescan-os) | CLAIM-RESCAN-OS | H-4969 | 0.5 | the bundle CLAIMS of the fix run | GAP-8, GAP-21 |
 | [GAP-92](#gap-92--tar-links-and-records) | TAR-LINKS-AND-RECORDS | H-4988, H-5007 | 1.5 | GAP-22b | GAP-25 |
 | [GAP-93](#gap-93--nuget-symbol-binding) | NUGET-SYMBOL-BINDING | H-5033 | 1.5 | — | GAP-19 |
@@ -339,6 +328,10 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-95](#gap-95--conda-record-content) | CONDA-RECORD-CONTENT | narrows H-4955 | 0.5 | GAP-60b | GAP-22b, GAP-51b |
 | [GAP-96](#gap-96--conda-classic-budget) | CONDA-CLASSIC-BUDGET | narrows H-5015 | 0.5 | — | — |
 | [GAP-97](#gap-97--links-list) | LINKS-LIST | narrows H-5025 | 0.5 | — | GAP-12, GAP-34 |
+| **G** | **Pulled by the owner on 2026-12-26** | | | | |
+| [GAP-98](#gap-98--deb-maintainer-scripts) | DEB-MAINTAINER-SCRIPTS | H-2170 | 1.5 | — | — |
+| [GAP-99](#gap-99--ansible-fragments) | ANSIBLE-FRAGMENTS | H-891 | 1.5 | — | GAP-100 |
+| [GAP-100](#gap-100--ansible-role-facts) | ANSIBLE-ROLE-FACTS | H-2120, H-2141 | 2 | GAP-98, SRF-ANSIBLELEFTOVER-1 | GAP-99 |
 
 ### A · Data and security
 
@@ -499,33 +492,6 @@ No signed link points at a missing object after a failover.
 - **Builder-days [I]:** 1.5. **Depends on:** —.
 - **From:** G4 · G4-6.
 
-#### GAP-13 · ANSIBLE-DOCS
-
-An Ansible remote's documentation rows leave with their archive, and its answers are bounded.
-
-- **Closes:** [H-900](../../security/ansible-documentation.md#h-900--a-remote-versions-documentation-outlives-the-eviction-of-its-archive), [H-901](../../security/ansible-documentation.md#h-901--a-virtual-repository-falls-through-to-a-later-members-documentation), [H-2473](../../security/ansible-documentation.md#h-2473--a-full-answer-of-a-remotes-docs-blob-reads-and-parses-the-stored-document-and-is-up-to-42-mb), [H-3596](../../spec/formats/ansible.md#h-3596--a-client-that-waits-for-the-task-of-galaxys-patch-finds-none), [H-865](../../spec/formats/ansible.md#h-865--the-dependencies-of-the-client-images-are-pinned-by-version-not-by-hash).
-- **Change:** The statement that drops documentation rows also drops those whose docs-blob entry and archive are both gone (a sweep in the cleanup; `ansible_remote.sql:88-99` keeps them while the archive is cached and nothing removes them later). A member that holds the version stops the virtual's docs walk. Parallel full builds of `docs-blob/` are bounded per replica. The PATCH answers `202` with a completed task. The client images of the Ansible e2e set pin by hash.
-- **Files:** `internal/meta/postgres/queries/ansible_remote.sql`, `internal/formats/ansible/handlers_docs.go`, `deprecation.go`, `routes.go`, `test/e2e/ansibleclients/`; spec `formats/ansible.md`; security `ansible-documentation.md`, `ansible-remote.md`.
-- **Tests:** unit, about 0.3 s; integration `ansibleremote` (statements, ms) and `ansiblelocal` (about 0.5 s); an image build of the pinned clients.
-- **What CI gains:** `make test` +0.3 s; integration +0.5 s; the Ansible e2e leg unchanged in time.
-- **Builder-days [I]:** 2.5. **Depends on:** —.
-- **From:** G5 · G5-ANSIBLE.
-
-#### GAP-14 · GENERIC-REMOTE
-
-A generic remote re-checks files that change in place, and fetches their signatures.
-
-- **Closes:** [H-3231](../../spec/formats/generic.md#h-3231--a-file-that-changes-without-a-redirect-is-served-as-first-fetched), [H-3233](../../spec/formats/generic.md#h-3233--a-generic-remotes-file-shows-no-signature-until-a-client-fetched-the-file-beside-it).
-- **Decided by the deciding agent on 2026-12-26:** size L, two parts of size M each, no migration; the format contract's version goes up by one, and one switch joins the advanced settings (rendered). Both gaps hold. In work.
-- **Change, part A (H-3231):** A stored file of a generic remote is asked for again once per metadata period, and only when it is read. Where the upstream states another file, the stored one goes with its checksum and signature files, an audit event is written, and the same request fetches the new one. One detail switch, `generic.followChanges`, on by default; no patterns.
-- **Change, part B (H-3233), which can be handed on as GAP-14b:** Under a signature gate the fetch of the signature files is queued before the gate judges. Without a gate nothing is fetched by itself.
-- **Order:** one after another with anything in `internal/formats/generic/` (GAP-73b) or `internal/signatures/gate/`. Of two packages that raise the contract's version the second takes the next number and writes `contract.txt` again.
-- **Files:** `internal/formats/generic/remote.go`, `settings.schema.json`, `signatures.go`, the remote's advanced settings under `web/`; spec `formats/generic.md`; security `remote-repositories.md`.
-- **Tests:** unit, about 0.2 s; integration `genericremote` against the stub (about 1 s, bytes); renders of the advanced settings, both schemes, wide and narrow.
-- **What CI gains:** `make test` +0.2 s; integration +1 s.
-- **Builder-days [I]:** 2. **Depends on:** —.
-- **From:** G5 · G5-GENERIC.
-
 #### GAP-15 · APK-REMOTE
 
 An apk v3 package's files are held to their hashes, and a key change refetches the index.
@@ -562,21 +528,6 @@ What a Terraform remote fetches is bound by a collision-safe hash and its allowe
 - **Builder-days [I]:** 3. **Depends on:** —.
 - **From:** G1 · TF-REMOTE-TRUST.
 
-#### GAP-18 · GATES-HOLD-STORED
-
-A renamed model or dataset of the Hugging Face hub is one package under its current name. Go's `require` landed with chain 33.
-
-- **Closes:** [H-4303](../../spec/formats/huggingface.md#h-4303--a-datasets-legacy-one-segment-name-is-a-package-of-its-own).
-- **Decided by the deciding agent on 2026-12-26:** two packages. GAP-18b has landed (Q-GO-5320, Q-GO-5321): under `require` Go's own addresses, a virtual repository's too, serve no stored version the checksum database has not verified. The files address and a copy still do ([H-5098](../../spec/formats/go.md#h-5098--under-require-the-files-address-and-a-copy-serve-a-stored-version-that-was-never-verified), the row SRF-GOFILESGATE-1).
-- **Change, GAP-18a (H-4303), size M, no migration, no screen, wider than planned:** It concerns every renamed or moved model and dataset, not only the old names of one part. The remote answers a former name with a redirect to the same route under the current name, and stores under the former one only which name it has now. A rule or a claim on the former name is matched before the upstream is asked: it can refuse and admits nothing. The request that follows is decided on the current name.
-- **Order:** GAP-18a not beside a package that changes `internal/proxy/metadata.go` or the format's remote, handlers, virtual and catalogue files, nor beside GAP-71b.
-- **First step, GAP-18a:** a few anonymous requests to the public hub settle how it answers a former name, and are written down as verified facts. They wait for the owner's answer on the contact address ([open.md](../open.md#4--waiting-for-the-owner)).
-- **Files:** `internal/formats/huggingface/remote.go`; spec `formats/huggingface.md`.
-- **Tests:** unit, about 0.1 s; integration `huggingfaceremote` (about 0.5 s).
-- **What CI gains:** `make test` +0.1 s; integration +0.5 s.
-- **Builder-days [I]:** 1.5. **Depends on:** —.
-- **From:** G5 · G5-GATES.
-
 #### GAP-19 · NUGET-AND-PUB-ANSWERS
 
 NuGet's upstream vulnerability pages and search follow what the caller may read; pub counts withdrawals.
@@ -610,10 +561,10 @@ openSUSE's packages are compared with its advisories. The parts on Alpine's bran
 - **Narrows,** GAP-21b: [H-4003](../../spec/formats/rpm.md#h-4003--only-remotes-of-rocky-linux-and-almalinux-are-matched-against-advisories).
 - **Landed, GAP-21a** (Q-APK-11840): a directory of an Alpine repository names a release only where the imported data have an entry of that branch; everything else reads as not checked.
 - **Landed, GAP-21c** (Q-RPM-9830, Q-APK-11880): an RPM no row of the remote names is compared by the version in its file name before its fetch, and an Alpine package whose row names no origin is judged by its stored file before the client gets a byte. An RPM whose file name gives no version is not checked before its fetch ([H-5101](../../security/vulnerability-scanning.md#h-5101--an-rpm-whose-file-name-gives-no-version-is-not-checked-before-its-fetch)).
-- **Decided by the deciding agent on 2026-12-26:** three packages, no migration in any. All four gaps hold.
+- **Decided by the deciding agent on 2026-12-26:** three packages, no migration in any. All four gaps hold. GAP-21b is in work.
 - **Change, GAP-21b, size M:** openSUSE joins the distributions whose RPM packages are compared, by the name of the binary package in its release. The screen's reason for the others is corrected. A package of a compared remote whose release names no major version reads as not checked too. It also takes the reason in `report-summary.ts`, which speaks only of directories that name no release, and the epoch that a version from a file name lacks (GAP-21c's builder).
 - **Order:** after the bundle RPMLOCK, and not beside GAP-29 or GAP-8. GAP-51c, GAP-21a and GAP-21c, which it waited for, have landed.
-- **First step, GAP-21b:** one record of each kind, the licence and the size of the archive are read at the public source, once the owner has answered on the contact address ([open.md](../open.md#4--waiting-for-the-owner)). If the licence does not carry it, openSUSE is left out and the page says why, or it becomes a question to the owner.
+- **First step, GAP-21b,** done on 2026-12-26: every openSUSE entry of the public advisories lists binaries with their versions. No record states a licence; the public page of the data's sources names CC-BY 4.0 for them, which is taken as usable with an attribution. No record states a severity either. The builder removes repeats before the bound on a record's packages, leaves out the `NonFree` releases and the few records above the size bound, says so in what is left of H-4003, and never misses a package with an epoch in silence.
 - **Files:** `internal/formats/rpm/vuln.go` and `advisorykey`, `internal/config/vulnerabilities.go`, the vulnerability store's ecosystem query, `report-summary.ts` of the web interface; spec `vulnerability-scanning.md`, `formats/rpm.md`.
 - **Tests:** unit: the key of a package of openSUSE (0.1 s); integration `rpmremote`: one scan case from the test source, one record (about 1 s).
 - **What CI gains:** `make test` +0.1 s; integration +1 s.
@@ -635,14 +586,15 @@ A conda package's archive is read whole. That a hard link reads as its file land
 
 #### GAP-24 · MALWARE-WALK-DEPTH
 
-The malware walk reads past three levels and refuses an ambiguous zip.
+The malware walk reads past three levels.
 
 - **Closes:** [H-2541](../../security/malware-scanning.md#h-2541--below-three-levels-a-gzip-xz-or-bzip2-stream-is-handed-to-clamd-whole), [H-4057](../../security/malware-scanning.md#h-4057--a-zip-reader-other-than-pythons-zipfile-may-find-members-the-scanner-does-not-read).
-- **Change:** At depth three and below a gzip, xz or bzip2 stream is decompressed and its bytes handed on, `unpack_depth` when they begin with zstd or `ar` (`internal/malware/unpack/unpack.go:185`). A zip whose readers can disagree (several end records, bytes before it, disagreeing zip64 fields, a member only past the noted-header bound) is `unscannable` with `ambiguous_archive`.
+- **Change:** At depth three and below a gzip, xz or bzip2 stream is decompressed and its bytes handed on, `unpack_depth` when they begin with zstd or `ar` (`internal/malware/unpack/unpack.go:185`).
+- **Changed by the decisions of 2026-12-26:** a zip that readers can read in more than one way is no longer refused here, since Quader's own reader reads its members (SRF-SCANZIPUNREAD-1, landed; SRF-SCANZIPLOCAL-1 and SRF-SCANZIPNESTED-1 of [the fix run](security-fixes-plan.md), which come first). This package keeps the depth below three levels and the readers other than the zip reader. What is left of H-4057 by then is read when it starts.
 - **Files:** `internal/malware/unpack/unpack.go`, `zip.go`; spec `malware-scanning.md` (R-MAL-007, Q-MAL-166); security `malware-scanning.md`.
 - **Tests:** unit, under 2 s: five crafted archives under 4 KiB built in the test.
 - **What CI gains:** `make test` +2 s.
-- **Builder-days [I]:** 1.75. **Depends on:** —.
+- **Builder-days [I]:** 1.75. **Depends on:** SRF-SCANZIPNESTED-1.
 - **From:** G2 · G2-MAL-WALK.
 
 #### GAP-25 · MALWARE-WALK-INNER
@@ -651,10 +603,11 @@ The malware walk opens zips and cpio at any level, and the streams ClamAV cannot
 
 - **Closes:** [H-2540](../../security/malware-scanning.md#h-2540--a-zstd-stream-or-an-ar-archive-inside-a-zip-7z-or-cpio-is-read-by-nothing).
 - **Change:** The walk streams every zip it meets by its local headers (stored, deflated, method 93), every cpio (newc, odc), and lz4, lzip and `compress` streams; zstd and `ar` inside them are opened. 7z and brotli (no magic) stay in the gap's text. The new decoders go into `internal/formats/untrusted` beside the zstd and xz readers.
+- **Changed by the decisions of 2026-12-26:** the zip streamer goes, since SRF-SCANZIPNESTED-1 of [the fix run](security-fixes-plan.md) reads the members of a zip inside the content. The other containers and compressions stay. Before it, SRF-SCANBROKENINNER-1 is decided: what happens to an archive that carries broken archives as its test data.
 - **Files:** `internal/malware/unpack` (a zip streamer beside `zip.go`, `cpio.go`), the decoders in `internal/formats/untrusted`; spec `malware-scanning.md`; security `malware-scanning.md`.
 - **Tests:** unit, under 3 s: nested fixtures under 8 KiB built in the test.
 - **What CI gains:** `make test` +3 s.
-- **Builder-days [I]:** 2.75. **Depends on:** GAP-24. **Not at once with:** GAP-22, GAP-41.
+- **Builder-days [I]:** 2.75. **Depends on:** GAP-24, and the decision on SRF-SCANBROKENINNER-1. **Not at once with:** GAP-22, GAP-41.
 - **From:** G2 · G2-MAL-INNER.
 
 #### GAP-26 · MODEL-CHECK-FORMS
@@ -679,7 +632,7 @@ A pickle inside an archive is judged, and DDUF is split by range.
 - **Files:** `internal/malware/modelcheck` (`tar.go`, `zip.go`), `internal/malware/scanner/service.go` (`scanRanges`); spec `malware-scanning.md`; security `malware-scanning.md`.
 - **Tests:** unit, under 2 s: stored zips of KB members with a lowered `max_file_size`.
 - **What CI gains:** `make test` +2 s.
-- **Builder-days [I]:** 2.5. **Depends on:** GAP-26.
+- **Builder-days [I]:** 2.5. **Depends on:** GAP-26, and SRF-SCANZIPLOCAL-1 of [the fix run](security-fixes-plan.md), on whose reading of the members it builds.
 - **From:** G2 · G2-MODEL-FORMS-2.
 
 #### GAP-28 · SIGNATURE-TRUST
@@ -1502,17 +1455,7 @@ The accepted limits of CRAN, editor extensions and Hex (G6) move into their page
 
 What was read and decided stands [above](#the-30-headings-triaged-on-2026-12-26). Days and sizes are estimates [I].
 
-<details><summary>8 packages, 7 builder-days [I]: GAP-90 to GAP-97</summary>
-
-#### GAP-90 · SCANNER-FILE-BOUND
-
-The malware scanner's bound on the files of one archive is a setting of Quader's.
-
-- **Narrows:** [H-4871](../../security/malware-scanning.md#h-4871--a-large-pytorch-archive-that-holds-more-than-torchsave-writes-stays-unscannable).
-- **Change, size M:** Decided by the deciding agent on 2026-12-26 (Q-MAL-8780, Q-MAL-8781; `H-5100` reserved). Built, and held for an addendum, decided the same night and in work: a scan whose scanner process went away while it held the content spends an attempt, so content that ends the scanner is marked failed after the configured attempts and listed, instead of being sent again without end; the scanner's container clears its temporary directory at its start. The bound becomes a setting with a default, rendered into the scanner's configuration by the chart, the Compose setup and the profile for the interface, and a part of the limits' fingerprint, so what was held at the old bound is scanned again once. The way not taken, that the clean result of the model check stands in at this bound, was declined because of the owner's Q-MAL-10. It carries a migration, since the longer fingerprint does not fit its column; a sentence of the screen gains a value (rendered). The other two parts of H-4871 stay.
-- **Order:** first of the eight, since a real file is held back. Before GAP-24 and GAP-27, may run beside GAP-26; not beside what changes `internal/malware/malware.go` or its job. SRF-SCANZIPUNREAD-1 of [the fix run](security-fixes-plan.md) follows it, since both change the same files.
-- **Tests:** unit, under 1 s.
-- **Builder-days [I]:** 1.5. **Depends on:** —. **Not at once with:** GAP-16, GAP-24, GAP-27.
+<details><summary>7 packages, 5.5 builder-days [I]: GAP-91 to GAP-97</summary>
 
 #### GAP-91 · CLAIM-RESCAN-OS
 
@@ -1583,6 +1526,46 @@ The list of a repository's links shows all of them.
 - **Order:** in any free slot of the lane.
 - **Tests:** unit, one web unit case; the renders of one screen.
 - **Builder-days [I]:** 0.5. **Depends on:** —. **Not at once with:** GAP-12, GAP-34.
+
+</details>
+
+### G · Pulled by the owner on 2026-12-26
+
+His answers stand in [decisions.md](../decisions.md#2026-12-26--four-of-the-parked-gaps-are-built-three-stay-parked). Days and sizes are estimates [I].
+
+<details><summary>3 packages, 5 builder-days [I]: GAP-98 to GAP-100</summary>
+
+#### GAP-98 · DEB-MAINTAINER-SCRIPTS
+
+The page of a Debian version says which maintainer scripts the package runs as root, and shows their text.
+
+- **Closes:** [H-2170](../../spec/formats/debian.md#h-2170--a-packages-maintainer-scripts-are-not-read-so-its-page-cannot-say-that-it-runs-code-on-install).
+- **Decided by the deciding agent on 2026-12-26;** in work. Size M, one migration.
+- **Change:** The job `deb-contents` reads the control archive in its pass and keeps the scripts (a table `deb_scripts`, a column `deb_contents.scripts_read`). Its reader's version rises, so every stored Debian file is read again once. A note in the head of the page has three variants, and there is none where a package has no script or where that is not known. `config` is shown too, since debconf runs it as root; the other members of the control archive are not. In the details each script is a closed row, 40 lines first and the whole on demand. The text is untrusted: controls that change its order are left out and counted, and a script with a NUL byte or above 64 KiB is named without its text. No sentence says that a script holds standard snippets only.
+- **To settle:** the 64 KiB are a judgment. They are measured on a small sample at a Debian mirror, by ranged reads.
+- **Order:** it shares no file with SRF-DEBBUILDMEM-1; not beside SRF-DECODERCHARGE-1. The page of a version takes one package at a time, so GAP-100 comes after it.
+- **Renders:** both places go to the owner before it lands, as he was promised.
+- **Builder-days [I]:** 1.5. **Depends on:** —.
+
+#### GAP-99 · ANSIBLE-FRAGMENTS
+
+The tables of an uploaded Ansible collection show the options its modules take over from other collections.
+
+- **Closes:** [H-891](../../spec/formats/ansible.md#h-891--fragments-of-ansiblebuiltin-and-of-other-collections-are-not-merged-into-a-generated-entry), in the option he chose.
+- **Change, size M:** The documentation fragments of the collections that the installation holds are merged into the generated entry; the others are named. No text of `ansible.builtin` is shipped in Quader, so no question of a licence arises.
+- **Order:** in the generator (`internal/formats/ansible/docgen`); before GAP-100, unless a first read shows that the two share no file.
+- **From GAP-13's builder:** the generator's version (`docgen.Version`) rises, so that the reindex builds the rows again; a text added to `rows.DocSet` counts in `TextBytes`; a changed shape of the document raises `docsShape`; every answer goes through `serveDocs`.
+- **Builder-days [I]:** 1.5. **Depends on:** —. **Not at once with:** GAP-100.
+
+#### GAP-100 · ANSIBLE-ROLE-FACTS
+
+The page of an Ansible role shows its minimum Ansible version, its platforms, its licence and its entry points.
+
+- **Closes:** [H-2120](../../spec/formats/ansible.md#h-2120--a-roles-minimum-ansible-version-platforms-and-licence-are-not-shown), [H-2141](../../spec/formats/ansible.md#h-2141--a-remotes-role-has-no-entry-points).
+- **Change, size M:** One reader takes both from the role's archive, which is read already to check it (R-ANS-020). By R-UI-221 the licence stands in the line of facts, and what only a role has stands in the package details.
+- **Order:** after GAP-99, and after GAP-98, which changes the same page of a version; after SRF-ANSIBLELEFTOVER-1 of [the fix run](security-fixes-plan.md), since facts read from a role's archive need the lifetime rule it brings. What GAP-13's builder left for GAP-99 holds here too.
+- **Renders:** a changed screen; they go to the owner before it lands.
+- **Builder-days [I]:** 2. **Depends on:** GAP-98, SRF-ANSIBLELEFTOVER-1. **Not at once with:** GAP-99.
 
 </details>
 
@@ -1705,27 +1688,22 @@ per page. A builder who finds a moving heading that carries a risk a reader must
 
 ## Questions for the owner
 
-### 1 · Does item 9 pull any of the parked items?
+None is open. The one question of this plan, whether item 9 pulls any of the parked items, was answered whole on 2026-12-26, one
+item at a time ([decisions.md](../decisions.md#2026-12-26--four-of-the-parked-gaps-are-built-three-stay-parked)). H-46 was built
+by the security fixes, and H-746 landed with chain 71 after his word of 2026-12-21 ("Ja, H-746 reinnehmen, nach GAP-48
+einplanen").
 
-Eighteen hardenings and format features stand under "Parked, pulled only when he names one" in [open.md](../open.md) by his choice
-of 2026-12-06; item 9 says "every other gap", and a choice of his stands until he reverses it in so many words. Nine of them are
-OWNER rows here (H-46, H-22, H-746 since pulled and closed, H-891, H-2120, H-2141, H-2183, H-2170, H-35); the others the triagers kept as accepted limits
-because they are parked. No package of this plan depends on the answer.
+| Parked item | His answer | What follows |
+|---|---|---|
+| #126 [H-2170](../../spec/formats/debian.md#h-2170--a-packages-maintainer-scripts-are-not-read-so-its-page-cannot-say-that-it-runs-code-on-install) | to be built: "Hinweis oben und Text in den Details, bitte bauen" | [GAP-98](#gap-98--deb-maintainer-scripts) |
+| #120 [H-891](../../spec/formats/ansible.md#h-891--fragments-of-ansiblebuiltin-and-of-other-collections-are-not-merged-into-a-generated-entry) | to be built, in option (b) | [GAP-99](#gap-99--ansible-fragments) |
+| #125 [H-2120](../../spec/formats/ansible.md#h-2120--a-roles-minimum-ansible-version-platforms-and-licence-are-not-shown), [H-2141](../../spec/formats/ansible.md#h-2141--a-remotes-role-has-no-entry-points) | to be built, against the recommendation | [GAP-100](#gap-100--ansible-role-facts) |
+| #118 [H-2183](../../spec/formats/ansible.md#h-2183--the-import-does-not-check-a-licence-against-spdx-the-sanity-ignore-files-or-the-execution-environments-files), #37 [H-35](../../spec/formats/nuget.md#h-35--cached-nuget-packages-are-not-checked-against-an-upstream-digest), #31 [H-22](../../spec/authorization.md#h-22--no-two-person-rule-for-permission-changes) | stay parked | the headings stay as they are |
 
-**Answered in part (the owner, 2026-12-21):** H-746 is pulled ("Ja, H-746 reinnehmen, nach GAP-48 einplanen"), as the package
-DEB-RESUME, landed with chain 71. The other three marked "pull" wait for his word.
+These stay under "Parked, pulled only when he names one" in [open.md](../open.md), each for the reason given:
 
-| Option | What it means |
-|---|---|
-| (a) All stay parked | Item 9 builds the 89 packages above; every parked heading stays as it is |
-| (b) Pull the three marked "pull" below, keep the rest parked | three packages more, about 4.5 builder-days [I], built after the packages of their tier |
-| (c) Pull a different set | he names the items; each becomes a package here before it is built |
-
-| Parked item | Gap | Cost if pulled [I] | Recommendation |
+| Parked item | Gap | Cost if pulled [I] | Why it stays |
 |---|---|---|---|
-| #29 signed backup manifests | [H-46](../../spec/backup-and-restore.md#h-46--backup-integrity-is-not-authenticated) | M, about 1.5 days: a manifest signed with a key sealed under the key ring, checked at restore | **pull**: a forged backup is a path to an `admin` binding through a restore; it also settles part (1) of H-555 and the precondition of H-558 |
-| #120 merged doc fragments | [H-891](../../spec/formats/ansible.md#h-891--fragments-of-ansiblebuiltin-and-of-other-collections-are-not-merged-into-a-generated-entry) | M, about 1.5 days, in G5's option (b): merge the fragments of collections the installation holds, name `ansible.builtin`'s without their text | **pull (b)**: most file modules extend `ansible.builtin.files`; (b) bundles no other project's text, so no licence question arises |
-| #126 Debian maintainer scripts | [H-2170](../../spec/formats/debian.md#h-2170--a-packages-maintainer-scripts-are-not-read-so-its-page-cannot-say-that-it-runs-code-on-install) | M, about 1.5 days: list `preinst`, `postinst`, `prerm`, `postrm` from the control archive under R-ARCH-028's bounds | **pull**: npm's page already says that a version runs an install script (R-UI-221), and a decision at one format holds for every format; the contents job already opens the archive |
 | #31 two-person rule | [H-22](../../spec/authorization.md#h-22--no-two-person-rule-for-permission-changes) | L: pending changes approved by a second administrator | keep: an approval step in every permission change goes against "simple by default" |
 | #33 spool encryption | [H-2](../../spec/architecture.md#h-2--the-upload-spool-is-not-encrypted-by-quader) | — | keep: the node's disk encryption covers it |
 | #34 parser sandbox | [H-1](../../spec/architecture.md#h-1--format-code-runs-in-process-without-isolation) | L [I] | keep: the `scanner` role already isolates image analysis, and R-ARCH-028 bounds memory, time and expansion |
@@ -1735,13 +1713,7 @@ DEB-RESUME, landed with chain 71. The other three marked "pull" wait for his wor
 | #41 Java archives in the image scan | [H-810](../../security/image-scanning.md#h-810--java-archives-are-not-analysed) | — | keep: the default tool, Grype, reads them (`deploy/helm/quader/values.yaml:226-229` [V]); only a Trivy image lacks them |
 | #110 OCI, Debian and generic documentation | [H-2081](../../spec/api-and-ui.md#h-2081--documentation-that-belongs-to-oci-debian-and-generic-files-is-not-shown-as-documentation) | M each kind [I] | keep: each kind of documentation needs a reader of its own and his decision whether it is regularly present (its own text) |
 | #118 Galaxy import checks | [H-2183](../../spec/formats/ansible.md#h-2183--the-import-does-not-check-a-licence-against-spdx-the-sanity-ignore-files-or-the-execution-environments-files) | M, and an SPDX list to keep current | keep: the checks refuse or warn about nothing a client needs |
-| #125 role metadata | [H-2120](../../spec/formats/ansible.md#h-2120--a-roles-minimum-ansible-version-platforms-and-licence-are-not-shown), [H-2141](../../spec/formats/ansible.md#h-2141--a-remotes-role-has-no-entry-points) | M each | keep: roles are Galaxy's legacy path, served by translation (Q-ANS-6) |
 | #127 Debian upstream descriptions | [H-2200](../../spec/remote-curation.md#h-2200--a-debian-package-of-the-upstream-shows-no-long-description-homepage-or-relations) | M [I], with a schema change and the parse of `Translation-en` | keep: the tab already says these are shown once a version is stored (its own text) |
-
-**Recommendation: (b).** The three marked "pull" each close a gap a user or an administrator meets (a forged backup, empty
-documentation tables, a package page that does not say it runs code) at M cost without a new step in
-the plain path; the rest either cost money, add a step against "simple by default", or prove a second time what a check already
-proves.
 
 ## Spot checks
 
@@ -1791,8 +1763,8 @@ triage file is corrected and says so.
 | [H-4011](../../spec/formats/rpm.md#h-4011--a-change-of-the-folder-depth-is-taken-without-its-check) | RPM's index wiring (STALE) | `internal/app/wire_rpm_index.go:168-175` | agreed: delete [V] |
 | [H-4241](../../spec/formats/rubygems.md#h-4241--versions-names-a-version-a-delivery-rule-refuses) | RubyGems' build (STALE) | `internal/formats/rubygems/build.go:37-48` | agreed: delete; the heading itself says closed [V] |
 | [H-4028](../../spec/formats/alpine.md#h-4028--a-v3-packages-data-is-not-checked-against-its-file-hashes) | apk's decoder | `internal/formats/apk/adb/decode.go:28-32` | agreed [V] |
-| [H-3231](../../spec/formats/generic.md#h-3231--a-file-that-changes-without-a-redirect-is-served-as-first-fetched) | the generic remote | `internal/formats/generic/remote.go:17-19` | agreed [V] |
-| [H-900](../../security/ansible-documentation.md#h-900--a-remote-versions-documentation-outlives-the-eviction-of-its-archive) | the Ansible remote's queries | `internal/meta/postgres/queries/ansible_remote.sql:88-99` | agreed [V] |
+| [H-3231](../../spec/formats/generic.md#h-3231--a-generic-remote-can-serve-a-file-its-upstream-has-replaced) | the generic remote | `internal/formats/generic/remote.go:17-19` | agreed; narrowed by GAP-14 with chain 35 [V] |
+| H-900, closed by GAP-13 | the Ansible remote's queries | `internal/meta/postgres/queries/ansible_remote.sql:88-99` | agreed [V] |
 | [H-564](../../spec/ha-and-helm.md#h-564--the-platform-check-does-not-show-that-a-base-backup-exists-or-a-restore-works) | the platform backup | `internal/backup/platform/platform.go:28-34` | agreed [V] |
 | H-3761, closed by GAP-18b | Go's verification | `internal/formats/go/verify.go:130-145` | agreed [V] |
 | [H-3734](../../security/terraform.md#h-3734--a-git-locations-tree-is-bound-by-sha-1-without-collision-detection) | the Terraform git pack and `go.mod` | `internal/formats/terraform/git_pack.go:10`, `:109`; no `sha1cd` in `go.mod` | agreed [V] |
