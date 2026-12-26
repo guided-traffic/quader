@@ -266,7 +266,7 @@ func TestSystemInfo(t *testing.T) {
 		if info.Replicas.Roles["worker"].Live != 1 {
 			t.Errorf("worker = %+v", info.Replicas.Roles["worker"])
 		}
-		if info.BaseUrl != "https://quader.example.com" || info.BaseUrlSource != gen.Config {
+		if info.BaseUrl != "https://quader.example.com" || info.BaseUrlSource != gen.SystemInfoBaseUrlSourceConfig {
 			t.Errorf("baseUrl %q %q", info.BaseUrl, info.BaseUrlSource)
 		}
 		if info.Valkey.DegradedReplicas == nil || *info.Valkey.DegradedReplicas != 1 {

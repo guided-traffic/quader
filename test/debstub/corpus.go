@@ -146,6 +146,7 @@ type pkgDef struct {
 	// long is the long description the control file and the Packages paragraph carry inline, as most third-party archives do;
 	// translated one that only the English translation of the component holds, as Debian's archive does (R-DEB-036, Q-CUR-269).
 	long, translated []string
+	scripts          []debgen.Script
 }
 
 // stableDefs and testingDefs are the two suites' packages. The testing suite carries newer versions and one more package.
@@ -178,7 +179,7 @@ func defs(suite string) []pkgDef {
 func buildPkg(d pkgDef, arch string) (*pkg, error) {
 	spec := debgen.Spec{
 		Package: d.name, Version: d.version, Architecture: arch, Depends: d.depends, Provides: d.provides,
-		Description: d.desc, LongDescription: d.long,
+		Description: d.desc, LongDescription: d.long, Scripts: d.scripts,
 	}
 	if d.source != "" {
 		spec.Source = d.source
@@ -230,12 +231,13 @@ func buildSource(name, version, comp string, binaries []string) (*srcPkg, error)
 	return sp, nil
 }
 
-func newCorpus() (*corpus, error) {
+func newCorpus(scripts map[string][]debgen.Script) (*corpus, error) {
 	c := &corpus{binaries: map[string]map[string][]*pkg{}, sources: map[string][]*srcPkg{}, static: map[string][]byte{}}
 	cache := map[string]*pkg{}
 	for _, suite := range []string{SuiteStable, SuiteTesting} {
 		c.binaries[suite] = map[string][]*pkg{}
 		for _, d := range defs(suite) {
+			d.scripts = scripts[d.name]
 			for _, arch := range d.arches {
 				key := d.name + "_" + d.version + "_" + arch
 				p := cache[key]

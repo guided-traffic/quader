@@ -11,14 +11,16 @@ import (
 	"time"
 
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
+	"github.com/guided-traffic/quader/test/debstub/debgen"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph: a package file a remote repository cached has the row of its
 // control paragraph a local one has (R-DEB-037), so the package API answers its description, its control fields and the suite and
-// component of the index that listed it; the removal of the cached file takes the row with it.
+// component of the index that listed it; the same reading tells the maintainer scripts of the cached file (R-DEB-3980); the removal of the
+// cached file takes the row with it.
 func TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph(t *testing.T) {
-	e := newEnv(t)
+	e := newEnvWith(t, envOptions{scripts: map[string][]debgen.Script{"quader-hello": {{Name: "postinst", Text: "#!/bin/sh\nldconfig\n"}}}})
 	repo := e.fresh(true)
 	e.fetchIndexes(repo)
 	eventually(t, 10*time.Second, "the rows", func() bool { return e.liveRows(e.repoID(repo), "") > 0 })
@@ -69,8 +71,13 @@ func TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph(t *testing
 	// The job that wrote the row queued the reading of the cached file's data archive (R-DEB-039): the file list answers.
 	eventually(t, 30*time.Second, "the data archive read", func() bool {
 		a := e.st.Do(apiRep, "GET", "/api/v1/packages/"+id+"/versions/"+url.PathEscape(version)+"/contents", e.admin, nil)
-		return a.Status == http.StatusOK && strings.Contains(string(a.Body), `"path":"/usr/bin/quader-hello"`)
+		return a.Status == http.StatusOK && strings.Contains(string(a.Body), `"path":"/usr/bin/quader-hello"`) &&
+			jsonText(t, a.JSON(t)["maintainerScripts"]) == `{"items":[{"bidi":0,"controls":0,"kind":"text","lines":2,"name":"postinst","size":19,`+
+				`"text":"#!/bin/sh\nldconfig\n"}],"state":"read"}`
 	})
+	if v := e.st.Do(apiRep, "GET", "/api/v1/packages/"+id+"/versions/"+url.PathEscape(version), e.admin, nil).JSON(t); jsonText(t, v["metadata"].(map[string]any)["maintainerScripts"]) != `["postinst"]` {
+		t.Errorf("the version's scripts: %v", v["metadata"])
+	}
 	if arch, _ := md["architectures"].([]any); len(arch) != 1 || arch[0] != "amd64" {
 		t.Errorf("architectures %v, want [amd64]", md["architectures"])
 	}

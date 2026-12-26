@@ -32,7 +32,7 @@ let nextDisclosureId = 1;
         (click)="flip()"
       >
         <span class="material-icons chevron" aria-hidden="true">chevron_right</span>
-        <span>{{ heading() }}</span>
+        <span>{{ heading() }}@if (name()) {&ngsp;<code translate="no">{{ name() }}</code>}</span>
         <!-- The space is the heard one between the heading and its number ("System repositories 2"); a flex row gives it no room. -->
         @if (count(); as c) {
           &ngsp;<quader-count [count]="c" />
@@ -158,6 +158,8 @@ let nextDisclosureId = 1;
 })
 export class Disclosure {
   readonly heading = input.required<string>();
+  /** The name of the thing the heading speaks of, after it in the code font: a file's or a script's name. Empty for none. */
+  readonly name = input('');
   /** One muted line under the heading that says what is inside. */
   readonly hint = input('');
   /**

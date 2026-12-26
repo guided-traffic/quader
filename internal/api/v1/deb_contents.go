@@ -21,6 +21,7 @@ import (
 type DebContentsStore interface {
 	VersionContents(ctx context.Context, repoID int64, pkg, version string) ([]rows.ContentsHead, error)
 	ContentsFiles(ctx context.Context, itemID int64, needle string, offset, limit int) (rows.ContentsPage, error)
+	ContentsScripts(ctx context.Context, itemID int64) ([]rows.Script, error)
 }
 
 // The bounds of the operation (R-DEB-039).
@@ -141,7 +142,11 @@ func (s *Server) contentsOf(ctx context.Context, st DebContentsStore, sc view.Sc
 	if arch != nil && h.Architecture != *arch {
 		return gen.PackageVersionContents{}, docsNotFound()
 	}
-	out := gen.PackageVersionContents{Repository: repoName(repo), Architecture: h.Architecture, Architectures: archs}
+	scripts, err := scriptsOf(ctx, st, h)
+	if err != nil {
+		return gen.PackageVersionContents{}, err
+	}
+	out := gen.PackageVersionContents{Repository: repoName(repo), Architecture: h.Architecture, Architectures: archs, MaintainerScripts: scripts}
 	switch h.State {
 	case rows.ContentsPending:
 		out.State = gen.PackageVersionContentsStatePending
@@ -206,6 +211,28 @@ func (s *Server) contentsOf(ctx context.Context, st DebContentsStore, sc view.Sc
 	out.Files = &gen.PackageFileList{
 		Total: int32(min(h.FileCount, 1<<30)), Kept: int32(min(h.FilesKept, 1<<30)), //nolint:gosec // bounded by the reader
 		Matched: int32(min(matched, 1<<30)), Offset: int32(offset), Items: items, //nolint:gosec // bounded above
+	}
+	return out, nil
+}
+
+// scriptsOf answers the maintainer scripts of a package file (R-DEB-3980), whatever became of its data archive: what the package runs on
+// the machine that installs it is a fact of the artifact, so whoever reads the version reads it and the wiki rule is not asked.
+func scriptsOf(ctx context.Context, st DebContentsStore, h rows.ContentsHead) (gen.PackageMaintainerScripts, error) {
+	out := gen.PackageMaintainerScripts{State: gen.PackageMaintainerScriptsState(h.Scripts), Items: []gen.PackageMaintainerScript{}}
+	if h.Scripts != rows.ScriptsRead {
+		return out, nil
+	}
+	list, err := st.ContentsScripts(ctx, h.ItemID)
+	if err != nil {
+		return out, errs.Wrap(err, "api.getPackageVersionContents")
+	}
+	for _, x := range list {
+		e := gen.PackageMaintainerScript{Name: gen.PackageMaintainerScriptName(x.Name), Kind: gen.PackageMaintainerScriptKind(x.Kind), Size: x.Size}
+		if e.Kind == gen.PackageMaintainerScriptKindText {
+			lines, bidi, controls := int32(x.Lines), int32(x.Bidi), int32(x.Controls) //nolint:gosec // counts of a bounded text (debfile.MaxScript)
+			e.Text, e.Lines, e.Bidi, e.Controls = &x.Text, &lines, &bidi, &controls
+		}
+		out.Items = append(out.Items, e)
 	}
 	return out, nil
 }

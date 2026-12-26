@@ -54,7 +54,12 @@ type Spec struct {
 	Changelog string
 	Copyright string
 	Files     []string
+	// Scripts are the maintainer scripts of the control archive, in the order given; none by default.
+	Scripts []Script
 }
+
+// Script is a maintainer script: its name in the control archive (postinst) and its text.
+type Script struct{ Name, Text string }
 
 func (s Spec) maintainer() string {
 	return orDefault(s.Maintainer, "quader test archive <debstub@quader.invalid>")
@@ -173,11 +178,15 @@ func Build(s Spec) (*Deb, error) {
 	md5sum := md5.Sum(script) //nolint:gosec // see the import
 	md5sums := hex.EncodeToString(md5sum[:]) + "  " + strings.TrimPrefix(s.ScriptPath(), "/") + "\n"
 
-	ctrlTar, err := tarGz([]entry{
+	ctrl := []entry{
 		{name: "./", dir: true},
 		{name: "./control", data: []byte(control), mode: 0o644},
 		{name: "./md5sums", data: []byte(md5sums), mode: 0o644},
-	})
+	}
+	for _, x := range s.Scripts {
+		ctrl = append(ctrl, entry{name: "./" + x.Name, data: []byte(x.Text), mode: 0o755})
+	}
+	ctrlTar, err := tarGz(ctrl)
 	if err != nil {
 		return nil, err
 	}

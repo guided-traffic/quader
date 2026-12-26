@@ -13,9 +13,9 @@ import (
 )
 
 // viewAdapter is the format's part of the package screens (R-DEB-030): the versions in dpkg order and, from the rows of the stored
-// files, the first line of the Description, the architectures, the coordinates, the control fields with the relations parsed (R-DEB-038)
-// and the licences of the copyright file (R-DEB-039). There is no README; the changelog, the copyright and the file list are read by
-// their own operation (R-DEB-039). It runs no SQL: the data port answers.
+// files, the first line of the Description, the architectures, the coordinates, the control fields with the relations parsed (R-DEB-038),
+// the licences of the copyright file (R-DEB-039) and the names of the maintainer scripts (R-DEB-3980). There is no README; the changelog,
+// the copyright, the file list and the scripts' text are read by their own operation (R-DEB-039). It runs no SQL: the data port answers.
 type viewAdapter struct{}
 
 var _ formats.ViewAdapter = viewAdapter{}
@@ -75,7 +75,8 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 
 // metadataOf is the `metadata` object of a version's details: the architectures, the coordinates and the control fields of R-DEB-030,
 // and of R-DEB-038 the relations parsed into groups of alternatives (a field that does not follow the grammar is sent as text under
-// relationsText), the extended description in its paragraphs, Multi-Arch and Essential.
+// relationsText), the extended description in its paragraphs, Multi-Arch and Essential; and the names of the maintainer scripts once
+// they are read of every file, none as an empty list (R-DEB-3980).
 func metadataOf(v rows.VersionView) map[string]any {
 	m := map[string]any{}
 	arch := append([]string(nil), v.Architectures...)
@@ -99,6 +100,9 @@ func metadataOf(v rows.VersionView) map[string]any {
 	}
 	if long := control.LongDescription(v.Fields["Description"]); len(long) > 0 {
 		m["longDescription"] = long
+	}
+	if v.ScriptsRead {
+		m["maintainerScripts"] = append([]string{}, v.Scripts...)
 	}
 	relations, text := map[string]any{}, map[string]string{}
 	for _, f := range control.RelationFields {

@@ -396,8 +396,8 @@ Built (2026-12-25, package SRF-DEBROOTSUM-1): the fields of a normalized paragra
   entry or an entry with two extension headers of a kind
   ([Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)). The upload never decompresses the data archive: what it tells
   (the changelog, the copyright, the file list) is read after the file is stored, by a job under bounds of its own (R-DEB-039,
-  Q-DEB-140).
-- **Control file.** Only the member `./control` (or `control`) of the control archive is read; it must be a regular file. It is
+  Q-DEB-140), which reads the control archive's scripts as well (R-DEB-3980).
+- **Control file.** An upload reads only the member `./control` (or `control`) of the control archive; it must be a regular file. It is
   one deb822 paragraph ([Debian Policy, chapter 5](https://www.debian.org/doc/debian-policy/ch-controlfields.html)):
   `Package`, `Version`, `Architecture`, `Maintainer` and `Description` are required; names follow R-DEB-002.
 - **Strict syntax, because Quader copies the paragraph into its indexes** (R-DEB-034): field names match
@@ -1730,7 +1730,7 @@ Priority: **P2** · Covers: PKG-DEB-010
 - The view adapter orders versions by dpkg order (`Compare`, R-DEB-002) and describes a version from its rows: the first line of
   `Description`, and as metadata the architectures, the coordinates, `Maintainer`, `Section`, `Priority`, `Installed-Size`,
   `Homepage` and `Source`, with the relations parsed, the long description, `Multi-Arch` and `Essential` of R-DEB-038; the licences are
-  those of the copyright file (R-DEB-039). There is no README; the changelog and the copyright file of R-DEB-039 are the format's wiki
+  those of the copyright file (R-DEB-039), and the names of its maintainer scripts are the member `maintainerScripts` (R-DEB-3980). There is no README; the changelog and the copyright file of R-DEB-039 are the format's wiki
   content ([authorization.md](../authorization.md) R-AUTHZ-034), answered by their own operation, and a repository's wiki level
   decides who reads them (Q-DEB-143).
 - For a remote repository the screens show the versions whose files are stored, named by the parsed rows (R-DEB-023) and described
@@ -1878,11 +1878,13 @@ they are shown wherever they are present. This revises R-DEB-007, which never re
   Debian repository that holds a live file without a row of the current reader: a starting worker queues the task while such a file
   exists, so a store upgraded to this reader is read within its first runs, without an upstream request; until then the version shows
   its relations, long description and facts (they come from the control paragraph, R-DEB-038) and its contents are `pending`. A change
-  of what the reader keeps raises its version (`deb_contents.reader`), and the task reads every file again.
+  of what the reader keeps raises its version (`deb_contents.reader`), and the task reads every file again; the version is 2 since the
+  maintainer scripts are read (R-DEB-3980).
 - **The operation.** `GET /api/v1/packages/{packageId}/versions/{version}/contents` answers, for one package file of a visible version
   (the first architecture, or `architecture=`), the state (`available`, `pending`, `unavailable`), the architectures, the changelog, the
   copyright with its licences, the target of a linked documentation directory, and a page of the file list (`q` filters the paths
-  without case, `offset`, `limit` of at most 1,000) with the total, the number kept and the number that match. The repository is chosen
+  without case, `offset`, `limit` of at most 1,000) with the total, the number kept and the number that match, and in every state the
+  maintainer scripts (R-DEB-3980). The repository is chosen
   as the documentation operations choose it (`repository=`; else local before remote; a virtual repository by its members). The
   reason of a refusal is told only to a caller who reads the repository's configuration.
 - **Wiki content.** The changelog and the copyright are the uploader's or the upstream's text: wiki content (R-AUTHZ-034), absent for a
@@ -1909,6 +1911,68 @@ Acceptance criteria:
   rows deleted, as for a store from before the reader, the contents are `pending` and the task reads them again
   (`TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself`, integration, area `deblocal`). A cached package file's file list
   answers after its description (`TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph`, area `debremote`).
+
+### R-DEB-3980 · The scripts a package runs as root are named on its version's page and shown as text
+Priority: **P1** · Covers: quader-only
+
+Built (2026-12-26, package GAP-98): [scripts.go](../../../internal/formats/deb/debfile/scripts.go) (the reader),
+[contents.go](../../../internal/formatdata/deb/contents.go) (the rows),
+[deb_contents.go](../../../internal/api/v1/deb_contents.go) (the operation), migration
+[00370_deb_scripts.sql](../../../internal/meta/postgres/migrations/00370_deb_scripts.sql),
+[deb-scripts.html](../../../web/src/app/views/packages/deb-scripts.html) and `debRuns` of
+[version-metadata.ts](../../../web/src/app/views/packages/version-metadata.ts) (the page).
+
+A Debian package runs up to five members of its control archive as root on the machine that installs it. By the owner's decision of
+2026-12-26 the version's page names them where a person decides to install, and shows their text in Details; the same for a local file, a
+cached one and what a virtual repository shows of its members.
+
+| Script | When the package tool runs it |
+|---|---|
+| `config` | before the installation, to ask debconf's questions |
+| `preinst` | before the files are unpacked, at an installation and an upgrade |
+| `postinst` | after the files are unpacked, when the package is configured |
+| `prerm` | before the package is removed or its files are replaced by another version's |
+| `postrm` | after the package is removed, purged or replaced by another version |
+
+- **Where they are read.** The job `deb-contents` (R-DEB-039) reads the control archive in the same pass over the stored file, under the
+  bounds of R-DEB-034. Neither archive decides for the other: a refused data archive keeps the scripts, and a control archive that cannot
+  be read to its end keeps the changelog, the copyright and the file list.
+- **What is kept** of each script, in rows of `deb_scripts` beside the file's row of `deb_contents`: the name, the declared size and one
+  of four kinds.
+
+  | Kind | What it is | The page |
+  |---|---|---|
+  | `text` | a file of at most 128 KiB without a NUL byte | the text, its lines and size |
+  | `too_large` | a longer file | the name and the size; a script is never cut |
+  | `binary` | a file with a NUL byte | the name and the size |
+  | `not_file` | no regular file | the name |
+
+- **The text** is the script's bytes in their order. A line that is not UTF-8 is read as ISO-8859-1, and CR LF is a line feed. The
+  characters that change the reading direction and the other control characters but the tab and the line feed are left out, and the page
+  says how many.
+- **The state** of a file's scripts is `pending` (the current reader has not read the file), `read`, or `unread` (its control archive could
+  not be read). Only `read` without a script means that there is none.
+- **The API** ([api-and-ui.md](../api-and-ui.md) R-API-029). The version's `metadata.maintainerScripts` lists the names over its files in the
+  table's order; empty when it has none, absent until the scripts of every file are read. `GET …/versions/{version}/contents` answers
+  `maintainerScripts: {state, items}` for one file in every state of its data archive. The scripts are facts of the artifact and no wiki
+  content: who reads the version reads them.
+- **The page.** A note under the links names the scripts and says when they run ([api-and-ui.md](../api-and-ui.md) R-UI-221). **Details ›
+  Package details** has a closed row per script with its text and a copy action, a long one from its first 40 lines or 4,000 characters
+  on by **Show the whole script**; a version without one has the fact "Maintainer scripts: none".
+- **Files stored before** are read again by the task `describe` (R-DEB-039); until then the page says that the scripts are being read.
+
+Acceptance criteria:
+
+- The package files `dpkg-deb` builds with xz, Zstandard and gzip answer the same scripts (`TestR_DEB_3980_TheScriptsOfDpkgDebAreRead`);
+  the four kinds, the bound, the two encodings and the characters left out (`TestR_DEB_3980_WhatIsKeptOfAScript`); a refused data archive
+  with its scripts and an unread control archive with its file list (`TestR_DEB_3980_NeitherArchiveDecidesForTheOther`), unit.
+- A version's names are those of all its files, and are not told while one is not read
+  (`TestR_DEB_3980_AVersionsScriptsAreThoseOfEveryFile`, `TestR_DEB_3980_TheMetadataNamesTheScriptsOnceTheyAreRead`), unit.
+- An uploaded package's scripts are in the contents, for a reader without the wiki too, and in the metadata; a row of an older reader
+  answers `pending` until the task has read the file again (`TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself`, integration,
+  area `deblocal`); a cached file's are read by the same job
+  (`TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph`, area `debremote`).
+- The page: `deb-scripts.spec.ts`, `version-metadata.spec.ts` and `package-version.spec.ts` (web unit).
 
 ### R-DEB-031 · Debian on n replicas, without Valkey and during a drain
 Priority: **P2** · Covers: quader-only
@@ -2044,8 +2108,8 @@ format reads it through `internal/formats/untrusted` with these bounds, which on
 | Input | Bounds |
 |---|---|
 | `.deb` archive (`untrusted.NewAr`) | at most 8 members, names of at most 16 bytes, member sizes that add up to the body; the upload skips the data archive and never decompresses it |
-| Data archive (R-DEB-039, read by the job `deb-contents` after the file is stored) | gz, xz or Zstandard, inflated as a stream and never extracted; 2 GiB inflated, 200,000 entries, 2 minutes per file, a dictionary or window of 64 MiB (xz parsed block by block by Quader); kept: the changelog's newest 64 KiB, the copyright's first 64 KiB, 10,000 file names and 1 MiB of them; links and devices are names, never followed (the option of [ansible.md](ansible.md#q-ans-91--a-symbolic-link-that-stays-inside-a-collection-is-admitted-and-never-followed) Q-ANS-91 is not needed: no entry is opened by its name); a crossed bound refuses the archive's facts and never the file (Q-DEB-141) |
-| Control archive | 16 MiB compressed, 64 MiB decompressed, a dictionary or window of 64 MiB ([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)), 1,000 entries, a ratio of 100:1, `control` at most 1 MiB, no link in place of `control` |
+| Data archive (R-DEB-039, read with the control archive by the job `deb-contents` after the file is stored) | gz, xz or Zstandard, inflated as a stream and never extracted; 2 GiB inflated, 200,000 entries, 2 minutes per file, a dictionary or window of 64 MiB (xz parsed block by block by Quader); kept: the changelog's newest 64 KiB, the copyright's first 64 KiB, 10,000 file names and 1 MiB of them; links and devices are names, never followed (the option of [ansible.md](ansible.md#q-ans-91--a-symbolic-link-that-stays-inside-a-collection-is-admitted-and-never-followed) Q-ANS-91 is not needed: no entry is opened by its name); a crossed bound refuses the archive's facts and never the file (Q-DEB-141) |
+| Control archive | 16 MiB compressed, 64 MiB decompressed, a dictionary or window of 64 MiB ([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)), 1,000 entries, a ratio of 100:1, `control` at most 1 MiB, no link in place of `control`; the text of a maintainer script up to 128 KiB, whole or not at all (R-DEB-3980) |
 | deb822 paragraphs (control, `Release`, `Packages`, `Sources`) | 512 fields per paragraph, 508 of them for an uploaded package's (R-DEB-007), 1 MiB per field, field names and continuation lines as R-DEB-007 |
 | Release documents | 16 MiB, 100,000 checksum lines; one cleartext message; a `Hash` armor header, when present, matches its signatures |
 | `Packages` and `Sources` of a remote; a member index a virtual build merges | R-DEB-023: 1 GiB decompressed, a dictionary or window of 64 MiB, 1,000,000 paragraphs; a local repository's own index holds at most 1 GiB and 500,000 (R-DEB-009) |
@@ -2413,6 +2477,8 @@ the hook deletes the version once (a later file of the same version finds it gon
 - **A data archive is read as a stream, never extracted.** The reading of R-DEB-039 runs in a job after the file is stored, inflates
   within bounds that refuse a bomb of kilobytes, writes no entry anywhere, follows no link and keeps text only; the changelog and the
   copyright are wiki content shown as text (Q-DEB-141, Q-DEB-143, [deb-contents.md](../../security/deb-contents.md)).
+- **A maintainer script is text, never run.** What a package runs as root is named and shown as plain text in the order of its bytes, with
+  the characters that change the reading direction left out and counted (R-DEB-3980, [deb-contents.md](../../security/deb-contents.md)).
 - **Indexes are written from parsed fields.** An uploaded control file or an upstream paragraph cannot add paragraphs or computed
   fields to an index, and upstream paths cannot leave the repository (R-DEB-007, R-DEB-034).
 - **Dependency confusion.** APT takes the highest version from every source; claims keep a remote's paragraphs of an internal name
@@ -5671,6 +5737,131 @@ suite's `Release` (Q-REPO-630).
 itself, and its stage is skipped once the format has nothing against the settings. **Applied in the spec:** R-DEB-020,
 [api-and-ui.md](../api-and-ui.md) R-UI-288, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-024.
 
+### Q-DEB-6670 · The scripts of a package are read once by the job that reads its contents
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
+objects. **Built:** R-DEB-3980.
+
+Context: the owner decided on 2026-12-26 that a Debian version's page names the scripts it runs as root and shows their text. An upload
+reads only `control` of the archive that holds them, and a cached file has no upload.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The job `deb-contents` reads them in its pass and keeps them as derived rows (chosen) | One reader for local and cached files, queued already by every writer; the page and the Bastion read rows and no blob; no backup carries them | At most 640 KiB of script per package file in the database, in practice a few KiB or nothing |
+| (b) The operation reads the stored file when the page asks | No storage | A request inflates an archive of untrusted bytes in the API's process; a Bastion holds documents and no blobs |
+| (c) The upload keeps them in `deb_binaries` | It walks the control archive already | A cached file has no upload; every index build reads that row |
+
+**Choice:** (a). **Applied in the spec:** R-DEB-007, R-DEB-039, R-DEB-3980.
+
+### Q-DEB-6671 · A script is kept whole up to 128 KiB, and above it only named
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
+objects. **Built:** `MaxScript` of
+[scripts.go](../../../internal/formats/deb/debfile/scripts.go).
+
+Context: the bound was counted. Of a sample of a public mirror on 2026-12-26, 60 packages picked as those most likely to carry long scripts,
+59 could be measured; they hold 241 scripts:
+
+| Script | Count | Median | Largest | Over 32 KiB | Over 64 KiB |
+|---|---|---|---|---|---|
+| `config` | 38 | 1,423 B | 50,691 B | 2 | 0 |
+| `preinst` | 42 | 494 B | 21,002 B | 0 | 0 |
+| `postinst` | 59 | 5,817 B | 53,743 B | 2 | 0 |
+| `prerm` | 45 | 588 B | 21,318 B | 0 | 0 |
+| `postrm` | 57 | 1,896 B | 4,555 B | 0 | 0 |
+
+| Option | For | Against |
+|---|---|---|
+| (a) 128 KiB, whole or not at all (chosen) | More than twice the longest script of the sample | Up to 640 KiB of script in one answer |
+| (b) 64 KiB, the bound of the changelog and the copyright | One number for every text | The longest script of a sample of 59 packages already fills four fifths of it |
+| (c) 1 MiB, the bound of `control` | No real script is left out | Megabytes of text in one answer and one page |
+| (d) The first part of a longer script | Something to read | A script cut in the middle reads as if it ended there |
+
+**Choice:** (a). **Applied in the spec:** R-DEB-034, R-DEB-3980.
+
+### Q-DEB-6672 · The scripts are a member of the contents, their names one of the version's metadata
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
+objects. **Built:** `PackageMaintainerScripts` of the API
+description.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `maintainerScripts` in the contents, the names in `metadata` (chosen) | The page loads both already; the Bastion's page works with the documents it has; the copy action needs the whole text in the page | The texts travel with every page of the file list, as the changelog does |
+| (b) A route per script, `text/plain` | Fetched only when opened | A second way to show untrusted text in a browser, and a new document at the Bastion |
+
+**Choice:** (a). The member stands in every state of the data archive, with a state of its own. **Applied in the spec:** R-DEB-039,
+R-DEB-3980, [api-and-ui.md](../api-and-ui.md) R-API-029.
+
+### Q-DEB-6673 · A script is a fact of the artifact, not wiki content
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
+objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Who reads the version reads its scripts (chosen) | They say what the package does on the reader's machine; hiding them would hide what they install | Prose in a script's comments passes the wiki level |
+| (b) Wiki content, as the changelog (Q-DEB-143) | One rule for every text of the package | A repository without a public wiki would not say what its packages run |
+
+**Choice:** (a). **Applied in the spec:** R-DEB-3980.
+
+### Q-DEB-6674 · The script `config` is one of them; triggers, templates and lists are not
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
+objects.
+
+| Member | Shown | Why |
+|---|---|---|
+| `preinst`, `postinst`, `prerm`, `postrm` | yes | the owner's decision |
+| `config` | yes | debconf runs it as root before the installation: the same fact |
+| `templates`, `md5sums`, `conffiles`, `shlibs`, `symbols` | no | data; they run nothing |
+| `triggers` | no | a declaration: the script it starts is another package's, whose page names it |
+
+**Choice:** as the table says. **Applied in the spec:** R-DEB-3980.
+
+### Q-DEB-6675 · The page says which scripts run and when, and judges none
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
+objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The names, when they run and their text (chosen) | Every word is a fact of the package | The reader judges for themselves |
+| (b) A mark for scripts that hold only a packaging helper's standard parts | Fewer to read | A helper's marks are comments anyone can write; the format has no such fact |
+| (c) A level of risk | A quick answer | A script is ordinary; Quader does not know what it does |
+
+**Choice:** (a). **Applied in the spec:** R-DEB-3980.
+
+### Q-DEB-6676 · A script is shown as plain text in the order of its bytes, and what was left out is counted
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
+objects. **Built:** `scriptText` of
+[scripts.go](../../../internal/formats/deb/debfile/scripts.go).
+
+| Question | Choice | Why |
+|---|---|---|
+| Rendering | plain text, left to right; no markup, no link, no colours | nothing in it can become an element of the page |
+| Characters that change the reading direction | left out, counted, said in the opened row | the text reads in the order it runs |
+| Other control characters | left out, counted | an escape sequence acts in a terminal it is pasted into |
+| A line that is not UTF-8 | read as ISO-8859-1, as the changelog's | older packages name people so |
+| Characters without width, letters that look alike | shown as they are | they cannot be told from meant ones ([deb-contents.md](../../security/deb-contents.md)) |
+| The copy action | the whole kept text | what is copied is what is shown |
+
+**Applied in the spec:** R-DEB-3980.
+
+### Q-DEB-6677 · Every stored package file is read again once for its scripts
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
+objects. **Built:** `ContentsReader` 2 of
+[contents.go](../../../internal/formatdata/deb/contents.go).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The reader's version is raised, and the task `describe` reads every file again (chosen) | The mechanism of R-DEB-039, nothing new; a version says "being read" until then and never "none" | Every data archive is read a second time |
+| (b) A job that reads only the control archives of stored files | Fewer bytes | Code for one release |
+
+**Choice:** (a). **Applied in the spec:** R-DEB-039, R-DEB-3980.
+
 ## What this does not cover
 
 ### H-5083 · The build of a local suite holds its indexes in memory
@@ -5679,15 +5870,6 @@ Component: the job `deb-index` of a local repository (R-DEB-010): the snapshot's
 claims jobs. A build holds the paragraphs of the suites it renders and their index files until the publication. The size of one index is
 bounded (R-DEB-009), their sum is not, and the memory guard does not count it. Live; real for a repository with large suites in many
 components and architectures.
-
-### H-2170 · A package's maintainer scripts are not read, so its page cannot say that it runs code on install
-
-A `.deb` runs the `preinst`, `postinst`, `prerm` and `postrm` of its control archive as root when APT installs or removes it.
-Quader reads the control file of that archive and the data archive (R-DEB-007, R-DEB-039), not the scripts: the version's page cannot say,
-where an npm version says it runs an install script ([api-and-ui.md](../api-and-ui.md) R-UI-221), that this package runs code of its
-own. Live for every Debian version, local and cached; nearly every real package carries a `postinst`, so the useful fact is which scripts
-and what they hold, not that there are some. A later package reads the control archive's member names under the bounds of R-ARCH-028
-and shows them in Package details.
 
 ### H-1971 · A pre-release spelled with a tilde is a package's latest version on the screens
 
@@ -5828,6 +6010,13 @@ packages; it costs a click, not a fact.
 Component: the reader and the operation of R-DEB-039. Subject: a package with more than 10,000 files (or names longer than 1 MiB in
 all). The list says how many there are and that it is cut; a path after the cut is neither listed nor found by the filter. Live for such
 packages.
+
+### H-5104 · The contents of a version are not found when a virtual repository is named
+
+Component: the operation of R-DEB-039, `GET …/versions/{version}/contents`. Subject: a call with `repository=<project>/<repository>` that
+names a virtual Debian repository. It answers `404` though the version is listed there. The members are planned over the path of the
+package's document, which an APT archive does not have (R-DEB-001). A call without `repository`, or with a local or a remote repository,
+is answered. Live for API clients that name a virtual repository; dormant on the pages of Quader, which do not send the parameter.
 
 ### H-2134 · A relation's name APT would resolve is text where no repository of the version holds a package of that name
 

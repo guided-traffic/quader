@@ -18,7 +18,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
-// The reading of a package's data archive (R-DEB-039, revising R-DEB-007): the documents Debian policy puts into every package, its
+// The reading of a stored package file: the scripts of its control archive (scripts.go) and its data archive.
+//
+// The data archive (R-DEB-039, revising R-DEB-007) holds the documents Debian policy puts into every package, its
 // changelog and its copyright file below /usr/share/doc/<package>/, and the list of the files it installs. The archive is untrusted: it
 // is inflated as a stream and never extracted, no entry is written anywhere, a link or a device is a name in the list and never
 // followed or opened, and the walk stops at the first bound it crosses. Only the changelog and the copyright file are read, and only
@@ -54,7 +56,9 @@ var bounds = struct {
 	timeout    time.Duration
 	changelog  int
 	dictionary int64
-}{MaxInflated, MaxEntries, MaxFiles, ReadTimeout, MaxChangelog, MaxDictionary}
+	script     int
+	control    untrusted.Limits
+}{MaxInflated, MaxEntries, MaxFiles, ReadTimeout, MaxChangelog, MaxDictionary, MaxScript, ControlLimits()}
 
 // The reasons a data archive is not read (the column deb_contents.reason).
 const (
@@ -89,8 +93,12 @@ type File struct {
 	Target string `json:"t,omitempty"`
 }
 
-// Contents is what the reading of a data archive keeps.
+// Contents is what the reading of a package file keeps.
 type Contents struct {
+	// Scripts are the maintainer scripts of the control archive (R-DEB-3980), in the order of ScriptNames. ScriptsRead is false when the
+	// archive could not be read to its end: then nothing is known of its scripts, and none is not the answer.
+	Scripts     []Script
+	ScriptsRead bool
 	// Changelog is the newest part of the changelog, at most MaxChangelog bytes ending at an entry or a line; ChangelogFile is its
 	// name below /usr/share/doc/<package>/ ("changelog.Debian.gz" or, for a native package, "changelog.gz"). Empty when there is none.
 	Changelog          string
@@ -109,31 +117,35 @@ type Contents struct {
 	FileCount int
 }
 
-// ReadContents reads the data archive of the package file ra of the given size, the binary package pkg. A refusal is a *Refusal; an
-// error of ra (the blob store failed) or of ctx is returned as it is, for the caller to try again. The deadline of ReadTimeout is applied
-// here; a read cut by it is the refusal timeout.
+// ReadContents reads the control archive's scripts and the data archive of the package file ra of the given size, the binary package pkg.
+// A data archive it refuses is a *Refusal beside the Contents that hold the scripts alone: neither archive decides what is told of the
+// other. An error of ra (the blob store failed) or of ctx is returned as it is, for the caller to try again. The deadline of ReadTimeout
+// is applied here; a read cut by it is the refusal timeout.
 func ReadContents(ctx context.Context, ra io.ReaderAt, size int64, pkg string) (*Contents, error) {
 	rctx, cancel := context.WithTimeout(ctx, bounds.timeout)
 	defer cancel()
 	src := &source{ra: ra}
-	c, err := readContents(rctx, src, size, pkg)
+	c := &Contents{}
+	err := readContents(rctx, src, size, pkg, c)
+	if src.err != nil {
+		return nil, src.err
+	}
 	if err == nil {
 		return c, nil
 	}
+	c = &Contents{Scripts: c.Scripts, ScriptsRead: c.ScriptsRead}
 	var r *Refusal
 	switch {
-	case src.err != nil:
-		return nil, src.err
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
 	case errors.As(err, &r):
-		return nil, r
+		return c, r
 	case rctx.Err() != nil:
-		return nil, refuse(ReasonTimeout, fmt.Sprintf("Reading the data archive took longer than %s.", bounds.timeout))
+		return c, refuse(ReasonTimeout, fmt.Sprintf("Reading the data archive took longer than %s.", bounds.timeout))
 	case untrusted.IsTooLarge(err):
-		return nil, refuse(ReasonTooLarge, "The data archive crosses a bound of the reading: "+message(err))
+		return c, refuse(ReasonTooLarge, "The data archive crosses a bound of the reading: "+message(err))
 	}
-	return nil, refuse(ReasonInvalidArchive, "The data archive is not a valid tar archive in its compression.")
+	return c, refuse(ReasonInvalidArchive, "The data archive is not a valid tar archive in its compression.")
 }
 
 // source is the stored file; it keeps the first error a read of it returned, which is the store's and not the archive's.
@@ -150,15 +162,25 @@ func (s *source) ReadAt(p []byte, off int64) (int, error) {
 	return n, err
 }
 
-func readContents(ctx context.Context, ra io.ReaderAt, size int64, pkg string) (*Contents, error) {
+func readContents(ctx context.Context, ra io.ReaderAt, size int64, pkg string, c *Contents) error {
 	ar, err := untrusted.NewAr(ra, size, untrusted.Limits{})
 	if err != nil {
-		return nil, refuse(ReasonInvalidArchive, "The package file is not an ar archive Quader reads.")
+		return refuse(ReasonInvalidArchive, "The package file is not an ar archive Quader reads.")
 	}
-	for {
+	for control := false; ; {
 		m, err := ar.Next()
 		if err != nil {
-			return nil, refuse(ReasonInvalidArchive, "The package file has no data archive.")
+			return refuse(ReasonInvalidArchive, "The package file has no data archive.")
+		}
+		if ext, ok := strings.CutPrefix(m.Name, "control.tar"); ok && !control {
+			control = true
+			body, err := ar.Open()
+			if err != nil {
+				return err
+			}
+			c.Scripts, err = readScripts(ctx, body, m.Size, ext)
+			c.ScriptsRead = err == nil
+			continue
 		}
 		ext, ok := strings.CutPrefix(m.Name, "data.tar")
 		if !ok {
@@ -166,13 +188,13 @@ func readContents(ctx context.Context, ra io.ReaderAt, size int64, pkg string) (
 		}
 		body, err := ar.Open()
 		if err != nil {
-			return nil, err
+			return err
 		}
 		in, err := inflate(bufio.NewReaderSize(body, readBuffer), ext)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		return walk(untrusted.WithContext(ctx, in), pkg)
+		return walk(untrusted.WithContext(ctx, in), pkg, c)
 	}
 }
 
@@ -220,12 +242,11 @@ func inflate(r io.Reader, ext string) (io.Reader, error) {
 		", which Quader does not read; gzip, xz, Zstandard and none are read.")
 }
 
-// walk reads the tar stream: every header counts against MaxEntries, the changelog and the copyright of pkg are read in part, the rest
+// walk reads the tar stream into c: every header counts against MaxEntries, the changelog and the copyright of pkg are read in part, the rest
 // is skipped.
-func walk(r io.Reader, pkg string) (*Contents, error) {
+func walk(r io.Reader, pkg string, c *Contents) error {
 	tr := tar.NewReader(r)
 	doc := "usr/share/doc/" + pkg
-	c := &Contents{}
 	var debianChangelog, nativeChangelog string
 	var debTrunc, natTrunc bool
 	names, entries := 0, 0
@@ -235,10 +256,10 @@ func walk(r io.Reader, pkg string) (*Contents, error) {
 			break
 		}
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if entries++; entries > bounds.entries {
-			return nil, refuse(ReasonTooManyEntries, fmt.Sprintf("The data archive holds more than %d entries.", bounds.entries))
+			return refuse(ReasonTooManyEntries, fmt.Sprintf("The data archive holds more than %d entries.", bounds.entries))
 		}
 		name := clean(h.Name)
 		switch h.Typeflag {
@@ -271,7 +292,7 @@ func walk(r io.Reader, pkg string) (*Contents, error) {
 		c.Changelog, c.ChangelogFile, c.ChangelogTruncated = nativeChangelog, "changelog.gz", natTrunc
 	}
 	c.Licenses = Licenses(c.Copyright)
-	return c, nil
+	return nil
 }
 
 // clean is an entry's name as a path below the root without "./" or a leading slash; a name that is no valid UTF-8 is shown with
@@ -304,7 +325,7 @@ func text(s string, maxBytes int) string {
 		if r == '\t' || r == '\n' {
 			return r
 		}
-		if r < 0x20 || r == 0x7F || (r >= 0x80 && r < 0xA0) {
+		if isControl(r) {
 			return -1
 		}
 		return r
@@ -318,6 +339,9 @@ func text(s string, maxBytes int) string {
 	}
 	return s
 }
+
+// isControl reports whether r is a control character: C0, DEL or C1.
+func isControl(r rune) bool { return r < 0x20 || r >= 0x7F && r < 0xA0 }
 
 // readText reads at most maxBytes of the current entry and reports whether it holds more.
 func readText(r io.Reader, maxBytes int) (string, bool) {

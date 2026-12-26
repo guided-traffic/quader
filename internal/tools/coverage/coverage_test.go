@@ -375,8 +375,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// requirements): 2099 + 4. 2104 since a picture is cut in a dialog (R-UI-301, one MVP requirement; the owner, 2026-12-23).
 		// 2105 since Quader looks for its newest released version once a day (R-OPS-1080, one P1 requirement; the owner, 2026-12-25).
 		// 2106 since a remote can hold its upstream requests to a pace (R-REPO-3270, P1).
-		if len(m.Reqs) != 2106 || count[prioMVP] != 755 || count[prioP1] != 856 || count[prioP2] != 494 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2106 (755, 856, 494)",
+		// 2107 since a Debian version names and shows its maintainer scripts (R-DEB-3980, P1; the owner, 2026-12-26).
+		if len(m.Reqs) != 2107 || count[prioMVP] != 755 || count[prioP1] != 857 || count[prioP2] != 494 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2107 (755, 857, 494)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

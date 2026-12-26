@@ -143,7 +143,8 @@ export interface DocPages {
     | 'search-the-upstream'
     | 'settings'
     | 'upload-and-install'
-    | 'vulnerabilities';
+    | 'vulnerabilities'
+    | 'what-a-package-runs-as-root';
   'formats/ansible-collections':
     | 'configure-ansible-galaxy'
     | 'install-and-publish'

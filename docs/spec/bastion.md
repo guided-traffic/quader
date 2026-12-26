@@ -7460,7 +7460,8 @@ The main installation gives the builder, which reads as a caller without a crede
 ([Q-CUR-344](remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)); the
 row of `upstreamUrl` judges the host of what is left.
 
-The members of a document are written in name order. A Debian package's contents carry no changelog or copyright while `docs` is off.
+The members of a document are written in name order. A Debian package's contents carry no changelog or copyright while `docs` is off; its
+maintainer scripts stay ([formats/debian.md](formats/debian.md) R-DEB-3980).
 
 *Built on 2026-11-26 (W-35's P6):* [prepare.go](../../internal/bastionmain/catalogue/prepare.go).
 

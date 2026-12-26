@@ -1901,6 +1901,8 @@ remain as their owners define them.)
   `copyright`, `language`, `minClientVersion`, `licenseUrl`, `homepage`, `repositoryUrl`, `authors`, `tags`, `packageTypes`,
   `dependencyGroups` (per target framework) and, when true, `requireLicenseAcceptance` and `developmentDependency`; its
   README is the file the `.nuspec` names, read out of the stored package (Q-NUGET-48).
+  Debian's `metadata` has the control fields and relations of [formats/debian.md](formats/debian.md) R-DEB-030 and R-DEB-038, and
+  `maintainerScripts`, the names of the scripts the package runs as root (R-DEB-3980).
 - `sizeBytes` of a version, in the list and in the details, is the sum of the sizes of the version's files unless the format
   has the optional `ViewSizer` ([ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)),
   which reports the size of its versions: an OCI tag's file is the manifest document, so its `sizeBytes` is the image's (R-OCI-031,
@@ -9828,7 +9830,7 @@ page's width. Not chosen by the owner: a row that opens inside the table, and a 
   blocks of [R-UI-221](#r-ui-221--a-versions-general-properties-read-the-same-in-every-format): Debian's long description, the keywords, the dependencies, an image's digest, media type,
   artifact type, size and platforms, each platform with its size or "Not fetched" while the repository does not hold it (Q-OCI-221), a
   chart's facts, **Package details** with the facts only the format has (Debian's with the source package as a link to its binaries and
-  the copyright file in a closed fold, [formats/debian.md](formats/debian.md) R-DEB-038, R-DEB-039,
+  its maintainer scripts and the copyright file in closed folds, [formats/debian.md](formats/debian.md) R-DEB-038, R-DEB-039, R-DEB-3980,
   [Q-UI-1272](#q-ui-1272--a-debian-packages-changelog-is-a-tab-its-copyright-a-fold-its-files-a-section-of-files)), the authors; then the
   repositories that hold the version, each a link to its page, with its class and when it was published there); **Changelog** of a Debian version after Details, and its
   installed files under the package files of **Files**; **Vulnerabilities** after Details for a version that
@@ -12856,11 +12858,11 @@ section **Package details**.
 | Description | the head, under the name; Debian's long description first in Details | yes | yes | annotations, labels | short and long | yes |
 | Licence | the facts line; its address the licence's link | yes | expression; `licenseUrl` the link; a licence file a link to its text (R-NUGET-038) | annotation, label | the copyright file's | yes |
 | Links | one row under the facts line ([Q-UI-1313](#q-ui-1313--a-versions-links-are-one-row-under-its-facts-in-every-format)) | homepage, source, issues | homepage, source, branch, commit (R-NUGET-038) | url, documentation, source | homepage | homepage, docs site, source, issues |
-| Install script | a note under the links, where a person decides to install ([Q-UI-1363](#q-ui-1363--what-a-build-a-compile-or-an-install-runs-is-said-in-the-note-of-an-install-script)) | `hasInstallScript` | build logic, analyzers, PowerShell scripts, with their files ([formats/nuget.md](formats/nuget.md) R-NUGET-039) | none | not read ([formats/debian.md](formats/debian.md) H-2170) | none: an install runs nothing |
+| Install script | a note under the links, where a person decides to install ([Q-UI-1363](#q-ui-1363--what-a-build-a-compile-or-an-install-runs-is-said-in-the-note-of-an-install-script)) | `hasInstallScript` | build logic, analyzers, PowerShell scripts, with their files ([formats/nuget.md](formats/nuget.md) R-NUGET-039) | none | the maintainer scripts by name and when they run ([formats/debian.md](formats/debian.md) R-DEB-3980) | none: an install runs nothing |
 | Unencrypted source | a note under the links with the warning badge **Fetched unencrypted** and its sentence, naming the repositories whose copy it is ([Q-UI-2184](#q-ui-2184--a-module-fetched-without-encryption-is-marked-under-its-facts-with-a-warning-pill-and-its-sentence)) | none | none | none | none | none; a Terraform module a remote fetched over HTTP ([formats/terraform.md](formats/terraform.md) Q-TF-109) |
 | Keywords | Details, first: chips to the packages of the format with the keyword ([Q-UI-1312](#q-ui-1312--keywords-and-tags-are-one-block-of-chips-that-open-the-package-list)) | `keywords` | `tags` | none | none (the source package groups) | `tags` |
 | Dependencies | Details, after the keywords: one block ([Q-UI-1311](#q-ui-1311--every-formats-dependencies-are-one-block-a-group-per-kind-in-the-formats-words)) | five fields | per target framework | a chart's | nine relation fields | one list |
-| Package details | Details, after the dependencies and an image's facts | runtimes, types, unpacked size, files, install script, publisher | title, minimum client, package types, language, copyright, licence acceptance, development dependency, target frameworks as chips, the dependencies' frameworks, symbols; the release notes a section of their own (R-NUGET-038) | annotations and labels | control fields, source package, copyright file | Ansible versions |
+| Package details | Details, after the dependencies and an image's facts | runtimes, types, unpacked size, files, install script, publisher | title, minimum client, package types, language, copyright, licence acceptance, development dependency, target frameworks as chips, the dependencies' frameworks, symbols; the release notes a section of their own (R-NUGET-038) | annotations and labels | control fields, source package, maintainer scripts with their text, copyright file | Ansible versions |
 | Authors | Details, after Package details | yes | yes | annotation, label | (Maintainer in Package details) | yes |
 | Size | the facts line, in the unit a person reads ([Q-UI-1316](#q-ui-1316--a-size-is-said-in-the-unit-a-person-reads-wherever-it-stands)) | yes | yes | yes | yes, Installed size in Package details | yes |
 | Dates, downloads | the facts line; the table of versions ([R-UI-222](#r-ui-222--every-table-of-versions-says-each-versions-downloads-and-an-images-digest)) | yes | yes | Pushed or Fetched | yes | yes |
@@ -12883,7 +12885,8 @@ section **Package details**.
   tracker), each opening the other site; an address that is not http or https is its label and the text. A licence's address is no
   link of the row: the licence on the facts line is its link.
 - **An install script** (npm's `hasInstallScript`, what Quader read of the tarball, R-NPM-007) is said under the links: "Runs a script
-  of the package when it is installed", and in npm's Package details. NuGet, Debian and Ansible Galaxy: see the table.
+  of the package when it is installed", and in npm's Package details. Debian's note has a sentence by which scripts the version has
+  ([Q-UI-7500](#q-ui-7500--a-debian-packages-scripts-are-one-note-and-a-closed-row-each)); NuGet and Ansible Galaxy: see the table.
 - Every value of a package's metadata is text; an address becomes a link only when it is http or https (R-UI-007).
 
 Acceptance criteria:
@@ -49060,6 +49063,33 @@ Context: the explanation has the decision `not-allowed`
 | (b) The rule and its note as well | Says which act changes the answer | A note is for who reads the rules; the reader of a virtual repository may not |
 
 **Choice:** (a). **Applied in the spec:** R-UI-022.
+
+### Q-UI-7500 · A Debian package's scripts are one note and a closed row each
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
+objects. **Built:** `debRuns` of
+[version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts),
+[deb-scripts.html](../../web/src/app/views/packages/deb-scripts.html).
+
+Context: the owner chose the note above and the text in Details ([formats/debian.md](formats/debian.md) R-DEB-3980). Open were the words and
+the form of a long text.
+
+| Scripts of the version | The note under the links, the names after it in the code font |
+|---|---|
+| only `config`, `preinst`, `postinst` | "Runs scripts of the package as root when it is installed or upgraded:" |
+| only `prerm`, `postrm` | "Runs scripts of the package as root when it is removed or upgraded:" |
+| of both | "Runs scripts of the package as root when it is installed, upgraded or removed:" |
+| none, or not read yet | no note |
+
+| A long script | For | Against |
+|---|---|---|
+| (a) Its first 40 lines (4,000 characters), then **Show the whole script (212 lines)** in place (chosen) | The page stays short and scrolls as one (R-UI-215) | One press more |
+| (b) A box that scrolls | Short | A scrollbar inside the page |
+| (c) Whole at once | No press | Hundreds of lines push the rest of Details away |
+
+**Choice:** (a). Each script is a closed row **Maintainer script** with its name in the code font and when it runs; opened, its lines and
+size, the copy action and the text. A version of several architectures has a choice of the architecture above the rows. **Applied in the
+spec:** R-UI-221.
 
 ### Q-API-640 · A search text holds at most 256 characters in every list
 

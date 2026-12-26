@@ -450,6 +450,8 @@ export function debFacts(m: Record<string, unknown>): [string, string][] {
     ],
     [$localize`:@@pkg.meta.deb-multi-arch:Multi-Arch`, text(m['multiArch'])],
     [$localize`:@@pkg.meta.deb-essential:Essential`, m['essential'] === true ? $localize`:@@pkg.meta.deb-essential-yes:yes, APT refuses to remove it` : ''],
+    // Said only once every file's scripts are read (R-DEB-3980); the scripts a version has stand below the facts.
+    [$localize`:@@pkg.meta.deb-scripts:Maintainer scripts`, debScripts(m)?.length === 0 ? $localize`:@@pkg.meta.deb-scripts-none:none` : ''],
   ];
   return entries.filter((e) => e[1] !== '');
 }
@@ -542,6 +544,24 @@ export function debSource(m: Record<string, unknown>): { readonly name: string; 
   const source = text(m['source']);
   if (source === '') return null;
   return { name: source.split(/\s/)[0] ?? source, text: source };
+}
+
+/** The maintainer scripts of a Debian version by name (formats/debian.md R-DEB-3980); null while Quader has not read those of every file. */
+export function debScripts(m: Record<string, unknown>): string[] | null {
+  return Array.isArray(m['maintainerScripts']) ? strings(m['maintainerScripts']) : null;
+}
+
+/**
+ * What a Debian version runs as root on the machine that installs it (R-DEB-3980): the sentence by when its scripts run, and their names;
+ * null for a version without a script and while they are not known. The scripts of a removal run at an upgrade as well.
+ */
+export function debRuns(m: Record<string, unknown>): { readonly text: string; readonly scripts: readonly string[] } | null {
+  const scripts = debScripts(m) ?? [];
+  if (scripts.length === 0) return null;
+  const removal = scripts.filter((s) => s === 'prerm' || s === 'postrm').length;
+  if (removal === 0) return { scripts, text: $localize`:@@pkg.runs.deb-install:Runs scripts of the package as root when it is installed or upgraded:` };
+  if (removal === scripts.length) return { scripts, text: $localize`:@@pkg.runs.deb-remove:Runs scripts of the package as root when it is removed or upgraded:` };
+  return { scripts, text: $localize`:@@pkg.runs.deb-both:Runs scripts of the package as root when it is installed, upgraded or removed:` };
 }
 
 /** The relation fields in the order `apt show` lists them, with their labels. */

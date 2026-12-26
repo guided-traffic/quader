@@ -198,7 +198,7 @@ import { nestedMembers } from './nested-members';
 import { runningJob } from './job-units';
 import { disclosureCountTip, figureTip, headerCountTip, tabCountTip } from './number-tips';
 import { debUpload } from './deb-upload';
-import { brokenDeb, debRelationLookups, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
+import { brokenDeb, debRefused, debRelationLookups, debScripts, debScriptStates, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
 import { managePanels } from './manage-panels';
 import { nugetReindex } from './nuget-reindex';
 import { indexRebuild } from './index-rebuild';
@@ -7713,9 +7713,12 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-nuget-licence-file-packed', path: ver(O, nugetPackedLicence, nugetPackedLicence.versions[0]), kinds: ['plain'] },
   { id: 'package-version-nuget-licence-expression-packed', path: ver(O, nugetPackedLicence, nugetPackedLicence.versions[1]), kinds: ['plain'] },
   { id: 'package-version-oci-details', path: `${ver(P, factsImage, factsImage.tags[0])}?tab=details`, kinds: ['plain'], de: true },
-  { id: 'package-version-deb-details', path: `${ver(O, docsDeb, docsDeb.version)}?tab=details`, kinds: ['plain'], de: true, expected: debRelationLookups },
+  { id: 'package-version-deb-details', path: `${ver(O, docsDeb, docsDeb.version)}?tab=details`, kinds: ['plain'], walk: debScripts, de: true, expected: debRelationLookups },
+  // The scripts no seeded file shows (R-DEB-3980): not read yet, not readable, no regular file and an empty one.
+  { id: 'package-version-deb-scripts', path: `${ver(O, docsDeb, docsDeb.version)}?tab=details`, kinds: ['plain'], walk: debScriptStates, only: [1440, 390], de: true, expected: debRelationLookups },
   // A relation links only where a repository of the version holds the package (R-UI-221): a mixed group and a name held elsewhere.
-  { id: 'package-version-deb-relations', path: `${ver(O, forwarderDeb, forwarderDeb.version)}?tab=details`, kinds: ['plain'], de: true, expected: debRelationLookups },
+  // Its maintainer scripts are the ones without text and the one that lost characters (R-DEB-3980), closed and then open.
+  { id: 'package-version-deb-relations', path: `${ver(O, forwarderDeb, forwarderDeb.version)}?tab=details`, kinds: ['plain'], walk: debScripts, de: true, expected: debRelationLookups },
   { id: 'package-version-ansible-details', path: `${ver(O, factsCollection, factsCollection.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-npm-cached-details', path: `${ver(P, cachedNpm, cachedNpm.version)}?tab=details`, kinds: ['plain'] },
   // "Used by" (R-API-086, used-by.ts): a version used by two packages, one used by eighty (the bound and how many more), one used by none
@@ -7753,11 +7756,12 @@ export const screens: readonly Screen[] = [
   // not read (its reason to whoever reads the configuration).
   { id: 'package-version-deb-docs', path: `${ver(O, docsDeb, docsDeb.version)}?tab=details`, kinds: all, de: true, expected: debRelationLookups },
   { id: 'package-version-deb-changelog', path: `${ver(O, docsDeb, docsDeb.version)}?tab=changelog`, kinds: ['plain'], de: true, expected: debRelationLookups },
-  // A -dev package whose documentation directory links to the agent's: its tab Changelog links the agent's page (R-DEB-039).
+  // A -dev package whose documentation directory links to the agent's: its tab Changelog links the agent's page (R-DEB-039). It has no
+  // maintainer script: its Details say "none" (R-DEB-3980).
   { id: 'package-version-deb-doclink', path: `${ver(O, docLinkedDeb, docLinkedDeb.version)}?tab=changelog`, kinds: ['plain'], de: true, expected: debRelationLookups },
   { id: 'package-version-deb-files', path: `${ver(O, docsDeb, docsDeb.version)}?tab=files`, kinds: ['plain'], de: true, expected: debRelationLookups },
   { id: 'package-version-deb-many-files', path: `${ver(O, manyFilesDeb, manyFilesDeb.version)}?tab=files`, kinds: ['plain'], expected: debRelationLookups },
-  { id: 'package-version-deb-refused', path: `${ver(O, brokenDeb, brokenDeb.version)}?tab=changelog`, kinds: all, de: true, expected: debRelationLookups },
+  { id: 'package-version-deb-refused', path: `${ver(O, brokenDeb, brokenDeb.version)}?tab=changelog`, kinds: all, walk: debRefused, de: true, expected: debRelationLookups },
   // In German as the plain user: the strip of the most tabs with the longest labels of every format's version page, the one strip of
   // in-place tabs they share (Q-UI-1090: 13 px wider than its place at 1,024 px before its tabs stood closer).
   { id: 'package-version-ansible', path: ver(O, { format: 'ansible', name: collectionName }, ansiblePackage.versions[1]), kinds: all, de: ['plain'] },

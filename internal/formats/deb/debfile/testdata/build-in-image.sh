@@ -1,6 +1,6 @@
 #!/bin/sh
 # The part of make-fixtures.sh that runs inside the Debian image: a package tree with a changelog, a copyright file in the
-# machine-readable format, a symbolic link and a manual page, built three times by dpkg-deb.
+# machine-readable format, a symbolic link, a manual page and three maintainer scripts, built three times by dpkg-deb.
 set -eu
 root=/tmp/pkg
 mkdir -p $root/DEBIAN $root/usr/bin $root/usr/share/doc/quader-docs $root/usr/share/man/man1
@@ -23,6 +23,17 @@ Description: reads what a package tells about itself
  It holds a changelog, a copyright file in the machine-readable
  format and a link.
 CONTROL
+printf '#!/bin/sh\nset -e\n. /usr/share/debconf/confmodule\ndb_go || true\n' > $root/DEBIAN/config
+cat > $root/DEBIAN/postinst <<'POSTINST'
+#!/bin/sh
+set -e
+
+if [ "$1" = configure ]; then
+	echo "quader-docs is ready: Grüße"
+fi
+POSTINST
+printf '#!/bin/sh\nset -e\nexit 0\n' > $root/DEBIAN/prerm
+chmod 755 $root/DEBIAN/config $root/DEBIAN/postinst $root/DEBIAN/prerm
 printf '#!/bin/sh\necho quader-docs\n' > $root/usr/bin/quader-docs
 chmod 755 $root/usr/bin/quader-docs
 ln -s quader-docs $root/usr/bin/qd

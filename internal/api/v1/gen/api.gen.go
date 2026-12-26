@@ -2208,37 +2208,37 @@ func (e ClientSetupCredentials) Valid() bool {
 
 // Defines values for ClientSnippetLanguage.
 const (
-	Cmd        ClientSnippetLanguage = "cmd"
-	Ini        ClientSnippetLanguage = "ini"
-	Json       ClientSnippetLanguage = "json"
-	Powershell ClientSnippetLanguage = "powershell"
-	Python     ClientSnippetLanguage = "python"
-	Shell      ClientSnippetLanguage = "shell"
-	Text       ClientSnippetLanguage = "text"
-	Xml        ClientSnippetLanguage = "xml"
-	Yaml       ClientSnippetLanguage = "yaml"
+	ClientSnippetLanguageCmd        ClientSnippetLanguage = "cmd"
+	ClientSnippetLanguageIni        ClientSnippetLanguage = "ini"
+	ClientSnippetLanguageJson       ClientSnippetLanguage = "json"
+	ClientSnippetLanguagePowershell ClientSnippetLanguage = "powershell"
+	ClientSnippetLanguagePython     ClientSnippetLanguage = "python"
+	ClientSnippetLanguageShell      ClientSnippetLanguage = "shell"
+	ClientSnippetLanguageText       ClientSnippetLanguage = "text"
+	ClientSnippetLanguageXml        ClientSnippetLanguage = "xml"
+	ClientSnippetLanguageYaml       ClientSnippetLanguage = "yaml"
 )
 
 // Valid indicates whether the value is a known member of the ClientSnippetLanguage enum.
 func (e ClientSnippetLanguage) Valid() bool {
 	switch e {
-	case Cmd:
+	case ClientSnippetLanguageCmd:
 		return true
-	case Ini:
+	case ClientSnippetLanguageIni:
 		return true
-	case Json:
+	case ClientSnippetLanguageJson:
 		return true
-	case Powershell:
+	case ClientSnippetLanguagePowershell:
 		return true
-	case Python:
+	case ClientSnippetLanguagePython:
 		return true
-	case Shell:
+	case ClientSnippetLanguageShell:
 		return true
-	case Text:
+	case ClientSnippetLanguageText:
 		return true
-	case Xml:
+	case ClientSnippetLanguageXml:
 		return true
-	case Yaml:
+	case ClientSnippetLanguageYaml:
 		return true
 	default:
 		return false
@@ -6583,6 +6583,78 @@ func (e PackageFileEntryKind) Valid() bool {
 	}
 }
 
+// Defines values for PackageMaintainerScriptKind.
+const (
+	PackageMaintainerScriptKindBinary   PackageMaintainerScriptKind = "binary"
+	PackageMaintainerScriptKindNotFile  PackageMaintainerScriptKind = "not_file"
+	PackageMaintainerScriptKindText     PackageMaintainerScriptKind = "text"
+	PackageMaintainerScriptKindTooLarge PackageMaintainerScriptKind = "too_large"
+)
+
+// Valid indicates whether the value is a known member of the PackageMaintainerScriptKind enum.
+func (e PackageMaintainerScriptKind) Valid() bool {
+	switch e {
+	case PackageMaintainerScriptKindBinary:
+		return true
+	case PackageMaintainerScriptKindNotFile:
+		return true
+	case PackageMaintainerScriptKindText:
+		return true
+	case PackageMaintainerScriptKindTooLarge:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PackageMaintainerScriptName.
+const (
+	PackageMaintainerScriptNameConfig   PackageMaintainerScriptName = "config"
+	PackageMaintainerScriptNamePostinst PackageMaintainerScriptName = "postinst"
+	PackageMaintainerScriptNamePostrm   PackageMaintainerScriptName = "postrm"
+	PackageMaintainerScriptNamePreinst  PackageMaintainerScriptName = "preinst"
+	PackageMaintainerScriptNamePrerm    PackageMaintainerScriptName = "prerm"
+)
+
+// Valid indicates whether the value is a known member of the PackageMaintainerScriptName enum.
+func (e PackageMaintainerScriptName) Valid() bool {
+	switch e {
+	case PackageMaintainerScriptNameConfig:
+		return true
+	case PackageMaintainerScriptNamePostinst:
+		return true
+	case PackageMaintainerScriptNamePostrm:
+		return true
+	case PackageMaintainerScriptNamePreinst:
+		return true
+	case PackageMaintainerScriptNamePrerm:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PackageMaintainerScriptsState.
+const (
+	PackageMaintainerScriptsStatePending PackageMaintainerScriptsState = "pending"
+	PackageMaintainerScriptsStateRead    PackageMaintainerScriptsState = "read"
+	PackageMaintainerScriptsStateUnread  PackageMaintainerScriptsState = "unread"
+)
+
+// Valid indicates whether the value is a known member of the PackageMaintainerScriptsState enum.
+func (e PackageMaintainerScriptsState) Valid() bool {
+	switch e {
+	case PackageMaintainerScriptsStatePending:
+		return true
+	case PackageMaintainerScriptsStateRead:
+		return true
+	case PackageMaintainerScriptsStateUnread:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PackageNamespaceKind.
 const (
 	PackageNamespaceKindNamespace PackageNamespaceKind = "namespace"
@@ -10398,16 +10470,16 @@ func (e SystemInfoAnsweredByRole) Valid() bool {
 
 // Defines values for SystemInfoBaseUrlSource.
 const (
-	Config  SystemInfoBaseUrlSource = "config"
-	Request SystemInfoBaseUrlSource = "request"
+	SystemInfoBaseUrlSourceConfig  SystemInfoBaseUrlSource = "config"
+	SystemInfoBaseUrlSourceRequest SystemInfoBaseUrlSource = "request"
 )
 
 // Valid indicates whether the value is a known member of the SystemInfoBaseUrlSource enum.
 func (e SystemInfoBaseUrlSource) Valid() bool {
 	switch e {
-	case Config:
+	case SystemInfoBaseUrlSourceConfig:
 		return true
-	case Request:
+	case SystemInfoBaseUrlSourceRequest:
 		return true
 	default:
 		return false
@@ -24923,6 +24995,52 @@ type PackageList struct {
 	NextCursor *string          `json:"nextCursor"`
 }
 
+// PackageMaintainerScript defines model for PackageMaintainerScript.
+type PackageMaintainerScript struct {
+	// Bidi The number of characters that change the reading direction that were left out of `text`; set with it.
+	Bidi *int32 `json:"bidi,omitempty"`
+
+	// Controls The number of other control characters that were left out of `text`; set with it.
+	Controls *int32 `json:"controls,omitempty"`
+
+	// Kind `text`: the script is in `text`. The others are named without it: `too_large` is longer than the 128 KiB Quader keeps, `binary`
+	// holds a NUL byte, `not_file` is no regular file.
+	Kind PackageMaintainerScriptKind `json:"kind"`
+
+	// Lines The number of lines of `text`; set with it.
+	Lines *int32                      `json:"lines,omitempty"`
+	Name  PackageMaintainerScriptName `json:"name"`
+
+	// Size The size in bytes the archive declares.
+	Size int64 `json:"size"`
+
+	// Text The whole script as plain text, in the order of its bytes; the client shows it as text and never as markup. A line that is not
+	// UTF-8 is read as ISO-8859-1, and CR LF is a line feed. Set for the kind `text`.
+	Text *string `json:"text,omitempty"`
+}
+
+// PackageMaintainerScriptKind `text`: the script is in `text`. The others are named without it: `too_large` is longer than the 128 KiB Quader keeps, `binary`
+// holds a NUL byte, `not_file` is no regular file.
+type PackageMaintainerScriptKind string
+
+// PackageMaintainerScriptName defines model for PackageMaintainerScript.Name.
+type PackageMaintainerScriptName string
+
+// PackageMaintainerScripts The scripts of the package file's control archive that run as root on the machine that installs, upgrades or removes the package
+// (formats/debian.md R-DEB-3980). A fact of the artifact, no wiki content.
+type PackageMaintainerScripts struct {
+	// Items The scripts in the order `config`, `preinst`, `postinst`, `prerm`, `postrm`; empty unless `read`.
+	Items []PackageMaintainerScript `json:"items"`
+
+	// State `pending`: the scripts are not read yet. `read`: `items` holds every script, none when the package has none. `unread`: the
+	// control archive could not be read, so whether the package has scripts is not known.
+	State PackageMaintainerScriptsState `json:"state"`
+}
+
+// PackageMaintainerScriptsState `pending`: the scripts are not read yet. `read`: `items` holds every script, none when the package has none. `unread`: the
+// control archive could not be read, so whether the package has scripts is not known.
+type PackageMaintainerScriptsState string
+
 // PackageNamespace defines model for PackageNamespace.
 type PackageNamespace struct {
 	Format     string               `json:"format"`
@@ -25206,7 +25324,10 @@ type PackageVersion struct {
 	// - Debian (formats/debian.md R-DEB-030, R-DEB-038): `architectures`, `coordinates` (`suite/component`), `maintainer`,
 	//   `section`, `priority`, `installedSize` (KiB, as the field), `homepage`, `source`, `multiArch`, `essential`,
 	//   `longDescription` (paragraphs with `text` and `verbatim`), `relations` (a field to its groups of alternatives with
-	//   `name`, `arch`, `op`, `version`, `architectures`, `profiles`) and `relationsText` (a field the server could not parse).
+	//   `name`, `arch`, `op`, `version`, `architectures`, `profiles`), `relationsText` (a field the server could not parse) and
+	//   `maintainerScripts` (R-DEB-3980: the names of the scripts that run as root when the package is installed, upgraded or
+	//   removed, over the version's files, of `config`, `preinst`, `postinst`, `prerm` and `postrm` in this order; empty for
+	//   a version without one, absent until the scripts of every file were read; their text is in `…/contents`).
 	// - Ansible Galaxy (formats/ansible.md R-ANS-026, R-ANS-056): `sha256`, `requiresAnsible`, `dependencies` (collection to
 	//   range), `authors`, `repositoryUrl`, `homepage`, `documentationUrl`, `bugsUrl`, `docs` (the documentation's announcement,
 	//   wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
@@ -25294,7 +25415,10 @@ type PackageVersion struct {
 //   - Debian (formats/debian.md R-DEB-030, R-DEB-038): `architectures`, `coordinates` (`suite/component`), `maintainer`,
 //     `section`, `priority`, `installedSize` (KiB, as the field), `homepage`, `source`, `multiArch`, `essential`,
 //     `longDescription` (paragraphs with `text` and `verbatim`), `relations` (a field to its groups of alternatives with
-//     `name`, `arch`, `op`, `version`, `architectures`, `profiles`) and `relationsText` (a field the server could not parse).
+//     `name`, `arch`, `op`, `version`, `architectures`, `profiles`), `relationsText` (a field the server could not parse) and
+//     `maintainerScripts` (R-DEB-3980: the names of the scripts that run as root when the package is installed, upgraded or
+//     removed, over the version's files, of `config`, `preinst`, `postinst`, `prerm` and `postrm` in this order; empty for
+//     a version without one, absent until the scripts of every file were read; their text is in `…/contents`).
 //   - Ansible Galaxy (formats/ansible.md R-ANS-026, R-ANS-056): `sha256`, `requiresAnsible`, `dependencies` (collection to
 //     range), `authors`, `repositoryUrl`, `homepage`, `documentationUrl`, `bugsUrl`, `docs` (the documentation's announcement,
 //     wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
@@ -25337,8 +25461,9 @@ type PackageVersion_Metadata struct {
 	AdditionalProperties map[string]interface{}    `json:"-"`
 }
 
-// PackageVersionContents What the reader of a package file's data archive kept (formats/debian.md R-DEB-039). For the states `pending` and `unavailable`
-// only the state, the repository, the architectures and, for a caller who reads the configuration, `reason` and `detail` are present.
+// PackageVersionContents What the reader of a package file kept of its data archive (formats/debian.md R-DEB-039) and of the scripts of its control archive
+// (R-DEB-3980). For the states `pending` and `unavailable` only the state, the repository, the architectures, `maintainerScripts` and,
+// for a caller who reads the configuration, `reason` and `detail` are present.
 type PackageVersionContents struct {
 	// Architecture The architecture of the package file answered.
 	Architecture string `json:"architecture"`
@@ -25361,21 +25486,27 @@ type PackageVersionContents struct {
 
 	// Files The files the package installs, in the archive's order, without directories: Quader keeps the first 10,000 (and at most 1 MiB of
 	// names); `total` counts every one.
-	Files  *PackageFileList `json:"files,omitempty"`
-	ReadAt *time.Time       `json:"readAt,omitempty"`
+	Files *PackageFileList `json:"files,omitempty"`
+
+	// MaintainerScripts The scripts of the package file's control archive that run as root on the machine that installs, upgrades or removes the package
+	// (formats/debian.md R-DEB-3980). A fact of the artifact, no wiki content.
+	MaintainerScripts PackageMaintainerScripts `json:"maintainerScripts"`
+	ReadAt            *time.Time               `json:"readAt,omitempty"`
 
 	// Reason Why the reader refused the archive; set with `unavailable`, for a caller who reads the configuration only.
 	Reason *PackageVersionContentsReason `json:"reason,omitempty"`
 
 	// Repository The repository the file was read from, `<projectKey>/<repoKey>`.
-	Repository string                      `json:"repository"`
-	State      PackageVersionContentsState `json:"state"`
+	Repository string `json:"repository"`
+
+	// State The state of the data archive; `maintainerScripts` has its own.
+	State PackageVersionContentsState `json:"state"`
 }
 
 // PackageVersionContentsReason Why the reader refused the archive; set with `unavailable`, for a caller who reads the configuration only.
 type PackageVersionContentsReason string
 
-// PackageVersionContentsState defines model for PackageVersionContents.State.
+// PackageVersionContentsState The state of the data archive; `maintainerScripts` has its own.
 type PackageVersionContentsState string
 
 // PackageVersionDocs The announcement of the documentation of a version, `metadata.docs` of the version details for the format Ansible Galaxy

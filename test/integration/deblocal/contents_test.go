@@ -25,9 +25,9 @@ const docsCopyright = "Format: https://www.debian.org/doc/packaging-manuals/copy
 // TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself: the version of an uploaded package answers its relations parsed and
 // its long description in paragraphs (R-DEB-038); the job the upload queued reads the data archive, so the contents operation answers
 // the changelog, the copyright with its licence (which is the version's licence too) and the file list, filtered (R-DEB-039). The
-// changelog and the copyright are wiki content: a reader of the artifacts who may not read the wiki gets the file list without them. A
-// name the package provides finds it, and the source package lists its binaries. A file whose data archive the reader refuses is stored,
-// served and listed, and its contents say why to who reads the configuration only.
+// changelog and the copyright are wiki content: a reader of the artifacts who may not read the wiki gets the file list and the maintainer
+// scripts (R-DEB-3980) without them. A name the package provides finds it, and the source package lists its binaries. A file whose data archive the
+// reader refuses is stored, served and listed, and its contents say why to who reads the configuration only.
 func TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself(t *testing.T) {
 	e := newEnvOpts(t, envOpts{seed: func(e *env) {
 		e.st.Exec(`UPDATE project SET visibility = 'internal' WHERE key = $1`, project)
@@ -41,6 +41,7 @@ func TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself(t *testing.T
 		s.Changelog = "quader-docs (1.2.0-1) unstable; urgency=medium\n\n  * Read the data archive.\n\n -- Q <q@example.org>  Thu, 01 Jan 2026 00:00:00 +0000\n"
 		s.Copyright = docsCopyright
 		s.Files = []string{"/usr/share/quader-docs/a.txt", "/usr/share/quader-docs/b.txt"}
+		s.Scripts = []debgen.Script{{Name: "prerm", Text: "#!/bin/sh\n"}, {Name: "postinst", Text: "#!/bin/sh\necho \u202eready\n"}}
 	})
 	e.mustUpload(e.tokA, "quader-docs_1.2.0-1_amd64.deb", body, http.StatusCreated, []string{"stable"}, "main")
 	// A package whose data archive is no tar: stored and listed, its contents refused.
@@ -112,10 +113,27 @@ func TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself(t *testing.T
 		t.Errorf("the version's licences %v", lic)
 	}
 
+	// The maintainer scripts of the control archive, in the order a page names them (R-DEB-3980): the text in the contents, the names in the
+	// version's metadata; a package without one says so in both.
+	scripts := `{"items":[{"bidi":1,"controls":0,"kind":"text","lines":2,"name":"postinst","size":24,"text":"#!/bin/sh\necho ready\n"},` +
+		`{"bidi":0,"controls":0,"kind":"text","lines":1,"name":"prerm","size":10,"text":"#!/bin/sh\n"}],"state":"read"}`
+	if got := jsonOf(t, c["maintainerScripts"]); got != scripts {
+		t.Errorf("the scripts %s, want %s", got, scripts)
+	}
+	scriptNames := func(pkg, version string) string {
+		v := e.st.Do(apiRep, "GET", "/api/v1/packages/"+url.PathEscape(view.ID("deb", pkg))+"/versions/"+version, e.tokA, nil).JSON(t)
+		md, _ := v["metadata"].(map[string]any)
+		return jsonOf(t, md["maintainerScripts"])
+	}
+	if got := scriptNames("quader-docs", "1.2.0-1"); got != `["postinst","prerm"]` {
+		t.Errorf("the names of the scripts %s", got)
+	}
+	eventually(t, 60*time.Second, "the package without a script read", func() bool { return scriptNames("quader-viewer", "1.0") == `[]` })
+
 	outsider := e.st.Token(e.st.User("outsider"), scope.Default())
 	o := e.st.Do(apiRep, "GET", path, outsider, nil)
 	if o.Status != http.StatusOK || strings.Contains(string(o.Body), `"changelog":`) || strings.Contains(string(o.Body), `"copyright":`) ||
-		!strings.Contains(string(o.Body), "/usr/bin/quader-docs") {
+		!strings.Contains(string(o.Body), "/usr/bin/quader-docs") || jsonOf(t, o.JSON(t)["maintainerScripts"]) != scripts {
 		t.Errorf("a reader without the wiki: %d %s", o.Status, o.Body)
 	}
 
@@ -131,7 +149,8 @@ func TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself(t *testing.T
 	eventually(t, 60*time.Second, "the refusal", func() bool {
 		return e.st.Do(apiRep, "GET", brokenPath, e.tokA, nil).JSON(t)["state"] == "unavailable"
 	})
-	if b := e.st.Do(apiRep, "GET", brokenPath, e.tokAdmin, nil).JSON(t); b["reason"] != "invalid_archive" || b["detail"] == nil {
+	if b := e.st.Do(apiRep, "GET", brokenPath, e.tokAdmin, nil).JSON(t); b["reason"] != "invalid_archive" || b["detail"] == nil ||
+		!strings.Contains(jsonOf(t, b["maintainerScripts"]), `"name":"postrm"`) || scriptNames("quader-broken", "1.0") != `["postrm"]` {
 		t.Errorf("the reason to an administrator: %v", b)
 	}
 	if b := e.st.Do(apiRep, "GET", brokenPath, e.tokA, nil).JSON(t); b["reason"] != nil {
@@ -147,9 +166,16 @@ func TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself(t *testing.T
 	eventually(t, 60*time.Second, "the scheduler's run of describe to end", func() bool {
 		return e.st.Number(`SELECT count(*) FROM job WHERE kind = 'describe' AND state IN ('queued', 'running')`) == 0
 	})
-	e.st.Exec(`DELETE FROM deb_contents`)
-	if a := e.st.Do(apiRep, "GET", path, e.tokA, nil).JSON(t); a["state"] != "pending" {
-		t.Errorf("without its row: %v", a["state"])
+	e.st.Exec(`DELETE FROM deb_contents WHERE item_id NOT IN (SELECT item_id FROM deb_binaries WHERE package = 'quader-docs')`)
+	// The row of a reader that knew no script: what it kept stays shown, and nothing is said of the scripts, never that there are none.
+	e.st.Exec(`DELETE FROM deb_scripts`)
+	e.st.Exec(`UPDATE deb_contents SET reader = 1, scripts_read = false`)
+	const unknown = `{"items":[],"state":"pending"}`
+	if a := e.st.Do(apiRep, "GET", path, e.tokA, nil).JSON(t); a["state"] != "available" || jsonOf(t, a["maintainerScripts"]) != unknown || scriptNames("quader-docs", "1.2.0-1") != "null" {
+		t.Errorf("with the row of an older reader: %v, scripts %s", a["state"], jsonOf(t, a["maintainerScripts"]))
+	}
+	if a := e.st.Do(apiRep, "GET", brokenPath, e.tokA, nil).JSON(t); a["state"] != "pending" || jsonOf(t, a["maintainerScripts"]) != unknown {
+		t.Errorf("without its row: %v", a)
 	}
 	// The daily slot can queue a run meanwhile, which answers the operator's with 409; either run reads the files.
 	if a := e.st.Do(apiRep, http.MethodPost, "/api/v1/system/tasks/describe/run", e.tokAdmin, nil); a.Status != http.StatusAccepted &&
@@ -157,20 +183,27 @@ func TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself(t *testing.T
 		t.Fatalf("run describe: %d %s", a.Status, a.Body)
 	}
 	// Three files: quader-docs, quader-broken and quader-viewer.
-	eventually(t, 60*time.Second, "the files read again", func() bool { return e.st.Number(`SELECT count(*) FROM deb_contents`) == 3 })
+	eventually(t, 60*time.Second, "the files read again", func() bool {
+		return e.st.Number(`SELECT count(*) FROM deb_contents WHERE reader = 2 AND scripts_read`) == 3 && scriptNames("quader-docs", "1.2.0-1") == `["postinst","prerm"]`
+	})
 }
 
-// brokenData is a package file whose data archive is gzip but no tar.
+// brokenData is a package file with a postrm whose data archive is gzip but no tar.
 func brokenData(t *testing.T, name, version string) []byte {
 	t.Helper()
 	var gz bytes.Buffer
 	w := gzip.NewWriter(&gz)
 	_, _ = w.Write([]byte(strings.Repeat("no tar here ", 100)))
 	_ = w.Close()
-	ctl := debgen.ControlText(debgen.Hello(name, version, "amd64"), 1)
+	ctrl, err := debgen.TarGz(map[string][]byte{
+		"./control": []byte(debgen.ControlText(debgen.Hello(name, version, "amd64"), 1)), "./postrm": []byte("#!/bin/sh\n"),
+	}, []string{"./control", "./postrm"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	return arArchive(
 		arMember{"debian-binary", []byte("2.0\n")},
-		arMember{"control.tar.gz", tarGz(t, "./control", ctl)},
+		arMember{"control.tar.gz", ctrl},
 		arMember{"data.tar.gz", gz.Bytes()},
 	)
 }
@@ -192,15 +225,6 @@ func arArchive(members ...arMember) []byte {
 		}
 	}
 	return b.Bytes()
-}
-
-func tarGz(t *testing.T, name, content string) []byte {
-	t.Helper()
-	b, err := debgen.TarGz(map[string][]byte{name: []byte(content)}, []string{name})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return b
 }
 
 func eventually(t *testing.T, within time.Duration, what string, ok func() bool) {

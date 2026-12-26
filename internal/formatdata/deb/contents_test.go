@@ -6,9 +6,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/debfile"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -69,4 +71,40 @@ func packageOf(t *testing.T, n int) []byte {
 		}
 	}
 	return ar.Bytes()
+}
+
+// TestR_DEB_3980_AVersionsScriptsAreThoseOfEveryFile: the scripts of a version are the names over its files, each once in the order a page
+// names them; while one file is not read by the current reader, or its control archive could not be read, nothing is said of them, never
+// that there are none. Unit, microseconds, no data.
+func TestR_DEB_3980_AVersionsScriptsAreThoseOfEveryFile(t *testing.T) {
+	file := func(reader int32, read bool, names ...string) q.DebViewRowsRow {
+		return q.DebViewRowsRow{Reader: reader, ScriptsRead: read, Scripts: names}
+	}
+	for _, c := range []struct {
+		what  string
+		files []q.DebViewRowsRow
+		want  []string
+		known bool
+	}{
+		{"no script", []q.DebViewRowsRow{file(ContentsReader, true)}, nil, true},
+		{"two files", []q.DebViewRowsRow{file(ContentsReader, true, "postinst", "postrm"), file(ContentsReader, true, "config", "postinst")}, []string{"config", "postinst", "postrm"}, true},
+		{"a file no reader has read", []q.DebViewRowsRow{file(ContentsReader, true, "postinst"), file(0, false)}, nil, false},
+		{"a file an older reader read first", []q.DebViewRowsRow{file(ContentsReader-1, false), file(ContentsReader, true, "postinst")}, nil, false},
+		{"a control archive that could not be read", []q.DebViewRowsRow{file(ContentsReader, false)}, nil, false},
+	} {
+		v := rows.VersionView{ScriptsRead: true}
+		for _, f := range c.files {
+			v.Scripts, v.ScriptsRead = addScripts(v, f)
+		}
+		if !slices.Equal(v.Scripts, c.want) || v.ScriptsRead != c.known {
+			t.Errorf("%s: %v, known %v; want %v, %v", c.what, v.Scripts, v.ScriptsRead, c.want, c.known)
+		}
+	}
+	for want, got := range map[string]string{
+		rows.ScriptsPending: scriptsState(ContentsReader-1, true), rows.ScriptsUnread: scriptsState(ContentsReader, false), rows.ScriptsRead: scriptsState(ContentsReader, true),
+	} {
+		if got != want {
+			t.Errorf("the state %s, want %s", got, want)
+		}
+	}
 }

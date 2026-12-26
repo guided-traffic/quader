@@ -1,12 +1,15 @@
 import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
-import { PackageFileEntry, PackageVersionContents } from '../../api/packages-api';
+import { PackageFileEntry, PackageMaintainerScript, PackageVersionContents } from '../../api/packages-api';
 import { PackageReads } from '../../api/package-reads';
+import { live, refreshResource, slowingWhile } from '../../core/live-refresh';
+import { CopyButton } from '../../shared/copy-button';
 import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
+import { Disclosure } from '../../shared/ui/disclosure';
 import { SEARCH_DEBOUNCE_MS } from '../../shared/ui/list-head';
 import { Loading } from '../../shared/ui/loading';
 import { NoValue } from '../../shared/ui/no-value';
@@ -17,8 +20,8 @@ import { packageCommands } from '../../features/packages/package-links';
 
 /*
  * What a Debian package file tells about itself beyond its control paragraph (formats/debian.md R-DEB-039, Q-UI-1272): its changelog
- * (a tab), its copyright file (a fold of Details) and the files it installs (a section of the tab Files). Quader reads them after the
- * file is stored; until then the page says so and reads again by itself (R-UI-213). The texts are the uploader's or the upstream's and
+ * (a tab), its copyright file (a fold of Details), the files it installs (a section of the tab Files) and the scripts it runs as root
+ * (folds of Details, R-DEB-3980). Quader reads them after the file is stored; until then the page says so and reads again by itself (R-UI-213). The texts are the uploader's or the upstream's and
  * are shown as text, never as markup: no address in them is made a link.
  */
 
@@ -141,6 +144,128 @@ export class DebCopyright {
     const c = this.contents();
     return c ? stateNote(c) : null;
   });
+}
+
+/** What a long script shows before "Show the whole script": the page stays short, and what it shows is no scroll box (R-UI-215). */
+const SCRIPT_LINES = 40;
+const SCRIPT_CHARS = 4_000;
+
+/** When the package tool runs a script, in a few words under its name. */
+function runsWhen(name: PackageMaintainerScript['name']): string {
+  switch (name) {
+    case 'config':
+      return $localize`:@@deb.scripts.when.config:before the installation, to ask questions`;
+    case 'preinst':
+      return $localize`:@@deb.scripts.when.preinst:before the files are unpacked`;
+    case 'postinst':
+      return $localize`:@@deb.scripts.when.postinst:after the files are unpacked`;
+    case 'prerm':
+      return $localize`:@@deb.scripts.when.prerm:before the package is removed`;
+    case 'postrm':
+      return $localize`:@@deb.scripts.when.postrm:after the package is removed`;
+  }
+}
+
+/** The beginning of a long script, whole lines first and never half a character; null for one that is shown whole. */
+function beginning(text: string): string | null {
+  const lines = text.split('\n', SCRIPT_LINES + 1);
+  // A line feed at the end closes the last line and begins no other.
+  const long = lines.length > SCRIPT_LINES && lines.slice(0, SCRIPT_LINES).join('\n').length + 1 < text.length;
+  if (!long && text.length <= SCRIPT_CHARS) return null;
+  return lines
+    .slice(0, SCRIPT_LINES)
+    .join('\n')
+    .slice(0, SCRIPT_CHARS)
+    .replace(/[\uD800-\uDBFF]$/, '');
+}
+
+/**
+ * The maintainer scripts of a Debian package file (formats/debian.md R-DEB-3980): what runs as root on the machine that installs it, one
+ * closed row per script, opened its text as plain text with a copy action. The text is the package's bytes in their order; what the
+ * reader left out of it is said. A script Quader keeps no text of is named with the reason. A version with several architectures offers
+ * the file of each.
+ */
+@Component({
+  selector: 'quader-deb-scripts',
+  imports: [CopyButton, DecimalPipe, Disclosure, ErrorNotice, Loading],
+  templateUrl: './deb-scripts.html',
+  styleUrl: './deb-contents.scss',
+})
+export class DebScripts {
+  private readonly api = inject(PackageReads);
+
+  readonly packageId = input.required<string>();
+  readonly version = input.required<string>();
+  /** The version's contents as the page read them, those of its first architecture; null while they load. */
+  readonly contents = input<PackageVersionContents | null>(null);
+  /** The names over every file of the version, null while they are not known: with an empty list the facts say that there is none. */
+  readonly names = input<readonly string[] | null>(null);
+
+  /** The architecture the person picked; empty for the page's own contents. */
+  private readonly asked = signal('');
+  private readonly read = (id: string, version: string, architecture: string): Promise<PackageVersionContents> =>
+    this.api.contents(id, version, { architecture, limit: 1 });
+  private readonly picked = resource({
+    params: () => (this.asked() !== '' ? { id: this.packageId(), version: this.version(), architecture: this.asked() } : undefined),
+    loader: ({ params }) => this.read(params.id, params.version, params.architecture),
+  });
+  protected readonly pickedFailure = failureOf(this.picked);
+  /** The answer shown: the picked architecture's own, never the one before it while it loads. */
+  private readonly shown = computed(() => (this.asked() !== '' ? (valueOf(this.picked) ?? null) : this.contents()));
+  protected readonly scripts = computed(() => this.shown()?.maintainerScripts ?? null);
+  protected readonly architectures = computed(() => this.contents()?.architectures ?? []);
+  protected readonly architecture = computed(() => this.asked() || (this.contents()?.architecture ?? ''));
+  /** The long scripts the person opened whole. */
+  private readonly whole = signal<ReadonlySet<string>>(new Set());
+
+  protected readonly rows = computed(() =>
+    (this.scripts()?.items ?? []).map((script) => {
+      const text = script.text ?? '';
+      const begin = beginning(text);
+      const open = this.whole().has(script.name);
+      return {
+        script,
+        text,
+        when: runsWhen(script.name),
+        long: begin !== null,
+        open,
+        shown: begin === null || open ? text : begin,
+        copy: $localize`:@@deb.scripts.copy:Copy ${script.name}:script:`,
+      };
+    }),
+  );
+  protected readonly heading = $localize`:@@deb.scripts.heading:Maintainer script`;
+  protected readonly size = formatSize;
+
+  constructor() {
+    // Another version starts at its first architecture, its scripts folded.
+    effect(() => {
+      this.packageId();
+      this.version();
+      untracked(() => {
+        this.asked.set('');
+        this.whole.set(new Set());
+      });
+    });
+    // The page reads its own contents again; a picked architecture's file that is not read yet is this component's (R-UI-213).
+    const pending = computed(() => this.asked() !== '' && this.scripts()?.state === 'pending');
+    live({
+      reload: () => refreshResource(this.picked, () => this.read(this.packageId(), this.version(), this.asked())),
+      every: slowingWhile(pending),
+      when: pending,
+    });
+  }
+
+  protected onArchitecture(value: string): void {
+    this.whole.set(new Set());
+    this.asked.set(value);
+  }
+
+  protected toggle(name: string): void {
+    const next = new Set(this.whole());
+    if (!next.delete(name)) next.add(name);
+    this.whole.set(next);
+  }
 }
 
 /** The first page of the list, and what "Show more" adds. */

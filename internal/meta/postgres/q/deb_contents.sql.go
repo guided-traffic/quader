@@ -110,6 +110,62 @@ func (q *Queries) DebContentsFiles(ctx context.Context, arg DebContentsFilesPara
 	return items, nil
 }
 
+const debDeleteScripts = `-- name: DebDeleteScripts :exec
+DELETE FROM deb_scripts WHERE item_id = $1::bigint
+`
+
+// Deletes the scripts an earlier reading kept of a package file (R-DEB-3980).
+func (q *Queries) DebDeleteScripts(ctx context.Context, itemID int64) error {
+	_, err := q.db.Exec(ctx, debDeleteScripts, itemID)
+	return err
+}
+
+const debFileScripts = `-- name: DebFileScripts :many
+SELECT name, kind, size, lines, bidi, controls, COALESCE(body, '')::text AS body
+  FROM deb_scripts
+ WHERE item_id = $1::bigint
+ ORDER BY name
+`
+
+type DebFileScriptsRow struct {
+	Name     string
+	Kind     string
+	Size     int64
+	Lines    int32
+	Bidi     int32
+	Controls int32
+	Body     string
+}
+
+// The scripts the reader kept of a package file (R-DEB-3980), by name.
+func (q *Queries) DebFileScripts(ctx context.Context, itemID int64) ([]DebFileScriptsRow, error) {
+	rows, err := q.db.Query(ctx, debFileScripts, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebFileScriptsRow{}
+	for rows.Next() {
+		var i DebFileScriptsRow
+		if err := rows.Scan(
+			&i.Name,
+			&i.Kind,
+			&i.Size,
+			&i.Lines,
+			&i.Bidi,
+			&i.Controls,
+			&i.Body,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debFindSourceVersions = `-- name: DebFindSourceVersions :many
 SELECT DISTINCT i.version_id
   FROM deb_binaries b
@@ -152,18 +208,19 @@ func (q *Queries) DebFindSourceVersions(ctx context.Context, arg DebFindSourceVe
 
 const debPutContents = `-- name: DebPutContents :execrows
 INSERT INTO deb_contents (item_id, reader, state, reason, detail, changelog, changelog_file, changelog_truncated, copyright,
-                          copyright_truncated, licenses, doc_link, files, file_count, read_at)
+                          copyright_truncated, licenses, doc_link, files, file_count, scripts_read, read_at)
 SELECT b.item_id, $1::int, $2::text, $3::text, $4::text, $5::text,
        $6::text, $7::boolean, $8::text,
        $9::boolean, $10::text[], $11::text, $12::jsonb,
-       $13::int, now()
+       $13::int, $14::boolean, now()
   FROM deb_binaries b
- WHERE b.item_id = $14::bigint
+ WHERE b.item_id = $15::bigint
 ON CONFLICT (item_id) DO UPDATE SET
     reader = EXCLUDED.reader, state = EXCLUDED.state, reason = EXCLUDED.reason, detail = EXCLUDED.detail,
     changelog = EXCLUDED.changelog, changelog_file = EXCLUDED.changelog_file, changelog_truncated = EXCLUDED.changelog_truncated,
     copyright = EXCLUDED.copyright, copyright_truncated = EXCLUDED.copyright_truncated, licenses = EXCLUDED.licenses,
-    doc_link = EXCLUDED.doc_link, files = EXCLUDED.files, file_count = EXCLUDED.file_count, read_at = EXCLUDED.read_at
+    doc_link = EXCLUDED.doc_link, files = EXCLUDED.files, file_count = EXCLUDED.file_count, scripts_read = EXCLUDED.scripts_read,
+    read_at = EXCLUDED.read_at
 `
 
 type DebPutContentsParams struct {
@@ -180,10 +237,12 @@ type DebPutContentsParams struct {
 	DocLink            string
 	Files              json.RawMessage
 	FileCount          int32
+	ScriptsRead        bool
 	ItemID             int64
 }
 
-// Writes what the reader kept of a package file, or why it refused it; a file whose row of deb_binaries went meanwhile gets none.
+// Writes what the reader kept of a package file, or why it refused its data archive; a file whose row of deb_binaries went meanwhile
+// gets none. The file's scripts are written after it, in the same transaction (DebDeleteScripts, DebPutScripts).
 func (q *Queries) DebPutContents(ctx context.Context, arg DebPutContentsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, debPutContents,
 		arg.Reader,
@@ -199,12 +258,48 @@ func (q *Queries) DebPutContents(ctx context.Context, arg DebPutContentsParams) 
 		arg.DocLink,
 		arg.Files,
 		arg.FileCount,
+		arg.ScriptsRead,
 		arg.ItemID,
 	)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const debPutScripts = `-- name: DebPutScripts :exec
+INSERT INTO deb_scripts (item_id, name, kind, size, lines, bidi, controls, body)
+SELECT $1::bigint, s.name, s.kind, s.size, s.lines, s.bidi, s.controls, CASE WHEN s.kind = 'text' THEN s.body END
+  FROM (SELECT unnest($2::text[]) AS name, unnest($3::text[]) AS kind, unnest($4::bigint[]) AS size,
+               unnest($5::int[]) AS lines, unnest($6::int[]) AS bidi,
+               unnest($7::int[]) AS controls, unnest($8::text[]) AS body) AS s
+`
+
+type DebPutScriptsParams struct {
+	ItemID        int64
+	Names         []string
+	Kinds         []string
+	Sizes         []int64
+	LineCounts    []int32
+	Bidis         []int32
+	ControlCounts []int32
+	Bodies        []string
+}
+
+// Writes the scripts the reader found in a package file's control archive (R-DEB-3980), one element of each array per script; the body is
+// kept for a script of the kind text only.
+func (q *Queries) DebPutScripts(ctx context.Context, arg DebPutScriptsParams) error {
+	_, err := q.db.Exec(ctx, debPutScripts,
+		arg.ItemID,
+		arg.Names,
+		arg.Kinds,
+		arg.Sizes,
+		arg.LineCounts,
+		arg.Bidis,
+		arg.ControlCounts,
+		arg.Bodies,
+	)
+	return err
 }
 
 const debUnreadPackages = `-- name: DebUnreadPackages :many
@@ -262,7 +357,8 @@ SELECT b.architecture, b.item_id, COALESCE(c.state, '')::text AS state, COALESCE
        COALESCE(c.changelog_file, '')::text AS changelog_file, COALESCE(c.changelog_truncated, false)::boolean AS changelog_truncated,
        COALESCE(c.copyright, '')::text AS copyright, COALESCE(c.copyright_truncated, false)::boolean AS copyright_truncated,
        COALESCE(c.licenses, '{}')::text[] AS licenses, COALESCE(c.doc_link, '')::text AS doc_link,
-       COALESCE(jsonb_array_length(c.files), 0)::int AS files_kept, COALESCE(c.file_count, 0)::int AS file_count, c.read_at
+       COALESCE(jsonb_array_length(c.files), 0)::int AS files_kept, COALESCE(c.file_count, 0)::int AS file_count,
+       COALESCE(c.reader, 0)::int AS reader, COALESCE(c.scripts_read, false)::boolean AS scripts_read, c.read_at
   FROM deb_binaries b
   JOIN items i ON i.id = b.item_id AND i.trashed_at IS NULL
   LEFT JOIN deb_contents c ON c.item_id = b.item_id
@@ -291,6 +387,8 @@ type DebVersionContentsRow struct {
 	DocLink            string
 	FilesKept          int32
 	FileCount          int32
+	Reader             int32
+	ScriptsRead        bool
 	ReadAt             pgtype.Timestamptz
 }
 
@@ -320,6 +418,8 @@ func (q *Queries) DebVersionContents(ctx context.Context, arg DebVersionContents
 			&i.DocLink,
 			&i.FilesKept,
 			&i.FileCount,
+			&i.Reader,
+			&i.ScriptsRead,
 			&i.ReadAt,
 		); err != nil {
 			return nil, err

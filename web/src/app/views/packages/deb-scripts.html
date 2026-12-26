@@ -1,0 +1,79 @@
+@if (architectures().length > 1 && names()?.length !== 0) {
+  <label class="deb-files-arch deb-scripts-arch">
+    <span i18n="@@deb.scripts.architecture">Maintainer scripts for the architecture</span>
+    <select class="select-input" [value]="architecture()" (change)="onArchitecture($any($event.target).value)">
+      @for (a of architectures(); track a) {
+        <option [value]="a" translate="no">{{ a }}</option>
+      }
+    </select>
+  </label>
+}
+@if (pickedFailure(); as e) {
+  <quader-error-notice [error]="e" (retry)="pickedFailure.retry()" />
+} @else if (names()?.length === 0) {
+  <!-- The fact "Maintainer scripts: none" says it. -->
+} @else if (scripts(); as s) {
+  @switch (s.state) {
+    @case ('pending') {
+      <quader-loading class="deb-note" i18n="@@deb.scripts.pending">The scripts of this file are being read.</quader-loading>
+    }
+    @case ('unread') {
+      <p class="deb-note warn" i18n="@@deb.scripts.unread">The scripts of this file could not be read.</p>
+    }
+    @case ('read') {
+      @for (r of rows(); track architecture() + r.script.name) {
+        <quader-disclosure class="deb-script" [inline]="true" [heading]="heading" [name]="r.script.name" [hint]="r.when">
+          @switch (r.script.kind) {
+            @case ('text') {
+              @if (r.text === '') {
+                <p class="deb-note" i18n="@@deb.scripts.empty"><code translate="no">{{ r.script.name }}</code> is empty.</p>
+              } @else {
+                <div class="deb-script-head">
+                  <span><ng-container i18n="@@deb.scripts.lines">{r.script.lines, plural, =1 {1&nbsp;line} other {{{ r.script.lines | number }}&nbsp;lines}}</ng-container>, {{ size(r.script.size) }}</span>
+                  <quader-copy-button [value]="r.text" [label]="r.copy" />
+                </div>
+                @if (r.script.bidi; as n) {
+                  <p class="banner-warning" role="note">
+                    <span class="material-icons inline warn" aria-hidden="true">warning</span>
+                    <span><span i18n="@@deb.scripts.bidi">{n, plural, =1 {1&nbsp;character that changes the reading direction was left out.} other {{{ n | number }}&nbsp;characters that change the reading direction were left out.}}</span>&ngsp;<span i18n="@@deb.scripts.byte-order">The text is shown in the order of its bytes.</span></span>
+                  </p>
+                }
+                @if (r.script.controls; as n) {
+                  <p class="deb-note" i18n="@@deb.scripts.controls">{n, plural, =1 {1&nbsp;control character was left out.} other {{{ n | number }}&nbsp;control characters were left out.}}</p>
+                }
+                <pre class="deb-text" dir="ltr" translate="no" [attr.data-testid]="'deb-script-' + r.script.name">{{ r.shown }}</pre>
+                @if (r.long) {
+                  <p class="deb-files-more">
+                    <button class="btn btn-default" type="button" [attr.aria-expanded]="r.open" (click)="toggle(r.script.name)">
+                      @if (r.open) {
+                        <ng-container i18n="@@deb.scripts.less">Show less</ng-container>
+                      } @else {
+                        <ng-container i18n="@@deb.scripts.whole">{r.script.lines, plural, =1 {Show the whole script (1&nbsp;line)} other {Show the whole script ({{ r.script.lines | number }}&nbsp;lines)}}</ng-container>
+                      }
+                    </button>
+                  </p>
+                }
+              }
+            }
+            @case ('too_large') {
+              <p class="deb-note" i18n="@@deb.scripts.too-large"><code translate="no">{{ r.script.name }}</code> has {{ size(r.script.size) }}. Quader shows a script up to 128&nbsp;KiB; download the package to read it.</p>
+            }
+            @case ('binary') {
+              <p class="deb-note" i18n="@@deb.scripts.binary"><code translate="no">{{ r.script.name }}</code> is not a text ({{ size(r.script.size) }}).</p>
+            }
+            @case ('not_file') {
+              <p class="deb-note" i18n="@@deb.scripts.not-file"><code translate="no">{{ r.script.name }}</code> is not a regular file in the package's control archive.</p>
+            }
+          }
+        </quader-disclosure>
+      } @empty {
+        <!-- One file of several without a script: the note under the links speaks of the version. -->
+        @if (architectures().length > 1) {
+          <p class="deb-note" i18n="@@deb.scripts.none">The file for {{ architecture() }} has no maintainer script.</p>
+        }
+      }
+    }
+  }
+} @else {
+  <quader-loading i18n="@@deb.scripts.loading">Loading the maintainer scripts.</quader-loading>
+}

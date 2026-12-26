@@ -20158,10 +20158,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-153 questions on [spec/formats/debian.md](spec/formats/debian.md).
+161 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 153 questions</summary>
+<summary>Q-DEB: 161 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20318,6 +20318,14 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-1320](spec/formats/debian.md#q-deb-1320--a-signature-of-a-configured-key-too-weak-to-trust-says-so-by-the-keys-name) | A signature of a configured key too weak to trust says so, by the key's name | Decided by the development agent on 2026-12-25 | (a) A reason of its own, `weak_key`: at a verification with the key's user ID and what is wrong with it, at a save as the field's reason | — |
 | [Q-DEB-1321](spec/formats/debian.md#q-deb-1321--the-connection-test-of-a-debian-remote-judges-its-upstream-keys) | The connection test of a Debian remote judges its upstream keys | Decided by the development agent on 2026-12-25 | (a) The platform's stage Signature: the keys are judged always, a `Release` the test asked is verified with `Release.gpg`, and the stage is skipped with why where nothing asked is signed | — |
 | [Q-DEB-2720](spec/formats/debian.md#q-deb-2720--a-local-debian-repository-stores-what-its-index-build-writes-and-its-virtual-repositories-read) | A local Debian repository stores what its index build writes and its virtual repositories read | Decided by the development agent on 2026-12-25 | (a) in each. | — |
+| [Q-DEB-6670](spec/formats/debian.md#q-deb-6670--the-scripts-of-a-package-are-read-once-by-the-job-that-reads-its-contents) | The scripts of a package are read once by the job that reads its contents | Decided by the development agent on 2026-12-26 | (a) The job `deb-contents` reads them in its pass and keeps them as derived rows | — |
+| [Q-DEB-6671](spec/formats/debian.md#q-deb-6671--a-script-is-kept-whole-up-to-128-kib-and-above-it-only-named) | A script is kept whole up to 128 KiB, and above it only named | Decided by the development agent on 2026-12-26 | (a) 128 KiB, whole or not at all | — |
+| [Q-DEB-6672](spec/formats/debian.md#q-deb-6672--the-scripts-are-a-member-of-the-contents-their-names-one-of-the-versions-metadata) | The scripts are a member of the contents, their names one of the version's metadata | Decided by the development agent on 2026-12-26 | (a) `maintainerScripts` in the contents, the names in `metadata` | — |
+| [Q-DEB-6673](spec/formats/debian.md#q-deb-6673--a-script-is-a-fact-of-the-artifact-not-wiki-content) | A script is a fact of the artifact, not wiki content | Decided by the development agent on 2026-12-26 | (a) Who reads the version reads its scripts | — |
+| [Q-DEB-6674](spec/formats/debian.md#q-deb-6674--the-script-config-is-one-of-them-triggers-templates-and-lists-are-not) | The script `config` is one of them; triggers, templates and lists are not | Decided by the development agent on 2026-12-26 | as the table says. | — |
+| [Q-DEB-6675](spec/formats/debian.md#q-deb-6675--the-page-says-which-scripts-run-and-when-and-judges-none) | The page says which scripts run and when, and judges none | Decided by the development agent on 2026-12-26 | (a) The names, when they run and their text | — |
+| [Q-DEB-6676](spec/formats/debian.md#q-deb-6676--a-script-is-shown-as-plain-text-in-the-order-of-its-bytes-and-what-was-left-out-is-counted) | A script is shown as plain text in the order of its bytes, and what was left out is counted | Decided by the development agent on 2026-12-26 | — | — |
+| [Q-DEB-6677](spec/formats/debian.md#q-deb-6677--every-stored-package-file-is-read-again-once-for-its-scripts) | Every stored package file is read again once for its scripts | Decided by the development agent on 2026-12-26 | (a) The reader's version is raised, and the task `describe` reads every file again | — |
 
 </details>
 
@@ -24022,10 +24030,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1288 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1289 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1288 questions</summary>
+<summary>Q-UI: 1289 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25317,6 +25325,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-3432](spec/api-and-ui.md#q-ui-3432--a-page-runs-a-script-by-its-nonce-never-by-its-origin) | A page runs a script by its nonce, never by its origin | Decided by the development agent on 2026-12-25 (package SRL-CSP-1, SR-192) | (a). | — |
 | [Q-UI-3433](spec/api-and-ui.md#q-ui-3433--a-file-of-the-ui-or-the-documentation-opened-by-itself-runs-nothing) | A file of the UI or the documentation opened by itself runs nothing | Decided by the development agent on 2026-12-25 (package SRL-CSP-1, SR-193) | (a). | — |
 | [Q-UI-3550](spec/api-and-ui.md#q-ui-3550--explain-a-path-says-when-a-members-delivery-rules-refuse) | Explain a path says when a member's delivery rules refuse | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-UI-7500](spec/api-and-ui.md#q-ui-7500--a-debian-packages-scripts-are-one-note-and-a-closed-row-each) | A Debian package's scripts are one note and a closed row each | Decided by the development agent on 2026-12-26 | (a) Its first 40 lines (4,000 characters), then **Show the whole script (212 lines)** in place | — |
 
 </details>
 

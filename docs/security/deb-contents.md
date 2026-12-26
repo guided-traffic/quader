@@ -1,17 +1,18 @@
-# Debian package contents: the reading of a data archive
+# Debian package contents: the reading of a package file
 
 Status: built (W-30, package G8; requirement [R-DEB-039](../spec/formats/debian.md#r-deb-039--a-package-files-changelog-copyright-and-file-list-are-read-from-its-data-archive-under-bounds),
 decisions [Q-DEB-140](../spec/formats/debian.md#q-deb-140--the-data-archive-is-read-after-the-file-is-stored-by-a-job-under-bounds-of-its-own)
-to Q-DEB-145).
+to Q-DEB-145; the maintainer scripts by [R-DEB-3980](../spec/formats/debian.md#r-deb-3980--the-scripts-a-package-runs-as-root-are-named-on-its-versions-page-and-shown-as-text), Q-DEB-6670 to Q-DEB-6677).
 
-This page describes what the data archive of a Debian package file (`data.tar.*` inside the `.deb`) can make Quader do and show. Until
-this reader existed Quader never decompressed it (R-DEB-007); it now reads it once per stored file to show the changelog, the copyright
-file and the list of files a package installs. Two parties write the archive and neither is trusted: an **uploader** who holds `deploy`
-on a local repository, and the **upstream** of a remote repository (its package files are checked against the digest of a parsed index
+This page describes what the two archives of a Debian package file (`data.tar.*` and `control.tar.*` inside the `.deb`) can make Quader do
+and show after the file is stored. Quader reads both once per stored file: the data archive for the changelog, the copyright file and the
+list of files a package installs, the control archive for the scripts the package runs as root. Two parties write the archives and neither
+is trusted: an **uploader** who holds `deploy` on a local repository, and the **upstream** of a remote repository (its package files are checked against the digest of a parsed index
 before they are stored, R-DEB-022, which proves where they came from, not what is inside). The reader of the result is any caller who
 may read the package, and for the changelog and the copyright any caller who may also read the repository's wiki. The control
-archive's bounds, which the upload applies, are on [deb-index.md](deb-index.md) and in R-DEB-034. The code is
-[debfile/contents.go](../../internal/formats/deb/debfile/contents.go) (the reader),
+archive's bounds, which the upload and this reader apply, are on [deb-index.md](deb-index.md) and in R-DEB-034. The code is
+[debfile/contents.go](../../internal/formats/deb/debfile/contents.go) and
+[scripts.go](../../internal/formats/deb/debfile/scripts.go) (the reader),
 [xzblocks.go](../../internal/formats/untrusted/xzblocks.go) and `NewZstdReaderWindow` in
 [zstd.go](../../internal/formats/untrusted/zstd.go) (the bounded decompressors), [contents.go](../../internal/formatdata/deb/contents.go)
 (the job, the rows, the task's port) and [deb_contents.go](../../internal/api/v1/deb_contents.go) (the operation).
@@ -41,6 +42,20 @@ archive's bounds, which the upload applies, are on [deb-index.md](deb-index.md) 
 | 10 | What is kept is made valid UTF-8 without control characters other than tab and line feed (PostgreSQL's text holds no NUL; a screen shows no escape sequence); a line that is not UTF-8 is read as ISO-8859-1 | — | another legacy encoding shows wrong letters |
 | 11 | A crossed bound refuses the whole archive: nothing of what was read before is kept, so a bomb's first entries never look like a package's list | — | the row says why |
 
+## What the reader keeps of the scripts
+
+A package runs up to five members of its control archive as root where it is installed: `config`, `preinst`, `postinst`, `prerm` and
+`postrm`. Quader never runs one; it names them and keeps their text.
+
+| Step | What is decided | Bound | On crossing it |
+|---|---|---|---|
+| 1 | The control archive is inflated and walked as a stream, nothing is written | R-DEB-034: 64 MiB, 1,000 entries, a ratio of 100:1 | the scripts are `unread`; the page says so and never "none" |
+| 2 | A script is kept whole or named with its size | 128 KiB each | `too_large`, no text |
+| 3 | A file with a NUL byte and an entry that is no regular file are named, without text | — | `binary`, `not_file` |
+| 4 | The text keeps the order of its bytes: the characters that change the reading direction and the other control characters but the tab and the line feed are left out and counted | — | the opened row says how many |
+
+A refused data archive does not hide the scripts, and unread scripts do not hide the rest.
+
 Memory: what is kept (at most 64 KiB, 64 KiB and about 1.5 MiB of list), the decoder's dictionary or window (64 MiB), and the 4 MiB
 read buffer, per running job. The bombs of the unit tests are files of kilobytes that inflate past a lowered cap.
 
@@ -49,6 +64,7 @@ read buffer, per running job. The bombs of the unit tests are files of kilobytes
 | Text | Path | Control |
 |---|---|---|
 | The changelog, the copyright | the operation `GET …/versions/{version}/contents`, members `changelog` and `copyright` | Plain text in JSON. The screen binds it as text in a `<pre>`: no Markdown, no HTML, no address made a link |
+| A maintainer script | the same operation, `maintainerScripts` | Plain text in JSON, bound as text in a `<pre dir="ltr">`: no markup, no link. Its copy action copies the kept text, without the characters left out |
 | A file's path, a link's target | the same operation, `files.items` | Text |
 | The licences | the copyright's `License` lines, also the version's `licenses` | Text, at most 32 of at most 200 bytes |
 | The reason of a refusal | `reason`, `detail` | Only for a caller who reads the repository's configuration (`repositories:read-config`, or an Owner of the project); the sentence is Quader's, with numbers and the compression's name, never the archive's text |
@@ -59,13 +75,18 @@ read buffer, per running job. The bombs of the unit tests are files of kilobytes
   or one that is hidden is `404`.
 - The changelog and the copyright are wiki content (R-AUTHZ-034, Q-DEB-143): a caller who may read the artifacts and not the wiki of the
   repository gets the state, the licences and the file list without them. The wiki of the repository the contents are read from decides.
-- The file list and the licences are facts of the artifact, like its size and its control fields.
+- The file list, the licences and the maintainer scripts are facts of the artifact, like its size and its control fields: who may read the
+  version reads them (Q-DEB-6673).
 
 ## What this does not cover
+
+- **What a script does.** The page shows the text and judges nothing (Q-DEB-6675). Characters without width and letters that look like others
+  stand as the package has them (Q-DEB-6676).
 
 ### H-2136 · What the screens show of a package is read from the stored bytes without a digest check
 
 The reader takes the stored file with ranged reads, which are not verified against the file's SHA-256 (R-STOR-013). A party that can write
-the object store can change what the screens show of a package's changelog, copyright and files, as it can change the package itself;
+the object store can change what the screens show of a package's changelog, copyright, files and maintainer scripts, as it can change the
+package itself;
 clients still verify the package against the signed index and refuse it. Live for every repository; real for a holder of the runtime
 object-store credential.

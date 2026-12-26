@@ -1389,7 +1389,7 @@ export function deb(name: string, version: string): Buffer {
     'Description: the agent of the platform team\n Collects the host facts the platform dashboards show.\n';
   return ar([
     ['debian-binary', Buffer.from('2.0\n')],
-    ['control.tar.gz', tarGz([['./', Buffer.alloc(0)], ['./control', Buffer.from(control)]])],
+    ['control.tar.gz', tarGz([['./', Buffer.alloc(0)], ['./control', Buffer.from(control)], ['./postinst', Buffer.from('#!/bin/sh\nset -e\nldconfig\n')]])],
     [
       'data.tar.gz',
       tarGz([

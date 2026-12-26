@@ -233,7 +233,7 @@ func TestR_GENERIC_016_TheClientSetupOfCurl(t *testing.T) {
 		got := map[string]string{}
 		for _, sn := range out.Snippets {
 			got[sn.Id] = sn.Content
-			if sn.Language != gen.Shell || sn.FileName != nil {
+			if sn.Language != gen.ClientSnippetLanguageShell || sn.FileName != nil {
 				t.Errorf("%s: %+v", sn.Id, sn)
 			}
 		}
@@ -426,12 +426,12 @@ func TestR_API_030_NpmPublishSnippets(t *testing.T) {
 		lang                           gen.ClientSnippetLanguage
 		file                           string
 	}{
-		{"npm-local", local, "npm", "npm.publish", "npm publish --registry " + local + "\n", gen.Shell, ""},
-		{"npm-local", local, "pnpm", "pnpm.publish", "pnpm publish --registry " + local + "\n", gen.Shell, ""},
-		{"npm-local", local, "yarn-classic", "yarn-classic.publish", "yarn publish --registry " + local + "\n", gen.Shell, ""},
-		{"npm-local", local, "yarn", "yarn.publish", "npmPublishRegistry: \"" + local + "\"\n", gen.Yaml, ".yarnrc.yml"},
-		{"npm-all", all, "npm", "npm.publish", "npm publish --registry " + all + "\n", gen.Shell, ""},
-		{"npm-all", all, "yarn", "yarn.publish", "npmPublishRegistry: \"" + all + "\"\n", gen.Yaml, ".yarnrc.yml"},
+		{"npm-local", local, "npm", "npm.publish", "npm publish --registry " + local + "\n", gen.ClientSnippetLanguageShell, ""},
+		{"npm-local", local, "pnpm", "pnpm.publish", "pnpm publish --registry " + local + "\n", gen.ClientSnippetLanguageShell, ""},
+		{"npm-local", local, "yarn-classic", "yarn-classic.publish", "yarn publish --registry " + local + "\n", gen.ClientSnippetLanguageShell, ""},
+		{"npm-local", local, "yarn", "yarn.publish", "npmPublishRegistry: \"" + local + "\"\n", gen.ClientSnippetLanguageYaml, ".yarnrc.yml"},
+		{"npm-all", all, "npm", "npm.publish", "npm publish --registry " + all + "\n", gen.ClientSnippetLanguageShell, ""},
+		{"npm-all", all, "yarn", "yarn.publish", "npmPublishRegistry: \"" + all + "\"\n", gen.ClientSnippetLanguageYaml, ".yarnrc.yml"},
 	} {
 		got, out := publish(true, c.repo, c.client)
 		sn, ok := got[c.id]

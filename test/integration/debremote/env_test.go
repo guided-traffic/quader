@@ -27,6 +27,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
 	"github.com/guided-traffic/quader/test/debstub"
+	"github.com/guided-traffic/quader/test/debstub/debgen"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -70,6 +71,8 @@ type denv struct {
 type envOptions struct {
 	// storeProxy puts the replica's object store behind a proxy the test can take away (R-STOR-036).
 	storeProxy bool
+	// scripts are the maintainer scripts of the stub's packages by name (R-DEB-3980).
+	scripts map[string][]debgen.Script
 }
 
 // at is the denv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
@@ -91,7 +94,7 @@ func newEnv(t *testing.T) *denv {
 
 func newEnvWith(t *testing.T, o envOptions) *denv {
 	t.Helper()
-	stub, err := debstub.New(debstub.Config{})
+	stub, err := debstub.New(debstub.Config{Scripts: o.scripts})
 	if err != nil {
 		t.Fatal(err)
 	}

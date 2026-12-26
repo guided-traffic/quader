@@ -1,6 +1,7 @@
 import {
   ansibleDependencies,
   debFacts,
+  debRuns,
   dependencyNames,
   licenseLink,
   npmDependencies,
@@ -74,6 +75,19 @@ describe('The facts of a version, per format (R-UI-221)', () => {
   it('R-UI-221 Debian\'s Installed size in the unit a person reads, and none for a field that is no number', () => {
     expect(Object.fromEntries(debFacts({ installedSize: '18432' }))['Installed size']).toBe('18.0\u00a0MiB');
     expect(Object.fromEntries(debFacts({ installedSize: 'many' }))['Installed size']).toBeUndefined();
+  });
+
+  it('R-DEB-3980 a Debian version says when its scripts run as root by which it has, and "none" only once they are read', () => {
+    expect(debRuns({ maintainerScripts: ['config', 'postinst'] })).toEqual({
+      text: 'Runs scripts of the package as root when it is installed or upgraded:',
+      scripts: ['config', 'postinst'],
+    });
+    expect(debRuns({ maintainerScripts: ['postrm'] })?.text).toBe('Runs scripts of the package as root when it is removed or upgraded:');
+    expect(debRuns({ maintainerScripts: ['postinst', 'prerm'] })?.text).toBe('Runs scripts of the package as root when it is installed, upgraded or removed:');
+    const none = (m: Record<string, unknown>) => [debRuns(m), Object.fromEntries(debFacts(m))['Maintainer scripts']];
+    expect(none({ maintainerScripts: [] })).toEqual([null, 'none']);
+    expect(none({})).toEqual([null, undefined]);
+    expect(none({ maintainerScripts: ['postinst'] })[1]).toBeUndefined();
   });
 
   it('R-TF-013 Terraform: a provider names its protocols and the key ID of its signature, and its platforms with both hashes; a module none', () => {

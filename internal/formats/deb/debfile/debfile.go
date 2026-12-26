@@ -1,6 +1,7 @@
 // Package debfile reads a Debian binary package (deb(5), R-DEB-007) and returns its normalized control paragraph. It reads the ar
 // container through untrusted.NewAr, the control archive through the bounded decompressors of untrusted and the control file through
-// the strict deb822 parser of package control, within the bounds of R-DEB-034. The data archive is never decompressed. It is a leaf.
+// the strict deb822 parser of package control, within the bounds of R-DEB-034. Read never decompresses the data archive; ReadContents reads
+// it, and the scripts of the control archive, once the file is stored (contents.go, scripts.go). It is a leaf.
 package debfile
 
 import (
@@ -20,6 +21,12 @@ import (
 
 // MaxControlArchiveBytes bounds the compressed control archive (R-DEB-034).
 const MaxControlArchiveBytes = 16 << 20
+
+// ControlLimits are the bounds of a control archive (R-DEB-034): 1,000 entries, 64 MiB decompressed, a ratio of 100:1 and a control file of
+// at most 1 MiB.
+func ControlLimits() untrusted.Limits {
+	return untrusted.Limits{Entries: 1000, UncompressedBytes: 64 << 20, Ratio: 100, ManifestEntryBytes: 1 << 20}
+}
 
 // ratioSlack is what the decompressor may have read ahead of the bytes it has consumed.
 const ratioSlack = 128 << 10
@@ -185,49 +192,61 @@ func decompress(r io.Reader, ext string, lim untrusted.Limits) (io.Reader, error
 	}
 }
 
-// controlFile reads the member ./control of the control archive. Every other entry is skipped, and counted: the archive holds at most
-// lim.Entries, decompresses to at most lim.UncompressedBytes and by at most lim.Ratio:1.
-func controlFile(member io.Reader, ext string, lim untrusted.Limits) ([]byte, error) {
+// walkControl hands every entry of the control archive to visit, in the archive's order, the one walk of the upload's reading (the control
+// file) and of the maintainer scripts' (R-DEB-3980): the archive holds at most lim.Entries, decompresses to at most lim.UncompressedBytes
+// and by at most lim.Ratio:1. visit reads what it keeps of the entry's content; the rest is skipped.
+func walkControl(member io.Reader, ext string, lim untrusted.Limits, visit func(h *tar.Header, content io.Reader) error) error {
 	in := &countReader{r: member}
 	dec, err := decompress(in, ext, lim)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	limited := untrusted.Limit(&ratioReader{out: dec, in: in, ratio: int64(lim.Ratio)}, lim.UncompressedBytes)
 	tr := untrusted.NewGuardedTar(limited)
-	var file []byte
-	entries := 0
-	for {
+	for entries := 1; ; entries++ {
 		h, err := tr.Next()
 		if errors.Is(err, io.EOF) {
-			break
+			return nil
 		}
 		if err != nil {
-			return nil, tarError(err)
+			return tarError(err)
 		}
-		if entries++; entries > lim.Entries {
-			return nil, untrusted.TooLarge(fmt.Sprintf("the control archive holds more than %d entries", lim.Entries))
+		if entries > lim.Entries {
+			return untrusted.TooLarge(fmt.Sprintf("the control archive holds more than %d entries", lim.Entries))
 		}
-		name := strings.TrimPrefix(path.Clean(h.Name), "./")
-		if name != "control" {
-			continue
+		if err := visit(h, tr); err != nil {
+			return err
+		}
+	}
+}
+
+// controlFile reads the member ./control of the control archive. Every other entry is skipped, and counted (walkControl).
+func controlFile(member io.Reader, ext string, lim untrusted.Limits) ([]byte, error) {
+	var file []byte
+	err := walkControl(member, ext, lim, func(h *tar.Header, content io.Reader) (err error) {
+		if name := strings.TrimPrefix(path.Clean(h.Name), "./"); name != "control" {
+			return nil
 		}
 		if h.Typeflag != tar.TypeReg {
-			return nil, invalid("control is not a regular file")
+			return invalid("control is not a regular file")
 		}
 		if file != nil {
-			return nil, invalid("the control archive holds control twice")
+			return invalid("the control archive holds control twice")
 		}
 		if h.Size > lim.ManifestEntryBytes {
-			return nil, untrusted.TooLarge("the control file is larger than 1 MiB")
+			return untrusted.TooLarge("the control file is larger than 1 MiB")
 		}
-		file, err = io.ReadAll(io.LimitReader(tr, lim.ManifestEntryBytes+1))
+		file, err = io.ReadAll(io.LimitReader(content, lim.ManifestEntryBytes+1))
 		if err != nil {
-			return nil, tarError(err)
+			return tarError(err)
 		}
 		if file == nil {
 			file = []byte{}
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	if file == nil {
 		return nil, invalid("the control archive has no control file")

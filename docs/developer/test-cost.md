@@ -6870,3 +6870,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Renders | one screen more, `package-version-rpm-scan-states`: two states | 11 s in one language | answers in the browser | 11 s in one leg |
 
 No client and no end-to-end case. With 25 formats nothing grows: the records and the release of a path are RPM's own.
+
+## 318. What the maintainer scripts of a Debian package add (GAP-98, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/deb/debfile` | `TestR_DEB_3980_…`: three tests over the fixtures of `dpkg-deb` and archives made in the test | 0.02 s | three package files of under 4 KB, the others a few hundred bytes | none measurable |
+| Unit, `internal/formats/deb`, `internal/formatdata/deb` | the names over a version's files; the metadata member | under 0.01 s each | strings | none measurable |
+| Web unit | `deb-scripts.spec.ts` (five cases), one case more in `version-metadata.spec.ts` and `package-version.spec.ts` | 0.3 s the five, 0.2 s the others | strings, one of 5 KB | none measurable |
+| Integration, `deblocal` and `debremote` | assertions more in the existing case of each | nothing measurable beside the area's own 184 s and 98 s | scripts of under 100 bytes, no package more | none measurable |
+
+No end-to-end case and no client. One render key more, `package-version-deb-scripts` (one kind of user, 12 pictures, 11 s in each
+language), outside the budget of a push; three existing keys open the scripts. The stub's scripts are opt-in, so no other test's
+package has one. With 25 formats nothing grows.

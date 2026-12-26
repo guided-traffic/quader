@@ -27,7 +27,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/deb/archivekeys"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/formats/deb/debfile"
 )
 
 // ID is the format name.
@@ -203,9 +203,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// A by-hash digest is verified because it addresses the file (R-DEB-021) and a pool file when a parsed index names its digest
 		// (R-DEB-022): the format's own gate announces them, not the checksum policy's blanket rule (R-DEB-001).
 		VerifyAnnouncedDigests: false,
-		// The bounds of R-DEB-034 on a control archive: 1,000 entries, 64 MiB decompressed, a ratio of 100:1 and a control file of
-		// at most 1 MiB. The ar archive's own bounds are the reader's (untrusted.NewAr).
-		Limits:   untrusted.Limits{Entries: 1000, UncompressedBytes: 64 << 20, Ratio: 100, ManifestEntryBytes: 1 << 20},
+		// The bounds of R-DEB-034 on a control archive. The ar archive's own bounds are the reader's (untrusted.NewAr).
+		Limits:   debfile.ControlLimits(),
 		DataPort: reflect.TypeFor[Store](),
 		// A number may be stored again once its file left the trash can, so each stored package file is journaled: a restore brings back
 		// what was stored again after its deletion (Q-DEB-303).

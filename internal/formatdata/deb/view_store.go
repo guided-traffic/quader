@@ -2,6 +2,7 @@ package deb
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
@@ -14,8 +15,8 @@ import (
 type viewStore struct{ *group }
 
 // Describe reads, for the versions with the given ids, what a package screen shows: the architectures, the coordinates, the first line
-// of the description, the control fields of R-DEB-030 and R-DEB-038 (the whole Description among them) and the licences the reader of
-// the data archive kept (R-DEB-039). The control data of the version is that of its first file by architecture;
+// of the description, the control fields of R-DEB-030 and R-DEB-038 (the whole Description among them), the licences the reader of
+// the package file kept (R-DEB-039) and the names of the maintainer scripts of every file (R-DEB-3980). The control data of the version is that of its first file by architecture;
 // the packages of one version differ in the architecture and rarely in the rest.
 func (s viewStore) Describe(ctx context.Context, versionIDs []int64) (map[int64]rows.VersionView, error) {
 	out := map[int64]rows.VersionView{}
@@ -42,8 +43,9 @@ func (s viewStore) Describe(ctx context.Context, versionIDs []int64) (map[int64]
 						}
 					}
 				}
-				v.Licenses = f.Licenses
+				v.Licenses, v.ScriptsRead = f.Licenses, true
 			}
+			v.Scripts, v.ScriptsRead = addScripts(v, f)
 			v.Architectures = append(v.Architectures, f.Architecture)
 			out[f.VersionID.Int64] = v
 		}
@@ -71,6 +73,17 @@ func (s viewStore) Describe(ctx context.Context, versionIDs []int64) (map[int64]
 		return nil
 	})
 	return out, err
+}
+
+// addScripts are the scripts of a version with those of its file f (R-DEB-3980): each name once in the order of debfile.ScriptNames, and
+// known only while the scripts of every file are.
+func addScripts(v rows.VersionView, f q.DebViewRowsRow) (names []string, read bool) {
+	if !v.ScriptsRead || scriptsState(f.Reader, f.ScriptsRead) != rows.ScriptsRead {
+		return nil, false
+	}
+	names = append(slices.Clone(v.Scripts), f.Scripts...)
+	slices.SortFunc(names, scriptOrder)
+	return slices.Compact(names), true
 }
 
 // viewFields are the control fields a package screen shows (R-DEB-030, R-DEB-038).

@@ -45,6 +45,7 @@ export type PackageDeprecationInput = Schema<'PackageDeprecationInput'>;
 export type PackageYank = Schema<'PackageYank'>;
 export type PackageYankInput = Schema<'PackageYankInput'>;
 export type PackageVersionContents = Schema<'PackageVersionContents'>;
+export type PackageMaintainerScript = Schema<'PackageMaintainerScript'>;
 export type PackageFileEntry = Schema<'PackageFileEntry'>;
 export type ClientSetup = Schema<'ClientSetup'>;
 export type ClientSnippet = Schema<'ClientSnippet'>;

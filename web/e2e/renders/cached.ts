@@ -153,7 +153,7 @@ function markGoneNpm(): void {
         ON CONFLICT (package_id, version) DO NOTHING;`);
 }
 
-/** A `.deb` of {@link cachedDeb}: a control paragraph with the relation fields and a long description, and one script. */
+/** A `.deb` of {@link cachedDeb}: a control paragraph with the relation fields and a long description, two maintainer scripts and one file. */
 function deb(): Buffer {
   const { name, version } = cachedDeb;
   const control =
@@ -167,7 +167,16 @@ function deb(): Buffer {
     ' It keeps its position in each file across restarts, so no line is sent twice.\n';
   return ar([
     ['debian-binary', Buffer.from('2.0\n')],
-    ['control.tar.gz', tarGz([['./', Buffer.alloc(0)], ['./control', Buffer.from(control)]])],
+    [
+      'control.tar.gz',
+      tarGz([
+        ['./', Buffer.alloc(0)],
+        ['./control', Buffer.from(control)],
+        // Its maintainer scripts (R-DEB-3980), read with the cached file.
+        ['./postinst', Buffer.from('#!/bin/sh\nset -e\n\nif [ "$1" = configure ]; then\n\tadduser --quiet --system --no-create-home acme-log-shipper\nfi\n')],
+        ['./prerm', Buffer.from('#!/bin/sh\nset -e\n\ndeb-systemd-invoke stop acme-log-shipper.service >/dev/null || true\n')],
+      ]),
+    ],
     [
       'data.tar.gz',
       tarGz([

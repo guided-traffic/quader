@@ -48,6 +48,8 @@ type Config struct {
 	Now func() time.Time
 	// Logger receives one line per request; nil discards.
 	Logger *slog.Logger
+	// Scripts are the maintainer scripts of the suites' packages by name; none by default.
+	Scripts map[string][]debgen.Script
 }
 
 // Server is the stub server. It is safe for concurrent use.
@@ -83,7 +85,7 @@ func New(cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	c, err := newCorpus()
+	c, err := newCorpus(cfg.Scripts)
 	if err != nil {
 		return nil, err
 	}

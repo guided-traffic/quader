@@ -252,8 +252,8 @@
     @if (upstreamGone(); as g) {
       <p class="version-note" data-testid="upstream-gone-note"><quader-deprecation-mark [format]="format()" [upstreamGone]="g.gone" />&ngsp;<span>{{ g.text }}</span></p>
     }
-    <!-- What runs when a project uses a NuGet package (R-NUGET-039): the same note in the same place, the format's own sentence and the
-         files, as text. -->
+    <!-- What runs when a project uses a NuGet package (R-NUGET-039) and what a Debian package runs as root (R-DEB-3980): the same note in
+         the same place, the format's own sentence and the files, as text. -->
     @for (r of runs(); track r.kind) {
       <p class="version-note install-script" [attr.data-testid]="'runs-' + r.kind">
         <span class="material-icons inline" aria-hidden="true">{{ r.icon }}</span>{{ r.text }}&ngsp;<span class="runs-files" translate="no">{{
@@ -1935,6 +1935,12 @@
                   <quader-terraform-platforms [platforms]="terraformPlatforms()" />
                 }
                 @if (d.format === 'deb') {
+                  <!-- What the package runs as root, each script a closed row (R-DEB-3980). -->
+                  @if (debContentsFailure(); as f) {
+                    <quader-error-notice [error]="f" (retry)="debContentsFailure.retry()" />
+                  } @else {
+                    <quader-deb-scripts [packageId]="d.packageId" [version]="d.version" [contents]="debContentsValue()" [names]="debScripts()" />
+                  }
                   <!-- The copyright file is a detail on demand (Q-UI-1272): closed, the licence stands on the facts line. -->
                   <quader-disclosure class="deb-copyright-fold" [inline]="true" [heading]="copyrightHeading">
                     <quader-deb-copyright [contents]="debContentsValue()" />

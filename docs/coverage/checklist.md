@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,106 spec
-requirements: 1,257 cover catalog features, 849 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,107 spec
+requirements: 1,257 cover catalog features, 850 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2922,7 +2922,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>849 requirements</summary>
+<summary>850 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3376,6 +3376,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-DEB-024 | Mirror settings of a Debian remote | P2 | [formats/debian.md](../spec/formats/debian.md) |
 | R-DEB-037 | A package file a remote cached is described by its control paragraph | P1 | [formats/debian.md](../spec/formats/debian.md) |
 | R-DEB-039 | A package file's changelog, copyright and file list are read from its data archive, under bounds | P1 | [formats/debian.md](../spec/formats/debian.md) |
+| R-DEB-3980 | The scripts a package runs as root are named on its version's page and shown as text | P1 | [formats/debian.md](../spec/formats/debian.md) |
 | R-DEB-031 | Debian on n replicas, without Valkey and during a drain | P2 | [formats/debian.md](../spec/formats/debian.md) |
 | R-DEB-032 | Debian data in backups and restores | P2 | [formats/debian.md](../spec/formats/debian.md) |
 | R-DEB-033 | Audit events and metrics | P2 | [formats/debian.md](../spec/formats/debian.md) |

@@ -1574,6 +1574,11 @@ entry, the reader's version and the time. The key is `item_id`, a foreign key to
 with the file's row in every removal the format already handles. The table is export class `transient` (derived from the stored files); after
 a restore the task `describe` reads the files again. Expand phase only: a file stored before has no row and is read by that task.
 
+[00370_deb_scripts](../../internal/meta/postgres/migrations/00370_deb_scripts.sql) adds the maintainer scripts of the control archive
+(R-DEB-3980): `deb_scripts`, a row per file and script with its kind, size and text, goes with the row of `deb_contents` and is `transient`
+too; `deb_contents.scripts_read` says whether the control archive could be read. It fills nothing: the reader's version went to 2, so the
+task reads every file again.
+
 ## A range of versions in a package's allow (00131)
 
 [00131_remote_delivery_rule_range](../../internal/meta/postgres/migrations/00131_remote_delivery_rule_range.sql) adds the range of versions

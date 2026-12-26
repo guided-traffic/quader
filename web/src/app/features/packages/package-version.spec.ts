@@ -1488,6 +1488,24 @@ describe('The page of a version (R-UI-111)', () => {
       await expectAccessible(r.root);
     });
 
+    it('R-DEB-3980 the scripts that run as root are named under the links, and their text is a closed row of Details', async () => {
+      const r = await deb({ tab: 'details' });
+      expect(text(r.root.querySelector('[data-testid="runs-maintainer-scripts"]')!)).toBe(
+        'terminalRuns scripts of the package as root when it is installed or upgraded: postinst',
+      );
+      const row = r.root.querySelector('quader-deb-scripts .deb-script button')!;
+      expect(text(row)).toContain('Maintainer script postinst');
+      expect(row.getAttribute('aria-expanded')).toBe('false');
+      expect(r.root.querySelector('[data-testid="deb-script-postinst"]')?.textContent).toBe('#!/bin/sh\nset -e\nupdate-greeting --install\n');
+      await expectAccessible(r.root);
+
+      // Not read yet: no note, no "none".
+      const pending = await deb({ tab: 'details', version: '2.9-1' });
+      expect(pending.root.querySelector('[data-testid="runs-maintainer-scripts"]')).toBeNull();
+      expect(facts(pending)['Maintainer scripts']).toBeUndefined();
+      expect(text(pending.root.querySelector('quader-deb-scripts')!)).toContain('The scripts of this file are being read.');
+    });
+
     it('R-DEB-039 a version Quader has not read yet says so, and one it could not read says why in its own words', async () => {
       const pending = await deb({ tab: 'changelog', version: '2.9-1' });
       expect(text(pending.root.querySelector('quader-deb-changelog')!)).toContain('Quader is reading the package file');
@@ -1499,6 +1517,7 @@ describe('The page of a version (R-UI-111)', () => {
           repository: 'web/deb-local',
           architecture: 'amd64',
           architectures: ['amd64'],
+          maintainerScripts: { state: 'read', items: [] },
         });
       });
       expect(text(refused.root.querySelector('quader-deb-changelog .deb-note')!)).toContain('larger than Quader reads');
@@ -1512,6 +1531,7 @@ describe('The page of a version (R-UI-111)', () => {
           repository: 'web/deb-local',
           architecture: 'amd64',
           architectures: ['amd64'],
+          maintainerScripts: { state: 'read', items: [] },
         });
       const held = await deb({ tab: 'changelog' }, (fake) => {
         linked(fake);

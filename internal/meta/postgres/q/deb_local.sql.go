@@ -1144,7 +1144,9 @@ func (q *Queries) DebViewRemoteCoordinates(ctx context.Context, versionIds []int
 }
 
 const debViewRows = `-- name: DebViewRows :many
-SELECT i.version_id, b.architecture, b.control, b.source, COALESCE(c.licenses, '{}')::text[] AS licenses
+SELECT i.version_id, b.architecture, b.control, b.source, COALESCE(c.licenses, '{}')::text[] AS licenses,
+       COALESCE(c.reader, 0)::int AS reader, COALESCE(c.scripts_read, false)::boolean AS scripts_read,
+       ARRAY(SELECT s.name FROM deb_scripts s WHERE s.item_id = b.item_id)::text[] AS scripts
   FROM deb_binaries b
   JOIN items i ON i.id = b.item_id
   LEFT JOIN deb_contents c ON c.item_id = b.item_id
@@ -1158,10 +1160,14 @@ type DebViewRowsRow struct {
 	Control      string
 	Source       string
 	Licenses     []string
+	Reader       int32
+	ScriptsRead  bool
+	Scripts      []string
 }
 
-// What the package screens show of versions: the files of each, with their control paragraph and the licences of the copyright file the
-// reader of the data archive kept (R-DEB-039; none before it read the file).
+// What the package screens show of versions: the files of each, with their control paragraph, the licences of the copyright file the
+// reader of the package file kept (R-DEB-039; none before it read the file) and the names of its maintainer scripts, with the version of
+// the reader and whether it read them (R-DEB-3980).
 func (q *Queries) DebViewRows(ctx context.Context, versionIds []int64) ([]DebViewRowsRow, error) {
 	rows, err := q.db.Query(ctx, debViewRows, versionIds)
 	if err != nil {
@@ -1177,6 +1183,9 @@ func (q *Queries) DebViewRows(ctx context.Context, versionIds []int64) ([]DebVie
 			&i.Control,
 			&i.Source,
 			&i.Licenses,
+			&i.Reader,
+			&i.ScriptsRead,
+			&i.Scripts,
 		); err != nil {
 			return nil, err
 		}

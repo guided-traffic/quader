@@ -1166,6 +1166,7 @@ type DebContent struct {
 	Files              json.RawMessage
 	FileCount          int32
 	ReadAt             pgtype.Timestamptz
+	ScriptsRead        bool
 }
 
 type DebCoordinate struct {
@@ -1283,6 +1284,17 @@ type DebRemoteSignatureEvent struct {
 	RepoID    int64
 	Dir       string
 	WrittenAt pgtype.Timestamptz
+}
+
+type DebScript struct {
+	ItemID   int64
+	Name     string
+	Kind     string
+	Size     int64
+	Lines    int32
+	Bidi     int32
+	Controls int32
+	Body     pgtype.Text
 }
 
 type DebSuite struct {

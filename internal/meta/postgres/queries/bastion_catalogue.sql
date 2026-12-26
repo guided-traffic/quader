@@ -199,7 +199,8 @@ SELECT r.format, p.name,
   -- The files of the package's versions in one pass: their verdicts and releases for the fingerprint, their checks apart.
   LEFT JOIN LATERAL (
     SELECT string_agg(encode(i.blob_sha256, 'hex') || ' ' || COALESCE(ms.state, '') || ' ' || COALESCE(ms.signature, '') || ' '
-                      || (mr.sha256 IS NOT NULL)::text || ' ' || COALESCE(dc.state, ''), ',' ORDER BY i.id) AS files,
+                      || (mr.sha256 IS NOT NULL)::text || ' ' || COALESCE(dc.state, '') || ' ' || COALESCE(dc.reader, 0)::text || ' '
+                      || COALESCE(dc.scripts_read, false)::text, ',' ORDER BY i.id) AS files,
            string_agg(COALESCE(extract(epoch FROM ms.scanned_at)::text, '') || ' ' || COALESCE(ms.db_version, '') || ' '
                       || COALESCE(extract(epoch FROM ms.db_built_at)::text, ''), ',' ORDER BY i.id) AS checks
       FROM package_versions pv

@@ -1,13 +1,16 @@
 import { gzipSync } from 'node:zlib';
-import { APIRequestContext } from '@playwright/test';
+import { APIRequestContext, Page, expect } from '@playwright/test';
+import { Schema, amend } from './answer';
 import { ar, debPackage, expectStatus, otherProject, patient, tarGz } from './seed';
 
 /**
  * Debian packages that tell what Debian tells about a package (W-30 G8, R-DEB-038, R-DEB-039): every relation field with alternatives and
  * long constraints, a long description of several paragraphs with a list, a changelog of thirty entries, a copyright file in the
  * machine-readable format and 300 files in two architectures; a package of more files than Quader keeps; and one whose data archive is no
- * archive, which Quader stores and serves and does not read. The seed uploads them into the Debian repository of the other project and
- * waits until the reader has run.
+ * archive, which Quader stores and serves and does not read. Their maintainer scripts (R-DEB-3980): all five with a long one (docsDeb), a
+ * program, one too large and one that lost characters (forwarderDeb), those of a removal alone (brokenDeb) and none (docLinkedDeb); the
+ * states no upload keeps are answered in the browser (debScriptStates). The seed uploads the packages into the Debian repository of the
+ * other project and waits until the reader has run.
  */
 export const docsDeb = { format: 'deb', name: 'acme-observability-agent', version: '4.2.0-3' } as const;
 export const manyFilesDeb = { format: 'deb', name: 'acme-icon-theme', version: '2026.11-1', files: 10_050 } as const;
@@ -99,9 +102,88 @@ License: GPL-2+
  version 2 can be found in "/usr/share/common-licenses/GPL-2".
 `;
 
-function control(fields: string): Buffer {
-  return tarGz([['./', Buffer.alloc(0)], ['./control', Buffer.from(fields)]]);
+function control(fields: string, scripts: readonly (readonly [string, string | Buffer])[] = []): Buffer {
+  return tarGz([['./', Buffer.alloc(0)], ['./control', Buffer.from(fields)], ...scripts.map(([name, body]) => [`./${name}`, Buffer.from(body)] as const)]);
 }
+
+/** The scripts of the agent, as a packager writes them: the postinst is longer than what the page shows of a script at first. */
+const agentScripts: readonly (readonly [string, string])[] = [
+  ['config', '#!/bin/sh\nset -e\n\n. /usr/share/debconf/confmodule\n\ndb_input high acme-observability-agent/endpoint || true\ndb_go || true\n'],
+  ['preinst', '#!/bin/sh\nset -e\n\nif [ "$1" = upgrade ] && dpkg --compare-versions "$2" lt 4.0~; then\n\trm -f /etc/cron.d/acme-agent\nfi\n'],
+  [
+    'postinst',
+    `#!/bin/sh
+# Prepares the host for acme-observability-agent.
+set -e
+
+. /usr/share/debconf/confmodule
+
+USER=acme-agent
+GROUP=acme-agent
+STATE=/var/lib/acme-observability-agent
+CONFIG=/etc/acme-observability-agent/agent.yaml
+
+create_user() {
+\tif ! getent group "$GROUP" >/dev/null; then
+\t\taddgroup --quiet --system "$GROUP"
+\tfi
+\tif ! getent passwd "$USER" >/dev/null; then
+\t\tadduser --quiet --system --ingroup "$GROUP" --home "$STATE" --no-create-home --gecos "Acme observability agent" "$USER"
+\tfi
+\t# The agent reads the journal and the files under /var/log.
+\tfor group in adm systemd-journal; do
+\t\tif getent group "$group" >/dev/null; then
+\t\t\tadduser --quiet "$USER" "$group"
+\t\tfi
+\tdone
+}
+
+write_endpoint() {
+\tdb_get acme-observability-agent/endpoint
+\tif [ -n "$RET" ] && [ ! -e "$CONFIG" ]; then
+\t\tinstall -d -m 0755 "$(dirname "$CONFIG")"
+\t\tprintf 'endpoint: %s\\n' "$RET" >"$CONFIG"
+\t\tchown root:"$GROUP" "$CONFIG"
+\t\tchmod 0640 "$CONFIG"
+\tfi
+\tdb_stop
+}
+
+case "$1" in
+configure)
+\tcreate_user
+\twrite_endpoint
+\tinstall -d -o "$USER" -g "$GROUP" -m 0750 "$STATE"
+\t;;
+abort-upgrade | abort-remove | abort-deconfigure) ;;
+*)
+\techo "postinst called with unknown argument: $1" >&2
+\texit 1
+\t;;
+esac
+
+if [ -d /run/systemd/system ]; then
+\tsystemctl --system daemon-reload >/dev/null || true
+\tif [ -n "$2" ]; then
+\t\tdeb-systemd-invoke restart acme-observability-agent.service >/dev/null || true
+\telse
+\t\tdeb-systemd-invoke start acme-observability-agent.service >/dev/null || true
+\tfi
+fi
+
+exit 0
+`,
+  ],
+  ['prerm', '#!/bin/sh\nset -e\n\nif [ -d /run/systemd/system ] && [ "$1" = remove ]; then\n\tdeb-systemd-invoke stop acme-observability-agent.service >/dev/null || true\nfi\n'],
+  ['postrm', '#!/bin/sh\nset -e\n\nif [ "$1" = purge ]; then\n\trm -rf /var/lib/acme-observability-agent /etc/acme-observability-agent\nfi\n'],
+];
+
+/** The scripts of the forwarder: a compiled program, one past what Quader keeps and one with characters the text leaves out. */
+const forwarderScripts: readonly (readonly [string, string | Buffer])[] = [
+  ['preinst', Buffer.concat([Buffer.from('\u007fELF'), Buffer.alloc(3072)])],
+  ['postinst', Array.from({ length: 3200 }, (_, i) => `install -m 0644 /usr/share/acme/rules/${i}.yaml /etc/acme\n`).join('')],
+  ['postrm', '#!/bin/sh\n# \u2066J\u00f6rg\u2069: keep the queue on removal\u200e\nset -e\nprintf \'\u001b[1mremoved\\n\'\n'],
+];
 
 /** The package of every relation field: 300 files, a link, the changelog and the copyright, for one architecture. */
 function docsPackage(arch: string): Buffer {
@@ -143,7 +225,7 @@ function docsPackage(arch: string): Buffer {
   }
   return ar([
     ['debian-binary', Buffer.from('2.0\n')],
-    ['control.tar.gz', control(fields)],
+    ['control.tar.gz', control(fields, agentScripts)],
     ['data.tar.gz', dataTar(entries)],
   ]);
 }
@@ -165,7 +247,7 @@ function manyFilesPackage(): Buffer {
   ]);
 }
 
-/** A package whose data archive is gzip but no tar: stored, indexed and served, and not read. */
+/** A package whose data archive is gzip but no tar: stored, indexed and served, and not read; its scripts are, those of a removal alone. */
 function brokenPackage(): Buffer {
   const { name, version } = brokenDeb;
   const fields =
@@ -173,7 +255,7 @@ function brokenPackage(): Buffer {
     'Section: admin\nPriority: optional\nDescription: the tools of the platform\'s first hosts\n';
   return ar([
     ['debian-binary', Buffer.from('2.0\n')],
-    ['control.tar.gz', control(fields)],
+    ['control.tar.gz', control(fields, agentScripts.slice(3))],
     ['data.tar.gz', gzipSync(Buffer.from('this is no tar archive\n'.repeat(40)))],
   ]);
 }
@@ -218,7 +300,7 @@ function forwarderPackage(): Buffer {
     'Section: admin\nPriority: optional\nDescription: forwards the agent\'s logs to a second store\n';
   return ar([
     ['debian-binary', Buffer.from('2.0\n')],
-    ['control.tar.gz', control(fields)],
+    ['control.tar.gz', control(fields, forwarderScripts)],
     ['data.tar.gz', dataTar([entry('./', Buffer.alloc(0))])],
   ]);
 }
@@ -288,3 +370,78 @@ export const debRelationLookups = [
     why: 'the documentation directory names a package the reader may not read: its lookup answers 404 and the name stays text',
   },
 ];
+
+/** Opens every maintainer script of Details. */
+async function openScripts(page: Page): Promise<void> {
+  const rows = page.locator('main quader-deb-scripts quader-disclosure button.inline-toggle');
+  for (const row of await rows.all()) {
+    await row.click();
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
+  }
+}
+
+/** Details with its maintainer scripts closed, then every one open, then a long one shown whole (R-DEB-3980). */
+export async function* debScripts(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main quader-deb-scripts quader-disclosure').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  yield '';
+  await openScripts(page);
+  yield 'scripts';
+  const whole = page.locator('main quader-deb-scripts .deb-files-more button');
+  if ((await whole.count()) > 0) {
+    await whole.first().click();
+    yield 'script-whole';
+  }
+}
+
+/** A package file whose data archive is refused: the sentence of its changelog, then its scripts, which are read all the same. */
+export async function* debRefused(page: Page): AsyncGenerator<string> {
+  yield '';
+  await page.goto(page.url().replace('tab=changelog', 'tab=details'));
+  await expect(page.locator('main quader-deb-scripts quader-disclosure').first()).toBeVisible();
+  await openScripts(page);
+  yield 'scripts';
+}
+
+/**
+ * The states of the maintainer scripts no seeded file stays in (R-DEB-3980), answered in the browser: a file the reader has not read yet,
+ * one whose control archive could not be read, and one with an entry that is no regular file beside an empty script.
+ */
+export async function* debScriptStates(page: Page): AsyncGenerator<string> {
+  const states: readonly { name: string; scripts: Schema<'PackageMaintainerScripts'>; shown: string }[] = [
+    { name: 'pending', scripts: { state: 'pending', items: [] }, shown: 'quader-loading' },
+    { name: 'unread', scripts: { state: 'unread', items: [] }, shown: 'p.deb-note.warn' },
+    {
+      name: 'not-file',
+      scripts: {
+        state: 'read',
+        items: [
+          { name: 'config', kind: 'not_file', size: 0 },
+          { name: 'postinst', kind: 'text', size: 0, lines: 0, bidi: 0, controls: 0, text: '' },
+        ],
+      },
+      shown: 'quader-disclosure',
+    },
+  ];
+  let now = states[0]!;
+  await page.route('**/api/v1/packages/*/versions/*/contents?**', (route) =>
+    amend<'PackageVersionContents'>(route, ({ repository, architecture, architectures, ...rest }) => {
+      const file = { repository, architecture, architectures, maintainerScripts: now.scripts };
+      return now.scripts.state === 'pending' ? { state: 'pending', ...file } : { ...rest, ...file };
+    }),
+  );
+  await page.route(/\/api\/v1\/packages\/[^/]+\/versions\/[^/?]+$/, (route) =>
+    amend<'PackageVersion'>(route, (version) => {
+      // The names stand in the metadata once every file is read.
+      const { maintainerScripts: _, ...metadata } = version.metadata ?? {};
+      const read = now.scripts.state === 'read' && { maintainerScripts: now.scripts.items.map((i) => i.name) };
+      return { ...version, metadata: { ...metadata, ...read } };
+    }),
+  );
+  for (now of states) {
+    await page.reload();
+    await expect(page.locator(`main quader-deb-scripts ${now.shown}`).first()).toBeVisible();
+    if (now.scripts.state === 'read') await openScripts(page);
+    yield now.name;
+  }
+}

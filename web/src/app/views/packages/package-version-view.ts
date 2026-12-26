@@ -28,7 +28,7 @@ import { AnsibleDocs } from './ansible-docs';
 import { TerraformDocs } from './terraform-docs';
 import { TerraformInterface } from './terraform-interface';
 import { TerraformModuleViews } from './terraform-module-views';
-import { DebChangelog, DebCopyright, DebFiles } from './deb-contents';
+import { DebChangelog, DebCopyright, DebFiles, DebScripts } from './deb-contents';
 import { AnsibleRoleFacts, AnsibleRoleReadmeNote, roleFacts, roleRemote } from './ansible-role';
 import { DeliveryNote } from './delivery-note';
 import { vsxDependencies, vsxExtension, vsxLinks, vsxNamed } from './vsx-facts';
@@ -64,6 +64,8 @@ import {
   rpmDependencies,
   rpmFacts,
   debRelations,
+  debRuns,
+  debScripts,
   debSource,
   deprecationReasonText,
   dependencyNames,
@@ -381,6 +383,7 @@ interface TabEntry {
     NgComponentOutlet,
     DebChangelog,
     DebCopyright,
+    DebScripts,
     DebFiles,
     PackageVulnerabilities,
     GradeLabel,
@@ -690,6 +693,18 @@ export class PackageVersionView {
   });
   protected readonly debContentsValue = computed(() => valueOf(this.debContents) ?? null);
   protected readonly debContentsFailure = failureOf(this.debContents);
+  /** The names of a Debian version's maintainer scripts, null while they are not known (R-DEB-3980). */
+  protected readonly debScripts = computed(() => (this.format() === 'deb' ? debScripts(this.metadata()) : null));
+  /**
+   * The reader of a Debian package file has not run yet, or the version was read before the scripts of its one file were: the note under
+   * the links and the facts name them from the version's own answer.
+   */
+  private readonly debReading = computed(() => {
+    const c = this.debContentsValue();
+    if (!c) return false;
+    const scripts = c.maintainerScripts.state;
+    return c.state === 'pending' || scripts === 'pending' || (scripts === 'read' && c.architectures.length === 1 && this.debScripts() === null);
+  });
 
   protected readonly tabs = computed<readonly TabEntry[]>(() =>
     this.docsGone() ? this.announcedTabs().filter((t) => t.id !== 'documentation' && t.id !== 'contents') : this.announcedTabs(),
@@ -1204,12 +1219,14 @@ export class PackageVersionView {
   /** The release notes of a NuGet version (R-NUGET-038): a section of their own, their line breaks kept, as text. */
   protected readonly releaseNotes = computed(() => (this.format() === 'nuget' ? releaseNotes(this.metadata()) : ''));
   /**
-   * What runs when a project uses a NuGet package (R-NUGET-039, Q-UI-1363): the build logic MSBuild imports into every build, the analyzers
+   * What runs when a package is used, said under the links where npm's install script is said. A Debian package's maintainer scripts, which
+   * run as root (R-DEB-3980). And what runs when a project uses a NuGet package (R-NUGET-039, Q-UI-1363): the build logic MSBuild imports into every build, the analyzers
    * the compiler loads, the PowerShell scripts Visual Studio runs for a packages.config project, the scripts the Chocolatey CLI runs and
-   * that may download past Quader (R-NUGET-049, Q-NUGET-226); said under the links where npm's install script is said, each with the
-   * files, as text.
+   * that may download past Quader (R-NUGET-049, Q-NUGET-226). Each with the files, as text.
    */
   protected readonly runs = computed(() => {
+    const deb = this.format() === 'deb' ? debRuns(this.metadata()) : null;
+    if (deb) return [{ kind: 'maintainer-scripts', icon: 'terminal', text: deb.text, files: deb.scripts.join(', ') }];
     const r = this.format() === 'nuget' ? nugetRuns(this.metadata()) : null;
     if (!r) return [];
     const list = (files: readonly string[]) => files.join(', ');
@@ -2144,7 +2161,7 @@ export class PackageVersionView {
     if (this.renewal()) return true;
     const signaturePending = (s: SignatureStatus | undefined): boolean => s?.state === 'not_checked' || s?.refusedReason === 'pending';
     if (signaturePending(d.signatures)) return true;
-    if (this.debContentsValue()?.state === 'pending') return true;
+    if (this.debReading()) return true;
     if (d.files.some((f) => f.malware?.waiting === 'queued' || signaturePending(f.signatures))) return true;
     if (this.parts().some((p) => p.configuration?.state === 'not-read')) return true;
     if (this.downloading()) return true;
@@ -2175,7 +2192,7 @@ export class PackageVersionView {
             ? refreshResource(this.vulnerabilities, () => noneOnRefusal(this.vulnerabilityApi.versionReport(id, version)))
             : Promise.resolve(),
           // The reader of a Debian package file runs after the upload (R-DEB-039): its contents are read again until it ran.
-          this.debContentsValue()?.state === 'pending'
+          this.debReading()
             ? refreshResource(this.debContents, () => this.api.contents(id, version, { limit: 100 }))
             : Promise.resolve(),
         ]);

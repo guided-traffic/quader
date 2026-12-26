@@ -7258,14 +7258,14 @@ export interface paths {
         /**
          * Read what Quader read from a version's package file
          * @description What the reader of a Debian package file's data archive kept (formats/debian.md R-DEB-039): the newest part of the changelog, the
-         *     copyright file with the licences of its machine-readable fields, and the list of the files the package installs, for one package
-         *     file of a visible version, one architecture. The reader runs in a job after the file is stored; until it has run the state is
+         *     copyright file with the licences of its machine-readable fields, and the list of the files the package installs, with the
+         *     maintainer scripts of its control archive (R-DEB-3980), for one package file of a visible version, one architecture. The reader runs in a job after the file is stored; until it has run the state is
          *     `pending`, and a page reads the operation again (R-UI-213). A file whose archive the reader refused is `unavailable`; why
          *     (`reason`, `detail`) is told only to a caller who reads the configuration of the repository (`repositories:read-config`, or an
          *     Owner of the project). The changelog and the copyright are wiki content (R-AUTHZ-034): they are absent for a caller who may not
-         *     read the wiki of the repository. `repository` selects the repository (`<projectKey>/<repoKey>`); without it the first repository
-         *     the caller may read that holds the version is used, local before remote; a virtual repository is resolved to its first member
-         *     that holds it. `architecture` selects the file; without it the first architecture in name order. A version of another format, and
+         *     read the wiki of the repository; the scripts are not. `repository` selects the repository (`<projectKey>/<repoKey>`); without it
+         *     the first repository the caller may read that holds the version is used, local before remote; a virtual repository is resolved
+         *     to its first member that holds it. `architecture` selects the file; without it the first architecture in name order. A version of another format, and
          *     a version that is not visible, are `404`. A read never queries an upstream. The `ETag` is a strong tag over the representation.
          */
         get: operations["getPackageVersionContents"];
@@ -22281,7 +22281,10 @@ export interface components {
              *     - Debian (formats/debian.md R-DEB-030, R-DEB-038): `architectures`, `coordinates` (`suite/component`), `maintainer`,
              *       `section`, `priority`, `installedSize` (KiB, as the field), `homepage`, `source`, `multiArch`, `essential`,
              *       `longDescription` (paragraphs with `text` and `verbatim`), `relations` (a field to its groups of alternatives with
-             *       `name`, `arch`, `op`, `version`, `architectures`, `profiles`) and `relationsText` (a field the server could not parse).
+             *       `name`, `arch`, `op`, `version`, `architectures`, `profiles`), `relationsText` (a field the server could not parse) and
+             *       `maintainerScripts` (R-DEB-3980: the names of the scripts that run as root when the package is installed, upgraded or
+             *       removed, over the version's files, of `config`, `preinst`, `postinst`, `prerm` and `postrm` in this order; empty for
+             *       a version without one, absent until the scripts of every file were read; their text is in `…/contents`).
              *     - Ansible Galaxy (formats/ansible.md R-ANS-026, R-ANS-056): `sha256`, `requiresAnsible`, `dependencies` (collection to
              *       range), `authors`, `repositoryUrl`, `homepage`, `documentationUrl`, `bugsUrl`, `docs` (the documentation's announcement,
              *       wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
@@ -22398,11 +22401,15 @@ export interface components {
             listed: number;
         };
         /**
-         * @description What the reader of a package file's data archive kept (formats/debian.md R-DEB-039). For the states `pending` and `unavailable`
-         *     only the state, the repository, the architectures and, for a caller who reads the configuration, `reason` and `detail` are present.
+         * @description What the reader of a package file kept of its data archive (formats/debian.md R-DEB-039) and of the scripts of its control archive
+         *     (R-DEB-3980). For the states `pending` and `unavailable` only the state, the repository, the architectures, `maintainerScripts` and,
+         *     for a caller who reads the configuration, `reason` and `detail` are present.
          */
         PackageVersionContents: {
-            /** @enum {string} */
+            /**
+             * @description The state of the data archive; `maintainerScripts` has its own.
+             * @enum {string}
+             */
             state: "available" | "pending" | "unavailable";
             /**
              * @description Why the reader refused the archive; set with `unavailable`, for a caller who reads the configuration only.
@@ -22427,6 +22434,56 @@ export interface components {
              */
             docLink?: string;
             files?: components["schemas"]["PackageFileList"];
+            maintainerScripts: components["schemas"]["PackageMaintainerScripts"];
+        };
+        /**
+         * @description The scripts of the package file's control archive that run as root on the machine that installs, upgrades or removes the package
+         *     (formats/debian.md R-DEB-3980). A fact of the artifact, no wiki content.
+         */
+        PackageMaintainerScripts: {
+            /**
+             * @description `pending`: the scripts are not read yet. `read`: `items` holds every script, none when the package has none. `unread`: the
+             *     control archive could not be read, so whether the package has scripts is not known.
+             * @enum {string}
+             */
+            state: "pending" | "read" | "unread";
+            /** @description The scripts in the order `config`, `preinst`, `postinst`, `prerm`, `postrm`; empty unless `read`. */
+            items: components["schemas"]["PackageMaintainerScript"][];
+        };
+        PackageMaintainerScript: {
+            /** @enum {string} */
+            name: "config" | "preinst" | "postinst" | "prerm" | "postrm";
+            /**
+             * @description `text`: the script is in `text`. The others are named without it: `too_large` is longer than the 128 KiB Quader keeps, `binary`
+             *     holds a NUL byte, `not_file` is no regular file.
+             * @enum {string}
+             */
+            kind: "text" | "too_large" | "binary" | "not_file";
+            /**
+             * Format: int64
+             * @description The size in bytes the archive declares.
+             */
+            size: number;
+            /**
+             * Format: int32
+             * @description The number of lines of `text`; set with it.
+             */
+            lines?: number;
+            /**
+             * Format: int32
+             * @description The number of characters that change the reading direction that were left out of `text`; set with it.
+             */
+            bidi?: number;
+            /**
+             * Format: int32
+             * @description The number of other control characters that were left out of `text`; set with it.
+             */
+            controls?: number;
+            /**
+             * @description The whole script as plain text, in the order of its bytes; the client shows it as text and never as markup. A line that is not
+             *     UTF-8 is read as ISO-8859-1, and CR LF is a line feed. Set for the kind `text`.
+             */
+            text?: string;
         };
         /** @description The newest part of the changelog, at most 64 KiB ending with a whole entry. Wiki content. */
         PackageChangelog: {
@@ -47796,6 +47853,20 @@ export interface operations {
                      *             "path": "/usr/bin/hi",
                      *             "kind": "link",
                      *             "target": "hello"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "maintainerScripts": {
+                     *         "state": "read",
+                     *         "items": [
+                     *           {
+                     *             "name": "postinst",
+                     *             "kind": "text",
+                     *             "size": 43,
+                     *             "lines": 3,
+                     *             "bidi": 0,
+                     *             "controls": 0,
+                     *             "text": "#!/bin/sh\nset -e\nupdate-greeting --install\n"
                      *           }
                      *         ]
                      *       }

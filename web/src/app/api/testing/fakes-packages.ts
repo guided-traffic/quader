@@ -747,6 +747,7 @@ export function debFixture(fake: FakePackagesApi): void {
       homepage: 'https://www.gnu.org/software/hello/',
       source: 'hello (2.10-3)',
       multiArch: 'foreign',
+      maintainerScripts: ['postinst'],
       relations: {
         depends: [[{ name: 'libc6', op: '>=', version: '2.34' }], [{ name: 'python3', arch: 'any' }, { name: 'python3-minimal' }]],
         recommends: [[{ name: 'hello-doc' }]],
@@ -772,6 +773,10 @@ export function debFixture(fake: FakePackagesApi): void {
       truncated: true,
     },
     copyright: { text: 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n', truncated: false, licenses: ['GPL-3+'] },
+    maintainerScripts: {
+      state: 'read',
+      items: [{ name: 'postinst', kind: 'text', size: 43, lines: 3, bidi: 0, controls: 0, text: '#!/bin/sh\nset -e\nupdate-greeting --install\n' }],
+    },
     files: {
       total: 3,
       kept: 3,
@@ -1527,7 +1532,7 @@ export class FakePackagesApi extends PackagesApi {
   override async contents(packageId: string, v: string, query: ContentsQuery = {}): Promise<PackageVersionContents> {
     this.contentsCalls.push(`${packageId}@${v}${query.q ? `?q=${query.q}` : ''}`);
     const fx = this.contentsFixtures.get(`${packageId}@${v}`);
-    if (!fx) return { state: 'pending', repository: 'web/deb-local', architecture: 'amd64', architectures: ['amd64'] };
+    if (!fx) return { state: 'pending', repository: 'web/deb-local', architecture: 'amd64', architectures: ['amd64'], maintainerScripts: { state: 'pending', items: [] } };
     if (!fx.files) return fx;
     const q = (query.q ?? '').toLowerCase();
     const matching = fx.files.items.filter((f) => q === '' || f.path.toLowerCase().includes(q));

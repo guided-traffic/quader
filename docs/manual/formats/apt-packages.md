@@ -46,18 +46,22 @@ sudo apt-get update && sudo apt-get install hello=2.10-3
 - `201` stores a new file, `200` finds the same bytes and only adds the suites. Other bytes for the same name, version and architecture answer `409 deb_version_exists`.
 - An index holds at most 500,000 packages and 1 GiB. A full one answers `409 deb_index_full`: remove packages for good (the trash counts), or publish into another suite or component.
 - A job builds the index seconds after the answer. A script waits with `GET …/index?waitFor=<suite>:<changeSeq>`, the upload's number ([API](../reference/api.md#repositories)).
-- Uploading needs deploy, deleting (`DELETE` of the pool path) delete, both with the package's ownership; the first upload of a name makes you its owner.
+- Uploading needs deploy, deleting (`DELETE` of the pool path) delete, both the package's ownership, which its first upload gives.
 
-**Upload package** in the toolbar of a local repository, or of a virtual one with a deployment target, uploads one `.deb` with the same checks:
+**Upload package** in the toolbar of a local repository, or of a virtual one with a deployment target, uploads one `.deb`, checked alike:
 
 | Field | Holds when the dialog opens | Offers |
 |---|---|---|
 | Suite | the suite published last; `stable` in an empty repository | the repository's suites; type a new name to start a suite |
 | Component | `main` | the components the chosen suites list |
 
-Commas separate several names. The result shows the suites and links to the version; a refusal says why.
+Commas separate several names.
 
-The API changes a stored file's suites and components, to move a package from `testing` to `stable`. A repository holds at most 64 suites; a suite exists while a file is listed in it. A package of architecture `all` is listed under every architecture.
+The API changes a stored file's suites and components, as from `testing` to `stable`. A repository holds at most 64 suites; a suite exists while a file is listed in it. A package of architecture `all` is listed under every architecture.
+
+## What a package runs as root
+
+A version's page names its maintainer scripts under the links. **Details** says when each runs and shows its text up to 128 KiB. Quader runs none.
 
 ## Remote or virtual: who signs, what is listed
 
@@ -87,7 +91,7 @@ the preset's (`stable`, Ubuntu's LTS); one from a link offers it.
 
 ## Keys and clocks
 
-Every `Release` is dated a minute behind the database's clock, so a client trailing a minute or more fails with `not valid yet` or a failed signature check: keep clients' time synchronized.
+Every `Release` is dated a minute behind the database's clock, so a client trailing a minute or more fails with `not valid yet` or a failed signature check: synchronize clients' time.
 
 APT cannot learn a new key from a repository, so a rotation has an overlap:
 
@@ -145,8 +149,8 @@ release when its name before a `-` or `/` is a Debian codename (`bookworm`, `tri
 `sid`, an Ubuntu suite or a name of your own reads **No release** and is not checked.
 
 A local repository's names count as your own, so public advisories do not apply; one that holds copies of Debian's packages sets
-`vulnerabilities.matchPublicAdvisories` to `always` ([Management API](../reference/api.md#repositories)). Findings, grades and the
-download block work as for every format ([Vulnerabilities](../security/vulnerabilities.md)).
+`vulnerabilities.matchPublicAdvisories` to `always` ([Management API](../reference/api.md#repositories)). The rest works as
+for every format ([Vulnerabilities](../security/vulnerabilities.md)).
 
 ## Not available
 

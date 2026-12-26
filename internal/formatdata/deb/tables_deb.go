@@ -26,10 +26,11 @@ func init() {
 	} {
 		tables.Register(t, tables.Data, tables.Options{})
 	}
-	// What the reader of the data archives kept (R-DEB-039, migration 00132_deb_contents) is derived from the stored files: a backup
-	// does not export it, and after a restore the task describe, which a starting worker queues while a file is unread, reads
-	// the files again.
+	// What the reader of the stored package files kept (R-DEB-039, migration 00132_deb_contents; the maintainer scripts of R-DEB-3980,
+	// migration 00370_deb_scripts) is derived from them: a backup does not export it, and after a restore the task describe, which a
+	// starting worker queues while a file is unread, reads the files again.
 	tables.Register("deb_contents", tables.Transient, tables.Options{})
+	tables.Register("deb_scripts", tables.Transient, tables.Options{})
 	// The generations of a remote's index paths that are not live (migration 00334, R-DEB-023, Q-DEB-175): restored with the rows they
 	// name, so the housekeeping finds and deletes those of a parse the backup caught halfway; they go with their index.
 	tables.Register("deb_remote_index_generations", tables.Data, tables.Options{})

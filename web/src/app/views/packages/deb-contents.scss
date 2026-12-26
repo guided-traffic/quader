@@ -91,3 +91,27 @@
 .deb-files-more {
   margin-block-start: var(--quader-space-3);
 }
+
+// The maintainer scripts (R-DEB-3980): one closed row under the other, the copy action at the end of the line that says how long it is.
+.deb-script {
+  display: block;
+  margin-block-start: var(--quader-space-3);
+}
+
+.deb-scripts-arch {
+  flex-wrap: wrap;
+  margin-block-start: var(--quader-space-3);
+}
+
+.deb-script-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--quader-space-3);
+  margin-block-end: var(--quader-space-2);
+
+  > span {
+    color: var(--quader-text-muted);
+    font-size: var(--quader-text-muted-size);
+  }
+}
