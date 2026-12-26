@@ -83,7 +83,8 @@ left 1,514; chain 36 removes H-2170 and H-2720, narrows H-4003, changes H-4881 a
 chain 38 removes H-460 and H-2316, narrows H-428, H-2280, H-2927, H-2928 and H-3415, extends H-3427 and adds H-5109, H-5111 and
 H-5112, which left 1,516; chain 39 removes H-78, H-436, H-445, H-592, H-641, H-2465, H-2481, H-3003, H-4506 and H-4560 and
 narrows H-2468 and H-2480, which left 1,506; chain 40 removes H-2468, H-2613, H-3644, H-4439, H-4511 and H-4520, narrows H-628,
-widens H-2616, H-4433 and H-5065 and adds none, which leaves 1,500.
+widens H-2616, H-4433 and H-5065 and adds none, which left 1,500; chain 41 removes H-5098, changes H-313, H-2926, H-4173, H-5100
+and H-5101 and adds H-5117, H-5118, H-5120 and H-5121, which leaves 1,503.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest goes into SRF-RANGEOTHERREPLICA-1 and SRF-RANGESTAGED-1. Nine are narrower than their sections say (GAP-2, GAP-3,
@@ -121,13 +122,14 @@ lane, with this plan's packages alone:
 | Documentation | GAP-81 to GAP-89 |
 
 **In work:** none; the first package of each lane that waits for nothing is free to start. The others start as soon as what they
-wait for stands in an assembled chain: GAP-51b after the bundle CONDA, GAP-22b after the bundle FAILWORDS and GAP-24, and GAP-24
-after SRF-SCANBROKENINNER-1 of [the fix run](security-fixes-plan.md), which is in work.
+wait for stands in an assembled chain: GAP-51b after the bundle CONDA, and GAP-22b after the bundle FAILWORDS and GAP-24.
+GAP-24, which waited for SRF-SCANBROKENINNER-1 of [the fix run](security-fixes-plan.md), is free to start since that package
+stands in chain 41.
 
 **Decided by the deciding agent on 2026-12-26:** GAP-4a and GAP-73a, which both landed with chain 38. What the plan had
 otherwise stands in the section of each package. **Left to decide:** GAP-53, once SRF-FORMATCACHE-1 has landed (GAP-54 follows
-its answer). SRF-SCANBROKENINNER-1 of [the fix run](security-fixes-plan.md) is decided since 2026-12-26, and GAP-24 and GAP-25
-wait until it has landed.
+its answer). SRF-SCANBROKENINNER-1 of [the fix run](security-fixes-plan.md), for which GAP-24 and GAP-25 waited, landed with
+chain 41.
 
 **Nothing of this plan waits for the owner.** He answered on 2026-12-26: a measurement at a public registry may send a contact
 address ([decisions.md](../decisions.md#2026-12-26--a-contact-address-may-go-with-every-measurement-at-a-public-registry)), and
@@ -253,13 +255,13 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-9](#gap-9--sessions-and-local-sign-in) | SESSIONS-AND-LOCAL-SIGN-IN | H-93, H-3593, H-2521, H-2588, H-328 | 2.5 | — | — |
 | [GAP-11](#gap-11--backup-checks) | BACKUP-CHECKS | H-564, H-792, H-793 | 2 | — | — |
 | [GAP-15](#gap-15--apk-remote) | APK-REMOTE | H-4028, H-4032 | 2 | — | — |
-| [GAP-16](#gap-16--scanner-robustness) | SCANNER-ROBUSTNESS | H-2474, H-1661 | 1.75 | — | SRF-SCANBROKENINNER-1 |
+| [GAP-16](#gap-16--scanner-robustness) | SCANNER-ROBUSTNESS | H-2474, H-1661 | 1.75 | — | — |
 | [GAP-17](#gap-17--terraform-remote-trust) | TERRAFORM-REMOTE-TRUST | H-3734, H-3738, H-3583, H-3046 | 3 | — | — |
 | [GAP-19](#gap-19--nuget-and-pub-answers) | NUGET-AND-PUB-ANSWERS | H-3575, H-4321, H-345 | 2.5 | — | — |
 | [GAP-20](#gap-20--shadowing-asks-upstream) | SHADOWING-ASKS-UPSTREAM | H-4036, H-4110, H-4123 | 2.5 | — | — |
 | [GAP-22](#gap-22--archive-walk) | ARCHIVE-WALK | H-4051 | 2 | GAP-24 | GAP-25 |
-| [GAP-24](#gap-24--malware-walk-depth) | MALWARE-WALK-DEPTH | H-2541, H-4057 | 1.75 | SRF-SCANBROKENINNER-1 landed | — |
-| [GAP-25](#gap-25--malware-walk-inner) | MALWARE-WALK-INNER | H-2540 | 2.75 | GAP-24, SRF-SCANBROKENINNER-1 landed | GAP-22 |
+| [GAP-24](#gap-24--malware-walk-depth) | MALWARE-WALK-DEPTH | H-2541, H-4057 | 1.75 | — | — |
+| [GAP-25](#gap-25--malware-walk-inner) | MALWARE-WALK-INNER | H-2540 | 2.75 | GAP-24 | GAP-22 |
 | [GAP-26](#gap-26--model-check-forms) | MODEL-CHECK-FORMS | H-3061; narrows H-3062 | 2 | — | — |
 | [GAP-27](#gap-27--model-check-nested) | MODEL-CHECK-NESTED | H-3062, H-3145 | 2.5 | GAP-26 | — |
 | [GAP-28](#gap-28--signature-trust) | SIGNATURE-TRUST | H-2478, H-2477, H-2476, H-1205 | 2 | — | — |
@@ -472,7 +474,7 @@ One `clamd` cannot hold new signatures back, and a full disk is no scan failure.
 - **Files:** `internal/malware/database/task.go` (`DatabaseRefused`), `internal/malware/job/controller.go`, `internal/malware/clamd/clamd.go`, `internal/malware/scanner`; spec `malware-scanning.md`; security `malware-scanning.md`, `clamav-definitions.md`.
 - **Tests:** unit, under 2 s: a fake row with two replicas, the fake `clamd`'s error texts.
 - **What CI gains:** `make test` +2 s.
-- **Builder-days [I]:** 1.75. **Depends on:** —. **Not at once with:** SRF-SCANBROKENINNER-1 of the fix run.
+- **Builder-days [I]:** 1.75. **Depends on:** —.
 - **From:** G2 · G2-MAL-ROBUST.
 
 #### GAP-17 · TERRAFORM-REMOTE-TRUST
@@ -532,11 +534,11 @@ The malware walk reads past three levels.
 
 - **Closes:** [H-2541](../../security/malware-scanning.md#h-2541--below-three-levels-a-gzip-xz-or-bzip2-stream-is-handed-to-clamd-whole), [H-4057](../../security/malware-scanning.md#h-4057--a-zip-reader-other-than-pythons-zipfile-may-find-members-the-scanner-does-not-read).
 - **Change:** At depth three and below a gzip, xz or bzip2 stream is decompressed and its bytes handed on, `unpack_depth` when they begin with zstd or `ar` (`internal/malware/unpack/unpack.go:185`).
-- **Changed by the decisions of 2026-12-26:** nothing is to be done here for a zip above the third level. The files of a zip artifact are each checked, and a zip inside an artifact's layers or members is checked down to the second level (SRF-SCANZIPUNREAD-1, SRF-SCANZIPLOCAL-1 and SRF-SCANZIPNESTED-1, all landed; Q-MAL-21410). This package keeps the depth below three levels, the zip on the third level that H-2541 names, and the readers other than the zip reader. What is left of H-4057 is read when it starts.
+- **Changed by the decisions of 2026-12-26:** nothing is to be done here for a zip above the third level. The files of a zip artifact are each checked, and a zip inside an artifact's layers or members is checked down to the second level (SRF-SCANZIPUNREAD-1, SRF-SCANZIPLOCAL-1 and SRF-SCANZIPNESTED-1, all landed; Q-MAL-21410). This package keeps the depth below three levels, the zip on the third level that H-2541 names, and the readers other than the zip reader. What is left of H-4057 is read when it starts. A stream there that breaks inside a file follows SRF-SCANBROKENINNER-1 ([Q-MAL-26930](../../spec/malware-scanning.md#q-mal-26930--a-broken-file-inside-an-artifact-is-checked-as-the-file-it-is)): a new member is walked as a file, a decoder's error counts as broken content, and a memory bound and a valid form that is not read have marks of their own. SRF-TARFIRSTHEADER-1 of the fix run goes with this package.
 - **Files:** `internal/malware/unpack/unpack.go`, `zip.go`; spec `malware-scanning.md` (R-MAL-007, Q-MAL-166); security `malware-scanning.md`.
 - **Tests:** unit, under 2 s: five crafted archives under 4 KiB built in the test.
 - **What CI gains:** `make test` +2 s.
-- **Builder-days [I]:** 1.75. **Depends on:** SRF-SCANBROKENINNER-1 of the fix run landed.
+- **Builder-days [I]:** 1.75. **Depends on:** — (SRF-SCANBROKENINNER-1 of the fix run has landed with chain 41).
 - **From:** G2 · G2-MAL-WALK.
 
 #### GAP-25 · MALWARE-WALK-INNER
@@ -545,12 +547,12 @@ The malware walk opens zips and cpio at any level, and the streams ClamAV cannot
 
 - **Closes:** [H-2540](../../security/malware-scanning.md#h-2540--a-zstd-stream-or-an-ar-archive-inside-a-zip-7z-or-cpio-is-read-by-nothing).
 - **Change:** The walk streams every zip it meets by its local headers (stored, deflated, method 93), every cpio (newc, odc), and lz4, lzip and `compress` streams; zstd and `ar` inside them are opened. 7z and brotli (no magic) stay in the gap's text. The new decoders go into `internal/formats/untrusted` beside the zstd and xz readers.
-- **Changed by the decisions of 2026-12-26:** the zip streamer goes: a zip inside an artifact's layers or members is checked file by file since SRF-SCANZIPNESTED-1 (landed with chain 37). The other containers and compressions stay. Before it, SRF-SCANBROKENINNER-1 of [the fix run](security-fixes-plan.md) lands: what happens to an archive that carries broken archives as its test data was decided on 2026-12-26. This package's builder takes the seam it builds, and its rule on which kinds are opened inside the members of a zip.
+- **Changed by the decisions of 2026-12-26:** the zip streamer goes: a zip inside an artifact's layers or members is checked file by file since SRF-SCANZIPNESTED-1 (landed with chain 37). The other containers and compressions stay. SRF-SCANBROKENINNER-1 of [the fix run](security-fixes-plan.md) landed with chain 41 and says what happens to an archive that carries broken archives as its test data. A broken file among the members this package opens is handed on as it is; a bound stays a bound. Its builder takes the seam that package built (GAP-24 names it), and its rule on which kinds are opened inside the members of a zip.
 - **From SRF-SCANZIPNESTED-1's builder:** the help text of `malware.scanner.max_uncompressed_size` (`internal/config/malware.go`) names ar archives, tars and compressed streams, and not the members of a zip, which count against it too. Two Go modules whose test data pass that bound stay not checkable until this package.
 - **Files:** `internal/malware/unpack` (a zip streamer beside `zip.go`, `cpio.go`), the decoders in `internal/formats/untrusted`; spec `malware-scanning.md`; security `malware-scanning.md`.
 - **Tests:** unit, under 3 s: nested fixtures under 8 KiB built in the test.
 - **What CI gains:** `make test` +3 s.
-- **Builder-days [I]:** 2.75. **Depends on:** GAP-24, and SRF-SCANBROKENINNER-1 landed. **Not at once with:** GAP-22.
+- **Builder-days [I]:** 2.75. **Depends on:** GAP-24, and SRF-SCANBROKENINNER-1 landed (chain 41). **Not at once with:** GAP-22.
 - **From:** G2 · G2-MAL-INNER.
 
 #### GAP-26 · MODEL-CHECK-FORMS
