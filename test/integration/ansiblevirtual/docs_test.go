@@ -14,9 +14,9 @@ func docsPathOf(ns, name, version string) string {
 	return "v3/collections/" + ns + "/" + name + "/versions/" + version + "/docs-blob/"
 }
 
-// TestR_ANS_041_AVirtualRepositoryServesTheDocumentationOfTheFirstMemberThatHasIt: a version both members hold is documented by the local
+// TestR_ANS_041_AVirtualRepositoryServesTheDocumentationOfTheMemberThatHoldsTheVersion: a version both members hold is documented by the local
 // member whatever the order of the members, a collection only the remote member holds by the remote member, and a version nobody documents is 404.
-func TestR_ANS_041_AVirtualRepositoryServesTheDocumentationOfTheFirstMemberThatHasIt(t *testing.T) {
+func TestR_ANS_041_AVirtualRepositoryServesTheDocumentationOfTheMemberThatHoldsTheVersion(t *testing.T) {
 	e := newEnv(t, options{})
 	s := spec("acme", "tools", "1.0.0")
 	s.Files["plugins/modules/local_only.py"] = "DOCUMENTATION = '''\nshort_description: only in the local member\n'''\n"

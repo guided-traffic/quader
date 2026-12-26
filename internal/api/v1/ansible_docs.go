@@ -80,7 +80,7 @@ func docsNotFound() error {
 }
 
 // resolveDocs finds the repository a documentation read is answered from (R-ANS-036): the one named by repository, a virtual one resolved to the
-// first of its members, in the order of the tiers, that holds the version and whose documentation is not none; or, without repository, the
+// first of its members, in the order of the tiers, that holds the version and whose wiki the caller may read (Q-ANS-5391); or, without repository, the
 // first repository that holds the version, local before remote, with a state other than none. A version the caller cannot see, a repository
 // that does not hold it, a format other than Ansible Galaxy and a repository whose wiki the caller may not read are all the same 404.
 func (s *Server) resolveDocs(r *http.Request, id gen.PackageId, version gen.PackageVersionPath, repoParam *gen.DocRepository) (*docsRead, error) {
@@ -119,28 +119,44 @@ func (s *Server) resolveDocs(r *http.Request, id gen.PackageId, version gen.Pack
 	if err != nil {
 		return nil, err
 	}
+	repo, state, err := docsHolder(ctx, st, cands, repoParam != nil, name, version, func(c repository.Repository) bool {
+		return sc.MayReadWiki(c.Name, name, version)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.docsReadOf(ctx, ps, scopeOf, name, version, repo, state), nil
+}
+
+// docsHolder picks the candidate whose documentation is read, with its state. mayRead asks the wiki of the repository the documentation
+// would come from (R-ANS-037, R-API-058): the caller's read scope decides, without an audit event. With named the caller asks for one
+// repository: the first readable candidate is read whatever its documentation, for it is the member an install takes the version from and a
+// later one may hold other bytes under the number (R-ANS-041, Q-ANS-5391). Otherwise the first readable candidate with documentation is
+// read, and without one the first readable.
+func docsHolder(ctx context.Context, st AnsibleStore, cands []repository.Repository, named bool, name, version string,
+	mayRead func(repository.Repository) bool,
+) (repository.Repository, rows.DocState, error) {
 	var first *repository.Repository
 	for i := range cands {
 		c := &cands[i]
-		// The wiki of the repository the documentation would come from (R-ANS-037, R-API-058): the caller's read scope decides, without an audit event.
-		if !sc.MayReadWiki(c.Name, name, version) {
+		if !mayRead(*c) {
 			continue
 		}
 		state, err := st.DocState(ctx, c.NumericID(), name, version)
 		if err != nil {
-			return nil, err
+			return repository.Repository{}, rows.DocState{}, err
+		}
+		if named || state.State != rows.DocNone {
+			return *c, state, nil
 		}
 		if first == nil {
 			first = c
 		}
-		if state.State != rows.DocNone {
-			return s.docsReadOf(ctx, ps, scopeOf, name, version, *c, state), nil
-		}
 	}
 	if first == nil {
-		return nil, docsNotFound()
+		return repository.Repository{}, rows.DocState{}, docsNotFound()
 	}
-	return s.docsReadOf(ctx, ps, scopeOf, name, version, *first, rows.DocState{State: rows.DocNone}), nil
+	return *first, rows.DocState{State: rows.DocNone}, nil
 }
 
 // maxCollectionLookups is how many other collections the references of one entry are looked up for (R-ANS-048); a reference to a further
