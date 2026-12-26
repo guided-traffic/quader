@@ -567,6 +567,20 @@ function commitTagsOpened(where: string): (page: Page) => AsyncGenerator<string>
   };
 }
 
+/**
+ * The page of an image some of whose builds only commit tags name (Q-UI-2395): as it opens, those behind **Commit tags** with their count;
+ * the card of the first image's hashes; then the section opened, its rows under the columns of the table above.
+ */
+async function* commitBuildsOpened(page: Page): AsyncGenerator<string> {
+  yield* commitTagsOpened('main .size-line')(page);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.hash-facts')).toHaveCount(0);
+  const section = page.locator('main [data-testid="package-commit-tags"]');
+  await section.locator('button[aria-expanded="false"]').first().click();
+  await expect(section.locator('tbody tr').first()).toBeVisible();
+  yield 'opened';
+}
+
 /** An image's page (R-UI-110, Q-UI-1130): its images with every tag, then narrowed to those with a tag that holds "1.1". */
 async function* imageTagsFiltered(page: Page): AsyncGenerator<string> {
   yield '';
@@ -7168,10 +7182,12 @@ export const screens: readonly Screen[] = [
   { id: 'package-oci-arrivals', path: pkg(P, ociPackage), kinds: ['plain'], walk: imageArrivals, de: true },
   // An image's page of twelve images: every tag in its row, the header's count of tags, the filter by any tag (Q-UI-1130).
   { id: 'package-oci-many', path: pkg(P, { format: 'oci', name: 'portal/worker' }), kinds: ['plain'], walk: imageTagsFiltered, de: true },
-  // An image of a pipeline that tags each build with its commit (Q-OCI-356): the rows by their versions, the commit tags behind the button.
-  { id: 'package-oci-commit-tags', path: pkg(O, { format: 'oci', name: commitTagImages.named }), kinds: ['plain'], walk: commitTagsOpened('main .size-line'), de: true, tables: versionList },
+  // An image of a pipeline that tags each build with its commit (Q-OCI-356): the rows by their versions, the commit tags behind the
+  // button, the builds they alone name behind Commit tags (Q-UI-2395); and an image of commit tags alone, which lists them.
+  { id: 'package-oci-commit-tags', path: pkg(O, { format: 'oci', name: commitTagImages.named }), kinds: ['plain'], walk: commitBuildsOpened, de: true, tables: versionList },
+  { id: 'package-oci-commit-tags-only', path: pkg(O, { format: 'oci', name: commitTagImages.hashesOnly }), kinds: ['plain'], de: true, tables: versionList },
   // An image whose builds named by their commit alone are newer than its branch tag (Q-OCI-357): Latest main, never Commit tag.
-  { id: 'package-oci-branch-commit-tags', path: pkg(O, { format: 'oci', name: commitTagImages.branched }), kinds: ['plain'], walk: commitTagsOpened('main .size-line'), de: true, tables: versionList },
+  { id: 'package-oci-branch-commit-tags', path: pkg(O, { format: 'oci', name: commitTagImages.branched }), kinds: ['plain'], walk: commitBuildsOpened, de: true, tables: versionList },
   { id: 'package-nuget', path: pkg(O, nugetPackage), kinds: all, walk: versionHead, de: true },
   // The panel Badge of a public package (R-API-087): its three pictures and their snippets, naming the profile's Bastion.
   { id: 'package-nuget-badge', path: pkg(O, nugetPackage), kinds: ['plain'], walk: badgeHead, de: true },

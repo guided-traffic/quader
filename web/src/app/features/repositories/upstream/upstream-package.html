@@ -211,15 +211,7 @@
     @if (commitsApart()) {
       <!-- An image's tags that are a hash, apart from its names: a detail of the list, opened on demand (R-UI-283, Q-OCI-356). Opened, its
            rows share the columns' lines with the table above (R-UI-277); closed, the table above is measured alone. -->
-      <quader-disclosure
-        class="commit-tags"
-        data-testid="upstream-commit-tags"
-        [heading]="commitTagsHeading"
-        [hint]="commitTagsHint"
-        [count]="commitTagsCount(p.commitTags)"
-        [expanded]="commitsOpen()"
-        (expandedChange)="commitsOpen.set($event)"
-      >
+      <quader-commit-tags-section data-testid="upstream-commit-tags" entries="tags" [count]="p.commitTags" [(expanded)]="commitsOpen">
         <quader-data-table
           class="upstream-versions"
           [caption]="commitTagsHeading"
@@ -239,7 +231,7 @@
             <ng-container *ngTemplateOutlet="versionRow; context: { $implicit: v }" />
           }
         </quader-data-table>
-      </quader-disclosure>
+      </quader-commit-tags-section>
     }
   }
 } @else if (!failure()) {

@@ -29,10 +29,10 @@ The address is `/ui/<locale>/projects/<project>/packages/<format>/<name>`.
 | Format | The name opens |
 |---|---|
 | npm, NuGet, Ansible | The newest version (no pre-release, unless there are only those) on its **README** or **Documentation**; the version button lists the ten newest and **All N versions** (`…/<name>/-/versions`) |
-| Every other format | The table of every version |
+| Every other format | The table of versions |
 
 The table lists the versions you may see, highest first. **Filter versions** matches a version or a tag
-(`4.0`, `rc`, `latest`); sort by a heading, **Security** twice for the worst grade first.
+(`4.0`, `rc`, `latest`); a heading sorts (**Security** twice: worst first).
 
 | Column | Shows |
 |---|---|
@@ -42,9 +42,10 @@ The table lists the versions you may see, highest first. **Filter versions** mat
 | **Last download** | When and how often clients fetched the installable file (tarball, package, image manifest), not its metadata |
 | **Repositories** | Which hold it, where rows differ |
 
-An image's row is one image with its tags, led by the highest version, and its signature badge.
+An image's row shows its tags, highest version first, and its signature badge. Images with only commit tags stand below, behind
+**Commit tags**.
 
-**Details** at the end name the package's owners in each local repository that checks package ownership: only they and whoever
+**Details** at the end name the package's owners in each local repository that checks ownership: only they and whoever
 manages the repository publish its next version. An owner who may publish, or a manager, adds or removes owners; only a manager
 releases the last. They also open **Who may publish the next version**: everyone with the right, and why. A namespace's page names a reservation's owners and lists who may start a new name.
 

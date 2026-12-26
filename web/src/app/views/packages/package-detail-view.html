@@ -76,177 +76,204 @@
       class="versions-table"
       [class.with-holders]="showRepositories()"
       [caption]="caption()"
+      [group]="commitBuilds().length > 0 && commitsOpen() ? 'package-versions' : null"
       [columns]="columns()"
       [sort]="sortState()"
       (sortChange)="changeSort($event)"
-      [empty]="matching().length === 0"
+      [empty]="tableRows().length === 0"
       [emptyText]="emptyText()"
-      [hasMore]="shown().length < matching().length"
+      [hasMore]="shown().length < tableRows().length"
       (more)="more()"
     >
       @for (v of shown(); track v.version) {
-        <tr>
-          <!-- A model's commit name is words ("Commit from 12.11.2026 10:15", "main, v1.0"): it may wrap between them (R-UI-283). -->
-          <th scope="row" [class.wrap-name]="model()">
-            @if (v.aliases; as aliases) {
-              <!-- An image: its leading tag, every other tag and its signatures' badge (Q-UI-1130). -->
-              <quader-image-tags
-                [tag]="v.version"
-                [linkOf]="versionLinkOf"
-                [prerelease]="v.prerelease"
-                [name]="name()"
-                [aliases]="aliases"
-                [more]="v.aliasesMore"
-                [signatures]="v.signatures"
-              />
-              <!-- A cleanup rule scheduled the image's tag for deletion (storage.md R-STOR-041), with Keep for whoever may delete it. -->
-              <quader-cleanup-badge [cleanup]="v.cleanup" [changed]="kept" [compact]="true" />
-              <!-- The image's size under its tags (Q-UI-450): the size has no column of its own. Its digest is a detail (R-UI-283): whole,
-                   with its copy, in the card of the button beside the size. -->
-              <span class="secondary size-line"
-                ><quader-version-size [bytes]="v.sizeBytes" [partial]="v.sizePartial" />@if (v.digest; as dg) {&ngsp;<quader-hash-details
-                    [hashes]="imageHashes(v, dg)"
-                    [label]="checksumsOf(imageTitle(v))"
-                  />}</span
-              >
-            } @else {
-              <span class="version-cell">
-                <!-- A model's commit by its name, never by its hash (R-UI-283): its refs, the ref it was stored through, or its date. -->
-                <!-- Its time one <time>, which no line breaks inside: a long summary wraps before it and never pushes it out. -->
-                <a [routerLink]="versionLink(v.version)" translate="no"
-                  >@if (model()) {@let c = commitParts(v.refs, v.committedAt, v.publishedAt, v.commitSummary);{{ c.before }}@if (c.time) {<time [attr.datetime]="c.at">{{ c.time }}</time>}{{ c.after }}} @else {<ng-container>{{ v.version }}</ng-container>}</a
-                >
-                <quader-dist-tags [tags]="v.tags" [package]="name()" />
-                <!-- An R package's version by its copies: the one install.packages installs, or archived; none for another a remote
-                     holds (formats/cran.md R-CRAN-024, Q-CRAN-120). -->
-                @if (cranMark(v); as m) {
-                  <span class="badge" [class.ok]="m.current" [attr.title]="m.tip" data-testid="cran-version-mark">{{ m.text }}</span>
-                  @if (m.place; as place) {
-                    <span class="secondary">{{ place }}</span>
-                  }
-                }
-                @if (v.prerelease) {
-                  <span class="badge" i18n="@@pkg.badge.prerelease">Pre-release</span>
-                }
-                <quader-deprecation-mark [format]="format()" [deprecation]="v.deprecation" [yanked]="v.yanked" [unlisted]="v.unlisted" [upstreamGone]="v.upstreamGone" />
-                @if (stateBadge(v.state); as b) {
-                  <span [class]="b.cls">
-                    @if (b.cls === 'ok') {
-                      <span class="material-icons" aria-hidden="true">check_circle</span>
-                    }
-                    {{ b.text }}
-                  </span>
-                }
-                <!-- The badge of the version's signatures (R-SIG-035); nothing for a state without one. A verified state's scope is the line
-                     under the version, not part of the pill: "Verifiziert · öffentlich" was the column's least width (Q-UI-2106). -->
-                <quader-signature-badge [state]="v.signatures?.state" [stale]="v.signatures?.stale ?? false" [parted]="true" />
-                <!-- A cleanup rule scheduled the version for deletion (storage.md R-STOR-041), with Keep for whoever may delete it. -->
-                <quader-cleanup-badge [cleanup]="v.cleanup" [changed]="kept" [compact]="true" />
-              </span>
-              <!-- Its size under it, muted, as a file's size stands under its path (Q-UI-450, Q-UI-1002): no column of its own. -->
-              <!-- A model's commit says the size held of the size its listing declares (formats/huggingface.md R-HF-014). -->
-              <span class="secondary size-line">
-                @if (model()) {
-                  <quader-held-size [held]="v.sizeBytes" [declared]="v.declaredSizeBytes" />
-                } @else {
-                  <quader-version-size [bytes]="v.sizeBytes" [partial]="v.sizePartial" />
-                }
-              </span>
-              <!-- A gem's platforms, a file each, under its size: ruby for the pure gem (formats/rubygems.md R-GEMS-024). -->
-              @if (v.platforms.length > 0) {
-                <span class="secondary block platforms" data-testid="version-platforms" translate="no">{{ v.platforms.join(' · ') }}</span>
-              }
-            }
-          </th>
-          <!-- The version's grade and malware scan, each with its details: with both, a cell each and one for the two in the column
-               Security; the table shows the two apart where they fit, joined where they do not (Q-UI-1708). -->
-          @if (graded()) {
-            <td>
-              @if (v.grade; as g) {
-                <!-- No snippet of a search engine (R-UI-231). -->
-                <span data-nosnippet><quader-grade [grade]="g" [image]="format() === 'oci'" [format]="format()" /></span>
-              } @else {
-                <span class="muted">–</span>
-              }
-            </td>
-          }
-          @if (malwareShown()) {
-            <td>
-              @if (v.malware; as m) {
-                <quader-malware-mark [malware]="m" kind="version" [image]="format() === 'oci'" />
-              } @else {
-                <quader-no-value />
-              }
-            </td>
-          }
-          @if (graded() && malwareShown()) {
-            <td>
-              <quader-security-cell [grade]="v.grade" [malware]="v.malware" kind="version" [image]="format() === 'oci'" [format]="format()" />
-            </td>
-          }
-          <!-- A model's commit's date, which orders the commits (formats/huggingface.md Q-HF-55); none where the remote recorded none. -->
-          @if (dated()) {
-            <td class="time">
-              @if (v.committedAt; as at) {
-                <quader-time-ago [at]="at" absolute="title" />
-              } @else {
-                <quader-no-value />
-              }
-            </td>
-          }
-          <td class="time" [class.narrow-drop]="dated()">
-            <quader-time-ago [at]="v.publishedAt" absolute="title" />
-            <!-- How the row came where its date is from, where the rows came differently (Q-UI-2140). -->
-            @if (arrived().perRow) {
-              <span class="secondary block" data-testid="version-arrival">{{ arrivalWord(format(), v.arrivedBy) }}</span>
-            }
-          </td>
-          @if (downloads()) {
-            <td class="time">
-              @if (v.lastDownloadedAt; as at) {
-                <quader-time-ago [at]="at" absolute="title" />
-              } @else {
-                <span class="muted" [attr.title]="neverTitle" i18n="@@pkg.ver.never">Never</span>
-              }
-              <!-- How often clients downloaded it, under when they last did (R-UI-222, Q-UI-1318). -->
-              <span class="secondary block" data-testid="version-downloads" i18n="@@pkg.ver.download-count"
-                >{v.downloadCount, plural, =1 {1&nbsp;download} other {{{ v.downloadCount | number }}&nbsp;downloads}}</span
-              >
-            </td>
-          }
-          @if (showRepositories()) {
-            <td class="wrap" translate="no">
-              <!-- A repository of another project is named project/key and may break after its project, as a path breaks after a
-                   slash: whole, "web-frontend/pypi-" was the column's least width (Q-UI-2057). -->
-              @for (r of v.repositories; track r; let last = $last) {
-                @let label = repositoryText(r);
-                @let slash = label.indexOf('/');
-                <a [routerLink]="repositoryLink(r)"
-                  >@if (slash >= 0) {{{ label.slice(0, slash + 1) }}<wbr />{{ label.slice(slash + 1) }}} @else {{{ label }}}</a
-                >{{ last ? '' : ', ' }}
-              }
-            </td>
-          }
-          <!-- The row's command (R-UI-269): the version's, an image's by its leading tag with the pull by its digest; the panel reads the
-               version when it opens and offers what the version's head offers. -->
-          @if (commanded()) {
-            <td class="actions">
-              <quader-client-command-menu
-                [format]="format()"
-                [name]="p.name"
-                [version]="v.version"
-                [versionName]="rowVersionName(format(), v)"
-                [digest]="v.digest ?? null"
-                [verb]="verb()"
-                [resolve]="readCommand(p.id, v.version)"
-                [icon]="true"
-              />
-            </td>
-          }
-        </tr>
+        <ng-container *ngTemplateOutlet="versionRow; context: { $implicit: v }" />
       }
     </quader-data-table>
+    @if (commitBuilds().length > 0) {
+      <!-- The images only commit tags name stand below those a name names, whatever their times: a detail of the list (R-UI-283, Q-UI-2395).
+           Opened, their rows share the columns' lines with the table above (R-UI-277); closed, the table above is measured alone. -->
+      <quader-commit-tags-section data-testid="package-commit-tags" entries="images" [count]="commitBuilds().length" [(expanded)]="commitsOpen">
+        <quader-data-table
+          class="versions-table"
+          [class.with-holders]="showRepositories()"
+          [caption]="commitTagsHeading"
+          [group]="commitsOpen() ? 'package-versions' : null"
+          [columns]="columns()"
+          [sort]="sortState()"
+          (sortChange)="changeSort($event)"
+          [hasMore]="shownCommits().length < commitBuilds().length"
+          (more)="moreCommits()"
+        >
+          @for (v of shownCommits(); track v.version) {
+            <ng-container *ngTemplateOutlet="versionRow; context: { $implicit: v }" />
+          }
+        </quader-data-table>
+      </quader-commit-tags-section>
+    }
   </section>
+
+  <!-- One version's row, of the table and of the commit tags under it. -->
+  <ng-template #versionRow quaderVersionRow let-v>
+    <tr>
+      <!-- A model's commit name is words ("Commit from 12.11.2026 10:15", "main, v1.0"): it may wrap between them (R-UI-283). -->
+      <th scope="row" [class.wrap-name]="model()">
+        @if (v.aliases; as aliases) {
+          <!-- An image: its leading tag, every other tag and its signatures' badge (Q-UI-1130). -->
+          <quader-image-tags
+            [tag]="v.version"
+            [linkOf]="versionLinkOf"
+            [prerelease]="v.prerelease"
+            [name]="name()"
+            [aliases]="aliases"
+            [more]="v.aliasesMore"
+            [signatures]="v.signatures"
+          />
+          <!-- A cleanup rule scheduled the image's tag for deletion (storage.md R-STOR-041), with Keep for whoever may delete it. -->
+          <quader-cleanup-badge [cleanup]="v.cleanup" [changed]="kept" [compact]="true" />
+          <!-- The image's size under its tags (Q-UI-450): the size has no column of its own. Its digest is a detail (R-UI-283): whole,
+               with its copy, in the card of the button beside the size. -->
+          <span class="secondary size-line"
+            ><quader-version-size [bytes]="v.sizeBytes" [partial]="v.sizePartial" />@if (v.digest; as dg) {&ngsp;<quader-hash-details
+                [hashes]="imageHashes(v, dg)"
+                [label]="checksumsOf(imageTitle(v))"
+              />}</span
+          >
+        } @else {
+          <span class="version-cell">
+            <!-- A model's commit by its name, never by its hash (R-UI-283): its refs, the ref it was stored through, or its date. -->
+            <!-- Its time one <time>, which no line breaks inside: a long summary wraps before it and never pushes it out. -->
+            <a [routerLink]="versionLink(v.version)" translate="no"
+              >@if (model()) {@let c = commitParts(v.refs, v.committedAt, v.publishedAt, v.commitSummary);{{ c.before }}@if (c.time) {<time [attr.datetime]="c.at">{{ c.time }}</time>}{{ c.after }}} @else {<ng-container>{{ v.version }}</ng-container>}</a
+            >
+            <quader-dist-tags [tags]="v.tags" [package]="name()" />
+            <!-- An R package's version by its copies: the one install.packages installs, or archived; none for another a remote
+                 holds (formats/cran.md R-CRAN-024, Q-CRAN-120). -->
+            @if (cranMark(v); as m) {
+              <span class="badge" [class.ok]="m.current" [attr.title]="m.tip" data-testid="cran-version-mark">{{ m.text }}</span>
+              @if (m.place; as place) {
+                <span class="secondary">{{ place }}</span>
+              }
+            }
+            @if (v.prerelease) {
+              <span class="badge" i18n="@@pkg.badge.prerelease">Pre-release</span>
+            }
+            <quader-deprecation-mark [format]="format()" [deprecation]="v.deprecation" [yanked]="v.yanked" [unlisted]="v.unlisted" [upstreamGone]="v.upstreamGone" />
+            @if (stateBadge(v.state); as b) {
+              <span [class]="b.cls">
+                @if (b.cls === 'ok') {
+                  <span class="material-icons" aria-hidden="true">check_circle</span>
+                }
+                {{ b.text }}
+              </span>
+            }
+            <!-- The badge of the version's signatures (R-SIG-035); nothing for a state without one. A verified state's scope is the line
+                 under the version, not part of the pill: "Verifiziert · öffentlich" was the column's least width (Q-UI-2106). -->
+            <quader-signature-badge [state]="v.signatures?.state" [stale]="v.signatures?.stale ?? false" [parted]="true" />
+            <!-- A cleanup rule scheduled the version for deletion (storage.md R-STOR-041), with Keep for whoever may delete it. -->
+            <quader-cleanup-badge [cleanup]="v.cleanup" [changed]="kept" [compact]="true" />
+          </span>
+          <!-- Its size under it, muted, as a file's size stands under its path (Q-UI-450, Q-UI-1002): no column of its own. -->
+          <!-- A model's commit says the size held of the size its listing declares (formats/huggingface.md R-HF-014). -->
+          <span class="secondary size-line">
+            @if (model()) {
+              <quader-held-size [held]="v.sizeBytes" [declared]="v.declaredSizeBytes" />
+            } @else {
+              <quader-version-size [bytes]="v.sizeBytes" [partial]="v.sizePartial" />
+            }
+          </span>
+          <!-- A gem's platforms, a file each, under its size: ruby for the pure gem (formats/rubygems.md R-GEMS-024). -->
+          @if (v.platforms.length > 0) {
+            <span class="secondary block platforms" data-testid="version-platforms" translate="no">{{ v.platforms.join(' · ') }}</span>
+          }
+        }
+      </th>
+      <!-- The version's grade and malware scan, each with its details: with both, a cell each and one for the two in the column
+           Security; the table shows the two apart where they fit, joined where they do not (Q-UI-1708). -->
+      @if (graded()) {
+        <td>
+          @if (v.grade; as g) {
+            <!-- No snippet of a search engine (R-UI-231). -->
+            <span data-nosnippet><quader-grade [grade]="g" [image]="format() === 'oci'" [format]="format()" /></span>
+          } @else {
+            <span class="muted">–</span>
+          }
+        </td>
+      }
+      @if (malwareShown()) {
+        <td>
+          @if (v.malware; as m) {
+            <quader-malware-mark [malware]="m" kind="version" [image]="format() === 'oci'" />
+          } @else {
+            <quader-no-value />
+          }
+        </td>
+      }
+      @if (graded() && malwareShown()) {
+        <td>
+          <quader-security-cell [grade]="v.grade" [malware]="v.malware" kind="version" [image]="format() === 'oci'" [format]="format()" />
+        </td>
+      }
+      <!-- A model's commit's date, which orders the commits (formats/huggingface.md Q-HF-55); none where the remote recorded none. -->
+      @if (dated()) {
+        <td class="time">
+          @if (v.committedAt; as at) {
+            <quader-time-ago [at]="at" absolute="title" />
+          } @else {
+            <quader-no-value />
+          }
+        </td>
+      }
+      <td class="time" [class.narrow-drop]="dated()">
+        <quader-time-ago [at]="v.publishedAt" absolute="title" />
+        <!-- How the row came where its date is from, where the rows came differently (Q-UI-2140). -->
+        @if (arrived().perRow) {
+          <span class="secondary block" data-testid="version-arrival">{{ arrivalWord(format(), v.arrivedBy) }}</span>
+        }
+      </td>
+      @if (downloads()) {
+        <td class="time">
+          @if (v.lastDownloadedAt; as at) {
+            <quader-time-ago [at]="at" absolute="title" />
+          } @else {
+            <span class="muted" [attr.title]="neverTitle" i18n="@@pkg.ver.never">Never</span>
+          }
+          <!-- How often clients downloaded it, under when they last did (R-UI-222, Q-UI-1318). -->
+          <span class="secondary block" data-testid="version-downloads" i18n="@@pkg.ver.download-count"
+            >{v.downloadCount, plural, =1 {1&nbsp;download} other {{{ v.downloadCount | number }}&nbsp;downloads}}</span
+          >
+        </td>
+      }
+      @if (showRepositories()) {
+        <td class="wrap" translate="no">
+          <!-- A repository of another project is named project/key and may break after its project, as a path breaks after a
+               slash: whole, "web-frontend/pypi-" was the column's least width (Q-UI-2057). -->
+          @for (r of v.repositories; track r; let last = $last) {
+            @let label = repositoryText(r);
+            @let slash = label.indexOf('/');
+            <a [routerLink]="repositoryLink(r)"
+              >@if (slash >= 0) {{{ label.slice(0, slash + 1) }}<wbr />{{ label.slice(slash + 1) }}} @else {{{ label }}}</a
+            >{{ last ? '' : ', ' }}
+          }
+        </td>
+      }
+      <!-- The row's command (R-UI-269): the version's, an image's by its leading tag with the pull by its digest; the panel reads the
+           version when it opens and offers what the version's head offers. -->
+      @if (commanded()) {
+        <td class="actions">
+          <quader-client-command-menu
+            [format]="format()"
+            [name]="p.name"
+            [version]="v.version"
+            [versionName]="rowVersionName(format(), v)"
+            [digest]="v.digest ?? null"
+            [verb]="verb()"
+            [resolve]="readCommand(p.id, v.version)"
+            [icon]="true"
+          />
+        </td>
+      }
+    </tr>
+  </ng-template>
 
   <!-- A Go module's other major versions in the project, each its own module path (R-GO-019). -->
   @if (majorsShown().length > 0) {

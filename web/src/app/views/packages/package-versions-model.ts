@@ -6,6 +6,7 @@ import { VulnerabilityGrade } from '../../api/vulnerabilities-api';
 import { SortDirection, TableSort, sortValue } from '../../shared/ui/data-table';
 import { gradeRank } from '../../shared/vulnerability/grade-words';
 import type { Arrival } from '../repositories/content-shape';
+import { splitCommitTags } from '../../shared/commit-tag';
 import { commitKeys } from './commit-name';
 
 /*
@@ -201,6 +202,20 @@ export function sortVersions(rows: readonly VersionRow[], sort: TableSort<Versio
     }
     return a.order - b.order;
   });
+}
+
+/**
+ * The rows of an image's list apart by what names them, each part in the order given (Q-UI-2395, the owner's word of 2026-12-26): the
+ * images a name names, and those only commit tags name (formats/oci.md Q-OCI-356). A list of versions (`aliases` null) names every row.
+ */
+export function splitCommitBuilds(rows: readonly VersionRow[]): { readonly named: readonly VersionRow[]; readonly commits: readonly VersionRow[] } {
+  const named: VersionRow[] = [];
+  const commits: VersionRow[] = [];
+  for (const r of rows) {
+    const byName = r.aliases === null || splitCommitTags([r.version, ...r.aliases]).named.length > 0;
+    (byName ? named : commits).push(r);
+  }
+  return { named, commits };
 }
 
 /**

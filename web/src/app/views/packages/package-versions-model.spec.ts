@@ -11,6 +11,7 @@ import {
   repositoriesDiffer,
   repositoryLabel,
   sortVersions,
+  splitCommitBuilds,
   versionRows,
   versionSortParam,
 } from './package-versions-model';
@@ -65,6 +66,21 @@ describe('The versions table of a package (R-UI-110)', () => {
     expect(order(filterVersions(rows, 'latest'))).toEqual(['2.1.0']);
     expect(order(filterVersions(rows, '  '))).toEqual(order(rows));
     expect(filterVersions(rows, '9.9')).toEqual([]);
+  });
+
+  it('R-UI-110 R-UI-283 the images a name names stand apart from those only commit tags name, each part in its order; a list of versions names every row', () => {
+    const [c1, c2, c3] = ['076e1794aa2de8bde4445d532c7910cebb94ab6a', '4f2a9c1', '5a33731'] as const;
+    const image = (version: string, ...aliases: string[]) => summary(version, { aliases, aliasesMore: false });
+    const split = (list: PackageVersionSummary[]) => {
+      const { named, commits } = splitCommitBuilds(versionRows(list, new Map(), []));
+      return [order(named), order(commits)];
+    };
+    // A commit tag that leads an image which another tag names is that image's detail, and the image stands with the names.
+    expect(split([image(c1), image('v2', c3), image(c2, c3), image(c3, 'main'), image('v1')])).toEqual([['v2', c3, 'v1'], [c1, c2]]);
+    expect(split([image(c1), image(c2)])).toEqual([[], [c1, c2]]);
+    expect(split([])).toEqual([[], []]);
+    // A version of another format that has a hash's shape is a version.
+    expect(split([summary(c2), summary('1.0.0')])).toEqual([[c2, '1.0.0'], []]);
   });
 
   it('R-UI-110 an image of a list by content is found by its leading tag or any other tag; a list of versions has no aliases', () => {

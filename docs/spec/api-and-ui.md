@@ -9763,6 +9763,8 @@ owner's reference screen's; its look is Quader's own.
 - **Sort**: the highest version first by the format's precedence (the server's order); every column but Repositories sorts both
   ways in the browser over the whole list, **Security** by the grade; equal keys keep the highest version first. The sort is the
   address's `sort` (`-published`, `vulnerabilities`, …), the default left out ([Q-UI-452](#q-ui-452--the-versions-are-searched-sorted-and-paged-in-the-browser-over-the-whole-list)).
+  An image's builds that only commit tags name stand below the images a name names in every sort, behind **Commit tags** with their count
+  ([Q-UI-2395](#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag)).
   A model's commits, whose order on the server is their hashes', open newest first by their date in the column **Committed**, and their
   column **Commit** sorts nothing (R-UI-283, [formats/huggingface.md](formats/huggingface.md) Q-HF-55).
 - **Search**: a field **Filter versions** above the table, 18 rem wide, narrows the rows to those whose version or one of whose tags
@@ -15529,7 +15531,7 @@ The audit of 2026-12-11 (the renders of every screen with the check, English):
 | An audit entry by a digest: a layer's or a manifest's path, a pull by digest, the items' column **SHA-256**, a blob resource | `admin-audit-rows`, `admin-audit-data-keys`, `audit-search*`, `security-audit-search*` | by the image it is part of, "by digest", the button (Q-UI-1970) |
 | A build by its revision; the analyser's image and database by their digests | `admin-system*`, `failure-system-valkey`, `admin-settings-vulnerabilities*` | by version and date (Q-UI-1969) |
 | An event's and a trace's IDs, a CI provider's client ID, a caller certificate's serial | `admin-audit-event`, `ci-providers`, `admin-usage-caller-certificate` | no hash, marked (Q-UI-1961) |
-| An image's tag that is a git commit: a version of the tab Upstream, an image's leading or other tag, a tag's heading and trail, a package's Latest (audit of 2026-12-19, HASH-TAGS, LATEST-COMMIT) | `repository-oci-upstream-lookup`, `repository-oci-commit-tags`, `package-oci-commit-tags`, `package-oci-branch-commit-tags`, `package-version-oci-commit-tag` | a commit tag, behind **Commit tags** or the button, named "Commit tag" and its time where nothing else names it ([Q-UI-2395](#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag)); Latest the newest other tag ([formats/oci.md](formats/oci.md) Q-OCI-357) |
+| An image's tag that is a git commit: a version of the tab Upstream, an image's leading or other tag, a tag's heading and trail, a package's Latest (audit of 2026-12-19, HASH-TAGS, LATEST-COMMIT) | `repository-oci-upstream-lookup`, `repository-oci-commit-tags`, `package-oci-commit-tags`, `package-oci-commit-tags-only`, `package-oci-branch-commit-tags`, `package-version-oci-commit-tag` | a commit tag, behind **Commit tags** or the button, named "Commit tag" and its time where nothing else names it ([Q-UI-2395](#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag)); Latest the newest other tag ([formats/oci.md](formats/oci.md) Q-OCI-357) |
 | An image's commit tag in the copy dialog's title and its dry run's line (COPY-NAME, 2026-12-19) | `copy-oci-commit-tag` | the tag's name as its page gives it, the hash behind the line's button (R-UI-013) |
 
 Built (UI-HASH): the check `hashPrimary` of [layout.ts](../../web/e2e/renders/layout.ts), run by [render.spec.ts](../../web/e2e/renders/render.spec.ts);
@@ -45914,15 +45916,19 @@ again starts it now." and the button **Try again**, which sends `again`; the tab
 ### Q-UI-2395 · An image's commit tags stand behind a button or a disclosure, and a thing they alone name reads "Commit tag"
 
 Status: **Decided by the development agent on 2026-12-19** (package HASH-TAGS) — selected from the options below; it stands until the
-owner objects. Built: [commit-tag.ts](../../web/src/app/shared/commit-tag.ts) (the rule of [formats/oci.md](formats/oci.md) Q-OCI-356 for
-the stored tags), [image-tags.ts](../../web/src/app/views/packages/image-tags.ts), `versionName` and `commitTagFacts` of
+owner objects. The order on the package's page is the owner's of 2026-12-26 (below). Built:
+[commit-tag.ts](../../web/src/app/shared/commit-tag.ts) (the rule of [formats/oci.md](formats/oci.md) Q-OCI-356 for the stored tags), [image-tags.ts](../../web/src/app/views/packages/image-tags.ts), `versionName` and `commitTagFacts` of
 [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), `latestName` of
 [commit-name.ts](../../web/src/app/views/packages/commit-name.ts), the disclosure `upstream-commit-tags` of
-[upstream-package.html](../../web/src/app/features/repositories/upstream/upstream-package.html). Tests: `commit-tag.spec.ts`,
-`commit-name.spec.ts`, `cleanup-model.spec.ts`, the cases R-UI-283 of `remote-upstream.spec.ts`, `repository-content.spec.ts` and `package-version.spec.ts`; the
-renders `repository-oci-upstream-lookup` (`commit-tags`, `commit-tags-open`), `repository-oci-commit-tags`, `package-oci-commit-tags` and
-`package-version-oci-commit-tag` with the seed's `signing/cosign` and `signing/nightly` (`commitTagImages` of `seed.ts`). The copy
-dialog (COPY-NAME): `versionLine` of [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts), tests
+[upstream-package.html](../../web/src/app/features/repositories/upstream/upstream-package.html) and `package-commit-tags` of
+[package-detail-view.html](../../web/src/app/views/packages/package-detail-view.html), both the section
+[commit-tags-section.ts](../../web/src/app/views/packages/commit-tags-section.ts), the package's page's by `splitCommitBuilds` of
+[package-versions-model.ts](../../web/src/app/views/packages/package-versions-model.ts). Tests: `commit-tag.spec.ts`,
+`commit-name.spec.ts`, `cleanup-model.spec.ts`, `package-versions-model.spec.ts`, the cases R-UI-283 of `remote-upstream.spec.ts`,
+`repository-content.spec.ts`, `package-detail.spec.ts` and `package-version.spec.ts`; the renders `repository-oci-upstream-lookup`
+(`commit-tags`, `commit-tags-open`), `repository-oci-commit-tags`, `package-oci-commit-tags` and `package-oci-branch-commit-tags` (closed,
+`opened`), `package-oci-commit-tags-only` and `package-version-oci-commit-tag` with the seed's `signing/cosign`, `signing/rekor` and
+`signing/nightly` (`commitTagImages` of `seed.ts`). The copy dialog (COPY-NAME): `versionLine` of [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts), tests
 `copy-model.spec.ts`, `copy-dialog.spec.ts`, `package-version.spec.ts`, the render `copy-oci-commit-tag`.
 
 Context: R-UI-283 says a hash never names a thing. A tag that is a commit (Q-OCI-356) is a version a client pulls, so it stays listed and
@@ -45931,6 +45937,7 @@ pullable; what changes is how a screen writes it.
 | Where | Shown |
 |---|---|
 | The tab Upstream | the image's versions by name in the table; its commit tags under the disclosure **Commit tags** with their count, each row "Commit tag" with its switch and cache, whose names for a screen reader say "Commit tag" too, the hash behind the button after its size; the disclosure, opened, reads the next pages until its first commit tag (they are the list's last). An image of commit tags alone lists them in the table |
+| A package's page of an image, the Bastion's too | the images a name names in the table; those only commit tags name below them, whatever their times and the sort, under the same disclosure **Commit tags** with the number of those images, closed at first, with **Load more** of its own; it follows the filter and the sort of the table. An image of commit tags alone, and a filter only such images match, lists them in the table |
 | An image's row (a package's versions, a repository's opened image, the Bastion's image) | the first tag that is a name leads; the commit tags stand beside the digest in the card of the row's checksums button (Q-UI-1959), which the row's name labels, each whole with its copy action; an image of commit tags alone leads with "Commit tag", its time in the row |
 | A tag's page opened by a commit tag | heading and trail "Commit tag from 19.12.2026 10:00", "Commit tag from today 10:00" (pushed or fetched; the words of [Q-UI-2418](#q-ui-2418--a-commit-tags-name-reads-as-a-sentence-with-todays-word-in-lower-case)), the trail "Commit tag" where the version cannot be read; the commit tags behind the button after the other tags |
 | Latest of a package's lists and head | the newest other tag ([formats/oci.md](formats/oci.md) Q-OCI-357); "Commit tag", its time under it, of an image only commit tags name |
@@ -45943,7 +45950,17 @@ pullable; what changes is how a screen writes it.
 | (b) Leave the commit tags out of the lists | The shortest list | A tag a client pulls can be neither delivered nor seen |
 | (c) The hash in monospace under a row named "Commit tag" | Each row tells itself apart at a glance | A hash on the list's face, which R-UI-283 forbids |
 
-**Choice:** (a).
+**Choice:** (a), a card or a disclosure; on the package's page, by the owner's option (b), the images a name names stand first.
+
+**The order on the package's page: Decided by the owner on 2026-12-26: option (b).** The page listed its images by the order of the
+versions alone, which puts tags that are no version by their time: builds only their commits name stood above an older `main`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Leave the order by time | One list; the newest build on top | Rows named "Commit tag" above the one a reader looks for |
+| **(b) The images a name names first, those only commit tags name below them behind one row "Commit tags" with their count, as the tab Upstream has it; an image of commit tags alone lists them directly (chosen)** | A name leads the list, as R-UI-283 has it; both screens read alike | The newest build is one click away where only its commit names it |
+
+The page reads the whole list once and orders it in the browser (Q-UI-452), so the order and the count hold for every image and no API changes.
 
 ### Q-UI-2418 · A commit tag's name reads as a sentence, with today's word in lower case
 
@@ -46785,7 +46802,8 @@ for a failed check in the badge would let the page read every minute at once; it
 Component: the package's page of an image and the opened item (R-UI-110, R-UI-052, Q-UI-1130, Q-UI-1150). Subject: a reader of an image
 one of whose manifests more than 101 tags name. Live since the lists by content. An entry of the list by content names at most 100 other
 tags (`aliases`, Q-API-432) and says that there are more (`aliasesMore`); the row says "+ more" without a count, and the field **Filter
-tags** of the package's page finds the image by none of the tags past the hundred, since the page has never read them. What makes it real:
+tags** of the package's page finds the image by none of the tags past the hundred, since the page has never read them; where the hundred
+are all commit tags, an older name among the rest is not seen and the image stands under **Commit tags** (Q-UI-2395). What makes it real:
 a pipeline that tags one build many times (a tag per branch and per pipeline run on one manifest), which no image of the owner's
 installation does today (his largest has five tags on a manifest, 2026-11-25). The remedy would be a search of the list by a tag on the
 server, which the list by content does not offer (only `sort=-version`, Q-API-432), or every alias in the answer.

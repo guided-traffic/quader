@@ -444,6 +444,77 @@ describe('The package page: its versions (R-UI-110)', () => {
     await expectAccessible(r.root);
   });
 
+  describe('An image whose pipeline tags each build with its commit (R-UI-283)', () => {
+    const commits = ['076e1794aa2de8bde4445d532c7910cebb94ab6a', '4f2a9c1d3e5b7a90c2d4e6f8a1b3c5d7e9f0a2b4', '5d866c373cfc983c2ec4455f36bc6388f64e9aaa'] as const;
+    /** Two builds only their commits name, pushed after three a name names, of which one carries a commit tag too. */
+    const built = [[commits[0]], [commits[1]], ['main', commits[2]], ['v1.1.0', 'latest'], ['v1.0.0']];
+    const image = (images: readonly (readonly string[])[]) => open({ format: 'oci' }, (fake) => ociImagesFixture(fake, images), 'team/app');
+    const section = (r: Opened) => r.root.querySelector<HTMLElement>('[data-testid="package-commit-tags"]');
+    const toggle = (r: Opened) => section(r)!.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    const names = (at: Element) => [...at.querySelectorAll('tbody tr')].map((tr) => text(tr.querySelector('th a')!));
+    const table = (r: Opened) => names(r.root.querySelector('.pkg-versions > quader-data-table')!);
+    const type = async (r: Opened, value: string) => {
+      filter(r).value = value;
+      filter(r).dispatchEvent(new Event('input'));
+      await settle(r.fixture);
+    };
+
+    it('R-UI-110 R-UI-283 the images a name names stand first; those only commit tags name stand below, behind Commit tags with their count', async () => {
+      const r = await image(built);
+      expect(table(r)).toEqual(['v1.1.0', 'v1.0.0', 'main']);
+      expect(toggle(r).getAttribute('aria-expanded')).toBe('false');
+      expect(spokenText(toggle(r))).toBe('Commit tags 2');
+      const described = (toggle(r).getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '');
+      expect(described).toContain('2\u00a0images named only by the hash of a commit');
+      toggle(r).click();
+      await settle(r.fixture);
+      expect(toggle(r).getAttribute('aria-expanded')).toBe('true');
+      expect(names(section(r)!)).toEqual(['Commit tag', 'Commit tag']);
+      expect(text(r.root.querySelector('.pkg-versions')!)).not.toMatch(/[0-9a-f]{12}/);
+      await expectAccessible(r.root);
+      // Any sort orders each of the two and moves no commit tag above a name; the section stays open.
+      await set(r, { sort: '-published' });
+      expect(table(r)).toEqual(['main', 'v1.1.0', 'v1.0.0']);
+      expect(toggle(r).getAttribute('aria-expanded')).toBe('true');
+      expect(names(section(r)!)).toHaveLength(2);
+    });
+
+    it('R-UI-110 R-UI-283 an image of commit tags alone lists them in the table, and so does a filter only they match; an image without one has no section', async () => {
+      const alone = await image([[commits[0]], [commits[1]]]);
+      expect(table(alone)).toEqual(['Commit tag', 'Commit tag']);
+      expect(section(alone)).toBeNull();
+      TestBed.resetTestingModule();
+      const r = await image(built);
+      await type(r, commits[1].slice(0, 9));
+      expect(table(r)).toEqual(['Commit tag']);
+      expect(section(r)).toBeNull();
+      expect(text(r.root.querySelector('.versions-count')!)).toBe('1 of 5 images');
+      // A filter that names and commit tags match keeps the section, with the count of those that match.
+      await type(r, 'a');
+      expect(table(r)).toEqual(['v1.1.0', 'main']);
+      expect(spokenText(toggle(r))).toBe('Commit tags 2');
+      await type(r, 'v1');
+      expect(section(r)).toBeNull();
+      TestBed.resetTestingModule();
+      const named = await image([['v1.1.0', commits[0]], ['v1.0.0']]);
+      expect(table(named)).toEqual(['v1.1.0', 'v1.0.0']);
+      expect(section(named)).toBeNull();
+    });
+
+    it('R-UI-110 the count of Commit tags is of them all, and they grow by a page of their own', async () => {
+      const r = await image([['main'], ...Array.from({ length: VERSION_PAGE + 1 }, (_, i) => [`a${String(i).padStart(6, '0')}`])]);
+      expect(table(r)).toEqual(['main']);
+      expect(spokenText(toggle(r))).toBe('Commit tags 51');
+      toggle(r).click();
+      await settle(r.fixture);
+      expect(names(section(r)!)).toHaveLength(VERSION_PAGE);
+      buttonByText(section(r)!, 'Load more').click();
+      await settle(r.fixture);
+      expect(names(section(r)!)).toHaveLength(VERSION_PAGE + 1);
+      expect(r.root.querySelector('.pkg-versions > quader-data-table button.load-more')).toBeNull();
+    });
+  });
+
   it('R-API-010 R-UI-110 the page reads every page of the list by content while a cursor is set, a short and an empty one too', async () => {
     const r = await open({ format: 'oci' }, (fake) => {
       ociImagesFixture(fake, Array.from({ length: 6 }, (_, i) => [`1.${i}.0`, `sha-${String(i).padStart(7, 'c')}`]));

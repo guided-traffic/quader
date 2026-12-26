@@ -1,9 +1,9 @@
 import { cranVersionMark } from './cran-facts';
 import { CleanupBadge } from './cleanup-badge';
-import { DecimalPipe, NgComponentOutlet } from '@angular/common';
+import { DecimalPipe, NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { NamespaceOf } from './namespace-of';
 import { LIVE_FAST_MS, LIVE_IDLE_MS, live, refreshResource, renewing, slowingWhile } from '../../core/live-refresh';
-import { Component, computed, effect, inject, input, linkedSignal, output, resource, signal, untracked } from '@angular/core';
+import { Component, Directive, computed, effect, inject, input, linkedSignal, output, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { PackageSummary, VersionFilters } from '../../api/packages-api';
 import { PackageReads } from '../../api/package-reads';
@@ -30,6 +30,7 @@ import {
   repositoriesDiffer,
   repositoryLabel,
   sortVersions,
+  splitCommitBuilds,
   type VersionRow,
   type VersionSortColumn,
   versionRows,
@@ -43,6 +44,7 @@ import { SignatureBadge } from '../signatures/signature-badge';
 import { CLAMAV_FORMAT, clamavState, stateRank, stateText } from './clamav-definitions';
 import { arrivalColumn, arrivalWord } from '../repositories/content-shape';
 import { PackageTags } from './package-tags';
+import { CommitTagsSection, commitTagsHeading } from './commit-tags-section';
 import { ImageTags, listsByContent } from './image-tags';
 import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { Loading } from '../../shared/ui/loading';
@@ -85,6 +87,15 @@ function sameVersion(a: { id: string; version: string } | undefined, b: { id: st
 /** Every so many live reads the versions are read for the marks a cleanup run set (storage.md R-STOR-041): five minutes. */
 const MARKS_EVERY = 5;
 
+/** The template of a version's row, which the table and its commit tags share: `let-v` is a VersionRow to the template's type check. */
+@Directive({ selector: 'ng-template[quaderVersionRow]' })
+export class VersionRowTemplate {
+  /** Read by the template compiler alone, which finds it only as a method: it types what the template is rendered with. */
+  static ngTemplateContextGuard(template: VersionRowTemplate, context: unknown): context is { readonly $implicit: VersionRow } {
+    return template instanceof VersionRowTemplate && context !== null;
+  }
+}
+
 @Component({
   selector: 'quader-package-detail-view',
   imports: [Loading, DeprecationMark,
@@ -98,6 +109,9 @@ const MARKS_EVERY = 5;
     SignatureBadge,
     DecimalPipe,
     NgComponentOutlet,
+    NgTemplateOutlet,
+    VersionRowTemplate,
+    CommitTagsSection,
     RouterLink,
     TimeAgo,
     PageHeader,
@@ -310,12 +324,22 @@ export class PackageDetailView {
     if (!s) return null;
     return { text: stateText(s), cls: s === 'in_use' ? 'ok' : 'badge' };
   }
-  /** How many rows are shown; a new search or sort starts again at one page. */
-  protected readonly shownCount = linkedSignal({
-    source: () => [this.draft(), this.sortState()] as const,
-    computation: () => VERSION_PAGE,
-  });
-  protected readonly shown = computed(() => this.matching().slice(0, this.shownCount()));
+  /**
+   * The matching rows as the page lists them (Q-UI-2395, the owner's word of 2026-12-26): the images a name names in the table, those only
+   * commit tags name behind **Commit tags** below it, in either sort. Where no matching image has a name (an image of commit tags alone, a
+   * filter only they match) the table lists them, as the tab Upstream does.
+   */
+  private readonly parts = computed(() => splitCommitBuilds(this.matching()));
+  protected readonly tableRows = computed(() => (this.parts().named.length > 0 ? this.parts().named : this.matching()));
+  protected readonly commitBuilds = computed(() => (this.parts().named.length > 0 ? this.parts().commits : []));
+  protected readonly commitTagsHeading = commitTagsHeading();
+  /** The commit tags are closed at first, on each package's page. */
+  protected readonly commitsOpen = linkedSignal({ source: () => `${this.format()} ${this.name()}`, computation: () => false });
+  /** How many rows are shown, of the table and of its commit tags; a new search or sort starts again at one page. */
+  protected readonly shownCount = linkedSignal({ source: () => this.question(), computation: () => VERSION_PAGE });
+  private readonly shownCommitCount = linkedSignal({ source: () => this.question(), computation: () => VERSION_PAGE });
+  protected readonly shown = computed(() => this.tableRows().slice(0, this.shownCount()));
+  protected readonly shownCommits = computed(() => this.commitBuilds().slice(0, this.shownCommitCount()));
   /** Whether the page may name the repositories (a Bastion that hides them does not, Q-UI-1632): the column and the fact. */
   protected readonly repositoriesShown = inject(REPOSITORIES_SHOWN);
   protected readonly showRepositories = computed(() => this.repositoriesShown() && repositoriesDiffer(this.rows()));
@@ -558,5 +582,14 @@ export class PackageDetailView {
 
   protected more(): void {
     this.shownCount.update((n) => n + VERSION_PAGE);
+  }
+
+  protected moreCommits(): void {
+    this.shownCommitCount.update((n) => n + VERSION_PAGE);
+  }
+
+  /** What the rows shown answer: the search and the sort. */
+  private question(): readonly [string, TableSort<VersionSortColumn>] {
+    return [this.draft(), this.sortState()];
   }
 }

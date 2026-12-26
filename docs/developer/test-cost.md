@@ -6885,3 +6885,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 No end-to-end case and no client. One render key more, `package-version-deb-scripts` (one kind of user, 12 pictures, 11 s in each
 language), outside the budget of a push; three existing keys open the scripts. The stub's scripts are opt-in, so no other test's
 package has one. With 25 formats nothing grows.
+
+## 319. What the order of an image's page adds (SRF-COMMITTAGORDER-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `package-versions-model.spec.ts` | the images a name names apart from those only commit tags name | under 0.01 s | rows in memory | none measurable |
+| Unit, `package-detail.spec.ts` | three cases: the order and the section, an image of commit tags alone and the filter, the count past a page | 0.5 s | fakes of 2 to 52 tags | 0.5 s in `web` |
+| Renders | the state `opened` of `package-oci-commit-tags` and `package-oci-branch-commit-tags`, the screen `package-oci-commit-tags-only`, both languages | about 7 s a language | images the seed has | about 7 s a pass, spread over the parts of `ui-layout` |
+
+No integration case, no client: the server's list is unchanged. With 25 formats nothing grows: only an image has commit tags.

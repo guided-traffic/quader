@@ -19,6 +19,7 @@ import { DataTable, TableColumn } from '../../../shared/ui/data-table';
 import { DeprecationMark } from '../../../shared/ui/deprecation-mark';
 import { Switch } from '../../../shared/ui/switch';
 import { TimeAgo } from '../../../shared/ui/time-ago';
+import { CommitTagsSection, commitTagsHeading } from '../../../views/packages/commit-tags-section';
 import { DistTags, tagsByVersion } from '../../../views/packages/dist-tags';
 import { Busy } from '../../../shared/ui/busy';
 import { Tooltip } from '../../../shared/ui/tooltip';
@@ -41,9 +42,6 @@ import {
 } from './upstream-words';
 import { Loading } from '../../../shared/ui/loading';
 import { NgTemplateOutlet } from '@angular/common';
-import { Disclosure } from '../../../shared/ui/disclosure';
-import { formatCount } from '../../../shared/format-count';
-import { Count } from '../../../shared/ui/figure';
 import { HashDetails } from '../../../shared/ui/hash-details';
 import { commitTagName, commitTagsOf, imageHashes } from '../../../shared/commit-tag';
 import { TechnicalDetails } from '../../../shared/technical-details';
@@ -114,7 +112,7 @@ export function groupedCount(n: number): string {
     UpstreamPopularity,
     UpstreamSiteLinks,
     ValueTextView,
-    Disclosure,
+    CommitTagsSection,
     HashDetails,
     NgTemplateOutlet,
     Tooltip,
@@ -176,8 +174,7 @@ export class UpstreamPackageView {
   /** **Load more** of the table: the names' pages; once a commit tag has arrived, the disclosure's. */
   protected readonly tableHasMore = computed(() => this.next() !== null && !(this.commitsApart() && this.commitVersions().length > 0));
   protected readonly commitsOpen = signal(false);
-  protected readonly commitTagsHeading = $localize`:@@upstream.versions.commit-tags:Commit tags`;
-  protected readonly commitTagsHint = $localize`:@@upstream.versions.commit-tags-hint:Tags named by the hash of a commit. Each hash opens from the button at the end of its line.`;
+  protected readonly commitTagsHeading = commitTagsHeading();
   protected readonly commitTag = commitTagName();
   /** A commit tag's hash, and its digest where the upstream tells it, one array per row (imageHashes). */
   protected readonly commitFacts = (v: UpstreamVersion) => imageHashes(v, v.digest);
@@ -787,11 +784,6 @@ export class UpstreamPackageView {
 
   /** The npm tags of the package by the version they name, `latest` first (Q-UI-1190); empty for every other format. */
   protected readonly tags = computed(() => tagsByVersion(this.pkg()?.tags));
-
-  /** What the number beside **Commit tags** counts (R-UI-300). */
-  protected commitTagsCount(n: number): Count {
-    return { value: n, tip: n === 1 ? $localize`:@@upstream.versions.commit-tags-count-one:1\u00a0tag named by the hash of a commit` : $localize`:@@upstream.versions.commit-tags-count:${formatCount(n)}:count:\u00a0tags named by the hash of a commit` };
-  }
 }
 
 /** A first read ended done and the lookup still did not find the name: which index Quader read for it. */
