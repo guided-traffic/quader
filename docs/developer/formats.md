@@ -1034,7 +1034,7 @@ test of its own).
 
 The optional capabilities of the formats' wire behaviour of signatures ([signatures.md](signatures.md#package-3-built)), read by
 `CapabilitiesOf` like every other: `RemoteCaps.Signatures` (`formats.SignatureFetcher`, a remote adapter that fetches its signatures in the
-background: OCI, npm, PyPI), `Capabilities.SignatureCoverage` (`formats.SignatureCoverage`, a format whose signatures cover an index:
+background: OCI, npm, PyPI, generic), `RemoteCaps.SignatureTargets` (`formats.SignatureTargeter`, a format whose fetches a gate asks for: generic, ADR-921), `Capabilities.SignatureCoverage` (`formats.SignatureCoverage`, a format whose signatures cover an index:
 Debian, Terraform), `Capabilities.SignatureCarriers` (`formats.SignatureCarriers`, a format whose signature object is read with another blob it names:
 OCI's signature manifest and its layer, asked at every commit, Q-SIG-474) and `Capabilities.SignaturePublishers` (`formats.SignaturePublishers`, a format whose publisher statement is in its own rows: npm's
 version `repository`, read after `Detect` in the recording transaction, ADR-445). `Host.Signatures()` answers what a format asks of the verdicts before it serves a signature (`formats.SignatureVerdicts`;

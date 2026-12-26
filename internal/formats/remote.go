@@ -591,6 +591,8 @@ type RemoteCaps struct {
 	// Signatures fetches a remote's signatures in the background (signatures.md R-SIG-026); nil for a format whose signatures come with
 	// what a client fetches anyway.
 	Signatures SignatureFetcher
+	// SignatureTargets names the fetches a signature gate asks for (signatures.md R-SIG-067); nil for a format that queues its own.
+	SignatureTargets SignatureTargeter
 	// Catalogue is the adapter's view of its upstream for a person (remote-curation.md R-CUR-007); nil until the format's catalogue is
 	// built, which its Descriptor.Catalogue declares.
 	Catalogue Catalogue

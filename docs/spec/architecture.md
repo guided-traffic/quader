@@ -2327,6 +2327,7 @@ type RemoteCaps struct {
 	Spellings  DocumentSpeller // the further paths of a package document under the name's other spellings, read and probed by the shadowing check; nil for none
 	ShadowProbe ShadowProber   // the shadowing probe asked and read by the format where the package document's status says nothing (ADR-731); nil: the status decides
 	Signatures SignatureFetcher // the background fetch of a remote's signatures (signatures.md R-SIG-026); nil for a format whose signatures come with what a client fetches anyway
+	SignatureTargets SignatureTargeter // the fetches a signature gate asks for (signatures.md R-SIG-067); nil for a format that queues its own
 	Catalogue  Catalogue        // the view of the upstream for a person (remote-curation.md R-CUR-007); nil until the format's catalogue is built
 	VersionProbe VersionProber  // what a download of one version starts from (remote-curation.md R-CUR-011, Q-CUR-80); a Catalogue implements it
 	Hint       ProbeHinter      // what the upstream test's answer says of the address (R-REPO-024, ADR-329); nil adds nothing
@@ -3728,6 +3729,12 @@ type SignatureFetcher interface {
 	FetchSignatures(ctx context.Context, u discover.Upstream, target string) error
 }
 
+// SignatureTargeter is the optional interface of a remote adapter whose fetches a signature gate asks for (signatures.md R-SIG-067): the
+// target of a stored file by its canonical path and SHA-256; ok is false for a file without signatures of its own.
+type SignatureTargeter interface {
+	SignatureTarget(path string, sha256 [32]byte) (target string, ok bool)
+}
+
 // SignatureFetchLimits are the bounds of one fetch the job hands the format in the context of a run (R-SIG-040, ADR-233):
 // signatures.remote.max_manifests_per_subject and signatures.max_object_size. SignatureFetchLimitsFrom answers them, or the defaults
 // (DefaultSignatureFetchLimits: four manifests, 256 KiB) for a context without them; WithSignatureFetchLimits sets them.
@@ -3908,7 +3915,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 78: 41 on the format and 37 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 79: 41 on the format and 38 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from eleven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3982,6 +3989,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `DocumentSpeller` | `Spellings` | the paths of a package document under the name's other spellings, which the upstream may hold it at, for the shadowing check | R-REPO-048, [ADR-701](../decisions.md#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | `ShadowProber` | `ShadowProbe` | the shadowing check's probe asked at a document the format names and decided by the answer's body, where the package document's status says nothing (a NuGet v2 feed) | R-REPO-048, R-NUGET-045, [ADR-731](../decisions.md#adr-731--the-format-contract-gains-the-shadowing-probe-a-format-reads) |
 | `SignatureFetcher` | `Signatures` | a remote's signatures fetched in the background where a client's fetch does not bring them | R-SIG-026 |
+| `SignatureTargeter` | `SignatureTargets` | the target of the fetch a signature gate asks for, for a format that queues none itself (generic) | R-SIG-067, [ADR-921](../decisions.md#adr-921--a-signature-gate-asks-for-the-signatures-a-remotes-file-lacks) |
 | `Catalogue` | `Catalogue` | the view of the upstream for a person: browse, search, a package | R-CUR-007 |
 | `VersionProber` | `VersionProbe` | what a download of one version starts from | R-CUR-011 |
 | `IndexReader` | `Index` | **Read the index** of a level of the upstream the catalogue searches | R-DEB-036, Q-CUR-270 |

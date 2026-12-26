@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/formats"
 	sgate "github.com/guided-traffic/quader/internal/signatures/gate"
 	sigstore "github.com/guided-traffic/quader/internal/signatures/store"
 )
@@ -43,6 +44,12 @@ func (a *App) newSignatureGate(ctx context.Context, in infra, st *sigstore.Store
 			}
 		}
 	}
+	if fetches := signatureFetchQueue(in.db, in.queue, cfg.Remote.RefreshAfter); fetches != nil {
+		o.FetchTarget, o.RefetchAfter = signatureFetchTarget, cfg.Remote.RefreshAfter
+		o.QueueFetch = func(ctx context.Context, f sgate.Fetch, format string) error {
+			return fetches.Enqueue(ctx, nil, f.RepoID, format, f.Target, f.Subject, true)
+		}
+	}
 	g := sgate.New(o)
 	c := &signatureGateComponent{gate: g, signals: in.signals, log: log}
 	c.register(in.caches)
@@ -50,6 +57,15 @@ func (a *App) newSignatureGate(ctx context.Context, in infra, st *sigstore.Store
 		return nil, err
 	}
 	return g, nil
+}
+
+// signatureFetchTarget names the fetch the gate asks for, as the file's format declares it (formats.SignatureTargeter, R-SIG-067).
+func signatureFetchTarget(format, path string, blob [32]byte) (string, bool) {
+	t := formats.RemoteCapabilities(formats.ID(format)).SignatureTargets
+	if t == nil {
+		return "", false
+	}
+	return t.SignatureTarget(path, blob)
 }
 
 // signatureVerdictSignal is the publisher of the signal area signature_verdict: the job signature-verify after the commit of a verdict,

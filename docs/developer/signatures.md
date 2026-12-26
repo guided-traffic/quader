@@ -352,7 +352,7 @@ and at the bound the malware gate's 503 comes first. Each check keeps its answer
 
 ### The wait and its signals (R-SIG-067)
 
-`Begin` makes the subjects' pending signatures due at priority 0 and wakes the job `signature-verify` (`SignatureGatePrioritize`), raises
+`Begin` queues the fetch the judgement lacks (`lacksFetch`: a remote's file of a format with a `SignatureTargeter`, ADR-921), makes the subjects' pending signatures due at priority 0 and wakes the job `signature-verify` (`SignatureGatePrioritize`), raises
 the waiting job `signature-fetch` of a due target to priority 0 (`SignatureGateRaiseFetch`; an enqueue of a waiting key returns it
 unchanged), and kicks the queues `signatures` and `index` through the signal area `jobs`. The fetch's requests ignore `mirror_yield`
 (`MirrorHost.BackgroundIgnoringYield`, Q-SIG-501): a client fetch of the remote that waits for a slot raises it and would hold the fetch

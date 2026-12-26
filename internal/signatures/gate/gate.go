@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -83,6 +84,9 @@ type Repo struct {
 	// System marks a system repository of upstream: never gated (R-SIG-064, Q-MAL-100's rule).
 	System  bool
 	Setting Setting
+	// Fetches marks a remote that asks its upstream for signatures: its detail setting signatures.fetch is on and it keeps what it fetches
+	// (R-SIG-026).
+	Fetches bool
 }
 
 const classRemote = "remote"
@@ -138,10 +142,18 @@ type Options struct {
 	// WakeQueues kicks the job workers of the queues after the priority work (the signal area jobs); nil kicks none, and the workers
 	// find the work at their next poll.
 	WakeQueues func(queues ...string)
-	Metrics    *Metrics
-	Audit      audit.Recorder
-	Now        func() time.Time
-	Log        *slog.Logger
+	// FetchTarget names the target of the background fetch of a stored file's signatures for a format whose fetch the gate asks for
+	// (formats.SignatureTargeter); ok is false for a file without one. Nil asks for none: the fetches are the formats' own.
+	FetchTarget func(format, path string, blob [32]byte) (target string, ok bool)
+	// QueueFetch queues the job signature-fetch of a target for the subject (internal/signatures/fetch); nil asks for none.
+	QueueFetch func(ctx context.Context, f Fetch, format string) error
+	// RefetchAfter is signatures.remote.refresh_after: a file no signature passes is asked about again when its last fetch is older; zero
+	// is 24 hours.
+	RefetchAfter time.Duration
+	Metrics      *Metrics
+	Audit        audit.Recorder
+	Now          func() time.Time
+	Log          *slog.Logger
 }
 
 // Gate is the gate of the serve points. It is safe for concurrent use.
@@ -176,6 +188,9 @@ func New(o Options) *Gate {
 	}
 	if o.RetryAfter <= 0 {
 		o.RetryAfter = 30 * time.Second
+	}
+	if o.RefetchAfter <= 0 {
+		o.RefetchAfter = 24 * time.Hour
 	}
 	if o.MaxWaiting <= 0 {
 		o.MaxWaiting = 512
@@ -295,6 +310,10 @@ type Verdict struct {
 	sigFile bool
 	views   []view
 	fetches []Fetch
+	// ask is the fetch of the item's signatures the gate may ask the holder for ([Gate.fetchOf]), nil for none; asking says that the last
+	// judgement waits for it, and Begin queues it.
+	ask    *Fetch
+	asking bool
 }
 
 // Decide decides a download (R-SIG-062 to R-SIG-066): nil Verdict.Outcome Pass serves it. It classifies the item by its format, passes
@@ -310,6 +329,7 @@ func (g *Gate) Decide(ctx context.Context, d Download) (*Verdict, error) {
 		return v, err
 	}
 	v.digests, v.sigFile = digests, kind == KindSignatureFile
+	v.ask = g.fetchOf(d, kind)
 	v.views = views(d)
 	if err := g.judge(ctx, v); err != nil {
 		return v, err
@@ -439,7 +459,7 @@ func (g *Gate) judge(ctx context.Context, v *Verdict) error {
 	if err != nil {
 		return err
 	}
-	v.Outcome, v.Reason, v.Released, v.Signature, v.fetches = Pass, "", false, 0, nil
+	v.Outcome, v.Reason, v.Released, v.Signature, v.fetches, v.asking = Pass, "", false, 0, nil, false
 	if v.sigFile {
 		if decided, err := g.signatureFile(ctx, v); err != nil || decided {
 			return err
@@ -471,6 +491,9 @@ func (g *Gate) judge(ctx context.Context, v *Verdict) error {
 				j = Judgement{Outcome: Pass, Released: true}
 			}
 		}
+		if j.Outcome == Refused && g.lacksFetch(v.ask, vw, fetches) {
+			j, v.asking = Judgement{Outcome: Pending}, true
+		}
 		if i == 0 {
 			v.Released, v.Signature = j.Released, j.Signature
 		}
@@ -483,6 +506,44 @@ func (g *Gate) judge(ctx context.Context, v *Verdict) error {
 		}
 	}
 	return nil
+}
+
+// refetchFailed is how long after a failed fetch the gate asks for it again.
+const refetchFailed = time.Hour
+
+// fetchOf is the fetch the gate asks for where its judgement lacks one (R-SIG-067): of an artifact a remote holds, when that remote asks
+// its upstream for signatures and the format names a target for the file. Nil for every other item.
+func (g *Gate) fetchOf(d Download, kind Kind) *Fetch {
+	if kind != KindArtifact || d.Holder.Class != classRemote || !d.Holder.Fetches || g.o.FetchTarget == nil || g.o.QueueFetch == nil {
+		return nil
+	}
+	target, ok := g.o.FetchTarget(d.Holder.Format, d.Path, d.Blob)
+	if !ok {
+		return nil
+	}
+	return &Fetch{RepoID: d.Holder.ID, Target: target, Subject: d.Blob, Queued: true}
+}
+
+// lacksFetch reports whether a refusal of the view waits for the fetch ask: it is queued, it never ran, or its last run is old enough to
+// ask again (RefetchAfter, refetchFailed). A view that does not read the holder's attachments would not see what the fetch brings.
+func (g *Gate) lacksFetch(ask *Fetch, vw view, fetches []Fetch) bool {
+	if ask == nil || !slices.Contains(vw.remotes, ask.RepoID) {
+		return false
+	}
+	for _, f := range fetches {
+		if f.RepoID != ask.RepoID || f.Target != ask.Target {
+			continue
+		}
+		switch {
+		case f.Queued:
+			return true
+		case f.Failed:
+			return f.Ended >= refetchFailed
+		case f.Fetched:
+			return f.Ended >= g.o.RefetchAfter
+		}
+	}
+	return true
 }
 
 // Refuse records a refusal (the metric, the audit event, the row of refused downloads) and returns its answer, 403

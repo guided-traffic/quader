@@ -116,6 +116,8 @@ type Repository struct {
 	malwareOnlyChecked bool
 	// signatureGate is the member signatures.onlyVerified and signatures.anchors (R-SIG-061).
 	signatureGate gateset.Setting
+	// signatureFetchOff is the member signatures.fetch set to false (R-SIG-026).
+	signatureFetchOff bool
 	// downloadLinksOff is the member storage.downloadLinks set to false (R-STOR-014).
 	downloadLinksOff bool
 	// delivery is the compiled delivery mode and rules of a remote repository (remote-curation.md R-CUR-006); nil delivers
@@ -153,6 +155,12 @@ func (r Repository) MalwareOnlyChecked() bool { return r.malwareOnlyChecked }
 // for it; a change is in force on every replica within the propagation bound of the repo_config area.
 func (r Repository) SignatureGate() gateset.Setting {
 	return gateset.Setting{OnlyVerified: r.signatureGate.OnlyVerified, Anchors: slices.Clone(r.signatureGate.Anchors)}
+}
+
+// FetchesSignatures reports whether the repository is a remote that asks its upstream for the signatures of what it stores (R-SIG-026):
+// its member signatures.fetch is not false, and it keeps the copies it fetches. The job signature-fetch reads the same of the database.
+func (r Repository) FetchesSignatures() bool {
+	return r.Class == Remote && r.remote != nil && r.remote.Cache.StoreArtifacts && !r.signatureFetchOff
 }
 
 // NumericID is the repository's database ID (ID as a number), 0 when ID is not one.

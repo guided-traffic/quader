@@ -153,7 +153,8 @@ func (q *Queries) SignatureGateBlocks(ctx context.Context) ([]SignatureGateBlock
 
 const signatureGateFetches = `-- name: SignatureGateFetches :many
 SELECT f.repo_id, f.target::text AS target, f.subject_sha256, (f.queued_at IS NOT NULL)::boolean AS queued,
-       (f.fetched_at IS NOT NULL)::boolean AS fetched, (f.failed_at IS NOT NULL)::boolean AS failed
+       (f.fetched_at IS NOT NULL)::boolean AS fetched, (f.failed_at IS NOT NULL)::boolean AS failed,
+       COALESCE(EXTRACT(EPOCH FROM now() - GREATEST(f.fetched_at, f.failed_at)), 0)::float8 AS ended_seconds
   FROM signature_fetches f
  WHERE f.repo_id = ANY($1::bigint[]) AND f.subject_sha256 = ANY($2::bytea[])
 `
@@ -170,9 +171,11 @@ type SignatureGateFetchesRow struct {
 	Queued        bool
 	Fetched       bool
 	Failed        bool
+	EndedSeconds  float64
 }
 
-// The state of the background fetch of the subjects' signatures in the remote repositories of a gate's view (R-SIG-067).
+// The state of the background fetch of the subjects' signatures in the remote repositories of a gate's view (R-SIG-067), and how long ago
+// the last run ended, 0 for none.
 func (q *Queries) SignatureGateFetches(ctx context.Context, arg SignatureGateFetchesParams) ([]SignatureGateFetchesRow, error) {
 	rows, err := q.db.Query(ctx, signatureGateFetches, arg.RepoIds, arg.Subjects)
 	if err != nil {
@@ -189,6 +192,7 @@ func (q *Queries) SignatureGateFetches(ctx context.Context, arg SignatureGateFet
 			&i.Queued,
 			&i.Fetched,
 			&i.Failed,
+			&i.EndedSeconds,
 		); err != nil {
 			return nil, err
 		}

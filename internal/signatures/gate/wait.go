@@ -18,8 +18,8 @@ type Wait struct {
 	ended    bool
 }
 
-// Begin starts the wait of a pending Verdict: the subjects' pending signatures are due at priority 0, a waiting fetch runs first and the
-// job workers are kicked; then the wait takes a slot of the replica. The error is the pending answer when the bound from the request's
+// Begin starts the wait of a pending Verdict: a fetch the judgement lacks is queued, the subjects' pending signatures are due at priority
+// 0, a waiting fetch runs first and the job workers are kicked; then the wait takes a slot of the replica. The error is the pending answer when the bound from the request's
 // arrival has passed already or every slot is taken, or a store error.
 func (g *Gate) Begin(ctx context.Context, v *Verdict) (*Wait, error) {
 	now := g.o.Now()
@@ -28,6 +28,12 @@ func (g *Gate) Begin(ctx context.Context, v *Verdict) (*Wait, error) {
 		arrived = now
 	}
 	var due []Fetch
+	if v.asking {
+		if err := g.o.QueueFetch(ctx, *v.ask, v.d.Holder.Format); err != nil {
+			return nil, err
+		}
+		due = append(due, *v.ask)
+	}
 	for _, f := range v.fetches {
 		if f.Queued && !f.Fetched {
 			due = append(due, f)

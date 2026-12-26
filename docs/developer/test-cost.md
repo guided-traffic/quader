@@ -6787,7 +6787,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No integration case, no leg and no client. With 25 formats nothing grows: a zip is read the same whatever format stored it.
 
-## 312. What following a stored file of a generic remote adds (GAP-14, 2026-12-26)
+## 312. What following a stored file of a generic remote and fetching its signatures under a gate add (GAP-14, 2026-12-26)
 
 Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
 
@@ -6797,5 +6797,8 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/formathost`, `internal/audit` | the event of a replaced file, and both shapes of its schema (R-REPO-041) | under 0.01 s | strings | none measurable |
 | Integration, `genericremote` | `TestR_GENERIC_021_AStoredFileTheUpstreamReplacedIsTakenAfterThePeriod`, six subtests in one installation | 2.4 s | files of 64 bytes, about 60 requests | 2.4 s in the area's shard |
 | Integration, `genericvirtual` | one subtest in the installation of `TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat` | 0.7 s | files of 64 bytes, three requests | 0.7 s in the area's shard |
+| Unit, `internal/signatures/gate` | `TestR_SIG_067_TheGateAsksForTheFetchItLacks`, 15 cases | under 0.01 s | rows built by the test | none measurable |
+| Unit, `internal/formats/generic` | the target of a file's fetch, and which answers end a run (R-GENERIC-023) | under 0.01 s | strings | none measurable |
+| Integration, `genericremote` | `TestR_GENERIC_023_AGatedFileIsJudgedWithTheSignatureFilesItsUpstreamHasBesideIt`, four subtests in one installation | 3 s | files of 64 bytes, three OpenPGP signatures of a key made in the test | 3 s in the area's shard |
 
-No end-to-end case and no client. With 25 formats nothing grows: the rule is the generic format's own.
+No end-to-end case and no client. With 25 formats nothing grows: the rules are the generic format's own, and the gate's is tested once.

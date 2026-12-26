@@ -97,6 +97,7 @@ func toRepository(r q.Repository, project string, cat *catalog.Registry) (Reposi
 	}
 	out.malwareOnlyChecked = malwareOnlyChecked(s.Malware)
 	out.signatureGate = signatureGateOf(s.Signatures)
+	out.signatureFetchOff = s.Signatures != nil && s.Signatures.Fetch != nil && !*s.Signatures.Fetch
 	out.downloadLinksOff = !downloadLinksOf(s.Storage)
 	if out.Class == Virtual {
 		out.virt = &virtualState{settings: VirtualSettings{Members: []string{}, MergedMetadataTTLSeconds: ptr(mergedTTLOf(s)), Pinning: Pinning{Rules: []PinRule{}}}}

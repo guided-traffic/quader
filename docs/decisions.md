@@ -17104,6 +17104,28 @@ A data port of the generic format (a second way to the engine's tables).
 **Spec:** [formats/generic.md](spec/formats/generic.md) R-GENERIC-021; [architecture.md](spec/architecture.md) R-ARCH-008;
 [operations-and-observability.md](spec/operations-and-observability.md) R-OPS-016.
 
+### ADR-921 · A signature gate asks for the signatures a remote's file lacks
+
+**Status:** Decided by the development agent on 2026-12-26
+([Q-GENERIC-3801](spec/formats/generic.md#q-generic-3801--a-gate-asks-for-the-signature-files-beside-a-file)); it stands until the owner
+objects. An addition: `ContractVersion` stays 35.
+
+**Context.** The background fetch of a remote's signatures is queued by the format's data port when a fill stores what they are of. The generic
+format has no data port, and asking for each stored file's signatures would cost every upstream requests only a gate needs.
+
+**Decision.** `formats.SignatureTargeter`, an optional interface of the remote adapter, names the target of a stored file's fetch. The gate
+(`internal/signatures/gate`) names no format: the composition root hands it the target's name and the queue as two functions. A judgement that
+would refuse such a file while its fetch is missing is pending, and `Begin` queues the fetch; deciding alone queues nothing.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the interface. OCI, npm and PyPI queue as before. A format whose signatures
+stand beside its files can take the same way.
+
+**Alternatives considered.** A commit hook of the generic format (it does not know the gates of the virtual repositories over the remote, and
+sees no file stored before a gate was switched on).
+
+**Spec:** [formats/generic.md](spec/formats/generic.md) R-GENERIC-023; [signatures.md](spec/signatures.md) R-SIG-026, R-SIG-067;
+[architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -20438,10 +20460,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GENERIC
 
-47 questions on [spec/formats/generic.md](spec/formats/generic.md).
+48 questions on [spec/formats/generic.md](spec/formats/generic.md).
 
 <details>
-<summary>Q-GENERIC: 47 questions</summary>
+<summary>Q-GENERIC: 48 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20492,6 +20514,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-52](spec/formats/generic.md#q-generic-52--a-latest-version-lookup-makes-at-most-100-listings) | A latest-version lookup makes at most 100 listings | Decided by the development agent on 2026-12-24 (package SRL-SLOWREADS-1) | (a) One budget of 100 listings, pages of 1,000 entries, for the whole lookup: the pages of the version folders and of the folders it tries | — |
 | [Q-GENERIC-53](spec/formats/generic.md#q-generic-53--a-path-has-at-most-2048-bytes-and-every-key-holds-it) | A path has at most 2,048 bytes, and every key holds it | Decided by the development agent on 2026-12-24 (SRF-LONGPATH-1) | (a) 2,048 bytes; the children indexes hold the name in place of the path | — |
 | [Q-GENERIC-3800](spec/formats/generic.md#q-generic-3800--a-stored-file-follows-the-upstreams-once-per-period-when-it-is-read) | A stored file follows the upstream's, once per period, when it is read | Decided by the development agent on 2026-12-26 | (a) in each. | [ADR-920](#adr-920--a-fill-compares-what-a-remote-holds-with-what-its-upstream-states) |
+| [Q-GENERIC-3801](spec/formats/generic.md#q-generic-3801--a-gate-asks-for-the-signature-files-beside-a-file) | A gate asks for the signature files beside a file | Decided by the development agent on 2026-12-26 | (a) The gate asks for the fetch where nothing passes the file and its upstream was not asked | [ADR-921](#adr-921--a-signature-gate-asks-for-the-signatures-a-remotes-file-lacks) |
 
 </details>
 

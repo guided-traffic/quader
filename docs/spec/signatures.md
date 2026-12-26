@@ -1404,7 +1404,7 @@ signatures along.
   | npm | a version's tarball was stored and the version names `dist.attestations` | one `GET` of the upstream's attestations for the version; the keys document once per metadata period |
   | PyPI | a wheel or sdist was stored and the project's stored page names a provenance for it ([formats/pypi.md](formats/pypi.md) R-PYPI-029) | one `GET` of the provenance at the address the page's entry names; none for an entry without |
   | NuGet, Debian, Ansible, Terraform | — | none: the signature comes with what is fetched anyway (the package, the release, the version document, a Terraform version's `SHA256SUMS.sig`, which the fill reads to verify the zip, R-TF-016) |
-  | generic | — | none: a signature beside a file is a file a client fetches, detected when it is stored ([formats/generic.md](formats/generic.md) Q-GENERIC-35, H-3233) |
+  | generic | a signature gate would refuse the file and its upstream was not asked (R-SIG-067); without a gate none, and a signature beside a file is a file a client fetches ([formats/generic.md](formats/generic.md) Q-GENERIC-35, Q-GENERIC-3801) | one `GET` for each of the five names of R-SIG-032 beside the file |
 
 - **Refresh:** a top-level manifest's signatures are asked for again when a client's revalidation of its tag finds the tag unchanged and the
   last fetch is older than `signatures.remote.refresh_after` (default 24 h), so a signature added upstream after the image was cached
@@ -1462,7 +1462,7 @@ signatures along.
   ```
 - **Built** ([signatures_fetch.go](../../internal/formats/oci/signatures_fetch.go), [npm](../../internal/formats/npm/handlers_signatures.go),
   [internal/signatures/fetch](../../internal/signatures/fetch/fetch.go)): the format's data port queues the job `signature-fetch` in the
-  transaction that stored the manifest or the tarball; the worker runs it with the upstream of the repository for one run
+  transaction that stored the manifest or the tarball (for a generic file the gate queues it, R-SIG-067); the worker runs it with the upstream of the repository for one run
   ([Q-SIG-97](#q-sig-97--the-background-fetch-is-a-job-of-the-worker-with-a-state-row-per-target)).
 - **Through the engine** as background requests (`proxy.PriorityBackground`): the token handshake, the circuit, the fetch slots, the egress
   rules apply; the fetched manifests and documents are stored like any (R-OCI-022), and the commit hook detects them (R-SIG-011). It is
@@ -3835,7 +3835,7 @@ line and waits a bounded time.
   ```sql
   CREATE TABLE signature_fetches (
     repo_id        bigint      NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
-    target         text        COLLATE "C" NOT NULL,  -- OCI "<name>@sha256:<hex>", npm "<name>@<version>" or "keys"
+    target         text        COLLATE "C" NOT NULL,  -- OCI "<name>@sha256:<hex>", npm "<name>@<version>" or "keys", generic "<path>@sha256:<hex>"
     format         text        NOT NULL,
     subject_sha256 bytea       NULL,                  -- the item whose signatures the target fetches; NULL for npm's keys
     queued_at      timestamptz NULL,                  -- set while a run is due or running
@@ -3859,6 +3859,12 @@ line and waits a bounded time.
   `RemoveManifest`), so a manifest stored again is fetched again; an npm row stays when the cache loses the tarball, and the fill that
   stores it again queues it again whatever it reads and forgets its `fetched_at` (`Queue.EnqueueAgain`), so the gate waits for the new run.
   The retries and their pauses are the job queue's (5 attempts, its backoff), so the table carries no `not_before`.
+- **A fetch the gate asks for** (built: `lacksFetch` of [gate.go](../../internal/signatures/gate/gate.go),
+  `TestR_SIG_067_TheGateAsksForTheFetchItLacks`). A format whose data port queues no fetch names a target instead
+  (`formats.SignatureTargeter`: generic). Where such a file of a remote with `signatures.fetch` on would be refused, the decision is
+  pending while its fetch is queued, was never made, ended longer than `signatures.remote.refresh_after` ago or failed longer than an hour
+  ago; the wait queues it. A preview (R-SIG-072), an impact count (R-SIG-071) and a screen's question queue nothing and read the file as
+  the store has it.
 - **The priority work.** The gate makes the subject's pending signatures due at priority 0 with `not_before` now (R-SIG-011), raises the
   priority of the subject's waiting `signature-fetch` job or queues one at priority 0 (its builder adds the statement that raises a waiting
   coalesced job's priority: an enqueue of a key that waits returns the waiting job unchanged), and wakes the job `signature-verify` and the

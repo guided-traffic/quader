@@ -12,7 +12,7 @@ import (
 func GateRepo(r repository.Repository) sgate.Repo {
 	out := sgate.Repo{
 		ID: r.NumericID(), Name: r.Name, Class: string(r.Class), Format: r.Format, ProjectID: r.ProjectID,
-		System: r.Upstream.System(), Setting: r.SignatureGate(),
+		System: r.Upstream.System(), Setting: r.SignatureGate(), Fetches: r.FetchesSignatures(),
 	}
 	if wellknown.IsProject(r.Name.Project) {
 		out.ProjectID = ""

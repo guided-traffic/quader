@@ -1,6 +1,8 @@
 package gate
 
 import (
+	"time"
+
 	"github.com/guided-traffic/quader/internal/signatures"
 )
 
@@ -63,6 +65,8 @@ type Fetch struct {
 	Queued  bool
 	Fetched bool
 	Failed  bool
+	// Ended is how long ago the last run that fetched or failed ended.
+	Ended time.Duration
 }
 
 // Judgement is one gate's decision of one artifact. A pass says what passed it: a release of the gate's repository (Released), or the

@@ -69,6 +69,7 @@ func (s *Store) GateFetches(ctx context.Context, repoIDs []int64, subjects [][32
 			}
 			out = append(out, gate.Fetch{
 				RepoID: r.RepoID, Target: r.Target, Subject: [32]byte(r.SubjectSha256), Queued: r.Queued, Fetched: r.Fetched, Failed: r.Failed,
+				Ended: time.Duration(r.EndedSeconds * float64(time.Second)),
 			})
 		}
 		return nil

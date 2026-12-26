@@ -746,6 +746,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.Remote.Spellings, _ = ra.(DocumentSpeller)
 		c.Remote.ShadowProbe, _ = ra.(ShadowProber)
 		c.Remote.Signatures, _ = ra.(SignatureFetcher)
+		c.Remote.SignatureTargets, _ = ra.(SignatureTargeter)
 		c.Remote.Catalogue, _ = ra.(Catalogue)
 		c.Remote.VersionProbe, _ = ra.(VersionProber)
 		c.Remote.Index, _ = ra.(IndexReader)

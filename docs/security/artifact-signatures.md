@@ -426,7 +426,8 @@ and the job's by `signatures.remote.requests_per_hour` per remote on the worker 
 signatures of every kept tag in every pass, bounded by the pass's window and slots and not by that hourly budget (Q-SIG-99). An image whose
 tags carry no signature costs one referrers request and two `HEAD`s, a Helm chart one more `GET`, of its provenance layer
 ([formats/oci.md](../spec/formats/oci.md) R-OCI-060); against Docker Hub a `GET` of a signature manifest counts as a pull, a
-`HEAD` does not, and whether the referrers request counts is not stated. What makes it real: a Docker Hub remote without an account on an
+`HEAD` does not, and whether the referrers request counts is not stated. A generic remote asks only for a file a signature gate would refuse:
+five requests, once they were answered at most once a day (`signatures.remote.refresh_after`). What makes it real: a Docker Hub remote without an account on an
 address shared with other clients, and a mirror of many tags of Docker Hub.
 
 ### H-1174 · "Signed · signer not trusted" can stand for a signature whose match was not checked

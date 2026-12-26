@@ -673,6 +673,7 @@ formats.RemoteCaps: field Rows DocumentRowsDropper
 formats.RemoteCaps: field ShadowProbe ShadowProber
 formats.RemoteCaps: field Shared SharedContent
 formats.RemoteCaps: field SignatureFile ProbeSignatureFile
+formats.RemoteCaps: field SignatureTargets SignatureTargeter
 formats.RemoteCaps: field Signatures SignatureFetcher
 formats.RemoteCaps: field Signs bool
 formats.RemoteCaps: field Spellings DocumentSpeller
@@ -934,6 +935,7 @@ formats.SignatureLocator: field Raw []byte
 formats.SignatureLocator: field SHA256 [32]byte
 formats.SignatureLocator: field Size int64
 formats.SignaturePublishers: method Publishers(context.Context, Tx, any, SignatureEvent, []SignatureCandidate) error
+formats.SignatureTargeter: method SignatureTarget(string, [32]byte) (string, bool)
 formats.SignatureVerdicts: method CheckAttestations(context.Context, *Request, RepoRef, AttestationCheck) (AttestationAnswer, error)
 formats.SignatureVerdicts: method PublicProvenance(context.Context, RepoRef, []string) (map[string]string, error)
 formats.SignatureVerdicts: method Refuse(context.Context, *Request, RepoRef, string, [32]byte) error

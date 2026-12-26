@@ -26,9 +26,11 @@ SELECT s.id, s.subject_sha256, s.state, s.key_ids,
  ORDER BY s.id;
 
 -- name: SignatureGateFetches :many
--- The state of the background fetch of the subjects' signatures in the remote repositories of a gate's view (R-SIG-067).
+-- The state of the background fetch of the subjects' signatures in the remote repositories of a gate's view (R-SIG-067), and how long ago
+-- the last run ended, 0 for none.
 SELECT f.repo_id, f.target::text AS target, f.subject_sha256, (f.queued_at IS NOT NULL)::boolean AS queued,
-       (f.fetched_at IS NOT NULL)::boolean AS fetched, (f.failed_at IS NOT NULL)::boolean AS failed
+       (f.fetched_at IS NOT NULL)::boolean AS fetched, (f.failed_at IS NOT NULL)::boolean AS failed,
+       COALESCE(EXTRACT(EPOCH FROM now() - GREATEST(f.fetched_at, f.failed_at)), 0)::float8 AS ended_seconds
   FROM signature_fetches f
  WHERE f.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND f.subject_sha256 = ANY(sqlc.arg(subjects)::bytea[]);
 

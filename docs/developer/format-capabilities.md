@@ -291,7 +291,7 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `cran` | package signature (publisher) | every package file (a source package or a binary); never an index or Meta/archive.rds | – | – |
 | `pub` | – | every archive | – | – |
 | `deb` | release signature (registry) | every binary package (.deb, .udeb); never an index | openpgp, co-sign | – |
-| `generic` | signature file (publisher) | every file, but one named like a signature of the file beside it | – | – |
+| `generic` | signature file (publisher) | every file, but one named like a signature of the file beside it | – | yes |
 | `go` | – | every module zip | – | – |
 | `helm` | provenance file (publisher) | every chart archive | – | – |
 | `hex` | – | – | rsa, announce, remotes too | – |

@@ -140,7 +140,7 @@ use stays.
 
 ## Signatures of a remote's content
 
-A remote asks its upstream for the signatures of what it fetched, at most 600 requests an hour. For an image it asks
-its referrers and cosign's `.sig` and `.att` tags, by `HEAD`, which Docker Hub does not count as pulls. A tag pulled again is asked at most
-daily. For an upstream with tight limits, switch **Fetch the upstream's signatures** off under
-**Settings › Signatures**.
+A remote asks its upstream for its artifacts' signatures, at most 600 requests an hour: for an image its referrers and cosign's
+`.sig` and `.att` tags, by `HEAD` (no pull at Docker Hub), at most daily per tag. A generic remote asks only where a
+[gate](#repositories-that-serve-only-verified-artifacts) would refuse the file; the first download waits.
+**Fetch the upstream's signatures** under **Settings › Signatures** switches this off.

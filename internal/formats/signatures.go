@@ -354,6 +354,14 @@ type SignatureFetcher interface {
 	FetchSignatures(ctx context.Context, u discover.Upstream, target string) error
 }
 
+// SignatureTargeter is the optional interface of a format's remote adapter whose fetches a signature gate asks for (signatures.md
+// R-SIG-067): the format queues none itself, since only a gate needs them (the generic format's files). SignatureTarget names what
+// [SignatureFetcher] is asked for a stored file, by its canonical path and SHA-256; ok is false for a file without signatures of its own.
+// A target names the digest, so that a file replaced by another is another target.
+type SignatureTargeter interface {
+	SignatureTarget(path string, sha256 [32]byte) (target string, ok bool)
+}
+
 // SignatureFetchLimits are the bounds of one background fetch (signatures.md R-SIG-026, R-SIG-040): signatures.remote.max_manifests_per_subject
 // and signatures.max_object_size. The job hands them to the format in the context of a run ([WithSignatureFetchLimits]); a fetch reads
 // them with [SignatureFetchLimitsFrom], which answers the defaults for a context without them.
