@@ -328,7 +328,7 @@ func (s *Service) eachGrade(ctx context.Context, sc Scope, format string, holder
 	if err != nil {
 		return err
 	}
-	unreleased, err := s.unreleased(ctx, format, holders)
+	unreleased, err := s.unreleased(ctx, format, holders, data)
 	if err != nil {
 		return err
 	}

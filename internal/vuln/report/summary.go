@@ -210,7 +210,7 @@ func (s *Service) addCoverage(ctx context.Context, sc Scope, f store.Filter, dat
 			oci = append(oci, id)
 		}
 	}
-	unreleased, noImages, err := s.held(ctx, deb, apk, oci)
+	unreleased, noImages, err := s.held(ctx, deb, apk, oci, data)
 	if err != nil {
 		return err
 	}

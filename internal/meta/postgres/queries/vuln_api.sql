@@ -685,6 +685,18 @@ SELECT source, ecosystem, state, synced_at, full_synced_at, attempted_at, failur
   FROM vuln_source_state
  ORDER BY source, ecosystem;
 
+-- name: VulnReleasesWithEntries :many
+-- Which of the releases the imported data of the ecosystem has an entry of, for an ecosystem whose entries are keyed "<release>/<name>"
+-- (formats/alpine.md Q-APK-11840). Every release is one probe of the index vuln_affected_name: the database orders text by its bytes
+-- (Q-HA-510), so the names below "<release>/" lie between it and "<release>0", the character after the slash. The LIMIT ends a probe at
+-- its first entry.
+SELECT r.release::text AS release
+  FROM (SELECT DISTINCT unnest(sqlc.arg(releases)::text[]) AS release) r
+ CROSS JOIN LATERAL (SELECT a.name FROM vuln_affected a
+                      WHERE a.ecosystem = sqlc.arg(ecosystem)::text AND a.name > r.release || '/' AND a.name < r.release || '0'
+                      ORDER BY a.name LIMIT 1) e
+ ORDER BY 1;
+
 -- name: VulnClaimedMatches :many
 -- The public advisories that name an internal name (R-VULN-010), in keyset order.
 SELECT ecosystem, advisory_id, name, kind, first_seen_at

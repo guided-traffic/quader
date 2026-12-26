@@ -289,7 +289,7 @@ func (s *Service) version(ctx context.Context, sc Scope, format, name, version s
 	if err != nil {
 		return nil, false, err
 	}
-	unreleased, err := s.unreleased(ctx, format, holders)
+	unreleased, err := s.unreleased(ctx, format, holders, data)
 	if err != nil {
 		return nil, false, err
 	}

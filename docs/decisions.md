@@ -17621,10 +17621,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-83 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+84 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 83 questions</summary>
+<summary>Q-APK: 84 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17711,6 +17711,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-4662](spec/formats/alpine.md#q-apk-4662--the-reader-of-apkindextargz-holds-the-rules-of-the-shared-tar-reader) | The reader of `APKINDEX.tar.gz` holds the rules of the shared tar reader | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-APK-4663](spec/formats/alpine.md#q-apk-4663--the-names-in-a-v2-packages-data-member-are-not-checked) | The names in a v2 package's data member are not checked | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-APK-8170](spec/formats/alpine.md#q-apk-8170--an-entry-of-an-upstreams-index-that-does-not-read-costs-only-itself) | An entry of an upstream's index that does not read costs only itself | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-APK-11840](spec/formats/alpine.md#q-apk-11840--a-directory-names-a-release-only-where-alpines-data-has-an-entry-of-its-branch) | A directory names a release only where Alpine's data has an entry of its branch | Decided by the development agent on 2026-12-26 | (b). | — |
 
 </details>
 

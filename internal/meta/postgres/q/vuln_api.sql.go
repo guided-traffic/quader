@@ -1408,6 +1408,44 @@ func (q *Queries) VulnPackageCandidates(ctx context.Context, arg VulnPackageCand
 	return items, nil
 }
 
+const vulnReleasesWithEntries = `-- name: VulnReleasesWithEntries :many
+SELECT r.release::text AS release
+  FROM (SELECT DISTINCT unnest($1::text[]) AS release) r
+ CROSS JOIN LATERAL (SELECT a.name FROM vuln_affected a
+                      WHERE a.ecosystem = $2::text AND a.name > r.release || '/' AND a.name < r.release || '0'
+                      ORDER BY a.name LIMIT 1) e
+ ORDER BY 1
+`
+
+type VulnReleasesWithEntriesParams struct {
+	Releases  []string
+	Ecosystem string
+}
+
+// Which of the releases the imported data of the ecosystem has an entry of, for an ecosystem whose entries are keyed "<release>/<name>"
+// (formats/alpine.md Q-APK-11840). Every release is one probe of the index vuln_affected_name: the database orders text by its bytes
+// (Q-HA-510), so the names below "<release>/" lie between it and "<release>0", the character after the slash. The LIMIT ends a probe at
+// its first entry.
+func (q *Queries) VulnReleasesWithEntries(ctx context.Context, arg VulnReleasesWithEntriesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, vulnReleasesWithEntries, arg.Releases, arg.Ecosystem)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var release string
+		if err := rows.Scan(&release); err != nil {
+			return nil, err
+		}
+		items = append(items, release)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const vulnRuntimeNeeds = `-- name: VulnRuntimeNeeds :many
 SELECT p.repo_id, p.name, pv.version, n.product, n.declared
   FROM (SELECT unnest($1::bigint[]) AS repo_id, unnest($2::text[]) AS name,

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -45,12 +46,60 @@ func (e *env) versionCheck(name, version string) (evaluation, state string) {
 	return r.Repositories[0].Evaluation, r.Repositories[0].Grade.State
 }
 
+// listedCheck is the state of the check of a package's latest version, as the package list answers it.
+func (e *env) listedCheck(name string) string {
+	e.t.Helper()
+	a := e.st.Do(e.r, http.MethodGet, "/api/v1/packages?repository="+project+"/"+repo+"&format=apk&include=vulnerabilities", e.admin, nil)
+	var l struct {
+		Items []struct {
+			Name  string `json:"name"`
+			Grade struct {
+				State string `json:"state"`
+			} `json:"vulnerabilityGrade"`
+		} `json:"items"`
+	}
+	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &l) != nil {
+		e.t.Fatalf("the package list: %d %s", a.Status, a.Body)
+	}
+	for _, i := range l.Items {
+		if i.Name == name {
+			return i.Grade.State
+		}
+	}
+	e.t.Fatalf("the package list has no %s: %s", name, a.Body)
+	return ""
+}
+
+// coverage is the summary's coverage of the repository: how many are counted checked, and by reason the names of those not covered.
+func (e *env) coverage() (evaluated int, reasons map[string]string) {
+	e.t.Helper()
+	a := e.st.Do(e.r, http.MethodGet, "/api/v1/vulnerabilities/summary?repository="+project+"/"+repo, e.admin, nil)
+	var s struct {
+		Coverage struct {
+			Evaluated         int `json:"evaluated"`
+			NotCoveredReasons []struct {
+				State        string   `json:"state"`
+				Repositories []string `json:"repositories"`
+			} `json:"notCoveredReasons"`
+		} `json:"coverage"`
+	}
+	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &s) != nil {
+		e.t.Fatalf("the summary: %d %s", a.Status, a.Body)
+	}
+	reasons = map[string]string{}
+	for _, r := range s.Coverage.NotCoveredReasons {
+		reasons[r.State] = strings.Join(r.Repositories, ",")
+	}
+	return s.Coverage.Evaluated, reasons
+}
+
 // TestR_APK_023_APackageIsMatchedByItsOriginInTheBranchOfItsPath is R-APK-023's integration criterion: a package published to
 // v3.25/main/x86_64/ is evaluated at its commit against a seeded advisory of Alpine's v3.25 under "v3.25/<origin>", the fixed version is
 // not, a changed advisory reaches a subpackage through its origin, and a package of the same origin in edge/main/x86_64/ is not matched
-// and says why (no_release, H-4021).
+// and says why (no_release, H-4021). So does one in v3.0/main/x86_64/, a directory of a branch's form the complete data has no entry of, in
+// its report, in the list and, while the repository holds nothing else, in the summary (R-VULN-021).
 //
-// Integration, in process against the stack; three packages of about 575 bytes, two advisories written in SQL.
+// Integration, in process against the stack; four packages of about 575 bytes, two advisories written in SQL.
 func TestR_APK_023_APackageIsMatchedByItsOriginInTheBranchOfItsPath(t *testing.T) {
 	// The repository holds Alpine's own packages, so public advisories apply to every name it holds: with auto, the claim its first
 	// upload takes makes a name internal (R-VULN-010).
@@ -66,6 +115,18 @@ func TestR_APK_023_APackageIsMatchedByItsOriginInTheBranchOfItsPath(t *testing.T
 		return apktest.Build(apktest.Spec{Name: name, Version: version, Arch: "x86_64", Origin: vulnOrigin})
 	}
 
+	// A directory of a branch's form the data has no entry of: nothing was compared, and every view says so.
+	status(t, e.put(e.tokA, "v3.0/main/x86_64/qta-old-1.0-r0.apk", pkg("qta-old", "1.0-r0")), http.StatusCreated, "")
+	if ev, state := e.versionCheck("qta-old", "1.0-r0"); ev != "not_covered" || state != string(vuln.CheckNoRelease) {
+		t.Errorf("the report of a package in v3.0: %s %s, want not_covered and %s", ev, state, vuln.CheckNoRelease)
+	}
+	if state := e.listedCheck("qta-old"); state != string(vuln.CheckNoRelease) {
+		t.Errorf("the list of a package in v3.0: %s, want %s", state, vuln.CheckNoRelease)
+	}
+	if evaluated, reasons := e.coverage(); evaluated != 0 || reasons[string(vuln.CheckNoRelease)] != project+"/"+repo {
+		t.Errorf("the summary of a repository that holds v3.0 alone: evaluated %d, reasons %v, want %s", evaluated, reasons, vuln.CheckNoRelease)
+	}
+
 	// A subpackage of the origin below its fixed version, in the branch's directory.
 	status(t, e.put(e.tokA, "v3.25/main/x86_64/libqta-1.0-r0.apk", pkg("libqta", "1.0-r0")), http.StatusCreated, "")
 	if got := e.apkFindings("libqta", "1.0-r0"); got != "ALPINE-CVE-2026-9001" {
@@ -73,6 +134,12 @@ func TestR_APK_023_APackageIsMatchedByItsOriginInTheBranchOfItsPath(t *testing.T
 	}
 	if ev, state := e.versionCheck("libqta", "1.0-r0"); ev != "evaluated" || state != "checked" {
 		t.Errorf("the report of libqta 1.0-r0: %s %s", ev, state)
+	}
+	if state := e.listedCheck("libqta"); state != "checked" {
+		t.Errorf("the list of libqta: %s, want checked", state)
+	}
+	if evaluated, reasons := e.coverage(); evaluated != 1 || len(reasons) != 0 {
+		t.Errorf("the summary with a package in v3.25 beside it: evaluated %d, reasons %v, want the repository counted checked", evaluated, reasons)
 	}
 
 	// The fixed version.

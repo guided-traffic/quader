@@ -6725,3 +6725,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `conanlocal` | a CI identity's token in the case of the login: an issuer double, one exchange, two requests | 0.25 s | no file | 0.25 s in the area's shard |
 
 No end-to-end case and no client. With 25 formats nothing grows: the route is Conan's own.
+
+## 308. What asking the advisory data for an apk package's release adds (GAP-21a, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/apk/advisorykey` (Q-APK-11840) | `TestR_APK_023_AVersionIsReleasedInABranchTheDataCovers` | under 0.01 s | strings | none measurable |
+| Unit, `internal/vuln/report` | `TestR_VULN_039_AnApkVersionWaitsForDataThatIsNotComplete`; two rows more in `TestR_VULN_021_ARepositoryNoneOfWhoseVersionsIsMatchedIsNotCovered` | under 0.01 s | structs | none measurable |
+| Integration, `apklocal` | one upload and five reads more in `TestR_APK_023_APackageIsMatchedByItsOriginInTheBranchOfItsPath` | 0.25 s | one package of about 575 bytes | 0.25 s in the area's shard |
+
+No client and no end-to-end case. The statement's cost was measured once and is no test ([Q-APK-11840](../spec/formats/alpine.md#q-apk-11840--a-directory-names-a-release-only-where-alpines-data-has-an-entry-of-its-branch)).
+With 25 formats nothing grows: only formats whose advisories name a release ask.

@@ -33718,7 +33718,8 @@ type VulnerabilityBlockReason string
 // `matchPublicAdvisories` is `never`), `unknown_upstream` (a remote whose upstream is no public registry of its format, R-VULN-010),
 // `internal` (a name of the organisation's own), `no_release` (a Debian package published only in suites that name no release of
 // Debian, such as `stable` or a name of the organisation's own, or an apk package only in directories that name no branch of Alpine,
-// such as `edge`: their advisories are matched per release, Q-DEB-149, R-APK-023),
+// such as `edge`, or one the advisory data has no entry of, such as `v3.0`: their advisories are matched per release, Q-DEB-149,
+// R-APK-023, Q-APK-11840),
 // `format_not_scanned` (a format without the vulnerability adapter: Ansible Galaxy, generic files), `not_an_image` (an OCI artifact that is no container image, Q-VULN-275). Every state but `checked` has the
 // grade N/A. An image's state is read per manifest, so every tag of one image says the same. An anonymous caller is told the public
 // form only (Q-VULN-280): `checked`, `format_not_scanned`, `not_an_image`, `pending` (not checked yet: every state that waits, cannot be
@@ -33747,7 +33748,8 @@ type VulnerabilityCoverageReason struct {
 	// `matchPublicAdvisories` is `never`), `unknown_upstream` (a remote whose upstream is no public registry of its format, R-VULN-010),
 	// `internal` (a name of the organisation's own), `no_release` (a Debian package published only in suites that name no release of
 	// Debian, such as `stable` or a name of the organisation's own, or an apk package only in directories that name no branch of Alpine,
-	// such as `edge`: their advisories are matched per release, Q-DEB-149, R-APK-023),
+	// such as `edge`, or one the advisory data has no entry of, such as `v3.0`: their advisories are matched per release, Q-DEB-149,
+	// R-APK-023, Q-APK-11840),
 	// `format_not_scanned` (a format without the vulnerability adapter: Ansible Galaxy, generic files), `not_an_image` (an OCI artifact that is no container image, Q-VULN-275). Every state but `checked` has the
 	// grade N/A. An image's state is read per manifest, so every tag of one image says the same. An anonymous caller is told the public
 	// form only (Q-VULN-280): `checked`, `format_not_scanned`, `not_an_image`, `pending` (not checked yet: every state that waits, cannot be
@@ -34053,7 +34055,8 @@ type VulnerabilityGrade struct {
 	// `matchPublicAdvisories` is `never`), `unknown_upstream` (a remote whose upstream is no public registry of its format, R-VULN-010),
 	// `internal` (a name of the organisation's own), `no_release` (a Debian package published only in suites that name no release of
 	// Debian, such as `stable` or a name of the organisation's own, or an apk package only in directories that name no branch of Alpine,
-	// such as `edge`: their advisories are matched per release, Q-DEB-149, R-APK-023),
+	// such as `edge`, or one the advisory data has no entry of, such as `v3.0`: their advisories are matched per release, Q-DEB-149,
+	// R-APK-023, Q-APK-11840),
 	// `format_not_scanned` (a format without the vulnerability adapter: Ansible Galaxy, generic files), `not_an_image` (an OCI artifact that is no container image, Q-VULN-275). Every state but `checked` has the
 	// grade N/A. An image's state is read per manifest, so every tag of one image says the same. An anonymous caller is told the public
 	// form only (Q-VULN-280): `checked`, `format_not_scanned`, `not_an_image`, `pending` (not checked yet: every state that waits, cannot be
@@ -34409,7 +34412,7 @@ type VulnerabilitySummary struct {
 		// Q-VULN-344), `off_repository` (the repository's), `not_matched` (its `matchPublicAdvisories` is `never`),
 		// `unknown_upstream` (a remote whose upstream is no public registry of its format), and by what it holds, so that none of
 		// its versions is matched (Q-VULN-346): `no_release` (a Debian repository whose suites that list a file name no release of
-		// Debian, an apk repository whose directories that hold a package name no branch of Alpine), `not_an_image` (a repository of images that holds only other artifacts). One entry per state that has a
+		// Debian, an apk repository whose directories that hold a package name no branch the advisory data has an entry of), `not_an_image` (a repository of images that holds only other artifacts). One entry per state that has a
 		// repository, the most repositories first, a tie in that order; the counts add up to `notCovered`, empty when it is zero.
 		NotCoveredReasons []VulnerabilityCoverageReason `json:"notCoveredReasons"`
 

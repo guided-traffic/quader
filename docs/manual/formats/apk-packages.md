@@ -122,8 +122,8 @@ A package is checked against Alpine's advisories by the release its directory na
 
 | Where the package stands | What the version says |
 |---|---|
-| a directory `v<major>.<minor>` (`v3.25/main/x86_64`) | **Checked**, with its findings |
-| `edge`, `latest-stable`, a layout of your own | **No release**: Alpine publishes advisories per release, and `edge` has none |
+| the directory of a release with advisories (`v3.25/main/x86_64`) | **Checked**, with its findings |
+| `edge`, `latest-stable`, a layout of your own, a release Alpine has no advisories for (`v3.0`) | **No release**: Alpine publishes advisories per release, and there are none for these |
 | a remote of OpenWrt (`downloads.openwrt.org`) | **Not scanned**: no public advisory source lists OpenWrt's packages |
 
 Findings, grades and the download block work as for every format ([Vulnerabilities](../security/vulnerabilities.md)). The advisories

@@ -108537,8 +108537,8 @@
         <note category="location">src/app/shared/vulnerability/grade-words.ts:354</note>
       </notes>
       <segment>
-        <source>Its directory names no release of Alpine, so Alpine&apos;s advisories, which name a release, are not matched. Published below a release&apos;s directory, such as v3.25/main, it is checked.</source>
-        <target>Sein Verzeichnis nennt kein Release von Alpine, daher werden die Advisories von Alpine, die ein Release nennen, nicht abgeglichen. Unter dem Verzeichnis eines Releases veröffentlicht, etwa v3.25/main, wird es geprüft.</target>
+        <source>Its directory names no release of Alpine, or one without advisories, so none are matched. Published below the directory of a release that has advisories, such as v3.25/main, it is checked.</source>
+        <target>Sein Verzeichnis nennt kein Release von Alpine oder eines ohne Advisories, daher werden keine abgeglichen. Unter dem Verzeichnis eines Releases mit Advisories veröffentlicht, etwa v3.25/main, wird es geprüft.</target>
       </segment>
     </unit>
     <unit id="vuln.check.no-release">

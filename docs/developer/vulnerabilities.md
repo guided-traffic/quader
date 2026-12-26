@@ -189,12 +189,12 @@ Alpine's advisories are one ecosystem, `Alpine`, whose entries name a source pac
 | [apk/vuln.go](../../internal/formats/apk/vuln.go) | The adapter, `QualifiedAdapter`, and `RepositoryEcosystems` only so that a remote of `openwrt.org` is in none |
 | [evaluate/keys_apk.go](../../internal/vuln/evaluate/keys_apk.go) `AlpineKeys` | A version's live files keyed by the branch of the remote's upstream URL's path and the file's directory, and the file's origin; `Stored` reads the packages of an origin; the miss reads the upstream index's rows |
 | [store/apk.go](../../internal/vuln/store/apk.go), [vuln_apk.sql](../../internal/meta/postgres/queries/vuln_apk.sql) | One statement each: a version's files (`VulnApkVersionFacts`), the packages of origins (`VulnApkStoredNames`, index `apk_packages_origin`), a miss's index rows with their origin (`VulnApkMissFacts`, `apk_remote_entries.origin` of migration 00307), the directories of a grade's holders and of repositories (`VulnApkHolderFacts`, `VulnApkRepositoryDirs`) |
-| [report/release.go](../../internal/vuln/report/release.go) | `no_release` of an apk version or repository whose directories name no branch, beside Debian's |
+| [report/release.go](../../internal/vuln/report/release.go) | `no_release` of an apk version or repository whose directories name no branch the complete data has an entry of, beside Debian's: `apkBranches` asks [store/api.go](../../internal/vuln/store/api.go) `ReleasesWithEntries` for the branches the directories name, one index probe each (Q-APK-11840); while the data is not complete the form decides |
 
 Tests: `TestR_APK_023_…` and `TestR_VULN_009_ApkRangesAreEvaluatedInApksOrder` of [apk/vuln_test.go](../../internal/formats/apk/vuln_test.go) and
 [advisorykey_test.go](../../internal/formats/apk/advisorykey/advisorykey_test.go) against one trimmed real record (milliseconds),
 `TestR_VULN_009_ApkIsScannedInAlpineButARemoteOfOpenWrt` (app); integration `TestR_APK_023_APackageIsMatchedByItsOriginInTheBranchOfItsPath`
-(`apklocal`, three packages of about 575 bytes, about 1 s) and `TestR_VULN_015_AnApkRemoteMissIsMatchedByTheOriginAndBranchOfItsIndexRow`
+(`apklocal`, four packages of about 575 bytes, about 1 s) and `TestR_VULN_015_AnApkRemoteMissIsMatchedByTheOriginAndBranchOfItsIndexRow`
 (`vulnfindings`, rows inserted directly, about 2 s); the stub's record in the sync's acceptance.
 
 ### Schema

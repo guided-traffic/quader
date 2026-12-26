@@ -52,8 +52,9 @@ const (
 	// CheckInternal: a name of the organisation's own; public advisories do not apply (R-VULN-010).
 	CheckInternal CheckState = "internal"
 	// CheckNoRelease: a Debian package published only in suites that name no release of Debian ("stable", "sid", a name of the
-	// organisation's own), or an apk package only in directories that name no branch of Alpine ("edge", "latest-stable"): their advisories
-	// are matched per release, so nothing says which apply (formats/debian.md Q-DEB-149, formats/alpine.md R-APK-023).
+	// organisation's own), or an apk package only in directories that name no branch of Alpine ("edge", "latest-stable") or one the
+	// complete advisory data has no entry of ("v3.0"): their advisories are matched per release, so nothing says which apply
+	// (formats/debian.md Q-DEB-149, formats/alpine.md R-APK-023, Q-APK-11840).
 	CheckNoRelease CheckState = "no_release"
 	// CheckFormatNotScanned: the format has no vulnerability adapter (Ansible Galaxy, generic files).
 	CheckFormatNotScanned CheckState = "format_not_scanned"

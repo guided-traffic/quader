@@ -28,8 +28,33 @@ func TestR_APK_023_TheKeyOfEveryPathShape(t *testing.T) {
 			t.Errorf("KeyOf(%q, %q, %q, %q) = %q, %v; want %q", c.upstream, c.dir, c.name, c.origin, got, ok, c.want)
 		}
 	}
-	if !Released("", []string{"edge/main/x86_64", "v3.25/main/x86_64"}) || Released("", []string{"edge/main/x86_64"}) || Released("", nil) {
-		t.Error("Released does not say whether any directory names a branch")
+}
+
+// TestR_APK_023_AVersionIsReleasedInABranchTheDataCovers (Q-APK-11840): one directory of a branch the data has is enough; a directory that
+// names no branch, or one the data does not have (an old branch, a publisher's own version number), is none.
+func TestR_APK_023_AVersionIsReleasedInABranchTheDataCovers(t *testing.T) {
+	data := func(branch string) bool { return branch == "v3.24" || branch == "v3.25" }
+	shape := func(string) bool { return true }
+	for _, c := range []struct {
+		name, upstream string
+		dirs           []string
+		has            func(string) bool
+		want           bool
+	}{
+		{"a branch the data has", "", []string{"v3.25/main/x86_64"}, data, true},
+		{"beside edge", "", []string{"edge/main/x86_64", "v3.25/main/x86_64"}, data, true},
+		{"beside a branch the data does not have", "", []string{"v3.0/main/x86_64", "v3.24/main/x86_64"}, data, true},
+		{"the branch of the upstream's URL", "https://cdn.alpinelinux.org/v3.25/main/", []string{"x86_64"}, data, true},
+		{"a branch older than the data", "", []string{"v3.0/main/x86_64"}, data, false},
+		{"such a branch of the upstream's URL", "https://cdn.alpinelinux.org/v3.0/main/", []string{"x86_64"}, data, false},
+		{"a product's own version", "", []string{"myapp/v1.4/x86_64"}, data, false},
+		{"its shape alone while the data is not complete", "", []string{"myapp/v1.4/x86_64"}, shape, true},
+		{"edge while the data is not complete", "", []string{"edge/main/x86_64"}, shape, false},
+		{"no directory", "", nil, shape, false},
+	} {
+		if got := Released(c.upstream, c.dirs, c.has); got != c.want {
+			t.Errorf("%s: Released = %v, want %v", c.name, got, c.want)
+		}
 	}
 }
 

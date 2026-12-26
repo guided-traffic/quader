@@ -91,11 +91,13 @@ func KeyOf(upstreamURL, dir, name, origin string) (string, bool) {
 	return Key(branch, origin), true
 }
 
-// Released reports whether any of a version's directories names a branch: a version that stands only in directories that name none is
-// not matched, which the report says by its own state (R-VULN-039 no_release).
-func Released(upstreamURL string, dirs []string) bool {
+// Released reports whether any of a version's directories names a branch that has says the advisory data covers: a version that stands
+// only in directories that name none (edge), or one the data has no entry of (a branch older than its records, a directory of the
+// publisher's own that is only named like one), is compared with nothing, which the report says by its own state (R-VULN-039 no_release,
+// Q-APK-11840).
+func Released(upstreamURL string, dirs []string, has func(branch string) bool) bool {
 	for _, d := range dirs {
-		if _, ok := BranchOf(upstreamURL, d); ok {
+		if b, ok := BranchOf(upstreamURL, d); ok && has(b) {
 			return true
 		}
 	}

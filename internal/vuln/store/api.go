@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"math"
 	"regexp"
@@ -760,6 +761,27 @@ func optT(valid bool, t time.Time) *time.Time {
 
 // Sources returns every source row.
 func (a *API) Sources(ctx context.Context) ([]SourceRow, error) { return ReadSources(ctx, a.db) }
+
+// ReleasesWithEntries returns which of the releases the imported data of the ecosystem has an entry of; its entries are keyed
+// "<release>/<name>" (Alpine's branches, formats/alpine.md Q-APK-11840). One statement, one index probe per release.
+func (a *API) ReleasesWithEntries(ctx context.Context, ecosystem string, releases []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(releases) == 0 {
+		return out, nil
+	}
+	var rows []string
+	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
+		rows, err = q.New(db).VulnReleasesWithEntries(ctx, q.VulnReleasesWithEntriesParams{Releases: releases, Ecosystem: ecosystem})
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("releases with advisories: %w", err)
+	}
+	for _, r := range rows {
+		out[r] = true
+	}
+	return out, nil
+}
 
 // ReadSources is the one read of vuln_source_state: the sources operation, the system information and the gauges all go through
 // it (A6), so that they cannot disagree on a row.

@@ -964,7 +964,8 @@ Built (2026-12-18, package APK-6): [vuln.go](../../../internal/formats/apk/vuln.
 [advisorykey](../../../internal/formats/apk/advisorykey/advisorykey.go) (the key, the leaf both sides use),
 [keys_apk.go](../../../internal/vuln/evaluate/keys_apk.go) (`AlpineKeys`), [store/apk.go](../../../internal/vuln/store/apk.go) and
 [vuln_apk.sql](../../../internal/meta/postgres/queries/vuln_apk.sql) (the reads), the report's `no_release` of apk
-([release.go](../../../internal/vuln/report/release.go)), migration 00307 (an index row's origin, Q-APK-66).
+([release.go](../../../internal/vuln/report/release.go)), migration 00307 (an index row's origin, Q-APK-66). Extended (2026-12-26, package
+GAP-21a): a directory names a release only where Alpine's data has an entry of its branch (Q-APK-11840).
 
 ```mermaid
 flowchart LR
@@ -983,8 +984,11 @@ flowchart LR
   origin's. `<branch>` is the first directory of the form `v<major>.<minor>` of a remote's upstream URL's path followed by the package's
   directory: `v3.25/main/x86_64` of a local repository, `x86_64` of a remote of `…/alpine/v3.25/main/`. A file in two branches is matched
   in both, its findings joined. A version none of whose directories names a branch (`edge`, `latest-stable`, OpenWrt's trees, a layout of
-  its own) is not matched and says so (`no_release`, R-VULN-039; H-4021); so does a repository all of whose directories name none. A
-  directory named like a branch without records reads as checked (H-4162).
+  its own) is not matched and says so (`no_release`, R-VULN-039; H-4021); so does a repository all of whose directories name none.
+- **A branch without advisories is no release** (Q-APK-11840): once Alpine's data is complete, a version all of whose branches the data has
+  no entry of (`v3.0`, `myapp/v1.4/x86_64`) says `no_release` too, since it was compared with nothing. While the data is not complete the
+  form of the directory decides, and the version says `no_advisory_data`. A directory of a publisher's own that carries the number of a
+  branch with entries is matched as that branch.
 - **A remote miss** is keyed by the upstream index's rows of the name and version: each row's directory and origin (Q-APK-66). A version
   the rows do not list has no key until its fill stores it, as Debian's; a row without an origin is keyed by its name (H-4163).
 - **A changed advisory** reaches the packages built from its source package through `apk_packages_origin`.
@@ -999,10 +1003,12 @@ Acceptance criteria:
 - Unit (`internal/formats/apk`, `advisorykey`, milliseconds): R-VULN-009's table of events in apk versions
   (`TestR_VULN_009_ApkRangesAreEvaluatedInApksOrder`); the key of every path shape (`TestR_APK_023_TheKeyOfEveryPathShape`); the record
   `ALPINE-CVE-2026-143862` (committed, 2.3 KB) matches `proftpd 1.3.9f-r0` and its subpackage in `v3.25/main/x86_64/` and not
-  `1.3.9g-r0`, nor any version in `edge/main/x86_64/` (`TestR_APK_023_ARealAlpineRecordMatchesItsBranchBelowTheFixedVersion`).
+  `1.3.9g-r0`, nor any version in `edge/main/x86_64/` (`TestR_APK_023_ARealAlpineRecordMatchesItsBranchBelowTheFixedVersion`); a version is
+  in a release where the data covers one of its branches (`TestR_APK_023_AVersionIsReleasedInABranchTheDataCovers`), by the form alone while
+  the data is not complete (`TestR_VULN_039_AnApkVersionWaitsForDataThatIsNotComplete`, `internal/vuln/report`).
 - Integration (`apklocal`, about 1 s of its own): a package published to `v3.25/main/x86_64/` is evaluated against a seeded record by its
-  origin, a changed advisory reaches it, one in `edge/main/x86_64/` says `no_release`
-  (`TestR_APK_023_APackageIsMatchedByItsOriginInTheBranchOfItsPath`); (`vulnfindings`) a remote miss is keyed by its index row's origin
+  origin, a changed advisory reaches it, one in `edge/main/x86_64/` and one in `v3.0/main/x86_64/`, of which the data has no entry, say
+  `no_release` (`TestR_APK_023_APackageIsMatchedByItsOriginInTheBranchOfItsPath`); (`vulnfindings`) a remote miss is keyed by its index row's origin
   and branch, a remote of OpenWrt by nothing (`TestR_VULN_015_AnApkRemoteMissIsMatchedByTheOriginAndBranchOfItsIndexRow`).
 
 ### R-APK-024 · Signatures: a v2 package's signature, the indexes' keys, the gate
@@ -2525,6 +2531,32 @@ repository's merge lists only entries Quader read.
 A member's file with such an entry is never signed again byte for byte: the merge writes it anew. A name and version whose entry in one member does
 not read is served from the next member that lists it.
 
+### Q-APK-11840 · A directory names a release only where Alpine's data has an entry of its branch
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-21a) — selected from the options below; it stands until the owner
+objects. **Built:** `Released` of [advisorykey.go](../../../internal/formats/apk/advisorykey/advisorykey.go), `apkBranches` of
+[release.go](../../../internal/vuln/report/release.go), `ReleasesWithEntries` of [api.go](../../../internal/vuln/store/api.go) with the
+statement `VulnReleasesWithEntries` of [vuln_api.sql](../../../internal/meta/postgres/queries/vuln_api.sql). R-APK-023, R-VULN-039, R-VULN-021.
+
+Context: a branch was told by its form alone, `v<major>.<minor>`. A package in `v3.0`, in a branch Alpine released before its first
+advisory reached osv.dev, or in a publisher's own `myapp/v1.4/x86_64` got a key no entry has, so nothing was compared and the version read
+as checked.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A table of Alpine's branches in the code, as Debian's releases | No statement | A new branch says `no_release` until a release of Quader names it |
+| **(b) The imported data says which branches it covers: one statement asks for the branches the answer's directories name (chosen)** | A new branch counts from its first entry on, with nothing to release; every replica reads the same | One statement more in an answer that holds an apk version in a branch |
+| (c) A column of `vuln_source_state` the sync writes | Read with the state of the data | A migration, and a second record of what the entries say |
+
+**Choice:** (b). The statement probes the index of `(ecosystem, name)` once per branch, which finds the entries below `<branch>/` because the
+database orders text by its bytes ([Q-HA-510](../ha-and-helm.md#q-ha-510--quader-starts-only-on-a-database-that-orders-and-classifies-text-like-c)):
+0.07 ms for eight branches over 450,000 entries, measured once. So no replica keeps the set, and an answer always reads the data as it is.
+Only what the views say changed; the evaluation compares as before, and a key without entries finds nothing. The sentence of `no_release`
+for apk names both cases. A repository counts as not covered, by `no_release`, when no directory that holds a package names such a branch
+([Q-VULN-346](../vulnerability-scanning.md#q-vuln-346--a-repository-none-of-whose-versions-is-matched-is-counted-not-covered-by-why)).
+**Applied in the spec:** R-APK-023; [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-009, R-VULN-021, R-VULN-039;
+[api-and-ui.md](../api-and-ui.md) R-UI-091.
+
 ## What this does not cover
 
 ### H-5091 · The names in a v2 package's data member are not checked
@@ -2584,13 +2616,6 @@ has no record of `edge`, and `latest-stable` names no release. Such packages say
 Component: the advisories (R-APK-023). Subject: every package of OpenWrt. Live with APK-9. OSV has no ecosystem of OpenWrt [V-live]. A
 remote of `openwrt.org` says it is not scanned; a local repository or a mirror on another host says `no_release` (Q-APK-65). What makes it
 real: a fleet of routers whose packages nobody checks elsewhere.
-
-### H-4162 · A directory named like a branch Alpine has no records of reads as checked
-
-Component: the advisories (R-APK-023). Subject: an apk package in a directory of the form `v<major>.<minor>` that is no branch with OSV
-records: `v3.0`, `v3.1`, a branch released before OSV has its records, or a layout of its own (`myapp/v1.4/x86_64`). Live with APK-6. The
-key names the branch; no entry has it, so the version reads checked with no finding. What makes it real: a team that names its own
-directories by its product's versions, or the days between Alpine's release of a branch and OSV's first record of it.
 
 ### H-4163 · A remote's package whose index row names no origin is keyed by its name before its fetch
 
