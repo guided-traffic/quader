@@ -49,6 +49,9 @@ type rq struct {
 	credOK  bool
 	credAns *answerVal
 	subject iface.Subject
+	// otherCaller says that the answer in hand names another caller than the request's credential (credential.names): nothing of it
+	// is kept for the caller.
+	otherCaller bool
 	// form is the body of POST /v2/_token, read before the limits: its password is the credential (R-BAS-051).
 	form []byte
 	// refusal is what reading the path or the token form refused, with its reason; it is answered after the request limit, so

@@ -7158,3 +7158,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. A format that marks files adds one fixture to its own kit, under 0.02 s; one that marks none adds
 nothing. With 25 formats that is under a second in the unit tier and nothing in another format's leg.
+
+## 339. What the trust in a Bastion's token, marking and clock adds (GAP-7, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | `TestR_BAS_020_AnAnswerForAnotherCallerIsNotKept` (3 cases) | 0.01 s | documents of a few bytes | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: all of it is the Bastion's, not a format's.

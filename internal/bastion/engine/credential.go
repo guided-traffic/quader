@@ -53,6 +53,19 @@ type credential struct {
 // request, a download grant or a Xet token, each of which stands for one request or one reader for minutes (Q-BAS-563, Q-BAS-570).
 func (c credential) keeps() bool { return !c.signed && !c.grant && !c.xet }
 
+// names reports whether the subject of a marking can be the caller of a request with this credential (R-BAS-020, Q-BAS-15530): the
+// anonymous caller for a request the Bastion sends without a credential, a token for every other. Any other kind names no caller an
+// answer is kept for, or (a link, an invalid credential) is read by its own rule.
+func (c credential) names(sub iface.Subject) bool {
+	switch sub.Kind {
+	case iface.SubjectAnonymous:
+		return c.anonymous
+	case iface.SubjectToken:
+		return !c.anonymous
+	}
+	return true
+}
+
 // hubSpellingFormat is the format whose routes read a token in the Hub's spelling (formats.Route.HubTokenSpelling, ADR-368); the Bastion
 // links no format's code (R-BAS-001), so it is named here and held equal to the routes' declarations by
 // TestR_BAS_019_ATokenInTheHubsSpellingIsReadOnTheRoutesThatDeclareIt.

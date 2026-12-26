@@ -782,7 +782,7 @@ H-2305 to H-2307 and H-4886, of its builder (W-35's P6), H-2308 to H-2314, of th
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
 P11), H-2338 and H-2339; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
 and H-2452; and of the Bastion's own Valkey (R-BAS-034, Bastion Valkey P3), H-2453; and of the deployments' share of a registration's
-figures (R-BAS-138, Bastion Valkey P5 and P6), H-2454 to H-2456; and of the security pass before the beta, H-2479 to H-2481;
+figures (R-BAS-138, Bastion Valkey P5 and P6), H-2454 to H-2456; and of the security pass before the beta, H-2479 and H-2480;
 and of the Xet read (Q-BAS-570, FC-45), H-3648 and H-3649;
 those of a Bastion's budgets are on [usage-and-limits.md](usage-and-limits.md#what-this-does-not-cover) (H-2286, H-2287, H-2369). Numbers
 marked [derived] are calculated from the defaults, not measured.
@@ -1188,16 +1188,6 @@ registry token, about its own grant. Live: the grant `g` stays readable, so a ca
 for the token service granted, which a pull with the token tells as well; the Bastion reads it to bound what a token's answer opens
 (Q-BAS-246). Every other claim is sealed under a key of the ring and the key ID is opaque
 ([Q-BAS-388](../spec/bastion.md#q-bas-388--the-sealed-part-of-a-registry-token-is-encrypted-under-a-key-of-the-ring-not-a-reference)).
-
-### H-2481 · A read shape is kept under the Bastion's caller without checking that the marking names that caller
-
-Stage: `recordAnswers` of [forward.go](../../internal/bastion/engine/forward.go). Subject: the cached content of a repository, for the
-anonymous callers of a Bastion. Dormant. The shape the main installation marks is kept under the key of the caller the Bastion read whenever
-the marking's subject is a token or anonymous, so a marking that names a token's `full` shape for a request the Bastion took for anonymous
-becomes the shape of every anonymous caller until the answer expires (shown by the security pass in a unit test). No divergence exists
-today: both sides read the first `Authorization` line only, and the Bastion forwards every line. What makes it real: something between the
-Bastion and the main installation that drops an empty first header line (the main installation's ingress; not verified for HAProxy), or a
-credential the main installation reads from a header the Bastion forwards and does not read.
 
 ### H-2323 · A 4xx text written later reaches a forward as written until it is given its forward text
 

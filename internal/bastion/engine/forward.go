@@ -290,9 +290,17 @@ func (e *engine) settleKey(q *rq, resp *mainclient.Response, bl *baseline) {
 // charged (learnSubject) and its credential answer kept (R-BAS-020); a credential the main installation rejected is kept as invalid
 // and counted as a failed authentication (R-BAS-036). Only a 401 rejects one: an answer before the credential was checked, the main
 // installation's throttle or an outage, carries the subject invalid too and says nothing about the credential, and neither does the
-// registry's insufficient_scope (R-BAS-052).
+// registry's insufficient_scope (R-BAS-052). An answer that names another caller than the request's credential, because something on
+// the way read the credential otherwise, says nothing of this caller: it is passed on, and nothing of it is kept for the caller, neither
+// its shape, a URL answer nor a copy of its document (Q-BAS-15530).
 func (e *engine) recordSubject(q *rq, resp *mainclient.Response, sent time.Time) {
 	sub := resp.Marking.Subject
+	q.otherCaller = !q.cred.names(sub)
+	if q.otherCaller {
+		e.log.Debug("the main installation's answer names another caller than the request's credential and is not kept for the caller",
+			"subject", string(sub.Kind), "anonymous_request", q.cred.anonymous, "main_request_id", q.mainRequestID)
+		return
+	}
 	switch sub.Kind {
 	case iface.SubjectToken:
 		q.subject = sub
@@ -318,6 +326,9 @@ func (e *engine) recordAnswers(q *rq, resp *mainclient.Response, sent time.Time)
 		return
 	}
 	e.recordSubject(q, resp, sent)
+	if q.otherCaller {
+		return
+	}
 	if q.cred.keeps() && m.Read.Valid() && q.repo != "" && m.Repository == q.repo && (sub.Kind == iface.SubjectToken || sub.Kind == iface.SubjectAnonymous) {
 		read := capRead(q.cred, m.Read)
 		status := 0
@@ -355,9 +366,9 @@ func entryPackage(q *rq, m iface.Marking) string {
 }
 
 // putURL keeps the URL answer v of this credential and cache key: allowed, with the bytes a document's answer confirmed, or the
-// refusal; none for a credential whose answers are not kept (credential.keeps).
+// refusal; none for a credential whose answers are not kept (credential.keeps) and none from an answer for another caller.
 func (e *engine) putURL(q *rq, sent time.Time, v answerVal) {
-	if !q.cred.keeps() {
+	if !q.cred.keeps() || q.otherCaller {
 		return
 	}
 	sub := q.subject
@@ -531,8 +542,10 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 	if resp.Status == http.StatusNotModified && bl != nil && bl.priv != nil {
 		_ = resp.Body.Close()
 		d := *bl.priv
-		d.ObtainedAt = sent
-		e.privPut(q.cred.key, q.cacheKey, &d)
+		if !q.otherCaller {
+			d.ObtainedAt = sent
+			e.privPut(q.cred.key, q.cacheKey, &d)
+		}
 		e.servePrivate(q, &d, metrics.ResultChecked)
 		return
 	}
@@ -559,7 +572,7 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 	// for the metadata period without one, and fetched again after it (Q-BAS-437). A copy that varies by what the Bastion cannot
 	// key on is not kept.
 	_, keep := varyNames(resp.Header)
-	kept := keep && (resp.Header.Get("Etag") != "" || q.cred.anonymous)
+	kept := keep && !q.otherCaller && (resp.Header.Get("Etag") != "" || q.cred.anonymous)
 	if kept && limit > 0 && e.fillForHead(q, resp, limit) {
 		return
 	}

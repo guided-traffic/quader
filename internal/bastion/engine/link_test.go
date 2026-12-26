@@ -207,7 +207,7 @@ func TestR_BAS_139_ALinkIsServedAndKeptLikeAToken(t *testing.T) {
 			t.Fatal("another link was served from the first link's entry")
 		}
 		h.main.doFn = func(mainclient.Forward) (*mainclient.Response, error) {
-			return resp(http.StatusNotFound, marking(iface.ClassPass, iface.ReadNone, linkRepo, iface.Subject{Kind: iface.SubjectAnonymous}), nil, "{}"), nil
+			return resp(http.StatusNotFound, marking(iface.ClassPass, iface.ReadNone, linkRepo, tokenSubject("other", nil)), nil, "{}"), nil
 		}
 		if w := h.get("/files/web/generic-private/x.msi", "Authorization", bearer(newToken(t, "pat"))); w.Code != http.StatusNotFound || h.main.count() != before+2 {
 			t.Fatalf("the repository's own address: %d, %d requests", w.Code, h.main.count()-before)

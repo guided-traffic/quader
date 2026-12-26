@@ -1450,6 +1450,10 @@ address (R-BAS-018); the key of a read-shape answer is `<credential key>|<projec
 `ans:v1:shape:<sha256 of that key>` (R-BAS-034). Two repositories of the same key in two projects never share an answer. The key of a
 package answer is `<credential key>|<projectKey>/<repoKey>|<package>`, and its Valkey record is `ans:v1:package:<sha256 of that key>`.
 
+The marking names the caller the main installation answered. When that is another than the one the Bastion read from the request (a token
+for a request without one, or the other way round), the answer goes to its caller and nothing of it is kept: no answer of the table
+above, no document, no renewal ([Q-BAS-15530](#q-bas-15530--an-answer-that-names-another-caller-is-passed-on-and-not-kept)).
+
 A document's URL answer allows the entry only while the entry holds the confirmed bytes, and a `200` marked `private` for the key drops
 it: a full reader's fetch that replaces the entry says nothing about what the other caller may read.
 
@@ -1498,6 +1502,8 @@ Acceptance criteria:
   (`TestR_BAS_020_ARejectionIsUsableFromTheStartOfTheFeedHistory`); after a reset a build's 200 requests with one stale token are one
   request, and a token known before is served (`TestR_BAS_020_ARejectionIsKeptAtOnceAfterAFeedReset`); a rejection another replica kept is
   judged by the own history (`TestR_BAS_034_ARejectionAnotherReplicaKeptIsJudgedByTheOwnHistory`).
+- Unit ([othercaller_test.go](../../internal/bastion/engine/othercaller_test.go)): an answer marked for another caller reaches its caller
+  and leaves no shape, no URL answer and no document behind (`TestR_BAS_020_AnAnswerForAnotherCallerIsNotKept`).
 - A token that expires 30 s after its answer was obtained is refused at the Bastion from its expiry on, also while the main
   installation is unreachable.
 - With `period: 5m`, a policy that grants `$NONE` read on `npm-all` reaches the Bastion within 5 minutes and 5 seconds.
@@ -19817,6 +19823,27 @@ changes stops working without saying so.
 [the chart](../../deploy/helm/quader-bastion/templates/_validate.tpl). Tests: `TestR_BAS_032_EveryRenderNeedsTheSigningKeysSecret`,
 `TestR_BAS_045_NoChartCallsAFunctionThatDiffersBetweenTwoRenders`, `TestR_BAS_061_TheNotesSayWhetherTheCacheIsPlain` and
 `TestR_BAS_040_StaticMetricsAuthentication` in [test/chart](../../test/chart/bastion_signingkey_test.go).
+
+### Q-BAS-15530 · An answer that names another caller is passed on and not kept
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-7) — selected from the options below; it stands until the owner
+objects. It closes a gap of R-BAS-020.
+
+Context: the shape, the URL answer and the document of a marked answer were kept under the caller the Bastion had read from the request,
+whoever the marking named. An answer to a token, met by a request the Bastion took for anonymous, became the answer of every anonymous
+caller for its period. No such request is known; both sides read the same header today.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Do not keep the shape alone | One line | The URL answer and the kept document open the same content |
+| (b) Keep nothing of an answer whose marking names another caller, and pass it on (chosen) | One comparison before anything is written; the caller sees no difference | A disagreement that lasts costs one request per read |
+| (c) Refuse the answer | Loud | A caller loses a read the main installation allowed |
+
+**Choice:** (b). Compared is what both sides know without a check: a token or none. A subject that is neither (`invalid`, a link) keeps its
+rules. A background refresh asks the check instead, which names the credential in its body.
+
+**Applied in the spec:** R-BAS-020; code: `credential.names` of [credential.go](../../internal/bastion/engine/credential.go),
+`recordSubject` of [forward.go](../../internal/bastion/engine/forward.go).
 
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 

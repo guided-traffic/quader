@@ -24,14 +24,14 @@ func (e *engine) refreshShape(q *rq, shape *answerVal) {
 // after one round trip whether its path was cached or not; the check that follows makes a later read of a caller whose shape is
 // none a refusal without a request, for a cached and an uncached path alike. A link is never decided by a shape (R-BAS-139); a
 // credential the answer did not accept gets no check (recordAnswers keeps that answer), and neither does an answer that says
-// nothing about rights (a limit's 429, a failure), nor one whose marking carried the shape (recordAnswers kept it). A 401 to a
-// request the Bastion sent without a credential is the anonymous caller's, whatever subject its marking states (H-442): its check
-// answers the anonymous shape on the repository, which every anonymous caller shares, and a none answers their challenge at the
-// Bastion from then on (Q-BAS-560).
+// nothing about rights (a limit's 429, a failure), nor one whose marking carried the shape (recordAnswers kept it); a marking that
+// names another caller carried none of this one's (Q-BAS-15530). A 401 to a request the Bastion sent without a credential is the
+// anonymous caller's, whatever subject its marking states (H-442): its check answers the anonymous shape on the repository, which
+// every anonymous caller shares, and a none answers their challenge at the Bastion from then on (Q-BAS-560).
 func (e *engine) learnShape(q *rq, status int, m iface.Marking) {
 	accepted := m.Subject.Kind == iface.SubjectToken || m.Subject.Kind == iface.SubjectAnonymous || anonymousRefusal(q, status)
 	if q.repo == "" || q.fam == familyLink || status == http.StatusTooManyRequests || status >= http.StatusInternalServerError ||
-		!accepted || (m.Read.Valid() && m.Repository == q.repo) {
+		!accepted || (m.Read.Valid() && m.Repository == q.repo && !q.otherCaller) {
 		return
 	}
 	e.checkInBackground(q)
