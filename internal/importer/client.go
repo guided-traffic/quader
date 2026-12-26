@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/syncwrite"
@@ -326,10 +327,29 @@ func (c *SourceClient) GetJSON(ctx context.Context, raw, accept string, limit in
 	if err != nil {
 		return false, fmt.Errorf("%s: %w", redact(raw), err)
 	}
-	if err := json.Unmarshal(body, into); err != nil {
+	if err := decodeDocument(body, documentLevels, into); err != nil {
 		return false, fmt.Errorf("%s: the answer is not the document of a registry: %w", redact(raw), err)
 	}
 	return true, nil
+}
+
+// documentLimits bound the nesting and the values of a source's document (Q-IMP-5040); a test lowers them.
+var documentLimits = untrusted.DefaultLimits()
+
+// The levels of a document whose values the importer keeps one by one, down to the members of a version; what stands below is kept as
+// its bytes or passed over. In a registration index the versions stand in pages, one level deeper.
+const (
+	documentLevels     = 3
+	registrationLevels = 4
+)
+
+// decodeDocument reads a source's document into v after a scan that bounds its nesting and the values of its first levels levels: a
+// large package has a million values below them, which cost the importer nothing beyond their bytes (Q-IMP-5040).
+func decodeDocument(b []byte, levels int, v any) error {
+	if err := untrusted.CheckJSONLevels(b, levels, documentLimits); err != nil {
+		return err
+	}
+	return json.Unmarshal(b, v)
 }
 
 // ErrTooLarge is returned for a body over its limit.

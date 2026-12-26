@@ -1,6 +1,6 @@
 # Import tooling
 
-Status: built (2026-11-10) for npm, NuGet and Ansible Galaxy collections. Specified on [import.md](../spec/import.md) (R-IMP-001 to R-IMP-009, Q-IMP-1 to Q-IMP-9, Q-IMP-50);
+Status: built (2026-11-10) for npm, NuGet and Ansible Galaxy collections. Specified on [import.md](../spec/import.md) (R-IMP-001 to R-IMP-009, Q-IMP-1 to Q-IMP-9, Q-IMP-50, Q-IMP-5040);
 the operator's page is [manual/administer/import.md](../manual/administer/import.md), the security perspective is
 [security/import.md](../security/import.md).
 
@@ -36,7 +36,7 @@ test/integration/importer # the importer against the counting stubs and a replic
 | [doc.go](../../internal/importer/doc.go) | the package comment |
 | [types.go](../../internal/importer/types.go) | the outcome and failure codes, `Digest`, `Version`, `Plan`, `Held`, `File`, the `Format` interface, `Refusal` |
 | [runner.go](../../internal/importer/runner.go) | `Options`, `Run` (preflight, discovery, the worker pool), `pkg` (plan, held, versions, finish, journal), `version` (the decision per version: compare, download, verify, publish, classify), `Report` and its totals, the two run-stopping refusals (`fatalOf`) |
-| [client.go](../../internal/importer/client.go) | `SourceClient` (origin rule, bounded `GetStatus`/`GetJSON`, `Download` into a spool file with four digests), `TargetClient.Do`, `sendWithRetry`, `Retry`, `Limiter`, `Refusal` from an answer |
+| [client.go](../../internal/importer/client.go) | `SourceClient` (origin rule, bounded `GetStatus`/`GetJSON`, `decodeDocument`, the one decoder of a source's document (Q-IMP-5040), `Download` into a spool file with four digests), `TargetClient.Do`, `sendWithRetry`, `Retry`, `Limiter`, `Refusal` from an answer |
 | [assemble.go](../../internal/importer/assemble.go) | `Params`, `Build` (address rule through `repository.NormalizeUpstreamURL`, the two clients, the hop policies), `FormatByID` |
 | [npm.go](../../internal/importer/npm.go) | `NPM`: name grammar, search, `Plan` from the full document, `Held` from the target's document, `Publish` (the `package.json` of the tarball, the streamed base64 body), `Finish` (dist-tags) |
 | [nuget.go](../../internal/importer/nuget.go) | `NuGet`: service index of both sides, search, `Plan` from the registration (paged or inline, gzip tolerated), `Held` (registration plus a `HEAD` for `Repr-Digest`), `Publish` (multipart), `Finish` (unlist only where `deleteMode` is read as `unlist`) |

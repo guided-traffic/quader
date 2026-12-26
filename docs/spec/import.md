@@ -302,12 +302,16 @@ Priority: **P1** · Covers: quader-only
   the source's `Retry-After` (delta seconds or an HTTP date), but never longer than two minutes. Any other status is the answer.
 - The importer asks for a package document once per run and reads each file once; it sends no request to the source for a version the
   target holds with the same digest.
-- Bodies are bounded: a package document up to 256 MiB, a search page up to 32 MiB, a file up to `--max-package-bytes`.
+- Bodies are bounded: a package document up to 256 MiB, a search page up to 32 MiB, a file up to `--max-package-bytes`. A document of
+  the source is decoded only within 64 levels of nesting and 2,000,000 values in its first three levels, four of a NuGet registration
+  ([Q-IMP-5040](#q-imp-5040--a-sources-document-is-decoded-within-a-bound-on-its-nesting-and-on-the-values-the-importer-keeps)).
 
 Acceptance criteria:
 
 - A source that answers `429` with `Retry-After: 3600` makes the importer wait two minutes (the cap) and halve its rate; a source that
   answers `404` is not retried.
+- A document nested 100 levels deep, or of more versions than the bound, fails the plan of its package with the bound in the text; one
+  whose versions hold many values each is read.
 
 ### R-IMP-009 · The seam for a format
 Priority: **P1** · Covers: quader-only
@@ -525,6 +529,26 @@ Ansible's did not, so the other package was published with the import's token wh
 
 **Choice:** (a). The version compared is one the format's grammar admits, so nothing of the source's text reaches the header of the
 multipart body unchecked. **Applied in the spec:** R-IMP-004.
+
+### Q-IMP-5040 · A source's document is decoded within a bound on its nesting and on the values the importer keeps
+
+Status: **Decided by the development agent** on 2026-12-26 — selected from the options below; it stands until the owner objects.
+
+Context: a source's document was read up to its bound in bytes and handed to the decoder, which could allocate many times the document's
+size for it [V].
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `untrusted.CheckJSON` with its default bounds: 64 levels, 2,000,000 values | The scan every format uses | Nothing new | Refuses a large public npm package: 4,997 versions hold 554,961 values in the abbreviated document [V], and a full document of 6,226 versions some 2.5 million [derived] |
+| (b) The same scan, counting only the values of the levels the importer keeps one by one (chosen) | `untrusted.CheckJSONLevels`: three levels, four of a NuGet registration, whose versions stand in pages | The same 4,997 versions count 50,117 values [V]; a document over the bound is refused before anything is allocated for it | A second entry to the scan |
+| (c) A smaller bound in bytes | | No scan | A real document of 78 MB exists, and a smaller document can still cost many times its size |
+
+**Choice:** (b).
+
+**Rationale:** what stands below those levels is kept as the bytes it is written in, or passed over, so it costs no more than the bound
+in bytes admits already. The nesting is bounded in the whole document. The bounds are the defaults of every format, not settings.
+
+**Applied in the spec:** R-IMP-008.
 
 ## What this does not cover
 

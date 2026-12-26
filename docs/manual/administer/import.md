@@ -93,7 +93,7 @@ One line per package while it runs; at the end every conflict and failure, what 
 | `foreign_host` | The file is on an unlisted host, or over `http` while the source is `https` | Add `--source-extra-host` if you trust the host; a cleartext address of an `https` source is never fetched |
 | `identity_mismatch` | The package itself has another name or version than the old registry lists, or cannot be read; it was not sent | Check the old registry |
 | `too_large` | Over `--max-package-bytes` | Raise it |
-| `source_error` | The old registry did not answer as a registry, or lacks the package | Check `--from` with `--dry-run` |
+| `source_error` | The old registry did not answer as a registry, lacks the package, or sent a document too deep or too large to read | The report has the reason; check `--from` with `--dry-run` |
 | `forbidden` | Quader refused the publish with 403 | Grant the token `deploy` on that name |
 | `target_refused` | Quader refused otherwise; the detail has its status and code | See [Error codes](../reference/error-codes.md) |
 | `invalid_name` | Not a package name of the format | Fix the name |

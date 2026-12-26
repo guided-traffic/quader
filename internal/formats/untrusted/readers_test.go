@@ -166,6 +166,18 @@ func TestR_ARCH_028_JSON(t *testing.T) {
 			t.Fatalf("not the value count: %v", err)
 		}
 	})
+	t.Run("R-ARCH-028 only the values of the first levels count for a decoder that keeps the rest as bytes", func(t *testing.T) {
+		small := untrusted.Limits{JSONMembers: 100}
+		zeros := func(n int) string { return "[" + strings.Repeat("0,", n-1) + "0]" }
+		below := []byte(`{"a":{"b":` + zeros(150) + `}}`) // level 3
+		if err := untrusted.CheckJSONLevels(below, 2, small); err != nil {
+			t.Fatal(err)
+		}
+		wantKind(t, untrusted.CheckJSONLevels(below, 3, small), errs.TooLarge)
+		wantKind(t, untrusted.CheckJSON(below, small), errs.TooLarge)
+		wantKind(t, untrusted.CheckJSONLevels([]byte(`{"a":`+zeros(150)+`}`), 2, small), errs.TooLarge)
+		wantKind(t, untrusted.CheckJSONLevels([]byte(strings.Repeat("[", 65)+strings.Repeat("]", 65)), 2, small), errs.TooLarge)
+	})
 	t.Run("R-ARCH-028 a document above the byte bound is TooLarge, the document bound when the core set one", func(t *testing.T) {
 		var v any
 		body := `["` + strings.Repeat("a", 2<<20) + `"]`

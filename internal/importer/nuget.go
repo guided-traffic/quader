@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -69,8 +70,11 @@ func parseIndex(b []byte) (*serviceIndex, error) {
 	var doc struct {
 		Resources []resource `json:"resources"`
 	}
-	if err := json.Unmarshal(b, &doc); err != nil || len(doc.Resources) == 0 {
-		return nil, fmt.Errorf("the address does not answer with a NuGet service index")
+	if err := decodeDocument(b, documentLevels, &doc); err != nil {
+		return nil, fmt.Errorf("the address does not answer with a NuGet service index: %w", err)
+	}
+	if len(doc.Resources) == 0 {
+		return nil, errors.New("the address does not answer with a NuGet service index")
 	}
 	return &serviceIndex{resources: doc.Resources}, nil
 }
@@ -222,7 +226,7 @@ func readRegistration(ctx context.Context, fetch fetchFunc, base, lowerID string
 		if body, err = maybeGunzip(body, 256<<20); err != nil {
 			return false, err
 		}
-		if err := json.Unmarshal(body, into); err != nil {
+		if err := decodeDocument(body, registrationLevels, into); err != nil {
 			return false, fmt.Errorf("%s: not a registration document: %w", redact(u), err)
 		}
 		return true, nil
