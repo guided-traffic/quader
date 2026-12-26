@@ -59,7 +59,7 @@ type env struct {
 	srv   *httptest.Server
 	r     *testenv.Replica
 	admin string
-	moved string // the primary of elsewhere
+	moved string // the primary of changed
 }
 
 func newEnv(t *testing.T) *env {
@@ -107,8 +107,9 @@ func (e *env) alone() *env {
 	return &c
 }
 
-// elsewhere is the view of e with an upstream of its own: the stub's tree, unsigned, whose primary names base for its first package.
-func (e *env) elsewhere(base string) *env {
+// changed is the view of e with an upstream of its own: the stub's tree, unsigned, whose primary has the first of each pair's old replaced
+// by its new.
+func (e *env) changed(pairs ...[2]string) *env {
 	e.t.Helper()
 	old := e.primary()
 	r, err := repodata.Decompress(bytes.NewReader(e.stub.File(old)), old, 1<<20)
@@ -119,7 +120,12 @@ func (e *env) elsewhere(base string) *env {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	text = bytes.Replace(text, []byte("<location "), []byte(`<location xml:base="`+base+`" `), 1)
+	for _, p := range pairs {
+		if !bytes.Contains(text, []byte(p[0])) {
+			e.t.Fatalf("the stub's primary has no %q", p[0])
+		}
+		text = bytes.Replace(text, []byte(p[0]), []byte(p[1]), 1)
+	}
 	sum := sha256.Sum256(text)
 	name, oldName := hex.EncodeToString(sum[:]), path.Base(old)[:64]
 	c := *e
@@ -291,7 +297,7 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 
 	t.Run("R-RPM-016 a primary that sends dnf to another server is refused with the server and is not stored", func(t *testing.T) {
 		e := e.at(t)
-		e = e.elsewhere("https://packages.quader.invalid/")
+		e = e.changed([2]string{"<location ", `<location xml:base="https://packages.quader.invalid/" `})
 		e.create("rpm-elsewhere", 600)
 		if a := e.get("rpm-elsewhere", repoMD); a.Status != http.StatusOK {
 			t.Fatalf("repomd.xml: %d %s", a.Status, a.Body)
@@ -306,6 +312,19 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 		if n := e.number("rpm-elsewhere", `count(*) FROM items i JOIN repositories r ON r.id = i.repo_id JOIN project p ON p.id = r.project_id
 			AND i.kind = 'file' AND i.path LIKE '%-primary.xml'`); n != 0 {
 			t.Errorf("%d files stored", n)
+		}
+	})
+
+	t.Run("R-RPM-016 a package that does not read costs only itself", func(t *testing.T) {
+		e := e.at(t)
+		e = e.changed([2]string{"<name>", "<name>../"})
+		e.create("rpm-unread", 600)
+		if a := e.get("rpm-unread", repoMD); a.Status != http.StatusOK {
+			t.Fatalf("repomd.xml: %d %s", a.Status, a.Body)
+		}
+		e.parsed("rpm-unread", 2) // of the stub's three
+		if a := e.get("rpm-unread", e.moved); a.Status != http.StatusOK || !bytes.Contains(a.Body, []byte("<name>../")) {
+			t.Errorf("primary: %d; want the upstream's file as it is", a.Status)
 		}
 	})
 

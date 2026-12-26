@@ -91,7 +91,7 @@ func TestR_RPM_016_UpstreamRepoMDIsChecked(t *testing.T) {
 func readRows(t *testing.T, r io.Reader, lim repodata.Limits) ([]repodata.PackageRow, error) {
 	t.Helper()
 	var rows []repodata.PackageRow
-	_, err := repodata.ReadPrimary(r, lim, func(p repodata.PackageRow) error {
+	_, err := repodata.ReadPrimary(r, lim, nil, func(p repodata.PackageRow) error {
 		p.Raw = bytes.Clone(p.Raw)
 		rows = append(rows, p)
 		return nil
@@ -227,8 +227,6 @@ func TestR_RPM_016_ReadPrimaryBounds(t *testing.T) {
 		"an element past its bound":          primaryOf(pkg("a", "<format>"+strings.Repeat("<file>/x</file>", 200)+"</format>")),
 		"nesting past the depth":             primaryOf(pkg("a", strings.Repeat("<f>", 9)+strings.Repeat("</f>", 9))),
 		"an internal subset":                 `<!DOCTYPE metadata [<!ENTITY a "b">]>` + primaryOf(pkg("a", "")),
-		"a namespace inside a package":       primaryOf(pkg("a", `<format xmlns:x="urn:x"/>`)),
-		"another prefix for rpm":             strings.Replace(primaryOf(pkg("a", "")), "xmlns:rpm", "xmlns:r", 1),
 		"a location with a base":             strings.Replace(primaryOf(pkg("a", "")), `<location `, `<location xml:base="https://mirror.test/" `, 1),
 		"another root":                       `<filelists xmlns="http://linux.duke.edu/metadata/filelists"/>`,
 		"a location outside the root":        strings.Replace(primaryOf(pkg("a", "")), `href="a/a.rpm"`, `href="../a.rpm"`, 1),
@@ -246,17 +244,25 @@ func TestR_RPM_016_ReadPrimaryBounds(t *testing.T) {
 }
 
 // FuzzR_RPM_016_ReadPrimary: whatever the bytes, the reader returns rows or an error, never panics, and every row it hands out has
-// a valid name and a location inside the root.
+// a valid name and a location inside the root, and an element that reads to the same row below the root of a merged file.
 func FuzzR_RPM_016_ReadPrimary(f *testing.F) {
+	const entry = "<format><rpm:provides><rpm:entry name=\"a\"/></rpm:provides></format>"
 	f.Add(testdata(f, "createrepo", "primary.xml"))
-	f.Add([]byte(primaryOf(pkg("a", "<format><rpm:provides><rpm:entry name=\"a\"/></rpm:provides></format>"))))
+	f.Add([]byte(primaryOf(pkg("a", entry))))
+	f.Add([]byte(strings.ReplaceAll(primaryOf(pkg("a", entry), pkg("b", `<url xmlns="urn:x" xmlns:s="urn:x"><s:a/></url>`)), "rpm:", "r:")))
+	f.Add([]byte(primaryOf(pkg("a", "<url>"+strings.Repeat("&amp;", 300)+"</url>"), pkg("b", ""))))
 	f.Add([]byte(`<!DOCTYPE metadata [<!ENTITY a "b">]><metadata/>`))
 	lim := repodata.DefaultLimits()
-	lim.Bytes, lim.Elements, lim.ElementBytes, lim.TokenBytes = 1<<20, 100, 64<<10, 16<<10
+	lim.Bytes, lim.Elements, lim.ElementBytes, lim.TokenBytes = 1<<20, 100, 64<<10, 1<<10
 	f.Fuzz(func(t *testing.T, data []byte) {
-		_, _ = repodata.ReadPrimary(bytes.NewReader(data), lim, func(p repodata.PackageRow) error {
+		_, _ = repodata.ReadPrimary(bytes.NewReader(data), lim, func(error) {}, func(p repodata.PackageRow) error {
 			if !rpmver.ValidName(p.Name) || !repodata.RelativePath(p.Location) || len(p.Raw) == 0 {
 				t.Fatalf("a row %+v", p)
+			}
+			merged, err := readRows(t, strings.NewReader(primaryOf(string(p.Raw))), lim)
+			if err != nil || len(merged) != 1 || merged[0].Location != p.Location || merged[0].Checksum != p.Checksum || merged[0].EVR != p.EVR ||
+				merged[0].LocationSpan != p.LocationSpan || !bytes.Equal(merged[0].Raw, p.Raw) {
+				t.Fatalf("the element reads below a merged root to %+v, %v:\n%s", merged, err, p.Raw)
 			}
 			return nil
 		})

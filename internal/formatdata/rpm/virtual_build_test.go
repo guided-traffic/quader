@@ -3,9 +3,13 @@ package rpm
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 
@@ -178,18 +182,18 @@ func TestR_RPM_020_AMembersDocumentIsReadWhenTheMergeComesToIt(t *testing.T) {
 		"b/modules.yaml": "---\ndocument: modulemd\ndata: {name: b}\n...\n",
 	}
 	vb, in := virtualOf(repodata.DefaultLimits(), files)
-	out, err := vb.attached(t.Context(), "", in)
+	out, err := vb.attached(t.Context(), "", in, &unreadEntries{})
 	if err != nil || len(out) != 1 || out[0].Name != repodata.NameModules || !bytes.Equal(out[0].Body, []byte(files["a/modules.yaml"]+files["b/modules.yaml"])) {
 		t.Fatalf("merged %+v, %v", out, err)
 	}
 	files["a/modules.yaml"] = "---\ndocument: modulemd\ndata: {name: [a]}\n"
-	_, err = vb.attached(t.Context(), "", in)
+	_, err = vb.attached(t.Context(), "", in, &unreadEntries{})
 	if member, message := memberFailure(t, err); member != "os/a" || !strings.Contains(message, "name") {
 		t.Errorf("a's document that does not read names %s: %s", member, message)
 	}
 	files["a/modules.yaml"] = "---\ndocument: modulemd\ndata: {name: a}\n"
 	delete(files, "b/modules.yaml")
-	_, err = vb.attached(t.Context(), "", in)
+	_, err = vb.attached(t.Context(), "", in, &unreadEntries{})
 	if member, message := memberFailure(t, err); member != "os/b" || !strings.Contains(message, "gone") {
 		t.Errorf("b's file that is gone names %s: %s", member, message)
 	}
@@ -212,6 +216,132 @@ func TestR_RPM_019_ARemoteMembersRefusedIndexFailsUnderItsName(t *testing.T) {
 		var me *memberError
 		if !errors.As(err, &me) || me.reason != want || me.member != "os/a" {
 			t.Errorf("%v: %v; want %s of os/a", cause, err, want)
+		}
+	}
+}
+
+// upstreamOf is the upstream of the remote member key in a test.
+type upstreamOf struct {
+	discover.Upstream
+	key string
+}
+
+// remote makes the members in remote ones of upstreams that serve files, with the checksums of what they serve.
+func remote(vb *virtualBuild, in []memberInput, files memberFiles) {
+	for i := range in {
+		in[i].m.Class, in[i].up = "remote", upstreamOf{key: in[i].m.Key}
+		for j, d := range in[i].md.Data {
+			sum := sha256.Sum256([]byte(files[in[i].m.Key+"/"+d.Location]))
+			in[i].md.Data[j].ChecksumType, in[i].md.Data[j].Checksum = "sha256", hex.EncodeToString(sum[:])
+		}
+	}
+	vb.x.Remote = &RemoteParse{Read: func(_ context.Context, up discover.Upstream, path string, _ int64) ([]byte, bool, error) {
+		b, ok := files[up.(upstreamOf).key+"/"+path]
+		return []byte(b), ok, nil
+	}}
+}
+
+// listsOf are the three lists of a member that has the packages names, each as id identifies it; bad packages have an entry of a list
+// that does not read, by "<list> <name>".
+func listsOf(files memberFiles, key string, id func(name string) string, names string, bad ...string) {
+	var primary, filelists, other string
+	for _, n := range strings.Split(names, "") {
+		arch, long := "noarch", strings.Repeat("x", 65)
+		if slices.Contains(bad, "primary "+n) {
+			arch = long
+		}
+		primary += `<package type="rpm"><name>` + n + `</name><arch>` + arch + `</arch><version epoch="0" ver="1" rel="1"/><checksum type="sha256" pkgid="YES">` +
+			id(n) + `</checksum><size package="1"/><location href="` + n + `.rpm"/></package>`
+		entry := func(list string) string {
+			switch {
+			case slices.Contains(bad, list+" "+n):
+				return `<package pkgid="` + id(n) + `"><file type="" type=""/></package>`
+			case slices.Contains(bad, list+" "+n+" unnamed"):
+				return `<package pkgid="` + long + `!"/>`
+			case slices.Contains(bad, list+" "+n+" missing"):
+				return ""
+			}
+			return `<package pkgid="` + id(n) + `"/>`
+		}
+		filelists, other = filelists+entry("filelists"), other+entry("other")
+	}
+	files[key+"/primary.xml"] = `<metadata xmlns="http://linux.duke.edu/metadata/common">` + primary + `</metadata>`
+	files[key+"/filelists.xml"] = `<filelists xmlns="http://linux.duke.edu/metadata/filelists">` + filelists + `</filelists>`
+	files[key+"/other.xml"] = `<otherdata xmlns="http://linux.duke.edu/metadata/other">` + other + `</otherdata>`
+}
+
+// TestR_RPM_019_APackageOfARemoteMemberThatDoesNotReadCostsOnlyItself: a package whose entry in one of the three lists of a remote member
+// does not read is in none of the merged lists, the others are, the next member's copy takes its place and the log counts it. A list that
+// lacks more packages than it has unread entries, and the same fault in a local member's files, which Quader wrote, still fail the root
+// under a name. Unit, microseconds, two members of up to three packages.
+func TestR_RPM_019_APackageOfARemoteMemberThatDoesNotReadCostsOnlyItself(t *testing.T) {
+	ids := map[string]func(string) string{ // b's copies of a's packages are other builds of them
+		"a": func(n string) string { return fmt.Sprintf("%064x", n[0]) },
+		"b": func(n string) string { return fmt.Sprintf("%064x", 256+int(n[0])) },
+	}
+	for label, c := range map[string]struct {
+		a, b  []string // what does not read of a's packages x, y and z and of b's packages w and y
+		local bool     // the members are local ones
+		want  string   // the merged packages by member; the member a root fails under
+		log   string
+	}{
+		"all read":                    {want: "ax ay az bw"},
+		"primary":                     {a: []string{"primary y"}, want: "ax az bw by", log: "member=os/a file=primary entries=1"},
+		"filelists":                   {a: []string{"filelists y"}, want: "ax az bw by", log: "member=os/a file=filelists entries=1"},
+		"other":                       {a: []string{"other y"}, want: "ax az bw by", log: "member=os/a file=other entries=1"},
+		"a pkgid that is none":        {a: []string{"other y unnamed"}, want: "ax az bw by", log: "member=os/a file=other entries=1"},
+		"another package in each":     {a: []string{"primary x", "filelists y", "other z"}, want: "bw by", log: "member=os/a file=other entries=1"},
+		"the next member's too":       {a: []string{"other y"}, b: []string{"other y"}, want: "ax az bw", log: "member=os/b file=other entries=1"},
+		"the next member's unnamed":   {a: []string{"other y"}, b: []string{"other y unnamed"}, want: "os/all"},
+		"more missing than unread":    {a: []string{"other x missing", "other y unnamed"}, want: "os/all"},
+		"missing with none unread":    {a: []string{"filelists z missing"}, want: "os/all"},
+		"primary of a local member":   {a: []string{"primary y"}, local: true, want: "os/a"},
+		"filelists of a local member": {a: []string{"filelists y"}, local: true, want: "os/a"},
+	} {
+		files := memberFiles{}
+		listsOf(files, "a", ids["a"], "xyz", c.a...)
+		listsOf(files, "b", ids["b"], "wy", c.b...)
+		vb, in := virtualOf(repodata.DefaultLimits(), files)
+		if !c.local {
+			remote(vb, in, files)
+		}
+		var log bytes.Buffer
+		vb.x.Log = slog.New(slog.NewTextHandler(&log, nil))
+		merged, _, err := vb.merge(t.Context(), "", in)
+		if strings.HasPrefix(c.want, "os/") {
+			if member, message := memberFailure(t, err); member != c.want {
+				t.Errorf("%s: the failure names %s: %s; want %s", label, member, message, c.want)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("%s: %v", label, err)
+			continue
+		}
+		for k, list := range merged {
+			var got []string
+			r, err := repodata.Decompress(bytes.NewReader(slices.Concat(list.Frames...)), ".zst", 1<<20)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, err := io.ReadAll(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for m, id := range ids {
+				for _, n := range []string{"w", "x", "y", "z"} {
+					if strings.Contains(string(body), id(n)) {
+						got = append(got, m+n)
+					}
+				}
+			}
+			slices.Sort(got)
+			if strings.Join(got, " ") != c.want {
+				t.Errorf("%s: the merged %s holds %v, want %s", label, repodata.Kind(k).Type(), got, c.want)
+			}
+		}
+		if !strings.Contains(log.String(), c.log) || (c.log == "") != (log.Len() == 0) {
+			t.Errorf("%s: the log says %q, want %q", label, &log, c.log)
 		}
 	}
 }

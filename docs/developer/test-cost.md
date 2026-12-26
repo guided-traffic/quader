@@ -6665,3 +6665,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 The cost of the search itself was measured once and is no test ([vulnerabilities.md](vulnerabilities.md#the-cost-of-a-name)). With 25
 formats a format whose order holds two texts equal adds one line to its own test.
+
+## 303. What an unreadable entry of an RPM list adds (GAP-51c, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm/repodata` | [unread_test.go](../../internal/formats/rpm/repodata/unread_test.go), five tests; two cases of `TestR_RPM_016_ReadPrimaryBounds` went | 0.06 s the longest, under 0.01 s each other | documents of up to 7 KB, createrepo_c's `primary` of 4 KB | none measurable |
+| Unit, `internal/formatdata/rpm` | `TestR_RPM_019_APackageOfARemoteMemberThatDoesNotReadCostsOnlyItself`, twelve roots | 0.05 s | two members of up to three packages, under 3 KB each | none measurable |
+| Integration, `rpmremote` | the subtest `R-RPM-016 a package that does not read costs only itself` | 0.17 s of 9 | the stub's `primary` of three packages | 0.2 s in `integration` alone |
+
+No end-to-end case and no client. With 25 formats nothing grows: the files are RPM's own.

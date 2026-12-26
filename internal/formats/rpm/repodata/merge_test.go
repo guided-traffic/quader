@@ -44,6 +44,11 @@ func TestR_RPM_019_MergeChoosesByNEVRAAndClaims(t *testing.T) {
 	}
 }
 
+// noneLeft fails the test for an element the merge leaves out.
+func noneLeft(t *testing.T) func(error) {
+	return func(why error) { t.Errorf("an element is left out: %v", why) }
+}
+
 func readers(docs ...string) []repodata.Document {
 	var rs []repodata.Document
 	for _, d := range docs {
@@ -59,7 +64,7 @@ func TestR_RPM_020_MergeUpdateinfo(t *testing.T) {
   <update type="security"><id>RLSA-1</id><title>other</title></update>
   <update type="enhancement"><id>X-3</id><references><reference href="https://example.com/?a=1&amp;b=2"/></references></update>
 </updates>`
-	out, err := repodata.MergeUpdateinfo(readers(a, b), repodata.DefaultLimits())
+	out, err := repodata.MergeUpdateinfo(readers(a, b), repodata.DefaultLimits(), noneLeft(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +80,7 @@ func TestR_RPM_020_MergeUpdateinfo(t *testing.T) {
 	if len(doc.Update) != 3 || doc.Update[0].Title != "one" || doc.Update[2].ID != "X-3" || !bytes.Contains(out, []byte("a=1&amp;b=2")) {
 		t.Errorf("merged:\n%s", out)
 	}
-	if _, err := repodata.MergeUpdateinfo(readers(`<updates><update><id>a</id></update>`), repodata.DefaultLimits()); !errors.Is(err, repodata.ErrInvalid) {
+	if _, err := repodata.MergeUpdateinfo(readers(`<updates><update><id>a</id></update>`), repodata.DefaultLimits(), noneLeft(t)); !errors.Is(err, repodata.ErrInvalid) {
 		t.Errorf("a cut document: %v", err)
 	}
 }
@@ -90,7 +95,7 @@ func TestR_RPM_020_MergeComps(t *testing.T) {
 </comps>`
 	b := `<comps><group><id>core</id><name>Other core</name></group><group><id>tools</id></group>` +
 		`<category><id>base</id></category><langpacks><match name="b" install="b-%s"/></langpacks></comps>`
-	out, err := repodata.MergeComps(readers(a, b), repodata.DefaultLimits())
+	out, err := repodata.MergeComps(readers(a, b), repodata.DefaultLimits(), noneLeft(t))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -775,7 +775,11 @@ of [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-10
 [upstream.go](../../../internal/formats/rpm/repodata/upstream.go) and the hash in `CheckAddresses`; unit
 `TestR_RPM_016_BothFormsOfPrimaryAreHeldToOneChecksum`, `TestR_RPM_016_AListIsHeldToTheTextItsRepoMDNames`,
 `TestR_RPM_016_TheTwoFormsOfPrimaryAreOneText`. Held since 2026-12-24 (package SRF-RPMPRIMARYDB-1): the SQLite form of the lists passes
-as named; unit `TestR_RPM_016_TheSQLiteFormOfAListIsPassedOnAsNamed`.
+as named; unit `TestR_RPM_016_TheSQLiteFormOfAListIsPassedOnAsNamed`. Built (2026-12-26, package GAP-51c): a package that does not read
+costs only itself, and a namespace is known by its name, `stream` of [stream.go](../../../internal/formats/rpm/repodata/stream.go) and
+[names.go](../../../internal/formats/rpm/repodata/names.go) (Q-RPM-9710); unit `TestR_RPM_016_APackageThatDoesNotReadCostsOnlyItself`,
+`TestR_RPM_016_WhatIsNoPackagesFaultRefusesThePrimary`, `TestR_RPM_016_ANamespaceIsKnownByItsNameNotItsPrefix`, the subtest
+`R-RPM-016 a package that does not read …` of `rpmremote`.
 
 - **Periods** (Q-RPM-19): `repomd.xml` and its `.asc` are metadata of the remote's period (600 s); a metadata file whose name carries
   its SHA-256 and every package are immutable; any other file (a metadata file of an older upstream without hashes in its name, a key
@@ -825,8 +829,9 @@ as named; unit `TestR_RPM_016_TheSQLiteFormOfAListIsPassedOnAsNamed`.
   hold at most 256 MiB, some 640,000 packages at the lengths of Fedora's
   ([Q-RPM-209](#q-rpm-209--what-the-rows-of-a-primary-keep-is-bounded-by-their-sum)). A package names its `name`, `arch`, `version`,
   `checksum`, `size` and `location` once each: of two, a client might take the one Quader did not decide on; its `location` has no
-  `xml:base`. A `primary` that breaks a bound
-  or a rule is refused whole and the root keeps its previous rows. The rows serve the package lists and pages, the shadowing check, the
+  `xml:base`. A package that breaks a rule or a bound of one package is left out, alone, and counted in the log; a `primary` that passes a
+  bound of the file, names another server, or of which no package reads is refused whole and the root keeps its previous rows
+  ([Q-RPM-9710](#q-rpm-9710--an-entry-of-an-upstreams-lists-that-does-not-read-costs-only-itself)). The rows serve the package lists and pages, the shadowing check, the
   advisories and the digest check of a package's fill: a package the rows name is held to their checksum (SHA-1, SHA-256 or SHA-512; `502`
   `upstream_integrity_mismatch` otherwise); one they do not name yet is stored, and the parse that names it removes it when its SHA-256
   differs (H-4120). The parse fetches `primary` through the remote, so it is held to its name and the snapshot; the rows of a root change in
@@ -847,8 +852,11 @@ Acceptance criteria:
 
 - Unit (`formats/rpm`, `TestR_RPM_016_*`): a hashed metadata file is held to its name and the snapshot, a package to its row; a stored
   package becomes the row's version, and goes with its file.
-- Unit (`rpm/repodata`, `TestR_RPM_016_*`): each length at its bound reads and refuses the file one byte above it; a second of each element
-  and the package that passes the sum refuse it.
+- Unit (`rpm/repodata`, `TestR_RPM_016_*`): each length at its bound reads and is refused one byte above it, as a second of each element is; the
+  package that passes the sum refuses the file. Of three packages the one that does not read is left out and counted, whichever rule or bound
+  of one package it breaks; the faults of the file refuse it. A `primary` under other prefixes gives the rows and the elements of the same one
+  under createrepo_c's.
+- Integration `rpmremote`: of the stub's three packages one has a name that is none: the other two are listed, the file is passed on as it is.
 - Unit (`rpm/repodata`, `formats/rpm`, `TestR_RPM_016_*`): the scan finds a base, an absolute `href` and a delta's address however the file
   writes them, passes them in a comment, a CDATA section or another element, and refuses an encoding, a declaration or a reference that would
   hide one; the `primary` of `createrepo_c --baseurl` is refused at its fill under a name with its digest and without; a `repomd.xml` with a
@@ -1051,7 +1059,10 @@ the roots, the merge of the members' files and the member paths, `buildVirtual` 
 `TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderItsOwnKey`. Built (2026-12-18, package RPM-CUT): a caller who
 may not fill a remote member reads the metadata cut to what the member caches (Q-RPM-98), `newExposer` and `serveCut` of
 [exposed.go](../../../internal/formats/rpm/exposed.go); unit `TestR_RPM_019_ACallerWhoMayNotFillARemoteMemberReadsWhatItCaches`, the
-subtest `R-RPM-019 a reader who may not fill the remote member reads what its cache holds` of `rpmvirtual`.
+subtest `R-RPM-019 a reader who may not fill the remote member reads what its cache holds` of `rpmvirtual`. Built (2026-12-26, package
+GAP-51c): a remote member's package that does not read costs only itself, `merge` and `follow` of
+[virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go) (Q-RPM-9710); unit
+`TestR_RPM_019_APackageOfARemoteMemberThatDoesNotReadCostsOnlyItself`, `TestR_RPM_019_AnEntryOfTheOtherListsThatDoesNotReadIsNamed`.
 
 ```mermaid
 flowchart LR
@@ -1071,9 +1082,10 @@ flowchart LR
 - **The merge.** For each root, the members' packages in the members' order; a `<NEVRA>` comes from the first member that has it, so a
   local package shadows a remote's of the same `<NEVRA>`; `filelists` and `other` follow `primary`'s choice by `pkgid` (Q-RPM-25). The
   members of a root, local ones included, share the 256 MiB of rows of R-RPM-016, some eight repositories of the size of Fedora's
-  `Everything`; past them the root fails with `member_invalid` and keeps its generation (Q-RPM-209).
+  `Everything`; past them the root fails with `member_invalid` and keeps its generation (Q-RPM-209). A remote member's package is listed when
+  its entries in all three lists read; else it is left out of the three, and a `<NEVRA>` comes from the next member that has it (Q-RPM-9710).
 - **Member paths.** Every package's `location href` becomes `members/<memberKey>/<the member's href>`, below the root, so a client
-  asks `<root>/members/<memberKey>/<href>` (Q-RPM-66); its other bytes stay the member's. Such a path resolves on that member, which must
+  asks `<root>/members/<memberKey>/<href>` (Q-RPM-66); its other bytes stay the member's where it uses createrepo_c's prefixes (Q-RPM-9710). Such a path resolves on that member, which must
   be an active member of the virtual (`404` otherwise), with the virtual's patterns, pins and claims, the member's read rule and a remote
   member's fill rule (R-AUTHZ-009), as Debian's (R-DEB-027); the answer names the member in `Quader-Resolved-From`. A remote member's
   index that sends a client to another server is refused by that member (R-RPM-016): the root fails with `member_invalid` and keeps its
@@ -1095,7 +1107,9 @@ Acceptance criteria:
   member path equals the member's bytes; with `cacheFillAction` `deploy`, a reader who may not fill reads metadata that list the local
   package and the remote's cached one, not its uncached one, verify with the virtual's key and name the merged `updateinfo`.
 - Unit (`formatdata/rpm`): two members past the shared bound fail the root under the virtual repository's name, a member past it alone
-  under its own; an index a remote member refuses fails it as `member_invalid` under the member's name.
+  under its own; an index a remote member refuses fails it as `member_invalid` under the member's name. A remote member's package of which one
+  entry does not read is in none of the merged lists and the next member's copy is; a list that lacks a package without such an entry, and an
+  unreadable entry of a local member, fail the root.
 
 ### R-RPM-020 · Virtual: advisories, groups and modules are merged
 Priority: **P2** · Covers: PKG-RPM-015
@@ -1116,14 +1130,16 @@ Unlike the catalogue's merge (PKG-RPM-015 leaves advisories out), a virtual merg
 
 - Without `modules`, dnf on RHEL 8 and 9 would treat a remote's modular packages as ordinary ones and pick the newest stream's [I];
   merging them keeps the client's stream choice.
-- Each merged file and each member's file has at most 256 MiB. A member's element is copied byte for byte (Q-RPM-38); its files are read
-  one after the other, a modules file within R-RPM-011's bounds of a document (Q-RPM-210).
+- Each merged file and each member's file has at most 256 MiB. A member's element is copied byte for byte (Q-RPM-38), or
+  under the merged file's prefixes; an advisory or a group that does not read is left out, alone (Q-RPM-9710). The members' files are read
+  one after the other, a modules file within R-RPM-011's bounds of a document (Q-RPM-210) and refused whole.
 
 Acceptance criteria:
 
 - Integration `rpmvirtual`: a virtual over two members with an `updateinfo` each names both members' advisories once; a module
   document of the stub's root is present in the virtual's `modules`.
-- Unit (`rpm/repodata`): `stream: 1.10` and `stream: 1.1` are two streams, `20` and `"20"` one; a document of an unknown kind is kept once.
+- Unit (`rpm/repodata`): `stream: 1.10` and `stream: 1.1` are two streams, `20` and `"20"` one; a document of an unknown kind is kept once. An advisory
+  and a group past a bound are left out and the others merged (`TestR_RPM_020_AnAdvisoryOrAGroupThatDoesNotReadCostsOnlyItself`).
 
 ### R-RPM-021 · Virtual: its own key, the build and the refresh
 Priority: **P2** · Covers: PKG-RPM-013, PKG-RPM-015
@@ -1143,7 +1159,7 @@ repository (package RPM-REINDEX): `KeepsIndex` of [index.go](../../../internal/f
   `Everything`, 1.2 GB uncompressed, takes seconds of CPU [I]).
 - **A member that fails** with a stored copy contributes it; one without fails the build, which keeps the previous generation (Q-DEB-21's
   rule): the root reads `failed` with the reason `member_unavailable` (an upstream that could not be asked, retried) or `member_invalid`
-  (metadata that do not read, do not hold to their checksums or pass a bound, a member's file or the merged lists, rebuilt by the member's
+  (metadata that do not read beyond single entries (Q-RPM-9710), do not hold to their checksums or pass a bound, a member's file or the merged lists, rebuilt by the member's
   next change; the log names the member, or the virtual where no member is at fault alone). `member_withheld` is a local member
   whose metadata are withheld after a restore (Q-ARCH-1534): the member's build queues this one again.
 - **Inputs.** A root records the fingerprint of what its merge read: the virtual's configuration and its members', the claims, the
@@ -2115,7 +2131,7 @@ when `SOURCEPACKAGE` is set [V-doc] its `parsehdr.c`; rpm's `headerIsSource` ask
 ### Q-RPM-38 · Upstream metadata are read element by element and merged byte for byte
 
 Status: **Decided by the development agent** on 2026-12-17 while building RPM-3 — selected from the options below; it stands until the
-owner objects.
+owner objects. **Narrowed** on 2026-12-26 by Q-RPM-9710: any prefix is read, and an entry that does not read costs only itself.
 
 Context: Fedora's `primary` is 191 MB uncompressed [V-live]; a virtual copies a remote member's packages into its own `primary`,
 `filelists` and `other` (R-RPM-019). Every file `createrepo_c` writes declares its namespaces on the root, `rpm` for the RPM namespace,
@@ -2123,7 +2139,7 @@ and none below [V-run]. Go's XML decoder holds a whole token in memory, and its 
 
 | Option | For | Against |
 |---|---|---|
-| (a) A streaming reader that keeps one child element at a time (at most 64 MiB) and each token (at most 256 KiB, a comment and a CDATA section whole); the root may declare only its namespaces with the prefix `rpm`, no element below it any; a document type declaration only without an internal subset; checksums SHA-1 or SHA-2, no MD5; the merge copies an element's bytes (chosen) | Memory bounded by an element, whatever the file; a merged package is what the member served, unknown elements and attributes included; no rendering of a remote's packages | Metadata of a tool that uses other prefixes are refused (H-4014) |
+| (a) A streaming reader that keeps one child element at a time (at most 64 MiB) and each token (at most 256 KiB, a comment and a CDATA section whole); the root may declare only its namespaces with the prefix `rpm`, no element below it any; a document type declaration only without an internal subset; checksums SHA-1 or SHA-2, no MD5; the merge copies an element's bytes (chosen) | Memory bounded by an element, whatever the file; a merged package is what the member served, unknown elements and attributes included; no rendering of a remote's packages | Metadata of a tool that uses other prefixes are refused |
 | (b) Parse every package into a structure and render it anew | Any prefix | Unknown elements lost; every remote package rendered at every build |
 | (c) Re-encode the tokens with Go's encoder | Any prefix | A namespace declaration on every element: files several times larger |
 
@@ -3451,8 +3467,8 @@ client, and `filelists` and `other` are not parsed at all.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) A scan of the decompressed stream, tag by tag, for a `location` and a delta's `filename` (chosen)** | Seconds for the largest file; refuses none of the files of H-4014 | A small reader of its own, which must read at least what a client reads |
-| (b) The XML reader of the parse | No new code | Its rules on prefixes and lengths (Q-RPM-38) would refuse files clients read today |
+| **(a) A scan of the decompressed stream, tag by tag, for a `location` and a delta's `filename` (chosen)** | Seconds for the largest file; refuses no file for its prefixes or lengths | A small reader of its own, which must read at least what a client reads |
+| (b) The XML reader of the parse | No new code | Its rules (Q-RPM-38) would refuse files clients read today |
 | (c) The background parse alone | Nobody waits | It comes after the client |
 
 **Choice:** (a). A file whose name carries its digest streams to the client that leads its fetch, and a refusal comes before its last bytes
@@ -3777,7 +3793,7 @@ three lists [V, measured 2026-12-25]:
   are two header strings, 128 KiB. A package of 290,000 files, about what a header holds, fits while its paths average below some 214 bytes.
 - **The cut for an endpoint** reads what a virtual's merge wrote. An element of a remote member at the reader's bound grows where its
   location is written anew, by the member path and by escapes the upstream did not need; `Expose` takes that much more.
-- **A remote's lists** keep the readers' numbers (R-RPM-016, H-4014). The sum of a root's entries is held by Q-RPM-4250.
+- **A remote's lists** keep the readers' numbers (R-RPM-016); past them a package is left out (Q-RPM-9710). The sum of a root's entries is held by Q-RPM-4250.
 
 **Applied in the spec:** R-RPM-002, R-RPM-005, R-RPM-009, R-RPM-029, Q-RPM-206, Q-RPM-209, Q-RPM-1750.
 
@@ -3855,7 +3871,7 @@ A change of the folder depth keeps `rpm_depth_conflict`: it is one more thing th
 | Option | For | Against |
 |---|---|---|
 | **(a) The three writes that add to a local root: the upload, the restore from the trash, the change of the depth (chosen)** | There is no other | A package taken once can be refused on its way out of the trash |
-| (b) The roots of a remote and of a virtual too | One rule for every class | A remote lists what its upstream lists, held at the parse (R-RPM-016, H-4014); a virtual's merge has Q-RPM-209 |
+| (b) The roots of a remote and of a virtual too | One rule for every class | A remote lists what its upstream lists, held at the parse (R-RPM-016); a virtual's merge has Q-RPM-209 |
 
 **Choice:** (a) in each.
 
@@ -4004,6 +4020,66 @@ attached documents (R-RPM-011).
 
 **Applied in the spec:** R-RPM-011, R-RPM-014, R-RPM-015, R-RPM-016, Q-RPM-19, Q-RPM-680.
 
+### Q-RPM-9710 · An entry of an upstream's lists that does not read costs only itself
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-51c) — selected from the options below; it stands until the owner
+objects. **Built:** `stream` of [stream.go](../../../internal/formats/rpm/repodata/stream.go), `renamer` of
+[names.go](../../../internal/formats/rpm/repodata/names.go), `ReadPrimary` and `ReadPackageIDs` of
+[upstream.go](../../../internal/formats/rpm/repodata/upstream.go), `parsePrimary` of
+[remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go), `merge` and `follow` of
+[virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go). Tests: those of R-RPM-016, R-RPM-019 and R-RPM-020. Narrows Q-RPM-38.
+
+Context: one package with a value outside its rule, an element above 64 MiB or a text above 256 KiB refused the whole list: a remote listed
+nothing new of the root and a virtual kept its previous generation. So did a list that binds the RPM namespace to another prefix than `rpm`
+or declares a namespace below its root, which XML allows.
+
+**An entry that does not read**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) It is left out of what Quader lists and counted in the log; a remote passes the file on with it, a virtual's merge does not name it (chosen)** | Every other package is listed; the upstream's signed file stays as it is (Q-RPM-18) | The remote's file names a package Quader does not list |
+| (b) The list is refused whole (Q-RPM-38) | Quader lists all or nothing of a file | One bad entry costs the root |
+
+**Another prefix**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A name counts by its namespace; for a merge an entry is written with the merged file's prefixes, and what belongs to neither namespace is left out of it (chosen)** | Any writer's list reads; an entry under createrepo_c's prefixes keeps its bytes | A vendor's own elements are lost in a virtual |
+| (b) The entry keeps its prefixes and gets its declarations | Nothing is lost | A reader that goes by the prefix finds nothing in it |
+| (c) Another prefix costs the entry | No new code | It would cost every entry of such a list |
+
+**Choice:** (a) in each. The bounds of the whole file are checked before an entry counts as left out:
+
+```mermaid
+flowchart TD
+  f["an upstream's list"] --> w{"well-formed, within the file's bounds,<br/>names no other server"}
+  w -->|no| r["refused whole: the previous rows<br/>or generation stay"]
+  w -->|yes| e{"does an entry read?"}
+  e -->|yes| l["listed"]
+  e -->|no| o["left out, counted in the log"]
+  o --> n{"does any entry read?"}
+  n -->|no| r
+```
+
+| Whose fault | What |
+|---|---|
+| The entry's | A value outside its rule or length, an element named twice, an element above 64 MiB, a token above 256 KiB, an attribute named twice, attributes without white space between them, an XML declaration inside it, the prefix `rpm` bound to another namespace |
+| The file's | 2,000,000 entries, 4 GiB decompressed, 256 MiB of rows, 64 levels, a tag of which more than 512 KiB are left once its values are cut, a token above 256 KiB outside an entry, an internal subset, an address of another server, the prefix `rpm` bound to another namespace on the root |
+
+- **A virtual** lists a package when its entries in `primary`, `filelists` and `other` read. `primary` is chosen first; where a later list then
+  lacks a package for an entry that does not read, the lists are merged once more without it. A list that lacks a package for no such
+  reason still fails the root.
+- **Quader's own lists** are held to all of it: an unreadable entry of a local repository's generation refuses the read. The advisories and
+  groups of a local member were written by a person, so there one that does not read is left out as an upstream's is.
+- **A package left out** has no row: a remote that is asked for its file passes it on without a checksum to hold it to (H-4120), and the
+  shadowing check (R-RPM-018) does not know its name.
+- **The modules file** is still refused whole (Q-RPM-210).
+
+115 metadata files, Fedora 43's `Everything` with 77,664 packages among them, read to the same rows and bytes as before, no entry left out,
+in about the same time (92 s of CPU after 87 s for the whole run) [V, measured 2026-12-26].
+
+**Applied in the spec:** R-RPM-016, R-RPM-019, R-RPM-020, R-RPM-021, Q-RPM-38, H-4120.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -4084,14 +4160,6 @@ Component: the reader and the renderer (R-RPM-003, R-RPM-005). Subject: a packag
 declares a weak dependency as a requirement with the flag `MISSINGOK` or in the tags `OLDSUGGESTS` and `OLDENHANCES`: Quader lists the
 first as a requirement and drops the others, as `createrepo_c` built without its legacy option does. Live once RPM-4 lands. What makes it
 real: old packages republished into a local repository; dnf then insists on a dependency the packager meant as optional.
-
-### H-4014 · Upstream metadata with other namespace prefixes or a package element above 64 MiB are refused
-
-Component: the streaming reader (R-RPM-016, Q-RPM-38). Subject: a remote whose upstream's `primary`, `filelists`, `other`, `updateinfo`
-or `comps` were not written by `createrepo_c` and bind the RPM namespace to another prefix or declare a namespace below the root, or a
-package whose file list is above 64 MiB as XML. The remote keeps its previous rows and a virtual its previous generation. Live once RPM-6
-and RPM-8 land. What makes it real: a repository built by another tool; the distributions of the presets build theirs with `createrepo_c`
-[I, not checked for each].
 
 ### H-4986 · A repository whose metadata name another server is not served
 
@@ -4182,8 +4250,9 @@ real: a virtual over a large root on a replica with a tight memory limit, beside
 ### H-4120 · A package is held to its row only once a parse names it
 
 Component: the digests (R-RPM-016, Q-RPM-57). Subject: a package fetched through a remote before the parse of its root wrote its row,
-or one whose row names it by SHA-1 or SHA-512. The first is stored unchecked until the parse removes it when its SHA-256 differs; the
-second is checked at the fill but not after a later parse. Live since RPM-6. What makes it real: a client that reads a root's
+one whose row names it by SHA-1 or SHA-512, or one whose entry does not read (Q-RPM-9710). The first is stored unchecked until the parse
+removes it when its SHA-256 differs; the second is checked at the fill but not after a later parse; the third has no row and stays
+unchecked. Live since RPM-6. What makes it real: a client that reads a root's
 `primary` and a package within the first seconds of a new `repomd.xml`, against a forged upstream; the client's own check of the
 package's checksum against `primary` refuses it.
 

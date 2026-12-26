@@ -137,7 +137,7 @@ func merged(t *testing.T, lim repodata.Limits, roots ...[]repodata.Entries) erro
 				read.Frames[k] += int64(len(e.Of(k)))
 			}
 		}
-		if _, err := repodata.ReadPrimary(strings.NewReader(files[repodata.Primary].String()), lim, func(p repodata.PackageRow) error {
+		if _, err := repodata.ReadPrimary(strings.NewReader(files[repodata.Primary].String()), lim, nil, func(p repodata.PackageRow) error {
 			read.Kept += p.KeptBytes()
 			lists[repodata.Primary].Add(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+strings.Repeat("k", 64)+"/"+p.Location))
 			return nil
@@ -145,7 +145,7 @@ func merged(t *testing.T, lim repodata.Limits, roots ...[]repodata.Entries) erro
 			return err
 		}
 		for _, k := range kinds[1:] {
-			if _, err := repodata.ReadPackageIDs(strings.NewReader(files[k].String()), k, lim, func(_ string, raw []byte) error {
+			if _, err := repodata.ReadPackageIDs(strings.NewReader(files[k].String()), k, lim, nil, func(_ string, raw []byte) error {
 				lists[k].Add(raw)
 				return nil
 			}); err != nil {

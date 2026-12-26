@@ -120,7 +120,7 @@ func TestR_RPM_029_MetadataAVirtualPublishedReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n, err := repodata.ReadPrimary(r, repodata.DefaultLimits(), func(p repodata.PackageRow) error {
+	if n, err := repodata.ReadPrimary(r, repodata.DefaultLimits(), nil, func(p repodata.PackageRow) error {
 		merged[repodata.Primary].Add(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+strings.Repeat("k", 64)+"/"+p.Location))
 		return nil
 	}); err != nil || n != 1 {
@@ -155,7 +155,7 @@ func TestR_RPM_029_AMembersLargestElementIsStillCut(t *testing.T) {
 		id + `</checksum><location href='` + strings.Repeat(`"`, repodata.MaxLocationBytes) + `'/><description></description></package>`
 	element = strings.Replace(element, "<description>", "<description>"+strings.Repeat("a", lim.ElementBytes-len(element)), 1)
 	merged := build.Merged{{}, {}, {}}
-	n, err := repodata.ReadPrimary(strings.NewReader(string(repodata.Primary.Head(1))+element+string(repodata.Primary.Tail())), lim, func(p repodata.PackageRow) error {
+	n, err := repodata.ReadPrimary(strings.NewReader(string(repodata.Primary.Head(1))+element+string(repodata.Primary.Tail())), lim, nil, func(p repodata.PackageRow) error {
 		merged[repodata.Primary].Add(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+strings.Repeat("k", 64)+"/"+p.Location))
 		return nil
 	})

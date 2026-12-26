@@ -208,7 +208,7 @@ func FuzzR_RPM_016_CheckAddresses(f *testing.F) {
 		if repodata.CheckAddresses(bytes.NewReader(doc), "x.xml", repodata.Named{}, 1<<20) != nil {
 			return
 		}
-		_, err := repodata.ReadPrimary(bytes.NewReader(doc), repodata.DefaultLimits(), func(repodata.PackageRow) error { return nil })
+		_, err := repodata.ReadPrimary(bytes.NewReader(doc), repodata.DefaultLimits(), nil, func(repodata.PackageRow) error { return nil })
 		if foreign := (*repodata.ForeignAddress)(nil); errors.As(err, &foreign) {
 			t.Fatalf("the scan passed a file whose package names %s", foreign.Address)
 		}

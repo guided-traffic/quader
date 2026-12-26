@@ -52,7 +52,7 @@ func TestR_RPM_019_AMergedFileIsTheMembersElements(t *testing.T) {
 	}
 	ids := map[string]bool{}
 	golden := testdata(t, "createrepo", "primary.xml")
-	_, err := repodata.ReadPrimary(bytes.NewReader(golden), repodata.DefaultLimits(), func(p repodata.PackageRow) error {
+	_, err := repodata.ReadPrimary(bytes.NewReader(golden), repodata.DefaultLimits(), nil, func(p repodata.PackageRow) error {
 		ids[p.Checksum] = true
 		merged[repodata.Primary].Add(repodata.Relocate(p.Raw, p.LocationSpan, prefix+p.Location))
 		merged[repodata.Primary].Flush()
@@ -62,7 +62,7 @@ func TestR_RPM_019_AMergedFileIsTheMembersElements(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, k := range []repodata.Kind{repodata.Filelists, repodata.Other} {
-		n, err := repodata.ReadPackageIDs(bytes.NewReader(testdata(t, "createrepo", k.Type()+".xml")), k, repodata.DefaultLimits(),
+		n, err := repodata.ReadPackageIDs(bytes.NewReader(testdata(t, "createrepo", k.Type()+".xml")), k, repodata.DefaultLimits(), nil,
 			func(id string, raw []byte) error {
 				if !ids[id] {
 					t.Errorf("%s names %s, which primary does not", k.Type(), id)
@@ -89,7 +89,7 @@ func TestR_RPM_019_AMergedFileIsTheMembersElements(t *testing.T) {
 		}
 	}
 	for _, k := range []repodata.Kind{repodata.Filelists, repodata.Other} {
-		if n, err := repodata.ReadPackageIDs(writeChunks(t, k, merged[k]), k, repodata.DefaultLimits(), func(string, []byte) error { return nil }); err != nil || n != 2 {
+		if n, err := repodata.ReadPackageIDs(writeChunks(t, k, merged[k]), k, repodata.DefaultLimits(), nil, func(string, []byte) error { return nil }); err != nil || n != 2 {
 			t.Errorf("the merged %s: %d packages, %v", k.Type(), n, err)
 		}
 	}
@@ -113,7 +113,7 @@ func TestR_RPM_019_RelocateKeepsTheMemberPathAlone(t *testing.T) {
 		}
 	}
 	noID := `<filelists xmlns="http://linux.duke.edu/metadata/filelists" packages="1"><package name="a" arch="noarch"></package></filelists>`
-	if _, err := repodata.ReadPackageIDs(strings.NewReader(noID), repodata.Filelists, repodata.DefaultLimits(), func(string, []byte) error { return nil }); !errors.Is(err, repodata.ErrInvalid) {
+	if _, err := repodata.ReadPackageIDs(strings.NewReader(noID), repodata.Filelists, repodata.DefaultLimits(), nil, func(string, []byte) error { return nil }); !errors.Is(err, repodata.ErrInvalid) {
 		t.Errorf("a package without a pkgid: %v", err)
 	}
 }

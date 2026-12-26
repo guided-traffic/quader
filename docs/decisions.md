@@ -22908,10 +22908,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-119 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+120 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 119 questions</summary>
+<summary>Q-RPM: 120 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23034,6 +23034,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-2900](spec/formats/rpm.md#q-rpm-2900--an-entry-is-held-to-its-readers-bounds-while-it-is-written) | An entry is held to its readers' bounds while it is written | Decided by the development agent on 2026-12-25 | (a) in each. | — |
 | [Q-RPM-4250](spec/formats/rpm.md#q-rpm-4250--a-local-root-lists-no-more-than-quaders-readers-take-of-one-root) | A local root lists no more than Quader's readers take of one root | Decided by the development agent on 2026-12-25 | (a) in each. | — |
 | [Q-RPM-6120](spec/formats/rpm.md#q-rpm-6120--a-remote-serves-of-an-upstreams-repodata-only-what-repomdxml-names-and-reads-the-key-and-the-attached-documents) | A remote serves of an upstream's `repodata/` only what `repomd.xml` names, and reads the key and the attached documents | Decided by the development agent on 2026-12-26 | (a) and (a). | — |
+| [Q-RPM-9710](spec/formats/rpm.md#q-rpm-9710--an-entry-of-an-upstreams-lists-that-does-not-read-costs-only-itself) | An entry of an upstream's lists that does not read costs only itself | Decided by the development agent on 2026-12-26 | (a) in each. | — |
 
 </details>
 

@@ -25,8 +25,8 @@ import (
 //
 // The scan is a reader beside the client's own, so it reads at least as widely: an element and an attribute count by their local name,
 // whatever their prefix, and what would let the two read different text is refused (an encoding other than UTF-8, an internal subset, an
-// undefined entity, an attribute named twice). It has none of the limits of stream (H-4014): a remote passes on files Quader itself
-// does not read.
+// undefined entity, an attribute named twice). It has none of the limits of stream: a remote passes on files Quader itself does
+// not read, whole or in an entry (Q-RPM-9710).
 
 // ForeignAddress is the refusal of a file that sends its clients to another server.
 type ForeignAddress struct {

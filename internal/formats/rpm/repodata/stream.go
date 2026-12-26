@@ -118,6 +118,9 @@ func Decompress(r io.Reader, location string, max int64) (io.Reader, error) {
 // bounds every token (the run from one markup's '<' to the next, a comment, a CDATA section or a processing instruction as a whole)
 // and refuses a document type declaration with an internal subset, so that no entity is ever defined. It is an io.ByteReader, so
 // the decoder reads it byte by byte and its InputOffset counts what guard handed out.
+//
+// Where the reader may leave an entry out (cuts), a token past its bound inside one is cut and not refused: guard hands on no more of the
+// text, the value or the comment and then its end, so that the decoder finds the end of the entry, which was then cut (Q-RPM-9710).
 type guard struct {
 	r     *bufio.Reader
 	file  string
@@ -125,16 +128,25 @@ type guard struct {
 	off   int64
 	run   int
 	state int
+	quote byte
 	last  [2]byte
+	// cuts says that a token past its bound is cut; cut that one was since the caller last cleared it, dropping that its rest is being
+	// dropped. owed is the end of what was cut, still to be handed out.
+	cuts, cut, dropping bool
+	owed                string
+	// tight says that an attribute followed another without white space since the caller last cleared it.
+	tight bool
 	// buf holds the bytes handed out from offset base on: the decoder's current token, or the element being read.
 	base int64
 	buf  []byte
 }
 
-// The states of guard's scan.
+// The states of guard's scan. stTag is a tag outside the quotes of its values, stValue inside them.
 const (
 	stText = iota
 	stLt
+	stTag
+	stValue
 	stBang
 	stComment
 	stCDATA
@@ -158,19 +170,35 @@ func (g *guard) Read(p []byte) (int, error) {
 }
 
 func (g *guard) ReadByte() (byte, error) {
-	c, err := g.r.ReadByte()
-	if err != nil {
-		return 0, err
+	for g.owed == "" {
+		c, err := g.r.ReadByte()
+		if err != nil {
+			return 0, err
+		}
+		was := g.state
+		if err := g.scan(c); err != nil {
+			return 0, err
+		}
+		if g.run <= g.lim.TokenBytes {
+			return g.hand(c), nil
+		}
+		keep, err := g.past(c, was)
+		if err != nil {
+			return 0, err
+		}
+		if keep {
+			return g.hand(c), nil
+		}
 	}
-	if err := g.scan(c); err != nil {
-		return 0, err
-	}
+	c := g.owed[0]
+	g.owed = g.owed[1:]
+	return g.hand(c), nil
+}
+
+func (g *guard) hand(c byte) byte {
 	g.off++
-	if len(g.buf) >= g.lim.ElementBytes+g.lim.TokenBytes {
-		return 0, invalid(g.file, "an element is larger than %d bytes", g.lim.ElementBytes)
-	}
 	g.buf = append(g.buf, c)
-	return c, nil
+	return c
 }
 
 func (g *guard) scan(c byte) error {
@@ -178,7 +206,7 @@ func (g *guard) scan(c byte) error {
 	switch g.state {
 	case stText:
 		if c == '<' {
-			g.state, g.run = stLt, 1
+			g.state, g.run, g.dropping = stLt, 1, false
 		}
 	case stLt:
 		switch c {
@@ -187,7 +215,21 @@ func (g *guard) scan(c byte) error {
 		case '?':
 			g.state = stPI
 		default:
+			g.state = stTag
+		}
+	case stTag:
+		switch c {
+		case '>':
 			g.state = stText
+		case '"', '\'':
+			g.state, g.quote = stValue, c
+		case ' ', '\t', '\r', '\n', '/':
+		default:
+			g.tight = g.tight || g.last[1] == g.quote
+		}
+	case stValue:
+		if c == g.quote {
+			g.state = stTag
 		}
 	case stBang:
 		switch c {
@@ -219,10 +261,42 @@ func (g *guard) scan(c byte) error {
 		}
 	}
 	g.last = [2]byte{g.last[1], c}
-	if g.run > g.lim.TokenBytes {
-		return invalid(g.file, "a token is larger than %d bytes", g.lim.TokenBytes)
-	}
 	return nil
+}
+
+// past decides about c, a byte of a token past its bound, read in the state was: whether it is handed out. The names and the marks of a
+// tag are, since the decoder needs them, and a token of twice the bound refuses the file.
+func (g *guard) past(c byte, was int) (keep bool, err error) {
+	if !g.cuts || g.run > 2*g.lim.TokenBytes {
+		return false, invalid(g.file, "a token is larger than %d bytes", g.lim.TokenBytes)
+	}
+	g.cut = true
+	switch {
+	case g.state != was:
+		// c ends what was cut. The end of a comment, a section or an instruction has more than the one byte.
+		if g.dropping {
+			g.owed = map[int]string{stComment: "-->", stCDATA: "]]>", stPI: "?>"}[was]
+			g.dropping = false
+		}
+		return g.owed == "", nil
+	case was != stText && was != stValue && was != stComment && was != stCDATA && was != stPI:
+		return true, nil
+	case !g.dropping && !g.mayCut(c, was):
+		return true, nil
+	}
+	g.dropping = true
+	g.run--
+	return false, nil
+}
+
+// maxReference is the longest reference (&#x10FFFF;) with room for leading zeros.
+const maxReference = 32
+
+// mayCut reports whether the token may end before c: not inside a character or a reference, which the decoder would refuse, nor after a
+// '-' of a comment, whose end would then begin with it.
+func (g *guard) mayCut(c byte, was int) bool {
+	tail := g.buf[max(0, len(g.buf)-maxReference):]
+	return c&0xc0 != 0x80 && bytes.LastIndexByte(tail, '&') <= bytes.LastIndexByte(tail, ';') && (was != stComment || tail[len(tail)-1] != '-')
 }
 
 // mark drops the bytes before offset at, which the caller no longer needs.
@@ -241,7 +315,8 @@ func (g *guard) slice(from, to int64) []byte {
 	return g.buf[from-g.base : to-g.base]
 }
 
-// element is what a reader of one child element of the root gets: its tokens, then its bytes as the file holds them.
+// element is what a reader of one child element of the root gets: its tokens, then its bytes as a merge copies them. An unread error is
+// the element's fault and costs it alone where the reader may leave one out; any other error ends the read.
 type element interface {
 	// token is called for every token inside the element, the element's own start and end at depth 1.
 	token(depth int, tok xml.Token) error
@@ -252,10 +327,32 @@ type element interface {
 // spanner is an element reader that is also told where each of its tokens lies in the element's bytes: from the token's first byte to
 // the byte after it, counted from the element's start.
 type spanner interface {
-	span(depth int, tok xml.Token, from, to int64)
+	span(depth int, tok xml.Token, from, to int)
 }
 
-// rootSpec says what a file's root is: its namespace, its name, the namespace prefixes it may declare and the children of interest.
+// unread is the fault of a single entry (Q-RPM-9710): a value outside its rule or a bound of one entry.
+type unread struct{ why *Error }
+
+func (u unread) Error() string { return u.why.Error() }
+
+func notRead(file, format string, args ...any) error { return unread{invalid(file, format, args...)} }
+
+// Unread counts the entries of a file that a reader left out because they do not read, and keeps the first one's fault.
+type Unread struct {
+	Count int
+	First error
+}
+
+// Add counts an entry left out for why.
+func (u *Unread) Add(why error) {
+	if u.Count == 0 {
+		u.First = why
+	}
+	u.Count++
+}
+
+// rootSpec says what a file's root is: its namespace, its name, the prefixes a merged file of its kind declares beside it and the children
+// of interest.
 type rootSpec struct {
 	file       string
 	space      string
@@ -266,93 +363,228 @@ type rootSpec struct {
 	alone bool
 	// child returns the reader of a child element of interest, or nil to skip the element.
 	child func(xml.StartElement) element
+	// left is told of every child element of interest that does not read, which is left out. Nil refuses the file for it.
+	left func(e element, why error)
 }
 
-// stream reads a metadata file element by element within lim: the root as spec says, then each child the spec wants, with its
-// bytes. An element may declare no namespace of its own, so that its bytes mean the same below any root of its kind (Q-RPM-38).
+// stream reads a metadata file element by element within lim: the root as spec says, then each child the spec wants, with its bytes. The
+// bytes mean the same below the root of a merged file: those of an entry under other prefixes are written anew (renamer). It returns the
+// number of child elements.
+//
+//	an entry of interest ─▶ read, and handed over at its end
+//	                    ─▶ a fault of its own: left out and counted where spec.left is set, else the file is refused
+//	the document         ─▶ not well-formed, nested too deep, past a bound of the whole file, or none of its entries reads: refused
 func stream(r io.Reader, spec rootSpec, lim Limits) (int, error) {
 	g := newGuard(r, spec.file, lim)
-	dec := xml.NewDecoder(g)
-	dec.Strict = true
-	depth, count, roots := 0, 0, 0
-	var cur element
-	var start int64
+	s := &streamer{spec: spec, lim: lim, g: g, dec: xml.NewDecoder(g)}
+	s.dec.Strict = true
 	for {
-		if cur == nil {
-			g.mark(dec.InputOffset())
+		if s.cur == nil {
+			g.mark(s.dec.InputOffset())
 		}
-		off := dec.InputOffset()
-		tok, err := dec.Token()
+		g.cuts, g.cut, g.tight = spec.left != nil && s.depth > 0, false, false
+		off := s.dec.InputOffset()
+		tok, err := s.dec.Token()
 		if errors.Is(err, io.EOF) {
-			if depth != 0 {
-				return count, invalid(spec.file, "the document ends inside an element")
-			}
-			if spec.alone && roots == 0 {
-				return count, invalid(spec.file, "no root element")
-			}
-			return count, nil
+			return s.count, s.end()
 		}
 		if err != nil {
 			var e *Error
 			if errors.As(err, &e) || untrusted.IsTooLarge(err) {
-				return count, err
+				return s.count, err
 			}
-			return count, invalid(spec.file, "not well-formed XML: %v", err)
+			return s.count, invalid(spec.file, "not well-formed XML: %v", err)
 		}
-		if spec.alone && depth == 0 {
-			if err := outsideRoot(spec.file, tok, off, &roots); err != nil {
-				return count, err
-			}
+		if err := s.next(tok, off); err != nil {
+			return s.count, err
 		}
-		switch t := tok.(type) {
-		case xml.StartElement:
-			depth++
-			if depth > lim.Depth {
-				return count, invalid(spec.file, "elements nest deeper than %d", lim.Depth)
-			}
-			if err := checkNamespaces(spec, t, depth); err != nil {
-				return count, err
-			}
-			if depth == 2 {
-				count++
-				if count > lim.Elements {
-					return count, invalid(spec.file, "more than %d elements", lim.Elements)
-				}
-				if t.Name.Space == spec.childSpace {
-					cur = spec.child(t)
-				}
-				start = off
-			}
-		case xml.EndElement:
-			depth--
-		case xml.Directive:
-			if depth > 0 {
-				return count, invalid(spec.file, "a declaration inside the document")
-			}
+	}
+}
+
+// streamer is the state of one stream.
+type streamer struct {
+	spec rootSpec
+	lim  Limits
+	g    *guard
+	dec  *xml.Decoder
+	// depth counts the open elements, count the child elements of the root, roots the elements at the top.
+	depth, count, roots int
+	// read says that an entry was handed over; left counts those left out, first is the fault of the first of them.
+	read  bool
+	left  int
+	first *Error
+	// cur reads the entry that began at start, nil outside one and once it is left out.
+	cur   element
+	start int64
+	// renames says that the root names a namespace otherwise than a merged file; names writes the entry anew, nil while its bytes serve.
+	renames bool
+	names   *renamer
+}
+
+// end is the end of the document.
+func (s *streamer) end() error {
+	switch {
+	case s.depth != 0:
+		return invalid(s.spec.file, "the document ends inside an element")
+	case s.spec.alone && s.roots == 0:
+		return invalid(s.spec.file, "no root element")
+	case s.left > 0 && !s.read:
+		return invalid(s.spec.file, "none of its %d entries reads; the first: %s", s.left, s.first.Rule)
+	}
+	return nil
+}
+
+// next takes the token that starts at offset off.
+func (s *streamer) next(tok xml.Token, off int64) error {
+	if s.spec.alone && s.depth == 0 {
+		if err := outsideRoot(s.spec.file, tok, off, &s.roots); err != nil {
+			return err
 		}
-		if cur != nil && depth >= 1 {
-			d := depth - 1
-			if _, end := tok.(xml.EndElement); end {
-				d = depth
+	}
+	level := s.depth
+	switch t := tok.(type) {
+	case xml.StartElement:
+		s.depth++
+		level = s.depth
+		if err := s.open(t, off); err != nil {
+			return err
+		}
+	case xml.EndElement:
+		s.depth--
+	case xml.Directive:
+		if s.depth > 0 {
+			return invalid(s.spec.file, "a declaration inside the document")
+		}
+	}
+	if s.g.cut && level < 2 {
+		return invalid(s.spec.file, "a token is larger than %d bytes", s.lim.TokenBytes)
+	}
+	if s.cur == nil {
+		return nil
+	}
+	err := s.entry(level-1, tok, off)
+	var u unread
+	if !errors.As(err, &u) {
+		return err
+	}
+	if s.spec.left == nil {
+		return u.why
+	}
+	if s.left++; s.left == 1 {
+		s.first = u.why
+	}
+	s.spec.left(s.cur, u.why)
+	s.cur, s.names = nil, nil
+	return nil
+}
+
+// open takes the start of an element.
+func (s *streamer) open(t xml.StartElement, off int64) error {
+	switch {
+	case s.depth > s.lim.Depth:
+		return invalid(s.spec.file, "elements nest deeper than %d", s.lim.Depth)
+	case s.depth == 1:
+		return s.root(t)
+	case s.depth > 2:
+		return nil
+	}
+	if s.count++; s.count > s.lim.Elements {
+		return invalid(s.spec.file, "more than %d elements", s.lim.Elements)
+	}
+	if t.Name.Space != s.spec.childSpace {
+		return nil
+	}
+	if s.cur, s.start = s.spec.child(t), off; s.cur != nil && s.renames {
+		s.names = newRenamer(s.spec, nil)
+	}
+	return nil
+}
+
+// root holds the root to its name, whatever its prefix, and notes whether it names a namespace otherwise than a merged file does.
+func (s *streamer) root(t xml.StartElement) error {
+	if t.Name.Space != s.spec.space || t.Name.Local != s.spec.local {
+		return invalid(s.spec.file, "the root element is not %s", s.spec.local)
+	}
+	for _, a := range t.Attr {
+		prefix, declares := declared(a)
+		if !declares {
+			continue
+		}
+		want, known := s.spec.prefixes[prefix]
+		if prefix == "" {
+			want, known = s.spec.space, true
+		} else if known && want != a.Value {
+			return invalid(s.spec.file, "the root declares the prefix %q for %q", prefix, a.Value)
+		}
+		s.renames = s.renames || !known || want != a.Value
+	}
+	return nil
+}
+
+// entry hands a token of the current entry to its reader, and the entry's bytes with its last one. depth is the token's, the entry's own
+// start and end at 1.
+func (s *streamer) entry(depth int, tok xml.Token, off int64) error {
+	end := s.dec.InputOffset()
+	if s.g.cut {
+		return notRead(s.spec.file, "a token is larger than %d bytes", s.lim.TokenBytes)
+	}
+	if end-s.start > int64(s.lim.ElementBytes) {
+		return notRead(s.spec.file, "an element is larger than %d bytes", s.lim.ElementBytes)
+	}
+	if s.g.tight || !wellFormed(tok) {
+		return notRead(s.spec.file, "a tag or an instruction is not well-formed")
+	}
+	raw, from := s.g.slice(s.start, end), int(off-s.start)
+	if t, ok := tok.(xml.StartElement); ok && s.names == nil && s.spec.renames(t) {
+		s.names = newRenamer(s.spec, raw[:from])
+	}
+	if s.names != nil {
+		written := raw[from:]
+		from = len(s.names.out)
+		if err := s.names.add(tok, written, s.lim); err != nil {
+			return err
+		}
+		raw = s.names.out
+	}
+	if err := s.cur.token(depth, xml.CopyToken(tok)); err != nil {
+		return err
+	}
+	if sp, ok := s.cur.(spanner); ok {
+		sp.span(depth, tok, from, len(raw))
+	}
+	if _, last := tok.(xml.EndElement); !last || s.depth != 1 {
+		return nil
+	}
+	if err := s.cur.done(raw); err != nil {
+		return err
+	}
+	s.read, s.cur, s.names = true, nil, nil
+	return nil
+}
+
+// wellFormed holds a token to the rules of XML that its decoder does not: a tag names an attribute once, and the declaration <?xml …?>
+// stands at the start of the document alone. Another reader would refuse the merged file for it.
+func wellFormed(tok xml.Token) bool {
+	switch t := tok.(type) {
+	case xml.ProcInst:
+		return !strings.EqualFold(t.Target, "xml")
+	case xml.StartElement:
+		if len(t.Attr) > 16 {
+			names := make(map[xml.Name]bool, len(t.Attr))
+			for _, a := range t.Attr {
+				names[a.Name] = true
 			}
-			if err := cur.token(d, xml.CopyToken(tok)); err != nil {
-				return count, err
-			}
-			if sp, ok := cur.(spanner); ok {
-				sp.span(d, tok, off-start, dec.InputOffset()-start)
-			}
-			if _, end := tok.(xml.EndElement); end && depth == 1 {
-				raw := g.slice(start, dec.InputOffset())
-				if len(raw) > lim.ElementBytes {
-					return count, invalid(spec.file, "an element is larger than %d bytes", lim.ElementBytes)
+			return len(names) == len(t.Attr)
+		}
+		for i, a := range t.Attr {
+			for _, b := range t.Attr[:i] {
+				if a.Name == b.Name {
+					return false
 				}
-				if err := cur.done(raw); err != nil {
-					return count, err
-				}
-				cur = nil
 			}
 		}
 	}
+	return true
 }
 
 // outsideRoot holds a token at the top of a document to rootSpec.alone, which the XML decoder does not: roots counts the root elements,
@@ -370,28 +602,6 @@ func outsideRoot(file string, tok xml.Token, off int64, roots *int) error {
 		}
 		if len(bytes.Trim(text, " \t\r\n")) > 0 {
 			return invalid(file, "text outside the root element")
-		}
-	}
-	return nil
-}
-
-// checkNamespaces holds the root to its name and declared prefixes, and every element below it to declaring none.
-func checkNamespaces(spec rootSpec, t xml.StartElement, depth int) error {
-	if depth == 1 && (t.Name.Space != spec.space || t.Name.Local != spec.local) {
-		return invalid(spec.file, "the root element is not %s", spec.local)
-	}
-	for _, a := range t.Attr {
-		isDecl := a.Name.Space == "xmlns" || a.Name.Space == "" && a.Name.Local == "xmlns"
-		if !isDecl {
-			continue
-		}
-		if depth > 1 {
-			return invalid(spec.file, "an element below the root declares a namespace")
-		}
-		if a.Name.Space == "xmlns" {
-			if want, ok := spec.prefixes[a.Name.Local]; !ok || want != a.Value {
-				return invalid(spec.file, "the root declares the prefix %q for %q", a.Name.Local, a.Value)
-			}
 		}
 	}
 	return nil

@@ -62,13 +62,15 @@ The stage **Signature** of **Test connection**, for any other remote:
 | signs its `repomd.xml` | a key that verifies it | passes and names the key |
 | signs nothing | empty | passes |
 
-Where Quader ships the key of a well-known registry, the stage offers it before the key published beside the signature: Quader
-checked it; openSUSE's own file holds an expired copy.
+Where Quader ships the key of a well-known registry, the stage offers it first, since Quader checked it;
+openSUSE's file holds an expired copy.
 
-A remote answers `502` for metadata that send dnf to another server, as `createrepo_c --baseurl` writes them, and for a package list
-whose zchunk form differs from the plain one. A `comps.xml`, `updateinfo.xml` or `modules.yaml` that is not one answers `502`.
+A remote answers `502` for metadata that send dnf to another server (`createrepo_c --baseurl`), for a package list whose zchunk form
+differs from the plain one, and for a `comps.xml`, `updateinfo.xml` or `modules.yaml` that is not one.
 
-It passes on unread the SQLite databases of some upstreams. The yum of Enterprise Linux 7 and older is not supported.
+A package whose metadata Quader cannot read is left out; the log says why.
+
+The SQLite databases of some upstreams pass unread; the yum of Enterprise Linux 7 and older is not supported.
 
 Beside packages it serves what `repomd.xml` names, key files, `.treeinfo` and `.discinfo`. Fetch others, such as boot images,
 through a [generic](files-remote-and-virtual.md) remote.
@@ -114,7 +116,7 @@ the member's cached packages only, signed with the same key. Groups, advisories 
 
 The metadata such an endpoint or reader gets are cut at the request. Each replica keeps a cut file in `config.cache.rendition_bytes` only
 up to an eighth of that budget; above it every request cuts the root again, which costs seconds of CPU. Size the budget at eight times the
-largest cut file (measured on 2026-12-18, every package kept):
+largest cut file (2026-12-18, every package kept):
 
 | Root | Packages | Largest cut file | Budget that keeps it |
 |---|---|---|---|

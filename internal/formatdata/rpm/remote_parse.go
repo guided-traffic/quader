@@ -26,6 +26,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -180,7 +181,8 @@ func (p *RemoteParse) parseRoot(ctx context.Context, up discover.Upstream, ref i
 type RootReader = func(ctx context.Context, up discover.Upstream, path string, max int64) ([]byte, bool, error)
 
 // parsePrimary reads the primary the root's snapshot names through up into the root's rows, in one transaction that replaces them, and
-// records the snapshot as parsed while it is still the root's. It returns the number of rows and the compressed primary's size.
+// records the snapshot as parsed while it is still the root's. A package that does not read has no row and is counted in the log
+// (Q-RPM-9710). It returns the number of rows and the compressed primary's size.
 func (s *Store) parsePrimary(ctx context.Context, up discover.Upstream, read RootReader, repoID int64, r q.RpmRemoteUnparsedRow) (int, int64, error) {
 	md, err := repodata.ReadRepoMD(r.Repomd, untrusted.Limits{})
 	if err != nil {
@@ -195,7 +197,8 @@ func (s *Store) parsePrimary(ctx context.Context, up discover.Upstream, read Roo
 		return 0, 0, err
 	}
 	var batch []rows.RemotePackage
-	if _, err := repodata.ReadPrimary(plain, repodata.DefaultLimits(), func(pr repodata.PackageRow) error {
+	var unread repodata.Unread
+	if _, err := repodata.ReadPrimary(plain, repodata.DefaultLimits(), unread.Add, func(pr repodata.PackageRow) error {
 		if row, ok := remoteRow(r.Root, pr); ok {
 			batch = append(batch, row)
 		}
@@ -205,6 +208,10 @@ func (s *Store) parsePrimary(ctx context.Context, up discover.Upstream, read Roo
 	}
 	if err := s.putRemotePackages(ctx, repoID, r.Root, r.RepomdSha256, batch); err != nil {
 		return 0, 0, err
+	}
+	if unread.Count > 0 {
+		observability.LoggerFrom(ctx).Warn("an upstream's primary has packages Quader does not read: they are not listed, the others are",
+			"repo_id", repoID, "root", r.Root, "packages", unread.Count, "first", unread.First.Error())
 	}
 	return len(batch), int64(len(body)), nil
 }

@@ -224,7 +224,7 @@ type PackageRow struct {
 	ChecksumType, Checksum string
 	Size                   int64
 	Location               string
-	// Raw is the package element as primary holds it; it is valid only during the callback. LocationSpan is where its location element's
+	// Raw is the package element as primary holds it, under the prefixes of a merged list; it is valid only during the callback. LocationSpan is where its location element's
 	// start tag lies in Raw, from its '<' to the byte after its '>' (Relocate).
 	Raw          []byte
 	LocationSpan [2]int
@@ -261,18 +261,18 @@ func Relocate(raw []byte, span [2]int, href string) []byte {
 	return out.Bytes()
 }
 
-// ReadPrimary reads an upstream's decompressed primary element by element within lim and calls fn with each package, in the
-// file's order. A package without a valid name, a version, a known checksum or a location inside the root is refused, one that names an
-// element twice or whose location has a base too (Q-RPM-212), and so is the whole file: the remote keeps its previous rows (R-RPM-016).
-// Whoever keeps the rows holds at most lim.KeptBytes of them: the package that passes it refuses the file (Q-RPM-209). It returns the
-// number of packages.
-func ReadPrimary(r io.Reader, lim Limits, fn func(PackageRow) error) (int, error) {
+// ReadPrimary reads a decompressed primary element by element within lim and calls fn with each package, in the file's order. A package
+// without a valid name, a version, a known checksum or a location inside the root does not read, nor one that names an element twice or
+// passes a bound of one package: left is told of it, and the others are read (Q-RPM-9710). A nil left refuses the file for it, as for a
+// location that names another server (Q-RPM-212). Whoever keeps the rows holds at most lim.KeptBytes of them: the package that passes it
+// refuses the file (Q-RPM-209). It returns the number of packages handed over.
+func ReadPrimary(r io.Reader, lim Limits, left func(why error), fn func(PackageRow) error) (int, error) {
 	n, kept := 0, int64(0)
-	_, err := stream(r, rootSpec{
+	spec := rootSpec{
 		file: "primary", space: NSCommon, local: "metadata", prefixes: map[string]string{"rpm": NSRPM}, childSpace: NSCommon,
 		child: func(t xml.StartElement) element {
-			if t.Name.Local != "package" {
-				return nil
+			if t.Name.Local != "package" || attr(t, "type") != "rpm" {
+				return nil // another type of package element; dnf reads only rpm
 			}
 			return &primaryRow{lim: lim, fn: func(p PackageRow) error {
 				n++
@@ -282,7 +282,11 @@ func ReadPrimary(r io.Reader, lim Limits, fn func(PackageRow) error) (int, error
 				return fn(p)
 			}}
 		},
-	}, lim)
+	}
+	if left != nil {
+		spec.left = func(_ element, why error) { left(why) }
+	}
+	_, err := stream(r, spec, lim)
 	return n, err
 }
 
@@ -293,7 +297,6 @@ type primaryRow struct {
 	row  PackageRow
 	cur  string
 	text strings.Builder
-	rpm  bool
 	// seen says which of onceElements the package named.
 	seen [len(onceElements)]bool
 }
@@ -301,15 +304,15 @@ type primaryRow struct {
 // onceElements are the elements of a package whose value Quader decides on; a package names each once.
 var onceElements = [...]string{"name", "arch", "version", "checksum", "size", "location"}
 
-// once refuses a second element of onceElements: one reader would take the first and another the last, and Relocate rewrites one
-// location alone.
+// once refuses a second element of onceElements, of whichever namespace: one reader would take the first and another the last, or the one
+// without a prefix, and Relocate rewrites one location alone.
 func (p *primaryRow) once(name string) error {
 	i := slices.Index(onceElements[:], name)
 	if i < 0 {
 		return nil
 	}
 	if p.seen[i] {
-		return invalid("primary", "a package names its %s twice", name)
+		return notRead("primary", "a package names its %s twice", name)
 	}
 	p.seen[i] = true
 	return nil
@@ -318,17 +321,17 @@ func (p *primaryRow) once(name string) error {
 func (p *primaryRow) token(depth int, tok xml.Token) error {
 	switch t := tok.(type) {
 	case xml.StartElement:
-		if depth == 1 {
-			p.rpm = attr(t, "type") == "rpm"
+		if depth != 2 {
+			return nil
 		}
-		if depth != 2 || t.Name.Space != NSCommon {
+		if err := p.once(t.Name.Local); err != nil {
+			return err
+		}
+		if t.Name.Space != NSCommon {
 			return nil
 		}
 		p.cur = t.Name.Local
 		p.text.Reset()
-		if err := p.once(p.cur); err != nil {
-			return err
-		}
 		switch p.cur {
 		case "version":
 			p.row.EVR = rpmver.EVR{Epoch: attr(t, "epoch"), Version: attr(t, "ver"), Release: attr(t, "rel")}
@@ -337,7 +340,7 @@ func (p *primaryRow) token(depth int, tok xml.Token) error {
 		case "size":
 			n, err := strconv.ParseInt(attr(t, "package"), 10, 64)
 			if err != nil || n < 0 {
-				return invalid("primary", "a package size is no number")
+				return notRead("primary", "a package size is no number")
 			}
 			p.row.Size = n
 		case "location":
@@ -346,12 +349,14 @@ func (p *primaryRow) token(depth int, tok xml.Token) error {
 					return &ForeignAddress{File: "primary", Address: a.Value}
 				}
 			}
-			p.row.Location = attr(t, "href")
+			if p.row.Location = attr(t, "href"); strings.Contains(p.row.Location, "://") {
+				return &ForeignAddress{File: "primary", Address: p.row.Location}
+			}
 		}
 	case xml.CharData:
 		if depth == 2 && (p.cur == "name" || p.cur == "arch" || p.cur == "checksum") {
 			if p.text.Len()+len(t) > p.lim.StringBytes {
-				return invalid("primary", "a value is longer than %d bytes", p.lim.StringBytes)
+				return notRead("primary", "a value is longer than %d bytes", p.lim.StringBytes)
 			}
 			p.text.Write(t)
 		}
@@ -372,20 +377,17 @@ func (p *primaryRow) token(depth int, tok xml.Token) error {
 	return nil
 }
 
-func (p *primaryRow) span(depth int, tok xml.Token, from, to int64) {
+func (p *primaryRow) span(depth int, tok xml.Token, from, to int) {
 	if t, ok := tok.(xml.StartElement); ok && depth == 2 && t.Name.Space == NSCommon && t.Name.Local == "location" {
-		p.row.LocationSpan = [2]int{int(from), int(to)}
+		p.row.LocationSpan = [2]int{from, to}
 	}
 }
 
 func (p *primaryRow) done(raw []byte) error {
 	r := p.row
-	if !p.rpm {
-		return nil // another type of package element; dnf reads only rpm
-	}
 	if !rpmver.ValidName(r.Name) || r.Arch == "" || r.EVR.Version == "" || forbidden(r.Arch) || forbidden(r.EVR.Version) ||
 		forbidden(r.EVR.Release) || forbidden(r.EVR.Epoch) {
-		return invalid("primary", "a package without a valid name, arch or version")
+		return notRead("primary", "a package without a valid name, arch or version")
 	}
 	for _, v := range []struct {
 		what, text string
@@ -398,14 +400,14 @@ func (p *primaryRow) done(raw []byte) error {
 		{"location", r.Location, p.lim.LocationBytes},
 	} {
 		if len(v.text) > v.max {
-			return invalid("primary", "the %s of %s is longer than %d bytes", v.what, r.Name, v.max)
+			return notRead("primary", "the %s of %s is longer than %d bytes", v.what, r.Name, v.max)
 		}
 	}
 	if !validChecksum(r.ChecksumType, r.Checksum) {
-		return invalid("primary", "the checksum of %s is not SHA-1 or SHA-2 in hex", r.Name)
+		return notRead("primary", "the checksum of %s is not SHA-1 or SHA-2 in hex", r.Name)
 	}
 	if !RelativePath(r.Location) {
-		return invalid("primary", "the location %q of %s is not a path inside the root", r.Location, r.Name)
+		return notRead("primary", "the location %q of %s is not a path inside the root", r.Location, r.Name)
 	}
 	r.Raw = raw
 	return p.fn(r)
@@ -422,10 +424,12 @@ func attrNS(t xml.StartElement, space, local string) string {
 	return ""
 }
 
-// ReadPackageIDs reads an upstream's decompressed filelists or other (k) element by element within lim and calls fn with each package's
-// pkgid and its element as the file holds it, valid only during the call, in the file's order: what a virtual repository copies of the
-// packages primary chose (R-RPM-019, Q-RPM-25). A package element without a pkgid refuses the file. It returns the number of packages.
-func ReadPackageIDs(r io.Reader, k Kind, lim Limits, fn func(pkgid string, raw []byte) error) (int, error) {
+// ReadPackageIDs reads a decompressed filelists or other (k) element by element within lim and calls fn with each package's pkgid and its
+// element as the file holds it, under the prefixes of a merged list, valid only during the call, in the file's order: what a virtual
+// repository copies of the packages primary chose (R-RPM-019, Q-RPM-25). An element without a pkgid or past a bound of one package does not
+// read: left is told of it with its pkgid, "" where it names none, and the others are read (Q-RPM-9710); a nil left refuses the file for
+// it. It returns the number of packages handed over.
+func ReadPackageIDs(r io.Reader, k Kind, lim Limits, left func(pkgid string, why error), fn func(pkgid string, raw []byte) error) (int, error) {
 	spec := rootSpec{file: k.Type(), space: NSFilelists, local: "filelists", childSpace: NSFilelists}
 	switch k {
 	case Other:
@@ -439,25 +443,37 @@ func ReadPackageIDs(r io.Reader, k Kind, lim Limits, fn func(pkgid string, raw [
 			return nil
 		}
 		id := strings.ToLower(attr(t, "pkgid"))
-		return &pkgidElement{file: spec.file, id: id, lim: lim, fn: func(id string, raw []byte) error { n++; return fn(id, raw) }}
+		if len(id) > maxPkgID || !isHex(id) {
+			id = ""
+		}
+		return &pkgidElement{file: spec.file, id: id, fn: func(id string, raw []byte) error { n++; return fn(id, raw) }}
+	}
+	if left != nil {
+		spec.left = func(e element, why error) {
+			if p, ok := e.(*pkgidElement); ok {
+				left(p.id, why)
+			}
+		}
 	}
 	_, err := stream(r, spec, lim)
 	return n, err
 }
 
-// pkgidElement is one package element of filelists or other.
+// maxPkgID is the longest pkgid: a SHA-512 in hex.
+const maxPkgID = 2 * sha512.Size
+
+// pkgidElement is one package element of filelists or other; its id is "" where the element names none in hex.
 type pkgidElement struct {
 	file string
 	id   string
-	lim  Limits
 	fn   func(string, []byte) error
 }
 
 func (p *pkgidElement) token(int, xml.Token) error { return nil }
 
 func (p *pkgidElement) done(raw []byte) error {
-	if p.id == "" || len(p.id) > p.lim.StringBytes || !isHex(p.id) {
-		return invalid(p.file, "a package without a pkgid in hex")
+	if p.id == "" {
+		return notRead(p.file, "a package without a pkgid in hex")
 	}
 	return p.fn(p.id, raw)
 }

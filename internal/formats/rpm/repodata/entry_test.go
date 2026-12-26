@@ -19,9 +19,9 @@ func readBack(t *testing.T, e repodata.Frames, lim repodata.Limits) error {
 		var n int
 		var err error
 		if k == repodata.Primary {
-			n, err = repodata.ReadPrimary(file, lim, func(repodata.PackageRow) error { return nil })
+			n, err = repodata.ReadPrimary(file, lim, nil, func(repodata.PackageRow) error { return nil })
 		} else {
-			n, err = repodata.ReadPackageIDs(file, k, lim, func(string, []byte) error { return nil })
+			n, err = repodata.ReadPackageIDs(file, k, lim, nil, func(string, []byte) error { return nil })
 		}
 		if err != nil {
 			return err
@@ -162,7 +162,7 @@ func TestR_RPM_005_AnEntryLeavesRoomForItsLocation(t *testing.T) {
 		t.Errorf("the entry at its longest location: %v", err)
 	}
 	file := strings.NewReader(string(repodata.Primary.Head(1)) + plain(t, e.Primary) + string(repodata.Primary.Tail()))
-	if _, err := repodata.ReadPrimary(file, lim, func(r repodata.PackageRow) error {
+	if _, err := repodata.ReadPrimary(file, lim, nil, func(r repodata.PackageRow) error {
 		if n := len(repodata.Relocate(r.Raw, r.LocationSpan, "members/"+strings.Repeat("k", 64)+"/"+r.Location)); n > lim.ElementBytes {
 			t.Errorf("below a member path the entry has %d bytes, more than an element of %d", n, lim.ElementBytes)
 		}

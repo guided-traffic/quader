@@ -43,7 +43,7 @@ func expose(open Source, keep Keep, lim repodata.Limits) ([]File, error) {
 	kept := map[string]bool{}
 	listed := 0
 	err := read(open, repodata.Primary, func(r io.Reader) error {
-		_, err := repodata.ReadPrimary(r, lim, func(p repodata.PackageRow) error {
+		_, err := repodata.ReadPrimary(r, lim, nil, func(p repodata.PackageRow) error {
 			if keep(p) {
 				kept[p.Checksum] = true
 				listed++
@@ -58,7 +58,7 @@ func expose(open Source, keep Keep, lim repodata.Limits) ([]File, error) {
 	}
 	for _, k := range []repodata.Kind{repodata.Filelists, repodata.Other} {
 		err := read(open, k, func(r io.Reader) error {
-			_, err := repodata.ReadPackageIDs(r, k, lim, func(id string, raw []byte) error {
+			_, err := repodata.ReadPackageIDs(r, k, lim, nil, func(id string, raw []byte) error {
 				if kept[id] {
 					merged[k].Add(raw)
 				}

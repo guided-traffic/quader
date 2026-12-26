@@ -63,6 +63,17 @@ func (m *Merge) Chosen(member int, pkgid string) bool {
 	return ok && owner == member
 }
 
+// Missing are the packages chosen of member that has does not name, by pkgid.
+func (m *Merge) Missing(member int, has map[string]bool) []string {
+	var out []string
+	for id, owner := range m.ids {
+		if owner == member && !has[id] {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 // Count is the number of packages chosen.
 func (m *Merge) Count() int { return len(m.ids) }
 
@@ -113,11 +124,11 @@ type idChild struct {
 func (c *idChild) token(depth int, tok xml.Token) error {
 	switch t := tok.(type) {
 	case xml.StartElement:
-		c.in = depth == 2 && t.Name.Local == "id"
+		c.in = depth == 2 && t.Name.Space == "" && t.Name.Local == "id"
 	case xml.CharData:
 		if c.in {
 			if c.id.Len()+len(t) > c.lim.StringBytes {
-				return invalid(c.name, "an id is longer than %d bytes", c.lim.StringBytes)
+				return notRead(c.name, "an id is longer than %d bytes", c.lim.StringBytes)
 			}
 			c.id.Write(t)
 		}
@@ -134,8 +145,8 @@ func (c *idChild) done(raw []byte) error {
 }
 
 // MergeUpdateinfo merges the members' updateinfo documents in the members' order (R-RPM-020): the union of their update elements, an
-// id two members carry from the first.
-func MergeUpdateinfo(members []Document, lim Limits) ([]byte, error) {
+// id two members carry from the first. An update that does not read is left out, and left is told of it (Q-RPM-9710).
+func MergeUpdateinfo(members []Document, lim Limits, left func(why error)) ([]byte, error) {
 	k := newKeyed("updateinfo")
 	k.out.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<updates>\n")
 	for _, open := range members {
@@ -148,7 +159,7 @@ func MergeUpdateinfo(members []Document, lim Limits) ([]byte, error) {
 				return nil
 			}
 			return &idChild{name: "update", lim: lim, add: k.addLine}
-		}}, lim)
+		}, left: func(_ element, why error) { left(why) }}, lim)
 		if err != nil {
 			return nil, err
 		}
@@ -158,8 +169,9 @@ func MergeUpdateinfo(members []Document, lim Limits) ([]byte, error) {
 }
 
 // MergeComps merges the members' group files in the members' order (R-RPM-020, Q-RPM-40): the union of their groups, environments
-// and categories, an id two members carry from the first, whole; of any other element (langpacks) the first member's.
-func MergeComps(members []Document, lim Limits) ([]byte, error) {
+// and categories, an id two members carry from the first, whole; of any other element (langpacks) the first member's. An element that does
+// not read is left out, and left is told of it (Q-RPM-9710).
+func MergeComps(members []Document, lim Limits, left func(why error)) ([]byte, error) {
 	k := newKeyed("comps")
 	k.out.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
 		"<!DOCTYPE comps PUBLIC \"-//Red Hat, Inc.//DTD Comps info//EN\" \"comps.dtd\">\n<comps>\n")
@@ -174,7 +186,7 @@ func MergeComps(members []Document, lim Limits) ([]byte, error) {
 				return &idChild{name: t.Name.Local, lim: lim, add: k.addLine}
 			}
 			return &whole{key: t.Name.Local, add: k.addLine}
-		}}, lim)
+		}, left: func(_ element, why error) { left(why) }}, lim)
 		if err != nil {
 			return nil, err
 		}
