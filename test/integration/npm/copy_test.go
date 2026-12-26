@@ -201,12 +201,13 @@ func (r *renv) claims(repo, pattern string) int64 {
 
 // TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied: a remote serves a tarball the reader of a publish refuses, here by the
 // installation's bound of one entry, the job npm-remote-describe marks it beside the version's row, and a copy into a local repository, a
-// dry run too, is refused with upload_would_be_refused and the publish's reason and stores nothing (Q-STOR-2210). One web and one worker
-// replica, one tarball of about 5 KB, about 2 s past the stack.
+// dry run too, is refused with upload_would_be_refused and the publish's reason and stores nothing (Q-STOR-8750). A worker with other bounds
+// reads the stored tarball again when it starts: the version gets the tarball's facts, the mark and its stamp go, the upstream is not
+// asked for it, and the copy stores it. One web and two worker replicas one after the other, one tarball of about 5 KB, about 4 s past the stack.
 func TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied(t *testing.T) {
 	r := newRemoteEnv(t, remoteOptions{})
 	rep := r.start(1)[0]
-	r.st.Start(t, testenv.ReplicaOptions{Name: "worker", Role: "worker", Env: []string{"QUADER_NPM_PUBLISH_MAX_TAR_ENTRIES=1"}})
+	bounded := r.st.Start(t, testenv.ReplicaOptions{Name: "worker", Role: "worker", Env: []string{"QUADER_NPM_PUBLISH_MAX_TAR_ENTRIES=1"}})
 	if err := r.stub.Publish("acme-unread", "1.0.0", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -229,5 +230,36 @@ func TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied(t *testing.T) {
 	}
 	if n := r.versions(rLocal3, "acme-unread"); n != 0 {
 		t.Errorf("%d versions stored by the refused copy", n)
+	}
+
+	if by := r.st.Text(`SELECT value FROM item_properties WHERE key = 'npm.unreadBy'`); !strings.Contains(by, " ") {
+		t.Errorf("the stamp %q, want the release and the limits that refused the tarball", by)
+	}
+	r.st.WaitJobsOfKind(t, "describe") // a run cut by the stop would go on behind npm's entry
+	if err := bounded.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	fetches := func() (n int) {
+		for _, q := range r.stub.Requests().Requests {
+			if strings.HasSuffix(q.Path, ".tgz") {
+				n++
+			}
+		}
+		return n
+	}
+	asked := fetches()
+	r.st.Start(t, testenv.ReplicaOptions{Name: "worker-2", Role: "worker"})
+	testenv.WaitFor(t, "the second read of the stored tarball", 30*time.Second, func() bool {
+		return r.st.Number(`SELECT count(*) FROM item_properties WHERE key LIKE 'npm.unread%'`) == 0
+	})
+	if n := r.st.Number(`SELECT count(*) FROM npm_versions v JOIN package_versions pv ON pv.id = v.version_id JOIN packages p ON p.id = pv.package_id
+		WHERE p.name = 'acme-unread' AND v.file_count > 1`); n != 1 {
+		t.Errorf("%d rows with the tarball's facts, want 1", n)
+	}
+	if n := fetches(); n != asked {
+		t.Errorf("the second read asked the upstream for the tarball %d times", n-asked)
+	}
+	if a, res := r.copyVersion(rep, r.tokA, rRemote, "acme-unread", "1.0.0", rLocal3, false); a.Status != http.StatusOK || res.Files != 1 || r.versions(rLocal3, "acme-unread") != 1 {
+		t.Errorf("the copy after the second read: %d %s", a.Status, a.Body)
 	}
 }

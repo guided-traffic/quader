@@ -16417,6 +16417,9 @@ flowchart LR
   log names the repository and the path. So does an object the store lost.
 - **npm** reads its tarballs in its own job, `npm-remote-describe` (R-NPM-050), which stamps a tarball when it marks it and is queued for a
   package with a due one. A format that marks declares `Descriptor.MarksUnread`; the kit refuses the mark without it.
+- **How the due files are found.** The selection starts at the marks through the index `item_properties_lookup` and is planned for the key it
+  gets: 11 ms for 400 marks among 1.6 million properties. The plan PostgreSQL prepares for any key walks the remote's files instead (366 ms
+  for the same batch, measured once on 2026-12-26). npm's packages with a due tarball are a statement of their own for the same reason.
 - **What a run says.** The result of the task's run counts the files it queued by format (`rereads`); each job's result and its log line say
   `taken`, `unread` or `refused`.
 

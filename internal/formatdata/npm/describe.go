@@ -2,11 +2,13 @@ package npm
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"time"
 
@@ -18,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
+	"github.com/guided-traffic/quader/internal/packages/reread"
 	"github.com/guided-traffic/quader/internal/packages/runtimes"
 )
 
@@ -139,8 +142,9 @@ var _ ownTxJobs = (*jobs.Queue)(nil)
 // without a row gets one in this run, whatever is readable (describedRow): the version's entry in the stored document, else the
 // package.json of its cached tarball, else its name and number; and the facts of its tarball when the reader of a publish accepted it. So
 // a version is tried once, not for ever. A tarball a publish would refuse is marked beside the row (npm.unread, Q-STOR-2210), which refuses
-// a copy of the version. A version that has its row takes the entry's manifest, deprecation and time again while the
-// document lists it. A blob store that fails is an error, and the job tries again.
+// a copy of the version; a marked one is read again once this replica's reader has not read it (Options.Unread): the version then gets the
+// tarball's facts and loses the mark, or the mark's stamp says who refused it last. A version that has its row takes the entry's manifest,
+// deprecation and time again while the document lists it. A blob store that fails is an error, and the job tries again.
 func (s *Store) DescribeCached(ctx context.Context, read TarballReader, repoID int64, name string) error {
 	if s.o.Blobs == nil {
 		return jobs.Permanent(errors.New("npm-remote-describe: this replica reads no blob"))
@@ -155,7 +159,8 @@ func (s *Store) DescribeCached(ctx context.Context, read TarballReader, repoID i
 		if doc, err = qs.NPMDescribeDocument(ctx, q.NPMDescribeDocumentParams{RepoID: repoID, Name: name}); err != nil {
 			return err
 		}
-		vs, err = qs.NPMDescribeVersions(ctx, q.NPMDescribeVersionsParams{RepoID: repoID, Name: name})
+		mark, stamp := reread.Keys(propPrefix)
+		vs, err = qs.NPMDescribeVersions(ctx, q.NPMDescribeVersionsParams{MarkKey: mark, StampKey: stamp, RepoID: repoID, Name: name})
 		return err
 	})
 	if err != nil || len(vs) == 0 {
@@ -173,45 +178,73 @@ func (s *Store) DescribeCached(ctx context.Context, read TarballReader, repoID i
 		}
 	}
 	for _, v := range vs {
-		entry := entries[v.Version]
-		if v.Described && entry == nil {
-			continue
-		}
-		var res *tarball.Result
-		var refused error
-		if !v.Described && len(v.Sha256) == 32 {
-			if res, refused = s.scan(ctx, read, v.Sha256, v.Size); refused != nil && !permanent(refused) {
-				return refused
-			}
-		}
-		row, unread, err := describedRow(name, v.Version, entry, times[v.Version], res, refused)
-		if err != nil {
-			return err
-		}
-		row.VersionID = v.VersionID
-		if err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
-			qs, err := queries(tx)
-			if err != nil {
-				return err
-			}
-			if _, err = qs.NPMPutCachedVersion(ctx, row); err != nil {
-				return err
-			}
-			if unread != "" {
-				if err := qs.NPMMarkUnread(ctx, q.NPMMarkUnreadParams{Key: propUnread, Code: unread, VersionID: v.VersionID, Sha256: v.Sha256}); err != nil {
-					return err
-				}
-			}
-			// Who depends on what, from the manifest the row holds now (R-API-086), and the runtime it declares (R-VULN-038).
-			if err := dependents.Put(ctx, qs, row.VersionID, Dependencies([]byte(row.Manifest))); err != nil {
-				return err
-			}
-			return runtimes.Put(ctx, qs, row.VersionID, Runtimes([]byte(row.Manifest)))
-		}); err != nil {
+		if err := s.describeVersion(ctx, read, name, v, entries[v.Version], times[v.Version]); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// describeVersion reads the tarball of one cached version where its row or its mark asks for it, and writes what it found.
+func (s *Store) describeVersion(ctx context.Context, read TarballReader, name string, v q.NPMDescribeVersionsRow, entry json.RawMessage, published string) error {
+	again := v.UnreadCode != "" && s.o.Unread.Due(v.UnreadBy)
+	if v.Described && entry == nil && !again {
+		return nil
+	}
+	var res *tarball.Result
+	var refused error
+	if (!v.Described || again) && len(v.Sha256) == 32 {
+		if res, refused = s.scan(ctx, read, v.Sha256, v.Size); refused != nil && !permanent(refused) {
+			return refused
+		}
+	}
+	row, unread, err := describedRow(name, v.Version, entry, published, res, refused)
+	if err != nil {
+		return err
+	}
+	row.VersionID = v.VersionID
+	taken := res != nil && unread == ""
+	err = s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		if again || unread != "" {
+			held, err := s.settleMark(ctx, tx, qs, v, unread, taken)
+			if err != nil || again && !held {
+				return err
+			}
+			if v.Described && entry == nil && !taken {
+				return nil // the row keeps what it says: nothing was learned
+			}
+		}
+		if _, err = qs.NPMPutCachedVersion(ctx, row); err != nil {
+			return err
+		}
+		// Who depends on what, from the manifest the row holds now (R-API-086), and the runtime it declares (R-VULN-038).
+		if err := dependents.Put(ctx, qs, row.VersionID, Dependencies([]byte(row.Manifest))); err != nil {
+			return err
+		}
+		return runtimes.Put(ctx, qs, row.VersionID, Runtimes([]byte(row.Manifest)))
+	})
+	if err == nil && again && s.o.Log != nil {
+		s.o.Log.InfoContext(ctx, "read a stored tarball again that another release or other limits had left unread",
+			"package", name, "version", v.Version, "taken", taken, "code", unread)
+	}
+	return err
+}
+
+// settleMark ends the read of a tarball a publish would refuse, or of a marked one: the mark and its stamp go when a publish would take it,
+// else both name the refusal and this reader. held is false when the version's tarball is no longer the one that was read: nothing is written then.
+func (s *Store) settleMark(ctx context.Context, tx meta.Tx, qs *q.Queries, v q.NPMDescribeVersionsRow, unread string, taken bool) (held bool, err error) {
+	if _, held, err = (reread.Files{}).Lock(ctx, tx, v.ItemID, v.Sha256); err != nil || !held {
+		return false, err
+	}
+	if !taken {
+		return true, reread.Stamp(ctx, qs, v.ItemID, propPrefix, unread, s.o.Unread)
+	}
+	mark, stamp := reread.Keys(propPrefix)
+	return true, qs.RemoveItemPropertyKeys(ctx, q.RemoveItemPropertyKeysParams{ItemIds: []int64{v.ItemID}, Keys: []string{mark, stamp}})
 }
 
 // permanent reports whether a read failed for a reason a second read does not change: a refusal of the reader, a document that does not
@@ -221,8 +254,8 @@ func permanent(err error) bool {
 	return ok && e.Kind != errs.Unavailable
 }
 
-// propUnread marks the cached tarball of a remote repository that a publish would refuse (untrusted.PropertyUnread).
-const propUnread = "npm." + untrusted.PropertyUnread
+// propPrefix begins the properties of a cached tarball that a publish would refuse: npm.unread and npm.unreadBy (reread.Keys).
+const propPrefix = "npm."
 
 // describedRow is the row of a cached version and the code of its tarball's mark: the facts of its entry in the stored document (entry, nil when the document does not
 // list the version or none is stored), else of the tarball's package.json (res, nil when the tarball was not read or the reader refused
@@ -280,8 +313,9 @@ func factsRow(name, version string, entry json.RawMessage, published string, res
 var errNoEntry = errors.New("npm-remote-describe: the document lists no entry of the version")
 
 // QueueUndescribed queues npm-remote-describe for at most limit packages of npm remote repositories after the cursor that hold a live
-// version without its row, at the priority given, in one transaction (the task describe, R-NPM-050). It returns the cursor of the
-// last package read, how many it queued, and done when it read fewer than limit.
+// version without its row, or a tarball marked npm.unread that this replica's reader has not read (Q-STOR-8750), at the priority given, in
+// one transaction (the task describe, R-NPM-050). It returns the cursor of the last package read,
+// how many it queued, and done when it read fewer than limit.
 func (s *Store) QueueUndescribed(ctx context.Context, after int64, limit, priority int) (next int64, queued int, done bool, err error) {
 	err = s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		next, queued, done = after, 0, false
@@ -289,7 +323,7 @@ func (s *Store) QueueUndescribed(ctx context.Context, after int64, limit, priori
 		if err != nil {
 			return err
 		}
-		list, err := qs.NPMUndescribedPackages(ctx, q.NPMUndescribedPackagesParams{After: after, RowLimit: int32(min(limit, 1<<20))}) //nolint:gosec // bounded above
+		list, err := s.undescribed(ctx, qs, after, limit)
 		if err != nil {
 			return err
 		}
@@ -465,7 +499,33 @@ func (s *Store) scan(ctx context.Context, read TarballReader, sha256 []byte, siz
 	return read(ctx, body)
 }
 
-// HasUndescribed reports whether an npm remote repository holds a live version without its row (the start of the task describe).
+// undescribed are the first limit packages after the cursor with a version without its row or with a tarball that is due, by package id. The
+// two are statements of their own: one that asks for either walks every version's properties.
+func (s *Store) undescribed(ctx context.Context, qs *q.Queries, after int64, limit int) ([]q.NPMUndescribedPackagesRow, error) {
+	rows := int32(min(limit, 1<<20)) //nolint:gosec // bounded above
+	list, err := qs.NPMUndescribedPackages(ctx, q.NPMUndescribedPackagesParams{After: after, RowLimit: rows})
+	if err != nil {
+		return nil, err
+	}
+	settled, err := reread.Settled(ctx, qs, s.o.Unread, propPrefix)
+	if err != nil {
+		return nil, err
+	}
+	mark, stamp := reread.Keys(propPrefix)
+	unread, err := qs.NPMUnreadPackages(ctx, q.NPMUnreadPackagesParams{After: after, MarkKey: mark, StampKey: stamp, Settled: settled, RowLimit: rows})
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range unread {
+		list = append(list, q.NPMUndescribedPackagesRow(p))
+	}
+	slices.SortFunc(list, func(a, b q.NPMUndescribedPackagesRow) int { return cmp.Compare(a.ID, b.ID) })
+	list = slices.CompactFunc(list, func(a, b q.NPMUndescribedPackagesRow) bool { return a.ID == b.ID })
+	return list[:min(len(list), int(rows))], nil
+}
+
+// HasUndescribed reports whether an npm remote repository holds a version [Store.QueueUndescribed] would queue (the start of the task
+// describe).
 func (s *Store) HasUndescribed(ctx context.Context) (bool, error) {
 	var left bool
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
@@ -473,7 +533,7 @@ func (s *Store) HasUndescribed(ctx context.Context) (bool, error) {
 		if err != nil {
 			return err
 		}
-		list, err := qs.NPMUndescribedPackages(ctx, q.NPMUndescribedPackagesParams{After: 0, RowLimit: 1})
+		list, err := s.undescribed(ctx, qs, 0, 1)
 		left = len(list) > 0
 		return err
 	})

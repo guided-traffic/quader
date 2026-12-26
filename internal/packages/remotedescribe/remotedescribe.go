@@ -19,6 +19,9 @@
 // An entry of internal/packages/dependents (dependents.Fill, api-and-ui.md R-API-086) writes the rows of who depends on what for every
 // version of npm, NuGet, Debian, Ansible Galaxy, PyPI, Helm, Go and Maven whose dependencies the current extractor has not read, from the
 // formats' stored rows; it queues no job and reports none queued, so the run's bounds are its batches.
+// An entry per format whose remotes mark a file an upload would refuse (internal/packages/reread, storage.md Q-STOR-8750) queues
+// remote-reread for every such file that neither this release nor these limits have read: the job reads the stored object, and a file its
+// reader takes gets its facts and loses the mark. The npm entry does the same for npm's tarballs with npm-remote-describe.
 //
 // A worker that starts queues a run when such a package exists (the start-up rule of R-HA-022's background data migrations); the
 // scheduler runs it once a day, and an operator runs it with POST /api/v1/system/tasks/describe/run (R-OPS-019). A run walks the
@@ -71,6 +74,8 @@ type Port interface {
 type Format struct {
 	Kind string
 	Port Port
+	// Rereads names the format whose unread files the entry queues for another read, "" for an entry that describes ([Result.Rereads]).
+	Rereads string
 }
 
 // Jobs queues a job in a transaction; *jobs.Queue implements it.
@@ -119,6 +124,8 @@ type Result struct {
 	// State is "done" (the run reached the end of every format) or "continued" (it stopped at a bound and queued the run after it).
 	State  string `json:"state"`
 	Queued int    `json:"queued"`
+	// Rereads is, per format, how many unread files the run queued the job remote-reread for. What a read found is the job's own result.
+	Rereads map[string]int `json:"rereads,omitempty"`
 }
 
 // EnqueueIfNeeded queues a run when a format holds a package left to describe. A worker calls it when it starts; it reports whether a
@@ -179,6 +186,12 @@ func (t *Task) Pass(ctx context.Context, cur *Cursor, save func(Cursor) error) (
 			return res, err
 		}
 		res.Queued += queued
+		if f := t.o.Formats[cur.Format].Rereads; f != "" && queued > 0 {
+			if res.Rereads == nil {
+				res.Rereads = map[string]int{}
+			}
+			res.Rereads[f] += queued
+		}
 		cur.After = next
 		if done {
 			cur.Format, cur.After = cur.Format+1, 0

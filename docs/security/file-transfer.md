@@ -313,10 +313,20 @@ as it refuses its deploy ([Q-MVN-850](../spec/formats/maven.md#q-mvn-850--a-copy
 one that names another package or version. Its own read marks such a file with `<format>.unread`, a reserved property no client can write,
 and a copy or a promotion of a version with a marked file is refused with `upload_would_be_refused` before the format's hook runs
 ([Q-STOR-2210](../spec/storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
-So a local repository lists no version whose file its upload refuses. The remotes that mark: npm, PyPI, Maven (the POM), Debian, pub and
+So a local repository lists no version whose file its upload refuses. The remotes that mark: npm, PyPI, Maven (the POM), Debian, Alpine, pub and
 RubyGems; Conan refuses an archive past its check's bounds by its own mark. Helm's remote keeps the same in the chart's row: a copy takes
 only an archive that its fill read as an upload reads it ([Q-HELM-901](../spec/formats/helm.md#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take)). A Helm copy also
 reads the provenance file it brings and refuses one that does not sign the archive beside it ([Q-HELM-900](../spec/formats/helm.md#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive)).
+A later release may read a file this one refuses, so a marked file is read again, from the store alone
+([Q-STOR-8750](../spec/storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)):
+
+| Question | Answer |
+|---|---|
+| When | once per release, and once after the reader's limits changed; the stamp `<format>.unreadBy` says who read it last |
+| What decides | the reader and the hook of a fill, with the limits of an upload; the object is verified against its digest where it is read whole |
+| What it may change | the file's facts and its mark, in one transaction that holds the file's lock and its SHA-256 |
+| What it never does | ask the upstream, remove or replace a file, write a deploy event, charge a quota, count a download |
+
 What the marks do not see is H-5049.
 
 The target judges what it receives as well, for every format, as it judges a publish (Q-STOR-765): its vulnerability policy evaluates each copied

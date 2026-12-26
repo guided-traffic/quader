@@ -7142,3 +7142,19 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `uploads` | one start more in `TestR_STOR_011_AStartAboveTheCapIsRefusedByTheDatabase` | a few ms | one row | none measurable |
 
 No client and no screen. With 25 formats nothing grows: only a format the importer reads adds a line to the table of its documents.
+
+## 338. What the second read of an unread file adds (SRF-REREAD-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, the kits of `apk`, `deb`, `maven`, `pub`, `pypi`, `rubygems` | check 39 of the format contract over one fixture each | under 0.01 s each, `apk` 0.02 s | two files of at most a few KB each, built in memory, `apk` one with a line of 127 KiB that compresses to a few hundred bytes | none measurable |
+| Unit, `internal/formats/formattest/testformat` | `TestR_STOR_019_KitCheck39`, the check against a format with each defect | 0.07 s | bytes | none measurable |
+| Unit, `internal/packages/reread`, `internal/formathost`, `internal/formats` | when a file is due; what the job does on each outcome; the ranged reads; the declaration without a reader | under 0.01 s together | bytes, one object of under 1 MB in memory | none measurable |
+| Integration, `postgres` | `TestR_STOR_019_TheMarkedFilesThatAreDue` | 0.75 s | a few rows | 0.8 s in the area's shard |
+| Integration, `npm` | `TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied` starts a second worker of another release | 7.7 and 11.9 s, before 6.1 s | the tarballs it had | 2 to 6 s in the area's shard |
+| Integration, `rubygemsremote` | one case more in the remote's test: the task `describe` over the stored files | 0.5 to 0.9 s | the gems it had | 0.9 s in the area's shard |
+
+No client and no end-to-end case. A format that marks files adds one fixture to its own kit, under 0.02 s; one that marks none adds
+nothing. With 25 formats that is under a second in the unit tier and nothing in another format's leg.

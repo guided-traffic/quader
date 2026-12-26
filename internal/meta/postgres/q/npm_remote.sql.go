@@ -142,33 +142,46 @@ func (q *Queries) NPMDescribeDocument(ctx context.Context, arg NPMDescribeDocume
 const nPMDescribeVersions = `-- name: NPMDescribeVersions :many
 SELECT pv.id AS version_id, pv.version,
        COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, COALESCE(i.size, 0)::bigint AS size,
-       (nv.version_id IS NOT NULL)::boolean AS described
+       (nv.version_id IS NOT NULL)::boolean AS described, COALESCE(i.id, 0)::bigint AS item_id,
+       COALESCE((SELECT m.value FROM item_properties m WHERE m.item_id = i.id AND m.key = $1::text LIMIT 1), '')::text AS unread_code,
+       COALESCE((SELECT s.value FROM item_properties s WHERE s.item_id = i.id AND s.key = $2::text LIMIT 1), '')::text AS unread_by
   FROM packages p
   JOIN repositories r ON r.id = p.repo_id AND r.class = 'remote' AND r.format = 'npm'
   JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
   LEFT JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
   LEFT JOIN npm_versions nv ON nv.version_id = pv.id
- WHERE p.repo_id = $1::bigint AND p.name = $2::text
+ WHERE p.repo_id = $3::bigint AND p.name = $4::text
  ORDER BY pv.id
 `
 
 type NPMDescribeVersionsParams struct {
-	RepoID int64
-	Name   string
+	MarkKey  string
+	StampKey string
+	RepoID   int64
+	Name     string
 }
 
 type NPMDescribeVersionsRow struct {
-	VersionID int64
-	Version   string
-	Sha256    []byte
-	Size      int64
-	Described bool
+	VersionID  int64
+	Version    string
+	Sha256     []byte
+	Size       int64
+	Described  bool
+	ItemID     int64
+	UnreadCode string
+	UnreadBy   string
 }
 
 // The live versions a remote repository holds of a package (the tarballs it cached, R-API-081), with the blob of the cached tarball and
-// whether the version has its row of npm_versions yet (R-NPM-050). A version whose tarball is gone has no blob.
+// whether the version has its row of npm_versions yet (R-NPM-050). A version whose tarball is gone has no blob. unread_code and unread_by
+// are the tarball's mark and the stamp of the reader that refused it last, ” for none (storage.md Q-STOR-8750).
 func (q *Queries) NPMDescribeVersions(ctx context.Context, arg NPMDescribeVersionsParams) ([]NPMDescribeVersionsRow, error) {
-	rows, err := q.db.Query(ctx, nPMDescribeVersions, arg.RepoID, arg.Name)
+	rows, err := q.db.Query(ctx, nPMDescribeVersions,
+		arg.MarkKey,
+		arg.StampKey,
+		arg.RepoID,
+		arg.Name,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -182,6 +195,9 @@ func (q *Queries) NPMDescribeVersions(ctx context.Context, arg NPMDescribeVersio
 			&i.Sha256,
 			&i.Size,
 			&i.Described,
+			&i.ItemID,
+			&i.UnreadCode,
+			&i.UnreadBy,
 		); err != nil {
 			return nil, err
 		}
@@ -213,34 +229,6 @@ func (q *Queries) NPMHoldsPackage(ctx context.Context, arg NPMHoldsPackageParams
 	return column_1, err
 }
 
-const nPMMarkUnread = `-- name: NPMMarkUnread :exec
-INSERT INTO item_properties (item_id, key, value)
-SELECT i.id, $1::text, $2::text
-  FROM package_versions pv
-  JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
- WHERE pv.id = $3::bigint AND pv.trashed_at IS NULL AND i.blob_sha256 = $4::bytea
-ON CONFLICT DO NOTHING
-`
-
-type NPMMarkUnreadParams struct {
-	Key       string
-	Code      string
-	VersionID int64
-	Sha256    []byte
-}
-
-// The mark of a cached tarball an upload would refuse (R-NPM-050, storage.md Q-STOR-2210), beside the version's row: on the version's lead
-// item while that is still the tarball the job read. Kept when the item has it.
-func (q *Queries) NPMMarkUnread(ctx context.Context, arg NPMMarkUnreadParams) error {
-	_, err := q.db.Exec(ctx, nPMMarkUnread,
-		arg.Key,
-		arg.Code,
-		arg.VersionID,
-		arg.Sha256,
-	)
-	return err
-}
-
 const nPMPutCachedVersion = `-- name: NPMPutCachedVersion :execrows
 INSERT INTO npm_versions (version_id, manifest, integrity, shasum, deprecated, file_count, unpacked_size,
                           has_install_script, has_shrinkwrap, readme, readme_filename, publish_tag, published_at)
@@ -255,7 +243,8 @@ SELECT pv.id, $1::text::jsonb, 'sha512-' || translate(encode(b.sha512, 'base64')
   JOIN blobs b ON b.sha256 = i.blob_sha256
  WHERE pv.id = $10::bigint AND pv.trashed_at IS NULL
 ON CONFLICT (version_id) DO UPDATE
-   SET manifest = EXCLUDED.manifest, deprecated = EXCLUDED.deprecated, published_at = EXCLUDED.published_at,
+   SET manifest = EXCLUDED.manifest, deprecated = EXCLUDED.deprecated,
+       published_at = COALESCE(NULLIF($9::text, '')::timestamptz, npm_versions.published_at),
        integrity = EXCLUDED.integrity, shasum = EXCLUDED.shasum,
        file_count = CASE WHEN $11::boolean THEN EXCLUDED.file_count ELSE npm_versions.file_count END,
        unpacked_size = CASE WHEN $11::boolean THEN EXCLUDED.unpacked_size ELSE npm_versions.unpacked_size END,
@@ -283,7 +272,7 @@ type NPMPutCachedVersionParams struct {
 // document, integrity and shasum are the digests of the cached tarball's blob, and the facts of the tarball (file count, unpacked size,
 // install script, shrinkwrap, the README's text and file name, R-NPM-051) come from one read of it when scanned is true. A row that
 // exists keeps those facts unless scanned, and takes the entry's manifest, deprecation and time: the upstream changes a deprecation,
-// never a published tarball. A version trashed or gone meanwhile gets no row.
+// never a published tarball. Without a time of the entry a row keeps the one it has. A version trashed or gone meanwhile gets no row.
 func (q *Queries) NPMPutCachedVersion(ctx context.Context, arg NPMPutCachedVersionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, nPMPutCachedVersion,
 		arg.Manifest,
@@ -817,6 +806,62 @@ func (q *Queries) NPMUndescribedPackages(ctx context.Context, arg NPMUndescribed
 	items := []NPMUndescribedPackagesRow{}
 	for rows.Next() {
 		var i NPMUndescribedPackagesRow
+		if err := rows.Scan(&i.ID, &i.RepoID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nPMUnreadPackages = `-- name: NPMUnreadPackages :many
+SELECT DISTINCT p.id, p.repo_id, p.name
+  FROM item_properties m
+  JOIN items i ON i.id = m.item_id AND i.trashed_at IS NULL
+  JOIN package_versions pv ON pv.id = i.version_id AND pv.lead_item_id = i.id AND pv.trashed_at IS NULL
+  JOIN packages p ON p.id = pv.package_id
+  JOIN repositories r ON r.id = p.repo_id AND r.class = 'remote' AND r.format = 'npm'
+ WHERE m.key = $1::text AND p.id > $2::bigint
+   AND NOT EXISTS (SELECT 1 FROM item_properties s
+                    WHERE s.item_id = m.item_id AND s.key = $3::text AND s.value = ANY($4::text[]))
+ ORDER BY p.id
+ LIMIT $5::int
+`
+
+type NPMUnreadPackagesParams struct {
+	MarkKey  string
+	After    int64
+	StampKey string
+	Settled  []string
+	RowLimit int32
+}
+
+type NPMUnreadPackagesRow struct {
+	ID     int64
+	RepoID int64
+	Name   string
+}
+
+// The packages of npm remote repositories after the cursor (by package id) that hold a live version whose cached tarball is marked
+// npm.unread without a settled stamp (storage.md Q-STOR-8750), at most row_limit of them. It starts at the marks, which are few.
+func (q *Queries) NPMUnreadPackages(ctx context.Context, arg NPMUnreadPackagesParams) ([]NPMUnreadPackagesRow, error) {
+	rows, err := q.db.Query(ctx, nPMUnreadPackages,
+		arg.MarkKey,
+		arg.After,
+		arg.StampKey,
+		arg.Settled,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NPMUnreadPackagesRow{}
+	for rows.Next() {
+		var i NPMUnreadPackagesRow
 		if err := rows.Scan(&i.ID, &i.RepoID, &i.Name); err != nil {
 			return nil, err
 		}

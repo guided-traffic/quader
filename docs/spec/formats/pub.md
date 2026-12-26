@@ -687,7 +687,8 @@ what it stored.
   property `pub.unread` with the code of the pubspec's refusal (`pub_invalid_archive`, `pub_invalid_name`, `pub_invalid_version`). The
   search's attributes, the dependencies and the screens read the listing's pubspec as they read an archive's (R-PUB-021). The row holds it
   when the upstream drops the version (R-PUB-015); an archive whose version the stored listing no longer names when it is committed records
-  no row (H-4327).
+  no row (H-4327). A later release reads the stored archive again and replaces the row by the archive's own when it takes the pubspec
+  ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)).
 
 Acceptance criteria:
 

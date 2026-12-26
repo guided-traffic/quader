@@ -30,8 +30,9 @@ func unreadRepos(e *tenv) {
 
 // unreadCases: a .gem Quader does not read is a version of the name its path gives (R-GEMS-017, Q-GEMS-2010), in the installation of
 // TestR_GEMS_015_…: the advisory of that version is its finding, a triager's block refuses the stored download, its page names the file
-// and no fact, no document of Quader's lists it, no copy takes it, and the delete and the next fetch treat it as any gem. Two files of 17
-// bytes and one gem of 4 KB, about twenty-five requests, about a second.
+// and no fact, no document of Quader's lists it, no copy takes it, and the delete and the next fetch treat it as any gem. The task describe
+// reads the stored files again (Q-STOR-8750): one Quader reads by now ends as a fetch leaves it, the others get a stamp. Two files of 17
+// bytes and two gems of 4 KB, about thirty requests, about two seconds.
 func unreadCases(t *testing.T, e *tenv) {
 	const repo, name = "gems-unread", "odd"
 	unread := rubygemsstub.Version{Version: "1.0.0", Body: []byte("a file of 17 byte")}
@@ -43,7 +44,8 @@ func unreadCases(t *testing.T, e *tenv) {
 	e.st.Exec(`INSERT INTO vuln_advisory (ecosystem, id, canonical_id, modified, kind, summary, severity, severity_source, record_sha256)
 		VALUES ('RubyGems', 'GHSA-aaaa-aaaa-0002', 'GHSA-aaaa-aaaa-0002', now(), 'vulnerability', 'test', 'high', 'cvss', '\x00')`)
 	e.st.Exec(`INSERT INTO vuln_affected (ecosystem, advisory_id, ord, name, ranges, versions, every_version, fixed)
-		VALUES ('RubyGems', 'GHSA-aaaa-aaaa-0002', 0, $1, '[{"type":"ECOSYSTEM","events":[{"introduced":"0"},{"fixed":"1.0.1"}]}]', '{}', false, '{1.0.1}')`, name)
+		SELECT 'RubyGems', 'GHSA-aaaa-aaaa-0002', ord, name, '[{"type":"ECOSYSTEM","events":[{"introduced":"0"},{"fixed":"1.0.1"}]}]', '{}', false, '{1.0.1}'
+		  FROM (VALUES (0, $1), (1, 'kept')) x(ord, name)`, name)
 
 	// state is what the installation holds of the file: its version's life and lead, its row and its properties.
 	state := func(e *tenv) string {
@@ -80,21 +82,12 @@ func unreadCases(t *testing.T, e *tenv) {
 		if got := finding(e); got != "needs_triage " {
 			t.Fatalf("the findings of odd 1.0.0: %q, want one to triage", got)
 		}
-		triage := func(status string) {
-			t.Helper()
-			f := "/api/v1/vulnerabilities/findings/" + e.st.Text(`SELECT id::text FROM vuln_finding WHERE package_name = $1`, name)
-			tag := e.st.Do(e.r, http.MethodGet, f, e.admin, nil).Header.Get("ETag")
-			if a := e.st.Do(e.r, http.MethodPatch, f, e.admin, []byte(`{"status":"`+status+`","comment":"test"}`),
-				"Content-Type", "application/merge-patch+json", "If-Match", tag); a.Status != http.StatusOK {
-				t.Fatalf("the triage to %s: %d %.300s", status, a.Status, a.Body)
-			}
-		}
-		triage("confirmed")
-		triage("blocked")
+		e.triage(name, "confirmed")
+		e.triage(name, "blocked")
 		if a := e.get(repo, p); a.Status != http.StatusForbidden || !strings.HasPrefix(string(a.Body), "vulnerability_blocked: ") {
 			t.Errorf("the stored .gem of a blocked version: %d %.300s, want 403 vulnerability_blocked", a.Status, a.Body)
 		}
-		triage("confirmed")
+		e.triage(name, "confirmed")
 		status(t, e.get(repo, p), http.StatusOK, "the .gem after the block")
 		if n := e.requests(rubygemsstub.KindGem, "odd-1.0.0.gem"); n != 1 {
 			t.Errorf("the .gem was asked %d times, want once", n)
@@ -164,4 +157,82 @@ func unreadCases(t *testing.T, e *tenv) {
 			t.Errorf("versions %q, want the line %q", a.Body, want)
 		}
 	})
+
+	// The state an older release left of a file it did not read is written into the database: the mark with that release's stamp, the
+	// minimal row and a version that declares nothing. Whether the reader takes the file is the only thing that differs of the two.
+	t.Run("R-STOR-019 R-GEMS-017 the task describe reads the stored files again", func(t *testing.T) {
+		e := e.at(t)
+		id := e.repoID(repo)
+		facts := func() string {
+			return state(e) + e.st.Text(`SELECT string_agg(d.name || ' ' || d.range, ', ') || '; ' || string_agg(r.product || ' ' || r.declared, ', ')
+				FROM package_versions v JOIN packages p ON p.id = v.package_id LEFT JOIN package_dependencies d ON d.version_id = v.id
+				LEFT JOIN package_runtimes r ON r.version_id = v.id WHERE p.repo_id = $1`, id)
+		}
+		e.stub.Publish("kept", rubygemsstub.Version{Version: "1.0.0", Body: gemtest.Gem(gemtest.Spec{
+			Name: "kept", Version: "1.0.0", RequiredRuby: []string{">= 3.2"}, Deps: []gemtest.Dep{{Name: "rack", Req: []string{"~> 3.0"}}},
+		})})
+		status(t, e.get(repo, gemPath("kept", "1.0.0")), http.StatusOK, "the .gem of kept")
+		e.triage("kept", "confirmed")
+		e.triage("kept", "blocked")
+		fresh := facts()
+		e.st.Exec(`UPDATE rubygems_files SET unread = true, spec = '{}' WHERE repo_id = $1 AND name_fold = 'kept'`, id)
+		e.st.Exec(`DELETE FROM package_dependencies d USING package_versions v, packages p WHERE d.version_id = v.id AND p.id = v.package_id AND p.repo_id = $1 AND p.name = 'kept'`, id)
+		e.st.Exec(`DELETE FROM package_runtimes d USING package_versions v, packages p WHERE d.version_id = v.id AND p.id = v.package_id AND p.repo_id = $1 AND p.name = 'kept'`, id)
+		e.st.Exec(`INSERT INTO item_properties (item_id, key, value) SELECT i.id, x.key, x.value FROM items i,
+			(VALUES ('gem.unread', 'rubygems_invalid_gem'), ('gem.unreadBy', 'v0.0.1 00000000')) x(key, value) WHERE i.repo_id = $1 AND i.path = $2`, id, gemPath("kept", "1.0.0"))
+		if facts() == fresh {
+			t.Fatal("the file does not stand as an older release left it")
+		}
+		asked := e.requests(rubygemsstub.KindGem, "kept-1.0.0.gem")
+
+		// Two files Quader does not read, odd 1.0.0 and lone 1.0.0, and the one it reads by now.
+		if n := e.describe(); n != 3 {
+			t.Errorf("the task queued %d second reads, want 3", n)
+		}
+		if got := strings.ReplaceAll(facts(), " gem.unreadBy="+e.st.Text(`SELECT max(value) FROM item_properties WHERE key = 'gem.unreadBy'`), ""); got != fresh {
+			t.Errorf("after the second read: %s\nwant what a fetch leaves: %s", got, fresh)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM item_properties WHERE key = 'gem.unreadBy'`); n != 2 {
+			t.Errorf("%d stamps, want one at each file that stays unread", n)
+		}
+		if n := e.requests(rubygemsstub.KindGem, "kept-1.0.0.gem"); n != asked {
+			t.Errorf("the second read asked the upstream for the .gem")
+		}
+		if a := e.get(repo, gemPath("kept", "1.0.0")); a.Status != http.StatusForbidden || !strings.HasPrefix(string(a.Body), "vulnerability_blocked: ") {
+			t.Errorf("the .gem of the blocked version after the second read: %d %.300s, want 403 vulnerability_blocked", a.Status, a.Body)
+		}
+		if n := e.describe(); n != 0 {
+			t.Errorf("the next run queued %d second reads, want none", n)
+		}
+	})
+}
+
+// triage sets the status of the finding of a gem.
+func (e *tenv) triage(name, status string) {
+	e.t.Helper()
+	f := "/api/v1/vulnerabilities/findings/" + e.st.Text(`SELECT id::text FROM vuln_finding WHERE package_name = $1`, name)
+	tag := e.st.Do(e.r, http.MethodGet, f, e.admin, nil).Header.Get("ETag")
+	if a := e.st.Do(e.r, http.MethodPatch, f, e.admin, []byte(`{"status":"`+status+`","comment":"test"}`),
+		"Content-Type", "application/merge-patch+json", "If-Match", tag); a.Status != http.StatusOK {
+		e.t.Fatalf("the triage of %s to %s: %d %.300s", name, status, a.Status, a.Body)
+	}
+}
+
+// describe runs the task describe through the tasks API, waits for the second reads it queued and returns how many they are.
+func (e *tenv) describe() int {
+	e.t.Helper()
+	e.st.WaitJobsOfKind(e.t, "describe")
+	a := e.st.Do(e.r, http.MethodPost, "/api/v1/system/tasks/describe/run", e.admin, nil)
+	status(e.t, a, http.StatusAccepted, "the run of describe")
+	ref, _ := a.JSON(e.t)["job"].(map[string]any)
+	id, _ := ref["id"].(string)
+	var res struct {
+		State   string         `json:"state"`
+		Rereads map[string]int `json:"rereads"`
+	}
+	if end := e.st.WaitJob(e.t, id); json.Unmarshal([]byte(end.Result), &res) != nil || res.State != "done" {
+		e.t.Fatalf("the run of describe %s: result %q", id, end.Result)
+	}
+	e.st.WaitJobsOfKind(e.t, "remote-reread")
+	return res.Rereads["rubygems"]
 }

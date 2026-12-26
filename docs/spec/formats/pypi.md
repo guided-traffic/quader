@@ -628,7 +628,9 @@ sequenceDiagram
   upload's first file writes: the version's attributes and its rows of the runtime and the dependencies (`PutVersionFacts`, R-PYPI-021,
   R-PYPI-023), the file's properties and Requires-Python (`OnCommit` of the fill, not `OnFill`, which runs for the page). A file whose
   metadata the reader refuses, or whose metadata names another project or version, is stored as it came, with the facts its file name
-  tells and the property `pypi.unread`, the code an upload of it answers; a copy of its release is refused (R-PYPI-012). A file the remote holds that the upstream's page
+  tells and the property `pypi.unread`, the code an upload of it answers; a copy of its release is refused (R-PYPI-012) until a later release reads the
+  stored file and takes it ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed));
+  that read asks for no provenance again. A file the remote holds that the upstream's page
   no longer lists stays on the remote's page (Q-REPO-494).
 - **The mark of a version the index no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored simple page names the versions of its files, so a held version
   none of its files names is marked and one it names again loses the mark; the index's 404 or 410 for the page marks every held version

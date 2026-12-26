@@ -290,6 +290,8 @@ type App struct {
 	cranIndexFill late[jobs.Handler]
 	// ociDescribe is the handler of the job oci-describe (wire_remote_describe.go).
 	ociDescribe late[jobs.Handler]
+	// remoteReread is the handler of the job remote-reread (wireFormats).
+	remoteReread late[jobs.Handler]
 	// remoteDescribe is the task describe (wire_remote_describe.go).
 	remoteDescribe late[*remotedescribe.Task]
 	// signatureFetch is the handler of the job signature-fetch (wire_signature_fetch.go).

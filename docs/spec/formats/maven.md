@@ -686,7 +686,9 @@ flowchart LR
   (R-MVN-005).
 - A remote's POMs are read for the version's facts and never refused (R-MVN-007); one that does not read is stored without them and served
   as fetched (Q-MVN-17). A POM a deploy at its path would refuse carries the property `maven.unread` with the deploy's code (`invalid_pom`,
-  `pom_coordinates`), and a copy of its version is refused (R-MVN-025); unit `TestR_MVN_014_APOMADeployWouldRefuseIsMarked`.
+  `pom_coordinates`), and a copy of its version is refused (R-MVN-025) until a later release reads the stored POM and takes it
+  ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)); unit
+  `TestR_MVN_014_APOMADeployWouldRefuseIsMarked`.
 - `integrity.checksumPolicy` keeps `verify-if-available` for a Maven remote: `require` answers 422 with the reason `not_for_kind`
   (Q-MVN-32), and so do `ignore` and `pass-through`, since the check above runs whatever the policy says (`checksumAlwaysVerified`).
 

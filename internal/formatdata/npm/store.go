@@ -15,6 +15,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"math"
 	"strings"
 	"time"
@@ -27,6 +28,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
+	"github.com/guided-traffic/quader/internal/packages/reread"
 	"github.com/guided-traffic/quader/internal/packages/runtimes"
 )
 
@@ -60,6 +62,10 @@ type Options struct {
 	// Jobs queues the job npm-remote-describe and, where it also reads the job that runs under a key, the reindex (reindex.go); nil
 	// queues none.
 	Jobs Jobs
+	// Unread is the reader of the replica: a cached tarball it has not read and another reader refused is read again (storage.md Q-STOR-8750).
+	Unread reread.Reader
+	// Log receives what the second read of a tarball found; nil discards it.
+	Log *slog.Logger
 }
 
 // RegistrySigning is what the data port needs of Quader's signing of npm versions (signatures.md R-SIG-049, R-SIG-050); the

@@ -105,7 +105,8 @@ The search finds a package by its origin as a keyword and by a word of its descr
 
 A remote serves a package whose description or lists are longer than an upload may have, and keeps none of them. The version's page then
 shows the file, its sizes and checksums and, where it is a package's name, the origin, by which the advisories still find it. The file's
-**Details** say so under **Set by Quader**: `apk.unread` with the code an upload would answer.
+**Details** say so under **Set by Quader**: `apk.unread` with the code an upload would answer. After an
+update Quader reads the stored file once more by itself and fills the page if it can.
 
 ## On a customer endpoint
 

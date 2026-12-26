@@ -126,7 +126,7 @@ is `internal/formats/apk`, its data port `internal/formatdata/apk` (Q-APK-1). It
 | `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on the package name |
 | `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local package name keeps remotes away from it (R-APK-019) |
 | `clients` | `apk` (Alpine) and `apk-openwrt` (OpenWrt) | R-APK-021 |
-| `PropertyPrefix` | `apk.` | `apk.name`, `apk.version`, `apk.arch`, `apk.path`, `apk.origin` on every package (R-APK-003, R-APK-022); `apk.unread` on a remote's package an upload would refuse for its entry (R-APK-015) |
+| `PropertyPrefix` | `apk.` | `apk.name`, `apk.version`, `apk.arch`, `apk.path`, `apk.origin` on every package (R-APK-003, R-APK-022); `apk.unread` on a remote's package an upload would refuse for its entry (R-APK-015), and `apk.unreadBy` once a later read refused it too |
 | `settingsSchema` | the member `apk`: a remote's `upstreamKeys` | R-APK-016 |
 | `MaxDocumentBytes` | 64 MiB | an upstream's `APKINDEX.tar.gz` or `Packages.adb` (R-APK-015) |
 | `VersionFetch` | `FetchAnyFile` | a version is one `.apk` per architecture directory |
@@ -630,6 +630,9 @@ flowchart LR
   the directory, the name, the version, the architecture, the format, the identity, `datahash`, the sizes and the signatures. Every text
   and list is empty but the origin, which is kept when it is a package's name (R-APK-005), as the advisories match by it
   ([Q-APK-16631](#q-apk-16631--a-fetched-package-an-upload-would-refuse-for-its-entry-is-served-and-marked-and-its-texts-are-not-kept)).
+  A later release reads the stored package again and records all of it when it takes it
+  ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)); it was held to
+  its index when it was fetched and is not held to today's, which may list a newer version alone.
 - **No checksum policy but the default** (Q-APK-78): an index names a package's identity, never a digest of its file, so the gate announces
   none, and the identity is compared whatever `integrity.checksumPolicy` says. `ignore` and `pass-through` would change nothing, and
   `require` would refuse every package before its fetch: all three answer 422 with the reason `not_for_kind` (`ChecksumAlwaysVerified`,

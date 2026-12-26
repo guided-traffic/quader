@@ -3,6 +3,7 @@ package remotedescribe
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/jobs"
@@ -50,14 +51,14 @@ func ids(n int) []int64 {
 
 // TestR_NPM_050_TheTaskQueuesWhatIsLeftInBatchesAndStopsAtItsBounds: a pass walks both formats from the cursor in batches of Batch at
 // the low Priority and ends; it stops at MaxPerRun jobs, or at once while MaxPending describe jobs wait, and then queues the run after it
-// with its cursor and the pause; a store without a package left queues no run at the start. Unit, microseconds.
+// with its cursor and the pause; the result names the unread files queued for another read by format; a store without a package left queues no run at the start. Unit, microseconds.
 func TestR_NPM_050_TheTaskQueuesWhatIsLeftInBatchesAndStopsAtItsBounds(t *testing.T) {
 	ctx := context.Background()
 	run := func(npm, deb *port, pending int64, cur Cursor) (Result, Cursor, *queue, int) {
 		t.Helper()
 		q := &queue{}
 		task, err := New(Options{
-			DB: runner{}, Jobs: q, Formats: []Format{{Kind: "npm-remote-describe", Port: npm}, {Kind: "deb-remote-describe", Port: deb}},
+			DB: runner{}, Jobs: q, Formats: []Format{{Kind: "npm-remote-describe", Port: npm}, {Kind: "remote-reread", Port: deb, Rereads: "gems"}},
 			Pending: func(context.Context, []string) (int64, error) { return pending, nil },
 		})
 		if err != nil {
@@ -73,7 +74,7 @@ func TestR_NPM_050_TheTaskQueuesWhatIsLeftInBatchesAndStopsAtItsBounds(t *testin
 
 	npm, deb := &port{left: ids(250)}, &port{left: ids(30)}
 	res, cur, q, saves := run(npm, deb, 0, Cursor{})
-	if res != (Result{State: "done", Queued: 280}) || cur != (Cursor{Format: 2}) || len(q.specs) != 0 || saves != 4 {
+	if !reflect.DeepEqual(res, Result{State: "done", Queued: 280, Rereads: map[string]int{"gems": 30}}) || cur != (Cursor{Format: 2}) || len(q.specs) != 0 || saves != 4 {
 		t.Errorf("a whole pass: %+v, cursor %+v, %d continuations, %d saves", res, cur, len(q.specs), saves)
 	}
 	for _, p := range append(npm.priorities, deb.priorities...) {
@@ -94,7 +95,7 @@ func TestR_NPM_050_TheTaskQueuesWhatIsLeftInBatchesAndStopsAtItsBounds(t *testin
 
 	// Many describe jobs wait: the run queues nothing and continues later.
 	res, _, q, _ = run(&port{left: ids(10)}, &port{}, MaxPending, Cursor{})
-	if res != (Result{State: "continued"}) || len(q.specs) != 1 {
+	if !reflect.DeepEqual(res, Result{State: "continued"}) || len(q.specs) != 1 {
 		t.Errorf("with %d jobs waiting: %+v, %d continuations", MaxPending, res, len(q.specs))
 	}
 

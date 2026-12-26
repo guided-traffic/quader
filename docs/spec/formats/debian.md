@@ -1789,7 +1789,8 @@ regularly carries is shown wherever it is present
   paragraph its parsed index row gives (`Package`, `Version`, the architecture of the index, else of the file name, and the short
   description), so no file is tried again for ever. The fill marked such a file with the property `deb.unread`, the code of the upload's
   refusal, listed or not, and no copy takes it into a local repository
-  ([Q-DEB-1170](#q-deb-1170--a-package-file-the-upload-refuses-is-marked-at-its-fill-and-stays-in-the-remote)); only a blob store that fails makes the job try again. The row of another file of the
+  ([Q-DEB-1170](#q-deb-1170--a-package-file-the-upload-refuses-is-marked-at-its-fill-and-stays-in-the-remote)). When another release reads the stored file again and takes it ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)), the
+  row is written anew from its own control data. Only a blob store that fails makes the job try again. The row of another file of the
   same package, version and architecture that the repository no longer holds (one fetched again is a new item) is replaced.
 - **When it runs.** The commit of a cached package file queues it in the fill's transaction (R-DEB-022); the row exists seconds later, and
   a package page that is open reads it again by itself (R-UI-213). A file whose job failed after its attempts is described by the task

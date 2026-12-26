@@ -86,6 +86,15 @@ The database orders text by bytes ([Install](installation.md#the-database)), so 
 3. **Admin area › System › System status** shows **All roles ready** and the new version on every replica.
 4. Sign in, open a repository and download a file.
 
+The task `describe` then reads once more every file a remote repository stored though the release before could not read it:
+
+| The new release | The file |
+|---|---|
+| can read it | its version's page fills, and **Copy to…** works |
+| cannot read it either | is served as before and keeps its mark `<format>.unread` |
+
+It reads the stored file, never the upstream, and starts when a worker starts and daily at 04:23 UTC.
+
 ## Bastions
 
 A main installation and a Bastion talk only with the same version of the Bastion interface. When a release raises it, upgrade the main

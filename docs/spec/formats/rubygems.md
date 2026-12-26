@@ -778,7 +778,8 @@ have, or whose line names no checksum, is filled unchecked and carries the prope
   | a copy to a local repository | yes | refused, with the version it belongs to ([storage.md](../storage.md) Q-STOR-2210) |
   | the removal, the next fetch (R-GEMS-013) | by its row | by its row |
 
-  A gem whose name the remote holds in another spelling keeps the properties alone.
+  A gem whose name the remote holds in another spelling keeps the properties alone. One the reader takes when the task `describe` reads the
+  stored file again moves from the right column to the left ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)).
 - **Checked is what the fill passed.** `gem.unchecked` is absent exactly when the engine held this fill to a SHA-256 equal to the stored
   one (`CommitEvent.Verified`), whatever the stored info file says by the commit; another request may refresh it in between (Q-GEMS-55).
 
@@ -2566,6 +2567,7 @@ Component: the remote (R-GEMS-017, Q-GEMS-2010). Subject: a `.gem` outside the b
 Live since GEMS-6; of 877 gems read on 2026-12-24 none is one. Its version is the one its path names, and a block holds for it. What Quader
 does not know of it stays unknown: its licence, its dependencies and its Ruby, so its page has none of them, it stands in no gem's **Used
 by**, and its runtime is not graded. `info` does not keep its line once the upstream drops it, and no copy takes it. Two cases have no
-version, and no block reaches their stored file: one stored before 2026-12-26, until its cached file is deleted and fetched again, and one
-of a name the remote holds in another spelling. A gem stored unread before its reader took it stays unread until then too: nothing reads it
-again. What makes it real: an upstream whose gems the reader refuses. The property `gem.unread` finds them.
+version, and no block reaches their stored file: one stored before 2026-12-26 that the reader still refuses, until its cached file is deleted and fetched again, and one
+of a name the remote holds in another spelling. The task `describe` reads an unread gem again once per release and after a change of the
+limits ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)),
+so one the reader takes by then gets all of it. What makes it real: an upstream whose gems the reader refuses. The property `gem.unread` finds them.

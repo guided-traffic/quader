@@ -79,6 +79,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/packages"
+	"github.com/guided-traffic/quader/internal/packages/reread"
 	"github.com/guided-traffic/quader/internal/repokeys"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/secrets"
@@ -108,7 +109,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	if err := requireInputs(AreaFormatPorts, given("database", in.db), given("audit recorder", in.rec)); err != nil {
 		return formatPortsArea{}, err
 	}
-	ports, keys, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, formatConfigs{Deb: a.cfg.Deb, OCI: a.cfg.OCI, Apk: a.cfg.Apk, RPM: a.cfg.RPM}, a.signaturePorts(), a.log, in.caches)
+	ports, keys, err := formatPorts(in.db, in.rec, in.blobs, in.queue, in.ring, formatConfigs{Deb: a.cfg.Deb, OCI: a.cfg.OCI, Apk: a.cfg.Apk, RPM: a.cfg.RPM, NPM: a.cfg.NPM.Publish}, a.signaturePorts(), a.log, in.caches)
 	if err != nil {
 		return formatPortsArea{}, err
 	}
@@ -327,6 +328,7 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	crandata.RegisterIndexFillJob(r, a.cranIndexFill.handler("CRAN remote index fill", runLate))
 	r.Register(condadata.IndexKind, a.condaIndex.handler("Conda index build", runLate))
 	r.Register(rubygemsdata.IndexKind, a.rubygemsIndex.handler("RubyGems index build", runLate))
+	r.Register(reread.Kind, a.remoteReread.handler("the second read of a remote's stored file", runLate))
 	a.registerRemoteDescribeTask(r)
 	a.registerDownloadJobs(r)
 	a.registerCleanupJobs(r)
@@ -445,6 +447,8 @@ type formatConfigs struct {
 	OCI config.OCI
 	Apk config.Apk
 	RPM config.RPM
+	// NPM are the publish limits, with which the job npm-remote-describe reads a cached tarball.
+	NPM config.NPMPublish
 	// Replay says that the ports serve a restore: what a storage hook takes out then is missing from indexes built before the backup.
 	Replay bool
 }
@@ -466,6 +470,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	fetches := signatureFetchQueue(db, queue, sig.RefreshAfter)
 	npmOpts := npm.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: npmBlobs(blobs),
+		Unread: npmReader(cfg.NPM), Log: log.With("component", "formats"),
 		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	}
 	// The description of the versions a remote cached (R-NPM-050), queued by a fill; a restore fills nothing.
@@ -782,6 +787,11 @@ type hostBinder interface {
 	Bind(h formats.Host, cfg *config.Config, m *observability.Metrics)
 }
 
+// npmReader is what reads npm's cached tarballs on this replica: its release and the bounds of a publish's reader.
+func npmReader(p config.NPMPublish) reread.Reader {
+	return reread.NewReader(buildVersion(), []int64{int64(p.MaxTarballSize), int64(p.MaxUnpackedSize), int64(p.MaxTarEntries)})
+}
+
 // wireFormats builds the dependencies the hooks and the Host share, binds the data
 // ports and checks them against the registry, and builds the storage hooks and the
 // files seam. It also ends the registration of formats: from here the catalog the
@@ -789,7 +799,7 @@ type hostBinder interface {
 // ownership (R-AUTHZ-018) and the namespace auto claim (R-REPO-023) are bound to
 // the seams of the package writer; a seam that is not bound makes the writer refuse
 // the claim, so a publish is never let through unchecked (fail closed).
-func (a *App) wireFormats(_ context.Context, in infra, fp formatPortsArea, vr virtualArea, ow ownershipArea, vz vulnArea, mw malwareArea, sg signaturesArea) (formatsArea, error) {
+func (a *App) wireFormats(_ context.Context, in infra, fp formatPortsArea, vr virtualArea, ow ownershipArea, vz vulnArea, mw malwareArea, sg signaturesArea, repo repositoryArea) (formatsArea, error) {
 	if err := requireInputs(AreaFormats, given("format data ports", fp.bindings)); err != nil {
 		return formatsArea{}, err
 	}
@@ -832,6 +842,10 @@ func (a *App) wireFormats(_ context.Context, in infra, fp formatPortsArea, vr vi
 	out := formatsArea{deps: d, hooks: mw.hooks(vz.hooks(hooks)), seam: seam}
 	if sg.store != nil {
 		out.discoverer = &formathost.Discoverer{Deps: d, Items: sg.store, DB: in.db, Blobs: in.blobs}
+	}
+	if a.sub.JobLoops && in.blobs != nil {
+		x := &formathost.Rereader{Deps: d, DB: in.db, Files: reread.Files{DB: in.db}, Blobs: in.blobs, Repos: repo.reader, Release: buildVersion()}
+		a.remoteReread.set(x.Handle)
 	}
 	return out, nil
 }

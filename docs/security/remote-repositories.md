@@ -245,7 +245,9 @@ slowly keeps the spooled file, and its share of `storage.spool.max_bytes`, for a
 
 An artifact the table does not name as held takes a streamed road. Each is held to its announced digest before its tail as the column
 **Announced digest** of [format-capabilities.md](../developer/format-capabilities.md#mirror-versions-and-the-stored-copy) says; the hook
-is the format's `InspectFill`, its paths `InspectsFill` and `StreamsFill` in `internal/formats/<format>/`.
+is the format's `InspectFill`, its paths `InspectsFill` and `StreamsFill` in `internal/formats/<format>/`. A file marked `<format>.unread` is
+read again by the same hook from the store, never the upstream, once per release
+([file-transfer.md](file-transfer.md), [Q-STOR-8750](../spec/storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)).
 
 | Format | Held whole, its hook before the first byte | Streamed, its hook before the last 64 KiB | Never checked (its gap) |
 |---|---|---|---|

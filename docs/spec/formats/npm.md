@@ -1770,7 +1770,9 @@ description, the keywords, the licences, the dependencies, the runtimes, the aut
   another package or version, is what a publish refuses: the job sets the item property `npm.unread` to the publish's code
   (`npm_bad_publish`, `npm_too_large`, `npm_manifest_mismatch`) in the transaction of the row, and a copy of the version is refused with
   `upload_would_be_refused` ([Q-STOR-2210](../storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
-  Its download does not change.
+  Its download does not change. `npm.unreadBy` beside it names the release and the limits that refused the tarball: another release or other
+  limits read the stored tarball again, once, and one they take gets its facts and loses both
+  ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)).
 - **Once, whatever is readable.** A version without a row gets one in the run of the job that first reaches it: from its entry, else
   (the stored document does not list it any more, is lost or is no JSON) from the `package.json` of its tarball, else from its name and
   number alone; so no version is tried again for ever. Only a blob store that fails makes the job try again (5 attempts).

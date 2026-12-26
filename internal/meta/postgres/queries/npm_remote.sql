@@ -204,10 +204,13 @@ SELECT e.blob_sha256 AS sha256, b.size
 
 -- name: NPMDescribeVersions :many
 -- The live versions a remote repository holds of a package (the tarballs it cached, R-API-081), with the blob of the cached tarball and
--- whether the version has its row of npm_versions yet (R-NPM-050). A version whose tarball is gone has no blob.
+-- whether the version has its row of npm_versions yet (R-NPM-050). A version whose tarball is gone has no blob. unread_code and unread_by
+-- are the tarball's mark and the stamp of the reader that refused it last, '' for none (storage.md Q-STOR-8750).
 SELECT pv.id AS version_id, pv.version,
        COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, COALESCE(i.size, 0)::bigint AS size,
-       (nv.version_id IS NOT NULL)::boolean AS described
+       (nv.version_id IS NOT NULL)::boolean AS described, COALESCE(i.id, 0)::bigint AS item_id,
+       COALESCE((SELECT m.value FROM item_properties m WHERE m.item_id = i.id AND m.key = sqlc.arg(mark_key)::text LIMIT 1), '')::text AS unread_code,
+       COALESCE((SELECT s.value FROM item_properties s WHERE s.item_id = i.id AND s.key = sqlc.arg(stamp_key)::text LIMIT 1), '')::text AS unread_by
   FROM packages p
   JOIN repositories r ON r.id = p.repo_id AND r.class = 'remote' AND r.format = 'npm'
   JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
@@ -221,7 +224,7 @@ SELECT pv.id AS version_id, pv.version,
 -- document, integrity and shasum are the digests of the cached tarball's blob, and the facts of the tarball (file count, unpacked size,
 -- install script, shrinkwrap, the README's text and file name, R-NPM-051) come from one read of it when scanned is true. A row that
 -- exists keeps those facts unless scanned, and takes the entry's manifest, deprecation and time: the upstream changes a deprecation,
--- never a published tarball. A version trashed or gone meanwhile gets no row.
+-- never a published tarball. Without a time of the entry a row keeps the one it has. A version trashed or gone meanwhile gets no row.
 INSERT INTO npm_versions (version_id, manifest, integrity, shasum, deprecated, file_count, unpacked_size,
                           has_install_script, has_shrinkwrap, readme, readme_filename, publish_tag, published_at)
 SELECT pv.id, sqlc.arg(manifest)::text::jsonb, 'sha512-' || translate(encode(b.sha512, 'base64'), E'\n', ''),
@@ -235,7 +238,8 @@ SELECT pv.id, sqlc.arg(manifest)::text::jsonb, 'sha512-' || translate(encode(b.s
   JOIN blobs b ON b.sha256 = i.blob_sha256
  WHERE pv.id = sqlc.arg(version_id)::bigint AND pv.trashed_at IS NULL
 ON CONFLICT (version_id) DO UPDATE
-   SET manifest = EXCLUDED.manifest, deprecated = EXCLUDED.deprecated, published_at = EXCLUDED.published_at,
+   SET manifest = EXCLUDED.manifest, deprecated = EXCLUDED.deprecated,
+       published_at = COALESCE(NULLIF(sqlc.arg(published_at)::text, '')::timestamptz, npm_versions.published_at),
        integrity = EXCLUDED.integrity, shasum = EXCLUDED.shasum,
        file_count = CASE WHEN sqlc.arg(scanned)::boolean THEN EXCLUDED.file_count ELSE npm_versions.file_count END,
        unpacked_size = CASE WHEN sqlc.arg(scanned)::boolean THEN EXCLUDED.unpacked_size ELSE npm_versions.unpacked_size END,
@@ -243,16 +247,6 @@ ON CONFLICT (version_id) DO UPDATE
        has_shrinkwrap = CASE WHEN sqlc.arg(scanned)::boolean THEN EXCLUDED.has_shrinkwrap ELSE npm_versions.has_shrinkwrap END,
        readme = CASE WHEN sqlc.arg(scanned)::boolean THEN EXCLUDED.readme ELSE npm_versions.readme END,
        readme_filename = CASE WHEN sqlc.arg(scanned)::boolean THEN EXCLUDED.readme_filename ELSE npm_versions.readme_filename END;
-
--- name: NPMMarkUnread :exec
--- The mark of a cached tarball an upload would refuse (R-NPM-050, storage.md Q-STOR-2210), beside the version's row: on the version's lead
--- item while that is still the tarball the job read. Kept when the item has it.
-INSERT INTO item_properties (item_id, key, value)
-SELECT i.id, sqlc.arg(key)::text, sqlc.arg(code)::text
-  FROM package_versions pv
-  JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
- WHERE pv.id = sqlc.arg(version_id)::bigint AND pv.trashed_at IS NULL AND i.blob_sha256 = sqlc.arg(sha256)::bytea
-ON CONFLICT DO NOTHING;
 
 -- name: NPMHoldsPackage :one
 -- Whether a remote repository holds a live version of a package: the refresh of a stored document describes the cached versions again
@@ -274,5 +268,20 @@ SELECT p.id, p.repo_id, p.name
                  JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
                 WHERE pv.package_id = p.id AND pv.trashed_at IS NULL
                   AND NOT EXISTS (SELECT 1 FROM npm_versions nv WHERE nv.version_id = pv.id))
+ ORDER BY p.id
+ LIMIT sqlc.arg(row_limit)::int;
+
+-- name: NPMUnreadPackages :many
+-- The packages of npm remote repositories after the cursor (by package id) that hold a live version whose cached tarball is marked
+-- npm.unread without a settled stamp (storage.md Q-STOR-8750), at most row_limit of them. It starts at the marks, which are few.
+SELECT DISTINCT p.id, p.repo_id, p.name
+  FROM item_properties m
+  JOIN items i ON i.id = m.item_id AND i.trashed_at IS NULL
+  JOIN package_versions pv ON pv.id = i.version_id AND pv.lead_item_id = i.id AND pv.trashed_at IS NULL
+  JOIN packages p ON p.id = pv.package_id
+  JOIN repositories r ON r.id = p.repo_id AND r.class = 'remote' AND r.format = 'npm'
+ WHERE m.key = sqlc.arg(mark_key)::text AND p.id > sqlc.arg(after)::bigint
+   AND NOT EXISTS (SELECT 1 FROM item_properties s
+                    WHERE s.item_id = m.item_id AND s.key = sqlc.arg(stamp_key)::text AND s.value = ANY(sqlc.arg(settled)::text[]))
  ORDER BY p.id
  LIMIT sqlc.arg(row_limit)::int;

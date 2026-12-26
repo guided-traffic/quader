@@ -24,6 +24,7 @@ import (
 	pypidata "github.com/guided-traffic/quader/internal/formatdata/pypi"
 	rubygemsdata "github.com/guided-traffic/quader/internal/formatdata/rubygems"
 	terraformdata "github.com/guided-traffic/quader/internal/formatdata/terraform"
+	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
 	ansibleformat "github.com/guided-traffic/quader/internal/formats/ansible"
 	cargoformat "github.com/guided-traffic/quader/internal/formats/cargo"
@@ -47,6 +48,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
 	"github.com/guided-traffic/quader/internal/packages/remotedescribe"
+	"github.com/guided-traffic/quader/internal/packages/reread"
 	"github.com/guided-traffic/quader/internal/packages/runtimes"
 )
 
@@ -62,8 +64,8 @@ import (
 // repository a version whose
 // documentation or changelog an older generator made or never read (R-ANS-044, R-ANS-053; the job is ansible-reindex), or a NuGet
 // symbol package that waits for its indexing without a job (R-NUGET-021, Q-NUGET-181), or a remote Terraform provider's documentation
-// set in part (R-TF-024, Q-TF-116): what a job that ended after its attempts, a restore or a raised reader left undescribed is described
-// without a change at the upstream.
+// set in part (R-TF-024, Q-TF-116), or a remote a file marked unread that this release has not read (Q-STOR-8750): what a job that ended
+// after its attempts, a restore or a raised reader left undescribed is described without a change at the upstream.
 func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[formats.ID]any) error {
 	npm, ok := ports[npmformat.ID].(*npmdata.Store)
 	if !ok {
@@ -101,35 +103,33 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 	a.debDescribe.set(debdata.DescribeHandler(deb))
 	a.debContents.set(debdata.ContentsHandler(deb))
 	a.ociDescribe.set(ocidata.DescribeHandler(oci))
-	task, err := remotedescribe.New(remotedescribe.Options{
-		DB: in.db, Jobs: in.queue,
-		Formats: []remotedescribe.Format{
-			{Kind: npmdata.DescribeJobKind, Port: npm},
-			{Kind: debdata.DescribeJobKind, Port: deb},
-			// The data archives of Debian package files a local or a remote repository holds without a row of the current reader: a job
-			// that ended after its attempts, or a raised ContentsReader (R-DEB-039, Q-DEB-144).
-			{Kind: debdata.ContentsJobKind, Port: debdata.ContentsPort{S: deb}},
-			// The manifests of local and remote OCI repositories whose stored configuration is not read: a job that ended after its
-			// attempts (R-OCI-040, Q-OCI-271).
-			{Kind: ocidata.DescribeJobKind, Port: oci},
-			// The local and remote Ansible Galaxy repositories whose documentation or changelogs an older generator made, or whose cached
-			// archives' changelogs were never read: the job is the repository's reindex (R-ANS-044, R-ANS-053, Q-ANS-99).
-			{Kind: ansibledata.ReindexJobKind, Port: ansibledata.ReindexPort{S: ansible}},
-			// Who depends on what (R-API-086): the rows of package_dependencies of every version a restore left without them (the table is
-			// derived and not exported) or an extractor of an older Reader read, from the formats' stored rows. It queues no job and has no
-			// kind: it writes in the run, a batch per transaction.
-			{Port: dependents.Fill{DB: in.db, Sources: dependencySources()}},
-			// The runtimes versions declare (R-VULN-038): the rows of package_runtimes of every version a restore left without them or an
-			// extractor of an older Reader read, from the formats' stored rows, as the dependencies above.
-			{Port: runtimes.Fill{DB: in.db, Sources: runtimeSources()}},
-			// The NuGet symbol packages that wait for their indexing without a job: their job failed after its attempts (R-NUGET-021,
-			// Q-NUGET-181).
-			{Kind: nugetdata.IndexJobKind, Port: nugetdata.SymbolIndexPort{S: nuget}},
-			// The documentation sets of remote Terraform providers left in part: their fetch ended after its attempts (R-TF-024,
-			// Q-TF-116). The job reads the upstream's documentation host, at most five take-ups without progress.
-			{Kind: terraformdata.ProviderDocsJobKind, Port: terraformdata.ResumePort{S: terraform}},
-		},
-	})
+	entries := []remotedescribe.Format{
+		{Kind: npmdata.DescribeJobKind, Port: npm},
+		{Kind: debdata.DescribeJobKind, Port: deb},
+		// The data archives of Debian package files a local or a remote repository holds without a row of the current reader: a job
+		// that ended after its attempts, or a raised ContentsReader (R-DEB-039, Q-DEB-144).
+		{Kind: debdata.ContentsJobKind, Port: debdata.ContentsPort{S: deb}},
+		// The manifests of local and remote OCI repositories whose stored configuration is not read: a job that ended after its
+		// attempts (R-OCI-040, Q-OCI-271).
+		{Kind: ocidata.DescribeJobKind, Port: oci},
+		// The local and remote Ansible Galaxy repositories whose documentation or changelogs an older generator made, or whose cached
+		// archives' changelogs were never read: the job is the repository's reindex (R-ANS-044, R-ANS-053, Q-ANS-99).
+		{Kind: ansibledata.ReindexJobKind, Port: ansibledata.ReindexPort{S: ansible}},
+		// Who depends on what (R-API-086): the rows of package_dependencies of every version a restore left without them (the table is
+		// derived and not exported) or an extractor of an older Reader read, from the formats' stored rows. It queues no job and has no
+		// kind: it writes in the run, a batch per transaction.
+		{Port: dependents.Fill{DB: in.db, Sources: dependencySources()}},
+		// The runtimes versions declare (R-VULN-038): the rows of package_runtimes of every version a restore left without them or an
+		// extractor of an older Reader read, from the formats' stored rows, as the dependencies above.
+		{Port: runtimes.Fill{DB: in.db, Sources: runtimeSources()}},
+		// The NuGet symbol packages that wait for their indexing without a job: their job failed after its attempts (R-NUGET-021,
+		// Q-NUGET-181).
+		{Kind: nugetdata.IndexJobKind, Port: nugetdata.SymbolIndexPort{S: nuget}},
+		// The documentation sets of remote Terraform providers left in part: their fetch ended after its attempts (R-TF-024,
+		// Q-TF-116). The job reads the upstream's documentation host, at most five take-ups without progress.
+		{Kind: terraformdata.ProviderDocsJobKind, Port: terraformdata.ResumePort{S: terraform}},
+	}
+	task, err := remotedescribe.New(remotedescribe.Options{DB: in.db, Jobs: in.queue, Formats: append(entries, rereadEntries(in, formats.List())...)})
 	if err != nil {
 		return err
 	}
@@ -142,6 +142,23 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 		a.log.Info("queued the description of what remotes cached without it", "task", remotedescribe.TaskName)
 	}
 	return nil
+}
+
+// rereadEntries are the task's entries for the files a remote stored and its format's reader refused, one per format whose fills mark them
+// (formats.Descriptor.MarksUnread, storage.md Q-STOR-8750): the job remote-reread reads a file again once this release, or the limits
+// this replica reads with, have not. npm's tarballs are the npm entry's.
+func rereadEntries(in infra, fs []formats.Format) []remotedescribe.Format {
+	var out []remotedescribe.Format
+	for _, f := range fs {
+		d := f.Descriptor()
+		if !d.MarksUnread {
+			continue
+		}
+		out = append(out, remotedescribe.Format{Kind: reread.JobKind, Rereads: string(d.ID), Port: reread.Port{
+			DB: in.db, Jobs: in.queue, Format: string(d.ID), Prefix: d.PropertyPrefix, Reader: formathost.RereadReader(buildVersion(), f),
+		}})
+	}
+	return out
 }
 
 // registerRemoteDescribeTask registers the kind and the task describe: once a day by default, maintenance.tasks.describe
