@@ -15723,7 +15723,9 @@ Images released before keep their old tags; none is tagged again.
 Status: **Decided by the development agent on 2026-12-25** (package SRF-SCOUTRETRY-1) — selected from the options below; it stands until
 the owner objects.
 
-**Built:** the job `scout-report` of [build.yml](../../.github/workflows/build.yml).
+**Built:** the job `scout-report` of [build.yml](../../.github/workflows/build.yml). Since 2026-12-26 it logs in to Docker Hub before the
+scans, as the jobs did that ran them before: with the action's own `dockerhub-*` inputs alone the images were pulled without the account, and
+the report of v0.402.0 failed on the limit of the runners' shared address.
 
 Context: the scans were the last steps of the two jobs that push the images. The action downloads its scan tool at every step; for
 v0.400.0 that download failed (504, three times), so the image job failed after everything was published, the chart job was skipped, and the
@@ -15741,7 +15743,8 @@ check belongs where its failure can still change the outcome ([Q-HA-281](#q-ha-2
 runs although an earlier one failed, and the job is red when one did. The images are named by the release's tag, as before; the SARIF files
 are no longer written, since nothing read them.
 
-**Applied in the spec:** R-HA-047. Tests: `TestR_HA_047_TheScanReportHoldsNothingBack`, `TestR_HA_047_TheTokensHoldWhatTheJobsUse`.
+**Applied in the spec:** R-HA-047. Tests: `TestR_HA_047_TheScanReportHoldsNothingBack`,
+`TestR_HA_047_TheScanReportPullsWithTheAccount`, `TestR_HA_047_TheTokensHoldWhatTheJobsUse`.
 
 ### Q-HA-3800 · The memory check of a worker counts the model checks by the malware scanner's fleet
 

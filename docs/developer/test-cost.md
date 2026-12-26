@@ -6283,7 +6283,7 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/tools/ciworkflows` | `TestNoCheckoutReplacesTheActionsAJobStillNeeds` reads the parsed workflows | 0.02 s | none | none measurable |
-| Chart, `test/chart` | `TestR_HA_047_TheChartRepositoryIsPublishedFromItsOwnFolder`, `TestR_HA_047_TheScanReportHoldsNothingBack` read `build.yml` | 0.01 s each | none | none measurable |
+| Chart, `test/chart` | `TestR_HA_047_TheChartRepositoryIsPublishedFromItsOwnFolder`, `TestR_HA_047_TheScanReportHoldsNothingBack`, `TestR_HA_047_TheScanReportPullsWithTheAccount` (2026-12-26) read `build.yml` | 0.01 s each | none | none measurable |
 
 With 25 formats nothing grows.
 

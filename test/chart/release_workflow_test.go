@@ -162,6 +162,27 @@ func TestR_HA_047_TheScanReportHoldsNothingBack(t *testing.T) {
 	}
 }
 
+// TestR_HA_047_TheScanReportPullsWithTheAccount: the report's job logs in to Docker Hub before its first scan. Without the login the scans
+// pull the images against the limit of the runners' shared address, which refused all five for v0.402.0.
+func TestR_HA_047_TheScanReportPullsWithTheAccount(t *testing.T) {
+	t.Parallel()
+	loggedIn, scans := false, 0
+	for _, s := range loadBuildWorkflow(t).Jobs["scout-report"].Steps {
+		switch {
+		case strings.HasPrefix(s.Uses, "docker/login-action@"):
+			loggedIn = s.If == "" && s.With["registry"] == "" && s.With["username"] == "guidedtraffic" && s.With["password"] == "${{ secrets.DOCKERHUB_PAT }}"
+		case strings.HasPrefix(s.Uses, "docker/scout-action@"):
+			scans++
+			if !loggedIn {
+				t.Errorf("the step %q pulls its image without a login to Docker Hub before it", s.Name)
+			}
+		}
+	}
+	if scans == 0 {
+		t.Error("the job scout-report scans nothing")
+	}
+}
+
 // TestR_HA_047_TheIndexKeepsTheTimeOfEachRelease runs the publishing step on a chart repository that holds an earlier release, with a
 // git that does nothing: the index names the new release beside the earlier one, whose time of release stays (R-OPS-1080 shows it).
 func TestR_HA_047_TheIndexKeepsTheTimeOfEachRelease(t *testing.T) {
