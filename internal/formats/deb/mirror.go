@@ -19,12 +19,12 @@ import (
 // implements discover.Lister, so that the catalog fact Mirror is true and a remote repository of the format may run in mode mirror.
 //
 // An APT archive has no list of its suites: the operator names them (deb.mirror), and what a pass keeps is the release documents of
-// those suites, the Packages (and Sources) indexes of the named components and architectures, the named translations, and the package
-// files those indexes list. The adapter is a discover.IndexLister: the engine reads the indexes one by one before the first page of names
-// (Q-DEB-91), through the data port ([MirrorStore.MirrorReadIndex]), which fetches them through the pass's upstream and parses them into
-// rows in the pass, and stores the packages of the indexes it has read meanwhile (Q-DEB-182); the names and the plans are read from those
-// rows. Nothing here keeps state between calls, so every call is idempotent and the engine may repeat it after a
-// drain or a crash.
+// those suites, the Packages (and Sources) indexes of the named components and architectures, the named translations, the dep11 and cnf
+// files (Q-DEB-12660), and the package files those indexes list. The adapter is a discover.IndexLister: the engine reads the indexes one
+// by one before the first page of names (Q-DEB-91), through the data port ([MirrorStore.MirrorReadIndex]), which fetches them through the
+// pass's upstream and parses them into rows in the pass, and stores the packages of the indexes it has read meanwhile (Q-DEB-182); the
+// names and the plans are read from those rows. Nothing here keeps state between calls, so every call is idempotent and the engine may
+// repeat it after a drain or a crash.
 
 var _ discover.IndexLister = remoteAdapter{}
 
@@ -100,7 +100,7 @@ func (a remoteAdapter) MirrorReadIndex(ctx context.Context, u discover.Upstream,
 	return st.MirrorReadIndex(ctx, u, sc, *sc.Index)
 }
 
-// MirrorIndexNames returns the names one read index lists (discover.IndexLister); a translation lists none.
+// MirrorIndexNames returns the names one read index lists (discover.IndexLister); a translation, a dep11 and a cnf file list none.
 func (a remoteAdapter) MirrorIndexNames(ctx context.Context, u discover.Upstream, ix discover.Index, after string, limit int) ([]string, error) {
 	st, sc, err := a.indexScope(u, ix)
 	if err != nil {

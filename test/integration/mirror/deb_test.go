@@ -372,13 +372,15 @@ func TestR_DEB_024_APassStoresTheScopeAndTheMirrorServesWithTheStubStopped(t *te
 }
 
 // R-DEB-024: with include patterns and one version per name, only the newest version of each name is stored, over two suites; the
-// pass keeps each listed variant of testing's English translation by its hashes, and nothing of stable's, whose release lists none.
+// pass keeps each listed variant of testing's English translation by its hashes, and nothing of stable's, whose release lists none. The
+// same holds for the files a desktop (dep11) and command-not-found (cnf) ask for: a client gets them with the stub stopped, another
+// architecture's are not requested, and a release that lists none is no note.
 func TestR_DEB_024_TheVersionBoundKeepsTheNewestVersionOfEachNameAcrossTheSuites(t *testing.T) {
 	r := newDebRig(t, debOptions{
 		include: []string{"quader-hello", "quader-tools"}, mirror: settings{"maxVersionsPerPackage": 1},
 		deb: map[string]any{"suites": []string{"stable", "testing"}},
 	})
-	one, _, _ := r.workers()
+	one, _, web := r.workers()
 	t0 := r.pass(one)
 	r.waitPass(t0, "full", "complete", passWithin)
 
@@ -421,6 +423,30 @@ func TestR_DEB_024_TheVersionBoundKeepsTheNewestVersionOfEachNameAcrossTheSuites
 	if n := len(r.items("dists/stable/main/i18n/")); n != 0 {
 		t.Errorf("%d files below stable's i18n, whose release lists none", n)
 	}
+
+	t.Run("R-DEB-024 the dep11 and cnf files are served with the stub stopped", func(t *testing.T) {
+		r := r.at(t)
+		if note := r.text(`SELECT COALESCE(last_pass->>'discoveryNote', '') FROM mirror_state WHERE repo_id = $1`); note != "index_unlisted: dists/stable/main/i18n/Translation-en" {
+			t.Errorf("the note of the pass is %q, want the translation stable's release does not list alone", note)
+		}
+		kept := len(r.items("dists/testing/main/dep11/")) + len(r.items("dists/testing/main/cnf/"))
+		r.srv.Close()
+		wanted := 0
+		for _, f := range rel.Files {
+			if !strings.HasPrefix(f.Path, "main/dep11/") && !strings.HasPrefix(f.Path, "main/cnf/") || strings.Contains(f.Path, "arm64") {
+				continue
+			}
+			for _, h := range []string{"SHA256/" + hex.EncodeToString(f.SHA256[:]), "SHA512/" + rel.SHA512[f.Path]} {
+				wanted++
+				if a := r.st.Do(web, http.MethodGet, r.repo+"dists/testing/"+path.Dir(f.Path)+"/by-hash/"+h, r.reader, nil); a.Status != http.StatusOK {
+					t.Errorf("%s as %s: %d", f.Path, h, a.Status)
+				}
+			}
+		}
+		if wanted == 0 || kept != wanted {
+			t.Errorf("%d files kept below dep11 and cnf, want the %d of amd64 and the icons", kept, wanted)
+		}
+	})
 }
 
 // stubRelease is the stub's release of a suite, parsed.

@@ -49,15 +49,16 @@ func (s *Store) mirrorJob(ctx context.Context, sc rows.MirrorScope) (*RemoteJobs
 
 // MirrorIndexes asks the pass's upstream for the release document of each suite of the scope (stored, revalidated once per attempt),
 // checks it against the current keys and its Valid-Until, and lists the indexes the scope names that the releases list. The Packages and
-// Sources indexes come before the translations, so that the pass knows packages to store as soon as it can. A suite the upstream does
-// not have is recorded absent and noted; a release no key verifies or that has expired lists nothing. A rate-limit answer or any other
-// error of the upstream ends the call.
+// Sources indexes come first, so that the pass knows packages to store as soon as it can, then the translations, then the files of
+// [scopeExtras], which most archives do not have and which are no note when a release lists none. A suite the upstream does not have is
+// recorded absent and noted; a release no key verifies or that has expired lists nothing. A rate-limit answer or any other error of the
+// upstream ends the call.
 func (s *Store) MirrorIndexes(ctx context.Context, up discover.Upstream, sc rows.MirrorScope) (list []rows.MirrorIndex, notes []string, err error) {
 	j, info, certs, err := s.mirrorJob(ctx, sc)
 	if err != nil {
 		return nil, nil, err
 	}
-	var translations []rows.MirrorIndex
+	var translations, extras []rows.MirrorIndex
 	for _, suite := range sc.Suites {
 		dir := rows.MirrorIndex{Suite: suite}.Dir()
 		_, note, err := j.mirrorRelease(ctx, up, info, certs, sc.RepoID, suite, dir)
@@ -84,8 +85,13 @@ func (s *Store) MirrorIndexes(ctx context.Context, up discover.Upstream, sc rows
 				translations = append(translations, ix)
 			}
 		}
+		for _, p := range scopeExtras(sc) {
+			if len(variantsOf(files, p)) > 0 {
+				extras = append(extras, rows.MirrorIndex{Suite: suite, Path: p})
+			}
+		}
 	}
-	return append(list, translations...), notes, nil
+	return slices.Concat(list, translations, extras), notes, nil
 }
 
 // scopeIndexes are the canonical paths of the indexes a scope names in each of its suites: the Packages and Sources indexes, and the
@@ -107,6 +113,27 @@ func scopeIndexes(sc rows.MirrorScope) (packages, translations []string) {
 		}
 	}
 	return packages, translations
+}
+
+// iconSizes are the sizes of the icon archives apt's configuration for desktops names, plain and for a screen of twice the density.
+func iconSizes() []string {
+	return []string{"48x48", "48x48@2", "64x64", "64x64@2", "128x128", "128x128@2"}
+}
+
+// scopeExtras are the canonical paths of the files an apt-get update asks for beside the package lists on some systems: the metadata and
+// icons of a desktop's software centre (dep11) and the commands of Ubuntu's command-not-found (cnf), of the components and architectures
+// of the scope (Q-DEB-12660). apt asks for one only when the release lists it.
+func scopeExtras(sc rows.MirrorScope) []string {
+	var out []string
+	for _, comp := range sc.Components {
+		for _, arch := range sc.Architectures {
+			out = append(out, comp+"/dep11/Components-"+arch+".yml", comp+"/cnf/Commands-"+arch)
+		}
+		for _, size := range iconSizes() {
+			out = append(out, comp+"/dep11/icons-"+size+".tar")
+		}
+	}
+	return out
 }
 
 // variantsOf are the files of a release that hold an index, one per compression.
@@ -151,7 +178,7 @@ func (s *Store) MirrorReadIndex(ctx context.Context, up discover.Upstream, sc ro
 		}
 	}
 	if _, _, parsed := rows.IndexBase(ix.Path); !parsed && !rows.IsTranslation(ix.Path) {
-		return "", nil // a translation into another language: kept for the clients, no rows
+		return "", nil // a translation into another language, a dep11 or cnf file: kept for the clients, no rows
 	}
 	_, err = j.parseIndex(ctx, up, info, ParseArgs{RepoID: sc.RepoID, Dir: ix.Dir(), Path: ix.Path}, parseInPass)
 	return "", err

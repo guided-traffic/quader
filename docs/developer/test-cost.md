@@ -7222,3 +7222,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case: an editor sees a version that is offered or not. With 25 formats nothing grows: the settings are the
 format's own.
+
+## 344. What the `dep11` and `cnf` files of a Debian mirror add (GAP-74, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/deb` | `TestR_DEB_024_AMirrorKeepsTheFilesOfDesktopsAndCommandNotFound` | under 0.01 s | none | none measurable |
+| Unit, `test/debstub` | a few lines more in the test of the stub's suites | none measurable | five files of under 100 bytes | none measurable |
+| Integration, `mirror` | one subtest in the installation of `TestR_DEB_024_TheVersionBoundKeepsTheNewestVersionOfEachNameAcrossTheSuites` | 0.10 s of the test's 9.9 s | the stub's files for `amd64` and the icons, each under 100 bytes and read by two hashes | 0.1 s in the area's shard, and the few requests of the pass |
+
+No client and no end-to-end case. With 25 formats nothing grows: the files are Debian's own.

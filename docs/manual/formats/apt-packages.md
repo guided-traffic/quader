@@ -85,7 +85,7 @@ A virtual repository's guide says how the system's own sources (`debian.sources`
 
 The tab **Upstream** of a remote searches the indexes it holds, as `apt search` does: every word must occur in the name,
 `Provides` or either description; **Names only** searches name and `Provides`. A suite is searchable once a client ran
-`apt update` through the remote, or after **Read the index** at a suite, component or architecture, also one the tab does not list yet.
+`apt update` through the remote, or after **Read the index** at a suite, component or architecture, also one the tab does not list.
 The read verifies the release, fetches the level's `Packages` and
 `Translation-en` and is a row on the tab **Downloads**, charged to you
 ([Downloads into a remote's cache](../administer/remote-downloads.md)). A first lookup you type reads the first mirror suite's index, else
@@ -141,7 +141,7 @@ key with a later expiry. A release past its `Valid-Until` stays refused.
 
 Compare each key's fingerprint with the archive's. When the archive adds a key, replace the keys with its new keyring first: a release no key verifies answers `502`. Metadata stay cached 600 seconds, "not found" 300.
 
-In the mode **Mirror** ([Mirror](../administer/remote-repositories.md#mirror)) a remote copies the named suites, components and architectures, so `apt-get` works while the archive is away. Name what clients need: `Contents`, `dep11`, installer indexes and `.udeb` files stay pull-through. An interrupted pass resumes. A mirror of `deb.debian.org` needs patterns starting with a literal part, or a storage limit. The timings are keys of [`deb`](../reference/configuration.md#deb).
+In the mode **Mirror** ([Mirror](../administer/remote-repositories.md#mirror)) a remote copies the named suites, components and architectures (`dep11`, `cnf` included), so `apt-get` works while the archive is away. Name what clients need: `Contents`, installer indexes and `.udeb` files stay pull-through. An interrupted pass resumes. A mirror of `deb.debian.org` needs patterns starting with a literal part, or a storage limit. The timings are keys of [`deb`](../reference/configuration.md#deb).
 
 After a restore, files deleted since lie in the trash can, their suites answer `503` until reindexed, and keys retired since stay withheld ([Backup and restore](../operate/backup-and-restore.md)).
 

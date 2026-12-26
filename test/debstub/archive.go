@@ -41,14 +41,16 @@ type archive struct {
 	bulk int
 }
 
-// index is one Packages, Sources or English translation file with the packages in it.
+// index is one Packages, Sources or English translation file with the packages in it, or a file about the packages that lists none.
 type index struct {
 	rel   string // the directory below the Release directory, ending in a slash, or "" for a flat repository
-	kind  string // "Packages", "Sources" or translationEn
+	kind  string // "Packages", "Sources", translationEn or, with text, the file's name
 	pkgs  []*pkg
 	srcs  []*srcPkg
 	synth int // synthetic paragraphs after pkgs (the large index)
 	extra []*pkg
+	// text is the whole content of a dep11 or cnf file.
+	text string
 	// diffs is the chain of patches that lead to the current content, oldest first (Packages only).
 	diffs []diffRec
 }
@@ -89,6 +91,9 @@ func newObject(data []byte, modified time.Time) *object {
 const translationEn = "Translation-en"
 
 func (ix *index) render() []byte {
+	if ix.text != "" {
+		return []byte(ix.text)
+	}
 	var b bytes.Buffer
 	if ix.kind == translationEn {
 		// One paragraph per long description: the architectures of a package share theirs.

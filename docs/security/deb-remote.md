@@ -160,7 +160,7 @@ for is recorded `absent` (for the remote's not-found period) and settles the che
 - [H-623](../spec/formats/debian.md#h-623--a-pull-through-remote-without-upstream-keys-stores-what-its-upstream-sends): a pull-through remote without upstream keys stores what its upstream sends.
 - [H-625](../spec/formats/debian.md#h-625--pool-files-no-parsed-index-names-are-stored-unverified): pool files no parsed index names are stored unverified.
 - [H-626](../spec/formats/debian.md#h-626--a-verified-remote-fails-closed-when-its-upstream-signs-with-a-new-key): a verified remote fails closed when its upstream signs with a new key.
-- [H-628](../spec/formats/debian.md#h-628--an-offline-mirror-serves-only-clients-whose-index-targets-it-keeps): an offline mirror serves only clients whose index targets it keeps (live with the mirror, R-DEB-024).
+- [H-628](../spec/formats/debian.md#h-628--an-offline-mirror-fails-the-update-of-a-client-with-apt-file): an offline mirror fails the update of a client with `apt-file` (R-DEB-024).
 - [H-630](../spec/formats/debian.md#h-630--a-restore-without-remote-caches-forgets-the-newest-upstream-release-a-remote-had-seen): a restore without remote caches forgets the newest upstream release a remote had seen.
 
 ### H-736 · A Release and its Release.gpg are stored before they are verified as a pair

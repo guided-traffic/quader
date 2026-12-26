@@ -44,9 +44,10 @@ once the release lists another file (Q-DEB-180).
 
 ## What stays out
 
-Index files of other suites, components and architectures, `Contents`, `dep11` and `cnf` files, other translation languages, pdiffs,
-`debian-installer` indexes and `.udeb` files are not requested by a pass. A client that asks for one is served by pull-through while
-the upstream is reachable and fails otherwise ([H-628](../spec/formats/debian.md#h-628--an-offline-mirror-serves-only-clients-whose-index-targets-it-keeps)).
+Index files of other suites, components and architectures, `Contents` files, other translation languages, pdiffs, `debian-installer`
+indexes and `.udeb` files are not requested by a pass. A client that asks for one is served by pull-through while the upstream is
+reachable and fails otherwise ([H-628](../spec/formats/debian.md#h-628--an-offline-mirror-fails-the-update-of-a-client-with-apt-file)). The `dep11` and `cnf` files a release lists are kept unread, checked against the listed hash like every
+index, from a fixed list of names ([Q-DEB-12660](../spec/formats/debian.md#q-deb-12660--a-mirror-keeps-the-dep11-and-cnf-files-its-releases-list-without-a-setting)).
 Package files are never deleted by the mirror or its housekeeping; only by-hash files no remembered release names are
 ([deb-remote.md](deb-remote.md#keys-saving-rotating-removing)).
 
@@ -58,7 +59,7 @@ The byte bound is the same for every format and is tested once, by the `TestR_RE
 
 ## What this does not cover
 
-- [H-628](../spec/formats/debian.md#h-628--an-offline-mirror-serves-only-clients-whose-index-targets-it-keeps): an offline mirror serves only clients whose index targets it keeps.
+- [H-628](../spec/formats/debian.md#h-628--an-offline-mirror-fails-the-update-of-a-client-with-apt-file): an offline mirror fails the update of a client with `apt-file`.
 
 ### H-744 · A release that expires during a pass is still planned
 

@@ -7,7 +7,8 @@
 //
 //	/debian/dists/{stable,testing}/ (also under the codenames ratel and badger), components main and contrib, architectures
 //	amd64, arm64 and all, a Sources index for main, by-hash, and from the second generation on pdiffs; testing's main has an
-//	English translation (i18n/Translation-en), the one place of a long description its Packages paragraph names by Description-md5
+//	English translation (i18n/Translation-en), the one place of a long description its Packages paragraph names by Description-md5,
+//	and the files of desktops and command-not-found (dep11, cnf)
 //	/debian/dists/bulk/       the large index (Config.BulkParagraphs paragraphs), built on first use
 //	/debian/pool/             the package and source files
 //	/flat/binary/             a flat repository with a directory ("deb <host>/flat binary/")
@@ -159,6 +160,9 @@ func (s *Server) makeArchives() ([]*archive, error) {
 			}
 		}
 		a.indexes = append(a.indexes, &index{rel: "main/source/", kind: "Sources", srcs: s.corpus.sources[suite.id]})
+		if suite.id == SuiteTesting {
+			a.indexes = append(a.indexes, extras()...)
+		}
 		a.build(s.dateFor(time.Time{}))
 		out = append(out, a)
 	}
@@ -190,6 +194,18 @@ func (s *Server) makeArchives() ([]*archive, error) {
 		out = append(out, a)
 	}
 	return out, nil
+}
+
+// extras are the files of testing's main that desktops (dep11) and command-not-found (cnf) ask for beside the package lists. The icons
+// are no real tar archive: nobody but the client looks into it.
+func extras() []*index {
+	out := []*index{{rel: "main/dep11/", kind: "icons-64x64.tar", text: "icons of the quader test archive\n"}}
+	for _, arch := range []string{"amd64", "arm64"} {
+		out = append(out,
+			&index{rel: "main/dep11/", kind: "Components-" + arch + ".yml", text: "---\nFile: DEP-11\nVersion: '1.0'\nOrigin: quader-debstub-" + arch + "\n"},
+			&index{rel: "main/cnf/", kind: "Commands-" + arch, text: "suite: testing\ncomponent: main\narch: " + arch + "\n\nname: quader-hello\nversion: 1.1-1\ncommands: quader-hello\n"})
+	}
+	return out
 }
 
 // archiveByID finds an archive by its id or its codename.

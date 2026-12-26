@@ -195,6 +195,16 @@ func TestR_DEB_035_IndexesNamePackagesThatInstall(t *testing.T) {
 	if code := f.get("/debian/dists/stable/main/i18n/Translation-en").status; code != http.StatusNotFound {
 		t.Errorf("stable's Translation-en: %d, want 404", code)
 	}
+	// testing's main lists the files desktops and command-not-found ask for, stable's none.
+	rel := string(f.must200("/debian/dists/testing/Release"))
+	for _, p := range []string{"main/dep11/Components-amd64.yml", "main/dep11/icons-64x64.tar", "main/cnf/Commands-amd64"} {
+		if gz := f.must200("/debian/dists/testing/" + p + ".gz"); !bytes.Equal(gunzipBytes(t, gz), f.must200("/debian/dists/testing/"+p)) || !strings.Contains(rel, " "+p+".gz\n") {
+			t.Errorf("testing's %s is not served in both variants or not listed", p)
+		}
+		if code := f.get("/debian/dists/stable/" + p).status; code != http.StatusNotFound {
+			t.Errorf("stable's %s: %d, want 404", p, code)
+		}
+	}
 	// Every Filename is served and matches the paragraph's Size and SHA256.
 	for _, dir := range []string{"stable", "testing"} {
 		for _, comp := range []string{"main", "contrib"} {

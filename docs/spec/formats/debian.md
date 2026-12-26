@@ -1453,6 +1453,7 @@ A remote repository of the format runs in either mode of R-REPO-050. What a mirr
 - The generic members keep their meaning: `maxVersionsPerPackage` counts the newest versions of a package name across the
   mirrored suites by dpkg order; `includePrereleases` has no effect (R-DEB-002); `maxBytes` bounds the repository's bytes
   (R-REPO-052).
+- The `dep11` and `cnf` files of the named components and architectures are kept without a setting ([Q-DEB-12660](#q-deb-12660--a-mirror-keeps-the-dep11-and-cnf-files-its-releases-list-without-a-setting)).
 - `remote.mode: mirror` with an empty `suites` answers 422 `required`; without `deb.upstreamKeys` 422
   `deb_upstream_keys_required` (R-DEB-020).
 - A pass uses a release document only while it is verified by a key of the current set and its `Valid-Until` has not passed;
@@ -2224,7 +2225,7 @@ suites, components and architectures the operator names (Q-DEB-17).
   kept index file the way a client asks for it: by hash through `discover.Upstream.Artifact` when the release says
   `Acquire-By-Hash: yes`, else at its plain path through `Document`, in every compression variant the release lists and the upstream
   serves (a listed variant the upstream answers 404 for, such as an uncompressed `Packages`, is skipped); the
-  `i18n/Translation-<language>` files of `translations` the same way; then the parse of R-DEB-023 for each `Packages` and `Sources`
+  `i18n/Translation-<language>` files of `translations` and the `dep11` and `cnf` files below the same way; then the parse of R-DEB-023 for each `Packages` and `Sources`
   the pass needs, which the lister runs in the pass through the data port instead of waiting for the job (Q-DEB-91). A client takes
   the strongest hash a release lists, so with a `SHA512` section each index file is kept by that hash as well (Q-DEB-92); every
   variant the release lists is kept, not only the one the parse reads (Q-DEB-95). A suite the upstream does
@@ -2232,6 +2233,14 @@ suites, components and architectures the operator names (Q-DEB-17).
   skipped. The notes are `suite_unavailable: <suite>`, `release_unverified: <suite>`, `release_expired: <suite>` and
   `index_unlisted: <path>`, carried in the note of the first page of names, which then marks the discovery as incomplete so the status shows
   them (Q-DEB-94).
+- **The files of desktops and `command-not-found`** ([Q-DEB-12660](#q-deb-12660--a-mirror-keeps-the-dep11-and-cnf-files-its-releases-list-without-a-setting)).
+  Read last, kept as they are, never parsed; a file the release does not list is no note, because `apt` asks only for what a release lists:
+
+  | File below a named component, in every listed variant | Asked for by |
+  |---|---|
+  | `dep11/Components-<architecture>.yml` of the named architectures | the software centre of a desktop |
+  | `dep11/icons-<size>.tar` in `48x48`, `64x64` and `128x128`, each also as `<size>@2` | the same, for its icons |
+  | `cnf/Commands-<architecture>` of the named architectures | Ubuntu's `command-not-found` |
 - **Names.** The distinct package names of the pass's parsed indexes that the scope admits (patterns, claims, the name rule of
   R-DEB-002), in name order, in pages of the engine's limit, with the cursor `{"last": "<name>"}` within the pass (at most 4 KiB);
   there is no cursor between passes.
@@ -2243,12 +2252,10 @@ suites, components and architectures the operator names (Q-DEB-17).
 - **Moving suites.** Every pass revalidates each release document; a changed release brings new index files, new rows and new
   versions to plan; the files of older versions stay, because the mirror deletes nothing (R-REPO-051). Superseded index files are
   the housekeeping of R-DEB-021.
-- **What stays out.** Index files of other suites, components and architectures; `Contents-*`, `dep11` and `cnf` files, other
-  translation languages, pdiffs, `debian-installer` indexes and `.udeb` files; `Sources` unless `sources: true`. A client asking
-  for one of them is served by pull-through while the upstream is reachable. While it is not, such a request fails, so a client
-  whose APT configuration asks for an index target the mirror does not keep (`dep11` of desktop systems, `cnf` of Ubuntu's
-  `command-not-found`) sees `apt-get update` fail offline
-  ([H-628](#h-628--an-offline-mirror-serves-only-clients-whose-index-targets-it-keeps)).
+- **What stays out.** Index files of other suites, components and architectures; `Contents-*`, other translation languages, pdiffs,
+  `debian-installer` indexes and `.udeb` files; `Sources` unless `sources: true`. A client asking for one of them is served by
+  pull-through while the upstream is reachable, and its request fails while it is not
+  ([H-628](#h-628--an-offline-mirror-fails-the-update-of-a-client-with-apt-file)).
 - **Hosts.** The upstream origin; `MirrorHosts` is empty.
 - **Offline.** After a complete pass, `apt-get update` and `apt-get install` of a mirrored version succeed with the upstream
   unreachable: the stored release document (served stale by R-REPO-029), its kept index files and the package files. A release
@@ -2264,7 +2271,9 @@ Acceptance criteria (integration, the stub of R-DEB-035):
   ["stable"]` and the defaults: the pass stores `stable`'s `InRelease`, the `Packages` files of `main/binary-amd64` and
   `main/binary-all` and every package file those indexes list; the stub records no request for a file of `contrib` or `arm64`.
 - With `suites: ["stable", "testing"]`: the pass stores each variant of `main/i18n/Translation-en` that `testing`'s release lists, by
-  its SHA256 and its SHA512, and nothing below `stable`'s `main/i18n/`, whose release lists no translation.
+  its SHA256 and its SHA512, and nothing below `stable`'s `main/i18n/`, whose release lists no translation. The same holds for
+  `testing`'s `dep11` and `cnf` files of `amd64` and its icons: they are served with the stub stopped, `arm64`'s are not requested,
+  and the pass notes nothing about `stable`, which lists none.
 - With `includePatterns: ["quader-*"]` and `maxVersionsPerPackage: 1`, and `quader-hello` in the versions `1.0` and `1.1`: the pass
   stores `1.1` of each `quader-*` name only; `apt-get install quader-hello=1.0` through the remote still succeeds by pull-through.
 - A second pass with nothing changed upstream sends one conditional request per release document and no request for an index or
@@ -2286,7 +2295,7 @@ against PostgreSQL, Valkey with Sentinel and S3 plus the conformance kit, and e2
 | R-DEB-010 to R-DEB-014 (builds, content, by-hash, deletion, state) | renderers, determinism | parallel uploads on three replicas, fault-injected build, Valkey stopped, by-hash retention, trash, reindex, index wait | `deb` (`Packages.xz` by hash); the delay bound in `make test-performance` (Q-DEB-59) |
 | R-DEB-015 to R-DEB-018 (keys, signatures, rotation, public key) | signer and verifier | key API, sealing, import rules, dual signatures, promotion, journal entry | `deb` (verification in four images, a wrong keyring fails, the rotation table) |
 | R-DEB-019 to R-DEB-023 (remote) | release parser, anti-rollback decision | the counting stub: byte-for-byte release, verification, rollback, pair, by-hash, plain-path check, pool digests, parse rows, shadowing check | `deb` (remote `pullThrough`) |
-| R-DEB-024, Mirror discovery | plan over fixtures | stub passes (suites, components, architectures, translation, patterns, versions, bound, moved suite, unknown key, offline) | `deb` (a pass, `TestDebMirror`; a pass on two worker processes while clients install and the drain are not built) |
+| R-DEB-024, Mirror discovery | plan over fixtures | stub passes (suites, components, architectures, translation, `dep11` and `cnf`, patterns, versions, bound, moved suite, unknown key, offline) | `deb` (a pass, `TestDebMirror`; a pass on two worker processes while clients install and the drain are not built) |
 | R-DEB-025 to R-DEB-028 (virtual) | merge over fixtures; uploads through the target (the dispatcher, the decision point) | merge order, claims, member paths, gate, member without stored copy, refresh; the delay bound in `make test-performance` | `deb` (local and remote packages through `apt`, the claim row) |
 | R-DEB-029, R-DEB-030 (setup, screens) | templates render, kit check 8 | view API | `deb` (rendered snippets), browser journey of the package and key screens |
 | R-DEB-031 to R-DEB-035 (replicas, backups, metrics, limits, suites) | crafted inputs (kit) | Valkey stopped, journal replay of deletions and retirements, read budget rows | `deb` in `scatter`; closing run with Valkey stopped; restore drill (R-BAK-029) |
@@ -5925,6 +5934,25 @@ differs from a package file's by its case alone, which an upstream that ignores 
 form (their names hold no `_`), and 898 of Grafana's 2,537, 18 of Brave's 266, both of 1Password's 2 and one of TeamViewer's 79 lack it; the other archives' package files all have it, and none of the 115,672 files of Debian's `Sources` does.
 **Applied in the spec:** R-DEB-003, R-DEB-036.
 
+### Q-DEB-12660 · A mirror keeps the `dep11` and `cnf` files its releases list, without a setting
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-74) — selected from the options below; it stands until the owner
+objects. **Built:** `scopeExtras` of [mirror_sync.go](../../../internal/formatdata/deb/mirror_sync.go). Tests:
+`TestR_DEB_024_AMirrorKeepsTheFilesOfDesktopsAndCommandNotFound`, a case of integration `mirror` named in Mirror discovery.
+
+Context: `apt-get update` of a desktop asks for `dep11` files, of an Ubuntu machine for `cnf` files, whenever the release lists them. A
+mirror that lacks them makes the update report errors while the upstream is away, although every package installs.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The metadata and commands of the named components and architectures and the icons, always (chosen) | An update succeeds offline on desktops and on Ubuntu; nothing to know or to switch | A mirror for servers alone stores a few files nobody asks for |
+| (b) The same behind a setting | A mirror for servers stays without them | A setting for a few files; whoever does not find it meets the errors offline |
+| (c) Everything below `dep11/` and `cnf/` | No list of names | Other architectures' files, which the mirror's packages do not match |
+
+**Choice:** (a). The icon sizes are a fixed list, so a release cannot add to it; a size outside it stays pull-through. `Contents-*`
+stays out: only a client with `apt-file` asks for it ([H-628](#h-628--an-offline-mirror-fails-the-update-of-a-client-with-apt-file)).
+**Applied in the spec:** R-DEB-024, [Mirror discovery](#mirror-discovery).
+
 ## What this does not cover
 
 ### H-5083 · The build of a local suite holds its indexes in memory
@@ -6009,12 +6037,12 @@ An imported key (R-DEB-015) was outside Quader before the import; whoever held i
 clients accept. Quader erases its own copy at retirement but cannot make the importer forget it. Live once import is built; real
 for every imported key until it is retired and the clients' keyring files no longer hold it.
 
-### H-628 · An offline mirror serves only clients whose index targets it keeps
+### H-628 · An offline mirror fails the update of a client with `apt-file`
 
-A mirror keeps `Packages`, the chosen translations and, on request, `Sources` of its suites (Q-DEB-17). APT on desktop systems also
-asks for `dep11` metadata, and Ubuntu's `command-not-found` for `cnf` files; while the upstream is unreachable those requests fail,
-and `apt-get update` reports errors although every package the mirror keeps installs. Live once the mirror is built; real for
-desktop and Ubuntu clients that use a mirror offline.
+A mirror keeps no `Contents-*` files (Q-DEB-17, [Q-DEB-12660](#q-deb-12660--a-mirror-keeps-the-dep11-and-cnf-files-its-releases-list-without-a-setting)).
+A client that has `apt-file` installed asks for them in every `apt-get update`; while the upstream is unreachable those requests fail and
+the update reports errors, although every package the mirror keeps installs. Live for every mirror; real for clients with `apt-file` while
+the upstream is away.
 
 ### H-630 · A restore without remote caches forgets the newest upstream release a remote had seen
 
