@@ -18851,10 +18851,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-516 questions on [spec/bastion.md](spec/bastion.md).
+517 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 516 questions</summary>
+<summary>Q-BAS: 517 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18933,7 +18933,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-73](spec/bastion.md#q-bas-73--the-read-shape-is-computed-inside-the-decision-point-and-agrees-with-it-by-test) | The read shape is computed inside the decision point and agrees with it by test | Decided by the development agent | (a) `authz.Engine.ReachOn` classifies keys as full, partial or none with the refusal a read gets; `bastionmain.NewShapeResolver` maps it to the wire | — |
 | [Q-BAS-74](spec/bastion.md#q-bas-74--a-write-is-a-route-of-a-writing-kind-or-a-coarse-action-other-than-read) | A write is a route of a writing kind or a coarse action other than read | Decided by the development agent | (a) The observer refuses a request whose method is not `GET` or `HEAD` on a route of kind `Upload`, `Delete`, `Admin`, an unknown kind or an action other than `read`, probe or not; a probe of a read route answers `204` with `Quader-Bastion-Route: read-with-body`; `GET` and `HEAD` pass | — |
 | [Q-BAS-75](spec/bastion.md#q-bas-75--the-anonymous-cap-of-the-budget-is-the-share-rounded-down-at-least-one-slot) | The anonymous cap of the budget is the share rounded down, at least one slot | Decided by the development agent | (a) `floor(slots × anonymous_share)`, at least 1 while the share is above 0 | — |
-| [Q-BAS-76](spec/bastion.md#q-bas-76--the-synthetic-feed-cursor-moves-to-the-send-time-of-an-empty-read) | The synthetic feed cursor moves to the send time of an empty read | Decided by the development agent | (a) After a read without entries, `t:<time the read was sent>` | — |
+| [Q-BAS-76](spec/bastion.md#q-bas-76--the-synthetic-feed-cursor-moves-to-the-send-time-of-an-empty-read) | The synthetic feed cursor moves to the send time of an empty read | Superseded on 2026-12-26 by [Q-BAS-15532](spec/bastion.md#q-bas-15532--the-feeds-empty-answer-carries-the-main-installations-time) | (a) After a read without entries, `t:<time the read was sent>` | — |
 | [Q-BAS-77](spec/bastion.md#q-bas-77--the-token-file-is-watched-by-a-one-second-identity-check-besides-the-interval-read) | The token file is watched by a one-second identity check besides the interval read | Decided by the development agent | (a) Every second compare the file's identity (the file behind the link, size, time); read when it differs; read in full every `token_reload_interval` regardless | — |
 | [Q-BAS-78](spec/bastion.md#q-bas-78--a-refused-batch-is-dropped-everything-else-is-retried-and-a-spool-file-is-one-drain) | A refused batch is dropped, everything else is retried, and a spool file is one drain | Decided by the development agent | (a) `400`, `413` and `422` for a batch drop it, count it and report the count; everything else keeps the events; a drain writes one file, a batch per line; a file of which some lines were delivered is replaced by the rest; a spool file is claimed through the flight lock | — |
 | [Q-BAS-79](spec/bastion.md#q-bas-79--the-link-is-one-state-machine-per-replica-run-by-the-server) | The link is one state machine per replica, run by the server | Decided by the development agent | (a) `internal/bastion/link` holds the state; the server runs the link, the token reloader and the download buffer; the engine reads `Link.State()` and wraps its client with `Link.Guard` | — |
@@ -19374,6 +19374,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-10460](spec/bastion.md#q-bas-10460--an-answer-that-names-its-caller-is-volatile-and-the-kit-asks-two-signed-in-callers) | An answer that names its caller is Volatile, and the kit asks two signed-in callers | Decided by the development agent on 2026-12-26 | (b) Every route that answers by who asks has the kind `Volatile`, and the kit holds it | — |
 | [Q-BAS-15530](spec/bastion.md#q-bas-15530--an-answer-that-names-another-caller-is-passed-on-and-not-kept) | An answer that names another caller is passed on and not kept | Decided by the development agent on 2026-12-26 | (b) Keep nothing of an answer whose marking names another caller, and pass it on | — |
 | [Q-BAS-15531](spec/bastion.md#q-bas-15531--a-contact-counts-as-a-deployment-only-from-the-networks-its-registration-lists) | A contact counts as a deployment only from the networks its registration lists | Decided by the development agent on 2026-12-26 | (b) Record every contact, count those from the listed networks, and all while none is listed | — |
+| [Q-BAS-15532](spec/bastion.md#q-bas-15532--the-feeds-empty-answer-carries-the-main-installations-time) | The feed's empty answer carries the main installation's time | Decided by the development agent on 2026-12-26 | (b), also when the request's time lies ahead of the database's: the one step back applies an entry a second time at most, which only makes answers unusable. | — |
 
 </details>
 

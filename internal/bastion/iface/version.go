@@ -126,4 +126,8 @@ package iface
 //
 // Version 33 (R-BAS-128, api-and-ui.md R-UI-001): the configuration's [Display] carries the installation's language, which the Bastion's
 // pages take for a visitor whose browser names no served one.
-const InterfaceVersion = 33
+//
+// Version 34 (R-BAS-015, R-BAS-026, Q-BAS-15532): a change of meaning without a change of form. A feed read from a time that finds no
+// entry answers the main installation's time of the read as the cursor ([FeedAnswer.Cursor]), before the request's own; the Bastion
+// takes it and sets no cursor by its own clock.
+const InterfaceVersion = 34

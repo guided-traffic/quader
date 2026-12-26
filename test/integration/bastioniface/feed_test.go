@@ -368,11 +368,37 @@ func TestR_BAS_015_ALateCommitBehindASyntheticCursorBecomesTheCursorSoItsLossRes
 	if rp.Status != http.StatusOK || ans.Reset || !slices.Equal(ids(ans.Entries), []string{old}) {
 		t.Fatalf("the read behind the synthetic cursor after the restore: %d %+v", rp.Status, ans)
 	}
-	if ans.Cursor != after {
-		t.Fatalf("the cursor after the restore is %q, want the request's %q: the event behind it is older than the restore", ans.Cursor, after)
+	if cur, err := iface.ParseCursor(ans.Cursor); err != nil || !cur.Synthetic() {
+		t.Fatalf("the cursor after the restore is %q, want a time: the event behind it is older than the restore (%v)", ans.Cursor, err)
 	}
 	if next, _ := b.read(ans.Cursor, 0); next.Reset {
 		t.Fatalf("the read after the restore reset again: %+v", next)
+	}
+}
+
+// TestR_BAS_015_AnEmptyReadFromATimeAnswersTheDatabasesTime: a read from a time that finds no entry is answered with the
+// database's time as the cursor, wherever the time the Bastion named lies within the lookback: a Bastion's clock ahead or behind
+// moves nothing.
+func TestR_BAS_015_AnEmptyReadFromATimeAnswersTheDatabasesTime(t *testing.T) {
+	s, e, bst := feedSite(t, siteOpts{})
+	b := s.bastionClient(bst)
+	dbNow := func() time.Time {
+		us, err := strconv.ParseInt(e.text("SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint::text"), 10, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return time.UnixMicro(us)
+	}
+	for name, off := range map[string]time.Duration{"20 s ahead": 20 * time.Second, "a minute behind": -time.Minute} {
+		before := dbNow()
+		ans, rp := b.read("t:"+before.Add(off).UTC().Format(time.RFC3339Nano), 0)
+		after := dbNow()
+		if rp.Status != http.StatusOK || ans.Reset || len(ans.Entries) != 0 {
+			t.Fatalf("%s: %d %+v, want an empty read", name, rp.Status, ans)
+		}
+		if cur, err := iface.ParseCursor(ans.Cursor); err != nil || !cur.Synthetic() || cur.At.Before(before) || cur.At.After(after) {
+			t.Errorf("%s: the cursor %q lies outside the database's time of the read, %s to %s (%v)", name, ans.Cursor, before, after, err)
+		}
 	}
 }
 

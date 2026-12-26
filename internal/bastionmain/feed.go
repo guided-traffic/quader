@@ -794,6 +794,10 @@ func (f *Feed) read(ctx context.Context, qs *q.Queries, cur iface.Cursor, limit 
 		// the cursor: the cursor names the newest event of the read instead, one step back by at most the lookback. Never an
 		// event older than the last restore, which would reset again at the next read and never settle (Q-BAS-587).
 		ans.Cursor = iface.Cursor{At: events[nBehind-1].At, ID: events[nBehind-1].ID}.String()
+	case cur.Synthetic():
+		// Nothing after the time the Bastion named: the next read starts at the database's time of this one, the clock the
+		// lookback is measured by, so a Bastion's own clock never shortens it (Q-BAS-15532).
+		ans.Cursor = iface.Cursor{At: now}.String()
 	}
 	return nil
 }

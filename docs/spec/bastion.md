@@ -1103,7 +1103,10 @@ the content events below ([Q-BAS-29](#q-bas-29--the-feed-reads-the-journals-even
   `occurred_at > cursor.at − bastions.feed.lookback`, and the Bastion skips the IDs it has applied. `cursor` names the last entry
   returned after the request's cursor; a synthetic request cursor with none after it names the newest entry returned behind it, so
   that a reset can see a late commit vanish, unless that entry is older than the last restore
-  ([Q-BAS-587](#q-bas-587--a-synthetic-cursor-names-the-newest-event-it-returned-behind-it)); else it is the request's cursor. `more` is true when `limit` (at most `bastions.feed.max_page`) cut the answer.
+  ([Q-BAS-587](#q-bas-587--a-synthetic-cursor-names-the-newest-event-it-returned-behind-it)). Without either, a synthetic request cursor is
+  answered with `t:<the database's time of the read>`
+  ([Q-BAS-15532](#q-bas-15532--the-feeds-empty-answer-carries-the-main-installations-time)) and one that names an
+  entry with itself. `more` is true when `limit` (at most `bastions.feed.max_page`) cut the answer.
 - **Entry IDs and paging** ([Q-BAS-49](#q-bas-49--the-interface-is-one-package-of-wire-types-four-details-of-the-contract-are-fixed-in-it)).
   An event that yields more than one entry gives the others the IDs `<event ID>:1`, `<event ID>:2`. A read is two queries: all
   entries within the lookback up to and including the cursor, and the entries after it, cut by `limit`, so a page always advances;
@@ -1871,9 +1874,10 @@ builder's debounce; an entry of the kind `catalogue` changes no answer.
   cursor later than its entry no longer returns it (on any page: the limit cuts only the entries after the cursor); the window only moves forward with the cursor, which therefore never moves
   backwards ([Q-BAS-152](#q-bas-152--the-id-of-an-applied-entry-is-kept-until-a-read-behind-which-it-lies-no-longer-returns-it)).
 - **Start.** A starting replica reads the feed from `t:<now − answers.period − answers.grace_period − 15 s>` before it uses any
-  answer from Valkey; that time is the start of its feed history (rule 4). Until the first read succeeds it uses no shared answer. A read that returns no entry moves a synthetic cursor forward to
-  the time of the request, so the next read is cheap and the main installation's lookback covers late commits
-  ([Q-BAS-76](#q-bas-76--the-synthetic-feed-cursor-moves-to-the-send-time-of-an-empty-read)). The history starts, and the
+  answer from Valkey; that time is the start of its feed history (rule 4). Until the first read succeeds it uses no shared answer. Every later read starts at
+  the cursor of the last answer, as it came: after a read without entries that is the main installation's time of it, so the next read is
+  cheap and the lookback covers late commits whatever the Bastion's clock says
+  ([Q-BAS-15532](#q-bas-15532--the-feeds-empty-answer-carries-the-main-installations-time)). The history starts, and the
   unreachable state of a start ends, when the start read returns a page that says `more: false`; a first page that says
   more is not that read.
 - **Reset.** On `reset: true` the replica drops every answer it holds and ignores every answer in Valkey obtained before the
@@ -11038,11 +11042,12 @@ callers. The development agent would revisit this if replicas ever run with a bu
 
 ### Q-BAS-76 · The synthetic feed cursor moves to the send time of an empty read
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Superseded on 2026-12-26** by [Q-BAS-15532](#q-bas-15532--the-feeds-empty-answer-carries-the-main-installations-time): the cursor
+still moves, to the main installation's time instead of the Bastion's. Decided by the development agent.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) After a read without entries, `t:<time the read was sent>` (chosen) | The next read starts there; the main installation's lookback covers late commits | One cheap indexed query per poll; no new member in the interface | Trusts the two clocks (H-445) |
+| (a) After a read without entries, `t:<time the read was sent>` (chosen) | The next read starts there; the main installation's lookback covers late commits | One cheap indexed query per poll; no new member in the interface | Trusts the two clocks |
 | (b) Keep `t:<start - period - grace - 15 s>` until an entry arrives | The cursor of the first read stays | Nothing to trust | Every poll re-reads the whole history of an answer's lifetime, for as long as no entry arrives |
 | (c) Switch to the cursor of the handshake | The main installation's own position | No clock | The handshake's position can lie after the history read: entries in between are covered only if the lookback is long enough, which the Bastion cannot know |
 
@@ -11050,10 +11055,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Rationale:** R-BAS-015 returns "the request's cursor when there is none", which for the synthetic form would be re-read in full at
 every poll. The lookback of the main installation exists for commits that carry an earlier time than their neighbours; moving
-the time to the request is what it is for. The development agent would revisit this if H-445 becomes real, with the main
-installation's `serverTime` as the reference for the cursor.
-
-**Applied in the spec:** R-BAS-026; code: `internal/bastion/link`, `TestR_BAS_026_TheFeedStartsAtTheSyntheticCursorAndTheHistoryStartsThere`.
+the time to the request is what it is for.
 
 ### Q-BAS-77 · The token file is watched by a one-second identity check besides the interval read
 
@@ -12592,8 +12594,8 @@ the test, the first run with this decision (44191314996) shows 44, every entry o
 **Rationale:** the main installation already returns, on every read, the complete set of entries the Bastion could see again; the
 Bastion only has to stop forgetting what that set still contains. A content or grants entry that a replica applies for the first time
 still makes the entries validated in the 15 s before unusable, as R-BAS-022 specifies: that is the margin of R-BAS-020 and not a
-defect. The synthetic cursor of an empty read moves to the time of the read only when that is later than the cursor (Q-BAS-76), so a
-Bastion clock behind the main installation's cannot widen the window again. The one step back is a synthetic cursor's first late commit
+defect. The synthetic cursor of an empty read moves to the main installation's time of the read (Q-BAS-15532), so a Bastion clock behind
+cannot widen the window again. The one step back is a synthetic cursor's first late commit
 (Q-BAS-587).
 
 **Paging.** The rule holds for every page, also one that says `more`, because `limit` never cuts the entries behind the cursor:
@@ -19867,6 +19869,28 @@ counts by the same rule ([R-UI-240](api-and-ui.md)).
 [bastion_contact.sql](../../internal/meta/postgres/queries/bastion_contact.sql), `contactHealth` of
 [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts).
 
+### Q-BAS-15532 · The feed's empty answer carries the main installation's time
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-7) — selected from the options below; it stands until the owner
+objects. It supersedes [Q-BAS-76](#q-bas-76--the-synthetic-feed-cursor-moves-to-the-send-time-of-an-empty-read).
+
+Context: after a read without entries the Bastion set its cursor to its own clock, and the main installation measured the lookback from
+there. A Bastion's clock ahead by 3 minutes left 2 of the 5 minutes for a revocation that commits late.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The Bastion corrects its clock by the handshake's `serverTime` | No change of the feed | An estimate, as old as the handshake |
+| (b) The answer's cursor is the database's time of the read (chosen) | The clock that stamps the events measures the lookback; the Bastion takes every cursor as it comes | A change of meaning: interface version 34 |
+| (c) A member `serverTime` in the answer | The cursor keeps its meaning | The Bastion still builds the cursor, from two values |
+
+**Choice:** (b), also when the request's time lies ahead of the database's: the one step back applies an entry a second time at most, which
+only makes answers unusable. A late commit behind the cursor is still named (Q-BAS-587). The first read of a start names a time by the
+Bastion's clock; it reaches back 20 minutes at the defaults, and the lookback lies behind that.
+
+**Applied in the spec:** R-BAS-015, R-BAS-026; code: `Feed.read` of [feed.go](../../internal/bastionmain/feed.go), `pollOnce` of
+[link.go](../../internal/bastion/link/link.go). Tests: `TestR_BAS_015_AnEmptyReadFromATimeAnswersTheDatabasesTime`,
+`TestR_BAS_026_AnEmptyReadTakesTheMainInstallationsTime`.
+
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 
 Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects.
@@ -20141,17 +20165,6 @@ token's `401` that says `insufficient_scope` is `anonymous` (R-BAS-052). Narrowe
 ([Q-BAS-560](#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)): the read
 flow tells the anonymous caller's `401` by the request it sent, which carried no credential, and learns the anonymous shape by a check, so
 nothing of it rests on this header any more.
-
-### H-445 · A Bastion clock ahead of the main installation's shortens the feed lookback
-
-Stage: R-BAS-026, the synthetic cursor of Q-BAS-76. Subject: revocations that commit late.
-
-Live on every Bastion. After a read without entries the cursor time is the Bastion's clock; the main installation reads from that
-time minus `bastions.feed.lookback` in its own. A Bastion clock ahead by *s* leaves a lookback of *lookback − s* for a transaction
-that starts before a poll and commits after it: a revocation whose transaction stays open longer than that is not returned by the
-next read. A skew beyond the lookback is answered with `reset: true`, which is safe. What makes it real: a Bastion node whose
-clock drifts by minutes together with a transaction at the main installation that stays open for minutes; rule 3 of R-BAS-020
-assumes a bounded skew between replicas as well.
 
 ### H-446 · The connection to the main installation is not under the egress address policy
 

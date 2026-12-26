@@ -428,8 +428,9 @@ type FeedEntry struct {
 // FeedAnswer is the answer of GET /api/v1/bastion/feed (R-BAS-015).
 type FeedAnswer struct {
 	Entries []FeedEntry `json:"entries"`
-	// Cursor names the last entry returned, or the request's cursor when there is
-	// none; it is a [Cursor] in wire form.
+	// Cursor is where the next read starts, a [Cursor] in wire form: the last entry returned after the request's
+	// cursor; without one the request's cursor when it names an entry, and for a request that names a time the newest
+	// entry behind it, else the main installation's time of this read (R-BAS-015). The Bastion takes it as it is.
 	Cursor string `json:"cursor"`
 	// More is true when the limit cut the answer.
 	More bool `json:"more"`

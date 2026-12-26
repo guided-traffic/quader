@@ -726,10 +726,14 @@ func (m *Main) feed(w http.ResponseWriter, r *http.Request) {
 		out = append(out, e)
 		ahead++
 	}
-	// The cursor names the last entry after the request's cursor; entries behind it never move it.
+	// The cursor names the last entry after the request's cursor; entries behind an entry never move it. A time without an entry
+	// after it moves to the newest entry behind it, else to the clock (Q-BAS-587, Q-BAS-15532).
 	next := after
-	if n := len(out); ahead > 0 {
+	switch n := len(out); {
+	case n > 0 && (ahead > 0 || cur.Synthetic()):
 		next = iface.Cursor{At: out[n-1].At, ID: out[n-1].ID}.String()
+	case cur.Synthetic():
+		next = iface.Cursor{At: m.now().UTC()}.String()
 	}
 	m.writeJSON(w, iface.FeedAnswer{Entries: out, Cursor: next, More: more})
 }

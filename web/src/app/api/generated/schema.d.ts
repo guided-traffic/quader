@@ -9058,8 +9058,8 @@ export interface paths {
          * @description The Bastion interface (R-BAS-015, Q-BAS-29, Q-BAS-30). The journaled audit events that remove or narrow access and the
          *     content events, as entries of the kinds `token`, `principal`, `grants`, `settings`, `content` and `catalogue`. `after` is the
          *     `cursor` of an earlier answer or a synthetic `t:<RFC 3339>`; the answer holds every entry newer than the cursor and the
-         *     entries within `bastions.feed.lookback` behind it, which the Bastion skips by ID. `reset: true` tells the Bastion to
-         *     drop every answer.
+         *     entries within `bastions.feed.lookback` behind it, which the Bastion skips by ID. A read from a `t:` that finds no entry
+         *     answers `t:` with this installation's time of the read. `reset: true` tells the Bastion to drop every answer.
          */
         get: operations["bastionFeed"];
         put?: never;

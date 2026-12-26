@@ -7166,7 +7166,9 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/bastion/engine` | `TestR_BAS_020_AnAnswerForAnotherCallerIsNotKept` (3 cases) | 0.01 s | documents of a few bytes | none measurable |
+| Unit, `internal/bastion/link` | `TestR_BAS_026_AnEmptyReadTakesTheMainInstallationsTime` (2 cases) | 0.03 s | one feed entry | none measurable |
 | Unit, `web` | four expectations more in the test of the card's replicas | under 0.01 s | none | none measurable |
 | Integration, `postgres` | the count of deployments with networks listed | 0.02 s | five rows | none measurable |
+| Integration, `bastioniface` | `TestR_BAS_015_AnEmptyReadFromATimeAnswersTheDatabasesTime` | 0.3 s | none | the same in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: all of it is the Bastion's, not a format's.

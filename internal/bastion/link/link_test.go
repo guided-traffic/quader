@@ -507,6 +507,33 @@ func TestR_BAS_026_TheFeedStartsAtTheSyntheticCursorAndTheHistoryStartsThere(t *
 	}
 }
 
+// TestR_BAS_026_AnEmptyReadTakesTheMainInstallationsTime: the cursor after a read without entries is the main installation's time,
+// not the Bastion's. With the Bastion's clock 3 minutes ahead, a revocation whose transaction began 4 minutes ago and committed
+// after that read still lies within the feed's lookback of 5 minutes and is applied.
+func TestR_BAS_026_AnEmptyReadTakesTheMainInstallationsTime(t *testing.T) {
+	for name, ahead := range map[string]time.Duration{"the Bastion's clock 3 minutes ahead": 3 * time.Minute, "3 minutes behind": -3 * time.Minute} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t, rigOpts{})
+			mainNow := func() time.Time { return r.clock.Now().Add(-ahead) }
+			r.main.SetClock(mainNow)
+			r.connect()
+			a := r.answer(r.clock.Now(), "caller-1")
+			at := mainNow()
+			r.tickAfter(2 * time.Second)
+			reads := r.main.FeedReads()
+			cur, err := iface.ParseCursor(reads[len(reads)-1])
+			if err != nil || !cur.Synthetic() || cur.At.After(at) || cur.At.Before(at.Add(-10*time.Second)) {
+				t.Errorf("the read after an empty one starts at %s, want the main installation's time of it, about %s (%v)", cur.At, at, err)
+			}
+			r.main.AddEntry(iface.FeedEntry{Kind: iface.FeedToken, Tokens: []string{"caller-1"}, At: mainNow().Add(-4 * time.Minute)})
+			r.tickAfter(2 * time.Second)
+			if got := r.check(a); got != answers.Revoked {
+				t.Errorf("after the revocation that committed late: %v, want revoked", got)
+			}
+		})
+	}
+}
+
 // TestR_BAS_026_AnEntryIsAppliedOnceByItsID: the lookback re-sends an entry for as long as it lies within it; the
 // log records it once, with its receipt time, counts it once and asks the request flow to delete the answers it
 // matches once.
