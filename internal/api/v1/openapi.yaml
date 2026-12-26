@@ -15123,8 +15123,9 @@ paths:
         `scope` (R-AUTH-024; none keeps the requested scope of a device, or the caller's own rights), a shorter `ttlSeconds`
         (at least 60, at most the offered `token.ttlSeconds`), and `selfRotatable: false` to decline a device's request. The
         token's creation is checked now (`400`/`422` for a scope or lifetime the token could not have, `403 pat_not_allowed`
-        under `auth.tokens.pat.allowed_groups`). Only a UI session with a recent sign-in (`403 session_required`, `401
-        reauthentication_required`); the local administrator holds no tokens (`403 break_glass_restricted`). A login decided
+        under `auth.tokens.pat.allowed_groups`). npm's login at an address that names no enabled npm repository the caller can see
+        answers `422 login_registry_not_found` (`registryFound` of the record). Only a UI session with a recent sign-in (`403
+        session_required`, `401 reauthentication_required`); the local administrator holds no tokens (`403 break_glass_restricted`). A login decided
         before answers `409`, an unknown or expired one `404`.
       x-quader-permission:
         authenticated: true
@@ -41446,7 +41447,7 @@ components:
       description: |
         A command-line login as the approval page shows it (R-AUTH-034 step 2, R-AUTH-036). It holds no secret: neither the poll
         secret nor a token.
-      required: [publicId, kind, status, client, registry, registryUrl, userCode, host, requestedAddress, requestedUserAgent, requestedAt,
+      required: [publicId, kind, status, client, registry, registryUrl, registryFound, userCode, host, requestedAddress, requestedUserAgent, requestedAt,
                  expiresAt, viewerAddress, addressDiffers, addressFamilyDiffers, decidedBy, token, refusedPolls]
       properties:
         publicId: {type: string, description: "The login's address on the approval page."}
@@ -41459,10 +41460,16 @@ components:
           enum: [pending, approved, denied, consumed]
           description: "`consumed`: approved, and the client collected its token."
         client: {type: [string, "null"], description: "The tool's `client_id` of a device login; `terraform-cli` for a Terraform login."}
-        registry: {type: [string, "null"], description: "The repository npm's login started at, `<projectKey>/<repoKey>`."}
-        registryUrl: {type: [string, "null"], format: uri, description: "The registry URL npm logs in to."}
+        registry: {type: [string, "null"], description: "The address npm's login started at, `<projectKey>/<repoKey>`, as the client wrote it: the start checks no name."}
+        registryUrl: {type: [string, "null"], format: uri, description: "The registry URL npm logs in to, on `host`."}
+        registryFound:
+          type: [boolean, "null"]
+          description: |
+            Whether `registry` names an npm repository that is enabled and that the caller can see, judged at this read; one the caller
+            cannot see reads as a missing one. With `false` an approval answers `422 login_registry_not_found` and the page offers only
+            to cancel. `null` for another login, and once the login is decided.
         userCode: {type: [string, "null"], description: "The user code of a device login, as the tool shows it."}
-        host: {type: [string, "null"], description: "The host a Terraform login logs in to, with its port when it has one."}
+        host: {type: [string, "null"], description: "The host npm or Terraform logs in to, with its port when it has one; `null` for a device."}
         requestedAddress: {type: [string, "null"], description: "The client address that started the login."}
         requestedUserAgent: {type: [string, "null"]}
         requestedAt: {type: string, format: date-time}

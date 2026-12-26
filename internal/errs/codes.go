@@ -120,6 +120,7 @@ const (
 	CodeInvalidScope          = "invalid_scope"
 	CodeInvalidTTL            = "invalid_ttl"
 	CodeTTLExceedsMaximum     = "ttl_exceeds_maximum"
+	CodeLoginRegistryNotFound = "login_registry_not_found"
 	CodeDefaultAboveMaximum   = "default_above_maximum"
 	CodeExceedsCeiling        = "exceeds_ceiling"
 	CodeNonExpiringNotAllowed = "non_expiring_not_allowed"
@@ -1571,6 +1572,7 @@ var registry = []CodeInfo{
 	{CodeInvalidScope, Unprocessable, "Invalid scope", "The token scope has an unknown field or action, an unknown endpoint, or exceeds the size limits."},
 	{CodeInvalidTTL, Unprocessable, "Invalid lifetime", "Give ttlSeconds (at least 60, or 0 for a non-expiring service-account token) or expiresAt, not both, and at least 60 seconds ahead."},
 	{CodeTTLExceedsMaximum, Unprocessable, "Lifetime exceeds the maximum", "The requested lifetime is above the maximum for the token type; Quader does not clamp it."},
+	{CodeLoginRegistryNotFound, Unprocessable, "Login registry not found", "npm's web login was started at an address that names no enabled npm repository the approver can see, so no token is made for it. Cancel the login, correct the registry address in the client's configuration and log in again."},
 	{CodeDefaultAboveMaximum, Unprocessable, "Default above maximum", "A default lifetime must not exceed its maximum."},
 	{CodeExceedsCeiling, Invalid, "Exceeds the configured ceiling", "A runtime value must not exceed the ceiling set in the Helm configuration."},
 	{CodeNonExpiringNotAllowed, Invalid, "Non-expiring token not allowed", "Only a service-account token can be non-expiring, and only while the configuration allows it."},

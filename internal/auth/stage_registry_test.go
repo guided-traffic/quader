@@ -503,3 +503,36 @@ func TestR_AUTH_001_APresentedCredentialNeverPrintsItsSecret(t *testing.T) {
 		t.Fatalf("%s", holder.Credential)
 	}
 }
+
+// TestR_AUTH_035_TheLegacyLoginsPasswordIsDecidedByTheEndpointsRules: the token of a legacy login's body is refused where the same token
+// in the header is, by the endpoint's token types and its binding, and is no Basic header, which auth.clients.basic switches. Unit.
+func TestR_AUTH_035_TheLegacyLoginsPasswordIsDecidedByTheEndpointsRules(t *testing.T) {
+	pat := newToken(t, token.TypePAT)
+	ft := &fakeTokens{known: map[string]token.Info{pat: {ID: "t1", Type: token.TypePAT, Owner: alice, Scope: token.Scope{Inherit: true}}}}
+	s := New(Options{Tokens: ft, Principals: fakeStore{}, BasicEnabled: false})
+	r := req("PUT", "/api/npm/it/npm-all/-/user/org.couchdb.user:alice")
+	sat, bound := defaultRules(), defaultRules()
+	sat.TokenTypes, bound.BoundTokensOnly = []token.Type{token.TypeSAT}, true
+	for name, c := range map[string]struct {
+		ep       EndpointRules
+		password string
+		ok       bool
+	}{
+		"a token the endpoint takes":             {defaultRules(), pat, true},
+		"a type the endpoint refuses":            {sat, pat, false},
+		"an unbound token where only bound pass": {bound, pat, false},
+		"a password that is no token":            {defaultRules(), "hunter2", false},
+	} {
+		res, err := s.AuthenticateTokenRequest(r, c.ep, PresentedToken(c.password))
+		if c.ok {
+			if err != nil || res.Principal.ID != alice.ID {
+				t.Errorf("%s: %+v %v", name, res, err)
+			}
+			continue
+		}
+		wantErr(t, err, 401, errs.CodeInvalidToken)
+		if _, err := s.Authenticate(req("GET", "/api/npm/it/npm-all/lodash", "Authorization", "Bearer "+c.password), c.ep); err == nil {
+			t.Errorf("%s: the header passes what the body does not", name)
+		}
+	}
+}

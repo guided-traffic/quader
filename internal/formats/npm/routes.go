@@ -105,8 +105,8 @@ func (f *Format) buildRoutes() []formats.Route {
 			[]string{"-/npm/v1/attestations/lodash@1.0.0", "-/npm/v1/attestations/@acme%2fui@1.2.0", "-/npm/v1/attestations/@acme/ui@1.2.0"},
 			f.handleAttestations),
 
-		// npm login and logout (R-NPM-020, R-NPM-021): identity routes, which the dispatcher runs without a coarse check because
-		// the caller logs in and holds no right on the repository yet; the host's command-line login answers them (ADR-334).
+		// npm login and logout (R-NPM-020, R-NPM-021): identity routes, whose caller logs in and may hold no right on the
+		// repository yet; the host's command-line login answers them (ADR-334).
 		identity(route("login.web", http.MethodPost, "/-/v1/login", formats.Volatile, read, matchOp("v1", "login"),
 			[]string{"-/v1/login"}, f.handleLoginWeb)),
 		identity(route("login.legacy", http.MethodPut, "/-/user/org.couchdb.user:{name}", formats.Volatile, read, matchLegacyLogin,

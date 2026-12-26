@@ -903,6 +903,9 @@ func (f Format) Routes() []formats.Route {
 			Action: formats.ActionRead, Kind: formats.Computed, Match: exact("-", "all"), Handler: f.all,
 		},
 	}
+	if f.has(string(LogsIn)) {
+		rs = append(rs, f.loginRoute())
+	}
 	if f.has(string(UndeclaredReadWithBody)) {
 		rs = append(rs, formats.Route{
 			Name: "tf.search.post", Method: http.MethodPost, Template: "/-/search", Examples: []string{"-/search"},

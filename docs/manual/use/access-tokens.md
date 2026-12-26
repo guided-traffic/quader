@@ -96,8 +96,10 @@ The token operations, such as revoking the token of the request as a job's last 
 
 `npm login` and `pnpm login` open a page of Quader in your browser. Check that you started the login, then **Approve**: npm receives a token of yours
 that lasts 30 days, or the shorter lifetime you choose; **Only this registry** narrows it to reading and publishing there. When it has run
-out, log in again: the new token replaces it. A script or
-another tool gets a token the same way through the device grant of RFC 8628:
+out, log in again: the new token replaces it. If the page says that the address names no npm repository you can see, choose
+**Cancel the login**, correct the registry address in npm's configuration (`.npmrc`) and log in again.
+
+A script or another tool gets a token the same way through the device grant of RFC 8628:
 
 ```shell
 curl --silent --data client_id=release-script https://quader.example.com/api/v1/auth/device/authorize

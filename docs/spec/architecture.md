@@ -1846,7 +1846,7 @@ type Route struct {
 	XetToken bool // the route takes the Xet token of Host.XetTokens and no other registry token (on a write route the Xet token alone), and an expired grant on it answers 403 (formats/huggingface.md R-HF-029, R-HF-034, ADR-486, ADR-535); Register requires a GET or a POST outside the registry root, lets it declare RegistryTokenGrant and a grant's life outside "v2/", and a download grant on it a GET of the kind Download, Computed or Volatile
 	UploadGrant bool // a client writes to the route's URLs without its credential, at a URL another route's answer put the request's upload grant on (Host.UploadGrants, ADR-486): Hugging Face's LFS objects, their parts and their completion (formats/huggingface.md R-HF-028); the stage accepts an upload grant only there, from the dispatcher's own match, under the upload grant's own keys; Register requires a PUT or POST of the kind Upload, not beside DownloadGrant and outside the registry root
 	Wiki     bool     // the route serves only wiki content (R-AUTHZ-034): the dispatcher's coarse check decides it with the part wiki for the repository as a whole, and its handler asks Host.WikiReadable for the package, on a virtual repository for each member (Q-AUTHZ-473); kit check 15 requires the kind Metadata or Computed and the action read
-	Identity bool     // a route of the client's own login command (npm login and logout, ADR-334): the dispatcher runs no coarse check, the handler answers through Host.Logins; Register requires the action read and the kind Volatile
+	Identity bool     // a route of the client's own login command (npm login and logout, ADR-334): the credential is the one the login presents, and the repository is decided with it (Q-ARCH-14990); a caller without a credential is answered from the address alone, no repository is looked up and Request.Repo holds the name and the format of the path (kit check 37); a caller with one passes where it may know the repository, without a right on it, and hears of any other what it hears of a missing one; Register requires the action read and the kind Volatile
 	AnswersAnonymous bool // a document whose handler answers an anonymous caller who may not read the repository with what logs in and nothing of the repository (terraform's discovery with login.v1 alone, ADR-550): on a host bound to the repository the coarse check passes that caller on, below /api/<id>/ and for every other refusal it stands (Q-ARCH-1602); Register requires a GET of the kind Computed with the action read whose template is one of the format's BoundPaths
 	ClientDigest ClientDigest // whether every client checks the body against a digest it knew (storage.md R-STOR-071); the zero value streams
 	Constant *ConstantAnswer // the one answer of a fixed path a client reads without its credential (Hex's installs file, Q-ARCH-1500, ADR-907) or a person opens in a browser (cargo login's me, Q-ARCH-1602): the dispatcher writes it after the match, before the decision and any repository lookup, and the authentication stage reads no credential of it; Register requires a GET of the kind Computed with the action read below /api/<id>/, a literal Template that is its one example, every class, no Handler and no other declaration
@@ -4862,6 +4862,13 @@ Check 36 is specified with the trash can ([storage.md](storage.md) R-STOR-022, R
     `Fixture.Again`, which stores the same coordinates with the same bytes and with other ones. The files of a version that each hold it
     alone are deleted apart as well, and the order of a purge and a restore makes no difference. Skipped by a format without local
     repositories a user deletes from (the system format ClamAV). In process, bytes, below a second.
+
+Check 37 is specified with the login routes ([Q-ARCH-14990](#q-arch-14990--a-login-route-decides-the-repository-for-the-credential-the-login-presents),
+built in [checks_identity.go](../../internal/formats/formattest/checks_identity.go)):
+
+37. Login names, for a format with identity routes (`Route.Identity`): each of them answers a caller without a credential alike at a
+    repository that exists and at a missing name: status, headers and body, and of a JSON body with random values its members. Skipped by
+    a format without an identity route. In process, bytes, milliseconds.
 
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
@@ -21464,7 +21471,8 @@ owner objects. Built: `serveRoute` and `serveConstant` of [dispatcher.go](../../
 [route.go](../../internal/formats/route.go), `cargo.me` of [routes.go](../../internal/formats/cargo/routes.go). Tests:
 `TestR_ARCH_008_AnAnonymousAnswerIsGivenOnABoundHostOnly`, `TestR_ARCH_008_AConstantPageIsTheSameForEveryRepositoryName`,
 `TestR_ARCH_008_RegisterRefusesAConstantAnswerThatCouldVary`, `TestR_TF_002_TheDiscoveryRouteAnswersAnAnonymousCaller` (unit); integration
-`cargolocal`, `terraformlocal`.
+`cargolocal`, `terraformlocal`. **Reversed for the logins on 2026-12-26 by
+[Q-ARCH-14990](#q-arch-14990--a-login-route-decides-the-repository-for-the-credential-the-login-presents)**: they answer every name alike too.
 
 Context: every other route answers an anonymous caller the `401` before the repository is looked up. Three kinds of route reached the
 lookup without a decision that allowed the caller: Terraform's discovery (`AnswersAnonymous`), Cargo's `me` (the same flag) and the login
@@ -21476,7 +21484,7 @@ words, so a caller without a credential could find out which names exist (SR-215
 | Terraform's discovery on a bound host | `login.v1` alone, or the `401`: the host names the repository, the caller names none |
 | The same below `/api/terraform/<project>/<key>/` | `401`, before any lookup |
 | Cargo's `me` | `303` to the token page of the endpoint's web interface, before any lookup; `404` on an endpoint that names no page |
-| The login of npm and of Conan | Still tells whether the name is a repository of the format ([H-2720](identity-and-authentication.md#h-2720--the-command-line-login-tells-an-unauthenticated-caller-whether-a-repository-key-exists)) |
+| The login of npm and of Conan | Decided by Q-ARCH-14990: one answer per route, before any lookup |
 
 | Option | For | Against |
 |---|---|---|
@@ -21492,8 +21500,41 @@ neither another host nor a query.
 cannot reopen the path below `/api/<id>/`. `ContractVersion` stays 35: the page is an addition, and the narrowed flag changes nothing for
 the one format that declares it. **Applied in the spec:** R-ARCH-008's contract block, Q-ARCH-1500;
 [formats/terraform.md](formats/terraform.md) R-TF-002, Q-TF-92; [formats/cargo.md](formats/cargo.md) R-CARGO-014;
-[formats/conan.md](formats/conan.md) R-CONAN-008; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-003, Q-REPO-725;
-[identity-and-authentication.md](identity-and-authentication.md) H-2720.
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-003, Q-REPO-725.
+
+### Q-ARCH-14990 · A login route decides the repository for the credential the login presents
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-LOGINNAMES-1) — selected from the options below; it stands until
+the owner objects. It reverses the row of the logins and option (a) of
+[Q-ARCH-1602](#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside) as far as it kept them. Built: `serveLogin`,
+`decideLogin` and `LoginRepository` of [dispatcher.go](../../internal/api/dispatch/dispatcher.go), `Sees` of
+[access.go](../../internal/api/edge/access.go), `legacyLogin` of [wire_clilogin.go](../../internal/app/wire_clilogin.go), kit check 37.
+
+Context: Q-ARCH-1602 kept the logins of npm and Conan as they were, because a login that answers every name alike lets a mistyped address
+pass until the first install. That cost comes from closing them blindly, and they are not blind: npm's legacy login and Conan's
+`authenticate` hold the token whose rights are in question, and npm's web login is approved by a signed-in person before a token exists.
+
+| Option | For | Against |
+|---|---|---|
+| (a) As Q-ARCH-1602: a login tells the name | No code; a mistyped address is told at once | Names reach callers who may not know them |
+| (b) One answer for every name, to everybody | No name is told | A mistyped address is stored and heard of at the first install |
+| (c) Decide the name with the login's credential (chosen) | A login route decides the repository for its caller like every route, the endpoint's exposure included; a mistyped address is still told before a token is stored | The web login tells it one step later, on the approval page ([Q-AUTH-8180](identity-and-authentication.md#q-auth-8180--the-approval-of-npms-web-login-checks-the-address-the-start-does-not)) |
+
+**Choice:** (c).
+
+| Caller of an identity route | Repository | Answer |
+|---|---|---|
+| Without a credential | not looked up | the route's own, the same for every name |
+| With a credential that may know the repository, also without a right on it | looked up | the login; another format and a disabled repository in their own words |
+| With any other credential | not looked up | the `404` of a missing repository |
+
+The password of npm's legacy login is that credential: it passes the rules of the endpoint first (token types, binding, the throttle of
+refused credentials), and one that is refused hears one `401` for every name. `ContractVersion` stays 35: no format changes its
+declaration. Tests: `TestR_ARCH_011_ALoginRouteDecidesTheRepositoryForItsCaller`,
+`TestR_AUTH_035_TheLegacyLoginsPasswordIsDecidedByTheEndpointsRules`, `TestR_ARCH_010_KitCheck37` (unit); a case each in the integration
+areas `login`, `npm`, `conanlocal` and `endpoints`. **Applied in the spec:** R-ARCH-008's contract block, R-ARCH-010 check 37;
+[identity-and-authentication.md](identity-and-authentication.md) R-AUTH-034, R-AUTH-035, Q-AUTH-640; [formats/npm.md](formats/npm.md)
+R-NPM-020, R-NPM-021; [formats/conan.md](formats/conan.md) R-CONAN-008.
 
 ### Q-ARCH-1710 · A User-Agent is cleaned by the writer of its row
 

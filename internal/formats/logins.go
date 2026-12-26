@@ -12,11 +12,13 @@ import (
 // protocol's request, call it and write the protocol's answer, and a discovery document names the code login's endpoints. Host.Logins
 // returns it.
 type CommandLineLogins interface {
-	// StartWeb starts a web login at the repository of rq and returns the page the user opens and the address the client polls, both
-	// absolute https URLs. A web login that is switched off or that the endpoint does not offer answers errs.NotFound.
+	// StartWeb starts a web login at the address of rq and returns the page the user opens and the address the client polls, both
+	// absolute https URLs. It does not say whether the address names a repository; the approval does (Q-AUTH-8180). A web login that is
+	// switched off or that the endpoint does not offer answers errs.NotFound.
 	StartWeb(ctx context.Context, rq *Request) (loginURL, doneURL string, err error)
-	// Legacy returns the token a password is: a valid personal or service-account token comes back unchanged, so the login creates no
-	// credential. Anything else answers errs.Unauthenticated.
+	// Legacy returns the token a password is: a valid personal or service-account token the endpoint accepts comes back unchanged, so the
+	// login creates no credential. Anything else answers errs.Unauthenticated, for every repository; a valid token at a repository it does
+	// not see, or that rq's format does not serve, answers errs.NotFound.
 	Legacy(ctx context.Context, rq *Request, password string) (string, error)
 	// Logout revokes token by its value, whoever sends it. It never fails the request: the client keeps its credential on any error, and
 	// the answer says nothing about the token.

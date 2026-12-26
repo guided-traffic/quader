@@ -69,7 +69,8 @@ type Approved struct {
 
 // Approve decides a pending login for the approver (R-AUTH-034 step 2, R-AUTH-036): final, bound to the approver, who owns the token
 // the next poll or exchange mints. The token's creation is checked now (scope, lifetime, the groups a personal token is restricted to),
-// so a login the tool could not receive is refused here. A Terraform login gets its authorization code in the same transaction, and its
+// so a login the tool could not receive is refused here, and so is npm's login at an address that names no npm repository the
+// approver can see (422 login_registry_not_found). A Terraform login gets its authorization code in the same transaction, and its
 // redirect comes back (Q-AUTH-689). A login decided before answers 409, an unknown or expired one 404; the local administrator answers
 // 403 break_glass_restricted.
 func (s *Service) Approve(ctx context.Context, a Approver, publicID string, in Approval) (Approved, error) {
@@ -82,6 +83,9 @@ func (s *Service) Approve(ctx context.Context, a Approver, publicID string, in A
 	}
 	if rec.Status != StatusPending {
 		return Approved{}, decided(rec.Status)
+	}
+	if err := registryKnown(ctx, a, rec); err != nil {
+		return Approved{}, err
 	}
 	secs, err := chosenTTL(rec.OfferedTTL, in.TTLSeconds)
 	if err != nil {
@@ -128,6 +132,21 @@ func (s *Service) Approve(ctx context.Context, a Approver, publicID string, in A
 		return Approved{}, err
 	}
 	return out, nil
+}
+
+// registryKnown refuses the approval of npm's login at an address that names no npm repository the approver can see: its token would
+// fail at the first install. The start could not say so, because it has no credential (Q-AUTH-8180).
+func registryKnown(ctx context.Context, a Approver, rec Record) error {
+	if rec.Kind != KindNpm {
+		return nil
+	}
+	if a.Finds != nil {
+		if found, err := a.Finds(ctx, rec.Registry); err != nil || found {
+			return err
+		}
+	}
+	return errs.E(errs.Unprocessable, errs.CodeLoginRegistryNotFound, "The login was started at "+rec.Registry+
+		", which names no npm repository you can see: cancel it, check the registry address in the client's configuration and log in again.")
 }
 
 // issueCode gives an approved Terraform login its authorization code (Q-AUTH-689): 256 random bits whose hash takes the place of the

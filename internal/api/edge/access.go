@@ -115,6 +115,15 @@ func (a *Access) Decide(ctx context.Context, c authz.Coordinate) authz.Decision 
 	return a.D.DecideOn(ctx, a.Index(), a.Subject, c)
 }
 
+// Sees reports whether the decision point tells the subject that the repository exists: it may read there, or it is refused openly
+// (403). A repository it hides, one the endpoint does not expose and one that does not exist are the same false. A question: nothing is
+// audited or counted.
+func (a *Access) Sees(ctx context.Context, key qname.Repo) bool {
+	// The populate question carries the read refusal as it is, and refuses a read it allows openly at most.
+	d := a.D.MayPopulateOn(ctx, a.Index(), a.Subject, authz.Coordinate{Repository: key, Kind: authz.KindMetadata, Actions: []authz.Action{authz.Read}})
+	return d.Outcome == authz.Allow || d.Outcome == authz.DenyVisible
+}
+
 // MayPopulateAct asks the populate check of an explicit act of the management API (remote-curation.md R-CUR-010, Q-CUR-27): a POST that
 // needs the session's CSRF token is an act the person meant, not a navigation or an image, so the session cookie's refusal of
 // R-AUTHZ-008 does not apply; read, the action of cacheFillAction and the endpoint's cache_fill decide as for a client. Nothing is

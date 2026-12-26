@@ -66,6 +66,10 @@ func (allow) DecideOn(context.Context, *authz.Index, authz.Subject, authz.Coordi
 	return authz.Decision{Outcome: authz.Allow}
 }
 
+func (allow) MayPopulateOn(context.Context, *authz.Index, authz.Subject, authz.Coordinate) authz.Decision {
+	return authz.Decision{Outcome: authz.Allow}
+}
+
 type repos struct{ repository.Reader }
 
 func (repos) ByName(_ context.Context, name qname.Repo) (repository.Repository, error) {

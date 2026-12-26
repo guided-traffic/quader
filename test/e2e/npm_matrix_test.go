@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -525,7 +526,8 @@ func scenarioUnpublish(t *testing.T, c *npmClient) {
 // because the clients ask for the user name and the password only at a terminal; each answer is typed at its prompt, which both
 // clients print as "Username:" and "Password:". A password that is no token stays an immediate
 // refusal. npm's web login, whose approval happens in a browser, is shown by the protocol test of test/integration/login
-// (R-AUTH-034): it differs from the legacy login only in what the server does, which is tested once at the cheaper tier.
+// (R-AUTH-034): it differs from the legacy login only in what the server does, which is tested once at the cheaper tier. npm's
+// login runs beside a token line that no longer authenticates.
 //
 // The login runs with a home of its own: what it stores there must not reach the row's later scenarios. Yarn 4's login writes the
 // token under npmRegistries of the registry in ~/.yarnrc.yml, and that entry's npmAlwaysAuth, false unless set, then outweighs the
@@ -556,7 +558,13 @@ func scenarioLogin(t *testing.T, c *npmClient) {
 	answers := func(password string) []typeahead.Answer {
 		return []typeahead.Answer{{Prompt: "Username:", Text: "someone"}, {Prompt: "Password:", Text: password}}
 	}
-	ok := c.execPTY(dir, answers(c.token), argv...)
+	// npm sends the token line it holds for the registry with its login: here one that authenticates nobody, as after the 30 days of a
+	// token of the web login (R-NPM-021). The snippet's line reads it from the environment, whose last entry wins.
+	stale := *c
+	if c.family() != "yarn4" {
+		stale.extraEnv = append(slices.Clone(c.extraEnv), "QUADER_TOKEN=qdr_pat_"+strings.Repeat("0", 40))
+	}
+	ok := stale.execPTY(dir, answers(c.token), argv...)
 	if ok.Code != 0 {
 		t.Fatalf("%s with an access token as password failed:\n%s", what, tailLines(ok.Out, 20))
 	}

@@ -195,10 +195,13 @@ type Route struct {
 	// virtual repository for each member (Q-AUTHZ-473). The kit (check 15) holds it to that and requires the Kind Metadata or Computed
 	// and the action read.
 	Wiki bool
-	// Identity marks a route of the client's own login command (npm login and logout, R-AUTH-034, R-AUTH-035, ADR-334): the caller
-	// has no rights on the repository yet, so the dispatcher runs no coarse check and the handler answers through
-	// [Host.Logins] alone. The repository must still exist and be of the format. Register refuses it on a route whose action is not
-	// read or whose kind is not Volatile, so an identity route never serves content and is never a write of the repository.
+	// Identity marks a route of the client's own login command (npm login and logout, R-AUTH-034, R-AUTH-035, ADR-334): the credential
+	// is the one the login presents, and the repository is decided with it (Q-ARCH-14990). A caller without a credential is answered from
+	// the address alone: the dispatcher looks no repository up, and Request.Repo holds the name and the format of the path and nothing
+	// else, so the handler answers every name alike (kit check 37). A caller with one passes where it may know that the repository
+	// exists, without a right on it, and hears of any other repository what it hears of a missing one. Register refuses it on a route
+	// whose action is not read or whose kind is not Volatile, so an identity route never serves content and is never a write of the
+	// repository.
 	Identity bool
 	// AnswersAnonymous marks a document route whose handler answers an anonymous caller who may not read the repository with what the
 	// caller needs to log in and with nothing of the repository (terraform's service discovery with login.v1 alone, formats/terraform.md

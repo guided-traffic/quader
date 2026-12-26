@@ -159,6 +159,7 @@ downloading and deleting are audit events `system.support_bundle_*`.
 | You see | Cause | Do |
 |---|---|---|
 | `npm login` asks for a username and password; `terraform login` or `tofu login` says that the host does not support it; the device login answers `unauthorized_client` | The address does not offer the login: it names no page of the UI, or accepts no personal token that is bound to no endpoint, as a further endpoint by default; `terraform login` also needs a host bound to a Terraform repository | Create a token the address accepts and store it in the client's configuration, or let the operator [offer the login](endpoints.md#accepted-credentials) |
+| The approval page says "This address names no npm repository you can see"; `npm login --auth-type=legacy`, `yarn npm login` or `conan remote login` ends in `404` | The address is mistyped, or the repository is of another format, disabled or hidden from you | Compare it with the repository's **Set up client**; if it is right, ask a project Owner for access |
 
 ## npm, pnpm and Yarn
 

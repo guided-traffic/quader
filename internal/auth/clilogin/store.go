@@ -28,8 +28,10 @@ type row struct {
 	selfRotatable                                  bool
 	// userCode draws a user code (the device grant).
 	userCode bool
-	// redirectURI, codeChallenge, state and host are what a Terraform login's authorization request named.
-	redirectURI, codeChallenge, state, host string
+	// host is the host the client logs in to: npm's and Terraform's.
+	host string
+	// redirectURI, codeChallenge and state are what a Terraform login's authorization request named.
+	redirectURI, codeChallenge, state string
 }
 
 // insert writes a pending login and returns its user code, "" for npm. Only hashes of the public ID and the poll secret are stored.

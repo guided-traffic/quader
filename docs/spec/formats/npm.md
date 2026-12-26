@@ -1234,10 +1234,12 @@ Priority: **P1** · Covers: PKG-NPM-008, PKG-NPM-058
 The flow, its data model and its settings are
 [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-034. The npm side:
 
-- `POST -/v1/login` exists on every npm repository of every class and answers as R-AUTH-034 step 1
-  (`loginUrl` under `/ui/cli-login/`, `doneUrl` under `/auth/cli/`, both absolute `https`). It is an identity route
-  ([Q-AUTH-640](../identity-and-authentication.md#q-auth-640--npms-login-routes-are-identity-routes-of-the-format-the-repository-must-exist-and-no-right-on-it-is-checked)):
-  the dispatcher runs no coarse check, and a Bastion refuses it as a write (R-BAS-095), so no login reaches a Bastion.
+- `POST -/v1/login` answers as R-AUTH-034 step 1 (`loginUrl` under `/ui/cli-login/`, `doneUrl` under `/auth/cli/`, both absolute
+  `https`), the same for every repository name. It is an identity route
+  ([Q-ARCH-14990](../architecture.md#q-arch-14990--a-login-route-decides-the-repository-for-the-credential-the-login-presents)): the approval page
+  says where the address names no npm repository the approver can see
+  ([Q-AUTH-8180](../identity-and-authentication.md#q-auth-8180--the-approval-of-npms-web-login-checks-the-address-the-start-does-not)). A
+  Bastion refuses it as a write (R-BAS-095), so no login reaches a Bastion.
 - With web login switched off, or on an endpoint that does not offer it
   ([endpoints.md](../endpoints.md#q-ep-113--an-endpoint-that-names-no-page-answers-without-the-link-and-offers-no-browser-login) Q-EP-113),
   the start answers 404, which makes npm and pnpm fall back to the legacy flow (R-NPM-021); [npm-profile](https://github.com/npm/npm-profile/blob/main/lib/index.js)
@@ -1273,12 +1275,14 @@ The flows are R-AUTH-035: `PUT -/user/org.couchdb.user:{name}` with an existing 
 password returns that same token (201), never 409, never a new token; `DELETE -/user/token/{token}`
 revokes that token and answers 200 whatever it is. Neither reads the `Authorization` header. The npm side:
 
-- Both routes exist on every npm repository of every class.
+- Both routes serve npm repositories of every class. The legacy login decides the password by the endpoint's rules and then the
+  repository for it: one 401 for every name while the password is no usable token, 404 where the token may not see the repository. The
+  logout answers every name alike.
 - `GET -/user/org.couchdb.user:{name}` answers 200 `{"_id": "org.couchdb.user:<name>", "name":
   "<name>"}` only for the caller's own rendered name and 404 otherwise, so the endpoint cannot
   enumerate users.
-- The three routes and the start of R-NPM-020 are identity routes: no coarse check, the format host's command-line login answers
-  (ADR-334); the legacy `PUT` is reachable without a credential (R-AUTH-037).
+- The three routes and the start of R-NPM-020 are identity routes, which the format host's command-line login answers
+  (ADR-334, Q-ARCH-14990); the legacy `PUT` is reachable without a credential (R-AUTH-037).
 - `yarn npm login` (Yarn 2+ without `--web-login`) and pnpm 10's login (npm's, with `--auth-type=legacy`) use the same route.
   pnpm 11 and 12 start their own web login and ask for a password only when the start answers 404 or 405, which it never does
   while the command-line login is on. Yarn 4 writes the token into an entry of `npmRegistries` in `~/.yarnrc.yml` whose

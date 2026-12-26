@@ -476,7 +476,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>86 codes</summary>
+<summary>87 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -520,6 +520,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `invalid_who` | **Invalid caller of a rule.** The rule names a caller that a rule of this place cannot name. |
 | `key_mismatch` | **Key does not match.** The private key of the upload is not the key of its leaf certificate, the first certificate of the bundle. |
 | `limit_above_maximum` | **Limit above maximum.** A figure of a project's or a repository's rule is above what the instance gives the caller and above the project's maximum; errors names each figure with its cap. |
+| `login_registry_not_found` | **Login registry not found.** npm's web login was started at an address that names no enabled npm repository the approver can see, so no token is made for it. Cancel the login, correct the registry address in the client's configuration and log in again. |
 | `mirror_unbounded` | **Mirror unbounded.** A mirror of the format's well-known upstream needs a bound: a scope (remote.mirror.include) whose patterns each have a literal prefix, or remote.mirror.maxBytes. Until it has one it is neither saved nor run. |
 | `not_a_package` | **Not a package.** The format refuses content that is not one of its packages: a deploy of another file than a package, or a copy from a repository of another format than the generic one or the target's own. |
 | `not_applicable` | **Not applicable.** The operation does not apply to a repository of this class or format, or to what the request names in it; the message says which take it. |

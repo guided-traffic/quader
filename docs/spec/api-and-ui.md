@@ -5140,7 +5140,10 @@ The flow and its security properties are owned by
     the decision appears without a reload; leaving the screen stops the refresh. Under **The token**: for npm the access "All your
     repository permissions, without administration" or "Only this registry" (Q-AUTH-641), for a device the scope it asked for, for a
     Terraform login "Read every Terraform repository you can read" (Q-AUTH-688), and the lifetime as a choice (Q-UI-1793). Approving a
-    Terraform login opens the loopback redirect the answer names, where the waiting client takes the code (Q-UI-2132). "Approve" and "Deny" are final; after them one calm line says what was decided, by whom when it
+    Terraform login opens the loopback redirect the answer names, where the waiting client takes the code (Q-UI-2132). An npm login at an
+    address that names no npm repository the viewer can see (`registryFound: false`) has the heading "npm login", the sentence that no
+    token is made for it and where to check the address, and one button, "Cancel the login", which denies it
+    ([Q-AUTH-8180](identity-and-authentication.md#q-auth-8180--the-approval-of-npms-web-login-checks-the-address-the-start-does-not)). "Approve" and "Deny" are final; after them one calm line says what was decided, by whom when it
     was not the viewer, and what the client does now, and the facts show the token's access and lifetime. A login that is gone (never
     started, expired, decided and collected) is the server's 404 with every fact and no Retry. The local administrator sees the login
     and the reason in place of the decision (Q-UI-1794).
@@ -5196,6 +5199,8 @@ Acceptance criteria:
 - A visitor of an installation with public content who opens `/ui/en/cli-login/{publicId}` or `/ui/en/device?code=…` lands on the
   sign-in screen with the page as `returnTo`. Tests: [auth-guard.spec.ts](../../web/src/app/core/auth-guard.spec.ts). The render walks
   `cli-login` and `device` ([cli-login.ts](../../web/e2e/renders/cli-login.ts), English and German) picture every state.
+- An npm login started at a mistyped registry address shows that no token is made for it and offers no approval. Tests:
+  [cli-login.spec.ts](../../web/src/app/features/cli-login/cli-login.spec.ts); the render walk `cli-login`, state `no-registry`.
 - Approving a Terraform login on `/ui/en/cli-login/{publicId}` opens the loopback redirect of the answer; denying it opens nothing. Tests:
   [cli-login.spec.ts](../../web/src/app/features/cli-login/cli-login.spec.ts) (`loopbackRedirect` refuses an address off the loopback);
   the render walk `cli-login` pictures its pending, approved and denied states.

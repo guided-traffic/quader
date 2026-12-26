@@ -485,30 +485,18 @@ func (d *Dispatcher) serveRoute(w http.ResponseWriter, r *http.Request, f format
 			return
 		}
 	}
+	if route.Identity && edge.SubjectFrom(r).Anonymous {
+		d.serveLogin(w, r, f, key, m)
+		return
+	}
 	acc, err := edge.Resolve(ctx, d.o.Decider, edge.SubjectFrom(r), key)
 	if err != nil { // 503 authz_stale, 412 authz_epoch_unknown
 		fail(err)
 		return
 	}
-	// The coarse check: the route's action on the repository, before any body is
-	// read and before the repository is looked up. The exposure ceiling of the
-	// subject's endpoint applies first (R-EP-013). An identity route has none: its caller
-	// logs in and holds no right on the repository yet, and the route answers through
-	// the host's logins alone (ADR-334). A route that answers an anonymous caller gets that
-	// caller past the check on a host bound to the repository, and its handler decides what it
-	// shows (ADR-550). Below /api/<format>/ the caller chose the name: there it hears the challenge
-	// of every other route, so the answer tells no name that exists from one that does not (Q-ARCH-1602).
-	if !route.Identity {
-		dec := acc.Decide(ctx, authz.Coordinate{Repository: key, Kind: route.Kind.RequestKind(), Actions: []authz.Action{route.Action}, Part: partOf(route)})
-		anonymousPasses := route.AnswersAnonymous && !m.boundRepo.IsZero() && dec.Outcome == authz.DenyUnauthenticated
-		if !dec.Allowed() && !anonymousPasses {
-			// A refusal of the decision point is a refused request of the subject; the challenge is none (R-LIM-008).
-			if dec.Outcome == authz.DenyHidden || dec.Outcome == authz.DenyVisible {
-				limits.FromContext(ctx).MarkRefused()
-			}
-			fail(dec.Err())
-			return
-		}
+	if err := d.decide(ctx, acc, key, m); err != nil {
+		fail(err)
+		return
 	}
 	if err := xetCeiling(ctx, route, params, key); err != nil {
 		fail(err)
@@ -520,20 +508,11 @@ func (d *Dispatcher) serveRoute(w http.ResponseWriter, r *http.Request, f format
 			return
 		}
 	}
-	repo, err := d.resolve(ctx, f, key, m.toTarget)
+	repo, err := d.lookup(ctx, f, key, m.toTarget)
 	if err != nil {
-		// A repository that does not exist, asked for with a credential, is a refused request (R-LIM-008).
-		if e, ok := errs.As(err); ok && e.Code == errs.CodeRepositoryNotFound && !caller.PrincipalFrom(ctx).Anonymous {
-			limits.FromContext(ctx).MarkRefused()
-		}
 		fail(err)
 		return
 	}
-	if id, perr := strconv.ParseInt(repo.ID, 10, 64); perr == nil {
-		limits.FromContext(ctx).Served(id)
-	}
-	// The request record names the repository and the format of every request on a protocol path (R-OPS-010, R-LIM-030).
-	observability.RequestInfoFrom(ctx).SetRepo(key.String(), string(f.Descriptor().ID))
 	if cacheView && repo.Class != repository.Remote {
 		fail(errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "No repository has the requested key."))
 		return
@@ -558,15 +537,103 @@ func (d *Dispatcher) serveRoute(w http.ResponseWriter, r *http.Request, f format
 	formats.ServeRoute(f, w, rq, caller.SessionAuthenticated(r))
 }
 
+// serveLogin answers an identity route, a client's own login, for a caller without a credential (Q-ARCH-14990): from the address alone.
+// Nothing is decided and no repository is looked up, so the answer is the same for every name, and the handler gets the name and the
+// format the path states and nothing of a record. A Bastion's marking hears no decision, as for a constant answer.
+func (d *Dispatcher) serveLogin(w http.ResponseWriter, r *http.Request, f formats.Format, key qname.Repo, m routed) {
+	ctx := r.Context()
+	sub := edge.SubjectFrom(r)
+	rq := &formats.Request{
+		Request: r, Repo: &repository.Repository{Name: key, Format: string(f.Descriptor().ID)}, Route: m.route, Params: m.params,
+		Path: m.cleaned, Escaped: m.escaped, Subject: sub, Uploaders: edge.InternalCaller(ctx), Endpoint: endpointOf(ctx, sub.Endpoint), Host: d.o.Host,
+		Log: httpserver.Logger(ctx),
+	}
+	defer d.o.Host.Begin(rq)()
+	formats.ServeRoute(f, w, rq, false)
+}
+
+// decide is the coarse check: the route's action on the repository, before any body is read and before the repository is looked up.
+// The exposure ceiling of the subject's endpoint applies first (R-EP-013). A route that answers an anonymous caller gets that caller
+// past the check on a host bound to the repository, and its handler decides what it shows (ADR-550). Below /api/<format>/ the caller
+// chose the name: there it hears the challenge of every other route, so the answer tells no name that exists from one that does not
+// (Q-ARCH-1602). An identity route asks only whether the caller may know the repository ([decideLogin]).
+func (d *Dispatcher) decide(ctx context.Context, acc *edge.Access, key qname.Repo, m routed) error {
+	if m.route.Identity {
+		return decideLogin(ctx, acc, key)
+	}
+	dec := acc.Decide(ctx, authz.Coordinate{
+		Repository: key, Kind: m.route.Kind.RequestKind(), Actions: []authz.Action{m.route.Action}, Part: partOf(m.route),
+	})
+	if dec.Allowed() || m.route.AnswersAnonymous && !m.boundRepo.IsZero() && dec.Outcome == authz.DenyUnauthenticated {
+		return nil
+	}
+	return refused(ctx, dec)
+}
+
+// decideLogin decides the repository of a login for the subject the login's credential names (ADR-334, Q-ARCH-14990): a caller who logs
+// in may hold no right on the repository yet, so a refusal that shows the repository passes; one that hides it answers as a name that
+// does not exist, the endpoint's exposure included.
+func decideLogin(ctx context.Context, acc *edge.Access, key qname.Repo) error {
+	if acc.Sees(ctx, key) {
+		return nil
+	}
+	// Decided again, so that this refusal is counted and audited as every hidden read is.
+	return refused(ctx, acc.Decide(ctx, authz.Coordinate{Repository: key, Kind: authz.KindMetadata, Actions: []authz.Action{authz.Read}}))
+}
+
+// refused is the answer of a refusal. One of the decision point is a refused request of the subject; the challenge is none (R-LIM-008).
+func refused(ctx context.Context, dec authz.Decision) error {
+	if dec.Outcome == authz.DenyHidden || dec.Outcome == authz.DenyVisible {
+		limits.FromContext(ctx).MarkRefused()
+	}
+	return dec.Err()
+}
+
+// LoginRepository decides and looks up the repository of a login whose credential is in the request's body (npm's legacy login,
+// R-AUTH-035), as an identity route does for the credential of its header: ctx carries the principal of the presented credential, and
+// the error is what the route answers. The decision takes an index of its own: the request began on the caller without a credential.
+func (d *Dispatcher) LoginRepository(ctx context.Context, format string, key qname.Repo) error {
+	f := d.formats[format]
+	if f == nil {
+		return errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "No repository has the requested key.")
+	}
+	acc, err := edge.Begin(ctx, d.o.Decider, edge.SubjectOf(ctx), key)
+	if err != nil {
+		return err
+	}
+	if err := decideLogin(ctx, acc, key); err != nil {
+		return err
+	}
+	_, err = d.lookup(ctx, f, key, false)
+	return err
+}
+
+// lookup is [Dispatcher.resolve] with what a request leaves behind: the refusal of the subject, the served repository, the request record.
+func (d *Dispatcher) lookup(ctx context.Context, f formats.Format, key qname.Repo, toTarget bool) (repository.Repository, error) {
+	repo, err := d.resolve(ctx, f, key, toTarget)
+	if err != nil {
+		// A repository that does not exist, asked for with a credential, is a refused request (R-LIM-008).
+		if e, ok := errs.As(err); ok && e.Code == errs.CodeRepositoryNotFound && !caller.PrincipalFrom(ctx).Anonymous {
+			limits.FromContext(ctx).MarkRefused()
+		}
+		return repository.Repository{}, err
+	}
+	if id, perr := strconv.ParseInt(repo.ID, 10, 64); perr == nil {
+		limits.FromContext(ctx).Served(id)
+	}
+	// The request record names the repository and the format of every request on a protocol path (R-OPS-010, R-LIM-030).
+	observability.RequestInfoFrom(ctx).SetRepo(key.String(), string(f.Descriptor().ID))
+	return repo, nil
+}
+
 // resolve looks the repository up after the decision allowed the request (R-ARCH-011
 // step 2): one being deleted, one of another format and a disabled one are not
 // served. A repository of another format is a 404 repository_not_found like a missing
 // one, whose message says that the repository is not of this format: the decision
 // allowed the caller a request on the key, so the key is one the caller may name
-// (Q-ARCH-263). Two kinds of route reach it without that decision (Q-ARCH-1602): a route
-// that answers an anonymous caller, on a bound host alone, where the caller names no key;
-// and an identity route, a client's login, whose caller does choose the key and learns from
-// the answer whether it names a repository of the format (H-2720). toTarget accepts a
+// (Q-ARCH-263). One kind of route reaches it without that decision (Q-ARCH-1602): a route
+// that answers an anonymous caller, on a bound host alone, where the caller names no key.
+// toTarget accepts a
 // virtual repository of another format whose deploy target is of this format: a write
 // through /files/ is its target's ([Dispatcher.ServeDeploy]).
 func (d *Dispatcher) resolve(ctx context.Context, f formats.Format, key qname.Repo, toTarget bool) (repository.Repository, error) {
@@ -651,17 +718,23 @@ func routeMatcher(r formats.Route) func(string) (formats.Params, bool) {
 // listener's endpoint and the request's index, never from request data (C-17,
 // Q-EP-20 (b)).
 func (d *Dispatcher) endpointFacts(r *http.Request, acc *edge.Access, key, boundRepo qname.Repo) formats.EndpointFacts {
-	facts := formats.EndpointFacts{Name: acc.Subject.Endpoint, CacheFill: true, Bound: !boundRepo.IsZero(), BoundRepo: boundRepo}
-	ep := httpserver.EndpointFrom(r.Context())
-	if ep != nil {
-		facts.Rules = ep.ExposureMode() == config.ExposureRules
-		facts.CacheFill = ep.CacheFill()
-		facts.HostRoot = ep.HostRoot
-	}
+	facts := endpointOf(r.Context(), acc.Subject.Endpoint)
+	facts.Bound, facts.BoundRepo = !boundRepo.IsZero(), boundRepo
 	// A nil view stays a nil interface.
 	view, fingerprint := edge.ExposureOf(r.Context(), d.o.Ceiling, acc.Index(), facts.Name, key)
 	if facts.ExposureFingerprint = fingerprint; view != nil {
 		facts.Exposure = view
+	}
+	return facts
+}
+
+// endpointOf is what the endpoint named name says of itself, without what it exposes of a repository.
+func endpointOf(ctx context.Context, name string) formats.EndpointFacts {
+	facts := formats.EndpointFacts{Name: name, CacheFill: true}
+	if ep := httpserver.EndpointFrom(ctx); ep != nil {
+		facts.Rules = ep.ExposureMode() == config.ExposureRules
+		facts.CacheFill = ep.CacheFill()
+		facts.HostRoot = ep.HostRoot
 	}
 	return facts
 }

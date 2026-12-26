@@ -6940,3 +6940,12 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 |---|---|---|---|---|
 | Unit, `internal/auth`, `internal/auth/clilogin` | the routes of npm's login beside a stale, a valid and an unreadable header on four endpoints; the logout's budget (R-AUTH-035) | under 0.01 s each | strings | none measurable |
 | Integration, `login` | five requests more in `TestR_AUTH_035_NpmLegacyLoginAndLogout` | under 0.1 s | bodies of bytes | none measurable |
+| Unit, `internal/api/dispatch` | an identity route for three callers and four names (Q-ARCH-14990) | under 0.01 s | in-memory requests | none measurable |
+| Unit, `internal/auth`, `internal/auth/clilogin`, `internal/api/v1` | the legacy login's password on three endpoints; an address without a registry in the record and at the approval (Q-AUTH-8180) | under 0.01 s each | strings | none measurable |
+| Kit, `TestR_ARCH_010_Conformance` of npm and Conan | check 37; the other formats skip it | under 0.01 s a format | bytes | none measurable |
+| Web, `cli-login.spec.ts` | the page at an address without a registry | 0.03 s | one record | none measurable |
+| Render walk `cli-login` | the state `no-registry` | about 2 s a pass | none | about 2 s in one shard of `ui-layout`, once per language |
+| Integration, `login`, `npm`, `conanlocal`, `endpoints` | one case each: a hidden and a missing name are alike, and the approval is refused | 0.16, 0.03, 0.01 and 0.06 s | bodies of bytes | 0.3 s over the shards |
+| E2e, npm's own set | none more: the login the matrix has runs beside a token line that no longer authenticates | 0 s | a line | none |
+
+With 25 formats only one whose client logs in through its registry adds anything: the milliseconds of check 37.

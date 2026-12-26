@@ -247,8 +247,8 @@ flowchart LR
 
 Two other kinds of route run without a decision that allowed the caller. One that answers an anonymous caller (`AnswersAnonymous`,
 Terraform's discovery) does so on a bound host alone, where the caller names no repository ([terraform.md](terraform.md#discovery-on-a-bound-host)).
-A client's login (`Identity`, npm and Conan) still tells which names exist
-([H-2720](../spec/identity-and-authentication.md#h-2720--the-command-line-login-tells-an-unauthenticated-caller-whether-a-repository-key-exists)).
+A client's login (`Identity`, npm and Conan) answers a caller without a credential the same for every name, before any lookup, and decides
+the repository for a caller with one ([command-line-login.md](command-line-login.md#what-a-login-says-of-the-repository-in-its-address)).
 
 Tests: `TestR_ARCH_008_AConstantAnswerIsTheSameForEveryRepositoryName`, `TestR_ARCH_008_AConstantPageIsTheSameForEveryRepositoryName`,
 `TestR_ARCH_008_AnAnonymousAnswerIsGivenOnABoundHostOnly` and `TestR_ARCH_008_RegisterRefusesAConstantAnswerThatCouldVary`

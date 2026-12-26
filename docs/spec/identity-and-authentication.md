@@ -3496,13 +3496,12 @@ OIDC session.
 **Flow:**
 
 1. **Start.** `POST /api/npm/{projectKey}/{repoKey}/-/v1/login` needs no credential and takes one start of `auth.flow_starts`
-   (R-AUTH-038). It is an identity route of the npm format: the dispatcher runs no coarse check, because the caller holds no right
-   on the repository yet, and the route answers through the format host's command-line login
+   (R-AUTH-038). It is an identity route of the npm format, which answers through the format host's command-line login
    ([Q-AUTH-640](#q-auth-640--npms-login-routes-are-identity-routes-of-the-format-the-repository-must-exist-and-no-right-on-it-is-checked),
-   [ADR-334](../decisions.md#adr-334--the-format-contract-gains-identity-routes-and-the-hosts-command-line-login)). The repository must
-   exist and have format npm, of any class; otherwise 404, which makes npm fall back to legacy login (that the answer tells a
-   repository key that exists from one that does not is H-2720). Quader creates a pending `cli_login` row (expiry
-   `auth.cli_login.ttl`) and answers 200:
+   [ADR-334](../decisions.md#adr-334--the-format-contract-gains-identity-routes-and-the-hosts-command-line-login)). It looks no
+   repository up and answers every name alike; the approval checks the address
+   ([Q-AUTH-8180](#q-auth-8180--the-approval-of-npms-web-login-checks-the-address-the-start-does-not)). Quader creates a pending `cli_login` row
+   with the address and the host the client spoke to (expiry `auth.cli_login.ttl`) and answers 200:
 
    ```json
    {"loginUrl": "https://quader.example.com/ui/cli-login/<publicId>",
@@ -3520,7 +3519,9 @@ OIDC session.
 2. **Approval.** The approval page needs a session. Without one, the UI starts the OIDC login
    with `return_to` set to the page. The page reads `GET /api/v1/auth/cli-logins/{publicId}` and
    shows:
-   - the client kind and the registry URL;
+   - the client kind and the registry URL, on the host the client spoke to;
+   - at an address that names no npm repository the approver can see (`registryFound: false`), that no token is made for it and that the
+     registry address of npm's configuration should be checked, with the denial as the one thing to do;
    - the requesting address and user agent, and the request time;
    - the resulting token's lifetime and scope;
    - a warning to approve only a login the user just started;
@@ -3546,7 +3547,8 @@ OIDC session.
    ([Q-AUTH-644](#q-auth-644--the-approval-api-takes-a-ui-session-only)). The token the approval mints has, unless the approver
    narrows it, the approver's own rights; the page offers "only this registry" as the narrower choice
    ([Q-AUTH-641](#q-auth-641--npms-login-mints-the-approvers-rights-and-offers-only-this-registry)). The approval checks the token's
-   creation at once, so a login whose token the client could not receive is refused on the page
+   creation and npm's address at once, so a login whose token the client could not receive, or whose address names no npm repository the
+   approver sees (`422 login_registry_not_found`), is refused on the page
    ([Q-AUTH-643](#q-auth-643--the-approval-checks-the-tokens-creation-and-a-failure-at-the-poll-ends-the-clients-wait)).
 
 3. **Polling.** `GET /auth/cli/{pollSecret}` answers:
@@ -3635,7 +3637,7 @@ CREATE TABLE cli_login (
   poll_secret_sha256 bytea       NOT NULL UNIQUE,  -- terraform: a value no one learns, replaced by the code's hash at the approval
   client_kind        text        NOT NULL CHECK (client_kind IN ('npm', 'device', 'terraform')),
   client_name        text,                         -- device flow: client_id given by the tool
-  repository_key     text,                         -- npm: the registry the login started on, '<projectKey>/<repoKey>'
+  repository_key     text,                         -- npm: the address the login started on, '<projectKey>/<repoKey>', a repository or not
   user_code          text,                         -- device flow only
   requested_addr     inet,
   requested_ua       text,
@@ -3651,7 +3653,7 @@ CREATE TABLE cli_login (
   redirect_uri       text,                         -- terraform: the loopback redirect of the authorization request
   code_challenge     text,                         -- terraform: the S256 challenge
   oauth_state        text,                         -- terraform: the state the redirect echoes
-  login_host         text,                         -- terraform: the host the client logs in to, as the page names it
+  login_host         text,                         -- npm, terraform: the host the client logs in to, as the page names it
   created_at         timestamptz NOT NULL DEFAULT now(),
   expires_at         timestamptz NOT NULL
 );
@@ -3682,6 +3684,8 @@ Acceptance criteria:
   in through the test IdP and approving lets the command finish. `~/.npmrc` then contains
   `//quader.test/api/npm/web/npm-all/:_authToken=qdr_pat_`, and `npm whoami` prints the user.
 - Polling the same `doneUrl` after success gives 404. A denied login makes npm stop polling.
+- A login started at a name that is missing or that the approver may not see answers 200 like any other; its record says
+  `registryFound: false`, approving it gets `422 login_registry_not_found`, and the login stays pending until it is denied or expires.
 - A login approved and not collected gives 404 and mints no token once the approver revoked all tokens, ended one or the other sessions,
   or an administrator ended the approver's sessions or disabled the approver, also after an enable. A sign-out leaves it.
 - Two polls of one approved `doneUrl`, sent at the same moment to two different `web` replicas:
@@ -3712,11 +3716,15 @@ and of the web-login fallback type a username and, as password, an existing PAT 
 | Password | Response |
 |---|---|
 | A valid PAT or SAT | 201 `{"ok": true, "id": "org.couchdb.user:<name>", "token": "<the same token>"}`. The client stores it as `_authToken`. No new token is minted, so legacy login cannot create credentials. The name is not read. |
-| Anything else | 401 in npm's error shape ([formats/npm.md](formats/npm.md) R-NPM-005) with the text "use an access token as password" |
+| A valid PAT or SAT at a repository it may not see, or at a name that is no npm repository | 404, as for a missing repository |
+| Anything else, also a token the endpoint refuses in a header (its type or its binding) | 401 in npm's error shape ([formats/npm.md](formats/npm.md) R-NPM-005) with the text "use an access token as password", the same for every name |
 
 Legacy login never answers 409 and never creates a user. Its route is an identity route like the start, and it is always reachable
-without a credential (R-AUTH-037): the password in the body is the token, and the `Authorization` header, in which npm sends the token
-line it holds, is not read ([Q-AUTH-8170](#q-auth-8170--on-a-route-of-npms-login-the-authorization-header-is-no-credential)). A password
+without a credential (R-AUTH-037): the password in the body is the credential, decided by the rules of the endpoint and then for the
+repository ([Q-ARCH-14990](architecture.md#q-arch-14990--a-login-route-decides-the-repository-for-the-credential-the-login-presents)), and
+the `Authorization` header, in which npm sends the token line it holds, is not read
+([Q-AUTH-8170](#q-auth-8170--on-a-route-of-npms-login-the-authorization-header-is-no-credential)). With
+`auth.clients.npm_legacy_login` off it is the 401 before anything is read; `auth.clients.basic.enabled` does not concern it. A password
 that is no token counts against `auth.credential_failures` of the address, as a credential the authentication stage refuses does
 ([Q-AUTH-645](#q-auth-645--a-refused-legacy-password-counts-as-a-refused-credential)).
 
@@ -7794,7 +7802,9 @@ repositories people log in to are rarely public.
 | (b) Routes of the composition root beside the dispatcher | Handlers mounted at the three paths | No contract change | Breaks the rule that only the dispatcher serves below a package family (R-BAS-013) |
 | (c) The read right as the coarse check | As every read route | No exception | A login at a private repository answers 401, and npm can never log in where it is needed |
 
-**Choice:** (a). The repository must exist and be of the format, of any class; the existence check is the gap H-2720.
+**Choice:** (a). **Amended on 2026-12-26:** the repository is decided with the credential the login presents
+([Q-ARCH-14990](architecture.md#q-arch-14990--a-login-route-decides-the-repository-for-the-credential-the-login-presents)); a login's start looks
+none up, and its approval does (Q-AUTH-8180).
 
 **Applied in the spec:** R-AUTH-034, R-AUTH-035, [formats/npm.md](formats/npm.md) R-NPM-020, R-NPM-021, [architecture.md](architecture.md) R-ARCH-008.
 
@@ -7850,8 +7860,8 @@ the decisions also need a recent sign-in (R-API-007). The local administrator, w
 
 Status: **Decided by the development agent** (W-ID-A, 2026-12-06); it stands until the owner objects.
 
-npm's legacy login validates a token that arrives in a body, past the authentication stage, so it would otherwise be a way to try
-well-formed fake tokens against PostgreSQL that the failed-credential throttle does not see. The route validates the password with
+npm's legacy login validates a token that arrives in a body, so it would otherwise be a way to try well-formed fake tokens against
+PostgreSQL that the failed-credential throttle does not see. The authentication stage decides the password as a presented credential, with
 the throttle of the client's address (`auth.credential_failures`, R-AUTH-038): a refused password counts, and a throttled address
 gets 429 for a password the caches do not know.
 
@@ -8732,6 +8742,29 @@ longer authenticated was refused there, so a person whose 30 days were over coul
 `ownCredential` and `loginStep` of [stage.go](../../internal/auth/stage.go), `RevokeAtLogout` of
 [revoke.go](../../internal/auth/token/revoke.go), `Logout` of [npm.go](../../internal/auth/clilogin/npm.go).
 
+### Q-AUTH-8180 · The approval of npm's web login checks the address, the start does not
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-LOGINNAMES-1) — selected from the options below; it stands until
+the owner objects. Built: `registryKnown` of [decide.go](../../internal/auth/clilogin/decide.go), `findsNpmRegistry` of
+[cli_login_api.go](../../internal/api/v1/cli_login_api.go), the page's state of
+[cli-login.html](../../web/src/app/features/cli-login/cli-login.html).
+
+Context: a person who mistyped the registry has to hear of it before npm stores a token. The start has no credential, so what it said of
+an address it would say to anyone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The start looks the repository up | The terminal says it at once | Tells names to a caller nobody knows |
+| (b) Nobody checks | No code | A token for an address that does not exist; the first install fails |
+| (c) The record and the approval check it for the approver (chosen) | The approver is the person the token will belong to: what they see is what the login is good for | Told in the browser instead of the terminal |
+
+**Choice:** (c). The record's `registryFound` says whether the address names an npm repository that is enabled and that the approver can
+see, read again with every read of the page; a hidden one reads as a missing one. The approval refuses the login with
+`422 login_registry_not_found` and leaves it pending, so the denial can end npm's wait at once. The check is the approver's read on the
+endpoint of the web interface; the exposure of the endpoint npm spoke to is not part of it and decides the token's first request there.
+Tests: `TestR_AUTH_034_AnAddressWithoutARegistryIsNotApproved`, `TestR_AUTH_034_TheRecordSaysWhetherTheAddressNamesARegistry` (unit);
+integration `login`. **Applied in the spec:** R-AUTH-034; [api-and-ui.md](api-and-ui.md) R-UI-004.
+
 ### Q-AUTH-1360 · A token of the SCIM connector carries the empty scope, and no policy names the connector
 
 Status: **Decided by the development agent on 2026-12-25** (package SRL-SCIM-1, SR-184) — selected from the options below; it stands
@@ -8865,36 +8898,16 @@ who polls through the same proxy instance, because every poll then carries the p
 paths and that people other than the user can read while the 10-minute flow is open, for
 example through log streaming or shared dashboards.
 
-### H-2720 · The command-line login tells an unauthenticated caller whether a repository key exists
-
-Stage: the identity routes, npm's four login routes (R-AUTH-034, R-AUTH-035) and Conan's `v2/users/authenticate`
-([formats/conan.md](formats/conan.md) R-CONAN-008). Subject: the key of a repository the caller may not read. Live on every installation:
-npm's with `auth.cli_login.npm_web_login` or `auth.clients.npm_legacy_login` on (the defaults), Conan's always.
-
-The identity routes run without the coarse check, and the repository is resolved before them. The answer therefore tells a repository of
-the format from a missing name, one of another format and a disabled one, where every other route answers a caller without a credential
-`401` for all of them (R-AUTH-037):
-
-| Caller | A repository of the format | Any other name |
-|---|---|---|
-| Without a credential | npm's start `200`, Conan's `401` | `404`, which says whether the name is free, of another format or disabled |
-| With any valid token, also one that reads nothing there | npm's legacy login and Conan's hand the token back | the same `404` |
-
-It learns names, never content. The start is bounded by `auth.flow_starts` (30 a minute per address), the other routes by nothing of their
-own. What makes it real: repository keys that are themselves secret (a customer's name in a key). It stays because a login needs the
-repository's name for the approval and the token's scope, and one that succeeds at a missing repository would report a mistyped address
-only at the first install
-([Q-ARCH-1602](architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)).
-
 ### H-2721 · Distributed starts fill cli_login without a cap
 
 Stage: npm's login start and the device authorization (R-AUTH-034, R-AUTH-036). Subject: the table `cli_login`. Live on every
 installation, as both are on by default.
 
-Each start writes one row without a credential. `auth.flow_starts` bounds one address at 30 a minute (an IPv6 `/64` as one), and rows
-expire after `auth.cli_login.ttl` (10 minutes) and are deleted in batches of 1,000 by session-cleanup (R-AUTH-043). Many addresses
-together can still keep tens of thousands of rows alive, which costs space and index work, not the sign-in of others. A cap across
-addresses is not built, because a full cap would block every command-line login of the installation.
+Each start writes one row without a credential; npm's needs no repository that exists. `auth.flow_starts` bounds one address at 30 a
+minute (an IPv6 `/64` as one), and rows expire after `auth.cli_login.ttl` (10 minutes) and are deleted in batches of 1,000 by
+session-cleanup (R-AUTH-043). Many addresses together can still keep tens of thousands of rows alive, which costs space and index
+work, not the sign-in of others. A cap across addresses is not built, because a full cap would block every command-line login of the
+installation.
 
 ### H-3117 · A signed token request can be replayed for five minutes
 

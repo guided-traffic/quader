@@ -349,7 +349,8 @@ Status: **Built** (CONAN-3: [login.go](../../../internal/formats/conan/login.go)
 - **Every route** reads the credentials of R-AUTH-001: `Authorization: Bearer <token>` and Basic with any user and the token as password.
 - **`v2/users/authenticate`** is an identity route (`Route.Identity`, [route.go](../../../internal/formats/route.go) [V]) that answers
   `200 text/plain` with **the token sent as the password** of the request's Basic credentials (Q-CONAN-5). The authentication stage
-  decides that token before the route runs, as on every route, and the route asks nothing more (Q-CONAN-3180):
+  decides that token before the route runs, as on every route, and the dispatcher whether the token may see the repository; no right on it
+  is asked for (Q-CONAN-3180):
 
   | Sent | Answer |
   |---|---|
@@ -358,8 +359,8 @@ Status: **Built** (CONAN-3: [login.go](../../../internal/formats/conan/login.go)
   | A token as Bearer, an empty password, no credentials | `401` with the challenge |
 
   A `401` to a valid Bearer token says nothing about the token: a Bastion goes on serving it ([bastion.md](../bastion.md) Q-BAS-604).
-  The repository must exist and be of the format, so the answer tells which names do
-  ([H-2720](../identity-and-authentication.md#h-2720--the-command-line-login-tells-an-unauthenticated-caller-whether-a-repository-key-exists)).
+  A token that may not see the repository gets the `404` of a missing one, and the `401` is the same for every name
+  ([Q-ARCH-14990](../architecture.md#q-arch-14990--a-login-route-decides-the-repository-for-the-credential-the-login-presents)).
 - **`v2/users/check_credentials`** answers `200 text/plain` with the caller's name (`alice`; `sa:<name>` for a service account, `ci:<name>`
   for a CI identity, as R-AUTH-033 writes them); an anonymous caller `401` with the challenge, so `conan remote auth` always logs in and never reports "accepted anonymous access".
 - A revoked or expired token is refused by the stage with `401` on every route; the client then logs in again from its environment or

@@ -106,7 +106,8 @@ export function addressFamily(address: string | null | undefined): string {
  * device page leads after its code (Q-UI-1790), and where Terraform's authorization request sends the browser (Q-UI-2132). It says what asks (npm and its registry, or the tool and its code), from where and when,
  * and what the token will be able to do; the warning to approve only a login just started, the prominent one when the browser's address
  * differs from the start's, and the polls the address binding refused with R-AUTH-034's sentence. **Approve** (with the lifetime in its
- * field, "only this registry" for npm, the self-rotation a device asked for, Q-UI-1793) and **Deny** are final. A Terraform login names
+ * field, "only this registry" for npm, the self-rotation a device asked for, Q-UI-1793) and **Deny** are final. An npm login at an address
+ * that names no npm repository the viewer can see is told so and only cancelled (Q-AUTH-8180). A Terraform login names
  * the host it logs in to and what its token reads; its approval opens the loopback address the answer names, where terraform login or
  * tofu login takes the code. The page reads the login
  * again every 2 seconds while it is undecided or waits for its client (R-UI-213); a login that is gone (expired, never started, decided
@@ -156,6 +157,11 @@ export class CliLoginPage {
   protected readonly terraform = computed(() => this.login()?.kind === 'terraform');
   /** The local administrator, who holds no tokens and so approves and denies nothing (Q-AUTH-644). */
   protected readonly breakGlass = computed(() => this.session.whoami()?.principal.kind === 'break_glass');
+  /** npm asks at an address that names no npm repository the viewer can see: nothing to approve, only to cancel (Q-AUTH-8180). */
+  protected readonly noRegistry = computed(() => {
+    const l = this.login();
+    return this.phase() === 'pending' && l?.registryFound === false && !this.breakGlass();
+  });
   /** Whoever decided, when it was not the viewer: "Approved by bob". */
   protected readonly decidedByOther = computed(() => {
     const by = this.login()?.decidedBy;
@@ -234,6 +240,7 @@ export class CliLoginPage {
   /** Why the page takes no approval now, as a fill's refusal reads it; null while the login waits for the viewer's decision. */
   private undecidable(): string | null {
     if (this.breakGlass()) return 'no value from the local administrator, who holds no tokens and so approves no command-line login';
+    if (this.noRegistry()) return 'no value: the address npm logs in to names no npm repository the user can see, so the login is only cancelled';
     return this.login()?.status === 'pending' ? null : 'no value while no login waits for a decision on this page';
   }
 

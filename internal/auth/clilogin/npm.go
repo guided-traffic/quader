@@ -2,13 +2,11 @@ package clilogin
 
 import (
 	"context"
-	"errors"
 	"net/netip"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
-	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -17,9 +15,12 @@ import (
 
 // NpmStart is the start of npm's web login (R-AUTH-034 step 1).
 type NpmStart struct {
-	// Repository is the repository the login started at, "<projectKey>/<repoKey>": the approval page names it, and the scope "only
-	// this registry" reaches it.
+	// Repository is the address the login started at as the client wrote it, "<projectKey>/<repoKey>", whether or not a repository has
+	// it: the start has no credential and tells nobody, the approval checks it for the approver ([Approver.Finds]). The approval page
+	// names it, and the scope "only this registry" reaches it.
 	Repository string
+	// Host is the host and port the client spoke to: the approval page names the registry's URL on it.
+	Host string
 	// UIBaseURL is the origin of the web interface for the request (httpserver.RequestInfo.UIBaseURL, endpoints.md Q-EP-111): the
 	// two URLs of the answer are absolute https URLs on it, the approval page and the poll, whose /auth/ the same endpoint serves.
 	UIBaseURL string
@@ -49,7 +50,7 @@ func (s *Service) StartNpm(ctx context.Context, in NpmStart) (NpmURLs, error) {
 	}
 	pub, poll := randomSecret(16), randomSecret(32)
 	if _, err := s.insert(ctx, row{
-		publicID: pub, pollSecret: poll, kind: KindNpm, repository: in.Repository, addr: in.Addr, userAgent: in.UserAgent,
+		publicID: pub, pollSecret: poll, kind: KindNpm, repository: in.Repository, host: in.Host, addr: in.Addr, userAgent: in.UserAgent,
 	}); err != nil {
 		return NpmURLs{}, err
 	}
@@ -172,36 +173,14 @@ func (s *Service) refuse(ctx context.Context, tx meta.Tx, qs *q.Queries, r q.CLI
 	})
 }
 
-// Legacy is npm's legacy login (R-AUTH-035): the password must be a valid personal or service-account token, which comes back as the
-// token the client stores, so the legacy login never creates a credential. A password that is no such token answers 401 and counts
-// against the failed-credential throttle of the address, as a credential of the authentication stage does (R-AUTH-038).
-func (s *Service) Legacy(ctx context.Context, password string, addr netip.Addr, src audit.Source) (string, error) {
-	if !s.o.Clients.NpmLegacyLogin {
-		return "", errs.E(errs.Unauthenticated, errs.CodeInvalidCredentials,
-			"npm's legacy login is switched off on this installation (auth.clients.npm_legacy_login): configure the token in .npmrc.")
+// LegacyOffered refuses npm's legacy login (R-AUTH-035) while auth.clients.npm_legacy_login is off, before its password is read. The
+// login itself needs no service: its password is a token the authentication stage decides, and comes back as the one the client stores.
+func (s *Service) LegacyOffered() error {
+	if s.o.Clients.NpmLegacyLogin {
+		return nil
 	}
-	req := token.Request{Source: src}
-	if s.o.Throttle != nil {
-		req.Throttle = s.o.Throttle(addr)
-	}
-	info, err := s.o.Tokens.Check(ctx, password, req)
-	var throttled *token.ThrottledError
-	switch {
-	case errors.As(err, &throttled):
-		return "", errs.E(errs.RateLimited, errs.CodeRateLimited, "Too many refused credentials from this address; retry later.",
-			errs.WithRetryAfter(throttled.RetryAfter))
-	case err != nil && isUnavailable(err):
-		return "", err
-	case err != nil, info.Type != token.TypePAT && info.Type != token.TypeSAT:
-		return "", errs.E(errs.Unauthenticated, errs.CodeInvalidCredentials, "use an access token as password")
-	}
-	return password, nil
-}
-
-// isUnavailable reports whether the validation failed because PostgreSQL did not answer, which is no answer about the password.
-func isUnavailable(err error) bool {
-	e, ok := errs.As(err)
-	return ok && e.Kind == errs.Unavailable
+	return errs.E(errs.Unauthenticated, errs.CodeInvalidCredentials,
+		"npm's legacy login is switched off on this installation (auth.clients.npm_legacy_login): configure the token in .npmrc.")
 }
 
 // Logout is npm logout (R-AUTH-035): with auth.clients.npm_logout_revokes on, the token in the path is revoked by its value with the

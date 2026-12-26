@@ -42,10 +42,10 @@ async function terminal(page: Page, userAgent: string): Promise<APIRequestContex
   });
 }
 
-/** Starts npm's web login on the seed's npm repository and answers the public ID of its `loginUrl`. */
-async function startNpmLogin(page: Page): Promise<string> {
+/** Starts npm's web login on the seed's npm repository, or at another name, and answers the public ID of its `loginUrl`. */
+async function startNpmLogin(page: Page, key = 'npm-internal'): Promise<string> {
   const npm = await terminal(page, 'npm/10.9.2 node/v22.12.0 darwin arm64 workspaces/false');
-  const res = await npm.post(`/api/npm/${mainProject}/npm-internal/-/v1/login`);
+  const res = await npm.post(`/api/npm/${mainProject}/${key}/-/v1/login`);
   expect(res.status(), await res.text()).toBe(200);
   const { loginUrl } = (await res.json()) as { loginUrl: string };
   await npm.dispose();
@@ -98,7 +98,8 @@ async function opened(page: Page): Promise<void> {
 }
 
 /**
- * `/cli-login/{publicId}`: a login that is gone (404, every fact of the answer); npm's login as it waits for the decision; with the warning
+ * `/cli-login/{publicId}`: a login that is gone (404, every fact of the answer); npm's login at a mistyped registry address, which is only
+ * cancelled; npm's login as it waits for the decision; with the warning
  * of another address and the refused polls of R-AUTH-034; the note of a login started over the other address family; **Approve** that needs a recent sign-in (the session's dialog over the page
  * and the answer under the buttons); approved and waiting for npm; npm has its token; another login denied; as the local
  * administrator, who sees the login and the reason; and `terraform login` as it waits for the decision, approved and denied. Approving
@@ -107,6 +108,12 @@ async function opened(page: Page): Promise<void> {
 export async function* cliLoginWalk(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-error-notice')).toBeVisible();
   yield 'gone';
+
+  await page.goto(`/ui/cli-login/${await startNpmLogin(page, 'npm-internl')}`);
+  await opened(page);
+  await expect(page.locator('main [data-testid="cli-login-no-registry"]')).toBeVisible();
+  await expect(page.locator('main form.decision')).toHaveCount(0);
+  yield 'no-registry';
 
   await page.goto(`/ui/cli-login/${await startNpmLogin(page)}`);
   await opened(page);

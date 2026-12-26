@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -9,7 +10,6 @@ import (
 	"net/netip"
 	"net/url"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
@@ -18,6 +18,8 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The browser login of command-line tools (identity-and-authentication.md R-AUTH-034, R-AUTH-036): the device grant of RFC 8628, the
@@ -135,7 +137,7 @@ func (s *Server) AuthorizeCode(w http.ResponseWriter, r *http.Request, _ gen.Aut
 	info := httpserver.InfoFrom(r.Context())
 	start := clilogin.CodeStart{
 		ResponseType: q.Get("response_type"), ClientID: q.Get("client_id"), RedirectURI: q.Get("redirect_uri"), State: q.Get("state"),
-		CodeChallenge: q.Get("code_challenge"), ChallengeMethod: q.Get("code_challenge_method"), Host: hostOf(info.BaseURL),
+		CodeChallenge: q.Get("code_challenge"), ChallengeMethod: q.Get("code_challenge_method"), Host: clilogin.HostOf(info.BaseURL),
 		BaseURL: info.BaseURL, Addr: info.Client, UserAgent: r.UserAgent(),
 	}
 	if ep := httpserver.EndpointFrom(r.Context()); ep != nil && !ep.IsDefault() {
@@ -162,15 +164,6 @@ func loginNotOffered(r *http.Request, grant string) *clilogin.OAuthError {
 		Code:        clilogin.ErrUnauthorizedClient,
 		Description: "the " + grant + " login is not offered on this endpoint, which " + why + ": use an access token instead",
 	}
-}
-
-// hostOf is the host and port of a base URL, as the approval page names the host a Terraform login logs in to.
-func hostOf(base string) string {
-	u, err := url.Parse(base)
-	if err != nil {
-		return ""
-	}
-	return u.Host
 }
 
 // ExchangeAuthorizationCode implements POST /api/v1/auth/code/token (RFC 6749 §4.1.3 with PKCE, R-AUTH-036).
@@ -266,7 +259,46 @@ func (s *Server) approver(r *http.Request) (clilogin.Approver, error) {
 		return clilogin.Approver{}, errs.E(errs.Forbidden, errs.CodeSessionRequired,
 			"A command-line login is approved in a signed-in browser session: the token it mints belongs to the person in the browser.")
 	}
-	return clilogin.Approver{Caller: s.caller(r), ID: p.ID, BreakGlass: p.Kind == httpcaller.KindBreakGlass}, nil
+	return clilogin.Approver{Caller: s.caller(r), ID: p.ID, BreakGlass: p.Kind == httpcaller.KindBreakGlass, Finds: s.findsNpmRegistry}, nil
+}
+
+// findsNpmRegistry says whether an address "<projectKey>/<repoKey>" names an npm repository a client can log in to and the caller of ctx
+// can see (R-AUTH-034 step 2, Q-AUTH-8180): the decision point's answer for the caller first, so a repository it hides reads as one
+// that does not exist, then the record. A question the approval page repeats: nothing is audited.
+func (s *Server) findsNpmRegistry(ctx context.Context, registry string) (bool, error) {
+	name, err := qname.ParseRepo(registry)
+	if err != nil {
+		return false, nil //nolint:nilerr // an address that is no name names no repository
+	}
+	ctx, acc, err := requestHolder(ctx, s.o.Repositories.Authz, name)
+	switch {
+	case err != nil:
+		return false, err
+	case acc == nil || s.o.Repositories.Reader == nil:
+		return false, errNoDecisionPoint()
+	case !acc.Sees(ctx, name):
+		return false, nil
+	}
+	repo, err := s.o.Repositories.Reader.ByName(ctx, name)
+	if e, ok := errs.As(err); ok && e.Kind == errs.NotFound {
+		return false, nil
+	}
+	return err == nil && repo.Format == "npm" && !repo.Disabled && repo.Lifecycle != repository.Deleting && !repo.Upstream.Closed(), err
+}
+
+// writeCliLogin answers the record of a login for the approver a.
+func (s *Server) writeCliLogin(w http.ResponseWriter, r *http.Request, a clilogin.Approver, binding clilogin.Binding, publicID string, rec clilogin.Record) {
+	body := cliLoginBody(r, binding, publicID, rec)
+	if rec.Kind == clilogin.KindNpm && rec.Status == clilogin.StatusPending {
+		found, err := a.Finds(r.Context(), rec.Registry)
+		if err != nil {
+			httpserver.Problem(w, r, err)
+			return
+		}
+		body.RegistryFound = &found
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, r, http.StatusOK, body)
 }
 
 // GetCliLogin implements GET /api/v1/auth/cli-logins/{publicId}.
@@ -275,7 +307,8 @@ func (s *Server) GetCliLogin(w http.ResponseWriter, r *http.Request, publicID ge
 	if !ok {
 		return
 	}
-	if _, err := s.approver(r); err != nil {
+	a, err := s.approver(r)
+	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
@@ -284,8 +317,7 @@ func (s *Server) GetCliLogin(w http.ResponseWriter, r *http.Request, publicID ge
 		httpserver.Problem(w, r, err)
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, r, http.StatusOK, cliLoginBody(r, svc.Binding(), publicID, rec))
+	s.writeCliLogin(w, r, a, svc.Binding(), publicID, rec)
 }
 
 // VerifyDeviceCode implements POST /api/v1/auth/device/verify.
@@ -308,8 +340,7 @@ func (s *Server) VerifyDeviceCode(w http.ResponseWriter, r *http.Request) {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, r, http.StatusOK, cliLoginBody(r, svc.Binding(), pub, rec))
+	s.writeCliLogin(w, r, a, svc.Binding(), pub, rec)
 }
 
 // ApproveCliLogin implements POST /api/v1/auth/cli-logins/{publicId}/approve.
@@ -395,7 +426,7 @@ func cliLoginBody(r *http.Request, binding clilogin.Binding, publicID string, re
 	}
 	out.Host = optString(rec.Host)
 	if rec.Registry != "" {
-		out.RegistryUrl = refTo(strings.TrimSuffix(info.BaseURL, "/") + "/api/npm/" + rec.Registry + "/")
+		out.RegistryUrl = refTo("https://" + rec.Host + "/api/npm/" + rec.Registry + "/")
 		if sc, err := scope.ParseStored(clilogin.RegistryScope(rec.Registry)); err == nil {
 			out.Token.RegistryScope = refTo(toScope(sc))
 		}

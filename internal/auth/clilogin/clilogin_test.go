@@ -274,3 +274,33 @@ func TestR_AUTH_035_TheLogoutRevokesByValueOutOfTheRevocationsBudget(t *testing.
 		t.Fatalf("revoked %v, want the first alone", toks.revoked)
 	}
 }
+
+// TestR_AUTH_034_AnAddressWithoutARegistryIsNotApproved: npm's login at an address that names no npm repository the approver can see is
+// refused with its own code, a failure of the question is no answer about the address, and a login that names no registry is not asked.
+func TestR_AUTH_034_AnAddressWithoutARegistryIsNotApproved(t *testing.T) {
+	npm := Record{Kind: KindNpm, Registry: "it/npm-all"}
+	down := errs.E(errs.Unavailable, errs.CodeUnavailable, "down")
+	finds := func(found bool, err error) func(context.Context, string) (bool, error) {
+		return func(_ context.Context, registry string) (bool, error) { return found && registry == "it/npm-all", err }
+	}
+	for name, c := range map[string]struct {
+		rec   Record
+		finds func(context.Context, string) (bool, error)
+		want  string
+	}{
+		"found":                     {npm, finds(true, nil), ""},
+		"not found":                 {npm, finds(false, nil), errs.CodeLoginRegistryNotFound},
+		"no reader":                 {npm, nil, errs.CodeLoginRegistryNotFound},
+		"the question fails":        {npm, finds(false, down), errs.CodeUnavailable},
+		"a device names none":       {Record{Kind: KindDevice}, nil, ""},
+		"a Terraform login as well": {Record{Kind: KindTerraform}, nil, ""},
+	} {
+		got := ""
+		if e, ok := errs.As(registryKnown(context.Background(), Approver{Finds: c.finds}, c.rec)); ok {
+			got = e.Code
+		}
+		if got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+	}
+}

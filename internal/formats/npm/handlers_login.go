@@ -12,9 +12,10 @@ import (
 )
 
 // npm login and npm logout (R-NPM-020, R-NPM-021; identity-and-authentication.md R-AUTH-034, R-AUTH-035). The three routes are
-// identity routes (ADR-334): the dispatcher runs no coarse check, because the caller logs in and holds no right on the repository
-// yet, and every answer comes from the host's command-line login. The repository must exist and be an npm repository of any class,
-// so a login works at the virtual repository a team installs from.
+// identity routes (ADR-334): the caller logs in and may hold no right on the repository yet, and every answer comes from the host's
+// command-line login. The repository is decided with the credential the login presents (Q-ARCH-14990): the password of the legacy
+// login, the approver's session of the web login (Q-AUTH-8180); the start and the logout answer every name alike. It may be of any
+// class, so a login works at the virtual repository a team installs from.
 
 // maxLoginBody bounds the body of npm's two logins: a name and a password (a token of at most a few hundred bytes), with the
 // CouchDB fields npm adds.
@@ -51,7 +52,7 @@ func matchLogout(escaped string) (formats.Params, bool) {
 }
 
 // handleLoginWeb is POST -/v1/login, the start of npm's web login (R-AUTH-034 step 1): 200 with the page the user opens and the
-// address npm polls. A switched-off web login answers 404, and npm falls back to its legacy login.
+// address npm polls, whatever repository the address names. A switched-off web login answers 404, and npm falls back to its legacy login.
 func (f *Format) handleLoginWeb(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	login, done, err := rq.Host.Logins().StartWeb(ctx, rq)
 	if err != nil {
@@ -69,7 +70,8 @@ type legacyLogin struct {
 
 // handleLegacyLogin is PUT -/user/org.couchdb.user:{name}, npm's legacy login and Yarn's and pnpm's login (R-AUTH-035): a valid
 // personal or service-account token as password answers 201 with that same token, which the client stores; anything else 401
-// "use an access token as password". It never answers 409 and never creates a user; the name is not read.
+// "use an access token as password", for every repository name. A valid token at a repository it does not see answers the 404 of a
+// missing one. It never answers 409 and never creates a user; the name is not read.
 func (f *Format) handleLegacyLogin(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	body, err := io.ReadAll(io.LimitReader(rq.Body, maxLoginBody+1))
 	if err != nil {

@@ -3902,8 +3902,8 @@ a handler runs (R-ARCH-011) and where only the dispatcher may serve (R-BAS-013).
 the tokens and the approval belong to the core, which a format reaches only through the Host.
 
 **Decision.**
-- `formats.Route.Identity` marks a route of the client's own login command. The dispatcher runs no coarse check for it; it still resolves
-  the repository (404 for a key that names no repository of the format) and passes the Bastion marking. `Validate` refuses it on a route
+- `formats.Route.Identity` marks a route of the client's own login command. The dispatcher asks no right on the repository for it and passes
+  the Bastion marking. `Validate` refuses it on a route
   whose action is not `read` or whose kind is not `Volatile`, so such a route serves no content and is no write of the repository. Kit
   checks 3, 7 and 19 leave identity routes out: they address no path of the repository, serve no content, and a Bastion refuses them as
   writes (R-BAS-095).
@@ -3913,8 +3913,12 @@ the tokens and the approval belong to the core, which a format reaches only thro
 
 **Consequences.** An addition: no format changes code to keep building. A future format whose client logs in through its registry adds
 identity routes and, if its protocol differs, a method of `CommandLineLogins`. The legacy login's `PUT` is reachable without a credential
-(R-AUTH-037). An unauthenticated caller learns from the start and the legacy login whether a repository key names an npm repository
-(H-2720).
+(R-AUTH-037).
+
+**Amended on 2026-12-26** ([Q-ARCH-14990](spec/architecture.md#q-arch-14990--a-login-route-decides-the-repository-for-the-credential-the-login-presents),
+[Q-AUTH-8180](spec/identity-and-authentication.md#q-auth-8180--the-approval-of-npms-web-login-checks-the-address-the-start-does-not)): the
+repository is decided with the credential the login presents. A caller without one is answered from the address alone; one with a credential
+hears of a repository it may not see what it hears of a missing one; npm's web login checks its address at the approval.
 
 **Alternatives considered.** Handlers of the composition root beside the dispatcher: no contract change, but a route below a package
 family that the dispatcher does not serve breaks R-BAS-013 and its door check. The read right as the coarse check: a login at a private
@@ -17812,10 +17816,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-503 questions on [spec/architecture.md](spec/architecture.md).
+504 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 503 questions</summary>
+<summary>Q-ARCH: 504 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18322,15 +18326,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-10762](spec/architecture.md#q-arch-10762--a-revocation-list-is-asked-about-every-certificate-below-the-ca-of-the-bundle) | A revocation list is asked about every certificate below the CA of the bundle | Decided by the development agent on 2026-12-26 | (a) Admit when one verified chain holds no certificate that a list of its issuer names; the CA of the bundle is looked up in no list | — |
 | [Q-ARCH-10763](spec/architecture.md#q-arch-10763--the-reason-of-a-refused-handshake-is-read-from-the-servers-own-line) | The reason of a refused handshake is read from the server's own line | Decided by the development agent on 2026-12-26 | (a) Compare the reason's beginning in that line with a fixed table | — |
 | [Q-ARCH-10800](spec/architecture.md#q-arch-10800--a-hard-link-to-an-earlier-file-reads-as-that-file-for-a-format-that-asks) | A hard link to an earlier file reads as that file, for a format that asks | Decided by the development agent on 2026-12-26 | (a) An option of the shared tar reader, taken by the formats whose tool writes hard links | — |
+| [Q-ARCH-14990](spec/architecture.md#q-arch-14990--a-login-route-decides-the-repository-for-the-credential-the-login-presents) | A login route decides the repository for the credential the login presents | Decided by the development agent on 2026-12-26 | (c) Decide the name with the login's credential | [ADR-334](#adr-334--the-format-contract-gains-identity-routes-and-the-hosts-command-line-login) |
 
 </details>
 
 ### Q-AUTH
 
-169 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+170 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 169 questions</summary>
+<summary>Q-AUTH: 170 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18503,6 +18508,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-2030](spec/identity-and-authentication.md#q-auth-2030--a-project-holds-at-most-1000-service-accounts) | A project holds at most 1,000 service accounts | Decided by the development agent on 2026-12-25 (package SRI-ACCOUNTS-1) | (a) A constant: 1,000 accounts of the project and of its repositories together | — |
 | [Q-AUTH-3980](spec/identity-and-authentication.md#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential) | An endpoint offers a browser login where it takes its token, and the login's start then needs no credential | Decided by the development agent on 2026-12-26 | (a) and (c), without a setting of its own: `ui_base_url`, `auth.token_types` and `auth.bound_tokens_only` already say it. | — |
 | [Q-AUTH-8170](spec/identity-and-authentication.md#q-auth-8170--on-a-route-of-npms-login-the-authorization-header-is-no-credential) | On a route of npm's login the Authorization header is no credential | Decided by the development agent on 2026-12-26 | (b) The start, the poll, the legacy login and the logout are decided as requests without a credential; each acts on the credential it carries itself | — |
+| [Q-AUTH-8180](spec/identity-and-authentication.md#q-auth-8180--the-approval-of-npms-web-login-checks-the-address-the-start-does-not) | The approval of npm's web login checks the address, the start does not | Decided by the development agent on 2026-12-26 | (c) The record and the approval check it for the approver | [ADR-334](#adr-334--the-format-contract-gains-identity-routes-and-the-hosts-command-line-login) |
 
 </details>
 

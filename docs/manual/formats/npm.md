@@ -33,12 +33,12 @@ Or let the client log in ([From a command-line tool](../use/access-tokens.md#fro
 
 | Client | Login |
 |---|---|
-| npm, pnpm 10 | `npm login` (pnpm 10 hands `pnpm login` to npm) opens a page of Quader in your browser and stores the token you approve; with `--auth-type=legacy`, type an existing token as the password |
-| pnpm 11, 12 | `pnpm login`, through the browser only. pnpm 12 trusts the system's store or `SSL_CERT_FILE`, not `NODE_EXTRA_CA_CERTS`: a private CA goes there |
-| Yarn Berry | `yarn npm login` with an existing token as the password; then add `npmAlwaysAuth: true` to the entry it writes under `npmRegistries` in `~/.yarnrc.yml`, or Yarn reads anonymously |
+| npm, pnpm 10 | `npm login` (`pnpm login`) opens Quader in your browser and stores the token you approve; `--auth-type=legacy` takes an existing token as the password |
+| pnpm 11, 12 | `pnpm login`, browser only. pnpm 12 trusts the system's store or `SSL_CERT_FILE`, not `NODE_EXTRA_CA_CERTS`: a private CA goes there |
+| Yarn Berry | `yarn npm login` with an existing token as the password; then add `npmAlwaysAuth: true` to its entry under `npmRegistries` in `~/.yarnrc.yml`, or Yarn reads anonymously |
 | Yarn Classic | none: `yarn login` signs nothing in, use the snippet |
 
-When the stored token has run out, log in again: the new one replaces it. `npm logout` revokes the token and removes it; `npm whoami` prints your user name (`sa:<name>` for a service account).
+A new login replaces an expired token; at a mistyped address it stores nothing. `npm logout` revokes the token; `npm whoami` prints your user name (`sa:<name>` for a service account).
 
 ## Install, publish and maintain
 
@@ -66,7 +66,7 @@ A GitLab job publishes without a stored token by [trusted publishing](../use/npm
 
 | Class | What the search lists |
 |---|---|
-| Local | Every package by its `latest` version |
+| Local | Every package by its `latest` |
 | Remote | Only packages whose document it has fetched; it never asks the upstream |
 | Virtual | Each name once, from the first member in order that has it |
 

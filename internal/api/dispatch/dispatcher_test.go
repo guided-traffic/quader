@@ -141,6 +141,16 @@ func (d *fakeDecider) DecideOn(_ context.Context, _ *authz.Index, _ authz.Subjec
 	return d.decision
 }
 
+// MayPopulateOn answers with the outcome DecideOn has: the read refusal as it is, and records no question.
+func (d *fakeDecider) MayPopulateOn(_ context.Context, _ *authz.Index, _ authz.Subject, c authz.Coordinate) authz.Decision {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.by != nil {
+		return d.by(c.Repository)
+	}
+	return d.decision
+}
+
 type fakeRepos struct {
 	repository.Reader
 	mu     sync.Mutex

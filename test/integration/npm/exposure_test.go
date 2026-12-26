@@ -243,6 +243,36 @@ func TestR_NPM_048_DocumentsOnAnEndpointWithRules(t *testing.T) {
 		}
 	})
 
+	t.Run("R-AUTH-035 npm's legacy login decides the password as this endpoint decides a header, then the repository for its token", func(t *testing.T) {
+		x := x.at(t)
+		login := func(addr, host, key, password string) testenv.Answer {
+			return x.st.DoAt(addr, host, "PUT", "/api/npm/it/"+key+"/-/user/org.couchdb.user:x", "", map[string]string{"name": "x", "password": password})
+		}
+		// npm-customers grants bob nothing, and the installation has no npm-custumers.
+		for _, c := range []struct {
+			what, password string
+			status         int
+		}{
+			{"a password that is no token", "wrong", http.StatusUnauthorized},
+			{"a token that does not see the repository", x.tokB, http.StatusNotFound},
+		} {
+			hidden := login(r.Addr("default"), testenv.DefaultHost, "npm-customers", c.password)
+			missing := login(r.Addr("default"), testenv.DefaultHost, "npm-custumers", c.password)
+			if hidden.Status != c.status || missing.Status != c.status || string(hidden.Body) != string(missing.Body) {
+				t.Errorf("%s: hidden %d %s, missing %d %s", c.what, hidden.Status, hidden.Body, missing.Status, missing.Body)
+			}
+		}
+		// bound takes the service account tokens bound to it alone: neither a person's token nor one bound to customers is a login there.
+		for what, password := range map[string]string{"a personal access token": x.tokA, "a token bound to customers": x.acmeSAT} {
+			if a := login(r.Addr("bound"), "registry.bound.test", "npm-customers", password); a.Status != http.StatusUnauthorized {
+				t.Errorf("%s on bound: %d", what, a.Status)
+			}
+		}
+		if a := login(r.Addr("default"), testenv.DefaultHost, "npm-customers", x.tokA); a.Status != http.StatusCreated {
+			t.Errorf("a personal access token on the default endpoint: %d", a.Status)
+		}
+	})
+
 	t.Run("R-EP-018 the ETag of the document differs per endpoint", func(t *testing.T) {
 		x := x.at(t)
 		c := x.onCustomers(r, "GET", "@acme%2fsdk", nil).Header.Get("ETag")

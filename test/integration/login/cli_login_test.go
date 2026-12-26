@@ -30,7 +30,8 @@ import (
 // golang.org/x/oauth2, with the steps of one login on alternating replicas. The approval is the API's, from a browser session. Data:
 // bytes; about 12 s, most of it the 5 s interval of the device grant's first poll.
 
-const npmLogin = "/api/npm/it/npm-local/-/v1/login"
+// npmLogin is where npm's web login starts for the repository key of the default project.
+func npmLogin(key string) string { return "/api/npm/it/" + key + "/-/v1/login" }
 
 type cliEnv struct {
 	t      *testing.T
@@ -63,6 +64,11 @@ func newCLIEnv(t *testing.T) *cliEnv {
 	e.alice = st.User("alice")
 	st.Repository("npm-local", "local", "npm", "")
 	st.Policy("npm-readers", []string{"read"}, []string{"npm-local"}, e.alice)
+	// Whoever signs in sees npm-local, so each person of testWithdrawnApprovals may approve a login at it; nobody but the administrator
+	// sees npm-hidden.
+	st.Exec("UPDATE project SET visibility = 'internal' WHERE key = 'it'")
+	st.Exec("UPDATE repositories SET visibility_artifacts = 'internal' WHERE key = 'npm-local'")
+	st.Repository("npm-hidden", "local", "npm", "")
 	e.tokA = st.Token(e.alice, scope.Default())
 	e.aliceB = st.BrowserSession(e.alice)
 	root := st.User("root-admin")
@@ -75,10 +81,16 @@ func newCLIEnv(t *testing.T) *cliEnv {
 
 func (e *cliEnv) from(addr string) []string { return []string{"X-Forwarded-For", addr} }
 
-// startNpm starts npm's web login on a and returns the public ID and the poll path.
+// startNpm starts npm's web login at npm-local on a and returns the public ID and the poll path.
 func (e *cliEnv) startNpm(hdr ...string) (string, string) {
 	e.t.Helper()
-	a := e.st.Do(e.a, "POST", npmLogin, "", "{}", hdr...)
+	return e.startNpmAt("npm-local", hdr...)
+}
+
+// startNpmAt is startNpm at the repository key, which need not exist.
+func (e *cliEnv) startNpmAt(key string, hdr ...string) (string, string) {
+	e.t.Helper()
+	a := e.st.Do(e.a, "POST", npmLogin(key), "", "{}", hdr...)
 	var urls struct{ LoginURL, DoneURL string }
 	if a.Status != 200 || json.Unmarshal(a.Body, &urls) != nil {
 		e.t.Fatalf("start: %d %s", a.Status, a.Body)
@@ -109,7 +121,7 @@ func TestR_AUTH_034_NpmWebLoginOnTwoReplicas(t *testing.T) {
 	rec := e.st.Do(e.a, "GET", "/api/v1/auth/cli-logins/"+pub, "", nil, e.aliceB.Headers()...)
 	var view map[string]any
 	if rec.Status != 200 || json.Unmarshal(rec.Body, &view) != nil || view["kind"] != "npm" || view["registry"] != "it/npm-local" ||
-		view["status"] != "pending" {
+		view["status"] != "pending" || view["registryFound"] != true || view["registryUrl"] != "https://quader.test/api/npm/it/npm-local/" {
 		t.Fatalf("the record: %d %s", rec.Status, rec.Body)
 	}
 	if a := e.st.Do(e.a, "GET", "/api/v1/auth/cli-logins/"+pub, e.tokA, nil); a.Status != 403 {
@@ -179,6 +191,23 @@ func TestR_AUTH_034_NpmWebLoginOnTwoReplicas(t *testing.T) {
 		}
 		if a := e.st.Do(e.a, "GET", done, "", nil); a.Status != 403 || !strings.Contains(string(a.Body), `"denied"`) {
 			t.Fatalf("a poll of a denied login: %d %s", a.Status, a.Body)
+		}
+	})
+	t.Run("R-AUTH-034 a login at an address the approver sees no npm repository at is told so and never approved", func(t *testing.T) {
+		e := e.at(t)
+		for _, key := range []string{"npm-hidden", "npm-lokal"} {
+			pub, done := e.startNpmAt(key)
+			path := "/api/v1/auth/cli-logins/" + pub
+			rec := e.st.Do(e.b, "GET", path, "", nil, e.aliceB.Headers()...).JSON(t)
+			if rec["registry"] != "it/"+key || rec["registryFound"] != false || rec["registryUrl"] != "https://quader.test/api/npm/it/"+key+"/" {
+				t.Fatalf("the record of a login at %s: %v", key, rec)
+			}
+			if a := e.approve(e.b, pub, ""); a.Status != 422 || !strings.Contains(string(a.Body), `"login_registry_not_found"`) {
+				t.Fatalf("approving a login at %s: %d %s", key, a.Status, a.Body)
+			}
+			if a := e.st.Do(e.a, "GET", done, "", nil); a.Status != 202 {
+				t.Fatalf("the poll after the refused approval at %s: %d %s", key, a.Status, a.Body)
+			}
 		}
 	})
 	t.Run("R-ARCH-028 a login started with a User-Agent that is no UTF-8 is shown to the approver", func(t *testing.T) {
@@ -390,7 +419,7 @@ func TestR_AUTH_035_NpmLegacyLoginAndLogout(t *testing.T) {
 		t.Fatalf("%d tokens revoked by npm-logout", n)
 	}
 	// The client keeps the token line and sends it with its next login and logout: neither reads it.
-	if a := e.st.Do(e.b, "POST", npmLogin, e.tokA, "{}"); a.Status != 200 {
+	if a := e.st.Do(e.b, "POST", npmLogin("npm-local"), e.tokA, "{}"); a.Status != 200 {
 		t.Fatalf("the web login's start with a revoked token line: %d %s", a.Status, a.Body)
 	}
 	if a := e.st.Do(e.b, "PUT", path, e.tokA, `{"name":"alice","password":"`+other+`"}`); a.Status != 201 || a.JSON(t)["token"] != other {

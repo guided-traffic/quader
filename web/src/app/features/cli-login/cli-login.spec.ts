@@ -192,6 +192,28 @@ describe('the approval page of a command-line login (R-UI-004, R-AUTH-034, R-AUT
     expect(state(other.root)).toBe('check_circleApproved by bob. npm has its token. You can close this tab.');
   });
 
+  it('R-UI-004 R-AUTH-034 an address without an npm repository the viewer sees offers no approval, only to cancel the login', async () => {
+    const { root, fixture, fake } = await approvalPage('pub-npm-1', (f) =>
+      f.logins.set('pub-npm-1', sampleNpmLogin({ registryFound: false, addressDiffers: true })),
+    );
+    expect(text(root.querySelector('h1')!)).toBe('npm login');
+    expect(facts(root)).toContain('https://quader.example.com/api/npm/web/npm-all/');
+    expect(text(root.querySelector('[data-testid="cli-login-no-registry"]')!)).toBe(
+      "warning This address names no npm repository you can see, so npm gets no token for it. Check the registry address in npm's " +
+        'configuration and start the login again.',
+    );
+    expect(root.querySelector('form')).toBeNull();
+    expect(root.querySelector('[data-testid="cli-login-address"]')).toBeNull();
+    expect([...root.querySelectorAll('button')].map((b) => text(b))).toEqual(['Cancel the login']);
+    await expectAccessible(root);
+
+    button(root, 'Cancel the login').click();
+    await settle(fixture);
+    expect(fake.calls.some((c) => c.op === 'approve')).toBe(false);
+    expect(fake.calls.at(-2)).toEqual({ op: 'deny', publicId: 'pub-npm-1' });
+    expect(state(root)).toBe('blockDenied. npm gets no token.');
+  });
+
   it('R-UI-004 a login decided in another tab answers 409, and the page shows its state with the answer', async () => {
     const { root, fixture, fake } = await approvalPage();
     fake.logins.set('pub-npm-1', sampleNpmLogin({ status: 'denied', decidedBy: 'alice' }));

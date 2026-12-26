@@ -5702,8 +5702,9 @@ export interface paths {
          *     `scope` (R-AUTH-024; none keeps the requested scope of a device, or the caller's own rights), a shorter `ttlSeconds`
          *     (at least 60, at most the offered `token.ttlSeconds`), and `selfRotatable: false` to decline a device's request. The
          *     token's creation is checked now (`400`/`422` for a scope or lifetime the token could not have, `403 pat_not_allowed`
-         *     under `auth.tokens.pat.allowed_groups`). Only a UI session with a recent sign-in (`403 session_required`, `401
-         *     reauthentication_required`); the local administrator holds no tokens (`403 break_glass_restricted`). A login decided
+         *     under `auth.tokens.pat.allowed_groups`). npm's login at an address that names no enabled npm repository the caller can see
+         *     answers `422 login_registry_not_found` (`registryFound` of the record). Only a UI session with a recent sign-in (`403
+         *     session_required`, `401 reauthentication_required`); the local administrator holds no tokens (`403 break_glass_restricted`). A login decided
          *     before answers `409`, an unknown or expired one `404`.
          */
         post: operations["approveCliLogin"];
@@ -18124,16 +18125,22 @@ export interface components {
             status: "pending" | "approved" | "denied" | "consumed";
             /** @description The tool's `client_id` of a device login; `terraform-cli` for a Terraform login. */
             client: string | null;
-            /** @description The repository npm's login started at, `<projectKey>/<repoKey>`. */
+            /** @description The address npm's login started at, `<projectKey>/<repoKey>`, as the client wrote it: the start checks no name. */
             registry: string | null;
             /**
              * Format: uri
-             * @description The registry URL npm logs in to.
+             * @description The registry URL npm logs in to, on `host`.
              */
             registryUrl: string | null;
+            /**
+             * @description Whether `registry` names an npm repository that is enabled and that the caller can see, judged at this read; one the caller
+             *     cannot see reads as a missing one. With `false` an approval answers `422 login_registry_not_found` and the page offers only
+             *     to cancel. `null` for another login, and once the login is decided.
+             */
+            registryFound: boolean | null;
             /** @description The user code of a device login, as the tool shows it. */
             userCode: string | null;
-            /** @description The host a Terraform login logs in to, with its port when it has one. */
+            /** @description The host npm or Terraform logs in to, with its port when it has one; `null` for a device. */
             host: string | null;
             /** @description The client address that started the login. */
             requestedAddress: string | null;

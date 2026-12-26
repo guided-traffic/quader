@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"net/url"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -43,6 +44,15 @@ const (
 	StatusConsumed = "consumed"
 )
 
+// HostOf is the host and port of a base URL, as the approval page names the host a login logs in to.
+func HostOf(base string) string {
+	u, err := url.Parse(base)
+	if err != nil {
+		return ""
+	}
+	return u.Host
+}
+
 // Interval is the pace of the device grant's polls (R-AUTH-036): a poll that follows the previous one of its device code by less is
 // answered slow_down, on whichever replica it arrives.
 const Interval = 5 * time.Second
@@ -58,7 +68,6 @@ type Tokens interface {
 	CreateTx(ctx context.Context, tx meta.Tx, r token.CreateRequest) (token.Created, error)
 	Precheck(ctx context.Context, r token.CreateRequest) error
 	PATMaxTTL(ctx context.Context) (time.Duration, error)
-	Check(ctx context.Context, raw string, req token.Request) (token.Info, error)
 	RevokeAtLogout(ctx context.Context, c principal.Caller, raw string) error
 }
 
@@ -122,9 +131,6 @@ type Options struct {
 	// Revocations is the limiter auth.token_revocations, which an npm logout takes per client address as a revocation by value does
 	// (R-AUTH-029, R-AUTH-035). Nil limits nothing (a test).
 	Revocations StartLimiter
-	// Throttle is the failed-credential throttle of a client address (R-AUTH-038), which the legacy login's password, a token,
-	// counts against like a credential of the authentication stage; nil throttles nothing.
-	Throttle func(addr netip.Addr) token.Throttle
 	// AuthMetrics counts a refusal of the user-code limiter in quader_auth_ratelimited_total; nil counts nothing.
 	AuthMetrics *principal.Metrics
 	// Metrics registers the login's own counters; nil registers nothing.
@@ -172,6 +178,9 @@ type Approver struct {
 	ID string
 	// BreakGlass is the local administrator, who holds no tokens and approves nothing (R-AUTH-014).
 	BreakGlass bool
+	// Finds says whether the address "<projectKey>/<repoKey>" of an npm login names an enabled npm repository this user can see
+	// (R-AUTH-034 step 2); one they cannot see is false like a missing one. Nil finds none.
+	Finds func(ctx context.Context, registry string) (bool, error)
 }
 
 // Record is a login as the approval page reads it (R-AUTH-034 step 2, R-AUTH-036). It carries no secret: neither the poll secret nor
@@ -183,7 +192,7 @@ type Record struct {
 	Registry string
 	// UserCode is the stored user code of a device login, without its hyphen.
 	UserCode string
-	// Host is the host a Terraform login logs in to.
+	// Host is the host npm or Terraform logs in to, with its port when it has one; empty for a device.
 	Host          string
 	RequestedAddr string
 	RequestedUA   string

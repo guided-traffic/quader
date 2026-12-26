@@ -4,6 +4,7 @@ package endpoints
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -116,8 +117,9 @@ func TestR_EP_018_FormatsOnAnEndpointWithRules(t *testing.T) {
 	e.stack.Repository("npm-virtual", "virtual", "npm", "{}")
 	e.stack.Repository("oci-images", "local", "oci", "{}")
 	e.stack.Repository("rpm-remote", "remote", "rpm", rpmRemoteDoc)
+	e.stack.Repository("conan-local", "local", "conan", "{}")
 	acme := testenv.Person{ID: e.acmeID, Kind: "service_account"}
-	e.stack.Policy("formats-read", []string{"read"}, []string{"opaque-local", "npm-customers", "npm-virtual", "oci-images"}, acme)
+	e.stack.Policy("formats-read", []string{"read"}, []string{"opaque-local", "npm-customers", "npm-virtual", "oci-images", "conan-local"}, acme)
 	// plat is a repository-admin (endpoints:read, no content bypass) who may read npm-customers only for @platform/*.
 	plat := e.stack.User("plat")
 	e.stack.Bind("repository-admin", plat)
@@ -173,8 +175,46 @@ func TestR_EP_018_FormatsOnAnEndpointWithRules(t *testing.T) {
 		}
 		rule := `{"name":"acme-sdk","repository":"it/npm-customers","packages":{"include":["@acme/sdk","@acme/sdk-*"],"exclude":["@acme/sdk-internal"]},` +
 			`"versions":{"exclude":["2.0.1"],"range":">=2.0.0"},"prereleases":false,"distTags":{"include":["latest","lts"]}}`
-		if a := e.api("POST", "/api/v1/endpoints/customers/exposure-rules", []byte(rule)); a.Status != http.StatusCreated {
+		a := e.api("POST", "/api/v1/endpoints/customers/exposure-rules", []byte(rule))
+		if a.Status != http.StatusCreated {
 			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+		epoch = a.Header.Get("Quader-Authz-Epoch")
+	})
+	t.Run("R-ARCH-011 R-EP-013 a login route at a repository the endpoint does not expose answers as at a missing one", func(t *testing.T) {
+		e := e.at(t)
+		login := func(method, path, key string, hdr ...string) testenv.Answer {
+			token := e.acmeSAT
+			if len(hdr) > 0 { // the credential is in hdr
+				token = ""
+			}
+			var body []byte
+			if method == http.MethodPut { // npm's legacy login: the credential is the password
+				token, body = "", []byte(`{"name":"x","password":"`+e.acmeSAT+`"}`)
+			}
+			hdr = append(hdr, "Quader-Authz-Min-Epoch", epoch)
+			return e.send(r.cust, customersHost, method, strings.Replace(path, "{key}", key, 1), token, body, hdr...)
+		}
+		basic := []string{"Authorization", "Basic " + base64.StdEncoding.EncodeToString([]byte("x:"+e.acmeSAT))}
+		// customer-acme may read npm-virtual and conan-local; customers has no rule for either. It admits nobody without a
+		// credential, and npm's legacy login sends none in its header.
+		const npmUser = "/api/npm/it/{key}/-/user/org.couchdb.user:sa:customer-acme"
+		for _, c := range []struct {
+			what, method, path, key string
+			hdr                     []string
+			status                  int
+		}{
+			{"npm's user document", http.MethodGet, npmUser, "npm-virtual", nil, http.StatusNotFound},
+			{"npm's legacy login", http.MethodPut, npmUser, "npm-virtual", nil, http.StatusUnauthorized},
+			{"Conan's authenticate", http.MethodGet, "/api/conan/it/{key}/v2/users/authenticate", "conan-local", basic, http.StatusNotFound},
+		} {
+			hidden, missing := login(c.method, c.path, c.key, c.hdr...), login(c.method, c.path, "no-such-repo", c.hdr...)
+			if hidden.Status != c.status || missing.Status != c.status || string(hidden.Body) != string(missing.Body) {
+				t.Errorf("%s: hidden %d %s, missing %d %s", c.what, hidden.Status, hidden.Body, missing.Status, missing.Body)
+			}
+		}
+		if a := login(http.MethodGet, npmUser, "npm-customers"); a.Status != http.StatusOK {
+			t.Errorf("npm's user document at an exposed repository: %d %s", a.Status, a.Body)
 		}
 	})
 	t.Run("R-EP-012 R-RPM-029 an RPM remote is exposed whole: a rule that narrows it is refused with the reason", func(t *testing.T) {

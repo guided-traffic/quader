@@ -3329,7 +3329,7 @@ endpoint does not by default.
 
 | Request without a credential | Offered, whatever `auth.anonymous` | Not offered, `anonymous: true` | Not offered, `anonymous: false` |
 |---|---|---|---|
-| npm's web login (`POST -/v1/login`) | `200` with `loginUrl` and `doneUrl` on the web interface's origin | `404 not_found` "npm's web login is not offered on this endpoint, which …" with the reason: npm falls back to its legacy login, which asks for a token as password | `401` |
+| npm's web login (`POST -/v1/login`) | `200` with `loginUrl` and `doneUrl` on the web interface's origin, for every repository name | `404 not_found` "npm's web login is not offered on this endpoint, which …" with the reason: npm falls back to its legacy login, which asks for a token as password | `401` |
 | The device grant (`POST /api/v1/auth/device/authorize`) | `200`, `verification_uri` on that origin | `400` `unauthorized_client` with the reason | `401` |
 | Terraform's discovery on a bound host | `login.v1`; with `anonymous: false` nothing beside it | no `login.v1`; the challenge where the repository is not public | `401` |
 | `GET /api/v1/auth/code/authorize` | `302` to the approval page on that origin | `400` `unauthorized_client` with the reason | `401` |

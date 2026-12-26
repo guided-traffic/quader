@@ -987,6 +987,16 @@ func PresentedForm(user, password string) Presented {
 	return Presented{method: MethodBasic, user: user, secret: &presentedSecret{v: password}}
 }
 
+// PresentedToken is the credential of a client's own login whose body carries a Quader token as the password (npm's legacy login,
+// R-AUTH-035): the token alone, decided as a Bearer one, so auth.clients.basic, which governs the Basic header, does not refuse it. An
+// empty password is no credential.
+func PresentedToken(password string) Presented {
+	if password == "" {
+		return Presented{}
+	}
+	return Presented{method: MethodBearer, secret: &presentedSecret{v: password}}
+}
+
 // None reports whether no credential was presented.
 func (c Presented) None() bool { return c.method == MethodNone }
 

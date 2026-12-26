@@ -98,8 +98,9 @@ sequenceDiagram
 - Start a login on an endpoint that offers it, also with `auth.anonymous: false`: npm's start, the device authorization and Terraform's
   authorization request need no credential, take one start of
   `auth.flow_starts` per address (an IPv6 `/64` as one) and write one row each.
-- Try a password at npm's legacy login: the route is reachable without a credential and accepts only a valid PAT or SAT, which comes
-  back unchanged, so it creates no credential. A refused password counts against `auth.credential_failures` of the address.
+- Try a password at npm's legacy login: the route is reachable without a credential and accepts only a valid PAT or SAT that the endpoint
+  also takes in a header (its type, its binding), which comes back unchanged, so it creates no credential. A refused password counts
+  against `auth.credential_failures` of the address.
 - Revoke a token whose value it holds, at npm's logout as at the revocation by value, out of the same budget `auth.token_revocations`.
   The answer is 200 for every value.
 - Poll: a poll secret, a device code or an authorization code is 256 random bits; a wrong one answers 404 or `invalid_grant` after one
@@ -108,6 +109,22 @@ sequenceDiagram
 npm's start, poll, legacy login and logout read no `Authorization` header
 ([Q-AUTH-8170](../spec/identity-and-authentication.md#q-auth-8170--on-a-route-of-npms-login-the-authorization-header-is-no-credential)):
 each acts on the secret it carries itself, so no request names two callers.
+
+## What a login says of the repository in its address
+
+A login route decides the repository for its caller like every route
+([Q-ARCH-14990](../spec/architecture.md#q-arch-14990--a-login-route-decides-the-repository-for-the-credential-the-login-presents)):
+
+| Login | Credential | A repository it may not see, or a missing name |
+|---|---|---|
+| npm's web login, the start | none | `200`, as for every name; nothing is looked up |
+| its approval | the approver's session | the page says that the address names no npm repository the approver can see; approving is `422` ([Q-AUTH-8180](../spec/identity-and-authentication.md#q-auth-8180--the-approval-of-npms-web-login-checks-the-address-the-start-does-not)) |
+| npm's legacy login | the token in the password | `404`, the same for both; `401` for every name while the password is no usable token |
+| Conan's `authenticate` | the token in the password | `404`, the same for both; `401` for every name without a credential |
+| npm's logout | the token in the path | `200`, as for every name |
+
+"May not see" is the decision of a read, the exposure of the endpoint included. A token that may see the repository without a right on it
+logs in. Kit check 37 holds every format's login route to one answer for a caller without a credential.
 
 None of these routes reaches a Bastion: it refuses every `POST`, `PUT` and `DELETE` of npm's login as a write before it reads a byte
 (R-BAS-095), so a Bastion takes no password and starts no login.
@@ -126,9 +143,6 @@ a public ID or a token value.
   sends its page to a victim receives the victim's token if the victim approves.
 - [H-20](../spec/identity-and-authentication.md#h-20--command-line-login-secrets-in-urls-outside-quader): the poll secret in proxy logs
   outside Quader, stopped by the address binding only for a reader outside the starting network.
-- [H-2720](../spec/identity-and-authentication.md#h-2720--the-command-line-login-tells-an-unauthenticated-caller-whether-a-repository-key-exists):
-  npm's login routes and Conan's `authenticate` tell a caller without a credential, and one with any valid token, whether a name is a
-  repository of the format; npm's start also on a further endpoint with `auth.anonymous: false` that offers the login.
 - [H-2721](../spec/identity-and-authentication.md#h-2721--distributed-starts-fill-cli_login-without-a-cap): starts from many addresses fill
   `cli_login` without a cap across addresses.
 - [H-3888](../spec/api-and-ui.md#h-3888--an-approval-over-the-other-address-family-is-named-not-warned-of): a login started over IPv4

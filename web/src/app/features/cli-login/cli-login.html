@@ -1,5 +1,7 @@
 <!-- The heading asks while the login waits for the decision, and names the login once it is decided (a title names the thing). -->
-@if (phase() === 'pending' && npm()) {
+@if (noRegistry()) {
+  <quader-page-header heading="npm login" i18n-heading="@@cli-login.heading.npm.decided" />
+} @else if (phase() === 'pending' && npm()) {
   <quader-page-header
     heading="Approve npm login"
     i18n-heading="@@cli-login.heading.npm"
@@ -62,7 +64,7 @@
         </p>
       }
 
-      @if (l.status === 'pending' && l.addressDiffers) {
+      @if (l.status === 'pending' && !noRegistry() && l.addressDiffers) {
         <div class="banner-warning" role="note" data-testid="cli-login-address">
           <span class="material-icons inline warn" aria-hidden="true">warning</span>
           <p i18n="@@cli-login.address-differs">
@@ -74,7 +76,7 @@
         </div>
       }
 
-      @if (l.status === 'pending' && l.addressFamilyDiffers) {
+      @if (l.status === 'pending' && !noRegistry() && l.addressFamilyDiffers) {
         <!-- An IPv4 start read over IPv6 or the reverse (Q-UI-2188): the same dual-stack machine or another one, which no address
              tells apart, so the page says what it sees instead of warning. -->
         <div class="family-note" role="note" data-testid="cli-login-family">
@@ -149,6 +151,17 @@
               account.
             </p>
           </div>
+        } @else if (noRegistry()) {
+          <!-- The address npm logs in to names no npm repository the viewer can see (Q-AUTH-8180): nothing to approve, npm stops waiting. -->
+          <div class="banner-warning" role="note" data-testid="cli-login-no-registry">
+            <span class="material-icons inline warn" aria-hidden="true">warning</span>
+            <p i18n="@@cli-login.no-registry">
+              This address names no npm repository you can see, so npm gets no token for it. Check the registry address in npm's
+              configuration and start the login again.
+            </p>
+          </div>
+          <button class="btn btn-default" type="button" [disabled]="deciding() !== null" [quaderBusy]="deciding() === 'deny'"
+            (click)="deny()" i18n="@@cli-login.cancel">Cancel the login</button>
         } @else {
           <form data-agent-form="approveCliLogin" class="decision" (submit)="$event.preventDefault(); approve()" novalidate>
             <h2 class="token-heading" i18n="@@cli-login.token.heading">The token</h2>

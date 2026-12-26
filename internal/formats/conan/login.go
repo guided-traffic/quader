@@ -40,7 +40,7 @@ func (f *Format) handlePing(_ context.Context, rq *formats.Request, w http.Respo
 // handleAuthenticate is GET v2/users/authenticate (R-CONAN-008, Q-CONAN-5, Q-CONAN-3180): the token the client sent as the password of its
 // Basic credentials, which it stores and sends as Bearer from then on. The authentication stage has decided that token by the endpoint's
 // rules, as on every route, so a caller who is not anonymous and sent a password sent an accepted one; the user name is not read. The
-// route is an identity route: the caller logs in and may hold no right on the repository.
+// route is an identity route: the caller logs in and may hold no right on the repository, but one it does not see answers as a missing one.
 func (f *Format) handleAuthenticate(_ context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	_, password, ok := rq.BasicAuth()
 	if !ok || password == "" || rq.Subject.Anonymous {

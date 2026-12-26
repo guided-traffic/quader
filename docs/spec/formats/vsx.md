@@ -2912,7 +2912,7 @@ package (R-NPM-022), bound to no repository: it may publish the package to any n
 |---|---|---|
 | (a) The composition root mounts the route beside npm's exchange below a registry URL; it validates the request's shape and hands the ID token, the extension and the repository of the path to the CI exchange through the format contract's port, which binds the token to the extension there (Q-CI-149) and refuses a repository it does not know as one the mappings do not grant (chosen) | One trust path, one validation, one audit; the token cannot publish elsewhere; nothing tells a caller which repositories exist; the route is outside the dispatcher, whose coarse check would refuse a caller without a credential | The exchange gains a field; the route is a second family's below `/api/vsx/` (as npm's below `/api/npm/`) |
 | (b) As (a), bound to the extension in every local repository of the format, as npm's | The binding npm has | ovsx names one repository; a job allowed to publish an extension in two repositories gets a token for both |
-| (c) A format route of the dispatcher with an identity flag (ADR-334) | Inside the dispatcher | An identity route is a `Volatile` read of an existing repository: it answers `404` for one that does not exist, which tells the repositories apart, and is no write |
+| (c) A format route of the dispatcher with an identity flag (ADR-334) | Inside the dispatcher | An identity route is a `Volatile` read of its repository, no write |
 | (d) An exchange of the format's own | — | A second trust path (INV-10 of [ci-federation.md](../ci-federation.md)) |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-027, Q-CI-149 of [ci-federation.md](../ci-federation.md), R-AUTH-001, R-EP-005,

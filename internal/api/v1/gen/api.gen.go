@@ -19203,7 +19203,7 @@ type CliLogin struct {
 	DecidedBy *string   `json:"decidedBy"`
 	ExpiresAt time.Time `json:"expiresAt"`
 
-	// Host The host a Terraform login logs in to, with its port when it has one.
+	// Host The host npm or Terraform logs in to, with its port when it has one; `null` for a device.
 	Host *string `json:"host"`
 
 	// Kind `npm`: npm's web login; `device`: the device grant of another tool; `terraform`: terraform login or tofu login.
@@ -19219,10 +19219,15 @@ type CliLogin struct {
 		LastAt      *time.Time `json:"lastAt"`
 	} `json:"refusedPolls"`
 
-	// Registry The repository npm's login started at, `<projectKey>/<repoKey>`.
+	// Registry The address npm's login started at, `<projectKey>/<repoKey>`, as the client wrote it: the start checks no name.
 	Registry *string `json:"registry"`
 
-	// RegistryUrl The registry URL npm logs in to.
+	// RegistryFound Whether `registry` names an npm repository that is enabled and that the caller can see, judged at this read; one the caller
+	// cannot see reads as a missing one. With `false` an approval answers `422 login_registry_not_found` and the page offers only
+	// to cancel. `null` for another login, and once the login is decided.
+	RegistryFound *bool `json:"registryFound"`
+
+	// RegistryUrl The registry URL npm logs in to, on `host`.
 	RegistryUrl *string `json:"registryUrl"`
 
 	// RequestedAddress The client address that started the login.

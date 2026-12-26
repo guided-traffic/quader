@@ -56,6 +56,8 @@ export function describeAccessProblem(code: string | null): string | null {
       return $localize`:@@problem.invalid_ttl:The lifetime is not valid.`;
     case 'ttl_exceeds_maximum':
       return $localize`:@@problem.ttl_exceeds_maximum:The lifetime is longer than the maximum for this kind of token.`;
+    case 'login_registry_not_found':
+      return $localize`:@@problem.login_registry_not_found:The address npm logs in to names no npm repository you can see, so no token is made for it. Cancel the login and check the registry address in npm's configuration.`;
     case 'default_above_maximum':
       return $localize`:@@problem.default_above_maximum:The default lifetime cannot be longer than the maximum.`;
     case 'exceeds_ceiling':

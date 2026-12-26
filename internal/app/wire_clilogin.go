@@ -2,11 +2,12 @@ package app
 
 import (
 	"context"
-	"net/netip"
+	"net/http"
 	"sync"
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/guided-traffic/quader/internal/api/dispatch"
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/auth"
 	"github.com/guided-traffic/quader/internal/auth/clilogin"
@@ -43,14 +44,10 @@ func (a *App) cliLoginService() *clilogin.Service {
 			reg = a.tele.metrics.Registry()
 		}
 		cfg := a.cfg.Auth
-		exempt := cfg.RateLimit.ExemptPrefixes()
 		svc, err := clilogin.New(clilogin.Options{
 			DB: db, Tokens: id.tokens, Audit: a.auditRecorder(), UIBaseURL: a.cfg.Server.BaseURL, Config: cfg.CLILogin, Clients: cfg.Clients,
 			Scope: TokenScopeOptions(a.cfg), CodeFailures: lim.deviceCodes, AuthMetrics: id.metrics, Metrics: reg,
 			Starts: takeLimiter{lim.flowStarts}, Revocations: takeLimiter{lim.tokenRevocations},
-			// The legacy login's password is a token: a refused one counts against the address's failed-credential budget, as one the
-			// authentication stage refuses does (R-AUTH-038).
-			Throttle: func(addr netip.Addr) token.Throttle { return auth.NewAddressThrottle(lim.failures, addr, exempt, "") },
 		})
 		if err != nil {
 			a.log.Error("the command-line login could not be built; its routes answer 503", "error", err)
@@ -75,7 +72,7 @@ func (h hostLogins) svc() (*clilogin.Service, error) {
 	return nil, err
 }
 
-// StartWeb implements formats.CommandLineLogins: npm's web login at the addressed repository (R-AUTH-034 step 1), on the web interface's
+// StartWeb implements formats.CommandLineLogins: npm's web login at the address the request names, which nothing looks up (R-AUTH-034 step 1), on the web interface's
 // origin the request's endpoint names (Q-EP-111). An endpoint that names no page of the web interface or would refuse the login's token
 // (endpoints.md Q-EP-113) offers none and answers as a switched-off web login does, 404, so npm falls back to its legacy login.
 func (h hostLogins) StartWeb(ctx context.Context, rq *formats.Request) (string, string, error) {
@@ -89,18 +86,53 @@ func (h hostLogins) StartWeb(ctx context.Context, rq *formats.Request) (string, 
 		return "", "", err
 	}
 	out, err := svc.StartNpm(ctx, clilogin.NpmStart{
-		Repository: rq.Addressed().String(), UIBaseURL: info.UIBaseURL, Addr: info.Client, UserAgent: rq.UserAgent(),
+		Repository: rq.Addressed().String(), Host: clilogin.HostOf(info.BaseURL), UIBaseURL: info.UIBaseURL, Addr: info.Client, UserAgent: rq.UserAgent(),
 	})
 	return out.LoginURL, out.DoneURL, err
 }
 
-// Legacy implements formats.CommandLineLogins: npm's legacy login (R-AUTH-035).
-func (h hostLogins) Legacy(ctx context.Context, _ *formats.Request, password string) (string, error) {
+// Legacy implements formats.CommandLineLogins: npm's legacy login (R-AUTH-035). The body's password is the request's credential: the
+// authentication stage decides it with every rule of the endpoint, and the dispatcher the addressed repository for its subject, as on a
+// route whose header carries the token. A token of another type than a personal or a service account's is no password here.
+func (h hostLogins) Legacy(ctx context.Context, rq *formats.Request, password string) (string, error) {
 	svc, err := h.svc()
 	if err != nil {
 		return "", err
 	}
-	return svc.Legacy(ctx, password, httpserver.InfoFrom(ctx).Client, caller.SourceFrom(ctx))
+	if err := svc.LegacyOffered(); err != nil {
+		return "", err
+	}
+	authenticate, disp := h.a.legacyLogin(ctx)
+	if authenticate == nil {
+		return formats.NoCommandLineLogins().Legacy(ctx, rq, password)
+	}
+	p, err := authenticate(rq.Request, auth.PresentedToken(password))
+	if err != nil {
+		return "", err
+	}
+	if t, err := token.Check(password); err != nil || (t != token.TypePAT && t != token.TypeSAT) {
+		return "", errs.E(errs.Unauthenticated, errs.CodeInvalidCredentials, "The password is no personal or service-account token.")
+	}
+	if err := disp.LoginRepository(caller.WithPrincipal(ctx, p), rq.Repo.Format, rq.Addressed()); err != nil {
+		return "", err
+	}
+	return password, nil
+}
+
+// legacyLogin returns what decides a legacy login on the endpoint of ctx: the authentication of a presented credential with that
+// endpoint's rules, and the dispatcher; nil on a replica that has no authentication stage or no such endpoint.
+func (a *App) legacyLogin(ctx context.Context) (func(*http.Request, auth.Presented) (caller.Principal, error), *dispatch.Dispatcher) {
+	stage, ok := a.authStage().stage.(*auth.Stage)
+	ep, disp := httpserver.EndpointFrom(ctx), part[formatHostArea](a.parts).disp
+	if !ok || ep == nil || disp == nil {
+		return nil, nil
+	}
+	for _, rt := range a.eps {
+		if rt.cfg.Name == ep.Name() {
+			return a.registryTokenAuth(rt, stage), disp
+		}
+	}
+	return nil, nil
 }
 
 // Logout implements formats.CommandLineLogins: npm logout revokes the token in its path by value (R-AUTH-035). A failure is logged and
