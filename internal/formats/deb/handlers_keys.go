@@ -91,7 +91,7 @@ func upstreamKeysBlock(rq *formats.Request) ([]byte, [32]byte, error) {
 	if set.UpstreamKeys == "" {
 		return nil, [32]byte{}, errs.E(errs.NotFound, errs.CodeDebNoUpstreamKeys, "The repository has no deb.upstreamKeys to serve.")
 	}
-	certs, err := certsOf(set)
+	certs, err := certsOf(set.Keys())
 	if err != nil {
 		return nil, [32]byte{}, err
 	}

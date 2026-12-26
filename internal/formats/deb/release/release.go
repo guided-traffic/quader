@@ -228,11 +228,11 @@ func (r *Release) CheckSuite(suite string, now time.Time) error {
 }
 
 // Record is the row a stored document of this release is recorded as (rows.ReleaseRecord): document is rows.DocInRelease or
-// rows.DocRelease, sum the SHA-256 of the stored bytes, verifiedBy the fingerprint that verified it ("" when none did).
-func (r *Release) Record(repoID int64, dir, document string, sum [32]byte, verifiedBy string, keysSet bool) rows.ReleaseRecord {
+// rows.DocRelease, sum the SHA-256 of the stored bytes, verifiedBy the fingerprint that verified it ("" when none did) under keys.
+func (r *Release) Record(repoID int64, dir, document string, sum [32]byte, verifiedBy string, keys rows.UpstreamKeys) rows.ReleaseRecord {
 	return rows.ReleaseRecord{
-		RepoID: repoID, Dir: dir, Document: document, SHA256: sum, ReleaseDate: r.Date, ByHash: r.ByHash, KeysSet: keysSet,
-		VerifiedBy: verifiedBy, Files: r.Files,
+		RepoID: repoID, Dir: dir, Document: document, SHA256: sum, ReleaseDate: r.Date, ByHash: r.ByHash, KeysSet: keys.Set(),
+		VerifiedBy: verifiedBy, AcceptExpired: keys.AcceptExpired, Files: r.Files,
 	}
 }
 

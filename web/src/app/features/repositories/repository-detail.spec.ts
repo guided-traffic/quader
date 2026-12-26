@@ -783,6 +783,7 @@ describe('Repository edit form', () => {
       await settle(r.fixture);
       const form = section.closest('form')!;
       expect(form.querySelector('[role="alert"]')).not.toBeNull();
+      expect(form.querySelectorAll('.field-error')).toHaveLength(1); // under the keys' field alone, not above the other settings too
       expect(section.querySelectorAll('[data-testid="archive-keys"] li').length).toBe(2);
       // Confirmed, the removal is sent alone; the server derives the empty list from the removed block.
       fake.patch = patch;
@@ -800,6 +801,31 @@ describe('Repository edit form', () => {
       expect(r.root.querySelector<HTMLTextAreaElement>('#f-deb-upstreamKeys')!.value).toBe('');
       expect(saveButton(r.root, 'Debian (APT)').disabled).toBe(true);
       await expectAccessible(r.root);
+    });
+
+    it('R-DEB-020 Accept signatures of expired keys stands under the keys, warns as long as it is stored, and goes with the keys', async () => {
+      const warning = 'The remote accepts signatures of keys that have expired since';
+      const r = await openDeb('remote', { upstreamKeys: 'BLOCK', upstreamKeyList: KEYS });
+      await openTab(r, 'Debian (APT)');
+      const fake = r.get(RepositoriesApi) as FakeRepositoriesApi;
+      const keys = r.root.querySelector<HTMLElement>('[data-testid="deb-upstream-keys"]')!;
+      const box = r.root.querySelector<HTMLInputElement>('#f-deb-acceptExpiredKeys')!;
+      expect(box.checked).toBe(false);
+      expect(keys.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(text(r.root)).not.toContain(warning);
+      box.click();
+      await settle(r.fixture);
+      saveButton(r.root, 'Debian (APT)').click();
+      await settle(r.fixture);
+      expect(fake.patches[0]?.patch).toEqual({ deb: { acceptExpiredKeys: true } });
+      expect([...r.root.querySelectorAll('.banner-warning')].filter((b) => text(b).includes(warning))).toHaveLength(1);
+      button(keys, 'Remove the keys').click();
+      await settle(r.fixture);
+      button(r.root.ownerDocument.body.querySelector<HTMLElement>('[role="dialog"]')!, 'Remove the keys').click();
+      await settle(r.fixture);
+      expect(fake.patches[1]?.patch).toEqual({ deb: { upstreamKeys: null, acceptExpiredKeys: null } });
+      expect(text(r.root)).not.toContain(warning);
+      expect(saveButton(r.root, 'Debian (APT)').disabled).toBe(true);
     });
 
     it('R-DEB-020 the read-only list of keys is never written back: changing another setting patches that setting only', async () => {

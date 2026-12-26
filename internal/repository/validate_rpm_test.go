@@ -67,7 +67,7 @@ func TestR_RPM_017_ARemotesUpstreamKeysAreCheckedOnSave(t *testing.T) {
 		// Leap 15.6's own key file, which openSUSE signed for a time that has passed.
 		"a key that expired": {
 			read("../formats/rpm/keys/testdata/leap-15.6-repomd.xml.key"),
-			`"openSUSE Project Signing Key <opensuse@opensuse.org>" (AD485664E901B867051AB15F35A2F86E29B700A4) has expired; paste the distribution's current key`, errs.ReasonExpired,
+			`"openSUSE Project Signing Key <opensuse@opensuse.org>" (AD485664E901B867051AB15F35A2F86E29B700A4) has expired. Paste the distribution's current key: a distribution often publishes the same key again with a later expiry. For an archive that no longer changes, switch on "Accept signatures of expired keys" (rpm.acceptExpiredKeys) in the advanced settings.`, errs.ReasonExpired,
 		},
 		"a key too weak to trust": {a + read("../openpgp/testdata/dsa1024.asc"), "(6AC3ABD8416BF364C5C484901788FD3BCF9A3DAF) has a DSA key below 2048 bits", errs.ReasonWeakKey},
 	} {

@@ -71,6 +71,13 @@
       "x-quader-classes": ["remote"],
       "maxLength": 262144
     },
+    "acceptExpiredKeys": {
+      "title": "Accept signatures of expired keys",
+      "description": "For an archive that no longer changes: a key that has expired since still verifies what it signed while it was valid. Leave it off for a repository that is still updated: an expired key there means the upstream has a new one.",
+      "type": "boolean",
+      "default": false,
+      "x-quader-classes": ["remote"]
+    },
     "mirror": {
       "title": "Mirror",
       "description": "What a mirror of the APT archive keeps.",

@@ -310,6 +310,18 @@ type ReleaseFile struct {
 	Size   int64
 }
 
+// UpstreamKeys are the keys a remote verifies its upstream's releases with, as its settings hold them (R-DEB-020). Two values are equal
+// when a release that verified under one is verified under the other.
+type UpstreamKeys struct {
+	// Armored is deb.upstreamKeys, trimmed; "" for none.
+	Armored string
+	// AcceptExpired is deb.acceptExpiredKeys: a key that has expired since verifies what it signed while it was valid.
+	AcceptExpired bool
+}
+
+// Set says that the remote has keys.
+func (k UpstreamKeys) Set() bool { return k.Armored != "" }
+
 // ReleaseRecord is a release document a fill stores (R-DEB-019, R-DEB-020): the anti-rollback decision is made on it in OnFill.
 type ReleaseRecord struct {
 	RepoID      int64
@@ -323,6 +335,9 @@ type ReleaseRecord struct {
 	// VerifiedBy is the fingerprint that verified the document, "" when the remote has no upstreamKeys or the document is not
 	// verified yet (a Release waits for its Release.gpg).
 	VerifiedBy string
+	// AcceptExpired says that VerifiedBy was found under deb.acceptExpiredKeys: the record is refused when the setting was switched off
+	// since (Q-DEB-7390).
+	AcceptExpired bool
 	// Files are the files the release lists with their SHA-256 (the checksum section of the document); they name the index files
 	// the remote serves (R-DEB-021). They are kept only from a document that is usable: verified when KeysSet.
 	Files []ReleaseFile

@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
+	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
 // TestR_RPM_017_R_DEB_020_ARemotesUpstreamKeysAreTakenAsPublished: a remote of either format takes the key file its upstream publishes
@@ -66,7 +67,8 @@ func TestR_RPM_017_R_DEB_020_ARemotesUpstreamKeysAreTakenAsPublished(t *testing.
 				t.Helper()
 				if len(v.fields) != 1 || v.fields[0].Pointer != "/"+format+"/upstreamKeys" || v.fields[0].Code != errs.FieldInvalid ||
 					v.fields[0].Reason != errs.ReasonExpired || !slices.Equal(v.fields[0].Names, names) ||
-					!strings.HasPrefix(v.fields[0].Detail, "the key") || !strings.Contains(v.fields[0].Detail, "the distribution's current key") {
+					!strings.HasPrefix(v.fields[0].Detail, "the key") || !strings.Contains(v.fields[0].Detail, "the distribution's current key") ||
+					!strings.Contains(v.fields[0].Detail, "("+format+".acceptExpiredKeys)") {
 					t.Errorf("%s: %+v, want the reason expired with the names %q", name, v.fields, names)
 				}
 			}
@@ -98,6 +100,87 @@ func TestR_RPM_017_R_DEB_020_ARemotesUpstreamKeysAreTakenAsPublished(t *testing.
 			wantExpired("an update of the keys", v, "Vendor 2022 <keys@example.com>", "Vendor 2020 <keys@example.com>")
 			if _, v = s.checkUpdate(stored, doc(expired+current, "before")); len(v.fields) != 0 {
 				t.Errorf("the current key added: refused: %+v", v.fields)
+			}
+		})
+	}
+}
+
+// TestR_RPM_017_R_DEB_020_ARemoteIsToldToAcceptExpiredKeys: with acceptExpiredKeys a remote of either format takes a file whose every key has
+// expired and carries the format's warning; the setting is refused without keys and on a repository of another class, a file that is no key or
+// holds only weak keys is refused as ever, and switching the setting off judges the keys again. Unit, milliseconds, keys of 1 KB made by the
+// test and one public one of the tree.
+func TestR_RPM_017_R_DEB_020_ARemoteIsToldToAcceptExpiredKeys(t *testing.T) {
+	now := time.Now()
+	expired := openpgptest.PublicOf(t, "Vendor 2022", "keys@example.com", now.Add(-1000*24*time.Hour), 365*24*time.Hour)
+	current := openpgptest.PublicOf(t, "Vendor current", "keys@example.com", now.Add(-48*time.Hour), 0)
+	weak, err := os.ReadFile("../openpgp/testdata/dsa1024.asc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, format := range []string{rpmFormat, debFormat} {
+		t.Run(format, func(t *testing.T) {
+			s := &Service{cat: archiveCatalog(t, format)}
+			doc := func(class Class, keys string, accept bool) Document {
+				member := map[string]any{"acceptExpiredKeys": accept}
+				if keys != "" {
+					member["upstreamKeys"] = keys
+				}
+				body := map[string]any{"key": "vendor", "class": class, "format": format, format: member}
+				if class == Remote {
+					body["remote"] = map[string]any{"url": "https://archive.example.com/"}
+				}
+				raw, err := json.Marshal(body)
+				if err != nil {
+					t.Fatal(err)
+				}
+				d, err := DecodeDocument(raw)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return d
+			}
+			setting := "/" + format + "/acceptExpiredKeys"
+			for name, c := range map[string]struct {
+				class   Class
+				keys    string
+				accept  bool
+				pointer string
+				reason  errs.Reason
+				warned  bool
+			}{
+				"expired keys, accepted":          {Remote, expired, true, "", errs.Reason{}, true},
+				"a valid key beside, accepted":    {Remote, expired + current, true, "", errs.Reason{}, true},
+				"a valid key, not accepted":       {Remote, current, false, "", errs.Reason{}, false},
+				"expired keys, not accepted":      {Remote, expired, false, "/" + format + "/upstreamKeys", errs.ReasonExpired, false},
+				"no keys":                         {Remote, "", true, setting, errs.ReasonNeedsOther, false},
+				"a text that is no key, accepted": {Remote, "not a key", true, "/" + format + "/upstreamKeys", errs.ReasonPublicKey, true},
+				"a weak key, accepted":            {Remote, string(weak), true, "/" + format + "/upstreamKeys", errs.ReasonWeakKey, true},
+				"a local repository":              {Local, "", true, setting, errs.ReasonNotForKind, false},
+			} {
+				d := doc(c.class, c.keys, c.accept)
+				_, v := validate(s.cat, &d, true)
+				if (c.pointer == "") != (len(v.fields) == 0) || (len(v.fields) > 0 && (v.fields[0].Pointer != c.pointer || v.fields[0].Reason != c.reason)) {
+					t.Errorf("%s: %+v, want %q at %q", name, v.fields, c.reason, c.pointer)
+				}
+				warned := slices.ContainsFunc(v.warnings, func(w Warning) bool { return w.Code == format+"_expired_keys_accepted" && w.Pointer == setting })
+				if c.pointer == "" && warned != c.warned {
+					t.Errorf("%s: warnings %+v, want the warning: %v", name, v.warnings, c.warned)
+				}
+			}
+
+			on, off := doc(Remote, expired, true), doc(Remote, expired, false)
+			if _, v := s.checkUpdate(on, off); len(v.fields) != 1 || v.fields[0].Reason != errs.ReasonExpired {
+				t.Errorf("switched off with expired keys: %+v, want the reason expired", v.fields)
+			}
+			if _, v := s.checkUpdate(off, on); len(v.fields) != 0 {
+				t.Errorf("switched on with the stored keys: %+v", v.fields)
+			}
+			product := doc(Remote, expired, false)
+			product.Project = wellknown.ProjectKey
+			if _, v := validate(s.cat, &product, false); !slices.ContainsFunc(v.fields, func(f errs.FieldError) bool {
+				return f.Reason == errs.ReasonExpired && !strings.Contains(f.Detail, "acceptExpiredKeys")
+			}) {
+				t.Errorf("a repository of the product is told of a setting nobody can switch: %+v", v.fields)
 			}
 		})
 	}

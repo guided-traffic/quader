@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 )
 
 // generated is a public key made for the test and its fingerprint.
@@ -165,6 +166,22 @@ func TestDebKeysRemovedListsTheFingerprintsAnUpdateTakesOut(t *testing.T) {
 		t.Errorf("a local repository = %v", got)
 	}
 	_ = fpB
+
+	// Switching deb.acceptExpiredKeys off leaves the releases of the keys that have expired to be verified again, beside those of the
+	// removed keys; while it stays on, or was off, only the removed ones are (Q-DEB-7390).
+	old := openpgptest.PublicOf(t, "old", "keys@example.com", time.Now().Add(-1000*24*time.Hour), 365*24*time.Hour)
+	fpOld := debFingerprintsOf(debDoc(Remote, map[string]any{"upstreamKeys": old}, "").Deb)[0]
+	accepting := debDoc(Remote, map[string]any{"upstreamKeys": old + a, "acceptExpiredKeys": true}, "")
+	strict := debDoc(Remote, map[string]any{"upstreamKeys": old + a}, "")
+	if got := debKeysDistrusted(accepting, strict, []string{"X"}); len(got) != 2 || got[0] != "X" || got[1] != fpOld {
+		t.Errorf("switched off: %v, want the removed key and %s", got, fpOld)
+	}
+	if got := debKeysDistrusted(accepting, accepting, nil); len(got) != 0 {
+		t.Errorf("still on: %v", got)
+	}
+	if got := debKeysDistrusted(strict, accepting, nil); len(got) != 0 {
+		t.Errorf("switched on: %v", got)
+	}
 }
 
 func TestTheNarrowedEntryCarriesTheRemovedFingerprintsAsAPart(t *testing.T) {

@@ -94,11 +94,11 @@ func (f *Format) serveContent(ctx context.Context, rq *formats.Request, w http.R
 }
 
 // certsOf reads the certificates of deb.upstreamKeys; none for a remote without keys.
-func certsOf(set Settings) ([]openpgp.Certificate, error) {
-	if set.UpstreamKeys == "" {
+func certsOf(keys rows.UpstreamKeys) ([]openpgp.Certificate, error) {
+	if !keys.Set() {
 		return nil, nil
 	}
-	certs, err := openpgp.ParseStoredArchiveKeys([]byte(set.UpstreamKeys), openpgp.Limits{})
+	certs, err := openpgp.ParseStoredArchiveKeys([]byte(keys.Armored), openpgp.Limits{}, openpgp.KeyPolicy{AcceptExpired: keys.AcceptExpired})
 	if err != nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "The upstream keys of the repository do not read.", errs.WithCause(err))
 	}
@@ -223,26 +223,27 @@ func (f *Format) absentOnMissing(ctx context.Context, rq *formats.Request, st Re
 // it while the object store is unavailable (Q-DEB-173), and one whose signer left the keys while it was verified is
 // deb_upstream_signature_invalid (Q-DEB-133).
 func (f *Format) verifyPair(ctx context.Context, rq *formats.Request, st RemoteStore, dir string, rel docView, relBody, sigBody []byte, set Settings) error {
-	certs, err := certsOf(set)
+	keys := set.Keys()
+	certs, err := certsOf(keys)
 	if err != nil {
 		return err
 	}
 	signer, err := openpgp.VerifyDetached(relBody, sigBody, certs, time.Now(), openpgp.Limits{})
 	if err != nil {
-		perr := releaseError(err, true)
+		perr := releaseError(err, keys)
 		f.noteSignature(ctx, rq, st, dir, perr)
 		return perr
 	}
 	parsed, err := release.Parse(relBody)
 	if err != nil {
-		return releaseError(err, false)
+		return releaseError(err, rows.UpstreamKeys{})
 	}
 	suite := ""
 	if strings.HasPrefix(dir, dirDists+"/") {
 		suite = suiteOf(dir)
 	}
 	if err := parsed.CheckSuite(suite, time.Now()); err != nil {
-		return releaseError(err, false)
+		return releaseError(err, rows.UpstreamKeys{})
 	}
 	repoID := rq.RepoRef().ID
 	have, err := st.Releases(ctx, repoID, []string{dir})
@@ -254,7 +255,7 @@ func (f *Format) verifyPair(ctx context.Context, rq *formats.Request, st RemoteS
 			return nil
 		}
 	}
-	dec, err := st.RecordVerified(ctx, parsed.Record(repoID, dir, rows.DocRelease, rel.sum, signer, true))
+	dec, err := st.RecordVerified(ctx, parsed.Record(repoID, dir, rows.DocRelease, rel.sum, signer, keys))
 	switch {
 	case err != nil:
 		return err
@@ -263,7 +264,7 @@ func (f *Format) verifyPair(ctx context.Context, rq *formats.Request, st RemoteS
 		return invalidRelease("its Date is older than the newest release verified for this directory.", nil)
 	case !dec.Stored:
 		return errs.E(errs.UpstreamFailed, errs.CodeDebUpstreamSignatureInvalid,
-			"The key that verified the upstream's release was removed from deb.upstreamKeys while it was verified.")
+			"The settings that verified the upstream's release, its key in deb.upstreamKeys or deb.acceptExpiredKeys, changed while it was verified.")
 	}
 	return nil
 }

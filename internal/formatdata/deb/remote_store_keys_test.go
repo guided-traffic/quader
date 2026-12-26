@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/openpgp"
 )
 
@@ -21,7 +22,8 @@ func publicKey(t *testing.T) (armored, fingerprint string) {
 }
 
 // Q-DEB-133: a verification recorded after it was made (the remote job's re-verification) holds only while its signer is a key of the
-// set the recording transaction reads; the text around the blocks of a published key file is passed over (Q-RPM-1870).
+// set the recording transaction reads; the text around the blocks of a published key file is passed over (Q-RPM-1870). One made under
+// deb.acceptExpiredKeys holds only while the setting is on (Q-DEB-7390).
 func TestR_DEB_020_ASignerHoldsWhileItsKeyIsInTheSet(t *testing.T) {
 	a, fa := publicKey(t)
 	b, fb := publicKey(t)
@@ -31,8 +33,13 @@ func TestR_DEB_020_ASignerHoldsWhileItsKeyIsInTheSet(t *testing.T) {
 	}{
 		{a, fa, true}, {a + "\n" + b, fb, true}, {"pub   vendor\n" + a + "uid   vendor\n" + b, fb, true}, {b, fa, false}, {"", fa, false}, {"", "", true}, {b, "", true}, {"not a key", fa, false},
 	} {
-		if got := signerIsCurrent(c.keys, c.signer); got != c.want {
+		if got := signerIsCurrent(rows.UpstreamKeys{Armored: c.keys}, rows.ReleaseRecord{VerifiedBy: c.signer}); got != c.want {
 			t.Errorf("signer %q under %d bytes of keys = %v, want %v", c.signer, len(c.keys), got, c.want)
+		}
+	}
+	for _, on := range []bool{true, false} {
+		if got := signerIsCurrent(rows.UpstreamKeys{Armored: a, AcceptExpired: on}, rows.ReleaseRecord{VerifiedBy: fa, AcceptExpired: true}); got != on {
+			t.Errorf("verified under the setting, now %v: holds %v", on, got)
 		}
 	}
 }

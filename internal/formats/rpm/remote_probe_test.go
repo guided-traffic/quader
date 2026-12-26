@@ -145,6 +145,38 @@ func TestR_RPM_018_TheConnectionTestNamesAnExpiredKey(t *testing.T) {
 	}
 }
 
+// TestR_RPM_018_TheConnectionTestTakesAnExpiredKeyAsTheFetchDoes: with rpm.acceptExpiredKeys the stage Signature verifies the pair with a
+// key that has expired since, passes and names the key and the day it expired; without the setting its sentence names it (Q-RPM-14500).
+// Milliseconds; a key of 1 KB made by the test.
+func TestR_RPM_018_TheConnectionTestTakesAnExpiredKeyAsTheFetchDoes(t *testing.T) {
+	created := time.Now().Add(-1000 * 24 * time.Hour)
+	vendor := openpgptest.SignerOf(t, "Vendor 2022", "keys@example.com", created, 365*24*time.Hour)
+	md := tree(upstreamKey(), newRemotePkg("libfoo", "1.0", "1.el10", "x86_64"))[repoMDPath(remoteRoot)]
+	addr := remoteUpstream + "/" + repoMDPath(remoteRoot)
+	answer := formats.ProbeAnswer{
+		Address: addr, Status: http.StatusOK, Body: md,
+		Signature: &formats.ProbeAnswer{Address: addr + ".asc", Status: http.StatusOK, Body: vendor.Detached(t, md, created.Add(30*24*time.Hour))},
+	}
+	for _, accept := range []bool{true, false} {
+		member, err := json.Marshal(map[string]any{"upstreamKeys": vendor.Public, "acceptExpiredKeys": accept})
+		if err != nil {
+			t.Fatal(err)
+		}
+		v := newRemoteAdapter(New()).ProbeVerify(answer, member)
+		got := map[string]string{}
+		for _, f := range v.Facts {
+			got[f.Name] = f.Value
+		}
+		switch {
+		case accept && (v.Code != "" || got[factSignedBy] != "Vendor 2022 <keys@example.com>" ||
+			got[factSignerExpired] != created.Add(365*24*time.Hour).UTC().Format(time.DateOnly)):
+			t.Errorf("with the setting: %+v", v)
+		case !accept && (v.Code != probeKeysExpired || !strings.Contains(v.Message, "(rpm.acceptExpiredKeys)")):
+			t.Errorf("without the setting: %+v", v)
+		}
+	}
+}
+
 // TestR_RPM_018_ThePresets: the six presets register with the class remote, Rocky Linux the default, each with the probe of one of its
 // roots; Rocky Linux, AlmaLinux, CentOS Stream and openSUSE carry their distribution's keys as rpm.upstreamKeys, which a remote reads,
 // openSUSE SUSE's beside its own (Q-RPM-97), and Fedora and EPEL none (H-4001). The keys themselves are pinned in

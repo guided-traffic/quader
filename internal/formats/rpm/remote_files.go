@@ -83,7 +83,7 @@ func checkTreeFile(file string, body io.ReaderAt, size int64) error {
 		}
 		return nil
 	}
-	if _, err := openpgp.ParseStoredArchiveKeys(b, openpgp.DefaultLimits()); err != nil || bytes.HasPrefix(b, []byte("#!")) {
+	if _, err := openpgp.ParseStoredArchiveKeys(b, openpgp.DefaultLimits(), openpgp.KeyPolicy{}); err != nil || bytes.HasPrefix(b, []byte("#!")) {
 		return noTreeFile() // a program that carries a key is no key file
 	}
 	return nil

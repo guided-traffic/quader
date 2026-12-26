@@ -57,7 +57,7 @@ func validateDeb(v *validation, info catalog.Entry, d *Document) {
 	}
 	keys := debKeysOf(m)
 	if keys != "" {
-		certs, ok := archiveCertificates(v, d, debKeysPointer, keys)
+		certs, ok := archiveCertificates(v, d, debKeysPointer, keys, acceptsExpiredKeys(m))
 		if !ok {
 			return
 		}
@@ -69,6 +69,7 @@ func validateDeb(v *validation, info catalog.Entry, d *Document) {
 			Detail: "the remote has no upstream keys: it stores what its upstream sends and its clients verify with their own keyrings",
 		})
 	}
+	checkExpiredKeysAccepted(v, debFormat, warningDebExpiredKeysAccepted, m, keys)
 	validateDebMirror(v, d)
 	if keys == "" && remoteMode(d) == ModeMirror {
 		v.put(errs.Required(debKeysPointer, "a mirror hands the upstream's content on to its clients and needs deb.upstreamKeys to verify it"))
@@ -172,17 +173,39 @@ func debMemberUnverified(format, class string, config []byte) bool {
 // were checked when they were saved; a certificate that has expired since still has its fingerprint. A block that does not read has
 // none.
 func debFingerprintsOf(member json.RawMessage) []string {
+	certs := debCertificatesOf(member)
+	out := make([]string, 0, len(certs))
+	for _, c := range certs {
+		out = append(out, c.Fingerprint)
+	}
+	return out
+}
+
+// debCertificatesOf reads the certificates of a deb member's upstreamKeys as they are stored, none for a block that does not read.
+func debCertificatesOf(member json.RawMessage) []openpgp.Certificate {
 	keys := debKeysOf(debMemberMap(member))
 	if keys == "" {
 		return nil
 	}
-	certs, err := openpgp.ParseStoredArchiveKeys([]byte(keys), openpgp.Limits{})
+	certs, err := openpgp.ParseStoredArchiveKeys([]byte(keys), openpgp.Limits{}, openpgp.KeyPolicy{})
 	if err != nil {
 		return nil
 	}
-	out := make([]string, 0, len(certs))
-	for _, c := range certs {
-		out = append(out, c.Fingerprint)
+	return certs
+}
+
+// debKeysDistrusted lists the fingerprints whose releases an update leaves without a key that verifies them for sure: those it takes out
+// (debKeysRemoved), and where it switches deb.acceptExpiredKeys off, the keys that have expired. The remote verifies the releases
+// they verified again from the stored bytes (Q-DEB-7390).
+func debKeysDistrusted(cur, nd *Document, removed []string) []string {
+	if cur.Format != debFormat || cur.Class != Remote || !acceptsExpiredKeys(debMemberMap(cur.Deb)) || acceptsExpiredKeys(debMemberMap(nd.Deb)) {
+		return removed
+	}
+	out := slices.Clone(removed)
+	for _, c := range debCertificatesOf(cur.Deb) {
+		if c.HasExpiredSigner(time.Now()) && !slices.Contains(out, c.Fingerprint) {
+			out = append(out, c.Fingerprint)
+		}
 	}
 	return out
 }

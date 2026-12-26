@@ -169,7 +169,7 @@ func TestPrepareFillChecksAReleaseBeforeItIsStored(t *testing.T) {
 		t.Fatal(err)
 	}
 	rf, ok := p.Data.(*releaseFill)
-	if !ok || rf.signer == "" || !rf.keysSet || rf.dir != "dists/stable" || rf.rel.Suite != "stable" {
+	if !ok || rf.signer == "" || !rf.keys.Set() || rf.dir != "dists/stable" || rf.rel.Suite != "stable" {
 		t.Errorf("prepared = %+v", p.Data)
 	}
 	// Another suite's release is refused, a foreign key is a signature failure with its label, and nothing is stored.
@@ -182,7 +182,7 @@ func TestPrepareFillChecksAReleaseBeforeItIsStored(t *testing.T) {
 		t.Errorf("foreign key: %v (reason %q)", err, release.SignatureReason(err))
 	}
 	// A key of the set that is too weak to trust is named in the answer (Q-DEB-1320).
-	weak := releaseError(&openpgp.VerifyError{Reason: openpgp.ReasonWeakKey, Detail: `the key "Old" is too weak`}, true)
+	weak := releaseError(&openpgp.VerifyError{Reason: openpgp.ReasonWeakKey, Detail: `the key "Old" is too weak`}, rows.UpstreamKeys{Armored: "keys"})
 	if codeOf(weak) != errs.CodeDebUpstreamSignatureInvalid || !strings.Contains(weak.Error(), `the key "Old" is too weak`) || release.SignatureReason(weak) != "weak_key" {
 		t.Errorf("a weak key of the set: %v", weak)
 	}

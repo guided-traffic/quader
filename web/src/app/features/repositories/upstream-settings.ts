@@ -30,6 +30,7 @@ import {
 } from '../../api/repositories-api';
 import { ConnectionTestOffer, ConnectionTestRun, NO_RUN, finishedRun } from '../../api/connection-test';
 import { ConnectionTest } from '../../shared/ui/connection-test';
+import { acceptExpiredHint } from '../../shared/field-words';
 import { factLabel } from '../../shared/ui/connection-test-words';
 import { ErrorNotice } from '../../shared/error-notice';
 import { heldWhileFocused } from '../../shared/held-while-focused';
@@ -488,8 +489,10 @@ export function upstreamAuthLabel(mode: string): string {
                     }
                   }
                 </dl>
-              } @else if (!asked.expired) {
-                <!-- The reason of an expired key says what to paste already. -->
+              } @else if (asked.expired) {
+                <!-- The reason of an expired key says what to paste already; here is the way for an archive (Q-RPM-14500). -->
+                <p data-testid="upstream-accept-expired">{{ acceptExpiredHint() }}</p>
+              } @else {
                 <p i18n="@@upstream.test.keys-field-hint">Paste the upstream's keys in the advanced settings, so that Quader checks what it signs.</p>
               }
               <div class="asked-actions">
@@ -1318,6 +1321,8 @@ export class UpstreamSettings {
     const held = this.form().formatMember[member];
     return typeof held === 'string' && held.trim() !== '' ? null : u;
   });
+
+  protected readonly acceptExpiredHint = acceptExpiredHint;
 
   /** The preset whose keys hold an offered key Quader ships (Q-RPM-100), null for a key of the upstream's own file. */
   protected shippedWith(offer: ConnectionTestOffer): string | null {

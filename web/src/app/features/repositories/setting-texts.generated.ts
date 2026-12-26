@@ -48,6 +48,10 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
         off: $localize`:@@format-setting.composer.securityAdvisories.value.off:Off`,
       },
     },
+    '/deb/acceptExpiredKeys': {
+      title: $localize`:@@format-setting.deb.acceptExpiredKeys.title:Accept signatures of expired keys`,
+      description: $localize`:@@format-setting.deb.acceptExpiredKeys.description:For an archive that no longer changes: a key that has expired since still verifies what it signed while it was valid. Leave it off for a repository that is still updated: an expired key there means the upstream has a new one.`,
+    },
     '/deb/architectures': {
       title: $localize`:@@format-setting.deb.architectures.title:Architectures`,
       description: $localize`:@@format-setting.deb.architectures.description:The architectures apt clients can install from, such as amd64 and arm64; in a local repository an upload of another architecture adds it. Architecture-independent packages appear under each one, so the architecture all is not listed here.`,
@@ -251,6 +255,10 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
     '/oci/untaggedManifestRetentionDays': {
       title: $localize`:@@format-setting.oci.untaggedManifestRetentionDays.title:Keep untagged images (days)`,
       description: $localize`:@@format-setting.oci.untaggedManifestRetentionDays.description:Days an image that lost its last tag is kept for pulls by its digest, counted from the later of losing the tag and its last pull by digest; then it is removed. Without a value of its own the repository follows the installation's, 90\u00a0days unless an administrator changed it.`,
+    },
+    '/rpm/acceptExpiredKeys': {
+      title: $localize`:@@format-setting.rpm.acceptExpiredKeys.title:Accept signatures of expired keys`,
+      description: $localize`:@@format-setting.rpm.acceptExpiredKeys.description:For an archive that no longer changes: a key that has expired since still verifies what it signed while it was valid. Leave it off for a repository that is still updated: an expired key there means the upstream has a new one.`,
     },
     '/rpm/depth': {
       title: $localize`:@@format-setting.rpm.depth.title:Folder depth`,

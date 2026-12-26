@@ -302,7 +302,8 @@ func verifySignatures(sigs []*packet.Signature, certs []Certificate, now time.Ti
 	return "", f.err()
 }
 
-// checkSigner applies the key rules of Q-DEB-35 for one signature by one key of a certificate.
+// checkSigner applies the key rules of Q-DEB-35 for one signature by one key of a certificate. For the certificates of a remote that
+// accepts expired keys (KeyPolicy) the expiry is judged at the time of the signature alone; every other rule is the same.
 func checkSigner(c Certificate, k signerKey, sig *packet.Signature, now time.Time) (*VerifyError, bool) {
 	t := sig.CreationTime
 	if t.After(now.Add(ClockSkew)) {
@@ -318,7 +319,11 @@ func checkSigner(c Certificate, k signerKey, sig *packet.Signature, now time.Tim
 		return verifyFailure(ReasonKeyInvalid, "the key %s is revoked", c.Fingerprint), false
 	}
 	primarySelf, _ := c.entity.PrimarySelfSignature()
-	for _, at := range []time.Time{now, t} {
+	judged := []time.Time{now, t}
+	if c.acceptExpired {
+		judged = []time.Time{t}
+	}
+	for _, at := range judged {
 		if primarySelf != nil && c.entity.PrimaryKey.KeyExpired(primarySelf, at) {
 			return verifyFailure(ReasonKeyInvalid, "the key %s is expired at %s", c.Fingerprint, at.UTC().Format(time.RFC3339)), false
 		}

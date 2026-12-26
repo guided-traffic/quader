@@ -984,7 +984,7 @@ func (r *replayer) debUpstreamKeysRemoved(remove []string) error {
 	keys := debKeysOf(m)
 	left := 0
 	if keys != "" {
-		certs, perr := openpgp.ParseStoredArchiveKeys([]byte(keys), openpgp.Limits{})
+		certs, perr := openpgp.ParseStoredArchiveKeys([]byte(keys), openpgp.Limits{}, openpgp.KeyPolicy{})
 		if perr != nil {
 			// Keys that do not read verify nothing: the repository fails closed.
 			r.suspend(partDebUpstreamKeysRemoved)
@@ -1000,6 +1000,7 @@ func (r *replayer) debUpstreamKeysRemoved(remove []string) error {
 			if len(kept) == 0 {
 				delete(m, "upstreamKeys")
 				delete(m, debKeyList)
+				delete(m, acceptExpiredMember) // it needs keys
 			} else {
 				raw, _ := json.Marshal(string(openpgp.ArmorCertificates(kept...))) // a string always marshals
 				m["upstreamKeys"], m[debKeyList] = raw, debKeyListOf(kept)

@@ -3,16 +3,19 @@ package rpm
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 )
 
 // remoteWorld is a remote repository over a fake upstream holding the files, with the rpm member given (nil for none).
@@ -179,6 +182,52 @@ func TestR_RPM_017_TheUpstreamKeysDecide(t *testing.T) {
 	h, _ = remoteWorld(forged, nil)
 	if r := serve(t, h, md); r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), forged[md]) {
 		t.Errorf("without keys = %d; want the upstream's pair", r.Code)
+	}
+}
+
+// TestR_RPM_017_AnExpiredKeyVerifiesTheMetadataOfAnArchive: with rpm.acceptExpiredKeys a remote serves the pair a key that has expired since
+// signed while it was valid, and refuses one signed after the key's end; the stored pair of the setting is verified again once the setting
+// is off, and refused then with 502 rpm_upstream_signature_invalid (Q-RPM-14500). Milliseconds, a key of 1 KB made by the test, one package.
+func TestR_RPM_017_AnExpiredKeyVerifiesTheMetadataOfAnArchive(t *testing.T) {
+	created := time.Now().Add(-1000 * 24 * time.Hour)
+	vendor := openpgptest.SignerOf(t, "Vendor 2022", "keys@example.com", created, 365*24*time.Hour)
+	files := tree(upstreamKey(), newRemotePkg("libfoo", "1.0", "1.el10", "x86_64"))
+	md := files[repoMDPath(remoteRoot)]
+	fetched := func(signed time.Time) func(context.Context) (fetchedPair, error) {
+		p := fetchedPair{repoMD: md, sig: vendor.Detached(t, md, signed), repoMDSum: sha256.Sum256(md)}
+		p.sigSum = sha256.Sum256(p.sig)
+		return func(context.Context) (fetchedPair, error) { return p, nil }
+	}
+	inTime, late := fetched(created.Add(30*24*time.Hour)), fetched(created.Add(400*24*time.Hour))
+	h, _ := remoteWorld(files, nil)
+	take := func(accept bool, fetch func(context.Context) (fetchedPair, error)) error {
+		member, err := json.Marshal(map[string]any{"upstreamKeys": vendor.Public, "acceptExpiredKeys": accept})
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys, err := keysOf(member)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, err = takeSnapshot(context.Background(), twinOf(h), h.Ref().ID, remoteRoot, keys, fetch)
+		return err
+	}
+	for _, c := range []struct {
+		name   string
+		accept bool
+		fetch  func(context.Context) (fetchedPair, error)
+		served bool
+	}{
+		{"signed in time, without the setting", false, inTime, false},
+		{"signed late, with the setting", true, late, false},
+		{"signed in time, with the setting", true, inTime, true},
+		{"the same pair, the setting switched off", false, inTime, false},
+		{"the same pair, the setting on again", true, inTime, true},
+	} {
+		err := take(c.accept, c.fetch)
+		if e, ok := errs.As(err); (err == nil) != c.served || (err != nil && (!ok || e.Code != errs.CodeRPMUpstreamSignatureInvalid)) {
+			t.Errorf("%s: %v, want it served: %v", c.name, err, c.served)
+		}
 	}
 }
 

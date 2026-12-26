@@ -46,7 +46,7 @@ func (j *RemoteJobs) RunIndex(ctx context.Context, run *jobs.Run) error {
 	if info.Class != "remote" || info.Format != "deb" {
 		return nil
 	}
-	if info.Keys != "" {
+	if info.Keys.Set() {
 		up, err := j.Background.Upstream(ctx, id, run.ID)
 		if err != nil {
 			return err
@@ -101,7 +101,7 @@ func (j *RemoteJobs) reverify(ctx context.Context, up discover.Upstream, info re
 				"error", err)
 			continue
 		}
-		if _, err := j.Store.RecordVerified(ctx, rel.Record(repoID, dir, rows.DocInRelease, sha256.Sum256(body), signer, true)); err != nil {
+		if _, err := j.Store.RecordVerified(ctx, rel.Record(repoID, dir, rows.DocInRelease, sha256.Sum256(body), signer, info.Keys)); err != nil {
 			return err
 		}
 	}

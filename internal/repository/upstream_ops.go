@@ -438,7 +438,7 @@ func archiveKeys(deb bool, settings json.RawMessage) []ArchiveKey {
 	if keys == "" {
 		return out
 	}
-	certs, err := openpgp.ParseStoredArchiveKeys([]byte(keys), openpgp.Limits{})
+	certs, err := openpgp.ParseStoredArchiveKeys([]byte(keys), openpgp.Limits{}, openpgp.KeyPolicy{})
 	if err != nil {
 		return out
 	}

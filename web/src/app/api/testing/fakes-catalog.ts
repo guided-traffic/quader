@@ -530,6 +530,7 @@ export const DEB_SETTINGS_SCHEMA = {
       'x-quader-classes': ['remote'],
       maxLength: 262144,
     },
+    acceptExpiredKeys: { title: 'Accept signatures of expired keys', description: 'For an archive that no longer changes.', type: 'boolean', default: false, 'x-quader-classes': ['remote'] },
     mirror: {
       description: 'What a mirror of the APT archive keeps.',
       type: 'object',
@@ -614,6 +615,7 @@ export const RPM_FORMAT: FormatDescriptor = {
         maxLength: 65536,
         'x-quader-classes': ['remote'],
       },
+      acceptExpiredKeys: { title: 'Accept signatures of expired keys', type: 'boolean', default: false, 'x-quader-classes': ['remote'] },
       paths: {
         title: 'Paths of remote members',
         type: 'array',

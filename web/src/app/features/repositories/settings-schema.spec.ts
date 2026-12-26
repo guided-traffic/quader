@@ -236,10 +236,11 @@ describe('Settings schema model', () => {
     const remote = settingNodes(DEB_SETTINGS_SCHEMA as SettingSchema, 'remote', 'deb');
     expect(remote.map((n) => [n.name, n.kind])).toEqual([
       ['upstreamKeys', 'text'],
+      ['acceptExpiredKeys', 'boolean'],
       ['mirror', 'group'],
     ]);
     expect(remote[0]).toMatchObject({ multiline: true, url: false });
-    const mirror = remote[1];
+    const mirror = remote[2];
     if (mirror?.kind !== 'group') throw new Error('mirror is no group');
     expect(mirror.children.map((n) => [n.name, n.kind, n.pointer])).toEqual([
       ['suites', 'list', '/deb/mirror/suites'],

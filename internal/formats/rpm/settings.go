@@ -18,6 +18,9 @@ type Settings struct {
 	Depth int
 	// UpstreamKeys applies to remote repositories: the armoured block, "" for none (R-RPM-017, package RPM-6).
 	UpstreamKeys string
+	// AcceptExpiredKeys applies to remote repositories: a key of UpstreamKeys that has expired since verifies what it signed while it was
+	// valid (Q-RPM-14500).
+	AcceptExpiredKeys bool
 	// Paths applies to virtual repositories: the roots of the remote members it serves (R-RPM-019, package RPM-8).
 	Paths []string
 }
@@ -29,9 +32,10 @@ func SettingsOf(config []byte) Settings {
 	out := Settings{Paths: []string{}}
 	var doc struct {
 		RPM *struct {
-			Depth        *int     `json:"depth"`
-			UpstreamKeys *string  `json:"upstreamKeys"`
-			Paths        []string `json:"paths"`
+			Depth         *int     `json:"depth"`
+			UpstreamKeys  *string  `json:"upstreamKeys"`
+			AcceptExpired bool     `json:"acceptExpiredKeys"`
+			Paths         []string `json:"paths"`
 		} `json:"rpm"`
 	}
 	if err := json.Unmarshal(config, &doc); err != nil || doc.RPM == nil {
@@ -43,6 +47,7 @@ func SettingsOf(config []byte) Settings {
 	if k := doc.RPM.UpstreamKeys; k != nil {
 		out.UpstreamKeys = *k
 	}
+	out.AcceptExpiredKeys = doc.RPM.AcceptExpired
 	if doc.RPM.Paths != nil {
 		out.Paths = doc.RPM.Paths
 	}

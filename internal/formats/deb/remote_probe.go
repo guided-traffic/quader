@@ -17,11 +17,11 @@ import (
 // Release a preset's probe path names, whose Release.gpg the stage asks beside it. The stage judges deb.upstreamKeys as a fetch does:
 //
 //	no keys                              ─▶ passed: upstreamKeys none; APT verifies with the archive's own keyring
-//	keys that have all expired           ─▶ upstream_keys_expired, their user IDs (Q-RPM-1873)
+//	keys that have all expired           ─▶ upstream_keys_expired, their user IDs (Q-RPM-1873), without deb.acceptExpiredKeys
 //	other keys, the address itself asked ─▶ passed, and the test skips the stage: nothing asked is signed, no suite is known to it
 //	keys, an answer that is no Release   ─▶ deb_release_invalid
 //	keys that do not verify the Release  ─▶ deb_upstream_signature_invalid, the sentence of the fetch's refusal
-//	a key that verifies it               ─▶ passed: signedBy the key's user ID
+//	a key that verifies it               ─▶ passed: signedBy the key's user ID, signerExpired where it has expired since
 
 // probeReleaseBytes bounds the Release the test reads, far above those of the presets' probes, some hundred kilobytes: the test holds it
 // in memory, so it reads less than a fetch may (release.MaxBytes).
@@ -36,6 +36,8 @@ const (
 	factUpstreamKeys = "upstreamKeys"
 	factExpiredKey   = "expiredKey"
 	factSignedBy     = "signedBy"
+	// factSignerExpired is the day the key of signedBy expired, of a form that accepts expired keys.
+	factSignerExpired = "signerExpired"
 )
 
 var (
@@ -51,22 +53,21 @@ func (remoteAdapter) ProbeSignatureSuffix() string { return ".gpg" }
 
 // ProbeVerify judges the keys of the member and, where the test asked a Release, verifies it with the Release.gpg beside it.
 func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage) formats.ProbeVerdict {
-	set := SettingsOf(settings)
-	set.UpstreamKeys = strings.TrimSpace(set.UpstreamKeys)
-	if set.UpstreamKeys == "" {
+	keys := SettingsOf(settings).Keys()
+	if !keys.Set() {
 		return formats.ProbeVerdict{Facts: []formats.ProbeFact{{Name: factUpstreamKeys, Value: "none"}}}
 	}
-	certs, err := certsOf(set)
+	certs, err := certsOf(keys)
 	if err != nil {
 		return refusedRelease(nil, err)
 	}
 	now := time.Now()
 	facts := []formats.ProbeFact{{Name: factUpstreamKeys, Value: strconv.Itoa(len(certs))}}
-	if expired := openpgp.ExpiredKeys([]byte(set.UpstreamKeys), now); expired != nil {
+	if expired := openpgp.ExpiredKeys([]byte(keys.Armored), now); expired != nil && !keys.AcceptExpired {
 		for _, n := range expired.Names {
 			facts = append(facts, formats.ProbeFact{Name: factExpiredKey, Value: n})
 		}
-		return formats.ProbeVerdict{Facts: facts, Code: probeKeysExpired, Message: expired.Detail()}
+		return formats.ProbeVerdict{Facts: facts, Code: probeKeysExpired, Message: expired.Advice("deb.acceptExpiredKeys")}
 	}
 	sig := a.Signature
 	if sig == nil {
@@ -81,9 +82,15 @@ func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage
 	}
 	signer, err := openpgp.VerifyDetached(a.Body, sig.Body, certs, now, openpgp.Limits{})
 	if err != nil {
-		return refusedRelease(facts, releaseError(err, true))
+		return refusedRelease(facts, releaseError(err, keys))
 	}
-	return formats.ProbeVerdict{Facts: append(facts, formats.ProbeFact{Name: factSignedBy, Value: nameOf(certs, signer)})}
+	facts = append(facts, formats.ProbeFact{Name: factSignedBy, Value: nameOf(certs, signer)})
+	for _, c := range certs {
+		if end := c.ExpiredSince(now); c.Fingerprint == signer && !end.IsZero() {
+			facts = append(facts, formats.ProbeFact{Name: factSignerExpired, Value: end.Format(time.DateOnly)})
+		}
+	}
+	return formats.ProbeVerdict{Facts: facts}
 }
 
 // refusedRelease fails the stage as a fetch refuses the release: the code and the sentence of err.

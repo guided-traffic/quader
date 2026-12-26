@@ -40,6 +40,7 @@ import { Busy } from '../../shared/ui/busy';
   styles: `
     :host {
       display: block;
+      margin-block-end: var(--quader-space-4);
     }
     .remove {
       margin: 0 0 var(--quader-space-2);

@@ -1,7 +1,9 @@
 package deb
 
 import (
+	"bytes"
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -9,17 +11,18 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 )
 
 // keysStore is the part of the data port a release fill touches: the keys its transaction reads and the records it writes. The other
 // methods of Store are not called by OnFill for a release and stay nil.
 type keysStore struct {
 	Store
-	keys     string
+	keys     rows.UpstreamKeys
 	recorded []rows.ReleaseRecord
 }
 
-func (s *keysStore) UpstreamKeys(context.Context, formats.Tx, int64) (string, error) {
+func (s *keysStore) UpstreamKeys(context.Context, formats.Tx, int64) (rows.UpstreamKeys, error) {
 	return s.keys, nil
 }
 
@@ -74,7 +77,7 @@ func TestR_DEB_020_AFillIsRecordedUnderTheKeysItsTransactionReads(t *testing.T) 
 		if err != nil {
 			t.Fatalf("prepare: %v", err)
 		}
-		st := &keysStore{keys: keysAtCommit}
+		st := &keysStore{keys: rows.UpstreamKeys{Armored: keysAtCommit}}
 		_, err = New().Remote().OnFill(context.Background(), nil, formats.FillEvent{
 			Repo: formats.RepoRef{ID: 7}, Path: formats.Path{Path: "dists/stable/InRelease"}, Prepared: p, FetchedAt: now, Data: st,
 		})
@@ -108,5 +111,55 @@ func TestR_DEB_020_AFillIsRecordedUnderTheKeysItsTransactionReads(t *testing.T) 
 	}
 	if _, err = fill(byA, "", b.public); codeOf(err) != errs.CodeDebUpstreamSignatureInvalid {
 		t.Errorf("a foreign key set during the fetch: %v", err)
+	}
+}
+
+// TestR_DEB_020_AnExpiredKeyVerifiesTheReleaseOfAnArchive: with deb.acceptExpiredKeys a remote stores the InRelease a key that has expired
+// since signed while it was valid, and refuses one dated after the key's end; without the setting it stores neither, with the answer it
+// always gave. A setting switched off while the upstream answered holds for the fill, which records nothing (Q-DEB-7390). Milliseconds, a
+// key of 1 KB made by the test and releases of 200 bytes.
+func TestR_DEB_020_AnExpiredKeyVerifiesTheReleaseOfAnArchive(t *testing.T) {
+	now := time.Now()
+	created := now.Add(-1000 * 24 * time.Hour)
+	vendor := openpgptest.SignerOf(t, "Vendor 2022", "keys@example.com", created, 365*24*time.Hour)
+	signedAt := func(at time.Time) []byte { return vendor.Clear(t, releaseText(at, "stable"), at) }
+	inTime, late := signedAt(created.Add(30*24*time.Hour)), signedAt(created.Add(400*24*time.Hour))
+
+	path := formats.Path{Path: "dists/stable/InRelease"}
+	fetch := func(doc []byte, accept bool) (formats.Prepared, error) {
+		rc := remoteContext(t, "https://deb.example/debian/", vendor.Public)
+		if accept {
+			rc.Settings = []byte(`{"acceptExpiredKeys":true,` + string(rc.Settings[1:]))
+		}
+		return New().Remote().PrepareFill(context.Background(), rc, path, "", bytes.NewReader(doc), int64(len(doc)))
+	}
+	for name, c := range map[string]struct {
+		doc    []byte
+		accept bool
+		says   string
+	}{
+		"signed in time, without the setting": {inTime, false, "that was valid then and now (key_invalid)"},
+		"signed late, without the setting":    {late, false, "that was valid then and now (key_invalid)"},
+		"signed late, with the setting":       {late, true, "that was valid when it signed (key_invalid)"},
+	} {
+		if _, err := fetch(c.doc, c.accept); codeOf(err) != errs.CodeDebUpstreamSignatureInvalid || !strings.Contains(err.Error(), c.says) {
+			t.Errorf("%s: %v, want the refusal %q", name, err, c.says)
+		}
+	}
+	p, err := fetch(inTime, true)
+	if err != nil {
+		t.Fatalf("signed in time, with the setting: %v", err)
+	}
+	for _, accept := range []bool{true, false} {
+		st := &keysStore{keys: rows.UpstreamKeys{Armored: strings.TrimSpace(vendor.Public), AcceptExpired: accept}}
+		_, err := New().Remote().OnFill(context.Background(), nil, formats.FillEvent{
+			Repo: formats.RepoRef{ID: 7}, Path: path, Prepared: p, FetchedAt: now, Data: st,
+		})
+		switch {
+		case accept && (err != nil || len(st.recorded) != 1 || st.recorded[0].VerifiedBy == "" || !st.recorded[0].AcceptExpired):
+			t.Errorf("the setting on at the commit: %v, %+v", err, st.recorded)
+		case !accept && (codeOf(err) != errs.CodeDebUpstreamSignatureInvalid || len(st.recorded) != 0):
+			t.Errorf("the setting switched off during the fetch: %v, %d records", err, len(st.recorded))
+		}
 	}
 }

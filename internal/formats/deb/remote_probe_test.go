@@ -79,3 +79,40 @@ func TestR_DEB_020_R_UI_288_TheConnectionTestsStageSignature(t *testing.T) {
 		}
 	}
 }
+
+// TestR_DEB_020_TheConnectionTestTakesAnExpiredKeyAsTheFetchDoes: with deb.acceptExpiredKeys the stage Signature verifies the Release with a
+// key that has expired since, passes and names the key and the day it expired; without a Release the test asked it passes too (Q-DEB-7390).
+// Without the setting it fails as ever, and its sentence names the setting. Milliseconds, a key of 1 KB and a release of 100 bytes.
+func TestR_DEB_020_TheConnectionTestTakesAnExpiredKeyAsTheFetchDoes(t *testing.T) {
+	created := time.Now().Add(-1000 * 24 * time.Hour)
+	vendor := openpgptest.SignerOf(t, "Vendor 2022", "keys@example.com", created, 365*24*time.Hour)
+	at := created.Add(30 * 24 * time.Hour)
+	release := releaseText(at, "stable")
+	addr := "https://packages.example.com/debian/dists/stable/Release"
+	answer := formats.ProbeAnswer{
+		Address: addr, Status: http.StatusOK, Body: release,
+		Signature: &formats.ProbeAnswer{Address: addr + ".gpg", Status: http.StatusOK, Body: vendor.Detached(t, release, at)},
+	}
+	member := func(accept bool) json.RawMessage {
+		raw, err := json.Marshal(map[string]any{"upstreamKeys": vendor.Public, "acceptExpiredKeys": accept})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	v := remoteAdapter{f: New()}.ProbeVerify(answer, member(true))
+	want := []formats.ProbeFact{
+		{Name: "upstreamKeys", Value: "1"},
+		{Name: "signedBy", Value: "Vendor 2022 <keys@example.com>"},
+		{Name: "signerExpired", Value: created.Add(365 * 24 * time.Hour).UTC().Format(time.DateOnly)},
+	}
+	if v.Code != "" || !slices.Equal(v.Facts, want) {
+		t.Errorf("with the setting: %+v, want the facts %+v", v, want)
+	}
+	if v := (remoteAdapter{f: New()}).ProbeVerify(formats.ProbeAnswer{Address: "https://packages.example.com/debian/", Status: http.StatusOK}, member(true)); v.Code != "" {
+		t.Errorf("the address alone, with the setting: %+v", v)
+	}
+	if v := (remoteAdapter{f: New()}).ProbeVerify(answer, member(false)); v.Code != probeKeysExpired || !strings.Contains(v.Message, "(deb.acceptExpiredKeys)") {
+		t.Errorf("without the setting: %+v", v)
+	}
+}

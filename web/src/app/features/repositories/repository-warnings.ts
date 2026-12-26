@@ -1,6 +1,20 @@
-import { RepositoryWarning } from '../../api/repositories-api';
+import { Repository, RepositoryWarning } from '../../api/repositories-api';
 import { clientsLoweredWarning } from '../upstream/upstream-words';
 import { memberInactiveText } from './well-known-members';
+
+/** The warnings of a stored setting, which the settings page shows as long as the setting stands (`standingWarnings`). */
+const STANDING: readonly RepositoryWarning['code'][] = ['rpm_expired_keys_accepted', 'deb_expired_keys_accepted'];
+
+/** The warnings a write answered, in words, without those the settings page shows for the stored document anyway. */
+export function writeWarnings(warnings: readonly RepositoryWarning[] | undefined, members: readonly string[] = []): readonly string[] {
+  return (warnings ?? []).filter((w) => !STANDING.includes(w.code)).map((w) => repositoryWarningText(w, members));
+}
+
+/** What the settings page of a repository warns of while it is stored so: a remote that accepts signatures of expired keys (Q-RPM-14500). */
+export function standingWarnings(repo: Repository | null): readonly string[] {
+  if (repo?.rpm?.acceptExpiredKeys !== true && repo?.deb?.acceptExpiredKeys !== true) return [];
+  return [repositoryWarningText({ code: 'rpm_expired_keys_accepted', detail: '' })];
+}
 
 /**
  * The sentence of a warning a repository's write answered (R-UI-214): the screen says it per code in its own language and never
@@ -25,6 +39,9 @@ export function repositoryWarningText(w: RepositoryWarning, members: readonly st
       return $localize`:@@repo.warning.reservations-inert:Package ownership is off, so the reservations of this repository decide nothing until it is switched on again.`;
     case 'deb_upstream_unverified':
       return $localize`:@@repo.warning.deb-unverified:The remote has no upstream keys: it stores what its upstream sends, and its clients verify it with their own keyrings.`;
+    case 'rpm_expired_keys_accepted':
+    case 'deb_expired_keys_accepted':
+      return $localize`:@@repo.warning.expired-keys-accepted:The remote accepts signatures of keys that have expired since: right for an archive that no longer changes, wrong for a repository that is still updated.`;
     case 'plain_http_upstream':
       return $localize`:@@repo.warning.plain-http:The upstream is reached over plain http: credentials and content cross the network unprotected.`;
     case 'source_network_single_address':

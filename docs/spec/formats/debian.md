@@ -518,6 +518,7 @@ CREATE TABLE deb_generations (              -- the published and the retained ge
 | `suites` | virtual | Suites served besides those of the local members | `[]` | 0–32 names of R-DEB-002 |
 | `components` | virtual | Components merged | `["main"]` | 1–32 names of R-DEB-002 |
 | `upstreamKeys` | remote | ASCII-armored OpenPGP public keys of the upstream (R-DEB-020) | `null` | at most 256 KiB, 1–32 certificates |
+| `acceptExpiredKeys` | remote | An archive that no longer changes: a key that has expired since verifies what it signed while it was valid (R-DEB-020) | `false` | needs `upstreamKeys` |
 | `mirror` | remote | R-DEB-024 | | |
 
 - A change of `architectures`, `compression`, `origin`, `label`, `suites` or `components` reaches the indexes with the next build: in a
@@ -529,7 +530,7 @@ Acceptance criteria:
 - `hello 2.10-3 amd64` (source `hello`) is stored at `pool/h/hello/hello_2.10-3_amd64.deb`, `libxml2-utils 2.9.14+dfsg-1.3 amd64`
   (source `libxml2`) at `pool/libx/libxml2/libxml2-utils_2.9.14+dfsg-1.3_amd64.deb`; `GET /files/web/deb-local/<path>` returns the
   uploaded bytes.
-- A remote created without `deb` reads back `"deb": {"upstreamKeys": null, "mirror": {…the defaults of R-DEB-024…}}`; a local
+- A remote created without `deb` reads back `"deb": {"upstreamKeys": null, "acceptExpiredKeys": false, "mirror": {…the defaults of R-DEB-024…}}`; a local
   one `"deb": {"architectures": ["amd64", "arm64"], "compression": [], "origin": "quader", "label": "deb-local"}`.
 
 ### R-DEB-009 · Coordinates: suites and components of a package file
@@ -1065,9 +1066,18 @@ Priority: **P2** · Covers: PKG-DEB-021
   ([Q-SIG-1250](../signatures.md#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)): another signature of the
   document counts, and a document that carries no other is refused. A key the operator left in the set after it
   expired can therefore not sign a backdated release. The verifying key's fingerprint is recorded with the release (R-DEB-023).
+- **`deb.acceptExpiredKeys`** (default `false`, a details setting) is for a remote of an archive that no longer changes
+  ([Q-RPM-14500](rpm.md#q-rpm-14500--a-remote-of-an-archive-accepts-keys-that-have-expired-since-by-a-setting-of-its-own)): "valid
+  now" no longer asks whether the key has expired, and a file whose keys have all expired is saved. Every other rule stays, a signature dated
+  after the key's expiry verifies nothing ([Q-RPM-14502](rpm.md#q-rpm-14502--only-the-expiry-of-today-is-waived)). The repository
+  carries the warning `deb_expired_keys_accepted` while it is on; without keys it answers 422 `needs_other` at `/deb/acceptExpiredKeys`. Such
+  a remote has keys, so it can be a member of a virtual repository, whose clients then verify Quader's signature. Switching it off verifies the
+  releases of expired keys again ([Q-DEB-7390](#q-deb-7390--switching-acceptexpiredkeys-off-verifies-the-releases-of-expired-keys-again)).
+  A release whose `Valid-Until` has passed stays refused (R-DEB-019).
 - **The connection test** (R-UI-288) ends with the stage Signature ([Q-DEB-1321](#q-deb-1321--the-connection-test-of-a-debian-remote-judges-its-upstream-keys)). Keys that have all
   expired fail it with `upstream_keys_expired` and their user IDs, whatever the test asked
-  ([Q-RPM-1873](rpm.md#q-rpm-1873--a-connection-test-runs-with-a-key-that-has-expired-and-its-stage-signature-names-it)).
+  ([Q-RPM-1873](rpm.md#q-rpm-1873--a-connection-test-runs-with-a-key-that-has-expired-and-its-stage-signature-names-it)), without
+  `deb.acceptExpiredKeys`; with it `signerExpired` is the day the key of `signedBy` expired.
   A test that asks a suite's `Release`, as Ubuntu's presets do, asks `Release.gpg` beside it and verifies the pair: `signedBy` names the key,
   `deb_upstream_signature_invalid` or `deb_release_invalid` says what a fetch would refuse; without keys it passes with `upstreamKeys` `none`.
   A test of the archive's address asked nothing that is signed: the stage is skipped with `nothing_signed_asked`.
@@ -1113,7 +1123,9 @@ Acceptance criteria:
   the warning `deb_upstream_unverified`, its release no longer verified by the removed key and the removal journaled; on a mirror and on a
   virtual repository's member it answers the same two 422s at `/deb/upstreamKeys` and the keys stay
   (`TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtualMember`, integration `debremote`).
-- The stub signs with an expired key D left in `upstreamKeys` [A, D], with a backdated signature time: the release answers 502.
+- The stub signs with an expired key D left in `upstreamKeys` [A, D], with a backdated signature time: the release answers 502. With
+  `acceptExpiredKeys` it is served and a virtual repository merges it; without it again it answers 502
+  (`TestR_DEB_020_ARemoteToldToAcceptExpiredKeysServesAnArchiveThatNoLongerChanges`, integration `debremote`).
   Removing A from [A, B] while the stored release was verified by A and is also signed by B: the job re-verifies it from the stored
   bytes with B and the stub records no request; when it is signed by A alone, it stays unverified, the next request revalidates
   without validators and verifies the stub's newly signed release with B, and an upstream answer of 304 to a conditional request
@@ -3149,7 +3161,9 @@ after the review of 2026-11-08.
 
 **Choice:** (a). Ten minutes is far beyond APT's own 10 s, so Quader refuses no release a client would accept for clock reasons. Since
 2026-12-25 a signature with a critical notation counts for nothing
-([Q-SIG-1250](../signatures.md#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)).
+([Q-SIG-1250](../signatures.md#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)). Since 2026-12-26 "valid now" has one
+named exception, a remote its administrator calls an archive
+([Q-RPM-14500](rpm.md#q-rpm-14500--a-remote-of-an-archive-accepts-keys-that-have-expired-since-by-a-setting-of-its-own)).
 
 **Rationale:** each rule closes one way to freeze a remote or to slip in an old signature. The development agent would revisit the
 tolerance if a real upstream's clock drifts beyond it.
@@ -5861,6 +5875,26 @@ objects. **Built:** `ContentsReader` 2 of
 | (b) A job that reads only the control archives of stored files | Fewer bytes | Code for one release |
 
 **Choice:** (a). **Applied in the spec:** R-DEB-039, R-DEB-3980.
+
+### Q-DEB-7390 · Switching `acceptExpiredKeys` off verifies the releases of expired keys again
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-EXPIREDARCHIVE-1) — selected from the options below; it stands until
+the owner objects. **Built:** `debKeysDistrusted` of [validate_deb.go](../../../internal/repository/validate_deb.go), `signerIsCurrent` of
+[remote_store.go](../../../internal/formatdata/deb/remote_store.go). Tests: `TestR_DEB_020_AnExpiredKeyVerifiesTheReleaseOfAnArchive`, the case of
+integration `debremote` named in R-DEB-020.
+
+Context: a stored release is served as long as the fingerprint in `verified_by` stands (Q-DEB-42). The setting itself is
+[Q-RPM-14500](rpm.md#q-rpm-14500--a-remote-of-an-archive-accepts-keys-that-have-expired-since-by-a-setting-of-its-own).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The change clears `verified_by` of what a key that has expired verified, as the removal of that key does, and the job verifies it again (chosen) | Off means off at once, through the path a removed key takes | The stored release answers 502 until a valid key verifies it |
+| (b) It holds for the next fetch only | Nothing to build | A release goes on being served that the settings no longer accept |
+
+**Choice:** (a). A fill or a re-verification that began under the setting records nothing once it is off (as Q-DEB-133). The keys stay in the
+set, so nothing is journaled as removed; the setting itself is no narrowing the journal replays, so a restore to a point before the change
+brings it back with its warning. An RPM remote verifies a stored pair again because the sum it is held under covers the setting.
+**Applied in the spec:** R-DEB-020, R-RPM-017.
 
 ## What this does not cover
 

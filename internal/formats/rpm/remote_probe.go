@@ -26,9 +26,9 @@ import (
 //	           no keys, no signature a key checks    ─▶ passed: upstreamKeys none (signatureVersion for a version Quader does not read)
 //	           no keys, a version 3, 4 or 6 one      ─▶ rpm_upstream_keys_missing; the key Quader ships offered where it verifies
 //	                                                    (Q-RPM-100), else the key of repomd.xml.key where it verifies
-//	           keys that have all expired            ─▶ upstream_keys_expired, their user IDs (Q-RPM-1873)
+//	           keys that have all expired            ─▶ upstream_keys_expired, their user IDs (Q-RPM-1873), without rpm.acceptExpiredKeys
 //	           keys, no pair                         ─▶ rpm_upstream_signature_invalid, the sentence of the remote's refusal, the key the signature names
-//	           keys verify it                        ─▶ passed: signedBy the key's user ID
+//	           keys verify it                        ─▶ passed: signedBy the key's user ID, signerExpired where it has expired since
 
 // probeRepoMDBytes bounds the repomd.xml the stage Signature reads: openSUSE Leap 16.0's is 14,414 bytes, the largest of the presets'
 // probes on 2026-12-17.
@@ -53,6 +53,7 @@ const (
 	factUpstreamKeys     = "upstreamKeys"
 	factExpiredKey       = "expiredKey"
 	factSignedBy         = "signedBy"
+	factSignerExpired    = "signerExpired" // the day the key of signedBy expired, of a form that accepts expired keys
 	factSignatureVersion = "signatureVersion"
 	factOfferedKey       = "offeredKey"
 	factFingerprint      = "fingerprint"
@@ -100,11 +101,12 @@ func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage
 		return withoutKeys(a, append(facts, formats.ProbeFact{Name: factUpstreamKeys, Value: "none"}))
 	}
 	facts = append(facts, formats.ProbeFact{Name: factUpstreamKeys, Value: strconv.Itoa(len(keys.certs))})
-	if expired := openpgp.ExpiredKeys([]byte(keys.text), time.Now()); expired != nil {
+	now := time.Now()
+	if expired := openpgp.ExpiredKeys([]byte(keys.text), now); expired != nil && !keys.acceptExpired {
 		for _, n := range expired.Names {
 			facts = append(facts, formats.ProbeFact{Name: factExpiredKey, Value: n})
 		}
-		return formats.ProbeVerdict{Facts: facts, Code: probeKeysExpired, Message: expired.Detail()}
+		return formats.ProbeVerdict{Facts: facts, Code: probeKeysExpired, Message: expired.Advice("rpm.acceptExpiredKeys")}
 	}
 	var sig []byte
 	switch s := a.Signature; {
@@ -122,7 +124,13 @@ func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage
 	if err != nil {
 		return signatureVerdict(facts, detailOf(err))
 	}
-	return formats.ProbeVerdict{Facts: append(facts, formats.ProbeFact{Name: factSignedBy, Value: keys.nameOf(signer)})}
+	facts = append(facts, formats.ProbeFact{Name: factSignedBy, Value: keys.nameOf(signer)})
+	for _, c := range keys.certs {
+		if end := c.ExpiredSince(now); c.Fingerprint == signer && !end.IsZero() {
+			facts = append(facts, formats.ProbeFact{Name: factSignerExpired, Value: end.Format(time.DateOnly)})
+		}
+	}
+	return formats.ProbeVerdict{Facts: facts}
 }
 
 // withoutKeys is the stage of a form without rpm.upstreamKeys (Q-RPM-94): it passes where the upstream signs nothing, or signs only
@@ -204,7 +212,7 @@ func keyOffer(a formats.ProbeAnswer) (*formats.ProbeOffer, string) {
 		return nil, k.Address + " is larger than the 64 KiB the test reads: no key is offered."
 	}
 	now := time.Now()
-	certs, err := openpgp.ParseArchiveKeys(k.Body, now, openpgp.Limits{MaxCertificateBytes: 64 << 10})
+	certs, err := openpgp.ParseArchiveKeys(k.Body, now, openpgp.Limits{MaxCertificateBytes: 64 << 10}, openpgp.KeyPolicy{})
 	if err != nil {
 		return nil, k.Address + " holds no key Quader takes (" + detailOf(err) + "): no key is offered."
 	}

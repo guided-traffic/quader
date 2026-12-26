@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/release"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/openpgp"
 )
 
@@ -136,8 +137,8 @@ func TestCheckSuiteNamesTheSuiteAndTheValidity(t *testing.T) {
 
 func TestRecordCarriesTheDocumentToTheRows(t *testing.T) {
 	r, _ := release.Parse(text(""))
-	rec := r.Record(7, "dists/stable", "InRelease", [32]byte{1}, "ABCD", true)
-	if rec.RepoID != 7 || rec.Dir != "dists/stable" || rec.Document != "InRelease" || !rec.ByHash || !rec.KeysSet || rec.VerifiedBy != "ABCD" || len(rec.Files) != 2 {
+	rec := r.Record(7, "dists/stable", "InRelease", [32]byte{1}, "ABCD", rows.UpstreamKeys{Armored: "keys", AcceptExpired: true})
+	if rec.RepoID != 7 || rec.Dir != "dists/stable" || rec.Document != "InRelease" || !rec.ByHash || !rec.KeysSet || rec.VerifiedBy != "ABCD" || !rec.AcceptExpired || len(rec.Files) != 2 {
 		t.Errorf("record = %+v", rec)
 	}
 	if !rec.Usable() {

@@ -29,10 +29,11 @@ SELECT dir, document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
  ORDER BY dir, document;
 
 -- name: DebRemoteUpstreamKeysShared :one
--- deb.upstreamKeys of a remote repository under a share lock of its row (R-DEB-020, Q-DEB-133): a fill or a re-verification that is
+-- deb.upstreamKeys and deb.acceptExpiredKeys of a remote repository under a share lock of its row (R-DEB-020, Q-DEB-133): a fill or a re-verification that is
 -- about to record a verification waits for a change of the keys that is not committed yet and reads the keys it committed; a change
 -- that starts later waits for the record and clears what it recorded.
-SELECT COALESCE(config -> 'deb' ->> 'upstreamKeys', '')::text AS upstream_keys
+SELECT COALESCE(config -> 'deb' ->> 'upstreamKeys', '')::text AS upstream_keys,
+       COALESCE((config -> 'deb' ->> 'acceptExpiredKeys')::boolean, false)::boolean AS accept_expired
   FROM repositories
  WHERE id = sqlc.arg(repo_id)::bigint
    FOR SHARE;

@@ -191,6 +191,8 @@ type Certificate struct {
 	Expires time.Time
 
 	entity *pgp.Entity
+	// acceptExpired leaves the expiry at the time of the verification out of checkSigner (KeyPolicy.AcceptExpired).
+	acceptExpired bool
 }
 
 // Certificate returns the public part of the key.

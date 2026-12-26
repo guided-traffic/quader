@@ -187,6 +187,7 @@ Optional:
 
 Optional:
 
+- `accept_expired_keys` (Boolean) Remote repositories (R-DEB-020, Q-DEB-7390). For an archive that no longer changes: a key of `upstreamKeys` that has expired since still verifies what it signed while it was valid, and a file whose keys have all expired is taken. A revoked key, one too weak to trust and a signature dated after the key's expiry verify nothing either way. It needs `upstreamKeys`, and every write of a remote that has it on answers the warning `deb_expired_keys_accepted`.
 - `architectures` (List of String) Local and virtual. Architectures every suite's indexes are built for; a local repository adds the architectures of its stored files. `all` is not listed, since the files of that architecture are listed under every architecture of the suite.
 - `components` (List of String) Virtual. Components merged.
 - `compression` (List of String) Local and virtual. Index variants built besides gzip, which is always built.
@@ -527,6 +528,7 @@ Optional:
 
 Optional:
 
+- `accept_expired_keys` (Boolean) Remote repositories (R-RPM-017, Q-RPM-14500). For an archive that no longer changes: a key of `upstreamKeys` that has expired since still verifies what it signed while it was valid, and a file whose keys have all expired is taken. A revoked key, one too weak to trust and a signature dated after the key's expiry verify nothing either way. It needs `upstreamKeys`, and every write of a remote that has it on answers the warning `rpm_expired_keys_accepted`.
 - `depth` (Number) Local repositories (R-RPM-002). How many folder levels below the repository are a metadata root, the folder a client's `baseurl` names: with 0 the repository is one root, with 2 every folder two levels down (`el10/x86_64`) is one. A package is uploaded at this depth or below it; a path above it answers 422 `rpm_path_depth`.
 - `paths` (List of String) Virtual repositories (R-RPM-019). The roots of the remote members that the virtual repository serves; the roots of its local members are always served.
 - `upstream_keys` (String) Remote repositories (R-RPM-017). The OpenPGP keys that sign the upstream's `repomd.xml`, one key file of 1 to 32 keys; with them the remote stores only metadata one of them verifies. They are checked as `deb.upstreamKeys` is.

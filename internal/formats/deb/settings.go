@@ -3,8 +3,10 @@ package deb
 import (
 	_ "embed" // the settings schema
 	"encoding/json"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/index"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 )
 
 // settingsSchema is the JSON Schema 2020-12 of the deb member of a repository document (R-ARCH-008, R-DEB-008, R-DEB-024). The
@@ -28,7 +30,15 @@ type Settings struct {
 	Components []string
 	// UpstreamKeys applies to remote repositories: the armored block, "" for none.
 	UpstreamKeys string
-	Mirror       MirrorSettings
+	// AcceptExpiredKeys applies to remote repositories: a key of UpstreamKeys that has expired since verifies what it signed while it was
+	// valid (Q-DEB-7390).
+	AcceptExpiredKeys bool
+	Mirror            MirrorSettings
+}
+
+// Keys are the keys a remote verifies its upstream with.
+func (s Settings) Keys() rows.UpstreamKeys {
+	return rows.UpstreamKeys{Armored: strings.TrimSpace(s.UpstreamKeys), AcceptExpired: s.AcceptExpiredKeys}
 }
 
 // MirrorSettings are the members of deb.mirror of a remote repository (R-DEB-024).
@@ -65,6 +75,7 @@ func SettingsOf(member json.RawMessage) Settings {
 		Suites        []string `json:"suites"`
 		Components    []string `json:"components"`
 		UpstreamKeys  *string  `json:"upstreamKeys"`
+		AcceptExpired bool     `json:"acceptExpiredKeys"`
 		Mirror        struct {
 			Suites        []string `json:"suites"`
 			Components    []string `json:"components"`
@@ -97,6 +108,7 @@ func SettingsOf(member json.RawMessage) Settings {
 	if doc.UpstreamKeys != nil {
 		out.UpstreamKeys = *doc.UpstreamKeys
 	}
+	out.AcceptExpiredKeys = doc.AcceptExpired
 	m := doc.Mirror
 	if m.Suites != nil {
 		out.Mirror.Suites = m.Suites

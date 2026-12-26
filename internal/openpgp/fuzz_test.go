@@ -52,8 +52,8 @@ func FuzzParseCertificates(f *testing.F) {
 			t.Fatal("success with no certificate")
 		}
 		// What is taken as a remote's keys reads again from the stored text, whatever stands around the blocks (Q-RPM-1870).
-		if keys, err := ParseArchiveKeys(in, base, Limits{}); err == nil {
-			if stored, err := ParseStoredArchiveKeys(in, Limits{}); err != nil || len(keys) == 0 || len(stored) != len(keys) {
+		if keys, err := ParseArchiveKeys(in, base, Limits{}, KeyPolicy{}); err == nil {
+			if stored, err := ParseStoredArchiveKeys(in, Limits{}, KeyPolicy{}); err != nil || len(keys) == 0 || len(stored) != len(keys) {
 				t.Fatalf("%d keys taken, %d read again: %v", len(keys), len(stored), err)
 			}
 		}

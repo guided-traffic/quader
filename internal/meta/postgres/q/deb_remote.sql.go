@@ -1964,20 +1964,26 @@ func (q *Queries) DebRemoteUpsertRelease(ctx context.Context, arg DebRemoteUpser
 }
 
 const debRemoteUpstreamKeysShared = `-- name: DebRemoteUpstreamKeysShared :one
-SELECT COALESCE(config -> 'deb' ->> 'upstreamKeys', '')::text AS upstream_keys
+SELECT COALESCE(config -> 'deb' ->> 'upstreamKeys', '')::text AS upstream_keys,
+       COALESCE((config -> 'deb' ->> 'acceptExpiredKeys')::boolean, false)::boolean AS accept_expired
   FROM repositories
  WHERE id = $1::bigint
    FOR SHARE
 `
 
-// deb.upstreamKeys of a remote repository under a share lock of its row (R-DEB-020, Q-DEB-133): a fill or a re-verification that is
+type DebRemoteUpstreamKeysSharedRow struct {
+	UpstreamKeys  string
+	AcceptExpired bool
+}
+
+// deb.upstreamKeys and deb.acceptExpiredKeys of a remote repository under a share lock of its row (R-DEB-020, Q-DEB-133): a fill or a re-verification that is
 // about to record a verification waits for a change of the keys that is not committed yet and reads the keys it committed; a change
 // that starts later waits for the record and clears what it recorded.
-func (q *Queries) DebRemoteUpstreamKeysShared(ctx context.Context, repoID int64) (string, error) {
+func (q *Queries) DebRemoteUpstreamKeysShared(ctx context.Context, repoID int64) (DebRemoteUpstreamKeysSharedRow, error) {
 	row := q.db.QueryRow(ctx, debRemoteUpstreamKeysShared, repoID)
-	var upstream_keys string
-	err := row.Scan(&upstream_keys)
-	return upstream_keys, err
+	var i DebRemoteUpstreamKeysSharedRow
+	err := row.Scan(&i.UpstreamKeys, &i.AcceptExpired)
+	return i, err
 }
 
 const debRemoteVerify = `-- name: DebRemoteVerify :execrows

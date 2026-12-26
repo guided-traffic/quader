@@ -20190,10 +20190,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-161 questions on [spec/formats/debian.md](spec/formats/debian.md).
+162 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 161 questions</summary>
+<summary>Q-DEB: 162 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20358,6 +20358,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-6675](spec/formats/debian.md#q-deb-6675--the-page-says-which-scripts-run-and-when-and-judges-none) | The page says which scripts run and when, and judges none | Decided by the development agent on 2026-12-26 | (a) The names, when they run and their text | — |
 | [Q-DEB-6676](spec/formats/debian.md#q-deb-6676--a-script-is-shown-as-plain-text-in-the-order-of-its-bytes-and-what-was-left-out-is-counted) | A script is shown as plain text in the order of its bytes, and what was left out is counted | Decided by the development agent on 2026-12-26 | — | — |
 | [Q-DEB-6677](spec/formats/debian.md#q-deb-6677--every-stored-package-file-is-read-again-once-for-its-scripts) | Every stored package file is read again once for its scripts | Decided by the development agent on 2026-12-26 | (a) The reader's version is raised, and the task `describe` reads every file again | — |
+| [Q-DEB-7390](spec/formats/debian.md#q-deb-7390--switching-acceptexpiredkeys-off-verifies-the-releases-of-expired-keys-again) | Switching `acceptExpiredKeys` off verifies the releases of expired keys again | Decided by the development agent on 2026-12-26 | (a) The change clears `verified_by` of what a key that has expired verified, as the removal of that key does, and the job verifies it again | — |
 
 </details>
 
@@ -23047,10 +23048,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-126 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+129 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 126 questions</summary>
+<summary>Q-RPM: 129 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23180,6 +23181,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-13840](spec/formats/rpm.md#q-rpm-13840--the-release-of-an-opensuse-package-is-the-one-its-path-names) | The release of an openSUSE package is the one its path names | Decided by the development agent on 2026-12-26 | (a), as apk's branch (Q-APK-65). | — |
 | [Q-RPM-13850](spec/formats/rpm.md#q-rpm-13850--an-opensuse-version-is-compared-without-its-epoch) | An openSUSE version is compared without its epoch | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-RPM-13860](spec/formats/rpm.md#q-rpm-13860--an-rpm-of-no-release-the-data-has-an-entry-of-says-so) | An RPM of no release the data has an entry of says so | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-RPM-14500](spec/formats/rpm.md#q-rpm-14500--a-remote-of-an-archive-accepts-keys-that-have-expired-since-by-a-setting-of-its-own) | A remote of an archive accepts keys that have expired since, by a setting of its own | Decided by the development agent on 2026-12-26 | (a) A setting of the remote, off by default: an expired key verifies what it signed while it was valid | — |
+| [Q-RPM-14501](spec/formats/rpm.md#q-rpm-14501--the-setting-is-named-by-the-check-it-relaxes-not-archive) | The setting is named by the check it relaxes, not "archive" | Decided by the development agent on 2026-12-26 | (a) `acceptExpiredKeys`; a passed `Valid-Until` would get a setting of its own | — |
+| [Q-RPM-14502](spec/formats/rpm.md#q-rpm-14502--only-the-expiry-of-today-is-waived) | Only the expiry of today is waived | Decided by the development agent on 2026-12-26 | (a) The expiry is judged at the signature's time alone; every other rule stays | — |
 
 </details>
 

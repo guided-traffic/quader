@@ -414,7 +414,7 @@ const openSUSEKey = {
   value: '-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmQINBGKwfiIBEADe9bKROWax5CI83KUly\n=oSUS\n-----END PGP PUBLIC KEY BLOCK-----\n',
 };
 
-function rpmTest(url: string, state: 'missing' | 'shipped' | 'verified' | 'unsigned'): TestResult {
+function rpmTest(url: string, state: 'missing' | 'shipped' | 'verified' | 'unsigned' | 'expired' | 'accepted'): TestResult {
   const repomd = `${url}repodata/repomd.xml`;
   const passed = passedTest({ asked: repomd, format: { probePath: 'repodata/repomd.xml', contentType: 'text/xml' } });
   const asc = { request: `GET ${repomd}.asc`, status: state === 'unsigned' ? '404 Not Found' : '200 OK' };
@@ -424,6 +424,21 @@ function rpmTest(url: string, state: 'missing' | 'shipped' | 'verified' | 'unsig
   if (state === 'verified') {
     const signed = { ...asc, dataFiles: '6', upstreamKeys: '1', signedBy: vendorKey.userId };
     return { ...passed, stages: [...passed.stages, stage('signature', 34, signed)] };
+  }
+  // A key file whose one key has expired: refused by its name, and with Accept signatures of expired keys (Q-RPM-14500) named with its day.
+  const old = 'Acme Vendor Release Key 2019 <release@packages.vendor.example.com>';
+  if (state === 'accepted') {
+    const accepted = { ...asc, dataFiles: '6', upstreamKeys: '1', signedBy: old, signerExpired: '2024-03-14' };
+    return { ...passed, stages: [...passed.stages, stage('signature', 33, accepted)] };
+  }
+  if (state === 'expired') {
+    const expired = stage(
+      'signature',
+      33,
+      { ...asc, dataFiles: '6', upstreamKeys: '1', expiredKey: old },
+      { state: 'failed', reason: 'upstream_keys_expired', detail: `the key "${old}" has expired.` },
+    );
+    return { ...passed, passed: false, stages: [...passed.stages, expired] };
   }
   if (state === 'shipped') {
     const shipped = stage(
@@ -497,7 +512,8 @@ function rpmTest(url: string, state: 'missing' | 'shipped' | 'verified' | 'unsig
  * so no upstream is asked: an upstream that signs nothing passes with Upstream keys empty; openSUSE Leap without keys fails the stage
  * Signature and offers the key Quader ships for openSUSE (Q-RPM-100); another that signs fails the stage Signature and offers its key with
  * what to compare; Use this key opens Advanced settings with the key in Upstream keys and tests again, which
- * passes. The default preset's keyring stands in the field until the address changes, so the key put in after it stands open. Nothing is
+ * passes; keys that have expired fail the stage with the way for an archive, and Accept signatures of expired keys passes it (Q-RPM-14500).
+ * The default preset's keyring stands in the field until the address changes, so the key put in after it stands open. Nothing is
  * created.
  */
 export async function* rpmRemoteTest(page: Page): AsyncGenerator<string> {
@@ -537,6 +553,15 @@ export async function* rpmRemoteTest(page: Page): AsyncGenerator<string> {
   await expect(upstream.locator('[data-stage="signature"].state-passed')).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'keys-verified';
+  // The keys have expired: the failed stage names the key and the way for an archive; with the setting on the stage passes.
+  for (const state of ['expired', 'accepted'] as const) {
+    await page.unroute('**/upstream-tests');
+    await page.route('**/upstream-tests', (route) => testStream(route, rpmTest(url, state)));
+    if (state === 'accepted') await page.locator('#f-rpm-acceptExpiredKeys').check();
+    await upstream.getByRole('button', { name: ui('upstream.test', locale) }).click();
+    await expect(upstream.locator(`[data-stage="signature"].state-${state === 'accepted' ? 'passed' : 'failed'}`)).toBeVisible();
+    yield `keys-${state}`;
+  }
   await page.unroute('**/upstream-tests');
 }
 
@@ -554,7 +579,7 @@ export async function* rpmRemoteUnchecked(page: Page): AsyncGenerator<string> {
   await expect(notice).toHaveCount(0);
   yield 'checked';
   const repo = `**/api/v1/projects/${otherProject}/repositories/${rpmRepos.remote}`;
-  await page.route(repo, (route) => changeReal<'Repository'>(route, (body) => ({ ...body, rpm: { depth: 0, paths: [], ...body.rpm, upstreamKeys: null } })));
+  await page.route(repo, (route) => changeReal<'Repository'>(route, (body) => ({ ...body, rpm: { depth: 0, paths: [], acceptExpiredKeys: false, ...body.rpm, upstreamKeys: null } })));
   await page.route('**/upstream-signatures', (route) =>
     answer<'UpstreamSignatures'>(route, { setting: '/rpm/upstreamKeys', uncheckedRoots: ['9/BaseOS/x86_64/os'] }),
   );
@@ -563,6 +588,16 @@ export async function* rpmRemoteUnchecked(page: Page): AsyncGenerator<string> {
   yield 'unchecked';
   await page.unroute(repo);
   await page.unroute('**/upstream-signatures');
+  // The read answered with Accept signatures of expired keys on: the banner that stands as long as the setting (Q-RPM-14500).
+  await page.route(repo, (route) => changeReal<'Repository'>(route, (body) => ({ ...body, rpm: { depth: 0, paths: [], upstreamKeys: null, ...body.rpm, acceptExpiredKeys: true } })));
+  await page.reload();
+  await expect(page.locator('main .banner-warning').first()).toBeVisible();
+  await page.locator('main quader-disclosure').filter({ has: page.locator('#f-rpm-acceptExpiredKeys') }).locator('button').first().click();
+  await expect(page.locator('#f-rpm-acceptExpiredKeys')).toBeChecked();
+  await expect(page.locator('#f-rpm-acceptExpiredKeys')).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield 'expired-accepted';
+  await page.unroute(repo);
 }
 
 /**

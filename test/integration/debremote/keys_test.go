@@ -3,8 +3,11 @@
 package debremote
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -253,6 +256,73 @@ func TestR_DEB_020_ThePatchOfNullRemovesTheKeysUnlessTheRemoteIsAMirrorOrAVirtua
 			t.Errorf("%s lists %d keys after the refused removal, want the key a", key, len(list))
 		}
 	}
+}
+
+// TestR_DEB_020_ARemoteToldToAcceptExpiredKeysServesAnArchiveThatNoLongerChanges: a release whose only signature is of a key that has
+// expired since, dated while the key was valid, is refused with 502 as long as the remote is told nothing. With deb.acceptExpiredKeys the
+// same release is served, verified by that key, the remote carries the warning and a Debian virtual repository takes it as a member. Without
+// the setting again the stored release is no longer verified and is refused. In process, two release documents of the stub, about 1 s
+// past the stack.
+func TestR_DEB_020_ARemoteToldToAcceptExpiredKeysServesAnArchiveThatNoLongerChanges(t *testing.T) {
+	e := newEnv(t)
+	if err := e.stub.SetMode(debstub.Mode{SignWith: []string{"d"}}); err != nil {
+		t.Fatal(err)
+	}
+	ring, err := e.stub.Keyring("b", "d")
+	if err != nil {
+		t.Fatal(err)
+	}
+	accept := func(on bool) string {
+		t.Helper()
+		st, _, raw := e.api(http.MethodPatch, reposPath+"/kc-archive", map[string]any{"deb": map[string]any{"acceptExpiredKeys": on}},
+			"Content-Type", "application/merge-patch+json", "If-Match", "*")
+		if st != http.StatusOK {
+			t.Fatalf("acceptExpiredKeys %t: %d %s", on, st, raw)
+		}
+		return string(raw)
+	}
+	refused := func() bool {
+		a := e.get("kc-archive", suitePath+"InRelease")
+		return a.Status == http.StatusBadGateway && strings.Contains(string(a.Body), "deb_upstream_signature_invalid")
+	}
+
+	e.createRemote("kc-archive", string(ring), 300)
+	if !refused() {
+		t.Fatal("a release an expired key signed is not refused with 502 deb_upstream_signature_invalid")
+	}
+	if raw := accept(true); !strings.Contains(raw, "deb_expired_keys_accepted") {
+		t.Errorf("the answer carries no warning deb_expired_keys_accepted: %s", raw)
+	}
+	// The replica that serves the read applies the change at its change note or its next poll (Q-REPO-606).
+	eventually(t, 5*time.Second, "the release served", func() bool { return e.get("kc-archive", suitePath+"InRelease").Status == http.StatusOK })
+	if v := e.verifiedBy("kc-archive"); v != e.fingerprint("d") {
+		t.Errorf("the release is verified by %q, want the expired key", v)
+	}
+	if st, _, raw := e.api(http.MethodPost, reposPath, map[string]any{
+		"key": "kc-merged", "class": "virtual", "format": "deb",
+		"deb":     map[string]any{"suites": []string{"stable"}, "components": []string{"main"}, "architectures": []string{"amd64"}},
+		"virtual": map[string]any{"members": []string{"kc-archive"}},
+	}); st != http.StatusCreated {
+		t.Fatalf("create the virtual repository: %d %s", st, raw)
+	}
+	eventually(t, 30*time.Second, "the member's packages in the virtual repository's index", func() bool {
+		a := e.get("kc-merged", suitePath+packages+".gz")
+		if a.Status != http.StatusOK {
+			return false
+		}
+		zr, err := gzip.NewReader(bytes.NewReader(a.Body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		index, err := io.ReadAll(zr)
+		return err == nil && bytes.Contains(index, []byte("Filename: members/kc-archive/"))
+	})
+
+	accept(false)
+	if v := e.verifiedBy("kc-archive"); v != "" {
+		t.Errorf("without the setting the release is still recorded as verified by %s", v)
+	}
+	eventually(t, 5*time.Second, "the stored release refused without the setting", refused)
 }
 
 // Removing a key re-verifies the releases it verified from their stored bytes, with no request to the upstream, when another key of

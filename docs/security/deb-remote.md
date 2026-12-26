@@ -46,7 +46,7 @@ holds. Nothing re-signs a remote's index, so no remote needs a signing key.
 
 | Document | Checked before it is stored | Checked when it is served |
 |---|---|---|
-| `InRelease` | at most 16 MiB; one cleartext-signed message; `Hash` header (when present) names a signature's hash; one paragraph with a `Date` and a checksum section whose lines parse; `Date` not more than 10 minutes after the database's time. With keys also: a signature of a key of the set that is valid now and was at the signature's time, created before the signature, a hash of SHA-256 or stronger, a signature time not more than 10 minutes ahead; `Suite` or `Codename` is the requested suite; `Valid-Until` has not passed | by the same bytes the client then verifies with its own key |
+| `InRelease` | at most 16 MiB; one cleartext-signed message; `Hash` header (when present) names a signature's hash; one paragraph with a `Date` and a checksum section whose lines parse; `Date` not more than 10 minutes after the database's time. With keys also: a signature of a key of the set that is valid now (its expiry aside with `deb.acceptExpiredKeys`) and was at the signature's time, created before the signature, a hash of SHA-256 or stronger, a signature time not more than 10 minutes ahead; `Suite` or `Codename` is the requested suite; `Valid-Until` has not passed | by the same bytes the client then verifies with its own key |
 | `Release`, `Release.gpg` | the `Release` parses as above | the pair verifies with the keys of the remote ([H-736](#h-736--a-release-and-its-releasegpg-are-stored-before-they-are-verified-as-a-pair)) |
 | An index file a release lists | its SHA-256 is the one the stored release lists for the path, or nothing is stored (`deb_index_mismatch`) | the stored document is the listed file, or the listed file is read outside the cache and verified ([H-740](#h-740--an-index-in-the-window-between-a-refreshed-release-and-its-stored-document-costs-an-upstream-request-per-client-request)) |
 | A path the stored release does not list | not fetched | `404 deb_not_in_release`, no request to the upstream |
@@ -94,6 +94,12 @@ engine could not store the document because the object store is unavailable: an 
   `signing-key.asc` serves the same certificates.
 - **Using.** The stored set is read without the validity check, so a key that expired after it was saved does not break the
   verification by the others; each signature is judged by the key's validity at its time and now (Q-DEB-89).
+- **An archive that no longer changes** ([Q-RPM-14500](../spec/formats/rpm.md#q-rpm-14500--a-remote-of-an-archive-accepts-keys-that-have-expired-since-by-a-setting-of-its-own)).
+  `deb.acceptExpiredKeys` and `rpm.acceptExpiredKeys`, off by default, let a key that has expired since verify what it signed while it was
+  valid. Nothing else is relaxed: a signature dated after the expiry, a revoked or weak key, a weak hash and a signature dated ahead verify
+  nothing ([Q-RPM-14502](../spec/formats/rpm.md#q-rpm-14502--only-the-expiry-of-today-is-waived)). The repository carries a warning while
+  the setting is on. Switching it off verifies what an expired key verified again
+  ([Q-DEB-7390](../spec/formats/debian.md#q-deb-7390--switching-acceptexpiredkeys-off-verifies-the-releases-of-expired-keys-again)).
 - **Adding a key** (the upstream rotates, [H-626](../spec/formats/debian.md#h-626--a-verified-remote-fails-closed-when-its-upstream-signs-with-a-new-key)):
   the operator adds the certificate; nothing else changes.
 - **Removing a key.** The update clears `verified_by` of every release the removed key verified, in its own transaction, and enqueues
@@ -196,3 +202,10 @@ A suite of the scope with no stored usable release, or with indexes that are not
 settles it, and runs only on a replica that claims jobs. In an installation without a worker the check stays undetermined and an upload
 of a new name answers 503 `shadow_check_unavailable` for a caller without `manage`. Live for a virtual repository with a Debian remote
 member; real for an installation that runs only the web role.
+
+### H-5110 · A remote that accepts expired keys has no expiry to bound a lost key
+
+A Debian or RPM remote with `deb.acceptExpiredKeys` or `rpm.acceptExpiredKeys`: whoever holds the private half of an expired key and can
+answer for the upstream can date a signature back into the key's lifetime. Dormant until an administrator switches the setting on. What
+bounds it: the setting is per remote, off by default and shown as a warning, and such a remote is still checked more strictly than one
+without keys.

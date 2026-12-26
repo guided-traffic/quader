@@ -220,7 +220,7 @@
           </div>
         }
       }
-      @for (w of warnings(); track w) {
+      @for (w of banners(); track w) {
         <p class="banner-warning" role="status">
           <span class="material-icons inline warn" aria-hidden="true">warning</span>
           <span>{{ w }}</span>
@@ -499,17 +499,8 @@
           >
             <form data-agent-form="updateRepository" (submit)="saveSection('format', $event)" novalidate>
               <fieldset class="plain" [disabled]="!canSave('format')">
-                @if (formatFormFields()) {
-                  <quader-format-settings
-                    [nodes]="formatFormNodes()"
-                    [pointer]="memberPointer()"
-                    [value]="current.formatMember"
-                    (valueChange)="setFormatMember($event)"
-                    [fieldErrors]="errorsOf('format')"
-                  />
-                  <quader-agent-mark [on]="marks.has(repo.format)" />
-                }
-                <!-- A remote Debian repository's keys as keys, not as the armored text the remote verifies with (Q-UI-2064). -->
+                <!-- A remote Debian repository's keys as keys, not as the armored text the remote verifies with (Q-UI-2064), above the settings that
+                     say how they are judged. -->
                 @if (debKeysNode(); as n) {
                   <quader-deb-upstream-keys
                     [keys]="debKeys()"
@@ -523,6 +514,16 @@
                     [removing]="debKeysRemoving()"
                     (remove)="removeDebKeys()"
                   />
+                }
+                @if (formatFormFields()) {
+                  <quader-format-settings
+                    [nodes]="formatFormNodes()"
+                    [pointer]="memberPointer()"
+                    [value]="current.formatMember"
+                    (valueChange)="setFormatMember($event)"
+                    [fieldErrors]="formatFormErrors()"
+                  />
+                  <quader-agent-mark [on]="marks.has(repo.format)" />
                 }
               </fieldset>
               <ng-container *ngTemplateOutlet="problems; context: { $implicit: 'format' }" />

@@ -22,7 +22,7 @@ func armoredKeys(text string) []anchors.OpenPGPCertificate {
 	if text == "" {
 		return nil
 	}
-	certs, err := openpgp.ParseStoredArchiveKeys([]byte(text), openpgp.Limits{})
+	certs, err := openpgp.ParseStoredArchiveKeys([]byte(text), openpgp.Limits{}, openpgp.KeyPolicy{})
 	if err != nil {
 		return nil
 	}

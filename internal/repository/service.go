@@ -1072,7 +1072,8 @@ func (s *Service) recordUpdate(ctx context.Context, tx meta.Tx, c Caller, r Repo
 	if err := s.recordNarrowed(ctx, tx, c, r, narrowed); err != nil {
 		return err
 	}
-	if err := runKeysRemovedHooks(ctx, tx, CreatedRepo{ID: r.NumericID(), Name: r.Name, Format: r.Format}, narrowed.DebUpstreamKeysRemoved); err != nil {
+	distrusted := debKeysDistrusted(cur, nd, narrowed.DebUpstreamKeysRemoved)
+	if err := runKeysRemovedHooks(ctx, tx, CreatedRepo{ID: r.NumericID(), Name: r.Name, Format: r.Format}, distrusted); err != nil {
 		return err
 	}
 	if cur.Disabled || !nd.Disabled {

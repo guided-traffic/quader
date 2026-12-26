@@ -89,6 +89,8 @@ import { SettingSchema, errorTarget, settingLabel, settingNodes } from './settin
 const DEB_KEYS = 'upstreamKeys';
 /** The read-only list the server derives from them (Q-UI-2064). */
 const DEB_KEY_LIST = 'upstreamKeyList';
+/** The setting beside the keys that needs them. */
+const DEB_ACCEPT_EXPIRED = 'acceptExpiredKeys';
 import { upstreamDefaultsOf, withoutPackageNames } from './upstream-model';
 import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 import { MemberChange, VirtualMembers } from './virtual-members';
@@ -98,7 +100,7 @@ import { RepositoryServiceAccounts } from '../service-accounts/repository-servic
 import { RepositoryLimitsSection } from '../limits/repository-limits-section';
 import { UpstreamApi, UpstreamRepository } from '../../api/upstream-api';
 import { MemberState, stateBadge, systemLevelSentence } from '../upstream/upstream-words';
-import { repositoryWarningText } from './repository-warnings';
+import { repositoryWarningText, standingWarnings, writeWarnings } from './repository-warnings';
 import { MalwareSwitchStore } from '../../core/malware-switch';
 import { RepositoryMalwareSection } from './repository-malware';
 import { RepositoryVulnerabilitiesSection, VulnerabilitySettings, vulnerabilitySettingsOf } from './repository-vulnerabilities';
@@ -693,6 +695,11 @@ export class RepositoryDetail implements HasUnsavedChanges {
     const p = this.errorsOf('format').get(`${this.memberPointer()}/${DEB_KEYS}`);
     return p ? fieldMessage(p) : null;
   });
+  /** The refusals the format's form shows: all but the upstream keys', which stands under their own field. */
+  protected readonly formatFormErrors = computed<ReadonlyMap<string, FieldProblem>>(() => {
+    const errors = this.errorsOf('format');
+    return this.debKeysNode() ? new Map([...errors].filter(([p]) => p !== `${this.memberPointer()}/${DEB_KEYS}`)) : errors;
+  });
   /** A typed block replaces the stored one at the save; an emptied field keeps the stored block. */
   protected replaceDebKeys(text: string): void {
     const stored = this.baseline()?.formatMember[DEB_KEYS];
@@ -749,9 +756,11 @@ export class RepositoryDetail implements HasUnsavedChanges {
   }
 
   private async sendDebKeysRemoval(etag: string): Promise<void> {
-    const saved = await this.api.patch(this.ref(), { [this.member().name]: { [DEB_KEYS]: null } }, etag);
+    // Accepting expired keys needs keys: the setting goes with them.
+    const member = { [DEB_KEYS]: null, ...(this.stored()?.deb?.acceptExpiredKeys === true ? { [DEB_ACCEPT_EXPIRED]: null } : {}) };
+    const saved = await this.api.patch(this.ref(), { [this.member().name]: member }, etag);
     this.takeStoredDebKeys(saved.value, saved.etag);
-    this.warnings.set((saved.value.warnings ?? []).map((w) => repositoryWarningText(w)));
+    this.warnings.set(writeWarnings(saved.value.warnings));
     this.notifier.status($localize`:@@deb.upstream-keys.removed:Upstream keys removed.`);
   }
 
@@ -766,7 +775,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
     this.form.update((f) => {
       if (!f) return f;
       const formatMember = { ...f.formatMember };
-      for (const k of [DEB_KEYS, DEB_KEY_LIST]) {
+      for (const k of [DEB_KEYS, DEB_KEY_LIST, DEB_ACCEPT_EXPIRED]) {
         if (stored[k] === undefined) delete formatMember[k];
         else formatMember[k] = stored[k];
       }
@@ -816,6 +825,8 @@ export class RepositoryDetail implements HasUnsavedChanges {
   protected readonly saving = signal<SettingsSection | null>(null);
   protected readonly failure = signal<{ readonly section: SettingsSection; readonly error: ApiError } | null>(null);
   protected readonly warnings = signal<readonly string[]>([]);
+  /** The banners of the page: what the stored settings warn of as long as they stand, then what the last write answered. */
+  protected readonly banners = computed(() => [...standingWarnings(this.stored()), ...this.warnings()]);
   /**
    * What the background check of the replica that answered found for a remote's credential read from a file (R-REPO-033, Q-REPO-497):
    * a file that cannot be used is a banner above the settings, and it is read again while the page is seen (R-UI-213), so the banner
@@ -1206,7 +1217,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
     if (!saved) return;
     this.takeStored(saved.value, saved.etag, section);
     this.marks.clear(...this.markedOf(section));
-    this.warnings.set((saved.value.warnings ?? []).map((w) => repositoryWarningText(w)));
+    this.warnings.set(writeWarnings(saved.value.warnings));
     this.notifier.status($localize`:@@repo.edit.saved:Repository saved.`);
   }
 
@@ -1734,7 +1745,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
       this.takeStored(saved.value, saved.etag);
       // A member that is not switched on is accepted with the warning `member_inactive` (R-REPO-071), said in words (R-UI-189).
       this.warnings.set(
-        (saved.value.warnings ?? []).map((w) => repositoryWarningText(w, change.members)),
+        writeWarnings(saved.value.warnings, change.members),
       );
       this.notifier.status($localize`:@@repo.members.saved:Members saved.`);
     } catch (e) {

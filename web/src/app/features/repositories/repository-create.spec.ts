@@ -615,11 +615,13 @@ describe('The creation form of a repository', () => {
     expect(r.fake.upstreamTests).toHaveLength(1);
     const signature = $(r, '[data-testid="connection-test"] [data-stage="signature"]');
     expect(text(signature.querySelector('[data-testid="connection-test-reason"]')!)).toBe(
-      `These keys have expired: ${EXPIRED_KEYS.join(', ')}. Paste the distribution's current key.`,
+      `These keys have expired: ${EXPIRED_KEYS.join(', ')}. Paste the distribution's current key: a distribution often publishes the same key again with a later expiry.`,
     );
-    // The names stand in the sentence, not once more as facts, and the hint for an empty field is left out.
+    // The names stand in the sentence, not once more as facts; in place of the hint for an empty field stands the way for an archive.
     expect([...signature.querySelectorAll('dt')].map(text)).not.toContain('expiredKey');
-    expect(text($(r, '[data-testid="upstream-asked-setting"]'))).toBe('Enter the keys yourself');
+    expect(text($(r, '[data-testid="upstream-asked-setting"]'))).toBe(
+      'For an archive that no longer changes, switch on “Accept signatures of expired keys” in the advanced settings.Enter the keys yourself',
+    );
     $<HTMLButtonElement>(r, '[data-testid="upstream-open-setting"]').click();
     await settle(r.fixture);
     await settle(r.fixture);

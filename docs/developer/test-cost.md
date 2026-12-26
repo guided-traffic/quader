@@ -7059,3 +7059,19 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `apkremote` | no new case; the stub's index is one the former rule refused | none measurable | an index of under 1 MB, a few KB sent | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: both rules are apk's own.
+
+## 332. What a remote that accepts the expired keys of an archive adds (SRF-EXPIREDARCHIVE-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/openpgp` | `TestR_DEB_020_R_RPM_017_ARemoteThatAcceptsExpiredKeysRelaxesTheExpiryNowAlone` | 0.04 s | keys the test makes, documents of a few bytes | none measurable |
+| Unit, `internal/repository`, `internal/formats/{deb,rpm}`, `internal/formatdata/deb` | `TestR_RPM_017_R_DEB_020_ARemoteIsToldToAcceptExpiredKeys`, `TestR_DEB_020_AnExpiredKeyVerifiesTheReleaseOfAnArchive`, `TestR_DEB_020_TheConnectionTestTakesAnExpiredKeyAsTheFetchDoes`, `TestR_RPM_017_AnExpiredKeyVerifiesTheMetadataOfAnArchive`, `TestR_RPM_018_TheConnectionTestTakesAnExpiredKeyAsTheFetchDoes` | under 0.05 s together | keys of 1 KB, a release and a `repomd.xml` of a few hundred bytes | none measurable |
+| Integration, `debremote` | `TestR_DEB_020_ARemoteToldToAcceptExpiredKeysServesAnArchiveThatNoLongerChanges`, a virtual repository over the remote included | 3.0 s with its installation | the stub's release of 6.5 KB and one index | 3 s in the area's shard |
+| Integration, `rpmremote` | one subtest in the installation of the area's one test | 0.2 s | one pair of about 3 KB | 0.2 s in the area's shard |
+| Web, `repository-detail.spec.ts` | one case of the checkbox, the notice and the removal of the keys | 0.07 s | fakes | none measurable |
+| Renders, `new-rpm-remote-test`, `repository-settings-rpm-remote` | three states more: keys expired, accepted, the settings page with the notice | about 5 s | fakes | 5 s in the renders' leg of a change under `web/` |
+
+No client and no end-to-end case: a client sees a repository that answers or does not. With 25 formats nothing grows: only Debian and RPM have
+the setting.

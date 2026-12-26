@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/openpgp"
@@ -64,7 +65,7 @@ func TestR_DEB_020_AFailedVerificationAJobMeetsIsCounted(t *testing.T) {
 	var got []counted
 	st.BindSignatureCounter(func(repo, reason string) { got = append(got, counted{repo, reason}) })
 	keys, _ := publicKey(t)
-	info := repoInfo{ID: 7, Class: "remote", Format: "deb", Project: "p", Key: "debian", Keys: keys}
+	info := repoInfo{ID: 7, Class: "remote", Format: "deb", Project: "p", Key: "debian", Keys: rows.UpstreamKeys{Armored: keys}}
 	j := &RemoteJobs{Store: st}
 	ctx := context.Background()
 

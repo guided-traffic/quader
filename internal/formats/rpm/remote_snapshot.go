@@ -29,19 +29,26 @@ import (
 //	engine pair refused, none held      ─▶ 502 rpm_upstream_signature_invalid, or upstream_error for a repomd.xml that does not read
 //	                                       or that sends a client to another server
 
-// upstreamKeys are the certificates of rpm.upstreamKeys, the setting's text and its SHA-256, that of "" for none.
+// upstreamKeys are the certificates of rpm.upstreamKeys, the setting's text, whether rpm.acceptExpiredKeys takes a key that has expired
+// since, and the SHA-256 a stored pair is held under: that of the text, "" for none, and another one with rpm.acceptExpiredKeys, so that a
+// pair verified under the setting is verified again once it is switched off (Q-RPM-14500).
 type upstreamKeys struct {
-	text  string
-	certs []openpgp.Certificate
-	sum   [32]byte
+	text          string
+	acceptExpired bool
+	certs         []openpgp.Certificate
+	sum           [32]byte
 }
+
+// acceptExpiredSum is what the sum of the keys of a remote with rpm.acceptExpiredKeys covers after their text.
+const acceptExpiredSum = "\nacceptExpiredKeys"
 
 func (k upstreamKeys) set() bool { return len(k.certs) > 0 }
 
-// keysOf reads rpm.upstreamKeys of the rpm member of a repository document.
+// keysOf reads rpm.upstreamKeys and rpm.acceptExpiredKeys of the rpm member of a repository document.
 func keysOf(member json.RawMessage) (upstreamKeys, error) {
 	var m struct {
-		UpstreamKeys *string `json:"upstreamKeys"`
+		UpstreamKeys  *string `json:"upstreamKeys"`
+		AcceptExpired bool    `json:"acceptExpiredKeys"`
 	}
 	if len(member) > 0 {
 		_ = json.Unmarshal(member, &m) //nolint:errcheck // a member the service stored reads; one written around it has no keys
@@ -54,7 +61,10 @@ func keysOf(member json.RawMessage) (upstreamKeys, error) {
 	if text == "" {
 		return out, nil
 	}
-	certs, err := openpgp.ParseStoredArchiveKeys([]byte(text), openpgp.Limits{})
+	if m.AcceptExpired {
+		out.acceptExpired, out.sum = true, sha256.Sum256([]byte(text+acceptExpiredSum))
+	}
+	certs, err := openpgp.ParseStoredArchiveKeys([]byte(text), openpgp.Limits{}, openpgp.KeyPolicy{AcceptExpired: m.AcceptExpired})
 	if err != nil {
 		return upstreamKeys{}, errs.E(errs.Internal, errs.CodeInternal, "The upstream keys of the repository do not read.", errs.WithCause(err))
 	}

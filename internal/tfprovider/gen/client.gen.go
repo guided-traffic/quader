@@ -1440,6 +1440,7 @@ func (e RepositoryReferenceKind) Valid() bool {
 // Defines values for RepositoryWarningCode.
 const (
 	ClaimOverlaps                  RepositoryWarningCode = "claim_overlaps"
+	DebExpiredKeysAccepted         RepositoryWarningCode = "deb_expired_keys_accepted"
 	DebUpstreamUnverified          RepositoryWarningCode = "deb_upstream_unverified"
 	DependencyConfusionUnprotected RepositoryWarningCode = "dependency_confusion_unprotected"
 	MemberInactive                 RepositoryWarningCode = "member_inactive"
@@ -1451,6 +1452,7 @@ const (
 	PublicPopulatesRemote          RepositoryWarningCode = "public_populates_remote"
 	ReservationNamesOwned          RepositoryWarningCode = "reservation_names_owned"
 	ReservationsInert              RepositoryWarningCode = "reservations_inert"
+	RpmExpiredKeysAccepted         RepositoryWarningCode = "rpm_expired_keys_accepted"
 	SourceNetworkSingleAddress     RepositoryWarningCode = "source_network_single_address"
 	UnusedCacheRemoved             RepositoryWarningCode = "unused_cache_removed"
 )
@@ -1459,6 +1461,8 @@ const (
 func (e RepositoryWarningCode) Valid() bool {
 	switch e {
 	case ClaimOverlaps:
+		return true
+	case DebExpiredKeysAccepted:
 		return true
 	case DebUpstreamUnverified:
 		return true
@@ -1481,6 +1485,8 @@ func (e RepositoryWarningCode) Valid() bool {
 	case ReservationNamesOwned:
 		return true
 	case ReservationsInert:
+		return true
+	case RpmExpiredKeysAccepted:
 		return true
 	case SourceNetworkSingleAddress:
 		return true
@@ -2193,6 +2199,12 @@ type ComposerSettingsSecurityAdvisories string
 // repository, so the next build reflects it. The repository document reads back the read-only `upstreamKeyList` of a
 // remote's keys beside it.
 type DebSettings struct {
+	// AcceptExpiredKeys Remote repositories (R-DEB-020, Q-DEB-7390). For an archive that no longer changes: a key of `upstreamKeys` that has expired
+	// since still verifies what it signed while it was valid, and a file whose keys have all expired is taken. A revoked key, one
+	// too weak to trust and a signature dated after the key's expiry verify nothing either way. It needs `upstreamKeys`, and every
+	// write of a remote that has it on answers the warning `deb_expired_keys_accepted`.
+	AcceptExpiredKeys *bool `json:"acceptExpiredKeys,omitempty"`
+
 	// Architectures Local and virtual. Architectures every suite's indexes are built for; a local repository adds the architectures of its stored files. `all` is not listed, since the files of that architecture are listed under every architecture of the suite.
 	Architectures *[]string `json:"architectures,omitempty"`
 
@@ -4049,6 +4061,12 @@ type RoleName string
 // `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. A setting that does
 // not apply to the class of the repository answers 422 with the reason `not_for_kind`. An omitted setting takes its default.
 type RpmSettings struct {
+	// AcceptExpiredKeys Remote repositories (R-RPM-017, Q-RPM-14500). For an archive that no longer changes: a key of `upstreamKeys` that has expired
+	// since still verifies what it signed while it was valid, and a file whose keys have all expired is taken. A revoked key, one
+	// too weak to trust and a signature dated after the key's expiry verify nothing either way. It needs `upstreamKeys`, and every
+	// write of a remote that has it on answers the warning `rpm_expired_keys_accepted`.
+	AcceptExpiredKeys *bool `json:"acceptExpiredKeys,omitempty"`
+
 	// Depth Local repositories (R-RPM-002). How many folder levels below the repository are a metadata root, the folder a client's
 	// `baseurl` names: with 0 the repository is one root, with 2 every folder two levels down (`el10/x86_64`) is one. A package
 	// is uploaded at this depth or below it; a path above it answers 422 `rpm_path_depth`.

@@ -7,7 +7,8 @@
 // over them before a package was fetched, a package whose bytes differ from primary refused with nothing stored, a primary that names
 // another server refused with nothing stored, a changed repomd.xml
 // served after its period and parsed once; a pair another key signs refused, the stored pair served instead and the refusal recorded with
-// the signing key, and the same pair served by a remote without keys; the connection test's stage Signature (conntest_test.go); a first
+// the signing key, and the same pair served by a remote without keys; a pair a key signed before it expired, served only by a remote told
+// to accept expired keys; the connection test's stage Signature (conntest_test.go); a first
 // lookup that names the root a read of the index takes, and the read that parses its primary in its run (R-CUR-007). The
 // adapter's grammar, digests and refusals, the kit's checks and the shadowing lookup are the unit tests' (internal/formats/rpm). The
 // stub runs in the test process on plain HTTP and the installation admits its loopback address as an operator would; packages of a few
@@ -39,6 +40,7 @@ import (
 	_ "github.com/guided-traffic/quader/internal/formats/all"
 	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
+	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/rpmstub"
 )
@@ -359,6 +361,10 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 		}
 	})
 
+	t.Run("R-RPM-017 a pair a key signed before it expired is served by a remote told to accept expired keys", func(t *testing.T) {
+		expiredKeys(e.at(t))
+	})
+
 	t.Run("R-RPM-016 a changed repomd.xml is served after its period and parsed once", func(t *testing.T) {
 		e := e.at(t)
 		e.create("rpm-ttl", 1, "a")
@@ -431,6 +437,56 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 		e := e.at(t)
 		e = e.alone()
 		e.offlineNames(libfoo, libbar)
+	})
+}
+
+// expiredKeys is R-RPM-017's case of an archive that no longer changes: the stub's repomd.xml with a signature by a key that has expired
+// since, dated while the key was valid. A remote that trusts the key refuses the pair; told to accept expired keys it serves the pair and
+// carries the warning; without the setting again it refuses the pair it stores. One pair of about 3 KB.
+func expiredKeys(e *env) {
+	t := e.t
+	const day = 24 * time.Hour
+	created := time.Now().Add(-1000 * day)
+	old := openpgptest.SignerOf(t, "Vendor 2022", "keys@example.com", created, 365*day)
+	md := e.stub.File(repoMD)
+	asc := old.Detached(t, md, created.Add(100*day))
+	c := *e
+	c.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/"+repoMD+".asc" {
+			_, _ = w.Write(asc)
+			return
+		}
+		e.stub.ServeHTTP(w, r)
+	}))
+	t.Cleanup(c.srv.Close)
+	accept := func(on bool) testenv.Answer {
+		t.Helper()
+		a := c.st.Do(c.r, http.MethodPatch, reposPath+"/rpm-archive", c.admin, map[string]any{"rpm": map[string]any{"acceptExpiredKeys": on}},
+			"Content-Type", "application/merge-patch+json", "If-Match", "*")
+		if a.Status != http.StatusOK {
+			t.Fatalf("acceptExpiredKeys %t: %d %s", on, a.Status, a.Body)
+		}
+		return a
+	}
+
+	a := c.api(http.MethodPost, reposPath, map[string]any{
+		"key": "rpm-archive", "class": "remote", "format": "rpm", "remote": map[string]any{"url": c.srv.URL + "/"},
+		"rpm": map[string]any{"upstreamKeys": old.Public + e.stub.KeyArmored("b")},
+	})
+	if a.Status != http.StatusCreated {
+		t.Fatalf("create: %d %s", a.Status, a.Body)
+	}
+	refused(t, c.get("rpm-archive", repoMD), "rpm_upstream_signature_invalid")
+	if a := accept(true); !strings.Contains(string(a.Body), "rpm_expired_keys_accepted") {
+		t.Errorf("no warning rpm_expired_keys_accepted: %s", a.Body)
+	}
+	testenv.WaitFor(t, "the pair served with the setting", 5*time.Second, func() bool {
+		a := c.get("rpm-archive", repoMD)
+		return a.Status == http.StatusOK && bytes.Equal(a.Body, md)
+	})
+	accept(false)
+	testenv.WaitFor(t, "the stored pair refused without the setting", 5*time.Second, func() bool {
+		return c.get("rpm-archive", repoMD).Status == http.StatusBadGateway
 	})
 }
 

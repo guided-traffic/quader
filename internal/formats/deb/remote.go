@@ -223,10 +223,9 @@ type releaseFill struct {
 	dir, doc string
 	sum      [32]byte
 	signer   string
-	keysSet  bool
 	// keys are the upstream keys the document was checked against, and body its bytes: OnFill checks it again when the keys its
 	// transaction reads are others (Q-DEB-133).
-	keys string
+	keys rows.UpstreamKeys
 	body []byte
 }
 
@@ -252,7 +251,7 @@ func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p 
 	if err != nil {
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "The fetched document cannot be read.", errs.WithCause(err))
 	}
-	rf, err := checkRelease(rp, doc, strings.TrimSpace(SettingsOf(rc.Settings).UpstreamKeys))
+	rf, err := checkRelease(rp, doc, SettingsOf(rc.Settings).Keys())
 	if err != nil {
 		return formats.Prepared{}, err
 	}
@@ -261,15 +260,10 @@ func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p 
 
 // checkRelease reads a release document of a directory and, with keys, verifies it and checks its suite (R-DEB-019, R-DEB-020): the
 // check of PrepareFill, and of OnFill again when the keys changed while the document was fetched (Q-DEB-133).
-func checkRelease(rp remotePath, doc []byte, keys string) (*releaseFill, error) {
-	var (
-		certs []openpgp.Certificate
-		err   error
-	)
-	if keys != "" {
-		if certs, err = openpgp.ParseStoredArchiveKeys([]byte(keys), openpgp.Limits{}); err != nil {
-			return nil, errs.E(errs.Internal, errs.CodeInternal, "The upstream keys of the repository do not read.", errs.WithCause(err))
-		}
+func checkRelease(rp remotePath, doc []byte, keys rows.UpstreamKeys) (*releaseFill, error) {
+	certs, err := certsOf(keys)
+	if err != nil {
+		return nil, err
 	}
 	now := time.Now()
 	var (
@@ -282,7 +276,7 @@ func checkRelease(rp remotePath, doc []byte, keys string) (*releaseFill, error) 
 		rel, err = release.Parse(doc)
 	}
 	if err != nil {
-		return nil, releaseError(err, len(certs) > 0)
+		return nil, releaseError(err, keys)
 	}
 	if len(certs) > 0 {
 		suite := ""
@@ -290,25 +284,29 @@ func checkRelease(rp remotePath, doc []byte, keys string) (*releaseFill, error) 
 			suite = suiteOf(rp.dir)
 		}
 		if err := rel.CheckSuite(suite, now); err != nil {
-			return nil, releaseError(err, false)
+			return nil, releaseError(err, rows.UpstreamKeys{})
 		}
 	}
 	return &releaseFill{
-		rel: rel, dir: rp.dir, doc: rp.doc, sum: sha256.Sum256(doc), signer: signer, keysSet: len(certs) > 0, keys: keys, body: doc,
+		rel: rel, dir: rp.dir, doc: rp.doc, sum: sha256.Sum256(doc), signer: signer, keys: keys, body: doc,
 	}, nil
 }
 
 // releaseError maps the failure of reading a release to the answer of R-DEB-019: a signature that does not verify against the keys of
-// the remote is deb_upstream_signature_invalid, anything else deb_release_invalid.
-func releaseError(err error, keyed bool) error {
+// the remote is deb_upstream_signature_invalid, anything else, and every failure without keys, deb_release_invalid.
+func releaseError(err error, keys rows.UpstreamKeys) error {
 	var ve *openpgp.VerifyError
-	if errors.As(err, &ve) && keyed && ve.Reason == openpgp.ReasonWeakKey {
+	if errors.As(err, &ve) && keys.Set() && ve.Reason == openpgp.ReasonWeakKey {
 		return errs.E(errs.UpstreamFailed, errs.CodeDebUpstreamSignatureInvalid,
 			"No key of deb.upstreamKeys verifies the upstream's release document: "+ve.Detail+".", errs.WithCause(err))
 	}
-	if errors.As(err, &ve) && keyed {
+	if errors.As(err, &ve) && keys.Set() {
+		when := "valid then and now"
+		if keys.AcceptExpired {
+			when = "valid when it signed"
+		}
 		return errs.E(errs.UpstreamFailed, errs.CodeDebUpstreamSignatureInvalid,
-			"The upstream's release document is not signed by a key of deb.upstreamKeys that was valid then and now ("+ve.Reason+").",
+			"The upstream's release document is not signed by a key of deb.upstreamKeys that was "+when+" ("+ve.Reason+").",
 			errs.WithCause(err))
 	}
 	var re *release.Error
@@ -352,7 +350,7 @@ func (a remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.Fil
 		if rf.rel.Date.After(ev.FetchedAt.Add(openpgp.ClockSkew)) {
 			return formats.FillByFetchTime, invalidRelease("its Date lies more than 10 minutes after the time of the database.", nil)
 		}
-		dec, err := st.RecordRelease(ctx, tx, rf.rel.Record(ev.Repo.ID, rf.dir, rf.doc, rf.sum, rf.signer, rf.keysSet))
+		dec, err := st.RecordRelease(ctx, tx, rf.rel.Record(ev.Repo.ID, rf.dir, rf.doc, rf.sum, rf.signer, rf.keys))
 		if err != nil {
 			return formats.FillByFetchTime, err
 		}

@@ -151,7 +151,7 @@ describe('A connection test in stages (R-UI-288)', () => {
   it('R-UI-288 upstream keys that have expired are named in the reason of the stage and of the report, once', () => {
     const run = finishedRun(rpmUpstreamTest('https://download.vendor.example.com/el10/x86_64/', 'expired'));
     const report = connectionTestReport(run, AT, 'en-GB');
-    expect(report).toContain(`Reason: These keys have expired: ${EXPIRED_KEYS.join(', ')}. Paste the distribution's current key.`);
+    expect(report).toContain(`Reason: These keys have expired: ${EXPIRED_KEYS.join(', ')}. Paste the distribution's current key: a distribution often publishes the same key again with a later expiry.`);
     expect(report.split(EXPIRED_KEYS[0])).toHaveLength(2);
   });
 

@@ -160,10 +160,21 @@ export function fieldWords(problem: FieldProblem): string | null {
       // A range without a bound names nothing to enter: the generic sentence of fieldMessage says it.
       return problem.min === undefined && problem.max === undefined ? null : rangeWords(problem.min, problem.max, problem.unit);
     case 'invalid_value':
-      return problem.reason === 'expired' && problem.names?.length ? expiredKeysWords(problem.names) : reasonWords(problem.reason);
+      return problem.reason === 'expired' && problem.names?.length ? expiredKeysProblem(problem.pointer, problem.names) : reasonWords(problem.reason);
     default:
       return null;
   }
+}
+
+/** The refusal of a key file at pointer: a repository's own setting names the way for an archive too, which a well-known registry's address lacks (Q-RPM-14500). */
+function expiredKeysProblem(pointer: string, names: readonly string[]): string {
+  const words = expiredKeysWords(names);
+  return /^\/(deb|rpm)\//.test(pointer) ? `${words} ${acceptExpiredHint()}` : words;
+}
+
+/** The way to verify the upstream of an archive with keys that have expired since. */
+export function acceptExpiredHint(): string {
+  return $localize`:@@field.reason.accept-expired:For an archive that no longer changes, switch on “Accept signatures of expired keys” in the advanced settings.`;
 }
 
 /**
@@ -173,8 +184,8 @@ export function fieldWords(problem: FieldProblem): string | null {
 export function expiredKeysWords(names: readonly string[]): string {
   const keys = names.join(', ');
   return names.length === 1
-    ? $localize`:@@field.reason.expired-key:This key has expired: ${keys}:key:. Paste the distribution's current key.`
-    : $localize`:@@field.reason.expired-keys:These keys have expired: ${keys}:keys:. Paste the distribution's current key.`;
+    ? $localize`:@@field.reason.expired-key:This key has expired: ${keys}:key:. Paste the distribution's current key: a distribution often publishes the same key again with a later expiry.`
+    : $localize`:@@field.reason.expired-keys:These keys have expired: ${keys}:keys:. Paste the distribution's current key: a distribution often publishes the same key again with a later expiry.`;
 }
 
 function notOneOfWords(allowed: readonly string[]): string {

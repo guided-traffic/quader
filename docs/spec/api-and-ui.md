@@ -12434,7 +12434,7 @@ server knows, it sends as a code with its parameters
   |---|---|---|
   | Security dashboard, **Trend** | `VulnerabilityTrend.basis` (`report.TrendBasis`) | the field is gone; the screen's sentence (R-VULN-021) |
   | Tab **Upstream**, the preview of a download ahead | `RemoteDownloadPreview.note` (`preview` of `remote_downloads_api.go`, five sentences) | a code of five, said by the screen (`previewNoteText`) |
-  | A repository's settings, a save's warnings; **Set visibility**; the upstream registries' toasts | `RepositoryWarning.detail` (`internal/repository`, eleven codes) | `code` is an enum, said by the screen (`repositoryWarningText`) |
+  | A repository's settings, a save's warnings; **Set visibility**; the upstream registries' toasts | `RepositoryWarning.detail` (`internal/repository`, `WarningCodes`) | `code` is an enum, said by the screen (`repositoryWarningText`) |
   | A remote's **Test connection**; an upstream registry's test | `UpstreamTestResult.error.message` (`internal/proxy/upstream`) | since CT-2 a stage's `reason` said by the screen (`reasonText` of `connection-test-words.ts`, Q-UI-2245); its `detail` folded |
   | A CI mapping's save, **Test with claims** | `CiWarning.detail` (`internal/ci/claims`, ten codes) | `code` is an enum with `names`, said by the screen (`ciWarningText`) |
   | **Test with claims**, the result and the mappings looked at | `CiEvaluateResult.failure`/`detail`, `CiTraceEntry.detail` (`internal/ci`) | the failure said by the screen (`ciFailureText`); the detail and the reason folded |
@@ -15973,7 +15973,8 @@ stage's reason. Tests: `TestR_UI_288_TheStagesOfAnUpstreamTest` and the probe te
 
 Built (package SRF-TESTEXPIRED-1): a form whose upstream keys have expired is tested, not refused, and a Debian remote's test has the stage
 Signature ([Q-DEB-1321](formats/debian.md#q-deb-1321--the-connection-test-of-a-debian-remote-judges-its-upstream-keys)). Tests: named there, the case
-"R-UI-288 …" of `connection-test.spec.ts` and of `repository-create.spec.ts`.
+"R-UI-288 …" of `connection-test.spec.ts` and of `repository-create.spec.ts`. Built (package SRF-EXPIREDARCHIVE-1): such a stage names the
+setting for an archive too, and with it on it passes and says since when the key has expired ([Q-RPM-14500](formats/rpm.md#q-rpm-14500--a-remote-of-an-archive-accepts-keys-that-have-expired-since-by-a-setting-of-its-own)).
 
 Built (package CT-3): the CI issuer's test with the stages Discovery and Keys, a broken rule of a create failing Address, an issuer's
 own CA bundle named by its reference ([ci-federation.md](ci-federation.md) Q-CI-145 to Q-CI-147,

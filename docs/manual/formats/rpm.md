@@ -17,7 +17,7 @@ holds about twice a whole Fedora release. A version is named by its `<EVR>` (`1.
 **Set up client** has two tabs: **DNF** for dnf and yum, which read the same `.repo` file, and **zypper**. **Folder** offers the
 repository's folders, the one published last in the field; any other can be typed with dnf's variables (`$releasever`, `$basearch`). The
 snippet fetches the repository's key once into `/etc/pki/rpm-gpg/` (zypper's makes the folder first), writes the `.repo` file readable by root alone, and adds the
-token from `QUADER_TOKEN` without a command line ever showing it.
+token from `QUADER_TOKEN` without showing it on a command line.
 
 ![Set up client of a local RPM repository: the folder el10/aarch64 chosen, the key fetched into a file and the .repo file that names the folder](../shots/setup-rpm.light.webp)
 
@@ -58,11 +58,11 @@ The stage **Signature** of **Test connection**, for any other remote:
 
 | The upstream | **Upstream keys** (in **Advanced settings**) | The stage |
 |---|---|---|
-| signs its `repomd.xml` | empty | fails: the metadata would be checked by TLS alone. Where the upstream publishes its key beside the signature, the stage shows it with fingerprint and date; compare the fingerprint with the vendor's, then **Use this key** puts it in the field and tests again. **Enter the keys yourself** opens the field |
+| signs its `repomd.xml` | empty | fails: the metadata would be checked by TLS alone. Where the upstream publishes its key, the stage shows it with fingerprint and date; compare the fingerprint with the vendor's, then **Use this key** puts it in the field and tests again. **Enter the keys yourself** opens the field |
 | signs its `repomd.xml` | a key that verifies it | passes and names the key |
 | signs nothing | empty | passes |
 
-Where Quader ships the key of a well-known registry, the stage offers it first, since Quader checked it;
+Where Quader ships a well-known registry's key, the stage offers it first;
 openSUSE's file holds an expired copy.
 
 A remote answers `502` for metadata that send dnf to another server (`createrepo_c --baseurl`), for a package list whose zchunk form
@@ -70,7 +70,7 @@ differs from the plain one, and for a `comps.xml`, `updateinfo.xml` or `modules.
 
 A package whose metadata Quader cannot read is left out; the log says why.
 
-The SQLite databases of some upstreams pass unread; the yum of Enterprise Linux 7 and older is not supported.
+Some upstreams' SQLite databases pass unread; the yum of Enterprise Linux 7 and older is not supported.
 
 Beside packages it serves what `repomd.xml` names, key files, `.treeinfo` and `.discinfo`. Fetch others, such as boot images,
 through a [generic](files-remote-and-virtual.md) remote.
@@ -80,27 +80,29 @@ metadata: **Test the connection** offers the key.
 Paste the vendor's key file as published: one valid key is enough, expired ones are passed over. Weak keys (RSA, DSA below 2048 bits)
 are refused.
 
-The tab **Upstream** lists the folders a lookup reads (a preset's, such as Rocky's BaseOS, AppStream, CRB and extras, else the address),
-with **Read the index** beside each unread one. A typed lookup reads them in turn until one lists the package, charged to you.
+Have all its keys expired, look for a newer file: vendors often republish a key with a later expiry. Only for an archive that no longer
+changes, switch on **Accept signatures of expired keys**: they verify what they signed while valid; the settings show a warning.
 
-**Upload package** on a local repository's page asks for the file and the folder, offers the repository's folders and refuses a folder
-above the depth before anything is sent. **Indexes** in the settings lists each folder's index state; **Rebuild all
-indexes** rebuilds them.
+The tab **Upstream** lists the folders a lookup reads (a preset's, such as Rocky's BaseOS, AppStream, CRB and extras, else the address),
+**Read the index** beside each unread one. A typed lookup reads them in turn until one lists the package, charged to you.
+
+**Upload package** on a local repository's page asks for the file and the folder, offers the known ones and refuses one above the
+depth before sending. **Indexes** in the settings lists each folder's state and offers **Rebuild all indexes**.
 
 ## A version's page
 
 | Tab | What it shows |
 |---|---|
-| **Files** | each `.rpm` with the folder it lies in; a source package beside the binary ones |
+| **Files** | each `.rpm` with its folder; source packages too |
 | **Details** | the description; **Dependencies**, the requirements and provides of the package it is described by, named with its architecture; the five newest changelog entries; **Package details** with the architectures, the build time, the source package, the installed size, vendor, packager and group |
 | **Signatures** | the package's header signature and the key that made it: **Verified · public** for a package of Rocky Linux, AlmaLinux 9 and 10, CentOS Stream, openSUSE Tumbleweed and Leap; a remote's own **Upstream keys** match a signature and trust no signer |
 
-A remote's version shows its name and files, not its details.
+A remote's version shows name and files, not details.
 
 ## On a customer endpoint
 
 An endpoint with exposure rules ([Endpoints](../operate/endpoints.md#exposure-rules)) serves a folder's metadata with only the packages and
-versions it exposes, signed with the repository's key, so the `.repo` and key files stay.
+versions it exposes, signed with the repository's key, so `.repo` and key file stay.
 
 - Versions compare as rpm compares them: `<2.0` hides every release of 2.0, `>=1:0` keeps epoch 1 and above.
 - A hidden package answers `404`. Groups, advisories and modules are not served there: `dnf group list` and `dnf updateinfo` find none.
@@ -114,9 +116,8 @@ the member's cached packages only, signed with the same key. Groups, advisories 
 
 ### Size the cache for large roots
 
-The metadata such an endpoint or reader gets are cut at the request. Each replica keeps a cut file in `config.cache.rendition_bytes` only
-up to an eighth of that budget; above it every request cuts the root again, which costs seconds of CPU. Size the budget at eight times the
-largest cut file (2026-12-18, every package kept):
+The metadata such an endpoint or reader gets are cut at the request. A replica keeps a cut file only up to an eighth of
+`config.cache.rendition_bytes`; above it every request cuts again, for seconds of CPU. Set it to eight times the largest cut file (2026-12-18, every package kept):
 
 | Root | Packages | Largest cut file | Budget that keeps it |
 |---|---|---|---|
@@ -142,7 +143,7 @@ A package of no release with advisories reads **No release**, as below openSUSE'
 read **Not scanned**. AlmaLinux's and openSUSE's advisories state no severity: it reads **Unknown**. See
 [Vulnerabilities](../security/vulnerabilities.md).
 
-A cleanup rule by release line reads a version's epoch as its line and the first three numbers of its version: `1:2.4.1-3.el9` is 2.4.1
+A cleanup rule by release line reads a version's epoch as its line and its version's first three numbers: `1:2.4.1-3.el9` is 2.4.1
 in line 1.
 
 [`503` after a restore](../operate/troubleshooting.md#requests-answered-503): retry.
@@ -154,6 +155,6 @@ Quader answers a refusal with one line `<code>: <message>`, which `curl` prints;
 | `rpm_package_exists` | the path holds other bytes: build a new release |
 | `rpm_nevra_exists` | the same name, version and architecture lie elsewhere in the folder |
 | `rpm_root_full` | the folder is full: delete packages, or publish into another folder |
-| `rpm_path_depth` | the path lies above the folder depth: upload into a folder at the depth |
-| `rpm_file_name` | the file is not named as `rpmbuild` names it, `<name>-<version>-<release>.<arch>.rpm` |
+| `rpm_path_depth` | the path lies above the folder depth: upload at the depth |
+| `rpm_file_name` | the file is not named `<name>-<version>-<release>.<arch>.rpm` |
 | `rpm_name_invalid`, `rpm_malformed` | the answer names the fault |

@@ -110,7 +110,7 @@ Format registration (R-REPO-003):
 | `packageOwnership` default of a local repository | `enforce` | as every format with names |
 | Package document | none: an RPM repository has no document per package; a remote answers the shadowing check from its parsed rows (R-RPM-016) | as Debian (Q-REPO-270) |
 | Data port | `internal/formatdata/rpm` | R-ARCH-008 |
-| Settings | the member `rpm` of the repository document: `depth` (local), `upstreamKeys` (remote), `paths` (virtual) | R-RPM-002, R-RPM-017, R-RPM-019 |
+| Settings | the member `rpm` of the repository document: `depth` (local), `upstreamKeys` and `acceptExpiredKeys` (remote), `paths` (virtual) | R-RPM-002, R-RPM-017, R-RPM-019 |
 | Signing keys | `SigningKeys{Kind: openpgp, Rotation: announce}` on local and virtual (R-REPO-080) | R-RPM-007, Q-RPM-9 |
 | `PassThrough` | `true`: a package and a metadata file of a remote are answered from the remote engine's answer | R-REPO-044, kit check 32 |
 | `VersionCanon` | the `<EVR>` of R-RPM-004 | delivery rules and the catalogue |
@@ -892,7 +892,10 @@ unit `TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-18, package PGP-V3): ve
 `TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-25, package SRF-RPMKEYSAVE-1): the keys' checks on save,
 [validate_rpm.go](../../../internal/repository/validate_rpm.go) (Q-RPM-1870); unit
 `TestR_RPM_017_ARemotesUpstreamKeysAreCheckedOnSave`, `TestR_RPM_017_R_DEB_020_ARemotesUpstreamKeysAreTakenAsPublished`,
-`TestR_DEB_020_AnUpstreamsKeyFileIsTakenAsItIsPublished`, `TestR_DEB_020_AKeyWhoseSigningSubkeyHasEndedCountsAsExpired` (Q-RPM-1872).
+`TestR_DEB_020_AnUpstreamsKeyFileIsTakenAsItIsPublished`, `TestR_DEB_020_AKeyWhoseSigningSubkeyHasEndedCountsAsExpired` (Q-RPM-1872). Built
+(2026-12-26, package SRF-EXPIREDARCHIVE-1): `rpm.acceptExpiredKeys` (Q-RPM-14500); unit
+`TestR_DEB_020_R_RPM_017_ARemoteThatAcceptsExpiredKeysRelaxesTheExpiryNowAlone`, `TestR_RPM_017_R_DEB_020_ARemoteIsToldToAcceptExpiredKeys`,
+`TestR_RPM_017_AnExpiredKeyVerifiesTheMetadataOfAnArchive`, a subtest of integration `rpmremote`.
 
 - **`rpm.upstreamKeys`** of a remote holds the OpenPGP keys that sign its upstream's `repomd.xml` (the key file as the upstream publishes
   it: armoured, 1 to 32 keys, at most 64 KiB, a details setting). A change of them is checked as one of `deb.upstreamKeys` is
@@ -906,10 +909,16 @@ unit `TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-18, package PGP-V3): ve
   | no armoured public key, a block that does not read, secret key material, more than 32 keys (expired ones count), a non-signing key, or only revoked or not yet valid keys | `public_key` |
   | a signing key too weak to trust (RSA or DSA below 2048 bits, [Q-DEB-380](debian.md#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)) | `weak_key` |
 
+- **`rpm.acceptExpiredKeys`** (default `false`, a details setting) is for a remote of an archive that no longer changes: a key that has
+  expired since verifies what it signed while it was valid, and a file whose keys have all expired is saved. Every other rule stays: a
+  signature dated after the key's expiry, a revoked or weak key and a weak hash verify nothing. The repository carries the warning
+  `rpm_expired_keys_accepted` while it is on; without keys it answers 422 `needs_other` at `/rpm/acceptExpiredKeys`
+  ([Q-RPM-14500](#q-rpm-14500--a-remote-of-an-archive-accepts-keys-that-have-expired-since-by-a-setting-of-its-own),
+  [Q-RPM-14502](#q-rpm-14502--only-the-expiry-of-today-is-waived)). The refusal `expired` names it beside the distribution's current key.
 - With keys set, a fetched `repomd.xml` is stored only with a `repomd.xml.asc` that one of them verifies; a missing or failing
   signature keeps the previously stored pair (served; the refusal and the key it names are recorded with the root, H-4018) or, with none
-  stored, answers `502` `rpm_upstream_signature_invalid` (Q-RPM-20, Q-RPM-56). A change of the keys checks the stored pair again before it
-  is served.
+  stored, answers `502` `rpm_upstream_signature_invalid` (Q-RPM-20, Q-RPM-56). A change of the keys or of `rpm.acceptExpiredKeys` checks the
+  stored pair again before it is served.
 - **Presets carry them** (Q-REPO-379's rule, Q-RPM-61): the release keys of Rocky Linux 8, 9 and 10, AlmaLinux 8, 9 and 10 and CentOS's
   signing key, which signs CentOS Stream 9 and 10, as the distributions publish them at the time of Quader's release; each verified with
   Quader's own check the `repomd.xml` of `BaseOS` of its release on 2026-12-17 [V-live]. Fedora and EPEL sign no metadata [V-live: no
@@ -986,7 +995,8 @@ a mirror near the asker (`mirror.stadtwerke-soest.de` from Germany), a host no p
   or none, fails it with `rpm_upstream_signature_invalid` and the sentence a remote's refusal has, which names the key the signature
   names (by its key ID where the packet names no fingerprint, Q-RPM-90); the stage then shows the signature's request and answer. Keys
   that have all expired, saved or typed, fail it with `upstream_keys_expired` and their user IDs (`expiredKey`,
-  [Q-RPM-1873](#q-rpm-1873--a-connection-test-runs-with-a-key-that-has-expired-and-its-stage-signature-names-it)). A
+  [Q-RPM-1873](#q-rpm-1873--a-connection-test-runs-with-a-key-that-has-expired-and-its-stage-signature-names-it)); with
+  `rpm.acceptExpiredKeys` they are tried, and `signerExpired` is the day the key of `signedBy` expired. A
   `repomd.xml` Quader does not read fails it with `rpm_repomd_unreadable`.
 - **Without keys** the stage passes where the upstream signs nothing, or signs only with a signature packet of a version Quader does not
   read (`signatureVersion`). Where `repomd.xml.asc` holds a signature of a version Quader verifies, 3 as openSUSE's (Q-RPM-89), 4 or 6, it
@@ -1005,7 +1015,7 @@ flowchart LR
   http["HTTP: GET &lt;root&gt;/repodata/repomd.xml"] --> fmt["Format: the hint"]
   fmt --> sig["Signature: repomd.xml read,<br/>GET repomd.xml.asc"]
   sig -- "keys, one verifies" --> ok["passed: signedBy"]
-  sig -- "keys, all expired" --> old["upstream_keys_expired:<br/>expiredKey"]
+  sig -- "keys, all expired, not accepted" --> old["upstream_keys_expired:<br/>expiredKey"]
   sig -- "keys, refused" --> bad["rpm_upstream_signature_invalid,<br/>the .asc request and answer"]
   sig -- "no keys, no signature a key checks" --> none["passed: upstreamKeys none"]
   sig -- "no keys, a v3, v4 or v6 signature" --> shipped{"a key Quader ships verifies?"}
@@ -1602,8 +1612,9 @@ Backports keys in `opensuse-keys`, signatures.md R-SIG-017, Q-SIG-519 and Q-SIG-
   SHA-256, so `repo_gpgcheck=1` protects every package a client installs from them, signed by its publisher or not; `gpgcheck=0` in the
   snippet relies on that (Q-RPM-29). The private key is sealed by the stored-secret key ring and never leaves the server (R-REPO-080).
 - **A remote passes the distribution's signatures**: a client of a Rocky Linux, AlmaLinux, CentOS Stream or openSUSE remote verifies the distribution's
-  metadata and packages with the distribution's keys, and the remote itself refuses metadata its keys do not verify (R-RPM-017). Fedora
-  and EPEL sign packages but not metadata: their remotes trust TLS for the metadata (H-4001). Behind a signature gate the presets'
+  metadata and packages with the distribution's keys, and the remote itself refuses metadata its keys do not verify (R-RPM-017). With
+  `rpm.acceptExpiredKeys` the expiry of a key no longer bounds a lost one ([H-5110](../../security/deb-remote.md#h-5110--a-remote-that-accepts-expired-keys-has-no-expiry-to-bound-a-lost-key)).
+  Fedora and EPEL sign packages but not metadata: their remotes trust TLS for the metadata (H-4001). Behind a signature gate the presets'
   packages pass by the shipped anchors of their keys, except AlmaLinux 8's older ones
   ([H-4173](../../security/artifact-signatures.md#h-4173--almalinux-8s-older-packages-carry-a-signature-no-shipped-key-verifies)); Leap's
   packages of SUSE Linux Enterprise pass by `suse-keys`, an anchor of its own (Q-RPM-97); another remote's packages wait for an anchor,
@@ -3926,8 +3937,9 @@ refused the whole file.
 - The connection test offers a key of `repomd.xml.key` by the same rule (Q-RPM-95).
 
 Of 20 key files of distributions and vendors read on 2026-12-25 [V-live] 17 are taken, AlmaLinux 8's (an expired key beside the current
-one) and Red Hat's (text before the block) among them. The other three hold only an expired key. **Applied in the spec:** R-RPM-017,
-R-DEB-020.
+one) and Red Hat's (text before the block) among them. The other three hold only an expired key; a remote with `acceptExpiredKeys` takes
+them ([Q-RPM-14500](#q-rpm-14500--a-remote-of-an-archive-accepts-keys-that-have-expired-since-by-a-setting-of-its-own)).
+**Applied in the spec:** R-RPM-017, R-DEB-020.
 
 ### Q-RPM-1871 · Of a published key file a client gets the armoured blocks, not the text around them
 
@@ -3967,7 +3979,7 @@ also beside a valid key.
 | (c) A reason of its own | Exact | One more sentence for a mistake with the same remedy: the current key |
 
 **Choice:** (a). Only a signing key that is valid now is judged for its strength (Q-DEB-380): an expired weak subkey beside a valid one refuses
-nothing. A certificate that never had a signing key stays `public_key`. None of the 20 published files of Q-RPM-1870 changes its result.
+nothing. With `acceptExpiredKeys` an expired key counts as one that can verify, if it is strong enough (Q-RPM-14500). A certificate that never had a signing key stays `public_key`. None of the 20 published files of Q-RPM-1870 changes its result.
 A trust anchor keeps its own rules (R-SIG-015). **Applied in the spec:** R-RPM-017, R-DEB-020.
 
 ### Q-RPM-1873 · A connection test runs with a key that has expired, and its stage Signature names it
@@ -4229,6 +4241,66 @@ Context: a package of a matched remote whose release names no enterprise release
 
 **Choice:** (a). While an ecosystem's data is not complete the form of the release alone decides, and the package says that it waits for the
 data. **Applied in the spec:** R-RPM-027, R-VULN-021, R-VULN-039.
+
+### Q-RPM-14500 · A remote of an archive accepts keys that have expired since, by a setting of its own
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-EXPIREDARCHIVE-1) — selected from the options below; it stands until
+the owner objects. **Built:** `KeyPolicy` of [archive.go](../../../internal/openpgp/archive.go), `checkSigner` of
+[verify.go](../../../internal/openpgp/verify.go), `checkExpiredKeysAccepted` of
+[validate_rpm.go](../../../internal/repository/validate_rpm.go), for `rpm.acceptExpiredKeys` and `deb.acceptExpiredKeys`; the checkbox comes
+from the settings' schema, the standing notice from
+[repository-warnings.ts](../../../web/src/app/features/repositories/repository-warnings.ts). Tests: those of R-RPM-017 and R-DEB-020.
+
+Context: a release of an archive is signed once, with the key of its time. Once that key has expired no current key verifies it, so the
+remote's keys were refused, or its reads began to answer `502` on the day of the expiry. The way out was to remove the keys, and a Debian
+remote without keys is no member of a virtual repository and no mirror. The common reason for a file of expired keys is another one: the
+upstream lives on and has published a newer file.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A setting of the remote, off by default: an expired key verifies what it signed while it was valid (chosen) | The archive stays verified, and a virtual Debian repository can vouch for it with Quader's key; an explicit act per remote | One more detail setting; a lost key is no longer bounded by its expiry for this remote ([H-5110](../../security/deb-remote.md#h-5110--a-remote-that-accepts-expired-keys-has-no-expiry-to-bound-a-lost-key)) |
+| (b) Keep refusing | Nothing to build | The administrator drops the keys, which checks less than (a) |
+| (c) Accept expired keys always | No click | An expired key left in a live remote's set verifies a backdated release (Q-DEB-35), and nobody notices that the upstream has a new key |
+| (d) A Debian remote without keys may be a member or a mirror | The archive is usable | No check at all where (a) keeps one |
+
+**Choice:** (a).
+
+- **The refusal `expired` names both ways:** the distribution's current key, which is often the same key with a later expiry, and the setting.
+- **It needs keys** (422 `needs_other`), is a remote's only, and stands among the advanced settings, never in the creation flow's main form.
+- **The warning stands** on the settings page as long as the setting does, not only in the answer of the save.
+- **A remote of a well-known registry** (project `upstream`) keeps it off: its keys are the product's
+  ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-069), so a refusal there does not name the setting.
+- **The keys as evidence for a package's signature** ([signatures.md](../signatures.md) R-SIG-006) keep their own rules.
+
+**Applied in the spec:** R-RPM-017, R-RPM-018, [debian.md](debian.md) R-DEB-008, R-DEB-020, Q-DEB-35.
+
+### Q-RPM-14501 · The setting is named by the check it relaxes, not "archive"
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-EXPIREDARCHIVE-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: a Debian archive can fail a second check, the `Valid-Until` of its releases, which this setting does not touch.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `acceptExpiredKeys`; a passed `Valid-Until` would get a setting of its own (chosen) | The name says which check is relaxed, also in an audit; RPM has only this one | Two checkboxes on a Debian archive one day |
+| (b) One `archive` switch for both | One click | Two different risks, a forged and a replayed release, behind one word |
+
+**Choice:** (a). **Applied in the spec:** R-RPM-017, R-DEB-020.
+
+### Q-RPM-14502 · Only the expiry of today is waived
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-EXPIREDARCHIVE-1) — selected from the options below; it stands until
+the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The expiry is judged at the signature's time alone; every other rule stays (chosen) | The key vouches for what it signed in its lifetime | An archive signed again after the expiry stays refused; that one needs its newer key |
+| (b) The expiry is not judged at all | One rule less | The key would verify anything, not the archive's old files |
+
+**Choice:** (a). The key and its signing subkey are unexpired at the signature's time and created before it, neither is revoked, whenever the
+revocation was made, the signature is not dated ahead and has not run out, and the key and the hash are strong enough. **Applied in the
+spec:** R-RPM-017, R-DEB-020.
 
 ## What this does not cover
 

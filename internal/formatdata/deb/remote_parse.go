@@ -101,8 +101,8 @@ func (j *RemoteJobs) log() *slog.Logger {
 type repoInfo struct {
 	ID                          int64
 	Class, Format, Key, Project string
-	// Keys is deb.upstreamKeys, "" for none.
-	Keys string
+	// Keys are deb.upstreamKeys and deb.acceptExpiredKeys.
+	Keys rows.UpstreamKeys
 	// NotFoundTTL is the remote's not-found period.
 	NotFoundTTL time.Duration
 }
@@ -125,7 +125,8 @@ func (j *RemoteJobs) repo(ctx context.Context, id int64) (repoInfo, bool, error)
 	}
 	var doc struct {
 		Deb struct {
-			UpstreamKeys *string `json:"upstreamKeys"`
+			UpstreamKeys  *string `json:"upstreamKeys"`
+			AcceptExpired bool    `json:"acceptExpiredKeys"`
 		} `json:"deb"`
 		Remote struct {
 			Cache struct {
@@ -136,7 +137,7 @@ func (j *RemoteJobs) repo(ctx context.Context, id int64) (repoInfo, bool, error)
 	_ = json.Unmarshal(row.Config, &doc) //nolint:errcheck // the service validated the document; a row written around it yields the defaults
 	info := repoInfo{ID: id, Class: row.Class, Format: row.Format, Key: row.Key, Project: row.Project, NotFoundTTL: 300 * time.Second}
 	if doc.Deb.UpstreamKeys != nil {
-		info.Keys = strings.TrimSpace(*doc.Deb.UpstreamKeys)
+		info.Keys = rows.UpstreamKeys{Armored: strings.TrimSpace(*doc.Deb.UpstreamKeys), AcceptExpired: doc.Deb.AcceptExpired}
 	}
 	if doc.Remote.Cache.NotFoundTTL != nil {
 		info.NotFoundTTL = time.Duration(*doc.Remote.Cache.NotFoundTTL) * time.Second
@@ -146,10 +147,10 @@ func (j *RemoteJobs) repo(ctx context.Context, id int64) (repoInfo, bool, error)
 
 // certs reads the certificates of deb.upstreamKeys; none for a remote without keys.
 func (r repoInfo) certs() ([]openpgp.Certificate, error) {
-	if r.Keys == "" {
+	if !r.Keys.Set() {
 		return nil, nil
 	}
-	return openpgp.ParseStoredArchiveKeys([]byte(r.Keys), openpgp.Limits{})
+	return openpgp.ParseStoredArchiveKeys([]byte(r.Keys.Armored), openpgp.Limits{}, openpgp.KeyPolicy{AcceptExpired: r.Keys.AcceptExpired})
 }
 
 // document reads a metadata document of the remote through the engine (up.Document) for a job. A release the fill refused because no
@@ -264,7 +265,7 @@ func (j *RemoteJobs) fetchScope(ctx context.Context, up discover.Upstream, info 
 // without its document names may be long gone from the upstream. found is false when the upstream has none (the suite is then
 // recorded absent) or no key verifies it.
 func (j *RemoteJobs) usableRelease(ctx context.Context, up discover.Upstream, info repoInfo, repoID int64, dir string) (rows.Release, bool, error) {
-	usable := func(r rows.Release) bool { return r.Stored && (info.Keys == "" || r.VerifiedBy != "") }
+	usable := func(r rows.Release) bool { return r.Stored && (!info.Keys.Set() || r.VerifiedBy != "") }
 	rel, found, err := j.Store.Release(ctx, repoID, dir)
 	if err != nil {
 		return rows.Release{}, false, err
@@ -323,7 +324,7 @@ func (j *RemoteJobs) verifyPair(ctx context.Context, up discover.Upstream, info 
 	if err != nil {
 		return nil //nolint:nilerr // the fill refused a Release that does not parse; nothing is recorded for it
 	}
-	_, err = j.Store.RecordVerified(ctx, rel.Record(repoID, dir, rows.DocRelease, sha256.Sum256(doc), signer, true))
+	_, err = j.Store.RecordVerified(ctx, rel.Record(repoID, dir, rows.DocRelease, sha256.Sum256(doc), signer, info.Keys))
 	return err
 }
 

@@ -322,7 +322,8 @@ notation and are not deterministic.
 **Verification** (`VerifyClear`, `VerifyDetached`, R-DEB-020, Q-DEB-35) succeeds when one signature of a configured certificate is acceptable, and
 ignores signatures by other keys: the hash is SHA-256 or stronger; the signature time is at most `openpgp.ClockSkew` (10 minutes) after `now`; the
 signing key (primary key or a signing subkey) is valid now and at the signature's time, was created before the signature and is not revoked; and the
-signature is correct. A `Hash` armor header is checked only when present (a signature whose hash it does not name is ignored). The message is one
+signature is correct. A certificate parsed with `KeyPolicy{AcceptExpired: true}` (`deb.acceptExpiredKeys`, Q-RPM-14500) is judged for its expiry at the
+signature's time alone; the policy travels with the certificate, so the calls are the same. A `Hash` armor header is checked only when present (a signature whose hash it does not name is ignored). The message is one
 cleartext message with nothing before or after it. A failure is a `*VerifyError`, which `errors.Is(err, ErrVerify)` matches and whose `Reason`
 (`openpgp.Reason(err)`) is the metric label of `quader_deb_upstream_signature_failures_total`: `bad_signature`, `key_invalid`, `weak_key`, `signature_expired`,
 `future`, `weak_hash`, `hash_header`, `unknown_key`, `malformed`, `no_signature` or `too_many`. The text `VerifyClear` returns is the dash-unescaped
@@ -344,7 +345,9 @@ without the validity check, so a key that expired after it was saved does not br
 keyring (9 certificates, 55,918 bytes binary, 75,803 armored) is a test fixture. `deb.upstreamKeys` and `rpm.upstreamKeys` are read by
 `ParseArchiveKeys` on save and `ParseStoredArchiveKeys` afterwards ([archive.go](../../internal/openpgp/archive.go), Q-RPM-1870): the same
 rules, but text around the blocks is passed over, and one certificate that can verify a signature now (`signersNow`) is enough beside expired, revoked and not yet valid ones; a
-file whose keys have expired is an `ExpiredKeysError` with their names.
+file whose keys have expired is an `ExpiredKeysError` with their names, unless the policy accepts them. `rows.UpstreamKeys` carries the keys and the policy
+through the fill, the parse, the re-verification and the virtual build; switching the setting off clears `verified_by` of the releases an expired key
+verified ([Q-DEB-7390](../spec/formats/debian.md#q-deb-7390--switching-acceptexpiredkeys-off-verifies-the-releases-of-expired-keys-again)).
 
 **Verified with the real clients** (2026-11-08, `apt-get update --error-on=any` against `file:` repositories on `debian:13`, `debian:12`, `ubuntu:24.04`,
 `ubuntu:22.04`): `InRelease` and `Release.gpg` alone by one key; co-signed by two keys with a keyring of either; an imported key whose only

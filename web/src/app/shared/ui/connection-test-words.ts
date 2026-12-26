@@ -221,6 +221,7 @@ const FACTS: Readonly<Record<string, string>> = {
   archiveHost: $localize`:@@conntest.fact.archive-host:Archives on`,
   capabilities: $localize`:@@conntest.fact.capabilities:Capabilities`,
   signedBy: $localize`:@@conntest.fact.signed-by:Signed by a key of the upstream keys`,
+  signerExpired: $localize`:@@conntest.fact.signer-expired:That key expired on`,
   keyId: $localize`:@@conntest.fact.key-id:Key ID`,
   packages: $localize`:@@conntest.fact.packages:Packages listed`,
   dataFiles: $localize`:@@conntest.fact.data-files:Metadata files listed`,

@@ -45,11 +45,11 @@ func TestR_DEB_020_AnUpstreamsKeyFileIsTakenAsItIsPublished(t *testing.T) {
 		"line ends of another system":           {strings.ReplaceAll(listing+current, "\n", "\r\n"), []string{"current"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			saved, err := ParseArchiveKeys([]byte(tc.text), base, Limits{})
+			saved, err := ParseArchiveKeys([]byte(tc.text), base, Limits{}, KeyPolicy{})
 			if err != nil {
 				t.Fatalf("refused: %v", err)
 			}
-			stored, err := ParseStoredArchiveKeys([]byte(tc.text), Limits{})
+			stored, err := ParseStoredArchiveKeys([]byte(tc.text), Limits{}, KeyPolicy{})
 			if err != nil {
 				t.Fatalf("the stored text does not read: %v", err)
 			}
@@ -71,7 +71,7 @@ func TestR_DEB_020_AKeyFileOfAnUpstreamIsRefusedForWhatItLacks(t *testing.T) {
 	weak := string(publicBlock(t, newEntity(t, "weak", created, func(c *packet.Config) { c.Algorithm = packet.PubKeyAlgoRSA; c.RSABits = 1536 })))
 	many := strings.Repeat(current, 32) + expired
 
-	_, err := ParseArchiveKeys([]byte(expired+string(publicBlock(t, expiredEntity(t, "old")))+string(publicBlock(t, expiredEntity(t, "older")))), base, Limits{})
+	_, err := ParseArchiveKeys([]byte(expired+string(publicBlock(t, expiredEntity(t, "old")))+string(publicBlock(t, expiredEntity(t, "older")))), base, Limits{}, KeyPolicy{})
 	var ended *ExpiredKeysError
 	if !errors.As(err, &ended) || !errors.Is(err, ErrInvalid) || !slices.Equal(ended.Names, []string{"old", "older"}) {
 		t.Errorf("only expired keys: %v, want the names old and older", err)
@@ -88,7 +88,7 @@ func TestR_DEB_020_AKeyFileOfAnUpstreamIsRefusedForWhatItLacks(t *testing.T) {
 		"text alone":                     {"Download the key from our page.", "no armored block"},
 		"an expired key above the bound": {many, "at most 32"},
 	} {
-		if _, err := ParseArchiveKeys([]byte(tc.text), base, Limits{}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), tc.want) || errors.As(err, &ended) {
+		if _, err := ParseArchiveKeys([]byte(tc.text), base, Limits{}, KeyPolicy{}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), tc.want) || errors.As(err, &ended) {
 			t.Errorf("%s: %v, want ErrInvalid with %q", name, err, tc.want)
 		}
 	}
@@ -139,7 +139,7 @@ func TestR_DEB_020_AKeyWhoseSigningSubkeyHasEndedCountsAsExpired(t *testing.T) {
 
 	for _, e := range []*pgp.Entity{expired, revoked} {
 		text := publicBlock(t, e)
-		stored, err := ParseStoredArchiveKeys(text, Limits{})
+		stored, err := ParseStoredArchiveKeys(text, Limits{}, KeyPolicy{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -157,10 +157,10 @@ func TestR_DEB_020_AKeyWhoseSigningSubkeyHasEndedCountsAsExpired(t *testing.T) {
 			t.Fatalf("%s: the fetch takes its signature (%v); the save's rule would differ", uid, err)
 		}
 		var ended *ExpiredKeysError
-		if _, err := ParseArchiveKeys(text, base, Limits{}); !errors.As(err, &ended) || !slices.Equal(ended.Names, []string{uid}) {
+		if _, err := ParseArchiveKeys(text, base, Limits{}, KeyPolicy{}); !errors.As(err, &ended) || !slices.Equal(ended.Names, []string{uid}) {
 			t.Errorf("%s alone: %v, want it refused as expired", uid, err)
 		}
-		if got, err := ParseArchiveKeys(append(append([]byte{}, text...), current...), base, Limits{}); err != nil || len(got) != 2 {
+		if got, err := ParseArchiveKeys(append(append([]byte{}, text...), current...), base, Limits{}, KeyPolicy{}); err != nil || len(got) != 2 {
 			t.Errorf("%s beside a valid key: %d keys, %v; want both kept", uid, len(got), err)
 		}
 	}
@@ -168,11 +168,126 @@ func TestR_DEB_020_AKeyWhoseSigningSubkeyHasEndedCountsAsExpired(t *testing.T) {
 		"a valid signing subkey beside an expired one":      certifier("rolled", lasting(365), lasting(0)),
 		"a valid signing subkey beside an expired weak one": certifier("grown", weak, lasting(0)),
 	} {
-		if _, err := ParseArchiveKeys(publicBlock(t, e), base, Limits{}); err != nil {
+		if _, err := ParseArchiveKeys(publicBlock(t, e), base, Limits{}, KeyPolicy{}); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if _, err := ParseArchiveKeys(publicBlock(t, certifier("no signer")), base, Limits{}); err == nil || !strings.Contains(err.Error(), "cannot sign") {
+	if _, err := ParseArchiveKeys(publicBlock(t, certifier("no signer")), base, Limits{}, KeyPolicy{}); err == nil || !strings.Contains(err.Error(), "cannot sign") {
 		t.Errorf("a key without a signing key: %v, want cannot sign", err)
+	}
+}
+
+// TestR_DEB_020_R_RPM_017_ARemoteThatAcceptsExpiredKeysRelaxesTheExpiryNowAlone: with AcceptExpired a key that has expired since, or whose
+// signing subkey has, verifies what it signed while it was valid, and a key file of such keys alone is taken; a signature dated after the
+// key's expiry or before the key, one that has run out, and any by a revoked or a weak key verify nothing, and a
+// file of weak or of revoked keys alone is refused as such. Without it the same signatures and files are refused as before. Keys made by
+// the test, a release of 200 bytes, milliseconds.
+func TestR_DEB_020_R_RPM_017_ARemoteThatAcceptsExpiredKeysRelaxesTheExpiryNowAlone(t *testing.T) {
+	accept := KeyPolicy{AcceptExpired: true}
+	created := base.Add(-4 * 365 * 24 * time.Hour)
+	ended := created.Add(365 * 24 * time.Hour) // expiredEntity's end
+	inTime, late := created.Add(30*24*time.Hour), ended.Add(24*time.Hour)
+
+	signed := func(key *packet.PrivateKey, at time.Time, change func(*packet.Signature)) []byte {
+		t.Helper()
+		sig := &packet.Signature{
+			Version: 4, SigType: packet.SigTypeBinary, PubKeyAlgo: key.PubKeyAlgo, Hash: crypto.SHA512, CreationTime: at,
+			IssuerKeyId: &key.KeyId, IssuerFingerprint: key.Fingerprint,
+		}
+		if change != nil {
+			change(sig)
+		}
+		h := sig.Hash.New()
+		h.Write([]byte(release))
+		if err := sig.Sign(h, key, nil); err != nil {
+			t.Fatal(err)
+		}
+		var buf bytes.Buffer
+		if err := sig.Serialize(&buf); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+
+	old := expiredEntity(t, "old")
+	weak := newEntity(t, "weak", created, func(c *packet.Config) {
+		c.Algorithm, c.RSABits, c.KeyLifetimeSecs = packet.PubKeyAlgoRSA, 1536, 365*24*3600
+	})
+	revoked := expiredEntity(t, "revoked")
+	if err := revoked.RevokeKey(packet.KeySuperseded, "", &packet.Config{Time: func() time.Time { return late }}); err != nil {
+		t.Fatal(err)
+	}
+	rolled := newEntity(t, "rolled", created, nil)
+	rolled.Identities["rolled"].SelfSignature.FlagSign = false
+	rebind(t, rolled, created)
+	if err := rolled.AddSigningSubkey(&packet.Config{
+		Algorithm: packet.PubKeyAlgoEdDSA, DefaultHash: crypto.SHA512, Time: func() time.Time { return created }, KeyLifetimeSecs: 365 * 24 * 3600,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	subkey := rolled.Subkeys[len(rolled.Subkeys)-1].PrivateKey
+
+	for name, c := range map[string]struct {
+		key    *pgp.Entity
+		sig    []byte
+		reason string // "" verifies with AcceptExpired
+	}{
+		"signed while the key was valid":      {old, signed(old.PrivateKey, inTime, nil), ""},
+		"signed while the subkey was valid":   {rolled, signed(subkey, inTime, nil), ""},
+		"signed after the key's expiry":       {old, signed(old.PrivateKey, late, nil), ReasonKeyInvalid},
+		"signed after the subkey's expiry":    {rolled, signed(subkey, late, nil), ReasonKeyInvalid},
+		"signed before the key":               {old, signed(old.PrivateKey, created.Add(-time.Hour), nil), ReasonKeyInvalid},
+		"by a revoked key":                    {revoked, signed(revoked.PrivateKey, inTime, nil), ReasonKeyInvalid},
+		"by a weak key":                       {weak, signed(weak.PrivateKey, inTime, nil), ReasonWeakKey},
+		"a signature that has itself run out": {old, signed(old.PrivateKey, inTime, func(s *packet.Signature) { day := uint32(24 * 3600); s.SigLifetimeSecs = &day }), ReasonExpiredSig},
+	} {
+		text := publicBlock(t, c.key)
+		for _, pol := range []KeyPolicy{{}, accept} {
+			certs, err := ParseStoredArchiveKeys(text, Limits{}, pol)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = VerifyDetached([]byte(release), c.sig, certs, base, Limits{})
+			want := c.reason
+			if want == "" && !pol.AcceptExpired {
+				want = ReasonKeyInvalid
+			}
+			if got := Reason(err); got != want {
+				t.Errorf("%s, %+v: %q (%v), want %q", name, pol, got, err, want)
+			}
+		}
+	}
+
+	block := func(entities ...*pgp.Entity) []byte {
+		var out []byte
+		for _, e := range entities {
+			out = append(out, publicBlock(t, e)...)
+		}
+		return out
+	}
+	for name, c := range map[string]struct {
+		text []byte
+		says string // "" is taken
+	}{
+		"an expired key":                           {block(old), ""},
+		"a key whose signing subkey has expired":   {block(rolled), ""},
+		"an expired key beside a weak expired one": {block(weak, old), ""},
+		"a weak key":                               {block(weak), "RSA key below 2048"},
+		"a revoked key":                            {block(revoked), "is revoked"},
+	} {
+		_, err := ParseArchiveKeys(c.text, base, Limits{}, accept)
+		if (err == nil) != (c.says == "") || (err != nil && !strings.Contains(err.Error(), c.says)) {
+			t.Errorf("a file of %s: %v, want %q", name, err, c.says)
+		}
+		if _, err := ParseArchiveKeys(c.text, base, Limits{}, KeyPolicy{}); err == nil {
+			t.Errorf("a file of %s is taken without the setting", name)
+		}
+	}
+
+	current := newEntity(t, "current", created, nil)
+	for e, want := range map[*pgp.Entity]time.Time{old: ended, rolled: ended, current: {}, revoked: {}} {
+		if got := newCertificate(e).ExpiredSince(base); !got.Equal(want) {
+			t.Errorf("%s has expired since %v, want %v", newCertificate(e).UserID, got, want)
+		}
 	}
 }

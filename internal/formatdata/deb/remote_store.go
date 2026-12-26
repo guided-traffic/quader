@@ -203,7 +203,8 @@ func (s remoteStore) RecordAbsent(ctx context.Context, repoID int64, dir string)
 //
 // The verification was made against keys read before this transaction; a change of the keys can have committed since (Q-DEB-133). The
 // keys are read again here under a share lock of the repository's row, and a signer that is no longer one of them is not recorded: the
-// decision says nothing was stored, and the release stays unverified for the job the change enqueued.
+// decision says nothing was stored, and the release stays unverified for the job the change enqueued. The same holds for a verification
+// made under deb.acceptExpiredKeys after the setting was switched off (Q-DEB-7390).
 func (s remoteStore) RecordVerified(ctx context.Context, in rows.ReleaseRecord) (rows.ReleaseDecision, error) {
 	var dec rows.ReleaseDecision
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
@@ -215,7 +216,7 @@ func (s remoteStore) RecordVerified(ctx context.Context, in rows.ReleaseRecord) 
 		if err != nil {
 			return err
 		}
-		if !signerIsCurrent(keys, in.VerifiedBy) {
+		if !signerIsCurrent(rows.UpstreamKeys{Armored: strings.TrimSpace(keys.UpstreamKeys), AcceptExpired: keys.AcceptExpired}, in) {
 			return nil
 		}
 		dec, err = s.record(ctx, tx, qs, in)
@@ -224,32 +225,32 @@ func (s remoteStore) RecordVerified(ctx context.Context, in rows.ReleaseRecord) 
 	return dec, err
 }
 
-// UpstreamKeys reads deb.upstreamKeys of a remote repository under a share lock of its row, in the caller's transaction (R-DEB-020,
+// UpstreamKeys reads deb.upstreamKeys and deb.acceptExpiredKeys of a remote repository under a share lock of its row, in the caller's transaction (R-DEB-020,
 // Q-DEB-133): a change of the keys that has not committed is waited for, and one that starts later waits for the caller's commit.
-func (s remoteStore) UpstreamKeys(ctx context.Context, tx meta.Tx, repoID int64) (string, error) {
-	var keys string
+func (s remoteStore) UpstreamKeys(ctx context.Context, tx meta.Tx, repoID int64) (rows.UpstreamKeys, error) {
+	var keys q.DebRemoteUpstreamKeysSharedRow
 	err := s.g().read(ctx, tx, func(qs *q.Queries) (err error) {
 		keys, err = qs.DebRemoteUpstreamKeysShared(ctx, repoID)
 		return err
 	})
-	return strings.TrimSpace(keys), err
+	return rows.UpstreamKeys{Armored: strings.TrimSpace(keys.UpstreamKeys), AcceptExpired: keys.AcceptExpired}, err
 }
 
 // signerIsCurrent reports whether a recorded verification still holds under a set of upstream keys: a release recorded without a signer
-// always does, one with a signer only while the signer's certificate is in the set (Q-DEB-133).
-func signerIsCurrent(keys, signer string) bool {
-	if signer == "" {
+// always does, one with a signer only while the signer's certificate is in the set (Q-DEB-133), and one verified under
+// deb.acceptExpiredKeys only while the setting is on (Q-DEB-7390).
+func signerIsCurrent(keys rows.UpstreamKeys, in rows.ReleaseRecord) bool {
+	if in.VerifiedBy == "" {
 		return true
 	}
-	keys = strings.TrimSpace(keys)
-	if keys == "" {
+	if !keys.Set() || (in.AcceptExpired && !keys.AcceptExpired) {
 		return false
 	}
-	certs, err := openpgp.ParseStoredArchiveKeys([]byte(keys), openpgp.Limits{})
+	certs, err := openpgp.ParseStoredArchiveKeys([]byte(keys.Armored), openpgp.Limits{}, openpgp.KeyPolicy{})
 	if err != nil {
 		return false
 	}
-	return slices.ContainsFunc(certs, func(c openpgp.Certificate) bool { return strings.EqualFold(c.Fingerprint, signer) })
+	return slices.ContainsFunc(certs, func(c openpgp.Certificate) bool { return strings.EqualFold(c.Fingerprint, in.VerifiedBy) })
 }
 
 // Release reads the stored release document that names a directory's index files: the InRelease when the upstream has one, else the

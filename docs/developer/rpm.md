@@ -200,6 +200,9 @@ connection test takes keys that have expired (`probeOnly`): its stage Signature 
 ([Q-RPM-1873](../spec/formats/rpm.md#q-rpm-1873--a-connection-test-runs-with-a-key-that-has-expired-and-its-stage-signature-names-it)). A remote reads the
 saved text with `ParseStoredArchiveKeys`; no reader of the setting may use the strict `ParseCertificates` or `ParseStoredCertificates`.
 
+`rpm.acceptExpiredKeys` ([Q-RPM-14500](../spec/formats/rpm.md#q-rpm-14500--a-remote-of-an-archive-accepts-keys-that-have-expired-since-by-a-setting-of-its-own)) is
+the `KeyPolicy` both parsers take. `keysOf` hashes it with the text, so a stored pair is verified again when it is switched.
+
 ## A remote without keys
 
 A remote of no preset, or of a preset whose keys were removed, holds no `rpm.upstreamKeys`. Its connection test asks `repomd.xml.asc`

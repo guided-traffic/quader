@@ -28,7 +28,7 @@ flowchart TD
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
-The group **Upstream** of the creation form, and the open section of the settings page:
+The group **Upstream** of the creation form and the settings page:
 
 | Part | What it does |
 |---|---|
@@ -71,6 +71,7 @@ decided; a failed stage names its reason, **Technical details** the upstream's a
 | HTTP | a `5xx`, or a redirect Quader refuses |
 | Credential | the credential refused or needed; a registry's token service on a host not listed (offers **Allow**) |
 | Format | nothing at the address (a generic remote offers **Try a file**), or a wrong root, often a website |
+| Signature (Debian, RPM, apk) | no valid upstream key verifies the metadata |
 
 The reason names the root the format expects:
 
@@ -127,7 +128,7 @@ A mirror of a well-known registry's address needs a bound: patterns that each st
 |---|---|
 | **Off** | Pull-through; no pass runs |
 | **Paused** | No pass starts |
-| **No bound** | A well-known registry without patterns or a limit: no pass runs until it has one |
+| **No bound** | A well-known registry without patterns or a limit: no pass runs |
 | **Scheduled** | The next pass starts when due |
 | **Running**, **Waiting** | A pass is in progress; **Waiting** after a rate limit, a failure or a release |
 | **Bound reached** | The storage limit, a quota or the store's capacity stops additions |
@@ -139,7 +140,7 @@ a full pass**. A Maintainer gets **Run a pass now** without **Pause**; without t
 under the repository's facts. Anyone without `repositories:write-config` may ask 10 minutes after the last pass ended
 (`mirror_pass_too_soon`). The pass is a job of kind `mirror-pass` ([Monitor](../operate/monitor.md#jobs)).
 
-**Show them** beside **Packages failed** lists each package, newest first: why in one sentence, whether a pass tries again, and,
+**Show them** beside **Packages failed** lists each package, newest first: why, whether a pass tries again, and,
 opened, the stages and facts of [a row of Downloads](remote-downloads.md#the-tab-downloads).
 
 ## Delivery of a remote repository

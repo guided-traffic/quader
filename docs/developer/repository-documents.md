@@ -140,6 +140,7 @@ remote:
 deb:
   upstreamKeys: null                    # default: the releases are stored unverified; an ASCII-armored block of 1 to 32 public certificates, at most 256 KiB
   upstreamKeyList: []                   # read-only: each key of upstreamKeys with fingerprint, userId and created, derived on save
+  acceptExpiredKeys: false              # default; true: a key that has expired since verifies what it signed while valid (an archive); needs upstreamKeys (422, reason needs_other)
   mirror:                               # present in both modes, read in mode mirror
     suites: []                          # default; 1 to 32, required in mode mirror (422 required); example: [trixie, trixie-updates]
     components: [main]                  # default; 1 to 32
@@ -163,8 +164,10 @@ deb:
   label: apt                            # default: the repository key
 ```
 
-- `deb.upstreamKeys` is checked on save: a block that does not parse (only `PGP PUBLIC KEY BLOCK` armor), holds secret key material, or
-  holds a revoked, expired or non-signing key or a signing key of RSA or DSA below 2048 bits answers `422 invalid_value` at `/deb/upstreamKeys`. A
+- `deb.upstreamKeys` is checked on save: a block that does not parse (only `PGP PUBLIC KEY BLOCK` armor), holds secret key material, a
+  non-signing key or a signing key of RSA or DSA below 2048 bits, or no key that is valid now answers `422 invalid_value` at `/deb/upstreamKeys`.
+  `deb.acceptExpiredKeys` takes a file whose keys have expired and carries the warning `deb_expired_keys_accepted`. `rpm.upstreamKeys` and
+  `rpm.acceptExpiredKeys` follow the same rules. A
   remote without keys carries the warning `deb_upstream_unverified` and cannot be a mirror (`422 deb_upstream_keys_required`). An
   update that removes fingerprints is journaled as the part `debUpstreamKeysRemoved` of `repository.narrowed`.
 - A virtual repository gets its own signing key at its creation and its first build at once; later builds follow a member's publication (at most

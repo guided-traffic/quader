@@ -568,7 +568,7 @@ func (x *Indexer) remoteMember(ctx context.Context, vr VirtualRepo, m VirtualMem
 	if !ok || info.Class != "remote" {
 		return nil, none, nil, nil
 	}
-	if info.Keys == "" {
+	if !info.Keys.Set() {
 		return nil, none, nil, &memberError{reason: ReasonMemberUnverified, member: m.Name, detail: "no upstream keys"}
 	}
 	up, err := x.Remote.Background.Upstream(ctx, m.ID, "virtual-"+vr.Key)

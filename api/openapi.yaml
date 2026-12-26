@@ -45224,6 +45224,8 @@ components:
             - reservation_names_owned
             - reservations_inert
             - deb_upstream_unverified
+            - rpm_expired_keys_accepted
+            - deb_expired_keys_accepted
             - plain_http_upstream
             - source_network_single_address
             - unused_cache_removed
@@ -49674,7 +49676,8 @@ components:
             `probe_error`, the request's reasons for a signature asked beside the probe, and the format's `apk_upstream_signature_invalid`,
             `apk_index_unreadable`, `rpm_upstream_signature_invalid`, `rpm_upstream_keys_missing`, `rpm_repomd_unreadable`,
             `deb_upstream_signature_invalid`, `deb_release_invalid`, or `upstream_keys_expired`, whose facts `expiredKey` name the
-            keys by their user IDs (Q-RPM-1873); it is skipped with `nothing_signed_asked` where the test asked no file the upstream
+            keys by their user IDs (Q-RPM-1873); with `acceptExpiredKeys` such keys verify as a fetch lets them, and a passed stage names
+            the day the key of its fact `signedBy` expired in the fact `signerExpired` (Q-RPM-14500); it is skipped with `nothing_signed_asked` where the test asked no file the upstream
             signs (Q-DEB-1321). The format's own
             stages (Q-ARCH-1462): `response_too_large`, `probe_error`, the request's reasons for a file a stage asks, and CRAN's
             `cran_index_unreadable`, `cran_file_absent` or `cran_file_mismatch`, VS Code extensions' `vsx_registry_unreadable`,
@@ -57219,6 +57222,14 @@ components:
             Remote repositories (R-RPM-017). The OpenPGP keys that sign the upstream's `repomd.xml`, one
             key file of 1 to 32 keys; with them the remote stores only metadata one of them verifies. They are checked as
             `deb.upstreamKeys` is.
+        acceptExpiredKeys:
+          type: boolean
+          default: false
+          description: |
+            Remote repositories (R-RPM-017, Q-RPM-14500). For an archive that no longer changes: a key of `upstreamKeys` that has expired
+            since still verifies what it signed while it was valid, and a file whose keys have all expired is taken. A revoked key, one
+            too weak to trust and a signature dated after the key's expiry verify nothing either way. It needs `upstreamKeys`, and every
+            write of a remote that has it on answers the warning `rpm_expired_keys_accepted`.
         paths:
           type: array
           maxItems: 256
@@ -57603,6 +57614,14 @@ components:
             file whose keys have expired with the reason `expired` and their `names`, a key too weak to trust with `weak_key`, and a text
             without a key Quader takes with `public_key`. `null` leaves the remote
             unverified; a mirror needs them (`422 required`), and a member of a virtual repository too (the reason `needs_other` at the member).
+        acceptExpiredKeys:
+          type: boolean
+          default: false
+          description: |
+            Remote repositories (R-DEB-020, Q-DEB-7390). For an archive that no longer changes: a key of `upstreamKeys` that has expired
+            since still verifies what it signed while it was valid, and a file whose keys have all expired is taken. A revoked key, one
+            too weak to trust and a signature dated after the key's expiry verify nothing either way. It needs `upstreamKeys`, and every
+            write of a remote that has it on answers the warning `deb_expired_keys_accepted`.
         upstreamKeyList:
           type: array
           readOnly: true

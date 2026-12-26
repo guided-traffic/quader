@@ -128,6 +128,13 @@ func repositoryFields() []field {
 			description: "The settings of the Debian (APT) format, the `deb` member of a repository document (R-REPO-004, R-DEB-008, R-DEB-024). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_DebSettingsSchemaEqualsTheOpenAPIMember` fails on any difference between the two. A setting that does not apply to the class of the repository answers 422 `not_applicable`: `architectures`, `compression`, `origin` and `label` are for local and virtual repositories, `suites` and `components` for virtual ones, `upstreamKeys` and `mirror` for remote ones. An omitted setting takes its default. A change of `architectures`, `compression`, `origin`, `label`, `suites` or `components` raises the `changeSeq` of every suite of the repository, so the next build reflects it. The repository document reads back the read-only `upstreamKeyList` of a remote's keys beside it.",
 			fields: []field{
 				{
+					name:        "accept_expired_keys",
+					json:        "acceptExpiredKeys",
+					kind:        kindBool,
+					description: "Remote repositories (R-DEB-020, Q-DEB-7390). For an archive that no longer changes: a key of `upstreamKeys` that has expired since still verifies what it signed while it was valid, and a file whose keys have all expired is taken. A revoked key, one too weak to trust and a signature dated after the key's expiry verify nothing either way. It needs `upstreamKeys`, and every write of a remote that has it on answers the warning `deb_expired_keys_accepted`.",
+					def:         "false",
+				},
+				{
 					name:        "architectures",
 					json:        "architectures",
 					kind:        kindStrings,
@@ -1246,6 +1253,13 @@ func repositoryFields() []field {
 			block:       blockFormat,
 			description: "The settings of the RPM format, the `rpm` member of a repository document (R-REPO-004, formats/rpm.md R-RPM-002, R-RPM-017, R-RPM-019). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. A setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. An omitted setting takes its default.",
 			fields: []field{
+				{
+					name:        "accept_expired_keys",
+					json:        "acceptExpiredKeys",
+					kind:        kindBool,
+					description: "Remote repositories (R-RPM-017, Q-RPM-14500). For an archive that no longer changes: a key of `upstreamKeys` that has expired since still verifies what it signed while it was valid, and a file whose keys have all expired is taken. A revoked key, one too weak to trust and a signature dated after the key's expiry verify nothing either way. It needs `upstreamKeys`, and every write of a remote that has it on answers the warning `rpm_expired_keys_accepted`.",
+					def:         "false",
+				},
 				{
 					name:        "depth",
 					json:        "depth",

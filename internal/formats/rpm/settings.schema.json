@@ -23,6 +23,13 @@
       "maxLength": 65536,
       "x-quader-classes": ["remote"]
     },
+    "acceptExpiredKeys": {
+      "title": "Accept signatures of expired keys",
+      "description": "For an archive that no longer changes: a key that has expired since still verifies what it signed while it was valid. Leave it off for a repository that is still updated: an expired key there means the upstream has a new one.",
+      "type": "boolean",
+      "default": false,
+      "x-quader-classes": ["remote"]
+    },
     "paths": {
       "title": "Paths of remote members",
       "description": "The folders with an index of their own that the remote members serve here, such as 10/BaseOS/aarch64/os. The indexes of the local members are always served.",

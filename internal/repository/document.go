@@ -116,7 +116,7 @@ type Settings struct {
 	// probeOnly marks the document of an unsaved upstream test (UpstreamTestUnsaved): a format's rule that only a saved repository
 	// needs (apk's required upstream keys, a key of an RPM or Debian remote that has not expired) leaves it to the test's stages to say what is missing.
 	probeOnly bool
-	// keysStand marks an update that leaves deb.upstreamKeys and rpm.upstreamKeys as they are stored (sameArchiveKeys): they were checked
+	// keysStand marks an update that leaves deb.upstreamKeys and rpm.upstreamKeys, and acceptExpiredKeys beside them, as they are stored (sameArchiveKeys): they were checked
 	// when they were saved and are not checked again (Q-RPM-1870).
 	keysStand bool
 }
@@ -221,7 +221,7 @@ type Warning struct {
 func WarningCodes() []string {
 	return []string{
 		WarningMemberInactive, warningNoMembers, warningUnprotected, warningUnscopedOnly, codeClaimOverlaps,
-		warningDebUpstreamUnverified, WarnPlainHTTPUpstream, WarnSourceNetworkSingle, WarnUnusedRetention, WarnMirrorUnbounded,
+		warningDebUpstreamUnverified, warningRPMExpiredKeysAccepted, warningDebExpiredKeysAccepted, WarnPlainHTTPUpstream, WarnSourceNetworkSingle, WarnUnusedRetention, WarnMirrorUnbounded,
 		WarningPublicPopulatesRemote, WarningPublicNotAllowedLowered,
 	}
 }
