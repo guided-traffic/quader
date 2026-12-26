@@ -42550,8 +42550,9 @@ spec:** R-UI-011's table.
 images and tags it did not have; for Ollama the manifest each tag of a model names and the models and tags it did not have; for Hugging
 Face a model's information, the commit each branch and tag names and the models and files it did not have (its datasets are deferred,
 [formats/huggingface.md](formats/huggingface.md) Q-HF-2); for generic where the upstream redirects a file within its own address and the
-files it did not have ([formats/generic.md](formats/generic.md) R-GENERIC-021); for every other format, as before, the package lists, the
-versions and the packages it did not have.
+files it did not have, then that stored files stay, when they are compared with the upstream's, and what an invalidation does for them
+([formats/generic.md](formats/generic.md) R-GENERIC-021); for every other format, as before, the package lists, the versions and the
+packages it did not have.
 
 ### Q-UI-2099 · No screen offers the installation-wide cache flush
 

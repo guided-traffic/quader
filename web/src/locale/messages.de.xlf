@@ -53205,7 +53205,7 @@
     </unit>
     <unit id="repo.cache.invalidate.intro-oci">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:538</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:543</note>
       </notes>
       <segment>
         <source>Quader keeps what the upstream answered (tag lists, the manifest each tag names, and the images and tags it did not have) for the repository&apos;s cache period. Invalidate the cache when the upstream changed and clients should see it now.</source>
@@ -53214,7 +53214,7 @@
     </unit>
     <unit id="repo.cache.invalidate.intro-ollama">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:540</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:545</note>
       </notes>
       <segment>
         <source>Quader keeps what the upstream answered (the manifest each tag of a model names, and the models and tags it did not have) for the repository&apos;s cache period. Invalidate the cache when the upstream changed and clients should see it now.</source>
@@ -53223,7 +53223,7 @@
     </unit>
     <unit id="repo.cache.invalidate.intro-huggingface">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:542</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:547</note>
       </notes>
       <segment>
         <source>Quader keeps what the upstream answered (a model&apos;s information, the commit each branch and tag names, and the models and files it did not have) for the repository&apos;s cache period. Invalidate the cache when the upstream changed and clients should see it now.</source>
@@ -53232,16 +53232,16 @@
     </unit>
     <unit id="repo.cache.invalidate.intro-generic">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:544</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:549</note>
       </notes>
       <segment>
-        <source>Quader keeps what the upstream answered (where it redirects a file within its own address, and the files it did not have) for the repository&apos;s cache period. Invalidate the cache when the upstream changed and clients should see it now.</source>
-        <target>Quader behält, was der Upstream geantwortet hat (wohin er eine Datei innerhalb seiner eigenen Adresse umleitet, und die Dateien, die er nicht hatte), für die Cache-Dauer des Repositorys. Invalidieren Sie den Cache, wenn sich der Upstream geändert hat und Clients das jetzt sehen sollen.</target>
+        <source>Quader keeps what the upstream answered (where it redirects a file within its own address, and the files it did not have) for the repository&apos;s cache period. Invalidate the cache when clients should see a change of these now. Stored files stay. While “Follow files the upstream changes” is on, a stored file is compared with the upstream&apos;s when it is read after the metadata period. Invalidating does not shorten that period for a newly stored file; one that was already compared is compared again when it is read, usually within five minutes.</source>
+        <target>Quader behält, was der Upstream geantwortet hat (wohin er eine Datei innerhalb seiner eigenen Adresse umleitet, und die Dateien, die er nicht hatte), für die Cache-Dauer des Repositorys. Invalidieren Sie den Cache, wenn Clients eine Änderung daran jetzt sehen sollen. Gespeicherte Dateien bleiben. Solange „Vom Upstream geänderte Dateien übernehmen“ eingeschaltet ist, wird eine gespeicherte Datei mit der des Upstreams verglichen, wenn sie nach der Cache-Dauer der Metadaten gelesen wird. Das Invalidieren verkürzt diese Dauer für eine neu gespeicherte Datei nicht; eine schon verglichene wird beim Lesen erneut verglichen, meist innerhalb von fünf Minuten.</target>
       </segment>
     </unit>
     <unit id="repo.cache.invalidate.intro">
       <notes>
-        <note category="location">src/app/features/repositories/remote-cache.ts:546</note>
+        <note category="location">src/app/features/repositories/remote-cache.ts:551</note>
       </notes>
       <segment>
         <source>Quader keeps what the upstream answered (package lists, versions, and the packages it did not have) for the repository&apos;s cache period. Invalidate the cache when the upstream changed and clients should see it now.</source>

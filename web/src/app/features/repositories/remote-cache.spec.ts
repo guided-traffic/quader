@@ -200,6 +200,10 @@ describe('Keep a copy of every downloaded artifact (R-REPO-044)', () => {
     expect(await intro('huggingface')).toContain("(a model's information, the commit each branch and tag names, and the models and files it did not have)");
     expect(await intro('ollama')).toContain('(the manifest each tag of a model names, and the models and tags it did not have)');
     expect(await intro('generic')).toContain('(where it redirects a file within its own address, and the files it did not have)');
+    // A stored file follows the upstream by its own period, which an invalidation ends only once the file was compared (R-GENERIC-021).
+    expect(await intro('generic')).toContain('is on, a stored file is compared with the upstream\'s when it is read after the metadata period.');
+    expect(await intro('generic')).toContain('does not shorten that period for a newly stored file');
+    expect(await intro('npm')).not.toContain('stored file');
     expect(await intro('npm')).toContain('(package lists, versions, and the packages it did not have)');
   });
 

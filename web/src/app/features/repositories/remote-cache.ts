@@ -531,7 +531,12 @@ export function costOf(format: string): string {
   }
 }
 
-/** What a remote's cache holds, in its format's words (Q-UI-2098): the documents it keeps for the cache period and what it did not find. */
+/**
+ * What a remote's cache holds, in its format's words (Q-UI-2098): the documents it keeps for the cache period and what it did not find.
+ * A generic remote's stored files follow the upstream by a period of their own (formats/generic.md R-GENERIC-021): a file stored within it
+ * is not asked about, and a replica notices the invalidation of a file it compared within five minutes (`maxFreshNote` of revisit.go), later
+ * where the last question had no answer.
+ */
 export function introOf(format: string): string {
   switch (format) {
     case 'oci':
@@ -541,7 +546,7 @@ export function introOf(format: string): string {
     case 'huggingface':
       return $localize`:@@repo.cache.invalidate.intro-huggingface:Quader keeps what the upstream answered (a model's information, the commit each branch and tag names, and the models and files it did not have) for the repository's cache period. Invalidate the cache when the upstream changed and clients should see it now.`;
     case 'generic':
-      return $localize`:@@repo.cache.invalidate.intro-generic:Quader keeps what the upstream answered (where it redirects a file within its own address, and the files it did not have) for the repository's cache period. Invalidate the cache when the upstream changed and clients should see it now.`;
+      return $localize`:@@repo.cache.invalidate.intro-generic:Quader keeps what the upstream answered (where it redirects a file within its own address, and the files it did not have) for the repository's cache period. Invalidate the cache when clients should see a change of these now. Stored files stay. While “Follow files the upstream changes” is on, a stored file is compared with the upstream's when it is read after the metadata period. Invalidating does not shorten that period for a newly stored file; one that was already compared is compared again when it is read, usually within five minutes.`;
     default:
       return $localize`:@@repo.cache.invalidate.intro:Quader keeps what the upstream answered (package lists, versions, and the packages it did not have) for the repository's cache period. Invalidate the cache when the upstream changed and clients should see it now.`;
   }
