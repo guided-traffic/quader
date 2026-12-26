@@ -671,7 +671,7 @@ Gaps the project has already written down (an `H-` id, a decision), met again in
 | H-452 (`docs/spec/bastion.md`) | Entries of evicted bytes stay; a distinct query makes a new entry for the same bytes | Low | `internal/bastion/engine/entries.go:100` |
 | H-2327, H-2335 (`docs/spec/bastion.md`) | A README is inserted into the page as rendered HTML (`template.HTML`); its safety is the sanitizer's | Low | `internal/bastion/gui/page/render.go:32` |
 | H-428 (`docs/spec/bastion.md`) | The operations listener serves metrics without authentication | Low | `internal/bastion/server/server.go` (ops handler) |
-| H-460, H-387 (`docs/spec/bastion.md`) | The entry signing key and the Bastion token are bearer secrets on the Bastion; who holds them writes entries or speaks as the Bastion | Low | `internal/bastion/cache/sign.go:46`, `internal/bastion/mainclient/client.go` |
+| H-460 (closed by GAP-4a on 2026-12-26), H-387 (`docs/spec/bastion.md`) | The entry signing key and the Bastion token are bearer secrets on the Bastion; who holds them writes entries or speaks as the Bastion | Low | `internal/bastion/cache/sign.go:46`, `internal/bastion/mainclient/client.go` |
 | H-2280 (`docs/spec/bastion.md`) | The main installation sets the Bastion's limits; a taken-over main installation loosens them | Low | `internal/bastion/settings` (not read) |
 | H-458 (`docs/spec/bastion.md`) | The base URL a replica reports chooses among the listed addresses | Low | `internal/bastionmain/contact.go` |
 | H-2443, H-2306, table at `docs/security/bastion.md:88` | The feed is not cut per registration: every Bastion token reads the revocations and change marks of the whole installation, a disabled one too | Low | `internal/bastionmain/feed.go:686` |
@@ -680,7 +680,7 @@ Gaps the project has already written down (an `H-` id, a decision), met again in
 | H-2282 | The usage and the state a Bastion reports are its word | Low | `internal/bastionmain/report.go:119` |
 | H-2326, H-2338 | Pages and searches over many addresses cost a Bastion's CPU | Low | `internal/bastion/catalogue/index.go:253` |
 | H-2327, H-2335 | Authors' README HTML is shown on the Bastion's origin as the catalogue stored it | Low | `internal/bastion/gui/seo.go:460`, `:566` |
-| H-460 | Without a signing key the entries on the volume are not authenticated | Medium | `internal/bastion/cache/sign.go:76` |
+| H-460 (closed by GAP-4a on 2026-12-26) | Without a signing key the entries on the volume are not authenticated | Medium | `internal/bastion/cache/sign.go:76` |
 | H-522 | The chart restricts no egress of the Bastion pods | Low | `deploy/helm/quader-bastion/templates/networkpolicy.yaml` |
 | H-2305 | The Bastion token reads its registration's public catalogue in bulk | Low | `internal/api/v1/bastion_catalogue_api.go:108` |
 | H-438 | The interface calls of a Bastion share the read budget of its token | Low | `internal/api/v1/bastion_catalogue_api.go`, `bastion_feed_api.go` |
@@ -691,7 +691,7 @@ Gaps the project has already written down (an `H-` id, a decision), met again in
 | H-2327, H-2335 | A catalogue README is rendered as HTML the main installation sanitised, trusted by the Bastion | Low | `internal/bastion/gui/seo.go:566` |
 | H-2325 | The GUI's rebased pages trust the main installation's catalogue | Info | `internal/bastion/gui/rebase.go` |
 | `docs/security/bastion.md:297` | Blocks and counters in Valkey are not signed; who writes Valkey blocks or unblocks | Medium | `internal/bastion/shared/valkey.go` (`valkeyBlocks`) |
-| H-460, H-2316 | Without a signing key the entries and answers are not signed | Medium | `internal/bastion/server/server.go` (`buildDeps`) |
+| H-460, H-2316 (both closed by GAP-4a on 2026-12-26) | Without a signing key the entries and answers are not signed | Medium | `internal/bastion/server/server.go` (`buildDeps`) |
 | H-2280 | The Bastion applies whatever settings the main installation pushes | Info | `internal/bastion/settings/holder.go` |
 | H-1102 | A change of the malware settings gives no feed entry | Low | `internal/bastionmain/feed.go:81` |
 | `docs/security/bastion.md:162`, Q-AUTHZ-235 | Declaring a token again lifts its revocation | Low | `internal/meta/postgres/queries/bastion_registration.sql:275` |
@@ -705,7 +705,7 @@ Gaps the project has already written down (an `H-` id, a decision), met again in
 | H-2326, H-2338 | The documentation search of `internal/bastion/catalogue/docs.go` reads every entry that holds a common word | Low | `docs/security/bastion.md:1408`, `:1428` |
 | H-386 | A token holder adds download events and served reports; `ServedReport.Validate` bounds their form only | Medium | `docs/spec/bastion.md:19091` |
 | H-438 | The downloads call reads a body of about 22 MiB whole per batch inside the token's read budget (`downloadsBodyLimit`) | Low | `docs/spec/bastion.md:19230`, `:1173` |
-| H-460 | The reporter's spool lines and the catalogue's state record on the volume are not authenticated without a signing key | Medium | `docs/spec/bastion.md:19465` |
+| H-460 (closed by GAP-4a on 2026-12-26; the audit spool stays unsigned) | The reporter's spool lines and the catalogue's state record on the volume are not authenticated without a signing key | Medium | `docs/spec/bastion.md:19465` |
 | H-389, H-2449 | Without Valkey the budgets, blocks and the usage buffer of this round's files count per replica | Low | `docs/spec/bastion.md:19136`, `docs/security/bastion.md:1673` |
 | H-522 | The chart renders no egress rule for the Bastion pods | Medium | `docs/security/bastion.md:909` |
 
