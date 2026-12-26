@@ -204,23 +204,18 @@ func isUnavailable(err error) bool {
 	return ok && e.Kind == errs.Unavailable
 }
 
-// Logout is npm logout (R-AUTH-035): when the token in the path is the token that authenticates the request and
-// auth.clients.npm_logout_revokes is on, it is revoked with the reason npm-logout. Whatever happens, the caller answers 200: npm
-// keeps its credential on any error, and the answer says nothing about another token. The error is for the log only.
-func (s *Service) Logout(ctx context.Context, presentedTokenID string, owner principal.Caller, pathToken string) error {
-	if !s.o.Clients.NpmLogoutRevokes || presentedTokenID == "" || pathToken == "" {
+// Logout is npm logout (R-AUTH-035): with auth.clients.npm_logout_revokes on, the token in the path is revoked by its value with the
+// reason npm-logout, for whoever knows it, as a revocation by value is (R-AUTH-029), out of the same budget of the address. Whatever
+// happens, the caller answers 200: npm keeps its credential on any error, and the answer says nothing about the token. The error is for
+// the log only.
+func (s *Service) Logout(ctx context.Context, c principal.Caller, addr netip.Addr, pathToken string) error {
+	if !s.o.Clients.NpmLogoutRevokes {
 		return nil
 	}
-	if !s.presents(ctx, pathToken, presentedTokenID, owner) {
-		return nil
+	if s.o.Revocations != nil {
+		if ok, _ := s.o.Revocations.Allow(ctx, bucketOf(addr)); !ok {
+			return errs.E(errs.RateLimited, errs.CodeRateLimited, "too many revocations from this address (auth.token_revocations)")
+		}
 	}
-	_, err := s.o.Tokens.Revoke(ctx, owner, presentedTokenID, "npm-logout")
-	return err
-}
-
-// presents reports whether the token in the path is the token of the presented credential: a value that is no valid token, or
-// another one, is not, and its refusal is no error of the logout.
-func (s *Service) presents(ctx context.Context, pathToken, presentedTokenID string, owner principal.Caller) bool {
-	info, err := s.o.Tokens.Check(ctx, pathToken, token.Request{Source: owner.Source})
-	return err == nil && info.ID == presentedTokenID
+	return s.o.Tokens.RevokeAtLogout(ctx, c, pathToken)
 }

@@ -371,6 +371,7 @@ func TestR_AUTH_035_NpmLegacyLoginAndLogout(t *testing.T) {
 		!strings.Contains(string(a.Body), "use an access token as password") {
 		t.Fatalf("legacy login with a password: %d %s", a.Status, a.Body)
 	}
+	other := e.st.Token(e.alice, scope.Default())
 	if a := e.st.Do(e.a, "DELETE", "/api/npm/it/npm-local/-/user/token/"+e.tokA, e.tokA, nil); a.Status != 200 {
 		t.Fatalf("logout: %d %s", a.Status, a.Body)
 	}
@@ -387,6 +388,19 @@ func TestR_AUTH_035_NpmLegacyLoginAndLogout(t *testing.T) {
 	}
 	if n := e.st.Number(`SELECT count(*) FROM api_token WHERE revocation_reason = 'npm-logout'`); n != 1 {
 		t.Fatalf("%d tokens revoked by npm-logout", n)
+	}
+	// The client keeps the token line and sends it with its next login and logout: neither reads it.
+	if a := e.st.Do(e.b, "POST", npmLogin, e.tokA, "{}"); a.Status != 200 {
+		t.Fatalf("the web login's start with a revoked token line: %d %s", a.Status, a.Body)
+	}
+	if a := e.st.Do(e.b, "PUT", path, e.tokA, `{"name":"alice","password":"`+other+`"}`); a.Status != 201 || a.JSON(t)["token"] != other {
+		t.Fatalf("legacy login with a revoked token line: %d %s", a.Status, a.Body)
+	}
+	if a := e.st.Do(e.b, "DELETE", "/api/npm/it/npm-local/-/user/token/"+e.tokA, e.tokA, nil); a.Status != 200 {
+		t.Fatalf("a second logout: %d %s", a.Status, a.Body)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM api_token WHERE revocation_reason = 'npm-logout'`); n != 1 {
+		t.Fatalf("%d tokens revoked after the second logout", n)
 	}
 }
 

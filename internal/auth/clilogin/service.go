@@ -59,7 +59,7 @@ type Tokens interface {
 	Precheck(ctx context.Context, r token.CreateRequest) error
 	PATMaxTTL(ctx context.Context) (time.Duration, error)
 	Check(ctx context.Context, raw string, req token.Request) (token.Info, error)
-	Revoke(ctx context.Context, c principal.Caller, id, reason string) ([]token.Revoked, error)
+	RevokeAtLogout(ctx context.Context, c principal.Caller, raw string) error
 }
 
 // FailureLimiter is the count-only limiter auth.device_code_failures (R-AUTH-036, R-AUTH-038): asked before a user code is looked up,
@@ -74,19 +74,23 @@ type StartLimiter interface {
 	Allow(ctx context.Context, bucket string) (ok bool, retryAfter time.Duration)
 }
 
+// bucketOf is the bucket of a client address in the limits counted per address: an IPv6 address counts as its /64 (R-AUTH-038).
+func bucketOf(addr netip.Addr) string {
+	addr = addr.Unmap()
+	if addr.Is6() {
+		if p, err := addr.WithZone("").Prefix(64); err == nil {
+			return p.String()
+		}
+	}
+	return addr.String()
+}
+
 // admitStart takes a start of the address from auth.flow_starts; a refusal answers 429 with Retry-After.
 func (s *Service) admitStart(ctx context.Context, addr netip.Addr) error {
 	if s.o.Starts == nil || !addr.IsValid() {
 		return nil
 	}
-	addr = addr.Unmap()
-	bucket := addr.String()
-	if addr.Is6() {
-		if p, err := addr.WithZone("").Prefix(64); err == nil {
-			bucket = p.String()
-		}
-	}
-	ok, retry := s.o.Starts.Allow(ctx, bucket)
+	ok, retry := s.o.Starts.Allow(ctx, bucketOf(addr))
 	if ok {
 		return nil
 	}
@@ -115,6 +119,9 @@ type Options struct {
 	// Starts is the limiter auth.flow_starts, which a start of npm's web login and a device authorization take per client address
 	// (an IPv6 address per /64, R-AUTH-038): the starts write rows without a credential. Nil limits nothing (a test).
 	Starts StartLimiter
+	// Revocations is the limiter auth.token_revocations, which an npm logout takes per client address as a revocation by value does
+	// (R-AUTH-029, R-AUTH-035). Nil limits nothing (a test).
+	Revocations StartLimiter
 	// Throttle is the failed-credential throttle of a client address (R-AUTH-038), which the legacy login's password, a token,
 	// counts against like a credential of the authentication stage; nil throttles nothing.
 	Throttle func(addr netip.Addr) token.Throttle

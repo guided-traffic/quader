@@ -38,7 +38,7 @@ Or let the client log in ([From a command-line tool](../use/access-tokens.md#fro
 | Yarn Berry | `yarn npm login` with an existing token as the password; then add `npmAlwaysAuth: true` to the entry it writes under `npmRegistries` in `~/.yarnrc.yml`, or Yarn reads anonymously |
 | Yarn Classic | none: `yarn login` signs nothing in, use the snippet |
 
-`npm logout` revokes the token; `npm whoami` prints your user name (`sa:<name>` for a service account).
+When the stored token has run out, log in again: the new one replaces it. `npm logout` revokes the token and removes it; `npm whoami` prints your user name (`sa:<name>` for a service account).
 
 ## Install, publish and maintain
 

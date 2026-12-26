@@ -18,8 +18,8 @@ type CommandLineLogins interface {
 	// Legacy returns the token a password is: a valid personal or service-account token comes back unchanged, so the login creates no
 	// credential. Anything else answers errs.Unauthenticated.
 	Legacy(ctx context.Context, rq *Request, password string) (string, error)
-	// Logout revokes the token that authenticates rq when it is token. It never fails the request: the client keeps its credential on
-	// any error, and the answer says nothing about another token.
+	// Logout revokes token by its value, whoever sends it. It never fails the request: the client keeps its credential on any error, and
+	// the answer says nothing about the token.
 	Logout(ctx context.Context, rq *Request, token string)
 	// CodeLogin is the authorization code login the endpoint of rq offers (R-AUTH-036, Q-ARCH-1276); ok is false where it offers none:
 	// an endpoint that does not serve the management API, whose token endpoint the client calls, that names no page of the web

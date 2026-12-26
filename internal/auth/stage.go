@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -167,22 +168,18 @@ func (s *Stage) Authenticate(r *http.Request, ep EndpointRules) (Result, error) 
 		// checked either; the endpoint's anonymous switch decides it as for a request without any.
 		return s.noCredential(r, p, raw, ep)
 	}
+	if p != "" && ownCredential(r.Method, raw) {
+		// A step of npm's login carries its credential itself, in its body or its path, so the token line the client keeps for the
+		// registry decides nothing: a login replaces one that no longer authenticates (R-AUTH-034, R-AUTH-035).
+		return s.loginStep(r, p, raw, ep)
+	}
 	route := routeAnswer{ask: ep.APIKeyRoute, r: r}
 	if raw, ok := s.apiKey(r, &route); ok {
 		return s.byToken(r, p, ep, raw, MethodAPIKey, "")
 	}
 	scheme := schemeAnswer{ask: ep.SchemeRoute, r: r}
 	if secret, method, user, present := credentialHeader(r, &scheme); present {
-		secret = fromHubSpelling(r, ep, secret)
-		// A rule that opens something reads the escaped path too: /v2%2Fx is no registry route.
-		if method == MethodBearer && registrytoken.Is(secret) && isRegistryPath(p) && isRegistryPath(raw) {
-			return s.byRegistryToken(r, p, ep, secret, false)
-		}
-		if method == MethodBearer && registrytoken.Is(secret) && p != "" && ep.XetTokenRoute != nil && ep.XetTokenRoute(r) {
-			// A Xet token on a route that declares it (R-HF-029, ADR-486); everywhere else outside /v2/ no Quader token.
-			return s.byRegistryToken(r, p, ep, secret, true)
-		}
-		return s.byToken(r, p, ep, secret, method, user)
+		return s.byHeader(r, p, raw, ep, fromHubSpelling(r, ep, secret), method, user)
 	}
 	if downloadgrant.Present(r.URL.RawQuery) {
 		// A grant in the query of a request without Authorization (R-EP-021): the credential on a route that declares it, a 401
@@ -205,6 +202,22 @@ func (s *Stage) Authenticate(r *http.Request, ep EndpointRules) (Result, error) 
 		}
 	}
 	return s.noCredential(r, p, raw, ep)
+}
+
+// byHeader authenticates the credential of the Authorization header: a registry token on the routes that take one, a Quader token
+// everywhere else. path and raw are the readings of [rulePaths].
+func (s *Stage) byHeader(r *http.Request, path, raw string, ep EndpointRules, secret string, method Method, user string) (Result, error) {
+	if method == MethodBearer && registrytoken.Is(secret) {
+		// A rule that opens something reads the escaped path too: /v2%2Fx is no registry route.
+		if isRegistryPath(path) && isRegistryPath(raw) {
+			return s.byRegistryToken(r, path, ep, secret, false)
+		}
+		if path != "" && ep.XetTokenRoute != nil && ep.XetTokenRoute(r) {
+			// A Xet token on a route that declares it (R-HF-029, ADR-486); everywhere else outside /v2/ no Quader token.
+			return s.byRegistryToken(r, path, ep, secret, true)
+		}
+	}
+	return s.byToken(r, path, ep, secret, method, user)
 }
 
 // rulePaths are the two readings of the request path the stage's path rules take, where the process serves the route
@@ -713,6 +726,31 @@ func (s *Stage) noCredential(r *http.Request, path, raw string, ep EndpointRules
 	return s.fail(MethodNone, "no_credential", s.unauthenticated(r, path, errs.CodeCredentialsRequired, "This endpoint requires a credential.", false))
 }
 
+// loginStep decides a request of [ownCredential] as one without a credential. Two things still open an endpoint that admits none: the
+// client certificate its listener verified, and at the logout the token in its path, under every rule of the endpoint. Neither is a
+// caller of the request: the route's own credential is all it acts on.
+func (s *Stage) loginStep(r *http.Request, path, raw string, ep EndpointRules) (Result, error) {
+	if !ep.Anonymous && (!ep.SignIn || !alwaysOpen(r.Method, raw)) {
+		if ep.ClientCertificates {
+			if _, ok := byClientCertificate(r); ok {
+				return anonymousResult(), nil
+			}
+		}
+		if tok, ok := npmLogout(r.Method, raw); ok {
+			_, err := s.byToken(r, path, ep, tok, MethodBearer, "")
+			if err == nil {
+				return anonymousResult(), nil
+			}
+			if e, ok := errs.As(err); ok && e.Kind == errs.Unauthenticated {
+				// The answer of a request without a credential, so that it does not tell the route from an unknown path (R-EP-005).
+				err = s.unauthenticated(r, path, errs.CodeCredentialsRequired, "This endpoint requires a credential.", false)
+			}
+			return Result{}, err
+		}
+	}
+	return s.noCredential(r, path, raw, ep)
+}
+
 // byRegistryToken authenticates a registry token on a route below /v2/ (R-OCI-005), or with xet a Xet token on a route that declares
 // it (formats/huggingface.md R-HF-029, ADR-486): the MAC with the named key, the expiry and the endpoint first, without any lookup, so a
 // forged or tampered token costs no query; then its kind, so that a Xet token is refused below /v2/ and every other registry token on a
@@ -1057,9 +1095,10 @@ func sessionAllowed(method, p string) bool {
 // alwaysOpen lists the routes reachable without a credential on every endpoint whose surface holds ui, whatever its auth.anonymous
 // (R-AUTH-037 "Always unauthenticated"): reads of / (the redirect to the UI) and of the UI shell under /ui/, whose data comes from the
 // management API (Q-AUTH-19); the login options, the legal pages (R-UI-225), the banner, the theme and the form of a time, which the
-// sign-in screen shows or follows; the login tree, the CI exchange endpoint, revocation by value and npm's legacy login. None of them
-// reads content: a route joins the list with the sign-in that needs it. A credential sent to one of them is still evaluated. p is the
-// escaped path of [rulePaths]: a route reached only through an escape (/api/v1/tokens/revok%65) is not open.
+// sign-in screen shows or follows; the login tree, the CI exchange endpoint, revocation by value, and npm's legacy login and logout. None
+// of them reads content: a route joins the list with the sign-in that needs it. A credential sent to one of them is still evaluated,
+// but for the routes of [ownCredential]. p is the escaped path of [rulePaths]: a route reached only through an escape
+// (/api/v1/tokens/revok%65) is not open.
 func alwaysOpen(method, p string) bool {
 	switch {
 	case p == "/", p == "/ui", strings.HasPrefix(p, "/ui/"), p == "/api/v1/legal",
@@ -1072,7 +1111,24 @@ func alwaysOpen(method, p string) bool {
 	case p == "/api/v1/tokens/revoke":
 		return method == http.MethodPost
 	}
-	return false
+	_, logout := npmLogout(method, p)
+	return logout
+}
+
+// ownCredential reports whether a request is a step of npm's login that carries its credential itself (R-AUTH-034, R-AUTH-035): the web
+// login's start, which has none yet, its poll, whose secret is in the path, the legacy login, whose password in the body is the token,
+// and the logout, whose token is in the path. p is the escaped path of [rulePaths], as for [alwaysOpen].
+func ownCredential(method, p string) bool {
+	switch method {
+	case http.MethodPost:
+		return npmLoginStart(p)
+	case http.MethodPut:
+		return npmLegacyLogin(p)
+	case http.MethodGet, http.MethodHead:
+		return strings.HasPrefix(p, "/auth/cli/")
+	}
+	_, logout := npmLogout(method, p)
+	return logout
 }
 
 // browserLogin is the kind of command-line login a route starts.
@@ -1128,6 +1184,24 @@ func npmLegacyLogin(p string) bool {
 	}
 	doc, found := strings.CutPrefix(a.Rest, "-/user/org.couchdb.user:")
 	return found && doc != "" && !strings.Contains(doc, "/")
+}
+
+// npmLogout reports whether a request is npm's logout (R-AUTH-035), DELETE /api/npm/<projectKey>/<repoKey>/-/user/token/<token>, read by
+// qname.ParseAddress as npmLoginStart reads the start, and returns the token it names.
+func npmLogout(method, p string) (tok string, ok bool) {
+	if method != http.MethodDelete {
+		return "", false
+	}
+	a, ok := qname.ParseAddress(p)
+	if !ok || a.Family != qname.FamilyAPI || a.Format != "npm" {
+		return "", false
+	}
+	seg, found := strings.CutPrefix(a.Rest, "-/user/token/")
+	if !found || seg == "" || strings.Contains(seg, "/") {
+		return "", false
+	}
+	tok, err := url.PathUnescape(seg)
+	return tok, err == nil
 }
 
 // isExchangeRoute reports whether a request is a POST to a route that takes a

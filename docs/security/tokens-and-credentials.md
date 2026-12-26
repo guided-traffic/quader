@@ -25,6 +25,9 @@ rule; on every other endpoint a
 client certificate is no credential ([clamav-definitions.md](clamav-definitions.md#what-a-client-certificate-admits),
 [formats/clamav.md](../spec/formats/clamav.md) R-CLAMAV-010).
 
+npm's login start, its poll, its legacy login and its logout read none of these sources: each carries its credential in the body or the
+path ([command-line-login.md](command-line-login.md#what-an-anonymous-caller-can-do)).
+
 The path rules read two forms of the path (`rulePaths` in [stage.go](../../internal/auth/stage.go)). The rules that limit a
 request - the hard limit on an unsafe anonymous request to `/api/v1/`, the cookie's path rule of order 4 and the challenge -
 read the unescaped path, the one `ServeMux` routes by: it unescapes each segment, so `POST /api/v%31/projects` reaches the
@@ -419,7 +422,7 @@ transaction that consumes the approval (R-AUTH-034, R-AUTH-036): `created_via` `
 mint, the approver's own rights unless the approver narrows them, and no refresh token. Every rule of a PAT applies (the limit of active
 tokens, `auth.tokens.pat.allowed_groups`, revocation, the last use); the approval checks them before it is recorded, so a login whose token
 cannot be created is refused on the page. npm's legacy login mints nothing: it hands back the token typed as the password, and npm logout
-revokes the presented token with the reason `npm-logout`. Who takes part, the address binding and the user code are on
+revokes the token in its path, for whoever knows its value, with the reason `npm-logout`. Who takes part, the address binding and the user code are on
 [command-line-login.md](command-line-login.md).
 
 ## Bastion tokens

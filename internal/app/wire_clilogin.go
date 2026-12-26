@@ -47,7 +47,7 @@ func (a *App) cliLoginService() *clilogin.Service {
 		svc, err := clilogin.New(clilogin.Options{
 			DB: db, Tokens: id.tokens, Audit: a.auditRecorder(), UIBaseURL: a.cfg.Server.BaseURL, Config: cfg.CLILogin, Clients: cfg.Clients,
 			Scope: TokenScopeOptions(a.cfg), CodeFailures: lim.deviceCodes, AuthMetrics: id.metrics, Metrics: reg,
-			Starts: takeLimiter{lim.flowStarts},
+			Starts: takeLimiter{lim.flowStarts}, Revocations: takeLimiter{lim.tokenRevocations},
 			// The legacy login's password is a token: a refused one counts against the address's failed-credential budget, as one the
 			// authentication stage refuses does (R-AUTH-038).
 			Throttle: func(addr netip.Addr) token.Throttle { return auth.NewAddressThrottle(lim.failures, addr, exempt, "") },
@@ -103,16 +103,15 @@ func (h hostLogins) Legacy(ctx context.Context, _ *formats.Request, password str
 	return svc.Legacy(ctx, password, httpserver.InfoFrom(ctx).Client, caller.SourceFrom(ctx))
 }
 
-// Logout implements formats.CommandLineLogins: npm logout revokes the token that authenticates the request (R-AUTH-035). A failure is
-// logged and never answered.
+// Logout implements formats.CommandLineLogins: npm logout revokes the token in its path by value (R-AUTH-035). A failure is logged and
+// never answered.
 func (h hostLogins) Logout(ctx context.Context, _ *formats.Request, tok string) {
 	svc := h.a.cliLoginService()
 	if svc == nil {
 		return
 	}
-	p := caller.PrincipalFrom(ctx)
-	caller := principal.Caller{Actor: edge.ActorFrom(p), Source: caller.SourceFrom(ctx)}
-	if err := svc.Logout(ctx, p.Credential.TokenID, caller, tok); err != nil {
+	by := principal.Caller{Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx)}
+	if err := svc.Logout(ctx, by, httpserver.InfoFrom(ctx).Client, tok); err != nil {
 		httpserver.Logger(ctx).Warn("npm logout could not revoke its token; the client was answered 200 as always", "error", err)
 	}
 }

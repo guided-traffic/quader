@@ -39,22 +39,26 @@ func (s *Service) Revoke(ctx context.Context, c principal.Caller, id, reason str
 		return nil, principal.NotFound("The token")
 	}
 	var out []Revoked
-	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		qs := principal.Queries(tx)
-		rows, err := qs.IdentityTokenRow(ctx, id)
-		if err != nil {
-			return err
-		}
-		if len(rows) == 0 {
-			return principal.NotFound("The token")
-		}
-		if rows[0].Type == string(TypeSAT) && rows[0].CreatedVia == ViaConfiguration {
-			return errSCIMDeclared() // the values file rules the SCIM connector's declared token (Q-AUTH-661)
-		}
-		out, err = s.revokeTree(ctx, tx, qs, c, id, reason, false)
+	err := s.o.DB.InTx(ctx, func(tx meta.Tx) (err error) {
+		out, err = s.revokeRow(ctx, tx, principal.Queries(tx), c, id, reason)
 		return err
 	})
 	return out, principal.DBErr("token.revoke", err)
+}
+
+// revokeRow is Revoke inside tx.
+func (s *Service) revokeRow(ctx context.Context, tx meta.Tx, qs *q.Queries, c principal.Caller, id, reason string) ([]Revoked, error) {
+	rows, err := qs.IdentityTokenRow(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, principal.NotFound("The token")
+	}
+	if rows[0].Type == string(TypeSAT) && rows[0].CreatedVia == ViaConfiguration {
+		return nil, errSCIMDeclared() // the values file rules the SCIM connector's declared token (Q-AUTH-661)
+	}
+	return s.revokeTree(ctx, tx, qs, c, id, reason, false)
 }
 
 // revokeTree revokes the tree of id inside tx: the cascade, the change record
@@ -173,6 +177,25 @@ func (s *Service) RevokeByValue(ctx context.Context, c principal.Caller, raw str
 		return err
 	})
 	return out, principal.DBErr("token.revoke_by_value", err)
+}
+
+// RevokeAtLogout revokes the token with the value raw and the tokens derived from it, with the reason npm-logout (R-AUTH-035). Unlike
+// RevokeByValue it is no report of a leak: a rotation's successor is another line of the client's configuration and stays. A value that
+// is no token of the installation ends nothing and is no error; a token the values file declares is not revoked.
+func (s *Service) RevokeAtLogout(ctx context.Context, c principal.Caller, raw string) error {
+	if _, err := Check(raw); err != nil {
+		return nil //nolint:nilerr // the logout answers alike for every value
+	}
+	hash := Hash(raw)
+	return principal.DBErr("token.revoke_at_logout", s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		qs := principal.Queries(tx)
+		rows, err := qs.IdentityTokenBySecretForRevoke(ctx, hash[:])
+		if err != nil || len(rows) == 0 || rows[0].Declared {
+			return err
+		}
+		_, err = s.revokeRow(ctx, tx, qs, c, rows[0].ID, ReasonNPMLogout)
+		return err
+	}))
 }
 
 // RevokeAll revokes every active token of a principal (R-AUTH-029

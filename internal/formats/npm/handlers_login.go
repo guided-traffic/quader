@@ -110,9 +110,9 @@ func (f *Format) handleUser(_ context.Context, rq *formats.Request, w http.Respo
 	return writeJSON(w, http.StatusOK, map[string]string{"_id": couchUserPrefix + name, "name": name})
 }
 
-// handleLogout is DELETE -/user/token/{token}, npm logout (R-AUTH-035): the token is revoked when it is the token that authenticates
-// the request; the answer is 200 {"ok": true} in every case, because npm keeps its credential on any error and the answer must say
-// nothing about another token.
+// handleLogout is DELETE -/user/token/{token}, npm logout (R-AUTH-035): the token in the path is revoked by its value; the
+// answer is 200 {"ok": true} in every case, because npm keeps its credential on any error and the answer must say nothing about the
+// token.
 func (f *Format) handleLogout(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	rq.Host.Logins().Logout(ctx, rq, rq.Params["token"])
 	w.Header().Set("Cache-Control", "no-store")

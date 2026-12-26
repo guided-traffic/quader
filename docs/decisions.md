@@ -18327,10 +18327,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-168 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+169 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 168 questions</summary>
+<summary>Q-AUTH: 169 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18502,6 +18502,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-1360](spec/identity-and-authentication.md#q-auth-1360--a-token-of-the-scim-connector-carries-the-empty-scope-and-no-policy-names-the-connector) | A token of the SCIM connector carries the empty scope, and no policy names the connector | Decided by the development agent on 2026-12-25 | (a) The connector's tokens carry the empty scope, and policies refuse the account | — |
 | [Q-AUTH-2030](spec/identity-and-authentication.md#q-auth-2030--a-project-holds-at-most-1000-service-accounts) | A project holds at most 1,000 service accounts | Decided by the development agent on 2026-12-25 (package SRI-ACCOUNTS-1) | (a) A constant: 1,000 accounts of the project and of its repositories together | — |
 | [Q-AUTH-3980](spec/identity-and-authentication.md#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential) | An endpoint offers a browser login where it takes its token, and the login's start then needs no credential | Decided by the development agent on 2026-12-26 | (a) and (c), without a setting of its own: `ui_base_url`, `auth.token_types` and `auth.bound_tokens_only` already say it. | — |
+| [Q-AUTH-8170](spec/identity-and-authentication.md#q-auth-8170--on-a-route-of-npms-login-the-authorization-header-is-no-credential) | On a route of npm's login the Authorization header is no credential | Decided by the development agent on 2026-12-26 | (b) The start, the poll, the legacy login and the logout are decided as requests without a credential; each acts on the credential it carries itself | — |
 
 </details>
 

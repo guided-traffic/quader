@@ -125,6 +125,8 @@ request ─► chain stage 6 ─► app.authenticate ─► auth.Stage.Authentic
   (`EndpointRules.Served`), and `""` where it does not, so a request of an unserved family gets the challenge, the cookie
   rule and the anonymous verdict of `/does-not-exist` (Q-ARCH-302, Q-ARCH-306). On `api`, an ended session's cookie on
   `/files/x` is ignored as on an unknown path instead of answering `session_expired`.
+- npm's start, poll, legacy login and logout (`ownCredential`) carry their credential in the body or the path: `loginStep` reads no
+  other and yields the anonymous result (Q-AUTH-8170).
 - Anonymous: the endpoint allows it (`EndpointRules.Anonymous`, the operator's ceiling of public content, R-AUTH-037), and
   the method is safe if the path is under `/api/v1/`. There is no runtime switch: what the anonymous subject reads is decided by
   the visibility levels in the decision point. What passes besides (`noCredential`):
@@ -136,7 +138,7 @@ request ─► chain stage 6 ─► app.authenticate ─► auth.Stage.Authentic
   | not `Anonymous`, no `ui` (a further endpoint by default) | the same 401 (R-EP-010) | as offered, below | 401 | 401 |
 
   The sign-in is `GET`/`HEAD` of `/`, `/ui/…`, the legal pages, the banner, the theme and the time format; `/auth/…`, the login options,
-  `POST /api/v1/tokens/revoke`, the CI exchange and npm's legacy login. A login's start is open on a closed endpoint that offers the login
+  `POST /api/v1/tokens/revoke`, the CI exchange, npm's legacy login and its logout. A login's start is open on a closed endpoint that offers the login
   (Q-AUTH-3980): npm's start and the device endpoints with `EndpointRules.BrowserLogin`; Terraform's discovery and the two code endpoints
   with `CodeLogin`, which also needs `api` in the surface. A route joins with the sign-in that needs it and a test of that sign-in, never
   because it is declared public.

@@ -33,7 +33,7 @@ func TestR_AUTH_037_TheNpmLoginStartIsAnchored(t *testing.T) {
 	}
 }
 
-func TestR_AUTH_035_TheNpmLegacyLoginIsOpenForItsPutOnly(t *testing.T) {
+func TestR_AUTH_035_TheNpmLegacyLoginAndLogoutAreOpenForTheirMethodOnly(t *testing.T) {
 	for _, c := range []struct {
 		method, path string
 		open         bool
@@ -47,7 +47,12 @@ func TestR_AUTH_035_TheNpmLegacyLoginIsOpenForItsPutOnly(t *testing.T) {
 		{http.MethodPut, "/api/npm/npm-local/-/user/org.couchdb.user:alice", false},
 		{http.MethodPut, "/api/nuget/it/npm-local/-/user/org.couchdb.user:alice", false},
 		{http.MethodPut, "/files/it/npm-local/-/user/org.couchdb.user:alice", false},
-		{http.MethodDelete, "/api/npm/it/npm-local/-/user/token/qdr_pat_x", false},
+		{http.MethodDelete, "/api/npm/it/npm-local/-/user/token/qdr_pat_x", true},
+		{http.MethodGet, "/api/npm/it/npm-local/-/user/token/qdr_pat_x", false},
+		{http.MethodDelete, "/api/npm/it/npm-local/-/user/token/", false},
+		{http.MethodDelete, "/api/npm/it/npm-local/-/user/token/a/b", false},
+		{http.MethodDelete, "/api/npm/npm-local/-/user/token/qdr_pat_x", false},
+		{http.MethodDelete, "/api/nuget/it/npm-local/-/user/token/qdr_pat_x", false},
 	} {
 		t.Run("R-AUTH-035 "+c.method+" "+c.path, func(t *testing.T) {
 			if got := alwaysOpen(c.method, c.path); got != c.open {

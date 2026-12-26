@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -228,5 +230,47 @@ func TestR_AUTH_036_ADevicesToolNameIsText(t *testing.T) {
 		if got := errors.As(err, &oe) && oe.Code == ErrInvalidRequest; got != refused {
 			t.Errorf("client_id %q: %v, refused %v, want %v", name, err, got, refused)
 		}
+	}
+}
+
+// logoutTokens records the values a logout hands to the token service.
+type logoutTokens struct {
+	Tokens
+	revoked []string
+}
+
+func (l *logoutTokens) RevokeAtLogout(_ context.Context, _ principal.Caller, raw string) error {
+	l.revoked = append(l.revoked, raw)
+	return nil
+}
+
+// budget admits as many calls per bucket as it holds.
+type budget map[string]int
+
+func (b budget) Allow(_ context.Context, bucket string) (bool, time.Duration) {
+	b[bucket]--
+	return b[bucket] >= 0, time.Minute
+}
+
+// TestR_AUTH_035_TheLogoutRevokesByValueOutOfTheRevocationsBudget: whoever sends it, the token in the path is revoked, one call of
+// auth.token_revocations each, an IPv6 address as its /64; beyond the budget and with npm_logout_revokes off nothing is.
+func TestR_AUTH_035_TheLogoutRevokesByValueOutOfTheRevocationsBudget(t *testing.T) {
+	toks := &logoutTokens{}
+	s := &Service{o: Options{Tokens: toks, Clients: config.AuthClients{NpmLogoutRevokes: true}, Revocations: budget{"2001:db8::/64": 1}}}
+	logout := func(addr, tok string) error {
+		return s.Logout(context.Background(), principal.Caller{}, netip.MustParseAddr(addr), tok)
+	}
+	if err := logout("2001:db8::1", "first"); err != nil {
+		t.Fatal(err)
+	}
+	if err := logout("2001:db8::2", "second"); err == nil {
+		t.Fatal("a logout beyond the budget reports nothing for the log")
+	}
+	s.o.Revocations, s.o.Clients.NpmLogoutRevokes = nil, false
+	if err := logout("2001:db8::1", "third"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(toks.revoked, []string{"first"}) {
+		t.Fatalf("revoked %v, want the first alone", toks.revoked)
 	}
 }

@@ -225,7 +225,7 @@ one that accepts unbound personal tokens and names a page opens the rows marked 
 | npm's login start (*login*) and legacy login | Learn whether an npm repository of a name exists | `auth.flow_starts`, the failed-credential throttle; [H-2720](../spec/identity-and-authentication.md#h-2720--the-command-line-login-tells-an-unauthenticated-caller-whether-a-repository-key-exists) |
 | Terraform's discovery on a bound host (*login*) | Learn that the host is bound to a Terraform repository and whether that repository is disabled, not which it is | None |
 | npm's login start, the device authorization, Terraform's authorization request (*login*) | Fill rows of `cli_login` | `auth.flow_starts` per address, the rows' lifetime; [H-2721](../spec/identity-and-authentication.md#h-2721--distributed-starts-fill-cli_login-without-a-cap) |
-| The revocation by value | Revoke a token whose value it holds | `auth.token_revocations` |
+| The revocation by value, npm's logout | Revoke a token whose value it holds | `auth.token_revocations` |
 | The CI, npm and ovsx exchanges | Nothing without a valid ID token | [ci-federation.md](ci-federation.md) |
 
 ## CSRF

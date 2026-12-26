@@ -100,8 +100,14 @@ sequenceDiagram
   `auth.flow_starts` per address (an IPv6 `/64` as one) and write one row each.
 - Try a password at npm's legacy login: the route is reachable without a credential and accepts only a valid PAT or SAT, which comes
   back unchanged, so it creates no credential. A refused password counts against `auth.credential_failures` of the address.
+- Revoke a token whose value it holds, at npm's logout as at the revocation by value, out of the same budget `auth.token_revocations`.
+  The answer is 200 for every value.
 - Poll: a poll secret, a device code or an authorization code is 256 random bits; a wrong one answers 404 or `invalid_grant` after one
   indexed read.
+
+npm's start, poll, legacy login and logout read no `Authorization` header
+([Q-AUTH-8170](../spec/identity-and-authentication.md#q-auth-8170--on-a-route-of-npms-login-the-authorization-header-is-no-credential)):
+each acts on the secret it carries itself, so no request names two callers.
 
 None of these routes reaches a Bastion: it refuses every `POST`, `PUT` and `DELETE` of npm's login as a write before it reads a byte
 (R-BAS-095), so a Bastion takes no password and starts no login.

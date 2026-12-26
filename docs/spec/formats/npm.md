@@ -1271,7 +1271,7 @@ Priority: **P1** · Covers: PKG-NPM-009, PKG-NPM-010
 
 The flows are R-AUTH-035: `PUT -/user/org.couchdb.user:{name}` with an existing PAT or SAT as
 password returns that same token (201), never 409, never a new token; `DELETE -/user/token/{token}`
-revokes the token when it equals the presented credential and always answers 200. The npm side:
+revokes that token and answers 200 whatever it is. Neither reads the `Authorization` header. The npm side:
 
 - Both routes exist on every npm repository of every class.
 - `GET -/user/org.couchdb.user:{name}` answers 200 `{"_id": "org.couchdb.user:<name>", "name":
@@ -1289,9 +1289,9 @@ Acceptance criteria:
 
 - `yarn npm login` (Yarn 4) with any user name and a PAT as password writes `npmAuthToken`;
   `yarn npm whoami` prints the PAT's owner.
-- `npm login --auth-type=legacy` with a wrong password fails with `E401` at once: npm sends the name and the password as Basic
-  credentials too, which the authentication stage refuses before the route runs (so does pnpm 10, whose login is npm's). Yarn 4's login, which sends the password
-  in the body only, fails with the error text "use an access token as password".
+- `npm login --auth-type=legacy` (pnpm 10's login is npm's) and Yarn 4's login with a wrong password fail with `401` and the text
+  "use an access token as password".
+- With a token in `~/.npmrc` that ran out, `npm login`, in the browser and with `--auth-type=legacy`, stores the new one.
 - `npm logout` removes the token from `~/.npmrc`, and within 2 s the token answers 401 on every
   replica (R-AUTH-023, [architecture.md](../architecture.md) R-ARCH-018).
 

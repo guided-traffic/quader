@@ -6931,3 +6931,12 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/tools/ciworkflows` | `TestPinsThatBelongTogetherMoveTogether`: every set of `make versions-check` against the rules of `renovate.json` | 0.01 s | four files of the repository | none measurable |
 
 With 25 formats nothing grows: a format's client pins belong to no such set.
+
+## 323. What a login that reads its own credential alone adds (SRF-LOGINNAMES-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/auth`, `internal/auth/clilogin` | the routes of npm's login beside a stale, a valid and an unreadable header on four endpoints; the logout's budget (R-AUTH-035) | under 0.01 s each | strings | none measurable |
+| Integration, `login` | five requests more in `TestR_AUTH_035_NpmLegacyLoginAndLogout` | under 0.1 s | bodies of bytes | none measurable |

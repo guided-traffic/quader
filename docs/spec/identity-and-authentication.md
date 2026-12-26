@@ -146,6 +146,10 @@ link in its path, a token of the type `lnk`. The sources above are not read ther
 it is the link subject without a file, which the route answers with its one refusal. Its failures count on the address like any credential's
 (R-AUTH-038).
 
+**npm's login** likewise carries its credential itself, so the sources above are not read at its start, its poll, its legacy login and its
+logout (R-AUTH-034, R-AUTH-035): each is decided as a request without a credential, whatever token line the client keeps for the registry
+([Q-AUTH-8170](#q-auth-8170--on-a-route-of-npms-login-the-authorization-header-is-no-credential)).
+
 Normative rules:
 
 - If the selected credential is invalid (malformed, unknown, expired, revoked, or belonging to a
@@ -3711,20 +3715,21 @@ and of the web-login fallback type a username and, as password, an existing PAT 
 | Anything else | 401 in npm's error shape ([formats/npm.md](formats/npm.md) R-NPM-005) with the text "use an access token as password" |
 
 Legacy login never answers 409 and never creates a user. Its route is an identity route like the start, and it is always reachable
-without a credential (R-AUTH-037): pnpm and Yarn send it without one, the password in the body being the token. A password that is no
-token counts against `auth.credential_failures` of the address, as a credential the authentication stage refuses does
-([Q-AUTH-645](#q-auth-645--a-refused-legacy-password-counts-as-a-refused-credential)). npm itself also sends the name and the password
-as Basic credentials, which the authentication stage reads first: a password that is no token is refused there with 401 before the
-route runs.
+without a credential (R-AUTH-037): the password in the body is the token, and the `Authorization` header, in which npm sends the token
+line it holds, is not read ([Q-AUTH-8170](#q-auth-8170--on-a-route-of-npms-login-the-authorization-header-is-no-credential)). A password
+that is no token counts against `auth.credential_failures` of the address, as a credential the authentication stage refuses does
+([Q-AUTH-645](#q-auth-645--a-refused-legacy-password-counts-as-a-refused-credential)).
 
 **Logout.** `DELETE /api/npm/{projectKey}/{repoKey}/-/user/token/{token}` is what `npm logout` sends
 ([npm logout](https://docs.npmjs.com/cli/commands/npm-logout)):
 
-- If the path token equals the token that authenticates the request, and `npm_logout_revokes` is
-  true, the token is revoked with reason `npm-logout`.
-- In every case the route answers 200 `{"ok": true}`. npm leaves the credential in `.npmrc` on any
-  error, and a no-op answer reveals nothing about other tokens. A token that no longer authenticates (revoked, expired) is refused by
-  the authentication stage with 401 before the route runs, as on every route.
+- With `npm_logout_revokes` the token in the path and the tokens derived from it are revoked with the reason `npm-logout`, for whoever
+  knows its value, as at `POST /api/v1/tokens/revoke` (R-AUTH-029) and out of the same budget `auth.token_revocations`. It is no report of
+  a leak: the successor of a rotated token stays.
+- The route answers 200 `{"ok": true}` for every token, a revoked, an expired and an unknown one included: npm leaves the credential in
+  `.npmrc` on any error, and the answer tells nothing about the token.
+- The route is open where the revocation by value is (R-AUTH-037). On another endpoint that admits no anonymous request the token in the
+  path opens it, if the endpoint accepts that token.
 - The path contains the token, so the redaction of R-AUTH-001 applies.
 
 Configuration:
@@ -3743,6 +3748,7 @@ Acceptance criteria:
 - `npm login --auth-type=legacy --registry=…` with username `alice` and a PAT as password
   writes that PAT into `.npmrc`.
 - `npm logout --registry=…` removes it from `.npmrc`, and the PAT gets 401 afterwards.
+- With a token in `.npmrc` that no longer authenticates, `npm login` stores a new one and `npm logout` removes the line.
 
 ### R-AUTH-036 · Browser login handoff for other command-line tools
 Priority: **P1** · Covers: AUTHN-044
@@ -4012,7 +4018,7 @@ The sign-in:
 - `POST /api/v1/tokens/revoke`;
 - the CI exchange (INV-10) and, from P1, the two npm trusted-publishing exchange routes
   (R-AUTH-001, [formats/npm.md](formats/npm.md) R-NPM-022);
-- npm's legacy login (R-AUTH-035);
+- npm's legacy login and logout (R-AUTH-035);
 - `:8081` operations;
 - `GET` and `HEAD` of `/` (the redirect to the UI) and of the UI shell under `/ui/`: the static
   application carries no data, every
@@ -4073,7 +4079,7 @@ the replica's own memory, as `server.max_in_flight` does.
 |---|---|---|---|
 | `auth.credential_failures` | client address; an IPv6 address counts as its `/64` ([Q-AUTH-704](#q-auth-704--rejected-credentials-and-ci-token-exchanges-count-an-ipv6-client-per-64)) | rejected credentials (count-only: checked before validation, counted after a rejection) | `failures_per_address` per minute |
 | `auth.flow_starts` | client address; an IPv6 address counts as its `/64` (Q-AUTH-90) | every request to the endpoints listed below | `starts_per_address` per minute |
-| `auth.token_revocations` | client address, as `auth.flow_starts` | every `POST /api/v1/tokens/revoke`, apart from the sign-in's budget so a flood of revocations from a shared address never blocks its sign-ins | `starts_per_address` per minute |
+| `auth.token_revocations` | client address, as `auth.flow_starts` | every `POST /api/v1/tokens/revoke` and every npm logout, apart from the sign-in's budget so a flood of revocations from a shared address never blocks its sign-ins | `starts_per_address` per minute |
 | `auth.flow_callbacks` | client address, as `auth.flow_starts` | every `GET /auth/oidc/*/callback` of a known provider, before its flow cookie is opened; apart from the start's budget, so a sign-in whose start was admitted is never refused at its callback by that start's count | `starts_per_address` per minute |
 | `auth.device_code_failures` | principal ID | wrong user codes (count-only, R-AUTH-036) | `device_code_failures` per `auth.cli_login.ttl` |
 
@@ -4142,7 +4148,8 @@ The per-node counting weakness of the catalog's suspension mechanism does not ap
 - `/auth/oidc/*/start`;
 - npm `-/v1/login`;
 - `/api/v1/auth/device/authorize`;
-- `POST /api/v1/tokens/revoke`, in its own limiter `auth.token_revocations`;
+- `POST /api/v1/tokens/revoke` and npm's logout, in their own limiter `auth.token_revocations`; the logout answers 200 beyond it and
+  revokes nothing;
 - `POST /auth/local/login`, whose Argon2id verification runs for every attempt (R-AUTH-014);
 - `/auth/oidc/*/callback`, whose token request runs for every flow cookie that opens, in its own limiter
   `auth.flow_callbacks`. A callback over it answers 429 with `Retry-After` and leaves the flow cookie in place.
@@ -8691,13 +8698,39 @@ Where npm's login and the device grant start:
   ([Q-REPO-724](repositories-and-proxy.md#q-repo-724--an-endpoint-that-admits-no-anonymous-request-refuses-the-constant-answer-too)).
 - Behind an opened route the format host refuses every read of the anonymous subject on an endpoint that admits none, before the decision
   point is asked: the levels never decide there.
-- A credential sent to an opened route is evaluated as everywhere; a refused one stays 401.
+- A credential sent to an opened route is evaluated as everywhere; a refused one stays 401, but at npm's login
+  ([Q-AUTH-8170](#q-auth-8170--on-a-route-of-npms-login-the-authorization-header-is-no-credential)).
 
 **Applied in the spec:** R-AUTH-034, R-AUTH-036, R-AUTH-037; [endpoints.md](endpoints.md) R-EP-010, Q-EP-113;
 [formats/terraform.md](formats/terraform.md) R-TF-002, Q-TF-91, Q-TF-92; [formats/npm.md](formats/npm.md) R-NPM-020. Code:
 `BrowserLoginRefusal`, `OffersBrowserLogin` and `OffersCodeLogin` of [endpoint.go](../../internal/httpserver/endpoint.go), `loginStart` of
 [stage.go](../../internal/auth/stage.go), `ClosedToAnonymous` of [access.go](../../internal/api/edge/access.go), read by `Host.Authorize` of
 [host.go](../../internal/formathost/host.go).
+
+### Q-AUTH-8170 · On a route of npm's login the Authorization header is no credential
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-LOGINNAMES-1) — selected from the options below; it stands until
+the owner objects. It amends Q-AUTH-645 and Q-AUTH-3980.
+
+Context: npm sends the token line it holds for a registry with every request to it, its login and its logout included. A token that no
+longer authenticated was refused there, so a person whose 30 days were over could neither log in again nor log out without editing
+`.npmrc`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) As before: the header is decided first | No change | A login cannot replace the token it is there to replace; at the legacy login the header and the body can name two callers |
+| (b) The start, the poll, the legacy login and the logout are decided as requests without a credential; each acts on the credential it carries itself (chosen) | One credential per request; login and logout work whatever the line holds; the start never used a caller | Whoever knows a token's value can end it at the logout too, which the revocation by value allows anyway |
+
+**Choice:** (b).
+
+- The logout revokes the token in its path by value, with its own reason and without following a rotation.
+- An endpoint that admits no anonymous request and holds no `ui` opens the logout to a token it accepts, and to nothing else; its legacy
+  login stays closed, because the token there goes into the client's configuration.
+- The user document `GET -/user/org.couchdb.user:<name>` keeps the header: it answers for the caller.
+
+**Applied in the spec:** R-AUTH-001, R-AUTH-035, R-AUTH-037, R-AUTH-038; [formats/npm.md](formats/npm.md) R-NPM-021. Code:
+`ownCredential` and `loginStep` of [stage.go](../../internal/auth/stage.go), `RevokeAtLogout` of
+[revoke.go](../../internal/auth/token/revoke.go), `Logout` of [npm.go](../../internal/auth/clilogin/npm.go).
 
 ### Q-AUTH-1360 · A token of the SCIM connector carries the empty scope, and no policy names the connector
 

@@ -558,6 +558,7 @@ var signInRoutes = []struct{ m, p string }{
 	{"HEAD", "/api/v1/system/time-format"},
 	{"POST", "/api/v1/tokens/revoke"},
 	{"PUT", "/api/npm/it/npm-all/-/user/org.couchdb.user:alice"},
+	{"DELETE", "/api/npm/it/npm-all/-/user/token/qdr_pat_x"},
 }
 
 // pollStarts and codeStarts are the routes at which a command-line login that ends in the browser begins, npm's and the device grant's,
@@ -637,6 +638,63 @@ func TestR_AUTH_037_AClosedEndpointOpensTheStartOfTheLoginsItOffers(t *testing.T
 	}
 	_, err := s.Authenticate(req("GET", "/.well-known/terraform.json", "Authorization", "Bearer "+newToken(t, token.TypePAT)), ep)
 	wantErr(t, err, 401, errs.CodeInvalidToken)
+}
+
+// TestR_AUTH_035_TheHeaderIsNoCredentialOnTheRoutesOfNpmsLogin: npm's start, its legacy login, its logout and the poll of the web login
+// carry their credential themselves, so the token line a client keeps for the registry decides nothing there: a request with one that no
+// longer authenticates is answered as the same request without it, on an endpoint that is open, closed with the sign-in, or closed.
+func TestR_AUTH_035_TheHeaderIsNoCredentialOnTheRoutesOfNpmsLogin(t *testing.T) {
+	stale, valid := newToken(t, token.TypePAT), newToken(t, token.TypePAT)
+	ft := &fakeTokens{known: map[string]token.Info{valid: {ID: "t1", Type: token.TypePAT, Owner: alice, Scope: token.Scope{Inherit: true}}}}
+	s := newStage(ft, Options{Sessions: fakeSessions{err: session.ErrInvalid}})
+	login, signIn := closedRules(), closedRules()
+	login.BrowserLogin = true
+	signIn.SignIn, signIn.BrowserLogin = true, true
+	routes := []struct{ m, p string }{
+		{"POST", "/api/npm/it/npm-all/-/v1/login"},
+		{"POST", "/-/v1/login"},
+		{"PUT", "/api/npm/it/npm-all/-/user/org.couchdb.user:alice"},
+		{"DELETE", "/api/npm/it/npm-all/-/user/token/" + stale},
+		{"GET", "/auth/cli/s3cret"},
+	}
+	for what, ep := range map[string]EndpointRules{"open": defaultRules(), "closed": closedRules(), "offers the login": login, "the web interface": signIn} {
+		for _, r := range routes {
+			want := outcomeOf(s.Authenticate(req(r.m, r.p), ep))
+			if (what == "open" || what == "the web interface") && !want.Anonymous {
+				t.Errorf("%s: %s %s without a credential: %+v, want the anonymous result", what, r.m, r.p, want)
+			}
+			for name, hdr := range map[string][]string{
+				"a token that no longer authenticates": {"Authorization", "Bearer " + stale},
+				"a valid token":                        {"Authorization", "Bearer " + valid},
+				"a scheme the stage does not read":     {"Authorization", "Negotiate abc"},
+				"an ended session":                     {"Cookie", SessionCookie + "=sess"},
+			} {
+				if got := outcomeOf(s.Authenticate(req(r.m, r.p, hdr...), ep)); got != want {
+					t.Errorf("%s: %s %s with %s: %+v, without it %+v", what, r.m, r.p, name, got, want)
+				}
+			}
+		}
+	}
+	// Other methods and the user document keep the header as their credential.
+	for _, r := range []struct{ m, p string }{
+		{"GET", "/api/npm/it/npm-all/-/user/org.couchdb.user:alice"},
+		{"GET", "/api/npm/it/npm-all/-/v1/login"},
+		{"GET", "/api/npm/it/npm-all/-/user/token/" + stale},
+		{"DELETE", "/api/nuget/it/npm-all/-/user/token/" + stale},
+	} {
+		_, err := s.Authenticate(req(r.m, r.p, "Authorization", "Bearer "+stale), defaultRules())
+		wantErr(t, err, 401, errs.CodeInvalidToken)
+	}
+	// Where the endpoint opens no route of the sign-in, the logout is opened by the token it names, as every route there is by a
+	// token: one the endpoint accepts passes and is no caller of the request, one it refuses is the 401 of an unknown path.
+	res, err := s.Authenticate(req("DELETE", "/api/npm/it/npm-all/-/user/token/"+valid), closedRules())
+	if err != nil || !res.Anonymous {
+		t.Errorf("the logout of a valid token on a closed endpoint: %+v %v", res, err)
+	}
+	sat := closedRules()
+	sat.TokenTypes = []token.Type{token.TypeSAT}
+	_, err = s.Authenticate(req("DELETE", "/api/npm/it/npm-all/-/user/token/"+valid), sat)
+	wantErr(t, err, 401, errs.CodeCredentialsRequired)
 }
 
 // TestR_AUTH_037_AClosedEndpointWithTheWebInterfaceOpensTheSignInOnly: with auth.anonymous false, the endpoint whose surface holds ui
