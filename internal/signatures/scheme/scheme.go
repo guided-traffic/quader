@@ -215,7 +215,7 @@ type SigstoreEvidence struct {
 // KeyEvidence is a keyless scheme's signature and what a key must be to verify it.
 type KeyEvidence struct {
 	// Kind is "openpgp" (Signature is the signature packet), "ecdsa", "rsa-pkcs1v15", "rsa-pss" or "ed25519" (Signature is the raw
-	// signature over signatures.signed_digest).
+	// signature over signatures.signed_digest, or over Signed).
 	Kind      string `json:"kind"`
 	Signature []byte `json:"signature"`
 	// KeyID is the issuer's key ID or fingerprint (OpenPGP) or npm's keyid; "" when the signature names none (cosign sign-blob).
@@ -225,6 +225,9 @@ type KeyEvidence struct {
 	// Digests are the digests of the signed bytes by their other hashes ("sha384", "sha512"), of a signature of the Sigstore family that
 	// names no hash and that no known key verified: a key added later verifies the one its signer used (Q-SIG-8750).
 	Digests map[string][]byte `json:"digests,omitempty"`
+	// Signed is the payload of cosign's older layout where the signature is an Ed25519 one: such a key signs the bytes themselves, which no
+	// digest replaces (Q-SIG-14380). An envelope's bytes are in the bundle the evidence keeps.
+	Signed []byte `json:"signed,omitempty"`
 }
 
 // ParseChain parses a DER chain of evidence, at most max certificates.

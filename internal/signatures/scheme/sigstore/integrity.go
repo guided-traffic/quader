@@ -70,10 +70,8 @@ func checkAlgorithms(o *object, l scheme.Limits) error {
 			return unsupported(signatures.ReasonWeakAlgorithm, "a certificate of the signature is signed with %s", c.SignatureAlgorithm)
 		}
 		var err error
-		if _, isRSA := c.PublicKey.(*rsa.PublicKey); i == 0 {
+		if _, isRSA := c.PublicKey.(*rsa.PublicKey); i == 0 || isRSA {
 			err = checkKey(c.PublicKey, l)
-		} else if isRSA {
-			err = boundKey(c.PublicKey, l)
 		}
 		if err != nil {
 			return err
@@ -187,7 +185,7 @@ func checkSignature(o *object, in scheme.Input, rd *reading) (root.TrustedMateri
 func checkKeySignature(o *object, in scheme.Input, rd *reading) (root.TrustedMaterial, error) {
 	var named, others []anchors.ParsedKey
 	for _, k := range in.Keys.Public {
-		if hintMatches(o.hint, k.Key, k.SHA256, k.KeyID) {
+		if HintNames(o.hint, k) {
 			named = append(named, k)
 		} else {
 			others = append(others, k)
@@ -222,7 +220,7 @@ func checkKeySignature(o *object, in scheme.Input, rd *reading) (root.TrustedMat
 	}
 	rd.noKey, rd.laterDigests = true, o.laterDigests()
 	rd.signer.Detail = joinDetail(rd.signer.Detail, "no known key verifies this signature yet")
-	return loggedKeyMaterial(o)
+	return loggedKeyMaterial(o, in.Limits)
 }
 
 // keyFound records the key that verified a key-signed bundle.
@@ -240,12 +238,16 @@ func keyFound(rd *reading, k anchors.ParsedKey) {
 }
 
 // keyMaterial is trust material that holds one key under the bundle's hint, as sigstore-go asks for it to compare a log entry's key with.
+// Only the key counts: one sigstore-go pairs with no hash of its own, an RSA key of an unusual size, is carried with SHA-256.
 func keyMaterial(o *object, pub crypto.PublicKey) (root.TrustedMaterial, error) {
 	var opts []signature.LoadOption
 	if o.stmt == nil {
 		opts = append(opts, options.WithED25519ph())
 	}
 	v, err := signature.LoadDefaultVerifier(pub, opts...)
+	if err != nil {
+		v, err = signature.LoadVerifier(pub, crypto.SHA256)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("sigstore: the key cannot verify: %w", err)
 	}
@@ -256,8 +258,9 @@ func keyMaterial(o *object, pub crypto.PublicKey) (root.TrustedMaterial, error) 
 // loggedKeyMaterial is the key a log entry of a no_key bundle recorded: the entry is checked for its own consistency with the bundle
 // (its signature and digest), which proves when it was logged and nothing about who signed.
 //
-// The hash the logged key verifies over is the one the entry names, so a bundle converted from cosign's older layout takes it.
-func loggedKeyMaterial(o *object) (root.TrustedMaterial, error) {
+// The hash the logged key verifies over is the one the entry names, so a bundle converted from cosign's older layout takes it. A key the
+// check takes no signature of is compared and not tried.
+func loggedKeyMaterial(o *object, l scheme.Limits) (root.TrustedMaterial, error) {
 	entries, err := o.b.TlogEntries()
 	if err != nil || len(entries) == 0 {
 		return nil, nil //nolint:nilerr // prove reports an entry that does not parse
@@ -272,6 +275,9 @@ func loggedKeyMaterial(o *object) (root.TrustedMaterial, error) {
 	tm, err := keyMaterial(o, pub)
 	if err != nil {
 		return nil, nil //nolint:nilerr // a key sigstore-go does not load compares with nothing
+	}
+	if checkKey(pub, l) != nil {
+		return tm, nil //nolint:nilerr // the refused key is only compared with the entry's
 	}
 	if h, ok := o.verifiedBy(pub); ok && h != 0 {
 		return tm, o.nameHash(h)

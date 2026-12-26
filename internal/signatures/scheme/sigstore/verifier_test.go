@@ -18,6 +18,7 @@ import (
 	"errors"
 	"math/big"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -53,6 +54,18 @@ func ecdsaKey(t *testing.T, c elliptic.Curve) *ecdsa.PrivateKey {
 func rsaKey(t *testing.T, bits int) *rsa.PrivateKey {
 	t.Helper()
 	k, err := rsa.GenerateKey(rand.Reader, bits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k
+}
+
+// oddRSA is the package's RSA key of a size other than 2048, 3072 and 4096 bits, made once.
+var oddRSA = sync.OnceValues(func() (*rsa.PrivateKey, error) { return rsa.GenerateKey(rand.Reader, 2500) })
+
+func oddRSAKey(t *testing.T) *rsa.PrivateKey {
+	t.Helper()
+	k, err := oddRSA()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +187,7 @@ func hintOf(t *testing.T, pub crypto.PublicKey) string {
 
 // TestR_SIG_006_ASigstoreSignatureVerifiesWithTheHashItsSignerUsed: a message signature verifies over the hash its bundle names, an
 // envelope and cosign's simple signing over the hash of the key's curve or over SHA-256, whether a certificate or a key made it and whether
-// a hint names the key; the answer names the hash that verified. Any other hash is a mismatch. Unit, 0.3 s (one RSA key), bytes.
+// a hint names the key; the answer names the hash that verified. Any other hash is a mismatch. Unit, 0.4 s (two RSA keys), bytes.
 func TestR_SIG_006_ASigstoreSignatureVerifiesWithTheHashItsSignerUsed(t *testing.T) {
 	_, edKey, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -191,6 +204,7 @@ func TestR_SIG_006_ASigstoreSignatureVerifiesWithTheHashItsSignerUsed(t *testing
 		{"P-384", ecdsaKey(t, elliptic.P384()), map[crypto.Hash]bool{crypto.SHA256: true, crypto.SHA384: true}},
 		{"P-521", ecdsaKey(t, elliptic.P521()), map[crypto.Hash]bool{crypto.SHA256: true, crypto.SHA512: true}},
 		{"RSA 3072", rsaKey(t, 3072), map[crypto.Hash]bool{crypto.SHA256: true}},
+		{"RSA 2500", oddRSAKey(t), map[crypto.Hash]bool{crypto.SHA256: true}},
 		{"Ed25519", edKey, map[crypto.Hash]bool{0: true}},
 	} {
 		leaf := certOf(t, k.signer.Public())
@@ -278,10 +292,10 @@ func TestR_SIG_006_ASubjectNamedBySHA384IsHashedWithinItsBound(t *testing.T) {
 	}
 }
 
-// TestR_SIG_006_AKeyTheSigstoreFamilyDoesNotReadIsUnsupportedAndNamed: a certificate or a named key of a curve, a size or a kind Quader
-// does not read is unsupported with what it is, never a mismatch; a key no hint names is passed over. Unit, 0.2 s (one RSA key), bytes.
+// TestR_SIG_006_AKeyTheSigstoreFamilyDoesNotReadIsUnsupportedAndNamed: a certificate or a named key of a curve or a kind Quader does
+// not read is unsupported with what it is, never a mismatch; a key no hint names is passed over. Unit, milliseconds, bytes.
 func TestR_SIG_006_AKeyTheSigstoreFamilyDoesNotReadIsUnsupportedAndNamed(t *testing.T) {
-	p224, rsa2500, p256 := ecdsaKey(t, elliptic.P224()), rsaKey(t, 2500), ecdsaKey(t, elliptic.P256())
+	p224, p256 := ecdsaKey(t, elliptic.P224()), ecdsaKey(t, elliptic.P256())
 	ml, err := mldsa.GenerateKey(mldsa.MLDSA65())
 	if err != nil {
 		t.Fatal(err)
@@ -294,7 +308,6 @@ func TestR_SIG_006_AKeyTheSigstoreFamilyDoesNotReadIsUnsupportedAndNamed(t *test
 		detail string
 	}{
 		{"P-224", p224, p224.Public(), "the curve P-224"},
-		{"RSA 2500", rsa2500, rsa2500.Public(), "an RSA key of 2500 bits"},
 		{"ML-DSA-65", p256, ml.PublicKey(), "(ML-DSA-65)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -358,5 +371,104 @@ func TestR_SIG_007_ALogEntryOfALargeCurvesSignatureProvesItsTime(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestR_SIG_012_TheEvidenceHoldsWhatAnEd25519KeySigns: an Ed25519 key signs the bytes themselves, so the evidence answers them for an
+// envelope, from its bundle, and for cosign's older layout, whose payload it keeps, whether or not the key was known; it keeps no payload
+// for another key and answers nothing for a message signature. Unit, milliseconds, bytes.
+func TestR_SIG_012_TheEvidenceHoldsWhatAnEd25519KeySigns(t *testing.T) {
+	_, edKey, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, form string
+		key        crypto.Signer
+		hash       crypto.Hash
+		// kept is whether the payload stands beside the signature; signed whether the evidence answers the bytes.
+		kept, signed bool
+	}{
+		{"an envelope", formEnvelope, edKey, 0, false, true},
+		{"cosign's older layout", formLegacy, edKey, 0, true, true},
+		{"cosign's older layout by an ECDSA key", formLegacy, newKey(t), crypto.SHA256, false, false},
+		{"a message signature", formMessage, edKey, crypto.SHA512, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := signedAs(t, tc.form, tc.key, tc.hash, nil, "", nil)
+			for _, keys := range [][]anchors.ParsedKey{nil, {publicKeyOf(tc.key.Public())}} {
+				in.Keys.Public = keys
+				// The trust step reads the evidence as the database keeps it.
+				var ev scheme.Evidence
+				if err := json.Unmarshal(check(t, in).Result.Evidence, &ev); err != nil {
+					t.Fatal(err)
+				}
+				msg := SignedBytes(&ev)
+				if (len(ev.Key.Signed) > 0) != tc.kept || (msg != nil) != tc.signed {
+					t.Fatalf("%d keys known: payload %q, signed bytes %q", len(keys), ev.Key.Signed, msg)
+				}
+				if tc.signed && !ed25519.Verify(edKey.Public().(ed25519.PublicKey), msg, ev.Key.Signature) {
+					t.Fatalf("%d keys known: the bytes %q are not what the key signed", len(keys), msg)
+				}
+			}
+		})
+	}
+}
+
+// TestR_SIG_007_ALogEntryOfAnRSAKeyOfAnySizeProvesItsTime: the log entry of a signature by an RSA key of another size than the usual ones is
+// compared with the key and proves its time, for a certificate, a named key, a key no hint names and a key not known yet. A Sigstore
+// identity does not know such a certificate. Unit, milliseconds, documents of about a kilobyte.
+func TestR_SIG_007_ALogEntryOfAnRSAKeyOfAnySizeProvesItsTime(t *testing.T) {
+	f := newFixture(t)
+	k := oddRSAKey(t)
+	at := time.Now().Add(-3 * time.Minute)
+	logged := func(pemBytes []byte) func(string, []byte, []byte) *protorekor.TransparencyLogEntry {
+		return func(alg string, digest, sig []byte) *protorekor.TransparencyLogEntry {
+			return f.co.signedEntry(t, hashedRekordOf(alg, digest, sig, pemBytes), at.Add(time.Minute), 1000)
+		}
+	}
+	proven := func(in scheme.Input, state signatures.State) scheme.Output {
+		t.Helper()
+		in.Roots = f.roots
+		out := check(t, in)
+		wantState(t, out, state, "")
+		if out.Result.TimeProof != "log" {
+			t.Fatalf("%s: time proof %q, want the log's", state, out.Result.TimeProof)
+		}
+		return out
+	}
+	leaf := f.co.leafOf(t, at, k.Public())
+	out := proven(signedAs(t, formMessage, k, crypto.SHA256, leaf, "", logged(certPEM(leaf))), signatures.StateValid)
+	j, err := Judge(out.Evidence.Sigstore, mustRoot(t, f.co.trustRoot), Identity{Issuer: gitlabIssuer, Identity: gitlabIdentity})
+	if err != nil || j.Known {
+		t.Fatalf("a Sigstore identity's answer changed, and with it what the pages say of it: %+v %v", j, err)
+	}
+	for _, hint := range []string{"", hintOf(t, k.Public())} {
+		in := signedAs(t, formMessage, k, crypto.SHA256, nil, hint, logged(keyPEM(t, k.Public())))
+		proven(in, signatures.StateNoKey)
+		in.Keys.Public = []anchors.ParsedKey{publicKeyOf(k.Public())}
+		proven(in, signatures.StateValid)
+	}
+}
+
+// TestR_SIG_013_AnRSAKeyAboveTheBoundVerifiesNothing: a named RSA key above the largest modulus is limits_exceeded; one no hint names is
+// passed over, and the log entry that holds it is compared, not called invalid. Unit, milliseconds, bytes.
+func TestR_SIG_013_AnRSAKeyAboveTheBoundVerifiesNothing(t *testing.T) {
+	f := newFixture(t)
+	k := oddRSAKey(t)
+	at := time.Now().Add(-3 * time.Minute)
+	entry := func(alg string, digest, sig []byte) *protorekor.TransparencyLogEntry {
+		return f.co.signedEntry(t, hashedRekordOf(alg, digest, sig, keyPEM(t, k.Public())), at, 1000)
+	}
+	for _, tc := range []struct {
+		hint, reason string
+		state        signatures.State
+	}{
+		{hintOf(t, k.Public()), signatures.ReasonLimitsExceeded, signatures.StateMalformed},
+		{"", "", signatures.StateNoKey},
+	} {
+		in := signedAs(t, formMessage, k, crypto.SHA256, nil, tc.hint, entry)
+		in.Roots, in.Keys.Public, in.Limits.MaxRSABits = f.roots, []anchors.ParsedKey{publicKeyOf(k.Public())}, 2048
+		wantState(t, check(t, in), tc.state, tc.reason)
 	}
 }

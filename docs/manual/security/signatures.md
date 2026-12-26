@@ -107,7 +107,7 @@ cluster's).
 |---|---|
 | **CA certificate** | Your CA of code-signing certificates (Notation, NuGet, cosign with your PKI), or a pinned signer; optionally restricted by subject |
 | **OpenPGP key** | A release key that signs files, Debian indexes or Ansible collections |
-| **Public key** | A raw key, such as `cosign sign-blob --key`'s or a registry's npm key |
+| **Public key** | An ECDSA, RSA or Ed25519 key: `cosign sign-blob --key`'s, a registry's npm key |
 | **Sigstore identity** | A CI job's keyless signature: the OIDC issuer, the identity or a pattern, the public or your own trust root, whose logs must prove the signature |
 
 If your Sigstore keeps no log, leave logs out of its trust root.

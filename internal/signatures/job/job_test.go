@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
@@ -26,6 +27,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/secure-systems-lab/go-securesystemslib/dsse"
 
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/signatures"
@@ -33,7 +35,9 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/gate"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey"
+	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey/pki"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey/pki/pkitest"
+	"github.com/guided-traffic/quader/internal/signatures/scheme/sigstore"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/sigstore/sigstoretest"
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
 	"github.com/guided-traffic/quader/internal/signatures/store"
@@ -343,7 +347,7 @@ func TestR_SIG_011_TheOrderTheBackoffAndTheAttempts(t *testing.T) {
 			f.mu.Unlock()
 			return scheme.Output{Result: signatures.Result{State: signatures.StateUnsupported, Role: in.Role}}, nil
 		}
-		w := &work{j: j, sc: buildScopes(store.TrustMaterial{}, j.o.Log)}
+		w := &work{j: j, sc: buildScopes(store.TrustMaterial{}, scheme.Limits{}, j.o.Log)}
 		n, more, err := w.loop(context.Background(), time.Time{})
 		if err != nil || more || n != 4 {
 			t.Fatalf("loop: %d, %v, %v", n, more, err)
@@ -361,7 +365,7 @@ func TestR_SIG_011_TheOrderTheBackoffAndTheAttempts(t *testing.T) {
 			now = now.Add(time.Hour)
 			return scheme.Output{Result: signatures.Result{State: signatures.StateUnsupported, Role: in.Role}}, nil
 		}
-		w := &work{j: j, sc: buildScopes(store.TrustMaterial{}, j.o.Log)}
+		w := &work{j: j, sc: buildScopes(store.TrustMaterial{}, scheme.Limits{}, j.o.Log)}
 		n, more, err := w.loop(context.Background(), t0.Add(time.Minute))
 		if err != nil || !more || n != 1 {
 			t.Fatalf("loop: %d, %v, %v", n, more, err)
@@ -382,7 +386,7 @@ func TestR_SIG_011_TheOrderTheBackoffAndTheAttempts(t *testing.T) {
 		j.check = func(context.Context, scheme.Input, time.Duration) (scheme.Output, error) {
 			return scheme.Output{}, scheme.ErrTransient
 		}
-		w := &work{j: j, sc: buildScopes(store.TrustMaterial{}, j.o.Log)}
+		w := &work{j: j, sc: buildScopes(store.TrustMaterial{}, scheme.Limits{}, j.o.Log)}
 		first := due(1, 1, t0)
 		last := due(2, 1, t0)
 		last.Signature.Attempts = 2
@@ -408,7 +412,7 @@ func TestR_SIG_011_TheOrderTheBackoffAndTheAttempts(t *testing.T) {
 		j.check = func(context.Context, scheme.Input, time.Duration) (scheme.Output, error) {
 			return scheme.Output{}, scheme.ErrTransient
 		}
-		w := &work{j: j, sc: buildScopes(store.TrustMaterial{}, j.o.Log)}
+		w := &work{j: j, sc: buildScopes(store.TrustMaterial{}, scheme.Limits{}, j.o.Log)}
 		if err := w.one(context.Background(), due(1, 1, t0)); err != nil {
 			t.Fatal(err)
 		}
@@ -431,7 +435,7 @@ func TestR_SIG_011_TheDecisionsOfOneRow(t *testing.T) {
 			checked++
 			return scheme.Output{Result: signatures.Result{State: state, Role: in.Role}, Parts: parts}, nil
 		}
-		return f, &work{j: j, sc: buildScopes(store.TrustMaterial{Epoch: 3}, j.o.Log)}
+		return f, &work{j: j, sc: buildScopes(store.TrustMaterial{Epoch: 3}, scheme.Limits{}, j.o.Log)}
 	}
 	t.Run("subject missing waits", func(t *testing.T) {
 		f, w := setup(signatures.StateValid, 0)
@@ -524,7 +528,7 @@ func TestR_SIG_011_ARowTheDatabaseRefusesNeverEndsTheRun(t *testing.T) {
 		j.check = func(_ context.Context, in scheme.Input, _ time.Duration) (scheme.Output, error) {
 			return scheme.Output{Result: signatures.Result{State: signatures.StateUnsupported, Role: in.Role}}, nil
 		}
-		n, _, err := (&work{j: j, sc: buildScopes(store.TrustMaterial{}, j.o.Log)}).loop(context.Background(), time.Time{})
+		n, _, err := (&work{j: j, sc: buildScopes(store.TrustMaterial{}, scheme.Limits{}, j.o.Log)}).loop(context.Background(), time.Time{})
 		return f, log.String(), n, err
 	}
 
@@ -573,7 +577,7 @@ func TestR_SIG_011_AnObjectNotStoredYetIsACheckThatCouldNotRun(t *testing.T) {
 		t.Helper()
 		f := newFake()
 		j := newJob(t, f, Options{Blobs: pkitest.NewBlobs()})
-		w := &work{j: j, sc: buildScopes(store.TrustMaterial{}, j.o.Log)}
+		w := &work{j: j, sc: buildScopes(store.TrustMaterial{}, scheme.Limits{}, j.o.Log)}
 		c := due(1, 1, t0)
 		c.Object, c.ObjectStored, c.Signature.Role, c.Arrivals = o, stored, role, 3
 		if o.Scheme == signatures.SchemeOpenPGP {
@@ -643,6 +647,26 @@ func noKey(t *testing.T, id int64, k *ecdsa.PrivateKey, msg string) trust.Signat
 	}
 }
 
+// attestation is the row the check leaves of a DSSE envelope k signed, with no key known.
+func attestation(t *testing.T, id int64, k ed25519.PrivateKey) trust.Signature {
+	t.Helper()
+	const payloadType = "application/vnd.in-toto+json"
+	subject := sha256.Sum256([]byte("app"))
+	stmt := fmt.Appendf(nil, `{"_type":"https://in-toto.io/Statement/v1","subject":[{"name":"app","digest":{"sha256":"%x"}}],`+
+		`"predicateType":"https://slsa.dev/provenance/v1","predicate":{}}`, subject)
+	doc := fmt.Appendf(nil, `{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json","verificationMaterial":{"publicKey":{}},`+
+		`"dsseEnvelope":{"payload":%q,"payloadType":%q,"signatures":[{"sig":%q}]}}`, base64.StdEncoding.EncodeToString(stmt), payloadType,
+		base64.StdEncoding.EncodeToString(ed25519.Sign(k, dsse.PAE(payloadType, stmt))))
+	out, err := sigstore.Check(context.Background(), scheme.Input{Scheme: signatures.SchemeSigstoreBundle, Raw: doc, Subject: subject})
+	if err != nil || out.Result.State != signatures.StateNoKey {
+		t.Fatalf("state %s, error %v", out.Result.State, err)
+	}
+	return trust.Signature{
+		ID: id, Scheme: signatures.SchemeSigstoreBundle, State: out.Result.State, SignedDigest: out.Result.SignedDigest,
+		DigestAlg: out.Result.DigestAlg, Evidence: out.Evidence, ReceivedAt: t0,
+	}
+}
+
 // TestR_SIG_012_TheTrustStepPerSignature: the scopes are the installation's and one per project with anchors of its own while the
 // switch is on; a signature gets a row in the installation's scope and in each project scope that reaches it; a block wins over every
 // anchor; a no_key signature an anchor's key verifies becomes valid, one an installation anchor's key the issuer names refutes becomes
@@ -657,17 +681,23 @@ func TestR_SIG_012_TheTrustStepPerSignature(t *testing.T) {
 			Anchors: []store.ScopedAnchor{{Anchor: projectAnchor, Project: "p-web"}},
 		}
 	}
+	t.Run("every scope has the installation's bounds", func(t *testing.T) {
+		limits := scheme.Limits{MinRSABits: 3072}
+		if sc := buildScopes(material(true), limits, log); sc.inst.Limits != limits || sc.projects["p-web"].Limits != limits {
+			t.Fatalf("installation %+v, project %+v, want %+v", sc.inst.Limits, sc.projects["p-web"].Limits, limits)
+		}
+	})
 	t.Run("scopes follow the switch", func(t *testing.T) {
-		if sc := buildScopes(material(true), log); !slices.Equal(sc.projectIDs, []string{"p-web"}) || len(sc.inst.Anchors) != 0 ||
+		if sc := buildScopes(material(true), scheme.Limits{}, log); !slices.Equal(sc.projectIDs, []string{"p-web"}) || len(sc.inst.Anchors) != 0 ||
 			len(sc.keys.Public) != 0 {
 			t.Fatalf("scopes with the switch on: %v, %d installation anchors, %d keys", sc.projectIDs, len(sc.inst.Anchors), len(sc.keys.Public))
 		}
-		if sc := buildScopes(material(false), log); len(sc.projectIDs) != 0 {
+		if sc := buildScopes(material(false), scheme.Limits{}, log); len(sc.projectIDs) != 0 {
 			t.Fatalf("scopes with the switch off: %v", sc.projectIDs)
 		}
 	})
 	t.Run("a project's key makes a no_key signature valid and internal in the project only", func(t *testing.T) {
-		sc := buildScopes(material(true), log)
+		sc := buildScopes(material(true), scheme.Limits{}, log)
 		sig := noKey(t, 1, key, "m")
 		d := sha256.Sum256([]byte("m"))
 		sig.SignedDigest = d[:]
@@ -682,9 +712,23 @@ func TestR_SIG_012_TheTrustStepPerSignature(t *testing.T) {
 			t.Errorf("project row %+v", got.rows[1])
 		}
 	})
+	t.Run("a project's Ed25519 key makes an attestation it signed valid and internal in the project only", func(t *testing.T) {
+		pub, edKey, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := projectAnchor
+		a.Parsed = &anchors.Parsed{Public: []anchors.ParsedKey{{Key: pub, SHA256: pki.KeyID(pub)}}}
+		sc := buildScopes(store.TrustMaterial{ProjectAnchors: true, Anchors: []store.ScopedAnchor{{Anchor: a, Project: "p-web"}}}, scheme.Limits{}, log)
+		got := decide(attestation(t, 4, edKey), sc, []string{"p-web"})
+		if got.integrity != signatures.StateValid || len(got.rows) != 2 || got.rows[0].State != trust.StateUntrusted ||
+			got.rows[1].Project != "p-web" || got.rows[1].State != trust.StateInternal {
+			t.Fatalf("decision %+v", got)
+		}
+	})
 	t.Run("a project's refuting key leaves the verdict of every other project alone", func(t *testing.T) {
 		f := newFake()
-		sc := buildScopes(material(true), log)
+		sc := buildScopes(material(true), scheme.Limits{}, log)
 		f.sigs[2] = noKey(t, 2, key, "signed something else")
 		f.reach[2] = []string{"p-web"}
 		if err := applyTrust(context.Background(), nil, f, sc, []int64{2}, nil); err != nil {
@@ -698,7 +742,7 @@ func TestR_SIG_012_TheTrustStepPerSignature(t *testing.T) {
 	t.Run("an installation anchor's refuting key makes it invalid, without rows, with its event", func(t *testing.T) {
 		f := newFake()
 		instKey, instAnchor := ecdsaAnchor(t, 12, anchors.ScopeInstallation)
-		sc := buildScopes(store.TrustMaterial{Epoch: 4, Anchors: []store.ScopedAnchor{{Anchor: instAnchor}}}, log)
+		sc := buildScopes(store.TrustMaterial{Epoch: 4, Anchors: []store.ScopedAnchor{{Anchor: instAnchor}}}, scheme.Limits{}, log)
 		f.sigs[2] = noKey(t, 2, instKey, "signed something else")
 		f.reach[2] = []string{"p-web"}
 		if err := applyTrust(context.Background(), nil, f, sc, []int64{2}, nil); err != nil {
@@ -710,7 +754,7 @@ func TestR_SIG_012_TheTrustStepPerSignature(t *testing.T) {
 		}
 	})
 	t.Run("a block wins", func(t *testing.T) {
-		sc := buildScopes(material(true), log)
+		sc := buildScopes(material(true), scheme.Limits{}, log)
 		sc.blocks = []trust.Block{{ID: 5, Kind: trust.BlockKeyID, Value: testKeyID}}
 		sig := noKey(t, 3, key, "m")
 		d := sha256.Sum256([]byte("m"))
@@ -731,7 +775,7 @@ func TestR_SIG_012_TheTrustStepPerSignature(t *testing.T) {
 func TestR_SIG_066_AKeyTheTrustStepLearntIsBlockedAtOnce(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	key, anchor := ecdsaAnchor(t, 21, anchors.ScopeInstallation)
-	sc := buildScopes(store.TrustMaterial{Epoch: 4, Anchors: []store.ScopedAnchor{{Anchor: anchor}}}, log)
+	sc := buildScopes(store.TrustMaterial{Epoch: 4, Anchors: []store.ScopedAnchor{{Anchor: anchor}}}, scheme.Limits{}, log)
 	sig := noKey(t, 7, key, "m")
 	d := sha256.Sum256([]byte("m"))
 	sig.SignedDigest, sig.KeyIDs, sig.Scheme = d[:], nil, signatures.SchemePublicKey
@@ -779,12 +823,12 @@ func TestR_SIG_012_AVerdictDecidedUnderOlderAnchorsIsNotWritten(t *testing.T) {
 			f.mu.Unlock()
 			return scheme.Output{Result: signatures.Result{State: signatures.StateInvalid, Reason: signatures.ReasonSignatureMismatch, Role: in.Role}}, nil
 		}
-		w := &work{j: j, sc: buildScopes(store.TrustMaterial{}, j.o.Log)}
+		w := &work{j: j, sc: buildScopes(store.TrustMaterial{}, scheme.Limits{}, j.o.Log)}
 		n, more, err := w.loop(context.Background(), time.Time{})
 		if err != nil || !more || n != 0 || len(f.results) != 0 || len(f.invalids) != 0 || len(f.queue) != 2 {
 			t.Fatalf("under the older epoch: %d written, more %v, %v; results %v, events %v, due %d", n, more, err, f.results, f.invalids, len(f.queue))
 		}
-		w = &work{j: j, sc: buildScopes(store.TrustMaterial{Epoch: 1}, j.o.Log)}
+		w = &work{j: j, sc: buildScopes(store.TrustMaterial{Epoch: 1}, scheme.Limits{}, j.o.Log)}
 		if n, more, err := w.loop(context.Background(), time.Time{}); err != nil || more || n != 2 || len(f.queue) != 0 {
 			t.Fatalf("the next run: %d written, more %v, %v, %d due", n, more, err, len(f.queue))
 		}
@@ -999,7 +1043,7 @@ func TestR_SIG_084_TheJobRecordsThatThePublicRootVerifiedAHeldBundle(t *testing.
 		t.Helper()
 		f := newFake()
 		j := newJob(t, f, Options{})
-		w := &work{j: j, sc: buildScopes(store.TrustMaterial{PublicRoot: root}, j.o.Log)}
+		w := &work{j: j, sc: buildScopes(store.TrustMaterial{PublicRoot: root}, scheme.Limits{}, j.o.Log)}
 		c := store.Check{
 			Signature: signatures.Signature{
 				ID: 5, Role: signatures.RoleProvenance, State: signatures.StatePending, Subject: sha256.Sum256(tarball),
@@ -1058,7 +1102,7 @@ func TestR_SIG_028_WhatFollowsAVerdictRunsAroundEveryWriteOfOne(t *testing.T) {
 	one := func(t *testing.T, j *Job, c store.Check, out scheme.Output, err error) {
 		t.Helper()
 		j.check = func(context.Context, scheme.Input, time.Duration) (scheme.Output, error) { return out, err }
-		if err := (&work{j: j, sc: buildScopes(store.TrustMaterial{}, j.o.Log)}).one(context.Background(), c); err != nil {
+		if err := (&work{j: j, sc: buildScopes(store.TrustMaterial{}, scheme.Limits{}, j.o.Log)}).one(context.Background(), c); err != nil {
 			t.Fatal(err)
 		}
 	}

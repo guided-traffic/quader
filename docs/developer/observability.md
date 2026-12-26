@@ -35,6 +35,9 @@ proxyLog := logging.Component("proxy")  // log=app, component=proxy, level from 
 
 - **Streams.** `log` is `app`, `request`, `upstream` or `audit`. `logger.With("log", "audit")` replaces the
   stream; the field is never written twice.
+- **Standard error is not Quader's.** A dependency can write a line of its own there, past the logger. One is known, of sigstore-go while
+  it judges a certificate's signature (`Failed to verify signature with default verifier, trying compatibility verifier`):
+  no verdict, no data, no option to silence it. A release of the library without it closes this (Q-SIG-14380).
 - **Fixed fields.** `time` (RFC 3339 UTC, milliseconds), `level`, `msg`, `log`, `replica`, `role` always;
   `component` when the logger came from `Component`; `trace_id` and `span_id` when the call passes a context
   that carries a trace (`log.InfoContext(ctx, ...)`). Always pass the request context.

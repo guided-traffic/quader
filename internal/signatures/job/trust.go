@@ -40,12 +40,12 @@ func (j *Job) scopes(ctx context.Context) (*scopes, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the anchors of the scopes: %w", err)
 	}
-	return buildScopes(m, j.o.Log), nil
+	return buildScopes(m, j.o.Limits, j.o.Log), nil
 }
 
 // buildScopes builds the scopes from the material: each Sigstore root is parsed once (the public root in use and each anchor's own);
-// an anchor whose material does not parse is skipped and logged.
-func buildScopes(m store.TrustMaterial, log *slog.Logger) *scopes {
+// an anchor whose material does not parse is skipped and logged. limits are the check's: the trust step tries no key the check would not.
+func buildScopes(m store.TrustMaterial, limits scheme.Limits, log *slog.Logger) *scopes {
 	sc := &scopes{epoch: m.Epoch, projects: map[string]*trust.Scope{}, blocks: m.Blocks}
 	var public *sigstore.Root
 	if len(m.PublicRoot) > 0 {
@@ -88,9 +88,9 @@ func buildScopes(m store.TrustMaterial, log *slog.Logger) *scopes {
 			sc.roots = append(sc.roots, scheme.SigstoreRoot{AnchorID: a.Anchor.ID, TrustedRoot: p.Sigstore.TrustedRoot})
 		}
 	}
-	sc.inst = &trust.Scope{Anchors: instAnchors, PublicRoot: public, Roots: own}
+	sc.inst = &trust.Scope{Anchors: instAnchors, PublicRoot: public, Roots: own, Limits: limits}
 	for p, list := range byProject {
-		sc.projects[p] = &trust.Scope{Anchors: append(slices.Clone(instAnchors), list...), PublicRoot: public, Roots: own}
+		sc.projects[p] = &trust.Scope{Anchors: append(slices.Clone(instAnchors), list...), PublicRoot: public, Roots: own, Limits: limits}
 		sc.projectIDs = append(sc.projectIDs, p)
 	}
 	slices.Sort(sc.projectIDs)

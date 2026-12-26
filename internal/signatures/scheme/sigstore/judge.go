@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/secure-systems-lab/go-securesystemslib/dsse"
 	protobundle "github.com/sigstore/protobuf-specs/gen/pb-go/bundle/v1"
 	"github.com/sigstore/sigstore-go/pkg/bundle"
 	"github.com/sigstore/sigstore-go/pkg/root"
@@ -155,6 +156,27 @@ func Judge(ev *scheme.SigstoreEvidence, r *Root, id Identity) (Judgement, error)
 		}
 	}
 	return j, nil
+}
+
+// SignedBytes are the bytes a key's signature that names no hash was made over, from its evidence alone: the pre-authentication encoding of
+// the envelope in the kept bundle, or the kept payload of cosign's older layout; nil for a message signature and where neither was kept.
+// Only an Ed25519 key needs them: it signs the bytes themselves (Q-SIG-14380).
+func SignedBytes(ev *scheme.Evidence) []byte {
+	if ev == nil || ev.Key == nil || ev.Sigstore == nil {
+		return nil
+	}
+	if len(ev.Key.Signed) > 0 {
+		return ev.Key.Signed
+	}
+	b, err := evidenceBundle(ev.Sigstore.Bundle)
+	if err != nil {
+		return nil
+	}
+	env := b.GetDsseEnvelope()
+	if env == nil {
+		return nil
+	}
+	return dsse.PAE(env.GetPayloadType(), env.GetPayload())
 }
 
 // evidenceBundle parses the bundle of the evidence, bounded.

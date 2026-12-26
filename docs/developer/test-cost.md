@@ -7328,3 +7328,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: the rule is RPM's own, and the engine's part is tested once without a
 format.
+
+## 352. What one answer per key for a Sigstore signature adds (SRF-RSASIZES-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `signatures/scheme/sigstore` | RSA of 2500 bits in the table of `TestR_SIG_006_ASigstoreSignatureVerifiesWithTheHashItsSignerUsed`; `TestR_SIG_012_TheEvidenceHoldsWhatAnEd25519KeySigns`, `TestR_SIG_007_ALogEntryOfAnRSAKeyOfAnySizeProvesItsTime`, `TestR_SIG_013_AnRSAKeyAboveTheBoundVerifiesNothing` | 0.03 s together | one RSA key the tests share, documents of about a kilobyte | none measurable |
+| Unit, `signatures/trust` | `TestR_SIG_012_AKeyGivesOneAnswerWhereverItIsKnown`, `TestR_SIG_012_AKeyThatCannotBeTriedSaysNothing` | 0.2 s together | one RSA key, bytes | 0.2 s in the job `unit` |
+| Unit, `signatures/job` | two cases in `TestR_SIG_012_TheTrustStepPerSignature` | under 0.01 s | bytes | none measurable |
+
+No client, no integration and no end-to-end case. With 25 formats nothing grows: the rule is the scheme's, not a format's.

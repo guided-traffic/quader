@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto"
 	"crypto/ed25519"
-	"crypto/rsa"
 	"crypto/sha512"
 	"errors"
 
@@ -133,24 +132,8 @@ func (o *object) laterDigests() map[string][]byte {
 	return out
 }
 
-// checkKey refuses a key the family verifies nothing with: a key no scheme takes (pki.KeyRefusal), and an RSA key of a size Sigstore
-// defines no signature for, which sigstore-go's checks of the log entry and of the trust step could not load.
+// checkKey is pki.CheckKey as this scheme's refusal: the family takes the keys every scheme takes (Q-SIG-14380).
 func checkKey(pub crypto.PublicKey, l scheme.Limits) error {
-	if err := boundKey(pub, l); err != nil {
-		return err
-	}
-	if k, ok := pub.(*rsa.PublicKey); ok {
-		switch bits := k.N.BitLen(); bits {
-		case 2048, 3072, 4096:
-		default:
-			return unsupported(signatures.ReasonVersionUnsupported, "an RSA key of %d bits, which Quader does not read in a Sigstore signature", bits)
-		}
-	}
-	return nil
-}
-
-// boundKey is pki.CheckKey as this scheme's refusal.
-func boundKey(pub crypto.PublicKey, l scheme.Limits) error {
 	switch reason, detail := pki.KeyRefusal(pub, l); reason {
 	case "":
 		return nil

@@ -1997,7 +1997,12 @@ Quader MUST write logs only to standard output, one JSON object per line, throug
 [`log/slog`](https://pkg.go.dev/log/slog) (INV-16). It writes no log files, so it does no rotation
 and no archiving: collecting, rotating and shipping logs is the platform's job (HA-055,
 [ha-and-helm.md](ha-and-helm.md)). The field `log` separates four record streams in the one
-output.
+output. A dependency can still write a line of its own to standard error. One is known, of the library
+that judges a Sigstore certificate's signature:
+`Failed to verify signature with default verifier, trying compatibility verifier`. It is no verdict:
+Quader's check had found the signature to match. It goes with a release of the library that no longer
+writes it
+([Q-SIG-14380](signatures.md#q-sig-14380--a-key-gives-a-sigstore-signature-one-answer-wherever-it-is-known)).
 
 | `log` | Content | Requirement |
 |---|---|---|

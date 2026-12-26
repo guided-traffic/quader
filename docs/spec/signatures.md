@@ -374,8 +374,8 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
 
 | Scheme | The signature matches its subject when | Content read |
 |---|---|---|
-| `sigstore-bundle` | the bundle's signature verifies with its leaf certificate (or its public key) over the subject's digest or the DSSE payload, with the hash its signer used ([Q-SIG-8750](#q-sig-8750--a-sigstore-signature-is-verified-with-the-hash-its-signer-used)), the payload's subject digest equals the subject, and every log entry and timestamp the bundle carries verifies against the trust root of an anchor's scope that knows its log or authority (a bundle whose log or authority no trust root knows is `valid` with `time_proof` unset) | none: the digest is the blob's SHA-256 or SHA-512 ([storage.md](storage.md) R-STOR-002); the subject once, up to `signatures.max_content_size`, for a message signature that names its SHA-384 |
-| `cosign-legacy` | the payload names the subject's digest, the signature verifies over the payload with the annotated certificate (or the anchor's public key), with the hash its signer used (Q-SIG-8750), the annotated chain signs the certificate, and the annotated log entry's signed timestamp verifies against a trust root of the scope | the payload layer (kilobytes) |
+| `sigstore-bundle` | the bundle's signature verifies with its leaf certificate (or its public key) over the subject's digest or the DSSE payload, with the hash its signer used ([Q-SIG-8750](#q-sig-8750--a-sigstore-signature-is-verified-with-the-hash-its-signer-used)) and an RSA key of any size within R-SIG-013 ([Q-SIG-14380](#q-sig-14380--a-key-gives-a-sigstore-signature-one-answer-wherever-it-is-known)), the payload's subject digest equals the subject, and every log entry and timestamp the bundle carries verifies against the trust root of an anchor's scope that knows its log or authority (a bundle whose log or authority no trust root knows is `valid` with `time_proof` unset) | none: the digest is the blob's SHA-256 or SHA-512 ([storage.md](storage.md) R-STOR-002); the subject once, up to `signatures.max_content_size`, for a message signature that names its SHA-384 |
+| `cosign-legacy` | the payload names the subject's digest, the signature verifies over the payload with the annotated certificate (or the anchor's public key), with the hash its signer used and the same keys (Q-SIG-8750, Q-SIG-14380), the annotated chain signs the certificate, and the annotated log entry's signed timestamp verifies against a trust root of the scope | the payload layer (kilobytes) |
 | `notation-jws`, `notation-cose` | notation-core-go verifies the envelope with its leaf certificate, the chain signs the leaf, the payload's descriptor names the subject's digest and size | none |
 | `nuget-cms` | the CMS signature verifies with its signer's certificate over the signature content, the signed attributes the commitment type requires are there ([NuGet's technical details](https://github.com/NuGet/Home/wiki/Package-Signatures-Technical-Details)), and the content's hash equals the hash of the package's unsigned bytes: the package without the `.signature.p7s` entry's local header, data and central directory record, with the offsets of the later entries and of the central directory as they were before the signature was added; a countersignature verifies over the primary signature's value; the content's declared type is id-data and the signed content-type attribute names it ([Q-SIG-1252](#q-sig-1252--a-nuget-signatures-content-type-is-id-data-and-its-attribute-says-so)) | the package once, streamed, under the format's size limits |
 | `openpgp` | the signature verifies with a known key (R-SIG-008) over the content followed by the packet's trailer; a packet of version 4 or 6, or of version 3 by a version 4 RSA key whose key ID it names, its trailer the type and creation time it hashes, checked under the rules of version 4 ([formats/rpm.md](formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key) Q-RPM-89); a packet with a critical notation is `unsupported`, `version_unsupported` ([Q-SIG-1250](#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)); the signed text of an inline signature is the message the object itself is, with nothing before or after it, else `malformed` ([Q-SIG-1251](#q-sig-1251--the-signed-text-of-an-inline-signature-is-the-message-the-object-itself-is)) | the content once (a Debian release document, an Ansible `MANIFEST.json` with the chain to every file of the archive, a generic file, an RPM package's header, an R package's `SHA256` with every other file held to it, its hidden files named as uncovered) |
@@ -397,7 +397,8 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
 - **The committed digest is kept** ([Q-SIG-23](#q-sig-23--a-keyless-scheme-keeps-the-digest-its-signature-commits-to)). For a keyless
   scheme the read computes the digest the signature commits to (for OpenPGP the hash of the content and the packet's trailer, for npm the
   hash of the message, for `apk-rsa` the hash of the control member) and stores it in `signed_digest`; an anchor added later checks the signature against it without reading the
-  content again. A `no_key` signature becomes `valid` or `invalid` by the trust job (R-SIG-012). `openvsx-ed25519` keeps none: pure
+  content again. An Ed25519 signature of the Sigstore family is over the bytes: the evidence holds them, in the bundle's envelope or as the
+  payload of cosign's older layout (Q-SIG-14380). A `no_key` signature becomes `valid` or `invalid` by the trust job (R-SIG-012). `openvsx-ed25519` keeps none: pure
   Ed25519 hashes the whole `.vsix` with the key, so its `no_key` stays until the signature is checked again, which a key the remote
   stores later starts ([formats/vsx.md](formats/vsx.md) Q-VSX-70, H-4580).
 - **Closed reasons:** `digest_mismatch`, `subject_mismatch` (a payload, a target descriptor or an attestation's subject names other
@@ -434,7 +435,8 @@ Acceptance criteria:
 - Unit (`internal/signatures/scheme/sigstore`, `rawkey/pki` and `trust`, 0.6 s together, bytes and keys made by the test): the table of
   Q-SIG-8750 for ECDSA P-256, P-384 and P-521, RSA and Ed25519, by certificate, by a named key and by a key no hint names; the log entry
   of a P-384 signature over each of its hashes; an envelope over SHA-384 that is `no_key` until its key is an anchor's; the keys of
-  Q-SIG-8751 with their reason and detail.
+  Q-SIG-8751 with their reason and detail; an RSA key of 2500 bits by certificate and by key, with its log entry, and one above the
+  bound that verifies nothing (Q-SIG-14380).
 
 ### R-SIG-007 · Time: what proves when a signature was made
 Priority: **P1** · Covers: quader-only
@@ -508,7 +510,7 @@ CREATE TABLE signature_trust (
 - **An anchor knows a signer** by its kind (R-SIG-015): a CA anchor when the signature's chain builds to one of its certificates at the
   signature's time with the extended key use `codeSigning` (Go's `crypto/x509` with the anchor's certificates as roots and the stored
   chain as intermediates), and the subject restriction, when set, matches the leaf; an OpenPGP or public-key anchor when its key verifies
-  the signature against the stored digest; a Sigstore identity when the bundle verified against the anchor's trust root and the leaf's
+  the signature against the stored digest (an Ed25519 key a Sigstore signature against the stored bytes, Q-SIG-14380); a Sigstore identity when the bundle verified against the anchor's trust root and the leaf's
   issuer and identity match its issuer and pattern. The root says what the bundle must prove: a log entry where it lists a log, a
   certificate timestamp where it lists a certificate transparency log ([Q-SIG-620](#q-sig-620--the-trust-root-says-what-a-sigstore-bundle-must-prove)).
 - **States:**
@@ -753,7 +755,8 @@ artifact is read again.
   notifies the change area `signature_anchors` and wakes the job `signature-trust` (queue `signatures`, `coalesce`, 3 attempts).
 - **The run** works the signatures whose trust rows were computed under an older epoch, in batches of 10,000 in ID order, one transaction
   each: it builds the scopes once per run, judges each signature from its stored fields (the chain, `key_ids`, `signed_digest`, the
-  times) and writes its rows; a `no_key` signature an added key verifies becomes `valid` or `invalid` here, and the identifiers of an
+  evidence, the times) and writes its rows; a `no_key` signature becomes `valid` here by an added key that verifies it, `invalid` by one it
+  names that does not, and stays `no_key` where the key cannot be asked (Q-SIG-14380); and the identifiers of an
   anchor's key that verified it (an OpenPGP primary key's fingerprint, a public key's SHA-256 and keyid) join its `key_ids` in the same
   write, so that the gate's subtraction (R-SIG-066) matches a later block of that key as one the check read. It reads no blob, no item and
   no upstream. After the batches, once per epoch, it hands the provenances held to another repository (R-SIG-084), which have no trust
@@ -782,6 +785,8 @@ artifact is read again.
 
 Acceptance criteria:
 
+- Unit (`internal/signatures/trust`, `TestR_SIG_012_AKeyGivesOneAnswerWhereverItIsKnown`, `TestR_SIG_012_AKeyThatCannotBeTriedSaysNothing`,
+  milliseconds, bytes): the tables of Q-SIG-14380, with a hint in each form and without one.
 - Unit (`internal/signatures/job`, `TestR_SIG_012_AVerdictDecidedUnderOlderAnchorsIsNotWritten`, milliseconds): a check whose epoch moved
   while it ran is rolled back and stays due, the next run writes it; a trust batch decided under an older epoch is rolled back and continued.
 - Integration (area `signatures`, `TestR_SIG_012_…`, about 3 s): with ten signatures stored, adding a CA anchor makes the private CA's
@@ -5138,7 +5143,7 @@ content until a key is known, and the owner's decision says an anchor change rea
 | (b) Re-read the content when a key arrives | | Simple | Contradicts Q-SIG-5; a key added makes the worker read every generic file again |
 | (c) Check only when a key is known at ingest | | Simple | A key added later never verifies an earlier signature |
 
-**Choice:** (a). **Applied in the spec:** R-SIG-003, R-SIG-006, R-SIG-012.
+**Choice:** (a). An Ed25519 key signs bytes, not a digest: for the Sigstore family the evidence holds them (Q-SIG-14380). **Applied in the spec:** R-SIG-003, R-SIG-006, R-SIG-012.
 
 ### Q-SIG-24 · A signature without a key, or with a blocked signer, reads "Signed · signer not trusted"
 
@@ -9667,7 +9672,8 @@ R-SIG-003, R-SIG-015, R-SIG-035, [formats/alpine.md](formats/alpine.md) R-APK-01
 ### Q-SIG-8750 · A Sigstore signature is verified with the hash its signer used
 
 Status: **Decided by the development agent on 2026-12-25** (package SRF-SIGSTOREP384-1) — selected from the options below; it stands until
-the owner objects.
+the owner objects. Amended by [Q-SIG-14380](#q-sig-14380--a-key-gives-a-sigstore-signature-one-answer-wherever-it-is-known):
+RSA keys of every size within R-SIG-013, and Ed25519 keys added later.
 
 Context: the integrity check of the Sigstore family used sigstore-go's default verifier, which pairs each curve with one hash. Signers use
 P-384 and P-521 with the curve's hash and with SHA-256, so a genuine signature read `invalid`, while the trust step verified the same one
@@ -9702,7 +9708,8 @@ only. **Applied in the spec:** R-SIG-006. Code:
 ### Q-SIG-8751 · A key Quader does not read is named, not called weak
 
 Status: **Decided by the development agent on 2026-12-25** (package SRF-SIGSTOREP384-1) — selected from the options below; it stands until
-the owner objects.
+the owner objects. Amended by [Q-SIG-14380](#q-sig-14380--a-key-gives-a-sigstore-signature-one-answer-wherever-it-is-known):
+the Sigstore family refuses no RSA key for its size within R-SIG-013.
 
 Context: every scheme answered `weak_algorithm` for a curve other than P-256, P-384 and P-521 and for any kind of key it does not know,
 although such a key need not be weak; the Sigstore family answered `signature_mismatch` for a key its library does not load.
@@ -9717,6 +9724,54 @@ although such a key need not be weak; the Sigstore family answered `signature_mi
 hint names is judged before the signature, an RSA key of another size than 2048, 3072 and 4096 bits included; a key no hint names is
 passed over. A certificate whose curve Go's parser does not know stays `malformed`. **Applied in the spec:** R-SIG-003, R-SIG-006. Code:
 `KeyRefusal` of [certs.go](../../internal/signatures/scheme/rawkey/pki/certs.go).
+
+### Q-SIG-14380 · A key gives a Sigstore signature one answer wherever it is known
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-RSASIZES-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: a key is known to the check, or added later to the installation or to a project. The check and the trust step held a Sigstore
+signature to different rules for RSA keys of an unusual size and for Ed25519 keys. This amends Q-SIG-8750 (the sizes of its RSA row, and
+what an Ed25519 key added later verifies) and Q-SIG-8751 (its clause on RSA sizes).
+
+| Option, RSA keys | For | Against |
+|---|---|---|
+| (a) Every size within R-SIG-013 verifies, as in every other scheme (chosen) | A special case goes; a sound key verifies | A certificate on such a key is `valid`, and a Sigstore identity anchor does not know it |
+| (b) The trust step refuses the unusual sizes too | Q-SIG-8751 stays as written | Refuses keys nothing is wrong with |
+| (c) As (b), and the trust step writes `unsupported` | One answer | A third verdict of the trust step, to refuse sound keys |
+
+| Option, what an Ed25519 key signed | For | Against |
+|---|---|---|
+| (a) From the evidence: the envelope of the kept bundle; the payload of cosign's older layout, kept beside the signature (chosen) | The trust step still reads no content and no blob; holds for a project's key too | The evidence of such a signature of the older layout grows by its payload, within the object's bound |
+| (b) The trust step reads the signature's object again | No new member | A blob reader and its failures in a step built without them |
+| (c) An added Ed25519 key makes the `no_key` signatures due for a new check | Uses the check as it is | A project's key never acts in the check |
+| (d) Say that such a key verifies at the check alone | Tiny | Genuine attestations stay untrusted, and a gate refuses them |
+
+| Option, the line a library writes to standard error (R-OPS-009) | For | Against |
+|---|---|---|
+| (a) Document it (chosen) | No risk | The line still stands in the container's log |
+| (b) Verify with the library's single steps and Quader's own order | The line goes | A second copy of a security-critical order, to keep in step with every release |
+| (c) Read the process's standard error through a pipe and log each line | Holds for every dependency | Can lose a dependency's last words before the process ends |
+| (d) A release of the library without the line | The right fix | The newest, 1.4.2, still writes it (2026-12-26) |
+
+**Choice:** (a) of each: RSA keys of every size within the bounds, Ed25519 keys over the stored bytes, the library's line documented. The
+trust step asks a key as the check does:
+
+| A key of an anchor | Its answer | What follows for a `no_key` signature |
+|---|---|---|
+| outside the bounds of R-SIG-013 | not asked | nothing |
+| that verifies what was signed | verifies | `valid` |
+| that does not, and that the signature's hint names | refutes | `invalid`, `signature_mismatch` |
+| that does not, and that no hint names | — | nothing |
+| of Ed25519, where the evidence holds neither the bytes nor their SHA-512 | cannot be asked | nothing |
+
+A hint names a key by the base64 or the hex of its SHA-256, or by its keyid, in both steps. **Limit:** a Sigstore identity anchor knows a
+certificate on an RSA key of 2048, 3072 or 4096 bits only, as its library judges it
+([H-5121](../security/artifact-signatures.md#h-5121--a-sigstore-identity-anchor-knows-an-rsa-certificate-of-the-three-usual-sizes-only)); a
+CA anchor knows one of any size. **Applied in the spec:** R-SIG-006, R-SIG-008, R-SIG-012,
+[R-OPS-009](operations-and-observability.md#r-ops-009--log-stream-and-record-format). Code: `HintNames` of
+[read.go](../../internal/signatures/scheme/sigstore/read.go), `SignedBytes` of
+[judge.go](../../internal/signatures/scheme/sigstore/judge.go), `answerOf` of [trust.go](../../internal/signatures/trust/trust.go).
 
 ### H-1176 · Without a current P-256 signing identity, `npm audit signatures` through a virtual npm repository reports local packages as missing a registry signature
 

@@ -10,10 +10,11 @@
 //  2. Every anchor of the scope, in ID order, says whether it knows the signer (R-SIG-008): a CA anchor of the use codeSigning when the
 //     evidence's chain builds to one of its certificates at that time with the leaf's extended key use codeSigning (or the leaf is one of
 //     its pinned certificates and valid then), and the subject restriction matches; an OpenPGP or public-key anchor when one of its keys
-//     verifies the evidence's key signature against the stored digest and was valid then; a Sigstore anchor when the bundle verifies
+//     verifies the evidence's key signature against the stored digest (an Ed25519 key of a Sigstore signature against the stored bytes,
+//     Q-SIG-14380) and was valid then; a Sigstore anchor when the bundle verifies
 //     against its trust root and the leaf's issuer and identity are its own.
-//  3. A no_key signature is decided by the anchors' keys (R-SIG-012): one the issuer names that verifies makes it valid, one that fails
-//     makes it invalid, none leaves it untrusted.
+//  3. A no_key signature is decided by the anchors' keys (R-SIG-012): one that verifies makes it valid, one the signature names that was
+//     tried and does not makes it invalid, none leaves it untrusted.
 //  4. A block that matches one of the key IDs (or the key of an anchor that verified it) or the Sigstore identity makes it blocked whatever
 //     anchors know it (R-SIG-020); else internal when an anchor of the Helm values, the administrator or the project knows it (internal
 //     wins, Q-SIG-25), public when only a shipped one does, untrusted otherwise.
@@ -22,11 +23,11 @@ package trust
 import (
 	"bytes"
 	"crypto"
+	"crypto/ed25519"
 	"crypto/x509"
 	"regexp"
 	"slices"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/signatures"
@@ -85,6 +86,9 @@ type Scope struct {
 	// scope's Sigstore identity anchors by anchor ID. Both parsed once per run by the caller.
 	PublicRoot *sigstore.Root
 	Roots      map[int64]*sigstore.Root
+	// Limits are the installation's bounds of R-SIG-013 (zero values are their defaults): a key outside them verifies nothing, as at the
+	// check.
+	Limits scheme.Limits
 }
 
 // Signature is what the trust step judges: the stored fields of a signature row whose state is valid or no_key.
@@ -180,6 +184,9 @@ type judgement struct {
 	internal, public bool
 	// keyVerified and keyFailed are what the anchors' keys said of a keyless signature.
 	keyVerified, keyFailed bool
+	// signed are the bytes an Ed25519 key signs (signedBytes), read when signedRead.
+	signed     []byte
+	signedRead bool
 }
 
 // learned are the identifiers a key of an anchor added to the stored key IDs, sorted.
@@ -382,8 +389,9 @@ func (j *judgement) openPGPKnows(certs []anchors.OpenPGPCertificate) bool {
 	return knows
 }
 
-// publicKeyKnows reports whether a key of a public-key anchor verifies the stored digest and had not expired at the time: the keys the
-// evidence names by keyid (or SHA-256) when it names one of them, else every key, whose failures then say nothing.
+// publicKeyKnows reports whether a key of a public-key anchor verifies the signature and had not expired at the time: the keys the evidence
+// names (sigstore.HintNames) when it names one of them, else every key, whose failures then say nothing. A key the check takes no signature
+// of (pki.KeyRefusal) is not tried.
 func (j *judgement) publicKeyKnows(keys []anchors.ParsedKey) bool {
 	ev := j.sig.Evidence
 	if ev == nil || ev.Key == nil || ev.Key.Kind == openpgp.KindOpenPGP || len(j.sig.SignedDigest) == 0 {
@@ -391,7 +399,7 @@ func (j *judgement) publicKeyKnows(keys []anchors.ParsedKey) bool {
 	}
 	var named []anchors.ParsedKey
 	for _, k := range keys {
-		if ev.Key.KeyID != "" && (k.KeyID == ev.Key.KeyID || strings.EqualFold(k.SHA256, ev.Key.KeyID)) {
+		if sigstore.HintNames(ev.Key.KeyID, k) {
 			named = append(named, k)
 		}
 	}
@@ -399,10 +407,13 @@ func (j *judgement) publicKeyKnows(keys []anchors.ParsedKey) bool {
 	if len(named) == 0 {
 		try, counts = keys, false
 	}
-	knows := false
+	knows, limits := false, pki.Limits(j.sc.Limits)
 	for _, k := range try {
-		if !keyVerifies(ev.Key, j.sig.SignedDigest, k.Key) {
-			j.keyFailed = j.keyFailed || counts
+		if reason, _ := pki.KeyRefusal(k.Key, limits); reason != "" {
+			continue
+		}
+		if a := j.answerOf(k.Key); a != verifies {
+			j.keyFailed = j.keyFailed || (counts && a == refutes)
 			continue
 		}
 		j.keyVerified = true
@@ -413,6 +424,47 @@ func (j *judgement) publicKeyKnows(keys []anchors.ParsedKey) bool {
 		knows = knows || !rawkey.Expired(k, j.at)
 	}
 	return knows
+}
+
+// keyAnswer is what a key says of a signature (Q-SIG-14380): it made it, it did not, or the evidence does not hold what it would sign.
+type keyAnswer int
+
+const (
+	untried keyAnswer = iota
+	verifies
+	refutes
+)
+
+func answered(ok bool) keyAnswer {
+	if ok {
+		return verifies
+	}
+	return refutes
+}
+
+// answerOf asks pub about the evidence's key signature, as the check of its scheme would. An Ed25519 key signs no digest in the Sigstore
+// family: it is asked over the bytes, or, for a message signature that names SHA-512, over that digest pre-hashed.
+func (j *judgement) answerOf(pub crypto.PublicKey) keyAnswer {
+	ev := j.sig.Evidence
+	k, ok := pub.(ed25519.PublicKey)
+	if !ok || ev.Sigstore == nil || ev.Key.Kind != rawkey.KindEd25519 {
+		return answered(keyVerifies(ev.Key, j.sig.SignedDigest, pub))
+	}
+	if msg := j.signedBytes(); msg != nil {
+		return answered(ed25519.Verify(k, msg, ev.Key.Signature))
+	}
+	if ev.Key.Hash != pki.HashKey(crypto.SHA512) {
+		return untried
+	}
+	return answered(ed25519.VerifyWithOptions(k, j.sig.SignedDigest, ev.Key.Signature, &ed25519.Options{Hash: crypto.SHA512}) == nil)
+}
+
+// signedBytes are sigstore.SignedBytes of the evidence, read once per judgement.
+func (j *judgement) signedBytes() []byte {
+	if !j.signedRead {
+		j.signedRead, j.signed = true, sigstore.SignedBytes(j.sig.Evidence)
+	}
+	return j.signed
 }
 
 // keyVerifies reports whether pub verifies a key signature against its stored digest, or against one of the digests the evidence keeps of a

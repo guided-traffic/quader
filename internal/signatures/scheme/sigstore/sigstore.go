@@ -23,6 +23,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
+	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey"
 )
 
 // Check reads and checks one signature of the schemes sigstore-bundle, cosign-legacy and pep740. An error is a check that could not run (it wraps
@@ -138,7 +139,8 @@ func answer(o *object, rd *reading) scheme.Output {
 }
 
 // evidenceOf is what the trust step needs: the bundle with its artifact digest, the chain as the signature carries it, the timestamps
-// that matched the signature, and the key signature of a bundle signed with a key.
+// that matched the signature, and the key signature of a bundle signed with a key, with the payload of cosign's older layout where an
+// Ed25519 key signed it (SignedBytes).
 func evidenceOf(o *object, rd *reading) *scheme.Evidence {
 	ev := &scheme.Evidence{
 		Sigstore:   &scheme.SigstoreEvidence{Bundle: o.json, DigestAlg: o.artifactAlg, Digest: o.artifactDigest},
@@ -149,6 +151,9 @@ func evidenceOf(o *object, rd *reading) *scheme.Evidence {
 	}
 	if o.leaf() == nil {
 		ev.Key = &scheme.KeyEvidence{Kind: keyKind(o.sig, rd.key), Signature: o.sig, KeyID: o.hint, Hash: rd.digestAlg, Digests: rd.laterDigests}
+		if o.legacy != nil && ev.Key.Kind == rawkey.KindEd25519 {
+			ev.Key.Signed = o.payload
+		}
 	}
 	return ev
 }

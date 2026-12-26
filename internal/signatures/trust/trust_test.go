@@ -4,9 +4,12 @@ import (
 	"context"
 	"crypto"
 	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/sha512"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
@@ -324,66 +327,212 @@ func TestR_SIG_008_AnNPMRegistrySignatureIsKnownByAPublicKeyAnchorUntilTheKeyExp
 	wantVerdict(t, Judge(stored, anchor(expired), nil), StateUntrusted)
 }
 
-// TestR_SIG_012_AnEnvelopeOfALargeCurveBecomesValidWithItsKey: a DSSE envelope names no hash, so its evidence keeps the digests a key added
-// later may need: a P-384 signature over either of its two usual hashes becomes valid under its key's anchor, whether or not the bundle
-// names the key, and a named key fails only when it verifies none of them. Unit, milliseconds, an envelope of 200 bytes.
-func TestR_SIG_012_AnEnvelopeOfALargeCurveBecomesValidWithItsKey(t *testing.T) {
-	k, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+// signOver signs msg with k over its hash h; h 0 signs the message itself (Ed25519).
+func signOver(t *testing.T, k crypto.Signer, h crypto.Hash, msg []byte) []byte {
+	t.Helper()
+	if h != 0 {
+		w := h.New()
+		w.Write(msg)
+		msg = w.Sum(nil)
+	}
+	sig, err := k.Sign(rand.Reader, msg, h)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return sig
+}
+
+// parsedKey is a key as an anchor holds it.
+func parsedKey(pub crypto.PublicKey) anchors.ParsedKey {
+	return anchors.ParsedKey{Key: pub, SHA256: pki.KeyID(pub)}
+}
+
+// keyScope is a scope of one public-key anchor of the installation, ID 3.
+func keyScope(keys ...anchors.ParsedKey) *Scope {
+	return &Scope{Anchors: []anchors.Anchor{{
+		ID: 3, Scope: anchors.ScopeInstallation, Kind: anchors.KindPublicKey, Parsed: &anchors.Parsed{Public: keys},
+	}}}
+}
+
+// hintsOf are the ways a bundle names a key: not at all, by the base64 and by the hex of its SHA-256.
+func hintsOf(pub crypto.PublicKey) map[string]string {
+	sum, _ := hex.DecodeString(pki.KeyID(pub))
+	return map[string]string{"no hint": "", "base64": base64.StdEncoding.EncodeToString(sum), "hex": hex.EncodeToString(sum)}
+}
+
+// storedCheck is the row the check of a Sigstore signature leaves with the keys known, its evidence as the database keeps it.
+func storedCheck(t *testing.T, in scheme.Input, known ...anchors.ParsedKey) Signature {
+	t.Helper()
+	in.Role, in.Keys.Public, in.Limits = signatures.RoleAttestation, known, scheme.DefaultLimits()
+	out, err := sigstore.Check(context.Background(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := signature(t, out, time.Now())
+	row.Evidence = &scheme.Evidence{}
+	if err := json.Unmarshal(out.Result.Evidence, row.Evidence); err != nil {
+		t.Fatal(err)
+	}
+	return row
+}
+
+// storedEnvelope is the row of a DSSE envelope over image signed by k over h, the bundle naming its key by hint.
+func storedEnvelope(t *testing.T, k crypto.Signer, h crypto.Hash, hint string, known ...anchors.ParsedKey) Signature {
+	t.Helper()
 	subject := sha256.Sum256(image)
 	stmt := fmt.Appendf(nil, `{"_type":"https://in-toto.io/Statement/v1","subject":[{"name":"app","digest":{"sha256":%q}}],`+
 		`"predicateType":"https://slsa.dev/provenance/v1","predicate":{}}`, hex.EncodeToString(subject[:]))
-	keySum, _ := hex.DecodeString(pki.KeyID(k.Public()))
-	hint := base64.StdEncoding.EncodeToString(keySum)
-	stored := func(hint string, h crypto.Hash) Signature {
-		w := h.New()
-		w.Write(dsse.PAE("application/vnd.in-toto+json", stmt))
-		sig, err := ecdsa.SignASN1(rand.Reader, k, w.Sum(nil))
-		if err != nil {
-			t.Fatal(err)
-		}
-		doc := fmt.Appendf(nil, `{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json","verificationMaterial":{"publicKey":{"hint":%q}},`+
-			`"dsseEnvelope":{"payload":%q,"payloadType":"application/vnd.in-toto+json","signatures":[{"sig":%q}]}}`,
-			hint, base64.StdEncoding.EncodeToString(stmt), base64.StdEncoding.EncodeToString(sig))
-		out, err := sigstore.Check(context.Background(), scheme.Input{
-			Scheme: signatures.SchemeSigstoreBundle, Role: signatures.RoleAttestation, Raw: doc, Subject: subject, Limits: scheme.DefaultLimits(),
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		// The trust step reads the evidence as the database keeps it.
-		row := signature(t, out, time.Now())
-		row.Evidence = &scheme.Evidence{}
-		if err := json.Unmarshal(out.Result.Evidence, row.Evidence); err != nil || row.State != signatures.StateNoKey {
-			t.Fatalf("state %s, evidence %v", row.State, err)
-		}
-		return row
+	sig := signOver(t, k, h, dsse.PAE("application/vnd.in-toto+json", stmt))
+	doc := fmt.Appendf(nil, `{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json","verificationMaterial":{"publicKey":{"hint":%q}},`+
+		`"dsseEnvelope":{"payload":%q,"payloadType":"application/vnd.in-toto+json","signatures":[{"sig":%q}]}}`,
+		hint, base64.StdEncoding.EncodeToString(stmt), base64.StdEncoding.EncodeToString(sig))
+	return storedCheck(t, scheme.Input{Scheme: signatures.SchemeSigstoreBundle, Raw: doc, Subject: subject}, known...)
+}
+
+// storedMessage is the row of a message signature of k over image that names its SHA-512.
+func storedMessage(t *testing.T, k crypto.Signer, hint string, known ...anchors.ParsedKey) Signature {
+	t.Helper()
+	sum := sha512.Sum512(image)
+	doc := fmt.Appendf(nil, `{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json","verificationMaterial":{"publicKey":{"hint":%q}},`+
+		`"messageSignature":{"messageDigest":{"algorithm":"SHA2_512","digest":%q},"signature":%q}}`,
+		hint, base64.StdEncoding.EncodeToString(sum[:]), base64.StdEncoding.EncodeToString(signOver(t, k, crypto.SHA512, image)))
+	return storedCheck(t, scheme.Input{Scheme: signatures.SchemeSigstoreBundle, Raw: doc, Subject: sha256.Sum256(image), SubjectSHA512: sum[:]}, known...)
+}
+
+// storedLegacy is the row of a signature of cosign's older layout for image by k over h; the layout names no key.
+func storedLegacy(t *testing.T, k crypto.Signer, h crypto.Hash, known ...anchors.ParsedKey) Signature {
+	t.Helper()
+	blobs, subject := pkitest.NewBlobs(), sha256.Sum256(image)
+	payload := fmt.Appendf(nil, `{"critical":{"image":{"docker-manifest-digest":"sha256:%s"},"type":"cosign container image signature"}}`,
+		hex.EncodeToString(subject[:]))
+	layer := blobs.Put(payload)
+	manifest := fmt.Appendf(nil, `{"schemaVersion":2,"layers":[{"mediaType":"application/vnd.dev.cosign.simplesigning.v1+json",`+
+		`"digest":"sha256:%s","size":%d,"annotations":{"dev.cosignproject.cosign/signature":%q}}]}`,
+		hex.EncodeToString(layer[:]), len(payload), base64.StdEncoding.EncodeToString(signOver(t, k, h, payload)))
+	return storedCheck(t, scheme.Input{Scheme: signatures.SchemeCosignLegacy, ItemBlob: blobs.Put(manifest), Subject: subject, Blobs: blobs}, known...)
+}
+
+// wantIntegrity checks the integrity a judgement decided, "" for none.
+func wantIntegrity(t *testing.T, v Verdict, state signatures.State) {
+	t.Helper()
+	if v.Integrity != state || (state == signatures.StateInvalid) != (v.Reason == signatures.ReasonSignatureMismatch) {
+		t.Fatalf("integrity %q (%s), want %q: %+v", v.Integrity, v.Reason, state, v)
 	}
-	keyOf := func(pub crypto.PublicKey, sum string) *Scope {
-		return &Scope{Anchors: []anchors.Anchor{{ID: 3, Scope: anchors.ScopeInstallation, Kind: anchors.KindPublicKey, Parsed: &anchors.Parsed{
-			Public: []anchors.ParsedKey{{Key: pub, KeyID: sum, SHA256: pki.KeyID(pub)}},
-		}}}}
-	}
-	other, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+}
+
+// TestR_SIG_012_AKeyGivesOneAnswerWhereverItIsKnown: for each kind of key and each form of a Sigstore signature, the key that signed is
+// known by its anchor when the check had it, and makes the signature valid when it was added later, whether and however the bundle names
+// it; another key a hint names refutes it, one it does not name says nothing. Unit, 0.1 s (one RSA key), documents of 200 bytes.
+func TestR_SIG_012_AKeyGivesOneAnswerWhereverItIsKnown(t *testing.T) {
+	_, ed, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, hint := range []string{"", hint} {
-		for _, h := range []crypto.Hash{crypto.SHA256, crypto.SHA384} {
-			v := Judge(stored(hint, h), keyOf(k.Public(), hint), nil)
-			wantVerdict(t, v, StateInternal, 3)
-			if v.Integrity != signatures.StateValid {
-				t.Fatalf("hint %q, %s: integrity %q, want valid by the key added later", hint, h, v.Integrity)
+	p384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	odd, err := rsa.GenerateKey(rand.Reader, 2500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// otherOf has the kind of the key that signed: the anchor of a key somebody replaced.
+	otherOf := func(t *testing.T, k crypto.Signer) crypto.PublicKey {
+		if _, ok := k.(ed25519.PrivateKey); ok {
+			pub, _, err := ed25519.GenerateKey(rand.Reader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return pub
+		}
+		return pkitest.Key(t).Public()
+	}
+	for _, tc := range []struct {
+		name string
+		key  crypto.Signer
+		// over is the hash an envelope and cosign's older layout are signed over, 0 for the bytes themselves.
+		over crypto.Hash
+	}{
+		{"Ed25519", ed, 0}, {"P-384 over SHA-384", p384, crypto.SHA384}, {"P-384 over SHA-256", p384, crypto.SHA256}, {"RSA 2500", odd, crypto.SHA256},
+	} {
+		own := parsedKey(tc.key.Public())
+		for form, stored := range map[string]func(t *testing.T, hint string, known ...anchors.ParsedKey) Signature{
+			"envelope": func(t *testing.T, hint string, known ...anchors.ParsedKey) Signature {
+				return storedEnvelope(t, tc.key, tc.over, hint, known...)
+			},
+			"message": func(t *testing.T, hint string, known ...anchors.ParsedKey) Signature {
+				return storedMessage(t, tc.key, hint, known...)
+			},
+			"cosign-legacy": func(t *testing.T, _ string, known ...anchors.ParsedKey) Signature {
+				return storedLegacy(t, tc.key, tc.over, known...)
+			},
+		} {
+			for named, hint := range hintsOf(own.Key) {
+				t.Run(tc.name+"/"+form+"/"+named, func(t *testing.T) {
+					atCheck := stored(t, hint, own)
+					if atCheck.State != signatures.StateValid {
+						t.Fatalf("the check answers %s with the key known", atCheck.State)
+					}
+					wantVerdict(t, Judge(atCheck, keyScope(own), nil), StateInternal, 3)
+					later := stored(t, hint)
+					if later.State != signatures.StateNoKey {
+						t.Fatalf("the check answers %s without a key", later.State)
+					}
+					v := Judge(later, keyScope(own), nil)
+					wantVerdict(t, v, StateInternal, 3)
+					wantIntegrity(t, v, signatures.StateValid)
+					other := parsedKey(otherOf(t, tc.key))
+					v = Judge(later, keyScope(other), nil)
+					wantVerdict(t, v, StateUntrusted)
+					wantIntegrity(t, v, "")
+					if hint == "" || form == "cosign-legacy" {
+						return
+					}
+					v = Judge(stored(t, hintsOf(other.Key)[named]), keyScope(other), nil)
+					wantVerdict(t, v, StateUntrusted)
+					wantIntegrity(t, v, signatures.StateInvalid)
+				})
 			}
 		}
 	}
-	if v := Judge(stored(hint, crypto.SHA384), keyOf(other.Public(), hint), nil); v.Integrity != signatures.StateInvalid {
-		t.Fatalf("a named key that verifies no digest: %+v", v)
+}
+
+// TestR_SIG_012_AKeyThatCannotBeTriedSaysNothing: a named Ed25519 key that meets evidence without the signed bytes, and a named key outside
+// the bounds of R-SIG-013, leave a no_key signature as it is: only a key that was tried makes one invalid. Unit, milliseconds.
+func TestR_SIG_012_AKeyThatCannotBeTriedSaysNothing(t *testing.T) {
+	pub, ed, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if v := Judge(stored("", crypto.SHA384), keyOf(other.Public(), ""), nil); v.Integrity != "" || v.State != StateUntrusted {
-		t.Fatalf("a key the bundle does not name: %+v", v)
+	for named, hint := range hintsOf(pub) {
+		t.Run("evidence without the bytes, "+named, func(t *testing.T) {
+			row := storedEnvelope(t, ed, 0, hint)
+			row.Evidence.Sigstore.Bundle = json.RawMessage(`{}`)
+			v := Judge(row, keyScope(parsedKey(pub)), nil)
+			wantVerdict(t, v, StateUntrusted)
+			wantIntegrity(t, v, "")
+		})
+	}
+	row := storedLegacy(t, ed, 0)
+	row.Evidence.Key.Signed = nil
+	v := Judge(row, keyScope(parsedKey(pub)), nil)
+	wantVerdict(t, v, StateUntrusted)
+	wantIntegrity(t, v, "")
+
+	k, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for named, hint := range hintsOf(k.Public()) {
+		t.Run("outside the bounds, "+named, func(t *testing.T) {
+			sc := keyScope(parsedKey(k.Public()))
+			row := storedEnvelope(t, k, crypto.SHA256, hint)
+			wantIntegrity(t, Judge(row, sc, nil), signatures.StateValid)
+			sc.Limits.MinRSABits = 3072
+			v := Judge(row, sc, nil)
+			wantVerdict(t, v, StateUntrusted)
+			wantIntegrity(t, v, "")
+		})
 	}
 }
 

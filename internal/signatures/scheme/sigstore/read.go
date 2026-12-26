@@ -7,7 +7,6 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -19,6 +18,7 @@ import (
 	"github.com/sigstore/sigstore/pkg/cryptoutils"
 
 	"github.com/guided-traffic/quader/internal/signatures"
+	"github.com/guided-traffic/quader/internal/signatures/anchors"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 )
 
@@ -238,21 +238,17 @@ func keyID(pub crypto.PublicKey) string {
 	return hex.EncodeToString(s[:])
 }
 
-// hintMatches reports whether a bundle's key hint names a key: as the base64 or hex of its SHA-256, or as its npm keyid.
-func hintMatches(hint string, k crypto.PublicKey, sum, npmKeyID string) bool {
+// HintNames reports whether the hint a signature carries names a key: as the base64 or the hex of its SHA-256, or as its npm keyid. The
+// check and the trust step name a key by this one rule.
+func HintNames(hint string, k anchors.ParsedKey) bool {
 	if hint == "" {
 		return false
 	}
+	sum := k.SHA256
 	if sum == "" {
-		sum = keyID(k)
+		sum = keyID(k.Key)
 	}
-	if hintKeyID(hint) == sum || hint == npmKeyID {
-		return true
-	}
-	if b, err := hex.DecodeString(sum); err == nil {
-		return hint == base64.StdEncoding.EncodeToString(b)
-	}
-	return false
+	return hintKeyID(hint) == sum || hint == k.KeyID
 }
 
 // algorithmName names a public key's algorithm as the signer shows it ("ECDSA P-256", "RSA 4096", "Ed25519").
