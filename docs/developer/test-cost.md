@@ -7341,3 +7341,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `signatures/job` | two cases in `TestR_SIG_012_TheTrustStepPerSignature` | under 0.01 s | bytes | none measurable |
 
 No client, no integration and no end-to-end case. With 25 formats nothing grows: the rule is the scheme's, not a format's.
+
+## 353. What a find that outlives a failed check adds (SRF-FAILEDOVERINFECTED-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware`, `internal/api/edge`, `internal/bastionmain/catalogue` | `TestR_MAL_009_WhatLeavesAFindInForce`; two cases of a verdict's class; the member with a later check; one key more in the strip's check | under 0.01 s together | none | none measurable |
+| Unit, `web` | one case each in `malware-status.spec.ts`, `malware-mark.spec.ts` and `malware-finds.spec.ts` | under 0.3 s together | the fakes' answers | none measurable |
+| Integration, `malware` | `TestR_MAL_009_OnlyACleanCheckOrAReleaseLiftsAFind`: the store in process, no scanner | 2.8 s | one file of eight bytes | the same in the area's shard |
+| Renders | no screen and no picture more: three seeded finds carry a later check | none | three rows of the seed | none |
+
+No client and no end-to-end case. With 25 formats nothing grows: a verdict is the bytes', whatever format holds them.

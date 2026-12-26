@@ -51913,7 +51913,7 @@ components:
       type: object
       additionalProperties: false
       required: [state, scannedAt, database, databaseBuiltAt, signature, part, reason, limit, limitValue, released, releasedBy, releasedAt,
-        refused, waiting, queuedSince, scanner, engine, scannerInstance, modelCheck, age, pressure, due, nextCheckInDays, downloadsSince,
+        refused, waiting, queuedSince, scanner, engine, scannerInstance, modelCheck, recheck, age, pressure, due, nextCheckInDays, downloadsSince,
         files, currentFiles, partsNotStored, decidedBy]
       description: |
         The member `malware` of an answer that lists or shows an artifact as one unit (R-MAL-039): a package (its newest visible version),
@@ -51982,6 +51982,13 @@ components:
           description: The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict recorded before it ended.
           oneOf:
             - $ref: "#/components/schemas/MalwareModelCheck"
+            - type: "null"
+        recheck:
+          description: |
+            The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
+            nothing or the file is released. Null without one.
+          oneOf:
+            - $ref: "#/components/schemas/MalwareRecheck"
             - type: "null"
         age:
           description: How current the check is under the set in use (R-MAL-037); null without a verdict and while no set is in use.
@@ -52112,6 +52119,29 @@ components:
             The imports outside the list of what weights need that the file's pickles make, the first 16 in the order met, each cut to
             256 bytes (`transformers.training_args.TrainingArguments`): a detail of the verdict, never a reason for it (Q-MAL-148).
             Empty for a file that makes none, and for a verdict of before the check kept them. Text, never rendered as markup.
+    MalwareRecheck:
+      type: object
+      additionalProperties: false
+      required: [at, reason, limit]
+      description: |
+        A check of an `infected` file that did not lift its find (R-MAL-009, Q-MAL-26970): it failed, or it could not check the content. The
+        verdict, its signature and its dates stay as they are; the next written verdict removes it.
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: When the check ended.
+        reason:
+          type: string
+          maxLength: 64
+          description: |
+            The code of the failed check (`timeout`, `scan_failed`, `scanner_lost`), or why the content could not be checked: `too_large`,
+            `limits_exceeded`, `encrypted`, `model_unreadable`.
+        limit:
+          description: The bound a `limits_exceeded` check reached; null for any other reason.
+          oneOf:
+            - $ref: "#/components/schemas/MalwareLimit"
+            - type: "null"
     MalwareLimit:
       type: string
       enum: [max_scan_size, max_file_size, max_stream_length, max_recursion, max_files, max_scan_time, mail_structure, max_uncompressed_size, max_entries, unpack_depth, unreadable_content, other]
@@ -52623,7 +52653,7 @@ components:
       type: object
       additionalProperties: false
       required: [state, scannedAt, database, databaseBuiltAt, signature, part, reason, limit, limitValue, released, releasedBy, releasedAt, refused, waiting, queuedSince,
-        scanner, engine, scannerInstance, modelCheck, age, pressure, due, nextCheckInDays, downloadsSince]
+        scanner, engine, scannerInstance, modelCheck, recheck, age, pressure, due, nextCheckInDays, downloadsSince]
       description: |
         The member `malware` of a stored file (R-MAL-022, R-MAL-024): the verdict of its blob, the release that passes it and
         whether the gate refuses it in the file's repository now. Absent for a generated item and while the scanning is off.
@@ -52704,6 +52734,13 @@ components:
           oneOf:
             - $ref: "#/components/schemas/MalwareModelCheck"
             - type: "null"
+        recheck:
+          description: |
+            The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
+            nothing or the file is released. Null without one.
+          oneOf:
+            - $ref: "#/components/schemas/MalwareRecheck"
+            - type: "null"
         age:
           description: How current the check is under the set in use (R-MAL-037); null without a verdict and while no set is in use.
           oneOf:
@@ -52775,7 +52812,7 @@ components:
     MalwareBlob:
       type: object
       additionalProperties: false
-      required: [sha256, state, reason, signature, part, limit, limitValue, database, databaseBuiltAt, scannedAt, firstFoundAt, checking, release, scanner, modelCheck]
+      required: [sha256, state, reason, signature, part, limit, limitValue, database, databaseBuiltAt, scannedAt, firstFoundAt, checking, release, scanner, modelCheck, recheck]
       properties:
         sha256:
           type: string
@@ -52824,6 +52861,13 @@ components:
           oneOf:
             - $ref: "#/components/schemas/MalwareModelCheck"
             - type: "null"
+        recheck:
+          description: |
+            The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
+            nothing or the file is released. Null without one.
+          oneOf:
+            - $ref: "#/components/schemas/MalwareRecheck"
+            - type: "null"
     MalwareFindItem:
       type: object
       additionalProperties: false
@@ -52843,7 +52887,7 @@ components:
     MalwareFind:
       type: object
       additionalProperties: false
-      required: [sha256, state, reason, signature, part, limit, limitValue, database, databaseBuiltAt, foundAt, scannedAt, repositoryCount, firstRepository, repositories, itemCount, itemsTruncated, items, release, scanner, modelCheck]
+      required: [sha256, state, reason, signature, part, limit, limitValue, database, databaseBuiltAt, foundAt, scannedAt, repositoryCount, firstRepository, repositories, itemCount, itemsTruncated, items, release, scanner, modelCheck, recheck]
       properties:
         sha256:
           type: string
@@ -52912,6 +52956,13 @@ components:
           description: As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict recorded before it ended.
           oneOf:
             - $ref: "#/components/schemas/MalwareModelCheck"
+            - type: "null"
+        recheck:
+          description: |
+            The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
+            nothing or the file is released. Null without one.
+          oneOf:
+            - $ref: "#/components/schemas/MalwareRecheck"
             - type: "null"
     MalwareFindPage:
       type: object

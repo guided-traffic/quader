@@ -2275,3 +2275,11 @@ with the version. Export class `transient` (R-BAK-004): the reindex reads them a
 ([Q-DEB-17210](../spec/formats/debian.md#q-deb-17210--a-package-file-of-another-name-is-decided-by-the-package-its-index-or-its-control-data-names)):
 package and version are the version row's of a stored file, else those of the newest parsed index that lists the path, and `''` for a source
 package's file. The scan side is [q/live_item.go](../../internal/meta/postgres/q/live_item.go). Expand phase only, no table changes.
+
+## The later check beside a malware find (00375)
+
+[00375_malware_recheck](../../internal/meta/postgres/migrations/00375_malware_recheck.sql) adds `recheck_at`, `recheck_reason` and
+`recheck_limit` to `malware_scan`: the check that failed or could not read content that holds a find, and left the find in force
+([Q-MAL-26970](../spec/malware-scanning.md#q-mal-26970--a-find-stays-until-a-check-finds-nothing-or-a-release)). Checks allow them on an
+`infected` row only, `recheck_at` and `recheck_reason` together, `recheck_limit` with `limits_exceeded` alone. `MalwareKeepFind` writes them,
+`MalwareWriteVerdict` clears them with every verdict, `MalwareRequestRecent` passes over a row that has them. Expand phase only, nothing is filled.

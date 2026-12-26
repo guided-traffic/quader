@@ -32,11 +32,12 @@ func downloadCounters() map[string]bool {
 // malwareInternal are the members of a malware state (MalwareStatus, MalwareSummary) a Bastion never carries (B.15, R-MAL-039): the
 // ClamAV version and the replica that checked, facts of the main installation's infrastructure, and how current the check is under the
 // set in use, its pressure, its next check, the downloads since it and the parts checked with that set, which change with every new set
-// and every download and carry a trace of demand (Q-BAS-358). The Bastion's own mark computes its class from the set and the bounds.
+// and every download and carry a trace of demand (Q-BAS-358). The Bastion's own mark computes its class from the set and the bounds. A
+// check that lifted no find changes no verdict, so no document is rendered for it, and none carries it.
 func malwareInternal() map[string]bool {
 	return map[string]bool{
 		"engine": true, "scannerInstance": true, "age": true, "pressure": true, "due": true, "nextCheckInDays": true, "downloadsSince": true,
-		"currentFiles": true,
+		"currentFiles": true, "recheck": true,
 	}
 }
 

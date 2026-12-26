@@ -105,7 +105,7 @@ func (s *Server) GetItem(w http.ResponseWriter, r *http.Request, projectKey, rep
 		view.ResolvedFrom = &from
 	}
 	if err == nil && it.Kind == items.KindFile {
-		view.Malware, err = s.malwareMember(r.Context(), it.Repository, it.Malware, it.Generated)
+		view.Malware, err = s.malwareMember(r.Context(), it)
 	}
 	if err == nil {
 		// The package and version of the file, as the file search names them (Q-API-573).

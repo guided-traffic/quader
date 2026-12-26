@@ -25255,6 +25255,11 @@ export interface components {
             scannerInstance: string | null;
             /** @description The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict recorded before it ended. */
             modelCheck: components["schemas"]["MalwareModelCheck"] | null;
+            /**
+             * @description The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
+             *     nothing or the file is released. Null without one.
+             */
+            recheck: components["schemas"]["MalwareRecheck"] | null;
             /** @description How current the check is under the set in use (R-MAL-037); null without a verdict and while no set is in use. */
             age: components["schemas"]["MalwareAge"] | null;
             /**
@@ -25364,6 +25369,24 @@ export interface components {
              *     Empty for a file that makes none, and for a verdict of before the check kept them. Text, never rendered as markup.
              */
             imports: string[];
+        };
+        /**
+         * @description A check of an `infected` file that did not lift its find (R-MAL-009, Q-MAL-26970): it failed, or it could not check the content. The
+         *     verdict, its signature and its dates stay as they are; the next written verdict removes it.
+         */
+        MalwareRecheck: {
+            /**
+             * Format: date-time
+             * @description When the check ended.
+             */
+            at: string;
+            /**
+             * @description The code of the failed check (`timeout`, `scan_failed`, `scanner_lost`), or why the content could not be checked: `too_large`,
+             *     `limits_exceeded`, `encrypted`, `model_unreadable`.
+             */
+            reason: string;
+            /** @description The bound a `limits_exceeded` check reached; null for any other reason. */
+            limit: components["schemas"]["MalwareLimit"] | null;
         };
         /**
          * @description The bound an `unscannable` `limits_exceeded` verdict passed, by its purpose (R-MAL-008, Q-MAL-105). clamd's: `max_scan_size`
@@ -25764,6 +25787,11 @@ export interface components {
             scannerInstance: string | null;
             /** @description The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict recorded before it ended. */
             modelCheck: components["schemas"]["MalwareModelCheck"] | null;
+            /**
+             * @description The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
+             *     nothing or the file is released. Null without one.
+             */
+            recheck: components["schemas"]["MalwareRecheck"] | null;
             /** @description How current the check is under the set in use (R-MAL-037); null without a verdict and while no set is in use. */
             age: components["schemas"]["MalwareAge"] | null;
             /**
@@ -25835,6 +25863,11 @@ export interface components {
             scanner: string | null;
             /** @description As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict recorded before it ended. */
             modelCheck: components["schemas"]["MalwareModelCheck"] | null;
+            /**
+             * @description The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
+             *     nothing or the file is released. Null without one.
+             */
+            recheck: components["schemas"]["MalwareRecheck"] | null;
         };
         MalwareFindItem: {
             /** @description `<project>/<key>`. */
@@ -25881,6 +25914,11 @@ export interface components {
             scanner: string | null;
             /** @description As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict recorded before it ended. */
             modelCheck: components["schemas"]["MalwareModelCheck"] | null;
+            /**
+             * @description The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
+             *     nothing or the file is released. Null without one.
+             */
+            recheck: components["schemas"]["MalwareRecheck"] | null;
         };
         MalwareFindPage: {
             items: components["schemas"]["MalwareFind"][];

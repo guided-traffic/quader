@@ -96,7 +96,7 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 	}
 	// A malware member as the main installation answers it, of a unit (files) or of a file.
 	check := `"state":"clean","scannedAt":"` + f.now + `","database":"27001","databaseBuiltAt":"2026-11-26T07:58:00Z","engine":"1.5.5",
-		"scannerInstance":"quader-malware-scanner-clamav-7d9f8","age":"current","pressure":3,"due":false,"nextCheckInDays":29,"downloadsSince":4`
+		"scannerInstance":"quader-malware-scanner-clamav-7d9f8","age":"current","pressure":3,"due":false,"nextCheckInDays":29,"downloadsSince":4,"recheck":null`
 	unit := `{` + check + `,"files":1,"currentFiles":1,"decidedBy":{"sha256":"aa","path":"left-pad/-/left-pad-1.0.0.tgz"}}`
 	old := `"state":"clean","scannedAt":"2026-11-20T08:00:00Z","database":"26995","databaseBuiltAt":"2026-11-20T07:58:00Z"`
 	switch u.Path {
@@ -440,6 +440,7 @@ func TestR_BAS_103_NoDocumentCarriesATimeOfItsCheck(t *testing.T) {
 		for _, k := range []string{
 			`"scannedAt"`, `"checkedAt"`, `"syncedAt"`, `"builtAt"`, `"computedAt"`, `"databaseBuiltAt"`, `"database"`, `"scannerVersion"`,
 			`"engine"`, `"scannerInstance"`, `"age"`, `"pressure"`, `"due"`, `"nextCheckInDays"`, `"downloadsSince"`, `"currentFiles"`, `"decidedBy"`,
+			`"recheck"`,
 		} {
 			if strings.Contains(string(d), k) {
 				t.Errorf("%s carries %s: %s", p, k, d)

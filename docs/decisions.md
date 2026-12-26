@@ -21489,10 +21489,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-162 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+163 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 162 questions</summary>
+<summary>Q-MAL: 163 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21658,6 +21658,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-26860](spec/malware-scanning.md#q-mal-26860--a-filter-of-the-finds-is-met-by-a-file-the-caller-sees) | A filter of the finds is met by a file the caller sees | Decided by the development agent on 2026-12-26 | (a) The statement marks each item that meets the filters and reads those first; a find is listed where a marked one is seen | — |
 | [Q-MAL-26870](spec/malware-scanning.md#q-mal-26870--the-scan-controllers-queue-and-the-oldest-checks-name-a-file-the-caller-sees) | The scan controller's queue and the oldest checks name a file the caller sees | Decided by the development agent on 2026-12-26 | (a) The first of the blob's first 20 files that the caller sees by the finds' rule; none where all are kept | — |
 | [Q-MAL-26930](spec/malware-scanning.md#q-mal-26930--a-broken-file-inside-an-artifact-is-checked-as-the-file-it-is) | A broken file inside an artifact is checked as the file it is | Decided by the development agent on 2026-12-26 in building package SRF-SCANBROKENINNER-1 | (c), and (b) for a larger file. | — |
+| [Q-MAL-26970](spec/malware-scanning.md#q-mal-26970--a-find-stays-until-a-check-finds-nothing-or-a-release) | A find stays until a check finds nothing, or a release | Decided by the development agent on 2026-12-26 in building package SRF-FAILEDOVERINFECTED-1 | (b), (b) and (a), for `infected` only: what a failed rescan does to a `clean` verdict is the switch's promise ([Q-MAL-15](spec/malware-scanning.md#q-mal-15--what-every-artifact-one-switch-and-checked-mean)) and not decided here. | — |
 
 </details>
 

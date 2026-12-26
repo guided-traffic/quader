@@ -1774,6 +1774,9 @@ type MalwareScan struct {
 	ModelFormat     pgtype.Text
 	ModelFinding    pgtype.Text
 	ModelImports    []string
+	RecheckAt       pgtype.Timestamptz
+	RecheckReason   pgtype.Text
+	RecheckLimit    pgtype.Text
 }
 
 type MalwareSetting struct {

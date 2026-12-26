@@ -7252,7 +7252,7 @@ A document of the catalogue is named by a path of this grammar (`iface.Catalogue
   fields.
 - **Nor what a new signature set or a download changes of a malware state** ([malware-scanning.md](malware-scanning.md) R-MAL-039,
   Q-MAL-133; revised on 2026-11-26 by W-36's P3): a malware member's `engine`, `scannerInstance`, `age`, `pressure`, `due`,
-  `nextCheckInDays`, `downloadsSince` and `currentFiles` are dropped from every document, and its `decidedBy` moves into the version's
+  `nextCheckInDays`, `downloadsSince`, `currentFiles` and `recheck` are dropped from every document, and its `decidedBy` moves into the version's
   `state` with the check's `scannedAt`, `database` and `databaseBuiltAt`: the engine and the replica are facts of the main installation's
   infrastructure, the rest changes with every set and carries a trace of demand (Q-BAS-358). Two exceptions (Q-MAL-133 as revised on
   2026-11-29), so that a mark says how current a check is where no state puts it back: every page of a list keeps the three facts of

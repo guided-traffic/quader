@@ -22913,8 +22913,12 @@ type MalwareBlob struct {
 	ModelCheck *MalwareModelCheck `json:"modelCheck"`
 	Part       *string            `json:"part"`
 	Reason     *string            `json:"reason"`
-	Release    *MalwareRelease    `json:"release"`
-	ScannedAt  *time.Time         `json:"scannedAt"`
+
+	// Recheck The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
+	// nothing or the file is released. Null without one.
+	Recheck   *MalwareRecheck `json:"recheck"`
+	Release   *MalwareRelease `json:"release"`
+	ScannedAt *time.Time      `json:"scannedAt"`
 
 	// Scanner As the member `malware`'s (MalwareStatus): the unit that made the verdict, `malware-scanner-clamav` or `malware-model-check`
 	// where Quader's model check decided it (R-MAL-036, R-MAL-044); null for a verdict that names none.
@@ -23103,7 +23107,11 @@ type MalwareFind struct {
 	ModelCheck *MalwareModelCheck `json:"modelCheck"`
 	Part       *string            `json:"part"`
 	Reason     *string            `json:"reason"`
-	Release    *MalwareRelease    `json:"release"`
+
+	// Recheck The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
+	// nothing or the file is released. Null without one.
+	Recheck *MalwareRecheck `json:"recheck"`
+	Release *MalwareRelease `json:"release"`
 
 	// Repositories Those repositories by name, sorted, at most 100; the release dialog names them (R-MAL-025).
 	Repositories []string `json:"repositories"`
@@ -23261,6 +23269,20 @@ type MalwareQueueEntry struct {
 
 // MalwareQueueLane `asked`, a download waits; `new`, no verdict yet; `retry`, after a failed attempt; `pressure`, its scan pressure reached the cycle.
 type MalwareQueueLane string
+
+// MalwareRecheck A check of an `infected` file that did not lift its find (R-MAL-009, Q-MAL-26970): it failed, or it could not check the content. The
+// verdict, its signature and its dates stay as they are; the next written verdict removes it.
+type MalwareRecheck struct {
+	// At When the check ended.
+	At time.Time `json:"at"`
+
+	// Limit The bound a `limits_exceeded` check reached; null for any other reason.
+	Limit *MalwareLimit `json:"limit"`
+
+	// Reason The code of the failed check (`timeout`, `scan_failed`, `scanner_lost`), or why the content could not be checked: `too_large`,
+	// `limits_exceeded`, `encrypted`, `model_unreadable`.
+	Reason string `json:"reason"`
+}
 
 // MalwareRelease defines model for MalwareRelease.
 type MalwareRelease struct {
@@ -23463,6 +23485,10 @@ type MalwareStatus struct {
 	// Reason The reason of an unscannable verdict or the code of a failed one.
 	Reason *string `json:"reason"`
 
+	// Recheck The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
+	// nothing or the file is released. Null without one.
+	Recheck *MalwareRecheck `json:"recheck"`
+
 	// Refused The gate refuses the file in its repository now (Q-MAL-45): infected without a release, or unscannable or failed where
 	// only checked artifacts can be downloaded. A pending file is not refused; it waits for its scan.
 	Refused    bool       `json:"refused"`
@@ -23550,9 +23576,13 @@ type MalwareSummary struct {
 	Pressure    *int64     `json:"pressure"`
 	QueuedSince *time.Time `json:"queuedSince"`
 	Reason      *string    `json:"reason"`
-	Refused     bool       `json:"refused"`
-	Released    bool       `json:"released"`
-	ReleasedAt  *time.Time `json:"releasedAt"`
+
+	// Recheck The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
+	// nothing or the file is released. Null without one.
+	Recheck    *MalwareRecheck `json:"recheck"`
+	Refused    bool            `json:"refused"`
+	Released   bool            `json:"released"`
+	ReleasedAt *time.Time      `json:"releasedAt"`
 
 	// ReleasedBy `<kind>:<name>` of the principal who released the blob; null for a caller who is not internal or asks through a Bastion too (Q-MAL-179).
 	ReleasedBy *string    `json:"releasedBy"`
