@@ -42,6 +42,22 @@ func (w *waitWorld) waits(t *testing.T, n int) time.Duration {
 	return w.timers.started()[n-1]
 }
 
+// holdsCommits lets the store commit nothing until bothWait. Two clients whose background fetch was cut share the next fetch: in this
+// world no entry is ever found, so one that looks only after that fetch has ended would fetch the file once more.
+func (w *waitWorld) holdsCommits() { w.items.gate = make(chan struct{}) }
+
+// bothWait waits until one client leads the fetch after the cut and the other has joined it, then lets the store commit.
+func (w *waitWorld) bothWait(t *testing.T) {
+	t.Helper()
+	waitFor(t, func() bool {
+		w.e.fmu.Lock()
+		defer w.e.fmu.Unlock()
+		fl := w.e.flights[flightKeyOf(w.artifact("file"))]
+		return fl != nil && fl != w.fl && fl.joined.Load() == 1
+	})
+	close(w.items.gate)
+}
+
 func isStored(t *testing.T, what string, results <-chan flightResult) {
 	t.Helper()
 	if res := within(t, what, 5*time.Second, results); !res.stored {
@@ -204,9 +220,11 @@ func TestR_REPO_078_AHeldClientWaitsForABackgroundFetchAsLongAsItMoves(t *testin
 
 	t.Run("R-REPO-078 a client that streams cuts the fetch a held one waits for", func(t *testing.T) {
 		w := newWaitWorld(t, begun, true)
+		w.holdsCommits()
 		held := w.heldAsks(t, 1)
 		w.waits(t, 1)
 		_, streams := w.asks(t, 2)
+		w.bothWait(t)
 		isStored(t, "the held client's answer", held)
 		isStored(t, "the other client's answer", streams)
 		w.ends(t, 2, takeoverCut, begun)
@@ -214,12 +232,14 @@ func TestR_REPO_078_AHeldClientWaitsForABackgroundFetchAsLongAsItMoves(t *testin
 
 	t.Run("R-REPO-078 a client that streams waits at most two seconds with a held one", func(t *testing.T) {
 		w := newWaitWorld(t, almost, true)
+		w.holdsCommits()
 		held := w.heldAsks(t, 1)
 		w.waits(t, 1)
 		_, streams := w.asks(t, 2)
 		w.waits(t, 2)
 		w.timers.run(0) // the held client's look does nothing any more
 		w.timers.run(1)
+		w.bothWait(t)
 		isStored(t, "the held client's answer", held)
 		isStored(t, "the other client's answer", streams)
 		w.ends(t, 2, takeoverOverdue, almost)
