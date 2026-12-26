@@ -728,6 +728,11 @@ func (a *adapter) InspectsStagedFill(path string) bool {
 	return a.caps.FillStaged != nil && a.caps.FillStaged.InspectsStagedFill(formats.Path{Path: path})
 }
 
+// InspectsUnlistedFill implements [proxy.UnlistedFill] over the format's [formats.UnlistedFillInspector].
+func (a *adapter) InspectsUnlistedFill(path string) bool {
+	return a.caps.FillUnlisted != nil && a.caps.FillUnlisted.InspectsUnlistedFill(formats.Path{Path: path})
+}
+
 // InspectFill implements [proxy.Adapter]: the format reads the spooled artifact and its
 // inspection travels to its OnCommit the way an upload's does.
 func (a *adapter) InspectFill(ctx context.Context, path string, sp *items.Spooled) (any, error) {

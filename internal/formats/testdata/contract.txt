@@ -537,6 +537,7 @@ formats.PackageWriter: method DeleteItems(context.Context, RepoRef, ...string) e
 formats.PackageWriter: method EnsureLocked(context.Context, RepoRef, string, string) (PackageRef, bool, error)
 formats.PackageWriter: method InsertVersion(context.Context, PackageRef, NewVersion) (VersionID, error)
 formats.PackageWriter: method LinkItem(context.Context, ItemRef, VersionID, bool) error
+formats.PackageWriter: method LockPackageOf(context.Context, VersionID) (PackageRef, bool, error)
 formats.PackageWriter: method Notify(string, any) error
 formats.PackageWriter: method SetDisplayName(context.Context, RepoRef, string, string) (bool, error)
 formats.PackageWriter: method SetPackageAttributes(context.Context, PackageRef, json.RawMessage) error
@@ -659,6 +660,7 @@ formats.RemoteCaps: field Fill FillInspector
 formats.RemoteCaps: field FillLead LeadFillInspector
 formats.RemoteCaps: field FillStaged StagedFillInspector
 formats.RemoteCaps: field FillStreams FillStreamer
+formats.RemoteCaps: field FillUnlisted UnlistedFillInspector
 formats.RemoteCaps: field Folder FolderDocument
 formats.RemoteCaps: field Gate FactsGate
 formats.RemoteCaps: field Hint ProbeHinter
@@ -990,6 +992,7 @@ formats.TrustedToken: field Token string
 formats.Tx: alias meta.Tx
 formats.URLMapping: field Path Path
 formats.URLMapping: field Upstream string
+formats.UnlistedFillInspector: method InspectsUnlistedFill(Path) bool
 formats.UploadGrants: method URL(*Request, string) (string, time.Time, error)
 formats.UploadSession: field Assembled bool
 formats.UploadSession: field Binding string

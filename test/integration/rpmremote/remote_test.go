@@ -8,7 +8,7 @@
 // another server refused with nothing stored, a changed repomd.xml
 // served after its period and parsed once; a pair another key signs refused, the stored pair served instead and the refusal recorded with
 // the signing key, and the same pair served by a remote without keys; a pair a key signed before it expired, served only by a remote told
-// to accept expired keys; the connection test's stage Signature (conntest_test.go); a first
+// to accept expired keys; a package fetched before the parse stored under its header's version (epoch_test.go); the connection test's stage Signature (conntest_test.go); a first
 // lookup that names the root a read of the index takes, and the read that parses its primary in its run (R-CUR-007). The
 // adapter's grammar, digests and refusals, the kit's checks and the shadowing lookup are the unit tests' (internal/formats/rpm). The
 // stub runs in the test process on plain HTTP and the installation admits its loopback address as an operator would; packages of a few
@@ -359,6 +359,11 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 		if a := e.get("rpm-none", repoMD); a.Status != http.StatusOK || !bytes.Equal(a.Body, e.stub.File(repoMD)) {
 			t.Errorf("without keys: %d", a.Status)
 		}
+	})
+
+	t.Run("R-RPM-016 a package has one version, its epoch included, whether it was fetched before or after the parse", func(t *testing.T) {
+		e := e.at(t)
+		e.headerVersions()
 	})
 
 	t.Run("R-RPM-017 a pair a key signed before it expired is served by a remote told to accept expired keys", func(t *testing.T) {

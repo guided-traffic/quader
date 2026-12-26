@@ -10,7 +10,7 @@ import (
 
 // R-VULN-015 (formats/rpm.md R-RPM-027, Q-RPM-9830): the miss of an RPM file is matched as the package its fill stores: the parsed row's of
 // its path, with the epoch, else the one its file name says; one of openSUSE in the release its path names, without the epoch (Q-RPM-13840,
-// Q-RPM-13850). Unit, microseconds, strings.
+// Q-RPM-13850). A version only the file's name says is assumed. Unit, microseconds, strings.
 func TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt(t *testing.T) {
 	m := vuln.Miss{Name: "quader-test-rpm", Version: "1.0-1.el9", Path: "Packages/q/quader-test-rpm-1.0-1.el9.x86_64.rpm"}
 	const opensuse = "https://downloadcontentcdn.opensuse.org/"
@@ -23,7 +23,7 @@ func TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt(t *testing.T) {
 	}{
 		{
 			"no row names the path", m, nil,
-			MissKeys{Name: m.Name, Stored: []string{"1.0-1.el9"}, Keys: []Key{{"9/quader-test-rpm", "1.0-1.el9"}}},
+			MissKeys{Name: m.Name, Stored: []string{"1.0-1.el9"}, Keys: []Key{{"9/quader-test-rpm", "1.0-1.el9"}}, Assumed: true},
 		},
 		{
 			"the row's epoch", m,
@@ -44,7 +44,7 @@ func TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt(t *testing.T) {
 		{
 			"openSUSE: no row names the path, which names the release", suse,
 			[]store.RPMPackage{{Path: suse.Path, Upstream: opensuse}},
-			MissKeys{Name: suse.Name, Stored: []string{"1.0-1.1"}, Keys: []Key{{"Leap 15.6/quader-test-rpm", "1.0-1.1"}}},
+			MissKeys{Name: suse.Name, Stored: []string{"1.0-1.1"}, Keys: []Key{{"Leap 15.6/quader-test-rpm", "1.0-1.1"}}, Assumed: true},
 		},
 		{
 			"openSUSE: the row's epoch is stored and not compared", suse,
@@ -54,7 +54,7 @@ func TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt(t *testing.T) {
 		{
 			"openSUSE: a project's own packages stand in no release", suse,
 			[]store.RPMPackage{{Path: "repositories/devel/leap/15.6/x86_64/quader-test-rpm-1.0-1.1.x86_64.rpm", Upstream: opensuse}},
-			MissKeys{Name: suse.Name, Stored: []string{"1.0-1.1"}},
+			MissKeys{Name: suse.Name, Stored: []string{"1.0-1.1"}, Assumed: true},
 		},
 		{
 			"openSUSE: neither a row nor a path",
@@ -66,6 +66,34 @@ func TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			if got := rpmMiss(c.m, c.listed); !sameMiss(got, c.want) {
 				t.Errorf("got %+v, want %+v", got, c.want)
+			}
+		})
+	}
+}
+
+// R-VULN-015 (formats/rpm.md R-RPM-027): the findings a miss reads are those of the versions it may be stored as; of a version a file name
+// said that is also a blocked one of the version with an epoch, whose file is therefore held for its judgement. Unit, microseconds, strings.
+func TestR_VULN_015_AnAssumedVersionReadsTheBlockedFindingsOfItsEpochs(t *testing.T) {
+	blocked := func(version string) store.Finding { return store.Finding{Version: version, Status: vuln.StatusBlocked} }
+	evicted := store.Finding{
+		Version: "2:1.0-1.el9", Status: vuln.StatusResolved, ResolvedReason: vuln.ResolvedVersionRemoved, BeforeResolution: vuln.StatusBlocked,
+	}
+	for _, c := range []struct {
+		name    string
+		f       store.Finding
+		assumed bool
+		want    bool
+	}{
+		{"the version itself", store.Finding{Version: "1.0-1.el9", Status: vuln.StatusNeedsTriage}, false, true},
+		{"blocked with an epoch", blocked("2:1.0-1.el9"), true, true},
+		{"removed while blocked with an epoch", evicted, true, true},
+		{"untriaged with an epoch", store.Finding{Version: "2:1.0-1.el9", Status: vuln.StatusNeedsTriage}, true, false},
+		{"another version", blocked("2:1.1-1.el9"), true, false},
+		{"a row said the version", blocked("2:1.0-1.el9"), false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := (MissKeys{Stored: []string{"1.0-1.el9"}, Assumed: c.assumed}).stores(&c.f); got != c.want {
+				t.Errorf("got %v, want %v", got, c.want)
 			}
 		})
 	}
@@ -109,5 +137,5 @@ func TestR_VULN_015_AnApkMissWithoutAnOriginIsProvisional(t *testing.T) {
 }
 
 func sameMiss(a, b MissKeys) bool {
-	return a.Name == b.Name && a.Provisional == b.Provisional && slices.Equal(a.Stored, b.Stored) && slices.Equal(a.Keys, b.Keys)
+	return a.Name == b.Name && a.Provisional == b.Provisional && a.Assumed == b.Assumed && slices.Equal(a.Stored, b.Stored) && slices.Equal(a.Keys, b.Keys)
 }

@@ -115,7 +115,7 @@ Format registration (R-REPO-003):
 | `PassThrough` | `true`: a package and a metadata file of a remote are answered from the remote engine's answer | R-REPO-044, kit check 32 |
 | `VersionCanon` | the `<EVR>` of R-RPM-004 | delivery rules and the catalogue |
 | `DownloadUnit` | `DownloadUnitVersion` | the files of one version one caller fetches at once (its architectures) are one download, as Debian's; metadata are no download |
-| `PropertyPrefix` | `rpm.` | `rpm.name`, `rpm.evr`, `rpm.arch`, `rpm.sourceRpm` on every package; `rpm.signatureKey` on a signed one (R-RPM-030) |
+| `PropertyPrefix` | `rpm.` | `rpm.name`, `rpm.evr`, `rpm.arch`, `rpm.sourceRpm` on every package; `rpm.signatureKey` on a signed one (R-RPM-030); `rpm.unread` on a remote's package whose header Quader does not read (R-RPM-016), and `rpm.unreadBy` once a later read refused it too |
 | `MaxDocumentBytes` | 16 MiB | an upstream's `repomd.xml` and a group, module or update file a local takes (R-RPM-011) |
 | Bastion facts | error shape `text`; no route read with a body | R-RPM-031 |
 
@@ -836,7 +836,15 @@ costs only itself, and a namespace is known by its name, `stream` of [stream.go]
   `upstream_integrity_mismatch` otherwise); one they do not name yet is stored, and the parse that names it removes it when its SHA-256
   differs (H-4120). The parse fetches `primary` through the remote, so it is held to its name and the snapshot; the rows of a root change in
   one transaction (Q-RPM-57). `filelists` and `other` are passed through and not parsed.
-- **A cached package is a version** of its package (Q-RPM-59): the `<EVR>` the rows name for its path, else the one its file name says.
+- **A cached package is a version** of its package (Q-RPM-59, [Q-RPM-20090](#q-rpm-20090--a-cached-package-no-row-names-is-identified-by-its-header)). The first of these that says something names it:
+
+  | Source | When | The version |
+  |---|---|---|
+  | The parsed row of its path | the upstream's metadata list it | the row's `<EVR>` |
+  | Its own header | no row yet, or never; the fill reads the header, and only then | the header's `<EVR>`, spelled as a row's |
+  | Its file name | a header Quader does not read | `<version>-<release>` without an epoch; the file is marked `rpm.unread` ([Q-RPM-20110](#q-rpm-20110--a-cached-package-whose-header-does-not-read-is-stored-and-marked)) |
+
+  The version goes with the file that was its lead, whatever the file is named. What can still keep a file name's version: [H-5120](#h-5120--a-cached-package-can-keep-the-version-of-its-file-name).
 - **Cost** [I]: Fedora 43's `Everything` tree lists 77,664 packages in a `primary` of 191 MB uncompressed, 16 MB as zstd [V-live]; its
   parse reads those 16 MB once per change of the tree and writes 77,664 rows of about 150 bytes.
 - The catalogue of a remote (the package list before anything is cached, PKG-RPM-014) is those rows, the newest `<EVR>` first; its search
@@ -851,7 +859,10 @@ costs only itself, and a namespace is known by its name, `stream` of [stream.go]
 Acceptance criteria:
 
 - Unit (`formats/rpm`, `TestR_RPM_016_*`): a hashed metadata file is held to its name and the snapshot, a package to its row; a stored
-  package becomes the row's version, and goes with its file.
+  package becomes the version of its row, else of its header with the epoch, else of its file name with the mark, and goes with its file; a
+  header and a row of one package spell one version.
+- Integration `rpmremote`: a package fetched before its row exists and the file of a second architecture fetched after it are one version; the
+  removal of its files removes it, also where the file name names no package.
 - Unit (`rpm/repodata`, `TestR_RPM_016_*`): each length at its bound reads and is refused one byte above it, as a second of each element is; the
   package that passes the sum refuses the file. Of three packages the one that does not read is left out and counted, whichever rule or bound
   of one package it breaks; the faults of the file refuse it. A `primary` under other prefixes gives the rows and the elements of the same one
@@ -1373,7 +1384,8 @@ Each remote is matched in the ecosystem of its upstream's host, each package in 
 - **No release.** A package of a matched remote that names no release, or one the complete data has no entry of, says `no_release`, and so
   does a remote that holds only such packages (Q-RPM-13860).
 - **Before a fetch** the `<EVR>` is read from the remote's row of the path, else from the file name (Q-RPM-83, Q-RPM-9830; not for a file
-  whose name gives no version, H-5101), and openSUSE's release from the path.
+  whose name gives no version, H-5101), and openSUSE's release from the path. A block on the file name's version refuses nothing yet: the
+  package is fetched and stored under its true version, and that one is served or refused ([Q-RPM-20100](#q-rpm-20100--before-a-fetch-a-block-on-the-file-names-version-waits-for-the-stored-file)).
 - **Severity.** The records of AlmaLinux and openSUSE state none, so their findings have the severity `unknown` (R-VULN-007).
 - **CVEs.** The three name a record's CVEs in `upstream`, which the known-exploited flag and the EPSS score read
   ([vulnerability-scanning.md](../vulnerability-scanning.md) Q-VULN-391); a record of Rocky Linux that names them in `related` only carries
@@ -2462,7 +2474,7 @@ only the virtual's `rpm.paths` says which of them it serves (R-RPM-019).
 ### Q-RPM-59 · A cached package is a version: the `<EVR>` of its row, else of its file name
 
 Status: **Decided by the development agent** on 2026-12-17 while building RPM-6 — selected from the options below; it stands until the
-owner objects.
+owner objects. **Amended** on 2026-12-26: a file no row names is named by its header before its file name ([Q-RPM-20090](#q-rpm-20090--a-cached-package-no-row-names-is-identified-by-its-header)).
 
 Context: R-API-081 lists what a remote cached as versions of packages; an RPM file's name is a convention, its row is what the upstream
 says.
@@ -4112,7 +4124,8 @@ in about the same time (92 s of CPU after 87 s for the whole run) [V, measured 2
 
 Status: **Decided by the development agent on 2026-12-26** (package GAP-21c) — selected from the options below; it stands until the owner
 objects. **Built:** `rpmKeys.Miss` and `rpmMiss` of [keys_rpm.go](../../../internal/vuln/evaluate/keys_rpm.go), the query `VulnRPMMissAt` of
-[vuln_rpm.sql](../../../internal/meta/postgres/queries/vuln_rpm.sql).
+[vuln_rpm.sql](../../../internal/meta/postgres/queries/vuln_rpm.sql). **Amended** on 2026-12-26: a pass on the file name's version stands, a
+block on it waits for the stored file ([Q-RPM-20100](#q-rpm-20100--before-a-fetch-a-block-on-the-file-names-version-waits-for-the-stored-file)), which is stored under its header's version ([Q-RPM-20090](#q-rpm-20090--a-cached-package-no-row-names-is-identified-by-its-header)).
 
 Context: a remote that has not parsed a root yet, or whose upstream added a package since, has no row of the package's path. The fill
 stores such a package with the version its file name says; the check before the fetch had no version to compare (Q-RPM-83).
@@ -4302,6 +4315,96 @@ the owner objects.
 revocation was made, the signature is not dated ahead and has not run out, and the key and the hash are strong enough. **Applied in the
 spec:** R-RPM-017, R-DEB-020.
 
+### Q-RPM-20090 · A cached package no row names is identified by its header
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-RPMEPOCHCACHED-1) — selected from the options below; it stands until
+the owner objects. **Built:** `InspectFill`, `fillIdentity` and `removeCached` of
+[remote_fill.go](../../../internal/formats/rpm/remote_fill.go), the contract's `UnlistedFillInspector`
+([ADR-924](../../decisions.md#adr-924--a-formats-fill-hook-may-run-only-for-an-artifact-the-metadata-do-not-list)). Tests: unit
+`TestR_RPM_016_ACachedPackageIsNamedByItsRowElseItsHeaderElseItsFileName`, `TestR_RPM_016_AHeaderAndARowSpellOneVersion`; integration
+`rpmremote`.
+
+Context: a client reads a root's `primary` and asks for packages at once, while Quader parses the same file in a job. The first packages of a
+new remote are therefore stored before their rows exist, and were stored under the version of their file name, which states no epoch. The
+next file of the same package got the row's version: one package, two versions, each with a part of the files. A path the metadata never
+list was never corrected.
+
+```mermaid
+flowchart LR
+  f["a package is fetched"] --> r{"a row names<br/>its path?"}
+  r -- yes --> rv["the row's name and EVR;<br/>no header is read"]
+  r -- no --> h{"its header<br/>reads?"}
+  h -- yes --> hv["the header's name and EVR"]
+  h -- no --> n["the file name's version,<br/>marked rpm.unread"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The fill reads every package's header | One rule | A read of every fill, and a rule for a header that contradicts its row |
+| **(b) The fill reads the header only where no row names the path (chosen)** | The true version from the start; a listed package costs nothing | Two kinds of package fill; an unlisted package is spooled whole ([H-2926](../storage.md#h-2926--a-fill-holds-the-whole-file-in-the-spool-of-the-replica-that-fetches-it)) |
+| (c) The parse moves a stored file to the row's version | No read at the fill | The version changes under its findings; an unlisted path is never corrected; the first client meets the wrong one |
+| (d) The parse removes a file stored under another version | Small | A right file is fetched twice; the first client meets the wrong version |
+| (e) Compare without the epoch | No read | Wrong for advisories that state it; two versions stay |
+
+**Choice:** (b).
+
+- The metadata decide first, as in Q-RPM-59: a row that arrived during the fetch wins over the header.
+- The header is held to an upload's rules for a name and a version (R-RPM-004). One that breaks them is one Quader does not read ([Q-RPM-20110](#q-rpm-20110--a-cached-package-whose-header-does-not-read-is-stored-and-marked)).
+- The hook refuses nothing, so the file streams while it arrives and the last 64 KiB wait for the read. A remote that passes packages
+  through stores no version and reads no header.
+- A removed file is found by the version it was stored under, not by its name.
+- Versions stored before this rule are not corrected: there is no installation to correct. A remote whose cache is emptied is right again.
+
+**Applied in the spec:** R-RPM-016, Q-RPM-59, H-5120, R-ARCH-008.
+
+### Q-RPM-20100 · Before a fetch, a block on the file name's version waits for the stored file
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-RPMEPOCHCACHED-1) — selected from the options below; it stands until
+the owner objects. **Built:** `MissKeys.Assumed` of [keys.go](../../../internal/vuln/evaluate/keys.go), `Block.Assumed` of
+[policy.go](../../../internal/vuln/policy.go), `gate` of [enforce.go](../../../internal/vuln/enforce/enforce.go), `unstoredMiss` of
+[artifact.go](../../../internal/proxy/artifact.go). Tests: unit `TestR_VULN_015_ABlockOnAnAssumedVersionWaitsForTheStoredFile`,
+`TestR_VULN_015_ABlockOnTheFileNamesVersionWaitsForTheStoredFile`; integration `vulnfindings`.
+
+Context: Q-RPM-9830 compares a path no row names by the version of its file name. A package with an epoch is newer than that version says, so
+the package that fixes an advisory was refused as if it had not.
+
+| Option | For | Against |
+|---|---|---|
+| (a) As before: pass and block on the file name's version | Nothing is fetched for a version that blocks | A real installation is refused on a version Quader made up |
+| (b) No decision before the fetch; every such package is held | Simple | Every first installation from a new remote waits for whole files |
+| **(c) A pass stands and streams, a block is decided by the stored file (chosen)** | Only a package that would be refused waits, and it gets the right answer | A package that is blocked is fetched and stored before it is refused |
+
+**Choice:** (c). It amends Q-RPM-9830.
+
+| The miss on the file name's version | The client |
+|---|---|
+| passes | streamed while it arrives |
+| would block, the remote stores packages | gets no byte before the commit, then the file or the `403` of R-VULN-016 for the stored version |
+| would block, the body is not stored (the remote passes packages through, or the object store does not answer) | refused: no stored file can say otherwise |
+| the advisory data are missing and `onMissingData` is `block` | refused, whatever the version is |
+
+- In the mode `report` the would-be block is counted once, for the stored version.
+- A blocked finding of the same version with an epoch, whose file the cache no longer holds, holds the fetch too.
+
+**Applied in the spec:** R-RPM-027, Q-RPM-9830, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-015.
+
+### Q-RPM-20110 · A cached package whose header does not read is stored and marked
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-RPMEPOCHCACHED-1) — selected from the options below; it stands until
+the owner objects. **Built:** `markUnread` of [remote_fill.go](../../../internal/formats/rpm/remote_fill.go), `Descriptor.MarksUnread`.
+Tests: the unit test of Q-RPM-20090, the kit's check 39.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refuse the file | No version from a file name | A second, weaker check beside the metadata's checksum refuses bytes a client may want |
+| (b) Store it under its file name's version | As before | Nothing says that the version is a guess, and no later reader looks again |
+| **(c) As (b), marked `rpm.unread` with the code of the upload's refusal (chosen)** | The mark says it, and the job `remote-reread` reads the file again after an upgrade ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)) | One property more |
+
+**Choice:** (c). A package a row names is not marked: its identity is the row's. A read that ended because the request ended, or because the
+replica had no memory for the header, says nothing of the file: it fails the fetch.
+
+**Applied in the spec:** R-RPM-016, R-RPM-001, [storage.md](../storage.md) Q-STOR-2210, Q-STOR-8750.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -4489,6 +4592,19 @@ removes it when its SHA-256 differs; the second is checked at the fill but not a
 unchecked. Live since RPM-6. What makes it real: a client that reads a root's
 `primary` and a package within the first seconds of a new `repomd.xml`, against a forged upstream; the client's own check of the
 package's checksum against `primary` refuses it.
+
+### H-5120 · A cached package can keep the version of its file name
+
+Component: the version of a cached package (R-RPM-016, Q-RPM-20090). Subject: a package with an epoch in a remote, in two cases. Live since
+SRF-RPMEPOCHCACHED-1.
+
+| Case | What stays | What makes it real |
+|---|---|---|
+| Its header did not read, and a later release or a later row says another version | the file name's version and the mark `rpm.unread`: a second read changes no stored version | a package the reader refuses today |
+| Its row was there when the fetch began and gone when it ended, so its header was not read | the file name's version, without a mark | an upstream that drops a package from its metadata during the seconds of its first fetch |
+
+Such a version shows no epoch and is compared without it; its download is decided by that version. What helps: remove the cached file, and the
+next request stores it anew. What would end it: a second read that may move a file to another version.
 
 ### H-5063 · A file whose upstream names only a SHA-1 checksum is held to SHA-1
 

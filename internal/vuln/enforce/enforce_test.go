@@ -302,6 +302,46 @@ func TestR_VULN_015_TheMissGateAppliesTheEvaluationAndTheMissingDataRule(t *test
 	}
 }
 
+// R-VULN-015 "Remote miss" (formats/rpm.md R-RPM-027): a block on a version only the file's name says refuses and counts nothing before the
+// fetch, whatever the mode; a body that is not stored has no later judgement, so it is refused; missing data refuse either way. Unit,
+// microseconds, strings.
+func TestR_VULN_015_ABlockOnAnAssumedVersionWaitsForTheStoredFile(t *testing.T) {
+	m := Miss{Package: "quader-test-rpm", Version: "1.0-1.el9", Path: "Packages/quader-test-rpm-1.0-1.el9.noarch.rpm"}
+	m.Repo.Name = qr("rpm-remote")
+	unstored := m
+	unstored.Unstored = true
+	report, missing := scanned, scanned
+	report.Enforcement, missing.OnMissingData = vuln.EnforceReport, vuln.MissingBlock
+	complete := states{"npm": {Complete: true}}
+	for _, c := range []struct {
+		name        string
+		data        states
+		policy      vuln.Policy
+		miss        Miss
+		provisional bool
+		code        string
+		events      int
+	}{
+		{"stored", complete, scanned, m, true, "", 0},
+		{"stored, report mode", complete, report, m, true, "", 0},
+		{"not stored", complete, scanned, unstored, false, errs.CodeVulnerabilityBlocked, 1},
+		{"no data", states{}, missing, m, true, errs.CodeVulnerabilityDataMissing, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t, c.data, vuln.EnforceBlocks)
+			f.ev.block = vuln.Block{Reason: vuln.BlockTriage, AdvisoryID: "RLSA-2026:1234", Assumed: true}
+			provisional, err := f.e.gate(context.Background(), c.policy, c.miss)
+			var code string
+			if e, ok := errs.As(err); ok {
+				code = e.Code
+			}
+			if provisional != c.provisional || code != c.code || err != nil && code == "" || len(f.rec.evs) != c.events {
+				t.Errorf("provisional %v, %v, %d events; want %v, %q, %d", provisional, err, len(f.rec.evs), c.provisional, c.code, c.events)
+			}
+		})
+	}
+}
+
 // A package name that carries a control character cannot split the line of a NuGet body or a header.
 func TestR_VULN_016_TheTextIsOneLine(t *testing.T) {
 	f := newFixture(t, states{"npm": {Complete: true}}, vuln.EnforceBlocks)

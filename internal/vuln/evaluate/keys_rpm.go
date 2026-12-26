@@ -68,8 +68,8 @@ func (rpmKeys) Stored(_ context.Context, _ *store.Eval, names []string) ([]strin
 }
 
 // Miss reads the package and the <EVR> the fill will store the file under (rpm's fillIdentity, Q-RPM-9830): those of the parsed row that
-// names the path, whose <EVR> carries the epoch a file name cannot, else those the file's name says. A question without a path reads the
-// rows of the name and version.
+// names the path, whose <EVR> carries the epoch a file name cannot, else those the file's name says, which are assumed: the file's header
+// decides them. A question without a path reads the rows of the name and version.
 func (rpmKeys) Miss(ctx context.Context, ev *store.Eval, repoID int64, m vuln.Miss) (MissKeys, error) {
 	if m.Path == "" {
 		listed, err := ev.RPMMissVersions(ctx, repoID, m.Name, m.Version)
@@ -86,7 +86,7 @@ func (rpmKeys) Miss(ctx context.Context, ev *store.Eval, repoID int64, m vuln.Mi
 }
 
 // rpmMiss is what a miss is matched under when listed are the parsed rows of its file. Without a row, or with one that names no package,
-// it is the name and version of the miss.
+// it is the name and version of the miss, assumed where its path said them.
 func rpmMiss(m vuln.Miss, listed []store.RPMPackage) MissKeys {
 	out := MissKeys{Name: m.Name, Stored: []string{m.Version}}
 	if len(listed) == 0 {
@@ -94,7 +94,7 @@ func rpmMiss(m vuln.Miss, listed []store.RPMPackage) MissKeys {
 	}
 	for _, p := range listed {
 		if p.Name == "" {
-			p.Name, p.EVR = m.Name, m.Version
+			p.Name, p.EVR, out.Assumed = m.Name, m.Version, m.Path != ""
 		}
 		out.Name = p.Name
 		if !slices.Contains(out.Stored, p.EVR) {

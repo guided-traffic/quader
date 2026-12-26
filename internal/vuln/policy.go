@@ -140,6 +140,9 @@ type Block struct {
 	// Provisional is a remote miss's alone (Evaluator.EvaluateMiss): the version was compared under a name its file may replace, so the
 	// answer stands only once the stored file was judged (formats/alpine.md Q-APK-11880).
 	Provisional bool
+	// Assumed is a remote miss's alone: a finding of the version its file name says blocks, and the file may state a later one
+	// (formats/rpm.md Q-RPM-9830). Nothing is refused on it before the fetch; the stored file is judged.
+	Assumed bool
 }
 
 // Active reports whether a blocking condition holds, enforced or not. The metrics and the audit event count it.

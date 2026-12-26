@@ -312,6 +312,14 @@ type StagedFillInspector interface {
 	InspectsStagedFill(p Path) bool
 }
 
+// UnlistedFillInspector is an optional interface of a [FillInspector] whose hook refuses nothing of an artifact and only learns from it what
+// the upstream's metadata do not say yet (the name and version of an RPM package): for the artifact at p the hook runs only where
+// [RemoteAdapter.BeforeArtifact] announced no digest and the remote stores the artifact. An artifact the metadata announce, and one a remote
+// passes through, is fetched as one without a hook, staged above one part included.
+type UnlistedFillInspector interface {
+	InspectsUnlistedFill(p Path) bool
+}
+
 // LeadFillInspector is an optional interface of a [FillInspector] whose hook reads more than its versions' lead files (Maven's main JAR,
 // read for its Java beside the POM): LeadsFill reports whether the hooked artifact at p is its version's lead file, the one file that is
 // the version. A virtual repository counts a remote member's version as cached only by a cached lead file, so a caller who may not fill
@@ -544,6 +552,8 @@ type RemoteCaps struct {
 	// FillStaged names the hooked artifacts whose hook reads their size and digests alone, so a fill above one part is staged; nil
 	// spools every hooked artifact whole.
 	FillStaged StagedFillInspector
+	// FillUnlisted names the hooked artifacts whose hook runs only where the metadata announce nothing of them; nil runs every hook always.
+	FillUnlisted UnlistedFillInspector
 	// FillLead names the hooked artifacts that are their versions' lead files; nil counts every hooked artifact as one.
 	FillLead LeadFillInspector
 	// Mirror is the adapter's discovery of upstream packages; nil for a format whose remote repositories cannot be

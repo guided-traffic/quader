@@ -341,6 +341,9 @@ type PackageWriter interface {
 	// stays. changed is false for a package that does not exist or has the name
 	// already; a change raises the package's revision.
 	SetDisplayName(ctx context.Context, repo RepoRef, name, displayName string) (changed bool, err error)
+	// LockPackageOf locks the row of the package a version belongs to, as EnsureLocked does by its name: a removed file names its version,
+	// and its path may name another package or none. ok is false for a version that is gone.
+	LockPackageOf(ctx context.Context, v VersionID) (pkg PackageRef, ok bool, err error)
 	// Versions lists the live versions of a locked package.
 	Versions(ctx context.Context, pkg PackageRef) ([]VersionRow, error)
 	// InsertVersion adds a version and links its lead item.

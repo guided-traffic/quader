@@ -43,6 +43,10 @@ func (w *fakeWriter) SetDisplayName(context.Context, formats.RepoRef, string, st
 	return false, nil
 }
 
+func (w *fakeWriter) LockPackageOf(context.Context, formats.VersionID) (formats.PackageRef, bool, error) {
+	return formats.PackageRef{}, false, nil
+}
+
 func (w *fakeWriter) Versions(context.Context, formats.PackageRef) ([]formats.VersionRow, error) {
 	w.note("Versions")
 	return w.live, nil

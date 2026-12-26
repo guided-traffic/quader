@@ -180,6 +180,17 @@ func (w *Writer) EnsureLocked(ctx context.Context, repoID int64, name, displayNa
 	return ref, created, nil
 }
 
+// LockPackageOf locks the package row of a version; ok is false for a version that does not exist.
+func (w *Writer) LockPackageOf(ctx context.Context, version int64) (ref Ref, ok bool, err error) {
+	rows, err := w.qs.LockPackageOfVersion(ctx, version)
+	if err != nil || len(rows) == 0 {
+		return Ref{}, false, err
+	}
+	ref = Ref{ID: rows[0].ID, RepoID: rows[0].RepoID, Name: rows[0].Name, RevSeq: rows[0].RevSeq}
+	w.known(ref)
+	return ref, true, nil
+}
+
 // Held locks the package row of (repository, normalized name) and lists its live versions; a name without a row holds none, and no row
 // is made for it.
 func (w *Writer) Held(ctx context.Context, repoID int64, name string) ([]Version, error) {

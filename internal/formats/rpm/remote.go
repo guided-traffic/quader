@@ -34,7 +34,8 @@ import (
 //	                                             both refused when they send a client to another server, or are a form of
 //	                                             primary that is not the list (remote_addresses.go)
 //	GET <path>/<file>.rpm                     ─▶ an artifact, held to the checksum the parsed rows name (BeforeArtifact); one no row
-//	                                             names yet is checked by the parse that names it (internal/formatdata/rpm)
+//	                                             names yet is checked by the parse that names it (internal/formatdata/rpm),
+//	                                             and its header names its version (remote_fill.go)
 //	GET comps.xml, modules.yaml, updateinfo.xml ─▶ a document of the period, of its kind as an upload is (remote_files.go)
 //	GET <root>/repodata/repomd.xml.key        ─▶ a document of the period, a key file as any other (remote_files.go)
 //	GET any other file ─▶ a document of the period when it is a key file, .treeinfo or .discinfo, else 404 (remote_files.go)
@@ -229,8 +230,8 @@ func (remoteAdapter) AddressedByDigest(p formats.Path) bool {
 
 // BeforeArtifact announces the digests an artifact is held to (R-RPM-016): a metadata file the SHA-256 or SHA-512 its name carries and the checksum
 // its root's snapshot names for it; a package the checksum of the parsed rows that name its path. A package no row names yet is fetched
-// without one, and the parse that names it checks it. Nothing is refused here: the engine refuses what does not match (502
-// upstream_integrity_mismatch).
+// without one: its header is read for its version (InspectsUnlistedFill), and the parse that names it checks it. Nothing is refused here:
+// the engine refuses what does not match (502 upstream_integrity_mismatch).
 func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
 	rp, ok := parsePath(p.Path)
 	if !ok {

@@ -7313,3 +7313,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | End to end, set `vuln` | two files more in the case of the pinned image (R-MAL-030) | not run here; the pinned `clamd` answers each in under 0.1 s | 0.8 KiB each | under 2 s in the set's leg, no other leg |
 
 With 25 formats nothing grows: no format is named.
+
+## 351. What the version of an RPM package fetched before its metadata were read adds (SRF-RPMEPOCHCACHED-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm` | `TestR_RPM_016_ACachedPackageIsNamedByItsRowElseItsHeaderElseItsFileName` (9 cases), `TestR_RPM_016_AHeaderAndARowSpellOneVersion`, check 39 of the format contract | under 0.01 s each | packages of a few hundred bytes | none measurable |
+| Unit, `internal/vuln/evaluate`, `internal/vuln/enforce` | `TestR_VULN_015_AnAssumedVersionReadsTheBlockedFindingsOfItsEpochs`, `TestR_VULN_015_ABlockOnAnAssumedVersionWaitsForTheStoredFile` | under 0.01 s each | structs | none measurable |
+| Unit, `internal/proxy` | `TestR_VULN_015_ABlockOnTheFileNamesVersionWaitsForTheStoredFile` (3 cases), `TestR_RPM_016_AHookOfUnlistedArtifactsRunsForNoOther` | 0.01 s | two bodies of 80 KiB in memory | none measurable |
+| Integration, `rpmremote` | one step in the area's one installation: a package before the parse, its second architecture after it, both removed | 0.5 s | three packages of a few hundred bytes | the same in the area's shard |
+| Integration, `vulnfindings` | `TestR_VULN_015_AnRPMPackageNoRowNamesIsJudgedByItsHeadersVersionBeforeItsFirstByte` | 1.4 s | two packages of 100 KiB | 1.4 s in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: the rule is RPM's own, and the engine's part is tested once without a
+format.

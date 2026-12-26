@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/advisorykey"
+	rpmkey "github.com/guided-traffic/quader/internal/formats/rpm/advisorykey"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 	"github.com/guided-traffic/quader/internal/vuln/match"
@@ -39,6 +40,18 @@ type MissKeys struct {
 	Stored []string
 	// Provisional says that a key rests on a name the file itself may replace (vuln.Block.Provisional).
 	Provisional bool
+	// Assumed says that the version is the one the path's file name says, which the file itself may replace by one with an epoch
+	// (vuln.Block.Assumed).
+	Assumed bool
+}
+
+// stores reports whether f is a finding of a version the miss may be stored as. Of an assumed version that is also a blocked one of the
+// version with an epoch, which holds the fill until the stored file is judged.
+func (k MissKeys) stores(f *store.Finding) bool {
+	if slices.Contains(k.Stored, f.Version) {
+		return true
+	}
+	return k.Assumed && (f.Status == vuln.StatusBlocked || isEvictedBlock(f)) && slices.Contains(k.Stored, rpmkey.WithoutEpoch(f.Version))
 }
 
 // DebianKeys are the [Keys] of the ecosystem Debian (formats/debian.md Q-DEB-149): a binary package is matched under its source

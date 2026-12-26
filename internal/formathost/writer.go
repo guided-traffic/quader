@@ -129,6 +129,21 @@ func (w *writer) EnsureLocked(ctx context.Context, repo formats.RepoRef, name, d
 	return packageRef(repo, ref), created, nil
 }
 
+func (w *writer) LockPackageOf(ctx context.Context, v formats.VersionID) (formats.PackageRef, bool, error) {
+	ref, ok, err := w.w.LockPackageOf(ctx, int64(v))
+	if err != nil || !ok {
+		return formats.PackageRef{}, false, err
+	}
+	repo := formats.RepoRef{ID: ref.RepoID}
+	if err := w.owns(repo); err != nil {
+		return formats.PackageRef{}, false, err
+	}
+	if w.bound != nil {
+		repo = *w.bound
+	}
+	return packageRef(repo, ref), true, nil
+}
+
 func packageRef(repo formats.RepoRef, r packages.Ref) formats.PackageRef {
 	return formats.PackageRef{ID: formats.PackageID(r.ID), Repo: repo, Name: r.Name, RevSeq: formats.RevSeq(r.RevSeq)}
 }

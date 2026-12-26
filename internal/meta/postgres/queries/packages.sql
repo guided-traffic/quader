@@ -27,6 +27,14 @@ SELECT id, repo_id, name, display_name, attributes, rev_seq
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text
    FOR UPDATE;
 
+-- name: LockPackageOfVersion :many
+-- Locks the package row of a version, as LockPackage does by the name.
+SELECT p.id, p.repo_id, p.name, p.rev_seq
+  FROM package_versions v
+  JOIN packages p ON p.id = v.package_id
+ WHERE v.id = sqlc.arg(version_id)::bigint
+   FOR UPDATE OF p;
+
 -- name: GetPackage :many
 SELECT id, repo_id, name, display_name, attributes, rev_seq
   FROM packages

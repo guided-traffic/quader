@@ -38,7 +38,7 @@ func (f *fetcher) stages(contentLength int64) bool {
 
 // hookTakesStaged says that the format's fill hook, if it has one for the path, reads the size and the digests alone ([StagedFill]).
 func hookTakesStaged(rq Request) bool {
-	if !rq.Adapter.InspectsFill(rq.Path) {
+	if !inspects(rq) {
 		return true
 	}
 	s, ok := rq.Adapter.(StagedFill)

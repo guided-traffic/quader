@@ -16,7 +16,7 @@ import (
 // another server for a file is refused, since what a client fetched there would pass the remote's rules, its digests and its log by.
 //
 //	repomd.xml               ─▶ checkPair: no location with a base or an address, every one a file repodata/ holds
-//	repodata/<digest>-<type> ─▶ InspectFill: the scan, while the file streams to the client that leads the fetch
+//	repodata/<digest>-<type> ─▶ inspectMetadata: the scan, while the file streams to the client that leads the fetch
 //	repodata/<other>         ─▶ PrepareFill: the scan, before the document is stored
 //	primary, primary_zck     ─▶ in the same scan: the text of each is the one repomd.xml states for the list (Q-RPM-216)
 //	primary_db, …_db         ─▶ passed on as named: held to their name and checksum like any file, their content not read
@@ -24,34 +24,18 @@ import (
 // The XML lists are examined in both their forms, the zchunk form dnf5 and zypper prefer too (Q-RPM-214); a file in a compression Quader
 // does not read is refused (Q-RPM-215). The SQLite form of the lists is no XML, so the scan passes it (Q-RPM-217, H-5022).
 
-var (
-	_ formats.FillInspector = remoteAdapter{}
-	_ formats.FillStreamer  = remoteAdapter{}
-)
-
-// InspectsFill implements [formats.FillInspector]: every metadata file whose name carries its digest; PrepareFill has the others.
-func (a remoteAdapter) InspectsFill(p formats.Path) bool { return a.AddressedByDigest(p) }
-
-// StreamsFill implements [formats.FillStreamer]: a filelists is tens of megabytes, so it reaches the client while it arrives; a refusal
-// cuts that answer short, and every later request is told why (Q-REPO-726).
-func (remoteAdapter) StreamsFill(formats.Path) bool { return true }
-
-// InspectFill implements [formats.FillInspector]: the scan of a fetched metadata file (checkAddresses).
-func (remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
-	rp, ok := parsePath(p.Path)
-	if !ok || !isMetadataFile(rp) {
-		return nil, nil //nolint:nilnil // InspectsFill declares no other path
-	}
+// inspectMetadata is the scan of a fetched metadata file (checkAddresses).
+func inspectMetadata(ctx context.Context, rc formats.RemoteContext, rp rpmPath, sp formats.Spooled) error {
 	md, err := snapshotRepoMD(ctx, rc, rp.root)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	body, err := sp.Open()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer func() { _ = body.Close() }()
-	return nil, checkAddresses(ctx, p.Path, md.Named(rp.location()), body)
+	return checkAddresses(ctx, rp.path(), md.Named(rp.location()), body)
 }
 
 // checkAddresses refuses a metadata file that sends its clients to another server, 502 with what it names, and a form of primary that is

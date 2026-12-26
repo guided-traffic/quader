@@ -135,9 +135,6 @@ func TestR_RPM_016_AMetadataFileThatSendsItsClientsElsewhereIsNotStored(t *testi
 			t.Errorf("%s without a base: %v, %v", name, inspected, prepared)
 		}
 	}
-	if hook.InspectsFill(formats.Path{Path: remoteRoot + "/Packages/a-1-1.noarch.rpm"}) {
-		t.Error("a package is examined as metadata")
-	}
 }
 
 // TestR_RPM_016_AListThatIsNoXMLIsRefused: a file that is no XML is refused where the root's snapshot names it as primary, filelists or

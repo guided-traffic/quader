@@ -246,6 +246,8 @@ func held(f formatFacts) string {
 		return no
 	case r.FillStaged != nil:
 		return "read before it is stored; a large one is staged"
+	case r.FillUnlisted != nil:
+		return "read before it is stored unless the metadata list it; streams to the first client"
 	case r.FillStreams != nil:
 		return "read before it is stored; streams to the first client"
 	}

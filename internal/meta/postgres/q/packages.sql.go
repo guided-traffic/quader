@@ -624,6 +624,47 @@ func (q *Queries) LockPackage(ctx context.Context, arg LockPackageParams) ([]Loc
 	return items, nil
 }
 
+const lockPackageOfVersion = `-- name: LockPackageOfVersion :many
+SELECT p.id, p.repo_id, p.name, p.rev_seq
+  FROM package_versions v
+  JOIN packages p ON p.id = v.package_id
+ WHERE v.id = $1::bigint
+   FOR UPDATE OF p
+`
+
+type LockPackageOfVersionRow struct {
+	ID     int64
+	RepoID int64
+	Name   string
+	RevSeq int64
+}
+
+// Locks the package row of a version, as LockPackage does by the name.
+func (q *Queries) LockPackageOfVersion(ctx context.Context, versionID int64) ([]LockPackageOfVersionRow, error) {
+	rows, err := q.db.Query(ctx, lockPackageOfVersion, versionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockPackageOfVersionRow{}
+	for rows.Next() {
+		var i LockPackageOfVersionRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RepoID,
+			&i.Name,
+			&i.RevSeq,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const packageFoldsPending = `-- name: PackageFoldsPending :many
 SELECT id, name, display_name FROM packages WHERE name_fold IS NULL OR (name_fold = '' AND name <> '') ORDER BY id LIMIT $1::int
 `

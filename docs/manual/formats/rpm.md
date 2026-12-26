@@ -10,13 +10,14 @@ Install and upload RPM packages with dnf, yum and zypper, and cache the reposito
 
 A client reads a repository at a folder, not at its address. A local repository's **Folder depth** (0 by default, at most 8) says how
 many levels down a folder has its index: with 2, `el10/x86_64` is a folder and lists a package uploaded to `el10/x86_64/debug/`. A folder
-holds about twice a whole Fedora release. A version is named by its `<EVR>` (`1.3.0-1.el10`).
+holds about twice a whole Fedora release. A version is named by its `<EVR>`:
+`1.3.0-1.el10`, with an epoch `2:1.4.0-3.el9`.
 
 ## Configure the client
 
-**Set up client** has two tabs: **DNF** for dnf and yum, which read the same `.repo` file, and **zypper**. **Folder** offers the
+**Set up client** has two tabs: **DNF**, also for yum, and **zypper**. **Folder** offers the
 repository's folders, the one published last in the field; any other can be typed with dnf's variables (`$releasever`, `$basearch`). The
-snippet fetches the repository's key once into `/etc/pki/rpm-gpg/` (zypper's makes the folder first), writes the `.repo` file readable by root alone, and adds the
+snippet fetches the repository's key once into `/etc/pki/rpm-gpg/`, writes the `.repo` file readable by root alone, and adds the
 token from `QUADER_TOKEN` without showing it on a command line.
 
 ![Set up client of a local RPM repository: the folder el10/aarch64 chosen, the key fetched into a file and the .repo file that names the folder](../shots/setup-rpm.light.webp)
@@ -38,7 +39,7 @@ metadata_expire=300
 | `repo_gpgcheck=1`, `gpgcheck=0` (local and virtual) | Quader signs each folder's metadata, which name every package's SHA-256; your own packages are often unsigned |
 | `repo_gpgcheck=1`, `gpgcheck=1` (remote of Rocky Linux, AlmaLinux, CentOS Stream, openSUSE) | the upstream's keys, which Quader serves as the repository's key file |
 | `repo_gpgcheck=0`, `gpgcheck=1` (remote of Fedora, EPEL, or of another upstream without keys) | their metadata are unsigned, or signed by a key Quader does not hold; each package is checked with the key the distribution's release package installs |
-| zypper: `repo_gpgcheck=1`, `pkg_gpgcheck=1` (remote of openSUSE whose upstream keys were removed) | openSUSE signs its metadata with the key every openSUSE system trusts already |
+| zypper: `repo_gpgcheck=1`, `pkg_gpgcheck=1` (remote of openSUSE whose upstream keys were removed) | openSUSE signs its metadata with the key every openSUSE system trusts |
 | `skip_if_unavailable=0` | dnf5 would otherwise skip a failing repository and report "No match for argument" |
 | `metadata_expire=300` | a new package is seen within five minutes |
 
@@ -70,18 +71,18 @@ differs from the plain one, and for a `comps.xml`, `updateinfo.xml` or `modules.
 
 A package whose metadata Quader cannot read is left out; the log says why.
 
-Some upstreams' SQLite databases pass unread; the yum of Enterprise Linux 7 and older is not supported.
+SQLite databases pass unread; the yum of Enterprise Linux 7 and older is not supported.
 
-Beside packages it serves what `repomd.xml` names, key files, `.treeinfo` and `.discinfo`. Fetch others, such as boot images,
-through a [generic](files-remote-and-virtual.md) remote.
+Beside packages it serves what `repomd.xml` names, key files, `.treeinfo` and `.discinfo`. Fetch others (boot images) through
+a [generic](files-remote-and-virtual.md) remote.
 
 A saved remote without **Upstream keys** whose upstream signs says so in its settings under **Upstream** once it fetched a folder's
 metadata: **Test the connection** offers the key.
 Paste the vendor's key file as published: one valid key is enough, expired ones are passed over. Weak keys (RSA, DSA below 2048 bits)
 are refused.
 
-Have all its keys expired, look for a newer file: vendors often republish a key with a later expiry. Only for an archive that no longer
-changes, switch on **Accept signatures of expired keys**: they verify what they signed while valid; the settings show a warning.
+Have all its keys expired, look for a newer file. Only for an archive that no longer changes, switch on
+**Accept signatures of expired keys**: they verify what they signed while valid.
 
 The tab **Upstream** lists the folders a lookup reads (a preset's, such as Rocky's BaseOS, AppStream, CRB and extras, else the address),
 **Read the index** beside each unread one. A typed lookup reads them in turn until one lists the package, charged to you.
@@ -97,7 +98,8 @@ depth before sending. **Indexes** in the settings lists each folder's state and 
 | **Details** | the description; **Dependencies**, the requirements and provides of the package it is described by, named with its architecture; the five newest changelog entries; **Package details** with the architectures, the build time, the source package, the installed size, vendor, packager and group |
 | **Signatures** | the package's header signature and the key that made it: **Verified · public** for a package of Rocky Linux, AlmaLinux 9 and 10, CentOS Stream, openSUSE Tumbleweed and Leap; a remote's own **Upstream keys** match a signature and trust no signer |
 
-A remote's version shows name and files, not details.
+A remote's version shows name and files, not details. A package Quader cannot read is listed by its file name, with the
+property `rpm.unread`.
 
 ## On a customer endpoint
 
@@ -112,7 +114,7 @@ versions it exposes, signed with the repository's key, so `.repo` and key file s
   `virtual.mergedMetadataTtlSeconds`, at most an hour, at dnf's next metadata refresh.
 
 On any endpoint, a reader who may not fill a remote member (`remote.cacheFillAction: deploy` without Deploy on it) gets metadata that list
-the member's cached packages only, signed with the same key. Groups, advisories and modules stay where the endpoint has no rules.
+the member's cached packages only. Groups, advisories and modules stay where the endpoint has no rules.
 
 ### Size the cache for large roots
 
@@ -142,6 +144,8 @@ A remote of these hosts is checked against its distribution's advisories, each p
 A package of no release with advisories reads **No release**, as below openSUSE's `repositories/` and `non-oss/`; other repositories
 read **Not scanned**. AlmaLinux's and openSUSE's advisories state no severity: it reads **Unknown**. See
 [Vulnerabilities](../security/vulnerabilities.md).
+
+Until Quader has read a folder's metadata, a blocked download waits until the stored package's version decides.
 
 A cleanup rule by release line reads a version's epoch as its line and its version's first three numbers: `1:2.4.1-3.el9` is 2.4.1
 in line 1.

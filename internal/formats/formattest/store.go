@@ -295,6 +295,20 @@ func (w *writer) EnsureLocked(_ context.Context, repo formats.RepoRef, name, dis
 	return w.ref(p), true, nil
 }
 
+func (w *writer) LockPackageOf(_ context.Context, v formats.VersionID) (formats.PackageRef, bool, error) {
+	w.h.mu.Lock()
+	defer w.h.mu.Unlock()
+	rec, ok := w.h.vers[v]
+	if !ok || rec.deleted {
+		return formats.PackageRef{}, false, nil
+	}
+	p, ok := w.h.pkgByID[rec.pkg]
+	if !ok {
+		return formats.PackageRef{}, false, nil
+	}
+	return w.ref(p), true, nil
+}
+
 func (w *writer) SetDisplayName(_ context.Context, repo formats.RepoRef, name, displayName string) (bool, error) {
 	if repo.ID != w.h.ref.ID {
 		return false, errs.E(errs.Internal, errs.CodeInternal, "formattest: the repository is not the host's")

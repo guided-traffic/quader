@@ -506,6 +506,21 @@ type StagedFill interface {
 	InspectsStagedFill(path string) bool
 }
 
+// UnlistedFill is an optional interface of an [Adapter] whose fill hook refuses nothing of the artifact at path and only learns what the
+// upstream's metadata do not say of it: the hook runs where [Request.Expected] is empty and the remote stores the artifact ([inspects]).
+type UnlistedFill interface {
+	InspectsUnlistedFill(path string) bool
+}
+
+// inspects says that the format's fill hook runs for the request's artifact.
+func inspects(rq Request) bool {
+	if !rq.Adapter.InspectsFill(rq.Path) {
+		return false
+	}
+	u, ok := rq.Adapter.(UnlistedFill)
+	return !ok || !u.InspectsUnlistedFill(rq.Path) || rq.Expected.Empty() && !passesThrough(rq)
+}
+
 // SharedContent is an optional interface of an [Adapter] whose repository can hold the content of a missing artifact under another of
 // its paths, where the format's rows say the requested path is entitled to it (an OCI blob two image names share, Q-OCI-280). A fetch asks
 // it before anything is sent: the item at the source is linked to the requested path when its content is usable and its digests are the

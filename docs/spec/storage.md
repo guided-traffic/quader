@@ -809,6 +809,8 @@ flowchart LR
   part at a time, each part sent with `UploadPart` to the staging object's multipart upload. A fill of at most one part is spooled whole as
   today, and so is one whose format's fill hook reads the body: every hook but one that says it reads the size and the digests alone
   (`StagedFillInspector`, [ADR-392](../decisions.md#adr-392--a-formats-fill-hook-may-say-that-it-reads-a-staged-fills-size-and-digests-alone)).
+  An RPM package's hook runs only while the upstream's metadata do not list it (`UnlistedFillInspector`,
+  [ADR-924](../decisions.md#adr-924--a-formats-fill-hook-may-run-only-for-an-artifact-the-metadata-do-not-list)); a listed one is staged.
   A body above 10,000 parts is refused with 502 `upstream_item_too_large`, naming `storage.uploads.part_size`.
 - **The client.** The leader's client receives the body while it arrives and the withheld tail once the body is verified (R-REPO-041,
   [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-078 rule 2), unchanged.
@@ -16362,7 +16364,8 @@ options below; it stands until the owner objects.
 ([remote_fill.go](../../internal/formats/pypi/remote_fill.go)), Maven ([remote_fill.go](../../internal/formats/maven/remote_fill.go)),
 npm ([describe.go](../../internal/formatdata/npm/describe.go)) and Debian ([remote_fill.go](../../internal/formats/deb/remote_fill.go)),
 beside those of pub and RubyGems, and since 2026-12-26 of apk
-([Q-APK-16631](formats/alpine.md#q-apk-16631--a-fetched-package-an-upload-would-refuse-for-its-entry-is-served-and-marked-and-its-texts-are-not-kept));
+([Q-APK-16631](formats/alpine.md#q-apk-16631--a-fetched-package-an-upload-would-refuse-for-its-entry-is-served-and-marked-and-its-texts-are-not-kept))
+and of RPM ([Q-RPM-20110](formats/rpm.md#q-rpm-20110--a-cached-package-whose-header-does-not-read-is-stored-and-marked));
 `refuseUnread` of
 [formathost/copy.go](../../internal/formathost/copy.go); Conan's own check answers the same code. Tests: unit
 `TestR_STOR_019_AFileItsRemoteCouldNotReadIsNotCopied`, `TestR_PYPI_013_AFileAnUploadWouldRefuseIsMarked`,
@@ -16396,7 +16399,7 @@ owner objects.
 **Built:** the selection and the stamp in [internal/packages/reread](../../internal/packages/reread/reread.go), the job `remote-reread` in
 [formathost/reread.go](../../internal/formathost/reread.go), `formats.CommitReread`, `Descriptor.MarksUnread`, `CommitEvent.Reread` and
 `RemoteContext.Reread`, npm's second read in [describe.go](../../internal/formatdata/npm/describe.go). Tests: kit check 39 for apk, Debian,
-Maven, pub, PyPI and RubyGems; unit `TestR_STOR_019_AMarkedFileIsDueForEachReleaseAndItsLimitsOnce`,
+Maven, pub, PyPI, RPM and RubyGems; unit `TestR_STOR_019_AMarkedFileIsDueForEachReleaseAndItsLimitsOnce`,
 `TestR_STOR_019_ASecondReadWritesNothingItCannotStandFor`; integration `TestR_STOR_019_TheMarkedFilesThatAreDue` (postgres),
 `TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied` (npm), a step of `TestR_GEMS_015_ARemoteOfRubygemsOrg` (rubygemsremote).
 
@@ -16452,7 +16455,7 @@ flowchart LR
   `taken`, `unread` or `refused`.
 
 **Applied in the spec:** R-STOR-019, R-ARCH-008, R-ARCH-010, R-OPS-019, R-NPM-050, R-GEMS-017, R-DEB-037, R-PYPI-013, R-MVN-014, R-PUB-016,
-R-APK-015.
+R-APK-015, R-RPM-016.
 
 ### Q-STOR-9110 · A post-restore switches the links off unless it found every copy
 
@@ -16647,14 +16650,14 @@ and its count, which the dialog shows. Closed when the API answers the count of 
 
 Component: the spool (R-STOR-004, R-STOR-114). Subject: an operator who offers remotes of large files. Live, since R-STOR-118 was built,
 only for a fill the stager does not take: a fill of at most one part, a fill whose format's hook reads the body (a Debian package file of
-hundreds of MB, NuGet, Ansible and Terraform archives, OCI manifests; ADR-392), and every fill of a replica built without the upload
-sessions. Such a fill is
-spooled whole before it is verified and committed, so the spool of each `packages` replica and of each worker must hold the largest
-artifact a remote may fetch times the fills that run at once (the chart's budgets: 18 GiB and 3 GiB). A fill larger than the whole budget
-is refused at once and for good, naming the value to raise (R-STOR-114, built); one that fits the budget but not what other fills leave of
-it waits (`503`, a mirror pass's spool wait). What makes it real: a Hugging Face remote with its default limit of 50 GB on the chart's
-defaults ([formats/huggingface.md](formats/huggingface.md) R-HF-011), before R-STOR-118 staged it. Closed when no fill passes through the
-spool whole (Q-STOR-701 option (d)); R-STOR-118 takes that way for every fill larger than one part that no fill hook reads first.
+hundreds of MB, an RPM package its upstream's metadata do not list yet, NuGet, Ansible and Terraform archives, OCI manifests; ADR-392), and
+every fill of a replica built without the upload sessions. Such a fill is spooled whole before it is verified and committed, so the spool of
+each `packages` replica and of each worker must hold the largest artifact a remote may fetch times the fills that run at once (the chart's
+budgets: 18 GiB and 3 GiB). A fill larger than the whole budget is refused at once and for good, naming the value to raise (R-STOR-114,
+built); one that fits the budget but not what other fills leave of it waits (`503`, a mirror pass's spool wait). What makes it real: a
+Hugging Face remote with its default limit of 50 GB on the chart's defaults ([formats/huggingface.md](formats/huggingface.md) R-HF-011),
+before R-STOR-118 staged it. Closed when no fill passes through the spool whole (Q-STOR-701 option (d)); R-STOR-118 takes that way for every
+fill larger than one part that no fill hook reads first.
 
 ### H-3170 · A Hugging Face file in git above one part is refused when the part size is lowered
 

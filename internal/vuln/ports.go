@@ -59,7 +59,7 @@ type Evaluator interface {
 	OnVersionsRemoved(ctx context.Context, tx meta.Tx, versionIDs []int64) error
 	// EvaluateMiss returns the block the miss would carry once fetched, without storing anything: a finding of the
 	// version in the repository that resolved with version_removed while blocked counts as blocked (R-VULN-015). The
-	// zero Block is no block; Block.Provisional says that the fill may be judged otherwise.
+	// zero Block is no block; Block.Provisional and Block.Assumed say that the stored file may be judged otherwise.
 	EvaluateMiss(ctx context.Context, m Miss) (Block, error)
 }
 

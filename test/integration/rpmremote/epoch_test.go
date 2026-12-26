@@ -1,0 +1,70 @@
+//go:build integration
+
+package rpmremote
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest/rpmtree"
+	"github.com/guided-traffic/quader/test/integration/testenv"
+)
+
+// headerVersions: a package fetched before its folder's metadata were read is stored under the version its header states, so that the file
+// of a second architecture, fetched after the parse, joins it; and a file whose name names no package takes its version along when it is
+// deleted (R-RPM-016). Three packages of a few hundred bytes; about a second.
+func (e *env) headerVersions() {
+	e.t.Helper()
+	const pkgs = "Packages/quader-epoch-1.0-1.el10."
+	build := func(name, arch string) []byte {
+		return rpmtest.Build(rpmtest.Spec{Name: name, Version: "1.0", Release: "1.el10", Arch: arch, Epoch: 2, HasEpoch: true})
+	}
+	tree, err := rpmtree.Build([]rpmtree.Package{
+		{Href: pkgs + "x86_64.rpm", Body: build("quader-epoch", "x86_64")}, {Href: pkgs + "aarch64.rpm", Body: build("quader-epoch", "aarch64")},
+	}, nil, time.Unix(1765000000, 0), nil, nil)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	tree.Files["vendor/current.rpm"] = build("quader-vendor", "x86_64") // in no list
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, ok := tree.Files[strings.TrimPrefix(r.URL.Path, "/")]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write(b)
+	}))
+	e.t.Cleanup(srv.Close)
+	c := *e
+	c.srv = srv
+	const repo = "rpm-epoch"
+	c.create(repo, 600)
+	for i, p := range []string{pkgs + "x86_64.rpm", "vendor/current.rpm", "repodata/repomd.xml", pkgs + "aarch64.rpm"} {
+		if a := c.get(repo, p); a.Status != http.StatusOK || string(a.Body) != string(tree.Files[p]) {
+			c.t.Fatalf("GET %s: %d %.200s", p, a.Status, a.Body)
+		}
+		if i == 2 {
+			c.parsed(repo, 2)
+		}
+	}
+	versions := func() string {
+		return c.st.Text(`SELECT COALESCE(string_agg(t.v, ' ' ORDER BY t.v), '') FROM (
+			SELECT p.name || '=' || pv.version || '/' || (SELECT count(*) FROM items i WHERE i.version_id = pv.id AND i.trashed_at IS NULL) AS v
+			  FROM package_versions pv JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id
+			 WHERE r.key = $1 AND pv.trashed_at IS NULL) t`, repo)
+	}
+	if got, want := versions(), "quader-epoch=2:1.0-1.el10/2 quader-vendor=2:1.0-1.el10/1"; got != want {
+		c.t.Errorf("the versions with their files are %q, want %q", got, want)
+	}
+	for _, p := range []string{pkgs + "x86_64.rpm", "vendor/current.rpm"} {
+		if a := c.api(http.MethodDelete, "/files/"+testenv.DefaultProject+"/"+repo+"/"+p, nil); a.Status != http.StatusNoContent {
+			c.t.Fatalf("DELETE %s: %d %s", p, a.Status, a.Body)
+		}
+	}
+	if got := versions(); got != "" {
+		c.t.Errorf("the files that named them are gone and the versions %q stay", got)
+	}
+}

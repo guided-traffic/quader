@@ -1,11 +1,19 @@
 package rpm
 
 import (
+	"bytes"
 	"context"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest/rpmtree"
 )
 
 // R-RPM-016 (Q-RPM-59): a cached package is the version the row of its path names, also where the file's name gives none; the name alone
@@ -17,7 +25,7 @@ func TestR_RPM_016_ACachedPackageIsTheVersionItsRowNames(t *testing.T) {
 		t.Errorf("the path says %+v; want a package file of no version", info)
 	}
 	identity := func() [2]string {
-		name, version := f.fillIdentity(context.Background(), nil, formats.CommitEvent{Path: p, Data: tw})
+		name, version, _ := f.fillIdentity(context.Background(), nil, formats.CommitEvent{Path: p, Data: tw})
 		return [2]string{name, version}
 	}
 	if got := identity(); got != [2]string{} {
@@ -26,5 +34,106 @@ func TestR_RPM_016_ACachedPackageIsTheVersionItsRowNames(t *testing.T) {
 	tw.remote.pkgs = []rows.RemotePackage{{Path: file, Name: "quader-test-rpm", EVR: "1:1.0-1.el9"}}
 	if got := identity(); got != [2]string{"quader-test-rpm", "1:1.0-1.el9"} {
 		t.Errorf("with a row the file is stored as %q; want the row's version", got)
+	}
+}
+
+// fetched stores body at p of a remote as the engine does: the format's hook reads it, then the commit.
+func fetched(t *testing.T, h *formattest.Host, p string, body []byte) {
+	t.Helper()
+	ctx, at, a := context.Background(), formats.Path{Path: p}, remoteAdapter{}
+	var ins *formats.Inspection
+	if a.InspectsFill(at) {
+		var err error
+		rc := formats.RemoteContext{Repo: h.Repo(), Data: h.FormatData(ID)}
+		if ins, err = a.InspectFill(ctx, rc, at, formattest.Spool(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := h.Fill(ctx, at, MediaType, body, ins); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// R-RPM-016 (Q-RPM-59): a cached package is stored under what the parsed row of its path says of it, else under what its own header says,
+// its epoch included, else under what its file name says; a file whose header does not read is stored and marked. Whatever named it, the
+// version goes with the file. Unit, milliseconds, packages of a few hundred bytes.
+func TestR_RPM_016_ACachedPackageIsNamedByItsRowElseItsHeaderElseItsFileName(t *testing.T) {
+	const name, file = "quader-tiny", "Packages/quader-tiny-1.0-1.noarch.rpm"
+	epoch := func(e uint32) []byte { return rpmtest.Build(rpmtest.Spec{Epoch: e, HasEpoch: true}) }
+	for _, c := range []struct {
+		name, path string
+		row        *rows.RemotePackage
+		body       []byte
+		want, mark string
+	}{
+		{"the row names it, whatever the header says", file, &rows.RemotePackage{Name: name, EVR: "3:1.0-1"}, epoch(2), "3:1.0-1", ""},
+		{"the row names a file whose name names no package", "Packages/current.rpm", &rows.RemotePackage{Name: name, EVR: "3:1.0-1"}, epoch(2), "3:1.0-1", ""},
+		{"no row: the header's epoch is part of the version", file, nil, epoch(2), "2:1.0-1", ""},
+		{"no row: a header of epoch 0", file, nil, epoch(0), "1.0-1", ""},
+		{"no row: a header without an epoch", file, nil, rpmtest.Build(rpmtest.Spec{}), "1.0-1", ""},
+		{"no row: a file whose name names no package", "Packages/current.rpm", nil, epoch(2), "2:1.0-1", ""},
+		{"no row: a file that is no package", file, nil, []byte("no package"), "1.0-1", "rpm_malformed"},
+		{"no row: a header whose name no package has", file, nil, rpmtest.Build(rpmtest.Spec{Name: "-dash"}), "1.0-1", "rpm_name_invalid"},
+		{"the row names a file that is no package", file, &rows.RemotePackage{Name: name, EVR: "3:1.0-1"}, []byte("no package"), "3:1.0-1", ""},
+	} {
+		t.Run("R-RPM-016 "+c.name, func(t *testing.T) {
+			o := hostOptions()
+			o.Class = formats.Remote
+			h := formattest.NewHost(New(), o)
+			if c.row != nil {
+				c.row.Path = c.path
+				twinOf(h).parsed(h.Ref().ID, "", *c.row)
+			}
+			fetched(t, h, c.path, c.body)
+			vs := h.StoredVersions()
+			if len(vs) != 1 || vs[0].Package != name || vs[0].Version != c.want {
+				t.Fatalf("stored as %+v, want %s %s", vs, name, c.want)
+			}
+			it, found, err := h.Items().Stat(context.Background(), h.Ref(), formats.Path{Path: c.path})
+			if err != nil || !found {
+				t.Fatalf("the file: %t %v", found, err)
+			}
+			if got := h.ItemProperties(it.Ref.ID)["rpm.unread"]; got != c.mark {
+				t.Errorf("marked %q, want %q", got, c.mark)
+			}
+			if err := h.Remove(context.Background(), nil, "delete", c.path); err != nil {
+				t.Fatal(err)
+			}
+			if vs := h.StoredVersions(); len(vs) != 0 {
+				t.Errorf("the file is gone and %+v stays", vs)
+			}
+		})
+	}
+}
+
+// R-RPM-016 (R-RPM-004): a package has one version whichever names it: its header and the primary's entry of it spell the same one. Unit,
+// milliseconds.
+func TestR_RPM_016_AHeaderAndARowSpellOneVersion(t *testing.T) {
+	for want, spec := range map[string]rpmtest.Spec{
+		"1.0-1": {}, "1.1-1": {Version: "1.1", HasEpoch: true}, "2:1.0~rc1-3.el10": {Version: "1.0~rc1", Release: "3.el10", Epoch: 2, HasEpoch: true},
+	} {
+		body := rpmtest.Build(spec)
+		p, err := rpmfile.Read(context.Background(), bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tree, err := rpmtree.Build([]rpmtree.Package{{Href: "a.rpm", Body: body}}, nil, time.Unix(1765000000, 0), nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := repodata.Decompress(bytes.NewReader(tree.Files[tree.Primary]), tree.Primary, 1<<20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := []string{evrOf(p)}
+		if _, err := repodata.ReadPrimary(r, repodata.DefaultLimits(), nil, func(p repodata.PackageRow) error {
+			got = append(got, p.EVR.String())
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got, []string{want, want}) {
+			t.Errorf("the header and the row say %q, want %s twice", got, want)
+		}
 	}
 }

@@ -424,12 +424,15 @@ type Miss struct {
 	Endpoint         string
 	// NoClient marks a fill without a client: Download.NoClient (Q-CUR-22).
 	NoClient bool
+	// Unstored marks a body that is not stored: no stored file will be judged, so a block on an assumed version (vuln.Block.Assumed) holds.
+	Unstored bool
 }
 
 // GateMiss is the gate of the remote miss (R-VULN-015 "Remote miss"): the version a path maps to is evaluated before anything
 // is fetched, and the rule of the item lookup applies. It returns the refusal, or nil when the fetch may go on (also in the
 // mode report, after counting the would-be block). A blocked version is not fetched, stored or served. provisional says that the stored
-// file may be judged otherwise (vuln.Block.Provisional): a caller that streams the fetched file to its client holds it until then.
+// file may be judged otherwise (vuln.Block.Provisional): a caller that streams the fetched file to its client holds it until then. A block
+// on an assumed version (vuln.Block.Assumed) is provisional too and refuses nothing here: the stored file's own version decides, and counts.
 func (e *Enforcer) GateMiss(ctx context.Context, m Miss) (provisional bool, refused error) {
 	if e == nil || e.o.States == nil || m.Version == "" {
 		return false, nil
@@ -449,7 +452,10 @@ func (e *Enforcer) gate(ctx context.Context, p vuln.Policy, m Miss) (provisional
 			return false, err
 		}
 		provisional = b.Provisional
-		if b.Active() {
+		switch {
+		case b.Assumed && !m.Unstored:
+			provisional = true
+		case b.Active():
 			// The evaluation names the block; whether it is enforced is the installation's mode, not the evaluation's.
 			block = vuln.Block{Reason: b.Reason, FindingID: b.FindingID, AdvisoryID: b.AdvisoryID, Enforced: p.Enforcement != vuln.EnforceReport}
 		}

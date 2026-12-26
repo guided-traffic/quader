@@ -118,16 +118,19 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 	}
 	// The remote miss of the vulnerability scanning (R-VULN-015): the version the path maps to is evaluated before anything
 	// is fetched; a blocked version is not fetched, not stored and not served, and no upstream is contacted for it.
-	provisional, err := e.o.Enforce.GateMiss(ctx, enforce.Miss{
+	miss := enforce.Miss{
 		Repo: rem.Repo, Addressed: rq.Addressed, Package: rq.Package, Version: rq.Version, Path: rq.Path,
-		Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint,
-	})
+		Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint, Unstored: pass,
+	}
+	provisional, err := e.o.Enforce.GateMiss(ctx, miss)
 	if err != nil {
 		return err
 	}
 	// A verdict the stored file may change holds the fill: the client is answered from the store, whose serve point applies the block the
 	// commit's evaluation sets. What passes through is never stored, so nothing is gained by a wait.
-	rq.HoldFill = rq.HoldFill || provisional && !pass
+	if provisional && !pass {
+		rq.HoldFill, rq.BodyGate = true, e.unstoredMiss(miss, rq.BodyGate)
+	}
 	// What this replica refused of the path is answered from memory, before the package's document or a HEAD costs a request (Q-REPO-744).
 	if err := e.refusedBefore(rq); err != nil {
 		e.m.lookup(rem.Repo.Name.String(), Artifact, resultRefused)
@@ -142,6 +145,21 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 		return e.head(ctx, rq, w)
 	}
 	return e.fetchArtifact(ctx, rq, w, r, pass)
+}
+
+// unstoredMiss is the gate of the body of a miss whose verdict waits for the stored file: when the object store cannot take the body, no
+// stored file ever answers, so the verdict on what the path says holds (R-VULN-015).
+func (e *Engine) unstoredMiss(m enforce.Miss, gate func(context.Context, [32]byte) error) func(context.Context, [32]byte) error {
+	m.Unstored = true
+	return func(ctx context.Context, digest [32]byte) error {
+		if gate != nil {
+			if err := gate(ctx, digest); err != nil {
+				return err
+			}
+		}
+		_, err := e.o.Enforce.GateMiss(ctx, m)
+		return err
+	}
 }
 
 // fetchArtifact is step 10 of a miss that may fetch: the capacity guard, then the fetch, in a flight or, for an artifact the remote passes
@@ -532,7 +550,7 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 		return f.integrityMismatch(ctx, sp)
 	}
 	var payload any
-	if rq.Adapter.InspectsFill(rq.Path) {
+	if inspects(rq) {
 		if payload, err = rq.Adapter.InspectFill(ctx, rq.Path, sp); err != nil {
 			return f.fillRefused(ctx, err, resp.StatusCode, sp)
 		}
@@ -609,7 +627,7 @@ func fillHeld(rq Request, contentLength int64) bool {
 
 // inspectedHeld says that the format's fill hook holds the artifact back from the leader's client until it ran.
 func inspectedHeld(rq Request) bool {
-	if !rq.Adapter.InspectsFill(rq.Path) {
+	if !inspects(rq) {
 		return false
 	}
 	s, ok := rq.Adapter.(StreamedFill)

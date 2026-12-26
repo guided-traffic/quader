@@ -160,6 +160,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// The catalogue of a remote is the rows its parse read of primary (R-RPM-016).
 		d.Catalogue = formats.CatalogueDeclaration{Lookup: true, Search: true, Levels: []string{levelRoot}}
 		d.DownloadUnit = formats.DownloadUnitVersion // the files of one version one caller fetches at once (R-OPS-049)
+		d.MarksUnread = true                         // a cached package whose header Quader does not read (remote_fill.go)
 		d.DocumentRows = true                        // the rows of rpm_remote_packages go with their repomd.xml (R-RPM-016)
 	}
 	return d

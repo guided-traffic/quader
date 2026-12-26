@@ -17189,6 +17189,32 @@ subject (`DeliverySubject`) where it answered the version.
 **Alternatives considered.** Deciding every path without a package by its facts (a source package's file has none, and would be refused in
 `onlyAllowed`). A serve-facts kind of its own (the same rows under two names).
 
+### ADR-924 · A format's fill hook may run only for an artifact the metadata do not list
+
+**Status:** Decided by the development agent on 2026-12-26, building package SRF-RPMEPOCHCACHED-1
+([Q-RPM-20090](spec/formats/rpm.md#q-rpm-20090--a-cached-package-no-row-names-is-identified-by-its-header)); it stands until the owner
+objects. Two additions: `ContractVersion` stays 35.
+
+**Context.** An RPM remote learns a package's name and version from its folder's metadata. A package fetched before them has only its own
+header to say them. A hook for every package would spool every large one whole
+([ADR-392](#adr-392--a-formats-fill-hook-may-say-that-it-reads-a-staged-fills-size-and-digests-alone)) and read headers the metadata already
+describe. The version such a file gets need not be the one its file name says, so its removal cannot find the package by the path.
+
+**Decision.**
+
+- The optional interface `formats.UnlistedFillInspector` (`InspectsUnlistedFill(Path) bool`), read into `RemoteCaps.FillUnlisted`: the hook
+  of such a path runs only where `BeforeArtifact` announced no digest and the remote stores the artifact. The hook refuses nothing.
+- `PackageWriter.LockPackageOf(ctx, VersionID)` locks the package a version belongs to.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records both. RPM alone uses them. A listed package is fetched, streamed and
+staged as before; an unlisted one is spooled whole, as a Debian package file is
+([H-2926](spec/storage.md#h-2926--a-fill-holds-the-whole-file-in-the-spool-of-the-replica-that-fetches-it)).
+
+**Alternatives considered.** A hook for every package that returns at once where a row names it: no large package is staged any more. A
+background job that corrects the version after the commit: the first download is judged by the wrong one.
+
+**Spec:** [formats/rpm.md](spec/formats/rpm.md) R-RPM-016, Q-RPM-20090; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -23098,10 +23124,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-129 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+132 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 129 questions</summary>
+<summary>Q-RPM: 132 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23234,6 +23260,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-14500](spec/formats/rpm.md#q-rpm-14500--a-remote-of-an-archive-accepts-keys-that-have-expired-since-by-a-setting-of-its-own) | A remote of an archive accepts keys that have expired since, by a setting of its own | Decided by the development agent on 2026-12-26 | (a) A setting of the remote, off by default: an expired key verifies what it signed while it was valid | — |
 | [Q-RPM-14501](spec/formats/rpm.md#q-rpm-14501--the-setting-is-named-by-the-check-it-relaxes-not-archive) | The setting is named by the check it relaxes, not "archive" | Decided by the development agent on 2026-12-26 | (a) `acceptExpiredKeys`; a passed `Valid-Until` would get a setting of its own | — |
 | [Q-RPM-14502](spec/formats/rpm.md#q-rpm-14502--only-the-expiry-of-today-is-waived) | Only the expiry of today is waived | Decided by the development agent on 2026-12-26 | (a) The expiry is judged at the signature's time alone; every other rule stays | — |
+| [Q-RPM-20090](spec/formats/rpm.md#q-rpm-20090--a-cached-package-no-row-names-is-identified-by-its-header) | A cached package no row names is identified by its header | Decided by the development agent on 2026-12-26 | (b). | [ADR-924](#adr-924--a-formats-fill-hook-may-run-only-for-an-artifact-the-metadata-do-not-list) |
+| [Q-RPM-20100](spec/formats/rpm.md#q-rpm-20100--before-a-fetch-a-block-on-the-file-names-version-waits-for-the-stored-file) | Before a fetch, a block on the file name's version waits for the stored file | Decided by the development agent on 2026-12-26 | (c). | — |
+| [Q-RPM-20110](spec/formats/rpm.md#q-rpm-20110--a-cached-package-whose-header-does-not-read-is-stored-and-marked) | A cached package whose header does not read is stored and marked | Decided by the development agent on 2026-12-26 | (c). | — |
 
 </details>
 

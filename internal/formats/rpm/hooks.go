@@ -121,7 +121,8 @@ var _ formats.RemovalLocker = (*Format)(nil)
 // LockRemoval takes the package rows of the names whose files a removal takes, in name order, before the item store deletes the rows
 // of the files: an upload writes its file and then takes the name's package row in OnCommit, so a removal that deleted rows first and
 // locked the package in its hook could wait for an upload that waits for it; a remote's fill takes the same lock after its write. The
-// file name says the package (Q-RPM-42).
+// file name says the package (Q-RPM-42); a cached file that its row or header names otherwise is locked by its version in the hook, where a
+// deadlock with a fill ends one of the two transactions, which runs again.
 func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.PackageWriter, repo formats.RepoRef, paths []string) error {
 	if repo.Class == formats.Virtual {
 		return nil

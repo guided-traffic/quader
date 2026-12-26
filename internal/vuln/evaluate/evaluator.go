@@ -273,14 +273,15 @@ func (s *Service) EvaluateMiss(ctx context.Context, m vuln.Miss) (vuln.Block, er
 		b = vuln.Block{}
 	}
 	b.Provisional = in.provisional
+	b.Assumed = in.assumed && b.AdvisoryID != "" // a finding's block; missing data refuse whatever the version is
 	return b, nil
 }
 
 // missInput is what the evaluation of a miss reads: the advisories that affect the version, the findings of the version in the
 // repository, where the advisories of findings that are no canonical identifier any more went, and whether the fill may be matched under
-// another name (MissKeys.Provisional).
+// another name (MissKeys.Provisional) or version (MissKeys.Assumed).
 type missInput struct {
-	provisional bool
+	provisional, assumed bool
 
 	found    map[string]*matched
 	existing []store.Finding
@@ -303,7 +304,7 @@ func (s *Service) readMiss(ctx context.Context, eco Ecosystem, repoID int64, m v
 			if of, err = eco.Keys.Miss(ctx, ev, repoID, m); err != nil {
 				return err
 			}
-			in.provisional = of.Provisional
+			in.provisional, in.assumed = of.Provisional, of.Assumed
 			names := make([]string, 0, len(of.Keys))
 			for _, k := range of.Keys {
 				names = append(names, k.Name)
@@ -329,7 +330,7 @@ func (s *Service) readMiss(ctx context.Context, eco Ecosystem, repoID int64, m v
 		in.existing = in.existing[:0]
 		var stray []string
 		for _, f := range all {
-			if slices.Contains(of.Stored, f.Version) {
+			if of.stores(&f) {
 				in.existing = append(in.existing, f)
 				if in.found[f.AdvisoryID] == nil {
 					stray = append(stray, f.AdvisoryID)

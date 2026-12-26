@@ -37,6 +37,11 @@ type admittingStaged struct{ admittingStreamed }
 
 func (admittingStaged) InspectsStagedFill(string) bool { return true }
 
+// unlistedHook has a fill hook that reads the body of an artifact the metadata do not list (UnlistedFill).
+type unlistedHook struct{ admittingStreamed }
+
+func (unlistedHook) InspectsUnlistedFill(string) bool { return true }
+
 // TestR_STOR_118_AFillAboveOnePartIsAdmittedPastTheSpool: with a stager, an artifact above one part is admitted whatever the spool's
 // budget, since the spool holds one part of it at a time, unless the format's fill hook reads its body; one of at most one part and every
 // fill of a replica without a stager are still held to the spool. Sizes are declared lengths; no body is read.
@@ -69,6 +74,9 @@ func TestR_STOR_118_AFillAboveOnePartIsAdmittedPastTheSpool(t *testing.T) {
 	if err := admit(partStager{part: 5 << 20}, admittingStreamed{hooked}, declared); !refusedBySpool(err) {
 		t.Fatalf("49 GB whose hook reads the body while it streams: %v", err)
 	}
+	if err := admit(partStager{part: 5 << 20}, unlistedHook{admittingStreamed{hooked}}, declared); !refusedBySpool(err) {
+		t.Fatalf("49 GB no metadata list, whose hook reads the body: %v", err)
+	}
 	if err := admit(partStager{part: 2 << 30}, accepting, 2<<30); !refusedBySpool(err) {
 		t.Fatalf("one part of 2 GiB on a spool of 1 GiB: %v", err)
 	}
@@ -77,5 +85,34 @@ func TestR_STOR_118_AFillAboveOnePartIsAdmittedPastTheSpool(t *testing.T) {
 	}
 	if err := admit(nil, accepting, declared); !refusedBySpool(err) {
 		t.Fatalf("49 GB without a stager: %v", err)
+	}
+}
+
+// TestR_RPM_016_AHookOfUnlistedArtifactsRunsForNoOther: the hook of a format that only learns what the metadata do not say runs for an
+// artifact without an announced digest that the remote stores, and any other hook for every artifact. Unit, microseconds, no body.
+func TestR_RPM_016_AHookOfUnlistedArtifactsRunsForNoOther(t *testing.T) {
+	hooked := admittingStreamed{admitting{inspecting{hook: true}}}
+	listed := Digests{SHA256: make([]byte, 32)}
+	for _, c := range []struct {
+		name     string
+		ad       Adapter
+		expected Digests
+		through  bool
+		want     bool
+	}{
+		{"unlisted", unlistedHook{hooked}, Digests{}, false, true},
+		{"listed", unlistedHook{hooked}, listed, false, false},
+		{"unlisted, passed through", unlistedHook{hooked}, Digests{}, true, false},
+		{"another hook, listed", hooked, listed, false, true},
+		{"another hook, passed through", hooked, Digests{}, true, true},
+		{"no hook", unlistedHook{}, Digests{}, false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			rem := testRemote()
+			rem.Settings.Cache.StoreArtifacts = !c.through
+			if got := inspects(Request{Kind: Artifact, Remote: rem, Adapter: c.ad, Expected: c.expected}); got != c.want {
+				t.Errorf("got %v, want %v", got, c.want)
+			}
+		})
 	}
 }

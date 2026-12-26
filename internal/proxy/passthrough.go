@@ -31,7 +31,7 @@ func passesThrough(rq Request) bool {
 // withheld tail, or it announces no length, so that a size limit cannot cut it after the status line (R-REPO-040). Every other body
 // streams through a hash and touches neither the spool nor the object store (Q-REPO-597).
 func passSpools(rq Request, contentLength int64) bool {
-	return contentLength < 0 || fillHeld(rq, contentLength) || rq.Adapter.InspectsFill(rq.Path)
+	return contentLength < 0 || fillHeld(rq, contentLength) || inspects(rq)
 }
 
 // passStatus is the Cache-Status of an artifact passed through.
@@ -107,7 +107,7 @@ func (f *fetcher) passSpooled(ctx context.Context, resp *http.Response, idle *at
 	if verify(f.rq, sp.Digests) != verdictOK {
 		return f.integrityMismatch(ctx, sp)
 	}
-	if f.rq.Adapter.InspectsFill(f.rq.Path) {
+	if inspects(f.rq) {
 		if _, err := f.rq.Adapter.InspectFill(ctx, f.rq.Path, sp); err != nil {
 			return f.fillRefused(ctx, err, resp.StatusCode, sp)
 		}
