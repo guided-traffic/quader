@@ -81,14 +81,25 @@ Quader writes one JSON object per line to standard output (`log.format: text` fo
 |---|---|
 | `app` | start-up, warnings, errors; `component` names the part of Quader |
 | `request` | one record per request (`log.request.enabled`): endpoint, host, method, path, status, duration, bytes, principal, token, repository, client address, `trace_id` |
-| `upstream` | one record per request Quader sends to an upstream |
+| `upstream` | one record per request Quader sends |
 | `audit` | a copy of every audit event |
 
-`log.level` governs only `app` and `upstream`.
+Only `app` and `upstream` follow `log.level` and `log.levels`; `upstream` has no other switch:
+
+```yaml
+log:
+  levels:                # by the component that sent the request; at warn only refused connections (address_policy) stay recorded
+    storage: warn        # example: no record of the object store's requests, failed ones included
+    # proxy              remote repositories, advisory sources and everything not named here
+    # auth               identity providers
+    # webhooks           webhook receivers
+    # agent              the assistant's model and the manual's search
+    # release-check      the look for a newer version of Quader
+```
 
 Tokens, passwords, cookies, URL credentials and the query parameters of `log.request.redact_query_params` are redacted. Probes and
-scrapes are logged only with `log.request.ops_listener: true`. The keys: [`log`](../reference/configuration.md#log). To raise a
-component's level for a while, see [Errors and troubleshooting](troubleshooting.md#raise-a-log-level-for-a-while).
+scrapes are logged only with `log.request.ops_listener: true`. The keys: [`log`](../reference/configuration.md#log). Temporarily:
+[Raise a log level for a while](troubleshooting.md#raise-a-log-level-for-a-while).
 
 ## Follow one request
 

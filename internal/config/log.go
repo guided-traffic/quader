@@ -13,7 +13,6 @@ type Log struct {
 	RingBufferBytes     ByteSize          `yaml:"ring_buffer_bytes" default:"8MiB" validate:"min=0" doc:"Upper bound of the bytes the ring buffer holds; the oldest records go first. A record above 16 KiB is kept as a stub."`
 	OverrideMaxDuration time.Duration     `yaml:"override_max_duration" default:"24h" validate:"min=1m"`
 	Request             LogRequest        `yaml:"request"`
-	Upstream            LogUpstream       `yaml:"upstream"`
 }
 
 // LogRequest configures the request log.
@@ -21,11 +20,6 @@ type LogRequest struct {
 	Enabled           bool     `yaml:"enabled" default:"true"`
 	OpsListener       bool     `yaml:"ops_listener" default:"false" doc:"Also log probe and metrics requests."`
 	RedactQueryParams []string `yaml:"redact_query_params" default:"[\"token\",\"access_token\",\"password\",\"secret\",\"sig\",\"signature\",\"X-Amz-Signature\",\"X-Amz-Credential\",\"X-Amz-Security-Token\",\"X-Goog-Signature\",\"X-Goog-Credential\",\"validate_token\",\"verify\",\"jwt\",\"hmac\",\"cf_sign\"]" doc:"Query parameters whose value is redacted in the request path and in logged URLs (R-OPS-010, R-OPS-013)."`
-}
-
-// LogUpstream configures the upstream request log (R-OPS-011).
-type LogUpstream struct {
-	Enabled bool `yaml:"enabled" default:"true"`
 }
 
 // Validate checks the component levels.

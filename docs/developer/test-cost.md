@@ -6910,3 +6910,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 The publish and the copy with npm were run once and are no test
 ([Q-NPM-7690](../spec/formats/npm.md#q-npm-7690--a-folder-entry-that-comes-again-and-a-plain-tar-have-one-reading-and-are-read)). With 25
 formats nothing grows: the reader is npm's own.
+
+## 321. What removing the upstream log's switch adds (SRF-LOGUPSTREAM-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/config` | a case more in `TestStrictValidation` | under 0.01 s | two lines of configuration | nothing |
+| Unit, `internal/outbound` | `TestR_OPS_011_TheLevelOfTheComponentGovernsTheUpstreamLog` | under 0.01 s | two requests without content on the loopback address | nothing |
+
+With 25 formats nothing grows: the log is the outbound client's.

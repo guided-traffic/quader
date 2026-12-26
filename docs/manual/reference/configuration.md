@@ -576,7 +576,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `log`
 
 <details>
-<summary>11 keys</summary>
+<summary>10 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -590,7 +590,6 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `log.request.redact_query_params` `QUADER_LOG_REQUEST_REDACT_QUERY_PARAMS` | list; default `["token","access_token","password","secret","sig","signature","X-Amz-Signature","X-Amz-Credential","X-Amz-Security-Token","X-Goog-Signature","X-Goog-Credential","validate_token","verify","jwt","hmac","cf_sign"]` | Query parameters whose value is redacted in the request path and in logged URLs. |
 | `log.ring_buffer_bytes` `QUADER_LOG_RING_BUFFER_BYTES` | size, at least 0; default `8MiB` | Upper bound of the bytes the ring buffer holds; the oldest records go first. A record above 16 KiB is kept as a stub. |
 | `log.ring_buffer_records` `QUADER_LOG_RING_BUFFER_RECORDS` | integer, at least 0; default `5000` |  |
-| `log.upstream.enabled` `QUADER_LOG_UPSTREAM_ENABLED` | boolean; default `true` |  |
 
 </details>
 
@@ -1312,7 +1311,7 @@ A Bastion reads a tree of its own; the chart `quader-bastion` renders it from it
 </details>
 
 <details>
-<summary>log · 11 keys</summary>
+<summary>log · 10 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -1326,7 +1325,6 @@ A Bastion reads a tree of its own; the chart `quader-bastion` renders it from it
 | `log.request.redact_query_params` `QUADER_LOG_REQUEST_REDACT_QUERY_PARAMS` | list; default `["token","access_token","password","secret","sig","signature","X-Amz-Signature","X-Amz-Credential","X-Amz-Security-Token","X-Goog-Signature","X-Goog-Credential","validate_token","verify","jwt","hmac","cf_sign"]` | Query parameters whose value is redacted in the request path and in logged URLs. |
 | `log.ring_buffer_bytes` `QUADER_LOG_RING_BUFFER_BYTES` | size, at least 0; default `8MiB` | Upper bound of the bytes the ring buffer holds; the oldest records go first. A record above 16 KiB is kept as a stub. |
 | `log.ring_buffer_records` `QUADER_LOG_RING_BUFFER_RECORDS` | integer, at least 0; default `5000` |  |
-| `log.upstream.enabled` `QUADER_LOG_UPSTREAM_ENABLED` | boolean; default `true` |  |
 
 </details>
 

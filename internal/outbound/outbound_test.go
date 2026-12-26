@@ -705,6 +705,46 @@ func TestUpstreamLog(t *testing.T) {
 	})
 }
 
+// R-OPS-011, R-OPS-012: the level of the component that made the request decides what the upstream log holds of it; nothing else switches
+// the log. Unit, two requests on the loopback address and one refused, milliseconds.
+func TestR_OPS_011_TheLevelOfTheComponentGovernsTheUpstreamLog(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer srv.Close()
+	var buf bytes.Buffer
+	lg := observability.NewLogger(config.Log{Level: "info", Levels: map[string]string{"proxy": "warn"}, Format: "json"}, &buf)
+	open, closed := New(allowLoopback(), WithUpstreamLog(lg)), New(defaultCfg(), WithUpstreamLog(lg))
+	for _, c := range []struct {
+		name    string
+		client  *http.Client
+		refused bool
+		want    string // component and level of the record, empty for none
+	}{
+		{"proxy at warn", open.Client(PurposeRemote), false, ""},
+		{"proxy at warn, refused by the egress policy", closed.Client(PurposeRemote), true, "proxy WARN"},
+		{"webhooks at the level of the log", open.Client(PurposeWebhook), false, "webhooks INFO"},
+	} {
+		buf.Reset()
+		resp, err := c.client.Get(srv.URL)
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+		if errors.Is(err, ErrEgressDenied) != c.refused || (err != nil) != c.refused {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		got := ""
+		if buf.Len() > 0 {
+			var rec map[string]any
+			if err := json.Unmarshal(bytes.TrimSpace(buf.Bytes()), &rec); err != nil {
+				t.Fatalf("%s: %v: %s", c.name, err, buf.String())
+			}
+			got = rec["component"].(string) + " " + rec["level"].(string)
+		}
+		if got != c.want {
+			t.Errorf("%s: the record is %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 func TestNoOtherClients(t *testing.T) {
 	t.Run("R-ARCH-022 no package outside internal/outbound uses the default client or builds a transport", func(t *testing.T) {
 		root := filepath.Join("..")

@@ -3334,17 +3334,6 @@
           "minimum": 0,
           "type": "integer",
           "x-quader-env": "QUADER_LOG_RING_BUFFER_RECORDS"
-        },
-        "upstream": {
-          "additionalProperties": false,
-          "properties": {
-            "enabled": {
-              "default": true,
-              "type": "boolean",
-              "x-quader-env": "QUADER_LOG_UPSTREAM_ENABLED"
-            }
-          },
-          "type": "object"
         }
       },
       "type": "object"

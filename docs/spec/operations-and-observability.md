@@ -2167,11 +2167,25 @@ A record is at `info`, a request the egress policy refused at `warn` (R-REPO-038
 `<prefix>/_probe/health` at `debug` while it passes (the store answers `200` or `404`); a failing one is at `info`
 ([Q-OPS-492](#q-ops-492--a-readiness-checks-own-request-that-passes-is-logged-at-debug)).
 
+The upstream log has no switch of its own ([Q-OPS-9800](#q-ops-9800--the-upstream-log-has-no-switch-of-its-own-the-level-of-the-component-governs-it)).
+Every record carries the component that made the request, and that component's level (R-OPS-012) decides whether it is written:
+
+| `component` | `purpose` |
+|---|---|
+| `proxy` | `remote`, and every purpose without a component below |
+| `storage` | `objectstore` |
+| `auth` | `oidc_discovery`, `jwks` |
+| `webhooks` | `webhook` |
+| `agent` | `agent_model`, `docs_search` |
+| `release-check` | `release_check` |
+
 ```yaml
 log:
-  upstream:
-    enabled: true                 # default (proposed)
+  levels: {storage: warn}         # example: none of the object store's requests, failed ones included
 ```
+
+At `warn` a component still records a connection the egress policy refused. The object store is the operator's own configuration and not
+under that policy.
 
 **Acceptance criteria:** a cold `npm install left-pad --registry …/web/npm-all/` produces at least one
 `"purpose":"remote"` record with `"repo":"web/npm-remote"`, and the `trace_id` of the client request
@@ -9038,6 +9052,23 @@ owner can still choose is (d): the entries in the bucket are readable text, as t
 
 **Applied in the spec:** R-OPS-013 (rule 8), R-OPS-015; [ha-and-helm.md](ha-and-helm.md) R-HA-054;
 [security/audit.md](../security/audit.md#the-revocation-journal-row).
+
+### Q-OPS-9800 · The upstream log has no switch of its own, the level of the component governs it
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-LOGUPSTREAM-1) — selected from the options below; it stands until
+the owner objects. Built: the key is gone from [log.go](../../internal/config/log.go); the component of a record is `componentOf` of
+[roundtripper.go](../../internal/outbound/roundtripper.go). Tests: `TestStrictValidation` (the key is unknown),
+`TestR_OPS_011_TheLevelOfTheComponentGovernsTheUpstreamLog` (unit, milliseconds).
+
+Context: the configuration had `log.upstream.enabled`, and no code read it: `false` changed nothing.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Remove the key and say what governs the log (chosen) | The levels already decide it for each component, also at run time, and at `warn` keep the refused connections | A file that sets the key stops the start, with the key named |
+| (b) Make the key work | The reference stays as it was | A second, coarser switch; `false` would also drop the connections the egress policy refused, which R-REPO-038 wants seen |
+| (c) Keep it, documented as without effect | No change of code | A switch that does nothing is the fault itself |
+
+**Choice:** (a). **Rationale:** a switch does what its name says, or it does not exist. **Applied in the spec:** R-OPS-011.
 
 ### Q-API-627 · A picture has events of its own for each kind of owner
 

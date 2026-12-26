@@ -268,6 +268,12 @@ func TestStrictValidation(t *testing.T) {
 		_, err := Load(base("logg:\n  level: debug\n"))
 		containsAll(t, issuesOf(t, err), `unknown key "logg"`, `"log"`)
 	})
+	t.Run("R-OPS-011 the upstream log has no switch: its key is unknown", func(t *testing.T) {
+		_, err := Load(base("log:\n  upstream:\n    enabled: false\n"))
+		containsAll(t, issuesOf(t, err), "/c.yaml:2", `unknown key "log.upstream"`)
+		_, err = Load(base("", "QUADER_LOG_UPSTREAM_ENABLED=false"))
+		containsAll(t, issuesOf(t, err), "QUADER_LOG_UPSTREAM_ENABLED")
+	})
 	t.Run("R-OPS-028 reserved variables are exempt", func(t *testing.T) {
 		mustLoad(t, base("", "QUADER_POD_NAME=p", "QUADER_POD_NAMESPACE=n", "QUADER_NODE_NAME=x", "QUADER_POOL_NAME=y", "QUADER_TEST_PG_DSN=q"))
 	})
