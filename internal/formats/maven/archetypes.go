@@ -1,12 +1,14 @@
 package maven
 
 import (
+	"cmp"
 	"context"
 	"crypto/md5"  //nolint:gosec // Maven's checksum files (see documents.go)
 	"crypto/sha1" //nolint:gosec // as above
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/hex"
+	"errors"
 	"hash"
 	"io"
 	"net/http"
@@ -62,30 +64,38 @@ func archetypesComputed() error {
 // nothing it reads changes.
 type archetypeSource func(ctx context.Context, emit func(archetypes.Entry) error) error
 
-// handleArchetypes is GET and HEAD of archetype-catalog.xml and its checksum files (R-MVN-4900).
+// handleArchetypes is GET and HEAD of archetype-catalog.xml and its checksum files (R-MVN-4900). A repository a member could not be asked
+// for, or one with more archetypes than a catalogue lists, answers the rest with the partial mark.
 func (f *Format) handleArchetypes(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	alg, ok := archetypesPath(rq.Params.Get(paramPath))
-	if !ok || rq.RepoRef().Class != formats.Local {
+	if !ok {
 		return notFound()
 	}
-	if _, err := archetypeReader(ctx, rq); err != nil {
-		return err
+	parts := f.virtualArchetypes
+	switch rq.RepoRef().Class {
+	case formats.Local:
+		parts = f.localArchetypes
+	case formats.Remote:
+		parts = f.remoteArchetypes
 	}
-	st, err := hostPort(rq.Host)
+	ps, err := parts(ctx, rq)
 	if err != nil {
 		return err
 	}
-	src := func(ctx context.Context, emit func(archetypes.Entry) error) error {
-		return heldArchetypes(ctx, rq, st, emit)
+	r, err := renderArchetypes(ctx, ps.read, alg)
+	for errors.Is(err, errUpstreamPartLost) { // at most once per part, which then hands what its repository holds
+		r, err = renderArchetypes(ctx, ps.read, alg)
 	}
-	r, err := renderArchetypes(ctx, src, alg)
 	if err != nil {
 		return err
 	}
 	if r.entries == 0 {
-		return notFound()
+		return cmp.Or(ps.failure, ps.plan.Unknown(notFound()))
 	}
-	return r.serve(ctx, rq, w, src)
+	if status := ps.status(); status != "" {
+		w.Header().Set("Cache-Status", status)
+	}
+	return r.serve(ctx, rq, w, ps.read)
 }
 
 // archetypeReader decides the read of the catalogue of a local or a remote repository (R-MVN-4900): all is true for a caller who reads every
@@ -119,35 +129,9 @@ type archetype struct {
 
 func (a archetype) pkg() string { return a.GroupID + ":" + a.ArtifactID }
 
-// readableArchetypes keeps the archetypes the request's view lets through (formats.DocumentView: an endpoint's exposure, the
-// repository's delivery rules) and whose JAR and POM the caller may both read.
-func readableArchetypes(ctx context.Context, rq *formats.Request, as []archetype) ([]archetype, error) {
-	if view := formats.DocumentView(rq); view != nil {
-		as = slices.DeleteFunc(as, func(a archetype) bool { return !view.Package(a.pkg()) || !view.Version(a.pkg(), a.Version) })
-	}
-	if len(as) == 0 {
-		return nil, nil
-	}
-	paths := make([]string, 0, 2*len(as))
-	for _, a := range as {
-		paths = append(paths, a.jar, a.pom)
-	}
-	allowed, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, paths)
-	if err != nil {
-		return nil, err
-	}
-	out := as[:0]
-	for i, a := range as {
-		if allowed[2*i] && allowed[2*i+1] {
-			out = append(out, a)
-		}
-	}
-	return out, nil
-}
-
-// heldArchetypes hands the archetypes a repository holds that the caller may read to emit: by group and artifact, an artifact's versions
+// held hands the archetypes the part's repository holds that the caller can fetch to emit: by group and artifact, an artifact's versions
 // newest first in the order of R-MVN-004, a snapshot version once whatever its builds.
-func heldArchetypes(ctx context.Context, rq *formats.Request, st Store, emit func(archetypes.Entry) error) error {
+func (p *archetypePart) held(ctx context.Context, st Store, emit func(archetypes.Entry) error) error {
 	m := workmem.NewMeter(ctx, archetypeStep)
 	defer m.Release()
 	var artifact []archetypes.Entry
@@ -168,7 +152,7 @@ func heldArchetypes(ctx context.Context, rq *formats.Request, st Store, emit fun
 	}
 	var after rows.ArchetypeKey
 	for {
-		page, err := st.Archetypes(ctx, rq.RepoRef().ID, after, archetypePage)
+		page, err := st.Archetypes(ctx, p.rq.RepoRef().ID, after, archetypePage)
 		if err != nil {
 			return err
 		}
@@ -182,7 +166,7 @@ func heldArchetypes(ctx context.Context, rq *formats.Request, st Store, emit fun
 				GroupID: r.GroupID, ArtifactID: r.ArtifactID, Version: r.Version, Description: archetypeDescription(r.Description),
 			}}
 		}
-		if as, err = readableArchetypes(ctx, rq, as); err != nil {
+		if as, err = p.fetchable(ctx, as); err != nil {
 			return err
 		}
 		for _, a := range as {

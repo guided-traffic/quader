@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/formats/maven/archetypes"
 	"github.com/guided-traffic/quader/internal/formats/maven2/layout"
 )
 
@@ -36,6 +37,8 @@ const Layout = "maven"
 type Format struct {
 	formats.Base
 	routes []formats.Route
+	// archetypeLimits bound a remote's archetype-catalog.xml and a merged one (R-MVN-4900); zero is the package's bounds, a test's are lower.
+	archetypeLimits archetypes.Limits
 }
 
 var _ formats.Format = (*Format)(nil)

@@ -2,14 +2,17 @@ package maven
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/formats/maven/archetypes"
 	"github.com/guided-traffic/quader/internal/formats/maven/metadata"
 	"github.com/guided-traffic/quader/internal/formats/maven2/layout"
 	"github.com/guided-traffic/quader/internal/formats/maven2/version"
@@ -25,6 +28,7 @@ import (
 //	GET <g>/<a>/<v>/<file>             ─▶ BeforeArtifact reads <file>.sha1 (a document) ─▶ the file, fetched once, its SHA-1 checked
 //	GET <g>/<a>/<v>/<file>.sha1 …      ─▶ Quader's digest of the stored file, else the upstream's checksum file (a document)
 //	GET …/maven-metadata.xml[.sha1]    ─▶ the upstream's document (600 s) ─▶ rendered over the versions held and delivered (Q-MVN-31)
+//	GET archetype-catalog.xml[.sha1]   ─▶ the upstream's document (600 s) ─▶ the entries the caller can fetch (R-MVN-4900)
 //	GET <a>-<base>-SNAPSHOT[-<c>].<ext> ─▶ the snapshot version's document ─▶ the build it names ─▶ that build's file, fetched once
 
 // The defaults of a remote's periods (Q-MVN-15): a document is fresh for 600 s, an absence is remembered 300 s.
@@ -33,9 +37,14 @@ const (
 	remoteNotFoundTTL = 300
 )
 
-// MaxDocumentBytes bounds an upstream document held in memory (R-MVN-001): a maven-metadata.xml and a checksum file. The artifact
-// document of an artifact of thousands of versions is some hundred KiB.
-const MaxDocumentBytes = 4 << 20
+// The bounds of an upstream document (R-MVN-001). MaxDocumentBytes is the descriptor's, that of the one large document, the archetype
+// catalogue, which is read as a stream and never held. Every other document, a maven-metadata.xml or a checksum file, is held in memory
+// and bounded by maxMetadataBytes: as it arrives (AcceptResponse), before it is stored (PrepareFill) and before it is read (documentBytes).
+// The document of an artifact of thousands of versions is some hundred KiB.
+const (
+	MaxDocumentBytes = archetypes.MaxBytes
+	maxMetadataBytes = 4 << 20
+)
 
 // probePath is the path the connection test of a remote asks (R-MVN-015): Maven's own artifact document, which every public Maven
 // repository that mirrors Central holds.
@@ -81,9 +90,9 @@ type remoteAdapter struct {
 var _ formats.RemoteAdapter = remoteAdapter{}
 
 // UpstreamRequest maps a path of the layout to its upstream request (R-MVN-014): the same path below the upstream's URL. A path outside
-// the layout is never asked (Q-MVN-3).
+// the layout is never asked (Q-MVN-3) but the root's archetype catalogue (R-MVN-4900).
 func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string) (*http.Request, error) {
-	if _, err := layout.Parse(p.Path); err != nil || p.Folder {
+	if _, err := layout.Parse(p.Path); (err != nil && p.Path != archetypes.Name) || p.Folder {
 		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The upstream of a Maven remote is asked for paths of the Maven 2 layout only.")
 	}
 	if rc.Upstream == nil {
@@ -100,13 +109,71 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 	return req, nil
 }
 
-// AcceptResponse takes every answer the engine accepts: a document is read by PrepareFill, a POM by InspectFill.
-func (remoteAdapter) AcceptResponse(formats.Path, *http.Response) error { return nil }
+// documentBound is the most bytes of the upstream's document at p; ok is false for a file of the layout, which is no document.
+func (f *Format) documentBound(p string) (limit int64, ok bool) {
+	if p == archetypes.Name {
+		return cmp.Or(f.archetypeLimits.Bytes, archetypes.MaxBytes), true
+	}
+	lp, err := layout.Parse(p)
+	return maxMetadataBytes, err == nil && (lp.Kind == layout.KindDocument || lp.Checksum != "")
+}
+
+// documentTooLarge is the 502 of a document above its bound: nothing is stored, the stored document stays.
+func documentTooLarge(p string, limit int64) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
+		"The upstream's "+p+" is larger than "+strconv.FormatInt(limit>>20, 10)+" MiB, the most a Maven remote reads of it.")
+}
+
+// documentBytes reads a stored document into memory, never the archetype catalogue.
+func documentBytes(ctx context.Context, doc *formats.RemoteDocument, p string) ([]byte, error) {
+	if doc.Size > maxMetadataBytes {
+		return nil, documentTooLarge(p, maxMetadataBytes)
+	}
+	return doc.Bytes(ctx)
+}
+
+// AcceptResponse holds a document to its bound: one that announces more is refused before a byte is read, one of unknown length as it
+// arrives. What it holds is read by PrepareFill; a POM is read by InspectFill.
+func (a remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
+	limit, ok := a.f.documentBound(p.Path)
+	if !ok || resp.StatusCode != http.StatusOK {
+		return nil
+	}
+	if resp.ContentLength > limit {
+		return documentTooLarge(p.Path, limit)
+	}
+	resp.Body = &boundedBody{rc: resp.Body, left: limit, path: p.Path, limit: limit}
+	return nil
+}
+
+// boundedBody passes a document's body on up to its bound and refuses the rest.
+type boundedBody struct {
+	rc          io.ReadCloser
+	left, limit int64
+	path        string
+}
+
+func (b *boundedBody) Read(p []byte) (int, error) {
+	n, err := b.rc.Read(p)
+	if b.left -= int64(n); b.left < 0 {
+		return n, documentTooLarge(b.path, b.limit)
+	}
+	return n, err
+}
+
+func (b *boundedBody) Close() error { return b.rc.Close() }
 
 // PrepareFill reads a fetched document before it is stored (R-MVN-014): a maven-metadata.xml must read as one within the XML bounds,
 // else it answers 502 upstream_error and the stored document stays. A checksum file is taken as it is: one that names no digest
-// announces none (H-3418), which is no reason to keep its file from a client.
-func (a remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
+// announces none (H-3418), which is no reason to keep its file from a client. An archetype catalogue is read once as a stream, to its last
+// entry (R-MVN-4900); its entries are read again at each request.
+func (a remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
+	if limit, ok := a.f.documentBound(p.Path); ok && size > limit {
+		return formats.Prepared{}, documentTooLarge(p.Path, limit)
+	}
+	if p.Path == archetypes.Name {
+		return formats.Prepared{}, a.f.checkArchetypes(ctx, io.NewSectionReader(body, 0, size))
+	}
 	lp, err := layout.Parse(p.Path)
 	switch {
 	case err != nil:
@@ -190,7 +257,7 @@ func upstreamSum(ctx context.Context, h formats.Host, rq *formats.Request, file 
 	case doc.Status.Negative:
 		return nil, nil
 	}
-	b, err := doc.Bytes(ctx)
+	b, err := documentBytes(ctx, doc, file+alg.Suffix())
 	if err != nil {
 		return nil, err
 	}
@@ -229,9 +296,9 @@ func (versionCanon) Canonical(v string) (string, bool) {
 	return v, version.Check(v) == nil
 }
 
-// documentLimits are the bounds of an upstream document: the XML reader's, with the format's document size.
+// documentLimits are the bounds of an upstream's maven-metadata.xml: the XML reader's, with the format's document size.
 func (f *Format) documentLimits() untrusted.Limits {
 	l := f.limits()
-	l.DocumentBytes = MaxDocumentBytes
+	l.DocumentBytes = maxMetadataBytes
 	return l
 }

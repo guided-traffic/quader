@@ -67,6 +67,8 @@ type tenv struct {
 	r     *testenv.Replica
 	admin string
 	carol string
+	// dan reads and fills one package of every repository, org.acme:starter.
+	dan string
 }
 
 // at is the tenv as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
@@ -109,6 +111,11 @@ func corpus(s *mavenstub.Server) {
   </plugins>
 </metadata>
 `))
+	entry := func(artifact, v string) string {
+		return "<archetype><groupId>" + group + "</groupId><artifactId>" + artifact + "</artifactId><version>" + v + "</version><description>up</description></archetype>"
+	}
+	s.PutRaw("archetype-catalog.xml", []byte("<archetype-catalog><archetypes>"+entry("claimed", "9.9")+entry("other", "1.0")+entry("starter", "2.0")+
+		entry("starter", "1.0")+"</archetypes></archetype-catalog>"))
 }
 
 // newEnv makes the installation. Its one replica starts after the members joined; the local member holds nothing yet: the test deploys
@@ -155,6 +162,11 @@ func newEnv(t *testing.T) *tenv {
 	e.admin = e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	e.st.Policy("maven-readers", []string{"read"}, []string{local, remote, releases, all, ro}, carol)
 	e.carol = e.st.Token(carol, scope.Default())
+	dan := e.st.User("dan")
+	e.st.Policy("maven-starter", []string{"read", "deploy"}, []string{local, remote, all}, dan)
+	e.st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern) SELECT id, 'package', 'include', $1
+		FROM authz_policy WHERE name = 'maven-starter'`, group+":starter")
+	e.dan = e.st.Token(dan, scope.Default())
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: run.DialOverride()})
 	return e
 }
@@ -254,6 +266,21 @@ func pluginJAR(t *testing.T, prefix string) []byte {
 	if err == nil {
 		_, err = w.Write([]byte("<plugin><name>The " + prefix + " plugin</name><goalPrefix>" + prefix + "</goalPrefix></plugin>"))
 	}
+	if err == nil {
+		err = z.Close()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// archetypeJAR is an archetype's JAR of about 150 bytes: its descriptor, empty.
+func archetypeJAR(t *testing.T) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	_, err := z.Create("META-INF/maven/archetype-metadata.xml")
 	if err == nil {
 		err = z.Close()
 	}

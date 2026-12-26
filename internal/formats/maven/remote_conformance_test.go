@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/maven/archetypes"
 )
 
 // The kit's remote of the class remote (R-MVN-014): an upstream in the Maven 2 layout that holds one artifact with the version the
@@ -47,10 +48,17 @@ func sha1Of(b []byte) []byte {
 	return []byte(hex.EncodeToString(s[:]))
 }
 
-// kitRemote is the fake upstream over the versions, the newest last: the document lists them and each has its POM and JAR with their
-// `.sha1`.
+// kitRemote is the fake upstream over the versions, the newest last: the document and the archetype catalogue list them and
+// each has its POM and JAR with their `.sha1`.
 func kitRemote(versions ...string) *formattest.MemRemote {
-	m := &formattest.MemRemote{Docs: map[string][]byte{kitDocument: kitDocumentOf(versions...)}, Artifacts: map[string][]byte{}}
+	entries := make([]string, len(versions))
+	for i, v := range versions {
+		entries[i] = kitPackage + ":" + v
+	}
+	m := &formattest.MemRemote{
+		Docs:      map[string][]byte{kitDocument: kitDocumentOf(versions...), archetypes.Name: catalogueOf("an archetype", entries...)},
+		Artifacts: map[string][]byte{},
+	}
 	for _, v := range versions {
 		for ext, body := range map[string][]byte{"pom": pomOf(kitGroup, kitArtifact, v), "jar": jarOf(kitPackage + ":" + v)} {
 			m.Artifacts[kitFile(v, ext)] = body
@@ -74,22 +82,33 @@ func holdRefused(h *formattest.Host) error {
 }
 
 // remoteConformance adds the class remote's fixtures to the kit's: check 4 (Rewrite is the identity), 22 (the lookup over the artifact's
-// document), 23 and 24 (the delivery rules and the held version over the artifact's document) and 28 (the version plan: the POM).
+// document), 23 and 24 (the delivery rules and the held version over the artifact's document), 28 (the version plan: the POM) and 35 (the
+// archetype catalogue on an endpoint with rules).
 func remoteConformance(fx *formattest.Fixture) {
 	up := kitRemote(kitKept, kitRefused)
 	fx.Remote = &formattest.RemoteFixture{
 		Upstream: strings.TrimSuffix(kitUpstream, "/"),
-		Docs:     []formattest.RemoteDoc{{Name: "an artifact's document", Path: kitDocument, Body: up.Docs[kitDocument]}},
+		Docs: []formattest.RemoteDoc{
+			{Name: "an artifact's document", Path: kitDocument, Body: up.Docs[kitDocument]},
+			{Name: "the archetype catalogue", Path: archetypes.Name, Body: up.Docs[archetypes.Name]},
+		},
 		Identity: "a maven-metadata.xml names versions, builds and plugin prefixes, never an address: a remote stores it as the upstream sent it",
 	}
 	fx.Catalogue = &formattest.CatalogueFixture{Cases: []formattest.CatalogueCase{{
 		Name: "an upstream in the Maven 2 layout", Base: kitUpstream, Limit: 1, Package: kitPackage, Absent: "org.acme:absent", Malformed: "commons-lang3",
 		Documents: map[string][]byte{kitDocument: kitDocumentOf("1.0.0", kitKept, kitRefused)},
 	}}}
+	fx.Exposure.Remote = &formattest.ExposedRemote{
+		Upstream: kitUpstream, Remote: func() *formattest.MemRemote { return kitRemote(kitKept, kitRefused) },
+		Package: kitPackage, Versions: []string{kitKept, kitRefused}, Hidden: kitRefused,
+		Documents: []string{archetypes.Name, archetypes.Name + ".sha1"},
+	}
 	fx.Delivery = &formattest.DeliveryFixture{
 		Remote:   func() *formattest.MemRemote { return kitRemote(kitKept, kitRefused) },
 		Upstream: kitUpstream,
 		Package:  kitPackage, Refused: kitRefused, Kept: kitKept,
+		// The archetype catalogue lists every package and is no Listing: one with nothing to list is 404 (R-MVN-4900), where the check
+		// wants an empty list. TestR_MVN_4900_ARemoteListsWhatItsCallerCanFetch holds it to the rules, the Exposure's Remote below to check 35.
 		Documents: []string{kitDocument},
 		// The POM is the version (Q-MVN-24): what a download ahead plans and a client's resolve reads first.
 		Artifact:     kitFile(kitRefused, "pom"),

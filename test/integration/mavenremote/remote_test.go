@@ -42,6 +42,13 @@ func corpus(s *mavenstub.Server) {
 	s.PutRaw(bad, mavenstub.JAR("bad 1.0"))
 	s.PutRaw(bad+".sha1", mavenstub.SHA1([]byte("other bytes")))
 	mavenstub.PutLegacyPlugin(s, group, plugin, "1.0")
+	s.PutRaw("archetype-catalog.xml", []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<archetype-catalog><archetypes>
+<archetype><groupId>org.acme</groupId><artifactId>lib</artifactId><version>2.0-SNAPSHOT</version></archetype>
+<archetype><groupId>org.acme</groupId><artifactId>lib</artifactId><version>1.0</version><description>A library</description></archetype>
+<archetype><groupId>org.acme</groupId><artifactId>tool</artifactId><version>1.0</version></archetype>
+</archetypes></archetype-catalog>
+`))
 }
 
 // Integration, area mavenremote: one installation, two remotes over the stub, one whose documents are fresh for 600 s and one for 1 s
@@ -54,6 +61,7 @@ func TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout(t *testing.T) {
 	corpus(e.stub)
 	e.repo("maven-remote", 600)
 	e.repo("maven-fresh", 1)
+	e.repo("maven-releases", 600, map[string]any{"versionPolicy": "releases"})
 	deployer := catalogueRepos(e)
 	e.start()
 
@@ -162,6 +170,26 @@ func TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout(t *testing.T) {
 	t.Run("R-MVN-029 an sbt plugin's legacy name is fetched once and checked by a remote and a virtual, and refused by a local", func(t *testing.T) {
 		e := e.at(t)
 		legacyCases(t, e, deployer)
+	})
+
+	t.Run("R-MVN-4900 the upstream's archetype catalogue is fetched once and served without what the repository refuses", func(t *testing.T) {
+		e := e.at(t)
+		const catalogue = "archetype-catalog.xml"
+		a := e.get("maven-releases", catalogue)
+		if body := string(a.Body); a.Status != http.StatusOK || strings.Count(body, "<archetype>") != 2 || strings.Contains(body, "SNAPSHOT") ||
+			!has(body, "<version>1.0</version>\n      <description>A library</description>", "<artifactId>tool</artifactId>") {
+			t.Fatalf("the catalogue of a remote of releases: %d %s", a.Status, a.Body)
+		}
+		if s := e.get("maven-releases", catalogue+".sha1"); s.Status != http.StatusOK || !bytes.Equal(s.Body, mavenstub.SHA1(a.Body)) {
+			t.Errorf("its .sha1: %d %q, want the digest of the bytes served", s.Status, s.Body)
+		}
+		if n := e.requests(catalogue, 0); n != 1 {
+			t.Errorf("the stub was asked for the catalogue %d times, want once in 600 s", n)
+		}
+		e.stub.PutRaw(catalogue, []byte("<html><body>moved</body></html>"))
+		if a := e.get("maven-remote", catalogue); a.Status != http.StatusBadGateway || !has(string(a.Body), "upstream_error") {
+			t.Errorf("a page in place of the catalogue: %d %q, want 502 upstream_error", a.Status, a.Body)
+		}
 	})
 
 	catalogueCases(t, e, deployer)

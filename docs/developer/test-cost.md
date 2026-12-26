@@ -7103,3 +7103,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | End to end, set `oci` | the script waits for one Secret more of the secrets operator | not run here; about 1 s by the set `bastion`'s same wait | 32 bytes | 1 s in the set's leg, no other leg |
 
 With 25 formats nothing grows: the key and the token are the Bastion's, not a format's.
+
+## 335. What the archetype catalogue of a Maven repository adds (GAP-73a, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/maven/archetypes`, `internal/formats/maven/jar` | the reader, the writer and its golden file, the bounds at lowered values, the three descriptor names | under 0.05 s | catalogues of three entries, JARs of about 150 bytes | none measurable |
+| Unit, `internal/formats/maven` | `TestR_MVN_4900_*`: each class's list, its filter, its failures; the kit's cases of the path | under 0.05 s each, `TestR_MVN_4900_ALargeCatalogueIsSentAsItIsRendered` 0.10 s | catalogues of three entries, one of 3,000 rows made in memory | 0.2 s in the unit tier |
+| Integration, `mavenlocal`, `mavenremote`, `mavenvirtual` | one subtest each in the area's installation | 0.3 to 0.5 s, 0.1 s, 0.1 s | JARs of about 150 bytes, a catalogue of four entries at the stub | 0.7 s over the areas' shards |
+| Integration, `postgres` | `TestR_MVN_4900_TheCataloguesPageReadsItsIndex` | 0.3 s | rows alone | 0.3 s in the area's shard |
+
+No client and no end-to-end case: `mvn archetype:generate` was run once by hand. With 25 formats nothing grows: the catalogue is Maven's own.

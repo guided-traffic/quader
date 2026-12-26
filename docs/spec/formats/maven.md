@@ -93,7 +93,7 @@ offline on 2026-12-18 against a stand-in over TLS that answers as Quader does (t
 | Maven Central: `maven-metadata.xml` is `text/xml` with an `ETag` and no `Cache-Control`; artifacts are `application/java-archive`, an `.asc` of 228 bytes `text/plain`; `maven-core` 4.0.0-rc-5 has no `.sha256`, no `.sigstore.json` and no `.module` (`404`, `text/html` bodies); `org/apache/maven/apache-maven` names `<release>4.0.0-rc-7</release>` | [V-live] | R-MVN-014, Q-MVN-15, Q-MVN-19 |
 | Maven Central's publishing requirements ask an `.md5`, a `.sha1` and an `.asc` for every file, accept `.sha256` and `.sha512`, and name no Sigstore bundle | [V-live] | R-MVN-012, Q-MVN-19 |
 | Current releases: Maven 3.10.3 and 4.0.0-rc-7, Gradle 9.9.4 | [V-live] | R-MVN-026 |
-| `mvn archetype:generate` reads the catalogues `remote,local` by default; remote is `archetype-catalog.xml` of the repository with the id `archetype`, else of `central`, else of the mirror that stands for one of them, with that mirror's credentials; where none answers it offers its built-in list | [V-doc] the parameter and the ids, [I] the mirror and the built-in list | R-MVN-4900 |
+| `mvn archetype:generate` reads the catalogues `remote,local` by default; remote is `archetype-catalog.xml` of the repository with the id `archetype`, else of `central`, else of the mirror that stands for one of them, with that mirror's credentials, then the catalogue's `.sha1`; where none answers it offers its built-in list | [V-doc] the parameter and the ids, [V-run] the mirror, the credentials and the `.sha1` (Maven 3.9.16, archetype plugin 3.4.0, 2026-12-26), [I] the built-in list | R-MVN-4900 |
 | The plugin takes a JAR as an archetype when it holds `META-INF/maven/archetype-metadata.xml`, `META-INF/maven/archetype.xml` or `META-INF/archetype.xml`; the POM's packaging does not decide | [I] | R-MVN-4900 |
 | sbt 1.13.2 publishes through Ivy (`sbt-ivy/2.3`): one `PUT` per file, then its `.sha1` and `.md5`, the POM first, then the JAR, `-sources.jar` and `-javadoc.jar`; no `GET` before and no `maven-metadata.xml` at any level; a snapshot by its base-version names (`lib_3-0.1.0-SNAPSHOT.jar`), never stamped | [V-run] | R-MVN-028, Q-MVN-54 |
 | Its first `PUT` carries no credentials: after the `401` it sends that file again with them and every later request at once, so a JAR of 6 MB met no `401` | [V-run] | R-MVN-028, R-MVN-030 |
@@ -151,7 +151,7 @@ descriptor; `GET /api/v1/formats` returns it:
 | `wiki`, `unlistable`, `namespaces` | `false`, `false`, none | a POM's description is shown; nothing to list |
 | `clients` | `maven`, `gradle` | R-MVN-020 |
 | `PropertyPrefix` | `maven.` | `maven.groupId`, `maven.artifactId`, `maven.version`, `maven.classifier` on every file (R-MVN-003) |
-| `MaxDocumentBytes` | 4 MiB | an upstream's `maven-metadata.xml` (R-MVN-014) |
+| `MaxDocumentBytes` | 128 MiB | an upstream's `archetype-catalog.xml` (R-MVN-4900); every other document is read to 4 MiB (R-MVN-014) |
 | `VersionCanon` | the version as its folder names it (R-MVN-004) | delivery rules and the catalogue |
 | `VersionFetch` | `FetchLeadFile`, the POM | every resolve reads the POM; a version of packaging `pom` has nothing else (Q-MVN-24) |
 | `DownloadUnit` | `DownloadUnitVersion` | a POM, its JAR and its sources one caller fetches are one download (Q-MVN-24) |
@@ -580,10 +580,27 @@ sequenceDiagram
 ### R-MVN-4900 · The archetype catalogue
 Priority: **P2** · Covers: PKG-MAVEN-039
 
-Status: **Built** for the class local ([archetypes.go](../../../internal/formats/maven/archetypes.go), the reader and the writer in
-[archetypes/](../../../internal/formats/maven/archetypes/archetypes.go), the mark in [jar.go](../../../internal/formats/maven/jar/jar.go) and
+Status: **Built** for every class: the answer ([archetypes.go](../../../internal/formats/maven/archetypes.go)), each class's parts and
+what the caller can fetch of them ([archetypes_parts.go](../../../internal/formats/maven/archetypes_parts.go)), the reader and the writer
+([archetypes/](../../../internal/formats/maven/archetypes/archetypes.go)), the mark ([jar.go](../../../internal/formats/maven/jar/jar.go),
 [facts.go](../../../internal/formats/maven/facts.go)); unit `TestR_MVN_4900_*` of the three packages, kit checks 3, 7, 12, 19 and 35,
-integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` of `mavenlocal` and `TestR_MVN_4900_TheCataloguesPageReadsItsIndex` of `postgres`.
+the subtests `R-MVN-4900` of the integration areas `mavenlocal`, `mavenremote` and `mavenvirtual`, and
+`TestR_MVN_4900_TheCataloguesPageReadsItsIndex` of `postgres`. `mvn archetype:generate` was run once by hand against a virtual of a local
+and a remote member (2026-12-26): it listed both members' archetypes and generated a project from the local's.
+
+```mermaid
+flowchart LR
+  G["GET archetype-catalog.xml"] --> C{class}
+  C -->|local| H["the archetypes it holds"]
+  C -->|remote| Q{"may the caller fill it, and<br/>has the upstream a catalogue?"}
+  Q -->|yes| U["the upstream's entries"]
+  Q -->|no| H
+  C -->|virtual| M["each member's part in resolution order,<br/>a version once, from the first"]
+  M --> H
+  M --> Q
+  H --> F["what the caller can fetch:<br/>version policy, claims and rules, exposure, read"]
+  U --> F
+```
 
 - `GET` and `HEAD <repository>/archetype-catalog.xml` answer the archetypes the caller can fetch from this repository, in the form Maven's
   archetype plugin reads: one `archetype` per version with `groupId`, `artifactId`, `version` and, where the POM has one, `description` on
@@ -593,9 +610,20 @@ integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` of `mavenlocal` an
   (a deploy, a remote's fetch) and travels with a copy.
 - A local repository lists every live version with such a JAR that the endpoint lets through and whose JAR and POM the caller may read; an
   artifact's versions newest first (R-MVN-004), a snapshot version once.
+- A remote repository answers its upstream's catalogue, a document of the metadata period (R-MVN-014), with only the entries this
+  repository would serve the caller: valid coordinates, a name the claims, pin rules and patterns leave to it, a version its version
+  policy takes and the delivery rules and the endpoint let through, a POM and a JAR the caller may read. Where the upstream has no
+  catalogue, and for a caller who may not fill the remote (R-AUTHZ-008), it lists what it holds; where the upstream fails and no copy is
+  stored, what it holds with the partial mark.
+- A virtual repository lists its members' parts in resolution order, each version once, from the first member that lists it. A remote
+  member's part is the one above; a member that could not be asked is left out, and the answer carries
+  `Cache-Status: quader; detail=partial` (R-REPO-020).
 - Nothing to list answers `404`. The document is computed for every request; its `ETag` is the SHA-256 of its bytes and `If-None-Match`
   answers `304`; `.sha1`, `.md5`, `.sha256` and `.sha512` are the digests of the same bytes. No request holds a catalogue: a large one is
   rendered once for its digests and once as it is sent, and an answer whose archetypes changed in between is broken off.
+- Bounds: Quader reads an upstream's catalogue of at most 128 MiB and 1,000,000 entries, else `502 upstream_item_too_large`; a copy
+  of Maven Central's of 2025-08-16 had 17 MB and 69,346 entries. A document that is no catalogue answers `502 upstream_error`; the stored
+  copy stays in both cases. A merged catalogue lists its first 1,000,000 entries and carries the partial mark when there are more.
 - The catalogue cannot be uploaded: a `PUT` of it or of its checksum files answers `400 invalid_path` and says why (Q-MVN-5720).
 
 ## The remote class
@@ -626,8 +654,8 @@ flowchart LR
 ```
 
 - A remote proxies one upstream URL in the Maven 2 layout and caches what clients ask (R-REPO-025). **A file** is fetched once and kept:
-  releases and snapshot builds never change (`Download`). **A document** (`maven-metadata.xml` at every level and a checksum file of the
-  upstream's) is kept for the remote's metadata period, 600 s by default, then revalidated with the upstream's `ETag` or `Last-Modified`; a
+  releases and snapshot builds never change (`Download`). **A document** (`maven-metadata.xml` at every level, a checksum file of the
+  upstream's and its `archetype-catalog.xml`) is kept for the remote's metadata period, 600 s by default, then revalidated with the upstream's `ETag` or `Last-Modified`; a
   failure serves the stale copy (R-REPO-027, R-REPO-029). An upstream `404` is remembered for the negative period, 300 s by default
   (R-REPO-028). A path outside the layout is never asked (Q-MVN-3).
 - **The remote's check** (Q-MVN-15): before a file that is not stored is fetched, the upstream's `<file>.sha1` is read as a document and
@@ -636,8 +664,8 @@ flowchart LR
   with one that names no SHA-1, stores the file with Quader's digests (H-3418). A stored file is not checked again (H-3454). Quader's
   own checksum files then answer for it (R-MVN-012); before the file is stored, a checksum file is the digest the upstream's names, `404`
   where it has none. A file the delivery rules refuse has neither (R-MVN-012).
-- **The upstream's documents** are read within `MaxDocumentBytes`, 4 MiB, and refused with `502 upstream_error` when they are no metadata
-  document. An artifact's and a group's level are rendered (Q-MVN-31): the upstream's versions and the versions the remote holds that it no
+- **The upstream's documents** are read within 4 MiB, else `502 upstream_item_too_large`, and refused with `502 upstream_error` when they
+  are no metadata document; the archetype catalogue alone has the bound of `MaxDocumentBytes` and answers as R-MVN-4900 says. An artifact's and a group's level are rendered (Q-MVN-31): the upstream's versions and the versions the remote holds that it no
   longer lists (Q-REPO-494), less those the delivery rules or an endpoint's exposure refuse, the kind `maven.versionPolicy` does not take
   and those whose POM the caller may not read; the group's plugin prefixes whose artifact the caller may read. A snapshot version's level
   is served as the upstream wrote it (H-3455). A checksum file of a document is the digest of the bytes answered.
@@ -742,7 +770,7 @@ flowchart LR
   (Q-MVN-11), `lastUpdated` the newest of the members'. **The group's document** merges the plugins, the first member naming an artifact
   winning, assembled from the members at each read ([Q-MVN-37](#q-mvn-37--a-virtuals-group-document-is-assembled-from-its-members-at-each-read)).
   **The snapshot version's document** is the one member's that resolution picks for that version, whole, so a build's files and
-  the document that names them come from one member (Q-MVN-16).
+  the document that names them come from one member (Q-MVN-16). **The archetype catalogue** joins the members' parts (R-MVN-4900).
 - **What a caller sees** is what it may read in the member each entry comes from. A remote member the caller may not fill gives only what
   it stored (R-AUTHZ-008): of an artifact's document the versions whose POM it stored
   ([Q-MVN-38](#q-mvn-38--a-remote-members-version-counts-as-stored-by-its-pom-not-by-a-jar-stored-without-it)), of a snapshot version's document the builds it
@@ -2283,14 +2311,14 @@ Context: Q-MVN-3 answered what a deploy writes: no client uploads a catalogue. I
 | Option | For | Against |
 |---|---|---|
 | (a) Computed from the versions of packaging `maven-archetype`, for a local alone | Small | Archetypes of packaging `jar` are missing, `maven-archetype-quickstart` 1.0 among them; the client's request goes to a remote or a virtual |
-| (b) Computed in every class, an archetype known by the descriptor in its JAR (chosen) | Answered where the setup sends the client; true by construction, also after a removal, a rule or a claim | One column of `maven_files`; a remote keeps its upstream's catalogue as a stored document, 17 MB for Maven Central's |
+| (b) Computed in every class, an archetype known by the descriptor in its JAR (chosen) | Answered where the setup sends the client; true by construction, also after a removal, a rule or a claim | One column of `maven_files`; a remote keeps its upstream's catalogue as a stored document, 17 MB in a copy of Maven Central's of 2025-08-16 |
 | (c) As (b) for a local, `404` for a remote and a virtual | No bound of a document changes | The client's request stays unanswered |
 | (d) An uploaded catalogue served as a file, an upstream's passed through | Smallest | A list kept by hand goes stale and names what the repository lacks or the caller may not read; a stored path never changes (Q-MVN-6), a catalogue must |
 | (e) A `PUT` answered `201` and stored nowhere, as a `maven-metadata.xml`'s (Q-MVN-9) | A script that uploads one does not fail | No client uploads one; the person is told that their list is served, and it is not |
 
 **Choice:** (b). The mark is a column of `maven_files` with a partial index, read where the JAR is read already: the POM's attributes would
 need a scan of the repository's versions. A remote whose upstream's catalogue can be had lists that one alone (H-5109). A `PUT` stays
-`400 invalid_path` and says that the catalogue is computed. **Applied in the spec:** R-MVN-001, R-MVN-002, R-MVN-4900.
+`400 invalid_path` and says that the catalogue is computed. **Applied in the spec:** R-MVN-001, R-MVN-002, R-MVN-014, R-MVN-016, R-MVN-4900.
 
 ## What this does not cover
 
@@ -2463,4 +2491,5 @@ snapshot at once; one publishing job per snapshot version avoids it.
 Component: the archetype catalogue (R-MVN-4900). Subject: a JAR stored before Quader read the mark, a JAR past the bounds of the JAR's reads
 (H-3427), and a version a remote holds that its upstream's catalogue no longer lists. Live since the first release with the catalogue. The
 files are served as before; only the list lacks them. What makes it real: a team whose archetype is not offered although the repository
-serves it. Deploying it again marks it, and `-DarchetypeGroupId`, `-DarchetypeArtifactId` and `-DarchetypeVersion` never need the catalogue.
+serves it. `-DarchetypeGroupId`, `-DarchetypeArtifactId` and `-DarchetypeVersion` never need the catalogue. A new version is marked, and so is
+a JAR removed and stored again; the same bytes deployed over a stored JAR are answered `200` without being read (R-MVN-006), so they mark nothing.

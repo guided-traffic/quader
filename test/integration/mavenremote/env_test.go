@@ -79,8 +79,9 @@ func newEnv(t *testing.T) *tenv {
 	return e
 }
 
-// repo writes a remote of the stub whose documents are fresh for ttl seconds and whose absences for 300 s (Q-MVN-15).
-func (e *tenv) repo(key string, ttl int) {
+// repo writes a remote of the stub whose documents are fresh for ttl seconds and whose absences for 300 s (Q-MVN-15), with the format's
+// settings of maven, none for the defaults.
+func (e *tenv) repo(key string, ttl int, maven ...map[string]any) {
 	e.t.Helper()
 	remote := map[string]any{
 		"url": e.run.URL(), "extraHosts": []any{}, "authMode": "none", "username": "", "password": nil,
@@ -94,7 +95,11 @@ func (e *tenv) repo(key string, ttl int) {
 		"availability": map[string]any{"mode": "online", "failureThreshold": 3, "circuitOpenSeconds": 30},
 		"limits":       map[string]any{"maxArtifactBytes": nil, "maxMetadataBytes": nil, "maxConcurrentFetches": 16},
 	}
-	doc, err := json.Marshal(map[string]any{"remote": remote})
+	cfg := map[string]any{"remote": remote}
+	for _, m := range maven {
+		cfg["maven"] = m
+	}
+	doc, err := json.Marshal(cfg)
 	if err != nil {
 		e.t.Fatal(err)
 	}

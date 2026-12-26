@@ -21,8 +21,8 @@ import (
 // Name is the catalogue's file name at a repository's root.
 const Name = "archetype-catalog.xml"
 
-// The bounds of a catalogue that is read (R-MVN-4900). Maven Central's of 2025-08 has 17,027,376 bytes and 69,346 entries, the largest
-// of 1,076 bytes.
+// The bounds of a catalogue that is read (R-MVN-4900). A copy of Maven Central's of 2025-08-16 has 17,027,376 bytes and 69,346 entries,
+// the largest of 1,076 bytes.
 const (
 	MaxBytes      = 128 << 20
 	MaxEntries    = 1_000_000

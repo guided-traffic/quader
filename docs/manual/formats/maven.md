@@ -106,6 +106,22 @@ lists each file's path before anything is sent:
 The POM goes first; a refused file stops the files after it, and each row says what became of its file. A snapshot version is deployed
 with `mvn deploy`, `gradle publish` or `sbt publish`, which number its builds.
 
+## Archetypes
+
+`mvn archetype:generate` offers the archetypes you can fetch from the repository your `settings.xml` mirrors. Quader makes the list,
+`archetype-catalog.xml`, itself:
+
+| Class | What it lists |
+|---|---|
+| Local | every archetype deployed to it, known by the archetype descriptor in its JAR |
+| Remote | its upstream's list; the archetypes it already holds, where the upstream has none or you may not fetch new packages |
+| Virtual | the lists of its members; a version comes from the first member that has it |
+
+- With the setup of a remote or virtual repository it works as it is. A local repository has no mirror: read it through a virtual one, or
+  give the repository and its `<server>` in `settings.xml` the id `archetype`.
+- Deploy an archetype like any other artifact. The list itself cannot be uploaded: `400` `invalid_path`.
+- An archetype missing from the list can still be named: `-DarchetypeGroupId`, `-DarchetypeArtifactId` and `-DarchetypeVersion`.
+
 ## A version's page
 
 The POM's description stands under the title, its licence, homepage and source repository beside the version's facts.

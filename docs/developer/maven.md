@@ -30,6 +30,7 @@ flowchart LR
 | [layout/layout.go](../../internal/formats/maven2/layout/layout.go) | `Parse` of a path below the root and `Path.String`, its inverse: a file with `Coordinates`, `Build`, classifier and extension, a base-version name, a document by every level its folder can be, a signature and a checksum file, an sbt plugin's legacy name (`KindLegacyPluginName`, `File.Legacy`); the bound of a package's name (`MaxPackageBytes`, Q-MVN-64); `ParseBuild` of a stamp (R-MVN-003, R-MVN-008, R-MVN-029) |
 | [pom/pom.go](../../internal/formats/maven/pom/pom.go) | `Read` within untrusted's XML bounds, ISO-8859-1 and US-ASCII read as UTF-8 (Q-MVN-26); `Coordinates`, the parent's applied; `Resolve`, `${…}` from the POM alone, bounded by steps, depth and length (R-MVN-007) |
 | [metadata/metadata.go](../../internal/formats/maven/metadata/metadata.go) | `Render` of the three levels from what the rows hold, `latest` and `release` (Q-MVN-11), the newest build per file kind (Q-MVN-10), one plugin per prefix; `Newest`, the file a base-version name reads (R-MVN-008, R-MVN-010) |
+| [archetypes/archetypes.go](../../internal/formats/maven/archetypes/archetypes.go) | `archetype-catalog.xml` (R-MVN-4900): `Read`, a stream that hands one entry at a time within `Limits` (bytes, entries, an entry's size); `Writer`, the four elements alone |
 | [jar/jar.go](../../internal/formats/maven/jar/jar.go) | `Open` over untrusted's zip reader; `Plugin`, `META-INF/maven/plugin.xml`'s `goalPrefix` (Q-MVN-12); `ClassVersion`, the highest of the first 64 classes outside `META-INF/versions/` and without `module-info.class`, eight bytes inflated of each (Q-MVN-20, Q-MVN-25) |
 
 **What is Maven's and what is Quader's.** The order, the ranges, the stamp, the layout and the document's bytes are Maven's: the version
@@ -67,7 +68,7 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [format.go](../../internal/formats/maven/format.go) | The descriptor (class local, layout `maven`, `ChecksumSidecars`, `FetchLeadFile`, `MatrixParameters`, the data port, `maven.` properties), `Match` (a read no route serves is `404`), `Inspect`, the name rule `groupId:artifactId` |
-| [routes.go](../../internal/formats/maven/routes.go) | The route table: `maven.file.get`, `maven.metadata.get`, `maven.put`; `Classify`, a checksum file the content of its file; `isMainJAR` |
+| [routes.go](../../internal/formats/maven/routes.go) | The route table: `maven.file.get`, `maven.metadata.get`, `maven.archetypes.get`, `maven.put`; `Classify`, a checksum file the content of its file; `isMainJAR` |
 | [upload.go](../../internal/formats/maven/upload.go) | The deploy: the refusals, `admit` (deploy on the path, ownership, the spool) and `commit` (`checkPOM`, the path's coordinates, Q-MVN-28; `held`, a file once, its tombstone; the shadowing check of a first version), `RawDeploy` (a checksum file and a document answered as on the route, Q-MVN-52; a base-version name answered with its stamped path), `ScreenPublish` |
 | [stamp.go](../../internal/formats/maven/stamp.go) | A base-version deploy (R-MVN-028): `openBuild` (the principal's open build that lacks the kind, else a new one numbered above the newest at Quader's clock), `deployStamped` (the commit at the stamped path, chosen again at most five times on `errRestamp`, then `503`), `checkStamp` (the choice again in `OnCommit`), `declareStamped` (a checksum on the principal's newest stamped file, else `409 snapshot_checksum_without_file`) |
 | [hooks.go](../../internal/formats/maven/hooks.go) | `OnCommit`: the file row again under the package lock, a base-version file's build chosen again (`checkStamp`), the claim, the version and which POM leads it, a main JAR's prefix and Java line into the version's facts and their rows (`PutVersionFacts`), the rows of the file and the build (marked stamped for a base-version file), the revision, `package.published` |
@@ -134,6 +135,37 @@ flowchart LR
 | [formatdata/maven/remote_purge.go](../../internal/formatdata/maven/remote_purge.go), [backup/fixup/maven.go](../../internal/backup/fixup/maven.go) | A restore's purge of every remote's cache and its `maven_files` and `maven_builds` rows |
 | [test/mavenstub](../../test/mavenstub/stub.go) | The counting upstream of the tests on `test/stubkit`: files with their `.sha1`, documents with an `ETag` and `304`, a path that answers `503` (`Fail`), a corpus of POMs, JARs and documents, an sbt plugin by its legacy names (`PutLegacyPlugin`) |
 | [mavenstub/corpus.go](../../test/mavenstub/corpus.go), [control.go](../../test/mavenstub/control.go), [cmd/mavenstub](../../test/mavenstub/cmd/mavenstub/main.go) | The e2e set's corpus (`SetE2ECorpus`: a parent POM, a dependency that names it, three versions of an artifact for `1.+`, JARs built by `ZipJAR`); the counters and their reset below `/-/stub/` behind a token; the stub as its own process in the cluster ([deploy/dev/mavenstub.yaml](../../deploy/dev/mavenstub.yaml)) |
+
+## The archetype catalogue
+
+`archetype-catalog.xml` at the root (R-MVN-4900) is one handler for the three classes: a class only says which parts the catalogue has.
+No part is held in memory. The rendering reads the parts twice, once for the digests and once to send, and breaks the answer off when the
+two differ.
+
+```mermaid
+flowchart LR
+  R["handleArchetypes"] --> P["localArchetypes / remoteArchetypes /<br/>virtualArchetypes → archetypeParts"]
+  P --> A["archetypeParts.read:<br/>parts in order, a version once"]
+  A --> H["archetypePart.held:<br/>marked rows, a page at a time"]
+  A --> U["archetypePart.upstream:<br/>RemoteDocument.Open → archetypes.Read"]
+  H --> F["archetypePart.fetchable"]
+  U --> F
+  F --> W["renderArchetypes: digests, then serve"]
+```
+
+| What | Where |
+|---|---|
+| The mark | `readJAR` of [facts.go](../../internal/formats/maven/facts.go) at a deploy and a fill, the row's column at a copy; `maven_files.archetype` with the partial index `maven_files_archetypes` ([00372](../../internal/meta/postgres/migrations/00372_maven_archetypes.sql)) |
+| The answer: `ETag`, `304`, the checksum files, the refused `PUT` | [archetypes.go](../../internal/formats/maven/archetypes.go) |
+| The parts and `fetchable`: the version policy, `searchguard.KeepsPackage`, `formats.DocumentView`, `PathsAllowed` on the POM and the JAR | [archetypes_parts.go](../../internal/formats/maven/archetypes_parts.go) |
+| The upstream's document: `checkArchetypes` reads it once before it is stored | `PrepareFill` of [remote.go](../../internal/formats/maven/remote.go) |
+
+- **The bound.** `Descriptor.MaxDocumentBytes` is the catalogue's 128 MiB. Every other document keeps 4 MiB through `documentBound`: refused
+  as it arrives (`AcceptResponse`), before it is stored (`PrepareFill`) and before it is read (`documentBytes`). A new document of the format
+  belongs in `documentBound`.
+- **A caller of single names.** `Classify` marks the path `NameFiltered`, so a virtual plans its members anywhere in each, and
+  `archetypeReader` decides the read on the repository; `fetchable` then decides each entry.
+- **A stored copy that cannot be read** to its end in the first pass (`errUpstreamPartLost`) hands what the repository holds instead.
 
 ## The virtual class
 
@@ -220,6 +252,7 @@ the request's view (`formats.DocumentView`) lets through.
 | A file, its `.asc`, a checksum file, a base-version name | `Authorize` on package, version and path | `404`, the bytes of a missing file (`notFound`) |
 | An artifact's document | `Authorize` on the package; each version by `visible` (local), `readableVersions` (remote, virtual) | left out; nothing left is `404` |
 | A snapshot version's document | `Authorize` on the package and the version | `404` |
+| The archetype catalogue | `Authorize` on the repository (`archetypeReader`); each entry by the member's view and the paths of its POM and JAR (`fetchable`) | left out; nothing left is `404` |
 | A group's document `<g>/maven-metadata.xml` | `Authorize` on the folder's artifact (`org/acme` is `org:acme`, Q-MVN-42); where the endpoint's exposure hides that artifact, the group's level alone (`authorizeDocument`, Q-MVN-53); each plugin by its JAR's version | a plugin left out |
 
 A rule's range is one or more of Maven's ranges, read by `version.ParseConstraint` and held by `RangeHolds` (Q-MVN-41). A document's
@@ -290,3 +323,5 @@ The creation form is the generic one: the presets come from the descriptor (Mave
 | Integration | [mavenlocal](../../test/integration/mavenlocal/copy_test.go), in the same installation: the subtest `R-MVN-025`: a snapshot version of two builds copied by the version route into a second local repository, its snapshot document and a `.sha1`, the copy again `unchanged`, a release moved by its folder, the target's artifact document, the source's tombstone | 6 files of bytes, about fifteen requests | 0.98 (2026-12-14, loaded machine); shard a |
 | Unit | `maven` ([stamp_test.go](../../internal/formats/maven/stamp_test.go)): sbt 1's publish by base-version names as one build Quader stamps and the next, builds never joined (Maven's, another principal's, a kind held or removed), a copied build, a base-version checksum on its stamped file or `409`, the choice made again in `OnCommit` and a stamped path taken meanwhile (`OnNextWrite`), `/files/` answering the stamped path (`TestR_MVN_028_*`) | POMs and files of bytes | under 0.01 each (measured 2026-12-18) |
 | Integration | [mavenlocal](../../test/integration/mavenlocal/stamp_test.go), in the same installation: the subtest `R-MVN-028`: sbt 1.13.2's publish replayed twice (the `401`, the POM, three JARs, each with `.sha1` and `.md5`), the document and a base-version read of build 2, a Maven build 3 after it, a second principal's build and his `409 snapshot_checksum_without_file`, a publish's four files at once in one build, four JARs of one name at once in four builds, each read back | about fifty requests of files below 1.1 KiB | 0.9 to 2.6 over two runs (measured 2026-12-18); shard a by `make integration-shards` on that day |
+| Unit | `maven`, `maven/archetypes`, `maven/jar`: the archetype catalogue of each class, its filter rule by rule, a failed upstream, the bounds at lowered values, the refused `PUT` (`TestR_MVN_4900_*`); kit check 35 over its three classes | JARs of about 150 bytes, catalogues of three entries, one of 3,000 rows | under 0.05 each, the large one 0.10 (measured 2026-12-26) |
+| Integration | [mavenlocal](../../test/integration/mavenlocal/archetypes_test.go), mavenremote and mavenvirtual, in their installations: the subtests `R-MVN-4900`; `postgres`: the page's index | JARs of about 150 bytes, a catalogue of four entries | 0.3 to 0.5, 0.1, 0.1 and 0.3 (measured 2026-12-26) |

@@ -4,6 +4,7 @@ package mavenvirtual
 
 import (
 	"bytes"
+	"encoding/xml"
 	"net/http"
 	"slices"
 	"strings"
@@ -172,6 +173,34 @@ func TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTa
 			t.Errorf("carol's read made the remote member ask the stub %d times", n)
 		}
 	})
+	t.Run("R-MVN-4900 the archetype catalogue lists each member's part, as each caller can fetch it", func(t *testing.T) {
+		e := e.at(t)
+		const catalogue = "archetype-catalog.xml"
+		if a := e.do(http.MethodPut, all, mavenstub.Path(group, "starter", "1.0", "1.0", "jar"), e.admin, archetypeJAR(t)); a.Status != http.StatusCreated {
+			t.Fatalf("the archetype's deploy: %d %q", a.Status, a.Body)
+		}
+		// The upstream lists claimed 9.9, other 1.0, starter 2.0 and starter 1.0: the local member claims the first and has the last.
+		for _, c := range []struct {
+			who, repo, token string
+			want             []string
+		}{
+			{"the administrator", all, e.admin, []string{"starter 1.0", "other 1.0 up", "starter 2.0 up"}},
+			{"carol, who may not fill the remote", all, e.carol, []string{"starter 1.0"}},
+			{"dan, who reads one package", all, e.dan, []string{"starter 1.0", "starter 2.0 up"}},
+			{"dan on the remote itself", remote, e.dan, []string{"starter 2.0 up", "starter 1.0 up"}},
+		} {
+			a := e.do(http.MethodGet, c.repo, catalogue, c.token, nil)
+			if a.Status != http.StatusOK || !slices.Equal(archetypesOf(t, a.Body), c.want) {
+				t.Errorf("%s: %d %s, want %v", c.who, a.Status, a.Body, c.want)
+			}
+			if s := e.do(http.MethodGet, c.repo, catalogue+".sha1", c.token, nil); s.Status != http.StatusOK || string(s.Body) != sha1Hex(a.Body) {
+				t.Errorf("%s: the .sha1 is %d %q, want the digest of the bytes served", c.who, s.Status, s.Body)
+			}
+		}
+		if n := e.requests(catalogue); n != 1 {
+			t.Errorf("the stub was asked for the catalogue %d times, want once in 600 s", n)
+		}
+	})
 	// Last, since the stub's failures count against the remote member's circuit.
 	t.Run("R-MVN-016 a group's document says that a member could not be asked", func(t *testing.T) {
 		e := e.at(t)
@@ -187,4 +216,24 @@ func TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTa
 			t.Errorf("Cache-Status = %q, want the partial mark", cs)
 		}
 	})
+}
+
+// archetypesOf are a catalogue's entries as "<artifact> <version>[ <description>]", in its order.
+func archetypesOf(t *testing.T, body []byte) []string {
+	t.Helper()
+	var c struct {
+		Archetypes []struct {
+			ArtifactID  string `xml:"artifactId"`
+			Version     string `xml:"version"`
+			Description string `xml:"description"`
+		} `xml:"archetypes>archetype"`
+	}
+	if err := xml.Unmarshal(body, &c); err != nil {
+		t.Fatalf("%v: %s", err, body)
+	}
+	var out []string
+	for _, a := range c.Archetypes {
+		out = append(out, strings.TrimSpace(a.ArtifactID+" "+a.Version+" "+a.Description))
+	}
+	return out
 }

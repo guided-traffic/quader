@@ -51,6 +51,8 @@ type env struct {
 	r  *testenv.Replica
 
 	tokA, tokB, tokC, tokAdmin string
+	// tokOne is a user's who may read org.acme:service alone.
+	tokOne string
 	// db and store are a connection of the test's own and the data port over it, for the sweeper the test runs under its own clock.
 	db    *postgres.DB
 	store *mavendata.Store
@@ -79,6 +81,11 @@ func newEnv(t *testing.T) *env {
 	st.Repository(promoted, "local", "maven", "")
 	st.Policy("maven-writers", []string{"read", "deploy", "delete", "annotate"}, []string{repo, swept, promoted}, alice, bob)
 	st.Policy("maven-readers", []string{"read"}, []string{repo, swept, promoted}, carol)
+	one := st.User("one")
+	st.Policy("maven-one", []string{"read"}, []string{repo}, one)
+	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern) SELECT id, 'package', 'include', 'org.acme:service'
+		FROM authz_policy WHERE name = 'maven-one'`)
+	e.tokOne = st.Token(one, scope.Default())
 	st.Bind("admin", ops)
 	e.tokA, e.tokB, e.tokC = st.Token(alice, scope.Default()), st.Token(bob, scope.Default()), st.Token(carol, scope.Default())
 	e.tokAdmin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})

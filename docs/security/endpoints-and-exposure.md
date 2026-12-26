@@ -282,7 +282,7 @@ format fails the check with its filter taken out and passes it as built:
 |---|---|---|
 | npm | the merged packument, its dist-tags, its `latest` | `exposedDocument`'s filter on the class virtual |
 | NuGet | the registration index of the three hives and a registration page, the flat container's version list | `exposes` in `virtualRegistration` and `virtualFlat` |
-| Maven | `maven-metadata.xml` | `readableVersions` |
+| Maven | `maven-metadata.xml`, `archetype-catalog.xml` | `readableVersions`; the view and the paths in `fetchable` of [archetypes_parts.go](../../internal/formats/maven/archetypes_parts.go) |
 | Go | `@v/list`, `@latest` | `readable` of [filter.go](../../internal/formats/go/filter.go) |
 | OCI | the tags list, which walks its members ([R-OCI-057](../spec/formats/oci.md#r-oci-057--the-exposure-rules-of-the-format)) | `exposedMask` and the ceiling of the members' and its own reads |
 | RPM | the virtual's own `repomd.xml`, read on to its `primary` (`ExposureFixture.Virtual` and `Reach`, Q-ARCH-1358) | `keep` of [exposed.go](../../internal/formats/rpm/exposed.go) |

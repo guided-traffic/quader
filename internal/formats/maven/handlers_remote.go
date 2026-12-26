@@ -109,7 +109,7 @@ func (f *Format) handleRemoteDocument(ctx context.Context, rq *formats.Request, 
 	var raw []byte
 	var up *metadata.Upstream
 	if !doc.Status.Negative {
-		if raw, err = doc.Bytes(ctx); err != nil {
+		if raw, err = documentBytes(ctx, doc, docPath); err != nil {
 			return err
 		}
 		if up, err = metadata.Read(raw, f.documentLimits()); err != nil {
@@ -256,7 +256,7 @@ func (f *Format) remoteSnapshotName(ctx context.Context, rq *formats.Request, w 
 	if doc.Status.Negative {
 		return notFound()
 	}
-	raw, err := doc.Bytes(ctx)
+	raw, err := documentBytes(ctx, doc, docPath)
 	if err != nil {
 		return err
 	}

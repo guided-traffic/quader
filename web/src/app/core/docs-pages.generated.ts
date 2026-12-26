@@ -197,6 +197,7 @@ export interface DocPages {
   'formats/maven':
     | 'a-file-still-being-scanned'
     | 'a-versions-page'
+    | 'archetypes'
     | 'configure-the-client'
     | 'create-a-repository'
     | 'upload-from-the-page';

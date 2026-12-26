@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/maven/archetypes"
 	"github.com/guided-traffic/quader/internal/formats/maven2/version"
 )
 
@@ -126,6 +127,17 @@ func conformance(t testing.TB) formattest.Fixture {
 			// catalogue (R-MVN-4900).
 			Documents: []string{"org/acme/lib/maven-metadata.xml", "archetype-catalog.xml", "archetype-catalog.xml.sha1"},
 			Hidden:    "4.3-SNAPSHOT",
+			// The virtual class: the merge of the fixture's first case, and the catalogue over the local member and an upstream.
+			Virtual: &formattest.ExposedVirtual{
+				Edit: func(o *formattest.HostOptions) {
+					virtualOptions(o, &keptMembers{plan: membersPlan()}, &formattest.MemRemote{Docs: map[string][]byte{
+						archetypes.Name: catalogueOf("up", mergeArtifact+":0.9", mergeArtifact+":1.2"),
+					}})
+				},
+				Seed:    archetypeRelease("org.acme", "lib", "1.0", ""),
+				Package: mergeArtifact, Versions: []string{"0.9", "1.0", "1.2"}, Hidden: "1.2",
+				Documents: []string{mergeDocument, archetypes.Name},
+			},
 		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: lib,

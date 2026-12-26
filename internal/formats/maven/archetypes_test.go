@@ -215,7 +215,7 @@ func TestR_MVN_4900_ALargeCatalogueIsSentAsItIsRendered(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			return heldArchetypes(ctx, rq, tw, emit)
+			return (&archetypePart{rq: rq}).held(ctx, tw, emit)
 		}
 		first, err := renderArchetypes(context.Background(), src, "")
 		if err != nil {

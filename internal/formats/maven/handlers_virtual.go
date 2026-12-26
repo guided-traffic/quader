@@ -283,7 +283,7 @@ func (f *Format) memberPlugins(ctx context.Context, m vmember, group, docPath st
 	if err != nil || doc.Status.Negative {
 		return nil, err
 	}
-	raw, err := doc.Bytes(ctx)
+	raw, err := documentBytes(ctx, doc, docPath)
 	if err != nil {
 		return nil, err
 	}
@@ -394,7 +394,7 @@ func (f *Format) upstreamSnapshot(ctx context.Context, rq *formats.Request, docP
 	if err != nil || doc.Status.Negative {
 		return nil, nil, err
 	}
-	raw, err := doc.Bytes(ctx)
+	raw, err := documentBytes(ctx, doc, docPath)
 	if err != nil {
 		return nil, nil, err
 	}
