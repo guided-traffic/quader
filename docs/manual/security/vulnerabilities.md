@@ -1,6 +1,6 @@
 # Vulnerabilities
 
-See which stored versions a known advisory or a malicious-package report affects, read a version's grade, and confirm, dismiss or block a finding.
+See which stored versions an advisory or a malicious-package report affects, read a version's grade, and confirm, dismiss or block a finding.
 
 ## What Quader checks
 
@@ -10,11 +10,12 @@ See which stored versions a known advisory or a malicious-package report affects
 | Debian packages | By source package and version in the suite's release, at the same times ([Debian](../formats/apt-packages.md#vulnerabilities)) | Debian's advisories through osv.dev, the CISA list |
 | Alpine packages | By origin and version in the release the directory names ([apk](../formats/apk-packages.md#vulnerabilities)) | Alpine's SecDB through osv.dev, the CISA list |
 | RPM packages of a remote of Rocky Linux or AlmaLinux | By name and version in the major release ([RPM](../formats/rpm.md#vulnerabilities-and-cleanup)) | The distribution's errata through osv.dev, the CISA list |
-| Container images | The packages `vuln-scanner-grype` or `vuln-scanner-trivy` found in it, compared again with each new database, about every six hours | Grype's or Trivy's database |
+| Container images | The packages `vuln-scanner-grype` or `vuln-scanner-trivy` found, compared again with each new database, about every six hours | Grype's or Trivy's database |
 | Every other format ([What works with which format](../reference/formats.md#security-and-access)), OpenWrt, NuGet remotes of the PowerShell Gallery or Chocolatey | Not checked: no public source lists them by name and version | — |
 
-A match is a **finding**: one advisory affecting one stored version in one repository. You see the findings of the repositories you
-may read; auditors see every project's on the [Security dashboard](security-dashboard.md).
+Versions are compared as the format orders them: Maven's `1.0` and `1.0.0` are one version. A match is a **finding**: one advisory
+affecting one stored version in one repository. You see the findings of the repositories you may read; auditors see every project's on
+the [Security dashboard](security-dashboard.md).
 
 ## The report
 
@@ -53,17 +54,17 @@ read every repository.
 | **Resolved** | None: set when the version is no longer affected, the advisory is withdrawn, the version is removed or scanning is off; reopened if it returns |
 
 **Dismiss** takes a reason (**Not exploitable**, **False positive**, **Risk accepted**, **Mitigated elsewhere**, **Test code only**); a
-comment of up to 4,000 characters stays in the history. **Change status** changes several ticked rows at once and
-reports each result.
+comment of up to 4,000 characters stays in the history. **Change status** changes several ticked rows and reports each
+result.
 
-**Dismissed for** sets how long: **Permanently**, **30 days**, **90 days**, **1 year** or **Until a date** (its end). It starts at
+**Dismissed for** sets how long: **Permanently**, **30 days**, **90 days**, **1 year** or **Until a date**. It starts at
 **90 days** for **Risk accepted**, else **Permanently**; meanwhile the status reads **Dismissed until**. Then, within the hour, the
 earlier status returns: a blocked version is refused again, the finding counts in the grade, the history says **Dismissal ended**.
-Nobody is told in advance.
+Nobody is told beforehand.
 
 > [!WARNING]
-> **Block downloads** refuses the version to every client of that repository and of the virtual repositories over it, with `403`. It
-> applies to that repository only. A malicious package is blocked without triage; dismissing its finding lifts the block.
+> **Block downloads** refuses the version with `403` to every client of that repository and of the virtual repositories over it.
+> A malicious package is blocked without triage; dismissing its finding lifts the block.
 
 Changing a finding changed meanwhile is refused; the page shows the current state.
 

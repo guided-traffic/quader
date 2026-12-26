@@ -168,6 +168,12 @@ func TestR_COMPOSER_026_AnAdvisoryMeetsAPackageByItsNameInLowerCase(t *testing.T
 			t.Errorf("%s %s: affected = %v, want %v", c.rec.Advisory.ID, c.version, got, c.want)
 		}
 	}
+	list := advisory.Affected{Versions: []string{"1.2.0", "dev-main"}}
+	for v, want := range map[string]bool{"v1.2.0": true, "1.2": true, "1.2.1": false, "dev-main": true, "dev-other": false} {
+		if got := match.Affects(f, list, v).Affected; got != want {
+			t.Errorf("a list of 1.2.0 and dev-main, %s: affected = %v, want %v", v, got, want)
+		}
+	}
 	other := decoded(t, "DRUPAL-CONTRIB-2021-004.json", func(s string) string {
 		return strings.Replace(s, `"Packagist:https://packages.drupal.org/8"`, `"Packagist:https://packages.drupal.org/7"`, 1)
 	})

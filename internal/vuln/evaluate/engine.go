@@ -136,11 +136,15 @@ type stats struct {
 // affEntry is one affected entry of a name with what the evaluation reads of it.
 type affEntry struct {
 	row store.AffectedRow
+	// prepared is the entry as the matcher reads it for many versions, set by prepare; nil for a withdrawn record's.
+	prepared *match.Entry
 }
 
 // nameAdvisories is everything the advisory data says about one name.
 type nameAdvisories struct {
 	entries []affEntry
+	// prepared is true once prepare ran.
+	prepared bool
 	// withdrawn is the set of canonical identifiers whose every entry for the name is withdrawn.
 	withdrawn map[string]bool
 	// live is the set of canonical identifiers that have a non-withdrawn entry for the name, with the kind (malicious when
@@ -177,6 +181,25 @@ func groupAffected(rows []store.AffectedRow) map[string]*nameAdvisories {
 	return out
 }
 
+// prepare prepares the entries that are not withdrawn, once, at the first version matched: a name none of whose versions is matched
+// (none is stored, or the name is internal) costs nothing.
+func (na *nameAdvisories) prepare(a match.Adapter) {
+	if na.prepared {
+		return
+	}
+	na.prepared = true
+	var live []*affEntry
+	var entries []advisory.Affected
+	for i := range na.entries {
+		if e := &na.entries[i]; !e.row.Withdrawn {
+			live, entries = append(live, e), append(entries, e.row.Entry)
+		}
+	}
+	for i, p := range match.PrepareAll(a, entries) {
+		live[i].prepared = p
+	}
+}
+
 // matchVersion evaluates one stored version against the entries of its name with the format's own order (R-VULN-009): the
 // canonical advisories that affect it, and the number of ranges the order could not evaluate.
 func matchVersion(a match.Adapter, na *nameAdvisories, version string, st *stats) map[string]*matched {
@@ -184,12 +207,13 @@ func matchVersion(a match.Adapter, na *nameAdvisories, version string, st *stats
 	if na == nil {
 		return out
 	}
+	na.prepare(a)
 	for _, e := range na.entries {
 		r := e.row
-		if r.Withdrawn {
+		if e.prepared == nil {
 			continue
 		}
-		res := match.Affects(a, r.Entry, version)
+		res := e.prepared.Affects(version)
 		st.unevaluable += res.Unevaluable
 		if r.RangesInvalid {
 			st.unevaluable++

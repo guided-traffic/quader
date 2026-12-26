@@ -50,6 +50,7 @@ func TestR_VULN_009_DebianARangeIsEvaluatedOnTheSourceVersionInDpkgOrder(t *test
 			{Kind: advisory.EventIntroduced, Version: "0"}, {Kind: advisory.EventFixed, Version: v},
 		}}}}
 	}
+	lists := func(v string) advisory.Affected { return advisory.Affected{Versions: []string{v}} }
 	for _, c := range []struct {
 		name, control string
 		entry         advisory.Affected
@@ -89,6 +90,16 @@ func TestR_VULN_009_DebianARangeIsEvaluatedOnTheSourceVersionInDpkgOrder(t *test
 			"a revision below the fix",
 			"Package: bar\nVersion: 1.2-2\nArchitecture: all\n",
 			fixed("1.2-3"), true,
+		},
+		{
+			"a listed version with the epoch 0 written",
+			"Package: bar\nVersion: 1.2-2\nArchitecture: all\n",
+			lists("0:1.2-2"), true,
+		},
+		{
+			"a listed version of another epoch",
+			"Package: bar\nVersion: 1.2-2\nArchitecture: all\n",
+			lists("1:1.2-2"), false,
 		},
 	} {
 		p, err := control.NewReader(strings.NewReader(c.control), false).Next()

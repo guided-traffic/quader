@@ -10,23 +10,23 @@ import (
 const zeroVersion = "0"
 
 // Affects reports whether the stored version is affected by an affected entry of an advisory of a's ecosystem, by the
-// evaluation algorithm of the OSV schema over the format's own order (R-VULN-009): the version is listed in
-// versions[] (normalized string equality), or the entry is an every-version entry (matched without parsing the
-// version), or the version lies in one of the SEMVER or ECOSYSTEM ranges, evaluated over the range's events in the
-// format's order with "0" sorting before every version, fixed and last_affected ending an interval and limit bounding
-// the range. A stored range holds at most one limit: affectedOf of internal/vuln/osv keeps the highest, and none for "*".
+// evaluation algorithm of the OSV schema over the format's own order (R-VULN-009): a version of versions[] is the
+// same text or equal to it in the format's order (Q-VULN-2530), or the entry is an every-version entry (matched without
+// parsing the version), or the version lies in one of the SEMVER or ECOSYSTEM ranges, evaluated over the range's events
+// in the format's order with "0" sorting before every version, fixed and last_affected ending an interval and limit
+// bounding the range. A stored range holds at most one limit: affectedOf of internal/vuln/osv keeps the highest, and none for "*".
 // GIT ranges are ignored. The caller has matched the entry's name and dropped withdrawn advisories.
 //
 // version is a stored (normalized) version. A range one of whose event versions does not parse is skipped and counted in
 // Result.Unevaluable, whether or not the stored version parses, so that the count depends on the advisory alone; a stored
-// version that does not parse matches only through versions[] and every_version. Affects never reads a database and never
-// fails: what it cannot evaluate is counted.
+// version that does not parse matches only through the text of versions[] and every_version. Affects never reads a database
+// and never fails: what it cannot evaluate is counted.
 func Affects(a Adapter, e advisory.Affected, version string) Result {
 	return Prepare(a, e).Affects(version)
 }
 
-// Entry is an affected entry prepared for many versions: its ranges are normalized and sorted once, so that a client audit
-// that asks for thousands of versions of one name does not normalize and sort the same events for each of them (R-VULN-017).
+// Entry is an affected entry prepared for many versions: its ranges and its list are sorted once, so that an evaluation or a client
+// audit that asks for thousands of versions of one name does not sort them for each of them (R-VULN-011, R-VULN-017).
 // It gives the answers of [Affects] and is safe for concurrent use.
 type Entry struct {
 	a           Adapter
@@ -34,10 +34,27 @@ type Entry struct {
 	versions    []string
 	ranges      [][]advisory.Event // sorted events of the evaluable ranges
 	unevaluable int
+	listed      *listed // the lists of the entries prepared together, this one at index
+	index       int
 }
 
 // Prepare normalizes the entry's ranges with the adapter and sorts their events.
-func Prepare(a Adapter, e advisory.Affected) *Entry {
+func Prepare(a Adapter, e advisory.Affected) *Entry { return PrepareAll(a, []advisory.Affected{e})[0] }
+
+// PrepareAll is Prepare for the entries of one name: they share the order of the versions they list, which the advisories of a package
+// mostly repeat, so that a version is looked up once in it and not once per entry. The result has the order of entries.
+func PrepareAll(a Adapter, entries []advisory.Affected) []*Entry {
+	l := &listed{a: a, lists: make([][]string, len(entries))}
+	out := make([]*Entry, len(entries))
+	for i, e := range entries {
+		out[i] = prepareRanges(a, e)
+		out[i].listed, out[i].index = l, i
+		l.lists[i] = e.Versions
+	}
+	return out
+}
+
+func prepareRanges(a Adapter, e advisory.Affected) *Entry {
 	p := &Entry{a: a, every: e.EveryVersion, versions: e.Versions}
 	if p.every {
 		return p
@@ -63,13 +80,16 @@ func (p *Entry) Affects(version string) Result {
 	}
 	res := Result{Affected: slices.Contains(p.versions, version), Unevaluable: p.unevaluable}
 	if _, err := p.a.CompareVersions(version, version); err != nil {
-		return res // a stored version that does not parse matches only through versions[] and every_version
+		return res // a stored version that does not parse matches only through the text of versions[] and every_version
 	}
 	for _, events := range p.ranges {
 		if in, fix := evalSorted(p.a, events, version); in {
 			res.Affected = true
 			res.FixAvailable = res.FixAvailable || fix
 		}
+	}
+	if !res.Affected && len(p.versions) > 0 {
+		res.Affected = p.listed.holds(p.index, version)
 	}
 	return res
 }

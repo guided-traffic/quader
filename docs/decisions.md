@@ -25347,10 +25347,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-265 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+266 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 265 questions</summary>
+<summary>Q-VULN: 266 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25618,6 +25618,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-403](spec/vulnerability-scanning.md#q-vuln-403--the-worker-keeps-the-scanners-gzip-and-checks-the-document-while-it-arrives) | The worker keeps the scanner's gzip and checks the document while it arrives | Decided by the development agent on 2026-12-24 | (a) The gzip is kept as it arrives, at most 64 MiB, and unpacked as a stream into the check | — |
 | [Q-VULN-404](spec/vulnerability-scanning.md#q-vuln-404--one-token-of-an-analysis-is-at-most-4-mib-and-so-are-the-names-on-the-path-to-a-value) | One token of an analysis is at most 4 MiB, and so are the names on the path to a value | Decided by the development agent on 2026-12-24 | (a) 4 MiB for the bytes between two structural characters, and for the names on one path together | — |
 | [Q-VULN-500](spec/vulnerability-scanning.md#q-vuln-500--a-range-is-stored-with-at-most-one-limit) | A range is stored with at most one limit | Decided by the development agent on 2026-12-24 | (a), with every adapter version raised by one, so the next run imports each ecosystem in full (Q-VULN-63). | — |
+| [Q-VULN-2530](spec/vulnerability-scanning.md#q-vuln-2530--a-listed-version-is-compared-in-the-formats-order) | A listed version is compared in the format's order | Decided by the development agent on 2026-12-26 | (a) A listed version is compared in the format's order where the text differs | — |
 | [Q-VULN-3850](spec/vulnerability-scanning.md#q-vuln-3850--a-scan-that-ended-for-missing-layers-is-due-again-once-the-layers-are-stored) | A scan that ended for missing layers is due again once the layers are stored | Decided by the development agent on 2026-12-26 | (a). | [ADR-919](#adr-919--a-format-hands-the-host-a-read-that-is-refused-until-its-image-is-scanned) |
 
 </details>

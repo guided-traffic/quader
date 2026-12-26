@@ -3,10 +3,12 @@
 package vulnsync
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/vuln/match"
 	"github.com/guided-traffic/quader/test/osvstub"
 )
 
@@ -339,7 +341,7 @@ func TestR_VULN_011_ARaisedMatcherVersionRequestsTheFullEvaluation(t *testing.T)
 	e.st.Exec("UPDATE vuln_source_state SET matcher_version = 0, full_evaluation_requested_at = NULL WHERE source = 'osv'")
 	e.mustSucceed(taskOSV, nil)
 	for _, eco := range []string{"npm", "NuGet"} {
-		if got := e.stateOf("matcher_version", "osv", eco); got != "1" {
+		if got := e.stateOf("matcher_version", "osv", eco); got != strconv.Itoa(match.MatcherVersion) {
 			t.Errorf("%s: matcher_version %s", eco, got)
 		}
 		if got := e.stateOf("full_evaluation_requested_at", "osv", eco); got == "" {

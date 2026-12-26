@@ -4,10 +4,12 @@ package vulnsync
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/vuln/match"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/osvstub"
 )
@@ -102,7 +104,7 @@ func TestR_VULN_004_FirstRunImportsBothArchives(t *testing.T) {
 		if e.stateOf("full_synced_at", "osv", eco) == "" || e.stateOf("full_evaluation_requested_at", "osv", eco) == "" {
 			t.Errorf("%s: no full sync time or no request of the full evaluation", eco)
 		}
-		if got := e.stateOf("matcher_version", "osv", eco); got != "1" {
+		if got := e.stateOf("matcher_version", "osv", eco); got != strconv.Itoa(match.MatcherVersion) {
 			t.Errorf("%s: matcher_version %q", eco, got)
 		}
 		// The watermark is the time the download started minus the overlap.

@@ -237,6 +237,37 @@ func TestR_VULN_009_MatchVersionGroupsEntriesByCanonicalIdentifier(t *testing.T)
 	}
 }
 
+// preparing counts the event versions its adapter normalizes, which happens when an entry is prepared.
+type preparing struct {
+	dottedAdapter
+	normalized *int
+}
+
+func (p preparing) AdvisoryVersion(v string) (string, bool) {
+	*p.normalized++
+	return p.dottedAdapter.AdvisoryVersion(v)
+}
+
+// R-VULN-009, R-VULN-011: an entry of a name is prepared once, whatever number of stored versions is evaluated against it.
+func TestR_VULN_011_AnEntryIsPreparedOncePerName(t *testing.T) {
+	rows := []store.AffectedRow{{Name: "p", RecordID: "GHSA-1", CanonicalID: "GHSA-1", Kind: advisory.KindVulnerability, Entry: advisory.Affected{
+		Name: "p", Versions: []string{"3.0.0"},
+		Ranges: []advisory.Range{{Type: advisory.RangeEcosystem, Events: []advisory.Event{{Kind: "introduced", Version: "1.0.0"}, {Kind: "fixed", Version: "2.0.0"}}}},
+	}}}
+	normalized := 0
+	a := preparing{normalized: &normalized}
+	g := groupAffected(rows)["p"]
+	var st stats
+	for v, want := range map[string]bool{"1.0.0": true, "1.5.0": true, "2.0.0": false, "3.0.0": true, "03.0.0": true} {
+		if got := matchVersion(a, g, v, &st)["GHSA-1"] != nil; got != want {
+			t.Errorf("%s affected = %v, want %v", v, got, want)
+		}
+	}
+	if normalized != 2 {
+		t.Errorf("the entry's two events were normalized %d times over five versions, want once each", normalized)
+	}
+}
+
 type fakeClaims map[string][]repository.ClaimMatch
 
 func (f fakeClaims) ClaimsFor(_ context.Context, format, name string) ([]repository.ClaimMatch, error) {

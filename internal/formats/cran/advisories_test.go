@@ -5,6 +5,7 @@ import (
 	"io"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/vuln/advisory"
 	"github.com/guided-traffic/quader/internal/vuln/match"
 	"github.com/guided-traffic/quader/internal/vuln/osv"
 )
@@ -120,5 +121,8 @@ func TestR_CRAN_025_TheAdvisoriesNameThePackageAsWrittenInRsOrder(t *testing.T) 
 		if got := match.Affects(f, rec.Advisory.Affected[0], c.version).Affected; got != c.want {
 			t.Errorf("%s %s %s: affected = %v, want %v", c.id, c.name, c.version, got, c.want)
 		}
+	}
+	if e := (advisory.Affected{Versions: []string{"1.0-1"}}); !match.Affects(f, e, "1.0.1").Affected || match.Affects(f, e, "1.0.2").Affected {
+		t.Error("a list that names 1.0-1 affects 1.0.1 and not 1.0.2")
 	}
 }

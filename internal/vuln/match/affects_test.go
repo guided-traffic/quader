@@ -2,8 +2,11 @@ package match
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
@@ -126,6 +129,107 @@ func TestR_VULN_009_Affects(t *testing.T) {
 				t.Errorf("Affects(%s) = %+v, want %+v", c.version, got, c.want)
 			}
 		})
+	}
+}
+
+// R-VULN-009, Q-VULN-2530: a stored version is listed when a version of versions[] is the same text or equal to it in the format's
+// order. A listed version the order does not read is met by its text alone, and so is a stored one.
+func TestR_VULN_009_AListedVersionIsTheSameTextOrEqualInTheFormatsOrder(t *testing.T) {
+	list := advisory.Affected{Versions: []string{"2.0", "latest", "1.10.0", "1.2", "1.9"}}
+	withRange := advisory.Affected{Versions: []string{"1.0", "3.0"}, Ranges: []advisory.Range{rng(ev("introduced", "1.0"), ev("fixed", "2.0"))}}
+	for _, c := range []struct {
+		name    string
+		e       advisory.Affected
+		version string
+		want    Result
+	}{
+		{"the same text", list, "1.2", Result{Affected: true}},
+		{"equal in the order, a shorter text", list, "2", Result{Affected: true}},
+		{"equal in the order, a longer text", list, "1.2.0", Result{Affected: true}},
+		{"equal in the order, a leading zero", list, "1.09", Result{Affected: true}},
+		{"between two listed versions", list, "1.9.1", Result{}},
+		{"below every listed version", list, "1.1", Result{}},
+		{"above every listed version", list, "2.0.1", Result{}},
+		{"a listed text the order does not read", list, "latest", Result{Affected: true}},
+		{"a stored version the order does not read", list, "newest", Result{}},
+		{"a list the order does not read", advisory.Affected{Versions: []string{"latest"}}, "1.0", Result{}},
+		{"an empty list", advisory.Affected{}, "1.0", Result{}},
+		{"every version", advisory.Affected{EveryVersion: true, Versions: []string{"1.0"}}, "newest", Result{Affected: true}},
+		{"in the list and in the range", withRange, "1.0.0", Result{Affected: true, FixAvailable: true}},
+		{"in the range alone", withRange, "1.5", Result{Affected: true, FixAvailable: true}},
+		{"in the list alone, beside a range", withRange, "3.0.0", Result{Affected: true}},
+		{"in neither", withRange, "2.0", Result{}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := Affects(dotted{}, c.e, c.version); got != c.want {
+				t.Errorf("Affects(%s) = %+v, want %+v", c.version, got, c.want)
+			}
+		})
+	}
+	if want := []string{"2.0", "latest", "1.10.0", "1.2", "1.9"}; !slices.Equal(list.Versions, want) {
+		t.Errorf("Affects changed the caller's list: %v", list.Versions)
+	}
+}
+
+// counting counts the comparisons of the adapter it holds.
+type counting struct {
+	dotted
+	compared *atomic.Int64
+}
+
+func (c counting) CompareVersions(a, b string) (int, error) {
+	c.compared.Add(1)
+	return c.dotted.CompareVersions(a, b)
+}
+
+// R-VULN-009, Q-VULN-2530: a prepared entry is asked by several goroutines at once, and once its list is in order a version costs a few
+// comparisons, not one for each listed version.
+func TestR_VULN_009_APreparedListIsSearchedNotWalked(t *testing.T) {
+	const listed = 1000
+	var e advisory.Affected
+	for i := range listed {
+		e.Versions = append(e.Versions, "1."+strconv.Itoa((i*7)%listed)+".0")
+	}
+	var compared atomic.Int64
+	p := Prepare(counting{compared: &compared}, e)
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			for i := range 20 {
+				if v := "1." + strconv.Itoa(i); !p.Affects(v).Affected || p.Affects(v+".1").Affected {
+					t.Errorf("%s is not listed, or %s.1 is", v, v)
+				}
+			}
+		})
+	}
+	wg.Wait()
+	compared.Store(0)
+	if !p.Affects("1.500").Affected {
+		t.Error("1.500 is not listed")
+	}
+	if n := compared.Load(); n > 20 {
+		t.Errorf("one version of a list of %d cost %d comparisons", listed, n)
+	}
+}
+
+// R-VULN-009, Q-VULN-2530: entries prepared together share the order of their lists and answer each by its own.
+func TestR_VULN_009_EntriesPreparedTogetherAnswerEachByItsOwnList(t *testing.T) {
+	entries := []advisory.Affected{
+		{Versions: []string{"1.0", "2.0"}},
+		{Versions: []string{"1.0.0", "3.0", "latest"}},
+		{Ranges: []advisory.Range{rng(ev("introduced", "3.0"))}},
+		{EveryVersion: true},
+	}
+	prepared := PrepareAll(dotted{}, entries)
+	for _, v := range []string{"1", "1.0", "1.0.0", "2.0.0", "2.5", "3", "3.0", "latest", "newest"} {
+		for i, e := range entries {
+			if got, want := prepared[i].Affects(v), Affects(dotted{}, e, v); got != want {
+				t.Errorf("entry %d, %s: %+v together, %+v alone", i, v, got, want)
+			}
+		}
+	}
+	if !prepared[1].Affects("1").Affected || prepared[1].Affects("2").Affected || prepared[2].Affects("1").Affected {
+		t.Error("an entry answered by the list of another")
 	}
 }
 

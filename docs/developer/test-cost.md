@@ -6651,3 +6651,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `rubygemsremote` | five subtests in the installation of `TestR_GEMS_015_ARemoteOfRubygemsOrg` (R-VULN-015, Q-GEMS-2010) | 1.0 s | files of 17 bytes, two gems of 4 KB, about 25 requests | 1.0 s in the area's shard |
 
 No end-to-end case and no client. With 25 formats nothing grows: the statements are RubyGems' own.
+
+## 302. What comparing a listed version in the format's order adds (SRF-MATCHCANON-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/vuln/match` (Q-VULN-2530) | `TestR_VULN_009_AListedVersionIsTheSameTextOrEqualInTheFormatsOrder`, `TestR_VULN_009_EntriesPreparedTogetherAnswerEachByItsOwnList` | under 0.01 s | strings | none measurable |
+| Unit, `internal/vuln/match` | `TestR_VULN_009_APreparedListIsSearchedNotWalked`, asked by four goroutines | 0.03 s with the race detector | 1,000 version strings | none measurable |
+| Unit, `internal/vuln/evaluate` | `TestR_VULN_011_AnEntryIsPreparedOncePerName` | under 0.01 s | one entry | none measurable |
+| Unit, the formats CRAN, Composer, Maven, RubyGems and Debian | one list more in a test each has | under 0.01 s | strings | none measurable |
+
+The cost of the search itself was measured once and is no test ([vulnerabilities.md](vulnerabilities.md#the-cost-of-a-name)). With 25
+formats a format whose order holds two texts equal adds one line to its own test.
