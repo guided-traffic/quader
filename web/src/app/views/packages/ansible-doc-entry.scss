@@ -118,20 +118,32 @@ section.entry-point {
   }
 }
 
-// The name's line is as high as a line of the description beside it (the README's line height, 1.5), so the two stand on one line; the
-// buttons in it reach over.
+// The name's first line stands on the first line of the description beside it (the README's line height, 1.5), and its buttons on the
+// name's; they reach over it. The column is as wide as its longest name; only a name wider than a card breaks inside itself. The lists'
+// .name-line wraps between its parts, which put a long name over its type here.
 .name-line {
   display: flex;
-  align-items: center;
+  flex-wrap: nowrap;
+  align-items: flex-start;
   gap: var(--quader-space-1);
-  block-size: 1.5em;
+  padding-block: max(0px, (1.5em - var(--quader-line)) / 2);
+
+  > code {
+    min-inline-size: 0;
+    overflow-wrap: break-word;
+  }
+
+  > quader-copy-button {
+    flex: none;
+  }
 }
 
 .fold {
+  flex: none;
   inline-size: 24px;
   min-inline-size: 24px;
   min-block-size: 24px;
-  margin-block: calc((1.5em - 24px) / 2);
+  margin-block: calc((var(--quader-line) - 24px) / 2);
   padding: 0;
 
   .material-icons {
@@ -139,9 +151,11 @@ section.entry-point {
   }
 }
 
+// The room of the button where an option has no suboptions, as high as its line: the name's content starts with it.
 .fold-space {
   display: inline-block;
   inline-size: 24px;
+  block-size: var(--quader-line);
   flex: none;
 }
 
@@ -232,7 +246,7 @@ tr.is-target > td {
 // The link of a row: shown where the pointer is, at the marked row, with the keyboard's focus, and always on a touch screen.
 .permalink {
   display: inline-flex;
-  margin-block: calc((1.5em - 32px) / 2);
+  margin-block: calc((var(--quader-line) - var(--quader-control-height)) / 2);
   opacity: 0;
 
   tr:hover &,
