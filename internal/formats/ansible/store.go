@@ -127,6 +127,9 @@ type ViewStore interface {
 	// ViewRoles reads the facts of the roles of the given generic versions (R-ANS-056) and, with readme, the README HTML; a version of
 	// a role without facts, and a version of a collection, is absent.
 	ViewRoles(ctx context.Context, ids []int64, readme bool) ([]rows.RoleView, error)
+	// ViewRoleArchives reads what the archives of the given generic versions of roles name (R-ANS-056); a version whose archive names
+	// nothing, or was not read, is absent.
+	ViewRoleArchives(ctx context.Context, ids []int64) ([]rows.RoleArchiveView, error)
 	// ViewDeprecated lists at most limit generic versions of the repositories (by key) whose collection is deprecated (R-ANS-060).
 	ViewDeprecated(ctx context.Context, repos []string, limit int) ([]int64, error)
 }
@@ -171,6 +174,9 @@ type RoleStore interface {
 	// EnqueueRoleReadme marks the README of a role queued and queues the job ansible-docs-fill for it in tx; it queues nothing when a job
 	// for the role exists.
 	EnqueueRoleReadme(ctx context.Context, tx formats.Tx, repoID, id int64) error
+	// PutRoleArchive records what the archive of a role version, the stored item, says of the role, in the transaction of the fill
+	// (R-ANS-056); the row goes with the item. It reports whether a fact changed.
+	PutRoleArchive(ctx context.Context, tx formats.Tx, itemID int64, a rows.RoleArchive) (changed bool, err error)
 	// UnlistRoles drops, in the transaction of a lookup's fill, the facts of the roles of the lookup's owner and name, compared without
 	// case, that its answer does not list (listed are the ids it lists). A role the repository holds a version of keeps its facts until
 	// its last archive goes (UnheldRole.Listed).

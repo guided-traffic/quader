@@ -139,7 +139,8 @@ func versionIDs(ids []int64) []formats.VersionID {
 }
 
 // Describe reads the description and the tags of the versions and, with ViewDetails, the licenses, the README flag and the Galaxy
-// metadata; the README text only when asked for. A version of a role a remote cached is described by the role's facts (describeRole). The links carry the names the other formats use (homepage, repositoryUrl, bugsUrl, and
+// metadata; the README text only when asked for. A version of a role a remote cached is described by the role's facts (describeRole)
+// and by what its archive says (describeRoleArchive). The links carry the names the other formats use (homepage, repositoryUrl, bugsUrl, and
 // documentationUrl in the same style), and the licenses and tags travel in the generic fields (R-ANS-026). A collection has no member that names other versions, so the visibility function is
 // not needed.
 func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
@@ -169,6 +170,15 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 				d = formats.ViewData{Description: d.Description, Keywords: d.Keywords}
 			}
 			out[formats.VersionID(r.VersionID)] = d
+		}
+		if want.Has(formats.ViewDetails) {
+			as, err := p.ViewRoleArchives(ctx, roles)
+			if err != nil {
+				return nil, err
+			}
+			for _, a := range as {
+				out[formats.VersionID(a.VersionID)] = describeRoleArchive(out[formats.VersionID(a.VersionID)], a)
+			}
 		}
 	}
 	if len(ids) == 0 {

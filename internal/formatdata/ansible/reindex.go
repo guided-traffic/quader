@@ -237,11 +237,13 @@ type reindexCheckpoint struct {
 	// RowsDone says the version rows are rebuilt; DocsAfter is the checkpoint of the documentation step that follows (R-ANS-044).
 	RowsDone  bool   `json:"rowsDone,omitempty"`
 	DocsAfter string `json:"docsAfter,omitempty"`
+	// RolesAfter is the item of the last role archive a remote's reindex read.
+	RolesAfter int64 `json:"rolesAfter,omitempty"`
 }
 
 // ReindexHandler is the handler of the job ansible-reindex: it reads the repository named by the job's target and steps through its
-// archives with reader until the last (R-ANS-012). For a remote repository it reads the changelogs and fragments of the cached archives
-// (R-ANS-053, R-ANS-063); a job for any other repository has nothing to rebuild (the endpoint refuses a virtual one, R-REPO-016).
+// archives with reader until the last (R-ANS-012). For a remote repository it reads the changelogs and fragments of the cached collection
+// archives (R-ANS-053, R-ANS-063) and the facts of the cached role archives (R-ANS-056); a job for any other repository has nothing to rebuild (the endpoint refuses a virtual one, R-REPO-016).
 func ReindexHandler(st *Store, reader rows.ArchiveReader) jobs.Handler {
 	return func(ctx context.Context, run *jobs.Run) error {
 		repoID, err := strconv.ParseInt(run.TargetKey, 10, 64)
@@ -258,7 +260,10 @@ func ReindexHandler(st *Store, reader rows.ArchiveReader) jobs.Handler {
 		}
 		switch {
 		case len(classes) == 1 && classes[0] == "remote":
-			return remoteArchiveTexts(ctx, run, st, reader, repoID, &cp)
+			if err := remoteArchiveTexts(ctx, run, st, reader, repoID, &cp); err != nil {
+				return err
+			}
+			return remoteRoleArchives(ctx, run, st, reader, repoID, &cp)
 		case len(classes) == 0 || classes[0] != "local":
 			return nil
 		}

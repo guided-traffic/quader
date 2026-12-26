@@ -38,6 +38,8 @@ type Store struct {
 	packaged map[roleKey]bool
 	// unlisted are the held roles a later lookup did not list any more (UnlistRoles).
 	unlisted map[roleKey]bool
+	// roleArchives is what the archives of roles say, by item.
+	roleArchives map[int64]rows.RoleArchive
 	// Changelogs are the changelogs put per version, a nil value for a version recorded as having none (R-ANS-053).
 	Changelogs map[string]*rows.DocChangelog
 	// Fragments are the documentation fragments put per version (R-ANS-063), keyed as Changelogs.

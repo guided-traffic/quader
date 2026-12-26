@@ -1185,7 +1185,7 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 		}
 	}
 	// The tree is asked for only where the version announces it (Q-BAS-574): metadata.docs is the main installation's answer of the
-	// same resolution the tree's operation runs, so a version without it would answer 404 (npm, NuGet, Hugging Face, an Ansible role).
+	// same resolution the tree's operation runs, so a version without it would answer 404 (npm, NuGet, Hugging Face, an Ansible role without entry points).
 	if wiki && announcesDocs(vd.body) {
 		if err := r.docs(ctx, e, version, vt, times, &omitted, &out); err != nil {
 			return nil, nil, err

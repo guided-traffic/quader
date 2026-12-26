@@ -1184,6 +1184,33 @@ export function roleFixture(fake: FakePackagesApi, readme: 'available' | 'queued
   });
 }
 
+/** What the archive of the role of {@link roleFixture} names (R-ANS-056): give its members to `over`; {@link roleDocs} serves its entry points. */
+export const ROLE_ARCHIVE = {
+  licenses: ['MIT'],
+  metadata: {
+    minAnsibleVersion: '2.14',
+    platforms: [{ name: 'Debian', versions: ['bookworm', 'trixie'] }, { name: 'EL', versions: ['all'] }, { name: 'Fedora' }],
+    docs: { state: 'available', source: 'generated', entries: 1, changelog: false },
+  },
+} as const;
+
+/** The documentation of the role of {@link roleFixture}: its one entry, with one entry point. */
+export function roleDocs(fake: FakePackagesApi): void {
+  fake.docFixtures.set(`${ROLE_PACKAGE.id}@2.0.0`, {
+    state: 'available',
+    source: 'generated',
+    repository: 'web/galaxy',
+    builtAt: '2026-11-24T00:00:00.000Z',
+    files: [],
+    entries: [
+      {
+        type: 'role', name: 'pip', fullName: 'geerlingguy.pip', shortDescription: 'Install Pip', hasDocs: true, source: 'generated',
+        entryPoints: [{ name: 'main', shortDescription: 'Install Pip', options: [{ name: 'pip_package', type: 'str', default: 'python3-pip' }] }],
+      },
+    ],
+  });
+}
+
 /**
  * Gives `acme.tools@1.2.0` the documentation of {@link commonFixture} (or `fx`): the version announces it in `metadata.docs` and has a
  * README, as a version that the generator has read does (R-ANS-036). Call it after {@link ansibleFixture}.

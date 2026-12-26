@@ -8516,6 +8516,9 @@ the tab is wiki content and follows the wiki check of [R-ANS-037](formats/ansibl
   scrolling with the page; a new page brings the pane's top into view. The tree pane is a navigation column that sticks beside it and
   scrolls its own entries, at most as high as the panel's view (R-UI-215, Q-UI-1112). Under 48 rem of content width one pane shows at a
   time with a back action, each as long as it is; **Back to the tree** brings the entry that was read into view where its group is open.
+  A documentation of one page, as a role of its own has it, shows the page alone, without a tree, a search or a back action.
+- **A role of its own** (read through a remote, [formats/ansible.md](formats/ansible.md) R-ANS-056) opens on its **README**; **Documentation**
+  stands after it, only when its archive names entry points, and there is no tab **Contents**.
 - **Addressing.** The open page is the query parameter `doc` of the package URL (`README.md`, `module/<name>`, `filter/<name>`, `role/<name>`, `file/<name>`); the search text is `q`;
   a link, a reload and the back button restore both. Changing the version or the repository resets `doc` and `q`. An unknown `doc` shows the first page and no error.
 - **Requests.** The tree is one call of `getPackageVersionDocs` per version, repeated only for a search (300 ms after the last key, at least 2 characters); a page is one call of
@@ -12858,7 +12861,7 @@ regelmäßig vorhanden ist, soll auch bei uns umgesetzt werden. Schau zum Beispi
 - **The documentation first** ([Q-UI-1245](#q-ui-1245--a-version-without-documentation-opens-on-its-first-tab-with-content-and-its-readme-tab-says-so)): the tab of the documentation is the first of the version's page (**Documentation**
   and **Contents** of a collection, **README** of an npm and a NuGet package), and the page opens on it. Where the version carries none,
   the page opens on its first tab with content, and an npm or NuGet version's tab **README** stays and says "This version has no README
-  to show."; a collection without documentation (a role archive) opens on the tab it has. A version carries none also where the server
+  to show."; a collection without documentation opens on the tab it has. A version carries none also where the server
   answers no README for the one it names, or the README is nothing but white space, in every format
   ([Q-UI-2156](#q-ui-2156--the-readme-the-server-answers-decides-the-readme-tab-for-every-format-by-one-rule)).
 - **The switch between the versions** ([Q-UI-1243](#q-ui-1243--the-switch-between-the-versions-is-a-menu-of-the-ten-newest-in-the-head-with-a-link-to-all)) in the head of the version's page, before the verb's button: a button that
@@ -12918,7 +12921,7 @@ section **Package details**.
 | Unencrypted source | a note under the links with the warning badge **Fetched unencrypted** and its sentence, naming the repositories whose copy it is ([Q-UI-2184](#q-ui-2184--a-module-fetched-without-encryption-is-marked-under-its-facts-with-a-warning-pill-and-its-sentence)) | none | none | none | none | none; a Terraform module a remote fetched over HTTP ([formats/terraform.md](formats/terraform.md) Q-TF-109) |
 | Keywords | Details, first: chips to the packages of the format with the keyword ([Q-UI-1312](#q-ui-1312--keywords-and-tags-are-one-block-of-chips-that-open-the-package-list)) | `keywords` | `tags` | none | none (the source package groups) | `tags` |
 | Dependencies | Details, after the keywords: one block ([Q-UI-1311](#q-ui-1311--every-formats-dependencies-are-one-block-a-group-per-kind-in-the-formats-words)) | five fields | per target framework | a chart's | nine relation fields | one list |
-| Package details | Details, after the dependencies and an image's facts | runtimes, types, unpacked size, files, install script, publisher | title, minimum client, package types, language, copyright, licence acceptance, development dependency, target frameworks as chips, the dependencies' frameworks, symbols; the release notes a section of their own (R-NUGET-038) | annotations and labels | control fields, source package, maintainer scripts with their text, copyright file | Ansible versions |
+| Package details | Details, after the dependencies and an image's facts | runtimes, types, unpacked size, files, install script, publisher | title, minimum client, package types, language, copyright, licence acceptance, development dependency, target frameworks as chips, the dependencies' frameworks, symbols; the release notes a section of their own (R-NUGET-038) | annotations and labels | control fields, source package, maintainer scripts with their text, copyright file | Ansible versions; of a role read through a remote the minimum Ansible version and the platforms with their releases ([formats/ansible.md](formats/ansible.md) R-ANS-056) |
 | Authors | Details, after Package details | yes | yes | annotation, label | (Maintainer in Package details) | yes |
 | Size | the facts line, in the unit a person reads ([Q-UI-1316](#q-ui-1316--a-size-is-said-in-the-unit-a-person-reads-wherever-it-stands)) | yes | yes | yes | yes, Installed size in Package details | yes |
 | Dates, downloads | the facts line; the table of versions ([R-UI-222](#r-ui-222--every-table-of-versions-says-each-versions-downloads-and-an-images-digest)) | yes | yes | Pushed or Fetched | yes | yes |
@@ -34974,8 +34977,8 @@ rule is per package, by what is there ("wenn die dafür notwendigen Metainformat
 
 The sentence says "to show", not "carries none": a caller who may not read the repository's wiki is told no README exists (R-UI-057,
 Q-UI-244), so the page must not claim more than it was told. A NuGet package's description in the nuspec is not a document to read:
-the README is the file the nuspec names. A collection without documentation (a role archive) has no Documentation tab and opens on its
-first tab, as before.
+the README is the file the nuspec names. A collection without documentation has no Documentation tab and opens on its first tab, as
+before; a role opens on its README.
 
 **Choice:** (a). **Applied in the spec:** R-UI-218, R-UI-111. Code: `firstTab` and the tab list of
 [package-version.ts](../../web/src/app/features/packages/package-version.ts). Tests:

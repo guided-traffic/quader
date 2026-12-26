@@ -1,6 +1,7 @@
 package catalogue_test
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -126,6 +127,8 @@ func public(repos ...string) iface.CataloguePublic {
 type pkg struct {
 	id, name, repo string
 	versions       []string
+	// format and key are npm and the name when empty.
+	format, key string
 	// grade is the summary's vulnerabilityGrade; nil for none.
 	grade map[string]any
 }
@@ -141,7 +144,7 @@ func (r *rig) publish(pkgs ...pkg) {
 	var items []map[string]any
 	for _, p := range pkgs {
 		summary := map[string]any{
-			"id": p.id, "format": "npm", "name": p.name, "key": p.name, "description": "the " + p.name + " package",
+			"id": p.id, "format": cmp.Or(p.format, "npm"), "name": p.name, "key": cmp.Or(p.key, p.name), "description": "the " + p.name + " package",
 			"latestVersion": p.versions[len(p.versions)-1], "keywords": []string{"kw-" + p.name}, "repositories": []string{p.repo},
 			"createdAt": "2026-11-01T00:00:00Z", "updatedAt": "2026-11-0" + fmt.Sprint(len(items)+1) + "T00:00:00Z", "versionCount": len(p.versions),
 		}

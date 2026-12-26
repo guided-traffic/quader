@@ -314,5 +314,21 @@ func describeRole(v rows.RoleView) formats.ViewData {
 	}
 }
 
+// describeRoleArchive adds what the archive of the version says of the role to what the screens show of it (R-ANS-056): the licences in the
+// generic field, the minimum Ansible version and the platforms beside the member "role". A fact the archive does not name is absent.
+func describeRoleArchive(d formats.ViewData, a rows.RoleArchiveView) formats.ViewData {
+	d.Licenses = a.Licenses
+	if d.Metadata == nil {
+		d.Metadata = map[string]any{}
+	}
+	if a.MinAnsibleVersion != "" {
+		d.Metadata["minAnsibleVersion"] = a.MinAnsibleVersion
+	}
+	if len(a.Platforms) > 0 {
+		d.Metadata["platforms"] = a.Platforms
+	}
+	return d
+}
+
 // isRole reports whether a package name is a role's (Q-ANS-36).
 func isRole(name string) bool { return strings.HasPrefix(name, RolePrefix) }

@@ -1,6 +1,7 @@
 package ansible
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -34,7 +35,7 @@ func (remoteAdapter) InspectsFill(p formats.Path) bool {
 // and its declared identity must be the path's: another namespace, name or version is 502 upstream_unavailable with the reason
 // identity_mismatch, and an archive the reader refuses cannot be checked and is refused alike; one past a bound is refused in Quader's
 // name ([boundCrossed]). A role archive has no manifest: it must be a gzip-compressed tar archive within the same bounds, and nothing
-// else of it is claimed (R-ANS-020, H-840).
+// else of it is claimed (R-ANS-020, H-840). What it says of the role is read in the same pass and refuses nothing (R-ANS-056).
 func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	t, err := parseTarget(p)
 	if err != nil {
@@ -47,14 +48,15 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	defer func() { _ = body.Close() }()
 	lim := untrusted.DefaultLimits().Tighten(a.f.Descriptor().Limits)
 	if t.kind == kindRoleArchive {
-		if err := checkRoleArchive(ctx, body, lim, RolePackage(t.roleID)+" "+t.roleRef); err != nil {
+		facts, err := checkRoleArchive(ctx, body, lim, RolePackage(t.roleID)+" "+t.roleRef)
+		if err != nil {
 			return nil, err
 		}
 		// The role's package and the version's name, which the commit records as a cached collection's (R-ANS-056); nothing of the
 		// archive is claimed.
 		return &formats.Inspection{
 			Package: RolePackage(t.roleID), Version: t.roleRef, Properties: map[string]string{"ansible.role_id": t.roleID},
-			Payload: &inspectedRole{id: t.roleID, fetchDocs: memberSettings(rc.Settings).FetchDocumentation},
+			Payload: &inspectedRole{id: t.roleID, facts: facts, fetchDocs: memberSettings(rc.Settings).FetchDocumentation},
 		}, nil
 	}
 	// The changelog and the fragments are read in the same pass (R-ANS-053, R-ANS-063): the upstream's docs-blob carries neither, and the
@@ -203,12 +205,13 @@ func (a remoteAdapter) putManifest(ctx context.Context, tx formats.Tx, c formats
 // inspectedRole is what InspectFill hands the commit of a role archive.
 type inspectedRole struct {
 	id        string
+	facts     rows.RoleArchive
 	fetchDocs bool
 }
 
 // commitRole records the generic package and version rows of a role archive a remote cached (R-ANS-056): the package "role/<id>"
-// (Q-ANS-36) with the display name "<owner>.<name>" when the lookup's facts are there, the version named as the upstream names it, and
-// the fetch of the role's README when it has none for the role's commit. A role whose facts are not there yet keeps the display name
+// (Q-ANS-36) with the display name "<owner>.<name>" when the lookup's facts are there, the version named as the upstream names it, what
+// the archive says of the role (Q-ANS-19880), and the fetch of the role's README when it has none for the role's commit. A role whose facts are not there yet keeps the display name
 // "role/<id>" until its next lookup.
 func commitRole(ctx context.Context, tx formats.Tx, c formats.CommitEvent, r *inspectedRole) error {
 	st, err := storeOf(c.Data)
@@ -253,6 +256,12 @@ func commitRole(ctx context.Context, tx formats.Tx, c formats.CommitEvent, r *in
 		if _, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: in.Version, DisplayVersion: in.Version, LeadItem: &c.Item}); err != nil {
 			return err
 		}
+	}
+	changed, err := st.PutRoleArchive(ctx, tx, c.Item.ID, r.facts)
+	if err != nil {
+		return err
+	}
+	if changed || !linked {
 		if _, _, err := c.Packages.BumpRevision(ctx, pkg); err != nil {
 			return err
 		}
@@ -274,27 +283,29 @@ func boundCrossed(of, detail string, cause error) error {
 // archive (Q-ANS-176): a gzip-compressed tar archive without a hard link, a duplicate name, a bomb or data after its end. A symbolic link
 // is admitted when its target stays inside the role's directory, the first segment of its name, which is the check ansible-galaxy role
 // install makes before it extracts one (Q-ANS-91); the link is not followed. The PAX global header with the commit, with which every archive
-// GitHub serves starts, is passed over, and any other is refused (Q-ANS-179).
-func checkRoleArchive(ctx context.Context, body io.Reader, lim untrusted.Limits, of string) error {
+// GitHub serves starts, is passed over, and any other is refused (Q-ANS-179). It returns what the archive says of the role (R-ANS-056),
+// read from the files of its meta directory as the pass meets them; a fact that cannot be read is no refusal.
+func checkRoleArchive(ctx context.Context, body io.Reader, lim untrusted.Limits, of string) (rows.RoleArchive, error) {
 	ctx, cancel := lim.Context(ctx)
 	defer cancel()
 	tr := untrusted.NewTarGz(ctx, body, lim, untrusted.ContainedSymlinks(), untrusted.GlobalHeaders())
-	refused := func(err error) error {
+	facts := docgen.NewRoleArchiveReader()
+	refused := func(err error) (rows.RoleArchive, error) {
 		if e, ok := errs.As(err); ok && e.Kind == errs.TooLarge {
-			return boundCrossed(of, e.Detail, err)
+			return rows.RoleArchive{}, boundCrossed(of, e.Detail, err)
 		}
-		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream served a role archive that Quader refuses (invalid_archive): "+err.Error(), errs.WithCause(err))
+		return rows.RoleArchive{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream served a role archive that Quader refuses (invalid_archive): "+err.Error(), errs.WithCause(err))
 	}
 	for {
 		e, err := tr.Next()
 		if errors.Is(err, io.EOF) && !untrusted.IsRefused(err) && !untrusted.IsTooLarge(err) {
-			return nil
+			return facts.Facts(), nil
 		}
 		if err != nil {
 			if untrusted.IsRefused(err) || untrusted.IsTooLarge(err) {
 				return refused(err)
 			}
-			return err
+			return rows.RoleArchive{}, err
 		}
 		if e.Link {
 			if top, _, _ := strings.Cut(strings.TrimPrefix(e.Name, "./"), "/"); e.Target != top && !strings.HasPrefix(e.Target, top+"/") {
@@ -305,11 +316,25 @@ func checkRoleArchive(ctx context.Context, body io.Reader, lim untrusted.Limits,
 		if e.Dir {
 			continue
 		}
-		if _, err := tr.Stream(io.Discard); err != nil {
+		var body bytes.Buffer
+		dst, wanted := io.Discard, facts.Wants(e.Name, e.Size)
+		if wanted {
+			dst = &body
+		}
+		if _, err := tr.Stream(dst); err != nil {
 			if untrusted.IsRefused(err) || untrusted.IsTooLarge(err) {
 				return refused(err)
 			}
-			return err
+			return rows.RoleArchive{}, err
+		}
+		if wanted {
+			facts.Take(e.Name, body.Bytes())
 		}
 	}
+}
+
+// ReadRoleArchive reads what a stored role archive says of the role, under the bounds and the refusals of its fill: for the reindex of a
+// remote (R-ANS-044).
+func ReadRoleArchive(ctx context.Context, body io.Reader) (rows.RoleArchive, error) {
+	return checkRoleArchive(ctx, body, untrusted.DefaultLimits().Tighten((&Format{}).Descriptor().Limits), "a role")
 }

@@ -29,7 +29,7 @@ import { TerraformDocs } from './terraform-docs';
 import { TerraformInterface } from './terraform-interface';
 import { TerraformModuleViews } from './terraform-module-views';
 import { DebChangelog, DebCopyright, DebFiles, DebScripts } from './deb-contents';
-import { AnsibleRoleFacts, AnsibleRoleReadmeNote, roleFacts, roleRemote } from './ansible-role';
+import { AnsibleRoleFacts, AnsibleRoleReadmeNote, platformReleases, roleFacts, rolePlatforms, roleRemote } from './ansible-role';
 import { DeliveryNote } from './delivery-note';
 import { vsxDependencies, vsxExtension, vsxLinks, vsxNamed } from './vsx-facts';
 import { VsxExtensionView } from './vsx-extension';
@@ -600,6 +600,9 @@ export class PackageVersionView {
           ? $localize`:@@pkg.tab.dataset-card:Dataset card`
           : $localize`:@@pkg.tab.model-card:Model card`;
     const readme: TabEntry[] = this.readmeTab() !== 'none' ? [{ id: 'readme', label: readmeLabel }] : [];
+    // A role opens on its README; its documentation is the one page of its entry points, so there is no list of contents (R-ANS-056).
+    const role = this.role() !== null;
+    const readmeFirst = this.docsFirst() || role;
     // An Ollama tag opens on what a person reads of its model, or on the models of its list (formats/ollama.md R-OLL-018).
     const ollama = this.ollama();
     const model: TabEntry[] =
@@ -608,12 +611,12 @@ export class PackageVersionView {
         : [{ id: 'model', label: ollama.kind === 'list' ? $localize`:@@pkg.tab.ollama-models:Models` : $localize`:@@pkg.tab.ollama-model:Model` }];
     return [
       ...model,
-      ...(this.docsFirst() ? readme : []),
+      ...(readmeFirst ? readme : []),
       ...(gradedFirst ? vulnerabilities : []),
       ...(this.docsAnnounced() || this.providerDocs() !== null
         ? [{ id: 'documentation' as const, label: $localize`:@@pkg.tab.documentation:Documentation` }]
         : []),
-      ...(this.docsAnnounced() && announcement?.state !== 'none'
+      ...(this.docsAnnounced() && announcement?.state !== 'none' && !role
         ? [
             {
               id: 'contents' as const,
@@ -622,7 +625,7 @@ export class PackageVersionView {
             },
           ]
         : []),
-      ...(this.docsFirst() ? [] : readme),
+      ...(readmeFirst ? [] : readme),
       // A Terraform module's inputs and outputs, then its submodules and examples, each with its README (R-TF-022). The two lists
       // carry no count in the strip: the list shows it, and eight tabs of a module version in German fit at 1,024 px only without.
       ...(this.moduleInterface() !== null ? [{ id: 'inputs' as const, label: $localize`:@@pkg.tab.inputs:Inputs` }] : []),
@@ -935,6 +938,9 @@ export class PackageVersionView {
         return [];
     }
   });
+  /** The platforms a role's archive names, with their releases (R-ANS-056). */
+  protected readonly rolePlatforms = computed(() => rolePlatforms(this.detail()));
+  protected readonly platformReleases = platformReleases;
   /** The platforms of a Terraform provider version with the hashes a lock file records (formats/terraform.md R-TF-013). */
   protected readonly terraformPlatforms = computed(() => {
     const d = this.detail();

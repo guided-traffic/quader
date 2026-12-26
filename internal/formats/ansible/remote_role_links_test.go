@@ -22,7 +22,7 @@ func TestR_ANS_010_ARoleArchiveHoldsALinkInsideTheRolesDirectory(t *testing.T) {
 		{Name: top + "/tasks/main.yml", Body: []byte("- name: x\n")},
 		{Name: top + "/tasks/alias.yml", Type: tar.TypeSymlink, Link: "main.yml"},
 	})
-	if err := checkRoleArchive(context.Background(), bytes.NewReader(good), untrusted.DefaultLimits(), "role/16 1.0.0"); err != nil {
+	if _, err := checkRoleArchive(context.Background(), bytes.NewReader(good), untrusted.DefaultLimits(), "role/16 1.0.0"); err != nil {
 		t.Errorf("a link beside its target: %v", err)
 	}
 	leaving := collectiontest.Pack([]collectiontest.Entry{
@@ -30,7 +30,7 @@ func TestR_ANS_010_ARoleArchiveHoldsALinkInsideTheRolesDirectory(t *testing.T) {
 		{Name: "other/x.yml", Body: []byte("x\n")},
 		{Name: top + "/tasks/out.yml", Type: tar.TypeSymlink, Link: "../../other/x.yml"},
 	})
-	err := checkRoleArchive(context.Background(), bytes.NewReader(leaving), untrusted.DefaultLimits(), "role/16 1.0.0")
+	_, err := checkRoleArchive(context.Background(), bytes.NewReader(leaving), untrusted.DefaultLimits(), "role/16 1.0.0")
 	if errs.KindOf(err) != errs.UpstreamFailed || !strings.Contains(err.Error(), "tasks/out.yml") {
 		t.Errorf("a link that leaves the role's directory: %v", err)
 	}
@@ -41,12 +41,13 @@ func TestR_ANS_010_ARoleArchiveHoldsALinkInsideTheRolesDirectory(t *testing.T) {
 func TestR_ANS_020_ARoleArchiveStartsWithTheGlobalHeaderOfGitArchive(t *testing.T) {
 	const top = "geerlingguy-ansible-role-docker-7.4.1"
 	check := func(records map[string]string) error {
-		return checkRoleArchive(context.Background(), bytes.NewReader(collectiontest.Pack([]collectiontest.Entry{
+		_, err := checkRoleArchive(context.Background(), bytes.NewReader(collectiontest.Pack([]collectiontest.Entry{
 			{Name: "pax_global_header", Global: records},
 			{Name: top, Dir: true},
 			{Name: top + "/tasks/main.yml", Body: []byte("- name: x\n")},
 			{Name: top + "/tasks/alias.yml", Type: tar.TypeSymlink, Link: "main.yml"},
 		})), untrusted.DefaultLimits(), "role/16 1.0.0")
+		return err
 	}
 	if err := check(map[string]string{"comment": strings.Repeat("0a", 20)}); err != nil {
 		t.Errorf("as git archive writes it: %v", err)

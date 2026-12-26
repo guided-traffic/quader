@@ -699,13 +699,17 @@ export function debLongDescription(m: Record<string, unknown>): DescriptionBlock
 }
 
 /**
- * The facts of an Ansible collection version (R-ANS-026): the Ansible versions it needs. Its tags are the version's keywords, its
+ * The facts of an Ansible collection version (R-ANS-026): the Ansible versions it needs, of a role's the minimum its archive names
+ * (R-ANS-056). Its tags are the version's keywords, its
  * dependencies, authors and links are shown as for the other formats (R-UI-221).
  */
 export function ansibleFacts(d: PackageVersion): [string, string][] {
   if (d.format !== 'ansible') return [];
-  const requires = text(d.metadata['requiresAnsible']);
-  return requires === '' ? [] : [[$localize`:@@pkg.meta.ansible-requires:Requires Ansible`, requires]];
+  const entries: [string, string][] = [
+    [$localize`:@@pkg.meta.ansible-requires:Requires Ansible`, text(d.metadata['requiresAnsible'])],
+    [$localize`:@@pkg.role.min-ansible:Minimum Ansible version`, text(d.metadata['minAnsibleVersion'])],
+  ];
+  return entries.filter((e) => e[1] !== '');
 }
 
 /**

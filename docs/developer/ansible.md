@@ -164,7 +164,8 @@ header with that scheme or none (Cargo's bare token, Q-AUTH-693). Everywhere els
 [00068_ansible_collections](../../internal/meta/postgres/migrations/00068_ansible_collections.sql) and
 [00069_ansible_import_tasks](../../internal/meta/postgres/migrations/00069_ansible_import_tasks.sql) create the tables of R-ANS-011; the
 table of the announced digests of a remote, [00070_ansible_upstream_versions](../../internal/meta/postgres/migrations/00070_ansible_upstream_versions.sql), comes with the remote class, and the facts of the roles a remote read
-(`ansible_roles`, the migration `ansible_roles`, R-ANS-056) with the group `RoleStore` of the port ([roles_store.go](../../internal/formatdata/ansible/roles_store.go)). The port is `Store` in [store.go](../../internal/formats/ansible/store.go),
+(`ansible_roles`, the migration `ansible_roles`, R-ANS-056) with the group `RoleStore` of the port ([roles_store.go](../../internal/formatdata/ansible/roles_store.go)), which also keeps what a role's archive says of it (`ansible_role_archives`,
+[role_archives_store.go](../../internal/formatdata/ansible/role_archives_store.go), Q-ANS-19880). The port is `Store` in [store.go](../../internal/formats/ansible/store.go),
 implemented by [internal/formatdata/ansible](../../internal/formatdata/ansible/port.go). It speaks repository ids and the values of the `rows` leaf
 (Q-ANS-33), carries no revision column (Q-ANS-31), and its reindex step is `RebuildRows`, the enqueue being the `Reindexer` the endpoint
 already finds (Q-ANS-32). The job kinds `ansible-reindex` and `ansible-import-task-sweep` are registered in [jobs.go](../../internal/formatdata/ansible/jobs.go).

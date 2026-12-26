@@ -7327,7 +7327,7 @@ export interface paths {
                 version: components["parameters"]["PackageVersionPath"];
                 /** @description The content type of the entry, the Galaxy's `content_type` (`module`, `lookup`, `filter`, `role`, ...). */
                 type: string;
-                /** @description The content name of the entry, the Galaxy's `content_name` (letters, digits, `_` and `.`). */
+                /** @description The content name of the entry, the Galaxy's `content_name` (letters, digits, `_` and `.`; a role of its own is named by its upstream, with `-` too). */
                 name: string;
             };
             cookie?: never;
@@ -22367,7 +22367,7 @@ export interface components {
              *     - Ansible Galaxy (formats/ansible.md R-ANS-026, R-ANS-056): `sha256`, `requiresAnsible`, `dependencies` (collection to
              *       range), `authors`, `repositoryUrl`, `homepage`, `documentationUrl`, `bugsUrl`, `docs` (the documentation's announcement,
              *       wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
-             *       `role`.
+             *       `role`, `minAnsibleVersion` and `platforms` (each `name` and `versions`), a fact the role's archive does not name absent.
              *     - Terraform (formats/terraform.md R-TF-013, R-TF-022, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`,
              *       `files`, `publishedAt`, `archive`, a provider version's `providerDocs` (the announcement of its documentation) and a module
              *       version's `moduleDocs` (what it documents beside its README); both wiki content, absent for a caller who may not read the
@@ -48233,7 +48233,7 @@ export interface operations {
                 version: components["parameters"]["PackageVersionPath"];
                 /** @description The content type of the entry, the Galaxy's `content_type` (`module`, `lookup`, `filter`, `role`, ...). */
                 type: string;
-                /** @description The content name of the entry, the Galaxy's `content_name` (letters, digits, `_` and `.`). */
+                /** @description The content name of the entry, the Galaxy's `content_name` (letters, digits, `_` and `.`; a role of its own is named by its upstream, with `-` too). */
                 name: string;
             };
             cookie?: never;

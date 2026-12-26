@@ -20,6 +20,9 @@ import (
 const (
 	maxYAMLNodes = 20000
 	maxYAMLDepth = 24
+	// maxExpandedText is the most bytes of scalars a tree holds once its aliases are expanded (parseYAMLExpanded), each copy counted: the
+	// bound of an entry, which a text past it would not fit either.
+	maxExpandedText = 1 << 20
 	// indicatorsPerNode is how many indicators (yamlscan.Indicators) a text may hold per node of its bound before it is refused unparsed.
 	// The structure of a text holds about one per node at most; the rest is room for the commas and colons of prose, which the scan counts too.
 	indicatorsPerNode = 2
@@ -91,10 +94,11 @@ func parseYAMLWithin(text string, maxNodes int) (*yaml.Node, error) {
 	return &root, nil
 }
 
-// parseYAMLExpanded parses a role's argument specs (R-ANS-052): an anchor and a plain alias are admitted, and the tree returned holds a copy
-// of the anchored node in place of each alias, so the walkers never see an alias. Every node of the expanded tree counts against
-// maxYAMLNodes and its depth against maxYAMLDepth, so an alias bomb is refused by the copies it would make. A tag and a merge key stay
-// refused. Only the argument specs are read this way, as ansible-doc reads them; DOCUMENTATION, RETURN and a changelog keep the refusals.
+// parseYAMLExpanded parses a role's argument specs (R-ANS-052) and the meta/main.yml of a role of its own (R-ANS-056): an anchor and a
+// plain alias are admitted, and the tree returned holds a copy of the anchored node in place of each alias, so the walkers never see an
+// alias. Every node of the expanded tree counts against maxYAMLNodes, its depth against maxYAMLDepth and its text against maxExpandedText,
+// so an alias bomb is refused by the copies it would make. A tag and a merge key stay refused. Only these files are read this way, as
+// ansible-doc reads the specs; DOCUMENTATION, RETURN and a changelog keep the refusals.
 func parseYAMLExpanded(text string) (*yaml.Node, error) {
 	root, err := parseTree(text, maxYAMLNodes)
 	if err != nil {
@@ -103,7 +107,7 @@ func parseYAMLExpanded(text string) (*yaml.Node, error) {
 	if root.Kind == 0 {
 		return nil, nil
 	}
-	nodes := 0
+	nodes, textBytes := 0, 0
 	var expand func(n *yaml.Node, depth int) (*yaml.Node, error)
 	expand = func(n *yaml.Node, depth int) (*yaml.Node, error) {
 		if nodes++; nodes > maxYAMLNodes || depth > maxYAMLDepth {
@@ -114,6 +118,9 @@ func parseYAMLExpanded(text string) (*yaml.Node, error) {
 				return nil, errYAMLRefused
 			}
 			n = n.Alias
+		}
+		if textBytes += len(n.Value); textBytes > maxExpandedText {
+			return nil, errYAMLRefused
 		}
 		if n.Style&yaml.TaggedStyle != 0 || n.Kind == yaml.ScalarNode && n.Tag == "!!merge" {
 			return nil, errYAMLRefused

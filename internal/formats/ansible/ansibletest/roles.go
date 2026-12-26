@@ -2,6 +2,7 @@ package ansibletest
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -143,6 +144,22 @@ func (s *Store) RoleFacts(repoID, id int64) (rows.Role, bool) {
 
 // ViewRoles answers nothing: the package screens of a role are tested against PostgreSQL.
 func (s *Store) ViewRoles(context.Context, []int64, bool) ([]rows.RoleView, error) { return nil, nil }
+
+// ViewRoleArchives answers nothing, as ViewRoles.
+func (s *Store) ViewRoleArchives(context.Context, []int64) ([]rows.RoleArchiveView, error) {
+	return nil, nil
+}
+
+// PutRoleArchive keeps what a role's archive says by its item.
+func (s *Store) PutRoleArchive(_ context.Context, _ formats.Tx, itemID int64, a rows.RoleArchive) (bool, error) {
+	defer s.lock()()
+	if s.roleArchives == nil {
+		s.roleArchives = map[int64]rows.RoleArchive{}
+	}
+	changed := !reflect.DeepEqual(s.roleArchives[itemID], a)
+	s.roleArchives[itemID] = a
+	return changed, nil
+}
 
 func (k roleKey) String() string {
 	return strconv.FormatInt(k.repo, 10) + "/role/" + strconv.FormatInt(k.id, 10)

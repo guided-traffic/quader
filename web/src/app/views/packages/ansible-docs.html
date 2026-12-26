@@ -97,8 +97,8 @@
     }
   </ng-template>
 
-  <div class="browse docs" [class.has-selection]="hasSelection()">
-    @if (tree(); as t) {
+  <div class="browse docs" [class.has-selection]="hasSelection()" [class.readme-only]="alone()">
+    @if (!alone() && tree(); as t) {
       <section class="pane pane-tree" aria-labelledby="docs-tree-heading">
         <h2 id="docs-tree-heading" class="visually-hidden" i18n="@@docs.tree.heading">Documentation</h2>
         <div class="pane-head tree-toolbar">
@@ -158,7 +158,7 @@
     <section class="pane pane-details" aria-labelledby="docs-page-heading">
       <h2 id="docs-page-heading" class="visually-hidden" i18n="@@docs.page.heading">Page</h2>
       <div class="pane-body details-body" #pagePane>
-        @if (tree()) {
+        @if (!alone()) {
           <button type="button" class="btn btn-tertiary back" (click)="back()">
             <span class="material-icons" aria-hidden="true">arrow_back</span>
             <ng-container i18n="@@docs.back">Back to the tree</ng-container>

@@ -814,7 +814,7 @@ Priority: **P1** · Covers: PKG-ANSIBLE-009
 
 | What Quader keeps | Read from | Stays while the remote holds |
 |---|---|---|
-| The listed version of a collection or a role; a collection version's manifest, changelog, fragments and signatures | the archive | the archive |
+| The listed version of a collection or a role; a collection version's manifest, changelog, fragments and signatures; what a role's archive says of it | the archive | the archive |
 | The documentation of a version | its `docs-blob/` document | that document or the archive |
 | The announced digest and the documentation's fetch row | the version document | that document or the archive |
 | The upstream's deprecation of a collection | the collection document | that document or an archive of the collection |
@@ -912,6 +912,7 @@ serves the three role operations of the client, in the `v1` shape:
   the limits of R-ANS-031, its compression ratio held as a collection's (Q-ANS-176), and that the identity of nothing is claimed ([H-840](#h-840--a-role-archive-has-no-announced-digest-and-the-source-is-not-byte-stable)); under `integrity.checksumPolicy: require` the archive is
   refused with 502 `upstream_digest_missing`, as the policy says. The PAX global header with the commit, with which GitHub's archives start,
   is passed over; any other is refused with 502 `upstream_failed` ([Q-ANS-179](#q-ans-179--a-role-archive-may-start-with-the-global-header-of-git-archive)).
+  The same pass reads what the archive says of the role (R-ANS-056); a fact it cannot read refuses no archive.
 - **Names** ([Q-ANS-36](#q-ans-36--a-role-is-a-package-of-the-cores-name-machinery-named-role-and-its-id)). A role document has no `<ns>.<name>` package. The version pages and the archives of a role are classified as
   metadata and artifacts of the package `role/<id>`, which no collection can have, and the format's name rule takes that name: the URL map of
   the archive, the include and exclude patterns of the repository, the delivery rules, the grants and the shadowing check treat a role
@@ -922,7 +923,7 @@ serves the three role operations of the client, in the `v1` shape:
   counts only the roles it lists, with no link past it (Q-ANS-168). The screens show the package by its display name `<owner>.<name>` and say which name the rules see (R-ANS-056).
 - **What a remote keeps of a role** (R-ANS-056). The fill of a lookup records the facts of its roles (owner, name, description, tags,
   repository, download count, commit), the fill of a role archive records the package `role/<id>` and the version, as a cached
-  collection's are (Q-ANS-76), and the README is the stored content document `roles/<id>/content.json` of `v1/roles/<id>/content/`,
+  collection's are (Q-ANS-76), with the facts the archive itself names, and the README is the stored content document `roles/<id>/content.json` of `v1/roles/<id>/content/`,
   fetched by the job of R-ANS-042. None of it changes a document a client is served.
 - **Not mirrored.** The mirror (R-ANS-021) never reads the role index.
 - A remote whose upstream has no `v1` answers 404 in the `v1` shape for these routes.
@@ -1895,10 +1896,11 @@ none, whose `generator` is below `docgen.Version`, or whose changelog row (R-ANS
 yields no documentation records an empty set of its generator, at the publish and in the step, which reads as none and is not read again
 ([Q-ANS-167](#q-ans-167--an-archive-without-documentation-records-an-empty-set-that-reads-as-none)). For a remote
 repository the job reads the changelog and the fragments (R-ANS-063) of every cached archive whose changelog row is missing or older, from the archive in the store and without asking the upstream;
+a second step reads the facts of every cached role archive (R-ANS-056) whose row is missing or older;
 its other documentation is fetched by the job `ansible-docs-fill` (R-ANS-042). `RebuildRemoteDocs` of the port, which would re-derive a remote's rows from the
 stored `docs-blob/` documents, is not called by the job (read on 2026-11-26). The enqueue of a restore (R-BAK-008) covers it, and the task
 `describe` ([operations-and-observability.md](../operations-and-observability.md) R-OPS-019) has an Ansible Galaxy entry that queues the
-job for every local and remote repository that holds a version whose changelog row is missing or older, or whose generated rows are older, than
+job for every local and remote repository that holds a version whose changelog row, or a role version whose row of facts, is missing or older, or whose generated rows are older, than
 `docgen.Version` ([Q-ANS-99](#q-ans-99--the-task-describe-queues-the-reindex-of-what-an-older-generator-made)): a worker that starts queues
 that task while such a repository exists, so an upgrade that raises the generator rebuilds what was published or cached before it without an
 operator's act, under the task's bounds. A step never changes stored bytes of an archive, writes rows in one
@@ -2227,11 +2229,13 @@ The generator reads a role's argument specs, as ansible-doc does for `-t role`
   `parameter-<entry point>--<path>`, as the documentation site spells it; `O(x)` in an entry point's prose links to its own option, and
   `O(ns.coll.role#role:entry:path)` to that anchor on the role's page when the tree holds the role (R-ANS-048's grammar, `docgen.PageLink`).
 - **The protocol document** (R-ANS-035) carries a generated role's entry points in `doc_strings.doc.entry_points`; a Galaxy's
-  `doc_strings` of a role is `{}` (community.sops 2.2.1, read 2026-11-26), so a remote's role has none
-  ([H-2141](#h-2141--a-remotes-role-has-no-entry-points)).
+  `doc_strings` of a role is `{}` (community.sops 2.2.1, read 2026-11-26), so a role inside a collection of a remote has none
+  ([H-5177](#h-5177--a-role-inside-a-collection-read-through-a-remote-shows-no-entry-points)).
+- **A role of its own**, read through a remote, has its entry points from its archive: the same files below the role's directory, read and
+  shown the same way (R-ANS-056).
 - **Anchors.** The specs are read under R-ANS-034's refusals with one exception: an anchor and a plain alias (an option shared between
-  entry points, as `sensu.sensu_go`'s roles do) are expanded, each copy counted against the 20,000 nodes and the depth of 24, so an alias
-  bomb is refused. A tag and a merge key stay refused. A role whose specs cannot be read keeps its README and has no entry points, with a
+  entry points, as `sensu.sensu_go`'s roles do) are expanded, each copy counted against the 20,000 nodes, the depth of 24 and 1 MiB of
+  text, the bound of an entry, so an alias bomb is refused. A tag and a merge key stay refused. A role whose specs cannot be read keeps its README and has no entry points, with a
   warning.
 
 Acceptance criteria:
@@ -2379,7 +2383,8 @@ Galaxy of 2026-11-25, recorded in `internal/formats/ansible/testdata/roles/`):
 | README | `v1/roles/<id>/content/`: `readme` (the file name) and `readme_html` (the HTML the Galaxy rendered; no Markdown is answered) | The README, the first thing of the page, the upstream's HTML sanitized on every serving (R-ANS-039) |
 | Download count | `download_count` | "Downloads at the upstream", named apart from Quader's own downloads |
 | Dependencies | `summary_fields.dependencies` | The dependencies, as names |
-| Minimum Ansible version, platforms, licence | not in the API: the role's `meta/main.yml` holds them | Not shown ([H-2120](#h-2120--a-roles-minimum-ansible-version-platforms-and-licence-are-not-shown)) |
+| Minimum Ansible version, platforms, licence | not in the API: the role's `meta/main.yml` holds them | Read from the archive of the version: the licence in the line of facts below the title, as every format's, the minimum Ansible version and the platforms with their releases among the package details; a fact the archive does not name has no row |
+| Entry points | not in the API: the role's argument specs hold them | The tab Documentation of the version, when the archive names any: each entry point with its options in the tables of a collection's role (R-ANS-052) |
 | `role info` | the lookup | Served (R-ANS-020) |
 | `role search` | `v1/search/roles/` | Passed through (below) |
 
@@ -2393,6 +2398,23 @@ Galaxy of 2026-11-25, recorded in `internal/formats/ansible/testdata/roles/`):
 - **The package.** The fill of a role archive records the package `role/<id>` (display name `<owner>.<name>` when the facts are there,
   `role/<id>` otherwise) and the version named as the upstream names it, with the archive as its file, as a cached collection's are
   (Q-ANS-76). A version that is no semantic version sorts before the others (the order of R-ANS-002).
+- **What the archive says** ([Q-ANS-19880](#q-ans-19880--what-a-roles-archive-says-of-it-is-kept-in-a-row-of-the-archive)). The check of
+  a role archive (R-ANS-020) reads `galaxy_info` (`min_ansible_version`, `license`, `platforms`) of the role's `meta/main.yml` and the entry
+  points of its argument specs, and the fill writes them in one row of `ansible_role_archives` that goes with the archive. The role is the
+  directory with the shortest path that has one of the files of R-ANS-052 below `meta/`. The bounds:
+
+  | What | Bound | Past it |
+  |---|---|---|
+  | Each file read | 512 KiB; YAML as R-ANS-052 reads it | None of the facts of that file |
+  | Minimum Ansible version | 64 characters on one line | Not shown |
+  | Licences | 8, each 256 characters on one line | The first 8; a longer one is left out |
+  | Platforms, their releases | 64 of 64 characters, each with 32 of 32 characters | The first ones; a longer one is left out |
+  | Entry points with their options | 1 MiB as stored, the bound of an entry (R-ANS-031) | No entry points |
+
+  The archive is stored and served the same whatever it names. A virtual repository's version shows what the archive of the member it is
+  served from says; a Bastion's page shows what the main installation's does. The documentation operations (R-ANS-036) answer a role with entry
+  points as a version with one entry of type `role`, named by the role, and one without as a version without documentation. The entry points are
+  wiki content (R-ANS-037).
 - **The README.** The content document `roles/<id>/content.json` is a metadata document of the role's package, fetched through the engine
   from `<v1>roles/<id>/content/` by the job ansible-docs-fill (R-ANS-042) with the role's package as its name, and never served to a client.
   Its fill records the HTML (at most 512 KiB as stored, Q-ANS-220; a larger one is `unavailable` with the reason `too_large`) and the file name; a document
@@ -2430,6 +2452,11 @@ Acceptance criteria:
   and served without script; a role cached without facts is named by its next lookup; `role search` passes through once per search and
   replica, refuses a page size above its bound without an upstream request, leaves out a role the rules block, whose install is refused
   with the rules' reason; `role info` names the description.
+- What the archive says: `TestR_ANS_056_ARoleArchiveNamesItsFacts` and `TestR_ANS_056_ARoleArchivesFactsAreBounded` (unit, milliseconds),
+  and in `ansibleremote` `TestR_ANS_056_ARolesPageShowsWhatItsArchiveNames`: the facts and the entry points on the page of a role installed
+  through a remote and through a virtual repository of it, none for a role that names none, rebuilt by the reindex, gone with the archive.
+- The renders `package-version-ansible-role`, `package-version-ansible-role-details`, `package-version-ansible-role-doc` and
+  `package-version-ansible-role-bare`.
 - End-to-end (the set `ansible`, one case, about 5 s): `ansible-galaxy role search pip` through a remote of the stub prints
   `geerlingguy.pip` and its description.
 
@@ -5564,6 +5591,32 @@ stored before this is found by a similar name once it is built again.
 
 **Applied in the spec:** R-ANS-058; [api-and-ui.md](../api-and-ui.md) R-API-062.
 
+### Q-ANS-19880 · What a role's archive says of it is kept in a row of the archive
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-100, H-2120 and H-2141 closed) — selected from the options below; it
+stands until the owner objects. **Built.** R-ANS-018, R-ANS-020, R-ANS-044, R-ANS-052, R-ANS-056.
+
+Context: the owner decided on 2026-12-26 that a role's page shows its minimum Ansible version, its platforms, its licence and its entry points.
+None is in the Galaxy's API; all are in the role's archive, which the fill reads once to check it. The facts of `ansible_roles` are one row
+per role and stand for a lookup (Q-ANS-14850); an archive speaks for one version.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Columns of `ansible_roles` | No table | One row for every version of a role; it stays while a lookup stands, so it would outlive the archive it was read from |
+| (b) The entry points as rows of `ansible_version_docs`, the rest beside them | The documentation search finds them | Those rows name no archive: each way an archive goes would have to remove them; two places for one read |
+| **(c) A table `ansible_role_archives`, one row per archive, which references its item with `ON DELETE CASCADE` (chosen)** | Goes with the archive however that is removed; no removal hook; one read, one row | The documentation search across collections does not read it ([H-5114](#h-5114--the-documentation-search-across-collections-does-not-find-the-entry-points-of-a-role-read-through-a-remote)) |
+| (d) Reading the archive when the page is opened | Nothing stored | Up to 256 MiB read for a page view |
+
+**Choice:** (c), as `ansible_collection_versions` holds the manifest. The row is written in the transaction of the fill, also for a role that
+names nothing, so that the reindex reads each archive once; it names the generator that read it. The entry points have the shape of a collection's
+role, so the operations and the screens of R-ANS-036 and R-ANS-052 show them, under the role's name. The tab Documentation is there only
+for a version with entry points. A fact past its bound is left out and never refuses an archive: a remote delivers what its upstream has.
+
+**Applied:** [rolearchive.go](../../../internal/formats/ansible/docgen/rolearchive.go), `checkRoleArchive` and `commitRole` of
+[remote_fill.go](../../../internal/formats/ansible/remote_fill.go),
+[role_archives_store.go](../../../internal/formatdata/ansible/role_archives_store.go), the migration
+[00388_ansible_role_archives](../../../internal/meta/postgres/migrations/00388_ansible_role_archives.sql).
+
 ## What this does not cover
 
 ### H-5112 · The facts of a role are matched to a stored lookup by owner and name
@@ -5595,12 +5648,6 @@ Stage: the import of a local publish (R-ANS-062). galaxy-importer refuses a `lic
 `tests/sanity/ignore-*.txt` with the count of their lines, and warns of a dependency file `meta/execution-environment.yml` names that the
 archive lacks. Quader checks none of the three: the first needs the SPDX list in the binary, the other two read members the reader only
 hashes today. Live for every publish. What makes it real: a team that relies on Galaxy's import log to catch a misspelt licence.
-
-### H-2120 · A role's minimum Ansible version, platforms and licence are not shown
-
-Stage: the page of a role a remote read (R-ANS-056). The Galaxy's role document and content document name neither; the role's
-`meta/main.yml` in the archive does (`galaxy_info.min_ansible_version`, `platforms`, `license`), and the archive is read only to check it
-(R-ANS-020). Live for every role. What makes it real: a person who picks a role by the platforms it supports.
 
 ### H-2121 · A role search counts and pages as the upstream did
 
@@ -5641,11 +5688,22 @@ upstream bound: real for a role its author retired, which Galaxy's role API does
 option is not read, because it would cost a read of another entry per reference. A link to an option that entry does not have opens the entry
 at its top. Live for every such reference with a wrong path; the documentation site's build reports it as a broken reference instead.
 
-### H-2141 · A remote's role has no entry points
+### H-5114 · The documentation search across collections does not find the entry points of a role read through a remote
 
-The upstream's `docs-blob/` carries `doc_strings` `{}` for a role (community.sops 2.2.1, read on 2026-11-26), and a remote's
-documentation is the upstream's (R-ANS-033), so a role of a remote shows its README and no entry points, although the cached archive holds
-the argument specs. Live for every remote role with argument specs; reading them at the fill as the changelog is would close it.
+Stage: the documentation search of the top bar and its page (R-ANS-058), at the main installation and on a Bastion. It reads the entries of
+collection versions; the entry points of a role read through a remote are kept with the role's archive
+([Q-ANS-19880](#q-ans-19880--what-a-roles-archive-says-of-it-is-kept-in-a-row-of-the-archive)) and are not among them. The role itself is found by
+its owner and name, its tags and its description (R-ANS-057). Live for every such role with argument specs. What makes it real: a person who
+looks for a role by the name of one of its options.
+
+### H-5177 · A role inside a collection read through a remote shows no entry points
+
+Component: the documentation of a collection version of a remote repository (R-ANS-036, R-ANS-052), at the main installation and on a Bastion.
+Subject: the roles inside such a collection. Quader shows the documentation the upstream answers for the version, and a Galaxy sends no entry
+points of a role; Quader does not read the roles' argument specs from the cached archive. The role is listed with its README where the upstream
+has one. A role of its own shows its entry points (R-ANS-056), and so does a role of a collection in a local repository. Live for every such
+role with argument specs. What makes it real: a person who looks for a role's options on its page finds none and opens the collection's
+source.
 
 ### H-839 · A remote's signatures are verified and shown, and refuse nothing
 

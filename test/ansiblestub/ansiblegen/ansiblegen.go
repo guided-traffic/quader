@@ -237,6 +237,8 @@ type RoleSpec struct {
 	User string
 	Repo string
 	Tag  string
+	// Bare is a role whose archive names no fact: no galaxy_info and no argument specs.
+	Bare bool
 }
 
 // commit is the commit a tag of the role names: 40 hex digits made of the spec.
@@ -251,16 +253,27 @@ func Role(s RoleSpec) ([]byte, error) {
 		return nil, errors.New("ansiblegen: user, repo and tag are required")
 	}
 	top := s.Repo + "-" + s.Tag
+	meta := []file{
+		{name: top + "/meta/main.yml", data: []byte("---\ngalaxy_info:\n  author: " + s.User + "\n  description: a test role\n  license: MIT\n  min_ansible_version: '2.14'\n" +
+			"  platforms:\n    - name: Debian\n      versions:\n        - bookworm\n        - trixie\n    - name: EL\n      versions:\n        - all\ndependencies: []\n")},
+		{name: top + "/meta/argument_specs.yml", data: []byte("---\nargument_specs:\n  main:\n    short_description: Say hello\n    options:\n" +
+			"      role_greeting:\n        type: str\n        description: What C(main) says.\n")},
+	}
+	if s.Bare {
+		meta = []file{{name: top + "/meta/main.yml", data: []byte("---\ndependencies: []\n")}}
+	}
 	members := []file{
 		{name: top, dir: true},
 		{name: top + "/README.md", data: []byte("# " + s.Repo + "\n\nA test role of the quader counting stub, tag " + s.Tag + ".\n")},
 		{name: top + "/defaults", dir: true},
 		{name: top + "/defaults/main.yml", data: []byte("---\nrole_greeting: hello from " + s.User + "/" + s.Repo + " " + s.Tag + "\n")},
 		{name: top + "/meta", dir: true},
-		{name: top + "/meta/main.yml", data: []byte("---\ngalaxy_info:\n  author: " + s.User + "\n  description: a test role\n  license: MIT\n  min_ansible_version: '2.14'\n  platforms: []\ndependencies: []\n")},
-		{name: top + "/tasks", dir: true},
-		{name: top + "/tasks/main.yml", data: []byte("---\n- name: Say hello\n  ansible.builtin.debug:\n    msg: \"{{ role_greeting }}\"\n")},
 	}
+	members = append(members, meta...)
+	members = append(members,
+		file{name: top + "/tasks", dir: true},
+		file{name: top + "/tasks/main.yml", data: []byte("---\n- name: Say hello\n  ansible.builtin.debug:\n    msg: \"{{ role_greeting }}\"\n")},
+	)
 	var buf bytes.Buffer
 	zw := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(zw)

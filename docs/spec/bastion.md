@@ -8264,7 +8264,7 @@ W-35's package P11, the owner's B.5 (2026-11-26): "Eine weitere, separat zuschal
 Ansible (2026-11-25): Quader replaces Galaxy completely and as an equal, so the documentation a format regularly carries is stored, shown,
 and shown first. A Bastion whose switch `docs` is on (R-BAS-102) shows a public package's documentation as the main installation shows
 it to an anonymous visitor: the README of an npm, a NuGet and a Helm package and of an Ansible collection or role, an Ansible collection's
-documentation tree with its entries, files and changelog, and a Debian package's changelog and copyright. The repository's wiki level
+documentation tree with its entries, files and changelog, the entry points of an Ansible role whose archive names some, and a Debian package's changelog and copyright. The repository's wiki level
 decides per repository (R-AUTHZ-034); there is no setting of its own. The builder's part is R-BAS-124, the Bastion's R-BAS-125, the pages'
 R-BAS-126 and [api-and-ui.md](api-and-ui.md) R-UI-232.
 
@@ -8326,7 +8326,7 @@ Acceptance criteria:
   the version announcing them; docs off and an internal wiki: none of them, the version announcing none, its other members kept),
   `TestR_BAS_124_TheTreeCarriesTheSearchWordsOfTheMainInstallation`, `TestR_BAS_124_SearchWordsKeepTheWordsThatNoOtherBegins`,
   `TestR_BAS_124_OnlyAVersionThatAnnouncesItsDocumentationIsAskedForItsTree` (every wiki public and docs on: the README of an npm, a
-  NuGet, a Hugging Face version, an Ansible collection and role is asked for, the tree of the collection alone),
+  NuGet, a Hugging Face version, an Ansible collection and role is asked for, the tree of the collection alone, since the role announces none),
   `TestR_BAS_124_ATerraformVersionsDocumentationTravelsAsAnAnsibleCollections` (a module's README and example, a provider's index and its
   two pages with docs on and a public wiki; none of them, and neither `metadata.moduleDocs` nor `metadata.providerDocs`, with docs off or
   an internal wiki; 0.3 s).
@@ -8372,7 +8372,8 @@ Priority: **P1** · Covers: quader-only
   with a public wiki; otherwise the list is empty, as for a reader who may read no wiki. The replica builds the index of the trees with
   each round, reading only a tree it has not parsed before; a tree it cannot read is left out and fetched again by the next round. The
   index holds every search word in byte order, so a search reads the entries of its rarest word's prefix range (binary search) and keeps
-  the best `limit+1` in a bounded heap; the answer and the cursor are a full scan's.
+  the best `limit+1` in a bounded heap; the answer and the cursor are a full scan's. The entry points of an Ansible role of its own are in
+  neither this search nor the sitemap ([H-5114](formats/ansible.md#h-5114--the-documentation-search-across-collections-does-not-find-the-entry-points-of-a-role-read-through-a-remote)).
 - **Bounded in memory** ([Q-BAS-44960](#q-bas-44960--the-documentation-index-is-bounded-by-its-memory-and-leaves-out-the-packages-with-the-largest-documentation)).
   The index holds at most `bastion.gui.docs_index_max_bytes` (default 128 MiB) per replica, by an estimate from its entries. The packages
   with the smallest documentation come first; the first that does not fit and every larger one are left out whole. The search across
@@ -19027,7 +19028,8 @@ tree in the state `none` (with a changelog it named) was kept: documents no page
 | (c) The format's name `ansible` in the builder | — | One line | A name list beside the operation's own check |
 
 **Choice:** (a). The catalogue's kinds and the interface between Bastion and main installation stay as they are; a role's version no
-longer carries a tree or a changelog document. **Applied in the spec:** R-BAS-124.
+longer carries a tree or a changelog document. Since [Q-ANS-19880](formats/ansible.md#q-ans-19880--what-a-roles-archive-says-of-it-is-kept-in-a-row-of-the-archive)
+a role whose archive names entry points announces them, and its tree is asked for like a collection's. **Applied in the spec:** R-BAS-124.
 
 ### Q-BAS-575 · A Bastion keeps a Hugging Face file above 2 GiB only when its operator sizes the cache for it
 

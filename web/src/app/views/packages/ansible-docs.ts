@@ -166,6 +166,13 @@ export class AnsibleDocs {
   });
   protected readonly hasSelection = computed(() => !!this.doc());
 
+  /** The version has one page, as a role read through a remote has (R-ANS-056): it is shown without a tree and without a search. */
+  protected readonly alone = computed(() => {
+    const t = this.tree();
+    if (t?.state !== 'available' || t.changelog || (t.files ?? []).length > 0) return false;
+    return (t.groups ?? []).reduce((sum, g) => sum + g.count, 0) === 1;
+  });
+
   /** What the user opened or closed by hand, forgotten when the search text changes. */
   private readonly overrides = linkedSignal<string | null, ReadonlyMap<string, boolean>>({
     source: this.committed,

@@ -45,10 +45,12 @@ const (
 
 // docsRead is a documentation read resolved to one repository.
 type docsRead struct {
-	ps    PackageServices
-	st    AnsibleStore
-	ctx   context.Context //nolint:containedctx // the request's context, carrying the holder of its index
-	name  string
+	ps   PackageServices
+	st   AnsibleStore
+	ctx  context.Context //nolint:containedctx // the request's context, carrying the holder of its index
+	name string
+	// role is the display name of a role of its own, whose documentation is its one entry (R-ANS-056); "" for a collection.
+	role  string
 	ver   string
 	repo  repository.Repository
 	state rows.DocState
@@ -76,6 +78,17 @@ func (s *Server) countDocsRead(operation string, err error) {
 	if s.o.AnsibleDocsReads != nil {
 		s.o.AnsibleDocsReads.Read(operation, err)
 	}
+}
+
+// isRolePackage reports whether an Ansible Galaxy package is a role a remote read, role/<id> (formats/ansible.md R-ANS-056).
+func isRolePackage(name string) bool { return strings.HasPrefix(name, "role/") }
+
+// fullName is the name an entry's page is titled by: the collection's with the entry's, and a role of its own by its owner and name.
+func (d *docsRead) fullName(entry string) string {
+	if d.role != "" {
+		return d.role
+	}
+	return d.name + "." + entry
 }
 
 func docsNotFound() error {
@@ -128,7 +141,11 @@ func (s *Server) resolveDocs(r *http.Request, id gen.PackageId, version gen.Pack
 	if err != nil {
 		return nil, err
 	}
-	return s.docsReadOf(ctx, ps, scopeOf, name, version, repo, state, held), nil
+	out := s.docsReadOf(ctx, ps, scopeOf, name, version, repo, state, held)
+	if isRolePackage(name) {
+		out.role = d.Name
+	}
+	return out, nil
 }
 
 // docsHolder picks the candidate whose documentation is read, with its state. mayRead asks the wiki of the repository the documentation
@@ -178,7 +195,7 @@ func (s *Server) docsReadOf(ctx context.Context, ps PackageServices, scopeOf fun
 		return d
 	}
 	d.collections = collectionLookup(ctx, ps, scopeOf, repo.Name.Project)
-	if state.Source == rows.DocSourceGenerated {
+	if state.Source == rows.DocSourceGenerated && !isRolePackage(name) {
 		f := foreignDocs{ps: ps, st: d.st, scopeOf: scopeOf, repo: repo, name: name, ver: version}
 		for n, class := range held {
 			if class == string(repository.Virtual) {
@@ -496,6 +513,14 @@ func treeOf(out gen.PackageDocTree, tree rows.DocTree, searched, warnings bool) 
 func typeOK(s string) bool { return grammar(s, false) }
 func nameOK(s string) bool { return grammar(s, true) }
 
+// entryNameOK is nameOK for an entry of the package: a role of its own is named by its upstream, with capital letters and hyphens too.
+func (d *docsRead) entryNameOK(s string) bool {
+	if d.role != "" {
+		s = strings.ReplaceAll(strings.ToLower(s), "-", "_")
+	}
+	return nameOK(s)
+}
+
 func grammar(s string, dots bool) bool {
 	if s == "" || len(s) > 256 {
 		return false
@@ -514,7 +539,7 @@ func grammar(s string, dots bool) bool {
 func (s *Server) GetPackageVersionDocEntry(w http.ResponseWriter, r *http.Request, id gen.PackageId, version gen.PackageVersionPath, typ, name string, params gen.GetPackageVersionDocEntryParams) {
 	d, err := s.resolveDocs(r, id, version, params.Repository)
 	defer func() { s.countDocsRead(docsReadEntry, err) }()
-	if err == nil && (!typeOK(typ) || !nameOK(name) || d.state.State != rows.DocAvailable) {
+	if err == nil && (!typeOK(typ) || !d.entryNameOK(name) || d.state.State != rows.DocAvailable) {
 		err = docsNotFound()
 	}
 	var e rows.DocEntry
@@ -598,7 +623,7 @@ func (m markupHTML) list(v any) *[]string {
 func entryOf(d *docsRead, e rows.DocEntry) gen.PackageDocEntry {
 	m := markupHTML{rd: d.ps.Readme}
 	out := gen.PackageDocEntry{
-		Type: e.Type, Name: e.Name, FullName: d.name + "." + e.Name, HasDocs: e.HasDocs, Source: gen.PackageDocEntrySource(d.state.Source),
+		Type: e.Type, Name: e.Name, FullName: d.fullName(e.Name), HasDocs: e.HasDocs, Source: gen.PackageDocEntrySource(d.state.Source),
 	}
 	if e.ShortDescription != "" {
 		sd := e.ShortDescription
@@ -629,7 +654,7 @@ func entryOf(d *docsRead, e rows.DocEntry) gen.PackageDocEntry {
 	}
 	doc := ds.Doc
 	m.links = d.links(e.Doc, doc["options"], ds.Return)
-	if d.state.Source == rows.DocSourceGenerated {
+	if d.state.Source == rows.DocSourceGenerated && d.role == "" {
 		// ansible-doc counts a version_added in the collection being documented when the source names none; the generator is that reader.
 		m.addedIn = d.name
 	}
@@ -1083,10 +1108,10 @@ func docFileTag(rd *readme.Renderer, f rows.DocFile) string {
 }
 
 // docsAnnouncement is the member metadata.docs of the version details of a package of the format Ansible Galaxy (R-ANS-036, Q-API-263). It
-// is absent for a version that has none to announce and for a caller who may not read the wiki of the repositories that hold it.
+// is absent for a version that has none to announce, a role whose archive names no entry point (R-ANS-056) and for a caller who may not read the wiki of the repositories that hold it.
 func (s *Server) docsAnnouncement(r *http.Request, id gen.PackageId, version gen.PackageVersionPath) *gen.PackageVersionDocs {
 	d, err := s.resolveDocs(r, id, version, nil)
-	if err != nil {
+	if err != nil || d.role != "" && d.state.State != rows.DocAvailable {
 		return nil
 	}
 	return d.announcement()

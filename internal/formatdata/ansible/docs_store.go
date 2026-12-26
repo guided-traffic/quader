@@ -154,6 +154,10 @@ func (s docsStore) DocState(ctx context.Context, repoID int64, name, version str
 }
 
 func docState(ctx context.Context, qs *q.Queries, repoID int64, name, version string) (rows.DocState, error) {
+	if isRolePackage(name) {
+		d, err := roleDocOf(ctx, qs, repoID, name, version, []string{})
+		return d.state, err
+	}
 	v, err := qs.AnsibleDocsGetVersion(ctx, q.AnsibleDocsGetVersionParams{RepoID: repoID, Name: name, Version: version})
 	if err == nil {
 		return rows.DocState{
@@ -182,6 +186,18 @@ func docState(ctx context.Context, qs *q.Queries, repoID int64, name, version st
 // DocTree implements ansible.DocsStore.
 func (s docsStore) DocTree(ctx context.Context, repoID int64, name, version string, query *rows.DocQuery) (rows.DocTree, error) {
 	var tree rows.DocTree
+	if isRolePackage(name) {
+		err := s.read(ctx, nil, func(qs *q.Queries) error {
+			terms := []string{}
+			if query != nil {
+				terms = query.Terms
+			}
+			d, err := roleDocOf(ctx, qs, repoID, name, version, terms)
+			tree = d.tree()
+			return err
+		})
+		return tree, err
+	}
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
 		st, err := docState(ctx, qs, repoID, name, version)
 		if err != nil {
@@ -198,13 +214,7 @@ func (s docsStore) DocTree(ctx context.Context, repoID int64, name, version stri
 		if query != nil {
 			terms = query.Terms
 		}
-		patterns, wordQueries := make([]string, len(terms)), make([]string, len(terms))
-		for i, t := range terms {
-			patterns[i] = textfold.Pattern(t)
-			if w := strings.Join(textfold.Words(t), ""); w != "" {
-				wordQueries[i] = "'" + w + "':*"
-			}
-		}
+		patterns, wordQueries := termQueries(terms)
 		ents, err := qs.AnsibleDocsTree(ctx, q.AnsibleDocsTreeParams{
 			RepoID: repoID, Name: name, Version: version, HasTerms: len(terms) > 0, Patterns: patterns, WordQueries: wordQueries,
 		})
@@ -251,6 +261,19 @@ func (s docsStore) DocTree(ctx context.Context, repoID int64, name, version stri
 	return tree, err
 }
 
+// termQueries are the terms of a search of one version's entries as the statements take them: each as a pattern of the name and the short
+// description, and as a prefix of a word of the search text, "" for a term without a letter or a digit.
+func termQueries(terms []string) (patterns, words []string) {
+	patterns, words = make([]string, len(terms)), make([]string, len(terms))
+	for i, t := range terms {
+		patterns[i] = textfold.Pattern(t)
+		if w := strings.Join(textfold.Words(t), ""); w != "" {
+			words[i] = "'" + w + "':*"
+		}
+	}
+	return patterns, words
+}
+
 // matchTitle is the rule for a file: every term is a substring of the title in any case (R-ANS-036, Q-HA-511).
 func matchTitle(title string, terms []string) bool {
 	folded := textfold.Fold(title)
@@ -270,6 +293,13 @@ func (s docsStore) DocEntry(ctx context.Context, repoID int64, name, version, ty
 	var out rows.DocEntry
 	found := false
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		if isRolePackage(name) {
+			d, err := roleDocOf(ctx, qs, repoID, name, version, []string{})
+			if found = err == nil && d.state.State == rows.DocAvailable && d.entry.Type == typ && d.entry.Name == entry; found {
+				out = d.entry
+			}
+			return err
+		}
 		r, err := qs.AnsibleDocsGetEntry(ctx, q.AnsibleDocsGetEntryParams{RepoID: repoID, Name: name, Version: version, ContentType: typ, ContentName: entry})
 		if postgres.IsNoRows(err) {
 			return nil

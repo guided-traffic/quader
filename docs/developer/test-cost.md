@@ -8173,3 +8173,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Renders | three states in two walks that exist (`anchors-expired`, `anchor-expiry-tip`, `expired`), at 1,440 and 390 px | about 2 s for the administrator's list and 3 s per kind of user of the project's (German pass, one run before and one after) | answered in the browser | about 11 s, spread over the legs that render the two screens |
 
 No new pair of screen and user, no server test. With 25 formats nothing grows.
+
+## 414. What the facts of a role's archive add (GAP-100, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/ansible/docgen` | `rolearchive_test.go` (`TestR_ANS_056_…`, two tests, and `TestR_ANS_052_TheTextOfExpandedArgumentSpecsIsBounded`) | 0.02 s together | archives' files of bytes; the bounds with up to 1 MiB in memory | none measurable |
+| Unit, `internal/api/v1`, `internal/bastion/catalogue` | `TestR_ANS_056_ARolesDocumentationHasTheNameOfTheRole`, `TestR_ANS_056_ARoleOfItsOwnIsNoHitOfTheDocumentationSearch` | 0.03 s | structs | none measurable |
+| Unit, `web` | three cases of `ansible-role.spec.ts` | 0.26 s together | one version | none measurable |
+| Integration, `ansibleremote` | `TestR_ANS_056_ARolesPageShowsWhatItsArchiveNames` | 5.8 s, starting the instance included | two archives of about 1 KiB | the same in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: the row is Ansible's own. The renders gain one key,
+`package-version-ansible-role-doc`, since none showed the entry points of a role of its own.

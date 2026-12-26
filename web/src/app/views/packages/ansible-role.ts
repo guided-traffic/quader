@@ -63,6 +63,27 @@ export function roleFacts(d: PackageVersion | undefined | null): RoleFacts | nul
   };
 }
 
+/** A platform a role supports and the releases of it, "all" as the role writes it. */
+export interface RolePlatform {
+  readonly name: string;
+  readonly versions: readonly string[];
+}
+
+/** The platforms the archive of a role's version names (R-ANS-056), none for one that names none. */
+export function rolePlatforms(d: PackageVersion | undefined | null): readonly RolePlatform[] {
+  const list = d?.format === 'ansible' && Array.isArray(d.metadata['platforms']) ? (d.metadata['platforms'] as unknown[]) : [];
+  return list.flatMap((p): RolePlatform[] => {
+    const m = (typeof p === 'object' && p !== null ? p : {}) as Record<string, unknown>;
+    if (typeof m['name'] !== 'string' || m['name'] === '') return [];
+    return [{ name: m['name'], versions: Array.isArray(m['versions']) ? m['versions'].filter((v): v is string => typeof v === 'string') : [] }];
+  });
+}
+
+/** The releases of a platform as the page names them: the list, or "all versions" for the role's word `all`. */
+export function platformReleases(p: RolePlatform): string {
+  return p.versions.map((v) => (v.toLowerCase() === 'all' ? $localize`:@@pkg.role.platform-all:all versions` : v)).join(', ');
+}
+
 /** The first remote repository that holds the version, `<project>/<key>`: where its role is looked up in the tab Upstream. */
 export function roleRemote(d: PackageVersion): string | null {
   return d.repositories.find((r) => r.class === 'remote')?.key ?? null;
@@ -193,6 +214,17 @@ export class AnsibleRoleReadmeNote {
     </dl>
   `,
   styles: `
+    /* The heading and the list stand in the panel's grid of facts (fact-groups): the list shares its term column. */
+    :host {
+      display: contents;
+    }
+    h2,
+    dl.facts {
+      grid-column: 1 / -1;
+    }
+    dl.facts {
+      grid-template-columns: subgrid;
+    }
     /* The headings of the tab Details (package-version.scss .tab h2): this one is first. */
     h2 {
       margin-block: 0 var(--quader-space-2);

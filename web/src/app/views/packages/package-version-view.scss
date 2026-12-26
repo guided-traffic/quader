@@ -271,6 +271,14 @@ tr.expansion td {
 }
 
 
+// The platforms of a role (formats/ansible.md R-ANS-056): one a line, its releases wrapping below it.
+.fact-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
 // An image's part by its name, its digest behind the checksums button after it (R-UI-283).
 .part-name + quader-hash-details,
 .part-name + .muted + quader-hash-details {

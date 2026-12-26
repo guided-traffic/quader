@@ -5,7 +5,7 @@ import { RepositoriesApi } from '../../api/repositories-api';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
-import { FakePackagesApi, roleFixture } from '../../api/testing/fakes-packages';
+import { FakePackagesApi, ROLE_ARCHIVE, roleDocs, roleFixture } from '../../api/testing/fakes-packages';
 import { expectAccessible, inProject, renderScreen, settle, text } from '../../testing/screen';
 import { PackageVersionPage } from './package-version';
 
@@ -21,6 +21,25 @@ async function openRole(
       providers,
       inputs: { format: 'ansible', name: 'role/16', version: '2.0.0', ...(tab ? { tab } : {}) },
       setup: (get) => roleFixture(get(PackagesApi) as FakePackagesApi, readme, over),
+    }),
+  );
+  await settle(r.fixture);
+  return r;
+}
+
+/** The page of the role with everything its archive names, and its entry points. */
+async function openArchive(tab: string) {
+  const r = await renderScreen(
+    PackageVersionPage,
+    inProject({
+      inputs: { format: 'ansible', name: 'role/16', version: '2.0.0', tab },
+      setup: (get) => {
+        const fake = get(PackagesApi) as FakePackagesApi;
+        roleFixture(fake);
+        const v = fake.versionList.at(-1)!;
+        Object.assign(v, { licenses: ROLE_ARCHIVE.licenses, metadata: { ...v.metadata, ...ROLE_ARCHIVE.metadata } });
+        roleDocs(fake);
+      },
     }),
   );
   await settle(r.fixture);
@@ -145,6 +164,33 @@ describe('The page of a role a remote read (R-ANS-056)', () => {
     // The source repository is a link of the row under the facts (Q-UI-1313).
     expect(r.root.querySelector('quader-version-links a[href="https://github.com/geerlingguy/ansible-role-pip"]')).not.toBeNull();
     await expectAccessible(r.root);
+  });
+
+  it('R-ANS-056 shows what the role\'s archive names: the licence in the facts line, the minimum Ansible version and the platforms among the package details', async () => {
+    const r = await openArchive('details');
+    expect(text(r.root.querySelector('.facts-line')!)).toContain('MIT');
+    const details = r.root.querySelector('[data-testid="ansible-facts"]')!;
+    const pairs = [...details.querySelectorAll(':scope > dt')].map((dt) => `${text(dt)}: ${text(dt.nextElementSibling!)}`);
+    expect(pairs[0]).toBe('Minimum Ansible version: 2.14');
+    expect(pairs[1]).toContain('Platforms: ');
+    expect([...details.querySelectorAll('li')].map((li) => text(li))).toEqual(['Debian: bookworm, trixie', 'EL: all versions', 'Fedora']);
+    await expectAccessible(r.root);
+  });
+
+  it('R-ANS-056 the entry points of a role stand on its tab Documentation, after the README, as one page without a tree', async () => {
+    const r = await openArchive('documentation');
+    expect(tabLabels(r.root)).toEqual(['README', 'Documentation', 'Files', 'Details']);
+    expect(text(r.root.querySelector('.doc-title')!)).toContain('geerlingguy.pip');
+    expect(text(r.root.querySelector('#doc-entry-main')!)).toContain('pip_package');
+    expect(r.root.querySelector('.pane-tree')).toBeNull();
+    expect(r.root.querySelector('.back')).toBeNull();
+    await expectAccessible(r.root);
+  });
+
+  it('R-ANS-056 a role whose archive names nothing has no row for it and no tab Documentation', async () => {
+    const r = await openRole('available', {}, 'details');
+    expect(tabLabels(r.root)).toEqual(['README', 'Files', 'Details']);
+    expect(r.root.querySelector('[data-testid="ansible-facts"]')).toBeNull();
   });
 
   it('R-CUR-014 R-ANS-056 a role the remote\'s rules do not deliver says so at the top, with the reason, and offers no install command', async () => {

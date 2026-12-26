@@ -169,6 +169,18 @@ type AnsibleRole struct {
 	Search       interface{}
 }
 
+type AnsibleRoleArchive struct {
+	ItemID            int64
+	Generator         int32
+	MinAnsibleVersion string
+	Licenses          json.RawMessage
+	Platforms         json.RawMessage
+	Doc               json.RawMessage
+	ShortDescription  string
+	SearchText        string
+	ReadAt            pgtype.Timestamptz
+}
+
 type AnsibleTombstone struct {
 	RepoID    int64
 	Name      string

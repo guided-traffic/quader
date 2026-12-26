@@ -12,6 +12,226 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const ansibleRoleArchivePut = `-- name: AnsibleRoleArchivePut :execrows
+INSERT INTO ansible_role_archives AS a (item_id, generator, min_ansible_version, licenses, platforms, doc, short_description, search_text)
+SELECT i.id, $1::integer, $2::text, $3::jsonb, $4::jsonb,
+       NULLIF($5::text, '')::jsonb, $6::text, $7::text
+  FROM items i
+ WHERE i.id = $8::bigint AND i.trashed_at IS NULL
+ON CONFLICT (item_id) DO UPDATE
+   SET generator = EXCLUDED.generator, min_ansible_version = EXCLUDED.min_ansible_version, licenses = EXCLUDED.licenses,
+       platforms = EXCLUDED.platforms, doc = EXCLUDED.doc, short_description = EXCLUDED.short_description,
+       search_text = EXCLUDED.search_text, read_at = now()
+ WHERE (a.generator, a.min_ansible_version, a.licenses, a.platforms, a.doc, a.short_description, a.search_text)
+       IS DISTINCT FROM (EXCLUDED.generator, EXCLUDED.min_ansible_version, EXCLUDED.licenses, EXCLUDED.platforms, EXCLUDED.doc,
+                         EXCLUDED.short_description, EXCLUDED.search_text)
+`
+
+type AnsibleRoleArchivePutParams struct {
+	Generator         int32
+	MinAnsibleVersion string
+	Licenses          json.RawMessage
+	Platforms         json.RawMessage
+	Doc               string
+	ShortDescription  string
+	SearchText        string
+	ItemID            int64
+}
+
+// What the archive of a role version says of the role; nothing is written for the facts that are there already, read by the same generator,
+// nor for an archive that left the cache, or went into the trash, while the reindex read it.
+func (q *Queries) AnsibleRoleArchivePut(ctx context.Context, arg AnsibleRoleArchivePutParams) (int64, error) {
+	result, err := q.db.Exec(ctx, ansibleRoleArchivePut,
+		arg.Generator,
+		arg.MinAnsibleVersion,
+		arg.Licenses,
+		arg.Platforms,
+		arg.Doc,
+		arg.ShortDescription,
+		arg.SearchText,
+		arg.ItemID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const ansibleRoleArchiveViewRows = `-- name: AnsibleRoleArchiveViewRows :many
+SELECT pv.id AS version_id, a.min_ansible_version, a.licenses, a.platforms
+  FROM package_versions pv
+  JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL
+  JOIN ansible_role_archives a ON a.item_id = i.id
+ WHERE pv.id = ANY($1::bigint[])
+`
+
+type AnsibleRoleArchiveViewRowsRow struct {
+	VersionID         int64
+	MinAnsibleVersion string
+	Licenses          json.RawMessage
+	Platforms         json.RawMessage
+}
+
+// What the package screens read of the archives of the given generic versions of roles (R-ANS-056).
+func (q *Queries) AnsibleRoleArchiveViewRows(ctx context.Context, ids []int64) ([]AnsibleRoleArchiveViewRowsRow, error) {
+	rows, err := q.db.Query(ctx, ansibleRoleArchiveViewRows, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AnsibleRoleArchiveViewRowsRow{}
+	for rows.Next() {
+		var i AnsibleRoleArchiveViewRowsRow
+		if err := rows.Scan(
+			&i.VersionID,
+			&i.MinAnsibleVersion,
+			&i.Licenses,
+			&i.Platforms,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ansibleRoleArchivesStale = `-- name: AnsibleRoleArchivesStale :many
+SELECT i.id AS item_id, pk.name, pv.version, i.path, i.blob_sha256 AS sha256, COALESCE(i.size, 0)::bigint AS size
+  FROM packages pk
+  JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
+  JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL AND i.blob_sha256 IS NOT NULL
+  LEFT JOIN ansible_role_archives a ON a.item_id = i.id
+ WHERE pk.repo_id = $1::bigint AND pk.name LIKE 'role/%'
+   AND i.id > $2::bigint
+   AND (a.generator IS NULL OR a.generator < $3::integer)
+ ORDER BY i.id
+ LIMIT $4::integer
+`
+
+type AnsibleRoleArchivesStaleParams struct {
+	RepoID    int64
+	After     int64
+	Generator int32
+	RowLimit  int32
+}
+
+type AnsibleRoleArchivesStaleRow struct {
+	ItemID  int64
+	Name    string
+	Version string
+	Path    string
+	Sha256  []byte
+	Size    int64
+}
+
+// The step of the reindex of a remote for its roles (R-ANS-044): the cached archives after the checkpoint (an item's id) that were not read,
+// or were read by a generator older than the given one.
+func (q *Queries) AnsibleRoleArchivesStale(ctx context.Context, arg AnsibleRoleArchivesStaleParams) ([]AnsibleRoleArchivesStaleRow, error) {
+	rows, err := q.db.Query(ctx, ansibleRoleArchivesStale,
+		arg.RepoID,
+		arg.After,
+		arg.Generator,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AnsibleRoleArchivesStaleRow{}
+	for rows.Next() {
+		var i AnsibleRoleArchivesStaleRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.Name,
+			&i.Version,
+			&i.Path,
+			&i.Sha256,
+			&i.Size,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ansibleRoleDocGet = `-- name: AnsibleRoleDocGet :many
+WITH t AS MATERIALIZED (
+  SELECT ($1::text[])[i] AS pattern, prefix_tsquery(($2::text[])[i]) AS query
+    FROM generate_series(1, cardinality($1::text[])) AS i
+), role AS (
+  SELECT COALESCE(ro.name, split_part(pk.name, '/', 2))::text AS entry, a.doc, a.short_description, a.search_text, a.read_at
+    FROM packages pk
+    JOIN package_versions pv ON pv.package_id = pk.id AND pv.version = $3::text AND pv.trashed_at IS NULL
+    JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL
+    JOIN ansible_role_archives a ON a.item_id = i.id AND a.doc IS NOT NULL
+    LEFT JOIN ansible_roles ro ON ro.repo_id = pk.repo_id AND pk.name = 'role/' || ro.role_id::text
+   WHERE pk.repo_id = $4::bigint AND pk.name = $5::text
+   LIMIT 1
+)
+SELECT entry, doc, short_description, read_at,
+       (NOT EXISTS (SELECT 1 FROM t WHERE NOT (entry ~ t.pattern
+                                               OR COALESCE(to_tsvector('simple'::regconfig, search_text) @@ t.query, false))))::boolean AS matches
+  FROM role
+`
+
+type AnsibleRoleDocGetParams struct {
+	Patterns    []string
+	WordQueries []string
+	Version     string
+	RepoID      int64
+	Name        string
+}
+
+type AnsibleRoleDocGetRow struct {
+	Entry            string
+	Doc              json.RawMessage
+	ShortDescription string
+	ReadAt           pgtype.Timestamptz
+	Matches          bool
+}
+
+// The entry points of a role version (R-ANS-052, R-ANS-056), none for a version whose archive names none: the entry is named by the role,
+// by its id when the repository holds no facts of its lookup. matches says whether every term of a search finds it, by the rule of
+// AnsibleDocsTree.
+func (q *Queries) AnsibleRoleDocGet(ctx context.Context, arg AnsibleRoleDocGetParams) ([]AnsibleRoleDocGetRow, error) {
+	rows, err := q.db.Query(ctx, ansibleRoleDocGet,
+		arg.Patterns,
+		arg.WordQueries,
+		arg.Version,
+		arg.RepoID,
+		arg.Name,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AnsibleRoleDocGetRow{}
+	for rows.Next() {
+		var i AnsibleRoleDocGetRow
+		if err := rows.Scan(
+			&i.Entry,
+			&i.Doc,
+			&i.ShortDescription,
+			&i.ReadAt,
+			&i.Matches,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ansibleRoleGet = `-- name: AnsibleRoleGet :many
 SELECT r.role_id, r.owner, r.name, r.description, r.github_user, r.github_repo, r.github_branch, r.tags, r.dependencies, r.downloads,
        r.commit_sha, r.imported_at, r.readme_state, r.readme_reason, r.readme_file, r.readme_commit, r.recorded_at,
@@ -465,7 +685,8 @@ type AnsibleRolesPutParams struct {
 }
 
 // The statements of the facts of the roles a remote Ansible Galaxy repository read (internal/formatdata/ansible; R-ANS-056): the table
-// ansible_roles of migration ansible_roles. A time travels as the column's own type: the table is read and written by this package alone.
+// ansible_roles of migration ansible_roles, and ansible_role_archives of the migration of its name. A time travels as the column's own
+// type: the tables are read and written by this package alone.
 // Records the facts of the roles of a lookup in the transaction that stores it. A role with a row keeps its README and the state of
 // it; a lookup that names another commit than the one the README was fetched for leaves the state as it is, and the format asks again.
 // a_words, b_words and c_words are the folded words of the owner and name, of the tags and of the description (RoleSearch, Q-HA-511),

@@ -1,5 +1,6 @@
 -- The statements of the facts of the roles a remote Ansible Galaxy repository read (internal/formatdata/ansible; R-ANS-056): the table
--- ansible_roles of migration ansible_roles. A time travels as the column's own type: the table is read and written by this package alone.
+-- ansible_roles of migration ansible_roles, and ansible_role_archives of the migration of its name. A time travels as the column's own
+-- type: the tables are read and written by this package alone.
 
 -- name: AnsibleRolesPut :exec
 -- Records the facts of the roles of a lookup in the transaction that stores it. A role with a row keeps its README and the state of
@@ -159,3 +160,63 @@ SELECT r.role_id, r.owner, r.name, isfinite(r.recorded_at)::boolean AS listed, r
 DELETE FROM ansible_roles r
  USING (SELECT unnest(sqlc.arg(ids)::bigint[]) AS role_id, unnest(sqlc.arg(recorded)::text[]) AS recorded) k
  WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.role_id = k.role_id AND r.recorded_at = k.recorded::timestamptz;
+
+-- name: AnsibleRoleArchivePut :execrows
+-- What the archive of a role version says of the role; nothing is written for the facts that are there already, read by the same generator,
+-- nor for an archive that left the cache, or went into the trash, while the reindex read it.
+INSERT INTO ansible_role_archives AS a (item_id, generator, min_ansible_version, licenses, platforms, doc, short_description, search_text)
+SELECT i.id, sqlc.arg(generator)::integer, sqlc.arg(min_ansible_version)::text, sqlc.arg(licenses)::jsonb, sqlc.arg(platforms)::jsonb,
+       NULLIF(sqlc.arg(doc)::text, '')::jsonb, sqlc.arg(short_description)::text, sqlc.arg(search_text)::text
+  FROM items i
+ WHERE i.id = sqlc.arg(item_id)::bigint AND i.trashed_at IS NULL
+ON CONFLICT (item_id) DO UPDATE
+   SET generator = EXCLUDED.generator, min_ansible_version = EXCLUDED.min_ansible_version, licenses = EXCLUDED.licenses,
+       platforms = EXCLUDED.platforms, doc = EXCLUDED.doc, short_description = EXCLUDED.short_description,
+       search_text = EXCLUDED.search_text, read_at = now()
+ WHERE (a.generator, a.min_ansible_version, a.licenses, a.platforms, a.doc, a.short_description, a.search_text)
+       IS DISTINCT FROM (EXCLUDED.generator, EXCLUDED.min_ansible_version, EXCLUDED.licenses, EXCLUDED.platforms, EXCLUDED.doc,
+                         EXCLUDED.short_description, EXCLUDED.search_text);
+
+-- name: AnsibleRoleArchiveViewRows :many
+-- What the package screens read of the archives of the given generic versions of roles (R-ANS-056).
+SELECT pv.id AS version_id, a.min_ansible_version, a.licenses, a.platforms
+  FROM package_versions pv
+  JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL
+  JOIN ansible_role_archives a ON a.item_id = i.id
+ WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]);
+
+-- name: AnsibleRoleDocGet :many
+-- The entry points of a role version (R-ANS-052, R-ANS-056), none for a version whose archive names none: the entry is named by the role,
+-- by its id when the repository holds no facts of its lookup. matches says whether every term of a search finds it, by the rule of
+-- AnsibleDocsTree.
+WITH t AS MATERIALIZED (
+  SELECT (sqlc.arg(patterns)::text[])[i] AS pattern, prefix_tsquery((sqlc.arg(word_queries)::text[])[i]) AS query
+    FROM generate_series(1, cardinality(sqlc.arg(patterns)::text[])) AS i
+), role AS (
+  SELECT COALESCE(ro.name, split_part(pk.name, '/', 2))::text AS entry, a.doc, a.short_description, a.search_text, a.read_at
+    FROM packages pk
+    JOIN package_versions pv ON pv.package_id = pk.id AND pv.version = sqlc.arg(version)::text AND pv.trashed_at IS NULL
+    JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL
+    JOIN ansible_role_archives a ON a.item_id = i.id AND a.doc IS NOT NULL
+    LEFT JOIN ansible_roles ro ON ro.repo_id = pk.repo_id AND pk.name = 'role/' || ro.role_id::text
+   WHERE pk.repo_id = sqlc.arg(repo_id)::bigint AND pk.name = sqlc.arg(name)::text
+   LIMIT 1
+)
+SELECT entry, doc, short_description, read_at,
+       (NOT EXISTS (SELECT 1 FROM t WHERE NOT (entry ~ t.pattern
+                                               OR COALESCE(to_tsvector('simple'::regconfig, search_text) @@ t.query, false))))::boolean AS matches
+  FROM role;
+
+-- name: AnsibleRoleArchivesStale :many
+-- The step of the reindex of a remote for its roles (R-ANS-044): the cached archives after the checkpoint (an item's id) that were not read,
+-- or were read by a generator older than the given one.
+SELECT i.id AS item_id, pk.name, pv.version, i.path, i.blob_sha256 AS sha256, COALESCE(i.size, 0)::bigint AS size
+  FROM packages pk
+  JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
+  JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL AND i.blob_sha256 IS NOT NULL
+  LEFT JOIN ansible_role_archives a ON a.item_id = i.id
+ WHERE pk.repo_id = sqlc.arg(repo_id)::bigint AND pk.name LIKE 'role/%'
+   AND i.id > sqlc.arg(after)::bigint
+   AND (a.generator IS NULL OR a.generator < sqlc.arg(generator)::integer)
+ ORDER BY i.id
+ LIMIT sqlc.arg(row_limit)::integer;

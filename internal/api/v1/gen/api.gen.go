@@ -25582,7 +25582,7 @@ type PackageVersion struct {
 	// - Ansible Galaxy (formats/ansible.md R-ANS-026, R-ANS-056): `sha256`, `requiresAnsible`, `dependencies` (collection to
 	//   range), `authors`, `repositoryUrl`, `homepage`, `documentationUrl`, `bugsUrl`, `docs` (the documentation's announcement,
 	//   wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
-	//   `role`.
+	//   `role`, `minAnsibleVersion` and `platforms` (each `name` and `versions`), a fact the role's archive does not name absent.
 	// - Terraform (formats/terraform.md R-TF-013, R-TF-022, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`,
 	//   `files`, `publishedAt`, `archive`, a provider version's `providerDocs` (the announcement of its documentation) and a module
 	//   version's `moduleDocs` (what it documents beside its README); both wiki content, absent for a caller who may not read the
@@ -25673,7 +25673,7 @@ type PackageVersion struct {
 //   - Ansible Galaxy (formats/ansible.md R-ANS-026, R-ANS-056): `sha256`, `requiresAnsible`, `dependencies` (collection to
 //     range), `authors`, `repositoryUrl`, `homepage`, `documentationUrl`, `bugsUrl`, `docs` (the documentation's announcement,
 //     wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
-//     `role`.
+//     `role`, `minAnsibleVersion` and `platforms` (each `name` and `versions`), a fact the role's archive does not name absent.
 //   - Terraform (formats/terraform.md R-TF-013, R-TF-022, R-TF-023): `kind`, `protocols`, `keyId`, `signedBy`, `platforms`,
 //     `files`, `publishedAt`, `archive`, a provider version's `providerDocs` (the announcement of its documentation) and a module
 //     version's `moduleDocs` (what it documents beside its README); both wiki content, absent for a caller who may not read the

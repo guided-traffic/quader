@@ -129,6 +129,29 @@ func TestR_BAS_125_TheDocumentationIsSearchedAcrossThePackagesNewestVersions(t *
 	}
 }
 
+// TestR_ANS_056_ARoleOfItsOwnIsNoHitOfTheDocumentationSearch: the entry points of a role a remote read are a tree of its page, held by the
+// catalogue, and no hit of the documentation search nor an entry of the sitemap, as at the main installation; a collection's role is both.
+// Unit, milliseconds, two trees of one entry.
+func TestR_ANS_056_ARoleOfItsOwnIsNoHitOfTheDocumentationSearch(t *testing.T) {
+	r := newRig(t)
+	r.main.SetPublic(public("acme/galaxy"))
+	r.publish(
+		pkg{id: "pkg_C1", name: "acme.tools", repo: "acme/galaxy", versions: []string{"1.0.0"}, format: "ansible"},
+		pkg{id: "pkg_R1", name: "acme.web", key: "role/16", repo: "acme/galaxy", versions: []string{"1.0.0"}, format: "ansible"},
+	)
+	for _, id := range []string{"pkg_C1", "pkg_R1"} {
+		r.main.PutDocument(vpath(id, "1.0.0", iface.CatalogueDocs), docTree(t, "acme/galaxy", [4]string{"role", "web", "Sets up a web server", "server sets up web"}))
+	}
+	r.on(true, true)
+	r.tick()
+	if p, err := r.cat.SearchDocs(catalogue.DocQuery{Q: "web"}); err != nil || len(p.Items) != 1 || p.Items[0].Package != "acme.tools" {
+		t.Errorf("the search finds %+v %v, want the collection's role alone", p.Items, err)
+	}
+	if all, err := r.cat.DocEntries(); err != nil || len(all) != 1 || all[0].Package != "acme.tools" {
+		t.Errorf("the entries for the sitemap: %+v %v", all, err)
+	}
+}
+
 // providerIndex is a Terraform provider's documentation index in the main installation's shape (formats/terraform.md R-TF-023): the
 // resources, data sources and functions named, each in its group.
 func providerIndex(t *testing.T, repository string, resources, dataSources, functions []string) []byte {

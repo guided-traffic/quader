@@ -1,6 +1,10 @@
 package rows
 
-import "time"
+import (
+	"context"
+	"encoding/json"
+	"time"
+)
 
 // The states of a role's README (R-ANS-056): never asked, a fetch queued, the upstream's README held, the upstream has none, or the
 // fetch failed (RoleReadme.Reason says why, one of the DocReason* words).
@@ -59,4 +63,38 @@ type UnheldRole struct {
 	Listed bool
 	// Recorded is when the facts were recorded, as the data port wrote it; DropRoleFacts leaves facts recorded anew since then.
 	Recorded string
+}
+
+// RoleArchive is what the archive of a role version says of the role (R-ANS-020, R-ANS-056, Q-ANS-19880; the table ansible_role_archives):
+// galaxy_info of meta/main.yml and the entry points of the argument specs. The zero value of a fact is a fact the archive does not name.
+type RoleArchive struct {
+	// Generator is the docgen.Version that read the archive.
+	Generator         int
+	MinAnsibleVersion string
+	Licenses          []string
+	Platforms         []RolePlatform
+	// EntryPoints is the documentation of the entry points as DocEntry.Doc of a collection's role has it, nil for none; ShortDescription and
+	// SearchText belong to it.
+	EntryPoints      json.RawMessage
+	ShortDescription string
+	SearchText       string
+}
+
+// RolePlatform is a platform a role supports, with the releases it names.
+type RolePlatform struct {
+	Name     string   `json:"name"`
+	Versions []string `json:"versions,omitempty"`
+}
+
+// RoleArchiveView is what the screens read of a role version's archive.
+type RoleArchiveView struct {
+	VersionID         int64
+	MinAnsibleVersion string
+	Licenses          []string
+	Platforms         []RolePlatform
+}
+
+// RoleArchiveReader reads the facts of a stored role archive, for the reindex of a remote.
+type RoleArchiveReader interface {
+	ReadRoleArchive(ctx context.Context, ref ArchiveRef) (RoleArchive, error)
 }

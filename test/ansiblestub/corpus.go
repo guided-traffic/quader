@@ -234,6 +234,10 @@ func (c *archiveCache) collection(def *collectionDef, v *versionDef, kind archiv
 	return a, nil
 }
 
+// BareRoleTag is the version of every role whose archive names no fact of it (ansiblegen.RoleSpec.Bare); the archives of the others name a
+// licence, a minimum Ansible version, two platforms and an entry point.
+const BareRoleTag = "1.0.0"
+
 func (c *archiveCache) role(user, repo, tag string) ([]byte, error) {
 	key := user + "/" + repo + "@" + tag
 	c.mu.Lock()
@@ -241,7 +245,7 @@ func (c *archiveCache) role(user, repo, tag string) ([]byte, error) {
 	if b, ok := c.roles[key]; ok {
 		return b, nil
 	}
-	b, err := ansiblegen.Role(ansiblegen.RoleSpec{User: user, Repo: repo, Tag: tag})
+	b, err := ansiblegen.Role(ansiblegen.RoleSpec{User: user, Repo: repo, Tag: tag, Bare: tag == BareRoleTag})
 	if err != nil {
 		return nil, err
 	}

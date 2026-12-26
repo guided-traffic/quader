@@ -2334,3 +2334,14 @@ Both functions are plain SQL that the planner writes into the statement; neither
 `UpdateRepositoryConfig` takes that as `serves`; every other statement that raises `config_version` raises both, which
 `TestR_REPO_011_EveryStatementThatRaisesTheVersionRaisesTheServingVersion` holds. A registered revision column (R-BAK-022). Expand phase
 only, every row starts at 1.
+
+## What a role's archive says of it (00388)
+
+[00388_ansible_role_archives](../../internal/meta/postgres/migrations/00388_ansible_role_archives.sql) adds `ansible_role_archives`: per
+archive of a role a remote cached the minimum Ansible version, the licences, the platforms and the entry points
+([formats/ansible.md](../spec/formats/ansible.md#q-ans-19880--what-a-roles-archive-says-of-it-is-kept-in-a-row-of-the-archive)). The key is the item,
+whose removal takes the row with it (`ON DELETE CASCADE`), so no removal and no purge names the table; the role and the version are read
+through the item's version. A role that names nothing has a row too: `generator` says by which code the archive was read. Export class
+`transient` (R-BAK-004). The statements are `AnsibleRoleArchive*` and `AnsibleRoleDocGet` in
+[ansible_roles.sql](../../internal/meta/postgres/queries/ansible_roles.sql). Expand phase only, nothing is filled: `AnsibleDocsStaleRepositories`
+finds a remote with a role archive without a row, so the task `describe` queues the reindex.

@@ -3,6 +3,7 @@ package docgen
 import (
 	"encoding/json"
 
+	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
@@ -30,24 +31,30 @@ func argSpecFile(name string) bool {
 // entryPointKeys are the text members of an entry point that are kept as they are.
 var entryPointKeys = [...]string{"version_added", "version_added_collection"}
 
-// entryPoints reads the argument specs of a role: the shaped entry points, in the order of the file, and the short description of the role,
-// which is main's or else the first entry point's. ok is false when the role has no argument specs.
+// entryPoints reads the argument specs of a role of the collection, a file that cannot be read with a warning.
 func (g *Generator) entryPoints(role string, w *searchWords) (eps []any, short string, ok bool) {
-	files := g.roleSpecs[role]
+	eps, short, refused := readEntryPoints(g.roleSpecs[role], g.lim.File, w)
+	if refused != nil {
+		g.warns.add("roles/"+role+"/meta/"+refused.Path, refused.Code, refused.Message)
+	}
+	return eps, short, len(eps) > 0
+}
+
+// readEntryPoints reads the argument specs of one role from files, the bodies of those of argSpecFiles it has: the shaped entry points, in
+// the order of the file, and the short description of the role, which is main's or else the first entry point's. No entry point is a role
+// without argument specs; refused says why a file that is there, named by its Path, was not read.
+func readEntryPoints(files map[string][]byte, maxFile int64, w *searchWords) (eps []any, short string, refused *rows.DocWarning) {
 	for _, f := range argSpecFiles {
 		body, have := files[f]
 		if !have {
 			continue
 		}
-		p := "roles/" + role + "/meta/" + f
-		if int64(len(body)) > g.lim.File {
-			g.warns.add(p, CodeFileTooLarge, "the argument specs of the role are larger than the bound of a file")
-			return nil, "", false
+		if int64(len(body)) > maxFile {
+			return nil, "", &rows.DocWarning{Path: f, Code: CodeFileTooLarge, Message: "the argument specs of the role are larger than the bound of a file"}
 		}
 		n, err := parseYAMLExpanded(string(body))
 		if err != nil {
-			g.warns.add(p, CodeYAMLRefused, err.Error())
-			return nil, "", false
+			return nil, "", &rows.DocWarning{Path: f, Code: CodeYAMLRefused, Message: err.Error()}
 		}
 		names, specs := pairs(member(n, "argument_specs"))
 		main := false
@@ -61,9 +68,9 @@ func (g *Generator) entryPoints(role string, w *searchWords) (eps []any, short s
 				short, main = s, name == "main"
 			}
 		}
-		return eps, short, len(eps) > 0
+		return eps, short, nil
 	}
-	return nil, "", false
+	return nil, "", nil
 }
 
 // entryPoint shapes one entry point; nil when its spec is not a mapping.

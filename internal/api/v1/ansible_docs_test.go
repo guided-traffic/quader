@@ -151,3 +151,27 @@ func TestR_ANS_036_ThePathParametersOfAnEntryHaveAGrammar(t *testing.T) {
 		}
 	}
 }
+
+// TestR_ANS_056_ARolesDocumentationHasTheNameOfTheRole: the entry of a role of its own is titled by the role's owner and name, which its
+// upstream writes with capital letters and hyphens too, and a version_added of it names no collection; an entry of a collection keeps the
+// grammar of a collection's names. Unit, milliseconds, bytes.
+func TestR_ANS_056_ARolesDocumentationHasTheNameOfTheRole(t *testing.T) {
+	d := &docsRead{
+		ps: PackageServices{Readme: testReadme(t)}, name: "role/16", role: "GeerlingGuy.node-js", ver: "1.0.0",
+		state: rows.DocState{State: rows.DocAvailable, Source: rows.DocSourceGenerated, Entries: 1},
+	}
+	e := entryOf(d, rows.DocEntry{Type: "role", Name: "node-js", HasDocs: true, Doc: json.RawMessage(
+		`{"doc":{"entry_points":[{"name":"main","version_added":"1.1.0","options":[{"name":"node_port","type":"int","description":["The port."]}]}]}}`)})
+	if e.FullName != "GeerlingGuy.node-js" || e.EntryPoints == nil || (*e.EntryPoints)[0].Options == nil {
+		t.Fatalf("the entry = %+v", e)
+	}
+	if ep := (*e.EntryPoints)[0]; ep.VersionAdded == nil || ep.VersionAddedCollection != nil {
+		t.Errorf("version_added %v of the collection %v, want the version alone", ep.VersionAdded, ep.VersionAddedCollection)
+	}
+	collection := &docsRead{name: "acme.tools"}
+	for name, want := range map[string][2]bool{"web": {true, true}, "node-js": {true, false}, "NodeJS": {true, false}, "a/b": {false, false}, "": {false, false}} {
+		if role, coll := d.entryNameOK(name), collection.entryNameOK(name); role != want[0] || coll != want[1] {
+			t.Errorf("%q names an entry of a role: %t, of a collection: %t, want %v", name, role, coll, want)
+		}
+	}
+}

@@ -42,6 +42,7 @@ var (
 	_ rows.ArchiveReader      = ansibleArchives{}
 	_ rows.DocsReader         = ansibleArchives{}
 	_ rows.ArchiveTextsReader = ansibleArchives{}
+	_ rows.RoleArchiveReader  = ansibleArchives{}
 )
 
 // ReadDocs generates the documentation of a stored archive in the one pass of the reader, as a publish does (R-ANS-034, R-ANS-044).
@@ -72,6 +73,16 @@ func (r ansibleArchives) ReadArchiveTexts(ctx context.Context, ref rows.ArchiveR
 		return rows.ArchiveTexts{}, err
 	}
 	return texts.Texts(a.Namespace + "." + a.Name), nil
+}
+
+// ReadRoleArchive reads what a stored role archive says of the role, for the reindex of a remote (R-ANS-056).
+func (r ansibleArchives) ReadRoleArchive(ctx context.Context, ref rows.ArchiveRef) (rows.RoleArchive, error) {
+	body, err := r.blobs.Open(ctx, ref.SHA256, ref.Size)
+	if err != nil {
+		return rows.RoleArchive{}, err
+	}
+	defer func() { _ = body.Close() }()
+	return ansibleformat.ReadRoleArchive(ctx, body)
 }
 
 func (r ansibleArchives) ReadArchive(ctx context.Context, ref rows.ArchiveRef) (rows.ArchiveFacts, error) {

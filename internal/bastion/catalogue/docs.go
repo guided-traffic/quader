@@ -189,6 +189,10 @@ func (c *Catalogue) docsOf(ctx context.Context, next, cur *snapshot, idx *index)
 			{iface.CatalogueDocs, "documentation tree", out.trees, parseTree},
 			{iface.CatalogueProviderDocs, "provider's documentation index", out.providers, parseProviderIndex},
 		} {
+			// A role of its own has a tree for its page; the search of the documentation covers collections (formats/ansible.md H-5114).
+			if d.path == iface.CatalogueDocs && roleOfItsOwn(e) {
+				continue
+			}
 			if r, ok := next.lookup(iface.CataloguePath{Kind: d.path, Package: e.ID, Version: e.LatestVersion}.String()); ok {
 				d.of[e.ID] = r.sha
 				sources = append(sources, docSource{id: e.ID, ref: r, kind: d.kind, of: d.of, parse: d.parse})
@@ -259,6 +263,9 @@ func (x *docIndex) addHits(e *Entry, t *docTree) {
 		})
 	}
 }
+
+// roleOfItsOwn reports whether the package is a role an Ansible Galaxy remote read (formats/ansible.md R-ANS-056), and no collection.
+func roleOfItsOwn(e *Entry) bool { return e.Format == "ansible" && strings.HasPrefix(e.Key, "role/") }
 
 // parsed is the document of r parsed by parse: the replica's parse of the same bytes when it holds one, else read from the store and
 // verified.

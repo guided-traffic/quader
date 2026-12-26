@@ -882,7 +882,15 @@ SELECT r.id
            LEFT JOIN ansible_version_docs d ON d.repo_id = v.repo_id AND d.name = v.name AND d.version = v.version
           WHERE v.repo_id = r.id
             AND (c.generator IS NULL OR c.generator < $2::integer
-                 OR (d.source = 'generated' AND d.generator < $2::integer)))
+                 OR (d.source = 'generated' AND d.generator < $2::integer))
+         UNION ALL
+         SELECT 1
+           FROM packages pk
+           JOIN package_versions pv ON pv.package_id = pk.id AND pv.trashed_at IS NULL
+           JOIN items i ON i.version_id = pv.id AND i.blob_sha256 IS NOT NULL AND i.trashed_at IS NULL
+           LEFT JOIN ansible_role_archives a ON a.item_id = i.id
+          WHERE r.class = 'remote' AND pk.repo_id = r.id AND pk.name LIKE 'role/%'
+            AND (a.generator IS NULL OR a.generator < $2::integer))
  ORDER BY r.id
  LIMIT $3::integer
 `
@@ -894,9 +902,9 @@ type AnsibleDocsStaleRepositoriesParams struct {
 }
 
 // The local and remote Ansible Galaxy repositories after the cursor that the task describe queues the reindex for (R-ANS-044,
-// R-ANS-053, Q-ANS-99): those that hold a version whose changelog was not read by the given generator, or whose generated documentation is
-// older than it. A version of a local repository without any documentation has no row of ansible_version_docs and is not stale for that
-// alone, so a store whose archives hold none does not queue a reindex at every start.
+// R-ANS-053, Q-ANS-99): those that hold a version whose changelog, or a role version whose archive, was not read by the given generator, or
+// whose generated documentation is older than it. A version of a local repository without any documentation has no row of
+// ansible_version_docs and is not stale for that alone, so a store whose archives hold none does not queue a reindex at every start.
 func (q *Queries) AnsibleDocsStaleRepositories(ctx context.Context, arg AnsibleDocsStaleRepositoriesParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, ansibleDocsStaleRepositories, arg.After, arg.Generator, arg.RowLimit)
 	if err != nil {
