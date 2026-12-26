@@ -7336,6 +7336,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `signatures/scheme/sigstore` | RSA of 2500 bits in the table of `TestR_SIG_006_ASigstoreSignatureVerifiesWithTheHashItsSignerUsed`; `TestR_SIG_012_TheEvidenceHoldsWhatAnEd25519KeySigns`, `TestR_SIG_007_ALogEntryOfAnRSAKeyOfAnySizeProvesItsTime`, `TestR_SIG_013_AnRSAKeyAboveTheBoundVerifiesNothing` | 0.03 s together | one RSA key the tests share, documents of about a kilobyte | none measurable |
+| Unit, `signatures/scheme/sigstore` | `TestR_SIG_007_ARealEntryOfTheNewerLogByAP384KeyProvesItsTime` (SRF-REKORV2CURVE-1) | 0.05 s | three genuine bundles with their trusted roots, 43 KB in the repository | none measurable |
 | Unit, `signatures/trust` | `TestR_SIG_012_AKeyGivesOneAnswerWhereverItIsKnown`, `TestR_SIG_012_AKeyThatCannotBeTriedSaysNothing` | 0.2 s together | one RSA key, bytes | 0.2 s in the job `unit` |
 | Unit, `signatures/job` | two cases in `TestR_SIG_012_TheTrustStepPerSignature` | under 0.01 s | bytes | none measurable |
 

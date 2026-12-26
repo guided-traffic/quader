@@ -481,6 +481,9 @@ Acceptance criteria:
   time; a Notation signature with a timestamp by an authority under a `timestamping` anchor is valid at the stamped time after its
   certificate expired, and the same without the anchor falls back to the receipt and is not valid; an OpenPGP signature received after its
   key expired is not valid.
+- Unit (`internal/signatures/scheme/sigstore`, `TestR_SIG_007_ARealEntryOfTheNewerLogByAP384KeyProvesItsTime`, 0.05 s, 43 KB): three genuine
+  bundles of Sigstore's conformance suite, signed by a key on P-384 with an entry of the newer transparency log, are `valid` at their
+  timestamp and their identity is known; one whose proof is changed is `invalid`.
 
 ### R-SIG-008 · The trust step and its scopes
 Priority: **P1** · Covers: quader-only
