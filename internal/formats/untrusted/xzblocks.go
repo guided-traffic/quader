@@ -13,6 +13,8 @@ import (
 	"io"
 
 	"github.com/ulikunitz/xz/lzma"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // NewXZBlocksReader reads the first stream of the xz container r block by block, with a dictionary of at most maxDict bytes per block and
@@ -472,7 +474,7 @@ func (v *xzVerify) index(got [][2]uint64, crc hash.Hash32, tail []byte, size int
 func blockDict(h []byte) (dict, size int64, err error) {
 	flags := h[1]
 	if flags&0x3C != 0 || flags&0x03 != 0 {
-		return 0, 0, Refused("An xz block uses a filter chain Quader does not read; only a lone LZMA2 filter is read.")
+		return 0, 0, Refused("An xz block uses a filter chain Quader does not read; only a lone LZMA2 filter is read.", errs.WithCause(ErrFilter))
 	}
 	i := 2
 	size = -1
@@ -491,7 +493,7 @@ func blockDict(h []byte) (dict, size int64, err error) {
 	}
 	id, i, ok := headerVLI(h, i)
 	if !ok || id != 0x21 {
-		return 0, 0, Refused("An xz block uses a filter Quader does not read; only LZMA2 is read.")
+		return 0, 0, Refused("An xz block uses a filter Quader does not read; only LZMA2 is read.", errs.WithCause(ErrFilter))
 	}
 	props, i, ok := headerVLI(h, i)
 	if !ok || props != 1 || i >= len(h)-4 {

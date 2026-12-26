@@ -7300,3 +7300,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `goremote` | the step that sets a database and `require` later, extended by `/files/`, a copy and the version's other file | 0.9 s, the whole step | the step's modules of a few hundred bytes | under 1 s in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: the check is Go's own.
+
+## 350. What the check past a broken file inside an artifact adds (SRF-SCANBROKENINNER-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/unpack` | [broken_test.go](../../internal/malware/unpack/broken_test.go), six tests; one of them asks eleven kinds in four containers | 0.1 s together, 0.5 to 2.2 s with the race detector | blobs of under 8 KiB made in memory | 1 to 2 s in the unit tier |
+| Unit, `internal/malware/scanner` | `TestR_MAL_007_AFileWhoseContentBreaksDoesNotEndTheCheck` (11 cases, the fake `clamd`) | 0.1 s, 0.2 s with the race detector | blobs of under 2 KiB, two of 258 KiB that are nearly all zeros | none measurable |
+| Unit, `internal/formats/untrusted` | one condition more in an existing case | none | none | none |
+| End to end, set `vuln` | two files more in the case of the pinned image (R-MAL-030) | not run here; the pinned `clamd` answers each in under 0.1 s | 0.8 KiB each | under 2 s in the set's leg, no other leg |
+
+With 25 formats nothing grows: no format is named.

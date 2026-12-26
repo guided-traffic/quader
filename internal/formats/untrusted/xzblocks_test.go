@@ -57,7 +57,7 @@ func TestR_DEB_039_TheXZBlockReaderBoundsTheDictionary(t *testing.T) {
 	bcj := append([]byte(nil), stream...)
 	bcj[13] |= 0x01 // two filters
 	if r, err := NewXZBlocksReader(bytes.NewReader(bcj), 1<<20, 8<<20); err == nil {
-		if _, err = io.ReadAll(r); err == nil || IsTooLarge(err) {
+		if _, err = io.ReadAll(r); err == nil || IsTooLarge(err) || !errors.Is(err, ErrFilter) {
 			t.Fatalf("a filter chain: %v", err)
 		}
 	}
