@@ -310,7 +310,7 @@ Gaps the project has already written down (an `H-` id, a decision), met again in
 | H-68 | The operations listener serves a temporary self-signed certificate until its pair loads | Low | `docs/security/transport-encryption.md:261`, `internal/httpserver/tls_temporary.go:92` |
 | H-65, H-66, H-67 | A rotated-out or expired certificate keeps serving; no revocation check for client certificates | Low | `docs/security/transport-encryption.md:226`, `internal/httpserver/tls.go` |
 | H-559 to H-562 | Avatar: the picture is not inspected, decoded in the API process, alternating avatars fail an admin's conditional edit, a removed picture outlives its removal | Low | `docs/security/user-avatars.md:137`, `internal/avatar/process.go` |
-| H-640, H-641 | Avatar: only the decode has a deadline, looked at on reads; the deadline is wall time | Low | `docs/security/user-avatars.md:188`, `internal/avatar/process.go:267` |
+| H-640, H-641 (H-641 closed by GAP-37 on 2026-12-26) | Avatar: only the decode has a deadline, looked at on reads; the deadline is wall time | Low | `docs/security/user-avatars.md:188`, `internal/avatar/process.go:267` |
 | H-2491 to H-2501 | Status badges: first request reads live, rows grow with addresses, staleness, shared proxy budget | Low | `docs/security/status-badges.md:58`, `internal/statusbadge` |
 | settings page, start-up warning | An empty `server.base_url` derives the base URL from the request's Host | Medium | `docs/security/settings.md:13`, `internal/httpserver/clientaddr.go`, `internal/app/warnings.go:16` |
 | H-1015 | In mode `audit` a protocol path has no request limit | Low | `docs/security/usage-and-limits.md`, `internal/api/v1/ratelimit.go` |

@@ -548,7 +548,7 @@ Gaps the project has already written down (an `H-` id, a decision), met again in
 | H-832 | Import credentials stand in the process environment; the mode of a credential file is not checked | Low | `cmd/quader/admin_import.go` |
 | H-833 | The import state file is not protected against change | Low | `internal/importer/journal.go:40` |
 | H-834 | The importing principal owns the imported names | Low | `internal/importer/runner.go` |
-| H-2465 | A package document of up to 256 MiB is decoded without a bound on the decoded structure | Low | `internal/importer/client.go:339` |
+| H-2465 (closed by GAP-37 on 2026-12-26) | A package document of up to 256 MiB is decoded without a bound on the decoded structure | Low | `internal/importer/client.go:339` |
 | H-41 | The health listener is unauthenticated and names checks and their reasons | Low | `internal/observability/health/handler.go:32` |
 | H-71 | In single-role mode the audit table's append-only grants do not separate the writer | Medium | `docs/security/audit.md` |
 | H-46 (`docs/spec/backup-and-restore.md`) | Met again: `checkMarker` of the restore trusts the manifest's installation ID; verify, listing and retention read unauthenticated manifests | High | `internal/backup/restore/checks.go:195-361`, `internal/backup/listing/scan.go`, `internal/backup/verify/verify.go` |
@@ -562,7 +562,7 @@ Gaps the project has already written down (an `H-` id, a decision), met again in
 | H-68 (`docs/security/transport-encryption.md`) | The temporary certificate of the operations listener | Low | `internal/app/wire_tls.go` |
 | H-41 (`docs/security/roles-and-trust-boundaries.md`) | The operations listener is fenced by the ingress NetworkPolicy alone; `metrics.auth` defaults to `none` (the default is listed in `docs/security/settings.md`) | Low | `internal/config/metrics.go`, `internal/observability/metrics.go:225-270` |
 | H-832 (`docs/security/import.md`) | The mode of a credential file is not checked; the same holds for every other secret file (no `Perm()` check in `internal/config`, `internal/secrets`, `internal/tlsfiles`, `cmd/quader`, `internal/backup`), which the pages state for the importer only | Low | `cmd/quader/admin_import.go`, `internal/config/secret.go` |
-| H-2465 (`docs/security/import.md`) | Met again for the NuGet registration (64 MiB) and the Galaxy documents | Low | `internal/importer/nuget.go:292`, `internal/importer/ansible.go:301` |
+| H-2465 (`docs/security/import.md`; closed by GAP-37 on 2026-12-26) | Met again for the NuGet registration (64 MiB) and the Galaxy documents | Low | `internal/importer/nuget.go:292`, `internal/importer/ansible.go:301` |
 | H-46 (`docs/spec/backup-and-restore.md`) | Met again on the create side: the previous backup is chosen and trusted from the target's listing | High | `internal/backup/create/preflight.go:207-260` |
 | H-558 (`docs/spec/backup-and-restore.md`) | The restore's server-side copy confirms a pool object by size; the create side's existence check does the same | Medium | `internal/backup/restore/blobs.go:169-174`, `internal/backup/create/copy.go:331` |
 | H-1314 (`docs/security/stored-content-visibility.md`) | The blob list is readable to every reader of the target, which gives a forger the digests and sizes | Low | `internal/backup/format/bloblist.go` |

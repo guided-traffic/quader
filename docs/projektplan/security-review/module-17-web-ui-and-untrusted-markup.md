@@ -539,7 +539,7 @@ Gaps the project has already written down (an `H-` id, a decision), met again in
 | H-560 | The avatar image is decoded inside the API process | Low | `docs/security/user-avatars.md:149` |
 | H-561 | A removed or replaced avatar outlives its removal in the bucket and in browsers | Low | `docs/security/user-avatars.md:176` |
 | H-562 | A user who alternates avatars makes an administrator's conditional edit fail | Info | `docs/security/user-avatars.md:163` |
-| H-640, H-641 | The avatar decode's deadline is wall time and is looked at only when the decoder reads | Low | `docs/security/user-avatars.md:188`, `:207` |
+| H-640, H-641 (H-641 closed by GAP-37 on 2026-12-26) | The avatar decode's deadline is wall time and is looked at only when the decoder reads | Low | `docs/security/user-avatars.md:188`, `:207` |
 | H-3904 | A text a tool read can make the assistant prepare a form the user saves without reading it | Low | `docs/security/agent.md:269`, met in `web/src/app/core/agent-view.ts` |
 | H-3905 | A link in an assistant's answer can carry data out on the user's click | Low | `docs/security/agent.md:282` |
 | H-3906 | The assistant's history stays in local storage after a session ended without sign-out until Quader is next loaded | Low | `docs/security/agent.md:290`, met in `web/src/app/core/session-store.ts:308-322` |

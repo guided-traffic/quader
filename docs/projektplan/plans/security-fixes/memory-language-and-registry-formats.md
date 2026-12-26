@@ -376,6 +376,7 @@ Riders looked at and left:
 - SR-200 (Hex charges by the compressed size, Low, in no group's list): the OS formats' plan names it as this group's. The meter is its whole
   fix and SRF-MEM-1 already runs `hexremote`, so it fits there as a rider better than in a package here.
 - H-2465 (the importer decodes a source's document of up to 256 MiB): left; it could use the walker of SRF-DECODE-1 later.
+  GAP-37 closed it on 2026-12-26 with that walker.
 
 ## Notes
 

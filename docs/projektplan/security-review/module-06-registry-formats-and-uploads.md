@@ -718,7 +718,7 @@ Gaps the project has already written down (an `H-` id, a decision), met again in
 | Documented as | What | Severity | Where |
 |---|---|---|---|
 | H-590 (`docs/security/upload-sessions.md`) | open sessions capped per principal and repository, staged bytes per key | Low | `internal/formathost/uploads.go` (`Start`), `internal/uploads/held.go` (`Admit`) |
-| H-592 (`docs/security/upload-sessions.md`) | anonymous callers are one principal for sessions and their cap | Low | `internal/uploads/service.go` (`Scope`, `lookup`) |
+| H-592 (`docs/security/upload-sessions.md`; closed by GAP-37 on 2026-12-26) | anonymous callers are one principal for sessions and their cap | Low | `internal/uploads/service.go` (`Scope`, `lookup`) |
 | H-662 (`docs/security/oci-uploads.md`) | ownership of a name asked at start and finish of an upload, not in the commit | Low | `internal/formats/oci/handlers_upload.go`, `internal/formats/ollama/push.go:91` |
 | H-661 (`docs/security/oci-uploads.md`) | a mount's answer differs in time by the kind of source | Info | `internal/formathost/ingest.go:233` |
 | H-156 (`docs/security/file-transfer.md`) | no storage quota by default, a holder of deploy is bounded by size limits only | Low | `internal/formathost/ingest.go:80` (`Spool`, `admitQuota`) |

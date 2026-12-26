@@ -488,7 +488,7 @@ Gaps the project has already written down (an `H-` id, a decision), met again in
 | H-4035 (`docs/spec/formats/alpine.md`) | the connection test reads an upstream's index outside the memory guard | Low | `internal/formats/apk/remote.go:198` |
 | H-1730 (`docs/security/remote-curation.md`) | a catalogue call holds a whole upstream document in memory | Low | `internal/formats/cargo/catalogue.go:202`, `internal/formats/pub/catalogue.go:224` |
 | H-2473 (`docs/security/ansible-documentation.md`) | a full answer of a remote's `docs-blob/` reads and parses the stored document, up to 42 MB | Low | `internal/formats/ansible/remote.go:188` |
-| H-2465 (`docs/security/import.md`) | a source's package document of up to 256 MiB is decoded with no bound on its members | Low | `internal/importer/npm.go:271` |
+| H-2465 (`docs/security/import.md`; closed by GAP-37 on 2026-12-26) | a source's package document of up to 256 MiB is decoded with no bound on its members | Low | `internal/importer/npm.go:271` |
 | Q-ARCH-1080 (`docs/spec/architecture.md`) | work outside a request (a fill's flight, a job) carries no ticket and charges nothing; the heap gate bounds it | Info | `internal/workmem/workmem.go:30` |
 | Q-NUGET-107 (`docs/spec/formats/nuget.md`) | the decode of a version list whole is named as the rejected option, for the mirror plan only | Info | `internal/formats/nuget/remote/versionlist.go:13` |
 

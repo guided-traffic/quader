@@ -454,7 +454,7 @@ Gaps the project has already written down (an `H-` id, a decision), met again in
 | H-82 | Rejected credentials of one shared address are counted together | Low | `docs/security/tokens-and-credentials.md:477` |
 | H-85 | Group names from the login are applied as given | Medium | `docs/security/tokens-and-credentials.md:486` |
 | H-400 | A project Owner issues tokens up to the installation's limits | Low | `docs/security/tokens-and-credentials.md:504` |
-| H-3003 | A holder of the key ring mints a download grant for any token whose ID it knows | Medium | `docs/security/tokens-and-credentials.md:520` |
+| H-3003 (closed by GAP-10 on 2026-12-26) | A holder of the key ring mints a download grant for any token whose ID it knows | Medium | `docs/security/tokens-and-credentials.md:520` |
 | H-2730 | A leaked SCIM token can make an account a role holder through a role-bound SCIM group | Medium | `docs/security/scim-provisioning.md:85` |
 | H-595 | A registry token is a bearer credential for its whole lifetime | Low | `docs/security/oci-registry.md:281` |
 | H-1041 | A scan token is a bearer credential for one image until it runs out | Low | `docs/security/oci-registry.md:335` |

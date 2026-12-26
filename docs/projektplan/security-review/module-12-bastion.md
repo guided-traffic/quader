@@ -666,7 +666,7 @@ Gaps the project has already written down (an `H-` id, a decision), met again in
 | H-2582 (`docs/spec/bastion.md`) | Served counts a Bastion reports move the statistics of the repositories distributed to it | Low | `internal/bastionmain/served.go:68` |
 | H-439 (`docs/spec/bastion.md`) | The time of a download event is the Bastion's | Low | `internal/bastionmain/downloads.go:324` |
 | H-446 (`docs/spec/bastion.md`) | The clients to the main installation and to a handover link run without the egress address policy | Low | `internal/bastion/mainclient/client.go:119`, `internal/bastion/handover/client.go:79` |
-| H-2481 (`docs/spec/bastion.md`) | A shape answer is kept under the Bastion's caller without checking that the marking names that caller (dormant) | Low | `internal/bastion/engine/forward.go:299` |
+| H-2481 (`docs/spec/bastion.md`; closed by GAP-7 on 2026-12-26) | A shape answer is kept under the Bastion's caller without checking that the marking names that caller (dormant) | Low | `internal/bastion/engine/forward.go:299` |
 | H-449 (`docs/spec/bastion.md`) | A range request costs a read of the whole object | Low | `internal/bastion/engine/serve.go:178`, `:229` |
 | H-452 (`docs/spec/bastion.md`) | Entries of evicted bytes stay; a distinct query makes a new entry for the same bytes | Low | `internal/bastion/engine/entries.go:100` |
 | H-2327, H-2335 (`docs/spec/bastion.md`) | A README is inserted into the page as rendered HTML (`template.HTML`); its safety is the sanitizer's | Low | `internal/bastion/gui/page/render.go:32` |
@@ -684,8 +684,8 @@ Gaps the project has already written down (an `H-` id, a decision), met again in
 | H-522 | The chart restricts no egress of the Bastion pods | Low | `deploy/helm/quader-bastion/templates/networkpolicy.yaml` |
 | H-2305 | The Bastion token reads its registration's public catalogue in bulk | Low | `internal/api/v1/bastion_catalogue_api.go:108` |
 | H-438 | The interface calls of a Bastion share the read budget of its token | Low | `internal/api/v1/bastion_catalogue_api.go`, `bastion_feed_api.go` |
-| H-2480 | A holder of a Bastion's token counts as one more deployment of the place | Low | `internal/bastionmain/contact.go`, `internal/meta/postgres/queries/bastion_contact.sql` |
-| H-2481 | A credential form the Bastion and the main installation read differently keeps a wrong answer (dormant) | Low | `internal/bastion/engine/forward.go` (`recordAnswers`), `internal/bastion/engine/credential.go` |
+| H-2480 (narrowed by GAP-7 on 2026-12-26) | A holder of a Bastion's token counts as one more deployment of the place | Low | `internal/bastionmain/contact.go`, `internal/meta/postgres/queries/bastion_contact.sql` |
+| H-2481 (closed by GAP-7 on 2026-12-26) | A credential form the Bastion and the main installation read differently keeps a wrong answer (dormant) | Low | `internal/bastion/engine/forward.go` (`recordAnswers`), `internal/bastion/engine/credential.go` |
 | H-2454, H-2455, H-2456 | Limits of the per-subject budgets across replicas and places | Low | `internal/bastion/engine/budget.go` |
 | H-2292, H-2351 | The anonymous caller's copy of a document is served for the metadata period without a request | Low | `internal/bastion/engine/readflow.go:221` |
 | H-2327, H-2335 | A catalogue README is rendered as HTML the main installation sanitised, trusted by the Bastion | Low | `internal/bastion/gui/seo.go:566` |

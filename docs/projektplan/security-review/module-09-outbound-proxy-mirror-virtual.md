@@ -630,7 +630,7 @@ Gaps the project has already written down (an `H-` id, a decision), met again in
 | H-56 (`docs/spec/architecture.md`) | the object-store client runs without the address policy | Low | `internal/outbound/factory.go:332-338` |
 | H-53 (`docs/spec/operations-and-observability.md`) | the OTLP exporter does not use the factory | Low | `internal/observability/otlp.go:87` |
 | H-446 (`docs/spec/bastion.md`) | the Bastion's link to the main installation is not under the address policy | Low | `internal/bastion/mainclient/client.go:112` |
-| H-78 (`docs/security/egress.md`) | a NAT64 prefix shorter than /96 is not read | Low | `internal/outbound/policy.go:79-87` |
+| H-78 (`docs/security/egress.md`; closed by GAP-10 on 2026-12-26) | a NAT64 prefix shorter than /96 is not read | Low | `internal/outbound/policy.go:79-87` |
 | H-282, H-3924 (`docs/security/egress.md`) | a connection test tells its caller what the replica sees of an address (stages, certificate, 1 KiB of the answer) | Low | `internal/outbound/conntest.go`, `internal/proxy/upstream/probe.go` |
 | H-971 (`docs/security/egress.md`) | the upstream test says whether a stored credential is accepted | Low | `internal/api/v1/upstream_api.go` (`TestRepositoryUpstream`) |
 | H-3925 (`docs/security/egress.md`) | the exchange hides a secret only in the forms it knows | Low | `internal/outbound/conntest.go:320-343` |
