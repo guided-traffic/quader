@@ -120,6 +120,8 @@ waiting client with Ctrl+C. Terraform saves the token only into an existing `~/.
 
 These logins also work on an installation that answers nothing else without a credential (`endpoints.default.auth.anonymous: false`). An
 address that does not accept the token they create does not offer them: create one it accepts and store it in the client's configuration.
+A Bastion offers none of them, `npm login --auth-type=legacy` and `yarn npm login` included
+([which logins work there](../bastion/what-a-bastion-is.md#logging-a-client-in-at-a-bastion)).
 
 ## Personal and service-account tokens
 

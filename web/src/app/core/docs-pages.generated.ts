@@ -532,6 +532,7 @@ export interface DocPages {
     | 'set-the-maximum'
     | 'watch-it-with-metrics';
   'bastion/what-a-bastion-is':
+    | 'logging-a-client-in-at-a-bastion'
     | 'the-two-sides'
     | 'what-a-client-names'
     | 'what-it-distributes'

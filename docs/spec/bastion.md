@@ -304,6 +304,18 @@ Priority: **MVP** · Covers: DIST-024
   `robots.txt` answers whatever the switch says, the sitemap `404` while it is off.
 - There is no login, no session, no cookie and no browser flow. A `Cookie` header is ignored and never forwarded. A session
   token never reaches the Bastion from Quader, because Quader never sets a cookie for the Bastion's host.
+- **The command-line logins** of [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-034 to R-AUTH-036 are not offered
+  at a Bastion, whatever the main installation's `auth.anonymous` is
+  ([Q-BAS-5950](#q-bas-5950--a-bastion-passes-no-start-of-a-login-on)):
+
+  | Login | What the client sends | The answer | Test |
+  |---|---|---|---|
+  | npm's web login, legacy login and logout | `POST -/v1/login`, `PUT -/user/org.couchdb.user:<name>`, `DELETE -/user/token/<token>` | The Bastion's own `403 read_only`, before it reads the body or a credential (R-BAS-095) | `TestR_BAS_095_AWriteIsRefusedAtTheBastionInTheFormatsShape` |
+  | The device grant | `POST /api/v1/auth/device/authorize` | The Bastion's own `404 not_found`: it serves no `/api/v1/…` | `TestR_BAS_003_OnlyThePackagePathFamiliesReachTheReadFlow`, `TestR_BAS_035_R_BAS_037_APathThatIsNoAddressCountsAgainstItsAddress` |
+  | Terraform's | `GET /.well-known/terraform.json` | On a bound host the document without `login.v1`, to an anonymous caller of a private registry `401`; elsewhere `404` | `TestR_BAS_057_TerraformsDiscoveryThroughABoundBastion` |
+
+  A login that sends a token in a read is served (R-BAS-019). The manual says per client which is which
+  ([what-a-bastion-is.md](../manual/bastion/what-a-bastion-is.md#logging-a-client-in-at-a-bastion)).
 - The ops listener serves `/healthz`, `/readyz` and `/metrics` as on every Quader role ([operations-and-observability.md](operations-and-observability.md)
   R-OPS-001, R-OPS-006).
 
@@ -1380,7 +1392,8 @@ without sessions:
   on `/api/cargo/…` and `/api/rubygems/…` alone a token without a scheme, as Cargo and RubyGems send it, is read, with the method
   `bare_token`, and everywhere else it is refused without a request ([formats/cargo.md](formats/cargo.md) R-CARGO-009,
   [formats/rubygems.md](formats/rubygems.md) R-GEMS-008, [Q-BAS-589](#q-bas-589--a-token-without-a-scheme-is-read-on-the-paths-of-the-formats-that-declare-it-keyed-apart)).
-  Both forms are forwarded unchanged. **The credential key** of every answer is the SHA-256 of the token string as Bearer, of `Basic <token>` for
+  Both forms are forwarded unchanged. A client's login that sends its token so is a read like any other: Conan's `authenticate`, Hugging
+  Face's `whoami-v2`, the token request below `/v2/`. **The credential key** of every answer is the SHA-256 of the token string as Bearer, of `Basic <token>` for
   a password in Basic or in the token form ([Q-BAS-601](#q-bas-601--a-token-presented-as-a-password-is-keyed-apart-from-the-token-as-bearer)),
   of `Token <token>` and of `Bare <token>`, so what the main installation says of one presentation is never the answer of another. The Bastion keeps no token in memory beyond the request, on disk or in Valkey.
 - **Before any request to the main installation:** a token that fails R-AUTH-022's syntax and checksum answers `401
@@ -19680,6 +19693,42 @@ caller with `limits:write` alone cleared a Bastion's description beside a change
 `endpoints:write`.
 
 **Applied in the spec:** Q-BAS-325's rule is unchanged.
+
+### Q-BAS-5950 · A Bastion passes no start of a login on
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-BASTIONLOGIN-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: R-BAS-003, R-AUTH-034 to R-AUTH-036. Whether a command-line login works through a Bastion stood on no page a person reads. The
+Bastion decides it alone, before any credential, so the main installation's anonymous access changes nothing.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The Bastion passes the start of a login on | `npm login` would start at a Bastion | The owner's rule is no login and no browser flow. The approval is a page of the main installation, which the person outside cannot reach and a Bastion's answer never names (R-BAS-099, [Q-BAS-338](#q-bas-338--a-bastion-reveals-nothing-of-the-main-installation)); the start is a write the Bastion would have to read |
+| (b) The pages say which logins work and what to do instead (chosen) | True to the code and to the rule; the answer stands where the Bastion and where tokens are described | `npm login` at a Bastion still ends in the client's own words around a refusal |
+
+**Choice:** (b). No login half works, started at the Bastion and stopped behind it; what was missing is the sentence that says so.
+
+**Applied in the spec:** R-BAS-003, R-BAS-019; [command-line-login.md](../security/command-line-login.md); the manual's
+[what-a-bastion-is.md](../manual/bastion/what-a-bastion-is.md#logging-a-client-in-at-a-bastion).
+
+### Q-BAS-5951 · A refused login gets the sentence of every refused write
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-BASTIONLOGIN-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: R-BAS-095, [Q-BAS-5950](#q-bas-5950--a-bastion-passes-no-start-of-a-login-on). A refused `npm login` reads "This address is
+read-only: it serves downloads and accepts no uploads."
+
+| Option | For | Against |
+|---|---|---|
+| (a) A sentence of its own for a login | The person reads what helps when it fails | The Bastion refuses a write before it knows the route: the login routes would travel in the handshake, a new member and version of the interface, for the routes of one client family |
+| (b) The shared sentence gains "and no login" | No change of the interface | False for the registry, whose `docker login` works at a Bastion |
+| (c) The sentence stays (chosen) | True as it is, no code | The hint stands on the pages, not in the refusal |
+
+**Choice:** (c).
+
+**Applied in the spec:** none; `errs.ReadOnlyDetail` is unchanged.
 
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 

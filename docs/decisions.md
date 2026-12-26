@@ -18845,10 +18845,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-510 questions on [spec/bastion.md](spec/bastion.md).
+512 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 510 questions</summary>
+<summary>Q-BAS: 512 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19362,6 +19362,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-850](spec/bastion.md#q-bas-850--a-feed-cursor-is-checked-by-the-installation-that-wrote-it) | A feed cursor is checked by the installation that wrote it | Decided by the development agent on 2026-12-24 (SRI-BASTIONINTAKE-1) | (a) `Feed.Read` of the main installation refuses an entry's ID that is no lower-case UUID and a time outside the years 1 to 9999 | — |
 | [Q-BAS-851](spec/bastion.md#q-bas-851--a-reports-block-names-one-of-the-three-known-reasons-and-a-xorbs-number-is-digits-alone) | A report's block names one of the three known reasons, and a xorb's number is digits alone | Decided by the development agent on 2026-12-24 (SRI-BASTIONINTAKE-1) | (a) `ReplicaStatus.Validate` holds the reason to the list; the xorb's reader takes the digits 0 to 9 | — |
 | [Q-BAS-1480](spec/bastion.md#q-bas-1480--the-permission-of-a-registrations-patch-is-decided-on-what-the-patch-writes) | The permission of a registration's patch is decided on what the patch writes | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-BAS-5950](spec/bastion.md#q-bas-5950--a-bastion-passes-no-start-of-a-login-on) | A Bastion passes no start of a login on | Decided by the development agent on 2026-12-25 | (b) The pages say which logins work and what to do instead | — |
+| [Q-BAS-5951](spec/bastion.md#q-bas-5951--a-refused-login-gets-the-sentence-of-every-refused-write) | A refused login gets the sentence of every refused write | Decided by the development agent on 2026-12-25 | (c) The sentence stays | — |
 
 </details>
 

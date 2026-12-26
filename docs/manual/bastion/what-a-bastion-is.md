@@ -53,6 +53,22 @@ the project `web` *(examples)*:
 Signed content passes unchanged: APT checks the release files with the repository's key, an image client each layer and manifest by
 its digest.
 
+## Logging a client in at a Bastion
+
+A login that hands over an [access token](../use/access-tokens.md) works at a Bastion. One that opens the browser or writes does not, on
+any installation. Create the token in the installation's web interface, or ask someone who can reach it for one.
+
+| Login | At a Bastion | What to do |
+|---|---|---|
+| `docker login`, `podman login`, `helm registry login` | Works | Any user name, the token as the password |
+| `conan remote login` | Works | The same |
+| `hf auth login --token` | Works | [Pass the token](../formats/hugging-face.md#configure-the-client) |
+| `cargo login` | Works: it only stores the token | Paste the token |
+| `npm login`, `pnpm login`, `yarn npm login`, with `--auth-type=legacy` too | `403`; so does `npm logout`, which revokes nothing there | Put the token into [the client's configuration](../formats/npm.md#configure-the-client) |
+| `terraform login`, `tofu login` | Finds no login at the address | Set [`TF_TOKEN_<host>`](../formats/terraform.md#configure-the-client) for the Bastion's host |
+| `gem signin` | `403`, as on the main installation | Put the token into [Bundler's configuration](../formats/rubygems.md#configure-the-client) |
+| Another tool's [device login](../use/access-tokens.md#from-a-command-line-tool-through-the-browser) | `404` | Give the tool the token |
+
 ## What it distributes
 
 A Bastion serves only what two people chose: an administrator allows a project on its card, and the project's Owner ticks the Bastion

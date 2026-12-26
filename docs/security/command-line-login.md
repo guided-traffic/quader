@@ -126,8 +126,11 @@ A login route decides the repository for its caller like every route
 "May not see" is the decision of a read, the exposure of the endpoint included. A token that may see the repository without a right on it
 logs in. Kit check 37 holds every format's login route to one answer for a caller without a credential.
 
-None of these routes reaches a Bastion: it refuses every `POST`, `PUT` and `DELETE` of npm's login as a write before it reads a byte
-(R-BAS-095), so a Bastion takes no password and starts no login.
+**A Bastion starts no login**, whatever the main installation's `auth.anonymous` is ([bastion.md](../spec/bastion.md) R-BAS-003,
+[Q-BAS-5950](../spec/bastion.md#q-bas-5950--a-bastion-passes-no-start-of-a-login-on)). It refuses npm's start, legacy login and logout as
+writes before it reads a byte (R-BAS-095), serves neither the device grant nor an approval page, and the discovery document it passes on
+announces no login. Of the table above only Conan's `authenticate` reaches the main installation through it: a read, whose token is
+decided there.
 
 ## Where the secrets travel
 
