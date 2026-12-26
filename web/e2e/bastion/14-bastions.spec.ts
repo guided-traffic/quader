@@ -1,4 +1,4 @@
-import { expect, expectAccessible, signInLocal, test, unique } from '../support';
+import { expect, expectAccessible, openSection, signInLocal, test, unique } from '../support';
 
 // R-BAS-007 journey "Bastions" (R-BAS-049): an administrator opens Admin area > Bastions, opens the card of the e2e Bastion where the
 // page folded it (R-UI-240), sees its host in the head and the last contact of its replicas, registers a Bastion, whose card opens,
@@ -25,7 +25,7 @@ test('R-BAS-007 the Bastions screen shows the last contact of the replicas, issu
   await expect(e2e).toBeVisible();
   // every card starts folded unless this browser kept it open (Q-UI-1665): open it
   const fold = e2e.locator('.head button.fold');
-  if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
+  if ((await fold.getAttribute('aria-expanded')) !== 'true') await openSection(fold);
   await expect(fold).toHaveAttribute('aria-expanded', 'true');
   // the head names the host its replicas reported, in grey after the name (Q-UI-1641)
   await expect(e2e.locator('[data-testid="bastion-hosts"]')).toContainText('bastion-');

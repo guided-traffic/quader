@@ -174,7 +174,7 @@ test/e2e/                   the Go tests, build tag `e2e`, package e2e
 web/e2e/                    the Playwright journeys of R-UI-047 (TypeScript, in the web workspace's lockfile)
   playwright.config.ts      Chromium, one worker, no retries, the edge URL and the IdP mapping from the environment
   global-setup.ts           verifies the TLS chains against the dev CA, removes alice and bob (JIT users of an earlier run)
-  support.ts                the `page`, `admin` and `replicas` fixtures, the CSP watch, `expectAccessible` (axe), the sign-ins
+  support.ts                the `page`, `admin` and `replicas` fixtures, the CSP watch, `expectAccessible` (axe), `openSection` (a fold), the sign-ins
   tests/01-...07-*.spec.ts  the journeys, in the order they run (Browser journeys, below)
 perf/k6/npm.js              the npm load scripts of R-ARCH-027 (P-1, P-3, P-5, P-7, P-8); TestNPMPerf runs them
 ```
@@ -1091,7 +1091,8 @@ and in the Go test's log. To see it for real, rotate by hand and start the run a
 - **CSP.** Every page of every journey is watched for `securitypolicyviolation` events; one fails the test (the
   security tier of R-UI-047).
 - **Act on a settled page.** A journey acts only after the state its action depends on is on the page, never right after
-  the action that starts it. The repository creation form's key is the exception it once was not: a suggestion that arrives
+  the action that starts it. A section it acts in is opened with `openSection(toggle)`, which waits until the section has unfolded.
+  The repository creation form's key is the exception it once was not: a suggestion that arrives
   while the key has the focus waits until the field is left
   ([Q-UI-702](../spec/api-and-ui.md#q-ui-702--a-default-that-arrives-while-its-field-has-the-focus-waits-until-the-field-is-left)),
   so the journeys fill `#f-key` right after choosing the project or the class; before, a fill that met the answer of the class's

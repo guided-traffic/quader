@@ -110,13 +110,8 @@ export async function watchCsp(page: Page): Promise<() => Promise<string[]>> {
 
 export { expect };
 
-/**
- * Runs axe-core on the page as it is and fails on a violation of impact serious or critical. This is the browser
- * tier of Q-UI-11: `color-contrast` and the document-level rules (landmarks, `lang`, title) count here, which
- * the jsdom tier cannot evaluate.
- */
-export async function expectAccessible(page: Page, screen: string): Promise<void> {
-  // A dialog or a menu that is still fading in has a blended colour: wait for the transitions that end.
+/** Waits until the page's animations and transitions that end have ended; one that never ends (a spinner's) is not waited for. */
+async function motionEnded(page: Page): Promise<void> {
   await page.evaluate(() =>
     Promise.all(
       document
@@ -125,6 +120,27 @@ export async function expectAccessible(page: Page, screen: string): Promise<void
         .map((a) => a.finished.catch(() => undefined)),
     ),
   );
+}
+
+/**
+ * Opens a closed section by its toggle (`quader-disclosure`, a Bastion's card) and waits until it has unfolded. A journey that acts on
+ * the page after opening a section opens it with this: a click on a button that the fold was still revealing reported success and sent
+ * nothing (journey 19, 2026-12-25).
+ */
+export async function openSection(toggle: Locator): Promise<void> {
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await motionEnded(toggle.page());
+}
+
+/**
+ * Runs axe-core on the page as it is and fails on a violation of impact serious or critical. This is the browser
+ * tier of Q-UI-11: `color-contrast` and the document-level rules (landmarks, `lang`, title) count here, which
+ * the jsdom tier cannot evaluate.
+ */
+export async function expectAccessible(page: Page, screen: string): Promise<void> {
+  // A dialog or a menu that is still fading in has a blended colour.
+  await motionEnded(page);
   const result = await new AxeBuilder({ page }).analyze();
   const bad = result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   expect(

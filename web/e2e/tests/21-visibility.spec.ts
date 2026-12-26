@@ -1,4 +1,4 @@
-import { bobPassword, expect, expectAccessible, signInLocal, signInWithKeycloak, test, unique, watchCsp } from '../support';
+import { bobPassword, expect, expectAccessible, openSection, signInLocal, signInWithKeycloak, test, unique, watchCsp } from '../support';
 import { npmPublishBody } from '../npm-publish';
 
 // R-UI-047 journey "visibility" (R-UI-053 to R-UI-057, R-AUTHZ-030, R-AUTHZ-033, R-AUTHZ-034): an administrator sets the installation's
@@ -87,7 +87,7 @@ test('R-UI-053 R-UI-054 an administrator sets the default level, and lowers a pr
     await expect(page.getByRole('radio', { name: /^Internal/ })).toBeChecked();
 
     await page.goto(`/ui/en/projects/${publicProject}/settings`);
-    await page.getByRole('button', { name: 'Visibility', exact: true }).click();
+    await openSection(page.getByRole('button', { name: 'Visibility', exact: true }));
     await page.getByRole('radio', { name: /^Internal/ }).check();
     await page.getByRole('button', { name: 'Save changes (visibility)' }).click();
     const dialog = page.getByRole('dialog', { name: /Lower project/ });
@@ -135,7 +135,7 @@ test('R-UI-055 the Owner of a public project sets the artifacts of a repository 
     const fold = bob.getByRole('button', { name: /^Wiki visibility/ });
     const wiki = bob.getByRole('group', { name: 'Wiki visibility' });
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
-    await fold.click();
+    await openSection(fold);
     // the project is public, so the repository may be Public; the wiki is at most as open as the repository (Internal now)
     await expect(artifacts.getByRole('radio', { name: /^Public/ })).toBeEnabled();
     await expect(wiki.getByRole('radio', { name: /^Internal/ })).toBeChecked();

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { e2eProject, expect, expectAccessible, applyFilters, openFilters, qualified, repositories, repositoryApi, signInLocal, signOut, test, unique } from '../../support';
+import { e2eProject, expect, expectAccessible, applyFilters, openFilters, openSection, qualified, repositories, repositoryApi, signInLocal, signOut, test, unique } from '../../support';
 
 // R-UI-047 journey "packages" (E2.8; R-UI-006 to R-UI-009, R-UI-016, R-UI-017): a version published to an npm local
 // repository through the npm protocol appears in the packages list, its README renders sanitized, and the client setup
@@ -257,7 +257,7 @@ test('R-UI-021 R-ARCH-004 R-UI-083 the npm settings in Advanced settings and on 
     await page.locator('#f-key').fill(wizardKey);
     // The format's settings wait in the closed Advanced settings (R-UI-083).
     await expect(guard).toBeHidden();
-    await page.getByRole('button', { name: 'Advanced settings' }).click();
+    await openSection(page.getByRole('button', { name: 'Advanced settings' }));
     await expect(page.getByRole('heading', { name: 'npm settings', level: 3 })).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Serve removed versions' })).toHaveCount(0);
     await expect(guard).toBeChecked();

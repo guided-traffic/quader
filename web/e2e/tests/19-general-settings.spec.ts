@@ -1,4 +1,4 @@
-import { e2eProject, expect, expectAccessible, repositories, signInLocal, test, unique } from '../support';
+import { e2eProject, expect, expectAccessible, openSection, repositories, signInLocal, test, unique } from '../support';
 
 // R-UI-047 journey "general settings" (R-UI-033, R-UI-053, R-OPS-024, R-OPS-025): an administrator saves a banner and it shows on the
 // sign-in page of an anonymous browser and, after a reload, on every screen; a javascript link in its message is shown as text.
@@ -55,7 +55,7 @@ test('R-UI-033 R-OPS-025 a saved banner shows on the sign-in page and on every s
 
   await test.step('the banner is saved', async () => {
     // The sections of a settings page are closed until opened (Q-UI-215).
-    await page.getByRole('button', { name: 'Banner', exact: true }).click();
+    await openSection(page.getByRole('button', { name: 'Banner', exact: true }));
     await page.getByLabel('Show the banner').check();
     await page.getByLabel('Severity').selectOption('warning');
     await page.getByLabel('Title (optional)').fill('Planned work');
@@ -83,7 +83,7 @@ test('R-UI-033 R-OPS-025 a saved banner shows on the sign-in page and on every s
 
   await test.step('switching it off removes it', async () => {
     await page.goto('/ui/en/admin/settings/general');
-    await page.getByRole('button', { name: 'Banner', exact: true }).click();
+    await openSection(page.getByRole('button', { name: 'Banner', exact: true }));
     await page.getByLabel('Show the banner').uncheck();
     await page.getByRole('button', { name: 'Save changes (banner)' }).click();
     await expect(page.getByText('Banner saved.')).toBeVisible();
@@ -102,7 +102,7 @@ test('R-UI-033 R-OPS-024 the read-only maintenance mode asks first, refuses writ
   const message = `Storage migration ${unique('m')}`;
 
   await test.step('switching it on asks for confirmation', async () => {
-    await page.getByRole('button', { name: 'Maintenance mode', exact: true }).click();
+    await openSection(page.getByRole('button', { name: 'Maintenance mode', exact: true }));
     await page.getByLabel('Read-only maintenance mode', { exact: true }).check();
     await page.getByLabel('Maintenance message').fill(message);
     await page.getByRole('button', { name: 'Save changes (maintenance mode)' }).click();

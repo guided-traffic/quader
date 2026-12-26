@@ -1,4 +1,4 @@
-import { bobPassword, expect, expectAccessible, applyFilters, openFilters, qualified, repositories, repositoryApi, signInLocal, signInWithKeycloak, test, ui, unique, watchCsp } from '../support';
+import { bobPassword, expect, expectAccessible, applyFilters, openFilters, openSection, qualified, repositories, repositoryApi, signInLocal, signInWithKeycloak, test, ui, unique, watchCsp } from '../support';
 
 // R-UI-047 journey "ci" (R-UI-035, R-UI-036, R-CI-019, R-CI-020, Q-CI-26): against the real backend and the issuer double of
 // test/oidcstub, an administrator registers the double as a CI issuer (with the CA of its certificate), creates the reference
@@ -136,7 +136,7 @@ test('R-UI-035 R-UI-036 R-CI-019 an administrator registers the issuer, creates 
     // The project's Owner uses this issuer below: only an issuer available to projects is offered to one (R-CI-035).
     await page.getByRole('checkbox', { name: /^Available to projects/ }).check();
     await accessible(page, 'new CI issuer');
-    await page.getByText('More settings').click();
+    await openSection(page.getByRole('button', { name: 'More settings' }));
     await page.getByLabel('CA bundle').fill(caRef);
     await accessible(page, 'new CI issuer, more settings');
     await page.getByRole('button', { name: 'Create issuer' }).click();

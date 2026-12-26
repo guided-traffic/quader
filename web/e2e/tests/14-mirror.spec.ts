@@ -1,4 +1,4 @@
-import { e2eProject, expect, expectAccessible, repositories, repositoryApi, signInLocal, signOut, test, unique } from '../support';
+import { e2eProject, expect, expectAccessible, openSection, repositories, repositoryApi, signInLocal, signOut, test, unique } from '../support';
 
 // R-UI-047 journeys "mirror" (R-REPO-059, R-UI-021, Q-UI-104, Q-UI-105, Q-UI-119 to Q-UI-124) and "upstream settings" (F-54,
 // R-UI-021, R-REPO-024, R-REPO-033). Both use the counting npm test upstream of the end-to-end tests (test/npmstub): Quader
@@ -55,7 +55,7 @@ test('R-REPO-059 R-UI-021 the status of a mirror, pause, resume and a pass on re
     await remoteForm(page, mirrorKey);
     await page.getByRole('textbox', { name: 'Upstream URL' }).fill(stubUrl);
     // The mirror is a detail: its group is in the closed Advanced settings (R-UI-083).
-    await page.getByRole('button', { name: 'Advanced settings' }).click();
+    await openSection(page.getByRole('button', { name: 'Advanced settings' }));
     await page.getByRole('radio', { name: /^Mirror/ }).check();
     // A mirror of another upstream than the format's well-known one is saved with a warning when it has no bound (Q-UI-118).
     await expect(page.getByText('It is saved with a warning.')).toBeVisible();
@@ -174,7 +174,7 @@ test('F-54 R-UI-021 R-REPO-024 R-REPO-033 a remote with a non-default upstream, 
   });
 
   await test.step('the request shown names the password member and never its value; the create seals it', async () => {
-    await page.getByText('Show as API request').click();
+    await openSection(page.getByRole('button', { name: 'Show as API request' }));
     await expect(page.getByText('<the password>').first()).toBeVisible();
     await expect(page.locator('body')).not.toContainText(secret);
     await page.getByRole('button', { name: 'Create repository' }).click();

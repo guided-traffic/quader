@@ -1,4 +1,4 @@
-import { e2eProject, expect, expectAccessible, qualified, repositories, repositoryApi, signInLocal, signOut, test, unique } from '../../support';
+import { e2eProject, expect, expectAccessible, openSection, qualified, repositories, repositoryApi, signInLocal, signOut, test, unique } from '../../support';
 
 // R-UI-047 journey "nuget" (WP3.7; R-UI-007, R-UI-018, R-UI-019, R-UI-021): the creation form creates a local NuGet
 // repository and writes the one setting that differs from the default; the edit form reads it back; the repository's page
@@ -66,7 +66,7 @@ test('R-UI-018 R-UI-019 the NuGet clients, their snippets with the index.json UR
     const configureStep = page.locator('section[aria-labelledby="step-configure"]');
     for (const [fold, index] of [['In PowerShell', 1], ['As a nuget.config file', 2]] as const) {
       await expect(configure.nth(index)).toBeHidden();
-      await configureStep.getByRole('button', { name: fold, exact: true }).click();
+      await openSection(configureStep.getByRole('button', { name: fold, exact: true }));
       await expect(configure.nth(index)).toBeVisible();
     }
     await expect(configure.nth(1)).toContainText(`dotnet nuget add source ${feed(virtualKey)} --name quader`);
@@ -115,7 +115,7 @@ test('R-UI-021 R-ARCH-004 R-UI-083 the NuGet settings in Advanced settings and o
     await page.goto(`/ui/en/projects/${e2eProject}/repositories/new/nuget`);
     await expect(page.getByRole('heading', { name: 'New NuGet repository', level: 1 })).toBeVisible();
     await page.locator('#f-key').fill(wizardKey);
-    await page.getByRole('button', { name: 'Advanced settings' }).click();
+    await openSection(page.getByRole('button', { name: 'Advanced settings' }));
     await expect(page.getByRole('heading', { name: 'NuGet settings', level: 3 })).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Forward search' })).toHaveCount(0);
     await expect(mode.locator('option:checked')).toHaveText('Unlist'); // the options carry their index as value and the schema's label as text (format-settings.ts)

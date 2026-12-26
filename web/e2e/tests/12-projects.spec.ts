@@ -1,4 +1,4 @@
-import { bobPassword, choosePrincipal, expect, expectAccessible, repositories, repositoryApi, signInLocal, signInWithKeycloak, test, ui, unique, watchCsp } from '../support';
+import { bobPassword, choosePrincipal, expect, expectAccessible, openSection, repositories, repositoryApi, signInLocal, signInWithKeycloak, test, ui, unique, watchCsp } from '../support';
 
 // R-UI-047 journey "projects" (R-UI-041, R-AUTHZ-026, Q-AUTHZ-175, Q-AUTHZ-177, Q-AUTHZ-182, Q-AUTHZ-207, Q-AUTHZ-360): the
 // administrator creates a project with an Owner group in the dialog; bob, a member of that group and without any system
@@ -65,7 +65,7 @@ test('R-UI-041 an administrator creates a project; a member of its Owner group a
     const created = await admin.post(repositories(key), { data: { key: repoKey, class: 'local', format: 'generic' } });
     expect(created.status(), await created.text()).toBe(201);
     await page.reload();
-    await page.getByRole('button', { name: 'Details', exact: true }).click();
+    await openSection(page.getByRole('button', { name: 'Details', exact: true }));
     await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     // A project that holds a repository cannot be deleted; the page says why.
     await expect(page.getByRole('button', { name: 'Delete project' })).toBeDisabled();
@@ -175,7 +175,7 @@ test('R-UI-041 an administrator creates a project; a member of its Owner group a
     // The section Technical tokens of an account without a token is closed; the Owner opens it (Q-UI-333).
     const tokens = bob.getByRole('button', { name: 'Technical tokens', exact: true });
     await expect(tokens).toHaveAttribute('aria-expanded', 'false');
-    await tokens.click();
+    await openSection(tokens);
     await bob.getByRole('button', { name: 'New technical token' }).click();
     const form = bob.locator('quader-token-form');
     // An Owner's token always expires: no "never", and the cap is said (R-AUTH-027); the name comes first (R-UI-181).
