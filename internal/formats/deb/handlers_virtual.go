@@ -41,13 +41,19 @@ func probeFile(ctx context.Context, rq *formats.Request, p formats.Path, info fo
 	}
 }
 
+// isMemberPackage reports whether a member's path names a package file outside pool/, where its archive keeps it: below dists/ or in a
+// directory of its own (Q-DEB-17220).
+func isMemberPackage(p string) bool {
+	return isBinaryPackage(p[strings.LastIndexByte(p, '/')+1:]) && analyzeRemote(p).kind == rkContent
+}
+
 // handleMember is GET members/<memberKey>/<path>: a package file of one member, the one whose paragraph the client read (R-DEB-027). The
 // member must be a member of the virtual repository (404 otherwise) and take part for the package: the virtual repository's patterns, pin
 // rules and claims, the caller's read on the member for the coordinate and, for a remote member, the cache-fill check decide as for any
 // request through the repository (R-REPO-019); a file the caller may neither read from a cache nor fill is a 404.
 func (f *Format) handleMember(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	key, p := rq.Params.Get("member"), rq.Params.Get("path")
-	if rq.Repo.Class != formats.Virtual || !strings.HasPrefix(p, dirPool+"/") {
+	if rq.Repo.Class != formats.Virtual || !strings.HasPrefix(p, dirPool+"/") && !isMemberPackage(p) {
 		return errNoSuchFile()
 	}
 	members := rq.Repo.Members()

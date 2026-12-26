@@ -396,6 +396,7 @@ func TestR_DEB_022_APackageFilesPathNamesTheIndexesThatListIt(t *testing.T) {
 		"pool/main/hello-1.0-amd64.deb":                 {RepoID: 3, AnyComponent: true, Architecture: "amd64"},
 		"binary/Hello_1.0-ALL.deb":                      {RepoID: 3, AnyComponent: true, Architecture: "all"},
 		"binary/install.deb":                            {RepoID: 3, AnyComponent: true},
+		"dists/edge/pool/stable/amd64/a_1.0_amd64.deb":  {RepoID: 3, AnyComponent: true, Architecture: "amd64"},
 	} {
 		got, ok := fileScopeOf(3, p)
 		if ok != (want != rows.FileScope{}) || got != want {

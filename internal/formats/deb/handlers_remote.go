@@ -19,12 +19,12 @@ import (
 )
 
 // What a client sees of a remote repository (R-DEB-019 to R-DEB-022). Three routes serve every class and are answered here for the
-// remote one (registerRemoteHandler); the routes of a flat repository are the remote class's alone.
+// remote one (registerRemoteHandler); the routes of a flat repository and of a package file below dists/ are the remote class's alone.
 func init() {
 	for _, route := range []string{routeDists, routeByHash, routePoolGet} {
 		registerRemoteHandler(route, func(f *Format) formats.HandlerFunc { return f.handleRemote })
 	}
-	for _, route := range []string{routeFlatRelease, routeFlatIndex, routeFlatFile} {
+	for _, route := range []string{routeFlatRelease, routeFlatIndex, routeFlatFile, routeDistsFile} {
 		registerHandler(route, func(f *Format) formats.HandlerFunc { return f.handleRemote })
 	}
 }

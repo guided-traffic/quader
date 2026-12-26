@@ -155,7 +155,7 @@ func (f *Format) removeCached(ctx context.Context, tx formats.Tx, e formats.Item
 	}
 	locked := map[string]formats.PackageRef{}
 	for _, it := range e.Items {
-		if it.Version == 0 || !strings.HasPrefix(it.Item.Path, dirPool+"/") {
+		if it.Version == 0 {
 			continue
 		}
 		name := f.Classify(formats.Path{Path: it.Item.Path}).Package
@@ -200,7 +200,7 @@ func forgetCached(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) erro
 	}
 	ids := make([]int64, 0, len(e.Items))
 	for _, it := range e.Items {
-		if strings.HasPrefix(it.Item.Path, dirPool+"/") {
+		if analyzeRemote(it.Item.Path).kind == rkContent {
 			ids = append(ids, it.Item.ID)
 		}
 	}

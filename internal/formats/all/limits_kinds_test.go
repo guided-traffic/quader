@@ -34,6 +34,7 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 		"deb": {
 			"deb.dists.by_hash":   formats.Download,
 			"deb.dists.get":       formats.Metadata,
+			"deb.dists.file":      formats.Download,
 			"deb.flat.file":       formats.Download,
 			"deb.flat.index":      formats.Metadata,
 			"deb.flat.release":    formats.Metadata,

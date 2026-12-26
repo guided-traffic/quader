@@ -207,7 +207,7 @@ A remote Debian repository stores what it fetched at the path the client asked f
 | `dists/<suite>/<path the release lists>`, `<dir>/<index name>` | an index file, served only while it is the file the stored release lists |
 | `<directory>/by-hash/SHA256/<hex>`, `…/by-hash/SHA512/<hex>` | an index file by its digest, immutable; `MD5Sum` and `SHA1` paths answer `404` without an upstream request |
 | `<directory>/<name>.diff/…` | a pdiff patch, passed through as content |
-| `pool/…`, any other path of a flat directory | a package or source file, immutable, checked against the digest of the newest parsed index that lists it |
+| `pool/…`, `dists/<suite>/…/<file>.deb` (`.udeb`, `.ddeb`), any other path of a flat directory | a package or source file, immutable, checked against the digest of the newest parsed index that lists it |
 
 ## Ansible Galaxy names and paths
 

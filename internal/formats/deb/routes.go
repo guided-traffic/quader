@@ -14,6 +14,7 @@ import (
 const (
 	routeDists       = "deb.dists.get"
 	routeByHash      = "deb.dists.by_hash"
+	routeDistsFile   = "deb.dists.file"
 	routePoolGet     = "deb.pool.get"
 	routePoolDelete  = "deb.pool.delete"
 	routeMemberGet   = "deb.members.get"
@@ -53,9 +54,9 @@ func byHashTail(s []string) (dir []string, hex string, ok bool) {
 	return s[:n-3], s[n-1], true
 }
 
-// matchDists matches every path below dists/ that is no by-hash file: the release documents, the indexes, and for a remote repository
-// the pdiff patches and every other file of any suite and component name the upstream has (R-DEB-003). One route serves all classes,
-// because Match is blind to the class and two routes that overlap in path would match one request twice (Q-DEB-45); a local or virtual
+// matchDists matches every path below dists/ that is no by-hash file and no package file: the release documents, the indexes, and for a
+// remote repository the pdiff patches and every other file of any suite and component name the upstream has (R-DEB-003). One route
+// serves all classes, because Match is blind to the class and two routes that overlap in path would match one request twice (Q-DEB-45); a local or virtual
 // repository answers 404 for a path below dists/ that is not a file of its published generation (R-DEB-003), which is the handler's
 // decision, and the remote's suite may hold slashes ("stable/updates").
 func matchDists(escaped string) (formats.Params, bool) {
@@ -63,7 +64,16 @@ func matchDists(escaped string) (formats.Params, bool) {
 	if !ok || len(s) < 3 || s[0] != dirDists {
 		return nil, false
 	}
-	if _, _, byHash := byHashTail(s[1:]); byHash {
+	if _, _, byHash := byHashTail(s[1:]); byHash || distsPackage(s) {
+		return nil, false
+	}
+	return formats.Params{"rest": strings.Join(s[1:], "/")}, true
+}
+
+// matchDistsFile matches a package file an archive keeps below dists/ (Q-DEB-17220).
+func matchDistsFile(escaped string) (formats.Params, bool) {
+	s, ok := segs(escaped)
+	if !ok || !distsPackage(s) {
 		return nil, false
 	}
 	return formats.Params{"rest": strings.Join(s[1:], "/")}, true
@@ -202,6 +212,8 @@ func (f *Format) buildRoutes() []formats.Route {
 			"dists/stable/contrib/binary-all/Packages.xz", "dists/bookworm/main/binary-amd64/Packages.diff/Index"),
 		route(routeByHash, "/dists/{rest...}/by-hash/SHA256/{hash}", formats.Download, read, nil, matchByHash,
 			"dists/stable/main/binary-amd64/by-hash/SHA256/"+hex, "dists/stable/updates/main/binary-amd64/by-hash/SHA256/"+hex),
+		route(routeDistsFile, "/dists/{rest...}", formats.Download, read, []formats.Class{remote}, matchDistsFile,
+			"dists/stable/pool/stable/amd64/hello_2.10-3_amd64.deb"),
 
 		route(routePoolGet, "/pool/{path...}", formats.Download, read, nil, matchPool,
 			"pool/h/hello/hello_2.10-3_amd64.deb", "pool/libx/libxml2/libxml2-utils_2.9.14%2Bdfsg-1.3_amd64.deb"),

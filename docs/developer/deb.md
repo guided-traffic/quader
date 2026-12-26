@@ -46,6 +46,7 @@ name ([handlers.go](../../internal/formats/deb/handlers.go), `registerHandler` i
 |---|---|---|---|---|
 | `deb.dists.get` | GET | all | Metadata | `dists/<suite>/…`: release documents, indexes, and for a remote any other file of any suite name |
 | `deb.dists.by_hash` | GET | all | Download | `dists/<suite>/<dir>/by-hash/SHA256/<hex>` (a remote also `SHA512`) |
+| `deb.dists.file` | GET | remote | Download | `dists/<suite>/…/<file>.deb` (`.udeb`, `.ddeb`): a package file the archive keeps there (Q-DEB-17220) |
 | `deb.pool.get` | GET | all | Download | `pool/…` |
 | `deb.pool.delete` | DELETE | local | Delete | `pool/…` |
 | `deb.members.get` | GET | virtual | Download | `members/<memberKey>/…` |

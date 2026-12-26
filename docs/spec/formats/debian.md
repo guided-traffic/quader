@@ -186,6 +186,7 @@ Priority: **P2** · Covers: PKG-DEB-002, PKG-DEB-013
 | `dists/<suite>/Release`, `dists/<suite>/Release.gpg` | all | `Metadata` | the unsigned `Release` and its detached signatures |
 | `dists/<suite>/<component>/binary-<arch>/Packages.gz`, `….xz` | local, virtual | `Metadata` | the index of the suite, component and architecture (R-DEB-011) |
 | `dists/<suite>/<…>/by-hash/SHA256/<hex>` | all | `Download` | an index file by its SHA-256 (R-DEB-012, R-DEB-021) |
+| `dists/<suite>/<…>/<file>.deb` (`.udeb`, `.ddeb`), no by-hash path and not in a `*.diff/` directory | remote | `Download` | a package file of an archive that keeps them there ([Q-DEB-17220](#q-deb-17220--a-package-file-below-dists-is-delivered-as-one-of-the-pool)) |
 | any other path below `dists/<suite>/` | remote | `Metadata` | an index file the stored release lists, a pdiff patch below a `*.diff/` directory, else 404 (R-DEB-021) |
 | `pool/<…>` | all | `Download` | package files; in a local repository at the canonical path of R-DEB-008; a virtual repository resolves it by the artifact tiers (R-DEB-027) |
 | `members/<memberKey>/<path>` | virtual | `Download` | a package file of a member, by the member's path (R-DEB-025, R-DEB-027) |
@@ -198,7 +199,7 @@ Priority: **P2** · Covers: PKG-DEB-002, PKG-DEB-013
 - **Classify.** A path below `pool/` or `members/<memberKey>/` whose file name has the form `<package>_<version>_<arch>.<ext>`
   belongs to the package and the version of its name (the version without its epoch, which file names omit). The architecture and the
   extension are read whatever their case, so `hello_1.0_amd64.DEB` of an upstream that ignores case is a file of `hello` too
-  ([Q-DEB-11860](#q-deb-11860--a-pool-files-name-is-read-whatever-its-case)). Every other path
+  ([Q-DEB-11860](#q-deb-11860--a-pool-files-name-is-read-whatever-its-case)). A package file below `dists/` is classified the same way. Every other path
   (release documents, index files, by-hash files, `signing-key.asc`) belongs to no package: it is a coordinate of the
   repository without a package name, which only grants without package patterns cover (R-DEB-004, Q-DEB-20). A pool path whose
   file name does not follow the form has no package and gets the part of its file name before the first `_` as its routing
@@ -212,7 +213,7 @@ Priority: **P2** · Covers: PKG-DEB-002, PKG-DEB-013
   with a dot segment; the dispatcher instead hands the format's routes the path as received when its first segment after the
   repository address is `.`, and the format reads a leading `./` as the root flat directory. Any other dot or empty segment
   answers 400 `invalid_path` (Q-DEB-39, Q-ARCH-385).
-- Local and virtual repositories answer 404 for any path below `dists/` that is not a file of their published generation; no
+- Local and virtual repositories answer 404 for any path below `dists/` that is not a file of their published generation, a package file included; no
   path below `dists/` is ever an upload target (R-ARCH-012). The route table has one route per path shape, not one per class
   (`deb.dists.get`, `deb.dists.by_hash`, `deb.pool.get`), because the format's `Match` is blind to the class of the repository and two
   routes that overlap in path would match one request twice; the decision "not a file of the generation" is the handler's
@@ -223,7 +224,8 @@ Priority: **P2** · Covers: PKG-DEB-002, PKG-DEB-013
 Acceptance criteria:
 
 - The route table's examples (R-ARCH-010 check 1) cover every row; `Classify` maps `pool/h/hello/hello_2.10-3_amd64.deb` to
-  package `hello`, version `2.10-3`, and `dists/stable/main/binary-amd64/Packages.gz` to no package.
+  package `hello`, version `2.10-3`, `dists/stable/pool/stable/amd64/hello_2.10-3_amd64.deb` to the same, and
+  `dists/stable/main/binary-amd64/Packages.gz` to no package.
 - `GET <repo URL>/dists/stable/main/binary-amd64/Packages.bz2` of a local repository answers 404.
 - `Classify` maps `binary/quader-hello_1.0_all.deb` of a remote to a package file and `binary/Packages.gz` to an index file;
   `GET <repo URL>/./InRelease` of a remote whose `remote.url` is a flat directory answers its `InRelease` without a redirect, and
@@ -1159,7 +1161,8 @@ Every index file a client fetches after a release document must be the file that
   stored document is the listed file; at most two such bodies are held in a replica at once.
 - A path below `dists/<suite>/` (or an index name in a flat directory) that the stored release does not list answers 404
   `deb_not_in_release` without an upstream request; files below a `*.diff/` directory (pdiff patches, which the release lists
-  only through their `Index`) are passed through as content.
+  only through their `Index`) are passed through as content. A package file is none of these: it is listed by a `Packages` index, not by
+  the release, and R-DEB-022 holds for it.
 - An index path of a directory without a stored release fetches the release first (`InRelease`, else `Release`), of the directories
   the layout allows, the shortest first: below `dists/` a suite of at most four segments (`stable/updates` has two), in a flat
   repository the directory of the file (for a pdiff's `Index` the directory above the `*.diff/`), which holds the release beside its
@@ -1208,7 +1211,8 @@ renewed document could change.
 ### R-DEB-022 · Remote repository: pool files and their digests
 Priority: **P2** · Covers: PKG-DEB-021
 
-- Package files, and every other path that is no release document, index file or by-hash file, are content: filled on the first
+- Package files, wherever the archive keeps them (`pool/`, a directory of its own, below `dists/<suite>/`, [Q-DEB-17220](#q-deb-17220--a-package-file-below-dists-is-delivered-as-one-of-the-pool)), and every
+  other path that is no release document, index file or by-hash file, are content: filled on the first
   request (R-REPO-025) with the cross-replica flight (R-REPO-026), immutable.
 - **Announced digest.** The remote's artifact gate (`FactsGate.BeforeArtifactWith`) returns the SHA-256 and size that the parsed
   rows (R-DEB-023) list for the path, and the engine verifies against them on a fill (R-REPO-041). The item lookup reads those rows
@@ -1221,7 +1225,8 @@ Priority: **P2** · Covers: PKG-DEB-021
   (the component of the pool path, the architecture of the file name, in every release directory of the remote) and has no parse queued
   or running, and asks the rows again once no such parse runs, waits for its first run or is due for a retry, at most 10 seconds; the
   gates of one component and architecture in a replica wait on one loop. A file whose name does not say its package could be listed by the
-  indexes of every component, of the architecture its name ends with, else of every architecture. The gate does so under another policy too
+  indexes of every component, of the architecture its name ends with, else of every architecture; one below `dists/` by those of every
+  component, as its path names none. The gate does so under another policy too
   where the remote has delivery rules, which need the rows ([Q-DEB-160](#q-deb-160--the-gate-of-a-package-file-whose-index-rows-are-gone-parses-its-indexes-and-waits-10-seconds)). A release
   whose document went is fetched again by that parse; a parse that fails ends the wait
   ([Q-DEB-161](#q-deb-161--a-release-or-an-index-that-is-gone-is-fetched-again-by-the-parse)). A scope whose parse ran to its end is
@@ -1244,6 +1249,9 @@ Acceptance criteria:
   not-found period and at every fill with the period 0; a parse that waits for its retry answers at once, and the next fill waits for
   the retry; another policy, a view of the cache and a `.dsc` enqueue nothing),
   `TestR_DEB_022_APackageFilesPathNamesTheIndexesThatListIt`, `TestR_DEB_022_TheIndexesThatListAPackageFile`.
+- A package file below `dists/<suite>/` is delivered, stored as its package's version and held to the delivery rules; one whose bytes are not
+  the listed ones answers 502 `upstream_integrity_mismatch` (unit, `TestR_DEB_022_APackageFileBelowDistsIsDelivered`, a recorded index;
+  integration, `debremote`, 0.4 s, two files of a kilobyte).
 - Integration (`debremote`, about 1.3 s, bytes of the stub): `TestR_DEB_022_APackageFileFetchedAfterItsIndexRowsWentIsVerified`, a
   `require` remote whose release entry and index rows went serves the file with the digest of the parse it caused; the statement of the
   parses' state tells a running or due job from one that waits for its retry and from one that ended.
@@ -1654,7 +1662,8 @@ Priority: **P2** · Covers: PKG-DEB-023
   (R-AUTHZ-008: not stored and not fillable by the caller is 404), the member's serve check, its patterns, and the virtual
   repository's pin rules and claims for the name. The answer carries `Quader-Resolved-From: <memberKey>`. A local member's file costs
   one statement (R-ARCH-027). A caller who may not fill a remote member reads the cached-only index (R-DEB-025, Q-DEB-148), which names
-  none of the files such a request refuses.
+  none of the files such a request refuses. The path is the member's own, so a package file its archive keeps outside `pool/` (below `dists/` or
+  in a directory of its own) resolves too; any other path outside `pool/` answers 404.
 - A `pool/<path>` request to a virtual repository (a client with an index from elsewhere) is resolved by the artifact tiers of
   R-REPO-019.
 - Raw access through `/files/` to a virtual repository resolves through the members only; its generated items are served on the
@@ -5996,6 +6005,28 @@ A file no index lists:
 indexes, so each has a row. A client that asks before the index is parsed waits for the parse (R-DEB-022). A name that ends with no
 architecture asks the indexes of all of them, at most once per not-found period.
 **Applied in the spec:** R-DEB-003, R-DEB-022, R-DEB-036, [architecture.md](../architecture.md) R-ARCH-008.
+
+### Q-DEB-17220 · A package file below dists/ is delivered as one of the pool
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-DEBNAMEFORM-1) — selected from the options below; it stands until
+the owner objects. **Built:** `distsPackage` of [paths.go](../../../internal/formats/deb/paths.go), the route `deb.dists.file`,
+`isMemberPackage` of [handlers_virtual.go](../../../internal/formats/deb/handlers_virtual.go).
+
+Context: some archives keep their package files below `dists/<suite>/`, beside the indexes. A remote took such a path for an index file the
+release does not list and answered 404 `deb_not_in_release`, so nothing of the archive could be installed through it (reproduced on
+2026-12-26 against a built archive). A virtual repository listed such a file, and a file of a flat member, and answered 404 for its member path.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A `.deb`, `.udeb` or `.ddeb` below `dists/` is a package file, wherever it stands (chosen) | The path alone decides (R-ARCH-008); an index never has such a name; every check of a pool file holds | A route more, disjoint from the others by the file name |
+| (b) Only a path a parsed index lists | Nothing unlisted is asked upstream | Classification would need stored state, against R-ARCH-008 |
+| (c) Only `dists/<suite>/pool/` | A narrower pattern | An archive that keeps the files beside their index stays unusable |
+
+**Choice:** (a). The digest of the index row, the control data, the delivery rules, the cache-fill check and the probe of a `HEAD` are those of
+a pool file, and the member path of a virtual repository admits a package file outside `pool/`. By-hash paths and `*.diff/` directories stay
+what they were. A local or virtual repository has no package file below its own `dists/`.
+**Applied in the spec:** R-DEB-003, R-DEB-021, R-DEB-022, R-DEB-027, [storage.md](../storage.md) R-STOR-071,
+[repositories-and-proxy.md](../repositories-and-proxy.md).
 
 ## What this does not cover
 

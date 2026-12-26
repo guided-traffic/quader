@@ -188,6 +188,7 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// Q-DEB-122): apt reads the indexes of whole components and then fetches the files itself.
 		Probes: []formats.ProbeRoute{
 			{Route: routePoolGet, Method: http.MethodHead, What: "a HEAD of a package file in the pool"},
+			{Route: routeDistsFile, Method: http.MethodHead, What: "a HEAD of a package file an archive keeps below dists/"},
 			{Route: routeFlatFile, Method: http.MethodHead, What: "a HEAD of a package file of a flat repository"},
 			{Route: routeMemberGet, Method: http.MethodHead, What: "a HEAD of a package file by the member path of a virtual repository's index"},
 		},

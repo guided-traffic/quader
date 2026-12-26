@@ -96,4 +96,8 @@ func TestR_DEB_036_TheCatalogueSearchesTheIndexesTheRemoteParsed(t *testing.T) {
 		e := e.at(t)
 		namesDecided(t, e)
 	})
+	t.Run("R-DEB-022 a package file below dists/ is delivered", func(t *testing.T) {
+		e := e.at(t)
+		belowDists(t, e)
+	})
 }

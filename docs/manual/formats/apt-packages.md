@@ -31,7 +31,7 @@ printf 'machine %s\nlogin %s\npassword %s\n' quader.example.com/api/deb/web/deb-
 | `/etc/apt/sources.list.d/quader-<project>-<repository>.sources` | the source, `Signed-By` that key file only |
 | `/etc/apt/auth.conf.d/quader-<project>-<repository>.conf` | the token, readable by root only |
 
-The token never goes into the source line, which logs and world-readable files show; nothing turns verification off. A **Public** repository needs no credential file. A one-line `.list` form is a fold of the step. Compare the key's fingerprints with **Signing keys** in the repository's settings before you trust it. The index lists every package of a suite, so a token narrowed to some package names cannot use the repository as a source (`404` on `InRelease`).
+The token never goes into the source line, which logs and world-readable files show; nothing turns verification off. A **Public** repository needs no credential file. A one-line `.list` form is a fold of the step. Compare the key's fingerprints with **Signing keys** in the repository's settings before you trust it. The index lists every package of a suite, so a token narrowed to some packages cannot use the repository as a source (`404` on `InRelease`).
 
 ## Upload and install
 
@@ -57,7 +57,7 @@ sudo apt-get update && sudo apt-get install hello=2.10-3
 
 Commas separate several names.
 
-The API changes a stored file's suites and components, as from `testing` to `stable`. A repository holds at most 64 suites; one exists while it lists a file. A package of architecture `all` is listed under every architecture.
+The API changes a stored file's suites and components, from `testing` to `stable`. A repository holds at most 64 suites; one exists while it lists a file. A package of architecture `all` is listed under every architecture.
 
 ## What a package runs as root
 
@@ -75,7 +75,7 @@ APT checks every index's signature, so the class decides whom the client trusts.
 | A version the upstream dropped | downloadable by its pool path while cached, not listed | listed while a remote member holds its file |
 | A version the delivery rules refuse | listed; its download fails with `403` and no reason | not listed |
 
-Rules decide a package file by its package and version, whatever the file is called. A remote that delivers only what is allowed refuses a file whose package neither its name nor the archive's index says.
+Rules decide a file by its package, whatever its name; where only allowed packages pass, one of unknown package is refused.
 
 A reader who may not fill a remote member (`remote.cacheFillAction: deploy`, or an endpoint without cache fill) gets an index of what it has cached, signed with the same key. Reading a virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Point clients at a remote to mirror an archive without a key exchange; at a virtual repository when builds must keep what the upstream removed or the remote has delivery rules ([Curating a remote repository](../security/remote-curation.md)). Through a Bastion the snippets name its address.
 
@@ -95,7 +95,7 @@ the preset's (`stable`, Ubuntu's LTS); one from a link offers it.
 
 Every `Release` is dated a minute behind the database's clock, so a client trailing more fails with `not valid yet` or a failed signature check: synchronize the clocks.
 
-APT cannot learn a new key from a repository, so a rotation has an overlap:
+APT cannot learn a new key from a repository, so rotations overlap:
 
 ```mermaid
 flowchart TD

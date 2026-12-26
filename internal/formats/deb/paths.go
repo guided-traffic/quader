@@ -173,8 +173,19 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	return classifyFile(segs)
 }
 
-// classifyDists: below dists/ a by-hash file is immutable content, every other file a document of the suite.
+// distsPackage reports whether the segments of a path below dists/ name a package file: some archives keep theirs there,
+// dists/<suite>/pool/… or beside their index (R-DEB-003, Q-DEB-17220). A by-hash file and a file of a *.diff directory are none.
+func distsPackage(segs []string) bool {
+	n := len(segs)
+	return n >= 3 && segs[0] == dirDists && isBinaryPackage(segs[n-1]) && segs[n-3] != DirByHash && !strings.HasSuffix(segs[n-2], ".diff")
+}
+
+// classifyDists: below dists/ a by-hash file is immutable content, a package file what its name says, every other file a document of the
+// suite.
 func classifyDists(segs []string) formats.PathInfo {
+	if distsPackage(segs) {
+		return classifyFile(segs)
+	}
 	n := len(segs)
 	if n >= 4 && segs[n-3] == DirByHash && segs[n-2] == HashSHA256 {
 		return formats.PathInfo{Kind: formats.Content}

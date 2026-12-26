@@ -35,8 +35,8 @@ const (
 // fileScopeOf is what a path says about the indexes that list its file: a binary package file below pool/<component>/<x>/<source>/
 // names its component, a .udeb the component's debian-installer section, its name the architecture; a file outside pool/ belongs to a
 // flat repository. A file whose name does not have the form names no component, and an architecture where the name ends with one
-// (Q-DEB-17210). ok is false for every other file: a pool path of another depth, and a source package's files, which no rule reaches and
-// no Packages index lists.
+// (Q-DEB-17210); one below dists/ names none either (Q-DEB-17220). ok is false for every other file: a pool path of another depth, and
+// a source package's files, which no rule reaches and no Packages index lists.
 func fileScopeOf(repoID int64, p string) (rows.FileScope, bool) {
 	segs := strings.Split(p, "/")
 	file := segs[len(segs)-1]
@@ -47,7 +47,7 @@ func fileScopeOf(repoID int64, p string) (rows.FileScope, bool) {
 	if !ok {
 		return rows.FileScope{RepoID: repoID, AnyComponent: true, Architecture: archAtEnd(file)}, true
 	}
-	sc := rows.FileScope{RepoID: repoID, Architecture: arch}
+	sc := rows.FileScope{RepoID: repoID, Architecture: arch, AnyComponent: segs[0] == dirDists}
 	if segs[0] == dirPool {
 		if len(segs) < 5 {
 			return rows.FileScope{}, false

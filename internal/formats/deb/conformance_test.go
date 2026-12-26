@@ -186,18 +186,21 @@ func conformance(t testing.TB) formattest.Fixture {
 			{Name: "release document of a flat directory", Path: "binary/InRelease", Status: http.StatusNotFound},
 			{Name: "index of a flat directory", Path: "binary/Packages.gz", Status: http.StatusNotFound},
 			{Name: "member path outside a virtual repository", Path: "members/deb-local/pool/h/hello/hello_1.0-1_amd64.deb", Status: http.StatusNotFound},
+			{Name: "package file below dists/", Path: "dists/stable/pool/hello_1.0_all.deb", Status: http.StatusNotFound},
 			{Name: "package file of a flat directory", Path: "binary/hello_1.0_all.deb", Status: http.StatusNotFound},
 		},
 		NoContent: map[string]string{
 			routeMemberGet: "a package file of a member is served through a virtual repository, whose members the kit's host does not have; test/integration/debvirtual serves it",
 			routeDists:     generated, routeByHash: generated,
-			routeFlatRelease: remoteOnly, routeFlatIndex: remoteOnly, routeFlatFile: remoteOnly,
+			routeFlatRelease: remoteOnly, routeFlatIndex: remoteOnly, routeFlatFile: remoteOnly, routeDistsFile: remoteOnly,
 		},
 		// Check 28 (R-REPO-065, Q-DEB-122): the HEAD of a pool file is the fixture's Artifact; a flat repository is another layout of
 		// an upstream, and a member path is a virtual repository's.
 		UnsentProbes: map[string]string{
 			"HEAD deb.flat.file": "a flat repository is another layout of an upstream than the Delivery fixture's pool; " +
 				"TestR_REPO_065_WhatAProbeOfAnAPTArchiveIs holds the HEAD of its file",
+			"HEAD deb.dists.file": "package files below dists/ are another layout of an upstream than the Delivery fixture's pool; " +
+				"TestR_DEB_022_APackageFileBelowDistsIsDelivered holds the HEAD of one",
 		},
 		Remote: &formattest.RemoteFixture{
 			Upstream: "https://deb.upstream.test", Identity: "an APT archive's documents hold no address of the upstream: they are passed through byte for byte (R-DEB-019)",

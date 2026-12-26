@@ -77,6 +77,8 @@ func TestMatch(t *testing.T) {
 			"GET", "dists/stable/main/binary-amd64/by-hash/SHA256/" + zeros, routeByHash, nil,
 			formats.Params{"rest": "stable/main/binary-amd64", "hash": zeros},
 		},
+		{"GET", "dists/trixie/pool/stable/amd64/hello_1.0_amd64.deb", routeDistsFile, []formats.Class{remote}, formats.Params{"rest": "trixie/pool/stable/amd64/hello_1.0_amd64.deb"}},
+		{"GET", "dists/bookworm/main/binary-amd64/Packages.diff/x.deb", routeDists, nil, nil},
 		{"GET", "dists/stable/by-hash/SHA256/" + zeros, routeByHash, nil, formats.Params{"rest": "stable", "hash": zeros}},
 		{"GET", "dists/stable/updates/main/binary-amd64/by-hash/SHA256/" + zeros, routeByHash, nil, nil},
 		{"GET", "pool/h/hello/hello_2.10-3_amd64.deb", routePoolGet, nil, formats.Params{"path": "h/hello/hello_2.10-3_amd64.deb"}},

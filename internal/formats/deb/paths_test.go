@@ -31,6 +31,8 @@ func TestClassify(t *testing.T) {
 		{"Release.gpg", "dists/stable/Release.gpg", formats.PathInfo{Kind: formats.PathMetadata}},
 		{"a by-hash file", "dists/stable/main/binary-amd64/by-hash/SHA256/" + zeros, formats.PathInfo{Kind: formats.Content}},
 		{"a pdiff patch", "dists/bookworm/main/binary-amd64/Packages.diff/2026-11-08-0000.00.gz", formats.PathInfo{Kind: formats.PathMetadata}},
+		{"a package file below dists/", "dists/trixie/pool/stable/amd64/hello_2.10-3_amd64.deb", formats.PathInfo{Kind: formats.Content, Package: "hello", Version: "2.10-3"}},
+		{"a package file of another name below dists/", "dists/trixie/pool/hello-amd64.deb", formats.PathInfo{Kind: formats.Content, Unnamed: true}},
 		{"the signing key", "signing-key.asc", formats.PathInfo{Kind: formats.PathComputed}},
 		{"a flat package file", "binary/quader-hello_1.0_all.deb", formats.PathInfo{Kind: formats.Content, Package: "quader-hello", Version: "1.0"}},
 		{"a flat index", "binary/Packages.gz", formats.PathInfo{Kind: formats.PathMetadata}},

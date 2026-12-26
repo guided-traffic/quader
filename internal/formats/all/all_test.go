@@ -100,7 +100,7 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"npm":     {"GET npm.version.get", "HEAD npm.version.get", "HEAD npm.tarball.get"},
 		"nuget":   {"GET nuget.registration.leaf", "HEAD nuget.registration.leaf", "GET nuget.flatcontainer.nuspec", "HEAD nuget.flatcontainer.nuspec", "HEAD nuget.flatcontainer.nupkg", "HEAD nuget.v2.download"},
 		"ansible": {"GET ansible.version.get", "HEAD ansible.version.get", "HEAD ansible.artifact.get", "HEAD ansible.role.archive"},
-		"deb":     {"HEAD deb.pool.get", "HEAD deb.flat.file", "HEAD deb.members.get"},
+		"deb":     {"HEAD deb.pool.get", "HEAD deb.dists.file", "HEAD deb.flat.file", "HEAD deb.members.get"},
 		"oci":     {"GET oci.manifest.get.tag", "HEAD oci.manifest.get.tag", "HEAD oci.manifest.get.digest file", "HEAD oci.blob.get file"},
 		"generic": {"HEAD generic.get file"}, // a HEAD of a file names that file (R-GENERIC-023)
 		"clamav":  nil,                       // no class remote (R-CLAMAV-001)
@@ -191,6 +191,8 @@ func TestR_REPO_065_AProbeIsAProbeThroughAVirtualRepositoryToo(t *testing.T) {
 	remoteOnly := map[string]string{
 		// A flat repository is an upstream's layout; a virtual repository serves its files by the member path of its index.
 		"deb.flat.file": "deb.members.get",
+		// So is the layout of an archive that keeps its package files below dists/.
+		"deb.dists.file": "deb.members.get",
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()

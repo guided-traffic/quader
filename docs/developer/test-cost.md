@@ -7267,6 +7267,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `formats/deb`, `formats/deb/rows` | `TestR_DEB_036_AFileOfAnotherNameIsDecidedByThePackageItsIndexLists`; seven rows more in the tables of a file's indexes | 0.01 s | bytes | none measurable |
-| Integration, `debremote` | one subtest in an installation the area starts anyway: two remotes of a built archive | 1.1 s | seven files of a kilobyte | 1.1 s in the area's shard |
+| Unit, `formats/deb` | `TestR_DEB_022_APackageFileBelowDistsIsDelivered`; rows more in the tables of paths, routes and indexes | 0.01 s | the eight rows of a recorded index | none measurable |
+| Integration, `debremote` | two subtests in an installation the area starts anyway: three remotes of built archives | 1.1 s and 0.4 s | nine files of a kilobyte | 1.5 s in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: the rule is Debian's own.

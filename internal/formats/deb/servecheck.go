@@ -35,7 +35,7 @@ func (f *Format) ServeFactsKey(repo formats.RepoRef, p formats.Path) formats.Ser
 		}
 		return indexhold.Key(suite)
 	case formats.Remote:
-		if f.Classify(p).Kind != formats.Content || strings.HasPrefix(p.Path, dirDists+"/") {
+		if analyzeRemote(p.Path).kind != rkContent {
 			return formats.ServeKey{}
 		}
 		return formats.ServeKey{Kind: formats.ServeDebRemote}

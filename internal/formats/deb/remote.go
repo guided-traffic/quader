@@ -46,8 +46,8 @@ const (
 	rkNone remoteKind = iota
 	// rkRelease is a release document of a directory: InRelease, Release or Release.gpg.
 	rkRelease
-	// rkIndex is a file a release names: any file below dists/ that is no by-hash file and no patch, and an index name of a flat
-	// directory. A metadata document served while its SHA-256 is the one the stored release lists.
+	// rkIndex is a file a release names: any file below dists/ that is no by-hash file, no patch and no package file, and an index name
+	// of a flat directory. A metadata document served while its SHA-256 is the one the stored release lists.
 	rkIndex
 	// rkByHash is a SHA-256 or SHA-512 by-hash file of a release directory below dists/ or of a flat directory: content addressed by
 	// the digest in its path.
@@ -56,7 +56,7 @@ const (
 	rkNoHash
 	// rkPatch is a file below a *.diff directory that is no Index: a pdiff patch, passed through as content.
 	rkPatch
-	// rkContent is a package file or any other file outside dists/: content.
+	// rkContent is a package file, wherever the archive keeps it, or any other file outside dists/: content.
 	rkContent
 )
 
@@ -85,6 +85,9 @@ func analyzeRemote(p string) remotePath {
 		}
 		if strings.HasSuffix(segs[n-2], ".diff") && file != "Index" {
 			return remotePath{kind: rkPatch}
+		}
+		if distsPackage(segs) {
+			return remotePath{kind: rkContent}
 		}
 		return remotePath{kind: rkIndex}
 	}

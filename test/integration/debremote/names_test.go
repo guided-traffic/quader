@@ -166,3 +166,35 @@ func namesDecided(t *testing.T, e *denv) {
 	check("deb-allowed", allowed, other, http.StatusForbidden, 0)
 	check("deb-allowed", allowed, old, http.StatusForbidden, 0)
 }
+
+// belowDists: an archive that keeps its package files below dists/<suite>/ installs through a remote. The file its index lists is verified
+// against the row's digest and stored as its package's version, one the index lists with another digest is refused and not stored, and the
+// rules decide it as any package file (R-DEB-003, R-DEB-022, R-DEB-036, Q-DEB-17220). Two files of a kilobyte.
+func belowDists(t *testing.T, e *denv) {
+	t.Helper()
+	const (
+		tool  = "dists/edge/pool/main/amd64/tool_1.0_amd64.deb"
+		wrong = "dists/edge/main/binary-amd64/wrong_1.0_amd64.deb"
+	)
+	a := newTinyArchive(t, map[string]debgen.Spec{
+		tool: debgen.Hello("tool", "1:1.0", "amd64"), wrong: debgen.Hello("wrong", "1.0", "amd64"),
+	}, nil)
+	a.files[wrong] = a.files[tool]
+	e.tinyRemote("deb-below", a, "allExceptBlocked", testenv.PackageRule("other", "block"))
+	if r := e.get("deb-below", tool); r.Status != http.StatusOK || sum(r.Body) != sum(a.files[tool]) {
+		t.Fatalf("%s: %d %.300s", tool, r.Status, r.Body)
+	}
+	id := e.repoID("deb-below")
+	if n := e.st.Number(`SELECT count(*) FROM items i JOIN package_versions v ON v.id = i.version_id JOIN packages p ON p.id = v.package_id
+		WHERE i.repo_id = $1 AND i.path = $2 AND p.name = 'tool' AND v.version = '1:1.0'`, id, tool); n != 1 {
+		t.Errorf("%d version rows of the stored %s, want 1", n, tool)
+	}
+	if r := e.get("deb-below", wrong); r.Status != http.StatusBadGateway || r.Code(t) != "upstream_integrity_mismatch" {
+		t.Errorf("%s: %d %s, want 502 upstream_integrity_mismatch", wrong, r.Status, r.Body)
+	}
+	e.st.MustPutDeliveryRule(e.r, e.admin, "deb-below", testenv.PackageRule("tool", "block"))
+	e.st.WaitDelivered(t, e.r, e.admin, "deb-below", "tool", "", false)
+	if r := e.get("deb-below", tool); r.Status != http.StatusForbidden || r.Code(t) != "not_allowed_in_repository" {
+		t.Errorf("%s under a block: %d %s, want the rules' 403", tool, r.Status, r.Body)
+	}
+}
