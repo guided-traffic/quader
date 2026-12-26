@@ -38093,6 +38093,7 @@ components:
             - deb_index_full
             - deb_version_exists
             - go_not_cached
+            - go_not_verified
             - go_path_confused
             - go_version_exists
             - helm_name_confused

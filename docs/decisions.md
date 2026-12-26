@@ -20625,10 +20625,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-50 questions on [spec/formats/go.md](spec/formats/go.md).
+53 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 50 questions</summary>
+<summary>Q-GO: 53 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20682,6 +20682,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-3600](spec/formats/go.md#q-go-3600--a-go-toolchain-is-not-published-and-is-copied-only-with-its-verified-record) | A Go toolchain is not published, and is copied only with its verified record | Decided by the development agent on 2026-12-25 | (d), no publish, and no copy without the record. | — |
 | [Q-GO-5320](spec/formats/go.md#q-go-5320--under-require-the-gate-refuses-a-stored-version-without-a-verified-record) | Under `require` the gate refuses a stored version without a verified record | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-GO-5321](spec/formats/go.md#q-go-5321--a-stored-version-the-request-may-not-have-checked-is-403-populate_not_permitted) | A stored version the request may not have checked is `403 populate_not_permitted` | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-GO-10790](spec/formats/go.md#q-go-10790--the-formats-serve-check-holds-every-route-to-require) | The format's serve check holds every route to `require` | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-GO-10791](spec/formats/go.md#q-go-10791--a-stored-file-the-database-has-not-verified-is-403-go_not_verified) | A stored file the database has not verified is `403 go_not_verified` | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-GO-10792](spec/formats/go.md#q-go-10792--a-lookup-verifies-every-stored-file-of-the-version) | A lookup verifies every stored file of the version | Decided by the development agent on 2026-12-26 | (a). | — |
 
 </details>
 

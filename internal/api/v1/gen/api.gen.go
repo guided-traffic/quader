@@ -2379,6 +2379,7 @@ const (
 	CopyCodeForbidden                 CopyCode = "forbidden"
 	CopyCodeGeneratedItem             CopyCode = "generated_item"
 	CopyCodeGoNotCached               CopyCode = "go_not_cached"
+	CopyCodeGoNotVerified             CopyCode = "go_not_verified"
 	CopyCodeGoPathConfused            CopyCode = "go_path_confused"
 	CopyCodeGoVersionExists           CopyCode = "go_version_exists"
 	CopyCodeHelmNameConfused          CopyCode = "helm_name_confused"
@@ -2487,6 +2488,8 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeGeneratedItem:
 		return true
 	case CopyCodeGoNotCached:
+		return true
+	case CopyCodeGoNotVerified:
 		return true
 	case CopyCodeGoPathConfused:
 		return true

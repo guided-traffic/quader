@@ -64,7 +64,7 @@ func TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList(t *testing.T) {
 			add(values[name], dir)
 		}
 	}
-	for _, v := range []string{errs.CodeOCIManifestUnknown, errs.CodeUnavailable, errs.CodeTooLarge, errs.CodeQuotaExceeded, errs.CodeNotAdmitted} {
+	for _, v := range []string{errs.CodeOCIManifestUnknown, errs.CodeGoNotVerified, errs.CodeUnavailable, errs.CodeTooLarge, errs.CodeQuotaExceeded, errs.CodeNotAdmitted} {
 		add(v, "a serve check, or internal/files/copy.go")
 	}
 	// NuGet's copier holds a remote's version to the rules of a push: the ID's (package id) and the .nuspec's (package nuspec).

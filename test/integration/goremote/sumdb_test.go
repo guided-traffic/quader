@@ -47,7 +47,7 @@ func (e *tenv) lookups(module, v string) int {
 // Integration, area goremote: one installation, a test checksum database at the stub's third host signed with a key made here, five
 // remotes that check against it (verify-if-available with a private prefix, require, a database that is down, a copy whose notes do not
 // verify, one that a reader may not fill), one that is given its database and require after it stored versions, one without a
-// database, and two virtual repositories with the one set later as a member, alone and before another (R-GO-012, R-GO-014). The stub's
+// database, two virtual repositories with the one set later as a member, alone and before another, and a local one that takes copies (R-GO-012, R-GO-014). The stub's
 // counts show each version looked up once and each tile read once; the rows show the record of each version. Modules of one file, and one of a 96 KiB zip that streams; nothing reaches sum.golang.org.
 func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt(t *testing.T) {
 	e := newEnv(t)
@@ -68,6 +68,7 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 		doc["go"] = map[string]any{"checksumDatabase": "", "privatePaths": ""}
 	})
 	e.repo("go-plain")
+	e.st.Repository("go-copies", "local", "go", "")
 	// go-sum-both asks go-sum-later first and go-sum after it, go-sum-alone go-sum-later alone.
 	for v, members := range map[string][]string{"go-sum-both": {"go-sum-later", "go-sum"}, "go-sum-alone": {"go-sum-later"}} {
 		e.st.Repository(v, "virtual", "go", "")
@@ -189,12 +190,32 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 		read := func(repo, p string) testenv.Answer {
 			return e.st.Do(e.r, http.MethodGet, "/api/go/"+project+"/"+repo+"/"+p, readerToken, nil)
 		}
+		// The addresses that ask no upstream: the files address of the remote and of the virtual repository that resolves to it first, and
+		// a copy (Q-GO-10790).
+		files := func(repo, p string) testenv.Answer {
+			return e.st.Do(e.r, http.MethodGet, "/files/"+project+"/"+repo+"/"+p, e.admin, nil)
+		}
+		notVerified := func(module string) {
+			t.Helper()
+			for _, repo := range []string{"go-sum-later", "go-sum-both"} {
+				if a := files(repo, zip(module, "v1.0.0")); a.Status != http.StatusForbidden || !bytes.Contains(a.Body, []byte(`"go_not_verified"`)) ||
+					!bytes.Contains(a.Body, []byte("the checksum database "+gostub.SumHost+" has not verified it")) {
+					t.Errorf("%s at the files address of %s: %d %s, want 403 go_not_verified", module, repo, a.Status, a.Body)
+				}
+			}
+			a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/go-sum-later/packages/"+strings.ReplaceAll(module, "/", "%2F")+
+				"/versions/v1.0.0/copy", e.admin, map[string]any{"target": project + "/go-copies"})
+			if a.Status != http.StatusOK || !bytes.Contains(a.Body, []byte(`"go_not_verified"`)) || e.versions("go-copies", module) != "" {
+				t.Errorf("the copy of %s: %d %s, want it refused with go_not_verified and nothing stored", module, a.Status, a.Body)
+			}
+		}
 		// While the database cannot be asked, no stored version without a verified record is served, and nothing of it changes.
 		require(e.run.DownSumURL())
 		want(t, e.get("go-sum-later", zip(gostub.Summed, "v1.0.0")), http.StatusBadGateway, "The checksum database "+gostub.SumHost+" cannot be read")
 		if v, r := e.versions("go-sum-later", gostub.Summed), e.record("go-sum-later", gostub.Summed, "v1.0.0"); v != "v1.0.0" || r != "notChecked  " {
 			t.Errorf("after the refusal the remote holds %q with the record %q, want v1.0.0 and notChecked", v, r)
 		}
+		notVerified(gostub.Summed)
 		require(e.run.SumURL())
 		before := e.lookups(gostub.Summed, "v1.0.0")
 		want(t, read("go-sum-later", zip(gostub.Summed, "v1.0.0")), http.StatusForbidden, "populate_not_permitted")
@@ -214,10 +235,18 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 		if got, want := e.record("go-sum-later", gostub.Summed, "v1.0.0"), "verified "+zipHash+" "+modHash; got != want {
 			t.Errorf("a stored version the database holds is recorded %q, want %q", got, want)
 		}
+		for _, repo := range []string{"go-sum-later", "go-sum-both"} {
+			if a := files(repo, zip(gostub.Summed, "v1.0.0")); a.Status != http.StatusOK || !bytes.Equal(a.Body, stored[gostub.Summed]) {
+				t.Errorf("a verified version at the files address of %s: %d %.200s, want the stored zip", repo, a.Status, a.Body)
+			}
+		}
+		// A version is verified as a whole (Q-GO-10792): the stored zip the database contradicts refuses the version's .mod as well.
+		want(t, e.get("go-sum-later", gostub.Lie+"/@v/v1.0.0.mod"), http.StatusBadGateway, "The stored zip of "+gostub.Lie+" v1.0.0 has the hash")
 		want(t, e.get("go-sum-later", zip(gostub.Lie, "v1.0.0")), http.StatusBadGateway, "upstream_integrity_mismatch")
 		if got := e.record("go-sum-later", gostub.Lie, "v1.0.0"); got != "notChecked  " {
 			t.Errorf("a stored version the database contradicts is recorded %q, want its record kept", got)
 		}
+		notVerified(gostub.Lie)
 		// The refusal writes the security event of a contradicted fill, with the stored bytes' SHA-256, after the answer: it is awaited.
 		lie, sum := zip(gostub.Lie, "v1.0.0"), sha256.Sum256(stored[gostub.Lie])
 		deadline := time.Now().Add(15 * time.Second)

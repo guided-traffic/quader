@@ -7851,7 +7851,8 @@ Database budget per request, used to size P-1 to P-8:
   of the remote version (Q-ARCH-291) that the artifact gate (R-NPM-025, R-NPM-026) and the serve check decide on; a hit asks the
   upstream nothing, whatever the upstream deleted (Q-REPO-494), except in an npm remote with `serveRemovedVersions` false, where a
   hit of a package whose document is expired or was validated before a restore revalidates the document first (Q-NPM-13) and
-  costs the statements of that revalidation besides;
+  costs the statements of that revalidation besides; a Go remote's `.zip` or `.mod` costs 1 to 3 statements more
+  ([Q-GO-10790](formats/go.md#q-go-10790--the-formats-serve-check-holds-every-route-to-require));
 - file of a virtual repository: 1 query per member the resolution asks until one has the file (R-REPO-019), the last of them
   being the hit above, so a file of the second member costs 2 (Q-ARCH-290);
 - computed local document: 1 query (`rev_seq`) when the rendition is cached, for every caller: no grant decides a version

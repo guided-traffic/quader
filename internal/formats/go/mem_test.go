@@ -29,6 +29,8 @@ type twin struct {
 	sums      map[vkey]rows.SumRecord
 	heads     map[string][]byte
 	tiles     memTiles
+	// settings are what SumServed reads of the repository's row: Policy, Database and Private.
+	settings rows.SumServed
 }
 
 var _ Store = (*twin)(nil)
@@ -60,6 +62,15 @@ func (t *twin) SumRecord(_ context.Context, _ formats.Tx, repoID int64, module, 
 	defer t.mu.Unlock()
 	r, ok := t.sums[vkey{repoID, module, version}]
 	return r, ok, nil
+}
+
+func (t *twin) SumServed(_ context.Context, repoID int64, module, version string) (rows.SumServed, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	k := vkey{repoID, module, version}
+	out := t.settings
+	out.Record, out.ZipHash = t.sums[k], t.versions[k].ZipHash
+	return out, nil
 }
 
 func (t *twin) PutSumRecord(_ context.Context, _ formats.Tx, repoID int64, module, version string, r rows.SumRecord) error {

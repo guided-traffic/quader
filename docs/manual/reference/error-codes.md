@@ -154,7 +154,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 403 Forbidden
 
 <details>
-<summary>38 codes</summary>
+<summary>39 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -171,6 +171,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `endpoint_read_only` | **Endpoint is read-only.** This endpoint serves content under exposure rules and takes no writes; deploy through the default endpoint. |
 | `external_cannot_issue` | **External users issue no credentials.** An external user issues no technical token, no new secret of one and no CI mapping: what it issued could read every internal repository, which the user does not read. An Owner or an administrator who is not external issues it. |
 | `forbidden` | **Forbidden.** The credential is valid but the operation is not permitted. |
+| `go_not_verified` | **Go module version not verified.** The remote repository's checksum policy is require, and its checksum database has not verified the stored version, so Quader hands out neither its .zip nor its .mod. Someone who may fill the repository's cache downloads the version once through the repository's Go address (go mod download \<module\>@\<version\>), which has it checked. Where the remote names no checksum database, set it first. |
 | `go_sumdb_not_relayed` | **Checksum database not relayed.** This repository does not relay the checksum database the go command asked for, to this caller or at all. The go command would otherwise ask the database itself, past Quader: set GOSUMDB as the repository's client setup shows, and name your organization's module prefixes in GONOSUMDB. |
 | `local_login_disabled` | **Local login disabled.** The local administrator is disabled or has no password configured. |
 | `malware_found` | **Malware found.** Quader's malware scan found a signature of ClamAV in the stored bytes, and no instance auditor released them. The problem names the signature and the date of the signature database; the response is never cached. |

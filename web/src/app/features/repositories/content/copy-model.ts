@@ -317,6 +317,7 @@ export function copyRefusals(): Record<CopyCode, string> {
     deb_index_full: $localize`:@@copy.refusal.deb-index-full:In the target, the index of the package's suite, component and architecture is full: it holds at most 500,000\u00a0packages or 1\u00a0GiB of package data. The limit is Quader's own; no setting raises it. Remove packages from the target for good (a file in the trash still counts), or copy into another repository. The technical details name the index.`,
     deb_version_exists: $localize`:@@copy.refusal.deb-version-exists:The target holds this package version with other content.`,
     go_not_cached: $localize`:@@copy.refusal.go-not-cached:The source's cache holds only part of this module version; download it through the remote first.`,
+    go_not_verified: $localize`:@@copy.refusal.go-not-verified:The source hands out only what the checksum database has verified, and this module version is not; download it through the remote first, which has it checked.`,
     go_path_confused: $localize`:@@copy.refusal.go-path-confused:The target holds a module whose path differs from this one only by case.`,
     go_version_exists: $localize`:@@copy.refusal.go-version-exists:The target holds this module version with other files, or held it.`,
     helm_name_confused: $localize`:@@copy.refusal.helm-name-confused:The target holds a chart whose name differs from this one only by case.`,

@@ -54,7 +54,12 @@ func goSettingsOf(config json.RawMessage) settings {
 	if len(config) == 0 || json.Unmarshal(config, &doc) != nil {
 		return settings{}
 	}
-	return settings{Database: strings.TrimSpace(doc.Go.ChecksumDatabase), Private: strings.TrimSpace(doc.Go.PrivatePaths)}
+	return settingsFrom(doc.Go.ChecksumDatabase, doc.Go.PrivatePaths)
+}
+
+// settingsFrom is the go section of the two values as a repository document holds them.
+func settingsFrom(database, private string) settings {
+	return settings{Database: strings.TrimSpace(database), Private: strings.TrimSpace(private)}
 }
 
 // private reports whether a module path is one go.privatePaths names (GONOSUMDB's rule, modpath.MatchPrefix).

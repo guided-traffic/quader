@@ -156,6 +156,7 @@ func TestR_GO_012_TheChecksumDatabasesPolicies(t *testing.T) {
 		plan    sumPlan
 		record  *rows.SumRecord
 		stored  string // the stored file's h1: hash, "" for none
+		other   string // the version's other stored file's, "" for none
 		answer  rows.SumRecord
 		err     error
 		code    string // "" admits the file
@@ -221,6 +222,18 @@ func TestR_GO_012_TheChecksumDatabasesPolicies(t *testing.T) {
 			record: &unchecked, stored: "h1:other", answer: verified, lookups: 1, code: errs.CodeUpstreamIntegrityMismatch, events: 1,
 		},
 		{
+			name: "the version's other stored file the database contradicts refuses the one that is right", plan: check(repository.ChecksumRequire),
+			record: &unchecked, stored: "h1:zip", other: "h1:other", answer: verified, lookups: 1, code: errs.CodeUpstreamIntegrityMismatch, events: 1,
+		},
+		{
+			name: "the version's other stored file refuses one that is not stored yet", plan: check(repository.ChecksumVerifyIfAvailable),
+			other: "h1:other", answer: verified, lookups: 1, code: errs.CodeUpstreamIntegrityMismatch, events: 1,
+		},
+		{
+			name: "both stored files have the announced hashes", plan: check(repository.ChecksumRequire),
+			record: &unchecked, stored: "h1:zip", other: "h1:mod", answer: verified, lookups: 1, put: rows.SumVerified,
+		},
+		{
 			name: "a stored file stays served while the database cannot answer", plan: check(repository.ChecksumVerifyIfAvailable),
 			record: &unchecked, stored: "h1:zip", err: failed, lookups: 1,
 		},
@@ -256,10 +269,15 @@ func TestR_GO_012_TheChecksumDatabasesPolicies(t *testing.T) {
 					}
 					return *c.record, true, nil
 				},
-				stored:       func() (string, bool, error) { return c.stored, c.stored != "", nil },
+				stored: func(f coord) (string, bool, error) {
+					if f.kind != kindZip {
+						return c.other, c.other != "", nil
+					}
+					return c.stored, c.stored != "", nil
+				},
 				lookup:       func() (rows.SumRecord, error) { lookups++; return c.answer, c.err },
 				put:          func(r rows.SumRecord) error { put = r.State; return nil },
-				contradicted: func() { events++ },
+				contradicted: func(coord) { events++ },
 				unasked:      func() error { return errs.E(errs.Forbidden, errs.CodePopulateNotPermitted, "") },
 			}
 			err := g.decide()
@@ -560,6 +578,90 @@ func TestR_GO_012_AStoredFileTheDatabaseContradictsWritesTheSecurityEvent(t *tes
 	}
 	if r, ok, _ := tw.SumRecord(t.Context(), nil, 1, lib, "v1.0.0"); ok {
 		t.Errorf("the contradicted version is recorded %+v, want no record", r)
+	}
+}
+
+// storedFiles is a remote whose cache holds the files at its keys alone, each an item with that SHA-256; nil is one whose object the
+// store lost.
+type storedFiles struct {
+	*formattest.MemRemote
+	files map[string][]byte
+}
+
+func (r storedFiles) Cached(_ context.Context, _ *formats.Request, p formats.Path) (formats.Item, bool, error) {
+	sum, ok := r.files[p.Path]
+	switch {
+	case !ok:
+		return formats.Item{}, false, nil
+	case sum == nil:
+		return formats.Item{}, false, errs.E(errs.Unavailable, errs.CodeContentUnavailable, "lost")
+	}
+	return formats.Item{Digests: formats.Digests{SHA256: sum}}, true, nil
+}
+
+// TestR_GO_012_ALookupVerifiesTheVersionAsAWhole: a lookup for a version's .mod compares the stored .zip as well (R-GO-012, Q-GO-10792): one
+// the database contradicts refuses the request, writes the security event of the .zip and records nothing; one with the announced hash, one
+// the remote does not hold and one whose object is lost leave the version verified. A .zip whose own hash is not its verified record's is
+// looked up again. A fake log, one version row; milliseconds.
+func TestR_GO_012_ALookupVerifiesTheVersionAsAWhole(t *testing.T) {
+	const lib = "git.example.com/acme/lib"
+	announced := "h1:" + strings.Repeat("A", 43) + "="
+	zip, _ := ZipPath(lib, "v1.0.0")
+	mod, _ := ModPath(lib, "v1.0.0")
+	sum := []byte{0xde, 0xad, 0xbe, 0xef}
+	for _, c := range []struct {
+		name   string
+		files  map[string][]byte
+		row    string // the h1: hash of the version's row
+		zip    bool   // the .zip is asked for, and the version has a verified record
+		code   string // "" admits the .mod
+		events int
+	}{
+		{name: "the stored zip has another hash", files: map[string][]byte{zip: sum}, row: "h1:other", code: errs.CodeUpstreamIntegrityMismatch, events: 1},
+		{name: "the stored zip has the announced hash", files: map[string][]byte{zip: sum}, row: announced},
+		{name: "the zip is not stored", row: "h1:other"},
+		{name: "the zip's object is lost", files: map[string][]byte{zip: nil}, row: "h1:other"},
+		{name: "the stored zip has another hash than its record", files: map[string][]byte{zip: sum}, row: "h1:other", zip: true, code: errs.CodeUpstreamIntegrityMismatch, events: 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			l := newFakeLog(t)
+			l.hold(lib, "v1.0.0", announced, "h1:"+strings.Repeat("B", 43)+"=")
+			mem := &formattest.MemRemote{Queries: l.query}
+			o := hostOptions()
+			o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, storedFiles{MemRemote: mem, files: c.files}
+			o.Document = map[string]any{
+				"go":        map[string]any{"checksumDatabase": l.vkey + " https://" + l.name + "/"},
+				"integrity": map[string]any{"checksumPolicy": repository.ChecksumRequire},
+			}
+			h := formattest.NewHost(New(), o)
+			tw := twinOf(h)
+			if err := tw.PutVersion(t.Context(), nil, rows.Version{RepoID: 1, Module: lib, Folded: lib, Version: "v1.0.0", ZipHash: c.row, ModHash: "h1:mod"}); err != nil {
+				t.Fatal(err)
+			}
+			asked := mod
+			if c.zip {
+				asked = zip
+				r := rows.SumRecord{State: rows.SumVerified, ZipHash: announced, ModHash: "h1:" + strings.Repeat("B", 43) + "=", Database: l.name}
+				if err := tw.PutSumRecord(t.Context(), nil, 1, lib, "v1.0.0", r); err != nil {
+					t.Fatal(err)
+				}
+			}
+			rq, err := h.NewRequest(t.Context(), http.MethodGet, asked, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = remoteAdapter{}.BeforeArtifact(t.Context(), h, rq, formats.Path{Path: asked})
+			if codeOf(err) != c.code {
+				t.Fatalf("%s: %v, want the code %q", asked, err, c.code)
+			}
+			if r, ok, _ := tw.SumRecord(t.Context(), nil, 1, lib, "v1.0.0"); ok != (c.code == "" || c.zip) {
+				t.Errorf("the record is %+v, %v", r, ok)
+			}
+			got := mem.MismatchesSeen()
+			if len(got) != c.events || c.events == 1 && (got[0].Path != zip || !bytes.Equal(got[0].SHA256, sum)) {
+				t.Errorf("the mismatches the host was told of: %+v, want %d of %s", got, c.events, zip)
+			}
+		})
 	}
 }
 

@@ -81,6 +81,27 @@ func (s *Store) SumRecord(ctx context.Context, tx meta.Tx, repoID int64, module,
 	return out, found, err
 }
 
+// SumServed implements the port.
+func (s *Store) SumServed(ctx context.Context, repoID int64, module, version string) (rows.SumServed, error) {
+	var out rows.SumServed
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.GomodSumServed(ctx, q.GomodSumServedParams{RepoID: repoID, Module: module, Version: version})
+		if err != nil {
+			return err
+		}
+		if len(rs) == 0 {
+			return errs.E(errs.NotFound, errs.CodeNotFound, "The repository does not exist.")
+		}
+		r := rs[0]
+		out = rows.SumServed{
+			Policy: r.Policy, Database: r.ChecksumDatabase, Private: r.PrivatePaths, ZipHash: r.StoredZipHash,
+			Record: rows.SumRecord{State: r.State, ZipHash: r.ZipHash, ModHash: r.ModHash, Database: r.Database, RecordedAt: r.RecordedAt.Time},
+		}
+		return nil
+	})
+	return out, err
+}
+
 // PutSumRecord implements the port: the record replaces the version's.
 func (s *Store) PutSumRecord(ctx context.Context, tx meta.Tx, repoID int64, module, version string, r rows.SumRecord) error {
 	if err := knownState(r); err != nil {

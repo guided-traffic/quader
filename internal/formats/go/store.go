@@ -48,6 +48,9 @@ type SumDB interface {
 	// SumRecord reads what a repository recorded of a version against its database, with when, in tx when there is one; found is false
 	// for none.
 	SumRecord(ctx context.Context, tx formats.Tx, repoID int64, module, version string) (r rows.SumRecord, found bool, err error)
+	// SumServed reads, in one statement, what decides whether the repository serves a stored file of a version (servecheck.go): its
+	// settings, the version's record and the h1: hash of its stored zip. A repository that does not exist is errs.NotFound.
+	SumServed(ctx context.Context, repoID int64, module, version string) (rows.SumServed, error)
 	// PutSumRecord records what a lookup answered of a version, in tx when there is one: it replaces the version's record (Q-GO-45).
 	PutSumRecord(ctx context.Context, tx formats.Tx, repoID int64, module, version string, r rows.SumRecord) error
 	// AddSumRecord records a version's state where it has no record, in tx when there is one: a fill's notChecked, which leaves a

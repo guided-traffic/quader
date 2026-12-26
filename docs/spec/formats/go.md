@@ -410,6 +410,7 @@ check 31, integration `TestR_GO_009_ACopiedVersionKeepsItsHashesAndTheTargetRela
   | the module, owned by another | `package_owned_by_other_owner` (R-AUTHZ-018) |
   | nothing of the path, or only copies of fetched versions | the first own version; auto-claimed for the copy's caller; a version a remote fetched claims nothing (R-REPO-023) |
   | — (the source is a remote that cached only the `.zip` or only the `.mod`) | `go_not_cached` |
+  | — (the source is a remote whose policy is `require`, and its database has not verified the version) | `go_not_verified` (Q-GO-10791) |
   | — (a version of `golang.org/toolchain` without the source's `verified` record of its own two hashes) | `conflict` (Q-GO-3600) |
 
   A **move** is the copy and the source's permanent removal: the source keeps the version's tombstone, which takes back only the same
@@ -527,7 +528,8 @@ Priority: **P1** · Covers: PKG-GO-007, PKG-GO-014
 
 Status: **Built** (GO-5): the settings ([settings.go](../../../internal/formats/go/settings.go)), the lookup
 ([sumdb.go](../../../internal/formats/go/sumdb.go)), the gate in `BeforeArtifact` and the check in `InspectFill`
-([verify.go](../../../internal/formats/go/verify.go), [remote_fill.go](../../../internal/formats/go/remote_fill.go)), the rows
+([verify.go](../../../internal/formats/go/verify.go), [remote_fill.go](../../../internal/formats/go/remote_fill.go)), the serve check
+([servecheck.go](../../../internal/formats/go/servecheck.go), Q-GO-10790), the rows
 `gomod_sumdb_records` and `gomod_sumdb_heads` (migration 00258) and the tiles' cache `gomod_sumdb_tiles`
 ([formatdata/go/sumdb.go](../../../internal/formatdata/go/sumdb.go)), the stub's test database
 ([test/gostub/sumdb.go](../../../test/gostub/sumdb.go)); unit `TestR_GO_012_TheChecksumDatabasesPolicies`,
@@ -536,6 +538,7 @@ Status: **Built** (GO-5): the settings ([settings.go](../../../internal/formats/
 `TestR_GO_012_TheSettingNamesTheDatabaseAsGOSUMDBDoes`, `TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder`,
 `TestR_GO_012_AStoredFileTheDatabaseContradictsWritesTheSecurityEvent` (LO-89),
 `TestR_GO_012_RequireSaysWhyAStoredVersionIsNotServed` (GAP-18b),
+`TestR_GO_012_ALookupVerifiesTheVersionAsAWhole`, `TestR_GO_012_RequireServesNoStoredFileWithoutAVerifiedRecord` (SRF-GOFILESGATE-1),
 `TestR_GO_012_AQueryOfABackgroundDownloadTakesTheDownloadsPopulateCheck` (`queryChecks` of
 [query.go](../../../internal/formathost/query.go)), integration
 `TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt`.
@@ -561,6 +564,9 @@ flowchart LR
   L -- "a stored file, a request<br/>that may not ask" --> X5["served; under require<br/>403 populate_not_permitted"]
   I -- "no" --> X3["502 upstream_integrity_mismatch,<br/>security event, nothing stored"]
   I -- "yes" --> S["stored"]
+  E["a stored .zip or .mod,<br/>on every route"] --> C{"require, and no<br/>'verified' record?"}
+  C -- "yes" --> X6["403 go_not_verified"]
+  C -- "no" --> O["served"]
 ```
 
 - **The database of a remote** is its setting `checksumDatabase` in the form of `GOSUMDB`: `sum.golang.org` (Go's database, whose two keys
@@ -588,9 +594,17 @@ flowchart LR
   writes the security event `proxy.integrity_mismatch` with the stored bytes' SHA-256, as a contradicted fill does, and keeps its
   record, so every fetch of it asks again (from the replica's cache of lookups for an hour). Under `verify-if-available` a stored
   file is served when its lookup fails or the request may not make it.
-- **Under `require` Go's addresses serve a stored version of a module the database is asked for only with that database's `verified`
-  record** ([Q-GO-5320](#q-go-5320--under-require-the-gate-refuses-a-stored-version-without-a-verified-record)). The next request that may fetch
-  has it looked up; until then:
+- **A version is verified as a whole**
+  ([Q-GO-10792](#q-go-10792--a-lookup-verifies-every-stored-file-of-the-version)): a lookup compares every stored file of the version with
+  the database's lines before it records `verified`, whichever file was asked for.
+- **Under `require` no route serves a stored `.zip` or `.mod` without the `verified` record of the remote's database**
+  ([Q-GO-10790](#q-go-10790--the-formats-serve-check-holds-every-route-to-require)); a module under `privatePaths` is served without one. The
+  format's serve check answers `403 go_not_verified`
+  ([Q-GO-10791](#q-go-10791--a-stored-file-the-database-has-not-verified-is-403-go_not_verified)) on `/files/`, a signed link and a download
+  link, and refuses the copy out of the remote and the deploy by checksum with it. On `/files/` of a virtual repository the first member that
+  holds the path decides, so its refusal is the answer.
+- **Go's own addresses have the version looked up** by the next request that may fetch
+  ([Q-GO-5320](#q-go-5320--under-require-the-gate-refuses-a-stored-version-without-a-verified-record)); until then:
 
 | The lookup of a stored version | Answer under `require`; the store and the record stay as they are |
 |---|---|
@@ -619,9 +633,11 @@ Acceptance criteria:
   stored; a remote given its database and `require` after it stored three versions `Not checked` records the one the database holds
   `Verified`, refuses the one it contradicts (its record kept, its security event written) and the one it lacks; before that, the
   stored version is `502` while the database is down, and `403` with no request to the database for a caller who may not fill, directly
-  and through a virtual repository of that remote alone, while one with a further member serves that member's.
+  and through a virtual repository of that remote alone, while one with a further member serves that member's; `/files/` of the remote and
+  of the virtual and a copy into a local repository answer `go_not_verified` until the version is verified, and serve it then.
 - Unit (`go`): the gate's decision over every policy, record and answer of the database, a record that no longer stands and a stored
-  file among them; the reason of `require`'s refusal of a stored file;
+  file among them; the reason of `require`'s refusal of a stored file; a lookup that records `verified` only when both stored files agree;
+  the serve check over policy, private path, database, record and the stored zip's hash;
   a lookup over a fake log of x/mod's test server (one lookup per version, the second version's tiles from the cache, a
   broken signature recording nothing); a lookup in a database of two keys whose note lacks one's signature, or carries a wrong one; a record of the remote's settings that stands, does not, and an absence past its period; the
   refetch of an evicted zip; the setting read as `GOSUMDB`. Unit (`formathost`): a query made for a background download takes the
@@ -1954,8 +1970,8 @@ lookup could not be made. A change of the settings reaches no hook of the format
 that fails refuses for the same reason: `verify-if-available` is the policy for whoever wants a stored version served while the database is
 away.
 
-What this leaves: `/files/` and the copy of a stored version run no gate
-([H-5098](#h-5098--under-require-the-files-address-and-a-copy-serve-a-stored-version-that-was-never-verified)).
+The gate runs on Go's addresses alone; every other route is held to `require` by the serve check
+([Q-GO-10790](#q-go-10790--the-formats-serve-check-holds-every-route-to-require)).
 
 **Applied in the spec:** R-GO-012, [R-REPO-041](../repositories-and-proxy.md#r-repo-041--integrity-verification-against-upstream-digests).
 Code: `sumGate.lookUp` of [verify.go](../../../internal/formats/go/verify.go). Tested by `TestR_GO_012_TheChecksumDatabasesPolicies` and a
@@ -1979,6 +1995,76 @@ refusal is the answer instead of `404`, as a refusal by delivery rules is (R-REP
 [R-AUTHZ-008](../authorization.md#r-authz-008--remote-repositories-who-may-populate-the-cache). Code: `unverified` of
 [verify.go](../../../internal/formats/go/verify.go), `heldBack` of [artifact.go](../../../internal/virtual/artifact.go). Tested by
 `TestR_GO_012_RequireSaysWhyAStoredVersionIsNotServed`, `TestR_REPO_019_NotFoundAndFailure` and the step of `goremote`.
+
+### Q-GO-10790 · The format's serve check holds every route to `require`
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-GOFILESGATE-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: the gate of Q-GO-5320 runs where Go's own addresses fetch. `require` promises a property of the repository, whatever the address.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The format's `ServeCheck` (chosen)** | The core asks it before it serves a stored item on any route, so a route added later is covered without knowing Go | A statement more per served `.zip` or `.mod` of a remote |
+| (b) Each route asks the Go gate | No statement on Go's addresses | The generic layer would carry one format's rule on every route |
+| (c) The item lookup reads the record along | No statement more | The lookup function changes for one format's rule |
+
+**Choice:** (a). One statement by three primary keys (`GomodSumServed`) reads the policy, the database and the private paths from the
+repository's settings, the version's record and the stored zip's `h1:`. It keeps no state, so a saved `require` holds on every replica
+at once.
+
+| A stored `.zip` or `.mod` of a remote | Statements besides the item lookup | Before |
+|---|---|---|
+| Go's address, a database set | 2 | 1 |
+| Go's address, no database | 1 | 0 |
+| Go's address of a virtual repository, a database set | 3, as the walk asks the check too | 1 |
+| `/files/` | 1 | 0 |
+
+A Bastion serves the copy it holds until it asks the main installation again
+([H-385](../bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period)); that request is
+refused.
+
+**Applied in the spec:** R-GO-012. Code: [servecheck.go](../../../internal/formats/go/servecheck.go). Tested by
+`TestR_GO_012_RequireServesNoStoredFileWithoutAVerifiedRecord` and a step of `goremote`.
+
+### Q-GO-10791 · A stored file the database has not verified is `403 go_not_verified`
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-GOFILESGATE-1) — selected from the options below; it stands until
+the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `403` with a code of its own (chosen)** | True on every route; a copy and a deploy by checksum handle a `403` of the source already; the sentence names the database and what ends the refusal | One code more |
+| (b) `403 populate_not_permitted`, as Go's addresses answer (Q-GO-5321) | No new code | It speaks of the caller's right to fill, and no such request asks the database here |
+| (c) `404` | – | False: the file is stored and listed |
+| (d) Look the version up from every route | The file would be served | These routes contact no upstream; Go's addresses do |
+
+**Choice:** (a). The sentence says that a download through the repository's Go address, by a request that may fetch, has the version checked;
+without a database it names `go.checksumDatabase` as what is missing.
+
+**Applied in the spec:** R-GO-009, R-GO-012. Code: `notVerified` of [servecheck.go](../../../internal/formats/go/servecheck.go), `CopyCode` of
+[openapi.yaml](../../../api/openapi.yaml), `copyRefusals` of
+[copy-model.ts](../../../web/src/app/features/repositories/content/copy-model.ts).
+
+### Q-GO-10792 · A lookup verifies every stored file of the version
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-GOFILESGATE-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: the record is the version's, and the gate and the serve check take it for both files.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The lookup compares every stored file before it records `verified` (chosen)** | The record says what it is read as; one row read, or the read of a `.mod` of some kilobytes, once per lookup | – |
+| (b) Compare at every request | Holds without the record | A read of the object store per download |
+| (c) A record per file | Each file speaks for itself | Two records of one line of the log, and a migration |
+
+**Choice:** (a). A stored file that differs refuses the request with `502 upstream_integrity_mismatch` and its security event, and nothing is
+recorded. A stored zip whose row's hash is not the record's is looked up again. A stored file whose object is lost counts as not stored: it
+is fetched again, and the fill is compared.
+
+**Applied in the spec:** R-GO-012. Code: `sumGate.compare`, `recordedIn` and `storedHash` of
+[verify.go](../../../internal/formats/go/verify.go). Tested by `TestR_GO_012_ALookupVerifiesTheVersionAsAWhole` and a step of `goremote`.
 
 ## What this does not cover
 
@@ -2036,12 +2122,9 @@ the repository does not hold, or the caller may not read, is not shown, while th
 it. What makes it real: a retracted version fetched through a remote that never stored the retracting one, or a reader whose patterns
 leave out the newest version.
 
-### H-5098 · Under `require`, the files address and a copy serve a stored version that was never verified
+### H-5117 · A `.mod` is compared when it is stored and at a lookup, not when it is served
 
-Component: the remote's gate (R-GO-012, Q-GO-5320). Subject: a version a remote holds without a `verified` record of its database, stored
-before the policy became `require` or the database was set. Live since GO-5. Go's own addresses run the gate, the remote's and those of a
-virtual repository over it. `/files/` of either does not, and neither does the copy of a stored version: the one serves the file to
-whoever may read it, the other stores it in the target, which checks no database. A file that is not stored passes the gate before it is
-stored, and `/files/` fetches nothing. What makes it real: a remote switched to `require` after it stored versions. Until it is closed, an
-operator who sets `require` deletes the remote's versions that are not **Verified**: no address serves them then, and the next download
-through Go's addresses is checked before it is stored.
+Component: the remote's lookup and serve check (R-GO-012, Q-GO-10792). Subject: a `.mod` whose fill ran while the remote's settings changed,
+or whose object could not be read during the version's lookup and came back later. Live since GO-5. The record of the version then speaks for
+a `.mod` it was not compared with; the zip is held to the record's hash at every request. What makes it real: a change of the policy or the
+database while a download of that version runs, or a repaired object store. Deleting the version closes it: the next download is compared.

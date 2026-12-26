@@ -7289,3 +7289,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | SRF-TRASHDEPLOY-1 | Integration, `files` | a subtest of `TestR_STOR_023_RestoreAndPermanentRemoval` (5 lists, 2 restores) | 0.06 s | one file of one byte | the same in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: the rules are the same for every format.
+
+## 349. What holding every route of a Go remote to `require` adds (SRF-GOFILESGATE-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/go` | `TestR_GO_012_ALookupVerifiesTheVersionAsAWhole` (5 cases), `TestR_GO_012_RequireServesNoStoredFileWithoutAVerifiedRecord` (16 cases), three rows more of `TestR_GO_012_TheChecksumDatabasesPolicies` | under 0.01 s together | none | none measurable |
+| Integration, `goremote` | the step that sets a database and `require` later, extended by `/files/`, a copy and the version's other file | 0.9 s, the whole step | the step's modules of a few hundred bytes | under 1 s in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: the check is Go's own.

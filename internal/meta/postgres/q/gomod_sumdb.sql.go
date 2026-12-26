@@ -235,6 +235,70 @@ func (q *Queries) GomodSumRecord(ctx context.Context, arg GomodSumRecordParams) 
 	return items, nil
 }
 
+const gomodSumServed = `-- name: GomodSumServed :many
+SELECT COALESCE(r.config #>> '{remote,integrity,checksumPolicy}', '')::text AS policy,
+       COALESCE(r.config #>> '{go,checksumDatabase}', '')::text AS checksum_database,
+       COALESCE(r.config #>> '{go,privatePaths}', '')::text AS private_paths,
+       COALESCE(s.state, '')::text AS state, COALESCE(s.zip_hash, '')::text AS zip_hash, COALESCE(s.mod_hash, '')::text AS mod_hash,
+       COALESCE(s.database, '')::text AS database, s.recorded_at,
+       COALESCE(v.zip_hash, '')::text AS stored_zip_hash
+FROM repositories r
+LEFT JOIN gomod_sumdb_records s ON s.repo_id = r.id AND s.module = $1::text AND s.version = $2::text
+LEFT JOIN gomod_versions v ON v.repo_id = r.id AND v.module = $1::text AND v.version = $2::text
+WHERE r.id = $3::bigint
+`
+
+type GomodSumServedParams struct {
+	Module  string
+	Version string
+	RepoID  int64
+}
+
+type GomodSumServedRow struct {
+	Policy           string
+	ChecksumDatabase string
+	PrivatePaths     string
+	State            string
+	ZipHash          string
+	ModHash          string
+	Database         string
+	RecordedAt       pgtype.Timestamptz
+	StoredZipHash    string
+}
+
+// What decides whether a remote serves a stored .zip or .mod of a version, in one statement by three primary keys (Q-GO-10790): the
+// repository's checksum policy, checksum database and private paths, empty for one that is not set, the version's record, with an empty
+// state where there is none, and the h1: hash of the stored zip, empty for a zip that was never stored. No row: no such repository.
+func (q *Queries) GomodSumServed(ctx context.Context, arg GomodSumServedParams) ([]GomodSumServedRow, error) {
+	rows, err := q.db.Query(ctx, gomodSumServed, arg.Module, arg.Version, arg.RepoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GomodSumServedRow{}
+	for rows.Next() {
+		var i GomodSumServedRow
+		if err := rows.Scan(
+			&i.Policy,
+			&i.ChecksumDatabase,
+			&i.PrivatePaths,
+			&i.State,
+			&i.ZipHash,
+			&i.ModHash,
+			&i.Database,
+			&i.RecordedAt,
+			&i.StoredZipHash,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const gomodSwapSumHead = `-- name: GomodSwapSumHead :execrows
 UPDATE gomod_sumdb_heads SET note = $1::bytea, updated_at = now()
 WHERE key = $2::text AND note = $3::bytea

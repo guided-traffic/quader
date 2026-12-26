@@ -144,6 +144,17 @@ type SumRecord struct {
 	RecordedAt time.Time
 }
 
+// SumServed is what decides whether a remote serves a stored file of a version (R-GO-012, Q-GO-10790): its settings as the repository's row
+// holds them, "" for one that is not set, and what it holds of the version.
+type SumServed struct {
+	// Policy is remote.integrity.checksumPolicy, Database go.checksumDatabase and Private go.privatePaths.
+	Policy, Database, Private string
+	// Record is the version's record, its State "" for none.
+	Record SumRecord
+	// ZipHash is the h1: hash of the version's stored zip, "" for a version whose zip was never stored.
+	ZipHash string
+}
+
 // TileCache keeps the tiles of checksum databases on a replica (R-GO-012): a tile at a path never changes, so an entry is dropped only
 // for room.
 type TileCache interface {

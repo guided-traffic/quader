@@ -8,6 +8,21 @@ SELECT state, zip_hash, mod_hash, database, recorded_at
 FROM gomod_sumdb_records
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND module = sqlc.arg(module)::text AND version = sqlc.arg(version)::text;
 
+-- name: GomodSumServed :many
+-- What decides whether a remote serves a stored .zip or .mod of a version, in one statement by three primary keys (Q-GO-10790): the
+-- repository's checksum policy, checksum database and private paths, empty for one that is not set, the version's record, with an empty
+-- state where there is none, and the h1: hash of the stored zip, empty for a zip that was never stored. No row: no such repository.
+SELECT COALESCE(r.config #>> '{remote,integrity,checksumPolicy}', '')::text AS policy,
+       COALESCE(r.config #>> '{go,checksumDatabase}', '')::text AS checksum_database,
+       COALESCE(r.config #>> '{go,privatePaths}', '')::text AS private_paths,
+       COALESCE(s.state, '')::text AS state, COALESCE(s.zip_hash, '')::text AS zip_hash, COALESCE(s.mod_hash, '')::text AS mod_hash,
+       COALESCE(s.database, '')::text AS database, s.recorded_at,
+       COALESCE(v.zip_hash, '')::text AS stored_zip_hash
+FROM repositories r
+LEFT JOIN gomod_sumdb_records s ON s.repo_id = r.id AND s.module = sqlc.arg(module)::text AND s.version = sqlc.arg(version)::text
+LEFT JOIN gomod_versions v ON v.repo_id = r.id AND v.module = sqlc.arg(module)::text AND v.version = sqlc.arg(version)::text
+WHERE r.id = sqlc.arg(repo_id)::bigint;
+
 -- name: GomodPutSumRecord :exec
 -- Records what a lookup of a version answered: it replaces the version's record, which the plan it was taken under no longer holds
 -- (Q-GO-45).
