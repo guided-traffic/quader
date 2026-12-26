@@ -607,6 +607,16 @@ type BastionContact struct {
 	CatalogueKept    pgtype.Bool
 }
 
+type BastionDeletedToken struct {
+	TokenID           pgtype.UUID
+	SecretSha256      []byte
+	Hint              string
+	BastionID         pgtype.UUID
+	BastionName       string
+	EndedAt           pgtype.Timestamptz
+	RejectionLoggedAt pgtype.Timestamptz
+}
+
 type BastionProject struct {
 	BastionID pgtype.UUID
 	ProjectID pgtype.UUID

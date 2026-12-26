@@ -871,6 +871,11 @@ main installation's time of its last report of cache hits and of the last downlo
 (a new table's rows, so the validation scans little). Queries in
 [bastion_downloads.sql](../../internal/meta/postgres/queries/bastion_downloads.sql). Expand phase only.
 
+**00373_bastion_deleted_token** ([bastion.md](../spec/bastion.md) R-BAS-004, Q-BAS-15533): `bastion_deleted_token`, one row per token of a
+deleted registration: what its rejection reads, no foreign key (export class `data`). Written by `BastionDeletedTokensKeep` before the
+registration's principal goes, read by `BastionDeletedTokenBySecret` only when `api_token` holds no such token, deleted by `token-cleanup`.
+Queries in [bastion_registration.sql](../../internal/meta/postgres/queries/bastion_registration.sql). Expand phase only.
+
 **00209_runtime_end_of_life** ([vulnerability-scanning.md](../spec/vulnerability-scanning.md) R-VULN-038, R-VULN-056, Q-VULN-304):
 `runtime_eol_line` (`product`, `line`, `release_date`, `eol_from`, `latest`; the lines of the source `eol`, replaced as a whole by an
 import), `vuln_source_state.ended_digest` (the digest of the lines with whether each had ended on the day of the last comparison),

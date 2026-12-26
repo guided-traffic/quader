@@ -361,7 +361,9 @@ Priority: **MVP** · Covers: DIST-025
   At most `auth.tokens.max_active_per_principal.bst` unrevoked tokens exist per registration, so an overlap (R-BAS-006) fits and a
   forgotten token does not accumulate. The validation is the token service's, through its cache and revocation bound
   ([Q-BAS-62](#q-bas-62--the-bastion-token-authenticator-is-the-token-services-with-its-cache-gate-and-change-area)); disabling a
-  registration revokes nothing, deleting it revokes every token first
+  registration revokes nothing, deleting it revokes every token first and keeps them known as revoked for
+  `auth.tokens.retention_after_end`, so a later use writes `token.rejected`
+  ([Q-BAS-15533](#q-bas-15533--the-tokens-of-a-deleted-registration-stay-known-as-revoked-in-a-table-of-their-own))
   ([Q-BAS-61](#q-bas-61--the-registration-events-carry-no-journal-entry-a-bastion-tokens-events-name-the-registration-in-their-data)).
   Both are journaled ([ha-and-helm.md](ha-and-helm.md) R-HA-054): a restore to a point before a disable or a deletion disables the
   registration again, hard for a deletion, whose revoked tokens stay revoked
@@ -407,7 +409,9 @@ Acceptance criteria:
 - A policy entry for `bastion:partners` and a role binding of `admin` to it answer `422 principal_not_allowed`.
 - A caller with `endpoints:read` only gets `403` on the token creation; `tokens:revoke` alone may revoke a Bastion token.
 - Deleting `partners` revokes its tokens (a `token.revoked` with `resource_type: bastion` and a journal entry each), removes the
-  registration and its contacts, and the revoked token is refused on every replica within `auth.revocation_bound`; disabling it
+  registration and its contacts, and the revoked token is refused on every replica within `auth.revocation_bound`; its use writes one
+  `token.rejected` an hour, and the name is free for a new registration at once
+  (`TestR_BAS_004_ADeletedRegistrationsTokenIsStillLoggedWhenUsed`); disabling it
   leaves its tokens valid (R-BAS-133).
 - A registration disabled or deleted after the point a restore returns to is disabled by the journal's replay, in the disable's way and
   hard for a deletion, whose tokens stay revoked; an enable after that point is not replayed
@@ -19891,6 +19895,29 @@ Bastion's clock; it reaches back 20 minutes at the defaults, and the lookback li
 [link.go](../../internal/bastion/link/link.go). Tests: `TestR_BAS_015_AnEmptyReadFromATimeAnswersTheDatabasesTime`,
 `TestR_BAS_026_AnEmptyReadTakesTheMainInstallationsTime`.
 
+### Q-BAS-15533 · The tokens of a deleted registration stay known as revoked in a table of their own
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-7) — selected from the options below; it stands until the owner
+objects. It closes a gap of R-BAS-004.
+
+Context: the rows of a registration's tokens go with the registration, so the use of a leaked token after the deletion was refused but
+left no `token.rejected`, while a revoked token's use does for `auth.tokens.retention_after_end`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Keep the registration, marked as ended, until its last token's row goes | The rows stay where they are | The name stays taken, and every reader of registrations, principals and tokens has to leave the ended ones out |
+| (b) Keep the token rows without an owner | One table | `api_token` requires an owner for every type; a value declared again meets the old row |
+| (c) Copy what a rejection reads into `bastion_deleted_token` (chosen) | The deletion stays a deletion; the name and a declared value are free at once; no other reader changes | One small table, and a second lookup for a token `api_token` does not hold |
+
+**Choice:** (c). A row holds the token's ID, hash and hint, the registration's ID and name and the time the token ended; it never
+authenticates, since `api_token` is asked first. The rejection is logged at most once an hour, as every token's, and `token-cleanup` deletes the
+row with the same retention.
+
+**Applied in the spec:** R-BAS-004, [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-023; code:
+[00373_bastion_deleted_token.sql](../../internal/meta/postgres/migrations/00373_bastion_deleted_token.sql), `deletedBastionToken` of
+[bastion.go](../../internal/auth/token/bastion.go), `Registrations.Delete` of
+[registrations.go](../../internal/bastionmain/registrations.go).
+
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 
 Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects.
@@ -20065,18 +20092,6 @@ forbids, with a log line at most; the chart cannot see which controller reads it
 absent (the Bastion's own limits and blocking still hold), and with `routeByPath` each replica fills its own copy of every path
 instead of one (performance only, the volumes together hold less). What makes it real: a different ingress class, or a hardened
 HAProxy Ingress; NOTES.txt names the dependence, and the e2e run checks the annotations against the local profile's controller only.
-
-### H-436 · Deleting a registration deletes its token rows, so a later use of a deleted token is unknown and not logged
-
-Stage: `DELETE /api/v1/bastions/{name}` (R-BAS-004) and the rejection log of R-AUTH-023 step 4. Subject: the audit evidence of a
-Bastion token that is presented after its registration was deleted.
-
-Live on every deletion. The deletion revokes each token (one `token.revoked` with its journal entry each) and then removes the
-registration, which removes its tokens by cascade. A replica that still holds the deleted token and presents it is told
-`bastion_token_invalid`, as for a revoked one, but the main installation finds no row and writes no `token.rejected` for it (an
-unknown token is only counted). The Bastion's own metric and alert (R-BAS-041) still show the refused token. What makes it real: a
-leaked Bastion token that is used after its registration was deleted rather than its token revoked; revoking the token first and
-deleting the registration later keeps the row for the retention (`auth.tokens.retention_after_end`) and the rejection log.
 
 ### H-437 · A Bastion token's last use is one value per token, at the granularity of the last-used buffer
 

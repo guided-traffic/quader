@@ -207,15 +207,15 @@ func (s *Service) loadBastion(ctx context.Context, hash [32]byte) (cachedToken, 
 			return err
 		}
 		if len(rows) == 0 {
-			return ErrUnknown
+			return deletedBastionToken(ctx, db, hash)
 		}
 		r := rows[0]
 		ref := Owner{ID: r.BastionID, Kind: principal.KindBastion, Name: r.Name}.Ref()
 		switch {
 		case r.Revoked:
-			return &rejection{err: ErrRevoked, id: r.TokenID, hint: r.Hint, owner: ref, due: r.RejectionDue}
+			return &rejection{err: ErrRevoked, id: r.TokenID, hint: r.Hint, name: r.Hint, owner: ref, due: r.RejectionDue}
 		case r.Expired:
-			return &rejection{err: ErrExpired, id: r.TokenID, hint: r.Hint, owner: ref, due: r.RejectionDue}
+			return &rejection{err: ErrExpired, id: r.TokenID, hint: r.Hint, name: r.Hint, owner: ref, due: r.RejectionDue}
 		case !r.ExpiresAt.Valid && !r.Declared:
 			// An issued Bastion token always expires (R-BAS-004); only the token a registration's configuration declares has no
 			// expiry (R-BAS-127, Q-BAS-466). Any other row without one is a storage fault, never an acceptance.
@@ -240,6 +240,23 @@ func (s *Service) loadBastion(ctx context.Context, hash [32]byte) (cachedToken, 
 		return cachedToken{}, principal.DBErr("token.authenticate_bastion", err)
 	}
 	return ct, nil
+}
+
+// deletedBastionToken is the refusal of a Bastion token api_token does not hold: revoked for a token of a registration deleted within
+// auth.tokens.retention_after_end (Q-BAS-15533), so its use is logged as a revoked token's, else ErrUnknown.
+func deletedBastionToken(ctx context.Context, db q.DBTX, hash [32]byte) error {
+	rows, err := q.New(db).BastionDeletedTokenBySecret(ctx, hash[:])
+	if err != nil {
+		return err
+	}
+	if len(rows) == 0 {
+		return ErrUnknown
+	}
+	r := rows[0]
+	return &rejection{
+		err: ErrRevoked, id: r.TokenID, hint: r.Hint, name: r.Hint, due: r.RejectionDue, deleted: true,
+		owner: Owner{Kind: principal.KindBastion, Name: r.BastionName}.Ref(),
+	}
 }
 
 // The token a Bastion registration's configuration declares (R-BAS-127, Q-BAS-465 to Q-BAS-467): quader migrate stores the hash of the

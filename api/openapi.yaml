@@ -23303,7 +23303,8 @@ paths:
       tags: [bastions]
       summary: Delete a Bastion registration
       description: |
-        Deletes the registration and revokes its tokens (`token.revoked`, journaled, R-HA-054). Records `bastion.deleted`,
+        Deletes the registration and revokes its tokens (`token.revoked`, journaled, R-HA-054); a later use of one is refused and
+        recorded as `token.rejected` until `auth.tokens.retention_after_end` (Q-BAS-15533). Records `bastion.deleted`,
         journaled: a restore to a point before the deletion brings the registration back disabled (Q-BAS-145). A registration the
         installation's configuration declares (R-BAS-127) answers `409 managed_by_config`: the next `quader migrate` would create
         it again; its declaration is removed first.

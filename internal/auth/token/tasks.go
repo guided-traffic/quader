@@ -30,18 +30,42 @@ const (
 const taskBatch = 1000
 
 // Cleanup deletes token rows auth.tokens.retention_after_end after their
-// expiry or revocation, in batches of 1,000 (R-AUTH-023 "Retention"). A deleted
+// expiry or revocation, in batches of 1,000 (R-AUTH-023 "Retention"), and those
+// of deleted Bastion registrations with them (Q-BAS-15533). A deleted
 // row is an unknown token; the audit trail keeps the history. It is idempotent
 // and stops between batches when ctx ends.
 func (s *Service) Cleanup(ctx context.Context) (int64, error) {
+	retention := s.o.Tokens.RetentionAfterEnd.Seconds()
+	total, err := s.deleteInBatches(ctx, func(qs *q.Queries) (int64, error) {
+		return qs.IdentityDeleteExpiredTokens(ctx, q.IdentityDeleteExpiredTokensParams{RetentionSecs: retention, MaxRows: taskBatch})
+	})
+	if err != nil {
+		return total, err
+	}
+	n, err := s.deleteInBatches(ctx, func(qs *q.Queries) (int64, error) {
+		return qs.BastionDeletedTokenPrune(ctx, q.BastionDeletedTokenPruneParams{RetentionSecs: retention, MaxRows: taskBatch})
+	})
+	total += n
+	if err != nil {
+		return total, err
+	}
+	// A technical token whose last secret row went is deleted too (R-AUTH-045); its rules go with limits-cleanup and its usage
+	// stays until its own retention (usage-and-limits.md R-LIM-038).
+	err = s.o.DB.Read(ctx, func(db q.DBTX) error {
+		_, err := q.New(db).IdentityDeleteEndedTechnicalTokens(ctx)
+		return err
+	})
+	return total, principal.DBErr("token.cleanup", err)
+}
+
+// deleteInBatches runs del, which deletes at most taskBatch rows, until a batch is not full, and returns the rows deleted.
+func (s *Service) deleteInBatches(ctx context.Context, del func(*q.Queries) (int64, error)) (int64, error) {
 	var total int64
 	for ctx.Err() == nil {
 		var n int64
 		err := s.o.DB.Read(ctx, func(db q.DBTX) error {
 			var err error
-			n, err = q.New(db).IdentityDeleteExpiredTokens(ctx, q.IdentityDeleteExpiredTokensParams{
-				RetentionSecs: s.o.Tokens.RetentionAfterEnd.Seconds(), MaxRows: taskBatch,
-			})
+			n, err = del(q.New(db))
 			return err
 		})
 		if err != nil {
@@ -52,16 +76,7 @@ func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 			break
 		}
 	}
-	if err := ctx.Err(); err != nil {
-		return total, err
-	}
-	// A technical token whose last secret row went is deleted too (R-AUTH-045); its rules go with limits-cleanup and its usage
-	// stays until its own retention (usage-and-limits.md R-LIM-038).
-	err := s.o.DB.Read(ctx, func(db q.DBTX) error {
-		_, err := q.New(db).IdentityDeleteEndedTechnicalTokens(ctx)
-		return err
-	})
-	return total, principal.DBErr("token.cleanup", err)
+	return total, ctx.Err()
 }
 
 // NoticeExpiring writes token.expiring for the active PATs and SATs whose expiry

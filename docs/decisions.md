@@ -18851,10 +18851,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-517 questions on [spec/bastion.md](spec/bastion.md).
+518 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 517 questions</summary>
+<summary>Q-BAS: 518 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19375,6 +19375,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-15530](spec/bastion.md#q-bas-15530--an-answer-that-names-another-caller-is-passed-on-and-not-kept) | An answer that names another caller is passed on and not kept | Decided by the development agent on 2026-12-26 | (b) Keep nothing of an answer whose marking names another caller, and pass it on | — |
 | [Q-BAS-15531](spec/bastion.md#q-bas-15531--a-contact-counts-as-a-deployment-only-from-the-networks-its-registration-lists) | A contact counts as a deployment only from the networks its registration lists | Decided by the development agent on 2026-12-26 | (b) Record every contact, count those from the listed networks, and all while none is listed | — |
 | [Q-BAS-15532](spec/bastion.md#q-bas-15532--the-feeds-empty-answer-carries-the-main-installations-time) | The feed's empty answer carries the main installation's time | Decided by the development agent on 2026-12-26 | (b), also when the request's time lies ahead of the database's: the one step back applies an entry a second time at most, which only makes answers unusable. | — |
+| [Q-BAS-15533](spec/bastion.md#q-bas-15533--the-tokens-of-a-deleted-registration-stay-known-as-revoked-in-a-table-of-their-own) | The tokens of a deleted registration stay known as revoked in a table of their own | Decided by the development agent on 2026-12-26 | (c) Copy what a rejection reads into `bastion_deleted_token` | — |
 
 </details>
 

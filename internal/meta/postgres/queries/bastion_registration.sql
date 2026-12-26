@@ -240,6 +240,41 @@ SELECT t.id::text AS token_id, t.principal_id::text AS bastion_id, p.name, t.exp
   FROM api_token t JOIN principal p ON p.id = t.principal_id JOIN bastion b ON b.principal_id = p.id
  WHERE t.secret_sha256 = sqlc.arg(secret_sha256)::bytea AND t.type = 'bst' AND p.kind = 'bastion';
 
+-- name: BastionDeletedTokensKeep :exec
+-- Before a registration is deleted: its tokens stay known as revoked in bastion_deleted_token (00373, Q-BAS-15533), each with the time
+-- it ended, from which its retention counts. The value of a token kept already, declared a second time since, takes the newer token's
+-- row.
+INSERT INTO bastion_deleted_token AS d (token_id, secret_sha256, hint, bastion_id, bastion_name, ended_at, rejection_logged_at)
+SELECT t.id, t.secret_sha256, t.hint, p.id, p.name, least(coalesce(t.revoked_at, now()), coalesce(t.expires_at, 'infinity'::timestamptz)),
+       t.rejection_logged_at
+  FROM api_token t JOIN principal p ON p.id = t.principal_id
+ WHERE p.id = sqlc.arg(bastion_id)::text::uuid AND p.kind = 'bastion' AND t.type = 'bst'
+ON CONFLICT (secret_sha256) DO UPDATE
+   SET token_id = excluded.token_id, hint = excluded.hint, bastion_id = excluded.bastion_id, bastion_name = excluded.bastion_name,
+       ended_at = excluded.ended_at, rejection_logged_at = excluded.rejection_logged_at;
+
+-- name: BastionDeletedTokenBySecret :many
+-- The token of a deleted registration with the hash, for the rejection's log alone; asked only when BastionTokenBySecret finds no row.
+SELECT token_id::text AS token_id, hint, bastion_name,
+       coalesce(rejection_logged_at IS NULL OR rejection_logged_at < now() - interval '1 hour', true)::boolean AS rejection_due
+  FROM bastion_deleted_token
+ WHERE secret_sha256 = sqlc.arg(secret_sha256)::bytea;
+
+-- name: BastionDeletedTokenMarkRejectionLogged :many
+-- IdentityMarkRejectionLogged for a token of a deleted registration: a row when token.rejected is due, at most once an hour.
+UPDATE bastion_deleted_token SET rejection_logged_at = now()
+ WHERE token_id = sqlc.arg(id)::text::uuid AND (rejection_logged_at IS NULL OR rejection_logged_at < now() - interval '1 hour')
+RETURNING token_id::text AS id;
+
+-- name: BastionDeletedTokenPrune :one
+-- The retention of the tokens of deleted registrations, as IdentityDeleteExpiredTokens' of the others.
+WITH d AS (
+    DELETE FROM bastion_deleted_token WHERE token_id IN (
+        SELECT token_id FROM bastion_deleted_token
+         WHERE ended_at < now() - make_interval(secs => sqlc.arg(retention_secs)::float8)
+         ORDER BY token_id LIMIT sqlc.arg(max_rows)::int)
+    RETURNING 1)
+SELECT count(*) FROM d;
 
 -- name: BastionDeclaredList :many
 -- The registrations the configuration declares (R-BAS-127) with the hash of their declared token, for the run of quader migrate that

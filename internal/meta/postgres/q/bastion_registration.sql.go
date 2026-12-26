@@ -83,6 +83,115 @@ func (q *Queries) BastionDeclaredList(ctx context.Context) ([]BastionDeclaredLis
 	return items, nil
 }
 
+const bastionDeletedTokenBySecret = `-- name: BastionDeletedTokenBySecret :many
+SELECT token_id::text AS token_id, hint, bastion_name,
+       coalesce(rejection_logged_at IS NULL OR rejection_logged_at < now() - interval '1 hour', true)::boolean AS rejection_due
+  FROM bastion_deleted_token
+ WHERE secret_sha256 = $1::bytea
+`
+
+type BastionDeletedTokenBySecretRow struct {
+	TokenID      string
+	Hint         string
+	BastionName  string
+	RejectionDue bool
+}
+
+// The token of a deleted registration with the hash, for the rejection's log alone; asked only when BastionTokenBySecret finds no row.
+func (q *Queries) BastionDeletedTokenBySecret(ctx context.Context, secretSha256 []byte) ([]BastionDeletedTokenBySecretRow, error) {
+	rows, err := q.db.Query(ctx, bastionDeletedTokenBySecret, secretSha256)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BastionDeletedTokenBySecretRow{}
+	for rows.Next() {
+		var i BastionDeletedTokenBySecretRow
+		if err := rows.Scan(
+			&i.TokenID,
+			&i.Hint,
+			&i.BastionName,
+			&i.RejectionDue,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const bastionDeletedTokenMarkRejectionLogged = `-- name: BastionDeletedTokenMarkRejectionLogged :many
+UPDATE bastion_deleted_token SET rejection_logged_at = now()
+ WHERE token_id = $1::text::uuid AND (rejection_logged_at IS NULL OR rejection_logged_at < now() - interval '1 hour')
+RETURNING token_id::text AS id
+`
+
+// IdentityMarkRejectionLogged for a token of a deleted registration: a row when token.rejected is due, at most once an hour.
+func (q *Queries) BastionDeletedTokenMarkRejectionLogged(ctx context.Context, id string) ([]string, error) {
+	rows, err := q.db.Query(ctx, bastionDeletedTokenMarkRejectionLogged, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const bastionDeletedTokenPrune = `-- name: BastionDeletedTokenPrune :one
+WITH d AS (
+    DELETE FROM bastion_deleted_token WHERE token_id IN (
+        SELECT token_id FROM bastion_deleted_token
+         WHERE ended_at < now() - make_interval(secs => $1::float8)
+         ORDER BY token_id LIMIT $2::int)
+    RETURNING 1)
+SELECT count(*) FROM d
+`
+
+type BastionDeletedTokenPruneParams struct {
+	RetentionSecs float64
+	MaxRows       int32
+}
+
+// The retention of the tokens of deleted registrations, as IdentityDeleteExpiredTokens' of the others.
+func (q *Queries) BastionDeletedTokenPrune(ctx context.Context, arg BastionDeletedTokenPruneParams) (int64, error) {
+	row := q.db.QueryRow(ctx, bastionDeletedTokenPrune, arg.RetentionSecs, arg.MaxRows)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const bastionDeletedTokensKeep = `-- name: BastionDeletedTokensKeep :exec
+INSERT INTO bastion_deleted_token AS d (token_id, secret_sha256, hint, bastion_id, bastion_name, ended_at, rejection_logged_at)
+SELECT t.id, t.secret_sha256, t.hint, p.id, p.name, least(coalesce(t.revoked_at, now()), coalesce(t.expires_at, 'infinity'::timestamptz)),
+       t.rejection_logged_at
+  FROM api_token t JOIN principal p ON p.id = t.principal_id
+ WHERE p.id = $1::text::uuid AND p.kind = 'bastion' AND t.type = 'bst'
+ON CONFLICT (secret_sha256) DO UPDATE
+   SET token_id = excluded.token_id, hint = excluded.hint, bastion_id = excluded.bastion_id, bastion_name = excluded.bastion_name,
+       ended_at = excluded.ended_at, rejection_logged_at = excluded.rejection_logged_at
+`
+
+// Before a registration is deleted: its tokens stay known as revoked in bastion_deleted_token (00373, Q-BAS-15533), each with the time
+// it ended, from which its retention counts. The value of a token kept already, declared a second time since, takes the newer token's
+// row.
+func (q *Queries) BastionDeletedTokensKeep(ctx context.Context, bastionID string) error {
+	_, err := q.db.Exec(ctx, bastionDeletedTokensKeep, bastionID)
+	return err
+}
+
 const bastionEgressRemove = `-- name: BastionEgressRemove :many
 UPDATE bastion SET egress = ARRAY(
          SELECT e FROM unnest(egress) WITH ORDINALITY AS t(e, n)

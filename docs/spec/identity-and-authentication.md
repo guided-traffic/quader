@@ -2603,7 +2603,8 @@ meanwhile does not refuse: no one withdrew it, and the request was accepted whil
 
 **Retention.** The `token-cleanup` task (R-AUTH-043) deletes token rows `retention_after_end`
 after expiry or revocation. A deleted row means an unknown token. The audit trail keeps the
-history.
+history. The tokens of a deleted Bastion registration are kept as long in `bastion_deleted_token`, so
+step 4 holds for them ([bastion.md](bastion.md) Q-BAS-15533).
 
 Data model:
 
@@ -4737,7 +4738,7 @@ releases its job.
 | Task | Does | Default schedule (proposed) | Owning requirement |
 |---|---|---|---|
 | `session-cleanup` | Deletes `cli_login` rows past `expires_at`, `ui_session` rows 30 days after their end, and the access of connected accounts whose time ran out | `*/10 * * * *` | R-AUTH-010, R-AUTH-034, R-AUTH-047 |
-| `token-cleanup` | Deletes `api_token` rows `retention_after_end` after expiry or revocation | `40 3 * * *` | R-AUTH-023 |
+| `token-cleanup` | Deletes `api_token` rows, and the rows of a deleted Bastion registration's tokens, `retention_after_end` after expiry or revocation | `40 3 * * *` | R-AUTH-023 |
 | `token-expiry-notice` | Writes `token.expiring` for tokens entering the notice period | `0 6 * * *` | R-AUTH-032 |
 | `user-dormancy` (P1) | Disables dormant users and emits the dormancy warnings | `30 4 * * *` | R-AUTH-021 |
 

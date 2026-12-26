@@ -1618,7 +1618,8 @@ the name rule, the token guard), `00033_bastion_kinds` (contract, `requires-app 
 `api_token.type`), `00034_bastion_validate` (expand), and W-35's `00146_bastion_catalogue` (expand: the public catalogue's tables,
 [database.md](database.md#the-bastions-public-catalogue-00146)), widened by `00155_bastion_catalogue_refused` (expand: the stop reason
 `anonymous_requests_refused`) and keyed by the hash of a path since `00355_bastion_catalogue_key` (expand, Q-BAS-602). `00205_bastion_served` (expand) adds `bastion_served`, a registration's time of its last report of cache hits
-and of its last lost one, and the run item status `skipped` of the cleanup rules (R-BAS-140). `00148_bastion_declared` (expand) marks a registration the configuration declares and its declared token
+and of its last lost one, and the run item status `skipped` of the cleanup rules (R-BAS-140). `00373_bastion_deleted_token` (expand) keeps what the rejection of a
+deleted registration's token reads (Q-BAS-15533). `00148_bastion_declared` (expand) marks a registration the configuration declares and its declared token
 (R-BAS-127, [database.md](database.md#migrations-of-the-bastion-q-bas-48)); the apply is
 [declared.go](../../internal/bastionmain/declared.go), run by `quader migrate` through
 [migrate_bastions.go](../../internal/app/migrate_bastions.go). The query files are owned by the package that writes them and read by others

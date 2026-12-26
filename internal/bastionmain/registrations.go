@@ -817,7 +817,8 @@ func (r *Registrations) notifyEgress(tx meta.Tx, id string) error {
 }
 
 // Delete deletes a registration: its tokens are revoked first (token.revoked with the journal entry of each,
-// R-HA-054), then the registration and its contacts go; bastion.deleted is the last event, with the journal entry
+// R-HA-054), then the registration and its contacts go, its tokens staying known as revoked for auth.tokens.retention_after_end
+// (Q-BAS-15533); bastion.deleted is the last event, with the journal entry
 // that disables the registration a restore brings back hard (Q-BAS-145, R-BAS-133).
 func (r *Registrations) Delete(ctx context.Context, c principal.Caller, name string) error {
 	err := r.o.DB.InTx(ctx, func(tx meta.Tx) error {
@@ -836,6 +837,10 @@ func (r *Registrations) Delete(ctx context.Context, c principal.Caller, name str
 		id := rows[0].ID
 		revoked, err := r.o.Tokens.RevokeAllOfBastionTx(ctx, tx, c, id, token.ReasonAdmin)
 		if err != nil {
+			return err
+		}
+		// The tokens' rows go with the registration; what a rejection reads of them stays, so a later use is logged (Q-BAS-15533).
+		if err := qs.BastionDeletedTokensKeep(ctx, id); err != nil {
 			return err
 		}
 		if _, err := qs.IdentityDeletePrincipal(ctx, id); err != nil {

@@ -131,5 +131,7 @@ disable at its next contact. A disable survives a restore to an earlier point. *
 If you suspect it was taken over, also **Invalidate** its tokens (a declared token: put a new value into its Secret and roll out) and
 stop its deployment: a Bastion that ignores the disable serves on what it holds.
 
-**Delete** asks for the name, removes the registration and revokes its tokens; take a declared one out of the values first. Then
+**Delete** asks for the name, removes the registration and revokes its tokens; take a declared one out of the values first. A later use of
+such a token is refused and shows in the audit log as **Token rejected**, at most once an hour, for 90 days by default
+([`auth.tokens.retention_after_end`](../reference/configuration.md#auth)). Then
 `helm uninstall` the Bastion and remove its address from `server.additional_base_urls`.

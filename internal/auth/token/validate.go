@@ -70,6 +70,8 @@ type rejection struct {
 	name  string
 	owner string
 	due   bool
+	// deleted marks a token of a deleted Bastion registration, whose row is in bastion_deleted_token (Q-BAS-15533).
+	deleted bool
 }
 
 func (r *rejection) Error() string { return r.err.Error() }
@@ -279,7 +281,11 @@ func (s *Service) logRejection(ctx context.Context, rej *rejection, src audit.So
 	}
 	marked := false
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		rows, err := principal.Queries(tx).IdentityMarkRejectionLogged(ctx, rej.id)
+		mark := principal.Queries(tx).IdentityMarkRejectionLogged
+		if rej.deleted {
+			mark = principal.Queries(tx).BastionDeletedTokenMarkRejectionLogged
+		}
+		rows, err := mark(ctx, rej.id)
 		marked = err == nil && len(rows) > 0
 		return err
 	})

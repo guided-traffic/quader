@@ -4,6 +4,7 @@ package bastionreg
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -371,6 +373,57 @@ func TestR_BAS_004_DeleteRevokesTheTokensAndJournalsThem(t *testing.T) {
 		_, err := r.auth.Authenticate(context.Background(), secrets[0])
 		return err != nil
 	})
+}
+
+// TestR_BAS_004_ADeletedRegistrationsTokenIsStillLoggedWhenUsed: a token whose registration was deleted is refused as before, and its
+// use writes one token.rejected, as a revoked token's does: reason revoked, its hint, the registration it belonged to and the source
+// of the request. The name is free for a new registration, whose own tokens work, and the retention of ended tokens deletes the row,
+// after which the token is unknown. Rows only, about 1 s.
+func TestR_BAS_004_ADeletedRegistrationsTokenIsStillLoggedWhenUsed(t *testing.T) {
+	e := newEnv(t)
+	r, c := e.newCast("web-1", replicaOpts{})
+	ctx := context.Background()
+	id, secret := issue(t, r, c.admin, "partners")
+	want(t, r.call("DELETE", bastions+"/partners", c.admin, nil), http.StatusNoContent, "")
+	// The name is free again at once, and the new registration's token authenticates.
+	_, second := issue(t, r, c.admin, "partners")
+	if _, err := r.auth.Authenticate(ctx, second); err != nil {
+		t.Fatalf("the token of the new registration of the same name: %v", err)
+	}
+
+	for range 3 {
+		if _, err := r.auth.Authenticate(ctx, secret); !errors.Is(err, bastionmain.ErrTokenInvalid) {
+			t.Fatalf("the deleted registration's token: %v, want refused", err)
+		}
+	}
+	r.flush()
+	evs := e.events(audit.EventTokenRejected)
+	if len(evs) != 1 {
+		t.Fatalf("token.rejected = %+v, want one event for the three uses of the deleted registration's token", evs)
+	}
+	if d := evs[0].Details; evs[0].ResourceID != id || d["reason"] != "revoked" || d["hint"] != secret[:12] || d["owner"] != "bastion:partners" {
+		t.Errorf("token.rejected = %+v, want the token %s, its hint and bastion:partners", evs[0], id)
+	}
+	if src := e.text(`SELECT COALESCE(host(source_ip), '') || ' ' || COALESCE(user_agent, '') FROM audit_event WHERE action = 'token.rejected'`); src != "198.51.100.20 quader-bastion/0.15.0" {
+		t.Errorf("token.rejected names the source %q, want the caller's address and agent", src)
+	}
+
+	// The retention of ended tokens counts from the deletion; only what lies past it goes.
+	left := func() int64 { return e.number(`SELECT count(*) FROM bastion_deleted_token`) }
+	if _, err := r.tokens.Cleanup(ctx); err != nil || left() != 1 {
+		t.Fatalf("the cleanup within the retention left %d rows, want 1 (%v)", left(), err)
+	}
+	e.exec(`UPDATE bastion_deleted_token SET ended_at = now() - interval '10 years', rejection_logged_at = NULL`)
+	if n, err := r.tokens.Cleanup(ctx); err != nil || n != 1 || left() != 0 {
+		t.Fatalf("the cleanup past the retention deleted %d and left %d rows, want 1 and 0 (%v)", n, left(), err)
+	}
+	if _, err := r.auth.Authenticate(ctx, secret); !errors.Is(err, bastionmain.ErrTokenInvalid) {
+		t.Fatalf("the token past its retention: %v, want refused", err)
+	}
+	r.flush()
+	if evs := e.events(audit.EventTokenRejected); len(evs) != 1 {
+		t.Fatalf("token.rejected past the retention = %+v, want no second event", evs)
+	}
 }
 
 // TestR_BAS_004_RevokeOneToken: DELETE …/tokens/{id} revokes one token (204, also for one revoked already),

@@ -7170,5 +7170,6 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `web` | four expectations more in the test of the card's replicas | under 0.01 s | none | none measurable |
 | Integration, `postgres` | the count of deployments with networks listed | 0.02 s | five rows | none measurable |
 | Integration, `bastioniface` | `TestR_BAS_015_AnEmptyReadFromATimeAnswersTheDatabasesTime` | 0.3 s | none | the same in the area's shard |
+| Integration, `bastionreg` | `TestR_BAS_004_ADeletedRegistrationsTokenIsStillLoggedWhenUsed`; a deleted registration's value declared again, twice | 0.6 s and 0.4 s | rows alone | the same in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: all of it is the Bastion's, not a format's.

@@ -272,4 +272,24 @@ func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 		}
 		want(t, r.call("DELETE", bastions+"/partners", c.admin, nil), http.StatusNoContent, "")
 	})
+
+	t.Run("R-BAS-127 the value of a deleted registration's token declared again is the new registration's, and may be deleted again", func(t *testing.T) {
+		e := e.at(t)
+		r := r.at(t)
+		for range 2 {
+			if err := e.declare(map[string]config.DeclaredBastion{"partners": entry}); err != nil {
+				t.Fatalf("a value of a deleted registration's token declared: %v", err)
+			}
+			if _, err := r.auth.Authenticate(ctx, declaredValue); err != nil {
+				t.Errorf("the value declared again is refused: %v", err)
+			}
+			if err := e.declare(nil); err != nil {
+				t.Fatal(err)
+			}
+			want(t, r.call("DELETE", bastions+"/partners", c.admin, nil), http.StatusNoContent, "")
+		}
+		if n := e.number(`SELECT count(*) FROM bastion_deleted_token WHERE hint = $1`, declaredValue[:12]); n != 1 {
+			t.Errorf("%d rows of the one value, want 1", n)
+		}
+	})
 }
