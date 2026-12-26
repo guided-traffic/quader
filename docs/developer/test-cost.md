@@ -7075,3 +7075,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case: a client sees a repository that answers or does not. With 25 formats nothing grows: only Debian and RPM have
 the setting.
+
+## 333. What reading a remote's file while it arrives adds (SRF-RANGEWAIT-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/blob` | `arrival_test.go`: a body read while it arrives, from memory and from the file, its failure, the budget after the last reader | 0.1 s with the race detector | bodies of 200 KiB | none measurable |
+| Unit, `internal/api/edge` | `arriving_test.go`: which requests an arriving file answers, and with what | under 0.01 s | bodies of a few bytes | none measurable |
+| Unit, `internal/proxy` | `arriving_test.go` (nine tests), one test in `takeover_held_test.go` | 0.5 s with the race detector | one body of 256 KiB each, from a loopback upstream | under 1 s in the unit leg |
+| Integration, `proxy` | `TestR_REPO_026_AFileIsReadThroughTheHostWhileItArrives` | 0.3 to 0.7 s | one body of 300 KiB | under 1 s in the area's shard |
+
+No sleep: the upstream holds the second half back until the readers have the first. No client and no end-to-end case. With 25 formats
+nothing grows: the engine and the host read for every format, and none is named.

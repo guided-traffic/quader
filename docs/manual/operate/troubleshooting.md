@@ -4,9 +4,9 @@ Read what Quader answers when a request fails, pass the request ID on, and fix t
 
 ## How Quader reports an error
 
-Every error answer has a status, a stable **code** in snake_case and a sentence. Quote the code: its meaning does not change. The
-management API and `/files/…` answer with problem details ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)); `GET
-/api/v1/problems/<code>` describes any code without sign-in, and [Error codes](../reference/error-codes.md) lists them all.
+Every error has a status, a sentence and a **code** in snake_case. Quote the code: its meaning never changes. The management API and
+`/files/…` answer with problem details ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)); `GET /api/v1/problems/<code>` describes
+any code without sign-in, and [Error codes](../reference/error-codes.md) lists them all.
 
 ```json
 {
@@ -24,10 +24,10 @@ status: ask for the body with `curl` (without `-f`). Registry clients get `UNAVA
 
 ## Give the request ID to an administrator
 
-Every answer carries `X-Request-Id`, 32 hexadecimal digits, which leads an administrator to the request's log records
-([Follow one request](monitor.md#follow-one-request)). The UI shows it as **Request ID** with a **Copy** button; `curl --include` prints
-it. A package client hides it: give the time, the address, the command and your user name instead. A file Quader cannot read from its
-storage names the request ID in its message, for a client that shows the server's message.
+Every answer carries `X-Request-Id`, 32 hexadecimal digits, which leads an administrator to the request's log records ([Follow one
+request](monitor.md#follow-one-request)). The UI shows it as **Request ID** with a **Copy** button; `curl --include` prints it. A
+package client hides it: give the time, address, command and your user name instead. For a file Quader cannot read from its storage, a
+client that shows the server's message shows the ID.
 
 ## Status codes
 
@@ -41,12 +41,12 @@ storage names the request ID in its message, for a client that shows the server'
 | `409` | A conflict: a version that exists or was deleted, a stale revision, a path that is a folder | Publish a new version, or retry |
 | `412` | The resource changed since you loaded it | Read again and decide |
 | `421` | The host is not one the endpoint answers for | Use the address of **Set up client** |
-| `422` | A value is refused, or the operation does not apply to a repository of this class or format | `errors` names each refused field or parameter; correct it. Retrying the same request does not help |
+| `422` | A value is refused, or the operation does not apply to a repository of this class or format | `errors` names each refused field or parameter; correct it; a retry does not help |
 | `429` | Too many requests, too many rejected credentials from your address, or your unfinished uploads hold too many bytes (`upload_staging_limit`) or are too many | Wait `Retry-After`; fix a wrong token first; finish or cancel uploads |
 | `500` | A fault in Quader. `blob_unreadable`: every stored copy of the file is damaged; a file up to `storage.download.hold_back` (64 KiB) gets this answer at once, a larger one a cut transfer first | Give the request ID to an administrator; retrying does not help. An administrator finds the copies in its log line and uploads the file again or restores it |
 | `502`, `504` | A remote repository's upstream failed for content that is not cached, or Quader [refused what it sent](#a-remotes-file-is-refused) | Retry later; tell an administrator if it stays |
 | `503` | Temporarily unavailable, always with `Retry-After` | Retry; [below](#requests-answered-503) by code |
-| `507` | Storage is full: a quota, or the object store itself (`quota_exceeded`; `scope` says which, `connection` and `storeCode` name a full store). Nothing was stored | An administrator frees space or raises the limit; retrying does not help before |
+| `507` | Storage is full: a quota, or the object store itself (`quota_exceeded`; `scope` says which, `connection` and `storeCode` name a full store). Nothing was stored | Retry after an administrator has freed space or raised the limit |
 
 ## Requests answered 503
 
@@ -69,10 +69,10 @@ storage names the request ID in its message, for a client that shows the server'
 
 ## A download is refused
 
-When Quader will not hand out a version or file, every client gets the same sentence. npm prints it after `E403`, Docker after
-`error from registry:`, Kubernetes after `denied:`, `dotnet restore` as a `warning :` line, and `ansible-galaxy` after `Message:`; APT
-shows the status only. The sentence names the artifact, the repository, the reason and the page that explains it. An answer of a gate is never
-cached, and through a virtual repository the member that stores the artifact decides.
+Every client gets the same sentence for a version or file Quader refuses. npm prints it after `E403`, Docker after `error from
+registry:`, Kubernetes after `denied:`, `dotnet restore` as a `warning :` line, and `ansible-galaxy` after `Message:`; APT shows the
+status only. The sentence names the artifact, its repository, the reason and the page about it. An answer of a gate is never cached,
+and through a virtual repository the member that stores the artifact decides.
 
 | Code | Status | Why | Do |
 |---|---|---|---|
@@ -87,11 +87,10 @@ cached, and through a virtual repository the member that stores the artifact dec
 
 ## A remote's file is refused
 
-A `502` can be Quader's own: the upstream's file breaks a rule of its format, is above a limit or does not match its digest. The message
-says which, and the tab **Downloads** lists the fetch with the origin **Client**
-([Downloads into a remote's cache](../administer/remote-downloads.md#the-tab-downloads)). Clients ask again, and the file would end the
-same. So Quader gives the same answer for five minutes without downloading it again, and says how long that lasts. A file whose digest did
-not match is downloaded a second time first.
+A `502` can be Quader's own: the upstream's file breaks a rule of its format, is above a limit or does not match its digest. The
+message says which, and the tab **Downloads** lists the fetch with the origin **Client** ([Downloads into a remote's
+cache](../administer/remote-downloads.md#the-tab-downloads)). Clients ask again, so Quader repeats the answer for five minutes without
+a new download, and says how long that lasts. A file whose digest did not match is downloaded twice first.
 
 | To ask the upstream sooner | Who |
 |---|---|
@@ -99,10 +98,18 @@ not match is downloaded a second time first.
 | Change the setting that refused it, such as **Largest file in bytes** | The project's Owner, holders of `repositories:write-config` |
 | **Invalidate cache** with the misses | Holders of `manage` on the repository |
 
+## A first download waits
+
+Clients receive a file while a remote fetches it, its end after the checks. They wait until it is stored if it is:
+
+- up to 64 KiB, or behind a strict malware or signature gate;
+- above 16 MiB, in most formats: whoever asks for a part, and every client after the first;
+- being fetched by another replica.
+
 ## Raise a log level for a while
 
-An administrator with `settings:write` raises the level of named components on every replica, without a restart. The levels return by
-themselves at `expiresAt`; a restart, the deletion or the end of the duration returns to `log.level` and `log.levels`.
+An administrator with `settings:write` raises the level of named components on every replica, without a restart. At `expiresAt`, and
+after a restart or the deletion, `log.level` and `log.levels` hold again.
 
 | Request | Effect |
 |---|---|
@@ -112,20 +119,20 @@ themselves at `expiresAt`; a restart, the deletion or the end of the duration re
 
 Every replica applies a change within seconds, and logs `log-level override in force` or `… ended` under the component `log-levels`. A
 setting and an early end are audit events `system.log_levels_changed`. An override changes which records are written, never what they
-keep: the redaction holds at `debug` too. It does not touch the request log and the log copy of the audit trail, which follow no level.
-A CI provisioning token cannot set one.
+keep: the redaction holds at `debug` too. The request log and the audit trail's log copy follow no level. A CI provisioning token
+cannot set one.
 
 ## Who holds a lock
 
 `GET /api/v1/system/locks` (`settings:read`) lists the coordination locks the replicas hold or wait for. Each has its `category`
 (`lease`, `migration`, `config`, `repository`, `deb_remote_coordinates`, `deb_remote_directory`, `go_module_fold`), `replica`, `class`
-and `granted`, `heldSince` for a lease and `waitStart` for a waiter. Its `key` is a lease's name, a repository's id, or
-`<repository id>:<name>` for a Debian remote's release directory and a Go module path's fold. `?category=lease` narrows it. A job that does not start while another replica holds its lease shows here which pod to look at.
+and `granted`, `heldSince` for a lease and `waitStart` for a waiter. Its `key` is a lease's name, a repository's id, or `<repository
+id>:<name>` for a Debian remote's release directory and a Go module path's fold. `?category=lease` narrows it. If a job does not start,
+this shows which replica holds its lease.
 
 ## Collect a support bundle
 
-An instance administrator collects the diagnostics of every live replica into one archive to hand to whoever investigates. No screen
-offers it; use the API:
+An instance administrator collects every live replica's diagnostics into one archive for whoever investigates, through the API alone:
 
 ```sh
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -148,11 +155,11 @@ curl -OJ -H "Authorization: Bearer $TOKEN" https://quader.example.com/api/v1/sys
 
 The bundle is `ready` once every replica wrote its part, `partial` after `support.collect_timeout` (a replica that was drained or
 stopped meanwhile), `failed` without the cluster part; a download while it collects answers `409`. The download is a tar of
-`MANIFEST.json`, which lists every file and its state, `cluster.tar.gz` and one `replica/<name>.tar.gz` per replica. Secrets, tokens and
-passwords are redacted, profiles and goroutine dumps carry no profiling labels; audit events, users, groups, tokens, package content and
-request bodies are never included. Read the manifest before you hand the bundle on. Bundles are deleted after
-`support.bundle_retention_days` (7) by the task `support-bundle-expiry`, or with `DELETE /api/v1/system/support-bundles/{id}`. Creating,
-downloading and deleting are audit events `system.support_bundle_*`.
+`MANIFEST.json`, which lists every file and its state, `cluster.tar.gz` and one `replica/<name>.tar.gz` per replica. Secrets, tokens
+and passwords are redacted, profiles and goroutine dumps carry no profiling labels; audit events, users, groups, tokens, package
+content and request bodies are never included. Read the manifest before handing it on. Bundles are deleted after
+`support.bundle_retention_days` (7) by the task `support-bundle-expiry`, or with `DELETE /api/v1/system/support-bundles/{id}`.
+Creating, downloading and deleting are audit events `system.support_bundle_*`.
 
 ## Browser login of a command-line tool
 

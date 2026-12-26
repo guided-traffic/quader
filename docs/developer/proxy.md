@@ -488,6 +488,7 @@ flowchart TD
 | [resume.go](../../internal/proxy/resume.go) | the continuation of a cut fill (R-STOR-118): `resume` finds and claims the stage before the request, `ranged` asks for the rest, `sameFile` compares the answer, `dropStage` drops with a reason, `stageFacts` says what a later fill checks, `sourceKey` the address and the account, `settleStaging` the drain |
 | [staged_bound.go](../../internal/proxy/staged_bound.go) | the bound on staged fills (R-STOR-118, Q-STOR-716): `stagedBound` (the replica's reserved bytes in total and per caller, `proxy.staged_fills`), `inStagedRoom` (reserve before the first byte, give back on every end), `stagedRefused` (503, `spool_busy` for a background request, 502 above the share; the counter and the log line) |
 | [takeover.go](../../internal/proxy/takeover.go) | a client's take-over of a background fetch: cut it or wait for its end (Q-REPO-731, Q-REPO-733), the pace of its body, the time to store a file, the log line and the counters of a cut one |
+| [arriving.go](../../internal/proxy/arriving.go) | a file read while the spool receives it (R-REPO-026): `offer` (the fetch hands it to its flight), `awaitReading` and `readArriving` (a request reads it), `arrivingReader` (the bytes, the withheld tail, the gate, the write's deadline), `arriving` (released, unstored or ended; the downloads it counts) |
 | [integrity.go](../../internal/proxy/integrity.go), [body.go](../../internal/proxy/body.go) | digests, the withheld tail (`stream`), the size limit, the idle timeout of a body |
 | [background.go](../../internal/proxy/background.go), [fill.go](../../internal/proxy/fill.go), [get.go](../../internal/proxy/get.go) | the background request of a mirror's pass (`Priority == PriorityBackground`): its outcomes (`ErrPreempted`, `*BackgroundWait`, `*upstream.RateLimitError`), `Engine.Fill`, `Engine.Get`, the signal `mirror_yield`, which a request marked `IgnoresYield` (the fetch of a remote's signatures, Q-SIG-501) does not wait for and is not pre-empted by, and the take-over of a background fetch with the signal `flight_takeover`; read [mirror.md](mirror.md#the-remote-engines-side-c1) |
 | [slots.go](../../internal/proxy/slots.go) (`slotHold`: `exchanged` returns the repository's share and the background count, `release` the replica's slot), [probe.go](../../internal/proxy/probe.go), [cachestatus.go](../../internal/proxy/cachestatus.go), [metrics.go](../../internal/proxy/metrics.go), [store.go](../../internal/proxy/store.go) | fetch slots, `Probe`, the `Cache-Status` header, metrics, the reads of the sqlc queries |
@@ -559,7 +560,7 @@ gave back a key its `SET` took meanwhile (Q-REPO-618), so the client's own fligh
 | Where the background fetch runs | The client's request | Code |
 |---|---|---|
 | this replica | joins the flight and takes over the leader's running background fetch (`flight.bg`); a cut flight ends with `own: ErrPreempted`, so the client leads the next round | `preemptFlight`, `takeOver`, `runFlight` |
-| another replica | finds the lock held, reads its token's mark `.bg`, raises `flight_takeover` with the flight's key, marked `.held` for a held client (`heldClient`), before `Wait` (once a second per flight); the holder looks the key up in its flights and takes that fetch over; a cut one releases `failed` | `acquireFlight` (`AcquireBackground`), `raiseTakeover` (`HeldInBackground`), `onTakeover` |
+| another replica | finds the lock held, reads its token's mark `.bg`, raises `flight_takeover` with the flight's key, marked `.held` for a held client (`heldClient`) or `.part` for one that asks for a part (`readsPart`), before `Wait` (once a second per flight); the holder looks the key up in its flights and takes that fetch over; a cut one releases `failed` | `acquireFlight` (`AcquireBackground`), `raiseTakeover` (`HeldInBackground`), `onTakeover` |
 
 A background fetch past its exchange has left `slots.runs` (`exchanged`), so neither path pre-empts it and the client waits for its commit (H-2927).
 Both paths end in `Engine.takeOver` of [takeover.go](../../internal/proxy/takeover.go), which cuts the fetch or lets the client wait (Q-REPO-731, Q-REPO-733):
@@ -568,7 +569,7 @@ Both paths end in `Engine.takeOver` of [takeover.go](../../internal/proxy/takeov
 |---|---|
 | the body of a background artifact is counted from its answer on | `fetcher.measure`, `transfer.add` |
 | what is left at the pace of the last second, and the time to store the file, within `takeoverGrace` (2 s)? | `almostDone`, `transfer.left`, `settling.estimate` |
-| is the client held, by its request (`heldClient`) or by the fetch (`transfer.holdsClients`: a staged part, no length)? A timer looks at the fetch and again as long as it moves; no read answered for 2 s cuts it with `errStalled` | `watch`, `moving`, `transfer.silence` |
+| is the client held, by its request (`heldClient`) or by the fetch (`transfer.holdsClients`: a staged part, no length; `transfer.stages` for a client that asks for a part)? A timer looks at the fetch and again as long as it moves; no read answered for 2 s cuts it with `errStalled` | `watch`, `moving`, `transfer.silence` |
 | neither: `slots.preemptRun` with the cause `errTakenOver` | `takeOver` |
 | almost done: a timer that cuts it with `errOverdue` when its exchange has not ended by then, and the lock's expiry at `takeoverLockTTL` (1 s) | `takeOver`, `kv.FlightHold.Shorten` |
 | the fetch is awaited from then on: no slot shortage and no end of its pass ends it | `flight.awaited` |
@@ -584,9 +585,10 @@ shutdown, whichever step saw it first (the entry read, the circuit check, the wa
 a client's flight that failed with `shutting_down`.
 `flight_role` is defined in Q-REPO-92.
 
-The leader's own client is streamed (`stream`) when the request is a plain `GET` and `fillHeld` says no: no `HoldFill` (a strict malware
+The leader's own client is streamed (`stream`) when the request is a `GET` without `Range` and `fillHeld` says no: no `HoldFill` (a strict malware
 gate or a signature gate, set by the host; a provisional vulnerability verdict, set by `artifact` from `GateMiss`, R-VULN-015), no fill hook for the path that does not stream it (`inspectedHeld`: a `FillInspector` path without
-`StreamedFill`), an announced length longer than the withheld tail (64 KiB), and no resumed staged fill. Everything else is served from the
+`StreamedFill`), an announced length longer than the withheld tail (64 KiB), and no resumed staged fill. The followers, and a leader that
+asked for a part, read the arriving file (below) under the same conditions. Everything else is served from the
 stored entry like a waiter, with every header of a stored answer. A streamed answer carries the headers the host names in `Request.Headers`
 (`Accept-Ranges`, `Cache-Control`), not the validators but `streamedETag` (Q-NUGET-86, Q-BAS-588). Before the last 64 KiB leave:
 
@@ -596,6 +598,33 @@ stored entry like a waiter, with every header of a stored answer. A streamed ans
 | the format's hook of a streamed path | `InspectFill` in `artifactBody` | `fillRefused`, the stream cut |
 | the gate of the body's digest | `Request.BodyGate` in `tailAtVerification` (Q-REPO-726) | the gate's error, the stream cut; the body is still stored |
 | the commit, unless the address fixes the digest (`DigestAddressed` above: the tail then leaves in `tailAtVerification`) | `items.Commit`, then `finishTail` | the flight's error, the stream cut |
+
+**The readers of an arriving file.** The host sets `Request.Arriving` for a request that the facts before the last byte can answer
+([formathost/arriving.go](../../internal/formathost/arriving.go), `edge.AsksArriving`); the engine calls its `Serve` with the file.
+
+```mermaid
+sequenceDiagram
+  participant F as the fetch (fetcher.artifact)
+  participant A as flight.arriving
+  participant R as a reader (awaitReading)
+  F->>A: offer: the spool's Arrival, media type, digest
+  A-->>R: arrived closes, Retain
+  F->>A: bytes, as the spool writes them
+  A-->>R: every byte before the last 64 KiB
+  alt checked and stored (or tailFree before the commit)
+    F->>A: release
+    R->>R: its own BodyGate
+    A-->>R: the last 64 KiB
+  else refused, failed, lost
+    F->>A: end without release
+    A-->>R: errWithheld: cut, or the flight's result when nothing was written
+  end
+  R->>A: Release: the last one lets the spool file go
+```
+
+`offer` hands over nothing for a background fetch, a held fill and the refill of a lost item; a staged fill has no spool to offer. A
+reader that has written nothing falls back to the flight's result, so a short fill shows no change. `release` and `end` are the only two
+ends: a new way out of `fetcher.artifact` needs neither, since `end` is deferred.
 
 A new place that refuses what the upstream sent ends with `fetcher.refuse`; before a byte of the body was read, with `clientFailure`
 alone (`admitBody`). A format whose `AcceptResponse` finds that the upstream has the document under another name returns an error that wraps
@@ -806,6 +835,9 @@ virtual request records its allowed populate event with the grant reason of the 
 | unit | [fill_memory_test.go](../../internal/proxy/fill_memory_test.go) | R-ARCH-005 ([Q-ARCH-1566](../spec/architecture.md#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory)): a format's read refused by the memory guard is 503 `server_busy` for a client, or the stale copy, a wait of 5 s for a background request, and no failed download; nor is a shutdown during its wait. Milliseconds, two bytes |
 | unit | [verified_test.go](../../internal/proxy/verified_test.go) | R-REPO-041, Q-ARCH-1381: a fill's commit carries the digests the body was held to (`heldTo`): the announced ones where they bind, none where the policy ignores them or none were announced |
 | unit | [held_test.go](../../internal/proxy/held_test.go) | R-REPO-041, Q-NUGET-86: `fillHeld`, a body within the withheld tail is answered from the stored entry and not streamed, a longer one streams unless the format inspects it or the host holds the fill |
+| unit | [arriving_test.go](../../internal/proxy/arriving_test.go) | R-REPO-026, R-REPO-041, R-REPO-078, R-MAL-013, R-LIM-006, R-STOR-036: readers of a file whose second half the upstream holds back: parts and wholes, the tail, a refusal, a lost race, the gate, a stalled reader, the bytes charged, what waits, an object store that is down. 256 KiB bodies, 0.5 s |
+| unit | [edge/arriving_test.go](../../internal/api/edge/arriving_test.go) | R-REPO-026: which requests an arriving file answers, and that it answers them as a stored one |
+| integration | [arriving_test.go](../../test/integration/proxy/arriving_test.go) | R-REPO-026 through the format host: a part and a second, whole request while the upstream's body is open. 300 KiB, 0.5 s |
 | unit | [provisional_test.go](../../internal/proxy/provisional_test.go) | R-VULN-015 (Q-APK-11880): a provisional miss sends no byte before the commit and is answered by the serve point, a settled one streams, a remote that passes through holds nothing |
 | unit | [remote_test.go](../../internal/formathost/remote_test.go) | mode, settings member, currency of the bridge |
 | unit | [virtual_remotes_verify_test.go](../../internal/formathost/virtual_remotes_verify_test.go) | R-REPO-041 through the binding to the virtual engine: the request for a remote member binds the digests where the format binds them for the remote itself (an npm tarball and document), whatever the member's `checksumPolicy`, and a Debian pool file follows the policy, for `Metadata` and `Cached` |

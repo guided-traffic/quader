@@ -566,9 +566,9 @@ by OL-2 (`remoteBlobGet` in [remote_handlers.go](../../../internal/formats/ollam
   verified against the digest of its address before its last byte leaves (`DigestAddressed`, `VerifyAnnouncedDigests`, R-REPO-078 rule
   2), and stored once.
 - **Ollama's parts on a cold blob.** The discovery `GET` leads the fill and gets its headers and `Location` as soon as the upstream
-  answered; Ollama closes its body and sends its ranges, each of which waits for the whole blob to be stored (R-REPO-025,
-  [H-2928](../repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact)); Ollama retries a
-  stalled part every 30 seconds without limit, so the pull completes once the fill is stored [V-code, I].
+  answered; Ollama closes its body and sends its ranges, each of which waits for the whole blob to be stored where it is above one part, and
+  so staged ([H-2928](../repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact)); a
+  smaller blob's ranges are read while it arrives (R-REPO-026). Ollama retries a stalled part every 30 seconds without limit, so the pull completes once the fill is stored [V-code, I].
 - The bounds of R-OLL-010 apply; a refusal names the remote's limit.
 
 Acceptance criteria:

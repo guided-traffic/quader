@@ -163,6 +163,9 @@ func (e *Engine) fetchArtifact(ctx context.Context, rq Request, w http.ResponseW
 		st.stream = newStream(w)
 		st.stream.charge = limits.FromContext(ctx)
 	}
+	if st.get && !pass && mayRead(rq) {
+		st.reader = w
+	}
 	var (
 		res flightResult
 		end waitEnd
@@ -186,8 +189,14 @@ func (e *Engine) artifactAnswer(ctx context.Context, rq Request, st *reqState, w
 	if st.stream != nil {
 		started, done = st.stream.state()
 	}
-	if end == endGone {
+	switch end {
+	case endGone:
 		return ctx.Err()
+	case endAnswered:
+		if st.collapsed {
+			e.m.collapsed.WithLabelValues(rem.Repo.Name.String()).Inc()
+		}
+		return st.answer
 	}
 	if done {
 		if st.streamed != nil && rq.Streamed != nil {
@@ -502,6 +511,7 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 	// it reads the status of the response the client is going to get.
 	f.box.set(CacheStatus{Forwarded: "uri-miss", FwdStatus: resp.StatusCode, Stored: true}.Header())
 	sink := teeWriter(tee)
+	defer func() { f.arriving.end() }()
 	body, bodyDone := f.bodyReader(ctx, resp, sink)
 	sp, fill, err := f.ingest(ctx, body, resp)
 	bodyDone()
@@ -526,6 +536,9 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 		if payload, err = rq.Adapter.InspectFill(ctx, rq.Path, sp); err != nil {
 			return f.fillRefused(ctx, err, resp.StatusCode, sp)
 		}
+	}
+	if tailFree(rq) {
+		f.arriving.release(sp.SHA256, false)
 	}
 	early := f.tailAtVerification(ctx, tee, sp)
 	var changed [32]byte
@@ -556,6 +569,8 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 			if fill != nil && tee == nil {
 				return flightResult{err: err} // a staged body is in the store that cannot be asked, not in the spool: nothing to pass on
 			}
+			f.arriving.release(sp.SHA256, true)
+			f.arriving.settle(f.unstored(sp.Digests))
 			if held && f.st.stream != nil && resp.ContentLength >= 0 {
 				// Verified, and inspected where the format inspects, so the leader's client may have it now; its status line leaves
 				// after the commit failed, so it is known to count nothing (Q-BAS-576).
@@ -567,8 +582,11 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 		return flightResult{err: err}
 	}
 	f.settled()
+	stored := &Delivered{Item: committed.Item, Stored: true}
+	f.arriving.release(sp.SHA256, false)
+	f.arriving.settle(stored)
 	if f.finishTail(tee, early) { // the leader's client has the whole body: a download of the stored item (Q-REPO-331)
-		f.st.streamed = &Delivered{Item: committed.Item, Stored: true}
+		f.st.streamed = stored
 	}
 	f.box.set(CacheStatus{Forwarded: "uri-miss", FwdStatus: resp.StatusCode, Stored: true}.Header())
 	return flightResult{stored: true, status: resp.StatusCode}
@@ -626,11 +644,16 @@ func (f *fetcher) tailAtVerification(ctx context.Context, tee *stream, sp *items
 			return t
 		}
 	}
-	if !rq.DigestFixed || !rq.Expected.Strong() || !binding(rq.Remote.Settings.Integrity.ChecksumPolicy, rq.AlwaysVerify) {
+	if !tailFree(rq) {
 		return t
 	}
 	t.sent, t.complete = true, tee.finish()
 	return t
+}
+
+// tailFree says that the withheld tail of a verified body leaves before the commit (R-REPO-078 rule 2).
+func tailFree(rq Request) bool {
+	return rq.DigestFixed && rq.Expected.Strong() && binding(rq.Remote.Settings.Integrity.ChecksumPolicy, rq.AlwaysVerify)
 }
 
 // unstoredRefusal is the gate of a body the object store could not take (R-MAL-013): asked once, at verification when the body
@@ -749,9 +772,12 @@ func (f *fetcher) passThrough(tee *stream, d blob.Digests) flightResult {
 
 // deliveredUnstored notes that the leader's client received the whole body of an artifact the engine did not store: a download of the
 // audit trail that no item counts (Request.Streamed, Q-REPO-605).
-func (f *fetcher) deliveredUnstored(d blob.Digests) {
+func (f *fetcher) deliveredUnstored(d blob.Digests) { f.st.streamed = f.unstored(d) }
+
+// unstored is the download of a body the engine did not store.
+func (f *fetcher) unstored(d blob.Digests) *Delivered {
 	rem := f.rq.Remote
-	f.st.streamed = &Delivered{Item: items.Item{RepoID: rem.id, Repository: rem.Repo.Name, Path: f.rq.Path, Size: d.Size, Digest: d.SHA256}}
+	return &Delivered{Item: items.Item{RepoID: rem.id, Repository: rem.Repo.Name, Path: f.rq.Path, Size: d.Size, Digest: d.SHA256}}
 }
 
 // integrityMismatch ends a fetch whose body does not match the announced digest:

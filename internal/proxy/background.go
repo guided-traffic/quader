@@ -220,28 +220,32 @@ func (e *Engine) preemptFlight(rq Request, st *reqState, fl *flight) {
 	if rq.background() || fl.bg == nil {
 		return
 	}
-	e.takeOver(fl, heldClient(rq, st))
+	e.takeOver(fl, clientOf(rq, st))
 }
 
-// onTakeover is the handler of flight_takeover: a payload is a flight's key, marked when the client is held, and the background fetch
+// onTakeover is the handler of flight_takeover: a payload is a flight's key, with the mark of its client, and the background fetch
 // that leads that flight on this process is taken over ([Engine.takeOver]). Anything else does nothing, a batch without payloads
 // included: it names no flight, and no replica raises one.
 func (e *Engine) onTakeover(payloads []string, _ bool) {
 	type take struct {
-		fl   *flight
-		held bool
+		fl *flight
+		c  client
 	}
 	var takes []take
 	e.fmu.Lock()
 	for _, p := range payloads {
+		var c client
 		key, held := strings.CutSuffix(p, heldMark)
+		if c.held = held; !held {
+			key, c.part = strings.CutSuffix(p, partMark)
+		}
 		if fl, ok := e.flights[key]; ok && fl.bg != nil {
-			takes = append(takes, take{fl, held})
+			takes = append(takes, take{fl, c})
 		}
 	}
 	e.fmu.Unlock()
 	for _, t := range takes {
-		e.takeOver(t.fl, t.held)
+		e.takeOver(t.fl, t.c)
 	}
 }
 
@@ -263,14 +267,14 @@ func (e *Engine) acquireFlight(ctx context.Context, f kv.FlightKey, rq Request) 
 }
 
 // raiseTakeover is rule 1 across replicas: a client's request that is about to wait for a flight another process holds for a background
-// fetch raises flight_takeover with the flight's key, at most once a second per flight, marked when its client is held. The holder pre-empts that fetch unless it is
-// past its exchange, and releases the flight failed, which ends the wait. A lock that cannot be read raises nothing: the request waits
-// as R-REPO-026 says.
+// fetch raises flight_takeover with the flight's key, at most once a second per flight, with the mark of its client. The holder pre-empts that fetch
+// unless it is past its exchange, and releases the flight failed, which ends the wait. A lock that cannot be read raises nothing: the
+// request waits as R-REPO-026 says.
 func (e *Engine) raiseTakeover(ctx context.Context, f kv.FlightKey, rq Request, st *reqState) {
 	if rq.background() || e.o.Signals == nil {
 		return
 	}
-	payload := takeoverPayload(f, heldClient(rq, st))
+	payload := takeoverPayload(f, clientOf(rq, st))
 	if bg, err := e.o.Flights.HeldInBackground(ctx, f); err == nil && bg && e.throttle("flight_takeover\x00"+payload, yieldEvery) {
 		e.o.Signals.Publish(cluster.AreaFlightTakeover, payload)
 	}
@@ -283,13 +287,19 @@ func (e *Engine) watched(ctx context.Context, f kv.FlightKey) bool {
 	return err == nil && ok
 }
 
-// heldMark ends the payload of a flight_takeover whose client is held ([heldClient]).
-const heldMark = ".held"
+// heldMark ends the payload of a flight_takeover whose client is held, partMark that of one who asks for a part ([client]).
+const (
+	heldMark = ".held"
+	partMark = ".part"
+)
 
-// takeoverPayload is the payload of flight_takeover: the flight's key, and the mark of a held client.
-func takeoverPayload(f kv.FlightKey, held bool) string {
-	if held {
+// takeoverPayload is the payload of flight_takeover: the flight's key, and the mark of its client.
+func takeoverPayload(f kv.FlightKey, c client) string {
+	switch {
+	case c.held:
 		return f.String() + heldMark
+	case c.part:
+		return f.String() + partMark
 	}
 	return f.String()
 }

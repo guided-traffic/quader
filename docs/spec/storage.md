@@ -586,7 +586,9 @@ request ─▶ authorize (deploy, overwrite) ─▶ admission ─▶ spool + has
    receives `201` only after the object is durable in S3 and the commit transaction has
    committed: a `201` always means "durable in the object store and visible".
 6. **Cleanup.** The spool file and its budget reservation MUST be released on every exit path
-   (success, error, client disconnect). At startup a replica MUST delete every file in its spool
+   (success, error, client disconnect). A body of announced length can be read while it arrives, by the requests of a remote's file
+   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-026): file and reservation then go when the ingest and the last
+   reader have let go ([Q-REPO-13420](repositories-and-proxy.md#q-repo-13420--a-reader-holds-the-spooled-file-until-it-ends-each-write-within-a-minute)). At startup a replica MUST delete every file in its spool
    directory, because no spool file survives its request.
 7. **No state between requests.** Nothing an upload leaves in the spool or in memory is used by a
    later request (INV-18): the next request of the same client may reach any replica. A protocol
@@ -874,7 +876,7 @@ flowchart LR
   | The log | one line per cut, continuation and restart, with the path, the offset and the reason, and one per expired stage |
   | The download's progress and details | [operations-and-observability.md](operations-and-observability.md) R-OPS-049, [api-and-ui.md](api-and-ui.md) R-UI-299 |
 
-- A `Range` of a fill in flight still waits for it
+- A `Range` of a staged fill in flight waits for it, and so does every request that joins it: the file lies in no spool
   ([repositories-and-proxy.md](repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact) H-2928).
 
 ```yaml

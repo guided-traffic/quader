@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // A client whose own fetch would send it no byte before the commit waits for a background fetch of its file as long as that fetch moves
@@ -66,6 +67,53 @@ func TestR_REPO_078_AClientThatIsHeldAnywayIsToldFromOneThatStreams(t *testing.T
 			if got := heldClient(c.rq, c.st); got != c.held {
 				t.Fatalf("held = %v, want %v", got, c.held)
 			}
+		})
+	}
+}
+
+// A client that asks for a part gets it as its own fetch receives it, so it takes a background fetch over like one that asks for the whole
+// file; not one of a file that is staged, of which no part lies in the spool.
+func TestR_REPO_078_AClientThatAsksForAPartTakesOverWhatItsOwnFetchWouldSpool(t *testing.T) {
+	sum := make([]byte, 32)
+	bound := repository.RemoteSettings{Integrity: repository.RemoteIntegrity{ChecksumPolicy: repository.ChecksumVerifyIfAvailable}}
+	for _, c := range []struct {
+		name string
+		ask  ArrivingAnswer
+		rq   Request
+		want client
+	}{
+		{"a part", ArrivingAnswer{}, Request{}, client{part: true}},
+		{"the last bytes alone, which wait for the checks", ArrivingAnswer{Suffix: withheldTail}, Request{}, client{held: true}},
+		{"more than the last bytes", ArrivingAnswer{Suffix: withheldTail + 1}, Request{}, client{part: true}},
+		{"a tag of a file without a digest", ArrivingAnswer{Tagged: true}, Request{}, client{held: true}},
+		{"a tag of a file with one", ArrivingAnswer{Tagged: true}, Request{Remote: Remote{Settings: bound}, Expected: Digests{SHA256: sum}}, client{part: true}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			rq := c.rq
+			rq.Kind, rq.Adapter, rq.Arriving = Artifact, sharingAdapter{}, &c.ask
+			got := clientOf(rq, &reqState{reader: &taker{}})
+			if got != c.want {
+				t.Fatalf("%+v, want %+v", got, c.want)
+			}
+		})
+	}
+	for _, c := range []struct {
+		name   string
+		staged bool
+		waits  bool
+	}{{"a spooled file is taken over", false, false}, {"a staged one is waited for", true, true}} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWaitWorld(t, 8<<10, true)
+			w.fl.transfer.Load().stages = c.staged
+			// as another replica's client asks: by the payload of the signal
+			w.e.onTakeover([]string{takeoverPayload(kv.NewFlightKey(w.rem.id, "file", ""), client{part: true})}, false)
+			if waits := len(w.timers.started()) == 1; waits != c.waits {
+				t.Fatalf("the client waits: %v, want %v", waits, c.waits)
+			}
+			if c.waits {
+				w.rest()
+			}
+			within(t, "the background fetch's end", 5*time.Second, w.bg)
 		})
 	}
 }

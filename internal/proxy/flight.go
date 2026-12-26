@@ -3,6 +3,7 @@ package proxy
 import (
 	"context"
 	"errors"
+	"net/http"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -84,6 +85,10 @@ type flight struct {
 	// takes it over while its upstream exchange runs (R-REPO-078 rule 1). Set when the flight is made, never changed.
 	bg *bgSlot
 	flightTakeover
+	// arriving is the file the flight receives, for the requests that read it meanwhile; arrived closes when it is there, and is nil for a
+	// fetch nobody joins (arriving.go).
+	arriving atomic.Pointer[arriving]
+	arrived  chan struct{}
 
 	// The fetch's place while it waits (R-REPO-026): until the fetch holds its slot, it is cancelled with errAbandoned when the
 	// last request that waits for it has lost its client, so that a fetch nobody waits for does not queue outside
@@ -168,6 +173,10 @@ type reqState struct {
 	// streamed is the body the stream gave the leader's client whole, stored or not: the download Request.Streamed records
 	// (Q-REPO-331, Q-REPO-605). Written by the fetch before the flight's result, read after it.
 	streamed *Delivered
+	// reader is the client of a request that is answered from the file while it arrives, nil for one that waits for the stored entry; answer
+	// is what that answer returned, read after endAnswered (arriving.go).
+	reader http.ResponseWriter
+	answer error
 	// lost says that the request found its item lost (its object missing or damaged) before it entered the flight, and
 	// sawLost that a re-check under the flight found it lost still (Q-REPO-205).
 	lost, sawLost bool
@@ -196,6 +205,8 @@ const (
 	endTimeout
 	// endGone: the client's context ended.
 	endGone
+	// endAnswered: the request was answered from the arriving file.
+	endAnswered
 )
 
 // joinOrLead returns the flight of key on this replica, or makes one that the caller leads; bg is the leader's background slot, nil
@@ -206,7 +217,7 @@ func (e *Engine) joinOrLead(key string, bg *bgSlot) (*flight, bool) {
 	if fl, ok := e.flights[key]; ok {
 		return fl, false
 	}
-	fl := &flight{done: make(chan struct{}), bg: bg}
+	fl := &flight{done: make(chan struct{}), arrived: make(chan struct{}), bg: bg}
 	e.flights[key] = fl
 	return fl, true
 }
@@ -253,7 +264,8 @@ func (e *Engine) awaitOrLeave(ctx context.Context, fl *flight, deadline time.Tim
 // collapse is steps 2 to 6 of R-REPO-026 for a request that has found nothing it can
 // serve: it joins the flight of the replica, or leads one. It returns when the
 // flight has ended and its result is the request's answer, or earlier when the
-// refresh timeout ends or the client goes.
+// refresh timeout ends, the client goes, or the request was answered from the file while
+// it arrived.
 //
 // A request whose client request came back from a remote's upstream (the installation's own loop mark, R-REPO-025) is refused
 // here, before it joins a flight: it may be the inner request of the very flight it would join, which waits for its answer, so
@@ -274,7 +286,7 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 		fl.enter()
 		if leader {
 			panics.Go(e.log, "a remote's fetch", func() { e.runFlight(ctx, f, key, fl, rq, st) }, nil)
-			end := e.awaitOrLeave(ctx, fl, deadline)
+			end := e.awaitReading(ctx, fl, deadline, rq, st, true)
 			if end == endDone {
 				return fl.res, end
 			}
@@ -283,7 +295,7 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 		st.collapsed = true
 		e.preemptFlight(rq, st, fl)
 		fl.joined.Add(1)
-		if end := e.awaitOrLeave(ctx, fl, deadline); end != endDone {
+		if end := e.awaitReading(ctx, fl, deadline, rq, st, false); end != endDone {
 			return flightResult{}, end
 		}
 		if fl.res.usable() {

@@ -155,6 +155,7 @@ func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 	// The first answer of a miss, given to its client from the transfer, is a download as much as the stored answers after it
 	// (R-STOR-015, Q-REPO-331), and so is a body the engine did not store (Q-REPO-605).
 	preq.Streamed = func(ctx context.Context, d proxy.Delivered) { r.h.o.Items.Served(ctx, r.h.deliveredEvent(ctx, rq, d)) }
+	preq.Arriving = r.h.arriving(rq, p.Path, preq.Remote.ID())
 	// A body the engine does not store (a pass-through, a held fill the object store refused) counts nothing, and its status line
 	// carries no Quader-Bastion-Counted (Q-BAS-576).
 	preq.Uncounted = bastionmain.NoteUnstored

@@ -1,0 +1,562 @@
+package proxy
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strconv"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/api/edge"
+	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
+	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/limits"
+	"github.com/guided-traffic/quader/internal/limits/httplimit"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
+)
+
+// A file a client's fetch is still receiving is read as it arrives by every request of the replica that asks for it (R-REPO-026). A
+// loopback upstream sends 256 KiB in two halves and waits in between, the spool keeps them in a file, and a gate holds the commit: no
+// test waits for a time to pass.
+
+const (
+	arrivingSize = 256 << 10
+	arrivingHalf = arrivingSize / 2
+	// early is where the withheld tail begins.
+	early = arrivingSize - withheldTail
+)
+
+// arrivingWorld is an engine whose upstream holds its answer after the first half.
+type arrivingWorld struct {
+	*largeWorld
+	body []byte
+	rest chan struct{} // closed: the upstream sends the second half
+	kept *keepingItems
+}
+
+// keepingItems is an item store that finds what it committed.
+type keepingItems struct {
+	*spoolingItems
+	mu   sync.Mutex
+	item *items.Item
+}
+
+func (k *keepingItems) Commit(ctx context.Context, spec items.CommitSpec) (items.CommitResult, error) {
+	res, err := k.spoolingItems.Commit(ctx, spec)
+	if err == nil {
+		k.mu.Lock()
+		k.item = &res.Item
+		k.mu.Unlock()
+	}
+	return res, err
+}
+
+func (k *keepingItems) Live(context.Context, items.RepoRef, string) (items.Item, bool, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.item == nil {
+		return items.Item{}, false, nil
+	}
+	it := *k.item
+	it.EntryStored = true
+	return it, true, nil
+}
+
+func newArrivingWorld(t *testing.T) *arrivingWorld {
+	t.Helper()
+	w := &arrivingWorld{body: make([]byte, arrivingSize), rest: make(chan struct{})}
+	for i := range w.body {
+		w.body[i] = byte(i * 31 >> 3)
+	}
+	w.largeWorld = newLargeWorld(t, func(rw http.ResponseWriter, r *http.Request) {
+		rw.Header().Set("Content-Length", strconv.Itoa(arrivingSize))
+		_, _ = rw.Write(w.body[:arrivingHalf])
+		rw.(http.Flusher).Flush()
+		select {
+		case <-w.rest:
+			_, _ = rw.Write(w.body[arrivingHalf:])
+		case <-r.Context().Done():
+		}
+	})
+	sp, err := blob.NewSpool(config.StorageSpool{Dir: t.TempDir(), MaxBytes: 16 << 20, MemoryThreshold: 4 << 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.items.spool = sp
+	w.items.gate, w.items.committing = make(chan struct{}), make(chan string, 4)
+	w.kept = &keepingItems{spoolingItems: w.items}
+	w.e.o.Items = w.kept
+	return w
+}
+
+// taker is a client: what the server flushed to it is what it has.
+type taker struct {
+	mu      sync.Mutex
+	header  http.Header
+	status  int
+	written bytes.Buffer
+	flushed int
+	until   time.Time
+	// stalls makes every write end as one the client did not take before its deadline.
+	stalls bool
+}
+
+func (w *taker) Header() http.Header { return w.header }
+
+func (w *taker) WriteHeader(status int) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.status = status
+}
+
+func (w *taker) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.stalls {
+		return 0, os.ErrDeadlineExceeded
+	}
+	return w.written.Write(p)
+}
+
+func (w *taker) Flush() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.flushed = w.written.Len()
+}
+
+func (w *taker) SetWriteDeadline(until time.Time) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.until = until
+	return nil
+}
+
+func (w *taker) has() (status, n int) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.status, w.flushed
+}
+
+// request is a client's request and how it ended.
+type request struct {
+	*taker
+	done <-chan answered
+	// fromStore says that the stored file answered it.
+	fromStore *bool
+	delivered func() []Delivered
+}
+
+type answered struct {
+	err error
+	cut bool
+}
+
+// ask starts a GET of the file with the headers hdr; with changes the request before it enters the engine.
+func (w *arrivingWorld) ask(ctx context.Context, tk *taker, with func(*Request), hdr ...string) request {
+	r := httptest.NewRequest(http.MethodGet, "/pkg/a.bin", nil).WithContext(ctx)
+	for i := 0; i+1 < len(hdr); i += 2 {
+		r.Header.Set(hdr[i], hdr[i+1])
+	}
+	tk.header = http.Header{}
+	done, stored := make(chan answered, 1), new(bool)
+	var (
+		mu  sync.Mutex
+		got []Delivered
+	)
+	rq := w.artifact("pkg/a.bin")
+	rq.Serve = func(_ context.Context, rw http.ResponseWriter, _ items.Item) error {
+		*stored = true
+		http.ServeContent(rw, r, "a.bin", time.Time{}, bytes.NewReader(w.body))
+		return nil
+	}
+	rq.Streamed = func(_ context.Context, d Delivered) {
+		mu.Lock()
+		defer mu.Unlock()
+		got = append(got, d)
+	}
+	if a, ok := edge.AsksArriving(r); ok {
+		rq.Arriving = &ArrivingAnswer{Tagged: a.Tagged, Suffix: a.Suffix, Serve: func(_ context.Context, rw http.ResponseWriter, f ArrivingFile) error {
+			return edge.ServeArriving(rw, r, edge.ArrivingFile{Path: "pkg/a.bin", MediaType: f.MediaType, Size: f.Size, SHA256: f.SHA256},
+				func(rng *items.Range) (io.ReadCloser, error) {
+					if rng == nil {
+						return f.Open(0, f.Size)
+					}
+					return f.Open(rng.Offset, rng.Length)
+				}, edge.ServeOptions{Served: f.Served})
+		}}
+	}
+	if with != nil {
+		with(&rq)
+	}
+	var rw http.ResponseWriter = tk
+	if c := limits.FromContext(ctx); c != nil {
+		rw = httplimit.Wrap(ctx, tk, nil, c)
+	}
+	go func() {
+		var out answered
+		defer func() {
+			if p := recover(); p != nil {
+				out.cut = p == http.ErrAbortHandler //nolint:errorlint // a panic value
+			}
+			done <- out
+		}()
+		out.err = w.e.fetchArtifact(ctx, rq, rw, r, false)
+	}()
+	return request{taker: tk, done: done, fromStore: stored, delivered: func() []Delivered {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]Delivered(nil), got...)
+	}}
+}
+
+func (w *arrivingWorld) get(with func(*Request), hdr ...string) request {
+	return w.ask(context.Background(), &taker{}, with, hdr...)
+}
+
+// joined waits until n requests joined the flight of the file.
+func (w *arrivingWorld) joined(t *testing.T, n int64) {
+	t.Helper()
+	waitFor(t, func() bool {
+		w.e.fmu.Lock()
+		defer w.e.fmu.Unlock()
+		fl := w.e.flights[flightKeyOf(w.artifact("pkg/a.bin"))]
+		return fl != nil && fl.joined.Load() == n
+	})
+}
+
+// holds waits until the client has n bytes.
+func (r request) holds(t *testing.T, what string, n int) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		status, got := r.has()
+		if got == n {
+			return
+		}
+		if got > n || time.Now().After(deadline) {
+			t.Fatalf("%s holds %d bytes of an answer %d, want %d", what, got, status, n)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// whole checks the answer that ended: its status, its range and its bytes.
+func (w *arrivingWorld) whole(t *testing.T, what string, r request, status, from, to int) {
+	t.Helper()
+	if out := within(t, what, 5*time.Second, r.done); out.err != nil || out.cut {
+		t.Fatalf("%s: %+v", what, out)
+	}
+	if r.status != status || !bytes.Equal(r.written.Bytes(), w.body[from:to]) {
+		t.Fatalf("%s: status %d with %d bytes, want %d with the bytes %d to %d", what, r.status, r.written.Len(), status, from, to)
+	}
+	if want := "bytes " + strconv.Itoa(from) + "-" + strconv.Itoa(to-1) + "/" + strconv.Itoa(arrivingSize); status == http.StatusPartialContent && r.header.Get("Content-Range") != want {
+		t.Fatalf("%s: Content-Range %q, want %q", what, r.header.Get("Content-Range"), want)
+	}
+}
+
+// idle checks that nothing of the fill is left in the spool.
+func (w *arrivingWorld) idle(t *testing.T) {
+	t.Helper()
+	waitFor(t, func() bool { return w.items.spool.Reserved() == 0 })
+}
+
+func TestR_REPO_026_AnArrivingFileIsReadByEveryRequestOfTheReplica(t *testing.T) {
+	const from, to = 1000, 3000
+	part := []string{"Range", "bytes=1000-2999"}
+
+	t.Run("R-REPO-026 a part is answered while the upstream still sends, to the request that fetches and to one that joins", func(t *testing.T) {
+		w := newArrivingWorld(t)
+		leader := w.get(nil, part...)
+		w.whole(t, "the leader's part", leader, 206, from, to)
+		follower := w.get(nil, part...)
+		w.whole(t, "the follower's part", follower, 206, from, to)
+		if cs := follower.header.Get("Cache-Status"); cs != (CacheStatus{Hit: true, Collapsed: true, TTL: -1}).Header() {
+			t.Fatalf("the follower's Cache-Status is %q", cs)
+		}
+		if cs := leader.header.Get("Cache-Status"); cs != (CacheStatus{Forwarded: "uri-miss", FwdStatus: 200, Stored: true}).Header() {
+			t.Fatalf("the leader's Cache-Status is %q", cs)
+		}
+		beyond := w.get(nil, "Range", "bytes="+strconv.Itoa(arrivingSize)+"-")
+		if within(t, "the answer to a part behind the end", 3*time.Second, beyond.done); beyond.status != http.StatusRequestedRangeNotSatisfiable {
+			t.Fatalf("a part behind the end is answered %d", beyond.status)
+		}
+		close(w.rest)
+		close(w.items.gate)
+		w.idle(t)
+	})
+
+	t.Run("R-REPO-026 R-REPO-041 a whole answer has every byte but the last 64 KiB before the file is stored", func(t *testing.T) {
+		w := newArrivingWorld(t)
+		leader := w.get(nil)
+		w.joined(t, 0)
+		follower := w.get(nil)
+		follower.holds(t, "the follower", arrivingHalf)
+		close(w.rest)
+		within(t, "the commit", 3*time.Second, w.items.committing)
+		follower.holds(t, "the follower", early)
+		// a part that ends in the tail has what lies before it, one that lies in it nothing, not even a status line
+		across := w.get(nil, "Range", "bytes="+strconv.Itoa(early-500)+"-")
+		across.holds(t, "a part that ends in the tail", 500)
+		inside := w.get(nil, "Range", "bytes=-100")
+		w.joined(t, 3)
+		if status, n := inside.has(); status != 0 || n != 0 {
+			t.Fatalf("a part of the tail was answered %d with %d bytes before the file is stored", status, n)
+		}
+		if _, n := follower.has(); n != early {
+			t.Fatalf("the follower holds %d bytes before the file is stored, want %d", n, early)
+		}
+		close(w.items.gate)
+		w.whole(t, "the leader", leader, 200, 0, arrivingSize)
+		w.whole(t, "the follower", follower, 200, 0, arrivingSize)
+		w.whole(t, "a part that ends in the tail", across, 206, early-500, arrivingSize)
+		w.whole(t, "a part of the tail", inside, 206, arrivingSize-100, arrivingSize)
+		if *follower.fromStore || *across.fromStore || *inside.fromStore {
+			t.Fatal("an answer was read from the store")
+		}
+		w.idle(t)
+	})
+}
+
+// Where the address fixes the digest, the last bytes leave once they are checked, before the commit (R-REPO-078 rule 2), under the ETag of
+// the digest.
+func TestR_REPO_078_AReaderHasACheckedFileBeforeItsCommitWhenTheAddressFixesTheDigest(t *testing.T) {
+	w := newArrivingWorld(t)
+	w.rem.Settings.Integrity.ChecksumPolicy = repository.ChecksumVerifyIfAvailable
+	sum := sha256.Sum256(w.body)
+	etag := `"` + hex.EncodeToString(sum[:]) + `"`
+	fixed := func(rq *Request) { rq.Expected, rq.DigestFixed = Digests{SHA256: sum[:]}, true }
+	leader := w.get(fixed, "Range", "bytes=0-", "If-Range", etag)
+	leader.holds(t, "the leader", arrivingHalf)
+	close(w.rest)
+	within(t, "the commit", 3*time.Second, w.items.committing)
+	leader.holds(t, "the leader", arrivingSize)
+	if got := leader.header.Get("ETag"); got != etag {
+		t.Fatalf("the ETag is %q, want %q", got, etag)
+	}
+	close(w.items.gate)
+	w.whole(t, "the leader", leader, 206, 0, arrivingSize)
+	w.idle(t)
+}
+
+// lostItems is a store whose path was taken by another fetch with other bytes.
+type lostItems struct{ *keepingItems }
+
+func (l lostItems) Commit(ctx context.Context, spec items.CommitSpec) (items.CommitResult, error) {
+	if _, err := l.keepingItems.Commit(ctx, spec); err != nil {
+		return items.CommitResult{}, err
+	}
+	return items.CommitResult{}, errDigestChanged
+}
+
+// R-REPO-026: a fetch that lost its path to another one completes nobody with its bytes; who has none yet is answered with the stored file.
+func TestR_REPO_026_AFileThatLostToAnotherFetchIsCompletedByNoReader(t *testing.T) {
+	w := newArrivingWorld(t)
+	w.e.o.Items = lostItems{w.kept}
+	leader := w.get(nil, "Range", "bytes=0-")
+	leader.holds(t, "the leader", arrivingHalf)
+	inside := w.get(nil, "Range", "bytes=-100")
+	w.joined(t, 1)
+	close(w.rest)
+	close(w.items.gate)
+	if out := within(t, "the leader", 5*time.Second, leader.done); !out.cut || leader.written.Len() > early || len(leader.delivered()) != 0 {
+		t.Fatalf("the leader ended %+v with %d bytes", out, leader.written.Len())
+	}
+	w.whole(t, "the reader without a byte", inside, 206, arrivingSize-100, arrivingSize)
+	if !*inside.fromStore {
+		t.Fatal("the reader without a byte was not answered with the stored file")
+	}
+	w.idle(t)
+}
+
+// A refusal cuts who has begun and answers the others with its reason; the spool is empty afterwards.
+func TestR_REPO_041_ARefusedFileIsCompletedByNoReader(t *testing.T) {
+	w := newArrivingWorld(t)
+	w.rem.Settings.Integrity.ChecksumPolicy = repository.ChecksumVerifyIfAvailable
+	announced := func(rq *Request) { rq.Expected = Digests{SHA512: make([]byte, 64)} } // of other bytes
+	leader := w.get(announced, "Range", "bytes=0-")
+	leader.holds(t, "the leader", arrivingHalf)
+	follower := w.get(announced)
+	follower.holds(t, "the follower", arrivingHalf)
+	inside := w.get(announced, "Range", "bytes=-100")
+	w.joined(t, 2)
+	close(w.rest)
+	for what, r := range map[string]request{"the leader": leader, "the follower": follower} {
+		if out := within(t, what, 5*time.Second, r.done); !out.cut {
+			t.Fatalf("%s was not cut: %+v", what, out)
+		}
+		if r.written.Len() > early {
+			t.Fatalf("%s got %d bytes of a refused file, want at most %d", what, r.written.Len(), early)
+		}
+		if n := len(r.delivered()); n != 0 {
+			t.Fatalf("%s is a download %d times", what, n)
+		}
+	}
+	out := within(t, "the reader without a byte", 5*time.Second, inside.done)
+	if ee, ok := errs.As(out.err); !ok || ee.Code != errs.CodeUpstreamIntegrityMismatch || inside.status != 0 {
+		t.Fatalf("the reader without a byte: %+v with status %d, want the reason of the refusal", out, inside.status)
+	}
+	w.idle(t)
+}
+
+// The gate of a body without a verdict of its own is asked for every reader (R-MAL-013).
+func TestR_MAL_013_AReaderOfAnArrivingFilePassesTheGateOfItsBody(t *testing.T) {
+	w := newArrivingWorld(t)
+	refused := func(rq *Request) {
+		rq.BodyGate = func(context.Context, [32]byte) error {
+			return errs.E(errs.Forbidden, errs.CodeForbidden, "The gate refuses the body.")
+		}
+	}
+	leader := w.get(nil)
+	w.joined(t, 0)
+	begun, inside := w.get(refused), w.get(refused, "Range", "bytes=-100")
+	begun.holds(t, "the refused reader", arrivingHalf)
+	w.joined(t, 2)
+	close(w.rest)
+	close(w.items.gate)
+	w.whole(t, "the leader", leader, 200, 0, arrivingSize)
+	if out := within(t, "the refused reader", 5*time.Second, begun.done); !out.cut || begun.written.Len() > early {
+		t.Fatalf("the refused reader ended %+v with %d bytes", out, begun.written.Len())
+	}
+	if within(t, "the refused reader without a byte", 5*time.Second, inside.done); !*inside.fromStore {
+		t.Fatal("the refused reader without a byte was not left to the serve point of the stored file")
+	}
+	w.idle(t)
+}
+
+func TestR_REPO_026_AReaderThatStallsLetsTheFileGo(t *testing.T) {
+	w := newArrivingWorld(t)
+	leader := w.get(nil)
+	w.joined(t, 0)
+	before := time.Now()
+	stalled := w.ask(context.Background(), &taker{stalls: true}, nil)
+	if out := within(t, "the stalled reader", 5*time.Second, stalled.done); !out.cut {
+		t.Fatalf("the stalled reader ended %+v, want it cut", out)
+	}
+	if until := stalled.until; until.Before(before.Add(writeTimeout-time.Second)) || until.After(time.Now().Add(writeTimeout)) {
+		t.Fatalf("a write may take until %v, want %v from its start", until, writeTimeout)
+	}
+	gone, leave := context.WithCancel(context.Background())
+	left := w.ask(gone, &taker{}, nil)
+	left.holds(t, "the reader that leaves", arrivingHalf)
+	leave()
+	within(t, "the end of the reader that left", 5*time.Second, left.done)
+	close(w.rest)
+	close(w.items.gate)
+	w.whole(t, "the leader", leader, 200, 0, arrivingSize)
+	w.idle(t)
+}
+
+// R-LIM-006 and R-STOR-015: the request that fetches pays what the upstream sent, a reader what it was sent; an answer from the first
+// byte is one download of the stored item, a part from the middle none.
+func TestR_LIM_006_AReaderOfAnArrivingFilePaysItsOwnBytes(t *testing.T) {
+	w := newArrivingWorld(t)
+	x := limits.NewIndex(limits.Snapshot{
+		Profiles: []limits.Profile{{ID: "p-open", Key: "open", Name: "open"}},
+		Rules:    []limits.Rule{{ID: "r-users", Place: limits.InstancePlace(), WhoKind: limits.WhoEvery, WhoRef: limits.EveryUser, Profile: "open"}},
+		Settings: limits.Settings{Mode: limits.ModeEnforce, BlockSeconds: 900, Version: 1},
+	})
+	le := limits.NewEngine(limits.Options{Store: kv.NewMemoryLimits(), Index: func() *limits.Index { return x }, Replica: "r1", Share: func() int { return 1 }})
+	charged := func(user string) (context.Context, *limits.Charge) {
+		c := le.Begin(limits.Caller{Kind: limits.CallerUser, PrincipalID: user, TokenID: "tok-" + user}, qname.Repo{Project: "it", Key: "r"})
+		return limits.WithCharge(context.Background(), c), c
+	}
+	lctx, lc := charged("leader")
+	leader := w.ask(lctx, &taker{}, nil, "Range", "bytes=0-999")
+	w.whole(t, "the leader's part", leader, 206, 0, 1000)
+	fctx, fc := charged("follower")
+	follower := w.ask(fctx, &taker{}, nil)
+	mctx, mc := charged("middle")
+	middle := w.ask(mctx, &taker{}, nil, "Range", "bytes=1000-1099")
+	w.whole(t, "the part from the middle", middle, 206, 1000, 1100)
+	if n := len(leader.delivered()); n != 0 {
+		t.Fatalf("a part of a file that is not stored yet is a download already, %d times", n)
+	}
+	close(w.rest)
+	close(w.items.gate)
+	w.whole(t, "the follower", follower, 200, 0, arrivingSize)
+	w.idle(t)
+	for _, c := range []struct {
+		name             string
+		c                *limits.Charge
+		cached, uncached int64
+		r                request
+		downloads        int
+	}{
+		{"the leader", lc, 1000, arrivingSize, leader, 1},
+		{"the follower", fc, arrivingSize, 0, follower, 1},
+		{"the part from the middle", mc, 100, 0, middle, 0},
+	} {
+		if cached, uncached := c.c.Totals(); cached != c.cached || uncached != c.uncached {
+			t.Errorf("%s pays %d cached and %d uncached bytes, want %d and %d", c.name, cached, uncached, c.cached, c.uncached)
+		}
+		got := c.r.delivered()
+		if len(got) != c.downloads || len(got) == 1 && (!got[0].Stored || got[0].Item.Size != arrivingSize) {
+			t.Errorf("%s is recorded as %+v, want %d downloads of the stored file", c.name, got, c.downloads)
+		}
+	}
+}
+
+// What only the stored file answers waits for it as before: nothing is written before the commit, and the stored file answers.
+func TestR_REPO_026_WhatWaitsForTheStoredFile(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		leader func(*Request)
+		with   func(*Request)
+		hdr    []string
+	}{
+		{"several ranges", nil, nil, []string{"Range", "bytes=0-1,5-6"}},
+		{"a tag, for a file no digest is announced of", nil, nil, []string{"Range", "bytes=0-9", "If-Range", `"a"`}},
+		{"a reader a gate holds", nil, func(rq *Request) { rq.HoldFill = true }, nil},
+		{"a fetch a gate holds", func(rq *Request) { rq.HoldFill = true }, nil, nil},
+		{"a format whose hook reads the file first", func(rq *Request) { rq.Adapter = holdingAdapter{} }, nil, nil},
+		{"a host that does not offer it", nil, func(rq *Request) { rq.Arriving = nil }, nil},
+	} {
+		t.Run("R-REPO-026 "+c.name, func(t *testing.T) {
+			w := newArrivingWorld(t)
+			leader := w.get(c.leader)
+			w.joined(t, 0)
+			follower := w.get(c.with, c.hdr...)
+			w.joined(t, 1)
+			close(w.rest)
+			within(t, "the commit", 3*time.Second, w.items.committing)
+			if status, n := follower.has(); status != 0 || n != 0 {
+				t.Fatalf("answered %d with %d bytes before the file is stored", status, n)
+			}
+			close(w.items.gate)
+			within(t, "the leader", 5*time.Second, leader.done)
+			if out := within(t, "the follower", 5*time.Second, follower.done); out.err != nil || out.cut || !*follower.fromStore {
+				t.Fatalf("the follower: %+v, from the store %v", out, *follower.fromStore)
+			}
+			w.idle(t)
+		})
+	}
+}
+
+// A file the object store cannot take reaches the readers whole, as it reaches the first client (R-STOR-036).
+func TestR_STOR_036_AFileThatCannotBeStoredReachesItsReaders(t *testing.T) {
+	w := newArrivingWorld(t)
+	w.e.o.Items = downItems{w.items}
+	uncounted := false
+	leader := w.get(func(rq *Request) { rq.Uncounted = func(context.Context) { uncounted = true } }, "Range", "bytes=-100")
+	w.joined(t, 0)
+	follower := w.get(nil)
+	follower.holds(t, "the follower", arrivingHalf)
+	close(w.rest)
+	w.whole(t, "the follower", follower, 200, 0, arrivingSize)
+	w.whole(t, "the leader's part", leader, 206, arrivingSize-100, arrivingSize)
+	if got := follower.delivered(); len(got) != 1 || got[0].Stored || !uncounted {
+		t.Fatalf("recorded as %+v, the part told as uncounted: %v; want one download of a file that is not stored", got, uncounted)
+	}
+	w.idle(t)
+}

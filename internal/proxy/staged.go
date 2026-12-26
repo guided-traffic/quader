@@ -50,7 +50,7 @@ func hookTakesStaged(rq Request) bool {
 // staged fill carries its digests alone.
 func (f *fetcher) ingest(ctx context.Context, body io.Reader, resp *http.Response) (*items.Spooled, *uploads.Fill, error) {
 	if !f.stages(resp.ContentLength) {
-		sp, err := f.spool(ctx, body, resp.ContentLength)
+		sp, err := f.e.o.Items.Spool(ctx, body, items.IngestOptions{ContentLength: resp.ContentLength, Fill: true, Arriving: f.offer(resp)})
 		return sp, nil, err
 	}
 	fill, err := f.ingestStaged(ctx, body, resp)

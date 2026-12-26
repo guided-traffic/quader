@@ -4,7 +4,8 @@ Point a remote repository at its upstream, test the connection, tune its cache, 
 
 ![The upstream of a new OCI remote: the well-known registries, the installation's own, and GitLab chosen with an account](../shots/remote-upstream-test.light.webp)
 
-A remote repository serves its cache and fetches the rest from its upstream when a client first asks; background work prefills it.
+A remote serves its cache and fetches the rest on request, [passing it on as it
+arrives](../operate/troubleshooting.md#a-first-download-waits); background work prefills it.
 
 **What the upstream deletes stays served** and listed from the cache, so builds that pinned it keep working; what was never cached
 answers `404`. A Debian remote lists it only through a virtual repository over the remote ([who signs, what is

@@ -218,7 +218,8 @@ address, `Repr-Digest`, a single byte range, `If-Range`, conditional requests) a
   Q-ANS-91 is not needed); the entry download, when it is specified, decides its own rule.
 - The client's parallel multi-part download relies on `Range` on every generic download path, which
   R-STOR-012 guarantees on every replica; it holds for files served from a remote repository's cache
-  as well, and a `Range` of a file whose fill is in flight waits for the whole file (R-GENERIC-022).
+  as well. A `Range` of a file whose fill is in flight is read while the file arrives, or waits where the file is staged
+  (R-GENERIC-022).
 - A repository that requires authentication challenges an anonymous request (R-REPO-004); a path
   outside the include and exclude patterns answers `404` as if it did not exist (R-GENERIC-007).
 
@@ -736,8 +737,8 @@ Everything here is the platform's, and the generic remote inherits it unchanged:
 | Many clients of one missing file | One fetch per file across replicas; the other requests wait for it and stream from it (R-REPO-026, R-ARCH-033) | the same; `TestCollapse` of [collapse_test.go](../../../test/integration/proxy/collapse_test.go) shows it for the engine [V]: 100 misses over two replicas, one upstream `GET` |
 | A file's size | the remote's `limits.maxArtifactBytes`, else `proxy.max_artifact_bytes` (10 GiB) (R-REPO-040) | no format default ([Q-GENERIC-25](#q-generic-25--no-format-default-for-the-artifact-limit)); a larger file needs the field raised |
 | A file above one part | staged in the object store, not the spool (storage.md R-STOR-118); the replica's staged bytes and a caller's share bounded (`proxy.staged_fills.*`, Q-STOR-716 of LF-2, branch `land-lf42` at `b891c86b5`, not on `main` at `fe41e9ebc` [V]) | the same: the format has no fill hook that reads the body, so every fill above one part is staged |
-| A client's `Range` | on a stored file as on a local one (R-GENERIC-005); on a file whose fill is in flight it waits for the whole file ([H-2928](../repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact)) | the same; `curl -C -` of a file another client is filling waits |
-| A slow client | the fill's leader streams to its client; the others read the stored file (R-REPO-041, R-REPO-078) | the same |
+| A client's `Range` | on a stored file as on a local one (R-GENERIC-005); on a file whose fill is in flight it is read while the file arrives (R-REPO-026); above one part the file is staged and the range waits ([H-2928](../repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact)) | the same |
+| A slow client | the fill's leader streams to its client; the others read the file while it arrives, or the stored one (R-REPO-026, R-REPO-041) | the same |
 
 Acceptance criteria:
 

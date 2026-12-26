@@ -113,6 +113,8 @@ type fetcher struct {
 	tagDropped bool
 	// transfer is the progress of a background fetch's artifact (takeover.go); nil before the answer and for every other fetch.
 	transfer *transfer
+	// arriving is the file the fetch spools, for the requests that read it meanwhile; nil when it is offered to none (arriving.go).
+	arriving *arriving
 	// read hashes the body under a format's own reader (refused.go); nil for an answer the format reads as it comes.
 	read *readBody
 }

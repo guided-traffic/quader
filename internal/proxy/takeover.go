@@ -76,15 +76,27 @@ type takeover struct {
 	outcome string
 }
 
-// heldClient says that the request's own fetch would send its client no byte of the artifact before the commit: the client asked for a
-// range or for the headers alone, the format's hook reads the file first, or a gate judges the stored item.
+// heldClient says that the request's own fetch would send its client no byte of the artifact before the commit: the client asked for the
+// headers alone or for a part that only the stored file answers, the format's hook reads the file first, or a gate judges the stored item.
 func heldClient(rq Request, st *reqState) bool {
-	return rq.Kind == Artifact && (st.stream == nil || inspectedHeld(rq) || rq.HoldFill)
+	return rq.Kind == Artifact && (st.stream == nil && !readsPart(rq, st) || inspectedHeld(rq) || rq.HoldFill)
 }
 
-// takeOver answers a client's request for the file of the background fetch that leads fl; held says that the client is
-// ([heldClient]). A fetch past its exchange is left, as ever.
-func (e *Engine) takeOver(fl *flight, held bool) {
+// client is what a request that asks for the file of a background fetch would get of a fetch of its own.
+type client struct {
+	// held: no byte before the commit ([heldClient]).
+	held bool
+	// part: a part of the file, as it arrives in the spool ([readsPart]), and so nothing of one that is staged.
+	part bool
+}
+
+func clientOf(rq Request, st *reqState) client {
+	return client{held: heldClient(rq, st), part: readsPart(rq, st)}
+}
+
+// takeOver answers a client's request for the file of the background fetch that leads fl. A fetch past its exchange is left, as ever.
+func (e *Engine) takeOver(fl *flight, c client) {
+	held := c.held
 	run := fl.bg.hold.run
 	if !e.slots.exchanging(run) {
 		shorten(fl) // the client waits for the commit (H-2927)
@@ -92,7 +104,7 @@ func (e *Engine) takeOver(fl *flight, held bool) {
 	}
 	limit, almost := e.almostDone(fl)
 	left, moves := e.moving(fl)
-	if t := fl.transfer.Load(); t != nil && t.holdsClients() {
+	if t := fl.transfer.Load(); t != nil && (t.holdsClients() || c.part && t.stages) {
 		held = true
 	}
 	fl.mu.Lock()
@@ -231,6 +243,8 @@ type transfer struct {
 	// announced no length.
 	size, rest int64
 	class      string
+	// stages says that the file goes to the object store part by part and lies in no spool.
+	stages bool
 
 	mu   sync.Mutex
 	read int64
@@ -388,8 +402,8 @@ func (f *fetcher) measure(resp *http.Response) io.ReadCloser {
 	if slotLeader(f.rq) == nil {
 		return body
 	}
-	class := f.rq.Remote.Repo.Format
-	if f.stages(length) {
+	class, stages := f.rq.Remote.Repo.Format, f.stages(length)
+	if stages {
 		class += "/staged"
 	}
 	rest := length
@@ -397,6 +411,7 @@ func (f *fetcher) measure(resp *http.Response) io.ReadCloser {
 		rest -= f.res.from
 	}
 	f.transfer = newTransfer(f.e.now, f.sentAt, length, rest, class)
+	f.transfer.stages = stages
 	f.transfer.staged = f.res.continuing()
 	f.transfer.ranges = f.res.continuing() || strings.EqualFold(resp.Header.Get("Accept-Ranges"), "bytes")
 	f.fl.transfer.Store(f.transfer)

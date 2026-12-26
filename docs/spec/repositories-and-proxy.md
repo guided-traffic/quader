@@ -3570,7 +3570,8 @@ execute these steps in order:
 - `HEAD` is answered from the cache when an entry exists, and from a remembered refusal (step 9) with its status; otherwise the
   upstream is asked with `HEAD` under steps 1 to 10, and nothing is stored.
 - `Range` requests are served from a stored artifact ([storage.md](storage.md)). For an uncached
-  artifact the whole artifact is fetched first (one flight), then the range is served.
+  artifact the whole artifact is fetched (one flight), never the range alone; the range is read from it while it arrives, or once it
+  is stored (R-REPO-026).
 - Client query parameters are not forwarded unless the format plug-in maps them (search queries).
 - **What is kept of an answer's head** is bounded once, right after the exchange and before any check or write reads it
   ([Q-REPO-743](#q-repo-743--what-is-kept-of-an-upstreams-head-is-bounded-in-the-engine)). No value of a head fails a fill:
@@ -3626,9 +3627,9 @@ sequenceDiagram
   collection, but they are not items.
 - **Object store unavailable** ([R-STOR-036](storage.md)): an artifact miss is streamed to the client
   without storing it, under the pass-through rules of R-REPO-044 (verification included); a
-  refreshed metadata document is served but not stored, and entries are not updated. The
-  requests that waited for the flight fetch for themselves, and a ranged request is answered
-  503 `object_store_unavailable`, because the range is served from a stored item (Q-REPO-95).
+  refreshed metadata document is served but not stored, and entries are not updated. A request that reads the file while it arrives
+  (R-REPO-026) gets it whole or its part, verified, from the spool. The others that waited for the flight fetch for themselves, and a
+  ranged one of them is answered 503 `object_store_unavailable`, because its range is served from a stored item (Q-REPO-95).
 - **Lost content** ([storage.md](storage.md) R-STOR-027, [ha-and-helm.md](ha-and-helm.md) R-HA-024, Q-REPO-202 to
   Q-REPO-204): an entry whose blob is marked `missing` or `corrupt`, by the read that found its object gone or damaged or by the
   scrub, counts as absent in step 4 and every later step, and is filled again under steps 5 to 10, one flight per cluster
@@ -3737,7 +3738,7 @@ PostgreSQL advisory lock. The protocol:
    (Q-ARCH-7).
 2. **In-process.** Requests on one replica join one flight
    ([singleflight](https://pkg.go.dev/golang.org/x/sync/singleflight)). The leader runs steps 3 to 6;
-   followers wait for its result and then read the stored entry, or receive its error.
+   followers read the file while it arrives (below), or wait for its result and then read the stored entry, or receive its error.
 3. **Cross-replica lock.** The leader calls `FlightLock.Acquire` and never talks to Valkey itself.
    `Acquire` tries once: `SET quader:<ks>:lock:fetch:v1:<f> <token> NX PX 30000`, with the TTL
    `cluster.flight_lock_ttl` (30 s by default) and a token unique to this acquisition
@@ -3813,10 +3814,44 @@ PostgreSQL advisory lock. The protocol:
   newer `fetched_at` for metadata and refuses a different digest for an artifact (R-REPO-041).
   - Such duplicates are the normal degraded mode now, not a rare race, so the losing side is
     specified. A leader whose artifact upsert is refused because another flight committed a
-    different digest MUST abort its own client before the withheld tail, as on an integrity
-    failure (R-REPO-041). It MUST serve its followers and waiters from the committed entry and
+    different digest MUST abort every client it sent a byte before the withheld tail, as on an integrity
+    failure (R-REPO-041). It MUST serve the others and the waiters from the committed entry and
     write the security event `proxy.upstream_digest_changed`.
-  - No client completes a download whose bytes differ from the stored artifact.
+  - No client gets the end of a file (its last 64 KiB) from a body that differs from the stored artifact.
+- **A file is read while it arrives** ([Q-REPO-13400](#q-repo-13400--a-file-is-read-while-it-arrives-by-every-request-of-the-replica-that-fetches-it)).
+  On the replica that fetches it, a file that a client's fetch spools ([storage.md](storage.md) R-STOR-004) answers every `GET` for it,
+  whole or with one range: the followers, and the leader when it asked for a part. The leader's whole answer is the stream of R-REPO-041.
+
+  ```mermaid
+  flowchart LR
+    U[upstream] --> S[spool]
+    S -- "every byte before the last 64 KiB, as it comes" --> R[readers: whole or one range]
+    S --> C{"digests, format's check,<br/>gate, commit"}
+    C -- passed --> T[the last 64 KiB leave]
+    C -- "refused, failed, lost" --> X["begun: cut<br/>not begun: the reason,<br/>or the stored entry"]
+    T --> R
+  ```
+
+  - The status line (`200`, `206` with `Content-Range` against the announced length, `416`) goes out with the first byte that may leave.
+    A reader's headers are those of a streamed answer (R-REPO-041); a condition by tag is answered where an announced SHA-256 binds the
+    fetch.
+  - The last 64 KiB of the **file** leave when the first client's would: once the file is checked and committed, or checked where the
+    address fixes the digest (R-REPO-078 rule 2). Each reader then asks the gate of the body's digest itself (Q-REPO-726). A part that
+    ends before them is complete earlier ([Q-REPO-13410](#q-repo-13410--everything-but-a-files-last-64-kib-may-leave-before-the-checks-to-a-part-as-to-the-whole)).
+  - A reader pays cached bytes, the leader the upstream request and the uncached ones (R-LIM-006). An answer from the first byte on
+    counts as a download once the file is stored.
+  - A reader keeps the spooled file until it ends. One that does not take 256 KiB within a minute is dropped
+    ([Q-REPO-13420](#q-repo-13420--a-reader-holds-the-spooled-file-until-it-ends-each-write-within-a-minute)).
+
+  These wait for the stored file, as before:
+
+  | Waits | Because |
+  |---|---|
+  | a request on another replica ([H-2927](#h-2927--a-client-waits-without-a-byte-for-an-artifact-another-client-is-fetching-or-any-fetch-is-committing)) | the file arrives elsewhere |
+  | a staged or a continued fill, one without an announced length ([H-2928](#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact)) | the replica holds no whole copy of it |
+  | a fill held from its clients: `HoldFill`, a hook that does not stream, a body of at most 64 KiB (R-REPO-041) | nothing may leave before the checks |
+  | `HEAD`, several ranges, a condition by date, a condition by tag without a SHA-256 that binds the fetch | only the stored file answers it |
+  | a client of a background fetch | it takes it over, or waits (R-REPO-078 rule 1) |
 - **A take-over is a second request, by design.** A client that asks for an artifact while a background fetch transfers it cuts that
   fetch, unless it is almost done or the client would get no byte before the commit anyway, and leads its own (R-REPO-078 rule 1). The
   upstream then sees two requests, the cut one and the client's; one copy is stored. What the cut request had transferred is lost as far as nothing continues it:
@@ -3829,8 +3864,9 @@ PostgreSQL advisory lock. The protocol:
 - **Detached fetch.** The leader's fetch runs detached from its initiating client: a client that
   disconnects does not abort a fetch others wait for, and a client that left after the status line is logged at `INFO` ("the client went
   away after the status line"), not as a failure of the route (`ServeRoute` of [serve.go](../../internal/formats/serve.go)). The leader's own client MAY receive the body
-  while it is fetched, under the withheld-tail rule of R-REPO-041; followers and waiters are served
-  from the stored entry. Until the fetch holds its slot of R-REPO-040, it is given up when the last request that waits for it
+  while it is fetched, under the withheld-tail rule of R-REPO-041; followers read it while it arrives (above), and waiters are served
+  from the stored entry. A client that has its part leaves; the fetch goes on. Until the fetch holds its slot of R-REPO-040,
+  it is given up when the last request that waits for it
   has lost its client: it sends nothing, gives its upstream request back (R-LIM-022), and a request that joins it after that
   fetches for itself. A request that serves its stale copy at the refresh timeout (R-REPO-027) still counts as waiting. So the
   fetches that wait for a slot are bounded by the clients that wait, which `server.max_in_flight` and the memory guard bound,
@@ -3903,6 +3939,13 @@ Acceptance criteria (two replicas, counting stub upstream that delays every resp
 - With Valkey stopped, the stub serves different bytes, and no announced digest, to two concurrent
   fetches of one artifact on two replicas: exactly one cache entry exists, every completed client
   response matches it, and a `proxy.upstream_digest_changed` event exists.
+- Unit (`internal/proxy`, bodies of 256 KiB, the upstream holds the second half back): a part and a whole answer have their first bytes
+  while the upstream still sends, for the leader of a part as for a follower; no reader has a byte of the last 64 KiB before the commit;
+  a refusal, a lost race and a refusing gate cut who has begun and give the others the reason or the stored file; a reader that stalls is
+  dropped and the spool's budget is back; each case of the table above waits (`TestR_REPO_026_*`, `TestR_REPO_041_*`,
+  `TestR_REPO_078_*`, `TestR_MAL_013_*`, `TestR_LIM_006_*`, `TestR_STOR_036_*` of [arriving_test.go](../../internal/proxy/arriving_test.go)).
+- Integration (`proxy`, `TestR_REPO_026_AFileIsReadThroughTheHostWhileItArrives`): through the format host, a part and a second, whole
+  request are answered while the upstream's body is open; the upstream is asked once and one item is stored.
 - A test over `internal/proxy` fails on an import of the Valkey client and on any `pg_advisory*` or
   `pg_try_advisory*` call; the proxy reaches the lock only through `kv.FlightLock`.
 
@@ -5154,8 +5197,9 @@ Priority: **MVP** · Covers: RMT-022
   the artifact is stored, until its entry has committed: a duplicate flight on another replica may have committed different bytes first,
   and the upsert then refuses this one (R-REPO-026). On a mismatch it MUST abort the client connection
   without completing the message (HTTP/1.1: close before the announced length or the final chunk;
-  HTTP/2: reset the stream), so no client receives a complete response with unverified content
-  ([RFC 9112, section 8](https://www.rfc-editor.org/rfc/rfc9112#section-8)). The leader streams
+  HTTP/2: reset the stream; [RFC 9112, section 8](https://www.rfc-editor.org/rfc/rfc9112#section-8)). The same holds for every request
+  that reads the file while it arrives (R-REPO-026): **no client receives a file's last 64 KiB before the checks.** A part that ends
+  before them may be complete earlier ([Q-REPO-13410](#q-repo-13410--everything-but-a-files-last-64-kib-may-leave-before-the-checks-to-a-part-as-to-the-whole)). The leader streams
   only when the upstream announced the length of the body, and the status line goes out with the
   first byte beyond the withheld tail, so an error before that is a plain 502 (Q-REPO-94). A body
   whose announced length fits in the withheld tail is not streamed: the stored entry answers the
@@ -5164,7 +5208,7 @@ Priority: **MVP** · Covers: RMT-022
   validators ([formats/nuget.md](formats/nuget.md) Q-NUGET-86), except the `ETag` of a SHA-256 the upstream announced and the policy
   binds: only a body of that digest completes, and a Bastion keeps the answer by it
   ([bastion.md](bastion.md#q-bas-588--the-first-answer-of-a-miss-carries-the-content-address-its-verification-binds) Q-BAS-588). Nothing is stored;
-  collapsed followers get 502 `upstream_integrity_mismatch`; a security event is logged; the refusal is
+  followers that have no byte yet get 502 `upstream_integrity_mismatch`; a security event is logged; the refusal is
   remembered once the same bytes were refused twice (R-REPO-040), so a transfer damaged once heals at the next request. A format's
   fill check that refuses an artifact as `upstream_integrity_mismatch` (its
   bytes are not those its own record names: a Go version against its checksum database, a Hugging Face file
@@ -5212,7 +5256,7 @@ sequenceDiagram
   W->>V: AcquireBackground (token ends in .bg)
   C->>V: Acquire: held
   C->>V: HeldInBackground: yes
-  C-->>W: flight_takeover (the flight's key, .held for a client that gets no byte early)
+  C-->>W: flight_takeover (the flight's key, .held for a client that gets no byte early, .part for one that asks for a part)
   alt received and stored within 2 s at its pace
     W->>V: the lock expires 1 s after its last renewal
     W->>V: Release stored
@@ -5240,7 +5284,8 @@ sequenceDiagram
    fetch of its own and streams it (R-REPO-041). Where the pre-empted fetch left a stage, the client's fetch continues it and the client is
    answered once the file is committed ([storage.md](storage.md) Q-STOR-856, H-4632). On the background fetch's own replica the
    client's request pre-empts it directly, a follower of another background request notwithstanding; on another replica it reads the flight
-   lock's mark of a background holder and raises the signal `flight_takeover` with the flight's key, marked `.held` for a held client, at most once a second per flight, and
+   lock's mark of a background holder and raises the signal `flight_takeover` with the flight's key, marked `.held` for a held client and
+   `.part` for one that asks for a part, at most once a second per flight, and
    the holder's process pre-empts that fetch alone. The take-overs of one coalescing window reach it key by key, in as many messages as
    they need; a batch that names no flight does nothing
    ([Q-ARCH-1299](architecture.md#q-arch-1299--a-batch-of-signals-too-large-for-one-message-is-sent-as-several)). A take-over opens no yield window and pre-empts no other background fetch
@@ -5267,7 +5312,8 @@ sequenceDiagram
 
    | Held | Who knows it |
    |---|---|
-   | a request with a `Range`, or a `HEAD` | the client's replica: the signal's mark `.held` |
+   | a `HEAD`, or a range that only the stored file answers: several, a suffix of at most 64 KiB, a condition of the table in R-REPO-026 | the client's replica: the signal's mark `.held` |
+   | a client that asks for a part, of a fetch above one part that would be staged: its own fetch would be too | the client's replica says that it asks for a part (the mark `.part`), the fetch's replica knows the size |
    | a format whose hook reads the file before a client gets it (Ansible Galaxy, Hex, NuGet, pub, Terraform) | the client's replica |
    | a strict malware gate or a signature gate | the client's replica |
    | any client of a fetch that has staged a part, whose upstream answers `Accept-Ranges: bytes` or has answered a range: a take-over would continue the stage (H-4632) | the fetch's replica |
@@ -5284,7 +5330,8 @@ sequenceDiagram
 2. **The withheld tail leaves once the body is verified against a digest its address fixes**
    ([Q-REPO-511](#q-repo-511--the-withheld-tail-leaves-at-verification-when-the-address-fixes-the-digest)). When the artifact's announced
    digest is SHA-256 or stronger and the format declares it fixed by the request's address (a commit's listing, a by-hash path, a digest
-   in the URL), the leader's client receives the withheld tail (R-REPO-041) once the body is verified, the format's inspection passed and
+   in the URL), the leader's client, and every reader of the arriving file (R-REPO-026), receives the
+   withheld tail (R-REPO-041) once the body is verified, the format's inspection passed and
    the gate of an unstored body (R-MAL-013) let it through, before the commit. A commit that then fails, or that loses to another flight, costs the store its entry and the client nothing: both
    flights verified the same digest. Without such a digest the tail waits for the commit, as R-REPO-041 says.
 3. **A format reads an upstream's refusal as an answer of its own**
@@ -5315,6 +5362,8 @@ Acceptance criteria:
 - Unit (`internal/proxy`, `TestR_REPO_078_AHeldClientWaitsForABackgroundFetchAsLongAsItMoves`), on the same clock: a held client waits for
   a fetch that has just begun, any client for one without a length or with a staged part; a fetch that stands still, has no answer yet or
   whose replica shuts down is cut, at once or at the next look; a client that is not held cuts it, or waits at most 2 s.
+- Unit (`internal/proxy`, `TestR_REPO_078_AClientThatAsksForAPartTakesOverWhatItsOwnFetchWouldSpool`): a client that asks for a part cuts
+  the background fetch of a file that is spooled and waits for one that is staged, as the signal of another replica says it.
 - Integration (`proxy`, `TestR_REPO_078_ARangeOfAFileAWorkerDownloadsWaitsForTheDownload`): a range asked of one replica while a worker
   downloads the file waits past the wait's bound and is served from the store; the upstream is asked once.
 - Integration (`proxy`, `TestR_REPO_078_AWorkerThatDiesWhileAClientWaitsHoldsItNoLonger`): a worker that let a client wait loses its
@@ -8055,7 +8104,7 @@ Context: R-REPO-041 lets the leader stream the body to its own client with the l
 | (b) Always stream | Also without a length | One path | A size limit crossed mid-transfer cuts the client instead of answering 502 |
 | (c) Never stream | Serve after the commit | Simplest | A 200 MiB artifact sends nothing for minutes and meets idle timeouts of the edge |
 
-**Choice:** (a). A request with `Range` or a `HEAD` is not streamed: the range is served from the stored item (R-REPO-025), the `HEAD` stores nothing. The stream never stops the fetch: a client that stalls for a minute or leaves is dropped and the fetch goes on (R-REPO-026).
+**Choice:** (a). A `HEAD` is not streamed: it stores nothing. A request with `Range` reads its part of the arriving file, since 2026-12-26 ([Q-REPO-13400](#q-repo-13400--a-file-is-read-while-it-arrives-by-every-request-of-the-replica-that-fetches-it)). The stream never stops the fetch: a client that stalls for a minute or leaves is dropped and the fetch goes on (R-REPO-026).
 
 **Rationale:** The development agent would revisit it when a format needs conditional first fetches.
 
@@ -8074,6 +8123,8 @@ Context: R-REPO-025 says so and does not say what the requests that waited for t
 | (c) Spool for the waiters | Hand the spool file to the followers | One fetch | A spool is the pod's scratch space and its lifetime is the request's (INV-13) |
 
 **Choice:** (a). The `Cache-Status` header of a streamed response is written before the commit result is known and says `stored`.
+Since 2026-12-26 a request that reads the file while it arrives ([Q-REPO-13400](#q-repo-13400--a-file-is-read-while-it-arrives-by-every-request-of-the-replica-that-fetches-it))
+is no longer one that waited: it gets the verified body or its part from the spool, for as long as it reads. (a) holds for the others.
 
 **Rationale:** The development agent would revisit it if the outage case needs the fetch collapsed.
 
@@ -16539,6 +16590,72 @@ page says "about". **Not measured:** which requests the community repository cou
 
 **Applied in the spec:** [formats/nuget.md](formats/nuget.md) R-NUGET-046, H-4199; R-REPO-024, R-REPO-062, R-REPO-067, R-REPO-069, R-REPO-073, R-REPO-3270; [api-and-ui.md](api-and-ui.md) R-API-013, R-UI-082, R-UI-188.
 
+### Q-REPO-13400 · A file is read while it arrives by every request of the replica that fetches it
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-RANGEWAIT-1) — selected from the options below; it stands until
+the owner objects. **Built:** `Arrival` of [blob/arrival.go](../../internal/blob/arrival.go), `arriving`, `awaitReading` and
+`arrivingReader` of [proxy/arriving.go](../../internal/proxy/arriving.go), `ServeArriving` of
+[edge/arriving.go](../../internal/api/edge/arriving.go), `Host.arriving` of
+[formathost/arriving.go](../../internal/formathost/arriving.go). Tests: the acceptance criteria of R-REPO-026.
+
+Context: only the leader's whole answer was sent while the file arrived. A request for a part, and every request that joined a flight,
+waited for the whole transfer, the checks and the commit, though the bytes lay on the replica's own disk.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every request of the fetching replica reads the arriving file (chosen) | One mechanism for a part and for a second client; the end of the file stays behind the checks | Another replica and a staged file keep waiting ([H-2927](#h-2927--a-client-waits-without-a-byte-for-an-artifact-another-client-is-fetching-or-any-fetch-is-committing), [H-2928](#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact)) |
+| (b) Only the leader's part is read from the passing body | Smaller | The next request for the same file is a follower and waits |
+| (c) The range is passed to the upstream | Works on every replica | Each part leaves unchecked, the last one too: a file fetched in parts would pass no check and no gate; two transfers whose bytes can differ |
+| (d) The whole file is answered with `200` | Small; RFC 9110 allows it | A client that wanted a part gets the whole file, at the upstream's pace; a follower is not helped |
+| (e) Leave the wait | Nothing to build | A slow upstream looks like a dead one |
+
+**Choice:** (a). The leader's whole answer keeps its stream (R-REPO-041): the engine's busiest path, and it already gets its bytes early.
+
+**Applied in the spec:** R-REPO-025, R-REPO-026, R-REPO-078 rules 1 and 2, Q-REPO-94, Q-REPO-95, H-2927, H-2928;
+[storage.md](storage.md) R-STOR-004.
+
+### Q-REPO-13410 · Everything but a file's last 64 KiB may leave before the checks, to a part as to the whole
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-RANGEWAIT-1) — selected from the options below; it stands until
+the owner objects. **Built:** `arrivingReader.next` and `passTail` of [proxy/arriving.go](../../internal/proxy/arriving.go). Tests:
+`TestR_REPO_041_ARefusedFileIsCompletedByNoReader`, `TestR_MAL_013_AReaderOfAnArrivingFilePassesTheGateOfItsBody`.
+
+Context: a part that ends before the file's last 64 KiB is a complete response, sent before the file is checked.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Everything but the file's last 64 KiB, to a part as to the whole (chosen) | The bytes a first client's whole answer gets early already; nobody has the whole file before its checks | R-REPO-041 no longer promises that every complete response was checked. A client that joins parts of two fetches, the first of them refused, holds bytes of both, as one that resumes a cut whole answer does already |
+| (b) A part waits for the checks | That promise stays | A request for a part waits as before |
+| (c) Parts only where the address fixes the digest | A wrong byte is found at the end | It is found after the part left, as in (a) |
+
+**Choice:** (a). Where nothing may leave early (`HoldFill`: a strict malware gate, a signature gate, a provisional vulnerability check),
+no part does either. The withheld bytes are the file's last, not the range's: a Bastion, which verifies each answer it passes on, holds
+back the range's ([bastion.md](bastion.md) Q-BAS-197). Where an announced SHA-256 binds the fetch, a part carries the file's `ETag`, by
+which a client keeps parts of one file together (`If-Range`).
+
+**Applied in the spec:** R-REPO-041; [remote-repositories.md](../security/remote-repositories.md).
+
+### Q-REPO-13420 · A reader holds the spooled file until it ends, each write within a minute
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-RANGEWAIT-1) — selected from the options below; it stands until
+the owner objects. **Built:** `Arrival.Retain` and `Release`, `Spooled.Close` of [blob/spool.go](../../internal/blob/spool.go),
+`arrivingChunk` and `writeTimeout` of `internal/proxy`. Tests: `TestR_STOR_004_ABodyIsReadWhileItArrives`,
+`TestR_REPO_026_AReaderThatStallsLetsTheFileGo`.
+
+Context: a reader slower than the upstream still reads the spooled file when the fetch has ended.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The file stays until its last reader ended (chosen) | One source from the first byte to the last; one file per fetch however many read it | A slow reader holds its share of the spool's budget after the commit |
+| (b) At the commit a reader moves to the stored entry | The spool is free with the fetch | Two sources in one answer, and the entry can hold another fetch's bytes |
+
+**Choice:** (a), with this bound: a write carries at most 256 KiB, and a client that does not take it within a minute is dropped. So a
+reader keeps at least 4.4 KiB/s and holds a file for at most 4 minutes per MiB (37 MiB: two and a half hours; 1 GiB: under three days),
+longer only where the installation paces its downloads below that ([usage-and-limits.md](usage-and-limits.md) R-LIM-023). A slow first client holds the same
+file at least as long. The size is bounded by the remote's `limits.maxArtifactBytes`, all files together by `storage.spool.max_bytes`.
+
+**Applied in the spec:** R-REPO-026; [storage.md](storage.md) R-STOR-004.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -16715,21 +16832,31 @@ pointed at a registry whose images are private. The first pull answers the regis
 
 ### H-2927 · A client waits without a byte for an artifact another client is fetching, or any fetch is committing
 
-Component: the flights of R-REPO-026. Subject: a client that asks for an artifact while another client's fetch of it runs (a follower on
-the same replica, a waiter on another), or while any fetch of it commits. Live for every format. The client receives nothing until the
-entry has committed, or, on another replica, for `proxy.fetch_wait_timeout_seconds` (120 s), after which it fetches the whole artifact again
-(not beside a background fetch whose lock says that it knows of the client, Q-REPO-734); a resume after a
-dropped connection is such a request while the first fetch runs on, detached; a drain cancels a fill still running 5 s before its deadline
-(R-STOR-004 step 8). R-REPO-078 rule 1 closes it for a background fetch whose upstream exchange runs, except for a client that is held anyway, and rule 2 gives the leader's own client its last bytes before the commit where the address fixes the digest; a follower, a waiter and a client of a fetch past its exchange still wait. What makes it real: an artifact whose transfer or commit lasts longer
-than a client's read timeout (a model file of tens of GB, `huggingface_hub`'s seconds); the client's retry after the commit is served from
-the store.
+Component: the flights of R-REPO-026. Subject: a client that asks for an artifact another fetch is receiving or committing. The replica
+that fetches reads the file to every client while it arrives (Q-REPO-13400). These still receive nothing before the commit, live for
+every format:
+
+| The client | Waits |
+|---|---|
+| asks another replica than the one that fetches | for the stored entry, at most `proxy.fetch_wait_timeout_seconds` (120 s), then fetches the whole artifact again; not beside a background fetch whose lock says that it knows of the client (Q-REPO-734) |
+| asks for a file that is staged, continued from a stage, or announced without a length | for the commit |
+| of a fill held from its clients (R-REPO-041) | for the checks and the commit |
+| of a background fetch past its exchange, or held anyway (R-REPO-078 rule 1) | for the commit |
+| has all but the last 64 KiB | for the checks, and for the commit unless the address fixes the digest (R-REPO-078 rule 2) |
+
+A resume after a dropped connection is such a request while the first fetch runs on, detached; a drain cancels a fill still running 5 s
+before its deadline (R-STOR-004 step 8). What makes it real: an artifact whose transfer or commit lasts longer than a client's read
+timeout, a model file of tens of GB for example; a retry after the commit is served from the store.
 
 ### H-2928 · A range of an artifact that is not stored waits for the whole artifact
 
-Component: the remote request path (R-REPO-025). Subject: a client that resumes with `Range` an artifact the remote has not stored. Live for
-every format. The whole artifact is fetched first, then the range is served: the client receives no byte for the whole transfer and the
-commit. What makes it real: a resume of a large file after a fill failed or was cut; `huggingface_hub` and llama.cpp resume with
-`Range: bytes=<n>-` ([formats/huggingface.md](formats/huggingface.md)). R-REPO-078 leaves it as it is: a ranged request waits for a background fetch as long as it moves (rule 1), else for its own whole transfer and commit; the tail released at verification (rule 2) serves a whole body only.
+Component: the remote request path (R-REPO-025). Subject: a request with `Range` for an artifact the remote has not stored, where the
+file cannot be read while it arrives ([Q-REPO-13400](#q-repo-13400--a-file-is-read-while-it-arrives-by-every-request-of-the-replica-that-fetches-it)).
+Live for every format: a file above one part (`storage.uploads.part_size`, 16 MiB by default) that no hook of its format reads, since it
+is staged and lies in no spool; one without an announced length; a fetch on another replica; several ranges, or a condition only the
+stored file answers. The client receives no byte for the whole transfer and the commit. What makes it real: the resume of a large file
+after a fill failed or was cut. R-REPO-078 leaves it as it is: the request waits for a background fetch as long as it moves (rule 1),
+else for its own whole transfer and commit.
 
 ### H-4010 · After the update that brings R-REPO-080 a Debian repository has no signing key until a manager rotates
 

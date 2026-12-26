@@ -451,8 +451,9 @@ request to the upstream (HF-5).
   `HEAD`'s value [V-code]; llama.cpp fetches GGUF files, which the Hub keeps in LFS, so for them the two agree [I].
 - **Signed links** are never used: the route declares no `ClientDigest`, because neither client checks a digest (R-STOR-071; R-STOR-070
   condition 1).
-- **Ranges** of a stored file are served by R-STOR-012. A range of a file not yet stored waits for the whole file (R-REPO-025,
-  [H-2928](../repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact)).
+- **Ranges** of a stored file are served by R-STOR-012. A range of a file not yet stored is read while the file arrives (R-REPO-026); of
+  one above one part, which is staged, it waits for the whole file
+  ([H-2928](../repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact)).
 
 Acceptance criteria:
 
@@ -605,7 +606,7 @@ R-STOR-114, R-STOR-118); integration `TestR_HF_011_AFileOf49GB` (HF-3).
   commit (R-REPO-078 rule 2); a background download a client asks for at the same time yields to the client (R-REPO-078 rule 1).
 - **Commit.** A file of 50 GB is committed in parts raised to fit the object store's 10,000 (R-STOR-006), within
   `storage.upload.commit_deadline` (one hour by default) when the object store takes 14 MB/s or more.
-- **Ranges and resumes** follow R-HF-006: a resume of a stored file is a 206; a resume of a file another fetch still transfers waits
+- **Ranges and resumes** follow R-HF-006: a resume of a stored file is a 206; a resume of a staged file another fetch still transfers waits
   ([H-2927](../repositories-and-proxy.md#h-2927--a-client-waits-without-a-byte-for-an-artifact-another-client-is-fetching-or-any-fetch-is-committing)).
 
 Acceptance criteria — "large" is tested by a declared size and a few streamed bytes, never by a large body:
@@ -1982,7 +1983,7 @@ limits; the Xet reads above the threshold of R-HF-033 and R-HF-034. A screen of 
   404 `EntryNotFound` with `X-Repo-Commit`, which the client caches as an absence [V-run]; a dataset script in a commit is refused by
   `datasets` itself [V-doc].
 - **Ranges:** `HfFileSystem` and `load_dataset(streaming=True)` read a Parquet file by ranges [V-run]; a range of a stored file is a 206
-  (R-STOR-012), a range of a file not yet stored waits for the whole file
+  (R-STOR-012), a range of a file not yet stored is read while it arrives (R-REPO-026), or waits for the whole file where that is staged
   ([H-2928](../repositories-and-proxy.md#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact)).
 - **Data on another host** named by the card is read by the client from there
   ([H-4302](#h-4302--a-dataset-whose-card-names-data-on-another-host-is-read-from-that-host)).

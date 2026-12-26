@@ -197,18 +197,33 @@ flowchart LR
 
 ## What the first client receives before the checks end
 
-The request that fetches (the leader) may get the body while it arrives; every other request of the flight is served from the stored
-item, through the format's serve check and the gates ([artifact.go](../../internal/proxy/artifact.go) `artifactBody`, `fillHeld`,
-`tailAtVerification`; [integrity.go](../../internal/proxy/integrity.go) `stream`). A fill takes one of three roads:
+The request that fetches (the leader) may get the body while it arrives, and so may every other `GET` of the same replica for the file,
+whole or with one range ([artifact.go](../../internal/proxy/artifact.go) `artifactBody`, `fillHeld`, `tailAtVerification`;
+[integrity.go](../../internal/proxy/integrity.go) `stream`; [arriving.go](../../internal/proxy/arriving.go)). **The file's last 64 KiB
+never leave before its checks**, to whichever request: the end a client gets is a checked file's. A part that ends before them is a
+complete answer of unchecked bytes, of the same standing as the head of a whole answer
+([H-5111](#h-5111--parts-of-a-refused-fetch-and-of-a-later-one-can-meet-in-one-client),
+[Q-REPO-13410](../spec/repositories-and-proxy.md#q-repo-13410--everything-but-a-files-last-64-kib-may-leave-before-the-checks-to-a-part-as-to-the-whole)).
+The requests that wait are served from the stored item, through the format's serve check and the gates.
 
-| Road | When | What the leader receives when a check refuses |
+```mermaid
+flowchart LR
+  B["bytes before the last 64 KiB"] -- "as they arrive" --> C[every client that reads the file]
+  L[the last 64 KiB] --> K{"digests, hook,<br/>gate, commit"}
+  K -- pass --> C
+  K -- refuse --> X["cut, or the refusal<br/>where no byte was sent"]
+```
+
+A fill takes one of three roads:
+
+| Road | When | What a client that reads the arriving file receives when a check refuses |
 |---|---|---|
-| Held whole | the malware gate is strict, a signature gate applies, or the vulnerability check before the fetch is provisional (`HoldFill`, R-VULN-015); the format's hook reads the path and does not stream it; the body fits in 64 KiB or announces no length; a `Range` request; a resumed staged fill | no byte; the answer every request of the flight gets (`502`, the gate's refusal) |
-| Streamed | every other `GET` | the status line, the announced length and at most all but the last 64 KiB, then the connection is closed (HTTP/2: the stream reset), so the client's own length check fails |
+| Held whole | the malware gate is strict, a signature gate applies, or the vulnerability check before the fetch is provisional (`HoldFill`, R-VULN-015); the format's hook reads the path and does not stream it; the body fits in 64 KiB or announces no length; a resumed staged fill; a `Range` of a staged file | no byte; the answer every request of the flight gets (`502`, the gate's refusal) |
+| Streamed | every other `GET` | the status line, the announced length and at most all but the file's last 64 KiB (a part that ends before them whole), then the connection is closed (HTTP/2: the stream reset), so the client's own length check fails |
 | Streamed, tail at verification | the address fixes a SHA-256 the body is verified against (R-REPO-078 rule 2: OCI and Ollama by digest, Debian's by-hash files, a Hugging Face LFS file, a Conda shard, an RPM repodata file) | as streamed; the last 64 KiB leave after the hook and the gate below, before the commit |
 
 On both streamed roads these run before the last 64 KiB leave, and a refusal cuts the answer: the announced digests, the format's hook
-(`InspectFill`), the gate of the body's digest (`BodyGate`: a digest already known `infected` is refused,
+(`InspectFill`), the gate of the body's digest (`BodyGate`, asked for each request: a digest already known `infected` is refused,
 [Q-REPO-726](../spec/repositories-and-proxy.md#q-repo-726--the-streamed-first-answer-of-a-miss-passes-the-gate-of-its-digest-before-its-tail)),
 and, unless the tail left at verification, the commit (another digest committed first, a format's commit hook such as Debian's). Measured
 with a client: a `.vsix` of 97 KiB whose identity or known-infected digest is refused reaches it as `200` with its length and its first
@@ -221,7 +236,9 @@ only after a client has the whole file:
 | The vulnerability scan of an image | the first pulls, unless `onMissingData: block` | the block of its findings ([H-814](image-scanning.md#h-814--the-first-pull-of-a-remote-image-is-served-before-it-is-scanned)) |
 | An RPM package against its root's rows, when it was fetched before the parse | every client until the parse | a fresh fetch held to the rows, the stored file removed when it differs ([H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it)) |
 
-A write to a client that stalls is bounded by one minute, after which that client is dropped and the fetch goes on.
+A write to a client that stalls is bounded by one minute, after which that client is dropped and the fetch goes on. A client that reads
+slowly keeps the spooled file, and its share of `storage.spool.max_bytes`, for at most 4 minutes per MiB
+([Q-REPO-13420](../spec/repositories-and-proxy.md#q-repo-13420--a-reader-holds-the-spooled-file-until-it-ends-each-write-within-a-minute)).
 
 <details>
 <summary>Per format: what is held, what streams, and what checks a file before its last bytes leave</summary>
@@ -561,6 +578,8 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 - [H-3920](#h-3920--a-version-the-upstream-deleted-shows-no-mark-until-something-else-fetches-its-document): a version the upstream deleted shows no mark until something else fetches its document.
 - [H-5013](#h-5013--a-refused-file-is-fetched-again-after-five-minutes-by-each-replica-for-itself): a file Quader refuses is fetched again after five minutes, by each replica for itself, and a repaired one is seen up to five minutes late.
 - [H-5094](#h-5094--a-pace-holds-the-minute-of-the-remotes-that-have-one): a pace holds the minute of the remotes that have one, not the hour.
+- [H-5111](#h-5111--parts-of-a-refused-fetch-and-of-a-later-one-can-meet-in-one-client): a client that joins parts of a refused fetch
+  with parts of a later one holds bytes of both.
 
 ### H-610 · A hostile upstream can direct the credential to every `sendCredentials` host
 
@@ -764,3 +783,20 @@ the host of Chocolatey's preset starts with a pace of 15 ([formats/nuget.md](../
 
 What makes it real: an upstream that turns the whole installation away for a while. Who sets the pace: whoever writes the remote's settings;
 for a registry of the project `upstream`, a holder of `repositories:write-config`. Give every remote of such a host a pace.
+
+### H-5111 · Parts of a refused fetch and of a later one can meet in one client
+
+Component: the parts of a file that leave while it arrives ([arriving.go](../../internal/proxy/arriving.go), R-REPO-026, R-REPO-041).
+
+Subject: a client that reads a remote's file in parts, or resumes a cut answer. Live for every remote, for a file that is not held from
+its clients. A part that ends before the file's last 64 KiB is complete before the checks. When they refuse the file, Quader stores
+nothing and the client keeps the part; a client that joins it with parts of a later fetch holds bytes of both.
+
+| Case | What holds |
+|---|---|
+| An announced SHA-256 binds the fetch | Every part carries the file's `ETag`, by which a client can ask for parts of one file only (`If-Range`) |
+| None is announced, or the policy does not bind it | The parts carry no `ETag`: only a digest the client has from elsewhere tells |
+| A strict malware gate, a signature gate or a provisional vulnerability check | No part leaves before the checks |
+
+What makes it real: an upstream whose file is refused and later served with other bytes, and a client that does not check the joined file.
+A client that checks it against the file's digest refuses it.

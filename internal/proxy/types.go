@@ -244,6 +244,9 @@ type Request struct {
 	// storing repository, so that no byte of content without a verdict reaches a client (malware-scanning.md R-MAL-015, Q-MAL-30).
 	// The engine sets it itself for a miss whose vulnerability verdict the stored file may change (R-VULN-015, formats/alpine.md Q-APK-11880).
 	HoldFill bool
+	// Arriving answers the request from the file while a client's fetch on this replica receives it (R-REPO-026); nil waits for the stored
+	// file. The host sets it for a GET whose headers can be answered before the file is stored.
+	Arriving *ArrivingAnswer
 	// BodyGate decides, on the row of its digest, a verified body the engine gives its client itself rather than through Serve: the
 	// first answer of a miss before its withheld tail leaves (Q-REPO-726), and a body it passes on unstored, because the object store
 	// cannot take it (R-STOR-036) or the remote passes artifacts through (R-REPO-044). nil passes it; an error is the answer instead of

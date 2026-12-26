@@ -618,6 +618,7 @@ func documentRequest(rq Request, docPath, variant string) Request {
 	doc := rq
 	doc.Path, doc.Variant, doc.Kind, doc.Mode, doc.Version = docPath, variant, Metadata, Normal, ""
 	doc.Expected, doc.Serve, doc.Hit, doc.Headers, doc.Streamed, doc.HoldFill, doc.BodyGate, doc.Uncounted = Digests{}, nil, nil, nil, nil, false, nil, nil
+	doc.Arriving = nil
 	return doc
 }
 

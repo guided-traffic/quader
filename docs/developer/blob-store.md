@@ -26,6 +26,7 @@ the verifying reader or a range.
 | [fence.go](../../internal/blob/fence.go) | `Fence` (the guards refuse every write and every delete outside `_probe/` once it is set, Q-BAK-137), `MarkerWatch` (the component `marker-watch`: reads the markers each minute, sets the fence, writes the sign of life `_probe/predecessor-<incarnation>`, the readiness check `objectStoreMarker`), `Predecessors` (the signs a resume reads, Q-BAK-134, Q-BAK-135) |
 | [spool.go](../../internal/blob/spool.go) | `Spool`: admission, the budget, spool files, the single hashing pass (its file written through `syncwrite.Writer`, flushed every 32 MiB, Q-STOR-486), cleanup |
 | [store.go](../../internal/blob/store.go), [commit.go](../../internal/blob/commit.go) | `Store`, `Ingest`, `Bound` (a body parsed as it arrives, held to `Ingest`'s maximum, ADR-629), `Commit` (the commit protocol), `Lookup` |
+| [arrival.go](../../internal/blob/arrival.go) | `Arrival`: a body of announced length read while the spool receives it |
 | [transfer.go](../../internal/blob/transfer.go) | single `PutObject` or multipart from the spool file, part sizing, abort; `preparePart`, the checksum pass of a part that also hashes the plaintext, compared with the upload before the last part is sent |
 | [staged.go](../../internal/blob/staged.go), [spool_segment.go](../../internal/blob/spool_segment.go) | the staging area of the upload sessions: `SessionKey`, `Staged` (a blob that is in the bucket already, committed by a server-side copy), `Spool.IngestSegment` (one part of a request, behind the recorded tail, through the session's hash functions) |
 | [gc_uploads.go](../../internal/blob/gc_uploads.go) | the session step of a collection run: expiry, `RemoveSession`, the cleaning of each session on its own connection (R-STOR-054) |
@@ -94,6 +95,10 @@ Store.Ingest(body, IngestOptions) ─▶ *Spooled ─▶ Store.Commit(spooled, l
   the directory holds anything else (the error names the entry; `lost+found` of a fresh volume is tolerated), so a
   misconfigured `storage.spool.dir` cannot wipe a data directory. `Spooled.Close` removes the file and returns the
   budget; it is idempotent, and `Ingest` closes its own result on every error path. The caller closes after `Commit`.
+- `IngestOptions.Arriving` is called with an `Arrival` before the first byte of a body of announced length (the remote engine's readers,
+  R-REPO-026). `ReadAt` waits until its bytes are there, or answers the error the body ended with. Each reader calls `Retain` before it
+  reads and `Release` after: the file and the budget go when `Close` and the last `Release` have run. Bytes read this way are unverified;
+  what may leave is the caller's to decide.
 - The free-space probe is `statfs` (`spool_unix.go`); on a platform without it the `min_free_bytes` check is skipped.
 
 All errors are `*errs.Error` values with the sentinel as cause (`errors.Is(err, blob.ErrSpoolFull)`).

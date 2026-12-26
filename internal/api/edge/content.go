@@ -88,15 +88,32 @@ func ServeItem(w http.ResponseWriter, r *http.Request, it items.Item, open func(
 	hd.Set("Cache-Control", CacheControl(r))
 	hd.Set("Repr-Digest", reprDigest(r.Header, it.Digest[:], it.SHA512))
 	hd.Set("Content-Type", it.MediaTypeOrDefault())
+	return serveFile(w, r, file{path: it.Path, size: it.Size, etag: etag, modified: modified, header: hd}, open, o)
+}
+
+// file is what [serveFile] answers a request from: a stored file, or one that is still arriving ([ServeArriving]).
+type file struct {
+	path     string
+	size     int64
+	etag     string    // "" for a file whose content address is not known yet
+	modified time.Time // zero for a file that is not stored yet
+	header   http.Header
+	// arriving says that the end of the body waits for a verdict: a body that ends early was refused, which its fetch has logged.
+	arriving bool
+}
+
+// serveFile is [ServeItem] from the conditional headers on.
+func serveFile(w http.ResponseWriter, r *http.Request, f file, open func(*items.Range) (io.ReadCloser, error), o ServeOptions) error {
+	hd := f.header
 	content := func() http.ResponseWriter {
-		cw := caller.ContentWriterFor(w, r, httpserver.ContentFile, fileName(it.Path))
+		cw := caller.ContentWriterFor(w, r, httpserver.ContentFile, fileName(f.path))
 		for k, v := range hd {
 			cw.Header()[k] = v
 		}
 		return cw
 	}
 
-	switch evaluate(r, etag, modified) {
+	switch evaluate(r, f.etag, f.modified) {
 	case notModified:
 		content().WriteHeader(http.StatusNotModified)
 		return nil
@@ -104,18 +121,18 @@ func ServeItem(w http.ResponseWriter, r *http.Request, it items.Item, open func(
 		httpserver.Problem(w, r, errs.E(errs.PreconditionFailed, errs.CodePreconditionFailed, "A precondition of the request does not hold."))
 		return nil
 	}
-	start, length, rr := byteRange(r, etag, modified, it.Size)
+	start, length, rr := byteRange(r, f.etag, f.modified, f.size)
 	status := http.StatusOK
 	switch rr {
 	case unsatisfiable:
-		w.Header().Set("Content-Range", "bytes */"+strconv.FormatInt(it.Size, 10))
+		w.Header().Set("Content-Range", "bytes */"+strconv.FormatInt(f.size, 10))
 		httpserver.Problem(w, r, errs.E(errs.RangeNotSatisfiable, errs.CodeRangeNotSatisfiable, "The requested range is not satisfiable."))
 		return nil
 	case partialContent:
 		status = http.StatusPartialContent
-		hd.Set("Content-Range", "bytes "+strconv.FormatInt(start, 10)+"-"+strconv.FormatInt(start+length-1, 10)+"/"+strconv.FormatInt(it.Size, 10))
+		hd.Set("Content-Range", "bytes "+strconv.FormatInt(start, 10)+"-"+strconv.FormatInt(start+length-1, 10)+"/"+strconv.FormatInt(f.size, 10))
 	default:
-		start, length = 0, it.Size
+		start, length = 0, f.size
 	}
 	hd.Set("Content-Length", strconv.FormatInt(length, 10))
 	if r.Method == http.MethodHead {
@@ -143,7 +160,7 @@ func ServeItem(w http.ResponseWriter, r *http.Request, it items.Item, open func(
 	}
 	if o.Link != nil && status == http.StatusOK {
 		if link, ok := o.Link(); ok {
-			writeRedirect(w, r, it, link)
+			writeRedirect(w, r, f.path, link)
 			if o.Linked != nil {
 				o.Linked(link)
 			}
@@ -163,7 +180,11 @@ func ServeItem(w http.ResponseWriter, r *http.Request, it items.Item, open func(
 		}
 		// The held-back bytes were not released, or the object store failed in the
 		// middle of the body.
-		httpserver.Logger(r.Context()).Error("a download was aborted", "path", it.Path, "error", err)
+		if f.arriving {
+			httpserver.Logger(r.Context()).Info("a download was cut: the file did not arrive whole or was refused", "path", f.path, "error", err)
+		} else {
+			httpserver.Logger(r.Context()).Error("a download was aborted", "path", f.path, "error", err)
+		}
 		panic(http.ErrAbortHandler)
 	}
 	if start == 0 && o.Served != nil {
@@ -176,8 +197,8 @@ func ServeItem(w http.ResponseWriter, r *http.Request, it items.Item, open func(
 // Cache-Control: no-store and Content-Length: 0, through the content writer, which sets the content headers of R-ARCH-007 on every
 // answer of a content route; none of ETag, Last-Modified, Accept-Ranges and Repr-Digest, which describe a body the redirect does
 // not have. The link is a bearer for its life: it goes into this header and nowhere else.
-func writeRedirect(w http.ResponseWriter, r *http.Request, it items.Item, link object.Link) {
-	cw := caller.ContentWriterFor(w, r, httpserver.ContentFile, fileName(it.Path))
+func writeRedirect(w http.ResponseWriter, r *http.Request, path string, link object.Link) {
+	cw := caller.ContentWriterFor(w, r, httpserver.ContentFile, fileName(path))
 	h := cw.Header()
 	h.Set("Location", link.URL)
 	h.Set("Cache-Control", "no-store")

@@ -47,7 +47,7 @@ type spoolingItems struct {
 }
 
 func (s *spoolingItems) Spool(ctx context.Context, body io.Reader, o items.IngestOptions) (*items.Spooled, error) {
-	return s.spool.Ingest(ctx, body, blob.IngestOptions{ContentLength: o.ContentLength})
+	return s.spool.Ingest(ctx, body, blob.IngestOptions{ContentLength: o.ContentLength, Arriving: o.Arriving})
 }
 
 func (s *spoolingItems) Commit(ctx context.Context, spec items.CommitSpec) (items.CommitResult, error) {

@@ -718,6 +718,7 @@ export interface DocPages {
     | 'without-an-alert';
   'operate/troubleshooting':
     | 'a-download-is-refused'
+    | 'a-first-download-waits'
     | 'a-remotes-file-is-refused'
     | 'browser-login-of-a-command-line-tool'
     | 'collect-a-support-bundle'

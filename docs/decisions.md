@@ -22620,10 +22620,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-395 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+398 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 395 questions</summary>
+<summary>Q-REPO: 398 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23022,6 +23022,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-8413](spec/repositories-and-proxy.md#q-repo-8413--no-remote-has-a-pace-by-default-and-a-preset-may-carry-its-upstreams) | No remote has a pace by default, and a preset may carry its upstream's | Decided by the development agent on 2026-12-25 | (a) and (d). | — |
 | [Q-REPO-8570](spec/repositories-and-proxy.md#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image) | A read refused until its image is scanned downloads the image | Decided by the development agent on 2026-12-26 | (b). | [ADR-919](#adr-919--a-format-hands-the-host-a-read-that-is-refused-until-its-image-is-scanned) |
 | [Q-REPO-8610](spec/repositories-and-proxy.md#q-repo-8610--the-first-version-that-is-no-upstreams-is-a-names-first-publish) | The first version that is no upstream's is a name's first publish | Decided by the development agent on 2026-12-25 | — | [ADR-918](#adr-918--the-format-contract-gains-the-mark-of-an-upstreams-version-and-the-count-of-own-versions) |
+| [Q-REPO-13400](spec/repositories-and-proxy.md#q-repo-13400--a-file-is-read-while-it-arrives-by-every-request-of-the-replica-that-fetches-it) | A file is read while it arrives by every request of the replica that fetches it | Decided by the development agent on 2026-12-26 | (a) Every request of the fetching replica reads the arriving file | — |
+| [Q-REPO-13410](spec/repositories-and-proxy.md#q-repo-13410--everything-but-a-files-last-64-kib-may-leave-before-the-checks-to-a-part-as-to-the-whole) | Everything but a file's last 64 KiB may leave before the checks, to a part as to the whole | Decided by the development agent on 2026-12-26 | (a) Everything but the file's last 64 KiB, to a part as to the whole | — |
+| [Q-REPO-13420](spec/repositories-and-proxy.md#q-repo-13420--a-reader-holds-the-spooled-file-until-it-ends-each-write-within-a-minute) | A reader holds the spooled file until it ends, each write within a minute | Decided by the development agent on 2026-12-26 | (a), with this bound: a write carries at most 256 KiB, and a client that does not take it within a minute is dropped. | — |
 
 </details>
 
