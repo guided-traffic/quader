@@ -2,6 +2,7 @@ package repodata
 
 import (
 	"bufio"
+	"bytes"
 	"compress/bzip2"
 	"compress/gzip"
 	"encoding/xml"
@@ -261,6 +262,8 @@ type rootSpec struct {
 	local      string
 	prefixes   map[string]string
 	childSpace string
+	// alone holds the document to one root element with nothing but white space, comments and declarations around it.
+	alone bool
 	// child returns the reader of a child element of interest, or nil to skip the element.
 	child func(xml.StartElement) element
 }
@@ -271,7 +274,7 @@ func stream(r io.Reader, spec rootSpec, lim Limits) (int, error) {
 	g := newGuard(r, spec.file, lim)
 	dec := xml.NewDecoder(g)
 	dec.Strict = true
-	depth, count := 0, 0
+	depth, count, roots := 0, 0, 0
 	var cur element
 	var start int64
 	for {
@@ -284,6 +287,9 @@ func stream(r io.Reader, spec rootSpec, lim Limits) (int, error) {
 			if depth != 0 {
 				return count, invalid(spec.file, "the document ends inside an element")
 			}
+			if spec.alone && roots == 0 {
+				return count, invalid(spec.file, "no root element")
+			}
 			return count, nil
 		}
 		if err != nil {
@@ -292,6 +298,11 @@ func stream(r io.Reader, spec rootSpec, lim Limits) (int, error) {
 				return count, err
 			}
 			return count, invalid(spec.file, "not well-formed XML: %v", err)
+		}
+		if spec.alone && depth == 0 {
+			if err := outsideRoot(spec.file, tok, off, &roots); err != nil {
+				return count, err
+			}
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:
@@ -342,6 +353,26 @@ func stream(r io.Reader, spec rootSpec, lim Limits) (int, error) {
 			}
 		}
 	}
+}
+
+// outsideRoot holds a token at the top of a document to rootSpec.alone, which the XML decoder does not: roots counts the root elements,
+// off is where the token starts. A byte order mark may begin the document.
+func outsideRoot(file string, tok xml.Token, off int64, roots *int) error {
+	switch t := tok.(type) {
+	case xml.StartElement:
+		if *roots++; *roots > 1 {
+			return invalid(file, "more than one root element")
+		}
+	case xml.CharData:
+		text := []byte(t)
+		if off == 0 {
+			text = bytes.TrimPrefix(text, []byte("\ufeff"))
+		}
+		if len(bytes.Trim(text, " \t\r\n")) > 0 {
+			return invalid(file, "text outside the root element")
+		}
+	}
+	return nil
 }
 
 // checkNamespaces holds the root to its name and declared prefixes, and every element below it to declaring none.

@@ -1,6 +1,7 @@
 package rpm
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -206,7 +207,7 @@ func sameDepth(ctx context.Context, st Store, tx formats.Tx, repoID int64, depth
 
 // checkDocument holds an attached document to its kind (R-RPM-011): what the merge of a virtual repository reads of it reads.
 func checkDocument(ctx context.Context, name string, body []byte) error {
-	err := repodata.CheckAttached(ctx, name, body, repodata.DefaultLimits())
+	err := repodata.CheckAttached(ctx, name, bytes.NewReader(body), repodata.DefaultLimits())
 	var re *repodata.Error
 	if errors.As(err, &re) {
 		return errs.E(errs.Unprocessable, errs.CodeRPMDocumentInvalid, "The file is no "+name+" Quader takes: "+re.Rule+".")

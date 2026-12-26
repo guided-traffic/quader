@@ -13,8 +13,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
 )
 
-// TestR_RPM_011_CheckAttached: a group file is XML whose root element is comps, an advisory file XML whose root element is updates,
-// module metadata YAML documents of a module kind; anything else is refused as ErrInvalid. Documents of a few dozen bytes.
+// TestR_RPM_011_CheckAttached: a group file is XML whose one root element is comps, an advisory file XML whose one root element is updates,
+// with nothing but white space, comments and declarations around it, module metadata YAML documents of a module kind; anything else is
+// refused as ErrInvalid. Documents of a few dozen bytes.
 // Microseconds.
 func TestR_RPM_011_CheckAttached(t *testing.T) {
 	lim := repodata.DefaultLimits()
@@ -25,6 +26,14 @@ func TestR_RPM_011_CheckAttached(t *testing.T) {
 		{repodata.NameComps, `<?xml version="1.0"?><comps><group><id>core</id></group></comps>`, true},
 		{repodata.NameComps, `<updates/>`, false},
 		{repodata.NameComps, `<comps><group>`, false},
+		{repodata.NameComps, "\ufeff<?xml version=\"1.0\"?>\n<!DOCTYPE comps>\n<!-- c -->\n<comps>\n</comps>\n<!-- c -->\n", true},
+		{repodata.NameComps, "", false},
+		{repodata.NameComps, "a text of no element\n", false},
+		{repodata.NameComps, `<?xml version="1.0"?>`, false},
+		{repodata.NameComps, "a text<comps/>", false},
+		{repodata.NameComps, "<comps/>a text", false},
+		{repodata.NameComps, "<comps/><![CDATA[a text]]>", false},
+		{repodata.NameComps, `<comps/><comps/>`, false},
 		{repodata.NameUpdateinfo, `<updates><update type="security"><id>A-1</id></update></updates>`, true},
 		{repodata.NameUpdateinfo, `<comps/>`, false},
 		{repodata.NameModules, "---\ndocument: modulemd\nversion: 2\n---\ndocument: modulemd-defaults\nversion: 1\n", true},
@@ -33,7 +42,7 @@ func TestR_RPM_011_CheckAttached(t *testing.T) {
 		{repodata.NameModules, "", false},
 		{"other.xml", `<comps/>`, false},
 	} {
-		err := repodata.CheckAttached(t.Context(), c.name, []byte(c.doc), lim)
+		err := repodata.CheckAttached(t.Context(), c.name, strings.NewReader(c.doc), lim)
 		if c.ok != (err == nil) || (err != nil && !errors.Is(err, repodata.ErrInvalid)) {
 			t.Errorf("CheckAttached(%s, %q) = %v; want ok %v", c.name, c.doc, err, c.ok)
 		}

@@ -6628,3 +6628,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `goremote` | requests more in the step that sets the database later, over two virtual repositories more | the step 1.0 s, most of it the wait for an audit event that was there before | the modules of one file it had | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the check is Go's own, the walk's rule is tested once.
+
+## 300. What reading every file an RPM remote serves adds (SRF-RPMREPODATA-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm` | `TestR_RPM_016_OfRepodataARemoteAsksOnlyForWhatRepoMDNames`, `TestR_RPM_015_AnAttachedDocumentOfAnUpstreamIsHeldToItsKind`; eight cases more in `TestR_RPM_015_ARemoteServesOfOtherFilesOnlyKeysAndTheTwoTextFiles`, five in `TestR_RPM_015_TheTypeOfATreesFileIsQuaders` | under 0.01 s each | documents of a few hundred bytes, one of 256 KiB in memory, four key files the repository holds | nothing measurable |
+| Unit, `internal/formats/rpm/repodata` | eight cases more in `TestR_RPM_011_CheckAttached` | under 0.01 s | a few dozen bytes | nothing |
+| Integration, `rpmremote` | two reads more in the first case | none measurable; the area takes 11 s | a key of under 1 KB, a refusal | nothing measurable |
+
+No end-to-end case and no client. With 25 formats nothing grows: the files are RPM's own.

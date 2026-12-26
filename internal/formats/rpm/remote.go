@@ -29,12 +29,14 @@ import (
 //	                                        verified with rpm.upstreamKeys and stored together; a pair the keys refuse keeps the
 //	                                        stored one; a changed repomd.xml enqueues rpm-remote-parse
 //	GET <root>/repodata/<sha256>-<type>.<ext> ─▶ an artifact, held to the SHA-256 its name carries and to the checksum the snapshot names
-//	GET <root>/repodata/<other>               ─▶ a document of the period, held to the checksum the snapshot names (PrepareFill)
+//	GET <root>/repodata/<other>               ─▶ a document of the period, held to the checksum the snapshot names (PrepareFill); 404
+//	                                             without asking the upstream where the snapshot names no such file (namedRepoMD)
 //	                                             both refused when they send a client to another server, or are a form of
 //	                                             primary that is not the list (remote_addresses.go)
 //	GET <path>/<file>.rpm                     ─▶ an artifact, held to the checksum the parsed rows name (BeforeArtifact); one no row
 //	                                             names yet is checked by the parse that names it (internal/formatdata/rpm)
-//	GET comps.xml, modules.yaml, updateinfo.xml ─▶ a document of the period
+//	GET comps.xml, modules.yaml, updateinfo.xml ─▶ a document of the period, of its kind as an upload is (remote_files.go)
+//	GET <root>/repodata/repomd.xml.key        ─▶ a document of the period, a key file as any other (remote_files.go)
 //	GET any other file ─▶ a document of the period when it is a key file, .treeinfo or .discinfo, else 404 (remote_files.go)
 //	GET signing-key.asc                       ─▶ rpm.upstreamKeys, 404 without (R-RPM-017)
 
@@ -72,7 +74,8 @@ func underRoot(root, rel string) string {
 }
 
 // UpstreamRequest maps a repository path to the same path below remote.url (R-RPM-015), every segment percent-encoded again
-// (R-REPO-025). The keys at the top and a virtual repository's member paths are Quader's and never asked.
+// (R-REPO-025). The keys at the top and a virtual repository's member paths are Quader's and never asked, nor is a metadata file without a
+// digest in its name that the folder's stored repomd.xml does not name.
 func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string) (*http.Request, error) {
 	if rc.Upstream == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "rpm: the remote has no upstream URL")
@@ -80,6 +83,11 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 	rp, ok := parsePath(p.Path)
 	if !ok || p.Folder || rp.kind == kindKey || rp.kind == kindMember {
 		return nil, errs.E(errs.NotFound, errs.CodeRPMNotFound, "The path is not one of this RPM repository.")
+	}
+	if isMetadataFile(rp) && !hashedName(rp.file) {
+		if _, err := namedRepoMD(ctx, rc, rp); err != nil {
+			return nil, err
+		}
 	}
 	u, err := upstreamurl.Path(rc.Upstream, p.Path)
 	if err != nil {
@@ -92,17 +100,17 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 	return req, nil
 }
 
-// AcceptResponse refuses a repomd.xml above MaxDocumentBytes and an other file of the tree above maxTreeFileBytes before a byte is read,
-// and bounds the body of an other file whose length is not announced; the engine bounds every other document itself.
+// AcceptResponse refuses a repomd.xml above MaxDocumentBytes and a key file or text of the tree above maxTreeFileBytes before a byte is
+// read, and bounds the body of such a file whose length is not announced; the engine bounds every other document itself.
 func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	rp, ok := parsePath(p.Path)
 	switch {
 	case !ok:
 	case isRepoMD(rp) && resp.StatusCode == http.StatusOK && resp.ContentLength > MaxDocumentBytes:
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream's "+rp.file+" is larger than 16 MiB.")
-	case rp.kind == kindOther && resp.ContentLength > maxTreeFileBytes:
+	case isTreeFile(rp) && resp.ContentLength > maxTreeFileBytes:
 		return noTreeFile()
-	case rp.kind == kindOther:
+	case isTreeFile(rp):
 		resp.Body = &treeFileBody{ReadCloser: resp.Body, left: maxTreeFileBytes}
 	}
 	return nil
@@ -121,32 +129,36 @@ func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 
 // PrepareFill holds a metadata file whose name carries no digest to the checksum the root's snapshot names for it (R-RPM-016): an older
 // upstream's repodata/primary.xml.gz is a document of the period, and a fetched copy that is not the file the stored repomd.xml names
-// is not stored (502 upstream_integrity_mismatch). It then examines the file as InspectFill does one whose name carries its digest
-// (checkAddresses). An other file of the tree is a key file or one of the two texts, or it is not stored (checkTreeFile). An attached
-// document (comps.xml) is stored as it came; repomd.xml and its signature are checked when the snapshot takes them (remote_snapshot.go).
+// is not stored (502 upstream_integrity_mismatch), nor is one it does not name. It then examines the file as InspectFill does one whose
+// name carries its digest (checkAddresses). A key file or one of the two texts of the tree is read as such (checkTreeFile), an attached
+// document as an upload is (checkUpstreamDocument); repomd.xml and its signature are checked when the snapshot takes them
+// (remote_snapshot.go).
 func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	rp, ok := parsePath(p.Path)
-	if ok && rp.kind == kindOther {
+	whole := func() io.Reader { return io.NewSectionReader(body, 0, size) }
+	switch {
+	case !ok:
+		return formats.Prepared{}, nil
+	case isTreeFile(rp):
 		return formats.Prepared{}, checkTreeFile(rp.file, body, size)
-	}
-	if !ok || !isMetadataFile(rp) || hashedName(rp.file) {
+	case rp.kind == kindDocument:
+		return formats.Prepared{}, checkUpstreamDocument(ctx, p.Path, rp.file, whole())
+	case !isMetadataFile(rp) || hashedName(rp.file):
 		return formats.Prepared{}, nil
 	}
-	md, err := snapshotRepoMD(ctx, rc, rp.root)
+	md, err := namedRepoMD(ctx, rc, rp)
 	if err != nil {
 		return formats.Prepared{}, err
 	}
-	if entries := md.At(rp.location()); len(entries) > 0 {
-		want := checksumOf(entries[0])
-		h := repodata.NewHash(want.typ)
-		if _, err := io.Copy(h, io.NewSectionReader(body, 0, size)); err != nil {
-			return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "The fetched document cannot be read.", errs.WithCause(err))
-		}
-		if hex.EncodeToString(h.Sum(nil)) != want.sum {
-			return formats.Prepared{}, digestMismatch(p.Path)
-		}
+	want := checksumOf(md.At(rp.location())[0])
+	h := repodata.NewHash(want.typ)
+	if _, err := io.Copy(h, whole()); err != nil {
+		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "The fetched document cannot be read.", errs.WithCause(err))
 	}
-	return formats.Prepared{}, checkAddresses(ctx, p.Path, md.Named(rp.location()), io.NewSectionReader(body, 0, size))
+	if hex.EncodeToString(h.Sum(nil)) != want.sum {
+		return formats.Prepared{}, digestMismatch(p.Path)
+	}
+	return formats.Prepared{}, checkAddresses(ctx, p.Path, md.Named(rp.location()), whole())
 }
 
 // digestMismatch is the 502 of a metadata file that is not the one the root's snapshot names (R-RPM-016).

@@ -943,7 +943,8 @@ const (
 
 // Codes of the rpm format (formats/rpm.md).
 const (
-	// CodeRPMNotFound: rpm_not_found (NotFound), a path that is not one of the layout of R-RPM-002 and R-RPM-014.
+	// CodeRPMNotFound: rpm_not_found (NotFound), a path that is not one of the layout of R-RPM-002 and R-RPM-014, or a file of its upstream's
+	// tree a remote does not serve (R-RPM-016).
 	CodeRPMNotFound = "rpm_not_found"
 	// CodeRPMMalformed: rpm_malformed (Unprocessable), a file that is no RPM package the reader of R-RPM-003 takes.
 	CodeRPMMalformed = "rpm_malformed"
@@ -1935,7 +1936,7 @@ var registry = []CodeInfo{
 	{CodeAPKDirectoryFull, Conflict, "apk directory is full", "With this package the indexes of its directory would hold more than Quader itself reads of one directory. The limit is Quader's own and no setting raises it. The detail names the directory, the index and the limit: delete packages the directory no longer needs, or publish into another directory. Nothing was changed. Of a virtual repository it is the answer for a Packages.adb that all its members together would make larger than that file's format holds; its packages stay served."},
 	{CodeAPKUpstreamSignatureInvalid, UpstreamFailed, "Upstream index not signed", "The upstream's apk index is not signed by a key of apk.upstreamKeys of the remote repository. Nothing was stored; a copy stored before is served until it expires. Add the upstream's key to apk.upstreamKeys if it changed its key."},
 	{CodeAPKIdentityMismatch, UpstreamFailed, "Upstream package mismatch", "The upstream answered a package file whose identity is not the one the upstream's signed index names for that file name. Nothing was stored."},
-	{CodeRPMNotFound, NotFound, "Not an RPM path", "The path is not one of an RPM repository: a package <path>/<file>.rpm, a root's repodata/<file>, or signing-key.asc at the top. A directory or file name is 1 to 255 letters, digits and ._+~^- that start with a letter, a digit or _."},
+	{CodeRPMNotFound, NotFound, "Not an RPM path", "The path is not one of an RPM repository: a package <path>/<file>.rpm, a root's repodata/<file>, or signing-key.asc at the top. A directory or file name is 1 to 255 letters, digits and ._+~^- that start with a letter, a digit or _. A remote also answers it for a file of its upstream it does not serve: one below repodata/ that the folder's repomd.xml does not name, or one that is neither a key file nor .treeinfo or .discinfo."},
 	{CodeRPMMalformed, Unprocessable, "Malformed RPM package", "The file is not an RPM package Quader reads: a lead with the magic of an RPM package, a signature header and a header within their bounds, as rpm writes them, and metadata entries of a size every reader of the repository takes. The detail names what failed. Nothing was stored."},
 	{CodeRPMNameInvalid, Unprocessable, "Invalid RPM package name", "The package's header names no valid package name: letters, digits and ._+- that start with a letter or a digit, at most 255 bytes. Nothing was stored."},
 	{CodeRPMFileName, Unprocessable, "RPM file name mismatch", "An RPM package is uploaded under the file name rpm gives it, <name>-<version>-<release>.<arch>.rpm of its header, so that the path names the package. The detail names the file name to use. Nothing was stored."},

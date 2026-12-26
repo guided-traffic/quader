@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/klauspost/compress/zstd"
 	"github.com/ulikunitz/xz"
@@ -22,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 )
 
 // createrepo reads a fixture createrepo_c wrote (testdata/make-fixtures.sh).
@@ -98,7 +100,8 @@ func TestR_RPM_016_ARepoMDThatSendsItsClientsElsewhereIsNoSnapshot(t *testing.T)
 func TestR_RPM_016_AMetadataFileThatSendsItsClientsElsewhereIsNotStored(t *testing.T) {
 	const address = "https://packages.quader.invalid/el10/"
 	h, _ := remoteWorld(tree(upstreamKey(), newRemotePkg("libfoo", "1.0", "1.el10", "x86_64")), nil)
-	rc := formats.RemoteContext{Repo: h.Repo(), Data: twinOf(h)}
+	tw := twinOf(h)
+	rc := formats.RemoteContext{Repo: h.Repo(), Data: tw}
 	ad := New().remote
 	hook, ok := ad.(formats.FillInspector)
 	if !ok {
@@ -110,6 +113,12 @@ func TestR_RPM_016_AMetadataFileThatSendsItsClientsElsewhereIsNotStored(t *testi
 		plain := formats.Path{Path: remoteRoot + "/repodata/" + name}
 		if s, streams := ad.(formats.FillStreamer); !hook.InspectsFill(p) || !streams || !s.StreamsFill(p) || hook.InspectsFill(plain) {
 			t.Error("a file whose name carries its digest is examined while it streams, any other by PrepareFill")
+		}
+		// The folder's repomd.xml names the file without a digest; one it does not name is never fetched.
+		if _, err := tw.PutRemoteRoot(context.Background(), nil, h.Ref().ID, rows.RemoteRoot{Root: remoteRoot, FetchedAt: time.Now(), RepoMD: fmt.Appendf(nil,
+			`<repomd xmlns="http://linux.duke.edu/metadata/repo"><data type="primary"><checksum type="sha256">%x</checksum>`+
+				`<location href="repodata/%s"/></data></repomd>`, sum, name)}); err != nil {
+			t.Fatal(err)
 		}
 		_, inspected = hook.InspectFill(context.Background(), rc, p, formattest.Spool(b))
 		_, prepared = ad.PrepareFill(context.Background(), rc, plain, "", bytes.NewReader(b), int64(len(b)))

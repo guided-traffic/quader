@@ -225,7 +225,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `ollama_name_unknown` | **Ollama model unknown.** The path names no model of an Ollama repository: the name is outside Ollama's grammar (a namespace of letters, digits, \_ and -, a model of those and ., each at most 80 characters), the path is none of the registry's routes, or the repository does not exist or is not visible to the caller. |
 | `repository_disabled` | **Repository disabled.** The repository is disabled and takes no part in resolution, download or deploy; the management API still works. |
 | `repository_not_found` | **Repository not found.** No repository has the requested key. |
-| `rpm_not_found` | **Not an RPM path.** The path is not one of an RPM repository: a package \<path\>/\<file\>.rpm, a root's repodata/\<file\>, or signing-key.asc at the top. A directory or file name is 1 to 255 letters, digits and .\_+~^- that start with a letter, a digit or \_. |
+| `rpm_not_found` | **Not an RPM path.** The path is not one of an RPM repository: a package \<path\>/\<file\>.rpm, a root's repodata/\<file\>, or signing-key.asc at the top. A directory or file name is 1 to 255 letters, digits and .\_+~^- that start with a letter, a digit or \_. A remote also answers it for a file of its upstream it does not serve: one below repodata/ that the folder's repomd.xml does not name, or one that is neither a key file nor .treeinfo or .discinfo. |
 | `upload_unknown` | **Upload unknown.** The upload session does not exist, has expired, is finished, or belongs to another principal, repository or name. |
 
 </details>

@@ -66,12 +66,12 @@ Where Quader ships the key of a well-known registry, the stage offers it before 
 checked it; openSUSE's own file holds an expired copy.
 
 A remote answers `502` for metadata that send dnf to another server, as `createrepo_c --baseurl` writes them, and for a package list
-whose zchunk form is another list than the plain one.
+whose zchunk form differs from the plain one. A `comps.xml`, `updateinfo.xml` or `modules.yaml` that is not one answers `502`.
 
-A remote passes on, unread, the SQLite databases some upstreams offer. The yum of Enterprise Linux 7 and older is not supported.
+It passes on unread the SQLite databases of some upstreams. The yum of Enterprise Linux 7 and older is not supported.
 
-Of a tree's other files a remote serves key files, `.treeinfo` and `.discinfo`. Fetch the rest, such as boot images, through a
-[generic](files-remote-and-virtual.md) remote of the same address.
+Beside packages it serves what `repomd.xml` names, key files, `.treeinfo` and `.discinfo`. Fetch others, such as boot images,
+through a [generic](files-remote-and-virtual.md) remote.
 
 A saved remote without **Upstream keys** whose upstream signs says so in its settings under **Upstream** once it fetched a folder's
 metadata: **Test the connection** offers the key.

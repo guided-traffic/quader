@@ -22907,10 +22907,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-118 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+119 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 118 questions</summary>
+<summary>Q-RPM: 119 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22932,7 +22932,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-16](spec/formats/rpm.md#q-rpm-16--group-module-and-advisory-files-are-uploaded-at-fixed-names-below-the-root) | Group, module and advisory files are uploaded at fixed names below the root | Decided by the development agent on 2026-12-17 | (a) `comps.xml`, `modules.yaml`, `updateinfo.xml` below the root, one each, replaced by a new upload | — |
 | [Q-RPM-17](spec/formats/rpm.md#q-rpm-17--source-packages-are-taken-and-indexed) | Source packages are taken and indexed | Decided by the development agent on 2026-12-17 | (a) Taken, indexed with the arch `src`, as `createrepo_c` does | — |
 | [Q-RPM-18](spec/formats/rpm.md#q-rpm-18--a-remote-passes-the-upstream-byte-for-byte-and-signs-nothing) | A remote passes the upstream byte for byte and signs nothing | Decided by the development agent on 2026-12-17 | (a) Pass `repomd.xml`, `.asc`, metadata and packages as fetched | — |
-| [Q-RPM-19](spec/formats/rpm.md#q-rpm-19--repomdxml-lives-600-s-hashed-files-and-packages-never-expire) | `repomd.xml` lives 600 s; hashed files and packages never expire | Decided by the development agent on 2026-12-17 | (a) `repomd.xml`, `.asc` and every unhashed file of the period (600 s); hashed metadata files and packages immutable; not found 300 s | — |
+| [Q-RPM-19](spec/formats/rpm.md#q-rpm-19--repomdxml-lives-600-s-hashed-files-and-packages-never-expire) | `repomd.xml` lives 600 s; hashed files and packages never expire | Decided by the development agent on 2026-12-17 | (a) `repomd.xml`, `.asc` and every unhashed file the remote serves (Q-RPM-680, Q-RPM-6120) of the period (600 s); hashed metadata files and packages immutable; not found 300 s | — |
 | [Q-RPM-20](spec/formats/rpm.md#q-rpm-20--with-upstream-keys-set-unsigned-or-wrongly-signed-metadata-are-not-taken) | With upstream keys set, unsigned or wrongly signed metadata are not taken | Decided by the development agent on 2026-12-17 | (a) Keep the stored pair, or `502` with none | — |
 | [Q-RPM-21](spec/formats/rpm.md#q-rpm-21--a-remote-parses-primary-in-a-job-once-per-change-of-a-root) | A remote parses `primary` in a job, once per change of a root | Decided by the development agent on 2026-12-17 | (a) A job reads a changed root's `primary` into rows | — |
 | [Q-RPM-22](spec/formats/rpm.md#q-rpm-22--no-metalink-and-no-mirror-list) | No metalink and no mirror list | Decided by the development agent on 2026-12-17 | (a) One URL per remote; the presets name hosts that serve directly | — |
@@ -23032,6 +23032,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-1873](spec/formats/rpm.md#q-rpm-1873--a-connection-test-runs-with-a-key-that-has-expired-and-its-stage-signature-names-it) | A connection test runs with a key that has expired, and its stage Signature names it | Decided by the development agent on 2026-12-25 | (a) The unsaved test takes such keys; the stage Signature fails with one code for RPM and Debian and names them | — |
 | [Q-RPM-2900](spec/formats/rpm.md#q-rpm-2900--an-entry-is-held-to-its-readers-bounds-while-it-is-written) | An entry is held to its readers' bounds while it is written | Decided by the development agent on 2026-12-25 | (a) in each. | — |
 | [Q-RPM-4250](spec/formats/rpm.md#q-rpm-4250--a-local-root-lists-no-more-than-quaders-readers-take-of-one-root) | A local root lists no more than Quader's readers take of one root | Decided by the development agent on 2026-12-25 | (a) in each. | — |
+| [Q-RPM-6120](spec/formats/rpm.md#q-rpm-6120--a-remote-serves-of-an-upstreams-repodata-only-what-repomdxml-names-and-reads-the-key-and-the-attached-documents) | A remote serves of an upstream's `repodata/` only what `repomd.xml` names, and reads the key and the attached documents | Decided by the development agent on 2026-12-26 | (a) and (a). | — |
 
 </details>
 

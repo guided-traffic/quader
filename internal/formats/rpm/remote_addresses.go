@@ -57,7 +57,13 @@ func (remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, 
 // checkAddresses refuses a metadata file that sends its clients to another server, 502 with what it names, and a form of primary that is
 // not the list; named is what the root's snapshot says of the file.
 func checkAddresses(ctx context.Context, p string, named repodata.Named, body io.Reader) error {
-	err := repodata.CheckAddresses(untrusted.WithContext(ctx, body), p, named, repodata.DefaultLimits().Bytes)
+	return passedOn(p, repodata.CheckAddresses(untrusted.WithContext(ctx, body), p, named, repodata.DefaultLimits().Bytes))
+}
+
+// passedOn is what a client gets where Quader read an upstream's file with err: nil for none, a 502 that names the rule the file breaks,
+// or the bound of Quader's it passes. A refusal that says nothing of the file, the memory guard's, stays as it is.
+func passedOn(p string, err error) error {
+	var own *errs.Error
 	switch {
 	case err == nil:
 		return nil
@@ -66,8 +72,10 @@ func checkAddresses(ctx context.Context, p string, named repodata.Named, body io
 	case untrusted.IsTooLarge(err):
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "Quader refused the upstream's "+p+": "+detailOf(err)+
 			". It is not stored.", errs.WithCause(err))
+	case errors.As(err, &own):
+		return err
 	}
-	return errs.E(errs.Internal, errs.CodeInternal, "The fetched metadata file cannot be read.", errs.WithCause(err))
+	return errs.E(errs.Internal, errs.CodeInternal, "The fetched file cannot be read.", errs.WithCause(err))
 }
 
 // refusedFor ends the sentence "The upstream's <file> …" for a metadata file that is not passed on.

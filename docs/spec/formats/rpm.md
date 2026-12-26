@@ -518,9 +518,9 @@ A root of a local repository may hold one file of each kind beside its packages,
 
 | `PUT <repo>/<root>/…` | Type in `repomd.xml` | What it is | Checked |
 |---|---|---|---|
-| `comps.xml` | `group` and `group_zst` | the groups and environments `dnf group install` reads | well-formed XML whose root element is `comps` |
+| `comps.xml` | `group` and `group_zst` | the groups and environments `dnf group install` reads | well-formed XML whose one root element is `comps`, no text around it |
 | `modules.yaml` | `modules` | module streams and defaults (RHEL 8 and 9) | YAML documents, each with `document: modulemd`, `modulemd-defaults`, `modulemd-obsoletes` or `modulemd-translations` (Q-RPM-48), within the bounds below |
-| `updateinfo.xml` | `updateinfo` | advisories, read by `dnf updateinfo` and `dnf upgrade --security` | well-formed XML whose root element is `updates` |
+| `updateinfo.xml` | `updateinfo` | advisories, read by `dnf updateinfo` and `dnf upgrade --security` | well-formed XML whose one root element is `updates`, no text around it |
 
 - Each at most 16 MiB (`MaxDocumentBytes`); a new upload replaces the root's file (a document, not a package: no "once"), a `DELETE`
   removes it; either rebuilds the root. Quader does not check the file against the packages: a group may name a package the root lacks,
@@ -679,10 +679,10 @@ unit `TestR_REPO_065_WhatAProbeOfRPMIsThroughAVirtualRepository` and the kit's, 
 | Path below `<repo>` | Classes | Route kind | What |
 |---|---|---|---|
 | `<root>/repodata/repomd.xml`, `….asc` | all | `Metadata` | the root's index and its signature; `Cache-Control: no-cache` |
-| `<root>/repodata/repomd.xml.key` | local, virtual | `Computed` | the repository's public keys (R-RPM-006); a remote passes its upstream's file through |
-| `<root>/repodata/<file>` | all | `Download` | a metadata file; immutable when content-addressed (`Cache-Control: max-age=31536000, immutable`) |
+| `<root>/repodata/repomd.xml.key` | local, virtual | `Computed` | the repository's public keys (R-RPM-006); a remote serves its upstream's, read as a key file (R-RPM-016) |
+| `<root>/repodata/<file>` | all | `Download` | a metadata file; immutable when content-addressed (`Cache-Control: max-age=31536000, immutable`); on a remote one without a digest in its name only where `repomd.xml` names it (R-RPM-016) |
 | `<path>/<file>.rpm` | all | `Download`; `Upload` (`PUT`, local; through a virtual its deploy target's, Q-RPM-69), `Delete` (local) | a package; through a virtual from the first member that serves it (R-REPO-019) |
-| `<root>/comps.xml`, `modules.yaml`, `updateinfo.xml` | all; `PUT` and `DELETE` local | `Metadata`; `Upload`, `Delete` | the attached files (R-RPM-011, Q-RPM-44); `Cache-Control: private, no-cache` |
+| `<root>/comps.xml`, `modules.yaml`, `updateinfo.xml` | all; `PUT` and `DELETE` local | `Metadata`; `Upload`, `Delete` | the attached files (R-RPM-011, Q-RPM-44), a remote's of their kind too (R-RPM-016); `Cache-Control: private, no-cache` |
 | `<root>/members/<memberKey>/<href>` | virtual | `Download` | a member's package `<root>/<href>`, by the path the merged `primary` names (R-RPM-019, Q-RPM-66) |
 | `signing-key.asc` | all | `Computed` | local and virtual: the repository's keys; remote: `rpm.upstreamKeys`, `404` without |
 | any other path | all; `404` on a local | `Metadata` | a remote passes its upstream's key files, `.treeinfo` and `.discinfo`, anything else is `404` ([Q-RPM-680](#q-rpm-680--of-the-other-files-of-a-tree-a-remote-serves-only-what-quader-has-read-as-what-it-is)); a virtual answers from its first member that has it (Q-RPM-71) |
@@ -711,7 +711,9 @@ Built (2026-12-17, package RPM-6): the adapter of [remote.go](../../../internal/
 remote checks (`TestR_RPM_001_Conformance`), integration `TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRowsVouchFor`.
 Built (2026-12-25, package SRL-RPMFILES-1): the other files of a tree, [remote_files.go](../../../internal/formats/rpm/remote_files.go);
 unit `TestR_RPM_015_ARemoteServesOfOtherFilesOnlyKeysAndTheTwoTextFiles`, `TestR_RPM_015_TheTypeOfATreesFileIsQuaders`,
-`TestR_RPM_015_APublishedKeyFileReachesTheClientWithoutTheTextAroundIt`.
+`TestR_RPM_015_APublishedKeyFileReachesTheClientWithoutTheTextAroundIt`. Built (2026-12-26, package SRF-RPMREPODATA-1): the same rule for
+the upstream's `repomd.xml.key`, its attached documents and the files of `repodata/`; unit
+`TestR_RPM_015_AnAttachedDocumentOfAnUpstreamIsHeldToItsKind`, `TestR_RPM_016_OfRepodataARemoteAsksOnlyForWhatRepoMDNames`.
 
 ```mermaid
 flowchart LR
@@ -731,7 +733,7 @@ flowchart LR
   the remote is the same path below that URL: `<remote>/10/BaseOS/x86_64/os/repodata/repomd.xml` is
   `https://dl.rockylinux.org/pub/rocky/10/BaseOS/x86_64/os/repodata/repomd.xml`. One remote therefore serves every release, every
   repository and every architecture of a distribution; the client's `baseurl` names the root (R-RPM-025).
-- **Byte for byte.** A remote passes `repomd.xml`, its `.asc`, every metadata file and every package as the upstream sent them; it signs
+- **Byte for byte.** A remote passes `repomd.xml`, its `.asc`, every metadata file `repomd.xml` names and every package as the upstream sent them; it signs
   nothing and rewrites nothing, so a client checks the distribution's own signatures with the distribution's own keys (Q-RPM-18). What it
   cannot pass on it refuses (R-RPM-016): metadata that send a client to another server
   ([Q-RPM-212](#q-rpm-212--a-repository-whose-metadata-send-its-clients-to-another-server-is-refused)), and a form of `primary` that is not
@@ -778,13 +780,17 @@ as named; unit `TestR_RPM_016_TheSQLiteFormOfAListIsPassedOnAsNamed`.
 - **Periods** (Q-RPM-19): `repomd.xml` and its `.asc` are metadata of the remote's period (600 s); a metadata file whose name carries
   its SHA-256 and every package are immutable; any other file (a metadata file of an older upstream without hashes in its name, a key
   file, `.treeinfo`) is metadata of the period. Not found is remembered 300 s.
-- **Other files of the tree** ([Q-RPM-680](#q-rpm-680--of-the-other-files-of-a-tree-a-remote-serves-only-what-quader-has-read-as-what-it-is)).
-  Of what is neither a package, nor below `repodata/`, nor an attached document, a remote serves what Quader has read as what it is:
+- **Other files of the tree** ([Q-RPM-680](#q-rpm-680--of-the-other-files-of-a-tree-a-remote-serves-only-what-quader-has-read-as-what-it-is),
+  [Q-RPM-6120](#q-rpm-6120--a-remote-serves-of-an-upstreams-repodata-only-what-repomdxml-names-and-reads-the-key-and-the-attached-documents)).
+  Beside packages and the files a folder's `repomd.xml` names, a remote serves only what Quader has read as what it is, under the media type
+  of that reading:
 
   | File | Served when | Media type |
   |---|---|---|
   | `.treeinfo`, `.discinfo` | UTF-8 without NUL, at most 256 KiB | `text/plain; charset=utf-8` |
-  | any other name | one or more armored OpenPGP public key blocks, no secret key material, at most 256 KiB, and no program (`#!`); the key's validity is the client's to judge. Text a distribution writes around the blocks is not passed on ([Q-RPM-1871](#q-rpm-1871--of-a-published-key-file-a-client-gets-the-armoured-blocks-not-the-text-around-them)) | `application/pgp-keys` |
+  | `repodata/repomd.xml.key`, and any other name | one or more armored OpenPGP public key blocks, no secret key material, at most 256 KiB, and no program (`#!`); the key's validity is the client's to judge. Text a distribution writes around the blocks is not passed on ([Q-RPM-1871](#q-rpm-1871--of-a-published-key-file-a-client-gets-the-armoured-blocks-not-the-text-around-them)) | `application/pgp-keys` |
+  | `comps.xml`, `updateinfo.xml`, `modules.yaml` beside the packages | of its kind, by the check of an upload (R-RPM-011), at most 16 MiB; otherwise `502` `upstream_error` with the rule it breaks, nothing stored | `text/xml; charset=utf-8`, `application/yaml` |
+  | a file of `repodata/` without a digest in its name | the folder's stored `repomd.xml` names it; otherwise `404` `rpm_not_found`, and the upstream is not asked | `application/octet-stream` |
   | everything else | never: `404` `rpm_not_found`, nothing stored; a generic remote of the same tree serves it | – |
 - **One snapshot** (Q-RPM-55). `repomd.xml` and its `.asc` are fetched and stored together, as the root's row in `rpm_remote_roots`, and
   served from it; a metadata file a stored `repomd.xml` names is held to the `checksum` it names, a hashed one also to its name's
@@ -856,6 +862,10 @@ Acceptance criteria:
 - Unit (`formats/rpm`, `TestR_RPM_016_*`): the database `createrepo_c --database` wrote passes as each of the three SQLite forms, in each
   compression real roots use, under a name with its digest and without, and `repomd.xml` keeps its entries; one changed byte is `502`
   `upstream_integrity_mismatch`.
+- Unit (`formats/rpm`, `TestR_RPM_015_*`, `TestR_RPM_016_*`): `repomd.xml.key` as openSUSE and SUSE publish it is served, a file there that
+  is no key is `404`; an attached document of its kind is stored, any other is `502` with the rule; no request is built for a file of
+  `repodata/` that `repomd.xml` does not name.
+- Integration `rpmremote`: `repomd.xml.key` comes as `application/pgp-keys`; a file `repomd.xml` does not name is `404` and the stub is not asked.
 - Integration `rpmremote`: a `primary` whose package names another server answers `502` with that server, twice, and is not stored.
 - Integration `rpmremote`: a package whose bytes differ from the SHA-256 `primary` names answers `502` and is not stored; a changed
   `repomd.xml` at the stub is served after the period and parsed once; the remote's package list shows the stub's packages before any
@@ -1853,7 +1863,7 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) `repomd.xml`, `.asc` and every unhashed file of the period (600 s); hashed metadata files and packages immutable; not found 300 s (chosen) | As Debian (Q-DEB-29); one fetch of the index per ten minutes | A new upstream update is seen up to ten minutes late |
+| (a) `repomd.xml`, `.asc` and every unhashed file the remote serves (Q-RPM-680, Q-RPM-6120) of the period (600 s); hashed metadata files and packages immutable; not found 300 s (chosen) | As Debian (Q-DEB-29); one fetch of the index per ten minutes | A new upstream update is seen up to ten minutes late |
 | (b) Follow the upstream's `Cache-Control` | The upstream decides | The distributions' hosts send none for `repomd.xml` [I] |
 
 **Choice:** (a). **Applied in the spec:** R-RPM-016.
@@ -3676,6 +3686,8 @@ installer's image, the reason given for it, does not come through: a document en
 distributions and vendors were read with this rule on 2026-12-25 [V]: the 27 armored ones pass, one binary keyring of a project's website,
 which lies in no tree, does not; the four `.treeinfo` and `.discinfo` of Rocky Linux, AlmaLinux and CentOS (45 bytes to 3.2 KB) pass. The
 engine remembers a refusal only of a `502`, so each request of a refused path asks the upstream again and reads at most 256 KiB.
+[Q-RPM-6120](#q-rpm-6120--a-remote-serves-of-an-upstreams-repodata-only-what-repomdxml-names-and-reads-the-key-and-the-attached-documents)
+holds the files of `repodata/`, the key there and the attached documents to the same rule.
 **Applied in the spec:** R-RPM-014, R-RPM-016, Q-RPM-34, Q-RPM-54, Q-RPM-71.
 
 ### Q-RPM-1750 · A package's entries are written straight into their frames
@@ -3949,6 +3961,49 @@ the signature names no configured key.
 Any other refusal of the keys (no key, too weak, a secret key) is still answered at the field before the test. A save keeps refusing
 expired keys, and what a fetch verifies is unchanged. **Applied in the spec:** R-RPM-018, R-DEB-020, [api-and-ui.md](../api-and-ui.md) R-UI-288.
 
+### Q-RPM-6120 · A remote serves of an upstream's `repodata/` only what `repomd.xml` names, and reads the key and the attached documents
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-RPMREPODATA-1) — selected from the options below; it stands until
+the owner objects. **Built:** `namedRepoMD`, `checkUpstreamDocument` and `isTreeFile` of
+[remote_files.go](../../../internal/formats/rpm/remote_files.go), called by `UpstreamRequest`, `AcceptResponse` and `PrepareFill` of
+[remote.go](../../../internal/formats/rpm/remote.go); `CheckAttached` of [attached.go](../../../internal/formats/rpm/repodata/attached.go).
+Tests: those of R-RPM-015 and R-RPM-016.
+
+Context: [Q-RPM-680](#q-rpm-680--of-the-other-files-of-a-tree-a-remote-serves-only-what-quader-has-read-as-what-it-is) holds the other files
+of a tree to what Quader has read. This decision says how the same rule applies to the files of `repodata/`, the key there and the three
+attached documents (R-RPM-011).
+
+**Which files the rule takes in**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) All three, each by the check that exists for its kind (chosen)** | One rule without an exception: a package, a file `repomd.xml` names, or a file read as what it is | A file no `repomd.xml` names and no check knows is not served |
+| (b) The first two alone | Less to build | A remote and an upload would differ about one file |
+| (c) No attached document through a remote | Nothing to check | A remote of another Quader loses the files its local repositories serve (R-RPM-011) |
+| (d) No change | Nothing to build | Two rules for one tree |
+
+**Where a file `repomd.xml` does not name is refused**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Before the upstream is asked, and again before the store (chosen)** | No fetch for a path nobody gets | One read of the folder's snapshot per fetch of such a path |
+| (b) Before the store alone | One place | The remote engine does not remember a `404` of a format, so every request fetches the file again |
+
+**Choice:** (a) and (a). What clients ask for passes:
+
+| What | Checked |
+|---|---|
+| files of `repodata/` | dnf and zypper take their names from `repomd.xml`; of nine `repomd.xml` of Fedora, CentOS Stream and others one names files without a digest, all three of them named there [V] |
+| `repomd.xml.key` | the copies of openSUSE and SUSE pass [V]; zypper 1.14.102 asks for it after `repomd.xml`, and for the further keys a `repomd.xml` hints at in the folder that holds `repodata/`, where they are key files of the tree [V-run, 2026-12-26] |
+| attached documents | the group file and an advisory file of Fedora 43 and the module files of CentOS Stream 8 and 9 and Fedora pass the check whole [V] |
+
+- **The key** is served as any key file: its armoured blocks (Q-RPM-1871).
+- **The check of a group and an advisory file** takes one root element and no text around it, for an upload too: the XML reader alone accepts a
+  text without any element.
+- A folder whose `repomd.xml` the remote has not read yet names nothing; every client reads `repomd.xml` first.
+
+**Applied in the spec:** R-RPM-011, R-RPM-014, R-RPM-015, R-RPM-016, Q-RPM-19, Q-RPM-680.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -4115,14 +4170,6 @@ Component: the remote's signature check (R-RPM-017, Q-RPM-55). Subject: a remote
 the root; no API and no screen shows that row, so an administrator learns of it only from a client's `502` on a root with no stored pair
 or from packages that stop being updated. The same holds for a new `repomd.xml` that sends clients to another server (Q-RPM-212). Live
 since RPM-6. What makes it real: a distribution's new release key before an administrator adds it. The index state (R-API-090) answers for local and virtual repositories only.
-
-### H-5054 · A remote passes a few of its upstream's documents on without a scan and without reading what they are
-
-Component: the remote (R-RPM-016) and the malware gate, which asks about stored artifacts. Subject: a file directly in a `repodata/` whose
-name carries no digest and that the root's `repomd.xml` does not name, the upstream's `repomd.xml.key`, and the three attached documents
-(R-RPM-011), each at most 16 MiB. A list Quader can read is examined for foreign addresses; what is no XML passes as it came. Live since
-RPM-6, also where only checked content is served. What makes it real: a person who fetches such a path by hand from a remote of an
-upstream that serves something else there; dnf and zypper read these paths as metadata and keys alone.
 
 ### H-4137 · A virtual's build holds a member's file and the merged files in memory
 

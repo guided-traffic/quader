@@ -31,7 +31,7 @@ func (l *treeLedger) ChargeWork(_ context.Context, n int64) (func(), error) {
 // readModules reads doc both ways a modules file is read: as an upload and as a virtual repository's member.
 func readModules(ctx context.Context, doc string, lim repodata.Limits) map[string]error {
 	_, merge := repodata.MergeModules(ctx, readers(doc), lim)
-	return map[string]error{"the upload": repodata.CheckAttached(ctx, repodata.NameModules, []byte(doc), lim), "the merge": merge}
+	return map[string]error{"the upload": repodata.CheckAttached(ctx, repodata.NameModules, strings.NewReader(doc), lim), "the merge": merge}
 }
 
 // R-RPM-011 and R-RPM-020 (Q-RPM-210): what a modules file may cost is decided before the YAML module sees a document. A list of 200,000

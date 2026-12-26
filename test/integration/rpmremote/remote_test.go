@@ -2,7 +2,8 @@
 
 // Package rpmremote tests what only the integration stack shows of the remote class of the rpm format (formats/rpm.md R-RPM-015 to
 // R-RPM-018) against the counting tree of test/rpmstub: repomd.xml, its signature, a metadata file, a dot file and a package passed
-// through byte for byte, a package fetched once; the job rpm-remote-parse writing the rows of a root's primary, the catalogue's search
+// through byte for byte, a package fetched once, the key beside the metadata under its type and a file repomd.xml does not name refused
+// without a request to the stub; the job rpm-remote-parse writing the rows of a root's primary, the catalogue's search
 // over them before a package was fetched, a package whose bytes differ from primary refused with nothing stored, a primary that names
 // another server refused with nothing stored, a changed repomd.xml
 // served after its period and parsed once; a pair another key signs refused, the stored pair served instead and the refusal recorded with
@@ -238,6 +239,15 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 		}
 		if a := e.get("rpm-a", rpmstub.Root+"/"+rpmstub.Image); a.Status != http.StatusNotFound || !strings.HasPrefix(string(a.Body), "rpm_not_found: An RPM remote serves") {
 			t.Errorf("a file that is none of a remote's: %d %.200s, want 404 rpm_not_found naming what a remote serves", a.Status, a.Body)
+		}
+		if a := e.get("rpm-a", repoMD+".key"); a.Status != http.StatusOK || !bytes.Equal(a.Body, e.stub.File(repoMD+".key")) ||
+			a.Header.Get("Content-Type") != rpmformat.KeyContentType {
+			t.Errorf("repomd.xml.key: %d %q %.200s, want the stub's key as %s", a.Status, a.Header.Get("Content-Type"), a.Body, rpmformat.KeyContentType)
+		}
+		unnamed := path.Dir(repoMD) + "/primary.xml.gz"
+		if a := e.get("rpm-a", unnamed); a.Status != http.StatusNotFound || !strings.HasPrefix(string(a.Body), "rpm_not_found: The folder's repomd.xml names no file") ||
+			e.gets(unnamed) != 0 {
+			t.Errorf("a file repomd.xml does not name: %d %.200s, asked of the stub %d times; want 404 rpm_not_found and none", a.Status, a.Body, e.gets(unnamed))
 		}
 		if n, m := e.gets(repoMD), e.gets(libfoo.File()); n != 1 || m != 1 {
 			t.Errorf("the stub served repomd.xml %d and the package %d times, want once each", n, m)

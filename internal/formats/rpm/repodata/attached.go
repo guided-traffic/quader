@@ -46,20 +46,30 @@ func AttachedKindOf(name string) (AttachedKind, bool) {
 	return AttachedKind{}, false
 }
 
-// CheckAttached holds an attached document to its kind (R-RPM-011) with the readers the merge of a virtual repository runs over it
-// (R-RPM-020), so every document a local root serves merges: a group file is well-formed XML whose root element is comps, an advisory
-// file one whose root element is updates, a module file YAML documents each of a module kind. data is bounded by the caller. The end of
-// ctx and the memory guard's refusal pass through.
-func CheckAttached(ctx context.Context, name string, data []byte, lim Limits) error {
+// CheckAttached holds an attached document to its kind (R-RPM-011, R-RPM-016) with the readers the merge of a virtual repository runs over
+// it (R-RPM-020), so every document a local root serves merges: a group file is well-formed XML whose one root element is comps, an
+// advisory file one whose one root element is updates, a module file YAML documents each of a module kind. body is bounded by the caller
+// and never held whole. The end of ctx, a read of body that fails and the memory guard's refusal pass through.
+func CheckAttached(ctx context.Context, name string, body io.Reader, lim Limits) error {
+	r := &sourceErr{r: untrusted.WithContext(ctx, body)}
+	err := checkAttached(ctx, name, r, lim)
+	if err != nil && r.err != nil {
+		return r.err // a reader would call the cut document malformed
+	}
+	return err
+}
+
+func checkAttached(ctx context.Context, name string, r io.Reader, lim Limits) error {
+	skip := func(xml.StartElement) element { return nil }
 	switch name {
 	case NameComps:
-		_, err := stream(bytes.NewReader(data), rootSpec{file: "comps", local: "comps", child: func(xml.StartElement) element { return nil }}, lim)
+		_, err := stream(r, rootSpec{file: "comps", local: "comps", alone: true, child: skip}, lim)
 		return err
 	case NameUpdateinfo:
-		_, err := stream(bytes.NewReader(data), rootSpec{file: "updateinfo", local: "updates", child: func(xml.StartElement) element { return nil }}, lim)
+		_, err := stream(r, rootSpec{file: "updateinfo", local: "updates", alone: true, child: skip}, lim)
 		return err
 	case NameModules:
-		n, err := eachModule(ctx, bytes.NewReader(data), lim, func(m module, _ []byte) error {
+		n, err := eachModule(ctx, r, lim, func(m module, _ []byte) error {
 			if !m.known {
 				return invalid("modules", "a document of the kind %.64q, not modulemd, modulemd-defaults, modulemd-obsoletes or modulemd-translations", m.kind)
 			}
@@ -71,6 +81,20 @@ func CheckAttached(ctx context.Context, name string, data []byte, lim Limits) er
 		return err
 	}
 	return invalid(name, "not an attached document of a root")
+}
+
+// sourceErr keeps the error, other than its end, that a reader's source returned.
+type sourceErr struct {
+	r   io.Reader
+	err error
+}
+
+func (s *sourceErr) Read(p []byte) (int, error) {
+	n, err := s.r.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		s.err = err
+	}
+	return n, err
 }
 
 // locationStart is how the line of the location element of a primary entry starts, as Render writes it.

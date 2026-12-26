@@ -5,11 +5,15 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io"
 	"net/http"
+	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -42,7 +46,8 @@ func treeFile(p string, body []byte, announced int64) error {
 
 // TestR_RPM_015_ARemoteServesOfOtherFilesOnlyKeysAndTheTwoTextFiles: of the files that are neither a package nor metadata a remote passes
 // a public key block, whatever its name, and the texts .treeinfo and .discinfo; every other is the 404 that names the generic remote,
-// and nothing of it is stored. Unit, milliseconds, bytes; one body of 256 KiB and a byte.
+// and nothing of it is stored. repodata/repomd.xml.key is a key file by the same rule, four published ones among the cases. Unit,
+// milliseconds, bytes; bodies of 256 KiB and a byte.
 func TestR_RPM_015_ARemoteServesOfOtherFilesOnlyKeysAndTheTwoTextFiles(t *testing.T) {
 	key := []byte(upstreamKey().public)
 	secret, err := upstreamKey().key.SecretArmored()
@@ -53,6 +58,7 @@ func TestR_RPM_015_ARemoteServesOfOtherFilesOnlyKeysAndTheTwoTextFiles(t *testin
 	listing := []byte("pub   4096R/FD431D51 2009-10-22\nuid                  Vendor (release key 2) <security@example.com>\n\n")
 	script := []byte("#!/bin/sh\necho hello\n")
 	large := bytes.Repeat([]byte("a"), maxTreeFileBytes+1)
+	const beside = remoteRoot + "/repodata/" + RepoMDKey
 	for _, c := range []struct {
 		path   string
 		body   []byte
@@ -80,6 +86,14 @@ func TestR_RPM_015_ARemoteServesOfOtherFilesOnlyKeysAndTheTwoTextFiles(t *testin
 		{path: "media.1/media", body: []byte("SUSE - openSUSE\n")},
 		{path: "empty", body: nil},
 		{path: remoteRoot + "/.treeinfo", body: large, length: -1},
+		{path: beside, body: publishedKey(t, "opensuse.asc"), served: true},
+		{path: beside, body: publishedKey(t, "suse-sle15.asc"), served: true},
+		{path: beside, body: publishedKey(t, "suse-sle16.asc"), length: -1, served: true},
+		{path: beside, body: publishedKey(t, "testdata/leap-15.6-repomd.xml.key"), served: true},
+		{path: beside, body: []byte("<!DOCTYPE html><html><body>Not found</body></html>\n")},
+		{path: beside, body: secret},
+		{path: beside, body: append(append([]byte{}, key...), large...)},
+		{path: beside, body: append(append([]byte{}, key...), large...), length: -1},
 	} {
 		if c.length == 0 {
 			c.length = int64(len(c.body))
@@ -96,11 +110,114 @@ func TestR_RPM_015_ARemoteServesOfOtherFilesOnlyKeysAndTheTwoTextFiles(t *testin
 	ad := New().remote.(remoteAdapter)
 	wantNoTreeFile(t, "an announced length above the bound", ad.AcceptResponse(formats.Path{Path: "images/install.img"},
 		&http.Response{StatusCode: http.StatusOK, ContentLength: maxTreeFileBytes + 1, Body: unread{t}}))
-	// An attached document keeps its own rule: it is no other file.
-	if err := treeFile(remoteRoot+"/comps.xml", large, int64(len(large))); err != nil {
-		t.Errorf("comps.xml of 256 KiB and a byte: %v; want it served", err)
+}
+
+// publishedKey is a key file as a distribution publishes it (package keys).
+func publishedKey(t *testing.T, file string) []byte {
+	t.Helper()
+	b, err := os.ReadFile("keys/" + file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// TestR_RPM_016_OfRepodataARemoteAsksOnlyForWhatRepoMDNames: a file of repodata/ whose name carries no digest is asked for and stored
+// where the folder's stored repomd.xml names it, held to its checksum; one it does not name is 404 before a request is built, and at the
+// store too, as is every such file of a folder without a stored repomd.xml. repomd.xml, its signature, its key and a file whose name
+// carries its digest are asked for as they are. Unit, milliseconds, bytes.
+func TestR_RPM_016_OfRepodataARemoteAsksOnlyForWhatRepoMDNames(t *testing.T) {
+	const dir = remoteRoot + "/repodata/"
+	group := []byte("<comps/>")
+	sum := sha256.Sum256(group)
+	h, _ := remoteWorld(map[string][]byte{dir + RepoMD: []byte(`<repomd xmlns="http://linux.duke.edu/metadata/repo"><data type="group">` +
+		`<checksum type="sha256">` + hex.EncodeToString(sum[:]) + `</checksum><location href="repodata/comps.xml"/></data></repomd>`)}, nil)
+	if r := serve(t, h, dir+RepoMD); r.Code != http.StatusOK {
+		t.Fatalf("repomd.xml = %d %s", r.Code, r.Body.String())
+	}
+	up, err := url.Parse(remoteUpstream)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ad := New().remote
+	rc := formats.RemoteContext{Repo: h.Repo(), Upstream: up, Data: twinOf(h)}
+	hashed := dir + hex.EncodeToString(sum[:]) + "-comps.xml"
+	for p, asked := range map[string]bool{
+		dir + "comps.xml": true, dir + RepoMD: true, dir + RepoMDSig: true, dir + RepoMDKey: true, hashed: true,
+		dir + "primary.xml.gz": false, dir + "notes.txt": false, dir + "comps.xml.gz": false,
+		"other/repodata/comps.xml": false, "repodata/comps.xml": false,
+	} {
+		req, err := ad.UpstreamRequest(context.Background(), rc, formats.Path{Path: p}, "")
+		if asked {
+			if err != nil || req == nil || req.URL.String() != remoteUpstream+"/"+p {
+				t.Errorf("%s: %v, %v; want a request", p, req, err)
+			}
+			continue
+		}
+		wantUnlisted(t, p+", asked for", err)
+		if req != nil {
+			t.Errorf("%s: a request was built", p)
+		}
+		_, err = ad.PrepareFill(context.Background(), rc, formats.Path{Path: p}, "", bytes.NewReader(group), int64(len(group)))
+		wantUnlisted(t, p+", stored", err)
+	}
+	at := formats.Path{Path: dir + "comps.xml"}
+	if _, err := ad.PrepareFill(context.Background(), rc, at, "", bytes.NewReader(group), int64(len(group))); err != nil {
+		t.Errorf("a file repomd.xml names: %v", err)
+	}
+	_, err = ad.PrepareFill(context.Background(), rc, at, "", strings.NewReader("<Comps/>"), int64(len(group)))
+	if e, ok := errs.As(err); !ok || e.Code != errs.CodeUpstreamIntegrityMismatch {
+		t.Errorf("a named file with other bytes: %v; want upstream_integrity_mismatch", err)
 	}
 }
+
+func wantUnlisted(t *testing.T, what string, err error) {
+	t.Helper()
+	if e, ok := errs.As(err); !ok || e.Kind != errs.NotFound || e.Code != errs.CodeRPMNotFound || !strings.Contains(e.Detail, "repomd.xml") {
+		t.Errorf("%s: %v; want 404 rpm_not_found naming repomd.xml", what, err)
+	}
+}
+
+// TestR_RPM_015_AnAttachedDocumentOfAnUpstreamIsHeldToItsKind: a comps.xml, updateinfo.xml or modules.yaml beside an upstream's packages
+// is stored when it is of the kind its name says, larger than a key file too; anything else is 502 with the rule it breaks, and one past
+// a bound of Quader's names Quader. A read that fails is neither. Unit, milliseconds, bytes; one document of 256 KiB.
+func TestR_RPM_015_AnAttachedDocumentOfAnUpstreamIsHeldToItsKind(t *testing.T) {
+	half := strings.Repeat("a", maxTreeFileBytes/2)
+	for _, c := range []struct{ file, body, broken string }{
+		{file: "comps.xml", body: `<?xml version="1.0" encoding="UTF-8"?>` + "\n" +
+			`<!DOCTYPE comps PUBLIC "-//Red Hat, Inc.//DTD Comps info//EN" "comps.dtd">` + "\n<comps><group><id>core</id></group></comps>\n"},
+		{file: "comps.xml", body: "<comps><!--" + half + "--><!--" + half + "--></comps>"},
+		{file: "updateinfo.xml", body: "<updates><update><id>A-1</id></update></updates>"},
+		{file: "modules.yaml", body: "---\ndocument: modulemd\nversion: 2\ndata: {name: a, stream: b}\n...\n"},
+		{file: "comps.xml", body: "<updates/>", broken: "the root element is not comps"},
+		{file: "comps.xml", body: "a text of no element\n", broken: "text outside the root element"},
+		{file: "comps.xml", body: "", broken: "no root element"},
+		{file: "updateinfo.xml", body: "<html/>", broken: "the root element is not updates"},
+		{file: "updateinfo.xml", body: "\x00\x01", broken: "not well-formed XML"},
+		{file: "modules.yaml", body: "---\ndocument: other\n", broken: "a document of the kind"},
+		{file: "modules.yaml", body: "# a comment\n", broken: "no YAML document"},
+	} {
+		err := treeFile(remoteRoot+"/"+c.file, []byte(c.body), int64(len(c.body)))
+		if c.broken != "" {
+			refusedNaming(t, c.file+" "+strconv.Quote(c.body), err, c.broken)
+		} else if err != nil {
+			t.Errorf("%s of %d bytes: %v; want it stored", c.file, len(c.body), err)
+		}
+	}
+	ad := New().remote
+	broken := iotest.ErrReader(errors.New("the disk"))
+	for _, file := range []string{"comps.xml", "modules.yaml"} {
+		_, err := ad.PrepareFill(context.Background(), formats.RemoteContext{}, formats.Path{Path: file}, "", readerAt{broken}, 8)
+		if errs.KindOf(err) != errs.Internal {
+			t.Errorf("a spool that does not read, %s: %v; want no word about the upstream", file, err)
+		}
+	}
+}
+
+// readerAt reads through a reader whatever the offset.
+type readerAt struct{ io.Reader }
+
+func (r readerAt) ReadAt(p []byte, _ int64) (int, error) { return r.Read(p) }
 
 func wantNoTreeFile(t *testing.T, what string, err error) {
 	t.Helper()
@@ -130,19 +247,33 @@ func (r htmlRemote) Metadata(ctx context.Context, rq *formats.Request, p formats
 	return d, err
 }
 
-// TestR_RPM_015_TheTypeOfATreesFileIsQuaders: a key file and .treeinfo carry the media type of what Quader read them as, not the
-// upstream's, on the remote and through a virtual repository. Unit, milliseconds, bytes.
+// TestR_RPM_015_TheTypeOfATreesFileIsQuaders: a key file, .treeinfo and an attached document carry the media type of what Quader read
+// them as, not the upstream's, on the remote and through a virtual repository, whose repomd.xml.key is its own; a metadata file is bytes.
+// Unit, milliseconds, bytes.
 func TestR_RPM_015_TheTypeOfATreesFileIsQuaders(t *testing.T) {
 	key := []byte(upstreamKey().public)
 	info := remoteRoot + "/.treeinfo"
-	files := map[string][]byte{"RPM-GPG-KEY-Rocky-10": key, info: []byte("[general]\n")}
+	const dir = remoteRoot + "/repodata/"
+	files := map[string][]byte{
+		"RPM-GPG-KEY-Rocky-10": key, info: []byte("[general]\n"), dir + RepoMDKey: key, dir + "comps.xml.gz": []byte("bytes"),
+		remoteRoot + "/comps.xml": []byte("<comps/>"), remoteRoot + "/updateinfo.xml": []byte("<updates/>"),
+		remoteRoot + "/modules.yaml": []byte("document: modulemd\n"),
+	}
 	ro := hostOptions()
 	ro.Class, ro.RemoteURL, ro.Remote = formats.Remote, remoteUpstream, htmlRemote{&formattest.MemRemote{Docs: files}}
 	h := formattest.NewHost(New(), ro)
-	for p, want := range map[string]string{"RPM-GPG-KEY-Rocky-10": KeyContentType, info: "text/plain; charset=utf-8"} {
-		o := hostOptions()
-		o.Class, o.RepoKey, o.Resolver = formats.Virtual, "all", fileResolver{body: files[p]}
-		for what, host := range map[string]*formattest.Host{"remote": h, "virtual": formattest.NewHost(New(), o)} {
+	for p, want := range map[string]string{
+		"RPM-GPG-KEY-Rocky-10": KeyContentType, info: "text/plain; charset=utf-8", dir + RepoMDKey: KeyContentType,
+		dir + "comps.xml.gz": "application/octet-stream", remoteRoot + "/comps.xml": "text/xml; charset=utf-8",
+		remoteRoot + "/updateinfo.xml": "text/xml; charset=utf-8", remoteRoot + "/modules.yaml": "application/yaml",
+	} {
+		hosts := map[string]*formattest.Host{"remote": h}
+		if !strings.HasPrefix(p, dir) {
+			o := hostOptions()
+			o.Class, o.RepoKey, o.Resolver = formats.Virtual, "all", fileResolver{body: files[p]}
+			hosts["virtual"] = formattest.NewHost(New(), o)
+		}
+		for what, host := range hosts {
 			r := serve(t, host, p)
 			if got := r.Header().Get("Content-Type"); r.Code != http.StatusOK || got != want {
 				t.Errorf("GET %s on a %s: %d %q; want 200 %q", p, what, r.Code, got, want)
