@@ -7197,3 +7197,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `cranremote` | one subtest in the area's one installation: a reader who may not fill the remote | 0.3 s | five files of a few hundred bytes | 0.3 s in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: both rules are CRAN's own.
+
+## 342. What a pool file's name read whatever its case adds (GAP-41, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `formats/deb` | `TestR_DEB_036_ASpellingThatDiffersByCaseAloneIsHeldToTheSameRules`, one row more in `TestClassify` | 0.01 s | bytes | none measurable |
+
+No client, no integration and no end-to-end case. With 25 formats nothing grows: the rule is Debian's own.

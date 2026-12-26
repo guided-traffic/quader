@@ -75,18 +75,38 @@ func PackagesPath(suite, component, architecture, ext string) string {
 
 var extRE = regexp.MustCompile(`^[a-z0-9]+$`)
 
-// fileForm cuts a package file name into <package>_<version>_<architecture>.<ext>. ok is false for a name that does not have the
-// form or whose parts break the grammars (R-DEB-003).
-func fileForm(file string) (pkg, version, arch string, ok bool) {
+// fileExt is what follows the last dot of a file name, in lower case; "" for a name without a dot. An upstream that ignores case answers
+// hello_1.0_amd64.DEB with the package file, so its extension says as much as .deb does (R-DEB-003, Q-DEB-11860).
+func fileExt(file string) string {
 	i := strings.LastIndexByte(file, '.')
-	if i < 0 || !extRE.MatchString(file[i+1:]) {
+	if i < 0 {
+		return ""
+	}
+	return strings.ToLower(file[i+1:])
+}
+
+// isBinaryPackage reports whether the file name's extension is a binary package's.
+func isBinaryPackage(file string) bool {
+	switch fileExt(file) {
+	case "deb", "udeb", "ddeb":
+		return true
+	}
+	return false
+}
+
+// fileForm cuts a package file name into <package>_<version>_<architecture>.<ext>. ok is false for a name that does not have the
+// form or whose parts break the grammars (R-DEB-003). The architecture and the extension are read whatever their case, so another
+// spelling of a file's name is a file of the same package; the version is as the name has it, since dpkg tells its case apart.
+func fileForm(file string) (pkg, version, arch string, ok bool) {
+	ext := fileExt(file)
+	if !extRE.MatchString(ext) {
 		return "", "", "", false
 	}
-	parts := strings.Split(file[:i], "_")
+	parts := strings.Split(file[:len(file)-len(ext)-1], "_")
 	if len(parts) != 3 {
 		return "", "", "", false
 	}
-	pkg, version, arch = parts[0], parts[1], parts[2]
+	pkg, version, arch = parts[0], parts[1], strings.ToLower(parts[2])
 	if !ValidPackage(pkg) || !ValidVersion(version) || strings.Contains(version, ":") || !ValidArchitecture(arch) {
 		return "", "", "", false
 	}

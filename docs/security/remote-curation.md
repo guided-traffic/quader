@@ -231,8 +231,10 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 - A file is held against the version the rules hold, never a spelling of it: a Debian pool file's name has no epoch, so a stored one is
   decided by the version with epoch its own control data declares, which its fill wrote as its version row, and one not stored by the
   version its parsed index lists; one not stored that no parsed index lists is refused with a 404 while its package's decision depends
-  on the version (R-DEB-036). A file whose control data and the index row of its digest disagree is not stored. A pool file whose name does not parse as a package's has no package, and no rule decides
-  it ([H-2468](#h-2468--a-debian-pool-file-whose-name-does-not-parse-is-decided-by-no-rule)).
+  on the version (R-DEB-036). A file whose control data and the index row of its digest disagree is not stored. The architecture and the
+  extension of a pool file's name are read whatever their case, so `hello_1.0_amd64.DEB` is held to the rules of `hello`. A file whose
+  name has another form names no package, and no rule decides it
+  ([H-2468](#h-2468--a-debian-package-file-whose-name-has-another-form-is-decided-by-no-rule)).
 - A remote of a format without package names is decided on the file's path (R-CUR-001): its `section` rules are path patterns whose `*`
   stays within one segment, matched on the cleaned path the dispatcher hands the format (`Request.Path`); `repository.CleanPath`
   answers `400` for a `.`, `..` or empty segment and decodes escapes once, so no spelling of a path goes around a block. Nothing else names such a file: a rule, request, bulk or sync that names a package answers `422`.
@@ -535,16 +537,17 @@ use of an upstream. Live, per case:
 
 The address the limit counts is not kept. What makes it real: an upstream account whose quota or window is a commercial figure.
 
-### H-2468 · A Debian pool file whose name does not parse is decided by no rule
+### H-2468 · A Debian package file whose name has another form is decided by no rule
 
 Component: the delivery decision of a file of a remote (`UndeliveredFile` of [delivery.go](../../internal/formats/delivery.go))
 and the Debian path classification ([paths.go](../../internal/formats/deb/paths.go) `classifyFile`). Subject: a Debian remote with delivery
-rules, mode `onlyAllowed` included. A file name that is not `<package>_<version>_<arch>.<ext>` gives a routing name and no package, and a
-path without a package is decided by no rule, so an upstream that serves a package's file under another spelling (`hello_1.0_amd64.DEB` on
-a server that ignores case) delivers it past every rule. A spelling whose first part is no Debian name (`Hello_1.0_amd64.deb`) is refused
-before ([Q-NUGET-266](../spec/formats/nuget.md#q-nuget-266--a-remotes-symbol-file-is-decided-before-it-is-asked-for-and-a-global-claim-covers-its-routing-name)). Dormant against the Debian and Ubuntu archives, whose
-servers are case-sensitive and whose pool names follow the form. What makes it real: an upstream that answers such spellings, and a client
-that asks for them.
+rules, mode `onlyAllowed` included, whose archive names its package files in a form of its own, such as `hello-1.0-amd64.deb`.
+Live for a remote of such an archive: all of Elastic's files, a third of Grafana's, some of Brave's, 1Password's and TeamViewer's
+([Q-DEB-11860](../spec/formats/debian.md#q-deb-11860--a-pool-files-name-is-read-whatever-its-case-and-a-name-of-another-form-stays-undecided)).
+Such a name gives no package, and a file without a package is delivered whatever the rules say. Debian's and Ubuntu's archives name every
+package file in the form. A virtual repository over the remote does not list a package the rules refuse, so `apt` does not find it there;
+the file still answers at its address. What makes it real: a rule on a remote of such an archive, and a client that reads the
+remote directly or asks for the file by its path.
 
 ### H-3484 · The site link sends the typed text from the person's browser to the provider's site
 

@@ -22,14 +22,7 @@ var (
 // InspectsFill declares the hook for a binary package file outside dists/ (.deb, .udeb, .ddeb). A source package's files and
 // everything below dists/ are stored as the upstream sent them.
 func (remoteAdapter) InspectsFill(p formats.Path) bool {
-	if analyzeRemote(p.Path).kind != rkContent {
-		return false
-	}
-	switch path.Ext(p.Path) {
-	case ".deb", ".udeb", ".ddeb":
-		return true
-	}
-	return false
+	return analyzeRemote(p.Path).kind == rkContent && isBinaryPackage(path.Base(p.Path))
 }
 
 // StreamsFill: a package file may be hundreds of megabytes, so it reaches the client that leads the fetch while it arrives; the

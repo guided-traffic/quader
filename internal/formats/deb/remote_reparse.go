@@ -38,8 +38,7 @@ const (
 func fileScopeOf(repoID int64, p string) (rows.FileScope, bool) {
 	segs := strings.Split(p, "/")
 	file := segs[len(segs)-1]
-	ext := file[strings.LastIndexByte(file, '.')+1:]
-	if ext != "deb" && ext != "udeb" && ext != "ddeb" {
+	if !isBinaryPackage(file) {
 		return rows.FileScope{}, false
 	}
 	_, _, arch, ok := fileForm(file)
@@ -52,7 +51,7 @@ func fileScopeOf(repoID int64, p string) (rows.FileScope, bool) {
 			return rows.FileScope{}, false
 		}
 		sc.Component = strings.Join(segs[1:len(segs)-3], "/")
-		if ext == "udeb" {
+		if fileExt(file) == "udeb" {
 			sc.Component += "/debian-installer"
 		}
 	}

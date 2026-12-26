@@ -136,3 +136,41 @@ func TestR_DEB_036_APoolFileIsDecidedByTheVersionItsIndexListsWithTheEpoch(t *te
 		})
 	}
 }
+
+// TestR_DEB_036_ASpellingThatDiffersByCaseAloneIsHeldToTheSameRules: an upstream that ignores case answers hello_1.0_amd64.DEB with the
+// file of hello 1.0. The remote decides such a name as the package's, reads its control data at the fill as any package file's, and
+// leaves the files of a source package, whose names have another form, to no rule, as `apt-get source` needs them (R-DEB-003, R-DEB-036).
+func TestR_DEB_036_ASpellingThatDiffersByCaseAloneIsHeldToTheSameRules(t *testing.T) {
+	const (
+		dir    = "pool/main/h/hello/"
+		source = dir + "hello_1.0.orig.tar.xz"
+	)
+	spellings := []string{dir + "hello_1.0_amd64.DEB", dir + "hello_1.0_AMD64.deb", dir + "hello_1.0_amd64.uDeb"}
+	block := &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindPackage, Name: "hello", Effect: rc.Block}}}
+	version := &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindVersion, Name: "hello", Version: "1:1.0", Effect: rc.Block}}}
+	only := &formattest.DeliveryRules{Mode: rc.OnlyAllowed, Rules: []rules.Rule{{Kind: rc.KindPackage, Name: "world", Effect: rc.Allow}}}
+	get := func(d *formattest.DeliveryRules, path string) int {
+		t.Helper()
+		m := &formattest.MemRemote{Artifacts: map[string][]byte{path: []byte("x")}}
+		h := formattest.NewHost(New(), formattest.HostOptions{Class: formats.Remote, Data: twinPort{twinStore: newTwin()}, Resolver: noShadow{}, Remote: m, Delivery: d})
+		resp, err := h.Serve(context.Background(), http.MethodGet, path, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.Code
+	}
+	for _, p := range spellings {
+		if b, v, o := get(block, p), get(version, p), get(only, p); b != http.StatusForbidden || v != http.StatusNotFound || o != http.StatusForbidden {
+			t.Errorf("%s: %d under a block, %d under a version's block, %d in onlyAllowed; want 403, 404, 403", p, b, v, o)
+		}
+		if !(remoteAdapter{}).InspectsFill(formats.Path{Path: p}) {
+			t.Errorf("%s: its control data is not read at the fill", p)
+		}
+		if _, ok := fileScopeOf(1, p); !ok {
+			t.Errorf("%s names no index that could list it", p)
+		}
+	}
+	if code := get(only, source); code != http.StatusOK {
+		t.Errorf("a source package's file in onlyAllowed: %d, want 200", code)
+	}
+}

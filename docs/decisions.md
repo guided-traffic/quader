@@ -20199,10 +20199,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-162 questions on [spec/formats/debian.md](spec/formats/debian.md).
+163 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 162 questions</summary>
+<summary>Q-DEB: 163 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20368,6 +20368,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-6676](spec/formats/debian.md#q-deb-6676--a-script-is-shown-as-plain-text-in-the-order-of-its-bytes-and-what-was-left-out-is-counted) | A script is shown as plain text in the order of its bytes, and what was left out is counted | Decided by the development agent on 2026-12-26 | — | — |
 | [Q-DEB-6677](spec/formats/debian.md#q-deb-6677--every-stored-package-file-is-read-again-once-for-its-scripts) | Every stored package file is read again once for its scripts | Decided by the development agent on 2026-12-26 | (a) The reader's version is raised, and the task `describe` reads every file again | — |
 | [Q-DEB-7390](spec/formats/debian.md#q-deb-7390--switching-acceptexpiredkeys-off-verifies-the-releases-of-expired-keys-again) | Switching `acceptExpiredKeys` off verifies the releases of expired keys again | Decided by the development agent on 2026-12-26 | (a) The change clears `verified_by` of what a key that has expired verified, as the removal of that key does, and the job verifies it again | — |
+| [Q-DEB-11860](spec/formats/debian.md#q-deb-11860--a-pool-files-name-is-read-whatever-its-case-and-a-name-of-another-form-stays-undecided) | A pool file's name is read whatever its case, and a name of another form stays undecided | Decided by the development agent on 2026-12-26 | (a) The architecture and the extension are read whatever their case; a name of another form stays decided by no rule | — |
 
 </details>
 

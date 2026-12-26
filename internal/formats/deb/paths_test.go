@@ -23,6 +23,7 @@ func TestClassify(t *testing.T) {
 		{"a pool file whose name has not the form gets a routing name", "pool/h/hello/hello-extra.deb", formats.PathInfo{Kind: formats.Content}},
 		{"a pool file with one underscore", "pool/h/hello/hello_2.10-3.deb", formats.PathInfo{Kind: formats.Content, RoutingName: "hello"}},
 		{"a pool file with an upper-case package keeps a routing name", "pool/h/Hello/Hello_2.10-3_amd64.deb", formats.PathInfo{Kind: formats.Content, RoutingName: "Hello"}},
+		{"a pool file whose architecture and extension are in capitals", "pool/h/hello/hello_2.10-3_AMD64.Deb", formats.PathInfo{Kind: formats.Content, Package: "hello", Version: "2.10-3"}},
 		{"a pool file with a colon in the version", "pool/h/hello/hello_1:2.0_amd64.deb", formats.PathInfo{Kind: formats.Content, RoutingName: "hello"}},
 		{"a source file has one underscore and a routing name", "pool/h/hello/hello_2.10.orig.tar.xz", formats.PathInfo{Kind: formats.Content, RoutingName: "hello"}},
 		{"an index of a suite", "dists/stable/main/binary-amd64/Packages.gz", formats.PathInfo{Kind: formats.PathMetadata}},

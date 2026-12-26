@@ -196,7 +196,9 @@ Priority: **P2** · Covers: PKG-DEB-002, PKG-DEB-013
 | `upload/<file>` (`PUT`) | local; virtual with a deploy target | `Upload` | R-DEB-006, R-DEB-028 |
 
 - **Classify.** A path below `pool/` or `members/<memberKey>/` whose file name has the form `<package>_<version>_<arch>.<ext>`
-  belongs to the package and the version of its name (the version without its epoch, which file names omit). Every other path
+  belongs to the package and the version of its name (the version without its epoch, which file names omit). The architecture and the
+  extension are read whatever their case, so `hello_1.0_amd64.DEB` of an upstream that ignores case is a file of `hello` too
+  ([Q-DEB-11860](#q-deb-11860--a-pool-files-name-is-read-whatever-its-case-and-a-name-of-another-form-stays-undecided)). Every other path
   (release documents, index files, by-hash files, `signing-key.asc`) belongs to no package: it is a coordinate of the
   repository without a package name, which only grants without package patterns cover (R-DEB-004, Q-DEB-20). A pool path whose
   file name does not follow the form has no package and gets the part of its file name before the first `_` as its routing
@@ -2385,6 +2387,10 @@ answers what `apt search` answers.
   ([Q-CUR-269](../remote-curation.md#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5),
   which records the sizes and the search's times measured on trixie's `main`).
 - **The rules** see a binary package's name (`Package`) and its version; a source package's name is no subject of a rule.
+  A file whose name is not of the form `<package>_<version>_<arch>.<ext>` (R-DEB-003) names no package, so no rule decides it, a source
+  package's files and a binary package under a name of the archive's own alike
+  ([Q-DEB-11860](#q-deb-11860--a-pool-files-name-is-read-whatever-its-case-and-a-name-of-another-form-stays-undecided),
+  [H-2468](../../security/remote-curation.md#h-2468--a-debian-package-file-whose-name-has-another-form-is-decided-by-no-rule)).
 - **A pool file is decided by its version with the epoch.** Its name has none (`hello_2.0_amd64.deb` is the file of `1:2.0`).
   A stored file is held to the version its own control data declares, the one dpkg installs: the fill reads it from the spooled file
   (the remote adapter's `FillInspector`, which streams, `FillStreamer`) and the commit writes it as the file's version row, so it is
@@ -2424,6 +2430,8 @@ Acceptance criteria:
   control data declares, with the epoch, whether or not a parsed index lists it; one whose index row lists its digest under another
   version answers 502 `upstream_package_mismatch` and gets no row. Integration (area `debvirtual`): the stored file has its version row
   as soon as its first download answered, before the remote parsed its index, and a version block refuses it with `403`.
+- Unit (`TestR_DEB_036_ASpellingThatDiffersByCaseAloneIsHeldToTheSameRules`): `hello_1.0_amd64.DEB` and its like answer 403 under a block
+  of `hello` and in `onlyAllowed` without it, and 404 under a block of a version while no index lists them; a source package's file is served.
 - End-to-end (the leg `deb`, about 10 s): `apt-get install` through the virtual repository of a refused package answers apt's "Unable to
   locate package", an allowed one installs.
 
@@ -5896,6 +5904,26 @@ Context: a stored release is served as long as the fingerprint in `verified_by` 
 set, so nothing is journaled as removed; the setting itself is no narrowing the journal replays, so a restore to a point before the change
 brings it back with its warning. An RPM remote verifies a stored pair again because the sum it is held under covers the setting.
 **Applied in the spec:** R-DEB-020, R-RPM-017.
+
+### Q-DEB-11860 · A pool file's name is read whatever its case, and a name of another form stays undecided
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-41) — selected from the options below; it stands until the owner
+objects. **Built:** `fileForm`, `isBinaryPackage` of [paths.go](../../../internal/formats/deb/paths.go).
+
+Context: a remote's rules decide a file by the package its name gives (R-DEB-036). A name that gives none passed every rule, also one that
+differs from a package file's by its case alone, which an upstream that ignores case answers with the file.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The architecture and the extension are read whatever their case; a name of another form stays decided by no rule (chosen) | Another spelling of a file meets the file's rules; no archive loses a file | A package under a name of the archive's own passes the rules ([H-2468](../../security/remote-curation.md#h-2468--a-debian-package-file-whose-name-has-another-form-is-decided-by-no-rule)) |
+| (b) With any rule, every pool file whose name does not have the form is refused | Nothing passes the rules | Refuses `apt-get source` (R-DEB-029) and every file of the archives below, also of a package a rule allows |
+| (c) (b) for binary packages only | `apt-get source` keeps working | The same archives fail as soon as one rule is set |
+| (d) A name of another form is decided by the package its index row lists | Decides every listed file rightly | A column more in the item lookup's statement, a migration, and an answer for a file no index lists: a change of its own |
+
+**Choice:** (a). The version keeps its case, as dpkg tells `1.0A` from `1.0a`; a package name in capitals is no Debian name and answers 404
+(R-DEB-003). Measured once on 2026-12-24 over the indexes of 40 public archives: none of the 1,576 files of Elastic's archive has the
+form (their names hold no `_`), and 898 of Grafana's 2,537, 18 of Brave's 266, both of 1Password's 2 and one of TeamViewer's 79 lack it; the other archives' package files all have it, and none of the 115,672 files of Debian's `Sources` does.
+**Applied in the spec:** R-DEB-003, R-DEB-036.
 
 ## What this does not cover
 
