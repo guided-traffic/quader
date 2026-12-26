@@ -176,7 +176,12 @@ func TestR_ARCH_028_JSON(t *testing.T) {
 		wantKind(t, untrusted.CheckJSONLevels(below, 3, small), errs.TooLarge)
 		wantKind(t, untrusted.CheckJSON(below, small), errs.TooLarge)
 		wantKind(t, untrusted.CheckJSONLevels([]byte(`{"a":`+zeros(150)+`}`), 2, small), errs.TooLarge)
-		wantKind(t, untrusted.CheckJSONLevels([]byte(strings.Repeat("[", 65)+strings.Repeat("]", 65)), 2, small), errs.TooLarge)
+		deep := []byte(strings.Repeat("[", 65) + strings.Repeat("]", 65))
+		wantKind(t, untrusted.CheckJSONLevels(deep, 2, small), errs.TooLarge)
+		if err := untrusted.CheckJSONLevels([]byte(`{"a":`+zeros(150)+`}`), 0, small); err != nil {
+			t.Errorf("no level counts: %v", err)
+		}
+		wantKind(t, untrusted.CheckJSONLevels(deep, 0, small), errs.TooLarge)
 	})
 	t.Run("R-ARCH-028 a document above the byte bound is TooLarge, the document bound when the core set one", func(t *testing.T) {
 		var v any

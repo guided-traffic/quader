@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
@@ -132,6 +133,22 @@ func TestR_PUB_015_AListingsVersionIsFoundByItsName(t *testing.T) {
 	_, err = fillListing(ctx, []byte(deep))
 	if e, ok := errs.As(err); !ok || e.Kind != errs.UpstreamFailed || e.Code != errs.CodeUpstreamError {
 		t.Errorf("a listing nested 1000 deep: %v, want 502 upstream_error", err)
+	}
+}
+
+// TestR_PUB_015_AListingOfManyValuesIsNotNestedTooDeeply: what bounds a listing is its versions, not the values in them: one of a single
+// version with more values than the general bound of a JSON document is read. Unit, 4 MB made in the test, since that bound is fixed.
+func TestR_PUB_015_AListingOfManyValuesIsNotNestedTooDeeply(t *testing.T) {
+	values := strings.Repeat("0,", untrusted.DefaultLimits().JSONMembers) + "0"
+	doc := `{"name":"` + kitPackage + `","versions":[{"version":"1.0.0","archive_url":"https://pub.kit.test/a","x":[` + values +
+		`],"pubspec":{"name":"` + kitPackage + `","version":"1.0.0"}}]}`
+	ctx := context.Background()
+	l, err := readUpstreamListing(readMeter(ctx), []byte(doc), kitPackage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasEntry(l, "1.0.0") || l.left != 0 {
+		t.Errorf("read %d versions and left out %d, want the one listed", len(l.entries), l.left)
 	}
 }
 

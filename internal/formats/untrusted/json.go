@@ -23,7 +23,8 @@ func CheckJSON(data []byte, l Limits) error { return CheckJSONLevels(data, math.
 
 // CheckJSONLevels is CheckJSON for a decoder that keeps what stands below the first levels levels as the bytes it is written in, or
 // passes it over: only the values of those levels count, since each of them costs memory of its own and one below costs its bytes
-// alone. The members of the document's own object are level 1. The nesting is bounded in the whole document.
+// alone. The members of the document's own object are level 1; with 0 levels no value counts. The nesting is bounded in the whole
+// document.
 func CheckJSONLevels(data []byte, levels int, l Limits) error {
 	l = effective(l)
 	depth, values := 0, 1

@@ -7136,6 +7136,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 |---|---|---|---|---|
 | Unit, `internal/importer` | `TestR_IMP_008_ASourcesDocumentIsDecodedWithADepthAndAMemberBound`, the bound set to 200 values | 0.01 s | nine documents of at most 13 KB | none measurable |
 | Unit, `internal/formats/untrusted` | one case more in the test of the JSON bounds | under 0.01 s | under 1 KB | none measurable |
+| Unit, `internal/formats/pub` | `TestR_PUB_015_AListingOfManyValuesIsNotNestedTooDeeply` | 0.06 s | 4 MB made in the test: the general bound of a document's values is fixed | none measurable |
 | Unit, `internal/uploads`, `internal/formathost` | the sessions of anonymous callers by address: four tests | 0.01 s together | 8 bytes of uploads, in-memory rows | none measurable |
 | Unit, `internal/avatar`, `internal/api/v1` | the deadline's answer in two existing tests; `TestR_API_055_AnUploadABusyServerCouldNotDecodeInTimeIsToldToTryAgain` | 0.15 s together | a request of 4 bytes | none measurable |
 | Integration, `uploads` | one start more in `TestR_STOR_011_AStartAboveTheCapIsRefusedByTheDatabase` | a few ms | one row | none measurable |

@@ -128,7 +128,7 @@ func readMeter(ctx context.Context) *workmem.Meter { return workmem.NewMeter(ctx
 // and it names a package.
 func readUpstreamListing(m *workmem.Meter, doc []byte, name string) (*upstreamListing, error) {
 	// The nesting alone: the walk counts the versions, whose number the refusal then names.
-	if err := untrusted.CheckJSON(doc, untrusted.Limits{JSONMembers: len(doc) + 2}); err != nil {
+	if err := untrusted.CheckJSONLevels(doc, 0, untrusted.Limits{}); err != nil {
 		return nil, notAListing(name, "it is nested too deeply", errs.WithCause(err))
 	}
 	var named *string
