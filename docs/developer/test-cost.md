@@ -6765,6 +6765,10 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/malware`, `internal/config` | the new key in the fingerprint's test, in the defaults and in the refused values | under 0.01 s | none | nothing |
 | Chart | the line `MaxFiles` in the `clamd.conf` case of `TestR_HA_068_TheMalwareScannerAndClamd`, no render more | nothing | rendered YAML | nothing |
 | Web unit | one sentence more in the case of R-MAL-008 | under 0.05 s | fakes | nothing |
+| Unit, `internal/malware/clamd` | `TestR_MAL_005_AClamdThatEndsWithTheContentIsLost`, `TestR_MAL_007_ShutdownWaitsUntilClamdTookIt` | under 0.1 s together | bytes, the fake `clamd` | nothing measurable |
+| Unit, `internal/malware/scanner` | one subtest more in `TestR_MAL_005_EveryAnswerMapsToItsRow` | 0.2 s, most of it a call that runs past its time | bytes | nothing measurable |
+| Unit, `internal/malware/job` | `TestR_MAL_005_ContentThatEndsClamdIsFailedAfterItsAttempts` and one row in the table of the codes | under 0.01 s | none | nothing |
+| Chart | the start command of `clamd` in the existing case, no render more | nothing | rendered YAML | nothing |
 
 The measurement of `clamd` is no test ([malware.md](malware.md#an-archive-of-many-files-m)). No integration case, no end-to-end case and no
 client. With 25 formats nothing grows: the bound knows no format.

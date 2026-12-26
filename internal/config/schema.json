@@ -3555,7 +3555,7 @@
         },
         "max_attempts": {
           "default": 5,
-          "description": "Attempts at a scan that ends for a reason that may pass (blob_missing, timeout, scan_failed, scanner_lost); after the last the blob is failed, refused under the switch, and scanned again once its scan pressure reaches the cycle of the rescan settings (R-MAL-005, R-MAL-037).",
+          "description": "Attempts at a scan that ends for a reason that may pass (blob_missing, timeout, scan_failed, scanner_lost, clamd_lost); after the last the blob is failed, refused under the switch, and scanned again once its scan pressure reaches the cycle of the rescan settings (R-MAL-005, R-MAL-037).",
           "maximum": 100,
           "minimum": 1,
           "type": "integer",

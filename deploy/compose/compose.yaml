@@ -298,7 +298,7 @@ services:
     network_mode: none
     mem_limit: 1536m                        # clamd holds ClamAV's whole database, about 1 GiB; the chart's least is 1.5Gi
     entrypoint: ["/bin/sh", "-c"]
-    command: ["until [ -f /var/lib/clamav/.quader-loaded ]; do sleep 1; done; exec clamd --foreground --config-file=/etc/clamd/clamd.conf"]
+    command: ["find /var/tmp/clamd -mindepth 1 -delete; until [ -f /var/lib/clamav/.quader-loaded ]; do sleep 1; done; exec clamd --foreground --config-file=/etc/clamd/clamd.conf"]
     volumes:
       - ./clamd.conf:/etc/clamd/clamd.conf:ro
       - {type: volume, source: clamd-run, target: /run/clamd, volume: {nocopy: true}}

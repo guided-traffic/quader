@@ -343,7 +343,7 @@ The analysis of container images for the worker's image scanning with Trivy, \<f
 | `malwareScannerClamav.clamd.resources.requests.cpu` | `500m` |
 | `malwareScannerClamav.clamd.resources.requests.memory` | `1280Mi`; measured: clamd holds 1.0 GiB resident with ClamAV's whole database, 1.1 GiB at its peak |
 | `malwareScannerClamav.clamd.resources.requests.ephemeral-storage` | `1Gi` |
-| `malwareScannerClamav.clamd.resources.limits.memory` | `2Gi`; at least 1.5Gi, checked: ConcurrentDatabaseReload is off, so a reload does not hold two databases |
+| `malwareScannerClamav.clamd.resources.limits.memory` | `2Gi`; at least 1.5Gi, checked: ConcurrentDatabaseReload is off, so a reload does not hold two databases; more for higher config.malware.scanner.slots or scan\_timeout |
 | `malwareScannerClamav.database.sizeLimit` | `1Gi`; clamd-db: the version the quader container loaded and the next one while it loads |
 | `malwareScannerClamav.clamdTmp.sizeLimit` | `8Gi`; clamd's temporary files; at least slots × (max\_file\_size + max\_scan\_size), checked |
 | `malwareScannerClamav.autoscaling.enabled` | `false` |

@@ -21302,10 +21302,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-151 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+152 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 151 questions</summary>
+<summary>Q-MAL: 152 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21460,6 +21460,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-5150](spec/malware-scanning.md#q-mal-5150--what-an-lzma-or-xz-file-holds-is-told-in-the-smallest-dictionary) | What an lzma or xz file holds is told in the smallest dictionary | Decided by the development agent on 2026-12-25 in building package SRF-MODELHEAVYCOUNT-1 | (a) The two bytes are decoded in a dictionary of 4 KiB; the read that follows the place opens the declared one | — |
 | [Q-MAL-8780](spec/malware-scanning.md#q-mal-8780--the-files-clamd-reads-of-one-part-are-a-setting-of-quaders) | The files clamd reads of one part are a setting of Quader's | Decided by the development agent on 2026-12-26 in building package TORCH-FILES | (a) A key of its own, `malware.scanner.max_files`, 1,000,000 by default | — |
 | [Q-MAL-8781](spec/malware-scanning.md#q-mal-8781--the-walk-of-a-zip-remembers-the-members-it-reads-again-and-of-the-others-how-far-it-looked) | The walk of a zip remembers the members it reads again, and of the others how far it looked | Decided by the development agent on 2026-12-26 in building package TORCH-FILES | (a) Only the headers of zstd members are noted; of the others the walk keeps the offset up to which it looked | — |
+| [Q-MAL-8782](spec/malware-scanning.md#q-mal-8782--a-scan-whose-clamd-ended-with-its-content-spends-an-attempt) | A scan whose clamd ended with its content spends an attempt | Decided by the development agent on 2026-12-26 in building package TORCH-FILES | (a) A code of its own, `clamd_lost`, that spends an attempt | — |
 
 </details>
 

@@ -612,8 +612,9 @@ leaves their text to them.
 - **The container `clamd`** ([Q-HA-360](#q-ha-360--clamd-runs-in-a-container-of-the-official-image-beside-the-scanner)): the image
   `clamav.image`, held to `tools/versions.env`'s `CLAMAV_IMAGE` by a chart test (the project's `_base` image, without a database, by its
   digest, [malware-scanning.md](malware-scanning.md) Q-MAL-80; one value for `clamd` and `freshclam`,
-  [Q-HA-363](#q-ha-363--one-image-value-for-clamd-and-freshclam-and-fixed-paths-the-containers-share)), started with a command that waits
-  for the marker `/var/lib/clamav/.quader-loaded` the scanner writes after its first database load and then runs
+  [Q-HA-363](#q-ha-363--one-image-value-for-clamd-and-freshclam-and-fixed-paths-the-containers-share)), started with a command that clears
+  `/var/tmp/clamd`, where a `clamd` that was ended left its files
+  ([malware-scanning.md](malware-scanning.md#q-mal-8782--a-scan-whose-clamd-ended-with-its-content-spends-an-attempt) Q-MAL-8782), waits for the marker `/var/lib/clamav/.quader-loaded` the scanner writes after its first database load and then runs
   `clamd --foreground --config-file=/etc/clamd/clamd.conf`. The chart renders `clamd.conf` in a ConfigMap from `config.malware.scanner`:
   `LocalSocket /run/clamd/clamd.sock`, no `TCPSocket`, `DatabaseDirectory /var/lib/clamav`, `TemporaryDirectory /var/tmp/clamd`,
   `MaxThreads` = `slots`, `MaxFileSize` and `StreamMaxLength` = `max_file_size`, `MaxScanSize` = `max_scan_size`, `MaxFiles` =
@@ -631,7 +632,7 @@ leaves their text to them.
   pod; `malwareScannerClamav.extraEnv` is its own.
 - **Resources** ([Q-HA-361](#q-ha-361--the-malware-scanners-default-size)): the quader container requests 250m CPU and 256 MiB with a memory
   limit of 1 GiB ([Q-ARCH-7330](architecture.md#q-arch-7330--a-conda-package-and-the-malware-walk-are-read-with-a-window-of-up-to-128-mib)); `clamd` requests 500m CPU and 1280 MiB with a memory limit of 2 GiB (measured: 1.0 GiB resident with ClamAV's whole
-  database, no second copy during a reload, since `ConcurrentDatabaseReload` is off). No CPU limit. The sizing profiles of R-HA-050 size
+  database, no second copy during a reload, since `ConcurrentDatabaseReload` is off); an installation that raises `slots` or `scan_timeout` gives it more. No CPU limit. The sizing profiles of R-HA-050 size
   the pods and their count.
 - **Replicas and placement**: 2 replicas (at least 2 with `highAvailability.enforce`), a PodDisruptionBudget with `maxUnavailable: 1`, the
   spread constraints and tolerations of R-HA-032, an optional autoscaler on CPU. The capacity is replicas × `config.malware.scanner.slots`
