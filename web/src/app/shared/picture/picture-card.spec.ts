@@ -103,7 +103,7 @@ describe('The picture card and the crop dialog on the profile', () => {
     await key('+', editor());
     api.failure = problem(503, 'server_busy');
     await press(body(), 'Save');
-    expect(body().querySelector('[role="alert"]')?.textContent).toContain('The server is busy');
+    expect(body().querySelector('[role="alert"]')?.textContent).toContain('The server is too busy');
     expect(store.url()).toBeNull();
     await new Promise((resolve) => setTimeout(resolve));
     await settle(fixture);

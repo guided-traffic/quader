@@ -181,11 +181,11 @@ func avatarErr(err error) error {
 		return invalid(errs.ReasonImageDimensions, "the image must be at least "+strconv.Itoa(avatar.MinSide)+" x "+strconv.Itoa(avatar.MinSide)+
 			" pixels and at most "+strconv.Itoa(avatar.MaxPixels)+" pixels in all; a progressive JPEG of four components, or a very narrow progressive one, fewer")
 	case errors.Is(err, avatar.ErrComplex):
-		return invalid(errs.ReasonImageComplex, "the image has too many scans or takes too long to decode")
+		return invalid(errs.ReasonImageComplex, "the image has too many scans")
 	case errors.Is(err, avatar.ErrCorrupt):
 		return invalid(errs.ReasonImageDamaged, "the image is damaged or truncated")
 	case errors.Is(err, avatar.ErrBusy):
-		return errs.E(errs.Unavailable, errs.CodeServerBusy, "The replica is processing other images; try again.", errs.WithRetryAfter(time.Second))
+		return errs.E(errs.Unavailable, errs.CodeServerBusy, "The server is too busy to process the image now; try again.", errs.WithRetryAfter(time.Second))
 	case errors.Is(err, blob.ErrCorrupt):
 		return errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, "The stored image failed its check.", errs.WithRetryAfter(5*time.Second), errs.WithCause(err))
 	}

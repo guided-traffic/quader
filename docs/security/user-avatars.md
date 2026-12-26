@@ -59,8 +59,9 @@ answers. They are the same for the three kinds of owner. Who may write is decide
 8. **The decode, with a deadline.** `image/png` and `image/jpeg` of the standard library, and the decoder of
    `golang.org/x/image/webp` (the encoder is not imported). They read through a reader that fails once the decode's context is done:
    5 s after it started, or when the client leaves. It returns at most 16 bytes a read, because the decoders fill 4 KiB buffers and a
-   file of few bytes and many scans would otherwise run all its scans after its last read. Past the deadline the answer is 422
-   `image_complex`; a client that left gets none. A decoder that panics is recovered and counts as an image that does not decode. A
+   file of few bytes and many scans would otherwise run all its scans after its last read. Past the deadline the answer is
+   `503 server_busy` with `Retry-After: 1`: what step 6 accepts needs a fraction of the 5 s, so the replica had no CPU to spare
+   ([Q-API-7100](../spec/api-and-ui.md#q-api-7100--a-decode-stopped-by-its-deadline-is-a-busy-server-not-a-refused-image)). A client that left gets none. A decoder that panics is recovered and counts as an image that does not decode. A
    truncated or damaged image is 422 `image_damaged`.
 
 **A changed cut** (`PATCH`) takes no picture from the caller. It decodes the stored source, a PNG the server made, through the same steps
@@ -131,6 +132,8 @@ in its transaction, with the icon's digest and no image bytes ([audit](audit.md)
   slowest picture the checks accept costs about 0.24 s of CPU for the whole of `Process`, both PNGs included
   ([the figures](../developer/test-cost.md#174-what-the-pictures-of-projects-and-repositories-add-icon-1-2026-12-23)). A decode is cut off
   after 5 s, so it needs 0.05 CPU on average to finish; two at once, which an attacker can arrange, need 0.1 CPU of the pod.
+  A pod with less, by `api.resources.limits.cpu` (empty by default) or on a saturated node, answers large pictures with `503 server_busy`:
+  the remedy is the limit, not a longer deadline, which bounds what a hostile upload costs.
 - **Both PNGs are encoded at the default level.** The best level costs up to 2.1 s for a 256 x 256 noise of twelve colours, which a crafted
   upload can ask for, against 7 ms.
 - **The rate limits** (R-API-016) count an upload and a changed cut as any write. The reads of icons have a class of their own, `image`, for
@@ -244,22 +247,3 @@ run time. The nightly test (`TestR_API_055_TheSlowestAcceptedImagesDecodeInsideT
 slowest input costs more than one second of CPU in the least of seven runs. What would make it matter is a change to the scaler, the
 decoders, the encoder or the bounds that the nightly run has not yet judged, or a pod whose CPU limit is far below the 0.1 CPU the two
 slots need.
-
-### H-641 · The deadline is wall time, so a pod that is starved of CPU refuses large images
-
-Component: `DecodeTimeout` in [Process](../../internal/avatar/process.go), the CPU limit of the `api` pods
-(`api.resources.limits.cpu`, empty by default) and the node's CPU. Subject: whoever uploads a large image. Live today for a
-pod with a low CPU limit or a saturated node; dormant with the chart's defaults on a node with spare CPU.
-
-The deadline bounds what an upload costs the replica, which is why it is wall time: a hostile upload must not hold a CPU and a
-slot for longer. The same bound refuses a legitimate image when the process gets too little CPU. The slowest accepted picture costs 0.24 s
-of CPU in all, so a decode needs 0.05 CPU on average to finish inside 5 s, and the pod 0.1 CPU while two decode at once. Below that the user
-sees 422 with the reason `image_complex` and no hint at the cause; a changed cut answers `503 server_busy`. A retry on a calmer node
-succeeds. In the measurement of Q-UI-173, hours with a host load of 33 to 128 on 20 cores made decodes more than 25 times slower in the
-worst sample. The measured margin is one machine's (darwin/arm64, Go 1.27.5), and the lossy WebP is not measured because the repository has
-no encoder to build one. What would make it matter is an operator who sets `api.resources.limits.cpu` below about 100m, or CPU-starved
-nodes, together with uploads of large images; the remedy for the first is the limit, not a longer deadline, because the deadline is the
-bound on a hostile upload.
-
-The nightly test judges the least CPU time of seven runs and not the wall time, for the same reason this gap exists: the wall time
-of a decode measures how busy the runner is (Q-ARCH-220), so a loaded runner would fail the gate for a regression that is not in the code.

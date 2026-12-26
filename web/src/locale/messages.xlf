@@ -90885,7 +90885,7 @@
         <note category="location">src/app/shared/picture/picture-messages.ts:39</note>
       </notes>
       <segment>
-        <source>The server is busy processing other images. Try again in a moment.</source>
+        <source>The server is too busy to process the image right now. Try again in a moment.</source>
       </segment>
     </unit>
     <unit id="picture.err.changed">

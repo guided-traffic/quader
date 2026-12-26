@@ -36,7 +36,7 @@ function sentence(code: string | null): string | null {
     case 'image_complex':
       return $localize`:@@picture.err.complex:The image takes too long to process. Choose a simpler or smaller image.`;
     case 'server_busy':
-      return $localize`:@@picture.err.busy:The server is busy processing other images. Try again in a moment.`;
+      return $localize`:@@picture.err.busy:The server is too busy to process the image right now. Try again in a moment.`;
     case 'precondition_failed':
       return $localize`:@@picture.err.changed:The picture has been changed meanwhile. Close the dialog and open it again.`;
     default:

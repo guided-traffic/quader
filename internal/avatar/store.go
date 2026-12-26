@@ -371,13 +371,10 @@ func (s *Store) Recut(ctx context.Context, o Owner, who Who, from Record, cut Cu
 	return want, nil
 }
 
-// storedErr is the error of cutting a stored source: a source this server wrote and checked by its digest is no upload to refuse. A decode
-// that ran out of time is a replica without CPU to spare, and one that does not decode an object that is not what was stored.
+// storedErr is the error of cutting a stored source: a source this server wrote and checked by its digest is no upload to refuse. One
+// that does not decode is an object that is not what was stored.
 func storedErr(err error) error {
-	switch {
-	case errors.Is(err, ErrComplex):
-		return fmt.Errorf("%w: the stored picture: %w", ErrBusy, err)
-	case errors.Is(err, ErrCorrupt), errors.Is(err, ErrDimensions):
+	if errors.Is(err, ErrCorrupt) || errors.Is(err, ErrDimensions) {
 		return fmt.Errorf("the stored picture: %w: %s", blob.ErrCorrupt, err.Error())
 	}
 	return err

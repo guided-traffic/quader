@@ -102080,8 +102080,8 @@
         <note category="location">src/app/shared/picture/picture-messages.ts:39</note>
       </notes>
       <segment>
-        <source>The server is busy processing other images. Try again in a moment.</source>
-        <target>Der Server verarbeitet gerade andere Bilder. Versuchen Sie es gleich noch einmal.</target>
+        <source>The server is too busy to process the image right now. Try again in a moment.</source>
+        <target>Der Server ist gerade zu ausgelastet, um das Bild zu verarbeiten. Versuchen Sie es gleich noch einmal.</target>
       </segment>
     </unit>
     <unit id="picture.err.changed">

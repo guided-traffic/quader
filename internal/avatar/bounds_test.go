@@ -151,13 +151,13 @@ func TestR_API_055_StopsADecodeAtItsDeadline(t *testing.T) {
 			t.Fatalf("err = %v, want context.Canceled", err)
 		}
 	})
-	t.Run("R-API-055 the deadline of the decode alone is ErrComplex", func(t *testing.T) {
+	t.Run("R-API-055 the deadline of the decode alone is a busy server, not a refusal of the image", func(t *testing.T) {
 		r := &ctxReader{ctx: expired(t), r: bytes.NewReader(in)}
 		if _, err := r.Read(make([]byte, 8)); err == nil {
 			t.Fatal("a read after the deadline succeeded")
 		}
-		if err := decodeStopped(context.Background(), context.DeadlineExceeded); !errors.Is(err, ErrComplex) {
-			t.Fatalf("err = %v, want ErrComplex", err)
+		if err := decodeStopped(context.Background(), context.DeadlineExceeded); !errors.Is(err, ErrBusy) || errors.Is(err, ErrComplex) {
+			t.Fatalf("err = %v, want ErrBusy", err)
 		}
 	})
 }

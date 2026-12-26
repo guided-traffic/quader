@@ -505,7 +505,7 @@ const gateSamples = 7
 // and CPU time are logged. With QUADER_PERF_GATE=1 (the nightly performance run) each input is decoded gateSamples times and
 // the least CPU time must be inside cpuBudget. Only the CPU time is judged: the wall time of a decode on a shared runner is
 // the runner's load (each fresh decode also pays a collection of the memory it allocates), which is the lesson of Q-ARCH-220;
-// the least of several CPU readings is the cost of the image, and the one that H-641 turns into the CPU a pod needs.
+// the least of several CPU readings is the cost of the image, from which the CPU a pod needs follows (Q-API-7100).
 func TestR_API_055_TheSlowestAcceptedImagesDecodeInsideTheDeadline(t *testing.T) {
 	if raceDetector {
 		t.Skip("the race detector slows the decoders beyond the production bound and the inputs take minutes to build; judged without it")

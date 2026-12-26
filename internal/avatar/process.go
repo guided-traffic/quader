@@ -94,10 +94,11 @@ var (
 	ErrDimensions = errors.New("avatar: the dimensions are outside the bounds")
 	// ErrCorrupt is an upload that does not decode.
 	ErrCorrupt = errors.New("avatar: the image does not decode")
-	// ErrComplex is an upload that would take too long to decode: too many scans, or a decode that exceeded DecodeTimeout.
-	ErrComplex = errors.New("avatar: the image takes too long to decode")
-	// ErrBusy is returned when no decoding slot became free within BusyWait.
-	ErrBusy = errors.New("avatar: the replica is decoding other images")
+	// ErrComplex is an upload whose header asks for more work than an image needs: more than MaxScans scans or MaxBlockVisits visits.
+	ErrComplex = errors.New("avatar: the image has too many scans")
+	// ErrBusy is a replica that could not process the image now: no decoding slot became free within BusyWait, or the decode of an image
+	// within every bound exceeded DecodeTimeout, which takes a replica without CPU to spare (Q-API-7100).
+	ErrBusy = errors.New("avatar: the replica is too busy to decode the image")
 )
 
 // Picture is what Process makes of an upload.
@@ -354,12 +355,12 @@ func decode(parent context.Context, f format, data []byte, timeout time.Duration
 }
 
 // decodeStopped is the error of a decode that the context ended: the request's own end (the client left) is passed on, the
-// deadline of the decode is ErrComplex.
+// deadline of the decode is ErrBusy: what the checks before it accept needs a fraction of that time.
 func decodeStopped(parent context.Context, err error) error {
 	if perr := parent.Err(); perr != nil {
 		return perr
 	}
-	return fmt.Errorf("%w: %w", ErrComplex, err)
+	return fmt.Errorf("%w: %w", ErrBusy, err)
 }
 
 // ctxReader fails a read once its context is done, so a decoder that works through the input stops at its next read.

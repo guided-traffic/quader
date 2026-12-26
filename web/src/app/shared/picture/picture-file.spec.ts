@@ -54,7 +54,7 @@ describe('A chosen picture', () => {
     [refusedImage('image_dimensions'), 'at most 1,048,576\u00a0pixels in all'],
     [refusedImage('image_damaged'), 'could not be read as an image'],
     [refusedImage('image_complex'), 'takes too long to process'],
-    [problem(503, 'server_busy'), 'The server is busy processing other images.'],
+    [problem(503, 'server_busy'), 'The server is too busy to process the image right now.'],
     [problem(412, 'precondition_failed'), 'The picture has been changed meanwhile.'],
   ])('R-UI-051 the server\'s refusal %# has a sentence', (error, sentence) => {
     expect(pictureErrorText(error)).toContain(sentence);

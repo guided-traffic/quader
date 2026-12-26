@@ -385,3 +385,29 @@ func TestR_API_055_WhoSetsAPicture(t *testing.T) {
 		}
 	})
 }
+
+// refusingAvatars is a store that answers every upload with err.
+type refusingAvatars struct {
+	*fakeAvatars
+	err error
+}
+
+func (f refusingAvatars) Put(context.Context, avatar.Owner, avatar.Who, string, []byte, avatar.Cut) (avatar.Record, error) {
+	return avatar.Record{}, f.err
+}
+
+func TestR_API_055_AnUploadABusyServerCouldNotDecodeInTimeIsToldToTryAgain(t *testing.T) {
+	put := func(err error) *httptest.ResponseRecorder {
+		s := newSetup(t, func(o *Options) { o.Avatars = refusingAvatars{onePicture("user:" + aliceID), err} }, authed)
+		return s.call("PUT", "/api/v1/users/me/avatar", "\x89PNG", "Content-Type", "image/png")
+	}
+	w := put(fmt.Errorf("%w: %w", avatar.ErrBusy, context.DeadlineExceeded))
+	if got := answerOf(t, w); w.Code != http.StatusServiceUnavailable || !strings.Contains(got, `"server_busy"`) || strings.Contains(got, "image_complex") ||
+		strings.Contains(got, "other images") || w.Header().Get("Retry-After") != "1" {
+		t.Errorf("a decode stopped by its deadline: %s, Retry-After %q", got, w.Header().Get("Retry-After"))
+	}
+	w = put(avatar.ErrComplex)
+	if got := answerOf(t, w); w.Code != http.StatusUnprocessableEntity || !strings.Contains(got, `"image_complex"`) || strings.Contains(got, "too long") {
+		t.Errorf("an image of too many scans: %s", got)
+	}
+}

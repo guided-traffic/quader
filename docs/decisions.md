@@ -17429,10 +17429,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-281 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+282 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 281 questions</summary>
+<summary>Q-API: 282 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17717,6 +17717,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-1401](spec/api-and-ui.md#q-api-1401--settings-that-open-the-installation-a-groups-deletion-and-the-trash-can-ask-for-a-recent-sign-in-as-whole-operations) | Settings that open the installation, a group's deletion and the trash can ask for a recent sign-in as whole operations | Decided by the development agent | (a) Mark the eight operations whole | — |
 | [Q-API-1402](spec/api-and-ui.md#q-api-1402--a-decision-about-one-artifact-asks-for-no-recent-sign-in) | A decision about one artifact asks for no recent sign-in | Decided by the development agent | (a) No question for a release or a triage status | — |
 | [Q-API-2110](spec/api-and-ui.md#q-api-2110--the-cursor-of-every-list-is-sealed-with-the-installations-key) | The cursor of every list is sealed with the installation's key | Decided by the development agent on 2026-12-25 | (a). | [ADR-084](#adr-084--uniform-api-conventions-problem-details-cursors-merge-patch-etags-idempotency-keys) |
+| [Q-API-7100](spec/api-and-ui.md#q-api-7100--a-decode-stopped-by-its-deadline-is-a-busy-server-not-a-refused-image) | A decode stopped by its deadline is a busy server, not a refused image | Decided by the development agent on 2026-12-26 | (a) `503 server_busy` with `Retry-After: 1`, as for a slot that did not come free | — |
 
 </details>
 

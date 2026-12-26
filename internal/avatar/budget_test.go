@@ -107,8 +107,8 @@ func TestR_API_055_StopsAScanHeavyDecodeAtItsDeadline(t *testing.T) {
 		p.decodeTimeout = deadline
 		start := time.Now()
 		_, err := p.Process(context.Background(), "image/jpeg", data, CentreCut())
-		if !errors.Is(err, ErrComplex) {
-			t.Fatalf("deadline %s: err = %v after %s, want ErrComplex", deadline, err, time.Since(start))
+		if !errors.Is(err, ErrBusy) || errors.Is(err, ErrComplex) {
+			t.Fatalf("deadline %s: err = %v after %s, want ErrBusy", deadline, err, time.Since(start))
 		}
 	}
 }

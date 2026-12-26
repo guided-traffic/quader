@@ -218,7 +218,7 @@ var (
 	ReasonExactlyOne        = Reason{"exactly_one"}         // exactly one of several members must be set, which the detail names
 	ReasonAnimatedImage     = Reason{"animated_image"}      // an animated image where a still one is taken
 	ReasonImageDimensions   = Reason{"image_dimensions"}    // an image smaller or larger than the member takes, which the detail names
-	ReasonImageComplex      = Reason{"image_complex"}       // an image with too many scans, or one that takes too long to decode
+	ReasonImageComplex      = Reason{"image_complex"}       // an image whose scans ask for more work than an image needs
 	ReasonImageDamaged      = Reason{"image_damaged"}       // an image that is damaged or truncated
 	ReasonTooBroad          = Reason{"too_broad"}           // a search or a filter that matches more than one request decides
 	ReasonItself            = Reason{"itself"}              // the thing the request changes, where another one is asked

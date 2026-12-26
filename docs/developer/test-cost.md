@@ -7127,3 +7127,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `ansibleremote` | `TestR_ANS_018_WhatARemoteKeepsOfAVersionGoesWithWhatItWasReadFrom` (3 cases) | 10.3 s, of which 7.6 s are the two instances starting | two archives and five documents of about 1 KiB | the same in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: the rows are Ansible's own.
+
+## 337. What the small bounds of an import, an upload session and a picture add (GAP-37, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/importer` | `TestR_IMP_008_ASourcesDocumentIsDecodedWithADepthAndAMemberBound`, the bound set to 200 values | 0.01 s | nine documents of at most 13 KB | none measurable |
+| Unit, `internal/formats/untrusted` | one case more in the test of the JSON bounds | under 0.01 s | under 1 KB | none measurable |
+| Unit, `internal/uploads`, `internal/formathost` | the sessions of anonymous callers by address: four tests | 0.01 s together | 8 bytes of uploads, in-memory rows | none measurable |
+| Unit, `internal/avatar`, `internal/api/v1` | the deadline's answer in two existing tests; `TestR_API_055_AnUploadABusyServerCouldNotDecodeInTimeIsToldToTryAgain` | 0.15 s together | a request of 4 bytes | none measurable |
+| Integration, `uploads` | one start more in `TestR_STOR_011_AStartAboveTheCapIsRefusedByTheDatabase` | a few ms | one row | none measurable |
+
+No client and no screen. With 25 formats nothing grows: only a format the importer reads adds a line to the table of its documents.
