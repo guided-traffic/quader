@@ -95,6 +95,39 @@ type FillEvent struct {
 	// is written per file, as for every removal of a remote's file. Nil where the host binds no item store; a format that needs it refuses
 	// the fill then.
 	DropFiles func(ctx context.Context, paths ...string) error
+	// Held reads, in the fill's transaction, the stored artifacts the remote holds at the canonical paths, with what the upstream stated
+	// of the bytes when they were fetched: a document that says what the upstream has at a path now is compared with them. A path the
+	// remote holds nothing at has no element. Nil where the host has no entries to read.
+	Held func(ctx context.Context, paths ...string) ([]HeldFile, error)
+	// RecordReplaced writes the event proxy.upstream_replaced in the fill's transaction, as the system: the fill found that the upstream
+	// put another file at the path and removed the held one with DropFiles. Nil where the host binds no audit recorder.
+	RecordReplaced func(ctx context.Context, r ReplacedFile) error
+}
+
+// HeldFile is a stored artifact of a remote as [FillEvent].Held reads it.
+type HeldFile struct {
+	Path   string
+	SHA256 [32]byte
+	Size   int64
+	// ETag and LastModified are the upstream's in the answer whose body was stored, as the core keeps them; "" and zero for none.
+	ETag         string
+	LastModified time.Time
+	// StoredAt is when the bytes were stored, on PostgreSQL's clock.
+	StoredAt time.Time
+}
+
+// ReplacedFile is what [FillEvent].RecordReplaced records: the file the remote held, and what the upstream states of the file it has at
+// the path now.
+type ReplacedFile struct {
+	Held HeldFile
+	// Target is the path the upstream answers the path with now, where that is another one; "" for the path itself.
+	Target string
+	// SHA256 is the digest the upstream states, nil for none; Size the length, below 0 for none; ETag and LastModified "" and zero for
+	// none.
+	SHA256       []byte
+	Size         int64
+	ETag         string
+	LastModified time.Time
 }
 
 // RemoteAdapter is what a format contributes to the remote engine (R-ARCH-008).
@@ -828,6 +861,10 @@ type RemoteFetcher interface {
 	// (sha256), and the mismatch of the integrity metric, as a fill the format refuses for that reason records them (R-REPO-041). The
 	// format refuses the request itself; the call never fails and changes no answer.
 	IntegrityMismatch(ctx context.Context, rq *Request, p Path, sha256 []byte)
+	// MayAsk reports whether the request may make the remote contact its upstream for p: it is no cache view and no only-if-cached
+	// request, and its caller may fill the cache (R-AUTHZ-008, R-EP-019). It asks nothing of the upstream and audits nothing, so that a
+	// format that would only refresh what it can serve as it is leaves the question to a caller who may ask it.
+	MayAsk(ctx context.Context, rq *Request, p Path) bool
 }
 
 // Query is one Volatile request a format passes through to an upstream: a package search.

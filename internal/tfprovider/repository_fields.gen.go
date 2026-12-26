@@ -299,6 +299,13 @@ func repositoryFields() []field {
 			description: "The settings of the generic format, the `generic` member of a repository document (R-REPO-004, formats/generic.md R-GENERIC-012). The document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` fails on any difference between the two. An omitted setting takes its default.",
 			fields: []field{
 				{
+					name:        "follow_changes",
+					json:        "followChanges",
+					kind:        kindBool,
+					description: "Remote repositories (R-GENERIC-021). A stored file that is read is compared with the upstream's once per `cache.metadataTtlSeconds`, by one request without a body, and fetched again when the upstream replaced it, with `proxy.upstream_replaced` in the audit log. `false` keeps every file as first fetched until it is deleted.",
+					def:         "true",
+				},
+				{
 					name:        "module_layout",
 					json:        "moduleLayout",
 					kind:        kindString,

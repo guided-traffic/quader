@@ -16,19 +16,24 @@ import (
 )
 
 // The remote class (R-GENERIC-009, R-GENERIC-013, R-GENERIC-021 to R-GENERIC-023): a file is fetched from the folder remote.url names the first time a
-// client asks for it, as an artifact of the remote, never revalidated (Q-GENERIC-23), with the type the upstream sent (Q-GENERIC-24).
+// client asks for it, as an artifact of the remote, with the type the upstream sent (Q-GENERIC-24), and follows the upstream's file while
+// it is read (revisit.go, Q-GENERIC-3800).
 // The format has no documents of its own; its one metadata document is the name a redirect gives a path (names.go, Q-GENERIC-42).
 
 // remoteAdapter is the format's [formats.RemoteAdapter].
-type remoteAdapter struct{ formats.RemoteBase }
+type remoteAdapter struct {
+	formats.RemoteBase
+	notes *notes
+}
 
 var (
 	_ formats.RemoteAdapter = remoteAdapter{}
+	_ formats.FactsGate     = remoteAdapter{}
 	_ formats.RedirectNamer = remoteAdapter{}
 )
 
 // Remote returns the adapter of the remote class.
-func (Format) Remote() formats.RemoteAdapter { return remoteAdapter{} }
+func (f Format) Remote() formats.RemoteAdapter { return remoteAdapter{notes: f.notes} }
 
 // UpstreamRequest maps a path to its address below remote.url, segment by segment, each escaped again (R-GENERIC-009, Q-GENERIC-21):
 // no query is ever sent. The question of a name is a HEAD, which the engine sends following redirects within the upstream's origin
@@ -81,15 +86,19 @@ func (remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, _ f
 	if _, err := body.ReadAt(doc, 0); err != nil && err != io.EOF {
 		return formats.Prepared{}, err
 	}
-	_, err := parseName(doc)
-	return formats.Prepared{}, err
+	n, err := parseName(doc)
+	return formats.Prepared{Data: n}, err
 }
 
-// maxNameBytes bounds a name: a path of a repository (repository.MaxPathBytes, which a format cannot import), escaped.
-const maxNameBytes = 3 * 2048
+// maxNameBytes bounds a name: a path of a repository (repository.MaxPathBytes, which a format cannot import), escaped, and a KiB and a
+// half for what an answer states of the file: an entity tag of at most 1 KiB, as the engine keeps it, a digest, a time and a length.
+const maxNameBytes = 3*2048 + 1536
 
-// OnFill keeps the engine's order of fetches: the format records nothing of a name in the fill.
-func (remoteAdapter) OnFill(context.Context, formats.Tx, formats.FillEvent) (formats.FillDecision, error) {
+// OnFill keeps the engine's order of fetches, and takes the file the upstream put in the place of a stored one (takeReplacement).
+func (remoteAdapter) OnFill(ctx context.Context, _ formats.Tx, f formats.FillEvent) (formats.FillDecision, error) {
+	if n, ok := f.Prepared.Data.(name); ok && f.Variant == nameVariant {
+		return formats.FillByFetchTime, takeReplacement(ctx, f, n)
+	}
 	return formats.FillByFetchTime, nil
 }
 
@@ -121,7 +130,7 @@ func upstreamDigest(resp *http.Response) string {
 		return ""
 	}
 	h := resp.Header
-	if ce := h.Get("Content-Encoding"); ce != "" && !strings.EqualFold(ce, "identity") {
+	if coded(h) {
 		return ""
 	}
 	for _, line := range h.Values("Repr-Digest") {
@@ -135,6 +144,12 @@ func upstreamDigest(resp *http.Response) string {
 		return reprDigest(sum)
 	}
 	return ""
+}
+
+// coded reports whether an answer's body has a content coding, so that what the answer states is of the coded bytes.
+func coded(h http.Header) bool {
+	ce := h.Get("Content-Encoding")
+	return ce != "" && !strings.EqualFold(ce, "identity")
 }
 
 // sha256Member reads one member of a Repr-Digest dictionary that holds a SHA-256: sha-256=:<base64>:.

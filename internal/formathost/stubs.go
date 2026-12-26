@@ -68,6 +68,9 @@ func (unsupportedRemote) Probed(context.Context, *formats.Request, formats.Probe
 // IntegrityMismatch records nothing: there is no remote engine.
 func (unsupportedRemote) IntegrityMismatch(context.Context, *formats.Request, formats.Path, []byte) {}
 
+// MayAsk is false: there is no remote engine to ask with.
+func (unsupportedRemote) MayAsk(context.Context, *formats.Request, formats.Path) bool { return false }
+
 type unsupportedResolver struct{}
 
 // Resolved counts nothing: there is no virtual engine.

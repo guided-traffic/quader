@@ -4,8 +4,10 @@ package audit
 //
 // proxy.upstream_gone is transactional: the transaction that marks the document
 // writes it, so a mark and its event commit together. proxy.upstream_replaced is
-// too: a format whose upstream may replace a release (Hex, formats/hex.md
-// Q-HEX-108) writes it in the fill that removes the held file. The other four are security
+// too: a format whose upstream may replace what a remote holds (a release of Hex,
+// formats/hex.md Q-HEX-108, with its package and version; a file of the generic
+// format, R-GENERIC-021, with both sides' validators) writes it in the fill that
+// removes the held file. The other four are security
 // events about a request that stored nothing, so there is no transaction to join:
 // they go through the asynchronous buffer, and the log copy keeps what a full buffer
 // drops (R-OPS-015). tls_untrusted and egress_denied are written at most once per
@@ -61,8 +63,11 @@ func init() {
 		Schema: `{"type":"object","properties":{` +
 			`"path":{"type":"string"},"package":{"type":"string"},"version":{"type":"string"},` +
 			`"cachedSha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},` +
-			`"announcedSha256":{"type":"string","pattern":"^[0-9a-f]{64}$"}},` +
-			`"required":["path","package","version","cachedSha256","announcedSha256"],"additionalProperties":false}`,
+			`"announcedSha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},"target":{"type":"string"},` +
+			`"cachedSize":{"type":"integer","minimum":0},"upstreamSize":{"type":"integer","minimum":0},` +
+			`"cachedEtag":{"type":"string"},"upstreamEtag":{"type":"string"},` +
+			`"cachedLastModified":{"type":"string"},"upstreamLastModified":{"type":"string"}},` +
+			`"required":["path","cachedSha256"],"additionalProperties":false}`,
 	})
 	Register(EventType{
 		Name: EventProxyIntegrityMismatch, Category: CategoryRepository, Mode: Async,

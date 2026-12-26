@@ -5170,8 +5170,10 @@ Priority: **MVP** · Covers: RMT-022
   different bytes for the same version; an operator resolves the case by deleting the cached item.
   Package clients assume that one package ID and version always stand for the same content
   ([NuGet implementation guide](https://learn.microsoft.com/en-us/nuget/api/implementation-guide)).
-  One exception, the owner's decision: a Hex remote takes a release its upstream replaced, as the upstream's verified `Package` proves,
-  removes the held file and writes `proxy.upstream_replaced` ([formats/hex.md](formats/hex.md) Q-HEX-74).
+  Two exceptions, each of which removes the held file and writes `proxy.upstream_replaced`: a Hex remote takes a release its upstream
+  replaced, as the upstream's verified `Package` proves (the owner's decision, [formats/hex.md](formats/hex.md) Q-HEX-74), and a generic
+  remote, whose paths are no versions, takes the file its upstream has at the path now
+  ([formats/generic.md](formats/generic.md) R-GENERIC-021).
 
 Acceptance criteria:
 
@@ -5522,7 +5524,8 @@ because RMT-026 is. This requirement specifies its semantics and mechanism.
 - Invalidation MUST make the covered metadata entries (scope `metadata`), the covered negative entries
   (`negative`) or both (`all`) count as expired, in constant time regardless of cache size. The scopes `negative` and `all` also end
   what the replicas remember of refusals (R-REPO-040), by the rule of a negative entry. Artifacts
-  are never invalidated, and nothing is deleted.
+  are never invalidated, and nothing is deleted. The metadata entries of a generic remote are the names of its paths: once they expired,
+  the next read of a stored file compares it with the upstream's ([formats/generic.md](formats/generic.md) R-GENERIC-021).
 - **Deleting the cache** of a disabled remote is an operation of its own: `DELETE
   /api/v1/projects/{projectKey}/repositories/{repoKey}/cache`, permission `delete` (the action that evicts a remote's cached content,
   [authorization.md](authorization.md) R-AUTHZ-006), answers `202` with the job
@@ -6865,7 +6868,8 @@ L covers the name) is not counted (Q-REPO-115).
   `repository.cache_invalidated`, `repository.claims_changed` (journaled, R-REPO-061), `proxy.global_offline_changed`,
   `proxy.client_certificate_changed`, `proxy.outbound_proxy_changed`. Security events:
   `proxy.integrity_mismatch`, `proxy.upstream_digest_changed`, `proxy.tls_untrusted`,
-  `proxy.egress_denied`, `proxy.upstream_gone`, `proxy.upstream_replaced` ([formats/hex.md](formats/hex.md) Q-HEX-112),
+  `proxy.egress_denied`, `proxy.upstream_gone`, `proxy.upstream_replaced` ([formats/hex.md](formats/hex.md) Q-HEX-112,
+  [formats/generic.md](formats/generic.md) R-GENERIC-021),
   `repository.remote_package_shadowed` (R-REPO-048).
   Shadowing-check probes write `upstream` log records with `flight_role: probe`.
 

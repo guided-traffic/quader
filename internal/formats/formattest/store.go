@@ -1489,6 +1489,11 @@ func (m *MemRemote) MismatchesSeen() []MemMismatch {
 	return append([]MemMismatch(nil), m.Mismatches...)
 }
 
+// MayAsk allows every request but a cache view: the fake's caller may fill it.
+func (m *MemRemote) MayAsk(_ context.Context, rq *formats.Request, _ formats.Path) bool {
+	return !rq.CacheView
+}
+
 var _ formats.RemoteFetcher = (*MemRemote)(nil)
 
 func (m *MemRemote) read(b []byte) {

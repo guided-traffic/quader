@@ -3,6 +3,7 @@ package formathost
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -232,6 +233,12 @@ func (r *remote) IntegrityMismatch(ctx context.Context, rq *formats.Request, p f
 		return
 	}
 	r.e.IntegrityMismatch(ctx, preq, sha256)
+}
+
+// MayAsk implements [formats.RemoteFetcher]: the engine's own check before a refresh (its mode, the populate check), without a request.
+func (r *remote) MayAsk(ctx context.Context, rq *formats.Request, p formats.Path) bool {
+	preq, err := r.request(ctx, rq, p, "", proxy.Metadata)
+	return err == nil && preq.Mode == proxy.Normal && preq.Populate != nil && preq.Populate.May(ctx)
 }
 
 // Cached implements [formats.RemoteFetcher].
@@ -550,6 +557,7 @@ func (a *adapter) OnFill(ctx context.Context, tx meta.Tx, f proxy.FillEvent) (pr
 		Repo: a.ref, Path: formats.Path{Path: f.Path}, Variant: f.Variant, Digest: f.Digest, Replaces: f.Replaces,
 		Prepared: prepared, StoredAt: f.StoredAt, FetchedAt: f.FetchedAt, StoredDigest: f.StoredDigest, ETag: f.ETag, LastModified: f.LastModified,
 		Packages: w, Data: a.deps.Bindings.Get(a.f.Descriptor().ID), DropFiles: a.dropFiles(tx),
+		Held: a.held(tx), RecordReplaced: a.recordReplaced(tx),
 	})
 	switch d {
 	case formats.FillKeepStored:
@@ -576,6 +584,64 @@ func (a *adapter) dropFiles(tx meta.Tx) func(ctx context.Context, paths ...strin
 			Paths: paths, Actor: audit.Actor{Kind: "system", Name: "proxy"},
 		})
 	}
+}
+
+// held is the fill's [formats.FillEvent.Held].
+func (a *adapter) held(tx meta.Tx) func(ctx context.Context, paths ...string) ([]formats.HeldFile, error) {
+	return func(ctx context.Context, paths ...string) ([]formats.HeldFile, error) {
+		held, err := proxy.HeldArtifacts(ctx, tx, a.ref.ID, paths)
+		out := make([]formats.HeldFile, len(held))
+		for i, h := range held {
+			out[i] = formats.HeldFile(h)
+		}
+		return out, err
+	}
+}
+
+// recordReplaced is the fill's [formats.FillEvent.RecordReplaced]: proxy.upstream_replaced with what the remote held and what the upstream
+// states now, in the fill's transaction, the system's proxy as its actor; nil without a recorder.
+func (a *adapter) recordReplaced(tx meta.Tx) func(ctx context.Context, r formats.ReplacedFile) error {
+	if a.deps.Audit == nil {
+		return nil
+	}
+	return func(ctx context.Context, r formats.ReplacedFile) error {
+		raw, err := json.Marshal(replacedDetails(r))
+		if err != nil {
+			return err
+		}
+		return a.deps.Audit.RecordTx(ctx, tx, audit.Event{
+			Type: audit.EventProxyUpstreamReplaced, Outcome: audit.Success, Actor: audit.Actor{Kind: "system", Name: "proxy"},
+			Source: caller.SourceFrom(ctx), Subject: audit.Subject{Kind: "repository", ID: a.repo.ID, Name: a.repo.Name.String()},
+			Repository: a.repo.Name.String(), Project: a.repo.Name.Project, Path: r.Held.Path, Details: raw,
+		})
+	}
+}
+
+// replacedDetails are the details of proxy.upstream_replaced for a file: each validator that is known of the held file (cached…) and
+// that the upstream states now (upstream…, announcedSha256).
+func replacedDetails(r formats.ReplacedFile) map[string]any {
+	d := map[string]any{"path": r.Held.Path, "cachedSha256": hex.EncodeToString(r.Held.SHA256[:]), "cachedSize": r.Held.Size}
+	put := func(key, value string) {
+		if value != "" {
+			d[key] = value
+		}
+	}
+	instant := func(t time.Time) string {
+		if t.IsZero() {
+			return ""
+		}
+		return t.UTC().Format(time.RFC3339)
+	}
+	put("target", r.Target)
+	put("cachedEtag", r.Held.ETag)
+	put("cachedLastModified", instant(r.Held.LastModified))
+	put("announcedSha256", hex.EncodeToString(r.SHA256))
+	put("upstreamEtag", r.ETag)
+	put("upstreamLastModified", instant(r.LastModified))
+	if r.Size >= 0 {
+		d["upstreamSize"] = r.Size
+	}
+	return d
 }
 
 // ChecksWithSettings implements [proxy.SettingsChecked]: a format that declares the settings its documents are checked with

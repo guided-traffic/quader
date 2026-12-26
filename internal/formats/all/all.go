@@ -35,7 +35,7 @@ import (
 )
 
 func init() {
-	formats.Register(generic.Format{})
+	formats.Register(generic.New())
 	formats.Register(npm.New())
 	formats.Register(nuget.New())
 	formats.Register(oci.New())

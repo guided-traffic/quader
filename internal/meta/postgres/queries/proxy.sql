@@ -67,6 +67,21 @@ SELECT e.kind,
    AND e.variant = sqlc.arg(variant)::text
    FOR UPDATE OF e;
 
+-- name: ProxyHeldArtifacts :many
+-- The artifacts a remote holds at the given paths, with what its upstream stated of the bytes that were stored: a name's fill compares
+-- them with what the upstream states now (repositories-and-proxy.md R-REPO-041). fetched_at is when the bytes were stored: an artifact's
+-- entry never takes others.
+SELECT e.path, e.blob_sha256, b.size::bigint AS size,
+       COALESCE(e.upstream_etag, '')::text AS upstream_etag,
+       COALESCE((extract(epoch FROM e.upstream_last_modified) * 1000000)::bigint, 0)::bigint AS last_modified_us,
+       (extract(epoch FROM e.fetched_at) * 1000000)::bigint AS fetched_us
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint
+   AND e.path = ANY (sqlc.arg(paths)::text[] COLLATE "C")
+   AND e.variant = ''
+   AND e.kind = 'artifact';
+
 -- name: ProxyEntryState :one
 -- What the entries of one path say, any variant (R-REPO-048 steps 1 and 2): how many
 -- exist, how many carry a gone mark and the newest mark.

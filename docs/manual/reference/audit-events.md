@@ -177,7 +177,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `proxy.tls_untrusted` | after the request | `host` |
 | `proxy.upstream_digest_changed` | after the request | `announced`, `cachedSha256`, `fetchedSha256`, `path` |
 | `proxy.upstream_gone` | with the change | `path`, `variant` |
-| `proxy.upstream_replaced` | with the change | `announcedSha256`, `cachedSha256`, `package`, `path`, `version` |
+| `proxy.upstream_replaced` | with the change | `announcedSha256`, `cachedEtag`, `cachedLastModified`, `cachedSha256`, `cachedSize`, `package`, `path`, `target`, `upstreamEtag`, `upstreamLastModified`, `upstreamSize`, `version` |
 | `remote.download.cancelled` | with the change | `bounds`, `bulk`, `count`, `level`, `row`, `subject`, `sync`, `version` |
 | `remote.download.retried` | with the change | `bounds`, `bulk`, `count`, `level`, `row`, `subject`, `sync`, `version` |
 | `remote.download.started` | with the change | `bounds`, `bulk`, `count`, `level`, `row`, `subject`, `sync`, `version` |

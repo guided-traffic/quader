@@ -34,12 +34,26 @@ func checksumFile(ctx context.Context, rq *formats.Request, w http.ResponseWrite
 	if rerr != nil {
 		return err
 	}
-	it, stored, cerr := rq.Host.Remote().Cached(ctx, rq, formats.Path{Path: t.Target})
+	it, stored, cerr := currentFile(ctx, rq, formats.Path{Path: t.Target})
 	if cerr != nil || !stored || undelivered(rq, Format{}, it) {
 		return err
 	}
 	writeDigest(rq, w, alg, it.Digests)
 	return nil
+}
+
+// currentFile is the stored file at p behind the gate every read of it passes: a file that is due is compared with the upstream's first,
+// so that no digest of a file the upstream replaced is answered (R-GENERIC-021).
+func currentFile(ctx context.Context, rq *formats.Request, p formats.Path) (formats.Item, bool, error) {
+	it, stored, err := rq.Host.Remote().Cached(ctx, rq, p)
+	if err != nil || !stored {
+		return it, false, err
+	}
+	facts, err := rq.Host.Remote().GateWith(ctx, rq, p, it.Ref.Facts)
+	if err != nil || !facts.Refreshed {
+		return it, true, err
+	}
+	return rq.Host.Remote().Cached(ctx, rq, p)
 }
 
 // undelivered reports whether the delivery rules of the request's repository, whose format is f, refuse its stored file (Q-CUR-440).

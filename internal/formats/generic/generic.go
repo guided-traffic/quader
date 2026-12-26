@@ -27,8 +27,15 @@ const Layout = "generic"
 // project upstream.
 const PresetGitHub = "github"
 
-// Format implements formats.Format for the generic format.
-type Format struct{ formats.Base }
+// Format implements formats.Format for the generic format. The zero value serves every class; only New's remembers which stored files of
+// a remote are not due to be compared with their upstream's.
+type Format struct {
+	formats.Base
+	notes *notes
+}
+
+// New is the format as a replica registers it.
+func New() Format { return Format{notes: &notes{}} }
 
 var _ formats.Format = Format{}
 
@@ -50,9 +57,9 @@ func (Format) Descriptor() formats.Descriptor {
 			UpstreamPresets: []catalog.UpstreamPreset{
 				{ID: PresetGitHub, DisplayName: "GitHub releases", URL: "https://github.com/", Default: true},
 			},
-			// The format has no metadata documents: its metadata period is how long a remote keeps the name a redirect within its
-			// upstream's origin gave a path (Q-GENERIC-42); a missing file is remembered for half an hour (R-GENERIC-021). No artifact
-			// limit of its own: the system's applies (Q-GENERIC-25).
+			// The format has no metadata documents of its own: its metadata period is how long a remote keeps the upstream's name of a
+			// path (Q-GENERIC-42) and leaves a stored file uncompared (Q-GENERIC-3800); a missing file is remembered for half an hour
+			// (R-GENERIC-021). No artifact limit of its own: the system's applies (Q-GENERIC-25).
 			DefaultMetadataTTLSeconds: &metadata,
 			DefaultNotFoundTTLSeconds: &notFound,
 			PatternSubject:            formats.SubjectPath,

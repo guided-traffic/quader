@@ -303,10 +303,12 @@ formats.FillEvent: field Digest [32]byte
 formats.FillEvent: field DropFiles func(context.Context, ...string) error
 formats.FillEvent: field ETag string
 formats.FillEvent: field FetchedAt time.Time
+formats.FillEvent: field Held func(context.Context, ...string) ([]HeldFile, error)
 formats.FillEvent: field LastModified time.Time
 formats.FillEvent: field Packages PackageWriter
 formats.FillEvent: field Path Path
 formats.FillEvent: field Prepared Prepared
+formats.FillEvent: field RecordReplaced func(context.Context, ReplacedFile) error
 formats.FillEvent: field Replaces bool
 formats.FillEvent: field Repo RepoRef
 formats.FillEvent: field StoredAt time.Time
@@ -356,6 +358,12 @@ formats.GuideSection: field Title string
 formats.GuideSection: field Topic string
 formats.GuideSection: method AppliesTo(Class, string) bool
 formats.HandlerFunc: type func(context.Context, *Request, http.ResponseWriter) error
+formats.HeldFile: field ETag string
+formats.HeldFile: field LastModified time.Time
+formats.HeldFile: field Path string
+formats.HeldFile: field SHA256 [32]byte
+formats.HeldFile: field Size int64
+formats.HeldFile: field StoredAt time.Time
 formats.Host: method Authorize(context.Context, *Request, Target) error
 formats.Host: method Begin(*Request) func()
 formats.Host: method CheckOwnership(context.Context, *Request, Target, OwnershipWrite) error
@@ -699,6 +707,7 @@ formats.RemoteFetcher: method Exchange(context.Context, *Request, Exchange) (*ht
 formats.RemoteFetcher: method Gate(context.Context, *Request, Path) error
 formats.RemoteFetcher: method GateWith(context.Context, *Request, Path, ServeFacts) (ServeFacts, error)
 formats.RemoteFetcher: method IntegrityMismatch(context.Context, *Request, Path, []byte)
+formats.RemoteFetcher: method MayAsk(context.Context, *Request, Path) bool
 formats.RemoteFetcher: method Metadata(context.Context, *Request, Path, string) (*RemoteDocument, error)
 formats.RemoteFetcher: method Probed(context.Context, *Request, Probe)
 formats.RemoteFetcher: method Query(context.Context, *Request, Query) (*QueryResult, error)
@@ -726,6 +735,12 @@ formats.RenditionKey: field Repo RepoRef
 formats.RenditionKey: field RevSeq RevSeq
 formats.RenditionKey: field Settings string
 formats.RenditionKey: field Variant string
+formats.ReplacedFile: field ETag string
+formats.ReplacedFile: field Held HeldFile
+formats.ReplacedFile: field LastModified time.Time
+formats.ReplacedFile: field SHA256 []byte
+formats.ReplacedFile: field Size int64
+formats.ReplacedFile: field Target string
 formats.RepoRef: field Class Class
 formats.RepoRef: field Format ID
 formats.RepoRef: field ID int64

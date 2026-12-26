@@ -100,13 +100,14 @@ func (g *goneRemote) Artifact(ctx context.Context, rq *formats.Request, p format
 	return g.MemRemote.Artifact(ctx, rq, p, d, w)
 }
 
-// Cached reports a cached file as the cache tier does.
+// Cached reports a cached file as the cache tier does, stored a moment ago: a format that compares an older file with its upstream's once
+// per period (formats/generic.md R-GENERIC-021) has nothing to ask of it.
 func (g *goneRemote) Cached(_ context.Context, rq *formats.Request, p formats.Path) (formats.Item, bool, error) {
 	b, ok := g.Artifacts[p.Path]
 	if !ok || !g.cached {
 		return formats.Item{}, false, nil
 	}
-	return formats.Item{Ref: formats.ItemRef{Repo: rq.RepoRef(), Path: p.Path}, Size: int64(len(b))}, true, nil
+	return formats.Item{Ref: formats.ItemRef{Repo: rq.RepoRef(), Path: p.Path}, Size: int64(len(b)), Modified: time.Now()}, true, nil
 }
 
 // EntryState says of a stored document what the cache entries of a document the upstream deleted say: stored, and gone since goneAt.

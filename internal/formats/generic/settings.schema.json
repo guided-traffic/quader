@@ -17,6 +17,13 @@
         "maven": "Maven 2 layout"
       },
       "x-quader-classes": ["local"]
+    },
+    "followChanges": {
+      "title": "Follow files the upstream changes",
+      "description": "After the metadata period a stored file that is read is compared with the upstream's, by one small request, and fetched again when the upstream replaced it. Off keeps every file as first fetched until someone deletes it.",
+      "type": "boolean",
+      "default": true,
+      "x-quader-classes": ["remote"]
     }
   }
 }

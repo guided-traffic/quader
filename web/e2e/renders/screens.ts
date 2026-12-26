@@ -4684,7 +4684,8 @@ async function* goRemoteForm(page: Page): AsyncGenerator<string> {
 /**
  * A new generic remote (formats/generic.md R-GENERIC-031, api-and-ui.md Q-UI-2009): GitHub releases pressed and its URL in the field;
  * the test of the folder refused with 404, which offers **Try a file**; the test of a file below it accepted (both answered by the route,
- * so GitHub is not contacted); then Upstream details open with **Reach private addresses**, read-only for an Owner. Nothing is created.
+ * so GitHub is not contacted); then Upstream details open with **Reach private addresses**, read-only for an Owner; then Advanced settings
+ * open with **Follow files the upstream changes** at its default, on (R-GENERIC-021). Nothing is created.
  */
 async function* genericRemoteForm(page: Page): AsyncGenerator<string> {
   await chooseProject(page);
@@ -4721,6 +4722,12 @@ async function* genericRemoteForm(page: Page): AsyncGenerator<string> {
   await expect(page.locator('#f-remote-privateAddresses')).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'details';
+  await details.click();
+  await expect(details).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('button', { name: ui('repo.create.advanced', locale) }).click();
+  await expect(page.locator('.advanced-settings .collapse-region.open')).toHaveCount(1);
+  await expect(page.locator('#f-generic-followChanges')).toBeChecked();
+  yield 'advanced';
 }
 
 /**
@@ -8681,7 +8688,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-audit-data-keys', path: '/ui/admin/audit', kinds: admins, walk: auditDataKeys, tables: 'quader-audit-log quader-data-table' },
   // An act of several items as one row (R-OPS-055, R-OPS-056), answered in the browser: a push of an image of 24 tiny layers closed and
   // opened in place beside its writes, a NuGet push, a delete of a version and of a package, files uploaded into a folder, a pull of an
-  // image of 32 items opened, a pull by digest, an npm install of three packages, a pull still going on, a refusal and events of before;
+  // image of 32 items opened, a pull by digest, an npm install of three packages, a pull still going on, a refusal, a file a remote's
+  // upstream replaced and events of before;
   // then the log of one pull's events. In the German pass too: the action's words stand whole at 1,440, 1,024 and 390 px (Q-UI-1490).
   { id: 'admin-audit-rows', path: '/ui/admin/audit', kinds: admins, walk: auditRows, tables: 'quader-audit-log quader-data-table', de: true },
   // The search by person, token and address and the strip of the counts (R-UI-037, the owner's review of 2026-12-04), answered in the

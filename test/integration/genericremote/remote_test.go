@@ -45,7 +45,7 @@ func TestR_GENERIC_009_AFileIsFetchedOnceAndServedFromTheStore(t *testing.T) {
 }
 
 // Integration, area genericremote: files of 64 bytes and an error page of a few bytes, over two remotes.
-func TestR_GENERIC_021_AStoredFileIsImmutableAndAMissingOneIsRemembered(t *testing.T) {
+func TestR_GENERIC_021_AStoredFileIsKeptWithinThePeriodAndAMissingOneIsRemembered(t *testing.T) {
 	e := newEnv(t)
 	e.repo("gr", nil, nil)
 	e.repo("gr-html", nil, map[string]any{
@@ -127,18 +127,16 @@ func TestR_GENERIC_021_ARedirectWithinTheOriginIsANameThatMoves(t *testing.T) {
 	served(t, "the first GET of the name without a period", e.get("gr-now", "latest/x"), a)
 	moveTo("v2", b)
 	served(t, "the GET after the name moved", e.get("gr-now", "latest/x"), b)
-	before = e.stub.counts.Snapshot().Total()
-	served(t, "the earlier target", e.get("gr-now", "v1/x"), a)
-	if n := e.stub.counts.Snapshot().Total() - before; n != 0 {
-		t.Errorf("the earlier target asked the upstream %d times, want never", n)
+	if h, g := e.asked("v1/x", func() { served(t, "the earlier target", e.get("gr-now", "v1/x"), a) }); h != 1 || g != 0 {
+		t.Errorf("the earlier target, a file of its own, asked the upstream with %d HEADs and %d GETs, want one HEAD without a period", h, g)
 	}
 	// The question of a name names the last path within the origin (Q-ARCH-1176) and follows the redirect that leaves it once, with a
 	// HEAD, for the digest the asset host states (Q-GENERIC-51): one HEAD there per question.
 	snap := e.stub.counts.Snapshot()
 	if n, asked := snap.Sum(func(en stubkit.Entry) bool {
 		return en.Method == http.MethodHead && stubkit.HostName(en.Host) == assetsHost
-	}), snap.Requests(http.MethodHead, "/releases/latest/x"); n != asked || asked == 0 {
-		t.Errorf("the asset host received %d HEADs for %d questions of the name, want one each", n, asked)
+	}), snap.Requests(http.MethodHead, "/releases/latest/x")+1; n != asked || asked == 0 {
+		t.Errorf("the asset host received %d HEADs for %d questions, want one each", n, asked)
 	}
 }
 

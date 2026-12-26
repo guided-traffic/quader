@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/blob"
@@ -86,6 +87,9 @@ type Deps struct {
 	// Attestations tells the job signing of a committed item it may attest and of an older cosign signature tag that arrived for an
 	// attested image (signatures.md R-SIG-053, R-SIG-054); nil tells nothing.
 	Attestations AttestationWork
+	// Audit records in a fill's transaction that a remote's upstream replaced a stored file ([formats.FillEvent.RecordReplaced]); nil
+	// leaves the format without it, which refuses a fill that would remove one.
+	Audit audit.Recorder
 	// Log receives what the hooks log; nil discards it.
 	Log *slog.Logger
 }

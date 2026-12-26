@@ -559,6 +559,63 @@ func (q *Queries) ProxyGoneListAll(ctx context.Context) ([]ProxyGoneListAllRow, 
 	return items, nil
 }
 
+const proxyHeldArtifacts = `-- name: ProxyHeldArtifacts :many
+SELECT e.path, e.blob_sha256, b.size::bigint AS size,
+       COALESCE(e.upstream_etag, '')::text AS upstream_etag,
+       COALESCE((extract(epoch FROM e.upstream_last_modified) * 1000000)::bigint, 0)::bigint AS last_modified_us,
+       (extract(epoch FROM e.fetched_at) * 1000000)::bigint AS fetched_us
+  FROM remote_cache_entries e
+  JOIN blobs b ON b.sha256 = e.blob_sha256
+ WHERE e.repo_id = $1::bigint
+   AND e.path = ANY ($2::text[] COLLATE "C")
+   AND e.variant = ''
+   AND e.kind = 'artifact'
+`
+
+type ProxyHeldArtifactsParams struct {
+	RepoID int64
+	Paths  []string
+}
+
+type ProxyHeldArtifactsRow struct {
+	Path           string
+	BlobSha256     []byte
+	Size           int64
+	UpstreamEtag   string
+	LastModifiedUs int64
+	FetchedUs      int64
+}
+
+// The artifacts a remote holds at the given paths, with what its upstream stated of the bytes that were stored: a name's fill compares
+// them with what the upstream states now (repositories-and-proxy.md R-REPO-041). fetched_at is when the bytes were stored: an artifact's
+// entry never takes others.
+func (q *Queries) ProxyHeldArtifacts(ctx context.Context, arg ProxyHeldArtifactsParams) ([]ProxyHeldArtifactsRow, error) {
+	rows, err := q.db.Query(ctx, proxyHeldArtifacts, arg.RepoID, arg.Paths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProxyHeldArtifactsRow{}
+	for rows.Next() {
+		var i ProxyHeldArtifactsRow
+		if err := rows.Scan(
+			&i.Path,
+			&i.BlobSha256,
+			&i.Size,
+			&i.UpstreamEtag,
+			&i.LastModifiedUs,
+			&i.FetchedUs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const proxyMarkBackgroundDownloaded = `-- name: ProxyMarkBackgroundDownloaded :execrows
 UPDATE remote_cache_entries
    SET background_sha256 = $1::bytea

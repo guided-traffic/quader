@@ -7,7 +7,7 @@ Cache the files of an HTTP server in a generic remote, and serve repositories of
 **Who creates it:** the project's Owner, and holders of `repositories:write-config`
 
 A generic remote fetches a file from the HTTP folder its **Upstream URL** names the first time someone asks for it, stores it, and serves
-it from then on without asking the server again.
+it from then on. Once an hour, when the file is read, it asks the server whether the file changed.
 
 ![A new generic remote: GitHub releases pressed, the test of the folder refused with 404 and the field to try a file below it](../shots/new-generic-remote.light.webp)
 
@@ -19,7 +19,9 @@ it from then on without asking the server again.
 
 | What | Behaviour |
 |---|---|
-| A stored file | Never changes. When the server changes a file at the same path, delete the stored file; the next download fetches it again |
+| A stored file | When it is read after the metadata period, one hour by default, a small request asks the server for the file's digest, size, date and tag. Where they differ, the new file replaces the stored one, together with its checksum and signature files |
+| The server does not answer, or no longer has the file | The stored file is served |
+| A server that states none of the four | The stored file stays; delete it, and the next download fetches the new one |
 | A name that redirects | A path the server redirects within its own host, such as `releases/latest/download/<file>`, is asked again after the metadata period, one hour by default |
 | A missing file | Remembered for half an hour: asking again answers `404` without asking the server |
 | A folder | Lists what the repository has stored, never the server's folder |
@@ -32,6 +34,11 @@ it from then on without asking the server again.
   (`*` within a folder or file name, `**` across folders). **Only what is allowed** fetches nothing no rule allows. There is no search, no
   request and no download ahead: a remote of files knows no packages. See
   [delivery rules](../administer/remote-repositories.md#delivery-of-a-remote-repository).
+- **Keep the first copy:** turn **Follow files the upstream changes** off, under **Settings › Generic repository settings** or, for a new
+  repository, **Advanced settings**; a stored file then stays until someone deletes it. The period is **Metadata cache period in seconds**
+  of the upstream's settings.
+- **What it replaced:** the [audit log](../reference/audit-events.md) lists `proxy.upstream_replaced`, "Upstream replaced a stored file", with
+  the path and what the server stated before and now.
 - **What it fetched:** the tab **Downloads** lists the files fetched in the background after a client's `HEAD` and the fetches that
   failed, each with its cause and **Retry**.
 - **A server in your network:** a generic remote refuses private addresses (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and the

@@ -164,6 +164,7 @@ Read-Only:
 
 Read-Only:
 
+- `follow_changes` (Boolean) Remote repositories (R-GENERIC-021). A stored file that is read is compared with the upstream's once per `cache.metadataTtlSeconds`, by one request without a body, and fetched again when the upstream replaced it, with `proxy.upstream_replaced` in the audit log. `false` keeps every file as first fetched until it is deleted.
 - `module_layout` (String) Local repositories (R-GENERIC-012). The layout by which a repository's paths name modules and versions: `maven` reads `<group>/<artifact>/<version>/<artifact>-<version>[-<classifier>].<ext>` as the module `<groupId>:<artifactId>` at that version, for a cleanup rule's conditions over versions and `GET …/generic/latest-version`. `none` identifies no module. Files are stored and served the same either way.
 
 

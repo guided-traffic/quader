@@ -140,8 +140,8 @@ Priority: **MVP** · Covers: PKG-GENERIC-001, PKG-GENERIC-005
 
 - A generic repository has no metadata documents, so no path is `metadata`: the rule that an
   unclassifiable path counts as `metadata` (R-REPO-003) never applies, and no cached document
-  expires. Every stored file is immutable content that is served exactly as stored; what ages on a remote is only a redirect that names
-  a file (R-GENERIC-021).
+  expires. Every stored file is content that is served exactly as stored; a remote compares it with its upstream's when it is read after
+  the metadata period (R-GENERIC-021).
 - The descriptor carries neither a package name nor a routing name, so the patterns, claims and
   pin rules that act on names never act on a generic repository, and the request counts as
   package-less for include and exclude patterns, which a generic repository evaluates on the path
@@ -288,6 +288,7 @@ Of the configuration document of R-REPO-004 a generic local repository uses:
 | `unlisted` | yes | R-GENERIC-018; absent is `false` |
 | `layout` | read-only | `generic` (R-GENERIC-003) |
 | `generic.moduleLayout` | yes, a detail | `none` *(default)* or `maven`: the layout the version cleanup and the latest-version lookup read modules by (R-GENERIC-012); a remote or virtual repository answers 422 with the reason `not_for_kind` |
+| `generic.followChanges` | no | 422 with the reason `not_for_kind`: a detail of a remote (R-GENERIC-009) |
 | `priorityMember` | no | answers 422 with the reason `not_for_kind` when `true` (no priority members for a format without package names) |
 | `local.packageOwnership`, `local.ownershipDomain`, `local.autoClaim` | no | 422 with the reason `not_for_kind`: ownership and claims act on package names, and a generic item has none (R-AUTHZ-018) |
 | `storage` | yes | owned by [storage.md](../storage.md) |
@@ -553,14 +554,15 @@ sequenceDiagram
   (`upstreamurl.Path` of [upstreamurl.go](../../../internal/upstreamurl/upstreamurl.go) [V]): `https://dl.example.com/releases` and
   `https://dl.example.com/releases/` both ask `https://dl.example.com/releases/v1.2/tool.tar.gz`. A client's query is never sent upstream,
   and `remote.url` holds none (Q-REPO-195).
-- **The settings** are R-REPO-024's; the format adds none:
+- **The settings** are R-REPO-024's and one of the format's own:
 
   | Member of `remote` (R-REPO-024) | For a generic remote |
   |---|---|
   | `url`, `extraHosts`, `authMode`, `username`, `password`, the timeouts, `sourceNetwork`, `cacheFillAction`, `availability`, `limits`, `integrity`, `delivery.mode`, `downloadOnProbe`, `cache.unusedRetentionHours` | as R-REPO-024 says |
   | `cache.notFoundTtlSeconds` | `1800` (`DefaultNotFoundTTLSeconds`, [generic.go](../../../internal/formats/generic/generic.go) [V]) |
-  | `cache.metadataTtlSeconds` | `3600`: how long a redirect within the upstream's origin is kept as the name of a file (R-GENERIC-021, [Q-GENERIC-42](#q-generic-42--a-redirect-within-the-upstreams-origin-is-a-name-that-moves)); the format declares it as its metadata period |
-  | `cache.metadataRefreshTimeoutSeconds`, `cache.maxStaleSeconds` | as R-REPO-027 says, for that redirect |
+  | `cache.metadataTtlSeconds` | `3600`: how long a stored file is served, and a redirect within the upstream's origin kept as the name of a file, before the upstream is asked again (R-GENERIC-021); `0` asks at every read. The format declares it as its metadata period |
+  | `cache.metadataRefreshTimeoutSeconds`, `cache.maxStaleSeconds` | as R-REPO-027 says, for that question |
+  | `generic.followChanges` | `true`, a detail behind **Advanced settings**: a stored file follows the upstream's (R-GENERIC-021). `false` keeps every file as first fetched until someone deletes it |
   | `mode: mirror`, `mirror` | 422 with the reason `not_for_kind` at `/remote/mode`: the format declares no `mirror`, since no listing of an arbitrary HTTP server exists to mirror ([Q-GENERIC-22](#q-generic-22--no-listing-of-the-upstream-and-no-mirror)) |
   | `delivery.examineOnRequest`, `delivery.examinedRetentionDays`, `syncs`, `mirror.include` | 422 with the reason `not_for_kind` at the member's pointer for a value other than the default (`examineOnRequest` `false`, `mirror.include` `[]`, the others R-REPO-024's): they act on package names, which the format has none of ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-545) |
 
@@ -633,18 +635,56 @@ Acceptance criteria:
   Bastion's marking, never one of the UI's content routes (`TestR_GENERIC_020_TheRawHandlerOffersARequestAfterItsMarking`).
 - Kit (`formattest.Run` over generic): the route checks run over `generic.get` for the classes remote and virtual.
 
-### R-GENERIC-021 · Remote: every fetched file is immutable, and a missing one is remembered
+### R-GENERIC-021 · Remote: a stored file follows its upstream, and a missing one is remembered
 Priority: **P1** · Covers: PKG-GENERIC-006
 
-Status: **Built** (GN-1): [names.go](../../../internal/formats/generic/names.go), the engine's question of a name
-([Q-ARCH-1176](../architecture.md#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document)); unit
-`TestR_GENERIC_021_*` of [names_test.go](../../../internal/formats/generic/names_test.go), integration
-`TestR_GENERIC_021_AStoredFileIsImmutableAndAMissingOneIsRemembered` and `TestR_GENERIC_021_ARedirectWithinTheOriginIsANameThatMoves`.
+Status: **Built** (GN-1; the following of a stored file by GAP-14): [names.go](../../../internal/formats/generic/names.go), the engine's
+question of a name
+([Q-ARCH-1176](../architecture.md#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document)), and
+[revisit.go](../../../internal/formats/generic/revisit.go); unit `TestR_GENERIC_021_*` of
+[names_test.go](../../../internal/formats/generic/names_test.go) and [revisit_test.go](../../../internal/formats/generic/revisit_test.go),
+integration `TestR_GENERIC_021_AStoredFileIsKeptWithinThePeriodAndAMissingOneIsRemembered`,
+`TestR_GENERIC_021_AStoredFileTheUpstreamReplacedIsTakenAfterThePeriod` and `TestR_GENERIC_021_ARedirectWithinTheOriginIsANameThatMoves`.
 
-- **Every file is an artifact** ([Q-GENERIC-23](#q-generic-23--every-fetched-file-is-immutable)): `Classify` gives `Content` for a file,
-  as it does today; the engine never revalidates a stored file and asks the upstream nothing for it again. A file the upstream changed at
-  the same path is reached by deleting the cached file (`DELETE` through `/files/`, the items API, or **Delete** on the file's page;
-  storage.md R-STOR-018), since an invalidation never touches an artifact (R-REPO-045); the next request fetches it again.
+- **Every file is an artifact**: `Classify` gives `Content` for a file, so its body is streamed, staged and collapsed as every
+  artifact's, and it is asked for again only as the next point says. A holder of `delete` removes a cached file at any time (`DELETE`
+  through `/files/`, the items API, or **Delete** on the file's page; storage.md R-STOR-018).
+- **A stored file follows the upstream's** ([Q-GENERIC-3800](#q-generic-3800--a-stored-file-follows-the-upstreams-once-per-period-when-it-is-read)),
+  unless `generic.followChanges` is off:
+
+  ```mermaid
+  flowchart LR
+    R["a read of a stored file"] --> D{"stored, and last asked about, longer ago than cache.metadataTtlSeconds?"}
+    D -- no --> S["the stored file, no upstream request"]
+    D -- yes --> H["HEAD of the path: what the upstream has there now"]
+    H -- "the same file, or no answer" --> S
+    H -- "another file" --> X["the stored file goes with the files stated about it; proxy.upstream_replaced"]
+    X --> G["GET of the path, as for a file that is not stored"]
+  ```
+
+  - Only a read asks, on the remote's own address and through a virtual repository. The question is the metadata path's: one for all
+    replicas and callers, under the fetch slots, the circuit, the offline switches, the remote's pace and the caller's budget (R-REPO-027,
+    R-LIM-006). A path the delivery rules refuse, a cache view and a caller who may not fill the remote ask nothing.
+  - **No outcome of the question fails the read.** On an error, a `404` or a timeout (`cache.metadataRefreshTimeoutSeconds`) the stored
+    file is served, and the replica leaves the path alone for `cache.notFoundTtlSeconds`.
+  - The answer is compared with the stored file; the first row both have decides:
+
+    | The upstream's answer states | The stored file is replaced when |
+    |---|---|
+    | a redirect to another path of its origin | always: the path names another file now |
+    | a SHA-256 (`Repr-Digest`, `X-Checksum-Sha256`) | it is another than the stored bytes' |
+    | a `Content-Length` | it differs; an equal length lets the next row decide |
+    | a `Last-Modified` | it differs from the one of the answer whose body was stored, to the second |
+    | an `ETag`, neither side a `Last-Modified` | it differs, compared weakly (RFC 9110) |
+    | nothing of these | never: the remote cannot tell ([H-3231](#h-3231--a-generic-remote-can-serve-a-file-its-upstream-has-replaced)) |
+
+  - A replaced file goes for good, as at every removal from a remote's cache, together with its checksum files (`.sha256`, `.sha512`,
+    `.sha1`, `.md5`) and signature files (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`); where the path is itself one of
+    these, the file it is about and that file's others go too. `artifact.deleted` and `proxy.upstream_replaced` commit with the removal
+    ([operations-and-observability.md](../operations-and-observability.md) R-OPS-016). Verdicts belong to a digest: the new file is
+    detected, scanned and judged as every fill.
+  - A metadata invalidation (R-REPO-045) ends the period of a file that was asked about; a replica notices it within five minutes. A
+    file stored less than a period ago is not asked about before.
 - **A name that moves** ([Q-GENERIC-42](#q-generic-42--a-redirect-within-the-upstreams-origin-is-a-name-that-moves)): when the
   upstream answers a path with a redirect to another path of its own origin below the remote's URL (GitHub's
   `releases/latest/download/<file>` answers `302` to `releases/download/<tag>/<file>` [V-live, 2026-12-12]), the remote follows it,
@@ -656,8 +696,7 @@ Status: **Built** (GN-1): [names.go](../../../internal/formats/generic/names.go)
   (an asset host, an object store's signed URL) delivers the bytes and is never kept; the `HEAD` follows it once, without a credential,
   for the digest only (R-GENERIC-013). The first fetch of a name costs three upstream exchanges (the `GET` whose answer shows the move
   and is not stored, the `HEAD`, the target's `GET`), a path that does not move one. An upstream that does not answer leaves the last target in use within
-  `cache.maxStaleSeconds` (R-REPO-027). A path whose content changes without a redirect stays as first fetched: the gap
-  [H-3231](#h-3231--a-file-that-changes-without-a-redirect-is-served-as-first-fetched).
+  `cache.maxStaleSeconds` (R-REPO-027).
 - **The negative cache** (R-REPO-028): an upstream `404` or `410` is remembered for `cache.notFoundTtlSeconds` (1800 s); a request within
   it answers `404` without an upstream request.
 - **The type** ([Q-GENERIC-24](#q-generic-24--a-fetched-file-keeps-the-upstreams-type)): the item stores the `Content-Type` the upstream
@@ -668,8 +707,14 @@ Status: **Built** (GN-1): [names.go](../../../internal/formats/generic/names.go)
 
 Acceptance criteria:
 
-- Integration (`genericremote`): after the stub changes the bytes of a stored path, a `GET` answers the first bytes and the stub saw one
-  request; after a `DELETE` of the cached file, the new bytes after a second. A stub `404` followed by a second `GET` within the period:
+- Unit: the table above row by row; the files stated about a path, one level; a young file, a cache view, the switch off and a path noted
+  as not due ask nothing; a question that fails leaves the read served.
+- Integration (`genericremote`): with the period at `0`, an unchanged file costs one `HEAD`, a replaced one a `HEAD` and a `GET`, and
+  answers the new bytes with the event; with the period at 3600 or the switch off, the first bytes and no request. A `HEAD` answered
+  `403`, `500` or `404`: ten reads are served the stored bytes and ask once. A checksum file read first takes its file and the signature
+  with it. Integration (`genericvirtual`): the replaced file through a virtual repository.
+- Integration (`genericremote`): within the period, after the stub changes the bytes of a stored path, a `GET` answers the first bytes
+  and the stub saw one request; after a `DELETE` of the cached file, the new bytes after a second. A stub `404` followed by a second `GET` within the period:
   one upstream request. A stub `200 text/html` answers `502 upstream_content_type_blocked` and stores nothing; with `text/html` in
   `integrity.allowedContentTypes` it is stored and served with `Content-Disposition: attachment`. A `200 application/x-tar` is stored and
   served as `application/x-tar`.
@@ -777,7 +822,8 @@ A client fetches `<file>.sha256` (`.sha512`, `.sha1`, `.md5`) beside a file (R-G
 2. Else the path is fetched from the upstream as a file of its own, stored and served: the publisher's statement, in the publisher's
    form (`<hex>` or `<hex>  <name>`), which a script written for the upstream parses.
 3. Else, where the upstream answered `404` and the file itself is stored, Quader answers the file's digest from its blob row, as
-   R-STOR-010 answers it for a local file. Where the file is not stored either, or the remote's delivery rules refuse it
+   R-STOR-010 answers it for a local file, of the upstream's present file (R-GENERIC-021): where the upstream replaced it, `404` until
+   the new one is stored. Where the file is not stored either, or the remote's delivery rules refuse it
    ([Q-CUR-440](../remote-curation.md#q-cur-440--the-digest-of-a-stored-file-is-told-only-where-the-rules-deliver-the-file)), `404`.
 
 Acceptance criteria:
@@ -1226,7 +1272,7 @@ sequenceDiagram
   credentials and limits, as for a `GET`. Where the upstream redirects to another host, the `HEAD` follows that redirect as the `GET`
   would, with no credential, custom header or client certificate, and reads that host's answer
   ([Q-GENERIC-51](#q-generic-51--the-question-of-a-name-follows-the-redirect-to-another-host-for-the-digest)). The name's document keeps
-  the digest on its second line, so a `HEAD` within `cache.metadataTtlSeconds` answers it again without asking the upstream for it.
+  the digest, so a `HEAD` within `cache.metadataTtlSeconds` answers it again without asking the upstream for it.
 - **A claim, not a check.** The digest is the upstream's statement. The `GET` that stores the file computes its own digest and never
   reads the stated one, so a wrong statement neither refuses nor marks the file; after the fill a `HEAD` answers Quader's digest.
 - **The probe is unchanged** (R-GENERIC-023): the `HEAD` starts the background download where the remote's switch allows it.
@@ -1737,17 +1783,16 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 ### Q-GENERIC-23 · Every fetched file is immutable
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; the owner's
-[Q-GENERIC-42](#q-generic-42--a-redirect-within-the-upstreams-origin-is-a-name-that-moves) added the redirect that names a file, which
-ages; the file itself stays immutable.
+Status: **Superseded by [Q-GENERIC-3800](#q-generic-3800--a-stored-file-follows-the-upstreams-once-per-period-when-it-is-read)** on
+2026-12-26: a stored file follows its upstream; `generic.followChanges` off keeps the first copy. It was decided on 2026-12-12.
 
 | Option | For | Against |
 |---|---|---|
-| (a) Every file an artifact, never revalidated (chosen) | The engine's artifact path: streamed, staged above one part, one fetch per file; release files do not change | A changing path (`latest/…`) stays as first fetched ([H-3231](#h-3231--a-file-that-changes-without-a-redirect-is-served-as-first-fetched)) |
+| (a) Every file an artifact, never revalidated (chosen) | The engine's artifact path: streamed, staged above one part, one fetch per file; release files do not change | A changing path (`latest/…`) stays as first fetched |
 | (b) Revalidate after a period with a conditional `GET` | Follows a changing path | The engine's revalidated path is the metadata path, which holds a document in memory: unfit for a file of gigabytes |
 | (c) A pattern setting of paths that change | Both | A setting nobody but an expert sets, and a second engine path for it |
 
-**Choice:** (a). **Applied in the spec:** R-GENERIC-021.
+**Choice:** (a), until Q-GENERIC-3800.
 
 ### Q-GENERIC-24 · A fetched file keeps the upstream's type
 
@@ -1916,7 +1961,7 @@ under Q-GENERIC-23 alone the remote would keep the first answer (H-3231). GitHub
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) As Q-GENERIC-23 | The first answer stays; a new version only after a `DELETE` of the cached file | Nothing to build | The preset's most used path serves an old file unnoticed |
-| (b) A same-origin redirect is a name that moves (chosen) | The file is stored under the target path, immutable; the redirect is kept for `cache.metadataTtlSeconds` (3600), then asked again | `latest` serves the newest release within an hour; every fixed version is cached once; any upstream that redirects a moving name is covered | About 1 builder-day in GN-1; a path the upstream overwrites in place stays H-3231 |
+| (b) A same-origin redirect is a name that moves (chosen) | The file is stored under the target path, immutable; the redirect is kept for `cache.metadataTtlSeconds` (3600), then asked again | `latest` serves the newest release within an hour; every fixed version is cached once; any upstream that redirects a moving name is covered | About 1 builder-day in GN-1; a path the upstream overwrites in place is Q-GENERIC-3800's |
 | (c) A path reached through a redirect is never stored | Always current | No cache for the most common download; nothing while the upstream is unreachable |
 
 **Choice:** (b). **Applied in the spec:** R-GENERIC-021, R-GENERIC-009's members, Q-GENERIC-23, H-3231.
@@ -2078,6 +2123,39 @@ all store their files in `items`, and for every request path below a repository 
 [storage.md](../storage.md) R-STOR-003 and R-STOR-017, [architecture.md](../architecture.md) R-ARCH-005 and R-ARCH-010,
 [api-and-ui.md](../api-and-ui.md) R-API-004.
 
+### Q-GENERIC-3800 · A stored file follows the upstream's, once per period, when it is read
+
+Status: **Decided by the development agent** on 2026-12-26 — selected from the options below; it stands until the owner objects.
+
+Context: under Q-GENERIC-23 a file the upstream overwrites in place (a nightly build, a `stable.txt`, a release file uploaded again) was
+served as first fetched until someone deleted the cached copy, and nobody was told. A path of a generic repository is no version: a
+holder of `overwrite` replaces a local one, and no client keeps a lock file over `/files/`. The owner chose the upstream's present state
+twice (Q-GENERIC-42; [hex.md](hex.md) Q-HEX-74).
+
+| Which files are asked about again | For | Against |
+|---|---|---|
+| (a) Every stored file, once per period, when it is read; one switch turns it off (chosen) | Works without a setting; a path nobody reads costs nothing, a read one at most one small request per period for all replicas and callers | A file the upstream replaces reaches the readers within the period, as it would without Quader |
+| (b) Patterns an administrator writes | No request for what is not named | The default stays stale until someone finds an expert's setting |
+| (c) A default list of patterns | No act for the paths it guesses | A guess over arbitrary servers |
+| (d) The upstream's `Cache-Control` | The publisher's word | R-REPO-027 ignores it on purpose; most file servers send none |
+
+| How it is asked and taken | For | Against |
+|---|---|---|
+| (a) The question of the path's name, and the removal in its fill, as Hex does (chosen) | The metadata path's period, collapse, offline rules, budget and invalidation; the engine stays as it is; compared is the answer whose body was stored | Between the removal and the new fetch the path is a miss, and a fetch that fails leaves it one; a validator that changes without the content costs a transfer |
+| (b) A conditional `GET` of the artifact in the engine | One request; the old file stays until the new one is stored | An artifact's entry that takes another digest, for every format |
+| (c) A `HEAD` before every first fetch | A baseline from the same request | Twice the upstream requests of every first fetch |
+
+| Where "due" is decided | For | Against |
+|---|---|---|
+| (a) A bounded memory per replica (chosen) | A read that is not due costs no statement; a question that keeps failing is asked once per `cache.notFoundTtlSeconds` | A replica notices an invalidation when its note ends, after five minutes at the latest |
+| (b) Facts read with the item, as npm's | The database's truth at every read | A migration of the item lookup, and nothing bounds a failing question |
+| (c) One more statement at every read | Simplest | R-ARCH-027's database budget |
+
+**Choice:** (a) in each. The checksum and signature files beside a replaced file go with it: what was stated about the old file is not
+served beside the new one. **Applied in the spec:** R-GENERIC-009's members, R-GENERIC-021, R-GENERIC-025, Q-GENERIC-23, H-3231;
+[repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-041 and R-REPO-045; [architecture.md](../architecture.md) R-ARCH-008
+(ADR-920).
+
 ## What this does not cover
 
 ### H-131 · Generic content is served as stored, to whoever can read it
@@ -2100,13 +2178,18 @@ wget 1.21.2, 1.21.4 and 1.25.0 on Linux under sh, bash, dash and zsh against an 
 test runs PowerShell (`Invoke-WebRequest -InFile`, the form type of a `PUT`), and wget's run is not repeated. No e2e leg is added for
 them (CLAUDE.md, "a format adds a constant").
 
-### H-3231 · A file that changes without a redirect is served as first fetched
+### H-3231 · A generic remote can serve a file its upstream has replaced
 
-Component: the generic remote's cache (R-GENERIC-021, Q-GENERIC-23). Subject: a client of a path whose content the upstream changes in
-place (a nightly build at a fixed name). Live since GN-1. The remote stores the first answer and never asks again; the client gets
-the old file until someone with `delete` deletes the cached copy. A name that moves by a redirect within the upstream's origin, such as
-GitHub's `releases/latest/download/<file>`, is not affected: it is asked again after `cache.metadataTtlSeconds` (Q-GENERIC-42). What makes
-it real: a remote whose clients fetch a path the upstream overwrites in place.
+Component: the generic remote's cache (R-GENERIC-021, Q-GENERIC-3800). Subject: a client of a path whose content the upstream changes in
+place. A stored file is compared with the upstream's once per `cache.metadataTtlSeconds`, so it can be one period old. Beyond that:
+
+| Case | What is served |
+|---|---|
+| The upstream states no digest, length, date or tag that differs or that the stored file has too | the first copy, until someone deletes it |
+| A file that lists others (`SHA256SUMS`) and the files it lists | each is asked about by its own period, so for up to one period they can disagree |
+| A signature made again for unchanged bytes | the old signature, until its own validators change |
+| `generic.followChanges` is off | the first copy, until someone deletes it |
+| The upstream does not answer | the stored file, as long as that lasts |
 
 ### H-3232 · A generic virtual repository serves a member's file that the member's own virtual repository would keep away
 

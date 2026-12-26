@@ -28711,6 +28711,13 @@ export interface components {
              * @enum {string}
              */
             moduleLayout: "none" | "maven";
+            /**
+             * @description Remote repositories (R-GENERIC-021). A stored file that is read is compared with the upstream's once per
+             *     `cache.metadataTtlSeconds`, by one request without a body, and fetched again when the upstream replaced it, with
+             *     `proxy.upstream_replaced` in the audit log. `false` keeps every file as first fetched until it is deleted.
+             * @default true
+             */
+            followChanges: boolean;
         };
         /**
          * @description The settings of the RPM format, the `rpm` member of a repository document (R-REPO-004, formats/rpm.md R-RPM-002, R-RPM-017,

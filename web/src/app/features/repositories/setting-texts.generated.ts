@@ -100,6 +100,10 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
       title: $localize`:@@format-setting.deb.upstreamKeys.title:Upstream keys`,
       description: $localize`:@@format-setting.deb.upstreamKeys.description:The upstream's public signing keys, pasted as one armored OpenPGP block of up to 32\u00a0keys. With them Quader checks every release before storing it; a mirror and a member of a virtual repository need them.`,
     },
+    '/generic/followChanges': {
+      title: $localize`:@@format-setting.generic.followChanges.title:Follow files the upstream changes`,
+      description: $localize`:@@format-setting.generic.followChanges.description:After the metadata period a stored file that is read is compared with the upstream's, by one small request, and fetched again when the upstream replaced it. Off keeps every file as first fetched until someone deletes it.`,
+    },
     '/generic/moduleLayout': {
       title: $localize`:@@format-setting.generic.moduleLayout.title:Module layout`,
       description: $localize`:@@format-setting.generic.moduleLayout.description:Reads the module and its version from each path laid out as Maven 2\u00a0lays it out: the group's folders, the artifact, the version, then the file. Cleanup rules can then keep a module's newest versions and its latest version can be looked up; files are stored and served the same either way.`,

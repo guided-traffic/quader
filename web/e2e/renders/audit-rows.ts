@@ -167,7 +167,8 @@ function rowsOf(events: Event[]): Schema<'AuditRow'>[] {
  * version, priya's delete of a NuGet package of three versions, three files uploaded into a folder; priya's pull of an image of 30 tiny
  * layers over two replicas, named by its tag, with its allowed reads beside it; the night's retention run that removed three npm packages,
  * one row; an anonymous pull by digest; sam's `npm install` of three packages; a CI job's pull that is
- * still going on; a refusal of the malware gate beside them; and two downloads written before the events named their unit.
+ * still going on; a refusal of the malware gate beside them; a file of a generic remote its upstream replaced; and two downloads written
+ * before the events named their unit.
  */
 function morning(): { events: Event[]; pull: Event[] } {
   n = 0;
@@ -244,12 +245,18 @@ function morning(): { events: Event[]; pull: Event[] } {
       event('npm.unpublish', 29_999.9 - i * 0.4, removal, '', npmLocal, p, null, old, { integrity: 'sha512-x', job: '0193c7e2-5a10-7c3b-9e0f-4b7a1d2c3e4f' }),
     ];
   });
+  // A generic remote took the file its upstream put in the place of a stored one (R-GENERIC-021): the proxy's own event, a row by itself.
+  const proxy: Actor = { type: 'system', id: null, name: 'proxy', tokenId: null, authMethod: null };
+  const nightly = 'nightly/checkout-service-linux-amd64.tar.gz';
+  const replaced = event('proxy.upstream_replaced', 2400, proxy, '10.12.9.31', 'web-frontend/build-server', nightly, null, null, {
+    path: nightly, cachedSha256: sha(997), cachedSize: 48_190_112, cachedLastModified: at(90_000), upstreamSize: 48_213_377, upstreamLastModified: at(3_000),
+  });
   const old = [
     item(86_000, priya, '10.12.4.7', 'web-frontend/generic-local', 'releases/2026/11/checkout-service-2.3.0.tar.gz', 0, null),
     event('artifact.deployed', 86_100, sam, '10.12.9.31', images, 'platform/checkout-service/_blobs/sha256:{sha}', 4_096, null, { overwritten: false }),
   ];
   return {
-    events: [...push, ...nugetPush, ...versionDelete, ...packageDelete, ...upload, ...pull, ...reads, ...anon, ...npm, refused, ...running, ...run, ...old],
+    events: [...push, ...nugetPush, ...versionDelete, ...packageDelete, ...upload, ...pull, ...reads, ...anon, ...npm, refused, ...running, ...run, replaced, ...old],
     pull,
   };
 }

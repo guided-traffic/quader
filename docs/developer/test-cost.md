@@ -6786,3 +6786,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Chart | the line `ReadTimeout` in the `clamd.conf` case of `TestR_HA_068_TheMalwareScannerAndClamd`, no render more | nothing | rendered YAML | nothing |
 
 No integration case, no leg and no client. With 25 formats nothing grows: a zip is read the same whatever format stored it.
+
+## 312. What following a stored file of a generic remote adds (GAP-14, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/generic` | `revisit_test.go`: what decides a replacement, the files stated about a path, when a path is due, the bound of the memory, the switch (R-GENERIC-021) | under 0.01 s each | strings; 4,097 keys once | none measurable |
+| Unit, `internal/formathost`, `internal/audit` | the event of a replaced file, and both shapes of its schema (R-REPO-041) | under 0.01 s | strings | none measurable |
+| Integration, `genericremote` | `TestR_GENERIC_021_AStoredFileTheUpstreamReplacedIsTakenAfterThePeriod`, six subtests in one installation | 2.4 s | files of 64 bytes, about 60 requests | 2.4 s in the area's shard |
+| Integration, `genericvirtual` | one subtest in the installation of `TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat` | 0.7 s | files of 64 bytes, three requests | 0.7 s in the area's shard |
+
+No end-to-end case and no client. With 25 formats nothing grows: the rule is the generic format's own.

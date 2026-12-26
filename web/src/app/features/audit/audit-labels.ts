@@ -340,7 +340,7 @@ export function auditActionLabel(action: string): string {
     case 'proxy.upstream_digest_changed':
       return $localize`:@@audit.action.proxy.upstream_digest_changed:Upstream changed a cached file's digest`;
     case 'proxy.upstream_replaced':
-      return $localize`:@@audit.action.proxy.upstream_replaced:Upstream replaced a cached release`;
+      return $localize`:@@audit.action.proxy.upstream_replaced:Upstream replaced a stored file`;
     case 'proxy.upstream_gone':
       return $localize`:@@audit.action.proxy.upstream_gone:Upstream no longer has a file`;
     case 'remote.delivery.refused':

@@ -57,8 +57,8 @@ func mustURL(t *testing.T, s string) *url.URL {
 // TestR_GENERIC_021_ARedirectWithinTheOriginNamesTheFile: a file's answer that came through a redirect to another path of the
 // upstream's origin below the remote's URL is refused as a move, so that nothing is stored under the moving path; a redirect that leaves
 // the remote's URL or the origin, an escaped segment and a path that is not clean name nothing. The question of a name answers the last
-// path within the origin, or the path itself when it does not move, and drops the upstream's validators (Q-GENERIC-42). Unit tier,
-// under a millisecond, no I/O.
+// path within the origin, or the path itself when it does not move, and holds the upstream's validators as lines of the name, not as the
+// name's own (Q-GENERIC-42, Q-GENERIC-3800). Unit tier, under a millisecond, no I/O.
 func TestR_GENERIC_021_ARedirectWithinTheOriginNamesTheFile(t *testing.T) {
 	ra := remoteAdapter{}
 	cases := []struct {
@@ -125,6 +125,7 @@ func TestR_GENERIC_021_ARedirectWithinTheOriginNamesTheFile(t *testing.T) {
 			if want == "" {
 				want = strings.ReplaceAll(c.path, " ", "%20")
 			}
+			want += "\nETag: \"upstream\"\nLast-Modified: Sat, 12 Dec 2026 09:00:00 GMT"
 			if string(b) != want || resp.ContentLength != int64(len(want)) || resp.Header.Get("Content-Length") == "" {
 				t.Fatalf("HEAD: the name is %q (%d), want %q", b, resp.ContentLength, want)
 			}
@@ -143,15 +144,15 @@ func TestR_GENERIC_021_ANameIsAFileOfTheRepository(t *testing.T) {
 		_, err := ra.PrepareFill(context.Background(), formats.RemoteContext{}, formats.Path{Path: "latest/x"}, variant, bytes.NewReader([]byte(doc)), int64(len(doc)))
 		return err
 	}
-	if maxNameBytes != 3*repository.MaxPathBytes {
+	if maxNameBytes != 3*repository.MaxPathBytes+1536 {
 		t.Errorf("a name has at most %d bytes, a path %d", maxNameBytes, repository.MaxPathBytes)
 	}
-	for _, ok := range []string{"download/v1/x", "download/v1/a%20b"} {
+	for _, ok := range []string{"download/v1/x", "download/v1/a%20b", "download/v1/x\nETag: \"1\"\nContent-Length: 4"} {
 		if err := prep(nameVariant, ok); err != nil {
 			t.Errorf("name %q: %v", ok, err)
 		}
 	}
-	for _, bad := range []string{"", "download/v1/", "../x", "a/%2e%2e/x", "a/x%00", strings.Repeat("a/", 3*repository.MaxPathBytes/2) + "bc"} {
+	for _, bad := range []string{"", "download/v1/", "../x", "a/%2e%2e/x", "a/x%00", "a/x\nanything", "a/x\nContent-Length: four", strings.Repeat("a/", 3*repository.MaxPathBytes/2) + "bc"} {
 		if err := prep(nameVariant, bad); err == nil {
 			t.Errorf("name %q was accepted", bad)
 		}

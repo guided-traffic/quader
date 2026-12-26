@@ -166,6 +166,12 @@ in the transaction that stores the `Package`, writes `proxy.upstream_replaced` w
 request, held to the new checksum ([formats/hex.md](../spec/formats/hex.md) Q-HEX-74, Q-HEX-108). Only a signature checked with the remote's
 keys can make it do that; a fetch of the old file that runs meanwhile is refused.
 
+A **generic** remote's paths are no versions, so its stored file follows the upstream's: whoever controls the upstream decides what the path
+answers, as without Quader. A read after `cache.metadataTtlSeconds` compares digest, length, date and tag by one `HEAD`; another file removes
+the stored one with the checksum and signature files beside it, and `proxy.upstream_replaced` names both sides. No answer of the question
+refuses the read, `generic.followChanges` off keeps the first copy, and the new file passes every check and gate a fill passes
+([formats/generic.md](../spec/formats/generic.md) R-GENERIC-021, [H-3231](../spec/formats/generic.md#h-3231--a-generic-remote-can-serve-a-file-its-upstream-has-replaced)).
+
 Fetched artifacts become items of the remote through the commit of an upload (origin `fill`, the final URL without user info as
 `upstream_url`); documents are cache entries whose bytes are blobs. While the object store is unavailable a verified artifact is streamed to the
 leader's client and nothing is stored. A body its client receives whole, stored or not (this one, a pass-through below), is an

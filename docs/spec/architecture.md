@@ -3831,7 +3831,13 @@ goes the same way with `Probe.Held` ([ADR-919](../decisions.md#adr-919--a-format
 the path of a stored artifact the format refuses because its bytes are not those the format knows of it, and the SHA-256 of the stored
 bytes; the engine writes the security event `proxy.integrity_mismatch` and counts the mismatch, as for a fill the format refused, and the
 call never fails or changes the answer ([ADR-636](../decisions.md#adr-636--a-format-records-the-integrity-mismatch-of-a-stored-artifact-through-its-remote-fetcher),
-formats/go.md Q-GO-45). `ProbeFiles` is the content of a probe whose files are
+formats/go.md Q-GO-45). A fill that learns what the upstream has at a path now reads the stored artifacts it is about with
+`FillEvent.Held`, each a `HeldFile` (path, SHA-256, size, the time it was stored, and the `ETag` and `Last-Modified` of the answer whose body
+was stored); where the upstream has another file it removes the held one with `FillEvent.DropFiles` and writes `proxy.upstream_replaced` with
+`FillEvent.RecordReplaced`, whose `ReplacedFile` states both sides. `RemoteFetcher.MayAsk` says whether a request may contact the upstream for
+a path, so that a format which only refreshes what it can serve anyway asks for no caller who may not fill the cache
+([ADR-920](../decisions.md#adr-920--a-fill-compares-what-a-remote-holds-with-what-its-upstream-states), formats/generic.md R-GENERIC-021).
+`ProbeFiles` is the content of a probe whose files are
 all of it, which `ProbeContent` returns for the formats whose version is one file, and `MaxProbeFiles` (10,000) bounds the files of one
 background download. A format lists at most `ProbeFilesListed`, one file more, so that the run says `bounded` of a content it cuts
 ([ADR-815](../decisions.md#adr-815--the-format-contract-lists-one-file-more-than-a-download-stores-and-says-what-a-version-holds)).

@@ -40,10 +40,11 @@ const (
 	assetsHost = "assets.localhost"
 )
 
-// answer is what the stub sends for one path: a status, a redirect's target, a type, a body, further headers and a hold before the
-// answer.
+// answer is what the stub sends for one path: a status, a redirect's target, a type, a body, further headers, a hold before the answer
+// and another status for a HEAD.
 type answer struct {
 	status   int
+	head     int
 	location string
 	ctype    string
 	body     []byte
@@ -78,6 +79,10 @@ func (s *stub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if a.hold > 0 {
 		time.Sleep(a.hold)
+	}
+	if a.head != 0 && r.Method == http.MethodHead {
+		w.WriteHeader(a.head)
+		return
 	}
 	if a.location != "" {
 		w.Header().Set("Location", a.location)
@@ -149,8 +154,8 @@ func newEnv(t *testing.T) *tenv {
 }
 
 // repo creates a generic remote whose upstream is the stub's folder /releases/; the members of override replace those of the remote
-// section, and cache those of its cache.
-func (e *tenv) repo(key string, cache, override map[string]any) {
+// section, and cache those of its cache; generic is the format's own section, when given.
+func (e *tenv) repo(key string, cache, override map[string]any, generic ...map[string]any) {
 	e.t.Helper()
 	c := map[string]any{
 		"storeArtifacts": true, "metadataTtlSeconds": 3600, "metadataRefreshTimeoutSeconds": 10, "notFoundTtlSeconds": 1800,
@@ -171,11 +176,22 @@ func (e *tenv) repo(key string, cache, override map[string]any) {
 	for k, v := range override {
 		remote[k] = v
 	}
-	doc, err := json.Marshal(map[string]any{"remote": remote})
+	cfg := map[string]any{"remote": remote}
+	for _, g := range generic {
+		cfg["generic"] = g
+	}
+	doc, err := json.Marshal(cfg)
 	if err != nil {
 		e.t.Fatal(err)
 	}
 	e.st.Repository(key, "remote", "generic", string(doc))
+}
+
+// at is the environment in a subtest's view.
+func (e *tenv) at(t *testing.T) *tenv {
+	c := *e
+	c.t, c.st = t, e.st.For(t)
+	return &c
 }
 
 // start starts the replica of the role all, which also runs the jobs of the background downloads; the repositories are created first.

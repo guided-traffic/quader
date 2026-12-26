@@ -125,14 +125,16 @@ func (e *tenv) at(t *testing.T) *tenv {
 	return &c
 }
 
-// The repositories: three members of three kinds, generic-all over them with the deploy target generic-local, and generic-rev, the
-// members' order reversed and no deploy target.
+// The repositories: three members of three kinds, generic-all over them with the deploy target generic-local, generic-rev, the
+// members' order reversed and no deploy target, and generic-follow over generic-local and generic-now.
 const (
 	gLocal  = "generic-local"
 	nLocal  = "npm-local"
 	gRemote = "generic-remote"
 	gAll    = "generic-all"
 	gRev    = "generic-rev"
+	gNow    = "generic-now" // generic-remote without a metadata period
+	gFollow = "generic-follow"
 )
 
 func newEnv(t *testing.T) *tenv {
@@ -166,12 +168,14 @@ func newEnv(t *testing.T) *tenv {
 	e.st.Repository(gLocal, "local", "generic", `{}`)
 	// npm-local claims nothing by itself: an npm virtual repository over it and a remote would be warned of (R-REPO-023).
 	e.st.Repository(nLocal, "local", "npm", `{"local":{"autoClaim":false}}`)
-	e.remote(gRemote)
+	e.remote(gRemote, 3600)
+	e.remote(gNow, 0)
 	dial := map[string]string{net.JoinHostPort(filesHost, port): net.JoinHostPort("127.0.0.1", port)}
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: dial, Env: []string{"QUADER_JOBS_POLL_INTERVAL=200ms"}})
 
 	e.create(gAll, []string{gLocal, nLocal, gRemote}, gLocal)
 	e.create(gRev, []string{gRemote, gLocal}, "")
+	e.create(gFollow, []string{gLocal, gNow}, "")
 	e.st.Policy("carol-virtual", []string{"read", "deploy"}, []string{gAll, gRev}, carol)
 	e.st.Policy("carol-local", []string{"read"}, []string{gLocal}, carol)
 	e.api(http.MethodPost, "/api/v1/permission-policies", e.admin, map[string]any{
@@ -185,8 +189,8 @@ func newEnv(t *testing.T) *tenv {
 	return e
 }
 
-// remote creates the generic remote whose upstream is the stub's folder /releases/.
-func (e *tenv) remote(key string) {
+// remote creates a generic remote whose upstream is the stub's folder /releases/, with a metadata period in seconds.
+func (e *tenv) remote(key string, period int) {
 	e.t.Helper()
 	doc, err := json.Marshal(map[string]any{"remote": map[string]any{
 		"url": "https://" + net.JoinHostPort(filesHost, e.stub.port) + "/releases/", "extraHosts": []any{}, "authMode": "none",
@@ -194,7 +198,7 @@ func (e *tenv) remote(key string) {
 		"outboundProxy": map[string]any{"mode": "direct"}, "connectTimeoutMs": 5000, "readTimeoutMs": 15000, "sourceNetwork": nil,
 		"cacheFillAction": "read", "downloadOnProbe": true,
 		"cache": map[string]any{
-			"storeArtifacts": true, "metadataTtlSeconds": 3600, "metadataRefreshTimeoutSeconds": 10, "notFoundTtlSeconds": 1800,
+			"storeArtifacts": true, "metadataTtlSeconds": period, "metadataRefreshTimeoutSeconds": 10, "notFoundTtlSeconds": 1800,
 			"maxStaleSeconds": 0, "unusedRetentionHours": 0,
 		},
 		"integrity":    map[string]any{"checksumPolicy": "verify-if-available", "blockUnexpectedContentTypes": true, "allowedContentTypes": []any{}},

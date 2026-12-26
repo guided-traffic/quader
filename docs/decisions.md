@@ -17078,6 +17078,32 @@ the cause (a second question for what the refusal knows). Reading the refusal's 
 **Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-065, Q-REPO-8570;
 [vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-015, Q-VULN-3850; [usage-and-limits.md](spec/usage-and-limits.md) R-LIM-037.
 
+### ADR-920 · A fill compares what a remote holds with what its upstream states
+
+**Status:** Decided by the development agent on 2026-12-26
+([Q-GENERIC-3800](spec/formats/generic.md#q-generic-3800--a-stored-file-follows-the-upstreams-once-per-period-when-it-is-read)); it stands
+until the owner objects. An addition: `ContractVersion` stays 35.
+
+**Context.** A generic remote takes the file its upstream put in the place of a stored one. The answer that shows it is the fill of a metadata
+document, and a fill could remove files (`FillEvent.DropFiles`) but not read what the remote holds, nor write the event.
+
+**Decision.**
+
+- `FillEvent.Held` reads the stored artifacts of the remote at the given paths in the fill's transaction (`HeldFile`), with the validators
+  the engine recorded when their bodies were stored.
+- `FillEvent.RecordReplaced` writes `proxy.upstream_replaced` in the same transaction, as the system (`ReplacedFile`). The event's schema
+  requires the path and the held digest; what else each side states is optional.
+- `RemoteFetcher.MayAsk` tells whether a request may contact the upstream for a path, and audits nothing.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the members. The generic format alone uses them; Hex keeps its own data
+port, and no other format changes. The engine's rule that an artifact's entry never takes another digest holds: the entry goes with the file.
+
+**Alternatives considered.** A conditional `GET` in the engine that replaces an artifact's entry (the rule above would end for every format).
+A data port of the generic format (a second way to the engine's tables).
+
+**Spec:** [formats/generic.md](spec/formats/generic.md) R-GENERIC-021; [architecture.md](spec/architecture.md) R-ARCH-008;
+[operations-and-observability.md](spec/operations-and-observability.md) R-OPS-016.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -20412,10 +20438,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GENERIC
 
-46 questions on [spec/formats/generic.md](spec/formats/generic.md).
+47 questions on [spec/formats/generic.md](spec/formats/generic.md).
 
 <details>
-<summary>Q-GENERIC: 46 questions</summary>
+<summary>Q-GENERIC: 47 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20441,7 +20467,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-20](spec/formats/generic.md#q-generic-20--a-remote-or-virtual-repository-is-served-at-files-by-the-formats-route) | A remote or virtual repository is served at `/files/` by the format's route | Decided by the development agent on 2026-12-12 | (a) The format declares `generic.get` for remote and virtual; the raw handler hands a file's `GET` and `HEAD` of such a repository to the dispatcher | [ADR-410](#adr-410--a-format-whose-protocol-is-files-serves-its-remote-and-virtual-class-through-routes-the-raw-handler-hands-over) |
 | [Q-GENERIC-21](spec/formats/generic.md#q-generic-21--the-upstream-url-is-a-folder-and-no-query-goes-upstream) | The upstream URL is a folder, and no query goes upstream | Decided by the development agent on 2026-12-12 | (a); the member `propagateQueryParameters` does not exist. | — |
 | [Q-GENERIC-22](spec/formats/generic.md#q-generic-22--no-listing-of-the-upstream-and-no-mirror) | No listing of the upstream, and no mirror | Decided by the development agent on 2026-12-12 | (a); the member `listRemoteContent` does not exist, and the format declares no `mirror`. | — |
-| [Q-GENERIC-23](spec/formats/generic.md#q-generic-23--every-fetched-file-is-immutable) | Every fetched file is immutable | Decided by the development agent on 2026-12-12 | (a) Every file an artifact, never revalidated | — |
+| [Q-GENERIC-23](spec/formats/generic.md#q-generic-23--every-fetched-file-is-immutable) | Every fetched file is immutable | Superseded by [Q-GENERIC-3800](spec/formats/generic.md#q-generic-3800--a-stored-file-follows-the-upstreams-once-per-period-when-it-is-read) on 2026-12-26 | (a), until Q-GENERIC-3800. | — |
 | [Q-GENERIC-24](spec/formats/generic.md#q-generic-24--a-fetched-file-keeps-the-upstreams-type) | A fetched file keeps the upstream's type | Decided by the development agent on 2026-12-12 | (a) The upstream's type, the platform's blocked list | — |
 | [Q-GENERIC-25](spec/formats/generic.md#q-generic-25--no-format-default-for-the-artifact-limit) | No format default for the artifact limit | Decided by the development agent on 2026-12-12 | (a) The system's `proxy.max_artifact_bytes`, 10 GiB | — |
 | [Q-GENERIC-26](spec/formats/generic.md#q-generic-26--a-head-of-a-file-is-the-probe-and-one-download-is-one-file) | A `HEAD` of a file is the probe, and one download is one file | Decided by the development agent on 2026-12-12 | — | — |
@@ -20465,6 +20491,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-51](spec/formats/generic.md#q-generic-51--the-question-of-a-name-follows-the-redirect-to-another-host-for-the-digest) | The question of a name follows the redirect to another host for the digest | Decided by the development agent on 2026-12-15 (the sweep plan, H-3600) | (a) The engine follows the redirect once more, as the `GET` would, with no credential, and hands the format that answer | — |
 | [Q-GENERIC-52](spec/formats/generic.md#q-generic-52--a-latest-version-lookup-makes-at-most-100-listings) | A latest-version lookup makes at most 100 listings | Decided by the development agent on 2026-12-24 (package SRL-SLOWREADS-1) | (a) One budget of 100 listings, pages of 1,000 entries, for the whole lookup: the pages of the version folders and of the folders it tries | — |
 | [Q-GENERIC-53](spec/formats/generic.md#q-generic-53--a-path-has-at-most-2048-bytes-and-every-key-holds-it) | A path has at most 2,048 bytes, and every key holds it | Decided by the development agent on 2026-12-24 (SRF-LONGPATH-1) | (a) 2,048 bytes; the children indexes hold the name in place of the path | — |
+| [Q-GENERIC-3800](spec/formats/generic.md#q-generic-3800--a-stored-file-follows-the-upstreams-once-per-period-when-it-is-read) | A stored file follows the upstream's, once per period, when it is read | Decided by the development agent on 2026-12-26 | (a) in each. | [ADR-920](#adr-920--a-fill-compares-what-a-remote-holds-with-what-its-upstream-states) |
 
 </details>
 

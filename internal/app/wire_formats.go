@@ -794,7 +794,7 @@ func (a *App) wireFormats(_ context.Context, in infra, fp formatPortsArea, vr vi
 		return formatsArea{}, err
 	}
 	catalog.Default().Freeze()
-	d := formathost.Deps{Bindings: fp.bindings, Signals: in.signals, Log: a.log.With("component", "formathost"), Remover: func() formathost.ItemRemover {
+	d := formathost.Deps{Bindings: fp.bindings, Signals: in.signals, Audit: a.auditRecorder(), Log: a.log.With("component", "formathost"), Remover: func() formathost.ItemRemover {
 		if s, ok := a.itemStore.get(); ok {
 			return s
 		}

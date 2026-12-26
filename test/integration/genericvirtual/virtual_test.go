@@ -229,4 +229,14 @@ func TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat(t *test
 		}
 		servedFrom(t, "a GET of the name after the HEAD", e.do(e.admin, http.MethodGet, gAll, "latest/m", nil), gRemote, m)
 	})
+	t.Run("R-GENERIC-021 a file the upstream replaced is the present one through the virtual repository", func(t *testing.T) {
+		e := e.at(t)
+		first, second := bytesOf("first ", 64), bytesOf("second ", 60)
+		e.stub.file("nightly.bin", first)
+		get := func() testenv.Answer { return e.do(e.admin, http.MethodGet, gFollow, "nightly.bin", nil) }
+		servedFrom(t, "the first GET", get(), gNow, first)
+		servedFrom(t, "the stored file", get(), gNow, first)
+		e.stub.file("nightly.bin", second)
+		servedFrom(t, "a GET after the upstream replaced the file", get(), gNow, second)
+	})
 }

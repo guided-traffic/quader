@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -135,13 +136,12 @@ func filePath(escaped string) (string, bool) {
 }
 
 // acceptName turns the answer to the question of a name into the document: the target's escaped path, or p's own when no hop within the
-// origin named another path of the remote (the path does not move now), and on a second line the SHA-256 the answer states for the
-// target's file (upstreamDigest, R-GENERIC-013). The answer is the 2xx of the upstream's origin, or of the other origin its redirect leads
+// origin named another path of the remote (the path does not move now), and below it what the answer states of the target's file (stated).
+// The answer is the 2xx of the upstream's origin, or of the other origin its redirect leads
 // to, which the engine follows under the rules of a redirect and with no credential (Q-GENERIC-51); where it refuses or fails that hop,
-// the redirect is the answer and states none. The upstream's validators are dropped, so the name is asked again in full after its
+// the redirect is the answer and states nothing. The upstream's validators are dropped, so the name is asked again in full after its
 // period.
 func acceptName(p string, resp *http.Response) error {
-	digest := upstreamDigest(resp)
 	hop := lastWithinOrigin(resp.Request)
 	target, ok := targetOf(p, firstRequest(resp.Request), hop)
 	if !ok {
@@ -151,10 +151,7 @@ func acceptName(p string, resp *http.Response) error {
 		}
 		target = strings.TrimPrefix(suffix.EscapedPath(), "/")
 	}
-	doc := target
-	if digest != "" {
-		doc += "\n" + digest
-	}
+	doc := target + stated(resp)
 	resp.Body = replacedBody{Reader: strings.NewReader(doc), orig: resp.Body}
 	resp.ContentLength = int64(len(doc))
 	h := resp.Header
@@ -165,6 +162,42 @@ func acceptName(p string, resp *http.Response) error {
 	}
 	return nil
 }
+
+// The lines of a name below its target, each absent where the answer states nothing of the kind.
+const (
+	nameETag     = "ETag: "
+	nameModified = "Last-Modified: "
+	nameLength   = "Content-Length: "
+)
+
+// stated are the lines of a name that say what a 2xx answer states of the target's file: its SHA-256 (upstreamDigest, R-GENERIC-013), its
+// entity tag as the engine keeps it, the time of its last change and its length. An answer with a content coding states them of the coded
+// bytes, which are not the file. A length of 0 is what an upstream that measures no file for a HEAD sends, and states none.
+func stated(resp *http.Response) string {
+	if resp.StatusCode < 200 || resp.StatusCode > 299 || coded(resp.Header) {
+		return ""
+	}
+	var b strings.Builder
+	line := func(key, value string) {
+		if value != "" {
+			b.WriteString("\n" + key + value)
+		}
+	}
+	line("", upstreamDigest(resp))
+	if tag := resp.Header.Get("ETag"); len(tag) <= maxNameTag {
+		line(nameETag, tag)
+	}
+	if t, err := http.ParseTime(resp.Header.Get("Last-Modified")); err == nil {
+		line(nameModified, t.UTC().Format(http.TimeFormat))
+	}
+	if resp.ContentLength > 0 {
+		line(nameLength, strconv.FormatInt(resp.ContentLength, 10))
+	}
+	return b.String()
+}
+
+// maxNameTag is the longest entity tag the engine keeps of an answer (repositories-and-proxy.md Q-REPO-743).
+const maxNameTag = 1 << 10
 
 // replacedBody reads the document in place of the upstream's body and closes the upstream's.
 type replacedBody struct {
@@ -179,21 +212,45 @@ func (b replacedBody) Close() error {
 	return b.orig.Close()
 }
 
-// name is a stored name: the path of its target, and the SHA-256 the upstream stated for the target's file in the answer that named it,
-// as Repr-Digest ("" for none).
+// name is a stored name: the path of its target, and what the upstream stated of the target's file in the answer that named it: its
+// SHA-256 as Repr-Digest ("" for none), its entity tag, the time of its last change and its length (0 for none).
 type name struct {
-	Target string
-	Digest string
+	Target       string
+	Digest       string
+	ETag         string
+	LastModified time.Time
+	Size         int64
 }
 
-// parseName reads a stored name: the canonical path of its target, and the digest on its second line.
+// parseName reads a stored name: the canonical path of its target, and below it the lines of stated.
 func parseName(doc []byte) (name, error) {
-	target, digest, _ := strings.Cut(string(doc), "\n")
+	target, rest, _ := strings.Cut(string(doc), "\n")
 	t, ok := filePath(target)
-	if _, valid := sha256Member(digest); !ok || (digest != "" && !valid) {
+	n := name{Target: t}
+	for line := range strings.Lines(rest) {
+		ok = ok && n.read(strings.TrimSuffix(line, "\n"))
+	}
+	if !ok {
 		return name{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The stored name of the path does not name a file of the repository.")
 	}
-	return name{Target: t, Digest: digest}, nil
+	return n, nil
+}
+
+// read takes one line of stated into the name; false for a line that is none.
+func (n *name) read(line string) bool {
+	var err error
+	if v, ok := strings.CutPrefix(line, nameETag); ok {
+		n.ETag = v
+	} else if v, ok := strings.CutPrefix(line, nameModified); ok {
+		n.LastModified, err = http.ParseTime(v)
+	} else if v, ok := strings.CutPrefix(line, nameLength); ok {
+		n.Size, err = strconv.ParseInt(v, 10, 64)
+	} else if _, ok := sha256Member(line); ok {
+		n.Digest = line
+	} else {
+		return false
+	}
+	return err == nil
 }
 
 // askName reads the name of p: the stored one while it is fresh, else the upstream's answer to the question (Q-GENERIC-42). A path the
