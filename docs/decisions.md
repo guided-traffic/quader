@@ -20465,10 +20465,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-48 questions on [spec/formats/go.md](spec/formats/go.md).
+50 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 48 questions</summary>
+<summary>Q-GO: 50 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20520,6 +20520,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-860](spec/formats/go.md#q-go-860--a-lookup-in-sumgolangorg-needs-the-signature-of-both-its-keys) | A lookup in sum.golang.org needs the signature of both its keys | Decided by the development agent on 2026-12-25 | (a) The client keeps the oldest key; the note of every `/lookup/` answer is opened with each further key before the client sees it | — |
 | [Q-GO-1770](spec/formats/go.md#q-go-1770--a-branchs-info-and-a-checksum-lookup-of-what-the-rules-refuse-are-not-sent) | A branch's `.info` and a checksum lookup of what the rules refuse are not sent | Decided by the development agent on 2026-12-25 | (a), the rules decide before the query. | — |
 | [Q-GO-3600](spec/formats/go.md#q-go-3600--a-go-toolchain-is-not-published-and-is-copied-only-with-its-verified-record) | A Go toolchain is not published, and is copied only with its verified record | Decided by the development agent on 2026-12-25 | (d), no publish, and no copy without the record. | — |
+| [Q-GO-5320](spec/formats/go.md#q-go-5320--under-require-the-gate-refuses-a-stored-version-without-a-verified-record) | Under `require` the gate refuses a stored version without a verified record | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-GO-5321](spec/formats/go.md#q-go-5321--a-stored-version-the-request-may-not-have-checked-is-403-populate_not_permitted) | A stored version the request may not have checked is `403 populate_not_permitted` | Decided by the development agent on 2026-12-26 | (a). | — |
 
 </details>
 

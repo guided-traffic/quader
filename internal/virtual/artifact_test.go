@@ -239,6 +239,19 @@ func TestR_REPO_019_NotFoundAndFailure(t *testing.T) {
 		}
 	})
 
+	t.Run("R-REPO-019 a stored item a member may not check for the caller is a miss, and the answer when no member serves", func(t *testing.T) {
+		held := errs.E(errs.Forbidden, errs.CodePopulateNotPermitted, "stored, and not checked")
+		w := newWorld(t, func(o *worldOpts) { o.members = []repository.Repository{local, remote, remote2} })
+		w.arts.CachedErr["npm-remote"], w.arts.FetchErr["npm-remote"] = held, held
+		if _, err := w.artifact(alice, "left-pad", "1.0.0"); !errors.Is(err, held) {
+			t.Fatalf("err = %v, want the member's refusal", err)
+		}
+		vt.Put(w.arts.CachedItems, "npm-remote2", tgz, "second")
+		if rec, err := w.artifact(alice, "left-pad", "1.0.0"); err != nil || rec.Body.String() != "second" {
+			t.Fatalf("body %q err %v, want the next member's item", rec.Body.String(), err)
+		}
+	})
+
 	t.Run("R-REPO-019 a refusal to populate counts as a miss", func(t *testing.T) {
 		w := newWorld(t)
 		w.arts.FetchErr["npm-remote"] = errs.E(errs.Forbidden, errs.CodePopulateNotPermitted, "no")

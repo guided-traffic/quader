@@ -74,3 +74,16 @@ A module's page names its other major versions the project holds (`…/v2`, `…
 When the **Checksum database** or the remote's checksum policy changes, the remote looks each stored version up again the next time it
 is fetched; a version the database contradicts is then refused. A version **Not in the checksum database** is asked again once the
 remote's **Negative cache period** (600 seconds) has passed.
+
+With the checksum policy `require`, the go command gets a stored version only once it is **Verified**; modules under **Private module
+paths** are served without the check. A version stored before you set
+`require` is checked at its next download by someone who may fill the cache; until then, and while the database cannot be reached, it is
+refused:
+
+| The go command prints | Why | What to do |
+|---|---|---|
+| `populate_not_permitted` | you may not fill the cache, or the remote is offline, so the version cannot be checked | have someone who may fill the cache download the version once, while the remote is online |
+| `upstream_error`, naming the database | the database could not be reached | try again later; `verify-if-available` serves stored versions meanwhile |
+
+A download from the files address (`/files/…`) and a copy into another repository do not make this check. When you set `require` on a
+remote that already holds versions, delete those that are not **Verified**: the go command's next download brings them back, checked.

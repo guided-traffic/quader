@@ -233,7 +233,7 @@ is the format's `InspectFill`, its paths `InspectsFill` and `StreamsFill` in `in
 | `conda` | a shard: the name its index gives it, no address for a file | a package file: against its record | a file no record lists ([H-4042](../spec/formats/conda.md#h-4042--a-remote-stores-a-file-its-upstreams-index-does-not-list-without-checking-it)) |
 | `cran` | – | a package file: its DESCRIPTION against its path | an archived file ([H-4559](../spec/formats/cran.md#h-4559--a-remotes-file-without-an-entry-is-stored-unchecked)) |
 | `deb` | – | `.deb`, `.udeb`, `.ddeb`: read; the commit refuses one its index row contradicts and marks one an upload would refuse `deb.unread` | – |
-| `go` | a `.mod`: against the checksum database | a `.zip`: its rules and `h1:` against the checksum database | without `checksumDatabase` ([H-3386](../spec/formats/go.md#h-3386--a-remote-of-another-upstream-checks-nothing-until-its-database-is-set)) |
+| `go` | a `.mod`: against the checksum database | a `.zip`: its rules and `h1:` against the checksum database; under `require` Go's addresses serve a version stored before only with a verified record ([Q-GO-5320](../spec/formats/go.md#q-go-5320--under-require-the-gate-refuses-a-stored-version-without-a-verified-record)), `/files/` and a copy without one ([H-5098](../spec/formats/go.md#h-5098--under-require-the-files-address-and-a-copy-serve-a-stored-version-that-was-never-verified)) | without `checksumDatabase` ([H-3386](../spec/formats/go.md#h-3386--a-remote-of-another-upstream-checks-nothing-until-its-database-is-set)) |
 | `helm` | – | a chart archive: read, nothing refused; one an upload would refuse is marked in the chart's row | a `.prov`, until a copy brings it ([Q-HELM-900](../spec/formats/helm.md#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive)) |
 | `hex` | a tarball: inner checksum, name, version | – | – |
 | `huggingface` | – | every file: its size, a file in git its blob SHA-1 | – |
@@ -542,6 +542,8 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
   strict, a fill's first clients get the whole file before it is scanned.
 - [H-814](image-scanning.md#h-814--the-first-pull-of-a-remote-image-is-served-before-it-is-scanned): the first pull of a remote image is
   served before it is scanned.
+- [H-5098](../spec/formats/go.md#h-5098--under-require-the-files-address-and-a-copy-serve-a-stored-version-that-was-never-verified): under
+  `require`, `/files/` and a copy serve a Go version stored before that was never verified.
 - [H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it): an RPM package fetched before its
   root's parse is checked against its row only by that parse.
 - [H-5022](../spec/formats/rpm.md#h-5022--a-remote-passes-the-sqlite-form-of-the-package-lists-on-without-reading-it): an RPM remote passes the

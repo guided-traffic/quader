@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/go/gomodfile"
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
 // The values of remote.integrity.checksumPolicy the check reads (R-REPO-041); a format names them itself, as it reaches the core only
@@ -19,16 +20,20 @@ const (
 	checksumRequire           = "require"
 )
 
+// availabilityOffline is the value of remote.availability.mode of a remote that never asks its upstream (R-REPO-030).
+const availabilityOffline = "offline"
+
 // What a remote checks against its checksum database (formats/go.md R-GO-012, Q-GO-12, Q-GO-13): R-REPO-041 applied to Go, where the
 // database's log announces a version's h1: hashes. A record stands for the plan it was taken under (Q-GO-45): a change of the database or
 // the policy, or an absence older than the negative period, makes the next fetch of the version look it up again, stored or not.
 //
-//	BeforeArtifact (.zip, .mod of a version, every road) ─▶ ignore, pass-through, no database, a private path ─▶ admitted, notChecked at the commit
-//	                                                     ─▶ a record that stands (the plan's database; an absence within its period)
-//	                                                          ─▶ admitted (require refuses an absence)
-//	                                                     ─▶ none, or one that does not stand ─▶ lookup: verified, recorded | absent: recorded,
-//	                                                          require 502 | failure 502, a stored file admitted
-//	                                                          a stored file whose h1: the database contradicts ─▶ 502 integrity mismatch
+//	BeforeArtifact (.zip, .mod of a version) ─▶ ignore, pass-through, no database, a private path ─▶ admitted, notChecked at the commit
+//	                                         ─▶ a record that stands (the plan's database; an absence within its period)
+//	                                              ─▶ admitted (require refuses an absence)
+//	                                         ─▶ none, or one that does not stand ─▶ lookup: verified, recorded | absent: recorded,
+//	                                              require 502 | failure 502, a stored file admitted but under require
+//	                                              a stored file whose h1: the database contradicts ─▶ 502 integrity mismatch
+//	                                              a stored file whose lookup the request may not make ─▶ admitted, require 403
 //	InspectFill ─▶ h1: of the bytes = the verified record's and the version's row's (an evicted zip's refetch)? else 502 integrity mismatch
 //	OnCommit    ─▶ a version without a record is recorded notChecked
 
@@ -89,12 +94,14 @@ type sumGate struct {
 	file coord
 	now  time.Time
 	// record reads the version's record; stored reports whether the file is stored and its h1: hash; lookup asks the database; put
-	// records what it answered; contradicted writes the security event of a stored file the database contradicts.
+	// records what it answered; contradicted writes the security event of a stored file the database contradicts; unasked is require's
+	// refusal of a stored file whose lookup the request may not make.
 	record       func() (rows.SumRecord, bool, error)
 	stored       func() (hash string, ok bool, err error)
 	lookup       func() (rows.SumRecord, error)
 	put          func(rows.SumRecord) error
 	contradicted func()
+	unasked      func() error
 }
 
 // decide runs the gate (R-GO-012). Under require a remote without a database refuses every module but a private one. A record that
@@ -126,9 +133,9 @@ func (g sumGate) decide() error {
 
 // lookUp asks the database for a version whose record does not stand, stored or not (Q-GO-45), and records what it answers: the log's
 // lines or the database's absence, which require refuses. A stored file whose h1: hash the database contradicts is refused and nothing
-// is recorded, so that every fetch of it asks again. A failure records nothing: it refuses a file that is not stored and leaves a stored
-// one served, as the plan of its fill admitted it. A contradicted file writes the security event a fill the database contradicts writes
-// (R-REPO-041).
+// is recorded, so that every fetch of it asks again. A lookup that fails, or that the request may not make, records nothing: it leaves a
+// stored file served, as the plan of its fill admitted it, but under require, which serves no stored file without a verified record
+// (Q-GO-5320). A contradicted file writes the security event a fill the database contradicts writes (R-REPO-041).
 func (g sumGate) lookUp() error {
 	have, stored, err := g.stored()
 	if err != nil {
@@ -138,8 +145,10 @@ func (g sumGate) lookUp() error {
 	switch {
 	case errors.Is(err, errSumAbsent):
 		rec = rows.SumRecord{State: rows.SumAbsent, Database: g.plan.db.Name}
-	case err != nil && stored:
+	case err != nil && stored && g.plan.policy != checksumRequire:
 		return nil
+	case errors.Is(err, formats.ErrOffline) && stored:
+		return g.unasked()
 	case errors.Is(err, formats.ErrOffline):
 		// The caller may not contact the upstream: the engine answers the fill as it answers every one of such a caller, and a fill
 		// that happens all the same finds no record that holds and is refused (InspectFill).
@@ -167,9 +176,24 @@ func digestMissing(module, db string) error {
 		", and the remote's integrity.checksumPolicy is require.")
 }
 
-// BeforeArtifact runs the check's lookup before a remote's .zip or .mod is looked at or fetched (R-GO-012), on every road to it: a
-// client's fetch, a virtual repository's member, a background download. It announces no digest: an h1: hash is no digest of the bytes,
-// so InspectFill compares it. A virtual repository's request reaches it as its member's.
+// unverified is require's refusal of a stored file whose lookup the request may not make (R-AUTHZ-008): the delivery rules' own where they
+// hold the module back, which is why its name is not sent, else 403 populate_not_permitted, a member's miss in a virtual repository's walk.
+func unverified(rq *formats.Request, c coord, db string) error {
+	if err := formats.Undelivered(rq, c.module, c.version, rules.KindArtifact); err != nil {
+		return err
+	}
+	why, online := "this request may not make the repository ask it", ""
+	if st, ok := rq.Repo.Remote(); ok && st.Availability.Mode == availabilityOffline {
+		why, online = "the repository is set to offline and does not ask it", "the repository is online and "
+	}
+	return errs.E(errs.Forbidden, errs.CodePopulateNotPermitted, "The "+c.what()+" of "+c.module+" "+c.version+" is stored, but the checksum "+
+		"database "+db+" has not verified it, as the remote's integrity.checksumPolicy require asks, and "+why+". It is served once "+online+
+		"a request that may fetch from the upstream has had it checked.")
+}
+
+// BeforeArtifact runs the check's lookup before a remote's .zip or .mod is looked at or fetched (R-GO-012), for a client's
+// fetch, a virtual repository's member and a background download of a file that is not stored. It announces no digest: an h1: hash is no
+// digest of the bytes, so InspectFill compares it. A virtual repository's request reaches it as its member's.
 func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
 	c, ok := parse(p.Path)
 	if !ok || !c.canonical() || (c.kind != kindZip && c.kind != kindMod) || rq == nil || rq.Repo == nil || rq.Repo.Class != formats.Remote {
@@ -195,6 +219,7 @@ func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *f
 		lookup:       func() (rows.SumRecord, error) { return lookup(ctx, rq, st, pl.db, c.module, c.version) },
 		put:          func(r rows.SumRecord) error { return st.PutSumRecord(ctx, nil, repoID, c.module, c.version, r) },
 		contradicted: func() { h.Remote().IntegrityMismatch(ctx, rq, p, sha256) },
+		unasked:      func() error { return unverified(rq, c, pl.db.Name) },
 	}
 	return formats.Digests{}, g.decide()
 }

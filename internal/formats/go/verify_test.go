@@ -23,6 +23,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/go/rows"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -135,7 +137,8 @@ func gate(t *testing.T, h *formattest.Host, module, v string) error {
 // TestR_GO_012_TheChecksumDatabasesPolicies: the decision of BeforeArtifact for a version's file over the policies, the records and the
 // answers of the database, without one (R-GO-012, R-REPO-041), and when a record no longer stands for the plan (Q-GO-45): a record of
 // another database, a notChecked one under a plan that looks up and an absence past its period are looked up again, the stored file
-// included; a stored file the database contradicts is refused, keeps its record and writes the security event.
+// included; a stored file the database contradicts is refused, keeps its record and writes the security event. A stored file whose lookup
+// fails or may not be made is served under verify-if-available and refused under require (Q-GO-5320).
 func TestR_GO_012_TheChecksumDatabasesPolicies(t *testing.T) {
 	db, _, _ := databaseOf(settings{Database: "sum.golang.org"})
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
@@ -218,8 +221,28 @@ func TestR_GO_012_TheChecksumDatabasesPolicies(t *testing.T) {
 			record: &unchecked, stored: "h1:other", answer: verified, lookups: 1, code: errs.CodeUpstreamIntegrityMismatch, events: 1,
 		},
 		{
-			name: "a stored file stays served while the database cannot answer", plan: check(repository.ChecksumRequire),
+			name: "a stored file stays served while the database cannot answer", plan: check(repository.ChecksumVerifyIfAvailable),
 			record: &unchecked, stored: "h1:zip", err: failed, lookups: 1,
+		},
+		{
+			name: "require refuses a stored file while the database cannot answer", plan: check(repository.ChecksumRequire),
+			record: &unchecked, stored: "h1:zip", err: failed, lookups: 1, code: errs.CodeUpstreamError,
+		},
+		{
+			name: "a stored file stays served to a caller who may not contact the database", plan: check(repository.ChecksumVerifyIfAvailable),
+			record: &unchecked, stored: "h1:zip", err: formats.ErrOffline, lookups: 1,
+		},
+		{
+			name: "require refuses a stored file to a caller who may not contact the database", plan: check(repository.ChecksumRequire),
+			record: &unchecked, stored: "h1:zip", err: formats.ErrOffline, lookups: 1, code: errs.CodePopulateNotPermitted,
+		},
+		{
+			name: "require takes no absence past its period for a stored file", plan: check(repository.ChecksumRequire),
+			record: &oldAbsent, stored: "h1:zip", err: formats.ErrOffline, lookups: 1, code: errs.CodePopulateNotPermitted,
+		},
+		{
+			name: "require serves a stored file with a verified record to every caller", plan: check(repository.ChecksumRequire),
+			record: &verified, stored: "h1:zip",
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -237,6 +260,7 @@ func TestR_GO_012_TheChecksumDatabasesPolicies(t *testing.T) {
 				lookup:       func() (rows.SumRecord, error) { lookups++; return c.answer, c.err },
 				put:          func(r rows.SumRecord) error { put = r.State; return nil },
 				contradicted: func() { events++ },
+				unasked:      func() error { return errs.E(errs.Forbidden, errs.CodePopulateNotPermitted, "") },
 			}
 			err := g.decide()
 			if code := codeOf(err); code != c.code {
@@ -536,6 +560,48 @@ func TestR_GO_012_AStoredFileTheDatabaseContradictsWritesTheSecurityEvent(t *tes
 	}
 	if r, ok, _ := tw.SumRecord(t.Context(), nil, 1, lib, "v1.0.0"); ok {
 		t.Errorf("the contradicted version is recorded %+v, want no record", r)
+	}
+}
+
+// TestR_GO_012_RequireSaysWhyAStoredVersionIsNotServed: under require, a stored zip whose lookup the request may not make is refused with
+// the reason (R-GO-012, Q-GO-5321): 403 populate_not_permitted for a caller who may not fill and for a remote set to offline, the rules'
+// own refusal for a module they hold back; nothing is recorded. One version row; milliseconds.
+func TestR_GO_012_RequireSaysWhyAStoredVersionIsNotServed(t *testing.T) {
+	const lib = "git.example.com/acme/lib"
+	for _, c := range []struct {
+		name, mode, code, words string
+		rules                   *formattest.DeliveryRules
+	}{
+		{name: "a caller who may not fill", mode: "online", code: errs.CodePopulateNotPermitted, words: "this request may not make the repository ask it"},
+		{name: "a remote set to offline", mode: "offline", code: errs.CodePopulateNotPermitted, words: "once the repository is online"},
+		{
+			name: "a module the rules hold back", mode: "online", code: errs.CodeNotAllowedInRepository, words: "is not allowed in",
+			rules: &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindPackage, Name: lib, Effect: rc.Block}}},
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			l := newFakeLog(t)
+			o := hostOptions()
+			// Without Queries the fake answers a query as a remote that may not ask does.
+			o.Class, o.RemoteURL, o.Remote, o.Delivery = formats.Remote, kitUpstream, storedRemote{MemRemote: &formattest.MemRemote{}}, c.rules
+			o.Document = map[string]any{
+				"go":           map[string]any{"checksumDatabase": l.vkey + " https://" + l.name + "/"},
+				"integrity":    map[string]any{"checksumPolicy": repository.ChecksumRequire},
+				"availability": map[string]any{"mode": c.mode},
+			}
+			h := formattest.NewHost(New(), o)
+			tw := twinOf(h)
+			if err := tw.PutVersion(t.Context(), nil, rows.Version{RepoID: 1, Module: lib, Folded: lib, Version: "v1.0.0", ZipHash: "h1:zip", ModHash: "h1:mod"}); err != nil {
+				t.Fatal(err)
+			}
+			err := gate(t, h, lib, "v1.0.0")
+			if e, ok := errs.As(err); !ok || e.Code != c.code || !strings.Contains(e.Detail, c.words) {
+				t.Errorf("the stored zip: %v, want %s with %q", err, c.code, c.words)
+			}
+			if r, ok, _ := tw.SumRecord(t.Context(), nil, 1, lib, "v1.0.0"); ok {
+				t.Errorf("the refusal recorded %+v", r)
+			}
+		})
 	}
 }
 

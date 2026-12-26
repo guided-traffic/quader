@@ -1189,7 +1189,8 @@ the remote request path (R-REPO-025, step 9) is this setting.
   period has expired, need `read` plus the action named by `cacheFillAction`. Both count as
   populating: a refreshed document advertises versions whose files a read-only caller could not
   fetch.
-- A caller who may read but not populate gets what the cache holds. A direct request for an
+- A caller who may read but not populate gets what the cache holds, but for a Go version the policy `require` holds back at Go's own addresses until it
+  is verified ([formats/go.md](formats/go.md) Q-GO-5321, the same 403). A direct request for an
   uncached path answers 403 `populate_not_permitted` (the caller may read the repository, so 403
   reveals nothing, R-AUTHZ-016). An expired metadata document is served as it is, without
   contacting the upstream. Through a virtual repository the member counts as a miss, and npm

@@ -6616,3 +6616,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/formats/apk` | `TestR_APK_015_R_APK_018_AnUnreadableEntryCostsOnlyItself` | 0.13 s, most of it two RSA keys made once | three packages of about 600 bytes | none measurable |
 
 No integration case and no client. With 25 formats nothing grows: the files are apk's own.
+
+## 299. What `require` over a Go remote's stored versions adds (GAP-18b, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/go` | six cases of `TestR_GO_012_TheChecksumDatabasesPolicies`, `TestR_GO_012_RequireSaysWhyAStoredVersionIsNotServed` with three | under 0.01 s | strings | nothing |
+| Unit, `internal/virtual` | one case of `TestR_REPO_019_NotFoundAndFailure` | under 0.01 s | strings | nothing |
+| Integration, `goremote` | requests more in the step that sets the database later, over two virtual repositories more | the step 1.0 s, most of it the wait for an audit event that was there before | the modules of one file it had | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the check is Go's own, the walk's rule is tested once.

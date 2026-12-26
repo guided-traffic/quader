@@ -233,14 +233,14 @@ func (o *sumOps) failure(module, v string, err error) error {
 	o.mu.Unlock()
 	unproven := func(cause error) error {
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The checksum database "+o.db.Name+"'s answer for "+module+" "+v+
-			" does not verify against its key or its log; nothing is stored.", errs.WithCause(cause))
+			" does not verify against its key or its log; the version is not served.", errs.WithCause(cause))
 	}
 	switch {
 	case absent:
 		return errSumAbsent
 	case security != "" || errors.Is(err, sumdb.ErrSecurity):
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The checksum database "+o.db.Name+" contradicts the log it signed before; "+
-			module+" "+v+" is not stored.")
+			module+" "+v+" is not served.")
 	case unsigned != nil:
 		return unproven(unsigned)
 	case errors.Is(last, formats.ErrOffline):

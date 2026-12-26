@@ -17,6 +17,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/test/gostub"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/stubkit"
 )
 
@@ -45,9 +46,9 @@ func (e *tenv) lookups(module, v string) int {
 
 // Integration, area goremote: one installation, a test checksum database at the stub's third host signed with a key made here, five
 // remotes that check against it (verify-if-available with a private prefix, require, a database that is down, a copy whose notes do not
-// verify, one that a reader may not fill), one that is given its database and require after it stored versions, and one without a
-// database (R-GO-012, R-GO-014). The stub's counts show each version looked up once and each tile read once; the rows show the record of
-// each version. Modules of one file, and one of a 96 KiB zip that streams; nothing reaches sum.golang.org.
+// verify, one that a reader may not fill), one that is given its database and require after it stored versions, one without a
+// database, and two virtual repositories with the one set later as a member, alone and before another (R-GO-012, R-GO-014). The stub's
+// counts show each version looked up once and each tile read once; the rows show the record of each version. Modules of one file, and one of a 96 KiB zip that streams; nothing reaches sum.golang.org.
 func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndRelaysIt(t *testing.T) {
 	e := newEnv(t)
 	skey, vkey, err := note.GenerateKey(rand.Reader, gostub.SumHost)
@@ -63,9 +64,18 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 	e.repoWith("go-sum-deploy", sumRemote(vkey, e.run.SumURL(), "verify-if-available", "", "deploy"))
 	e.repoWith("go-sum-later", func(remote, doc map[string]any) {
 		remote["extraHosts"] = []any{map[string]any{"pattern": gostub.SumHost, "sendCredentials": false}}
+		remote["cacheFillAction"] = "deploy"
 		doc["go"] = map[string]any{"checksumDatabase": "", "privatePaths": ""}
 	})
 	e.repo("go-plain")
+	// go-sum-both asks go-sum-later first and go-sum after it, go-sum-alone go-sum-later alone.
+	for v, members := range map[string][]string{"go-sum-both": {"go-sum-later", "go-sum"}, "go-sum-alone": {"go-sum-later"}} {
+		e.st.Repository(v, "virtual", "go", "")
+		for i, m := range members {
+			e.st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
+				SELECT v.id, $3, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, v, m, i)
+		}
+	}
 	reader := e.st.User("sum-reader")
 	e.st.Member(project, reader, "reader")
 	readerToken := e.st.Token(reader, scope.Scope{Inherit: true})
@@ -165,15 +175,41 @@ func TestR_GO_012_R_GO_014_ARemoteChecksItsModulesAgainstTheChecksumDatabaseAndR
 				t.Fatalf("%s without a database is recorded %q, want notChecked", m, got)
 			}
 		}
-		a := e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/go-sum-later", e.admin, map[string]any{
-			"go":     map[string]any{"checksumDatabase": vkey + " " + e.run.SumURL()},
-			"remote": map[string]any{"integrity": map[string]any{"checksumPolicy": "require"}},
-		}, "Content-Type", "application/merge-patch+json", "If-Match", "*")
-		if a.Status != http.StatusOK {
-			t.Fatalf("the change of the database and the policy: %d %s", a.Status, a.Body)
+		require := func(url string) {
+			t.Helper()
+			a := e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/go-sum-later", e.admin, map[string]any{
+				"go":     map[string]any{"checksumDatabase": vkey + " " + url},
+				"remote": map[string]any{"integrity": map[string]any{"checksumPolicy": "require"}},
+			}, "Content-Type", "application/merge-patch+json", "If-Match", "*")
+			if a.Status != http.StatusOK {
+				t.Fatalf("the change of the database and the policy: %d %s", a.Status, a.Body)
+			}
+		}
+		// sum-reader may read the remote and not fill it.
+		read := func(repo, p string) testenv.Answer {
+			return e.st.Do(e.r, http.MethodGet, "/api/go/"+project+"/"+repo+"/"+p, readerToken, nil)
+		}
+		// While the database cannot be asked, no stored version without a verified record is served, and nothing of it changes.
+		require(e.run.DownSumURL())
+		want(t, e.get("go-sum-later", zip(gostub.Summed, "v1.0.0")), http.StatusBadGateway, "The checksum database "+gostub.SumHost+" cannot be read")
+		if v, r := e.versions("go-sum-later", gostub.Summed), e.record("go-sum-later", gostub.Summed, "v1.0.0"); v != "v1.0.0" || r != "notChecked  " {
+			t.Errorf("after the refusal the remote holds %q with the record %q, want v1.0.0 and notChecked", v, r)
+		}
+		require(e.run.SumURL())
+		before := e.lookups(gostub.Summed, "v1.0.0")
+		want(t, read("go-sum-later", zip(gostub.Summed, "v1.0.0")), http.StatusForbidden, "populate_not_permitted")
+		want(t, read("go-sum-alone", zip(gostub.Summed, "v1.0.0")), http.StatusForbidden, "populate_not_permitted")
+		if a := read("go-sum-both", zip(gostub.Summed, "v1.0.0")); a.Status != http.StatusOK || a.Header.Get("Quader-Resolved-From") != "go-sum" {
+			t.Errorf("a virtual repository whose next member serves the version: %d from %q, want 200 from go-sum", a.Status, a.Header.Get("Quader-Resolved-From"))
+		}
+		if n := e.lookups(gostub.Summed, "v1.0.0") - before; n != 0 {
+			t.Errorf("a caller who may not fill made the remote ask the database %d times", n)
 		}
 		if a := e.get("go-sum-later", zip(gostub.Summed, "v1.0.0")); a.Status != http.StatusOK {
 			t.Errorf("a stored version the database holds: %d %q", a.Status, a.Body)
+		}
+		if a := read("go-sum-later", zip(gostub.Summed, "v1.0.0")); a.Status != http.StatusOK {
+			t.Errorf("a stored version once it is verified, to a caller who may not fill: %d %q", a.Status, a.Body)
 		}
 		if got, want := e.record("go-sum-later", gostub.Summed, "v1.0.0"), "verified "+zipHash+" "+modHash; got != want {
 			t.Errorf("a stored version the database holds is recorded %q, want %q", got, want)

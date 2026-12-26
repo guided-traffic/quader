@@ -51,8 +51,8 @@ func (r *Resolver) Artifact(ctx context.Context, c Caller, p *Plan, t Tiers, w h
 		}
 	}
 	remotes := p.Remote()
-	// failure is the first transient failure of a member, refusal the first refusal of a member's delivery rules: the answer when no
-	// member serves the item, in that order (step 7, Q-CUR-8).
+	// failure is the first transient failure of a member, refusal the first refusal of a member's delivery rules or of its stored item
+	// (heldBack): the answer when no member serves the item, in that order (step 7, Q-CUR-8, Q-GO-5321).
 	var miss walkMisses
 	if done, err := r.cacheTier(ctx, c, p, t, w, &miss); done {
 		return err
@@ -196,8 +196,16 @@ func (c Caller) asAddressed(p *Plan, err error) error {
 // blob_unreadable, storage.md R-STOR-012, Q-STOR-846).
 func contentLost(err error) bool { return errs.ContentLost(err) }
 
+// heldBack reports whether a member's answer for an item its cache holds is the refusal of its format's gate, which would have to ask the
+// upstream first and may not for this caller (403 populate_not_permitted; a Go version under the policy require, Q-GO-5321). An item the
+// cache lacks is no error of the cache tier, so the refusal always means a stored one.
+func heldBack(err error) bool {
+	e, ok := errs.As(err)
+	return ok && e.Code == errs.CodePopulateNotPermitted
+}
+
 // walkMisses is what the walk keeps of the members that did not serve: the first transient failure and the first refusal of a member's
-// delivery rules (step 7, Q-CUR-8).
+// delivery rules or of its stored item (step 7, Q-CUR-8, Q-GO-5321).
 type walkMisses struct{ failure, refusal error }
 
 // cacheTier is the second tier of R-REPO-019 step 6: the caches of the remote members, without contacting an upstream. done reports that
@@ -208,7 +216,7 @@ func (r *Resolver) cacheTier(ctx context.Context, c Caller, p *Plan, t Tiers, w 
 	for _, m := range p.Remote() {
 		hit, ok, err := t.RemoteCached(ctx, m, p.descriptor(m))
 		if errs.IsMemberMiss(err) {
-			if ms.refusal == nil && errs.IsRuleRefusal(err) {
+			if ms.refusal == nil && (errs.IsRuleRefusal(err) || heldBack(err)) {
 				ms.refusal = err
 			}
 			continue // the member's cache does not have it for the caller
