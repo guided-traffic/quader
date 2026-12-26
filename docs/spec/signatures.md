@@ -1868,6 +1868,8 @@ The operations, in `api/openapi.yaml` under the tag `signatures` ([Q-SIG-44](#q-
 
 - The findings of a repository the caller does not read and of a name no repository has are the same empty page
   ([Q-API-630](api-and-ui.md#q-api-630--a-filter-by-a-repository-no-one-has-is-the-empty-page-of-a-hidden-one)).
+- A finding is listed under the filter `repository` where the caller sees a file of it there
+  ([Q-MAL-26860](malware-scanning.md#q-mal-26860--a-filter-of-the-finds-is-met-by-a-file-the-caller-sees)).
 - The findings and a signature's original leave out what a request's examination stored and nobody decided yet, for a caller who does not
   decide the remote's requests, a holder of `content:metadata-read` included
   ([Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)); the

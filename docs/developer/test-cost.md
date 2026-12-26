@@ -7282,5 +7282,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | SRF-CLAIMVIEW-1 | Unit, `internal/repository` | `TestR_REPO_023_TheRefusedNamesAreWhatTheRemoteRefuses` (5 cases) | 0.01 s | none | none measurable |
 | SRF-CLAIMVIEW-1 | Integration, `search` | `TestR_REPO_023_ThePackageScreensLeaveOutAClaimedNameOfARemote` (4 callers) | 3.8 s, most of it the start of its stack | three package rows, no file | the same in the area's shard |
 | SRF-FINDCLAIM-1 | Unit, `internal/api/v1` | `TestR_REPO_023_TheFindsLeaveOutAClaimedNameOfARemote` (2 callers), `TestR_REPO_023_TheGateLeavesOutAClaimedNameOfARemote` (5 cases) | 0.05 s beside the package's shared environment | none | none measurable |
+| SRF-FINDPLACE-1 | Integration, `malware` | a subtest of `TestR_MAL_022_TheOperationsAnswerByRole` (7 filters) | 0.2 s | four files of 8 bytes, 250 rows that name one of them | the same in the area's shard |
+| SRF-FINDPLACE-1 | Unit, `internal/api/v1` | `TestR_SIG_038_ARepositoryFilterIsMetByAFileTheCallerSees` | 0.01 s | none | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the rules are the same for every format.

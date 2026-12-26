@@ -173,10 +173,11 @@ SELECT f.signature_id, f.kind, f.scheme, f.role, f.reason, f.signer, f.subject_s
 -- name: SignatureFindingFiles :many
 -- Where the signatures of a page are held within the repositories asked: per repository with an attachment, the files of the
 -- subject's blob there ('' when the repository holds only the attachment, as an npm registry signature's: then a row per location of the
--- attachment, with the subject's name), at most per_signature rows per signature.
+-- attachment, with the subject's name), at most per_signature rows per signature, those of the repository repo_id (0: none) before the
+-- others.
 SELECT x.signature_id, x.repo_id, x.project_key, x.repo_key, x.format, x.path, x.location, x.subject_name
   FROM (SELECT h.signature_id, h.repo_id, h.project_key, h.repo_key, h.format, h.path, h.location, h.subject_name,
-               row_number() OVER (PARTITION BY h.signature_id ORDER BY h.project_key, h.repo_key, h.path, h.location) AS n
+               row_number() OVER (PARTITION BY h.signature_id ORDER BY h.repo_id = sqlc.arg(repo_id)::bigint DESC, h.project_key, h.repo_key, h.path, h.location) AS n
           FROM (SELECT DISTINCT a.signature_id, r.id AS repo_id, pr.key AS project_key, r.key AS repo_key, r.format,
                        COALESCE(i.path, '')::text AS path, (CASE WHEN i.id IS NULL THEN a.location ELSE '' END)::text AS location,
                        (CASE WHEN i.id IS NULL THEN COALESCE(s.subject_name, '') ELSE '' END)::text AS subject_name

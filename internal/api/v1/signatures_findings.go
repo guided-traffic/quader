@@ -109,7 +109,8 @@ func (s *Server) signatureFindingsPage(ctx context.Context, sv SignatureServices
 		if err != nil {
 			return Page[gen.SignatureFinding]{}, err
 		}
-		if len(seen) == 0 {
+		// The statement asked the filter of every holder of the scope: one the caller does not see must not answer for it (Q-MAL-26860).
+		if !slices.ContainsFunc(seen, func(it malware.Item) bool { return fq.RepoID == 0 || it.RepoID == fq.RepoID }) {
 			continue
 		}
 		out.Items = append(out.Items, s.signatureFindingRep(ctx, f, seen))

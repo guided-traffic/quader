@@ -86,8 +86,8 @@ func (l *listedStore) Finds(_ context.Context, q malware.FindsQuery) ([]malware.
 	return []malware.Find{{Digest: blob.Digest{1}, Verdict: malware.Verdict{State: malware.StateInfected}, FoundAt: sigT0()}}, nil
 }
 
-func (l *listedStore) Items(context.Context, []blob.Digest, malware.RepoScope, int) (map[blob.Digest][]malware.Item, error) {
-	return map[blob.Digest][]malware.Item{{1}: {{RepoID: 2, ProjectKey: "upstream", RepoKey: "npmjs", Format: "npm", Path: "ui/-/ui-1.0.0.tgz"}}}, nil
+func (l *listedStore) Items(context.Context, []blob.Digest, malware.RepoScope, malware.ItemFilter, int) (map[blob.Digest][]malware.Item, error) {
+	return map[blob.Digest][]malware.Item{{1}: {{RepoID: 2, ProjectKey: "upstream", RepoKey: "npmjs", Format: "npm", Path: "ui/-/ui-1.0.0.tgz", Meets: true}}}, nil
 }
 
 func (l listedGate) holders() []signatures.Holder {
@@ -163,5 +163,27 @@ func TestR_AUTHZ_016_AListsRepositoryFilterTellsNoHiddenRepository(t *testing.T)
 			}
 			problem(t, s.get(list+"?repository=npm-local"), http.StatusUnprocessableEntity, errs.CodeValidation)
 		})
+	}
+}
+
+// TestR_SIG_038_ARepositoryFilterIsMetByAFileTheCallerSees: a signature whose files lie in two repositories is listed for the one whose
+// file the caller reads and not for the one whose file it does not. Unit, no data.
+func TestR_SIG_038_ARepositoryFilterIsMetByAFileTheCallerSees(t *testing.T) {
+	const seen, unseen = "pub/a.tgz", "closed/a.tgz"
+	st, repos := newFakeSigStore(), sigRepos()
+	both := []signatures.Holder{examinedHolder(examinedRemote, unseen, "", ""), examinedHolder(examinedLocal, seen, "", "")}
+	st.fHolders = both
+	st.findings = []signatures.Finding{{SignatureID: 1, Kind: "invalid", Scheme: "openpgp", Role: "publisher", FoundAt: sigT0(), Holders: both}}
+	dec := sigDecider{
+		shapes:  map[qname.Repo]authz.ReadShape{{Project: "web", Key: "npm-local"}: authz.ReadAll, {Project: "upstream", Key: "npmjs"}: authz.ReadRows},
+		allowed: map[string]bool{seen: true},
+	}
+	s := newSigEnv(t).setup(t, st, sigCallers()["member"], func(o *Options) { o.Signatures.Decider, o.Signatures.Repos = dec, repos })
+	for query, want := range map[string]int{"": 1, "?repository=web/npm-local": 1, "?repository=upstream/npmjs": 0} {
+		var page struct{ Items []map[string]any }
+		w := s.get("/api/v1/signatures/findings" + query)
+		if sigBody(t, w, &page); w.Code != http.StatusOK || len(page.Items) != want {
+			t.Errorf("%q: %d with %d entries, want %d: %s", query, w.Code, len(page.Items), want, w.Body)
+		}
 	}
 }

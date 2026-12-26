@@ -9721,7 +9721,8 @@ export interface paths {
          *     caller may see. Files of a version an open request's examination stored are left out for a caller who does not decide the
          *     remote's requests, a holder of `content:metadata-read` included (Q-MAL-178), and so are the files a remote stored of a globally
          *     claimed name, for a caller who does not manage the remote (Q-MAL-26850). Filters: `state` (repeatable), `released`,
-         *     `repository` (`<project>/<key>`), `q` (a fragment of a path or of the signature, any case). An unknown filter answers `400`.
+         *     `repository` (`<project>/<key>`), `q` (a fragment of a path or of the signature, any case); a file the
+         *     caller does not see meets neither of these two (Q-MAL-26860). An unknown filter answers `400`.
          */
         get: operations["listMalwareFinds"];
         put?: never;
@@ -52182,7 +52183,7 @@ export interface operations {
                 state?: components["schemas"]["MalwareFindState"][];
                 /** @description true: only released finds; false: only finds without a release. */
                 released?: boolean;
-                /** @description A repository name `<project>/<key>`: only finds an item of it holds. A name no repository has, and a repository the caller does not read, match nothing. */
+                /** @description A repository name `<project>/<key>`: only finds an item of it holds that the caller sees. A name no repository has, and a repository the caller does not read, match nothing. */
                 repository?: string;
                 /** @description A fragment of a path or of the signature, matched without regard to case. */
                 q?: string;
@@ -53268,7 +53269,7 @@ export interface operations {
             query?: {
                 /** @description invalid or blocked. Repeat for both; without it both. */
                 kind?: components["schemas"]["SignatureFindingKind"][];
-                /** @description A repository name `<project>/<key>`: only entries a file of it holds. A name no repository has, and a repository the caller does not read, match nothing. */
+                /** @description A repository name `<project>/<key>`: only entries a file of it holds that the caller sees. A name no repository has, and a repository the caller does not read, match nothing. */
                 repository?: string;
                 /** @description A fragment of the signer's subject, identity or key ID, matched without regard to case. */
                 q?: string;

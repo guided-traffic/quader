@@ -35908,7 +35908,7 @@ type ListMalwareFindsParams struct {
 	// Released true: only released finds; false: only finds without a release.
 	Released *bool `form:"released,omitempty" json:"released,omitempty"`
 
-	// Repository A repository name `<project>/<key>`: only finds an item of it holds. A name no repository has, and a repository the caller does not read, match nothing.
+	// Repository A repository name `<project>/<key>`: only finds an item of it holds that the caller sees. A name no repository has, and a repository the caller does not read, match nothing.
 	Repository *string `form:"repository,omitempty" json:"repository,omitempty"`
 
 	// Q A fragment of a path or of the signature, matched without regard to case.
@@ -38018,7 +38018,7 @@ type ListSignatureFindingsParams struct {
 	// Kind invalid or blocked. Repeat for both; without it both.
 	Kind *[]SignatureFindingKind `form:"kind,omitempty" json:"kind,omitempty"`
 
-	// Repository A repository name `<project>/<key>`: only entries a file of it holds. A name no repository has, and a repository the caller does not read, match nothing.
+	// Repository A repository name `<project>/<key>`: only entries a file of it holds that the caller sees. A name no repository has, and a repository the caller does not read, match nothing.
 	Repository *string `form:"repository,omitempty" json:"repository,omitempty"`
 
 	// Q A fragment of the signer's subject, identity or key ID, matched without regard to case.

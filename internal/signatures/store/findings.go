@@ -74,7 +74,7 @@ func (s *Store) Findings(ctx context.Context, fq signatures.FindingsQuery) ([]si
 			}
 		}
 		files, err := qs.SignatureFindingFiles(ctx, q.SignatureFindingFilesParams{
-			SignatureIds: ids, AllRepos: fq.RepoIDs == nil, RepoIds: repoIDs, PerSignature: maxFilesPerFinding,
+			SignatureIds: ids, AllRepos: fq.RepoIDs == nil, RepoIds: repoIDs, RepoID: fq.RepoID, PerSignature: maxFilesPerFinding,
 		})
 		if err != nil {
 			return err
