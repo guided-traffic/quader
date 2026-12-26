@@ -1876,7 +1876,7 @@ var registry = []CodeInfo{
 	{CodeNotCachedOnlyIfCached, UpstreamTimeout, "Not cached", "The request carried Cache-Control: only-if-cached and the path is not in the cache (RFC 9111 section 5.2.1.7)."},
 	// <<< M2 proxy
 	// >>> M2 untrusted
-	{CodeContentRefused, Unprocessable, "Content refused", "The package content has a structure Quader does not read: duplicate names, link entries, a document type declaration, names two readers would resolve differently, or a document that is not well-formed. A pub remote answers it with 502 for an upstream's archive Quader refuses by a rule: the detail names the entry and the rule, and nothing is stored."},
+	{CodeContentRefused, Unprocessable, "Content refused", "The package content has a structure Quader does not read: duplicate names, link entries, a document type declaration, names two readers would resolve differently, an archive entry that is encrypted or that the archive describes in two ways, or a document that is not well-formed. A pub remote answers it with 502 for an upstream's archive Quader refuses by a rule: the detail names the entry and the rule, and nothing is stored."},
 	// <<< M2 untrusted
 	// >>> M2 ownership
 	{CodePackageOwnedByOtherOwner, Forbidden, "Package owned by another owner", "The action is granted, but the package name is owned and the caller is none of its owners and holds no manage on it; an owner or a holder of manage adds the caller as an owner."},

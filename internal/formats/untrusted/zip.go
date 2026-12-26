@@ -26,14 +26,19 @@ const (
 	sigEOCD     = 0x06054b50
 	sigEOCD64   = 0x06064b50
 	sigLocator  = 0x07064b50
+	sigDescr    = 0x08074b50
 	eocdLen     = 22
 	locatorLen  = 20
 	eocd64Len   = 56
 	centralLen  = 46
 	localLen    = 30
+	descrLen    = 24 // the longest form of a data descriptor
 	maxComment  = 1<<16 - 1
 	methodStore = 0
 	methodFlate = 8
+
+	flagDescriptor = 0x8                 // the sizes stand behind the member's data
+	flagsEncrypted = 0x1 | 0x40 | 0x2000 // encrypted, strongly encrypted, masked header values
 )
 
 // ZipEntry is an entry of a zip archive as its central directory declares it.
@@ -62,9 +67,9 @@ func (e ZipEntry) Names() []string {
 // ZipReader reads a zip archive within the limits of R-ARCH-028. NewZip has
 // already refused what two readers could resolve differently: a central directory
 // whose entry count or size is out of bounds or that does not end where the end
-// record begins, names and sizes that the central directory and the local headers state
-// differently, a name used twice, links, encrypted entries and methods other than
-// store and deflate. Nothing is extracted: an entry name is a label, not a
+// record begins, a member whose name, method or sizes the central directory, the local
+// header and the data descriptor state differently, a name used twice, links, encrypted
+// entries and methods other than store and deflate. Nothing is extracted: an entry name is a label, not a
 // file-system path.
 type ZipReader struct {
 	ctx     context.Context
@@ -170,8 +175,6 @@ func openZip(ctx context.Context, src *sourceAt, size int64, l Limits) (*ZipRead
 	for i, f := range zr.File {
 		f.Extra, f.Comment = nil, "" // Extra holds the bytes of the whole record behind its fixed part
 		switch {
-		case f.Flags&0x1 != 0:
-			return nil, Refused(fmt.Sprintf("entry %q is encrypted", shorten(f.Name)))
 		case f.Method != methodStore && f.Method != methodFlate:
 			return nil, Refused(fmt.Sprintf("entry %q uses a compression method other than store and deflate", shorten(f.Name)))
 		case f.Mode()&os.ModeSymlink != 0:
@@ -201,7 +204,7 @@ func openZip(ctx context.Context, src *sourceAt, size int64, l Limits) (*ZipRead
 // no read and holds should the standard library look for the directory another way one day.
 func sameDirectory(recs []cdRecord, files []*zip.File) bool {
 	return slices.EqualFunc(recs, files, func(r cdRecord, f *zip.File) bool {
-		return r.sum == nameSum(f.Name) && r.flags == f.Flags && r.method == f.Method && r.usize == f.UncompressedSize64 && r.csize == f.CompressedSize64
+		return r.sum == nameSum(f.Name) && r.flags == f.Flags && r.method == f.Method && r.crc == f.CRC32 && r.usize == f.UncompressedSize64 && r.csize == f.CompressedSize64
 	})
 }
 
@@ -447,6 +450,7 @@ type cdRecord struct {
 	sum           uint64 // nameSum of name
 	unicode       string // the name of the Unicode Path field of either header, "" for none or name
 	flags, method uint16
+	crc           uint32
 	usize, csize  uint64
 	local         int64
 }
@@ -655,7 +659,7 @@ func (c *centralReader) next() (cdRecord, error) {
 		return cdRecord{}, err
 	}
 	c.names[key] = struct{}{}
-	rec := cdRecord{name: name, sum: nameSum(name), flags: le.Uint16(h[8:]), method: le.Uint16(h[10:]), usize: usize, csize: csize, local: local}
+	rec := cdRecord{name: name, sum: nameSum(name), flags: le.Uint16(h[8:]), method: le.Uint16(h[10:]), crc: le.Uint32(h[16:]), usize: usize, csize: csize, local: local}
 	return rec, rec.addUnicode(extra, c.budget)
 }
 
@@ -746,9 +750,9 @@ func zip64Fields(extra []byte, usize, csize, off uint64) (u, c, o uint64, err er
 	return usize, csize, off, nil
 }
 
-// checkLocal compares the name and the sizes of every local header with those of its central
-// directory record: a reader that walks the local headers and one that reads the
-// central directory must see the same archive. The name of the local header's Unicode Path field joins the record's.
+// checkLocal compares the name, the method and the sizes of every local header, and the data descriptor where one follows the data, with
+// the central directory record: a reader that walks the local headers and one that reads the central directory must see the same archive.
+// A member either header marks as encrypted is refused. The name of the local header's Unicode Path field joins the record's.
 func checkLocal(ctx context.Context, ra io.ReaderAt, size int64, recs []cdRecord, names *nameBudget) error {
 	var h [localLen]byte
 	for i := range recs {
@@ -762,6 +766,9 @@ func checkLocal(ctx context.Context, ra io.ReaderAt, size int64, recs []cdRecord
 		if _, err := ra.ReadAt(h[:], r.local); err != nil || le.Uint32(h[:]) != sigLocal {
 			return Refused("a local header is damaged")
 		}
+		if (r.flags|le.Uint16(h[6:]))&flagsEncrypted != 0 {
+			return Refused(fmt.Sprintf("entry %q is encrypted", shorten(r.name)))
+		}
 		n := int(le.Uint16(h[26:]))
 		if n != len(r.name) || r.local+localLen+int64(n) > size {
 			return Refused(fmt.Sprintf("entry %q is named differently in its local header", shorten(r.name)))
@@ -773,14 +780,52 @@ func checkLocal(ctx context.Context, ra io.ReaderAt, size int64, recs []cdRecord
 		if string(buf[:n]) != r.name {
 			return Refused(fmt.Sprintf("entry %q is named differently in its local header", shorten(r.name)))
 		}
-		if !r.sizedAs(h[:], buf[n:]) {
-			return Refused(fmt.Sprintf("entry %q has another size in its local header", shorten(r.name)))
+		if err := r.checkStored(ra, size, h[:], buf[n:]); err != nil {
+			return err
 		}
 		if err := r.addUnicode(buf[n:], names); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// checkStored compares how the member is stored and how long it is: by the record, by its local header h with its extra field, and by the
+// data descriptor when h announces one, which is one read more.
+func (r *cdRecord) checkStored(ra io.ReaderAt, size int64, h, extra []byte) error {
+	if le.Uint16(h[8:]) != r.method {
+		return Refused(fmt.Sprintf("entry %q is stored another way in its local header", shorten(r.name)))
+	}
+	if !r.sizedAs(h, extra) {
+		return Refused(fmt.Sprintf("entry %q has another size in its local header", shorten(r.name)))
+	}
+	if le.Uint16(h[6:])&flagDescriptor != 0 && !r.describedAt(ra, size, r.local+localLen+int64(len(r.name)+len(extra))) {
+		return Refused(fmt.Sprintf("entry %q has another size or checksum in its data descriptor", shorten(r.name)))
+	}
+	return nil
+}
+
+// describedAt reports whether the bytes directly behind the member's data, which begins at data, are a data descriptor that states the
+// checksum and the sizes of the record, in one of its four forms: with or without its signature, the sizes in 32 or in 64 bits.
+func (r *cdRecord) describedAt(ra io.ReaderAt, size, data int64) bool {
+	csize, ok := fit(r.csize)
+	if !ok || csize > size-data {
+		return false
+	}
+	b := make([]byte, min(descrLen, size-data-csize))
+	if n, _ := ra.ReadAt(b, data+csize); n < len(b) { // a read up to the end may answer io.EOF beside its bytes
+		return false
+	}
+	return r.describedBy(b) || len(b) >= 4 && le.Uint32(b) == sigDescr && r.describedBy(b[4:])
+}
+
+// describedBy reports whether b begins with the checksum and the sizes of the record.
+func (r *cdRecord) describedBy(b []byte) bool {
+	if len(b) < 12 || le.Uint32(b) != r.crc {
+		return false
+	}
+	return uint64(le.Uint32(b[4:])) == r.csize && uint64(le.Uint32(b[8:])) == r.usize ||
+		len(b) >= 20 && le.Uint64(b[4:]) == r.csize && le.Uint64(b[12:]) == r.usize
 }
 
 // sizedAs reports whether the local header h with its extra field states the sizes of the record. A header with a data descriptor (flag
@@ -790,7 +835,7 @@ func (r *cdRecord) sizedAs(h, extra []byte) bool {
 	if err != nil {
 		return false
 	}
-	later := le.Uint16(h[6:])&0x8 != 0
+	later := le.Uint16(h[6:])&flagDescriptor != 0
 	same := func(local, central uint64) bool { return local == central || later && local == 0 }
 	return same(usize, r.usize) && same(csize, r.csize)
 }

@@ -7377,3 +7377,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `vulnfindings` | `TestR_VULN_010_AClaimLeavesTheCopiesOfFetchedVersionsMatched` | 2.3 s | five tarballs of a few hundred bytes, two advisories | 2.3 s in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: the rule lies below the formats, and one format shows it.
+
+## 356. What the headers of a zip's member held to each other add (SRF-ZIPDESCRIPTOR-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `formats/untrusted` | `TestR_ARCH_028_AZipMembersHeadersAgree` (24 cases), `TestR_ARCH_028_ADataDescriptorIsOneRead` | under 0.01 s | archives of one member, 150 to 400 bytes | none measurable |
+
+No client, no integration and no end-to-end case. With 25 formats nothing grows: the rules are tested once, in the reader the formats share.

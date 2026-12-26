@@ -7953,8 +7953,9 @@ Priority: **MVP** · Covers: quader-only
   ([formats/rubygems.md](formats/rubygems.md#q-gems-67--one-cr-lf-may-end-a-gem) Q-GEMS-67), the extension headers of the guard, below,
   and a PAX global header only for a format that asks and only as `git archive` writes it,
   [Q-ARCH-1599](#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it); for zip one reading of the central
-  directory, below, and its names and sizes against those of the local headers
-  ([Q-ARCH-7331](#q-arch-7331--the-shared-zip-reader-refuses-a-member-with-two-sizes));
+  directory, below, its names, methods and sizes against those of the local headers, its checksums and sizes against a member's data
+  descriptor, and no member either header marks as encrypted
+  ([Q-ARCH-7331](#q-arch-7331--the-shared-zip-reader-refuses-a-member-with-two-sizes), [Q-ARCH-20740](#q-arch-20740--the-shared-zip-reader-refuses-a-member-whose-headers-or-data-descriptor-disagree));
   a tar compressed with Zstandard or bzip2 instead of gzip is read under the same rules,
   [formats/conda.md](formats/conda.md) R-CONDA-004, and so is one compressed with xz, its checks, index and footer verified
   (Q-ARCH-1386, [formats/conan.md](formats/conan.md) R-CONAN-012); `ZipReader.OpenEntry` streams one entry for
@@ -7987,7 +7988,7 @@ Priority: **MVP** · Covers: quader-only
   PyPI, which keeps the one metadata file, [formats/pypi.md](formats/pypi.md) Q-PYPI-380), and on a zip with `NewZipDeclared` ([formats/cran.md](formats/cran.md) Q-CRAN-46, Q-PYPI-380,
   [formats/go.md](formats/go.md) Q-GO-24, Q-GO-350 and Q-GO-781).
 - Archive entries that two readers could resolve differently (duplicate names, link entries in
-  place of a manifest, ZIP central-directory and local-header names that disagree) are rejected by
+  place of a manifest, a ZIP member whose headers disagree) are rejected by
   the format's `Inspect`; the format pages define the rule per archive type. A file held twice with equal content has one reading: a
   format whose client reads such an archive admits it, the chart archive by the option `EqualCopies`
   ([formats/helm.md](formats/helm.md#q-helm-46--a-file-a-chart-archive-holds-twice-with-the-same-content-counts-once) Q-HELM-46), a PyPI
@@ -21326,6 +21327,44 @@ the reader: Maven stores a JAR as it is and takes no facts from it.
 
 **Applied in the spec:** R-ARCH-028, [formats/conda.md](formats/conda.md) R-CONDA-004.
 
+### Q-ARCH-20740 · The shared zip reader refuses a member whose headers or data descriptor disagree
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-ZIPDESCRIPTOR-1) — selected from the options below; it stands until
+the owner objects. It adds to [Q-ARCH-7331](#q-arch-7331--the-shared-zip-reader-refuses-a-member-with-two-sizes). Built: `checkStored` and
+`describedAt`, called by `checkLocal` of [zip.go](../../internal/formats/untrusted/zip.go). Tests:
+`TestR_ARCH_028_AZipMembersHeadersAgree`, `TestR_ARCH_028_ADataDescriptorIsOneRead`.
+
+Context: what a reader finds by the directory and what one finds front to back must be the same archive. Q-ARCH-7331 holds the sizes of the
+two headers to each other. The compression method was not compared, encryption was read from the directory alone, and a member whose sizes
+stand behind its data, in a data descriptor, had them compared with nothing.
+
+*What is held*
+
+| Rule | For | Against | |
+|---|---|---|---|
+| The local header states the record's method | Decides how a member's bytes are read | None found | taken |
+| Neither header marks the member as encrypted (flag bits 0, 6 and 13) | The record's bit 0 was refused already | None found | taken |
+| Where the local header announces a data descriptor, it follows the data directly and states the record's checksum and sizes | The only second statement of the sizes where the local header states 0 | One read of 24 bytes for such a member | taken |
+| The local header states the record's checksum | Symmetry | A checksum is no proof of content; the rule could only refuse a writer nobody has seen | not taken |
+| Both headers set the same bits 3 and 11 | None ever differed | They say how a header is written, not what the member is | not taken |
+| No bytes between the members | None were seen in a package | Padded and prefixed archives exist; what lies there is the scanner's question ([H-4057](../security/malware-scanning.md#h-4057--a-zip-reader-other-than-pythons-zipfile-may-find-members-the-scanner-does-not-read)) | not taken |
+| No stored member with a data descriptor | One form fewer | Real packages hold them | not taken |
+
+*When the descriptor is held*
+
+| Option | For | Against |
+|---|---|---|
+| (a) Now, in each of the four forms the format allows: with or without its signature, the sizes in 32 or 64 bits (chosen) | Every descriptor seen has one of them; a refusal names the entry and the reason | An archiver of a kind not seen could be refused |
+| (b) After a measurement of more archivers | No risk for an unseen one | The sizes nobody compares stay so meanwhile |
+
+**Choice:** the three rules marked as taken, and (a). The three rules refuse no archive that was read before among 8,231 in the caches of the
+build tools on the development machine (JARs, Go modules, wheels, extensions, others: 2.67 million members), nor among those written for
+this with eight archivers, to a file and into a pipe [V, 2026-12-27]. The advisory archive OSV publishes for CRAN has no data
+descriptor. Not looked at: a CRAN binary for Windows, a Composer archive as a code host serves it. A member is not inflated to check what
+its headers state ([H-5124](#h-5124--a-zips-members-are-not-inflated-at-the-upload-to-check-what-their-headers-state)).
+
+**Applied in the spec:** R-ARCH-028.
+
 ### Q-ARCH-1599 · A PAX global header is passed over only as git archive writes it
 
 Status: **Decided by the development agent on 2026-12-24** (package SRF-TARGLOBAL-1) — selected from the options below; it stands until the
@@ -21828,6 +21867,20 @@ records Go's `archive/tar` knows; whether another unpacker acts on one Go passes
 examined. None is known to change a name.
 
 What makes it real: such a record exists, and a publisher who may deploy the package, or an upstream, writes it.
+
+### H-5124 · A zip's members are not inflated at the upload to check what their headers state
+
+Component: the shared zip reader of R-ARCH-028 ([zip.go](../../internal/formats/untrusted/zip.go)). Subject: every format whose packages are
+zip archives and that reads them through it.
+
+Live today on every upload and every fill of these. The reader holds what a member's headers and its data descriptor state to each other
+([Q-ARCH-20740](#q-arch-20740--the-shared-zip-reader-refuses-a-member-whose-headers-or-data-descriptor-disagree)) and inflates only the
+members the format reads. Another member whose compressed bytes hold more or other content than stated is stored; the malware scanner reads
+it by rules of its own ([malware-scanning.md](../security/malware-scanning.md#h-4057--a-zip-reader-other-than-pythons-zipfile-may-find-members-the-scanner-does-not-read)).
+A checksum is compared nowhere as proof of content.
+
+What makes it real: a publisher who may deploy the package, or an upstream, crafts such an archive. Closing it costs a pass over every member
+of every upload.
 
 ### H-5085 · A package that compresses by more than 100:1 as a whole is refused
 

@@ -94,15 +94,17 @@ func craftZip(t *testing.T, entries ...zipEntry) []byte {
 	return buf.Bytes()
 }
 
-// declareSize sets the uncompressed size of the first entry in the central directory, so the archive declares more than it holds.
+// declareSize sets the uncompressed size of the only entry in the central directory and in its data descriptor, so the archive declares
+// more than it holds.
 func declareSize(t *testing.T, data []byte, size uint32) []byte {
 	t.Helper()
 	out := bytes.Clone(data)
-	i := bytes.LastIndex(out, []byte{'P', 'K', 1, 2})
-	if i < 0 {
-		t.Fatal("no central directory record")
+	record, descriptor := bytes.LastIndex(out, []byte{'P', 'K', 1, 2}), bytes.LastIndex(out, []byte{'P', 'K', 7, 8})
+	if record < 0 || descriptor < 0 {
+		t.Fatal("no central directory record or no data descriptor")
 	}
-	binary.LittleEndian.PutUint32(out[i+24:], size)
+	binary.LittleEndian.PutUint32(out[record+24:], size)
+	binary.LittleEndian.PutUint32(out[descriptor+12:], size)
 	return out
 }
 

@@ -417,17 +417,32 @@ func TestR_VULN_004_TheRatioBoundIsAboveWhatDeflateReachesAndStopsAForgedHeader(
 	}
 
 	forged := buildArchive(t, zipEntry{name: "GHSA-forged.json", body: record("GHSA-forged", 100), deflate: true}, zipEntry{name: "GHSA-ok.json", body: record("GHSA-ok", 10)})
-	cd := bytes.Index(forged, []byte{0x50, 0x4b, 0x01, 0x02})
-	if cd < 0 {
-		t.Fatal("no central directory")
-	}
-	binary.LittleEndian.PutUint32(forged[cd+24:], 1<<20) // the declared size of the first entry: 1 MiB from about 100 bytes
+	declareSizes(t, forged, 1, 1<<20) // the first entry: 1 MiB from about 100 bytes
 	res, err = newScanner(config.MiB).scan(t, forged)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.rejected != 1 || res.invalid != 0 || len(res.metas) != 1 || len(res.kept) != 1 {
 		t.Fatalf("rejected %d, invalid %d, metas %d, kept %v", res.rejected, res.invalid, len(res.metas), res.kept)
+	}
+}
+
+// declareSizes has the first n entries of data declare size bytes, in the central directory and in their data descriptors.
+func declareSizes(t *testing.T, data []byte, n int, size uint32) {
+	t.Helper()
+	for _, field := range []struct {
+		sig []byte
+		off int // of the uncompressed size
+	}{{[]byte{'P', 'K', 7, 8}, 12}, {[]byte{'P', 'K', 1, 2}, 24}} {
+		for i, at := 0, 0; i < n; i++ {
+			next := bytes.Index(data[at:], field.sig)
+			if next < 0 {
+				t.Fatalf("no %q of entry %d", field.sig, i)
+			}
+			at += next
+			binary.LittleEndian.PutUint32(data[at+field.off:], size)
+			at += len(field.sig)
+		}
 	}
 }
 
@@ -441,17 +456,7 @@ func TestR_VULN_004_RejectedEntriesDoNotUseUpTheDeclaredTotal(t *testing.T) {
 	}
 	entries = append(entries, normalEntries(3)...)
 	data := buildArchive(t, entries...)
-	// Declare 9 MiB for each of the 600 entries in the central directory, as an archive that lies about sizes would.
-	sig := []byte{0x50, 0x4b, 0x01, 0x02}
-	for at, n := 0, 0; n < 600; n++ {
-		i := bytes.Index(data[at:], sig)
-		if i < 0 {
-			t.Fatalf("central directory record %d not found", n)
-		}
-		at += i
-		binary.LittleEndian.PutUint32(data[at+24:], 9<<20)
-		at += len(sig)
-	}
+	declareSizes(t, data, 600, 9<<20)
 	sc := newScanner(8 * config.MiB)
 	res, err := sc.scan(t, data)
 	if err != nil {

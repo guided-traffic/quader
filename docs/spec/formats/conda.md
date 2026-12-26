@@ -256,7 +256,8 @@ Status: **Built** (CONDA-4: the readers, their bounds and checks and the refusal
 `422 content_refused` of a file that reaches the repository otherwise; CONDA-7: a remote fill's `502`, `inspectFile` of
 [remote_fill.go](../../../internal/formats/conda/remote_fill.go), unit `TestR_CONDA_014_*`; SRF-CONDAZSTD-1: the files of
 conda-package-handling before 2.0.2 and the charge; SRF-CONDAINFO-1: a large `info/`; SRF-CONDAWINDOW-1: one that
-repeats content from far back; SRF-CONDASIZE-1: one size for a member, unit `TestR_ARCH_028_AZipMemberHasOneSize`. A copy is refused, R-CONDA-001).
+repeats content from far back; SRF-CONDASIZE-1 and SRF-ZIPDESCRIPTOR-1: one size and one method for a member, unit `TestR_ARCH_028_AZipMemberHasOneSize`,
+`TestR_ARCH_028_AZipMembersHeadersAgree`. A copy is refused, R-CONDA-001).
 
 Quader reads a package file it stores (an upload, a remote's fill, a copy) with the bounded readers of R-ARCH-028
 (`internal/formats/untrusted` [V]), each within the deadline of its limits:

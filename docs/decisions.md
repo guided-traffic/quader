@@ -17868,10 +17868,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-504 questions on [spec/architecture.md](spec/architecture.md).
+505 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 504 questions</summary>
+<summary>Q-ARCH: 505 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18379,6 +18379,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-10763](spec/architecture.md#q-arch-10763--the-reason-of-a-refused-handshake-is-read-from-the-servers-own-line) | The reason of a refused handshake is read from the server's own line | Decided by the development agent on 2026-12-26 | (a) Compare the reason's beginning in that line with a fixed table | — |
 | [Q-ARCH-10800](spec/architecture.md#q-arch-10800--a-hard-link-to-an-earlier-file-reads-as-that-file-for-a-format-that-asks) | A hard link to an earlier file reads as that file, for a format that asks | Decided by the development agent on 2026-12-26 | (a) An option of the shared tar reader, taken by the formats whose tool writes hard links | — |
 | [Q-ARCH-14990](spec/architecture.md#q-arch-14990--a-login-route-decides-the-repository-for-the-credential-the-login-presents) | A login route decides the repository for the credential the login presents | Decided by the development agent on 2026-12-26 | (c) Decide the name with the login's credential | [ADR-334](#adr-334--the-format-contract-gains-identity-routes-and-the-hosts-command-line-login) |
+| [Q-ARCH-20740](spec/architecture.md#q-arch-20740--the-shared-zip-reader-refuses-a-member-whose-headers-or-data-descriptor-disagree) | The shared zip reader refuses a member whose headers or data descriptor disagree | Decided by the development agent on 2026-12-26 | the three rules marked as taken, and (a). | — |
 
 </details>
 
