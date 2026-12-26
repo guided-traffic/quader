@@ -65,7 +65,8 @@ pattern, claim or pin rule to a search) and merges their answers.
   member's count, and the count of a remote member that answers from its cache, is exact for the caller: its scan applied the read scope and the
   patterns before it counted. A remote member's forwarded count is the upstream's less what the page removed for a caller who reads
   every package, and for a row-level caller what the member's page supports, one client page ahead, also beyond the merge window
-  (Q-NUGET-163).
+  (Q-NUGET-163). The sum can be higher than the packages the pages list, most of all for `take=0`, where no result is fetched to be compared
+  ([Q-NUGET-8150](../spec/formats/nuget.md#q-nuget-8150--the-total-of-a-search-through-a-virtual-repository-stays-an-estimate-and-says-what-it-counts)); it tells nothing of a package the caller may not read.
 
 ## Writes: the deployment target
 
@@ -105,3 +106,13 @@ marked partial for it: the answer is a complete-looking registration with fewer 
 reads, is not affected; a client that reads the registration (the package details of Visual Studio, for one) does not show such a version until a caller
 who may fill reads the ID once. Nothing is shown that the caller may not see. What makes it real: an ID of more than
 127 versions upstream (pages by address) read through a virtual repository first by callers without the populate right.
+
+### H-5105 · A virtual's search can count more packages than its pages show
+
+Stage: the count of the merged search of a virtual repository ([search_virtual.go](../../internal/formats/nuget/search_virtual.go), R-NUGET-018,
+[Q-NUGET-8150](../spec/formats/nuget.md#q-nuget-8150--the-total-of-a-search-through-a-virtual-repository-stays-an-estimate-and-says-what-it-counts)).
+
+Subject: a query that matches more than the results asked for, or one that asks for the count alone.
+
+Live since the virtual's search. What makes it real: a broad query through a virtual with a remote member or with members that hold the same
+packages. The number tells nothing of a package the caller may not read.

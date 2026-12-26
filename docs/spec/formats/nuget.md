@@ -1828,7 +1828,11 @@ R-REPO-019's filtering:
    (Q-NUGET-58).
 6. `totalHits` is the sum of the members' `totalHits` minus the duplicates and removals seen in the
    window, and never less than the packages the merge found. It is an estimate; clients use it only to
-   decide whether to load more. A remote member contributes through the forwarded search of
+   decide whether to load more. It is reduced only by what the fetched results showed: a search for the count
+   alone (`take=0`) and a page at or beyond the window fetch none and answer the members' sum. The sum can count a package of several
+   members once for each, a package that a claim or a pin rule keeps from a member, and one that the patterns keep from a remote member. It
+   tells nothing of a package the caller may not read: a local member counts within the caller's read, and a remote member gives its
+   upstream's number only to a caller who reads every package of it ([Q-NUGET-8150](#q-nuget-8150--the-total-of-a-search-through-a-virtual-repository-stays-an-estimate-and-says-what-it-counts)). A remote member contributes through the forwarded search of
    R-NUGET-016, which joins the merge at one seam (`Format.searchRemote`): the member is asked for the
    window like every member, its `totalHits` is the count R-NUGET-016 gives the caller, for a caller whose
    read is decided per package or version one client page ahead of the member's page, also at or beyond the
@@ -8827,6 +8831,31 @@ showed only what the remote held.
 **Choice:** (a). What an answer holds is charged before it is read and given back with the page (R-ARCH-005). An answer above
 `proxy.query_cache_bytes` (8 MiB) is not kept: the next search asks the upstream again. A v3 search keeps its 8 MiB (Q-NUGET-90): its
 pages are small. **Applied in the spec:** R-NUGET-045.
+
+### Q-NUGET-8150 · The total of a search through a virtual repository stays an estimate and says what it counts
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-NUGETCOUNT-1) — selected from the options below; it stands until the
+owner objects. Code, unchanged: `runVirtualSearch` of [search_virtual.go](../../../internal/formats/nuget/search_virtual.go).
+
+Context: `totalHits` of R-NUGET-018 step 6 can be higher than the packages the pages list, and the page did not say when, nor that a search
+for the count alone is such a case. Two local members share one package, and a claim keeps a second one of the later member away [V-run]:
+
+| Request | `totalHits` | Packages the pages list |
+|---|---|---|
+| `take=20` | 1 | 1 |
+| `take=1` | 2 | 1 |
+| `take=0`, or a `skip` at or beyond the window | 3 | 1 |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Keep the estimate and say what it counts (chosen) | No cost per search; an over-count does not break the choice to load more | A client that shows the number shows too many |
+| (b) An exact count | The number matches the pages | Needs every member's whole list for every search; an upstream does not give its own |
+| (c) Count only what the merge found when the members only count | Never too high | `take=0` answers 0 for a query that has results |
+| (d) Remove the duplicates of the local members with a join | Exact for a virtual repository of local members, but for claims and pin rules | A second query for one number; a remote member stays estimated |
+
+**Choice:** (a). **Rationale:** the number is too high at worst, and never tells of a package the caller may not read. **Applied in the spec:**
+R-NUGET-018 step 6. What stays open is
+[H-5105](../../security/nuget-virtual.md#h-5105--a-virtuals-search-can-count-more-packages-than-its-pages-show).
 
 ## What this does not cover
 

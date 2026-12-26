@@ -21774,10 +21774,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-206 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+207 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 206 questions</summary>
+<summary>Q-NUGET: 207 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21987,6 +21987,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-267](spec/formats/nuget.md#q-nuget-267--of-several-files-under-one-symbol-key-the-one-pushed-first-answers) | Of several files under one symbol key the one pushed first answers | Decided by the development agent on 2026-12-24 | (a) The symbol package pushed first answers, and the request's checksums are asked in the statement, before its bound | — |
 | [Q-NUGET-930](spec/formats/nuget.md#q-nuget-930--a-dependency-groups-framework-that-holds-a-separator-is-refused-at-the-push) | A dependency group's framework that holds a separator is refused at the push | Decided by the development agent on 2026-12-25 | (a) Refuse such a framework at the push | — |
 | [Q-NUGET-3840](spec/formats/nuget.md#q-nuget-3840--the-answers-a-v2-search-page-is-filled-from-are-read-within-64-mib-together) | The answers a v2 search page is filled from are read within 64 MiB together | Decided by the development agent on 2026-12-25 | (a) 64 MiB for a page over all its answers, charged to the memory guard | — |
+| [Q-NUGET-8150](spec/formats/nuget.md#q-nuget-8150--the-total-of-a-search-through-a-virtual-repository-stays-an-estimate-and-says-what-it-counts) | The total of a search through a virtual repository stays an estimate and says what it counts | Decided by the development agent on 2026-12-26 | (a) Keep the estimate and say what it counts | — |
 
 </details>
 
