@@ -6753,3 +6753,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `vulnfindings` | four statements more in the RPM test it has | none measurable; the test takes 1.0 s | rows | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the hold is the engine's, and the two readings are RPM's and apk's own.
+
+## 310. What the bound on the files of an archive adds (TORCH-FILES, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/unpack` | `TestR_MAL_007_TheMembersClamdReadAreNotReadAgain` | 0.01 s, 0.08 s with the race detector and coverage | three zips of about 0.4 MB made in memory: the number of their members is the point | nothing measurable |
+| Unit, `internal/malware/job` | `TestR_MAL_008_TheFingerprintHoldsTheLimitsValues` | under 0.01 s | none | nothing |
+| Unit, `internal/malware`, `internal/config` | the new key in the fingerprint's test, in the defaults and in the refused values | under 0.01 s | none | nothing |
+| Chart | the line `MaxFiles` in the `clamd.conf` case of `TestR_HA_068_TheMalwareScannerAndClamd`, no render more | nothing | rendered YAML | nothing |
+| Web unit | one sentence more in the case of R-MAL-008 | under 0.05 s | fakes | nothing |
+
+The measurement of `clamd` is no test ([malware.md](malware.md#an-archive-of-many-files-m)). No integration case, no end-to-end case and no
+client. With 25 formats nothing grows: the bound knows no format.

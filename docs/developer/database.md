@@ -2239,3 +2239,10 @@ An index row holds 2,704 bytes, and what does not compress counts in full.
 the digest of BuildKit's cache config that a remote's manifest names and the repository did not hold at the commit; NULL for every other row. A
 check allows it on an image's row only (`image`), and the partial index of the same name holds the rows that wait. `OCICacheConfigWaiting` asks
 it at a blob's commit; `OCIPutCacheConfigRead` clears it and sets `image`; a copy carries it. Expand phase only, nothing is filled.
+
+## The length of the malware limits' fingerprint (00369)
+
+[00369_malware_limits_length](../../internal/meta/postgres/migrations/00369_malware_limits_length.sql) lets `malware_scan.limits` hold 256
+characters in place of 128: the fingerprint names `malware.scanner.max_files` too
+([Q-MAL-8780](../spec/malware-scanning.md#q-mal-8780--the-files-clamd-reads-of-one-part-are-a-setting-of-quaders)). A limit more in
+`job.Fingerprint` is held against that length by `TestR_MAL_008_TheFingerprintHoldsTheLimitsValues`. Expand phase only, nothing is filled.

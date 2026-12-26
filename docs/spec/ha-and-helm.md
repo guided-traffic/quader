@@ -616,8 +616,8 @@ leaves their text to them.
   for the marker `/var/lib/clamav/.quader-loaded` the scanner writes after its first database load and then runs
   `clamd --foreground --config-file=/etc/clamd/clamd.conf`. The chart renders `clamd.conf` in a ConfigMap from `config.malware.scanner`:
   `LocalSocket /run/clamd/clamd.sock`, no `TCPSocket`, `DatabaseDirectory /var/lib/clamav`, `TemporaryDirectory /var/tmp/clamd`,
-  `MaxThreads` = `slots`, `MaxFileSize` and `StreamMaxLength` = `max_file_size`, `MaxScanSize` = `max_scan_size`, `MaxScanTime` =
-  `scan_timeout`, `AlertExceedsMax`, `AlertEncrypted`, `AlertEncryptedArchive` and `AlertEncryptedDoc` `yes`, `DetectPUA no`,
+  `MaxThreads` = `slots`, `MaxFileSize` and `StreamMaxLength` = `max_file_size`, `MaxScanSize` = `max_scan_size`, `MaxFiles` =
+  `max_files`, `MaxScanTime` = `scan_timeout`, `AlertExceedsMax`, `AlertEncrypted`, `AlertEncryptedArchive` and `AlertEncryptedDoc` `yes`, `DetectPUA no`,
   `ConcurrentDatabaseReload no`, `SelfCheck 0`, logging to standard error (every option checked with `clamconf` of 1.5.5). Its probes:
   liveness and readiness by `clamdscan --ping` over the socket once the marker exists; before it they pass, the container waiting.
 - **Pod.** The security context of R-HA-033 for both containers (user and group 65532, `readOnlyRootFilesystem`, no privilege escalation,

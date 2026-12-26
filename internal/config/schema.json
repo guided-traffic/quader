@@ -3657,6 +3657,14 @@
               "x-quader-minimum": "1KiB",
               "x-quader-type": "bytes"
             },
+            "max_files": {
+              "default": 1000000,
+              "description": "clamd's MaxFiles: the files clamd reads of one part, those of archives inside it included; more is unscannable limits_exceeded (R-MAL-008). clamd's memory and the time of a scan grow with the files: two scans at once of a million files of a few bytes stayed within a memory limit of 1.5 GiB (measured); with a higher value raise malwareScannerClamav.clamd.resources.limits.memory.",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer",
+              "x-quader-env": "QUADER_MALWARE_SCANNER_MAX_FILES"
+            },
             "max_scan_size": {
               "default": "2GiB",
               "description": "clamd's MaxScanSize: what it unpacks of one part; content past it is unscannable limits_exceeded (R-MAL-008). At least max_file_size.",

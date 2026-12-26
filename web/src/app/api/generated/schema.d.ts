@@ -25271,8 +25271,9 @@ export interface components {
          * @description The bound an `unscannable` `limits_exceeded` verdict passed, by its purpose (R-MAL-008, Q-MAL-105). clamd's: `max_scan_size`
          *     (what it reads of one part, archives inside included; `malware.scanner.max_scan_size`), `max_file_size` (one file inside a
          *     part; `malware.scanner.max_file_size`), `max_stream_length` (one part handed to it; the same setting), `max_recursion` (how
-         *     deeply archives nest), `max_files` (the files of one part), `max_scan_time` (the time for one part), `mail_structure` (a mail
-         *     message's headers and parts), `other` (a bound this list does not name; `signature` names it). The scanner's own unpacking's:
+         *     deeply archives nest), `max_files` (the files of one part, those of archives inside included; `malware.scanner.max_files`),
+         *     `max_scan_time` (the time for one part), `mail_structure` (a mail message's headers and parts), `other` (a bound this list does
+         *     not name; `signature` names it). The scanner's own unpacking's:
          *     `max_uncompressed_size`, `max_entries`, `unpack_depth` (three levels, eight tars inside one another), `unreadable_content` (a
          *     stream that does not decompress or whose window is above 64 MiB, a tar or an `ar` archive that breaks off). The scanner's own name of what tripped is `signature`.
          * @enum {string}
@@ -25628,8 +25629,8 @@ export interface components {
             /**
              * Format: int64
              * @description The configured value of `limit` the verdict was made under, from the fingerprint of its limits (R-MAL-008): bytes for
-             *     `max_scan_size`, `max_file_size`, `max_stream_length` and `max_uncompressed_size`, a count for `max_entries`; null for a
-             *     bound the fingerprint does not hold.
+             *     `max_scan_size`, `max_file_size`, `max_stream_length` and `max_uncompressed_size`, a count for `max_files` and
+             *     `max_entries`; null for a bound the fingerprint does not hold.
              */
             limitValue: number | null;
             released: boolean;

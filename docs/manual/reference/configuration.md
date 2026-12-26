@@ -608,7 +608,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `malware`
 
 <details>
-<summary>30 keys</summary>
+<summary>31 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -631,6 +631,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `malware.scanner.client_name` `QUADER_MALWARE_SCANNER_CLIENT_NAME` | string; default `""` | The name the malware scanner's listener requires in a client certificate, listed exactly among its DNS names: the worker's. Required in a malware scanner while server.tls serves TLS; empty in the role all, where the CA alone admits. The chart sets \<fullname\>-worker.\<namespace\>.svc. |
 | `malware.scanner.max_entries` `QUADER_MALWARE_SCANNER_MAX_ENTRIES` | integer, at least 1; default `5000000` | Entries the malware scanner's own unpacking reads from one blob; content past it is unscannable limits\_exceeded. |
 | `malware.scanner.max_file_size` `QUADER_MALWARE_SCANNER_MAX_FILE_SIZE` | size, at least 1KiB; default `1GiB` | Largest part handed to clamd whole, and clamd's MaxFileSize and StreamMaxLength; the scanner unpacks every tar, ar archive and gzip, xz, bzip2 or zstd stream whatever its size, and a larger part it does not open is unscannable limits\_exceeded, except an entry of an uncompressed tar, which the model check reads in its place. At most 2GiB less one byte: ClamAV scans nothing larger. |
+| `malware.scanner.max_files` `QUADER_MALWARE_SCANNER_MAX_FILES` | integer, 1 to 2147483647; default `1000000` | clamd's MaxFiles: the files clamd reads of one part, those of archives inside it included; more is unscannable limits\_exceeded. clamd's memory and the time of a scan grow with the files: two scans at once of a million files of a few bytes stayed within a memory limit of 1.5 GiB (measured); with a higher value raise malwareScannerClamav.clamd.resources.limits.memory. |
 | `malware.scanner.max_scan_size` `QUADER_MALWARE_SCANNER_MAX_SCAN_SIZE` | size, at least 1KiB; default `2GiB` | clamd's MaxScanSize: what it unpacks of one part; content past it is unscannable limits\_exceeded. At least max\_file\_size. |
 | `malware.scanner.max_uncompressed_size` `QUADER_MALWARE_SCANNER_MAX_UNCOMPRESSED_SIZE` | size, at least 1KiB; default `32GiB` | Bytes the malware scanner's own unpacking of ar archives, tars and compressed streams produces from one blob; content past it is unscannable limits\_exceeded. It also bounds what the model check decompresses of one compressed joblib file. |
 | `malware.scanner.scan_timeout` `QUADER_MALWARE_SCANNER_SCAN_TIMEOUT` | duration, 10s to 1h; default `5m` | clamd's MaxScanTime for one part, and the malware scanner's bound on the work of one call after its read; a call past it ends timeout. |
