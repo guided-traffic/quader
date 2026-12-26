@@ -109,3 +109,13 @@ DELETE FROM ansible_doc_fetches f
           WHERE i.repo_id = f.repo_id AND i.trashed_at IS NULL
             AND i.path = 'collections/' || split_part(f.name, '.', 1) || '/' || split_part(f.name, '.', 2)
                          || '/' || replace(f.name, '.', '-') || '-' || f.version || '.tar.gz');
+
+-- name: AnsibleRemoteStoredDocuments :many
+-- Which of the documents at the paths the remote has stored: the documents of the versions whose archives a removal takes
+-- (formats/ansible.md Q-ANS-5390). A document found is held against its removal until the transaction ends, and one whose removal runs is
+-- waited for, so of a removal of the archive and one of the document at the same time the later drops the rows of both.
+SELECT e.path::text AS path
+  FROM remote_cache_entries e
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = ANY (sqlc.arg(paths)::text[]) AND e.kind = 'metadata'
+ ORDER BY e.path
+   FOR KEY SHARE OF e;

@@ -10,7 +10,10 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 )
 
-var _ formats.DocumentRowsDropper = remoteAdapter{}
+var (
+	_ formats.DocumentRowsDropper = remoteAdapter{}
+	_ RemovalHook                 = remoteAdapter{}
+)
 
 // DropDocumentRows implements [formats.DocumentRowsDropper]: the documents the cache cleanup removes take the rows the fill parsed from
 // them, in the cleanup's transaction (storage.md R-STOR-045, Q-STOR-787), each kind by its canonical path (Q-ANS-162):
@@ -83,4 +86,54 @@ func removedDocuments(docs []formats.RemovedDocument) rows.RemovedDocuments {
 		}
 	}
 	return d
+}
+
+// ItemsRemoved implements [RemovalHook]: the cached archives a removal takes (an eviction, a mirror's retention, a person's deletion) take
+// the rows of their versions that no stored document stands for any more, in the removal's transaction (Q-ANS-5390): the documentation when
+// the docs-blob document is gone, the announced digest when the version document is. The rows of a stored document go with the document
+// (DropDocumentRows), so whichever goes last takes them.
+func (a remoteAdapter) ItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
+	type document struct {
+		path string
+		docs bool
+		key  rows.VersionKey
+	}
+	var docs []document
+	var paths []string
+	for name, removed := range a.f.removedArchives(e.Items) {
+		ns, n := split(name)
+		for _, r := range removed {
+			k := rows.VersionKey{Name: name, Version: r.version}
+			docs = append(docs, document{path: DocsDocumentPath(ns, n, r.version), docs: true, key: k},
+				document{path: VersionDocumentPath(ns, n, r.version), key: k})
+		}
+	}
+	if len(docs) == 0 {
+		return nil
+	}
+	for _, d := range docs {
+		paths = append(paths, d.path)
+	}
+	st, err := storeOf(e.Data)
+	if err != nil {
+		return err
+	}
+	stored, err := st.StoredDocuments(ctx, tx, e.Repo.ID, paths)
+	if err != nil {
+		return err
+	}
+	var gone rows.RemovedDocuments
+	for _, d := range docs {
+		switch {
+		case stored[d.path]:
+		case d.docs:
+			gone.Docs = append(gone.Docs, d.key)
+		default:
+			gone.Versions = append(gone.Versions, d.key)
+		}
+	}
+	if gone.Empty() {
+		return nil
+	}
+	return st.DropDocuments(ctx, tx, e.Repo.ID, gone)
 }

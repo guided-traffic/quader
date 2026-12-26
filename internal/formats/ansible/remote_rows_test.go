@@ -127,3 +127,79 @@ func TestR_STOR_045_ARemovedGalaxyDocumentTakesTheRowsItsFillWrote(t *testing.T)
 		}
 	})
 }
+
+// TestR_ANS_043_ARemovedArchiveTakesTheRowsOfItsVersionThatNoStoredDocumentStandsFor: the documentation of a remote's version, its fetch
+// row and the digest its version document announced stay while the archive or their document is stored, and go with whichever goes last. A
+// version whose archive stays keeps its own, and a removed file that is no archive takes nothing. Unit tier against the twin, no data,
+// milliseconds.
+func TestR_ANS_043_ARemovedArchiveTakesTheRowsOfItsVersionThatNoStoredDocumentStandsFor(t *testing.T) {
+	ctx := context.Background()
+	const name = "acme.tools"
+	for _, tc := range []struct {
+		name            string
+		docs, version   bool // the document is stored
+		keptDocs, keptD bool // the documentation and the digest stay
+	}{
+		{name: "R-ANS-043 no document is stored"},
+		{name: "R-ANS-043 the docs-blob document is stored", docs: true, keptDocs: true},
+		{name: "R-ANS-043 the version document is stored", version: true, keptD: true},
+		{name: "R-ANS-043 both are stored", docs: true, version: true, keptDocs: true, keptD: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			twin := &ansibletest.Store{}
+			h := formattest.NewHost(New(), formattest.HostOptions{
+				Class: formats.Remote, RemoteURL: "https://galaxy.example/api/", Data: twin, Resolver: noShadow{},
+			})
+			repo := h.Ref().ID
+			for _, v := range []string{"1.0.0", "2.0.0"} {
+				if err := twin.PutCachedVersion(ctx, nil, rows.VersionRow{RepoID: repo, Name: name, Version: v}); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := twin.RecordAnnounced(ctx, nil, repo, []rows.Announced{{Name: name, Version: v, SHA256: [32]byte{1}}}); err != nil {
+					t.Fatal(err)
+				}
+				if err := twin.PutDocs(ctx, nil, repo, name, v, rows.DocSet{Source: rows.DocSourceUpstream}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			twin.SetStored(repo, DocsDocumentPath("acme", "tools", "1.0.0"), tc.docs)
+			twin.SetStored(repo, VersionDocumentPath("acme", "tools", "1.0.0"), tc.version)
+			remove := func(path string) {
+				t.Helper()
+				err := h.Write(ctx, nil, func(tx formats.Tx, w formats.PackageWriter) error {
+					return New().OnItemsRemoved(ctx, tx, formats.ItemsEvent{
+						Repo: h.Ref(), Reason: "delete", Packages: w, Data: twin,
+						Items: []formats.RemovedItem{{Item: formats.ItemRef{ID: 7, Path: path}}},
+					})
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			state := func(v string) (docs, digest bool) {
+				t.Helper()
+				st, err := twin.DocState(ctx, repo, name, v)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, digest, err = twin.Announced(ctx, repo, name, v)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return st.State == rows.DocAvailable, digest
+			}
+			remove("roles/16/2.0.0.tar.gz")
+			if docs, digest := state("1.0.0"); !docs || !digest {
+				t.Errorf("after the removal of another file: documentation %v, digest %v; want both", docs, digest)
+			}
+			twin.EvictCachedVersion(repo, name, "1.0.0")
+			remove(ArtifactPath("acme", "tools", "1.0.0"))
+			if docs, digest := state("1.0.0"); docs != tc.keptDocs || digest != tc.keptD {
+				t.Errorf("after the removal of the archive: documentation %v, digest %v; want %v, %v", docs, digest, tc.keptDocs, tc.keptD)
+			}
+			if docs, digest := state("2.0.0"); !docs || !digest {
+				t.Errorf("the version that stays: documentation %v, digest %v; want both", docs, digest)
+			}
+		})
+	}
+}

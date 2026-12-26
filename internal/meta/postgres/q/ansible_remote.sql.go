@@ -106,6 +106,42 @@ func (q *Queries) AnsibleRemoteDropFetches(ctx context.Context, arg AnsibleRemot
 	return err
 }
 
+const ansibleRemoteStoredDocuments = `-- name: AnsibleRemoteStoredDocuments :many
+SELECT e.path::text AS path
+  FROM remote_cache_entries e
+ WHERE e.repo_id = $1::bigint AND e.path = ANY ($2::text[]) AND e.kind = 'metadata'
+ ORDER BY e.path
+   FOR KEY SHARE OF e
+`
+
+type AnsibleRemoteStoredDocumentsParams struct {
+	RepoID int64
+	Paths  []string
+}
+
+// Which of the documents at the paths the remote has stored: the documents of the versions whose archives a removal takes
+// (formats/ansible.md Q-ANS-5390). A document found is held against its removal until the transaction ends, and one whose removal runs is
+// waited for, so of a removal of the archive and one of the document at the same time the later drops the rows of both.
+func (q *Queries) AnsibleRemoteStoredDocuments(ctx context.Context, arg AnsibleRemoteStoredDocumentsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, ansibleRemoteStoredDocuments, arg.RepoID, arg.Paths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, err
+		}
+		items = append(items, path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ansibleRepositoryRef = `-- name: AnsibleRepositoryRef :many
 SELECT (p.key || '/' || r.key)::text AS ref
   FROM repositories r

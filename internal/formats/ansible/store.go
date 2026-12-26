@@ -149,6 +149,9 @@ type RemoteStore interface {
 	// the digest and the documentation of a version whose archive is cached (R-ANS-018), the facts and the README of a role it holds a
 	// version of.
 	DropDocuments(ctx context.Context, tx formats.Tx, repoID int64, d rows.RemovedDocuments) error
+	// StoredDocuments answers, in tx, which of the canonical paths hold a stored document of the remote, and keeps each it found from
+	// being removed until tx ends (Q-ANS-5390).
+	StoredDocuments(ctx context.Context, tx formats.Tx, repoID int64, paths []string) (map[string]bool, error)
 }
 
 // RoleStore is the part of the data port that keeps the facts of the roles a remote read from its upstream (R-ANS-056): the table

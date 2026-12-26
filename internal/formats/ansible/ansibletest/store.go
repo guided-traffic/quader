@@ -45,6 +45,8 @@ type Store struct {
 	Describes []DescribeJob
 	// announced are the digests the version documents of a remote announced (R-ANS-018), the first recorded per version.
 	announced map[key]rows.Announced
+	// stored are the documents SetStored named, which StoredDocuments answers (Q-ANS-5390).
+	stored map[storedDocument]bool
 	// Reindexes are the repositories whose reindex a restore (RestoreVersion) or a copy (QueueReindex) queued, in order.
 	Reindexes []int64
 	// SignatureCopies are the signature copies of the copies, in order (CopySignatures).

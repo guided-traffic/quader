@@ -61,6 +61,23 @@ func (s remoteStore) DropDocuments(ctx context.Context, tx meta.Tx, repoID int64
 	return nil
 }
 
+// StoredDocuments implements ansible.RemoteStore: the stored documents among the paths, each locked against its removal in tx (Q-ANS-5390).
+func (s remoteStore) StoredDocuments(ctx context.Context, tx meta.Tx, repoID int64, paths []string) (map[string]bool, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return nil, err
+	}
+	stored, err := qs.AnsibleRemoteStoredDocuments(ctx, q.AnsibleRemoteStoredDocumentsParams{RepoID: repoID, Paths: paths})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(stored))
+	for _, p := range stored {
+		out[p] = true
+	}
+	return out, nil
+}
+
 // exactPattern matches a whole text equal to s but for case, folded by Quader (R-HA-013): the upstream compares a lookup's owner and
 // name without case.
 func exactPattern(s string) string { return "^" + textfold.Pattern(s) + "$" }
