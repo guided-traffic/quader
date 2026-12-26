@@ -286,9 +286,11 @@ flowchart LR
 
   A key that is not a string, a key given twice, a tag other than `!!seq` or `!!map` on a collection, an alias within the collection its
   anchor stands on and a second document refuse the archive. In a flow collection a `:` right before `,`, `]` or `}` ends a key whose value
-  is null: `{a:, b:}`. Where the YAML module's tree is not that of the reference, the pubspec is put right from the source or refused: a
-  `%YAML 1.2` directive, a tag that ends at a `_`, `,` or `!` (Q-PUB-35). The JSON is compact with the keys in the document's order, the
-  `pubspec` of the listing (Q-PUB-7).
+  is null: `{a:, b:}`. A line ends at a line feed, a carriage return or both; U+0085, U+2028 and U+2029 are characters of the text. Where the
+  YAML module's tree is not that of the reference, the pubspec is put right from the source or refused (Q-PUB-35, Q-PUB-2421). Refused are a
+  `%YAML 1.2` directive, a tag that ends at a `_`, `,` or `!`, a U+FEFF in a plain scalar, the escape `\'` in double quotes, and in a flow
+  collection a `-` alone and a `?` or, after a tag alone, a `:` without a space after it. The JSON is compact with the keys in
+  the document's order, the `pubspec` of the listing (Q-PUB-7).
 - **The identity** is the pubspec's `name` and `version`, which must be valid by R-PUB-003; a publish takes them from the pubspec whatever
   the client named the file.
 - **What is shown** besides the pubspec: `README.md`, `CHANGELOG.md` and the license file at the root, each cut at 512 KiB (Q-PUB-34),
@@ -2267,6 +2269,21 @@ between the two they do not.
 **Choice:** (a). What must agree is Quader's JSON and the client's reading of the same archive. A client of another SDK reads with its own
 revision; the pin is the reference, as for everything on this page. **Applied in the spec:** R-PUB-004; how the reference is kept:
 [developer/pub.md](../../developer/pub.md#the-pubspecs-reader).
+
+### Q-PUB-2421 · What the YAML module's scanner reads otherwise is put right from the source, or refused
+
+Status: **Decided by the development agent** on 2026-12-26 — selected from the options below; it stands until the owner objects.
+
+Context: documents made around the indicators, line ends and blank lines of YAML showed that `go.yaml.in/yaml/v3` builds another tree than
+the reference (Q-PUB-2420) beyond the tags of Q-PUB-35 [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The three wide line separators masked before the module reads and put back after; a key before a flow indicator, the blank lines of a plain scalar and a block's last line put right in the walk; the other forms refused with their line (chosen) | A text with such a character or blank lines is read, not refused; the rest is a refusal that says what to change | Rules beside the module's to hold against the reference |
+| (b) Every such document refused | One rule | A description pasted with a line separator, or with two blank lines, refuses its package |
+| (c) A YAML parser after Dart's | No difference | Q-PUB-35's reason against it |
+
+**Choice:** (a). **Applied in the spec:** R-PUB-004.
 
 ## What this does not cover
 

@@ -18,6 +18,8 @@ type writer struct {
 	keys  map[*yaml.Node]struct{} // the scalars flowKey found to be keys
 	open  map[string]struct{}     // the anchors of the collections the walk is in
 	alias int                     // how many aliases the walk is in
+
+	unmask *strings.Replacer // puts the characters of wideBreaks back into a scalar, nil where the document holds none
 }
 
 func newWriter(doc []byte) *writer {
@@ -87,6 +89,9 @@ func (w *writer) sequence(n *yaml.Node, depth int) error {
 			w.out = append(w.out, ',')
 		}
 		if n.Style&yaml.FlowStyle != 0 {
+			if err := w.flowIndicators(c); err != nil {
+				return err
+			}
 			if done, err := w.flowItem(c, depth); err != nil {
 				return err
 			} else if done {
@@ -123,6 +128,9 @@ func (w *writer) mapping(n *yaml.Node, depth int) error {
 		w.out = appendString(w.out, k)
 		w.out = append(w.out, ':')
 		if n.Style&yaml.FlowStyle != 0 {
+			if err := w.flowIndicators(n.Content[i+1]); err != nil {
+				return err
+			}
 			if err := w.flowValue(n.Content[i+1]); err != nil {
 				return err
 			}
@@ -147,6 +155,9 @@ func (w *writer) key(n *yaml.Node, flow bool) (string, error) {
 		}
 		n = target
 	} else if flow {
+		if err := w.flowIndicators(n); err != nil {
+			return "", err
+		}
 		if _, err := w.flowKey(n); err != nil {
 			return "", err
 		}
@@ -214,6 +225,9 @@ func (w *writer) scalar(n *yaml.Node) (scalarValue, error) {
 	if !utf8.ValidString(n.Value) {
 		return scalarValue{}, invalid("line %d holds a scalar that is not UTF-8", n.Line)
 	}
+	if plain(n) && strings.ContainsRune(n.Value, '\uFEFF') {
+		return scalarValue{}, invalid("line %d holds a byte-order mark (U+FEFF) outside quotes", n.Line)
+	}
 	t, err := w.tag(n)
 	if err != nil {
 		return scalarValue{}, err
@@ -239,14 +253,26 @@ func (w *writer) scalar(n *yaml.Node) (scalarValue, error) {
 
 // text is the scalar's text, put right where the YAML module's is not the reference's.
 func (w *writer) text(n *yaml.Node, t tagInfo) (string, error) {
-	if _, key := w.keys[n]; key {
-		return strings.TrimSuffix(n.Value, ":"), nil
+	if err := w.escapes(n, t); err != nil {
+		return "", err
 	}
 	open, err := w.endsWithTheFile(n, t)
-	if open {
-		return n.Value + "\n", err
+	if err != nil {
+		return "", err
 	}
-	return n.Value, err
+	s := n.Value
+	if _, key := w.keys[n]; key {
+		s = strings.TrimRight(strings.TrimSuffix(s, ":"), " \t")
+	} else if open {
+		s += "\n"
+	}
+	if plain(n) {
+		s = blankLines(s)
+	}
+	if w.unmask != nil {
+		s = w.unmask.Replace(s)
+	}
+	return s, nil
 }
 
 // write appends the JSON of v as Dart's jsonEncode writes it; a number that is not finite has no JSON form and refuses the pubspec.

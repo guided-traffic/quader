@@ -22340,10 +22340,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-66 questions on [spec/formats/pub.md](spec/formats/pub.md).
+67 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 66 questions</summary>
+<summary>Q-PUB: 67 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22413,6 +22413,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-310](spec/formats/pub.md#q-pub-310--a-listed-version-whose-pubspec-names-another-is-left-out) | A listed version whose pubspec names another is left out | Decided by the development agent on 2026-12-24 (package SRI-PUBLISTING-1) | (a) Leave the object out unless its pubspec states the listing's name as written and a version equal to the object's | — |
 | [Q-PUB-2380](spec/formats/pub.md#q-pub-2380--the-version-canon-of-pub-is-its-canonical-form) | The version canon of pub is its canonical form | Decided by the development agent on 2026-12-26 (package SRF-PUBCANON-1) | (a) in each: a rule, a request and a question are folded, and only the plan of a version searches a listing by equality. pub.dev lists each sampled version in its canonical form (H-5018), so nothing it lists is named otherwise than before. | — |
 | [Q-PUB-2420](spec/formats/pub.md#q-pub-2420--the-pubspec-is-read-as-the-yaml-reader-of-the-pinned-sdk-reads-it) | The pubspec is read as the YAML reader of the pinned SDK reads it | Decided by the development agent on 2026-12-26 | (a) The revision the pinned SDK's `DEPS` names | — |
+| [Q-PUB-2421](spec/formats/pub.md#q-pub-2421--what-the-yaml-modules-scanner-reads-otherwise-is-put-right-from-the-source-or-refused) | What the YAML module's scanner reads otherwise is put right from the source, or refused | Decided by the development agent on 2026-12-26 | (a) The three wide line separators masked before the module reads and put back after; a key before a flow indicator, the blank lines of a plain scalar and a block's last line put right in the walk; the other forms refused with their line | — |
 
 </details>
 

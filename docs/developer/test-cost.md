@@ -6689,3 +6689,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/formats/pub` | one version more in `TestR_PUB_015_AListingsVersionIsFoundByItsName` | nothing | none | nothing |
 
 No integration and no end-to-end case. With 25 formats nothing grows: the canon is pub's.
+
+## 305. What the pubspec's reader after the SDK's adds (SRF-PUBYAML-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pub/pubspec` | 69 documents more in `TestR_PUB_004_ThePubspecAsDartReadsIt` | under 0.01 s | 4 KB of documents of bytes | nothing |
+| Unit, the same | `TestR_PUB_004_ALineSeparatorIsACharacter`, and a key at the depth's bound in `TestR_PUB_004_TheDepthIsBounded` | under 0.01 s | two documents of 19 KB built in the test | nothing |
+
+The comparison with the reader of the Dart SDK is a measurement ([pub.md](pub.md#the-pubspecs-reader)), run when its pin moves. With 25
+formats nothing grows: the reader is pub's own.

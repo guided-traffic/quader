@@ -67,7 +67,7 @@ type source struct {
 
 const sourceStep = 64
 
-// newSource indexes the lines of b by the line breaks the YAML module counts: CR LF, CR, LF, NEL, LS and PS.
+// newSource indexes the lines of b, which holds none of wideBreaks, by the line breaks the YAML module counts: CR LF, CR and LF.
 func newSource(b []byte) *source {
 	s := &source{b: b, lines: []int{0}}
 	for i, n := 0, 0; i < len(b); n++ {
@@ -85,7 +85,7 @@ func newSource(b []byte) *source {
 				}
 			}
 			s.lines = append(s.lines, n+1)
-		case '\n', '\u0085', '\u2028', '\u2029':
+		case '\n':
 			s.lines = append(s.lines, n+1)
 		}
 	}

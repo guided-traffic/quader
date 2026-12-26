@@ -93,11 +93,16 @@ func Parse(ctx context.Context, doc []byte) (Pubspec, error) {
 
 // convert builds the tree of doc and writes its JSON.
 func convert(doc []byte) (*yaml.Node, *writer, error) {
+	doc, unmask, err := maskBreaks(doc)
+	if err != nil {
+		return nil, nil, err
+	}
 	root, err := decode(doc)
 	if err != nil {
 		return nil, nil, err
 	}
 	w := newWriter(doc)
+	w.unmask = unmask
 	if err := w.value(root, 0); err != nil {
 		return nil, nil, err
 	}

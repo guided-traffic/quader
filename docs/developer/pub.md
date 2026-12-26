@@ -229,7 +229,8 @@ When the pin of the Dart image (`E2E_PUBCLIENTS_IMAGE` in [versions.env](../../t
 4. Name the revision and the version in the head of the [spec page](../spec/formats/pub.md), the one place that does.
 
 Measured on 2026-12-26 in `dart:3.14.4`: of 437 pubspecs of 149 packages of pub.dev, each is read to the same JSON by yaml 3.1.3, by the
-SDK's revision and by Quader.
+SDK's revision and by Quader. To look for other differences, generate short documents of YAML's indicators, quotes, blanks and line ends,
+read them with both, and add a minimal document for each kind found.
 
 ## Tests
 

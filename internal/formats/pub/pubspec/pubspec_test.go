@@ -14,9 +14,9 @@ import (
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
-// refusedHere are the documents of testdata/dartyaml.json with a JSON that Parse refuses: the YAML module refuses a
-// %YAML 1.2 directive and a flow collection right after a key's colon, and it reads a few tags otherwise than Dart's scanner; a tag of a
-// %TAG handle or with an escape is refused rather than resolved. Each is a refusal, never another JSON.
+// refusedHere are the documents of testdata/dartyaml.json with a JSON that Parse refuses: the YAML module refuses a %YAML 1.2 directive and
+// a flow collection right after a key's colon, and it reads a few tags, and in a flow collection a "?" or a ":" without a space, otherwise
+// than Dart's scanner; a tag of a %TAG handle or with an escape is refused rather than resolved. Each is a refusal, never another JSON.
 var refusedHere = map[string]string{
 	"%YAML 1.2\n---\na: 1\n":                          "is not YAML",
 	"a: !foo_bar y\n":                                 "holds a tag Quader does not read",
@@ -26,6 +26,10 @@ var refusedHere = map[string]string{
 	"a: {b: !, c: 1}\n":                               "is not YAML",
 	"a: &x!y 1\n":                                     "is not YAML",
 	"a: {b:[1]}\n":                                    "is not YAML",
+	"a: [?b]\n":                                       "holds a ? without a space",
+	"a: {?b: 1}\n":                                    "holds a ? without a space",
+	"a: [?\"b\"]\n":                                   "holds a ? without a space",
+	"a: {!!str :b}\n":                                 "holds a colon without a space",
 }
 
 // R-PUB-004: every document of testdata/dartyaml.json, which loadYaml of the pinned Dart SDK's YAML reader and Dart's jsonEncode read
@@ -41,7 +45,7 @@ func TestR_PUB_004_ThePubspecAsDartReadsIt(t *testing.T) {
 	if err := json.Unmarshal(b, &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) < 330 {
+	if len(cases) < 365 {
 		t.Fatalf("%d cases", len(cases))
 	}
 	for _, c := range cases {
@@ -214,6 +218,22 @@ func TestR_PUB_004_TheJSONIsBounded(t *testing.T) {
 	refused(t, "a JSON of 1 MiB and a byte", doc(pad+1), "more than 1048576 bytes as JSON")
 }
 
+// R-PUB-004: a line separator is a character of the pubspec, not a line's end: it is read back whatever else the document holds, and
+// refused where every character that could stand in for it is used.
+func TestR_PUB_004_ALineSeparatorIsACharacter(t *testing.T) {
+	var all strings.Builder
+	for r := privateFirst; r <= privateLast; r++ {
+		all.WriteRune(r)
+	}
+	private := all.String()
+	three := strings.TrimSuffix(private, "\uF8FD\uF8FE\uF8FF")
+	p := parsed(t, "three characters free", []byte(head+"d: "+three+"\u0085\u2028\u2029x\n"))
+	if want := `{"name":"acme","version":"1.0.0","d":"` + three + "\u0085\u2028\u2029x\"}"; string(p.JSON) != want {
+		t.Errorf("%q", p.JSON)
+	}
+	refused(t, "none free", []byte(head+"d: "+private+"\u2028\n"), "every private-use character")
+}
+
 type charger struct {
 	n        int64
 	released bool
@@ -252,6 +272,7 @@ func FuzzR_PUB_004_Parse(f *testing.F) {
 	f.Add([]byte(head + "x: [! 1, !!str 2, &a {b: *a}]\n"))
 	f.Add([]byte(head + "x: !!float 1\n"))
 	f.Add([]byte(head + "? !!int\n: 0o-7\n"))
+	f.Add([]byte(head + "x: {a:, b :, ? c, d: [e:]}\ny: &y >+\n  \u2028\"\\'"))
 	f.Fuzz(func(t *testing.T, doc []byte) {
 		p, err := Parse(context.Background(), doc)
 		if err != nil {

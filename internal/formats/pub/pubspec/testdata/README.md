@@ -9,7 +9,7 @@ documents, in the official image `dart@sha256:d8305614715c7638d847ad57904cd96e4f
 | Run | `yaml` in the program's pubspec | Documents |
 |---|---|---|
 | 2026-12-19 | `3.1.3` from pub.dev | 296, and the `<archive>.pubspec.json` files of [../../archive/testdata](../../archive/testdata/README.md) |
-| 2026-12-26 | the revision above, `git: {url: https://github.com/dart-lang/tools, ref: <revision>, path: pkgs/yaml}`, read from a checkout of it | the 296, those added for what changed between the two, and the two archives' pubspecs |
+| 2026-12-26 | the revision above, `git: {url: https://github.com/dart-lang/tools, ref: <revision>, path: pkgs/yaml}`, read from a checkout of it | the 296, those added for what changed between the two and for what the YAML module reads otherwise (Q-PUB-2421), and the two archives' pubspecs |
 
 The file is the second run, one document per line. When the Dart image's pin moves, both are run again
 ([developer/pub.md](../../../../../docs/developer/pub.md#the-pubspecs-reader)).
