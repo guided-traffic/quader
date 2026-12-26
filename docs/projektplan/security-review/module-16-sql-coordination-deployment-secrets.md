@@ -436,7 +436,7 @@ copy's target package and version are not in the key (its `TargetPath` is empty)
   Beyond the plan, a queued restore stores only the ids the caller's plan holds, and one whose caller has lost sight of all it
   names ends with that `404`; where only some are lost, those entries are left out without a message. What stays: who holds
   `deploy` only through a package's name gets the `404` when asking by the repository's name, although the listing without it
-  shows the entries (SRF-TRASHDEPLOY-1); it hides too much and tells nothing.
+  shows the entries (SRF-TRASHDEPLOY-1, closed on 2026-12-26); it hides too much and tells nothing.
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:**
   - `internal/api/v1/openapi.yaml:17160` (`DELETE /api/v1/trash-can/items`), `:17287`

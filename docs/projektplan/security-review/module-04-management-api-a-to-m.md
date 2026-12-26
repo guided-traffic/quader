@@ -188,7 +188,7 @@ characters.
   name no repository has becomes an ID that matches nothing and the list runs as for a hidden one: both answer 200 with no
   items. A text that is no `<project>/<key>` stays refused. The integration area `malware` holds one case. The time of the
   first request for a name is not promised to be equal (Q-AUTHZ-152). Read by the builder and not run: a repository the
-  caller reads only in part (SRF-FINDPLACE-1).
+  caller reads only in part (SRF-FINDPLACE-1, closed on 2026-12-26).
 - **Module:** Management API handlers, files a to m
 - **Location:** `internal/api/v1/malware_api.go:350` (`malwareFindsQuery`, the `repository` filter)
 - **Description:** `GET /api/v1/malware/finds` is open to every signed-in caller and filters its rows by

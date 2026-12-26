@@ -101,7 +101,7 @@ upstream metadata in HTML (PyPI simple index); Go's sumdb proxying; NuGet URLs b
   answers `404` on the remote itself, as through a virtual repository. The builder counted once: none of 309,124 file names of
   40 public APT archives has a routing name Debian's rule cannot fold. Not run: a real debugger or symbol client. What stays,
   read and not run: `/files/` through a virtual repository routes by the package alone, so a member's claim or a pin rule does
-  not see a symbol file there (SRF-SYMBOLVIRT-1).
+  not see a symbol file there (SRF-SYMBOLVIRT-1, closed on 2026-12-26).
 - **Module:** Language formats
 - **Location:** `internal/formats/nuget/handlers_symbols_serve.go:301` (`remoteSymbols`),
   `internal/formats/nuget/paths.go:191` (`Classify`: a `.symbols/` path gets a `RoutingName`, no `Package`),

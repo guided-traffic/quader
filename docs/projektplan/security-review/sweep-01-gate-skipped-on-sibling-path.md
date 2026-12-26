@@ -59,7 +59,7 @@ exposure matrix beyond the remote handlers, stands under Not covered.
   global name claim hide from a package client" (package SRF-FILES-1): files a remote stored of a name a local repository claims
   for the whole format are no longer served, listed or found by a search, nor through a generic virtual repository; who manages
   the remote still sees them in the file browser, so that they can be deleted. What stays: the package screens still list such a
-  package to every reader (`internal/packages/view`; the plan's follow-up SRF-CLAIMVIEW-1), and a manager is not told why a
+  package to every reader (`internal/packages/view`; the plan's follow-up SRF-CLAIMVIEW-1, landed on 2026-12-26), and a manager is not told why a
   listed file answers 404 (SRF-FILEWHY-1).
 - **Module:** Sweep: A read or serve gate is applied on the main route and missing on a sibling path to the same
   bytes or names

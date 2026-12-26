@@ -788,8 +788,8 @@ Gaps the project has already written down (an `H-` id, a decision), met again in
 |---|---|---|---|
 | H-4500 (`docs/spec/formats/cran.md`) | a read of an upstream `archive.rds` holds the whole value, some 700 MB at the bounds | Low | `internal/formats/cran/rds/read.go:33`, `internal/formats/cran/upstream.go:329` |
 | H-4559 (`docs/spec/formats/cran.md`) | a remote's file the index does not list is stored unchecked | Low | `internal/formats/cran/remote.go` |
-| H-4511 (`docs/spec/formats/vsx.md`) | Open VSX's verification key is fetched from the upstream it vouches for | Low | `internal/formats/vsx/fill.go:255`, `internal/formats/vsx/signatures.go` |
-| H-4520 (`docs/spec/formats/vsx.md`) | a VSX remote follows an upstream's redirect to any host | Low | `internal/formats/vsx/remote.go` |
+| H-4511 (`docs/spec/formats/vsx.md`; closed by GAP-35 on 2026-12-26) | Open VSX's verification key is fetched from the upstream it vouches for | Low | `internal/formats/vsx/fill.go:255`, `internal/formats/vsx/signatures.go` |
+| H-4520 (`docs/spec/formats/vsx.md`; closed by GAP-35 on 2026-12-26) | a VSX remote follows an upstream's redirect to any host | Low | `internal/formats/vsx/remote.go` |
 | H-4684, H-4685 (`docs/spec/formats/vsx.md`) | ovsx sends its token in the URL | Low | `internal/formats/vsx/routes.go` |
 | H-4446, H-4432 (`docs/spec/formats/vsx.md`) | a local `.vsix` carries no registry signature; editors check none | Info | `internal/formats/vsx/checks.go:180` |
 | H-4233 (`docs/spec/formats/rubygems.md`) | a gem's signing certificate is shown, not judged | Info | `internal/formats/rubygems/signatures.go` |

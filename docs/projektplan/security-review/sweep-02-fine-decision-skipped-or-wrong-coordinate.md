@@ -166,7 +166,7 @@ Gaps the project has already written down (an `H-` id, a decision), met again in
 | Q-HEX-60 (`docs/spec/formats/hex.md:1876`) | The Hex API publish (`POST api/packages/<name>/releases`) decides `deploy` on the release only after the tarball (at most 16 MiB) is spooled and read, though the URL names the package; recorded as a chosen option with this cost | Info | `internal/formats/hex/publish.go:76-105` |
 | H-334 (`docs/security/nuget-publish.md:154`) | A NuGet push is read in full before the permission on its ID can be decided | Info | `internal/formats/nuget/handlers_publish.go`, `handlers_symbols.go` |
 | H-662 (`docs/security/oci-uploads.md:95`) | The ownership of an image name is asked when an upload starts and finishes, not on the chunks between and not in the blob's commit | Low | `internal/formats/oci/handlers_upload.go:70-78`, `:239-285`; the same shape in `internal/formats/ollama/push.go:92-107` |
-| H-2468 (`docs/security/remote-curation.md:493`; narrowed by GAP-41 on 2026-12-26) | A Debian pool file whose name does not parse is decided by no curation rule | Low | not traced again in this sweep |
+| H-2468 (`docs/security/remote-curation.md:493`; narrowed by GAP-41 and closed by SRF-DEBNAMEFORM-1 on 2026-12-26) | A Debian pool file whose name does not parse is decided by no curation rule | Low | not traced again in this sweep |
 
 ## Checked and found sound
 
