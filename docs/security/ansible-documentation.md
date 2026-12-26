@@ -37,8 +37,16 @@ markup converter), [internal/formats/ansible](../../internal/formats/ansible) (`
 | An example, a sample, a default | JSON text | The UI binds it as text in a code block; it is never highlighted or evaluated |
 
 `docs-blob/` carries a validator computed from the rows (a remote's: from its stored document's digest, Q-ANS-163) and the Host's markup
-policy before anything is read or rendered, so a revalidation costs neither, and a changed policy never confirms an answer sanitized under the
-old one. A remote's full answer reads and parses its stored document ([H-2473](#h-2473--a-full-answer-of-a-remotes-docs-blob-reads-and-parses-the-stored-document-and-is-up-to-42-mb)). The format cannot sanitize on its own (R-ARCH-008 refuses it the renderer): the Host hands it the one implementation ([Q-ANS-66](../spec/formats/ansible.md#q-ans-66--the-host-gains-a-markup-capability-because-a-format-may-import-neither-the-renderer-nor-bluemonday)),
+policy before anything is rendered, and for a remote before the document is read, so a revalidation costs neither, and a changed policy never
+confirms an answer sanitized under the old one.
+
+A full answer reads up to 16 MiB and can be larger than its source. A replica builds four at a time, whoever asks; a request without a place
+within 2 seconds gets `503` with `Retry-After`. Four times the source, then the answer until it is written, are charged to the memory guard
+([docs_build.go](../../internal/formats/ansible/docs_build.go),
+[Q-ANS-5392](../spec/formats/ansible.md#q-ans-5392--a-replica-builds-four-docs-blob-answers-at-a-time-and-charges-them-to-the-memory-guard)).
+The caller's budget counts the request as a document (R-LIM-004, R-LIM-006), an anonymous caller's per address.
+
+The format cannot sanitize on its own (R-ARCH-008 refuses it the renderer): the Host hands it the one implementation ([Q-ANS-66](../spec/formats/ansible.md#q-ans-66--the-host-gains-a-markup-capability-because-a-format-may-import-neither-the-renderer-nor-bluemonday)),
 so there is one policy, and a policy change applies to stored upstream documents at once because nothing sanitized is stored.
 
 The converter is linear in its input (one pass pairs the parentheses, then one pass converts; R-ANS-039): a prose string of its 64 KiB
@@ -61,17 +69,19 @@ alone. The entry's validator is computed from its answer, so a revalidation stil
 The documentation is the wiki part of the repository. Every surface that serves it asks **the wiki check of R-AUTHZ-034** through `wikiReadable` in
 `wikigate.go`, and a registry test proves that each listed surface does ([R-ANS-037](../spec/formats/ansible.md#r-ans-037--the-documentation-is-wiki-content-which-routes-documents-and-fields-the-wiki-check-gates)).
 The version document, the lists and the archive are not wiki and follow the artifact check. For a virtual repository the check is asked for the repository
-addressed and for the winning member.
+addressed and for the member read; a member whose wiki the caller may not read is passed.
+
+A virtual repository shows the documentation of the member that holds the version, or none: a later member may hold other bytes under the
+number ([Q-ANS-5391](../spec/formats/ansible.md#q-ans-5391--the-first-member-that-holds-the-version-ends-the-walk-for-its-documentation)).
+
+## How long it stays
+
+| Class | The rows of a version go |
+|---|---|
+| Local | with the version |
+| Remote | in the transaction that removes the last of its archive and its stored document: an eviction, the mirror's retention or a person's deletion ([Q-ANS-5390](../spec/formats/ansible.md#q-ans-5390--a-removed-archive-takes-the-documentation-no-stored-document-stands-for)) |
 
 ## What this does not cover
-
-### H-900 · A remote version's documentation outlives the eviction of its archive
-
-The rows of a remote version are deleted with the repository and by the purge of the remote caches (R-BAK-008), and not when the cached archive of the version is evicted or a mirror drops the version: the remote class has no removal hook for them. Live today for every remote repository that evicts archives; real for a viewer who sees the documentation of a version whose archive is gone, and for the storage of the rows (they stay small next to an archive). The stored document of the engine follows its own retention.
-
-### H-901 · A virtual repository falls through to a later member's documentation
-
-The route walks the members by tier and position and serves the first that has documentation ([Q-ANS-74](../spec/formats/ansible.md)). A member that holds the version and has none does not stop the walk, so a later member that holds the same number with other bytes can supply the documentation. Live today where two members hold one version number with different archives (the digest conflict counter of R-ANS-022 counts those); the documentation never mixes members within one answer.
 
 - [H-890](../spec/formats/ansible.md#h-890--the-size-of-the-documentation-of-a-full-mirror-and-of-many-local-versions-is-not-measured): the size of a full mirror's documentation is not measured.
 - [H-891](../spec/formats/ansible.md#h-891--fragments-of-ansiblebuiltin-and-of-other-collections-are-not-merged-into-a-generated-entry): fragments of `ansible.builtin` and of other collections are not merged.
@@ -101,16 +111,6 @@ the remote sets no ceiling for anonymous callers (R-LIM-015).
 *Kept on 2026-12-02 by the development agent (decision #71):* a `docs-blob` fetch is a document fill (`Host.Remote().Metadata`): it counts
 as a document of its caller's budget (the Galaxy row of R-LIM-009), and its upstream request and the bytes it reads are charged to the caller
 by R-LIM-006, the same bounds as any fetch of that remote.
-
-### H-2473 · A full answer of a remote's `docs-blob/` reads and parses the stored document and is up to 42 MB
-
-Stage: `remoteDocs` and `replyDocs` ([handlers_remote_docs.go](../../internal/formats/ansible/handlers_remote_docs.go),
-[handlers_docs.go](../../internal/formats/ansible/handlers_docs.go)). Subject: the CPU and heap of the `packages` replica. Live for every
-remote that fetches documentation, anonymous where the repository and its wiki are public. A revalidation is answered `304` from the stored
-document's digest without reading it (Q-ANS-163), but a request without the validator reads the stored document (up to 16 MiB), parses it
-(about 40 ms at 16 MiB) and builds the whole answer, about 42 MB for a document of 16 MiB of links and images (measured on 2026-11-30; the
-renderer's cache keeps the renderings, not the answer). What makes it real: many such requests in parallel for a large document; whether
-the format routes' anonymous request limits bound them is not verified.
 
 ### H-896 · The jobs that fetch documentation are not capped per repository
 

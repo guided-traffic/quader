@@ -6825,3 +6825,18 @@ Measured in the pinned Linux image and on the development machine (`darwin/arm64
 | Unit, `internal/tools/ciworkflows` | `webpackages_test.go`: a link is refused, a worktree clones, an install where no clone fits, one script installs, and `npx` installs nothing; the first three in a git repository of their own with stubs of `npm`, `npx` and `curl` | on Linux 0.2 to 0.3 s each, side by side 0.3 s; on the loaded machine 0.9 to 2.6 s each, 2.9 s together | files of a few bytes | 0.3 s in the unit tier, no other leg |
 
 Nothing is installed or fetched. With 25 formats nothing grows: no format is named.
+
+## 315. What the lifetime, the member and the bounds of Ansible's documentation add (GAP-13, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/ansible` | `TestR_ANS_043_ARemovedArchiveTakesTheRowsOfItsVersionThatNoStoredDocumentStandsFor`, `TestR_ANS_041_TheDocumentationComesFromTheMemberTheVersionComesFrom` (9 cases), `TestR_ANS_033_ARefusedCallerIsNoFailureOfTheUpstream`, `TestR_ANS_035_AReplicaBuildsAtMostItsSlotsOfDocumentationAtATime`, `TestR_ANS_035_ADocumentationAnswerIsChargedAndHoldsNoSlotWhileItIsWritten` | 0.01 s together | documents of about 100 bytes in memory | none measurable |
+| Unit, `internal/api/v1` | `TestR_ANS_036_TheDocumentationOfANamedRepositoryIsItsFirstHoldersAlone` | under 0.01 s | structs | none measurable |
+| Integration, `ansibleremote` | `TestR_ANS_043_ARemovedArchiveTakesTheDocumentationOnlyOnceTheDocumentIsGone` | 1.5 s | one archive of about 1.5 KB in two repositories | 1.5 s in the area's shard |
+| Integration, `ansiblelocal` | one read more, the task of Galaxy's `PATCH`, in a test it has | under 0.01 s | no body | none measurable |
+
+No client and no end-to-end case; the client images of the set `ansible` install the same packages, now by hash. With 25 formats nothing
+grows: the documentation is Ansible's own. The memory of a build was measured once and is no test
+([Q-ANS-5392](../spec/formats/ansible.md#q-ans-5392--a-replica-builds-four-docs-blob-answers-at-a-time-and-charges-them-to-the-memory-guard)).

@@ -336,7 +336,8 @@ Actions ([authorization.md](../authorization.md) R-AUTHZ-007 gains the Ansible t
 |---|---|---|
 | Discovery, collection, version list, version, download, import task read | `read` | the package and the version path (R-AUTHZ-005); on a virtual repository the member reads (R-AUTHZ-009) |
 | `POST v3/artifacts/collections/` | `deploy` | the package `<ns>.<name>` and the archive path (R-AUTHZ-005), ownership of the name (R-AUTHZ-018), the shadowing check of a first publish (R-REPO-048) |
-| `PATCH v3/collections/<ns>/<name>/` (R-ANS-060) | `deploy` | the collection document's path and the ownership of the name, as R-API-085's deprecation; `read` for the document it answers |
+| `PATCH v3/collections/<ns>/<name>/` (R-ANS-060) | `deploy` | the collection document's path and the ownership of the name, as R-API-085's deprecation |
+| `GET v3/collections/<ns>/<name>/tasks/<id>/` (R-ANS-060) | `read` | the collection document's path, a local repository |
 | Role lookup, role versions, role archive | `read` | the repository; the versions and the archive the role's package `role/<id>`; each role of a lookup as a search hit, by that package (R-ANS-020, Q-ANS-36) |
 | Publish of the archive as a raw body (`curl --data-binary`) | `deploy` | as the publish |
 | Removal of a version (management API and package screens) | `delete` | R-ANS-012 |
@@ -1375,7 +1376,8 @@ CREATE TABLE ansible_doc_fetches (
   `tsvector` is a function of one text column and the same on every replica. An identifier such as `check_host_reachable` is one token for the
   `simple` configuration, which is why the search text repeats the name with its separators as spaces and the search also matches the name as a
   substring (R-ANS-036).
-- **Deleting the version** deletes its rows (`OnItemsRemoved`; the cascade of the repository). The four tables are **not exported** by a backup
+- **Deleting the version** deletes its rows (`OnItemsRemoved`; the cascade of the repository), a remote's once its stored document is gone too
+  (R-ANS-043). The four tables are **not exported** by a backup
   (R-BAK-004): a restore enqueues the reindex, which rebuilds the generated rows from the archives and the remote's rows from the stored
   documents; a restore without remote caches (R-BAK-008) drops the remote's rows with the documents (R-ANS-029, R-ANS-044).
 - **States** the screens and the operations report: `available` (an `ansible_version_docs` row exists), `pending` (a `queued` fetch row and no
@@ -1514,8 +1516,13 @@ Quader (as the upstream of a remote) read; no client of the matrix does. The ver
 - **Validator, every class.** The weak `ETag` is a digest of what decides the document: the rows it is made of (README, files, entries in the
   document's order), for a remote the stored document's digest in their place ([Q-ANS-163](#q-ans-163--a-remotes-docs-blob-validator-is-its-stored-documents-digest)),
   the version of the document's shape and the Host's markup policy (`Markup.Policy`: the renderer's version and its image origins). It is
-  computed before anything is read or rendered, so `If-None-Match` with it is answered 304 without either, and a changed policy is a changed
-  validator. A full answer renders each text once per replica (the renderer's cache of R-UI-008).
+  computed before anything is rendered, and for a remote before the document is read, so `If-None-Match` with it is answered 304 without
+  either, and a changed policy is a changed validator. A full answer renders each text once per replica (the renderer's cache of R-UI-008).
+- **Bounds of a full answer, every class.** A replica builds four at a time; a request that finds no place within 2 seconds is answered 503
+  `server_busy` with `Retry-After: 1`. What a build holds, four times its source, and then the answer until it is written, are charged to the
+  memory guard ([Q-ARCH-1080](../architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)). A
+  remote's 304 takes neither; a local one a place while its rows are read
+  ([Q-ANS-5392](#q-ans-5392--a-replica-builds-four-docs-blob-answers-at-a-time-and-charges-them-to-the-memory-guard)).
 - **Remote**: the route is an ordinary **metadata document of the remote** (R-ARCH-013): the engine fetches it from the upstream, stores it as
   received at the canonical path `collections/<ns>/<name>/docs/<version>.json` (`Classify` maps it to metadata of the package, never to an artifact),
   revalidates it like every other document and serves it through `Rewrite`. The format adds three things to the engine's path:
@@ -1533,8 +1540,8 @@ Quader (as the upstream of a remote) read; no client of the matrix does. The ver
   Host's sanitizer (R-ANS-039), under the validator above; the rest of the document passes unchanged. The engine's rules apply as they are: the credential and its host rule,
   the egress check, the rate limit, the circuit and the one-flight rule. Who triggers the fetch: a client's request for this route (another
   Quader, a Galaxy-compatible tool) and the job of R-ANS-042; **a UI read never queries the upstream** (R-API-029), it reads rows.
-- **Virtual**: the member that serves the version document (R-ANS-022, first match over the same plan) serves this document too, through its own
-  class (R-ANS-041); a caller who may not fill a remote member's cache (R-AUTHZ-008) gets the documentation of the cached or local members only.
+- **Virtual**: the first member of the plan that holds the version serves this document too, through its own class, and no later one stands in
+  for it (R-ANS-041).
 - **Setting.** `ansible.fetchDocumentation` (boolean, remote only, default `true`; the format's settings schema, R-ANS-026) switches the **job**
   and the fetch by the route off: with `false` the route answers 404 for a remote and the rows are not written; a client that wants the document
   from an upstream goes to that upstream.
@@ -1558,7 +1565,7 @@ Three management operations under the package, read by the UI (api-and-ui.md, [Q
 are bound to the generic package and version (the ids of R-API-029), because the screen already holds them; a `repository` query parameter
 (`<projectKey>/<repoKey>`) selects the repository, and without it the first repository that may be read and holds the version with a state other than `none` is
 used (local before remote, the order of the repositories list); a virtual repository in `repository` is resolved to its winner member by the
-plan of R-ANS-022. The answer names the repository it was read from.
+plan of R-ANS-022, whatever that member's documentation (R-ANS-041). The answer names the repository it was read from.
 
 | Operation | Method and path | Answer |
 |---|---|---|
@@ -1638,6 +1645,8 @@ Acceptance criteria:
 - `q=a` is `422 invalid_query`.
 - `TestR_ANS_036_AVirtualRepositorysDocumentationComesFromTheMembersItsRouteTakes` (unit): a member a claim keeps away from the name is
   not read; without the virtual engine the read is 503.
+- `TestR_ANS_036_TheDocumentationOfANamedRepositoryIsItsFirstHoldersAlone` (unit): a named virtual repository answers its first readable
+  holder, state `none` included; without `repository` the first repository with documentation answers.
 - A caller who may not read the repository gets 404 with the answer of an id that does not exist (R-API-029).
 - A caller who may read the repository and not its wiki gets what R-ANS-037 says for each of the three operations (the wiki check of R-AUTHZ-034 answered no).
 
@@ -1765,8 +1774,8 @@ Priority: **P1** · Covers: quader-only
 A remote in mode `mirror` (R-ANS-021) with `ansible.fetchDocumentation` on queues, after the archive of each version it keeps, the documentation fetch job
 of R-ANS-042 for that version; the pass does not wait for it and a job that fails does not fail the pass. The job's fetches go through the pass's
 background window (`MirrorHost.Background`, the engine's throttling and window halving on a 429 or `Retry-After`, R-REPO-054), so a mirror of many
-collections spaces its documentation requests with its archive requests. A version the pass drops (the retention rule of the mirror) loses its rows with
-its item (`ItemsRemoved`). The size of a full mirror's documentation is not measured ([H-890](#h-890--the-size-of-the-documentation-of-a-full-mirror-and-of-many-local-versions-is-not-measured)).
+collections spaces its documentation requests with its archive requests. A version the pass drops (the retention rule of the mirror) loses its rows
+once its stored document is gone too (R-ANS-043). The size of a full mirror's documentation is not measured ([H-890](#h-890--the-size-of-the-documentation-of-a-full-mirror-and-of-many-local-versions-is-not-measured)).
 
 Acceptance criteria:
 
@@ -1777,19 +1786,30 @@ Acceptance criteria:
 ### R-ANS-041 · A virtual repository shows the winner's documentation
 Priority: **P1** · Covers: quader-only
 
-The virtual class serves `docs-blob/`, and its package screens read documentation, from the member that serves the version document (R-ANS-022, first
-match), through that member's class: a local member renders its rows, a remote member serves its stored document through `Rewrite`. The member is the
-same one the version document and the archive come from, so the document and its documentation agree. The operations of R-ANS-036 take the virtual
-repository in `repository`, resolve the winner by the same plan and name the **winner** in the answer only when the caller may read that member
-(otherwise the virtual repository's key is named). A virtual repository fills no remote member's documentation on behalf of a caller who may not fill its
-cache (R-AUTHZ-008): the cached rows are served, and a member with none is skipped for documentation only if the version document would be skipped too.
-The wiki check applies to both the virtual repository and the winner (R-ANS-037).
+The virtual class serves `docs-blob/`, and its package screens read documentation, from the member the version document and the archive come from
+(R-ANS-022, first match), through that member's class: a local member renders its rows, a remote member serves its stored document through `Rewrite`.
+
+| A member, by tier and position | The walk of `docs-blob/` |
+|---|---|
+| has documentation of the version | serves it |
+| holds the version and has no documentation | ends it: 404, for a later member may hold other bytes under the number |
+| does not hold the version | goes on |
+| is a remote whose delivery rules refuse the version (R-CUR-003) | goes on: it serves neither the version document nor the archive |
+| has a wiki the caller may not read (R-ANS-037) | goes on, as past a member the caller may not read |
+| is a remote whose cache the caller may not fill (R-AUTHZ-008) | the same rules over what it has stored; its upstream is not asked |
+
+A local member holds the version when it has its row, a remote member when it answers the version document: from its stored copy while that is
+fresh, else with one request to its upstream. The last member is not asked for it
+([Q-ANS-5391](#q-ans-5391--the-first-member-that-holds-the-version-ends-the-walk-for-its-documentation)). The operations of R-ANS-036 take the
+virtual repository in `repository`, resolve the winner by the same plan and name the **winner** in the answer only when the caller may read that
+member (otherwise the virtual repository's key is named).
 
 Acceptance criteria:
 
 - A virtual repository over a local and a remote member serves, for a version only the remote has, the remote's documentation, and for one the local has,
   the local's, with the same document the member serves directly.
-- For a version in both members the first-match member's documentation is served and no entry of the other appears.
+- For a version in both members the first-match member's documentation is served and no entry of the other appears; without documentation in the
+  first-match member the answer is 404 (`TestR_ANS_041_TheDocumentationComesFromTheMemberTheVersionComesFrom`, unit, a case per row of the table).
 - A caller who may not read the first member's repository gets the second member's documentation, and the answer does not name the first.
 
 ### R-ANS-042 · The job that fetches a remote's documentation
@@ -1830,8 +1850,11 @@ Priority: **P1** · Covers: quader-only
 - **Bounds** are those of R-ANS-031 (the documentation rows of its table), applied by the generator for a local publish and by `PrepareFill` for a remote:
   512 KiB per literal and per Markdown file, 2 MiB per source read, 1 MiB per entry, 5,000 entries, 16 MiB of rows per version, 64 files; the answer of a tree is
   at most 5,000 entries. A bound crossed drops that part, sets `truncated` and warns; it never fails a publish or a fill.
-- **Eviction.** A remote's stored `docs/` document is a cache entry and is evicted like any (R-REPO-032); its rows stay until the version's item goes or the
-  next fill replaces them, because the rows are what the screens read. A restore without remote caches drops both (R-ANS-029).
+- **Eviction.** A remote's stored `docs/` document is a cache entry and is evicted like any (R-REPO-032). The rows of a version stay while its
+  archive or its stored document is there, because the rows are what the screens read, and go in the transaction that removes the last of the
+  two: an eviction, the mirror's retention or a person's deletion
+  ([Q-ANS-5390](#q-ans-5390--a-removed-archive-takes-the-documentation-no-stored-document-stands-for)). A restore without remote caches drops
+  both (R-ANS-029).
 - **Per repository.** There is no total bound per repository, only per version ([H-890](#h-890--the-size-of-the-documentation-of-a-full-mirror-and-of-many-local-versions-is-not-measured)); the measured largest set of
   rows is 3.5 MB of JSON for 833 entries (community.general) and 6.5 MB for fortinet.fortios.
 
@@ -1839,6 +1862,9 @@ Acceptance criteria:
 
 - A collection of 6,000 plugin files publishes and has 5,000 entries and `truncated`; the tree answer is under 1.5 MB.
 - The stored document of a remote is evicted and the screens still show the documentation; the route fetches it again.
+- An archive removed after its stored documents leaves no row of the version; removed before them it leaves the rows
+  (`TestR_ANS_043_ARemovedArchiveTakesTheDocumentationOnlyOnceTheDocumentIsGone`, integration `ansibleremote`), which then go with the
+  documents (`TestR_STOR_045_TheCleanupsStatementsTakeTheRowsOfWhatTheRemoteDoesNotHold`).
 
 ### R-ANS-044 · Reindex, restore and the generator version
 Priority: **P1** · Covers: quader-only
@@ -2267,8 +2293,9 @@ source). The general rule is [api-and-ui.md](../api-and-ui.md) R-API-085.
   version, the change `deprecate` or `undeprecate` and the message.
 - **Galaxy's `PATCH`** of the collection document, `PATCH v3/collections/<ns>/<name>/` with `{"deprecated": true}` or `false`, as galaxy_ng's
   clients send it, is the same operation for a local repository: `true` deprecates and keeps the message of a collection deprecated already,
-  `false` clears; the answer is `200` with the collection document
-  ([Q-ANS-161](#q-ans-161--galaxys-patch-of-the-collection-document-is-r-api-085s-deprecation-answered-with-the-document)).
+  `false` clears. The answer is `202 {"task": "<address>"}`; the change is made by then, so
+  `GET v3/collections/<ns>/<name>/tasks/<id>/` answers a task whose `state` is `completed` to whoever may read the collection
+  ([Q-ANS-5393](#q-ans-5393--galaxys-patch-is-answered-with-a-task-that-is-completed)).
 - **Served** as `deprecated: true` in the collection document of the local repository, and of a virtual repository whose first member that
   holds the collection is deprecated ([Q-ANS-131](#q-ans-131--a-remote-takes-its-upstreams-flag-from-the-collection-document-it-fills-a-virtual-its-first-members)).
   Quader serves no search of collections (`ansible-galaxy` has no collection search); the screens' list filters by it (R-API-085).
@@ -2301,9 +2328,9 @@ Acceptance criteria:
   without a document, nothing asked for a collection not held); `TestR_ANS_060_TheDescribeJobHandsTheFormatTheUpstreamOfItsRepository`
   (data port, microseconds).
 - Unit (`ansible`, milliseconds): `TestR_ANS_060_GalaxysPatchDeprecatesTheCollection` (true, true again, false, five refused bodies, a
-  missing collection); kit check 9's change case of the `PATCH`.
+  missing collection, the task read and another id's 404); kit check 9's change case of the `PATCH`.
 - Integration (`ansiblelocal`, `TestR_ANS_060_ACollectionIsDeprecatedThroughTheManagementAPIAndServed`, about three seconds with its
-  replica: the management operation, then Galaxy's `PATCH` by a reader, `true` and `false`).
+  replica: the management operation, then Galaxy's `PATCH`, by a reader refused, `true` and `false`, and its task).
 
 ## Roles through a remote
 
@@ -3881,7 +3908,9 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-74 · The virtual route walks the plan itself, local members first, and a member without documentation falls through to the next
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below. **Superseded in part** on 2026-12-26 by
+[Q-ANS-5391](#q-ans-5391--the-first-member-that-holds-the-version-ends-the-walk-for-its-documentation): the walk stays the format's own, and a
+member that holds the version ends it.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3889,7 +3918,7 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) The merged-metadata cache with a `LocalDocument` for the docs path | First match like the version document | One code path | A document cached for one caller reaches another whose wiki check differs; the winner is not known to the check |
 | (c) Stop at the first member that holds the version | Exact winner | Never mixes members | Needs the version document of every remote member first (a request each) |
 
-**Choice:** (a). **Rationale:** correctness of the wiki gate outweighs the exactness of the winner; the fall-through is listed as H-901. Revisit when T-18 gives the check a cacheable key.
+**Choice:** (a). **Rationale:** correctness of the wiki gate outweighs the exactness of the winner. Revisit when T-18 gives the check a cacheable key.
 
 **Applied in the spec:** R-ANS-041.
 
@@ -3958,14 +3987,15 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ANS-79 · The eviction of a cached archive removes the generic version as the core does and leaves the format's documentation rows
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below. **Superseded** on 2026-12-26 by
+[Q-ANS-5390](#q-ans-5390--a-removed-archive-takes-the-documentation-no-stored-document-stands-for).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The core's removal of the item and its version stands; the documentation rows stay until the repository or the cache is purged (H-900) (chosen) | R-ANS-040 | No removal hook for a cache | A viewer can reach rows of a version that is no longer listed (they need the package id, which is gone) |
+| (a) The core's removal of the item and its version stands; the documentation rows stay until the repository or the cache is purged (chosen) | R-ANS-040 | No removal hook for a cache | A viewer can reach rows of a version that is no longer listed (they need the package id, which is gone) |
 | (b) A `RemovalHook` for the remote class | Rows follow items | Clean | A hook for every eviction of a cache |
 
-**Choice:** (a). **Applied in the spec:** H-900.
+**Choice:** (a).
 
 ### Q-ANS-80 · The version document and a HEAD of an archive are probes
 
@@ -4700,8 +4730,9 @@ without delivery rules and without a held version above it passes the upstream's
 
 ### Q-ANS-161 · Galaxy's PATCH of the collection document is R-API-085's deprecation, answered with the document
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-34, H-2163 closed) — selected from the options below; it stands
-until the owner objects. **Built.** R-ANS-060.
+Status: **Decided by the development agent on 2026-12-14** (package FC-34, H-2163 closed) — selected from the options below. **Superseded in
+part** on 2026-12-26 by [Q-ANS-5393](#q-ans-5393--galaxys-patch-is-answered-with-a-task-that-is-completed): the answer is `202` with a completed
+task. **Built.** R-ANS-060.
 
 Context, read in the source on 2026-12-14 [V-code]: pulp_ansible maps `PATCH` of the collection document (`collections/index/<ns>/<name>/`
 below a distribution, and the legacy `v3/collections/<ns>/<name>/`, which redirects) to `CollectionViewSet.update`, which reads the
@@ -4712,7 +4743,7 @@ sends it (ansible-core's `lib/ansible/galaxy/api.py` has no `PATCH`).
 
 | Option | For | Against |
 |---|---|---|
-| **(a) `PATCH v3/collections/<ns>/<name>/`, the path whose `GET` Quader serves, with `deprecated` a JSON boolean required; `200` with the collection document (chosen)** | One operation with R-API-085's decision, lock and event; the answer shows the result; a body without the member is refused instead of read as `false` | A client that polls the answer's task finds none (H-3596) |
+| **(a) `PATCH v3/collections/<ns>/<name>/`, the path whose `GET` Quader serves, with `deprecated` a JSON boolean required; `200` with the collection document (chosen)** | One operation with R-API-085's decision, lock and event; the answer shows the result; a body without the member is refused instead of read as `false` | A client that polls the answer's task finds none |
 | (b) As (a), answered `202` with a task Quader keeps as completed | galaxykit's wait passes | A task store and route for an operation that is done when it answers; a task's id leads nowhere else in Quader |
 | (c) Also the distribution form `v3/plugin/ansible/content/<distro>/collections/index/<ns>/<name>/` | galaxykit's URL as written | Quader's repository is the base URL; a distribution segment it ignores would answer for a name it does not read, and no `GET` is served there |
 
@@ -4741,7 +4772,7 @@ Context: a remote's fill writes rows from five kinds of document; the cache clea
 
 | Option | For | Against |
 |---|---|---|
-| **(a) A document's rows go with it, but those of what the remote holds an archive of (chosen)** | A collection or role nobody asks for leaves the screens and the search; a cached archive keeps its first digest, its documentation and its README, which its page shows | A held version's documentation stays when its docs-blob document went: the next fill of the document rewrites it |
+| **(a) A document's rows go with it, but those of what the remote holds an archive of (chosen)** | A collection or role nobody asks for leaves the screens and the search; a cached archive keeps its first digest, its documentation and its README, which its page shows | A held version's documentation stays when its docs-blob document went, until the archive goes too (Q-ANS-5390) |
 | (b) Every row goes with its document | One rule | A cached archive loses the digest it was verified against (R-ANS-018) and its page its documentation until a client reads the version again |
 | (c) Rows stay, as before | No change | H-3650: a collection nobody asks for keeps the upstream's flag of the day its document was fetched |
 
@@ -4755,8 +4786,8 @@ kit check 34, and the statements against PostgreSQL in `TestR_STOR_045_TheCleanu
 
 ### Q-ANS-163 · A remote's `docs-blob/` validator is its stored document's digest
 
-Status: **Decided by the development agent on 2026-12-14** (package SW-4, [ansible-documentation.md](../../security/ansible-documentation.md)
-H-2473 narrowed) — selected from the options below; it stands until the owner objects. **Built.** R-ANS-035.
+Status: **Decided by the development agent on 2026-12-14** (package SW-4) — selected from the options below; it stands until the owner
+objects. **Built.** R-ANS-035.
 
 Context: a remote's validator was computed from the rows parsed out of its stored document, so a revalidation read the document (up to
 16 MiB) and parsed it (about 40 ms at 16 MiB) before it could answer 304. The remote's other documents take their validator from the
@@ -4766,11 +4797,11 @@ stored document's digest and read the body only for a full answer (`remoteReply`
 |---|---|---|
 | **(a) The digest of the stored document, the shape's version and the markup policy (`galaxydoc.StoredDocsTag`); the document is read and parsed only for a full answer (chosen)** | A revalidation costs the engine's lookup of the entry and nothing of the document; the set is a function of the document, so the digest decides it as the rows do | A change of the parser must raise the shape's version, as a change of the renderer does |
 | (b) The validator of the rows (`DocsTag`), read from `ansible_version_docs` instead of the document | One validator for every class | A read of up to 5,000 entries' rows per revalidation |
-| (c) Keep parsing per request | Nothing to build | H-2473 as it was |
+| (c) Keep parsing per request | Nothing to build | A revalidation costs as much as the document |
 
 **Choice:** (a). `If-Modified-Since` is not answered: no document of an Ansible remote sends `Last-Modified`, so a client has no date to send.
-**Applied:** `remoteDocs` and `replyDocs` of [handlers_remote_docs.go](../../../internal/formats/ansible/handlers_remote_docs.go) and
-[handlers_docs.go](../../../internal/formats/ansible/handlers_docs.go), `StoredDocsTag` of
+**Applied:** `remoteDocs` of [handlers_remote_docs.go](../../../internal/formats/ansible/handlers_remote_docs.go), `storedDocs` of
+[docs_build.go](../../../internal/formats/ansible/docs_build.go), `StoredDocsTag` of
 [galaxydoc/docs.go](../../../internal/formats/ansible/galaxydoc/docs.go). Test:
 `TestR_ANS_035_ARemotesDocumentationIsRevalidatedFromItsStoredDocumentsDigest` (unit, milliseconds, a stored document of 150 bytes).
 
@@ -5269,6 +5300,116 @@ virtual repository's own claims and pin rules count for both.
 [searchguard.go](../../../internal/formats/searchguard/searchguard.go). Tested by `TestR_ANS_020_ALookupOfAProtectedNameStaysHere`,
 `TestR_ANS_022_AMemberARolesNameIsKeptFromIsNotAskedForIt` and kit check 23 (unit).
 
+### Q-ANS-5390 · A removed archive takes the documentation no stored document stands for
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-13, H-900 closed) — selected from the options below; it stands until
+the owner objects. **Built.** R-ANS-043.
+
+Context: the cache cleanup removes a version's stored `docs-blob/` document and keeps its rows while the archive is cached (Q-ANS-162). When
+the archive went later, nothing removed them. The announced digest and the fetch row had the same rest.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A sweep in the cleanup drops rows whose stored document and archive are both gone | One statement | Rows stay until a cleanup runs, and it does not run for a person's deletion or the retention of a mirror without an unused period |
+| **(b) The removal of the archive takes them in its own transaction, when the document is gone (chosen)** | Exact for every way an archive goes | A removal reads which of its versions still have a stored document |
+| (c) The removal of the archive takes them always | Simplest | The stored document would stand without its rows: the route would serve what the screens do not show |
+
+**Choice:** (b). Whichever of the two goes last takes the rows: the document through `DropDocumentRows`, the archive through `ItemsRemoved`.
+The documentation follows the `docs-blob/` document, the announced digest the version document; each takes the fetch row with it. The read
+locks the stored documents it finds, so a cleanup that removes one at the same moment waits and sees the archive gone. Supersedes Q-ANS-79.
+
+**Applied:** `ItemsRemoved` of [remote_rows.go](../../../internal/formats/ansible/remote_rows.go), the statement
+`AnsibleRemoteStoredDocuments`. Tests: `TestR_ANS_043_ARemovedArchiveTakesTheRowsOfItsVersionThatNoStoredDocumentStandsFor` (unit),
+`TestR_ANS_043_ARemovedArchiveTakesTheDocumentationOnlyOnceTheDocumentIsGone` (integration `ansibleremote`).
+
+### Q-ANS-5391 · The first member that holds the version ends the walk for its documentation
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-13, H-901 closed) — selected from the options below; it stands until
+the owner objects. **Built.** R-ANS-041, R-ANS-036.
+
+Context: two members can hold one version number with different archives. A member that held the version without documentation did not end the
+walk, so a page could show the documentation of an archive the virtual repository does not serve.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Local members end the walk, remote ones only when their version document is stored | No upstream request | A remote whose document is not stored yet is passed, and the answer changes once it is |
+| **(b) Every member that holds the version ends it; a remote one without documentation is asked for its version document through the engine (chosen)** | Exact, and the same before and after a fill | At most one more upstream request per remote member while the document is fresh, only where a member follows |
+| (c) As before | No request | Documentation of other bytes |
+
+**Choice:** (b). A caller who may not fill a remote member's cache starts no request: the member's stored documents decide. A member whose wiki
+the caller may not read stays passed (R-AUTHZ-034). The screens follow the same rule for a named virtual repository. Such a caller's read
+also no longer records the version's documentation as `unavailable`: a refusal of the caller is no failure of the upstream. Supersedes the
+fall-through of Q-ANS-74.
+
+**Applied:** `virtualDocs`, `docsMembers`, `memberDocs` and `memberHolds` of
+[handlers_docs.go](../../../internal/formats/ansible/handlers_docs.go), `docsHolder` of
+[ansible_docs.go](../../../internal/api/v1/ansible_docs.go). Tests: `TestR_ANS_041_TheDocumentationComesFromTheMemberTheVersionComesFrom`,
+`TestR_ANS_033_ARefusedCallerIsNoFailureOfTheUpstream`, `TestR_ANS_036_TheDocumentationOfANamedRepositoryIsItsFirstHoldersAlone` (unit).
+
+### Q-ANS-5392 · A replica builds four docs-blob answers at a time and charges them to the memory guard
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-13, H-2473 closed) — selected from the options below; it stands until
+the owner objects. **Built.** R-ANS-035.
+
+Context: a full answer reads up to 16 MiB, renders it and holds the document until it is written; nothing counted how many did so at once. The
+caller's budget applies as to any document (R-LIM-004, R-LIM-006), an anonymous caller's per address, and counts requests, not memory.
+
+| First build, measured on 2026-12-26 | Answer | Held beside the source | Time |
+|---|---|---|---|
+| 6.3 MB of prose | 6.3 MB | 21 MB | 0.34 s |
+| 15.9 MB of prose | 15.9 MB | 31 MB | 0.99 s |
+| 6.3 MB of links | 15.2 MB | 46 MB | 1.5 s |
+| 6.3 MB of images | 31.2 MB | 81 MB | 1.4 s |
+
+| Option | For | Against |
+|---|---|---|
+| (a) A number of builds at a time per replica | Bounds processor time and memory | The answer waits in memory for a slow client, outside the count |
+| (b) A charge to the memory guard | Bounds memory across all routes | Four builds or forty take the same processors |
+| **(c) Both: a place while it is built, a charge until it is written (chosen)** | Each bounds what the other does not; a slow client holds no place | Two refusals, both `503 server_busy` |
+| (d) Keep the built answer in the object store | A repeated read costs a copy | A second stored form that every change of the policy makes stale |
+
+**Choice:** (c). Four places, 2 seconds of waiting, `Retry-After: 1`; the charge is four times the source, which prose stays below and markup of
+nothing but images exceeds. A remote's 304 takes neither a place nor a charge; a local one takes a place while its rows are read.
+
+**Applied:** [docs_build.go](../../../internal/formats/ansible/docs_build.go). Tests:
+`TestR_ANS_035_AReplicaBuildsAtMostItsSlotsOfDocumentationAtATime`,
+`TestR_ANS_035_ADocumentationAnswerIsChargedAndHoldsNoSlotWhileItIsWritten` (unit).
+
+### Q-ANS-5393 · Galaxy's PATCH is answered with a task that is completed
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-13, H-3596 closed) — selected from the options below; it stands until
+the owner objects. **Built.** R-ANS-060.
+
+Context: pulp_ansible answers the `PATCH` of the collection document with `202 {"task": "<href>"}`, and galaxykit polls that address until the
+`state` is neither `running` nor `waiting` (Q-ANS-161). Quader answered `200` with the document, so such a client failed after the change was made.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `200` with the collection document, as before | One request | A client that waits for the task fails |
+| (b) `202` with a task kept in a table | A task per change | Rows and their cleanup for a change that is done when it is answered |
+| **(c) `202` with a task derived from the collection, always `completed` (chosen)** | The client's wait ends at its first read; nothing is stored | Every change of a collection names the same task |
+
+**Choice:** (c). The task's id is the collection's; its times are the collection's last change; another id is 404. Reading it takes `read`, the
+`PATCH` now `deploy` alone, for its answer shows no document. Supersedes the `200` of Q-ANS-161.
+
+**Applied:** `handleCollectionPatch` and `handleChangeTask` of [deprecation.go](../../../internal/formats/ansible/deprecation.go), the route
+`ansible.collection.task`. Tests: `TestR_ANS_060_GalaxysPatchDeprecatesTheCollection` (unit), kit check 9, the `PATCH` of
+`TestR_ANS_060_ACollectionIsDeprecatedThroughTheManagementAPIAndServed` (`ansiblelocal`).
+
+### Q-ANS-5394 · The client images install every package by its hash
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-13, H-865 closed) — selected from the options below; it stands until
+the owner objects. **Built.** R-ANS-032.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Exact versions | A short file | A file replaced under its version is not noticed |
+| **(b) `pip install --require-hashes` from a file that pins every package with the SHA-256 of its files for both architectures (chosen)** | The build fails on other bytes and on a package the file does not name | The hashes are resolved again with every change of a version |
+
+**Choice:** (b). The file is given to pip as a requirements file: pip 24.0 of the older image refuses a package whose hash stands only in a
+constraint. [check-pins.mjs](../../../test/e2e/ansibleclients/check-pins.mjs) fails on a package without a hash and on an install without
+`--require-hashes`.
+
 ## What this does not cover
 
 ### H-2182 · The screen's upload needs the packages family on the UI's own endpoint
@@ -5324,13 +5465,6 @@ common word on a large mirror; the top bar's suggestions of collections do not r
 Galaxy's keyword search answers no `download_count`, so a hit of the tab Upstream's search shows none; a namespace's listing and an opened
 collection do ([Q-ANS-129](#q-ans-129--the-upstreams-tags-downloads-and-signed-state-are-optional-members-of-every-formats-catalogue)).
 Live for every Galaxy upstream.
-
-### H-3596 · A client that waits for the task of Galaxy's PATCH finds none
-
-Stage: Galaxy's `PATCH` of the collection document (R-ANS-060, Q-ANS-161). pulp_ansible answers `202` with a task, and galaxykit's
-`deprecate_collection` reads the answer's `task` and polls it; Quader changes the deprecation before it answers and answers `200` with the
-collection document, so such a client fails after the change was made. Live for automation built on galaxykit or galaxy_ng's UI client;
-`curl` and a script that reads the status work. What makes it real: such automation pointed at a Quader repository.
 
 ### H-2164 · A role read through a remote is not marked deprecated
 
@@ -5492,11 +5626,6 @@ lookup path through every member for that setup alone. Revisited when an install
 The e2e set runs ansible-core 2.17.14 and 2.21.6 (R-ANS-032, Q-ANS-49). The releases between them, and 2.22, which PyPI offers and which needs
 Python 3.13, are not run. Live: a change of the client between 2.17 and 2.21, in how it reads a document or retries, would meet Quader for the
 first time in a user's pipeline. The differences in the source (`api.py`, `token.py`, the role code) were compared for 2.17.14 and 2.21.6 only.
-
-### H-865 · The dependencies of the client images are pinned by version, not by hash
-
-`constraints-2.17.txt` and `constraints-2.21.txt` pin every package by exact version. A file that PyPI replaced under the same version would
-not be noticed by the build. Dormant: PyPI refuses a replacement of a file; real when a project is yanked and re-uploaded by another party.
 
 ### H-866 · The guide's statements about roles are not run
 

@@ -52,6 +52,7 @@ internal/formats/ansible/
 ├── inspect.go            # Inspect: the archive reader and the path/identity check
 ├── publish.go            # the publish: the multipart reader, the order of the checks, the import task, the repeat
 ├── handlers_local.go     # the read operations, the download and the task read of the local class
+├── docs_build.go         # serveDocs: the answer of docs-blob/ in every class, its slots and its memory charge (Q-ANS-5392)
 ├── hooks.go              # OnCommit (the version, its row and task), OnItemsRemoved (the tombstone), the fill and removal hooks of other classes
 ├── copy.go               # OnItemsCopied: a version copied in from another repository, from the source's rows (R-ANS-012)
 ├── view.go               # the package screens' adapter; servecheck.go: the withheld archive
@@ -90,7 +91,8 @@ internal/config/ansible.go     # the ansible: section
 | `ansible.version.docs` | `GET v3/collections/{ns}/{name}/versions/{version}/docs-blob/` | Metadata | read of the wiki ([ansible-docs.md](ansible-docs.md)) | all |
 | `ansible.artifact.get` | `GET v3/artifacts/collections/{file}` | Download | read | all |
 | `ansible.collection.publish` | `POST v3/artifacts/collections/` | Upload | deploy | local, virtual |
-| `ansible.collection.deprecate` | `PATCH v3/collections/{ns}/{name}/` with `{"deprecated": …}` (Q-ANS-161) | Admin | deploy, and read for the answer | local |
+| `ansible.collection.deprecate` | `PATCH v3/collections/{ns}/{name}/` with `{"deprecated": …}`, answered `202` with a task (Q-ANS-5393) | Admin | deploy | local |
+| `ansible.collection.task` | `GET v3/collections/{ns}/{name}/tasks/{id}/`: that task, always completed and stored nowhere | Metadata | read | local |
 | `ansible.import.get` | `GET v3/imports/collections/{id}/` | Metadata | read | local, virtual |
 | `ansible.roles.find` | `GET v1/roles/` | Volatile | read | remote, virtual |
 | `ansible.role.versions` | `GET v1/roles/{id}/versions/` | Metadata | read | remote, virtual |
@@ -209,7 +211,8 @@ where the tombstone withheld a live archive (Q-ANS-172, Q-ARCH-1515).
 
 **How the other classes hook in.** A class file registers `registerClass`, its handlers with `registerHandler(class, route, build)` and `registerBinder` (per-replica metrics), all from `init`.
 The remote adapter implements `FillCommitter` (the commit of a cached archive) and `RemovalHook` (the removal of its items), which `OnCommit` and
-`OnItemsRemoved` find on it; a virtual adapter may implement `RemovalHook` too.
+`OnItemsRemoved` find on it. The remote's `ItemsRemoved` ([remote_rows.go](../../internal/formats/ansible/remote_rows.go)) drops the documentation
+and the announced digest of a removed archive whose stored documents are gone (Q-ANS-5390). A virtual adapter may implement `RemovalHook` too.
 
 ## Tests
 

@@ -30,7 +30,7 @@ The backend and the screens are built; the end-to-end rows and the browser journ
 | The publish | `Inspect` runs the generator in the one pass; `OnCommit` puts the rows with the version; `OnItemsRemoved` removes them; the warnings are messages of the import task | built |
 | The upstream parser and the document renderer | [galaxydoc/docs.go](../../internal/formats/ansible/galaxydoc/docs.go) | built |
 | `Host.Markup`, `NoMarkup`, the kit's stand-in, the composition root's value | [markup.go](../../internal/formats/markup.go), [formattest/markup.go](../../internal/formats/formattest/markup.go), [app/wire_markup.go](../../internal/app/wire_markup.go) | built |
-| The route `ansible.version.docs` | [handlers_docs.go](../../internal/formats/ansible/handlers_docs.go) (local, virtual), [handlers_remote_docs.go](../../internal/formats/ansible/handlers_remote_docs.go) (remote) | built |
+| The route `ansible.version.docs` | [docs_build.go](../../internal/formats/ansible/docs_build.go) (the answer of every class), [handlers_docs.go](../../internal/formats/ansible/handlers_docs.go) (local, virtual), [handlers_remote_docs.go](../../internal/formats/ansible/handlers_remote_docs.go) (remote) | built |
 | The remote fill | `PrepareFill`, `OnFill`, `queueDocs` and `docsAddress` in [remote.go](../../internal/formats/ansible/remote.go) | built |
 | The job `ansible-docs-fill` | [jobs.go](../../internal/formatdata/ansible/jobs.go), [docs_job.go](../../internal/formatdata/ansible/docs_job.go), wired in [wire_ansible.go](../../internal/app/wire_ansible.go) | built |
 | The setting `ansible.fetchDocumentation` | [settings.schema.json](../../internal/formats/ansible/settings.schema.json), `AnsibleSettings` in [api/openapi.yaml](../../api/openapi.yaml) | built |
@@ -46,11 +46,13 @@ The backend and the screens are built; the end-to-end rows and the browser journ
 
 **Changelog of a remote.** `InspectFill` reads a cached archive with a `docgen.ChangelogReader` as its tap; `CommitFill` writes the changelog (or the row `none`) after the version row. The reindex of a remote (`remoteChangelogs` in [reindex.go](../../internal/formatdata/ansible/reindex.go)) reads it again from the stored archive for a row that is missing or older; the task `describe` queues that reindex through its Ansible Galaxy entry (`ReindexPort`, wired in [wire_remote_describe.go](../../internal/app/wire_remote_describe.go)), and a worker that starts queues the task while a repository is left, so raising `docgen.Version` needs no operator.
 
-**Remote.** The fill of a version document records the address of the documentation as a URL-map row and, with `fetchDocumentation` on, queues the job (`queueDocs`); the job asks the engine for the stored document, whose `PrepareFill` parses it and whose `OnFill` writes the rows. A client's request for the route takes the same path inline. The route renders from the parsed stored document through the Host's sanitizer; the stored bytes stay as received.
+**Remote.** The fill of a version document records the address of the documentation as a URL-map row and, with `fetchDocumentation` on, queues the job (`queueDocs`); the job asks the engine for the stored document, whose `PrepareFill` parses it and whose `OnFill` writes the rows. A client's request for the route takes the same path inline. The route renders from the parsed stored document through the Host's sanitizer; the stored bytes stay as received. The rows of a version go with the last of its stored document (`DropDocumentRows`) and its archive (`ItemsRemoved`), both in [remote_rows.go](../../internal/formats/ansible/remote_rows.go) (Q-ANS-5390).
 
-**Virtual.** `virtualDocs` takes the resolver's plan and tries the members by tier and position (Q-ANS-74).
+**The answer.** A class hands `serveDocs` a `docsSource`: the validator and the size where they are known without reading, and `load`. `buildDocs` answers a held validator, else takes one of the replica's `docsSlots`, charges `docsBuildFactor` times the source to the memory guard, loads and renders; the slot goes back before the write, the answer's own charge after it (Q-ANS-5392). A text added to `rows.DocSet` must count in `TextBytes`.
 
-**Screens.** `resolveDocs` takes the repositories of the version details, local before remote, and the first whose state is not none (Q-API-264).
+**Virtual.** `virtualDocs` takes the resolver's plan and tries the members by tier and position. The first with documentation is served; the first that holds the version without any ends the walk (`memberHolds`, Q-ANS-5391); one whose wiki the caller may not read is passed.
+
+**Screens.** `resolveDocs` takes the repositories of the version details, local before remote, and the first whose state is not none (Q-API-264); of a repository the caller names, the first the caller may read, whatever its state (`docsHolder`).
 
 **Links.** The entry operation converts the prose with a `docgen.Links` of the entry: the paths of its options (with aliases) and return
 values, and, only when the entry's source names another entry (`M(`, `P(`, a `#`, a see-also list), the names of the version's tree, read
@@ -103,7 +105,7 @@ answers `formattest.StandInMarkup`, which escapes: a unit test that uses it prov
 | `test/integration/ansiblelocal/docs_test.go` | publish, the operations, the route, the links of a prose to a second collection and to `ansible.builtin` (R-ANS-048), the reindex (rows that are missing and rows of an older generator, R-ANS-044), the warnings, the metrics of the generation and the reads (R-ANS-045) |
 | `test/integration/ansibleremote/docs_list_test.go` | the changelog of a cached archive, and its row read again from the archive by the reindex the task describe queues (R-ANS-053) |
 | `test/integration/ansibleremote/docs_test.go` | the fetch once, the sanitized serving, the states, the setting, a foreign `href`, the stored document evicted while its rows stay (R-ANS-043), the metrics of the fill (R-ANS-045) |
-| `test/integration/ansiblevirtual/docs_test.go` | the first member that has documentation |
+| `test/integration/ansiblevirtual/docs_test.go` | the documentation of the member that holds the version |
 | `test/integration/ansiblevirtual/wiki_test.go` | a caller who reads the artifacts and not the wiki of the local member: the virtual repository serves the remote member's documentation, the local member's route answers 404, its version document 200 |
 | `TestR_ANS_021_APassOfTheCollectionIndexStoresTheCollectionsThePatternsSelect` in [mirror/ansible_test.go](../../test/integration/mirror/ansible_test.go) | a mirror pass queues the documentation fetch of every version it keeps (R-ANS-040) |
 
@@ -122,5 +124,7 @@ Held at the unit tier and not repeated at the integration tier (the rule of [CLA
 | `TestR_ANS_035_TheDocsBlobDocumentIsMetadataOfItsVersion`, `TestR_ANS_003_TheRouteTable` | the route and the canonical path of the stored document |
 | `TestR_ANS_035_ARevalidationOfTheDocumentationRendersNothing` | the validator of `docs-blob/` is computed from the rows and the markup policy before the rendering (`serveDocs`, `galaxydoc.DocsTag`) |
 | `TestR_ANS_035_ARemotesDocumentationIsRevalidatedFromItsStoredDocumentsDigest` | a remote's validator is its stored document's digest with the policy: a revalidation reads, parses and renders nothing (`remoteDocs`, `galaxydoc.StoredDocsTag`, Q-ANS-163) |
+| `TestR_ANS_035_AReplicaBuildsAtMostItsSlotsOfDocumentationAtATime`, `TestR_ANS_035_ADocumentationAnswerIsChargedAndHoldsNoSlotWhileItIsWritten` | the bounds of the answer |
+| `TestR_ANS_041_TheDocumentationComesFromTheMemberTheVersionComesFrom` | a case per rule of the virtual walk |
 | `TestR_ANS_037_EverySurfaceAsksTheWikiGate`, `TestR_ANS_037_TheDocumentListsTheWikiOperations` | the seam and the marker |
 | `TestR_ANS_039_SanitizeHTMLAppliesTheREADMEPolicyToForeignHTML`, `TestR_ANS_039_TheHostMarkupRunsThePolicyOfTheREADMERenderer` | the one policy behind `Markup` |
