@@ -4071,6 +4071,8 @@ Outcome classification:
   returned. The bound counts from the end of the metadata period and applies to a failed or slow
   refresh and to an open circuit; offline mode, the cache view and a caller without the populate
   right serve any stored entry (Q-REPO-96).
+- An answer that says the document lies under another name now, which a format reads from the redirects (R-REPO-039), is no failure of the
+  upstream: it counts as none, nothing is stored or remembered, and the copy stored before is not served stale.
 - One immediate retry after 250 ms MUST be made for a connection failure that occurred before any
   request byte was sent, except a connect timeout: TCP retransmitted its SYN within `connectTimeoutMs`
   (10 s by default) already, and a second attempt would only double the stall (Q-REPO-499). A DNS error,
@@ -4906,6 +4908,10 @@ Priority: **MVP** · Covers: RMT-012
   (Q-ARCH-199).
 - The entry is stored under the original request key; the final URL is recorded as `upstream_url`, within the bound of R-REPO-025.
   Redirect responses themselves are not cached.
+- A format MAY read the chain of redirects within the upstream's origin (`upstreamurl.WithinOrigin`) and refuse the answer because the
+  upstream has it under another name now (`errs.ErrUpstreamMoved`). Nothing is then stored under the asked key. A pass and a background
+  download do not ask again, since every attempt is told the same. Hugging Face does so ([formats/huggingface.md](formats/huggingface.md)
+  R-HF-002), and the generic format for a name that moves ([formats/generic.md](formats/generic.md)).
 
 Configuration:
 

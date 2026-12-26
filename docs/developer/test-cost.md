@@ -6840,3 +6840,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 No client and no end-to-end case; the client images of the set `ansible` install the same packages, now by hash. With 25 formats nothing
 grows: the documentation is Ansible's own. The memory of a build was measured once and is no test
 ([Q-ANS-5392](../spec/formats/ansible.md#q-ans-5392--a-replica-builds-four-docs-blob-answers-at-a-time-and-charges-them-to-the-memory-guard)).
+
+## 316. What the former names of a Hugging Face remote add (GAP-18a, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | `moved_test.go`: which redirect moves a name (15 chains), the name document, the redirect of the 28 examples of the read routes, a name learned and asked again, through a virtual repository, in the lookup | under 0.1 s | names of a few bytes, the fixture's documents | none measurable |
+| Unit, `internal/upstreamurl`, `internal/proxy`, `internal/formathost` | `TestR_REPO_039_TheChainWithinTheOrigin`, `TestR_REPO_029_AMovedDocumentIsNotAnsweredStale`, `TestR_REPO_041_AMovedNameIsPermanentForThePassAndTheQueue` | under 0.05 s | two answers of 80 KiB at a loopback upstream | none measurable |
+| Unit, `test/hfstub` | `TestR_HF_002_TheStubsFormerNamesRedirect` | under 0.05 s | answers of a few hundred bytes | none measurable |
+| Integration, `huggingfaceremote` | `TestR_HF_002_AFormerNameIsAnsweredWithTheCurrentOne`, three subtests | 1.4 s with its installation | documents of a few hundred bytes, one file of 777 bytes | 1.4 s in the area's shard |
+| Integration, `huggingfacevirtual` | one subtest in the installation of the area's one test | 0.1 to 0.3 s | model infos of a few hundred bytes | under 0.5 s in the area's shard |
+| End to end, set `huggingface` | one `hf download` of one file more in an existing case | not run here; about 3 s by the case's other downloads | one file of under 1 KB | 3 s in the set's leg, no other leg |
+
+With 25 formats nothing grows: the names are the Hub's own, and what the engine does with a moved document is tested once.

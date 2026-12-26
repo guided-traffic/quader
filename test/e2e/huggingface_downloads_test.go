@@ -36,9 +36,9 @@ const (
 // of it in a home of its own, and that file again from its cache; the environment is the setup's (R-HF-013). The client has hf_xet
 // installed: every file reaches it by a GET of resolve, so no Xet signal led it elsewhere (R-HF-008). The second download of the one file
 // sends a HEAD of resolve and nothing else of the format's routes, and Quader answers it from the stored listing without asking the
-// upstream (R-HF-006).
+// upstream (R-HF-006). A download by a former name of the model follows Quader's redirect and holds the same file at the same commit (R-HF-002).
 //
-// e2e, set huggingface: three `hf download` of a model of four files of 1.5 KB; about 10 seconds beyond the fixture.
+// e2e, set huggingface: four `hf download` of a model of four files of 1.5 KB; about 13 seconds beyond the fixture.
 func TestHuggingFace_R_HF_001_HfDownloadsAModelAndAFileAndAgainFromItsCache(t *testing.T) {
 	fx := hfFx(t)
 	fx.remoteRepo(t, hfRemoteRepo)
@@ -52,12 +52,12 @@ func TestHuggingFace_R_HF_001_HfDownloadsAModelAndAFileAndAgainFromItsCache(t *t
 	start := time.Now()
 
 	// download runs a download in a home and returns the files of the model's snapshots in the client's cache, by "<commit>/<path>", and
-	// what Quader answered. What hf prints is its own (a path in one output format, a table in another) and is shown only on a failure.
+	// what Quader answered; the cache holds one model, under the name the client asked for. What hf prints is its own (a path in one output format, a table in another) and is shown only on a failure.
 	download := func(t *testing.T, home, command string) (map[string][]byte, hfServed) {
 		t.Helper()
 		before := hfServedNow(t)
 		out := hfMust(t, hfHF, home, token, "set -e\n"+env+strings.TrimSpace(command)+" >\"$HOME/hf.log\" 2>&1 || { cat \"$HOME/hf.log\"; exit 1; }\n"+
-			hfFilesScript(`"$HOME/.cache/huggingface/hub/models--t--tiny/snapshots"`))
+			hfFilesScript(`"$HOME"/.cache/huggingface/hub/models--*/snapshots`))
 		return hfFiles(t, out), hfServedNow(t).since(t, before)
 	}
 	// same checks that the cache holds the files, the model's at the commit main names, in the snapshot of that commit and no other.
@@ -90,6 +90,12 @@ func TestHuggingFace_R_HF_001_HfDownloadsAModelAndAFileAndAgainFromItsCache(t *t
 			t.Errorf("Quader answered %v GETs of resolve for the %d files of the model, want one each; it answered %s", served[hfFileGET], len(all), served)
 		}
 		t.Logf("hf: the whole model: %s", served)
+	})
+
+	t.Run("R-HF-002 hf downloads a file by a former name of the model", func(t *testing.T) {
+		former := strings.Replace(strings.TrimSpace(install), hfstub.ModelTiny, hfstub.MovedModel, 1) + " config.json"
+		files, _ := download(t, hfHome(t, hfHF), former)
+		same(t, files, "config.json")
 	})
 
 	home := hfHome(t, hfHF)

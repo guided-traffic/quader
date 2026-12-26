@@ -594,3 +594,42 @@ func TestR_HF_051_TheStubsDatasets(t *testing.T) {
 		t.Errorf("a moved branch of the dataset: %s %v, the convert ref %s", moved, err, after.SHA)
 	}
 }
+
+// TestR_HF_002_TheStubsFormerNamesRedirect: a request by a former name answers as the Hub did on 2026-12-26: 307 with a relative Location of
+// the same path and query under the current name and a text that names it, by GET and by HEAD, on the API's routes and on resolve; a
+// credential the Hub does not know is refused first; Mode.Moved renames a repository between two requests, whose commits its new name
+// serves.
+func TestR_HF_002_TheStubsFormerNamesRedirect(t *testing.T) {
+	h := start(t)
+	for path, want := range map[string]string{
+		"/api/models/tiny-legacy":                                             "/api/models/t/tiny",
+		"/api/datasets/tickets-legacy/revision/main":                          "/api/datasets/t/tickets/revision/main",
+		"/api/datasets/tickets-legacy/tree/main?recursive=true&expand=false":  "/api/datasets/t/tickets/tree/main?recursive=true&expand=false",
+		"/api/datasets/tickets-legacy/refs":                                   "/api/datasets/t/tickets/refs",
+		"/datasets/tickets-legacy/resolve/main/README.md":                     "/datasets/t/tickets/resolve/main/README.md",
+		"/tiny-legacy/resolve/main/config.json":                               "/t/tiny/resolve/main/config.json",
+		"/api/datasets/tickets-legacy/revision/" + url.PathEscape("refs/a b"): "/api/datasets/t/tickets/revision/refs%2Fa%20b",
+	} {
+		a := h.get(path)
+		if a.status != http.StatusTemporaryRedirect || a.header.Get("Location") != want || string(a.body) != "Temporary Redirect. Redirecting to "+want ||
+			a.header.Get("RateLimit") == "" {
+			t.Errorf("GET %s: %d %q %s, want 307 to %s", path, a.status, a.header.Get("Location"), a.body, want)
+		}
+		if a := h.do(http.MethodHead, path); a.status != http.StatusTemporaryRedirect || a.header.Get("Location") != want || len(a.body) != 0 {
+			t.Errorf("HEAD %s: %d %q, want 307 to %s", path, a.status, a.header.Get("Location"), want)
+		}
+	}
+	if a := h.get("/api/models/"+MovedModel, "Authorization", "Bearer unknown"); a.status != http.StatusUnauthorized {
+		t.Errorf("an unknown credential: %d, want 401", a.status)
+	}
+
+	was, _ := h.stub.Commit(ModelPaged, DefaultBranch)
+	h.stub.SetMode(Mode{Moved: map[string]string{ModelPaged: "t/paged-new"}})
+	if a := h.get("/api/models/" + ModelPaged + "/refs"); a.status != http.StatusTemporaryRedirect || a.header.Get("Location") != "/api/models/t/paged-new/refs" {
+		t.Errorf("a name moved by the mode: %d %q", a.status, a.header.Get("Location"))
+	}
+	var info modelInfo
+	if a := h.get("/api/models/t/paged-new"); a.status != http.StatusOK || json.Unmarshal(a.body, &info) != nil || info.ID != "t/paged-new" || info.SHA != was.SHA {
+		t.Errorf("the current name: %d %s", a.status, a.body)
+	}
+}

@@ -283,7 +283,8 @@ func (w *memberWalk) localHolds(ctx context.Context, mrq *formats.Request) (bool
 }
 
 // cacheHolds says whether a remote member's cache holds a document of the package, or of the commit named, without a request to its
-// upstream: the commit's info or listing; else the revision's info or the info of the default branch.
+// upstream: the commit's info or listing; else the revision's info or the info of the default branch; else the name the upstream moved the
+// package to, which the member answers with the redirect to it (moved.go).
 func (w *memberWalk) cacheHolds(ctx context.Context, mrq *formats.Request) (bool, error) {
 	paths := []string{RevisionInfoPath(w.id, w.commit), ListingPath(w.id, w.commit)}
 	if !w.byCommit {
@@ -300,18 +301,26 @@ func (w *memberWalk) cacheHolds(ctx context.Context, mrq *formats.Request) (bool
 			return false, err
 		}
 	}
-	return false, nil
+	err := askName(ctx, &cv, w.id)
+	if moveIn(err) != nil {
+		return true, nil //nolint:nilerr // the member answers a former name with its redirect
+	}
+	return false, err
 }
 
 // upstreamHolds asks a remote member's upstream for the revision through the member's cache (R-HF-004): a package the upstream has holds
 // a branch or a tag it lacks too, which the member answers 404 RevisionNotFound; a commit the upstream lacks is a miss, so that the next
-// member that holds it serves it.
+// member that holds it serves it. A package the upstream has under another name is held as well (moved.go).
 func (w *memberWalk) upstreamHolds(ctx context.Context, mrq *formats.Request) (bool, error) {
 	rev := w.rev
 	if w.byCommit {
 		rev = w.commit
 	}
 	_, err := resolveRevision(ctx, mrq.Host, mrq, w.id, rev)
+	if moveIn(err) != nil {
+		_ = askName(ctx, mrq, w.id) // asked here, the name is stored when the member's handler reads it
+		return true, nil            //nolint:nilerr // the member answers a former name with its redirect
+	}
 	if e, ok := errs.As(err); ok && e.Kind == errs.NotFound && !w.byCommit && e.Headers[headerErrorCode] == codeRevisionNotFound {
 		return true, nil
 	}

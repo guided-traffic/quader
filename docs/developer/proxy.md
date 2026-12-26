@@ -598,7 +598,9 @@ stored entry like a waiter, with every header of a stored answer. A streamed ans
 | the commit, unless the address fixes the digest (`DigestAddressed` above: the tail then leaves in `tailAtVerification`) | `items.Commit`, then `finishTail` | the flight's error, the stream cut |
 
 A new place that refuses what the upstream sent ends with `fetcher.refuse`; before a byte of the body was read, with `clientFailure`
-alone (`admitBody`). The class `Describe` gives the refusal decides whether it is remembered at once: give `content_refused` or `bound` only
+alone (`admitBody`). A format whose `AcceptResponse` finds that the upstream has the document under another name returns an error that wraps
+`errs.ErrUpstreamMoved`: `admitBody` stores nothing and counts no failure, `metadataAnswer` does not fall back to the stored copy, and
+`mapFill` and `mapGate` of [mirror_host.go](../../internal/formathost/mirror_host.go) end the package of a pass (R-REPO-029, R-REPO-039). The class `Describe` gives the refusal decides whether it is remembered at once: give `content_refused` or `bound` only
 to what the bytes alone decide.
 
 `stream.finish` is idempotent, so the tail goes out once. With the object store down a body that was held back (a hook, or a body within

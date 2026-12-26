@@ -113,6 +113,11 @@ package, never the bare ID, so nothing granted for the one opens the other:
 | A Xet write session (Q-HF-109) | a tag of the caller, the package and a nonce | 404 as an unknown session |
 | The rows of commits and refs (migration 00318) | the column `package` | none: each package has its own rows |
 
+A name the upstream moved is no package of a remote ([R-HF-002](../spec/formats/huggingface.md#r-hf-002--names-revisions-and-canonical-paths)). The remote keeps the former name alone and answers it with a
+redirect to its own address of the current one, so a delivery rule, a claim and a grant decide each request on the name it carries, and
+nothing is delivered under a former name. A request a rule refuses is not told the current name. The redirect never leaves the repository
+the client asked, and through a virtual repository it names the virtual one.
+
 Permissions read the path, so a pattern names either kind: `datasets/**` the datasets, as an include or an exclude (R-HF-040).
 
 ## No answer about what is stored elsewhere

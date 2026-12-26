@@ -286,6 +286,10 @@ func (e *Engine) metadataAnswer(ctx context.Context, rq Request, st *reqState, h
 		// The global offline switch cut the refresh: the stored copy answers, as it answers every request after the switch (step 6).
 		e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
 		return held.doc(servedStale()), nil
+	case errors.Is(res.err, errs.ErrUpstreamMoved):
+		// The upstream answered, and what it said is that the document lies elsewhere: the copy stored before the move is no answer to
+		// it, whatever maxStaleSeconds says (R-REPO-029).
+		return nil, withStatus(res.err, failedStatus(res.err, res.status))
 	case res.err != nil:
 		if held.found && e.mayServeStale(rem, held.en) {
 			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)

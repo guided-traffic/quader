@@ -107,7 +107,6 @@ Not verified, and to be proven by the package that builds the mechanism (each na
 - the Hub's page size of a tree;
 - whether a model's default branch can be other than `main` (a request without a revision is answered with `main`'s model info,
   R-HF-004);
-- how the Hub answers a one-segment legacy name (`gpt2`) and a case variant of a name (a redirect is expected);
 - whether the Hub sends `Retry-After` with a 429.
 
 </details>
@@ -178,13 +177,13 @@ Sources: `huggingface_hub` 2.7.0 with `hf_xet` 1.8.2, the versions of the e2e im
 | A dataset's refs name `branches`, `converts` and `tags`; `stanfordnlp/imdb`: `converts: [{"name": "parquet", "ref": "refs/convert/parquet", "targetCommit": "ffbabfbb…"}]`; `revision/refs%2Fconvert%2Fparquet` answers that commit, whose files are `.gitattributes` and `plain_text/{test,train,unsupervised}/0000.parquet`, without `cardData` | [V-live] `api/datasets/stanfordnlp/imdb/refs`, `…/revision/refs%2Fconvert%2Fparquet` | R-HF-043 |
 | A dataset info has the members `_id`, `author`, `cardData`, `createdAt`, `description`, `disabled`, `downloads`, `gated`, `id`, `lastModified`, `likes`, `private`, `sha`, `siblings`, `tags`, `usedStorage` among others; imdb's `cardData` names `license: [other]`, `task_categories: [text-classification]`, `size_categories: [10K<n<100K]`, `configs` and `dataset_info` | [V-live] `api/datasets/stanfordnlp/imdb` | R-HF-043, R-HF-047 |
 | A gated dataset's info and `README.md` answer anyone; a `HEAD` of a data file without an account answers 401 with `X-Error-Code: GatedRepo`, `WWW-Authenticate: Bearer` and "Access to dataset … is restricted. You must have access to it and be authenticated to access it." | [V-live] `bigcode/the-stack-smol` (`gated: "auto"`) | R-HF-043 |
-| A one-segment legacy name answers `307` to its ID: `api/datasets/imdb` to `/api/datasets/stanfordnlp/imdb` | [V-live] | H-4303 |
+| A former name of a model or a dataset, and a name in another case, answers `307` on every route asked, with a relative `Location` that is the same path under the current name with the query kept, and the text "Temporary Redirect. Redirecting to …": `GET` and `HEAD api/models/gpt2` to `/api/models/openai-community/gpt2`; `api/datasets/imdb` with `/revision/main`, `/tree/main?recursive=true&expand=false` and `/refs`, and `HEAD datasets/imdb/resolve/main/README.md`, to the same under `stanfordnlp/imdb`; `api/models/OpenAI-Community/GPT2` to `/api/models/openai-community/gpt2` | [V-live] on 2026-12-26, seven anonymous requests | R-HF-002 |
 | The Hub's search of datasets, `api/datasets?search=imdb&limit=3`, answers a list of `{id, gated, private, lastModified, downloads, …}` and `Link: rel="next"` with a cursor; the answers carry `RateLimit: "api";r=…;t=…` as a model's do | [V-live] | R-HF-048 |
 | GLUE's card, a dataset of eleven configurations, is 35,296 bytes | [V-live] `X-Linked-Size` of `datasets/nyu-mll/glue/resolve/main/README.md` | Q-HF-3640 |
 | The `datasets` library and its dependencies add about 80 MB of wheels (pyarrow 51.9 MB, numpy 15.3 MB, pandas 11.6 MB, for `linux/arm64`) and 327 MB to the installed packages (43.8 MB with `hf` alone, 370.7 MB with `datasets`) | [V-run] `du` of `site-packages` | Q-HF-149 |
 
 Not verified, and to be proven by the package that builds the mechanism: whether Polars' and DuckDB's own `hf://` readers read
-`HF_ENDPOINT`; whether the Hub redirects a file of a legacy one-segment name (`datasets/imdb/resolve/…`) as it redirects its info; the
+`HF_ENDPOINT`; the
 Hub's page size of a dataset's tree; a convert other than `parquet`.
 
 </details>
@@ -253,13 +252,24 @@ to 193 bytes by [00276](../../../internal/meta/postgres/migrations/00276_hugging
 - **Model ID.** What the client's `validate_repo_id` takes [V-code]: one or two segments joined by `/`, each of 1 to 96 characters
   `A-Z a-z 0-9 . _ -`, not starting or ending with `.` or `-`, without `--` or `..`, the whole not ending in `.git`
   ([Q-HF-124](#q-hf-124--a-model-id-is-what-the-pinned-clients-validate_repo_id-takes)). Another string is no name: 404 `RepoNotFound`. A one-segment
-  name is passed to the upstream as written; a redirect the upstream answers is followed (R-REPO-039) [NV]. The first segment `api`,
+  name is passed to the upstream as written. The first segment `api`,
   `datasets`, `spaces`, `kernels` and `buckets` is refused as a name, because the routes below or the Hub's other repository types take
   those words (R-HF-042); so is a second segment that is a word of
   the routes (`resolve`, `revision`, `tree`, `refs`, `paths-info`, `xet-read-token`; from L3 also `preupload`, `commit`, `branch`, `tag`,
   `xet-write-token`) or a commit, so that every request path reads one
   way ([Q-HF-17](#q-hf-17--a-second-segment-that-is-a-word-of-the-routes-is-no-model-name)). A local model's ID has two segments
   (R-HF-020).
+- **A name the upstream moved** ([Q-HF-7510](#q-hf-7510--a-former-name-is-answered-with-a-redirect-to-the-current-one)): where the upstream answers a
+  request by one name with a redirect, within its origin, to the same route under another valid name, the asked one is a former name and no
+  package. A remote stores nothing the redirect leads to under it, only the current name, kept for the metadata period and asked again
+  after it with a `HEAD` of the info. Every read route (the info, a revision, the refs, the tree, `paths-info`, a file by `GET` and `HEAD`, the
+  Xet read token, and a dataset's twins) answers the former name with `307` and `Cache-Control: no-store`; its `Location` is a relative
+  reference with an absolute path: the address the client used, the same route under the current name, the query as it came. The
+  client's next request is decided on the current name. A redirect to another route, to `api/resolve-cache`, to the CDN or to another
+  origin moves no name (R-REPO-039); one to the same route under a string that is no name is 502 `upstream_failed`.
+  A document stored before the move is not answered stale once the upstream names the current one (R-REPO-029). A background download
+  or a pass that asks by a former name ends at once, and its failure names the current one. The tab **Upstream** finds a package by its
+  former name under the current one.
 - **Revision.** A branch, a tag or a commit, one path segment; an encoded `/` stays inside it (`refs%2Fpr%2F1`) [V: `Params`]. A string of
   40 hexadecimal characters is a commit, compared in lower case; anything else names a branch or a tag and resolves to a commit by R-HF-004.
   A revision holds no control character or backslash, is not `.` or `..` and has at most 255 bytes; its `/` is escaped again in the
@@ -280,12 +290,18 @@ to 193 bytes by [00276](../../../internal/meta/postgres/migrations/00276_hugging
   | Model info without a revision: the mirror's discovery, and an unknown model told from an unknown revision (R-HF-010) | `api/models/{org}/{name}` | metadata, 600 s |
   | The listing of a commit (R-HF-005) | `api/models/{org}/{name}/tree/{commit}` | metadata, immutable |
   | The refs | `api/models/{org}/{name}/refs` | metadata, 600 s |
+  | The current name of a name the upstream moved | `names/models/{id}` | metadata, 600 s |
 
 - **Coordinates.** The package is the model ID; a version is a commit. A version's screen names the branches and tags that resolve to it
   in the stored refs (R-HF-014). A dataset's paths are the twins below `datasets/` and `api/datasets/` (R-HF-041).
 
 Acceptance criteria (unit): the grammar's table of names, revisions and paths, each refused case with its error code; the names a write
-stores beside those a listing may hold; the canonical path of each row above from a request.
+stores beside those a listing may hold; the canonical path of each row above from a request; which redirect moves a name
+(`TestR_HF_002_WhichRedirectOfTheUpstreamMovesAName`), the redirect of every read route's examples
+(`TestR_HF_002_EveryReadRouteRedirectsAFormerName`), a name learned, kept and asked again
+(`TestR_HF_002_AFormerNameIsLearnedKeptAndAskedAgain`). Integration (`huggingfaceremote`,
+`TestR_HF_002_AFormerNameIsAnsweredWithTheCurrentOne`): a former name leaves its name alone in the store, a rule holds for the name each
+request carries, a name moved while its documents are stored redirects after the period. e2e: `hf download` by a former name.
 
 ### R-HF-003 · The routes
 Priority: **P2** · Covers: PKG-HF-006, PKG-HF-007, PKG-HF-018
@@ -511,7 +527,8 @@ Integration `TestR_HF_009_TheRemotesTokenReadsAModelOnlyItsAccountMayRead` (HF-3
   caller's username, so `hf auth login --token` accepts a Quader token in either spelling: the client needs `name` alone and stores the
   token as `oauth-<name>`, since the answer has no `auth.accessToken.displayName` [V-code `_validate_and_save_token` of `_login.py`,
   huggingface_hub 2.7.0]. The client's token never leaves Quader: Quader answers every route itself and never
-  redirects a client to the upstream or the CDN.
+  redirects a client to the upstream or the CDN. The one redirect it answers leads to the same repository of Quader, from a former name to
+  the current one (R-HF-002).
 - **The upstream** is reached anonymously or with one Hub access token per remote: `authMode: bearer` with the token as the password
   (R-REPO-033), sent to `huggingface.co` only, never to the CDN (no extra host receives it, R-REPO-039). The token gives every reader of
   the remote what its Hub account may read: its private models and the gated models it accepted
@@ -1626,7 +1643,8 @@ flowchart LR
   a model resolves to one member per request: R-REPO-019's members in order after claims and pin rules (R-REPO-023), the first that holds
   it, a local member with the model, then a remote member whose cache holds its document, then the remote members' upstreams. Every route
   of the request answers from that member: model info, listing, files, refs. A request that names a commit goes to the member that holds
-  it. Two members' commits and branches are never merged.
+  it. Two members' commits and branches are never merged. A remote member holds a name its upstream moved: the answer is the redirect of
+  R-HF-002 to the virtual's own address. A local member that has a package of that name, or claims it, goes first as ever.
 - **Writes**, every write row of R-HF-021, run on the deployment target as if addressed to it (R-REPO-021); without one 405
   `no_deploy_target`. Each answer names the virtual's address (`url`, `commitUrl`, the LFS URLs, `casUrl`), because the client parses
   them below the endpoint it was given [V-code]. A write for a model the target does not hold answers 404 `RepoNotFound` whose message
@@ -1873,6 +1891,7 @@ commits read its paths by the same helpers (R-HF-043).
   | Dataset info without a revision | `api/datasets/{org}/{name}` | metadata, 600 s |
   | The listing of a commit | `api/datasets/{org}/{name}/tree/{commit}` | metadata, immutable |
   | The refs | `api/datasets/{org}/{name}/refs` | metadata, 600 s |
+  | The current name of a name the upstream moved (R-HF-002) | `names/datasets/{id}` | metadata, 600 s |
 
 - **Coordinates:** the package is `datasets/{id}`, a version a commit; raw file access (INV-6) reads these paths.
 - **Bounds:** R-HF-016's and R-HF-038's, unchanged: a commit's listing of 100,000 entries among them
@@ -1911,7 +1930,7 @@ client facts above].
 | `GET datasets/{org}/{name}`, `GET datasets/{org}/{name}/commit/{commit}` | R-HF-037 | `huggingface.dataset_page.get`, `huggingface.dataset_commit_page.get` |
 
 - Kinds of request, actions, classes, `HubTokenSpelling`, upload grants and Xet tokens are the model route's; a one-segment legacy name
-  has the twins a one-segment model ID has (R-HF-002, [H-4303](#h-4303--a-datasets-legacy-one-segment-name-is-a-package-of-its-own)).
+  has the twins a one-segment model ID has, and a former name of a dataset redirects as a model's does (R-HF-002).
 - **Shared, no twin:** `api/repos/create` and `api/repos/delete` (the body's `type` names the kind, R-HF-045), `api/validate-yaml` (its
   `repoType`), `api/whoami-v2`.
 - **Still 404 `EntryNotFound`:** `api/datasets` without an ID (the Hub's list and search that `hf datasets ls` reads; `api/models` has no
@@ -2304,7 +2323,8 @@ Ollama remote of the preset `huggingface-gguf` ([formats/ollama.md](ollama.md) R
 
 - The remote's Hub token is a read token of one account; every reader of the remote reads what that account may, a gated model that
   account accepted included: once a file is stored, Quader's permissions alone decide who reads it (R-HF-009, Q-HF-15).
-- No client credential leaves Quader: Quader never redirects a client, and the upstream's token never reaches the CDN (R-HF-009).
+- No client credential leaves Quader: Quader redirects a client only within the repository it asked, from a former name to the current
+  one, and the upstream's token never reaches the CDN (R-HF-002, R-HF-009).
 - A Quader token in the Hub's spelling (`hf_qdr…`) is the same secret as the token: it opens what the token opens, on this format's
   routes only, and a Hub-style secret scanner flags it as a Hub token; the scanner pattern of R-AUTH-022 names both spellings (Q-HF-49).
 - Every file is verified against its commit's listing before a client receives its last byte (R-HF-007); the listing itself is trusted
@@ -4464,6 +4484,34 @@ that was refused with a 502 and transferred again.
 **Choice:** (a). The merged listing goes into the cache again. A remote that no longer stores the pages (a cleanup of unused documents that
 ran meanwhile) still refuses the fill as retryable, 502 `upstream_failed`. **Applied in the spec:** R-HF-007.
 
+### Q-HF-7510 · A former name is answered with a redirect to the current one
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-18a, which closed H-4303) — selected from the options below; it
+stands until the owner objects. Code: [moved.go](../../../internal/formats/huggingface/moved.go), `metadataAnswer` of
+[metadata.go](../../../internal/proxy/metadata.go). Tests: `TestR_HF_002_WhichRedirectOfTheUpstreamMovesAName`,
+`TestR_HF_002_EveryReadRouteRedirectsAFormerName`, `TestR_HF_002_AFormerNameIsAnsweredWithTheCurrentOne`.
+
+Context: the Hub answers a request by a former name of a model or a dataset (`gpt2`, `datasets/imdb`, any renamed repository) with a
+redirect to the same route under the current one. A remote followed it and stored the answer under the name that was asked for, so one
+repository of the Hub was two packages of Quader, each with files and rules of its own.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `307` to the same route under the current name; the remote stores the name alone under the former one (chosen) | One package, one copy of its files, one set of rules; the Hub's own answer, which its clients follow; each request is decided on the name it carries | A round trip more for a former name; a client has to follow a relative redirect |
+| (b) Follow inside and serve the current name's files at the former address, as the generic format does | No round trip more | The endpoint, the token scope and the rules decide on one name while another is served; every handler would have to decide twice |
+| (c) Store under the asked name and compare the `id` of the info | The smallest change | The documents still stand under two names, and a read by commit reads no info |
+| (d) Read the current name before the rules are asked | One round trip fewer than (a) | A rule on the former name silently stops holding |
+
+**Choice:** (a). A rule, a claim or a grant on the former name decides the request by it, before the upstream is asked, and a refusal does
+not tell the current name; nothing is delivered under the former name. A remote that delivers only what is allowed therefore needs both
+names allowed for a client that asks by the former one, the current one alone for every other client. What was stored under a name before
+the upstream moved it stays that package in the lists and the trash can; the format's routes redirect once the remote has learned the move.
+What stays: an upstream that names no move within its origin
+([H-5102](#h-5102--an-upstream-that-names-no-move-within-its-origin-still-yields-two-packages)), and files stored before a rename, which are
+fetched again ([H-5103](#h-5103--what-was-stored-under-a-former-name-is-not-reused-for-the-current-one)).
+The refs' validators are not kept: a conditional request for a moved document is answered from the current name's address, and refs name no
+ID that would change with it. **Applied in the spec:** R-HF-002, R-HF-009, R-HF-035, R-HF-041, R-HF-042; R-REPO-029, R-REPO-039.
+
 ### H-5017 · A small shard can make a replica write a file of the largest size
 
 Stage: R-HF-031. A shard may name one chunk of a xorb any number of times, so its files can decode to far more than was uploaded: each to
@@ -4507,14 +4555,6 @@ the bytes neither pass Quader nor are kept by a remote, as the catalog says of P
 cached). Live since HFDS-2 (2026-12-19). What makes it real: a dataset that points at a file on GitHub, in a bucket or on a university's server,
 read from a network that reaches only Quader.
 
-### H-4303 · A dataset's legacy one-segment name is a package of its own
-
-Stage: R-HF-041, R-HF-043. The Hub answers `api/datasets/imdb` with a 307 to `/api/datasets/stanfordnlp/imdb` [V-live]; the remote
-follows the redirect (R-REPO-039) and stores the answer under the name the client asked [I], so `datasets/imdb` and
-`datasets/stanfordnlp/imdb` hold the same commits twice, and a rule or a claim of one does not see the other. Live since HFDS-2 (2026-12-19). What
-makes it real: scripts that load `imdb`, `squad` or `glue` by their old names. A model's one-segment name (`gpt2`) has the same shape, not
-verified (R-HF-002).
-
 ### H-4305 · A commit of more than 100,000 files cannot be read through a remote
 
 Stage: R-HF-041, R-HF-005, R-HF-016. A remote fetches a commit's listing whole before it serves the commit's first file
@@ -4522,3 +4562,21 @@ Stage: R-HF-041, R-HF-005, R-HF-016. A remote fetches a commit's listing whole b
 1,000 upstream pages with 502. Datasets of many single files (images, audio clips) pass it, models seldom [I]; the Hub's own limits on the
 number of files were not read for this page [NV]. Live since HFDS-2 (2026-12-19). What makes it real: an image dataset kept on the Hub as one file
 per image rather than in Parquet files or archives.
+
+### H-5102 · An upstream that names no move within its origin still yields two packages
+
+Component: the remote's reading of a moved name (R-HF-002, `moveOf` of [moved.go](../../../internal/formats/huggingface/moved.go)). Subject:
+a remote whose upstream answers a former name with the content itself, or redirects it to another origin. Quader reads a move only from a
+redirect within the upstream's origin, so it stores such an answer under the name that was asked for: one repository of the upstream is
+two packages, each with documents, files and rules of its own. Dormant with the preset: `huggingface.co` redirected every route asked
+within its origin [V-live 2026-12-26]. What makes it real: the operator of another Hub-compatible upstream that answers so. What helps: the
+upstream's own address in the remote where it redirects elsewhere, and a rule for each name in use.
+
+### H-5103 · What was stored under a former name is not reused for the current one
+
+Component: the redirect of a former name (R-HF-002, [Q-HF-7510](#q-hf-7510--a-former-name-is-answered-with-a-redirect-to-the-current-one)).
+Subject: the readers of a model or a dataset the upstream renamed after the remote had stored it. The stored files stay in the package of
+the former name, and a request by the current name fetches them from the upstream again. Once the remote has learned the move, a request by
+the former name is answered with the redirect alone; while the upstream cannot be reached, the current name then answers an error for
+whatever is not stored under it, although the bytes are stored under the former one. Live since GAP-18a (2026-12-26). What makes it real: a
+rename at the upstream, then an outage or the offline mode. What helps: a download by the current name while the upstream answers.

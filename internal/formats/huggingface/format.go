@@ -238,32 +238,32 @@ func (f Format) buildRoutes() []formats.Route {
 		{
 			Name: RouteModel, Method: http.MethodGet, Template: "/api/models/{model...}",
 			Examples: []string{"api/models/Qwen/Qwen2.5-0.5B-Instruct", "api/models/gpt2"},
-			Action:   formats.ActionRead, Kind: formats.Metadata, PackageParam: paramModel, Handler: f.modelInfo, Match: matchModel(""),
+			Action:   formats.ActionRead, Kind: formats.Metadata, PackageParam: paramModel, Handler: redirectMoved(f.modelInfo), Match: matchModel(""),
 		},
 		{
 			Name: RouteRevision, Method: http.MethodGet, Template: "/api/models/{model...}/revision/{rev}",
 			Examples: []string{"api/models/Qwen/Qwen2.5-0.5B-Instruct/revision/main", "api/models/gpt2/revision/refs%2Fpr%2F1"},
-			Action:   formats.ActionRead, Kind: formats.Metadata, PackageParam: paramModel, Handler: f.modelInfo, Match: matchModel(opRevision),
+			Action:   formats.ActionRead, Kind: formats.Metadata, PackageParam: paramModel, Handler: redirectMoved(f.modelInfo), Match: matchModel(opRevision),
 		},
 		{
 			Name: RouteTree, Method: http.MethodGet, Template: "/api/models/{model...}/tree/{rev}[/{path...}]",
 			Examples: []string{"api/models/Qwen/Qwen2.5-0.5B-Instruct/tree/main", "api/models/gpt2/tree/main/onnx"},
-			Action:   formats.ActionRead, Kind: formats.Metadata, PackageParam: paramModel, Handler: f.tree, Match: matchModel(opTree),
+			Action:   formats.ActionRead, Kind: formats.Metadata, PackageParam: paramModel, Handler: redirectMoved(f.tree), Match: matchModel(opTree),
 		},
 		{
 			Name: RoutePathsInfo, Method: http.MethodPost, Template: "/api/models/{model...}/paths-info/{rev}",
 			Examples: []string{"api/models/Qwen/Qwen2.5-0.5B-Instruct/paths-info/main", "api/models/gpt2/paths-info/main"},
-			Action:   formats.ActionRead, Kind: formats.Metadata, PackageParam: paramModel, Handler: f.pathsInfo, Match: matchModel(opPathsInfo),
+			Action:   formats.ActionRead, Kind: formats.Metadata, PackageParam: paramModel, Handler: redirectMoved(f.pathsInfo), Match: matchModel(opPathsInfo),
 		},
 		{
 			Name: RouteRefs, Method: http.MethodGet, Template: "/api/models/{model...}/refs",
 			Examples: []string{"api/models/Qwen/Qwen2.5-0.5B-Instruct/refs", "api/models/gpt2/refs"},
-			Action:   formats.ActionRead, Kind: formats.Metadata, PackageParam: paramModel, Handler: f.refs, Match: matchModel(opRefs),
+			Action:   formats.ActionRead, Kind: formats.Metadata, PackageParam: paramModel, Handler: redirectMoved(f.refs), Match: matchModel(opRefs),
 		},
 		{
 			Name: RouteFile, Method: http.MethodGet, Template: "/{model...}/resolve/{rev}/{path...}",
 			Examples: []string{"Qwen/Qwen2.5-0.5B-Instruct/resolve/7ae557604adf67be50417f59c2c2f167def9a775/config.json", "gpt2/resolve/607a30d783dfa663caf39e06633721c8d4cfcd7e/onnx/model.onnx"},
-			Action:   formats.ActionRead, Kind: formats.Download, PackageParam: paramModel, Handler: f.file, Match: matchFile,
+			Action:   formats.ActionRead, Kind: formats.Download, PackageParam: paramModel, Handler: redirectMoved(f.file), Match: matchFile,
 		},
 		{
 			Name: RouteWhoami, Method: http.MethodGet, Template: "/" + whoamiPath, Examples: []string{whoamiPath},

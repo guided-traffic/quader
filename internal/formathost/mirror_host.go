@@ -720,6 +720,9 @@ func mapFill(err error) error {
 	if m := mapBackground(err); m != err { //nolint:errorlint // identity: mapBackground returns err itself when it maps nothing
 		return m
 	}
+	if errors.Is(err, errs.ErrUpstreamMoved) {
+		return &mirror.PermanentError{Cause: err} // the upstream has it at another path, which every attempt is told again
+	}
 	ee, ok := errs.As(err)
 	if !ok {
 		return err
@@ -742,6 +745,9 @@ func mapFill(err error) error {
 func mapGate(err error) error {
 	if m := mapBackground(err); m != err { //nolint:errorlint // identity, as in mapFill
 		return m
+	}
+	if errors.Is(err, errs.ErrUpstreamMoved) {
+		return &mirror.PermanentError{Cause: err} // as in mapFill: the document the gate reads moved
 	}
 	if ee, ok := errs.As(err); ok && ee.Code == errs.CodeUpstreamDigestMissing {
 		return &mirror.PermanentError{Cause: err} // the document announces nothing the tarball can be compared with

@@ -26,6 +26,8 @@
 //	                                                                   a dataset's twins of the routes above: its info without
 //	                                                                   pipeline_tag, with cardData; its refs name its convert refs,
 //	                                                                   whose revision (refs%2Fconvert%2Fparquet) every route reads
+//	  … every route above but resolve-cache and whoami-v2, by a former name of a model or a dataset (MovedModel, MovedDataset,
+//	    Mode.Moved)                                                    307 to the same path and query under the current name
 //	the CDN (Config.CDNHost)
 //	  HEAD|GET /xet-bridge-us/<repo id>/<xet hash>?…&Expires=&Signature= an LFS file, ETag its Xet hash, Range honoured; 400 to a
 //	                                                                   request with Authorization, 403 to a signature that does not match
@@ -34,7 +36,8 @@
 // credential answers 401 "Invalid credentials in Authorization header". An anonymous request for an unknown or private model answers 401
 // "Invalid username or password." without X-Error-Code; the account's request for an unknown model 404 RepoNotFound. The files of
 // ModelGated and DatasetGated but a card answer an anonymous request 401 GatedRepo and the account 403 GatedRepo while Mode.Unaccepted
-// names it. Every answer of the
+// names it. A former name answers anyone 307, text/plain, "Temporary Redirect. Redirecting to <path>", its Location a relative reference
+// with an absolute path, as the Hub did on 2026-12-26 (R-HF-002). Every answer of the
 // Hub but resolve-cache carries RateLimit and RateLimit-Policy of its bucket ("api" or "resolvers"); the throttle's mode
 // ThrottleRateLimit answers 429 with RateLimit r=0 and the throttle's wait as t, as the Hub limits.
 //
@@ -47,6 +50,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -95,12 +99,17 @@ type Mode struct {
 	Unaccepted []string `json:"unaccepted,omitempty"`
 	// Corrupt serves the files with their last byte changed, so their bytes no longer match the listing's digest.
 	Corrupt []string `json:"corrupt,omitempty"`
+	// Moved renames models and datasets, by package name from the former to the current one: the former name redirects as MovedModel
+	// does, and a current name the corpus lacks is served as the repository of the former one, with its commits and files.
+	Moved map[string]string `json:"moved,omitempty"`
 	// Down answers 503 to every request but the control API's.
 	Down bool `json:"down,omitempty"`
 }
 
 func (m Mode) clone() Mode {
-	return Mode{Gone: slices.Clone(m.Gone), Unaccepted: slices.Clone(m.Unaccepted), Corrupt: slices.Clone(m.Corrupt), Down: m.Down}
+	return Mode{
+		Gone: slices.Clone(m.Gone), Unaccepted: slices.Clone(m.Unaccepted), Corrupt: slices.Clone(m.Corrupt), Moved: maps.Clone(m.Moved), Down: m.Down,
+	}
 }
 
 // Server is the stub. It is safe for concurrent use.
@@ -258,11 +267,36 @@ func (s *Server) Models() []ModelState {
 	return out
 }
 
+// movedTo is the current name of a model or a dataset the request names by a former one, by package name; "" for every other name.
+func (s *Server) movedTo(id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if to := s.mode.Moved[id]; to != "" {
+		return to
+	}
+	return movedNames[id]
+}
+
+// renamed is the repository Mode.Moved gave the name id, with that name; nil for a name it gave none. The caller holds the lock.
+func (s *Server) renamed(id string) *model {
+	for former, to := range s.mode.Moved {
+		if m := s.models[former]; to == id && m != nil {
+			c := *m
+			c.id = strings.TrimPrefix(id, datasetPrefix)
+			return &c
+		}
+	}
+	return nil
+}
+
 // lookup returns a model and the commit a revision names, under the lock; a nil commit means the revision is unknown.
 func (s *Server) lookup(id, rev string) (*model, *Commit) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	m := s.models[id]
+	if m == nil {
+		m = s.renamed(id)
+	}
 	if m == nil {
 		return nil, nil
 	}

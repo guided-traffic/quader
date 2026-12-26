@@ -244,6 +244,7 @@ func named(pkg string) string {
 const (
 	dirModels   = "models"
 	dirDatasets = "datasets"
+	dirNames    = "names"
 	apiModels   = "api/models"
 	apiDatasets = "api/datasets"
 	whoamiPath  = "api/whoami-v2"
@@ -281,6 +282,10 @@ func ListingPath(pkg, commit string) string {
 // RefsPath is the stored refs of a package: {InfoPath}/refs.
 func RefsPath(pkg string) string { return InfoPath(pkg) + "/" + opRefs }
 
+// NamePath is the stored name of a package the upstream has under another one: names/models/{id} or names/datasets/{id}, a folder no route
+// of the Hub's API and no file has, its body the current ID (R-HF-002).
+func NamePath(pkg string) string { return dirNames + "/" + packageDir(pkg) }
+
 // The kinds of a stored path.
 const (
 	kindFile = iota + 1
@@ -288,6 +293,7 @@ const (
 	kindRevisionInfo
 	kindListing
 	kindRefs
+	kindName
 )
 
 // stored is a canonical path of the layout.
@@ -303,7 +309,11 @@ type stored struct {
 
 // parseStored reads a canonical path of the layout, a model's or a dataset's; ok is false for every other path.
 func parseStored(p string) (stored, bool) {
+	name, isName := strings.CutPrefix(p, dirNames+"/")
 	for _, t := range repoTypes {
+		if id, ok := strings.CutPrefix(name, t.fileDir()+"/"); isName && ok {
+			return stored{kind: kindName, id: t.pkg(id)}, ValidID(id)
+		}
 		if rest, ok := strings.CutPrefix(p, t.apiDir()+"/"); ok {
 			s, ok := parseAPI(rest)
 			s.id = t.pkg(s.id)

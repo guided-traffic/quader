@@ -5,7 +5,8 @@
 // of the stub's Hub. A model created and committed through the virtual repository lands in the local member, its url and commitUrl
 // naming the virtual repository, and is read back through it; a model of the remote's upstream is read through the same repository; the
 // first create of a model the remote serves is refused to a writer and taken from a manager with its audit event (R-HF-022,
-// R-REPO-048); a dataset does the same by its package name datasets/{id} (R-HF-046). The resolution's tiers, a pin, the LFS and Xet URLs and the probe are the unit tests' (internal/formats/huggingface).
+// R-REPO-048); a dataset does the same by its package name datasets/{id} (R-HF-046); a former name of the upstream redirects to the
+// virtual repository's own address (R-HF-002). The resolution's tiers, a pin, the LFS and Xet URLs and the probe are the unit tests' (internal/formats/huggingface).
 // Payloads of a few dozen bytes. The stub runs in the test process on TLS; the replica reaches it through app.Options.DialOverride.
 //
 // What these tests do not prove, and who does: that hf itself downloads through a virtual repository, which the set huggingface shows
@@ -36,7 +37,7 @@ const (
 )
 
 // env is one installation: alice may read every repository and deploy through models, maria holds manage on the local member and
-// the virtual repository as well. The virtual repository and its local member are public, the remote member is private, so a caller
+// the virtual repository as well; the names claimed/* are the local member's. The virtual repository and its local member are public, the remote member is private, so a caller
 // without a credential reads the local member and not the virtual repository (R-AUTHZ-009 rule 6).
 type env struct {
 	t     *testing.T
@@ -81,7 +82,7 @@ func newEnv(t *testing.T) *env {
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
 	}})
 	e.st.RepositoryIn(project, local, "local", "huggingface", "")
-	e.st.RepositoryIn(project, hub, "remote", "huggingface", `{"remote":{"url":"`+run.URL+`/"}}`)
+	e.st.RepositoryIn(project, hub, "remote", "huggingface", `{"remote":{"url":"`+run.URL+`/","cache":{"metadataTtlSeconds":600}}}`)
 	e.st.RepositoryIn(project, models, "virtual", "huggingface", "")
 	for i, m := range []string{local, hub} {
 		e.st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
@@ -89,6 +90,7 @@ func newEnv(t *testing.T) *env {
 	}
 	e.st.Exec(`INSERT INTO virtual_deploy_targets (virtual_id, target_id)
 		SELECT v.id, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, models, local)
+	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, 'claimed/*', 'manual', 'members' FROM repositories WHERE key = $1`, local)
 	e.st.Exec("UPDATE project SET visibility = 'public' WHERE key = $1", project)
 	e.st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key IN ($1, $2)", models, local)
 

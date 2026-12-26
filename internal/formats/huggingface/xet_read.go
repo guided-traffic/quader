@@ -154,6 +154,9 @@ func (f Format) xetReadToken(ctx context.Context, rq *formats.Request, w http.Re
 		}
 		commit = lc.Commit
 	} else {
+		if err := storedName(ctx, rq, id, rev, rules.KindDocument); err != nil {
+			return err
+		}
 		c, err := commitOf(ctx, rq, id, rev)
 		if err != nil {
 			return err

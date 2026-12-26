@@ -162,6 +162,7 @@ export interface DocPages {
     | 'the-signing-key';
   'formats/terraform-module-sources': 'give-the-remote-its-keys' | 'where-a-module-comes-from';
   'formats/hugging-face':
+    | 'a-model-or-dataset-that-was-renamed'
     | 'commits-and-files'
     | 'configure-the-client'
     | 'create-a-repository'

@@ -421,3 +421,28 @@ func TestR_REPO_025_ARememberedRefusalAndTheStoredCopy(t *testing.T) {
 		w.wantGets(t, 1, "three requests")
 	})
 }
+
+// R-REPO-029: an upstream that says a document lies under another name now has answered, so the copy stored before the move is not served
+// stale, however long cache.maxStaleSeconds allows a stale answer; without a bound a failure of the upstream still is. The refusal is no
+// failure to remember: the next request asks again. Unit tier, two GETs of 80 KiB at a loopback upstream.
+func TestR_REPO_029_AMovedDocumentIsNotAnsweredStale(t *testing.T) {
+	w := newRefusedWorld(t)
+	moved := errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, "The upstream moved it.", errs.WithCause(errs.ErrUpstreamMoved))
+	rq := w.artifact("index")
+	rq.Kind, rq.Adapter = Metadata, refusingAdapter{accept: moved}
+	rq.Remote.Settings.Cache.MaxStaleSeconds = 0
+	for range 2 {
+		if got, _ := w.ask(t, http.MethodGet, rq); got == nil || got.Code != errs.CodeUpstreamPackageMismatch {
+			t.Fatalf("the moved document: %v", got)
+		}
+	}
+	w.wantGets(t, 2, "two requests")
+	held := heldCopy{found: true, en: entry{TTL: -time.Minute}, doc: func(cs CacheStatus) *Document { return &Document{Stale: cs.Stale, Status: cs} }}
+	if doc, err := w.e.metadataAnswer(context.Background(), rq, &reqState{}, held, flightResult{err: moved}, endDone); !errors.Is(err, errs.ErrUpstreamMoved) {
+		t.Errorf("a moved document with a stored copy: %+v, %v", doc, err)
+	}
+	failed := errs.E(errs.UpstreamFailed, errs.CodeUpstreamUnreachable, "x")
+	if doc, err := w.e.metadataAnswer(context.Background(), rq, &reqState{}, held, flightResult{err: failed}, endDone); err != nil || !doc.Stale {
+		t.Errorf("a failed refresh with a stored copy: %+v, %v", doc, err)
+	}
+}

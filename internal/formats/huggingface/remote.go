@@ -34,7 +34,7 @@ var (
 func (Format) Remote() formats.RemoteAdapter { return remoteAdapter{} }
 
 // UpstreamRequest maps a stored path to its upstream request (R-HF-006): a file by its commit, never by a branch; a page of a listing
-// by its cursor.
+// by its cursor; a name by a HEAD of the package's info.
 func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, variant string) (*http.Request, error) {
 	if rc.Upstream == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "huggingface: the remote has no upstream URL")
@@ -43,11 +43,16 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	s, _ := parseStored(p.Path)
+	method := http.MethodGet
+	if s.kind == kindName {
+		method = http.MethodHead // the redirect alone says the name
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u.String(), nil)
 	if err != nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
 	}
-	if s, _ := parseStored(p.Path); s.kind != kindFile {
+	if s.kind != kindFile {
 		req.Header.Set("Accept", "application/json")
 	}
 	return req, nil
@@ -66,7 +71,7 @@ func upstreamURL(base *url.URL, p formats.Path, variant string) (*url.URL, error
 	}
 	api := strings.Split(InfoPath(s.id), "/")
 	switch s.kind {
-	case kindModelInfo:
+	case kindModelInfo, kindName:
 		return upstreamurl.Join(base, api...)
 	case kindRevisionInfo:
 		return upstreamurl.Join(base, append(api, opRevision, s.rev)...)
@@ -89,11 +94,29 @@ func upstreamURL(base *url.URL, p formats.Path, variant string) (*url.URL, error
 	return u, nil
 }
 
-// AcceptResponse turns a page of a listing into the stored page as it arrives (listing.go): the members of R-HF-005 and the cursor of
-// the next page, which the Link header names. Every other answer is taken as it is: PrepareFill checks the documents, the listing's
-// digests the files.
+// AcceptResponse refuses an answer the upstream gave under another name of the package (R-HF-002, moved.go), so that nothing of it is
+// stored under the former one; the answer to the question of a name becomes the stored name. It turns a page of a listing into the stored
+// page as it arrives (listing.go): the members of R-HF-005 and the cursor of the next page, which the Link header names. The refs name no
+// ID, so their validators do not change with a move and are not kept. Every other answer is taken as it is: PrepareFill checks the
+// documents, the listing's digests the files.
 func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
-	if s, ok := parseStored(p.Path); !ok || s.kind != kindListing {
+	s, ok := parseStored(p.Path)
+	if !ok {
+		return nil
+	}
+	current, err := moveOf(s, resp.Request)
+	switch {
+	case err != nil:
+		return err
+	case s.kind == kindName:
+		acceptName(s.id, current, resp)
+		return nil
+	case current != "":
+		return movedAway(s.id, current, false)
+	case s.kind == kindRefs:
+		dropValidators(resp.Header)
+		return nil
+	case s.kind != kindListing:
 		return nil
 	}
 	ctx, self := context.Background(), (*url.URL)(nil)
@@ -135,6 +158,9 @@ func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p
 	case kindRefs:
 		r, err := parseRefs(m, doc)
 		return formats.Prepared{Data: namedRefs{id: s.id, refs: r}}, err
+	case kindName:
+		_, err := checkName(s.id, doc)
+		return formats.Prepared{}, err
 	}
 	_, err := walkPage(doc, 0, func(Entry) error { return nil })
 	return formats.Prepared{}, err

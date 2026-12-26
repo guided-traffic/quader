@@ -44,6 +44,11 @@ const (
 	// DatasetGated is gated ("auto"): its info, tree, refs and card answer anyone, its data file TicketsTrain needs the account's token.
 	DatasetGated = datasetPrefix + "t/gated-tickets"
 
+	// MovedModel and MovedDataset are former names, of ModelTiny and of DatasetTickets: names of one segment, as the Hub's oldest models
+	// and datasets had, which every route answers with a redirect to the current name.
+	MovedModel   = "tiny-legacy"
+	MovedDataset = datasetPrefix + "tickets-legacy"
+
 	// TagTiny is the tag of ModelTiny's first commit; it stays when the branch moves.
 	TagTiny = "v1.0"
 	// GGUFFile is the GGUF file of ModelGGUF; its name carries the quantisation llama.cpp picks by default.
@@ -77,6 +82,9 @@ const (
 	datasetPrefix = "datasets/"
 	convertPrefix = "refs/convert/"
 )
+
+// movedNames are the former names of the corpus with the current one of each, by package name.
+var movedNames = map[string]string{MovedModel: ModelTiny, MovedDataset: DatasetTickets}
 
 // modelNames and datasetNames list the corpus in the order /-/stub/models shows it.
 var (

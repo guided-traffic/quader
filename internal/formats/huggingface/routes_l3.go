@@ -178,7 +178,7 @@ func (f Format) l3Routes() []formats.Route {
 		{
 			Name: RouteXetReadToken, Method: http.MethodGet, Template: "/api/models/{model...}/xet-read-token/{rev}",
 			Examples: []string{"api/models/acme/tiny/xet-read-token/main"},
-			Action:   formats.ActionRead, Kind: formats.Volatile, PackageParam: paramModel, Handler: f.xetReadToken, Match: matchModel(opXetReadToken),
+			Action:   formats.ActionRead, Kind: formats.Volatile, PackageParam: paramModel, Handler: redirectMoved(f.xetReadToken), Match: matchModel(opXetReadToken),
 		},
 		{
 			// Every Xet read is volatile (Q-HF-100): a token, a grant's link and a xorb are answers for one caller, never kept by a

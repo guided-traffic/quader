@@ -18,7 +18,7 @@ import (
 
 // The handlers of the routes (R-HF-003 to R-HF-006, R-HF-009). Every one of them asks for read on the model it names, resolves the
 // revision to a commit through the stored model info (R-HF-004), applies the remote's delivery rules to the model and the commit
-// (R-CUR-003) and renders its answer itself: no upstream document and no upstream header reaches a client as it came (R-HF-008). A
+// (R-CUR-003) and renders its answer itself, a remote's request by a former name with a redirect to the current one (moved.go): no upstream document and no upstream header reaches a client as it came (R-HF-008). A
 // dataset's twin runs the same handler with the package datasets/{id} (R-HF-042), from which every path helper reads the type.
 
 // readImmutable reads a document a commit addresses (Q-HF-5): from the cache whatever its period says when it is stored, else through
@@ -102,13 +102,17 @@ func resolveRevision(ctx context.Context, h formats.Host, rq *formats.Request, i
 }
 
 // missingRevision is the answer to a revision the upstream does not have (R-HF-010): 404 RevisionNotFound when the model exists, 404
-// RepoNotFound when the upstream does not have the model either. The upstream's 404 of a revision reaches the format as a missing
+// RepoNotFound when the upstream does not have the model either, and the refusal of a former name (moved.go). The upstream's 404 of a revision reaches the format as a missing
 // document whatever its X-Error-Code said, so the model info of the default branch tells the two apart; huggingface_hub asks every model
 // by a revision (revision/main, resolve/main) and would otherwise report an unknown model as an unknown revision.
 func missingRevision(ctx context.Context, h formats.Host, rq *formats.Request, id, rev string) error {
 	doc, err := h.Remote().Metadata(ctx, rq, formats.Path{Path: InfoPath(id)}, "")
-	if _, found, err := documentBytes(ctx, doc, err); err == nil && !found {
+	_, found, err := documentBytes(ctx, doc, err)
+	switch {
+	case err == nil && !found:
 		return repoNotFound(id)
+	case moveIn(err) != nil:
+		return err // the revision is asked of the current name
 	}
 	return revisionNotFound(id, rev)
 }
@@ -169,6 +173,9 @@ func (f Format) modelInfo(ctx context.Context, rq *formats.Request, w http.Respo
 	}
 	if isLocal(rq) {
 		return localModel(ctx, rq, w, id, rev)
+	}
+	if err := storedName(ctx, rq, id, rev, rules.KindDocument); err != nil {
+		return err
 	}
 	ri, err := resolveRevision(ctx, rq.Host, rq, id, rev)
 	if err != nil {
@@ -247,6 +254,9 @@ func (f Format) refs(ctx context.Context, rq *formats.Request, w http.ResponseWr
 	if isLocal(rq) {
 		return localRefs(ctx, rq, w, id)
 	}
+	if err := storedName(ctx, rq, id, "", rules.KindDocument); err != nil {
+		return err
+	}
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: RefsPath(id)}, "")
 	raw, found, err := documentBytes(ctx, doc, err)
 	switch {
@@ -307,6 +317,9 @@ func commitOf(ctx context.Context, rq *formats.Request, id, rev string) (string,
 func listingOf(ctx context.Context, rq *formats.Request, id, rev string) (*Listing, error) {
 	if isLocal(rq) {
 		return localListingOf(ctx, rq, id, rev)
+	}
+	if err := storedName(ctx, rq, id, rev, rules.KindDocument); err != nil {
+		return nil, err
 	}
 	commit, err := commitOf(ctx, rq, id, rev)
 	if err != nil {
@@ -420,6 +433,9 @@ func (f Format) file(ctx context.Context, rq *formats.Request, w http.ResponseWr
 	}
 	if isLocal(rq) {
 		return f.localFile(ctx, rq, w, id, rev, file)
+	}
+	if err := storedName(ctx, rq, id, rev, rules.KindArtifact); err != nil {
+		return err
 	}
 	commit, ok := CommitOf(rev)
 	if !ok {

@@ -105,6 +105,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(cw, rt.api, http.StatusMethodNotAllowed, "", "the test upstream serves reads only", "")
 		return
 	}
+	if to := s.movedTo(rt.model); to != "" && rt.kind != KindResolveCache && who != invalidCredential {
+		serveMoved(cw, r, rt.model, to)
+		return
+	}
 	switch rt.kind {
 	case KindModelInfo:
 		s.serveInfo(cw, r, rt, who)
@@ -147,20 +151,53 @@ func (s *Server) route(r *http.Request) route {
 	}
 	rest := func(from int) string { return strings.Join(seg[from:], "/") }
 	switch {
-	case len(seg) >= 4 && seg[0] == "api" && typeFolder(seg[1]):
-		return apiRoute(seg[1], seg[2]+"/"+seg[3], seg[4:])
+	case len(seg) >= 3 && seg[0] == "api" && typeFolder(seg[1]):
+		id, tail := cutID(seg[2:])
+		return apiRoute(seg[1], id, tail)
 	case len(seg) >= 7 && seg[0] == "api" && seg[1] == "resolve-cache" && typeFolder(seg[2]):
 		return route{kind: KindResolveCache, class: ClassResolvers, model: packageOf(seg[2], seg[3]+"/"+seg[4]), rev: seg[5], path: rest(6)}
-	case len(seg) >= 6 && seg[0] == "datasets" && seg[3] == "resolve":
-		return route{kind: KindResolve, class: ClassResolvers, bucket: ClassResolvers, model: datasetPrefix + seg[1] + "/" + seg[2], rev: seg[4], path: rest(5)}
-	case len(seg) >= 5 && seg[0] != "api" && seg[2] == "resolve":
-		return route{kind: KindResolve, class: ClassResolvers, bucket: ClassResolvers, model: seg[0] + "/" + seg[1], rev: seg[3], path: rest(4)}
+	case seg[0] != "api":
+		prefix, of := "", seg
+		if seg[0] == "datasets" {
+			prefix, of = datasetPrefix, seg[1:]
+		}
+		if id, tail := cutID(of); len(tail) >= 3 && tail[0] == "resolve" {
+			return route{kind: KindResolve, class: ClassResolvers, bucket: ClassResolvers, model: prefix + id, rev: tail[1], path: strings.Join(tail[2:], "/")}
+		}
 	}
 	api := route{class: ClassAPI, bucket: ClassAPI, api: true, kind: KindOther}
 	if len(seg) == 2 && seg[0] == "api" && seg[1] == "whoami-v2" {
 		api.kind = KindWhoami
 	}
 	return api
+}
+
+// cutID cuts the ID off the segments of a path that begins with one: a name of one segment where a word of the routes follows it or
+// nothing does, else <org>/<name>.
+func cutID(seg []string) (id string, tail []string) {
+	switch {
+	case len(seg) == 0:
+		return "", nil
+	case len(seg) == 1 || slices.Contains([]string{"resolve", "revision", "tree", "paths-info", "refs", "xet-read-token"}, seg[1]):
+		return seg[0], seg[1:]
+	}
+	return seg[0] + "/" + seg[1], seg[2:]
+}
+
+// serveMoved answers a request by a former name as the Hub does: 307 to the same path and query under the current one.
+func serveMoved(w http.ResponseWriter, r *http.Request, former, current string) {
+	loc := strings.Replace(r.URL.EscapedPath(), "/"+former, "/"+current, 1)
+	if r.URL.RawQuery != "" {
+		loc += "?" + r.URL.RawQuery
+	}
+	h := w.Header()
+	h.Set("Location", loc)
+	h.Set("Vary", "Origin, Accept")
+	h.Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(http.StatusTemporaryRedirect)
+	if r.Method != http.MethodHead {
+		_, _ = fmt.Fprintf(w, "Temporary Redirect. Redirecting to %s", loc) //nolint:gosec // text/plain, a path of the stub's own names
+	}
 }
 
 // typeFolder reports whether seg is the folder of a repository type below api/: models or datasets.

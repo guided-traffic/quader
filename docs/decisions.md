@@ -21097,10 +21097,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-124 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+125 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 124 questions</summary>
+<summary>Q-HF: 125 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21228,6 +21228,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-732](spec/formats/huggingface.md#q-hf-732--a-commit-is-decided-on-every-file-it-changes-and-its-listing-is-not-filtered) | A commit is decided on every file it changes, and its listing is not filtered | Decided by the development agent on 2026-12-25 | (a) `deploy` on every path the operations add, replace or remove; the listing stays whole | — |
 | [Q-HF-2440](spec/formats/huggingface.md#q-hf-2440--a-listing-the-cache-dropped-during-a-transfer-is-read-again-from-the-stored-pages) | A listing the cache dropped during a transfer is read again from the stored pages | Decided by the development agent on 2026-12-25 | (a) The fill inspection reads the listing again from the pages the remote stores | — |
 | [Q-HF-3640](spec/formats/huggingface.md#q-hf-3640--a-front-matter-is-read-up-to-512-kib-and-100000-nodes) | A front matter is read up to 512 KiB and 100,000 nodes | Decided by the development agent on 2026-12-25 | (a) 512 KiB and 100,000 nodes for every card, the tree charged to the memory guard before it is built | — |
+| [Q-HF-7510](spec/formats/huggingface.md#q-hf-7510--a-former-name-is-answered-with-a-redirect-to-the-current-one) | A former name is answered with a redirect to the current one | Decided by the development agent on 2026-12-26 | (a) `307` to the same route under the current name; the remote stores the name alone under the former one | — |
 
 </details>
 

@@ -246,12 +246,16 @@ type catalogueInfo struct {
 
 // Package implements [discover.Catalogue]: the model or the dataset by its package name and the commits its branches and tags name, the
 // default branch's first, then the others in the order of the refs. A version is found by the name of a branch or tag as well
-// (PageTaggedVersions).
+// (PageTaggedVersions). A package the upstream has under another name, typed in another case or moved, is answered under that one.
 func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
 	if !ValidPackage(name) {
 		return discover.PackageInfo{}, nil
 	}
 	doc, found, err := u.Document(ctx, InfoPath(name), "")
+	if m := moveIn(err); m != nil { // an upstream that stores what it reads refuses the former name's document
+		name = m.pkg
+		doc, found, err = u.Document(ctx, InfoPath(name), "")
+	}
 	if err != nil || !found {
 		return discover.PackageInfo{}, err
 	}
@@ -263,8 +267,10 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 	if !ok {
 		return discover.PackageInfo{}, upstreamBroken("an info whose sha is no commit")
 	}
-	if n := nameOf(name); strings.EqualFold(mi.ID, n.id) {
-		name = n.typ.pkg(mi.ID) // the Hub's spelling of an ID typed in another case (Q-CUR-295); a dataset's info names its ID alone
+	if ValidID(mi.ID) {
+		// The Hub's spelling of an ID typed in another case (Q-CUR-295), and the current ID of a moved one, whose redirect the lookup
+		// followed (R-HF-002); a dataset's info names its ID alone.
+		name = nameOf(name).typ.pkg(mi.ID)
 	}
 	refsRaw, found, err := u.Document(ctx, RefsPath(name), "")
 	if errors.Is(err, discover.ErrDocumentRefused) {

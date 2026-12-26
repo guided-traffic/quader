@@ -28,7 +28,7 @@ The token is the remote's one Hub account. **Everyone who may read the repositor
 
 ## Configure the client
 
-**Set up client** writes the variables for the repository you look at. Use a Quader token with read access to the repository, not a token of the Hub. `HF_TOKEN` holds it in the Hub's spelling, `hf_qdr…` (the token with `hf_` before it and without its underscores), because llama.cpp sends a token only in that form; `hf` takes either.
+**Set up client** writes the variables. Use a Quader token with read access to the repository, not one of the Hub. `HF_TOKEN` holds it in the Hub's spelling, `hf_qdr…` (the token with `hf_` before it and without its underscores), because llama.cpp sends a token only in that form; `hf` takes either.
 
 ```sh
 # example: the remote hf-models of the project platform
@@ -47,7 +47,7 @@ llama-cli -hf Qwen/Qwen2.5-0.5B-Instruct-GGUF
 
 ## Upload to a local repository
 
-Point `HF_ENDPOINT` at the repository, as **Set up client** shows, with a Quader token with **deploy** on it; deleting needs **delete**.
+Uploading needs a Quader token with **deploy** on the repository, deleting one with **delete**.
 
 ```sh
 # example: the local hf-local of the project platform
@@ -66,7 +66,7 @@ hf repos tag create acme/tiny v1.0 -m "First release"
 | `hf repos branch create`, `hf repos tag create` | a branch from `main` or `--revision`; a tag. A branch and a tag never share a name; `main` stays |
 | `hf repos delete acme/tiny`, or deleting the model's folder on the screen | the model goes to the trash can whole, with its branches and tags; a restore brings it back unless a model of its name exists again |
 
-A text file of up to 10 MB travels inside the commit, a larger or binary one by Xet, or by LFS with `HF_HUB_DISABLE_XET=1` or without `hf_xet`. Neither needs a setting in Quader.
+A text file of up to 10 MB travels inside the commit, a larger or binary one by Xet, or by LFS with `HF_HUB_DISABLE_XET=1` or without `hf_xet`.
 
 ### Upload files on the screen
 
@@ -79,11 +79,11 @@ A text file of up to 10 MB travels inside the commit, a larger or binary one by 
 | **Branch** | `main` # default |
 | **Summary** | `Upload files` # default; in English whatever the screen's language |
 
-A file of any size goes; the browser hashes it before it is sent. A file by LFS above the repository's upload limit, 150 GiB by default, is refused before a byte is sent.
+The browser hashes each file before it is sent. A file by LFS above the repository's upload limit, 150 GiB by default, is refused before a byte is sent.
 
 ## Datasets
 
-A dataset works as a model does: `hf` names it with `--repo-type dataset`, and the Python library `datasets` reads `HF_ENDPOINT` and `HF_TOKEN` as well. **Set up client** shows both.
+`hf` names a dataset with `--repo-type dataset`; the Python library `datasets` reads `HF_ENDPOINT` and `HF_TOKEN` as well.
 
 ```sh
 hf download --repo-type dataset stanfordnlp/imdb
@@ -100,13 +100,19 @@ tickets.push_to_hub("acme/tickets")
 
 A dataset's pages say **Dataset card** where a model's say **Model card**, with **Tasks** and **Rows** on the facts line. A remote also holds the Hub's Parquet conversion, `refs/convert/parquet`, named **parquet conversion**. `hf datasets parquet` asks the Hub itself, with your token: use `hf download` instead.
 
+## A model or dataset that was renamed
+
+A remote answers an old name (`gpt2`) with a redirect to the current one (`openai-community/gpt2`), as the Hub does. What was stored before a rename stays listed under the old name; its files are fetched again.
+
+A rule applies to the name a request carries: where only allowed packages are delivered, allow both names if clients use the old one. Start background downloads by the current name.
+
 ## Through a virtual repository
 
-A virtual repository answers each model or dataset from one member: a claim or pin rule first, then the first local member that holds it, then a
-remote member that keeps it, then a remote member whose upstream has it. Two members' commits are never mixed.
+A virtual repository answers each model or dataset from one member: by a claim or pin rule, else a local member that holds it, then a
+remote member that keeps it, then one whose upstream has it. Two members' commits are never mixed.
 
-With `HF_ENDPOINT` at the virtual repository the commands above upload into its deployment target, and every address the client gets back is
-the virtual repository's. Without a deployment target an upload answers `405 no_deploy_target`.
+The upload commands above write into its deployment target, and every address the client gets back is the virtual repository's. Without a
+target an upload answers `405 no_deploy_target`.
 
 Creating a model a remote member already serves hides the upstream's model for every client. **That needs manage**: with deploy alone
 `hf repos create` is refused with `shadows_remote_package`; with manage the audit log records the shadowed remote.
@@ -124,13 +130,13 @@ A model's page lists its commits newest first by their date (**Committed**), nam
 
 A commit's **Details** tab shows its hash with a copy button.
 
-A commit's **Files** tab lists the first 1,000 files with their size and whether Quader stores them; the fingerprint button opens a file's digest. A stored file's path is its download; a client that asks for a file not stored makes Quader fetch it.
+A commit's **Files** tab lists the first 1,000 files with their size and whether Quader stores them; the fingerprint button opens a file's digest. A stored file's path is its download.
 
-Both pages read only what the repository stored and refresh themselves while a background download runs.
+Both pages show only what the repository stored and refresh themselves.
 
 ## The model card
 
-A model's card is the `README.md` of a commit. Quader fetches it with the files a client asked for when **Start the download when a version is asked for** is on.
+A model's card is the `README.md` of a commit, fetched with the files a client asked for when **Start the download when a version is asked for** is on.
 
 | Where | What it shows |
 |---|---|
@@ -138,7 +144,7 @@ A model's card is the `README.md` of a commit. Quader fetches it with the files 
 | A commit's page | the tab **Model card**, and on the facts line the card's licence, **Base model** and **Task** |
 | The tab **Upstream** of the repository, for a model Quader does not hold | the card the Hub serves for the model's default branch, read when you open it and not kept |
 
-Quader shows the card's text, not its YAML header. A picture from another site is a link; one stored in the model is left out. A commit without a card shows none.
+Quader shows the card's text, not its YAML header. A picture from another site is a link; one stored in the model is left out.
 
 The card's text is the repository's wiki: only a reader of the wiki sees it ([Visibility](../administer/repositories.md#visibility)). The
 facts line shows to every reader, and `README.md` downloads with the model's files.
