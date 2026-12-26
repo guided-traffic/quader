@@ -155,8 +155,13 @@ scheme and port of `base_url` on that host. `RequestInfo.BaseURL` carries it; no
 
 **Web interface origin** (`RequestInfo.UIBaseURL`, `RequestInfo.Page`): the request's base URL on the default endpoint; on a further
 endpoint `ui_base_url` through `WithUIBaseURL`, or `NoPageLinks` through `WithoutPageLinks` where it is `""` (`startEndpoint` in
-[wire_endpoints.go](../../internal/app/wire_endpoints.go)). `Page` then answers `""`: each caller leaves its link out, and npm's web
-login, the device grant and Terraform's login are not offered (spec Q-EP-112, Q-EP-113).
+[wire_endpoints.go](../../internal/app/wire_endpoints.go)). `Page` then answers `""`: each caller leaves its link out (spec Q-EP-112,
+Q-EP-113).
+
+**Browser logins** (spec Q-AUTH-3980): `Endpoint.BrowserLoginRefusal` ([endpoint.go](../../internal/httpserver/endpoint.go)) is the one
+place that says whether the endpoint offers npm's web login and the device grant, and why not: it names no page, takes no `pat` or only bound
+tokens. `OffersCodeLogin` adds `api` in the configured surface for Terraform's login. The stage, the two login starts and the discovery
+document read these, so a new browser login asks them too.
 
 **Host-root binding** (R-EP-006): `RequestInfo.RootRepository` (`httpserver.RootRepository(ctx)`) is `host_roots[host]`, a
 qualified name `<projectKey>/<repoKey>` (Q-EP-76); a wildcard host binds nothing, and `wildcard_root` is an unknown key. The
@@ -169,7 +174,7 @@ meaning or answers the `404` problem (Q-EP-102).
 
 `endpointRules(rt)` turns the resolved configuration into `auth.EndpointRules`: `AcceptsSession` only where the surface
 holds `ui` (the default endpoint) and the role serves it, `SignIn` where the configured surface holds `ui`, `TokenTypes` from
-`auth.token_types`, `BoundTokensOnly` and `Anonymous`. The stage
+`auth.token_types`, `BoundTokensOnly` and `Anonymous`, `BrowserLogin` and `CodeLogin` from the endpoint's offer (above). The stage
 ([identity.md](identity.md#request-path)) applies them in this order, each with the `401` of an unknown token or of a
 missing credential:
 
@@ -177,7 +182,7 @@ missing credential:
 |---|---|---|
 | a type outside `token_types` (a PAT on `customers`) | `token.Check` gives the type from the prefix | none |
 | a token whose scope names other endpoints, or an unbound one with `bound_tokens_only` | after the validation | one, or the cache |
-| no credential and `anonymous: false` (a session cookie without `ui` counts as none), but for the sign-in's routes with `SignIn` ([identity.md](identity.md#request-path)) | `noCredential` | none |
+| no credential and `anonymous: false` (a session cookie without `ui` counts as none), but for the sign-in's routes with `SignIn` and the start of a login the endpoint offers ([identity.md](identity.md#request-path)) | `noCredential` | none |
 
 With `auth.client_certificates` (`EndpointRules.ClientCertificates`), a request with no token and no session whose connection carries a
 chain the listener verified is the certificate subject (`byClientCertificate`, R-EP-010 item 5), before `noCredential`; a token on the same

@@ -129,15 +129,20 @@ request ─► chain stage 6 ─► app.authenticate ─► auth.Stage.Authentic
   the method is safe if the path is under `/api/v1/`. There is no runtime switch: what the anonymous subject reads is decided by
   the visibility levels in the decision point. What passes besides (`noCredential`):
 
-  | Endpoint | The always-open list (`alwaysOpen`) | Operations declared public (`EndpointRules.PublicRoute`, Q-AUTH-19) | Everything else |
-  |---|---|---|---|
-  | `Anonymous` | anonymous | anonymous | anonymous, but an unsafe method under `/api/v1/` |
-  | not `Anonymous`, `SignIn` (its configured surface holds `ui`) | anonymous (Q-AUTH-1290) | 401 | 401 |
-  | not `Anonymous`, no `ui` (a further endpoint by default) | the same 401 (R-EP-010) | 401 | 401 |
+  | Endpoint | The sign-in (`alwaysOpen`) | The start of a browser login (`loginStart`) | Operations declared public (`EndpointRules.PublicRoute`, Q-AUTH-19) | Everything else |
+  |---|---|---|---|---|
+  | `Anonymous` | anonymous | anonymous; the handler refuses a login the endpoint does not offer | anonymous | anonymous, but an unsafe method under `/api/v1/` |
+  | not `Anonymous`, `SignIn` (its configured surface holds `ui`) | anonymous (Q-AUTH-1290) | as offered, below | 401 | 401 |
+  | not `Anonymous`, no `ui` (a further endpoint by default) | the same 401 (R-EP-010) | as offered, below | 401 | 401 |
 
-  The list is `GET`/`HEAD` of `/`, `/ui/…`, the legal pages, the banner, the theme and the time format; `/auth/…`, the login options, the
-  device endpoints, `POST /api/v1/tokens/revoke`, the CI exchange, npm's login start and legacy login. A route joins it with the sign-in
-  that needs it, never because it is declared public.
+  The sign-in is `GET`/`HEAD` of `/`, `/ui/…`, the legal pages, the banner, the theme and the time format; `/auth/…`, the login options,
+  `POST /api/v1/tokens/revoke`, the CI exchange and npm's legacy login. A login's start is open on a closed endpoint that offers the login
+  (Q-AUTH-3980): npm's start and the device endpoints with `EndpointRules.BrowserLogin`; Terraform's discovery and the two code endpoints
+  with `CodeLogin`, which also needs `api` in the surface. A route joins with the sign-in that needs it and a test of that sign-in, never
+  because it is declared public.
+- An opened route of a format reads nothing for the anonymous subject on such an endpoint: `Host.Authorize`
+  ([host.go](../../internal/formathost/host.go)) asks `edge.ClosedToAnonymous` before the decision point and answers
+  `authz.Unauthenticated`.
 - The NuGet API key (R-AUTH-033, Q-AUTH-186, Q-AUTH-187): `X-NuGet-ApiKey` is read only while `auth.clients.nuget_api_key_header` is on
   (`Options.APIKeyHeader`) and only on a request for which `EndpointRules.APIKeyRoute` answers true. The composition root wires it to
   `Dispatcher.APIKeyRoute` ([dispatcher.go](../../internal/api/dispatch/dispatcher.go)), which runs the dispatcher's own steps up to

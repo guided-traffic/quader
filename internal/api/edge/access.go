@@ -168,10 +168,18 @@ func (a *Access) ReadableAnonymously(ctx context.Context, keys []qname.Repo) ([]
 // alone. A question: nothing is audited. The client setup, the guide and a format's document that tells its client whether to send a
 // credential ask it (formats.Host.ReadableAnonymously).
 func AnonymousReadable(ctx context.Context, d authz.Decider, idx *authz.Index, sub authz.Subject, keys []qname.Repo) ([]qname.Repo, error) {
-	if ep := httpserver.EndpointFrom(ctx); ep != nil && !ep.AnonymousAllowed() {
+	if ClosedToAnonymous(ctx) {
 		return nil, nil
 	}
 	return d.ReadableOn(ctx, idx, AnonymousOf(sub), keys)
+}
+
+// ClosedToAnonymous reports whether the request in ctx came on an endpoint that admits none without a credential (R-EP-010 item 4). The
+// decision point does not see the endpoint's door, so whoever decides for the anonymous subject asks it first: no level opens content
+// there. False outside a chain bound to an endpoint.
+func ClosedToAnonymous(ctx context.Context) bool {
+	ep := httpserver.EndpointFrom(ctx)
+	return ep != nil && !ep.AnonymousAllowed()
 }
 
 // AnonymousOf is the subject of a caller without a credential on the endpoint sub came on and through its Bastion (R-API-030, Cargo's

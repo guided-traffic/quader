@@ -197,7 +197,8 @@ document (TF-8); the service `login.v1` and the document an anonymous caller get
   A bound virtual repository's document names its own address (R-TF-020).
 - The request is a `read` of R and is decided like every read of R (R-AUTHZ-007, R-EP-010, exposure). An anonymous caller where R is not
   public gets the document with `login.v1` alone at the root of the bound host where it offers the login, so that `terraform login` can
-  start, and the challenge of R-AUTH-002 where it does not
+  start, and the challenge of R-AUTH-002 where it does not. On an endpoint with `auth.anonymous: false` every anonymous caller gets that
+  same answer
   ([Q-TF-92](#q-tf-92--an-anonymous-caller-who-may-not-read-the-repository-gets-loginv1-alone)); neither tells a stranger which repository
   the host serves. Below `/api/terraform/<project>/<key>/`, where the clients never ask for the document, that caller hears the challenge
   for every name, before the repository is looked up
@@ -2731,7 +2732,9 @@ naming a member the plan does not admit (a claim or pin rule written since), ans
 ### Q-TF-91 · login.v1 announces the client terraform-cli, the ports 10000 to 10010 and the two endpoints on the host asked
 
 Status: **Decided by the development agent on 2026-12-14**, building package FC-30 — selected from the options below; it stands until the
-owner objects. Built: `loginOf` of [handlers.go](../../../internal/formats/terraform/handlers.go), the constants of
+owner objects. Where it is offered follows since 2026-12-26 the rule of
+[Q-AUTH-3980](../identity-and-authentication.md#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential): the
+endpoint must also name a page and take the token unbound. Built: `loginOf` of [handlers.go](../../../internal/formats/terraform/handlers.go), the constants of
 [clilogin/code.go](../../../internal/auth/clilogin/code.go).
 
 Both clients read `client`, `grant_types`, `authz`, `token` and `ports` of `login.v1`, resolve the two URLs against the discovery URL, need
@@ -2764,7 +2767,9 @@ owner objects. Built: `discovery` of [handlers.go](../../../internal/formats/ter
 **Choice:** (a). A hidden repository answers `404` and a signed-in caller without the right is refused before the handler, as before.
 **Applied in the spec:** R-TF-002. **Narrowed** on 2026-12-24 by
 [Q-ARCH-1602](../architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside):
-the refusal reaches the handler on a bound host alone.
+the refusal reaches the handler on a bound host alone. **Extended** on 2026-12-26 by
+[Q-AUTH-3980](../identity-and-authentication.md#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential):
+an endpoint that admits no anonymous request answers the same.
 
 ### Q-TF-93 · The setup offers the client's login of the host as a fold beside the variable
 

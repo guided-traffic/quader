@@ -43906,7 +43906,7 @@ export interface operations {
                     "application/json": components["schemas"]["DeviceAuthorization"];
                 };
             };
-            /** @description The OAuth error response (`invalid_request`, `invalid_scope`). */
+            /** @description The OAuth error response (`invalid_request`, `invalid_scope`; `unauthorized_client` on an endpoint that offers no browser login, Q-EP-113). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -44031,7 +44031,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The OAuth error response (`invalid_request`, `unauthorized_client`, `unsupported_response_type`). */
+            /** @description The OAuth error response (`invalid_request`, `unauthorized_client`, also on an endpoint that offers no browser login, Q-EP-113, `unsupported_response_type`). */
             400: {
                 headers: {
                     [name: string]: unknown;

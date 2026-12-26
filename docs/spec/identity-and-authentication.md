@@ -3506,8 +3506,9 @@ OIDC session.
 
    Both URLs are absolute `https` URLs, as npm requires, on the web interface's origin: the page and `/auth/cli/` are the family `ui`,
    which a further endpoint does not serve, so a login started there names its `ui_base_url`, `server.base_url` by default
-   ([endpoints.md](endpoints.md) Q-EP-111, Q-EP-112). An endpoint whose `ui_base_url` is empty offers no web login: the start answers
-   404, as with `npm_web_login` off, and npm falls back to its legacy login (Q-EP-113).
+   ([endpoints.md](endpoints.md) Q-EP-111, Q-EP-112). An endpoint that names no page or refuses an unbound personal token, which the login
+   mints, offers no web login: the start answers 404 with that reason, as with `npm_web_login` off, and npm falls back to its legacy login
+   (Q-EP-113, [Q-AUTH-3980](#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential)).
    `publicId` is 16 random bytes and `pollSecret` 32 random bytes, both base64url; only their hashes are stored. The `pollSecret` is
    known only to the requesting client.
 
@@ -3752,7 +3753,7 @@ the terminal they are looking at.
 
 | Method and path | Request | Response |
 |---|---|---|
-| `POST /api/v1/auth/device/authorize` | form fields `client_id=<tool name>` (free text, shown on the approval page; UTF-8 without control characters, else 400 `invalid_request`), optional `scope` (JSON scope, R-AUTH-024), optional `self_rotatable=true` | 200 `{"device_code", "user_code": "WDJB-MJHT", "verification_uri": "<web interface>/ui/device", "verification_uri_complete": "<web interface>/ui/device?code=WDJB-MJHT", "expires_in": 600, "interval": 5}`, on a further endpoint on its `ui_base_url`; 400 `unauthorized_client` on an endpoint whose `ui_base_url` is empty ([endpoints.md](endpoints.md) Q-EP-113) |
+| `POST /api/v1/auth/device/authorize` | form fields `client_id=<tool name>` (free text, shown on the approval page; UTF-8 without control characters, else 400 `invalid_request`), optional `scope` (JSON scope, R-AUTH-024), optional `self_rotatable=true` | 200 `{"device_code", "user_code": "WDJB-MJHT", "verification_uri": "<web interface>/ui/device", "verification_uri_complete": "<web interface>/ui/device?code=WDJB-MJHT", "expires_in": 600, "interval": 5}`, on a further endpoint on its `ui_base_url`; 400 `unauthorized_client` on an endpoint that offers no browser login ([endpoints.md](endpoints.md) Q-EP-113) |
 | `POST /api/v1/auth/device/token` | `grant_type=urn:ietf:params:oauth:grant-type:device_code&device_code=…` | 200 `{"access_token": "qdr_pat_…", "token_type": "Bearer", "expires_in": …}`; 400 `authorization_pending`, `slow_down`, `access_denied` or `expired_token` (§3.5), `invalid_grant` for a device code that is unknown or whose token was collected ([Q-AUTH-646](#q-auth-646--an-unknown-or-collected-device-code-answers-invalid_grant)) |
 | `POST /api/v1/auth/device/verify` | JSON `{"userCode": "WDJB-MJHT"}` from the device page, with a UI session | 200 the login's record with the `publicId` the page addresses it by from now on ([Q-AUTH-642](#q-auth-642--the-device-page-addresses-a-login-by-a-public-id-the-typed-user-code-issues)); 404 for a wrong code, counted; 429 at the limit |
 
@@ -3817,7 +3818,7 @@ sequenceDiagram
 
 | Method and path | Request | Response |
 |---|---|---|
-| `GET /api/v1/auth/code/authorize` | query `response_type=code`, `client_id=terraform-cli`, `redirect_uri`, `state`, `code_challenge`, `code_challenge_method=S256` | 302 to the approval page on `server.base_url` ([Q-AUTH-690](#q-auth-690--a-terraform-logins-redirect-is-the-loopback-of-the-announced-ports-and-its-approval-page-opens-on-serverbase_url)); 400 `invalid_request`, `unauthorized_client` or `unsupported_response_type`, shown in the browser and never sent to the redirect, `unauthorized_client` also on an endpoint whose `ui_base_url` is empty, which lists no `login.v1` ([endpoints.md](endpoints.md) Q-EP-113), and on a further endpoint the approval page opens on its `ui_base_url`; 429 `slow_down` over `auth.flow_starts` |
+| `GET /api/v1/auth/code/authorize` | query `response_type=code`, `client_id=terraform-cli`, `redirect_uri`, `state`, `code_challenge`, `code_challenge_method=S256` | 302 to the approval page on `server.base_url` ([Q-AUTH-690](#q-auth-690--a-terraform-logins-redirect-is-the-loopback-of-the-announced-ports-and-its-approval-page-opens-on-serverbase_url)); 400 `invalid_request`, `unauthorized_client` or `unsupported_response_type`, shown in the browser and never sent to the redirect, `unauthorized_client` also on an endpoint that offers no browser login, whose discovery lists no `login.v1` ([endpoints.md](endpoints.md) Q-EP-113), and on a further endpoint the approval page opens on its `ui_base_url`; 429 `slow_down` over `auth.flow_starts` |
 | `POST /api/v1/auth/code/token` | form `grant_type=authorization_code`, `code`, `code_verifier`, `client_id`, `redirect_uri` | 200 `{"access_token": "qdr_pat_…", "token_type": "Bearer", "expires_in": …}`; 400 `invalid_grant` for a code that is unknown, spent or expired or whose verifier or redirect does not match, `invalid_client`, `unsupported_grant_type`, `invalid_request` |
 
 Both endpoints need no credential, ignore a session and answer in the OAuth error shape of the device endpoints
@@ -3851,6 +3852,9 @@ Acceptance criteria:
   10000 to 10010, a plain challenge and another `client_id` get 400 without a `Location`.
 - `terraform login` and `tofu login` of a bound host whose repository is private complete through the approval page and store a
   `qdr_pat_` token that signs the approver in.
+- With `endpoints.default.auth.anonymous: false` a standard OAuth client gets from the discovery document of a bound host to a token that
+  works there, and sends no credential before it holds it (`TestR_AUTH_037_TerraformLoginOnAClosedInstallation`,
+  [closed_default_test.go](../../test/integration/endpoints/closed_default_test.go), integration, 2.2 s).
 
 ## Ollama keys
 
@@ -3965,8 +3969,8 @@ R-AUTHZ-035). There is no runtime switch and no YAML ceiling of its own: the swi
 `auth.anonymous.allowed` and the repository field `requireAuthentication` are gone
 ([Q-AUTH-232](#q-auth-232--the-default-endpoints-authanonymous-is-the-operators-ceiling-of-public-content-and-the-runtime-switch-goes)).
 The operator's ceiling is the endpoint's `auth.anonymous` ([endpoints.md](endpoints.md) R-EP-010). `false` closes content, not the
-sign-in: a request without a credential is answered on the list "Always unauthenticated" below, on the endpoint whose surface holds
-`ui`, and on nothing else, a stored `public` level included. While the default endpoint's is `false` no level can be set to `public`.
+sign-in: a request without a credential is answered on the list "Always unauthenticated" below, where the endpoint holds the sign-in or
+offers the login, and on nothing else, a stored `public` level included. While the default endpoint's is `false` no level can be set to `public`.
 
 **Hard limits.** These hold whatever the levels say:
 
@@ -3986,10 +3990,14 @@ sign-in: a request without a credential is answered on the list "Always unauthen
   callers cannot probe project or repository names.
 - Inside a repository whose artifacts are `public`, a missing package is 404.
 
-**Always unauthenticated.** On the endpoint whose surface holds `ui`, the default endpoint, these routes are reachable without a
-credential whatever its `auth.anonymous` ([Q-AUTH-1290](#q-auth-1290--a-closed-endpoint-keeps-its-sign-in-open)). None of them reads
-content. An endpoint without `ui` that admits no anonymous request answers them with the 401 of an unknown path (R-EP-005), the
-exchanges aside, whose credential is the ID token.
+**Always unauthenticated.** These routes are reachable without a credential whatever the endpoint's `auth.anonymous`: those of the
+sign-in on the endpoint whose surface holds `ui`, the default endpoint
+([Q-AUTH-1290](#q-auth-1290--a-closed-endpoint-keeps-its-sign-in-open)), and the start of a browser login on every endpoint that offers
+it ([Q-AUTH-3980](#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential)).
+None of them reads content. Elsewhere an endpoint that admits no anonymous request answers them with the 401 of an unknown path
+(R-EP-005), the exchanges aside, whose credential is the ID token.
+
+The sign-in:
 
 - `GET /api/v1/auth/login-options`;
 - `GET` and `HEAD` of `/api/v1/legal`, the imprint and the privacy notice the sign-in screen links to
@@ -3998,15 +4006,22 @@ exchanges aside, whose credential is the ID token.
 - `GET` and `HEAD` of `/api/v1/system/banner`, `/api/v1/system/theme` and `/api/v1/system/time-format`, which the sign-in screen
   shows or follows;
 - `/auth/…`: `/auth/oidc/…`, `/auth/local/…`, `/auth/cli/…`, the sign-out and the connect of an account at a CI provider;
-- the device endpoints and `POST /api/v1/tokens/revoke`;
+- `POST /api/v1/tokens/revoke`;
 - the CI exchange (INV-10) and, from P1, the two npm trusted-publishing exchange routes
   (R-AUTH-001, [formats/npm.md](formats/npm.md) R-NPM-022);
-- the npm login start and npm's legacy login (R-AUTH-034, R-AUTH-035);
+- npm's legacy login (R-AUTH-035);
 - `:8081` operations;
 - `GET` and `HEAD` of `/` (the redirect to the UI) and of the UI shell under `/ui/`: the static
   application carries no data, every
   screen reads through the management API, and an unauthenticated visitor must reach the sign-in
   screen (Q-AUTH-19).
+
+The start of a browser login, where the endpoint names a page of the web interface and takes an unbound personal token:
+
+- npm's login start (R-AUTH-034) and the device endpoints (R-AUTH-036);
+- where its surface also holds `api`, Terraform's login (R-AUTH-036): `GET` and `HEAD` of `/.well-known/terraform.json`,
+  `GET /api/v1/auth/code/authorize` and `POST /api/v1/auth/code/token`. The document then holds `login.v1` alone
+  ([formats/terraform.md](formats/terraform.md) R-TF-002).
 
 What [api-and-ui.md](api-and-ui.md) declares public, for example the OpenAPI document, is reachable without a credential on an
 endpoint that admits anonymous requests only: the reads of projects, packages and search are declared so too.
@@ -4033,6 +4048,8 @@ Acceptance criteria:
 - There, without a credential, `GET /api/v1/projects`, `GET /api/v1/system/ping`, `GET /docs/`, `GET /v2/` and a file of a repository
   left `public` get 401 `credentials_required` (the same test, and
   `TestR_AUTH_037_AClosedEndpointWithTheWebInterfaceOpensTheSignInOnly`, [stage_test.go](../../internal/auth/stage_test.go), unit).
+- An endpoint that admits no anonymous request and offers no browser login answers every route of a login's start with the 401 of an
+  unknown path (`TestR_AUTH_037_AClosedEndpointOpensTheStartOfTheLoginsItOffers`, the same file, unit).
 
 ### R-AUTH-038 · Brute-force protection and rate limiting
 Priority: **MVP** · Covers: IAM-042, ADMAPI-012, ADMAPI-050
@@ -5525,7 +5542,7 @@ default endpoint (removed on 2026-11-28, [Q-AUTHZ-16](authorization.md#q-authz-1
 **Applied in the spec:** R-AUTH-037 "Always unauthenticated" names `GET` and `HEAD` of `/` and of the
 UI shell under `/ui/`, also on a closed endpoint that serves them ([Q-AUTH-1290](#q-auth-1290--a-closed-endpoint-keeps-its-sign-in-open)): an unauthenticated visitor must load the application to reach the sign-in screen
 (api-and-ui.md, sign-in criteria), and the shell holds no data. Code: `auth.EndpointRules.PublicRoute`,
-`app.publicRoute`, `auth.alwaysOpen`.
+`app.publicRoute`, `auth.alwaysOpen`; the start of a browser login, `auth.loginStart` (Q-AUTH-3980).
 
 ### Q-AUTH-20 · Where the failed-credential throttle trips
 
@@ -8612,7 +8629,8 @@ corrects the stored address or links the account by its subject. **Applied in th
 ### Q-AUTH-1290 · A closed endpoint keeps its sign-in open
 
 Status: **Decided by the development agent on 2026-12-25** (package SRF-SIGNINOPEN-1) — selected from the options below; it stands
-until the owner objects.
+until the owner objects. **Amended by [Q-AUTH-3980](#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential)**:
+the start of a browser login is open where the endpoint offers the login, not where it holds `ui`; everything else here stands.
 
 Context: with `endpoints.default.auth.anonymous: false` the stage answered every request without a credential with 401, the web
 interface and its sign-in included, so nobody could sign in through the browser; a live session did not help, since the shell under
@@ -8638,6 +8656,45 @@ further endpoint, which cannot hold `ui`. The default endpoint is the address th
 **Applied in the spec:** R-AUTH-001, R-AUTH-037, Q-AUTH-19, Q-AUTH-232; [endpoints.md](endpoints.md) R-EP-001, R-EP-010, Q-EP-86;
 [authorization.md](authorization.md) R-AUTHZ-003; [api-and-ui.md](api-and-ui.md) R-UI-004. Code: `EndpointRules.SignIn` in
 [auth.go](../../internal/auth/auth.go), `noCredential` and `alwaysOpen` in [stage.go](../../internal/auth/stage.go).
+
+### Q-AUTH-3980 · An endpoint offers a browser login where it takes its token, and the login's start then needs no credential
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-TFLOGINCLOSED-1) — selected from the options below; it stands
+until the owner objects. It amends Q-AUTH-1290 and [Q-EP-113](endpoints.md#q-ep-113--an-endpoint-that-names-no-page-answers-without-the-link-and-offers-no-browser-login).
+
+Context: with `auth.anonymous: false` the discovery document and both code endpoints answered 401, so `terraform login` and `tofu login`
+worked on no such installation. And npm's login and the device grant started on endpoints that refuse the token they mint.
+
+Terraform's login on a closed endpoint:
+
+| Option | For | Against |
+|---|---|---|
+| (a) The discovery document and both code endpoints open together, with a test of the whole login (chosen) | The login works; the document holds `login.v1` alone | A caller without a credential learns that a host is bound to a Terraform repository, not which |
+| (b) Only the code endpoints open | One route less | The clients read the document first: the login still does not start |
+| (c) Say that the login does not work there | No code | The people of the most ordinary hardening create their tokens by hand |
+
+Where npm's login and the device grant start:
+
+| Option | For | Against |
+|---|---|---|
+| (a) As before: on the endpoint with `ui`, and wherever anonymous requests are admitted | No change | A login that ends in a refused token; none on a closed further endpoint that would take it |
+| (b) On the endpoint with `ui` alone | One address | A further endpoint for a company's people loses the login |
+| (c) Where the endpoint names a page of the web interface and takes an unbound personal token (chosen) | One rule for the three logins; what starts also ends in a token that works | A further endpoint with the default credentials starts none; its operator accepts `pat` unbound first |
+
+**Choice:** (a) and (c), without a setting of its own: `ui_base_url`, `auth.token_types` and `auth.bound_tokens_only` already say it.
+
+- A route joins the open list with the sign-in that needs it and a test of that sign-in. An endpoint that offers no login keeps its one 401
+  whole, a format's constant answer included
+  ([Q-REPO-724](repositories-and-proxy.md#q-repo-724--an-endpoint-that-admits-no-anonymous-request-refuses-the-constant-answer-too)).
+- Behind an opened route the format host refuses every read of the anonymous subject on an endpoint that admits none, before the decision
+  point is asked: the levels never decide there.
+- A credential sent to an opened route is evaluated as everywhere; a refused one stays 401.
+
+**Applied in the spec:** R-AUTH-034, R-AUTH-036, R-AUTH-037; [endpoints.md](endpoints.md) R-EP-010, Q-EP-113;
+[formats/terraform.md](formats/terraform.md) R-TF-002, Q-TF-91, Q-TF-92; [formats/npm.md](formats/npm.md) R-NPM-020. Code:
+`BrowserLoginRefusal`, `OffersBrowserLogin` and `OffersCodeLogin` of [endpoint.go](../../internal/httpserver/endpoint.go), `loginStart` of
+[stage.go](../../internal/auth/stage.go), `ClosedToAnonymous` of [access.go](../../internal/api/edge/access.go), read by `Host.Authorize` of
+[host.go](../../internal/formathost/host.go).
 
 ### Q-AUTH-1360 · A token of the SCIM connector carries the empty scope, and no policy names the connector
 

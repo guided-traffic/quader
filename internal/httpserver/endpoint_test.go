@@ -571,6 +571,40 @@ func TestR_TF_012_TheHostAnEndpointBindsToARepository(t *testing.T) {
 	}
 }
 
+// TestR_EP_005_AnEndpointOffersABrowserLoginWhereItTakesItsToken: the command-line logins that end in the browser need a page of the web
+// interface and an endpoint that takes the unbound personal access token they mint (Q-EP-113); Terraform's login needs the management
+// API too. The defaults of a further endpoint offer none. Unit, microseconds.
+func TestR_EP_005_AnEndpointOffersABrowserLoginWhereItTakesItsToken(t *testing.T) {
+	unbound, none := false, ""
+	takes := config.EndpointAuth{TokenTypes: []string{"pat", "sat"}, BoundTokensOnly: &unbound}
+	for _, c := range []struct {
+		what, name string
+		ep         config.Endpoint
+		refusal    string
+		code       bool
+	}{
+		{"the default endpoint", "default", config.Endpoint{}, "", true},
+		{"the default endpoint of an installation without the web interface", "default", config.Endpoint{Surface: []string{"api", "packages"}}, "names no page of the web interface", false},
+		{"the default endpoint without personal tokens", "default", config.Endpoint{Auth: config.EndpointAuth{TokenTypes: []string{"sat"}}}, "takes no personal access token", false},
+		{"a further endpoint with its defaults", "e", config.Endpoint{}, "takes no personal access token", false},
+		{"a further endpoint that takes bound tokens only", "e", config.Endpoint{Auth: config.EndpointAuth{TokenTypes: []string{"pat"}}}, "takes only tokens bound to it", false},
+		{"a further endpoint that takes personal tokens", "e", config.Endpoint{Auth: takes}, "", false},
+		{"the same with the management API", "e", config.Endpoint{Auth: takes, Surface: []string{"packages", "api"}}, "", true},
+		{"the same without a page", "e", config.Endpoint{Auth: takes, Surface: []string{"packages", "api"}, UIBaseURL: &none}, "names no page of the web interface", false},
+	} {
+		if c.name != "default" {
+			c.ep.Listen, c.ep.BaseURL = ":8443", "https://packages.example.com"
+		}
+		e := endpointFixture(t, config.Server{BaseURL: "https://quader.example.com", Endpoints: map[string]config.Endpoint{c.name: c.ep}}, c.name)
+		if got := e.BrowserLoginRefusal(); got != c.refusal || e.OffersBrowserLogin() != (c.refusal == "") || e.OffersCodeLogin() != c.code {
+			t.Errorf("%s: refusal %q, browser login %v, code login %v; want %q and code login %v", c.what, got, e.OffersBrowserLogin(), e.OffersCodeLogin(), c.refusal, c.code)
+		}
+	}
+	if (*Endpoint)(nil).OffersBrowserLogin() {
+		t.Error("outside a chain bound to an endpoint a login is offered")
+	}
+}
+
 func TestEndpointTLS(t *testing.T) {
 	ca := tlstest.NewCA(t, "endpoint ca")
 	dir := t.TempDir()

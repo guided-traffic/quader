@@ -322,9 +322,9 @@ operation in this one table.
 
 | Method and path | Operation | Permission |
 |---|---|---|
-| `POST /api/v1/auth/device/authorize` | `authorizeDevice` | public; RFC 8628 device authorization, form body, OAuth error shape, `auth.flow_starts` per address |
+| `POST /api/v1/auth/device/authorize` | `authorizeDevice` | public; RFC 8628 device authorization, form body, OAuth error shape, `auth.flow_starts` per address; `unauthorized_client` where the endpoint offers no browser login (Q-EP-113) |
 | `POST /api/v1/auth/device/token` | `exchangeDeviceCode` | public; RFC 8628 token request: `authorization_pending`, `slow_down` within 5 s, `access_denied`, `expired_token`, `invalid_grant`; one PAT per approval |
-| `GET /api/v1/auth/code/authorize` | `authorizeCode` | public; the authorization request of `terraform login` and `tofu login` (PKCE S256, loopback redirect of Q-AUTH-690), 302 to the approval page, `auth.flow_starts` per address |
+| `GET /api/v1/auth/code/authorize` | `authorizeCode` | public; the authorization request of `terraform login` and `tofu login` (PKCE S256, loopback redirect of Q-AUTH-690), 302 to the approval page, `auth.flow_starts` per address; `unauthorized_client` as above |
 | `POST /api/v1/auth/code/token` | `exchangeAuthorizationCode` | public; the code for one PAT, once, with the verifier, client and redirect of the start (Q-AUTH-689), OAuth error shape |
 | `POST /api/v1/auth/device/verify` | `verifyDeviceCode` | authenticated; the handler takes a UI session only (`session_required`); a wrong user code counts against `auth.device_code_failures` per user |
 | `GET /api/v1/auth/cli-logins/{publicId}` | `getCliLogin` | authenticated; the handler takes a UI session only (`session_required`); the record of the approval page, no secret |

@@ -851,10 +851,11 @@ lookup that a rule makes unnecessary:
 3. **Binding.** A token whose scope binds it to endpoints (R-EP-011) is rejected with `401`
    `invalid_token` on every endpoint it does not name. With `auth.bound_tokens_only: true`, an
    unbound token is rejected the same way.
-4. **Anonymous.** With `auth.anonymous: false`, a request without a credential gets `401` with the challenge of R-AUTH-002. On an
-   endpoint without `ui` that holds for every route. Where the configured surface holds `ui`, the default endpoint, the routes of the
-   sign-in stay open (the list "Always unauthenticated" of R-AUTH-037) and nothing else, no operation declared public either
-   ([Q-AUTH-1290](identity-and-authentication.md#q-auth-1290--a-closed-endpoint-keeps-its-sign-in-open)). With `true`, such a request
+4. **Anonymous.** With `auth.anonymous: false`, a request without a credential gets `401` with the challenge of R-AUTH-002. Two things stay
+   open (the list "Always unauthenticated" of R-AUTH-037), no operation declared public among them: the routes of the sign-in where the
+   configured surface holds `ui`, the default endpoint
+   ([Q-AUTH-1290](identity-and-authentication.md#q-auth-1290--a-closed-endpoint-keeps-its-sign-in-open)), and the start of a browser login
+   on an endpoint that offers it (Q-EP-113). A further endpoint offers none by default, and `401` then holds for every route. With `true`, such a request
    is the anonymous subject and reads what a `public` level admits ([authorization.md](authorization.md) R-AUTHZ-003), within
    the endpoint's exposure. The default endpoint's value is also the operator's ceiling of `public` content: while it is `false`
    no level can be set to `public` (R-AUTH-037, [Q-EP-86](#q-ep-86--an-endpoints-anonymous-flag-is-the-door-the-levels-are-the-content-and-internal-is-not-bound-to-an-endpoint)).
@@ -3305,7 +3306,8 @@ server:
 ### Q-EP-113 · An endpoint that names no page answers without the link and offers no browser login
 
 Status: **Decided by the development agent** on 2026-12-15 (package LO-140) — selected from the options below; it stands until the
-owner objects.
+owner objects. **Amended on 2026-12-26 by [Q-AUTH-3980](identity-and-authentication.md#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential)**:
+a browser login also needs that the endpoint takes the token it mints, and starts without a credential wherever it is offered.
 
 | Option | For | Against |
 |---|---|---|
@@ -3320,16 +3322,29 @@ owner objects.
 | Hugging Face's model and commit URL | `302` to the page | `404 not_found` |
 | NuGet's `licenseUrl` of an unserved licence file | the version's page | empty |
 | A refusal (delivery rules, limits, vulnerability, signature gate, dormant owner, unknown Ollama key) | its sentence and the page | its sentence alone; the hints say "in the web interface" |
-| npm's web login (`POST -/v1/login`) | `200` with `loginUrl` and `doneUrl` on that origin | `404 not_found` "npm's web login is not offered on this endpoint …": npm falls back to its legacy login, which asks for a token as password |
-| The device grant (`POST /api/v1/auth/device/authorize`) | `200`, `verification_uri` on that origin | `400` `unauthorized_client` |
-| Terraform's discovery and `GET /api/v1/auth/code/authorize` | `login.v1`; `302` to the approval page on that origin | no `login.v1`, as on an installation without the command-line login; `400` `unauthorized_client` |
+
+The browser logins mint an unbound personal token, so an endpoint offers them where it names a page **and** its `auth.token_types` hold
+`pat` **and** `auth.bound_tokens_only` is `false`. The default endpoint does unless its surface or its `auth` was narrowed; a further
+endpoint does not by default.
+
+| Request without a credential | Offered, whatever `auth.anonymous` | Not offered, `anonymous: true` | Not offered, `anonymous: false` |
+|---|---|---|---|
+| npm's web login (`POST -/v1/login`) | `200` with `loginUrl` and `doneUrl` on the web interface's origin | `404 not_found` "npm's web login is not offered on this endpoint, which …" with the reason: npm falls back to its legacy login, which asks for a token as password | `401` |
+| The device grant (`POST /api/v1/auth/device/authorize`) | `200`, `verification_uri` on that origin | `400` `unauthorized_client` with the reason | `401` |
+| Terraform's discovery on a bound host | `login.v1`; with `anonymous: false` nothing beside it | no `login.v1`; the challenge where the repository is not public | `401` |
+| `GET /api/v1/auth/code/authorize` | `302` to the approval page on that origin | `400` `unauthorized_client` with the reason | `401` |
+
+Terraform's login also needs `api` in the surface, which holds its two endpoints; without it its rows read "not offered".
 
 **Applied in the spec:** R-EP-005; [formats/npm.md](formats/npm.md) R-NPM-037;
 [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-034, R-AUTH-036. Code: `hostLogins` of
-[wire_clilogin.go](../../internal/app/wire_clilogin.go), `noApprovalPage` of [cli_login_api.go](../../internal/api/v1/cli_login_api.go).
-Tests: `TestR_EP_005_AnEndpointWithoutPageLinksNamesNoPage`, `TestR_AUTH_036_AnEndpointWithoutPageLinksOffersNoBrowserLogin` and a
+[wire_clilogin.go](../../internal/app/wire_clilogin.go), `BrowserLoginRefusal` of
+[endpoint.go](../../internal/httpserver/endpoint.go), `loginNotOffered` of [cli_login_api.go](../../internal/api/v1/cli_login_api.go).
+Tests: `TestR_EP_005_AnEndpointWithoutPageLinksNamesNoPage`, `TestR_EP_005_AnEndpointOffersABrowserLoginWhereItTakesItsToken`,
+`TestR_AUTH_034_ALoginWhoseTokenTheEndpointRefusesIsNotOffered`, `TestR_AUTH_036_AnEndpointThatRefusesTheTokenOffersNoBrowserLogin` and a
 case each in the tests of npm's search, Hugging Face's redirect, the delivery rules', the gates' and the Ollama key's refusals (unit,
-microseconds); the endpoint `sealed` of `TestR_NPM_048_DocumentsOnAnEndpointWithRules` (integration, one request).
+microseconds); the endpoints `proxied`, `closed`, `sealed`, `bound` and `customers` of `TestR_NPM_048_DocumentsOnAnEndpointWithRules`
+(integration, a few requests).
 
 ### Q-EP-114 · The list of endpoints names the web interface an endpoint's links name
 

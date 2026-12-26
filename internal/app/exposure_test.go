@@ -35,15 +35,15 @@ func TestR_EP_010_EndpointRulesFromConfiguration(t *testing.T) {
 		switch e.Name {
 		case "default":
 			rules[e.Name] = func() bool {
-				return r.AcceptsSession && slices.Equal(r.TokenTypes, []token.Type{token.TypePAT, token.TypeSAT, token.TypeCIT, token.TypeLNK, token.TypeOLK}) && !r.BoundTokensOnly && r.Anonymous && r.SignIn
+				return r.AcceptsSession && slices.Equal(r.TokenTypes, []token.Type{token.TypePAT, token.TypeSAT, token.TypeCIT, token.TypeLNK, token.TypeOLK}) && !r.BoundTokensOnly && r.Anonymous && r.SignIn && r.BrowserLogin && r.CodeLogin
 			}
 		case "customers":
 			rules[e.Name] = func() bool {
-				return !r.AcceptsSession && slices.Equal(r.TokenTypes, []token.Type{token.TypeSAT}) && r.BoundTokensOnly && !r.Anonymous && !r.SignIn
+				return !r.AcceptsSession && slices.Equal(r.TokenTypes, []token.Type{token.TypeSAT}) && r.BoundTokensOnly && !r.Anonymous && !r.SignIn && !r.BrowserLogin && !r.CodeLogin
 			}
 		case "internal":
 			rules[e.Name] = func() bool {
-				return !r.AcceptsSession && slices.Equal(r.TokenTypes, []token.Type{token.TypePAT, token.TypeCIT}) && !r.BoundTokensOnly && r.Anonymous && !r.SignIn
+				return !r.AcceptsSession && slices.Equal(r.TokenTypes, []token.Type{token.TypePAT, token.TypeCIT}) && !r.BoundTokensOnly && r.Anonymous && !r.SignIn && r.BrowserLogin && r.CodeLogin
 			}
 		}
 		if r.Name != e.Name {
@@ -60,7 +60,7 @@ func TestR_EP_010_EndpointRulesFromConfiguration(t *testing.T) {
 }
 
 // TestR_EP_010_TheSignInFollowsTheConfiguredSurface: a closed default endpoint keeps its sign-in on every role that serves a part of it,
-// npm's login start on packages included, and one whose surface leaves ui out has none (R-AUTH-037).
+// npm's login start on packages included, and one whose surface leaves ui out has none, no command-line login either (R-AUTH-037).
 func TestR_EP_010_TheSignInFollowsTheConfiguredSurface(t *testing.T) {
 	for _, c := range []struct {
 		name, role             string
@@ -80,8 +80,8 @@ func TestR_EP_010_TheSignInFollowsTheConfiguredSurface(t *testing.T) {
 			t.Fatal(err)
 		}
 		r := endpointRules(&endpointRuntime{cfg: e, ep: ep})
-		if r.Anonymous || r.SignIn != c.signIn || r.AcceptsSession != c.acceptsSession {
-			t.Errorf("%s: anonymous %v, sign-in %v, session %v; want false, %v, %v", c.name, r.Anonymous, r.SignIn, r.AcceptsSession, c.signIn, c.acceptsSession)
+		if r.Anonymous || r.SignIn != c.signIn || r.BrowserLogin != c.signIn || r.CodeLogin != c.signIn || r.AcceptsSession != c.acceptsSession {
+			t.Errorf("%s: anonymous %v, sign-in %v, browser logins %v %v, session %v; want false, %v, the same, %v", c.name, r.Anonymous, r.SignIn, r.BrowserLogin, r.CodeLogin, r.AcceptsSession, c.signIn, c.acceptsSession)
 		}
 	}
 }

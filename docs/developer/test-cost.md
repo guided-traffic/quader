@@ -6701,3 +6701,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 The comparison with the reader of the Dart SDK is a measurement ([pub.md](pub.md#the-pubspecs-reader)), run when its pin moves. With 25
 formats nothing grows: the reader is pub's own.
+
+## 306. What a browser login on an endpoint without anonymous access adds (SRF-TFLOGINCLOSED-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/auth`, `internal/httpserver`, `internal/app`, `internal/api/v1`, `internal/formathost` | which endpoint offers a login, which routes the stage opens, what a login not offered answers, the refusal of the anonymous subject (R-AUTH-034, R-AUTH-036, R-AUTH-037, R-EP-005) | under 0.01 s each | strings | none measurable |
+| Integration, `endpoints` | `TestR_AUTH_037_TerraformLoginOnAClosedInstallation`: the whole login with a standard OAuth client | 2.2 s, most of it its own stack and replica | one empty repository, 9 requests | 2.2 s in the area's shard |
+| Integration, `npm` | two endpoints and four requests more in `TestR_NPM_048_DocumentsOnAnEndpointWithRules` | under 0.02 s | requests without content | none measurable |
+
+No end-to-end case and no client. With 25 formats nothing grows: the rule is the endpoint's, not a format's.

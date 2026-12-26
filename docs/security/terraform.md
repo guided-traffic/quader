@@ -242,7 +242,9 @@ bound to another format's repository is not opened to it. The document is a `rea
 An anonymous caller of a repository that is not public gets there the document with the service `login.v1` alone where the host offers
 Terraform's login, and the `401` challenge where it does not
 ([Q-TF-92](../spec/formats/terraform.md#q-tf-92--an-anonymous-caller-who-may-not-read-the-repository-gets-loginv1-alone)): either way it
-learns nothing about which repository the host serves, only that a login is offered. The route reaches its handler for that caller only
+learns nothing about which repository the host serves, only that a login is offered. On an endpoint with `auth.anonymous: false` every
+anonymous caller gets that answer: the format host refuses the anonymous subject there before the decision
+([login-and-sessions.md](login-and-sessions.md#what-answers-without-a-credential-on-a-closed-installation)). The route reaches its handler for that caller only
 because it is declared `AnswersAnonymous`, which the format contract allows on a computed `GET` read of a bound path alone, and the
 handler asks the decision again, so a hidden repository's `404` and a signed-in caller's refusal never reach it
 ([ADR-550](../decisions.md#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login)).

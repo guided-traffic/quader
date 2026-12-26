@@ -1237,8 +1237,9 @@ The flow, its data model and its settings are
   (`loginUrl` under `/ui/cli-login/`, `doneUrl` under `/auth/cli/`, both absolute `https`). It is an identity route
   ([Q-AUTH-640](../identity-and-authentication.md#q-auth-640--npms-login-routes-are-identity-routes-of-the-format-the-repository-must-exist-and-no-right-on-it-is-checked)):
   the dispatcher runs no coarse check, and a Bastion refuses it as a write (R-BAS-095), so no login reaches a Bastion.
-- With web login switched off, the start answers 404, which makes npm and pnpm fall back to the
-  legacy flow (R-NPM-021); [npm-profile](https://github.com/npm/npm-profile/blob/main/lib/index.js)
+- With web login switched off, or on an endpoint that does not offer it
+  ([endpoints.md](../endpoints.md#q-ep-113--an-endpoint-that-names-no-page-answers-without-the-link-and-offers-no-browser-login) Q-EP-113),
+  the start answers 404, which makes npm and pnpm fall back to the legacy flow (R-NPM-021); [npm-profile](https://github.com/npm/npm-profile/blob/main/lib/index.js)
   treats any 4xx or 500 on the start that way.
 - Yarn 2+ uses web login only with `--web-login` for registries other than the public ones; the
   same endpoints serve it.

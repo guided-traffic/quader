@@ -57,11 +57,11 @@ func (s *Server) AuthorizeDevice(w http.ResponseWriter, r *http.Request) {
 		writeDeviceError(w, r, http.StatusBadRequest, refusal, 0)
 		return
 	}
-	info := httpserver.InfoFrom(r.Context())
-	if info.NoPageLinks {
-		writeDeviceError(w, r, http.StatusBadRequest, noApprovalPage("device"), 0)
+	if refusal := loginNotOffered(r, "device"); refusal != nil {
+		writeDeviceError(w, r, http.StatusBadRequest, refusal, 0)
 		return
 	}
+	info := httpserver.InfoFrom(r.Context())
 	grant, err := svc.AuthorizeDevice(r.Context(), clilogin.DeviceStart{
 		ClientID: form.Get("client_id"), Scope: []byte(form.Get("scope")), SelfRotatable: form.Get("self_rotatable") == "true",
 		UIBaseURL: info.UIBaseURL, Addr: info.Client, UserAgent: r.UserAgent(),
@@ -128,11 +128,11 @@ func (s *Server) AuthorizeCode(w http.ResponseWriter, r *http.Request, _ gen.Aut
 			return
 		}
 	}
-	info := httpserver.InfoFrom(r.Context())
-	if info.NoPageLinks {
-		writeDeviceError(w, r, http.StatusBadRequest, noApprovalPage("authorization code"), 0)
+	if refusal := loginNotOffered(r, "authorization code"); refusal != nil {
+		writeDeviceError(w, r, http.StatusBadRequest, refusal, 0)
 		return
 	}
+	info := httpserver.InfoFrom(r.Context())
 	start := clilogin.CodeStart{
 		ResponseType: q.Get("response_type"), ClientID: q.Get("client_id"), RedirectURI: q.Get("redirect_uri"), State: q.Get("state"),
 		CodeChallenge: q.Get("code_challenge"), ChallengeMethod: q.Get("code_challenge_method"), Host: hostOf(info.BaseURL),
@@ -151,12 +151,16 @@ func (s *Server) AuthorizeCode(w http.ResponseWriter, r *http.Request, _ gen.Aut
 	http.Redirect(w, r, page, http.StatusFound)
 }
 
-// noApprovalPage is the refusal of a login on an endpoint that names no page of the web interface (endpoints.md Q-EP-112): the login's
-// approval is such a page, so the endpoint offers the grant to no client.
-func noApprovalPage(grant string) *clilogin.OAuthError {
+// loginNotOffered is the refusal of a login on an endpoint that offers none (endpoints.md Q-EP-113), nil where it offers it: the
+// login's approval is a page of the web interface, and its token an unbound personal one the endpoint would have to take.
+func loginNotOffered(r *http.Request, grant string) *clilogin.OAuthError {
+	why := httpserver.EndpointFrom(r.Context()).BrowserLoginRefusal()
+	if why == "" {
+		return nil
+	}
 	return &clilogin.OAuthError{
 		Code:        clilogin.ErrUnauthorizedClient,
-		Description: "the " + grant + " login is not offered on this endpoint, which names no page of the web interface",
+		Description: "the " + grant + " login is not offered on this endpoint, which " + why + ": use an access token instead",
 	}
 }
 

@@ -154,6 +154,12 @@ request bodies are never included. Read the manifest before you hand the bundle 
 `support.bundle_retention_days` (7) by the task `support-bundle-expiry`, or with `DELETE /api/v1/system/support-bundles/{id}`. Creating,
 downloading and deleting are audit events `system.support_bundle_*`.
 
+## Browser login of a command-line tool
+
+| You see | Cause | Do |
+|---|---|---|
+| `npm login` asks for a username and password; `terraform login` or `tofu login` says that the host does not support it; the device login answers `unauthorized_client` | The address does not offer the login: it names no page of the UI, or accepts no personal token that is bound to no endpoint, as a further endpoint by default; `terraform login` also needs a host bound to a Terraform repository | Create a token the address accepts and store it in the client's configuration, or let the operator [offer the login](endpoints.md#accepted-credentials) |
+
 ## npm, pnpm and Yarn
 
 | You see | Cause | Do |

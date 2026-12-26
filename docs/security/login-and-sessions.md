@@ -208,16 +208,23 @@ that nothing delays the answer to an incident; nor does a decision about one art
 
 `endpoints.default.auth.anonymous: false` closes content, not the sign-in (R-AUTH-037,
 [Q-AUTH-1290](../spec/identity-and-authentication.md#q-auth-1290--a-closed-endpoint-keeps-its-sign-in-open)). `noCredential` of
-[stage.go](../../internal/auth/stage.go) admits the fixed list of `alwaysOpen` on the endpoint whose surface holds `ui`. Everything else
-is 401, the operations declared public included: the decision point does not see the endpoint's door, so this list is the one guard of a
-project left `public`. A further endpoint cannot hold `ui` and answers every request without a credential alike.
+[stage.go](../../internal/auth/stage.go) admits the fixed list of `alwaysOpen` on the endpoint whose surface holds `ui`, and the start of a
+browser login (`loginStart`) on an endpoint that offers it
+([Q-AUTH-3980](../spec/identity-and-authentication.md#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential)).
+Everything else is 401, the operations declared public included. What an opened route of a format reads is refused once more:
+`Host.Authorize` of [host.go](../../internal/formathost/host.go) turns the anonymous subject away on an endpoint that admits none, before it
+asks the decision point, which does not see the endpoint's door.
+
+A further endpoint cannot hold `ui`. By default it offers no browser login either and answers every request without a credential alike;
+one that accepts unbound personal tokens and names a page opens the rows marked *login* below, and nothing else.
 
 | Open on a closed default endpoint | What whoever reaches the address can do with it | Bound |
 |---|---|---|
 | The web interface, the login options, the banner, the legal pages, the theme, the form of a time | Read the application's files and the texts the operator and the administrators wrote for the sign-in screen | None: write nothing internal into the banner or a provider's display name |
 | `/auth/…` | Start and end a provider login; try the local administrator's password where that account is on | `auth.flow_starts` and `auth.flow_callbacks` per address; the lockout ([H-210](#h-210--anyone-who-reaches-the-local-login-can-keep-the-local-administrator-locked)) |
-| npm's login start and legacy login | Learn whether an npm repository of a name exists | `auth.flow_starts`, the failed-credential throttle; [H-2720](../spec/identity-and-authentication.md#h-2720--the-command-line-login-tells-an-unauthenticated-caller-whether-a-repository-key-exists) |
-| npm's login start, the device authorization | Fill rows of `cli_login` | `auth.flow_starts` per address, the rows' lifetime; [H-2721](../spec/identity-and-authentication.md#h-2721--distributed-starts-fill-cli_login-without-a-cap) |
+| npm's login start (*login*) and legacy login | Learn whether an npm repository of a name exists | `auth.flow_starts`, the failed-credential throttle; [H-2720](../spec/identity-and-authentication.md#h-2720--the-command-line-login-tells-an-unauthenticated-caller-whether-a-repository-key-exists) |
+| Terraform's discovery on a bound host (*login*) | Learn that the host is bound to a Terraform repository and whether that repository is disabled, not which it is | None |
+| npm's login start, the device authorization, Terraform's authorization request (*login*) | Fill rows of `cli_login` | `auth.flow_starts` per address, the rows' lifetime; [H-2721](../spec/identity-and-authentication.md#h-2721--distributed-starts-fill-cli_login-without-a-cap) |
 | The revocation by value | Revoke a token whose value it holds | `auth.token_revocations` |
 | The CI, npm and ovsx exchanges | Nothing without a valid ID token | [ci-federation.md](ci-federation.md) |
 

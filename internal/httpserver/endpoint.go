@@ -44,6 +44,7 @@ type Endpoint struct {
 	tokenTypes      []string
 	boundTokensOnly bool
 	anonymous       bool
+	pageLinks       bool
 	exposure        string
 	cacheFill       bool
 	rateClass       string
@@ -73,7 +74,7 @@ func NewEndpoint(r config.ResolvedEndpoint, additionalBaseURLs []string, opts ..
 		wildcard: strings.ToLower(r.WildcardHost), check: r.CheckHost, additional: map[string]string{},
 		hostRoots: map[string]qname.Repo{},
 		surface:   slices.Clone(r.Surface), tokenTypes: slices.Clone(r.TokenTypes), boundTokensOnly: r.BoundTokensOnly,
-		anonymous: r.Anonymous, exposure: r.Exposure, cacheFill: r.CacheFill, rateClass: r.RateLimitClass,
+		anonymous: r.Anonymous, pageLinks: r.PageLinks, exposure: r.Exposure, cacheFill: r.CacheFill, rateClass: r.RateLimitClass,
 		replicaHeader: r.ReplicaHeader, maxInFlight: r.MaxInFlight, pool: r.Pool, trustedProxies: slices.Clone(r.TrustedProxies),
 	}
 	if r.BaseURL != "" {
@@ -155,6 +156,33 @@ func (e *Endpoint) BoundTokensOnly() bool { return e.boundTokensOnly }
 
 // AnonymousAllowed reports whether a request may be anonymous on this endpoint (R-EP-010).
 func (e *Endpoint) AnonymousAllowed() bool { return e.anonymous }
+
+// BrowserLoginRefusal says why the endpoint offers no command-line login that ends in the browser (npm's web login, the device grant,
+// Terraform's login: R-AUTH-034, R-AUTH-036), as the end of "this endpoint, which …"; "" where it offers them. The approval is a page of
+// the web interface, so the endpoint names one: a further endpoint by its ui_base_url, the default endpoint by serving ui itself. The
+// login mints a personal access token bound to no endpoint, so the endpoint takes one. It is the one reading of that condition: the
+// authentication stage opens the start of a login by it (R-AUTH-037), and the start answers by it (endpoints.md Q-EP-113).
+func (e *Endpoint) BrowserLoginRefusal() string {
+	switch {
+	case e == nil, e.def && !slices.Contains(e.configured, config.SurfaceUI), !e.def && !e.pageLinks:
+		return "names no page of the web interface"
+	case !slices.Contains(e.tokenTypes, "pat"):
+		return "takes no personal access token"
+	case e.boundTokensOnly:
+		return "takes only tokens bound to it"
+	}
+	return ""
+}
+
+// OffersBrowserLogin reports whether a command-line login that ends in the browser can start on the endpoint ([Endpoint.BrowserLoginRefusal]).
+func (e *Endpoint) OffersBrowserLogin() bool { return e.BrowserLoginRefusal() == "" }
+
+// OffersCodeLogin reports whether the endpoint offers the authorization code login (R-AUTH-036): a browser login whose two endpoints lie
+// in the management API, which the configured surface holds. A process whose role leaves the API out still announces it
+// (formats/terraform.md Q-TF-91).
+func (e *Endpoint) OffersCodeLogin() bool {
+	return e.OffersBrowserLogin() && slices.Contains(e.configured, config.SurfaceAPI)
+}
 
 // ExposureMode is "all" or "rules" (R-EP-012).
 func (e *Endpoint) ExposureMode() string { return e.exposure }

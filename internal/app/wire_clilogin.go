@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"net/netip"
-	"slices"
 	"sync"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -77,13 +76,13 @@ func (h hostLogins) svc() (*clilogin.Service, error) {
 }
 
 // StartWeb implements formats.CommandLineLogins: npm's web login at the addressed repository (R-AUTH-034 step 1), on the web interface's
-// origin the request's endpoint names (Q-EP-111). An endpoint that names no page of the web interface (endpoints.md Q-EP-112) offers
-// none and answers as a switched-off web login does, 404, so npm falls back to its legacy login.
+// origin the request's endpoint names (Q-EP-111). An endpoint that names no page of the web interface or would refuse the login's token
+// (endpoints.md Q-EP-113) offers none and answers as a switched-off web login does, 404, so npm falls back to its legacy login.
 func (h hostLogins) StartWeb(ctx context.Context, rq *formats.Request) (string, string, error) {
 	info := httpserver.InfoFrom(ctx)
-	if info.NoPageLinks {
+	if why := httpserver.EndpointFrom(ctx).BrowserLoginRefusal(); why != "" {
 		return "", "", errs.E(errs.NotFound, errs.CodeNotFound,
-			"npm's web login is not offered on this endpoint, which names no page of the web interface: log in with an access token as password.")
+			"npm's web login is not offered on this endpoint, which "+why+": log in with an access token as password.")
 	}
 	svc, err := h.svc()
 	if err != nil {
@@ -119,14 +118,11 @@ func (h hostLogins) Logout(ctx context.Context, _ *formats.Request, tok string) 
 }
 
 // CodeLogin implements formats.CommandLineLogins: terraform login's authorization code login (R-AUTH-036), offered where the request's
-// endpoint is configured with the management API, which holds both endpoints (the replicas of the role api serve it, whichever replica
-// answers the discovery document), and takes the personal access token the login mints (Q-TF-91). A Bastion's forward gets none: the
-// Bastion's host serves no login, and a Bastion keeps the document for every caller (bastion.md R-BAS-005, R-BAS-013). Nor does an
-// endpoint that names no page of the web interface (endpoints.md Q-EP-112): the login's approval is such a page.
+// endpoint offers it (httpserver.Endpoint.OffersCodeLogin, Q-TF-91): the replicas of the role api serve its two endpoints, whichever
+// replica answers the discovery document. A Bastion's forward gets none: the Bastion's host serves no login, and a Bastion keeps the
+// document for every caller (bastion.md R-BAS-005, R-BAS-013).
 func (h hostLogins) CodeLogin(ctx context.Context, _ *formats.Request) (formats.CodeLogin, bool) {
-	ep := httpserver.EndpointFrom(ctx)
-	if ep == nil || h.a.cliLoginService() == nil || !slices.Contains(ep.ConfiguredSurface(), "api") || !slices.Contains(ep.TokenTypes(), "pat") ||
-		httpserver.InfoFrom(ctx).NoPageLinks {
+	if !httpserver.EndpointFrom(ctx).OffersCodeLogin() || h.a.cliLoginService() == nil {
 		return formats.CodeLogin{}, false
 	}
 	if _, bastion := bastionmain.RecognitionFrom(ctx); bastion {

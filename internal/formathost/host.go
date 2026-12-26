@@ -342,9 +342,16 @@ func (h *Host) ReadableAnonymously(ctx context.Context, rq *formats.Request) boo
 // the repository's include and exclude patterns (R-REPO-005) on the package name
 // or the path, as the format's pattern subject says. A hidden or refused target
 // is the error of R-AUTHZ-016; a pattern refusal is a missing resource for a read
-// and 403 not_admitted for a write, the order the generic layer keeps.
+// and 403 not_admitted for a write, the order the generic layer keeps. The anonymous
+// subject on an endpoint that admits no request without a credential is refused as
+// unauthenticated before the decision: the start of a login is all it reaches there
+// (R-AUTH-037, Q-AUTH-3980).
 func (h *Host) Authorize(ctx context.Context, rq *formats.Request, t formats.Target) error {
 	bastionmain.NotePackage(ctx, t.Package) // allowed or refused, a decision of the response's package (R-BAS-081)
+	if rq.Subject.Anonymous && edge.ClosedToAnonymous(ctx) {
+		bastionmain.NoteUnknown(ctx)
+		return authz.Unauthenticated()
+	}
 	c := coordinate(rq, t)
 	d := h.o.Decider.DecideOn(ctx, rq.Index, rq.Subject, c)
 	if !d.Allowed() {

@@ -155,11 +155,16 @@ refusals, the hints of the authentication stage, npm's web login and the device 
 every such link names another host, and a customer who reads it learns that host. `endpoints.<name>.ui_base_url` decides which
 ([endpoints.md](../spec/endpoints.md) Q-EP-112, Q-EP-113):
 
-| `ui_base_url` | The links name | The browser logins on the endpoint |
+| `ui_base_url` | The links name | The browser logins, on an endpoint that takes an unbound personal token |
 |---|---|---|
 | unset (default) | `server.base_url` | npm's web login, the device grant and Terraform's login open their page there |
 | an origin | that origin, e.g. an address of the web interface the endpoint's readers reach | the same, on that origin |
 | `""` | no host: each link is left out, the sentence stays | not offered: npm falls back to its legacy login (a token as password), the device grant answers `400 unauthorized_client`, Terraform's discovery lists no `login.v1` |
+
+An endpoint that refuses the token of these logins, as a further endpoint does by default, offers none whatever the address. One that offers
+them starts them without a credential, also with `auth.anonymous: false`
+([Q-AUTH-3980](../spec/identity-and-authentication.md#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential)):
+that is all such a caller reaches there.
 
 The host is no credential and grants nothing; what it tells is where the web interface and the management API answer. An endpoint
 for an audience that must not learn the main host sets `""` or an address meant for that audience. A Bastion names its own pages

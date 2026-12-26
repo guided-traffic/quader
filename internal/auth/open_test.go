@@ -26,8 +26,8 @@ func TestR_AUTH_037_TheNpmLoginStartIsAnchored(t *testing.T) {
 		{"/api/npm/it/npm-local/-/v1/login/x", false},
 	} {
 		t.Run("R-AUTH-037 "+c.path, func(t *testing.T) {
-			if got := alwaysOpen(http.MethodPost, c.path); got != c.open {
-				t.Fatalf("alwaysOpen(%s) = %v, want %v", c.path, got, c.open)
+			if got := loginStart(http.MethodPost, c.path) == pollLogin; got != c.open {
+				t.Fatalf("%s starts npm's login: %v, want %v", c.path, got, c.open)
 			}
 		})
 	}

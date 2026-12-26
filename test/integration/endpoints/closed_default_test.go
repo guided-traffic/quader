@@ -3,8 +3,15 @@
 package endpoints
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
+	"net/url"
+	"strings"
 	"testing"
+	"time"
+
+	"golang.org/x/oauth2"
 
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -67,4 +74,106 @@ func TestR_AUTH_037_AClosedInstallationLetsItsPeopleSignIn(t *testing.T) {
 			t.Errorf("visibility settings: %d %s, want publicAvailable false", a.Status, a.Body)
 		}
 	})
+}
+
+// toReplica sends a client's requests to the default listener of a replica, whatever address they name, under the host they name.
+type toReplica struct {
+	st *testenv.Stack
+	r  *testenv.Replica
+}
+
+func (rt toReplica) RoundTrip(r *http.Request) (*http.Response, error) {
+	u, err := url.Parse(rt.st.Origin(rt.r.Addr("default")))
+	if err != nil {
+		return nil, err
+	}
+	out := r.Clone(r.Context())
+	out.Host = r.URL.Host
+	out.URL.Scheme, out.URL.Host = u.Scheme, u.Host
+	return http.DefaultTransport.RoundTrip(out)
+}
+
+// TestR_AUTH_037_TerraformLoginOnAClosedInstallation: with endpoints.default.auth.anonymous false, a standard OAuth client logs in from
+// the discovery document of a host bound to a Terraform repository to a token, and sends no credential before it holds one; the document
+// without a credential holds the login alone whatever the repository's level, and with the token the services (R-AUTH-036, R-TF-002,
+// R-EP-010 item 4).
+func TestR_AUTH_037_TerraformLoginOnAClosedInstallation(t *testing.T) {
+	const host = "tf.quader.test"
+	const discovery = "/.well-known/terraform.json"
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "eptf", SignIn: true})
+	st.Repository("tf-local", "local", "terraform", "")
+	alice := st.User("alice")
+	st.Policy("tf-readers", []string{"read"}, []string{"tf-local"}, alice)
+	browser := st.BrowserSession(alice)
+	st.Exec("UPDATE project SET visibility = 'public' WHERE key = 'it'")
+	st.Exec("UPDATE repositories SET visibility_artifacts = 'public' WHERE key = 'tf-local'")
+	r := st.Start(t, testenv.ReplicaOptions{
+		Name: "closed", Endpoints: `{"default":{"hosts":["` + testenv.DefaultHost + `","` + host + `"],"host_roots":{"` + host + `":"it/tf-local"},"auth":{"anonymous":false}}}`,
+	})
+	document := func(on, tok string) (testenv.Answer, map[string]json.RawMessage) {
+		t.Helper()
+		a := st.DoAt(r.Addr("default"), on, http.MethodGet, discovery, tok, nil)
+		var doc map[string]json.RawMessage
+		_ = json.Unmarshal(a.Body, &doc)
+		return a, doc
+	}
+
+	a, doc := document(host, "")
+	var login struct {
+		Client, Authz, Token string
+		Ports                [2]int
+	}
+	if a.Status != http.StatusOK || len(doc) != 1 || json.Unmarshal(doc["login.v1"], &login) != nil || login.Client == "" {
+		t.Fatalf("the document without a credential: %d %s, want login.v1 alone", a.Status, a.Body)
+	}
+	if a, _ := document(testenv.DefaultHost, ""); a.Status != http.StatusNotFound {
+		t.Errorf("a host bound to no repository: %d %s, want 404", a.Status, a.Body)
+	}
+	for _, p := range []string{"/api/terraform/it/tf-local" + discovery, "/api/terraform/it/tf-local/v1/modules/acme/network/aws/versions"} {
+		if a := st.DoAt(r.Addr("default"), host, http.MethodGet, p, "", nil); a.Status != http.StatusUnauthorized {
+			t.Errorf("%s without a credential: %d %s, want 401", p, a.Status, a.Body)
+		}
+	}
+
+	client := &http.Client{
+		Transport: toReplica{st, r}, Timeout: 30 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	ctx := context.WithValue(context.Background(), oauth2.HTTPClient, client)
+	conf := &oauth2.Config{ClientID: login.Client, RedirectURL: "http://localhost:10003/login", Endpoint: oauth2.Endpoint{
+		AuthURL: "https://" + host + login.Authz, TokenURL: "https://" + host + login.Token, AuthStyle: oauth2.AuthStyleInParams,
+	}}
+	verifier := oauth2.GenerateVerifier()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, conf.AuthCodeURL("a-state", oauth2.S256ChallengeOption(verifier)), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	const page = "https://" + testenv.DefaultHost + "/ui/cli-login/"
+	pub, ok := strings.CutPrefix(res.Header.Get("Location"), page)
+	if res.StatusCode != http.StatusFound || !ok {
+		t.Fatalf("the authorization request: %d %v", res.StatusCode, res.Header)
+	}
+	approved := st.Do(r, http.MethodPost, "/api/v1/auth/cli-logins/"+pub+"/approve", "", "", browser.Headers()...)
+	var back struct {
+		RedirectURL string `json:"redirectUrl"`
+	}
+	if approved.Status != http.StatusOK || json.Unmarshal(approved.Body, &back) != nil {
+		t.Fatalf("approve: %d %s", approved.Status, approved.Body)
+	}
+	u, err := url.Parse(back.RedirectURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok, err := conf.Exchange(ctx, u.Query().Get("code"), oauth2.VerifierOption(verifier))
+	if err != nil {
+		t.Fatalf("the exchange of the code: %v", err)
+	}
+	if a, doc := document(host, tok.AccessToken); a.Status != http.StatusOK || doc["modules.v1"] == nil || doc["providers.v1"] == nil || doc["login.v1"] == nil {
+		t.Errorf("the document with the token: %d %s, want the services and the login", a.Status, a.Body)
+	}
 }

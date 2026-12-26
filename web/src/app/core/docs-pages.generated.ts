@@ -712,6 +712,7 @@ export interface DocPages {
   'operate/troubleshooting':
     | 'a-download-is-refused'
     | 'a-remotes-file-is-refused'
+    | 'browser-login-of-a-command-line-tool'
     | 'collect-a-support-bundle'
     | 'give-the-request-id-to-an-administrator'
     | 'how-quader-reports-an-error'

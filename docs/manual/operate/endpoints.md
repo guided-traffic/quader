@@ -20,11 +20,10 @@ endpoint is another listener of the same processes, or of its own pool. A reques
 | Rate limit, replica header, concurrency | A class of `server.endpoint_rate_limits`, `X-Quader-Replica`, requests in flight | `external` (200 a second per token, burst 4,000), `never`, 1,024 |
 
 The default endpoint serves every family, accepts every token type unbound and anonymous reads, exposes `all` and fills caches;
-`endpoints.default` tunes it. Once a further endpoint exists, the chart makes the default endpoint answer only the hosts of
+`endpoints.default` tunes it. With a further endpoint, the chart makes the default one answer only the hosts of
 `config.server.base_url` and `additional_base_urls`; add others, such as the in-cluster Service, to `endpoints.default.hosts`.
 
-A further endpoint's answers link people to pages of the UI (a refusal's reason, npm's browser login). Set `uiBaseUrl` to the UI's
-address its users reach, or `""` for no page links and no browser login.
+`uiBaseUrl` is the UI's address in a further endpoint's answers; `""` means no page links or browser login.
 
 ## Configure endpoints with the Helm chart
 
@@ -60,7 +59,7 @@ endpoints:
 The chart renders the Service and NetworkPolicy `<fullname>-ep-<name>`, an Ingress with `ingress.enabled`, and with `pool.enabled` the
 Deployments `<fullname>-packages-ep-<name>` and `<fullname>-api-ep-<name>`. A pool keeps external load off the internal pods but holds
 the same database, Valkey and object-store credentials. `hostRoots` binds a host to one repository, `<projectKey>/<repoKey>`: for an OCI
-repository that host's `/v2/` is then a Docker Engine mirror
+repository that host's `/v2/` is a Docker Engine mirror
 ([Container images](../formats/container-images.md#a-docker-engine-mirror-on-a-bound-host)). Every value:
 [Helm values](../reference/helm-values.md#chart-quader), group **Endpoints**.
 
@@ -99,18 +98,20 @@ endpoints:
 An endpoint answers `401` to a token type outside `tokenTypes`, a token bound elsewhere and, under `boundTokensOnly`, an unbound one,
 audited as `token.rejected`.
 
-| Without a credential | Sign-in, `npm login` | **Public** content |
-|---|---|---|
-| Default | yes | yes |
-| Default, `anonymous: false` | yes | no, and [no level](../administer/permissions.md) is **Public** |
-| Further, `anonymous: true` | only `npm login` | yes |
-| Further | no | no |
+| Without a credential | Sign-in | Browser login of a tool | **Public** content |
+|---|---|---|---|
+| Default | yes | yes | yes |
+| Default, `anonymous: false` | yes | yes | no, and [no level](../administer/permissions.md) is **Public** |
+| Further | no | see below | only with `anonymous: true` |
+
+On a further endpoint `npm login`, the device login and `terraform login` need `pat` in `tokenTypes`, `boundTokensOnly: false` and a
+`uiBaseUrl` other than `""`; the last also `api` in `surface`.
 
 ### Bind a token to an endpoint
 
-A token's scope lists endpoint names; empty is unbound. The token screens do not bind: create the token through the management API
-with `"scope": {"endpoints": ["customers"]}` or `quader admin token create --scope-file` ([Tokens](../administer/tokens.md)). A leaked
-customer token is then useless on the default endpoint.
+A token's scope lists endpoint names; empty is unbound. The token screens do not bind: use the management API with
+`"scope": {"endpoints": ["customers"]}` or `quader admin token create --scope-file` ([Tokens](../administer/tokens.md)). Leaked, it is
+useless elsewhere.
 
 ## Exposure rules
 

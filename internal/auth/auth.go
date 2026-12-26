@@ -150,11 +150,18 @@ type EndpointRules struct {
 	// Anonymous is true when the endpoint admits requests without a credential (auth.anonymous): the visibility levels decide
 	// what they read (R-AUTH-037). False closes content, not the sign-in: see SignIn.
 	Anonymous bool
-	// SignIn is true when the endpoint's configured surface holds ui: while Anonymous is false, the routes that are open without
-	// a credential (R-AUTH-037 "Always unauthenticated") stay open there and nothing else does, no public operation either
-	// (R-EP-010 item 4). It is the configured surface, not the one the process's role leaves of it, which AcceptsSession is:
-	// npm's login start is a route of the family packages. A route the process does not serve stays an unknown path (Served).
+	// SignIn is true when the endpoint's configured surface holds ui: while Anonymous is false, the routes of the sign-in
+	// (R-AUTH-037 "Always unauthenticated") stay open there and no public operation does (R-EP-010 item 4). It is the
+	// configured surface, not the one the process's role leaves of it, which AcceptsSession is: npm's legacy login is a route
+	// of the family packages. A route the process does not serve stays an unknown path (Served).
 	SignIn bool
+	// BrowserLogin is true when the endpoint offers the command-line logins that end in the browser
+	// (httpserver.Endpoint.OffersBrowserLogin): while Anonymous is false, the starts of npm's web login and of the device grant
+	// stay open there (R-AUTH-037, Q-AUTH-3980).
+	BrowserLogin bool
+	// CodeLogin is true when the endpoint offers Terraform's login too (httpserver.Endpoint.OffersCodeLogin): while Anonymous is
+	// false, its discovery document and its two endpoints stay open there.
+	CodeLogin bool
 	// ClientCertificates is auth.client_certificates (R-EP-010 item 5): a request without a token whose connection carries a chain
 	// the listener verified is the certificate subject. Configuration allows it on a further endpoint with tls.client_ca_file only.
 	ClientCertificates bool

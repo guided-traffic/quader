@@ -15472,7 +15472,9 @@ request becomes anonymous.
 | (a) The endpoint's switch holds: `401 credentials_required` (chosen) | An operator's "nothing here answers without a credential" stays whole; a scanner learns nothing of the formats served there | Mix on such an endpoint keeps its daily failure line |
 | (b) Answered whatever the switch | Mix never fails | A closed endpoint answers one path, and so says it serves Hex |
 
-**Choice:** (a). **Applied in the spec:** R-REPO-003; [formats/hex.md](formats/hex.md) R-HEX-009.
+**Choice:** (a). An endpoint that offers a browser login answers that login's start without a credential, and a constant answer still not
+([Q-AUTH-3980](identity-and-authentication.md#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential)).
+**Applied in the spec:** R-REPO-003; [formats/hex.md](formats/hex.md) R-HEX-009.
 
 ### Q-REPO-725 · Hex alone declares a constant answer
 

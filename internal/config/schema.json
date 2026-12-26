@@ -4879,7 +4879,7 @@
                 "description": "The credentials the endpoint accepts (R-EP-010).",
                 "properties": {
                   "anonymous": {
-                    "description": "Requests without a credential read public content; false on default leaves only the sign-in open to them, and no level can be public (R-AUTH-037). Further default false, default endpoint true.",
+                    "description": "Requests without a credential read public content; false leaves only the start of a browser login the endpoint offers open to them, on default the sign-in too, and there no level can be public (R-AUTH-037). Further default false, default endpoint true.",
                     "type": "boolean"
                   },
                   "bound_tokens_only": {
@@ -5008,7 +5008,7 @@
                 "type": "array"
               },
               "ui_base_url": {
-                "description": "The origin of the web interface the endpoint's links to a page name; it must reach the default endpoint. Unset is server.base_url; \"\" names no page and offers no browser login. Refused on default (Q-EP-112).",
+                "description": "The origin of the web interface the endpoint's links to a page name; it must reach the default endpoint. Unset is server.base_url; \"\" names no page and offers no browser login, which also needs token_types with pat and bound_tokens_only false. Refused on default (Q-EP-112, Q-EP-113).",
                 "type": "string"
               },
               "wildcard_host": {

@@ -31,13 +31,17 @@ const customersHost = "registry.acme.test"
 // further endpoint (exposure rules, no cache fill, bound service-account tokens only).
 const customersEndpoint = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages"]}}`
 
-// pageLinkEndpoints is customersEndpoint with two endpoints that answer anonymous requests and differ in the page of the web
-// interface they name (endpoints.md Q-EP-112): proxied names https://quader.test, the default endpoint behind a TLS proxy, so npm's
-// web login can start there; sealed names none.
+// pageLinkEndpoints is customersEndpoint with the endpoints on which npm's web login is asked for (endpoints.md Q-EP-113): proxied and
+// closed name https://quader.test, the default endpoint behind a TLS proxy, and take the unbound personal token the login mints, closed
+// without admitting anonymous requests; sealed takes it and names no page; bound has the credentials of a further endpoint by default
+// and admits anonymous requests.
 const pageLinkEndpoints = `{"customers":{"listen":"127.0.0.1:0","base_url":"https://` + customersHost + `","surface":["packages"]},` +
 	`"proxied":{"listen":"127.0.0.1:0","base_url":"https://registry.proxied.test","surface":["packages"],"ui_base_url":"https://` +
-	testenv.DefaultHost + `","auth":{"anonymous":true}},` +
-	`"sealed":{"listen":"127.0.0.1:0","base_url":"https://registry.sealed.test","surface":["packages"],"ui_base_url":"","auth":{"anonymous":true}}}`
+	testenv.DefaultHost + `","auth":{"token_types":["pat"],"bound_tokens_only":false,"anonymous":true}},` +
+	`"closed":{"listen":"127.0.0.1:0","base_url":"https://registry.closed.test","surface":["packages"],"ui_base_url":"https://` +
+	testenv.DefaultHost + `","auth":{"token_types":["pat"],"bound_tokens_only":false}},` +
+	`"sealed":{"listen":"127.0.0.1:0","base_url":"https://registry.sealed.test","surface":["packages"],"ui_base_url":"","auth":{"token_types":["pat"],"bound_tokens_only":false,"anonymous":true}},` +
+	`"bound":{"listen":"127.0.0.1:0","base_url":"https://registry.bound.test","surface":["packages"],"auth":{"anonymous":true}}}`
 
 // acmeRule is the example rule of R-EP-012.
 const acmeRule = `{"name":"acme-sdk","repository":"it/npm-customers","enabled":true,
@@ -199,29 +203,43 @@ func TestR_NPM_048_DocumentsOnAnEndpointWithRules(t *testing.T) {
 
 	t.Run("R-AUTH-034 R-EP-005 npm's web login on a further endpoint opens and polls the web interface its ui_base_url names", func(t *testing.T) {
 		x := x.at(t)
-		// npm login --auth-type=web's first request (R-AUTH-034 step 1) on proxied: both URLs name ui_base_url, never the endpoint's
-		// own base URL, whose surface holds no page and no /auth/ (Q-EP-13, Q-EP-112); the poll answers on the default endpoint.
+		// npm login --auth-type=web's first request (R-AUTH-034 step 1): both URLs name ui_base_url, never the endpoint's own base URL,
+		// whose surface holds no page and no /auth/ (Q-EP-13, Q-EP-112); the poll answers on the default endpoint. closed starts it
+		// without a credential too (R-AUTH-037).
 		const origin = "https://" + testenv.DefaultHost
-		a := x.st.DoAt(r.Addr("proxied"), "registry.proxied.test", "POST", "/api/npm/it/npm-customers/-/v1/login", "", "{}")
-		var urls struct{ LoginURL, DoneURL string }
-		if a.Status != http.StatusOK || json.Unmarshal(a.Body, &urls) != nil {
-			t.Fatalf("start: %d %s", a.Status, a.Body)
+		for _, endpoint := range []string{"proxied", "closed"} {
+			a := x.st.DoAt(r.Addr(endpoint), "registry."+endpoint+".test", "POST", "/api/npm/it/npm-customers/-/v1/login", "", "{}")
+			var urls struct{ LoginURL, DoneURL string }
+			if a.Status != http.StatusOK || json.Unmarshal(a.Body, &urls) != nil {
+				t.Fatalf("start on %s: %d %s", endpoint, a.Status, a.Body)
+			}
+			if !strings.HasPrefix(urls.LoginURL, origin+"/ui/cli-login/") || !strings.HasPrefix(urls.DoneURL, origin+"/auth/cli/") {
+				t.Fatalf("start on %s: %+v", endpoint, urls)
+			}
+			if p := x.st.Do(r, "GET", strings.TrimPrefix(urls.DoneURL, origin), "", nil); p.Status != http.StatusAccepted {
+				t.Fatalf("poll %s: %d %s", urls.DoneURL, p.Status, p.Body)
+			}
+			x.st.OpenPage(r, urls.LoginURL)
 		}
-		if !strings.HasPrefix(urls.LoginURL, origin+"/ui/cli-login/") || !strings.HasPrefix(urls.DoneURL, origin+"/auth/cli/") {
-			t.Fatalf("start: %+v", urls)
-		}
-		if p := x.st.Do(r, "GET", strings.TrimPrefix(urls.DoneURL, origin), "", nil); p.Status != http.StatusAccepted {
-			t.Fatalf("poll %s: %d %s", urls.DoneURL, p.Status, p.Body)
-		}
-		x.st.OpenPage(r, urls.LoginURL)
 	})
 
-	t.Run("R-AUTH-034 R-EP-005 an endpoint that names no page offers no web login, and npm falls back to its legacy login", func(t *testing.T) {
+	t.Run("R-AUTH-034 R-EP-005 an endpoint that names no page or refuses the login's token offers no web login", func(t *testing.T) {
 		x := x.at(t)
-		// sealed's ui_base_url is empty (Q-EP-112): the start answers 404 as a switched-off web login does.
-		a := x.st.DoAt(r.Addr("sealed"), "registry.sealed.test", "POST", "/api/npm/it/npm-customers/-/v1/login", "", "{}")
-		if a.Status != http.StatusNotFound || !strings.Contains(string(a.Body), "not offered on this endpoint") {
-			t.Fatalf("start: %d %s", a.Status, a.Body)
+		// 404 as a switched-off web login, on which npm falls back to its legacy login (Q-EP-113); a further endpoint with its defaults
+		// keeps the one 401 of every request without a credential.
+		for _, c := range []struct {
+			endpoint, host string
+			status         int
+			detail         string
+		}{
+			{"sealed", "registry.sealed.test", http.StatusNotFound, "names no page of the web interface"},
+			{"bound", "registry.bound.test", http.StatusNotFound, "takes no personal access token"},
+			{"customers", customersHost, http.StatusUnauthorized, "This endpoint requires a credential."},
+		} {
+			a := x.st.DoAt(r.Addr(c.endpoint), c.host, "POST", "/api/npm/it/npm-customers/-/v1/login", "", "{}")
+			if a.Status != c.status || !strings.Contains(string(a.Body), c.detail) {
+				t.Errorf("start on %s: %d %s, want %d %q", c.endpoint, a.Status, a.Body, c.status, c.detail)
+			}
 		}
 	})
 

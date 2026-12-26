@@ -13,7 +13,7 @@ import (
 // returns it.
 type CommandLineLogins interface {
 	// StartWeb starts a web login at the repository of rq and returns the page the user opens and the address the client polls, both
-	// absolute https URLs. A switched-off web login answers errs.NotFound.
+	// absolute https URLs. A web login that is switched off or that the endpoint does not offer answers errs.NotFound.
 	StartWeb(ctx context.Context, rq *Request) (loginURL, doneURL string, err error)
 	// Legacy returns the token a password is: a valid personal or service-account token comes back unchanged, so the login creates no
 	// credential. Anything else answers errs.Unauthenticated.
@@ -22,8 +22,8 @@ type CommandLineLogins interface {
 	// any error, and the answer says nothing about another token.
 	Logout(ctx context.Context, rq *Request, token string)
 	// CodeLogin is the authorization code login the endpoint of rq offers (R-AUTH-036, Q-ARCH-1276); ok is false where it offers none:
-	// an endpoint that does not serve the management API, whose token endpoint the client calls, or that takes no personal access
-	// token, which the login mints.
+	// an endpoint that does not serve the management API, whose token endpoint the client calls, that names no page of the web
+	// interface, or that refuses the unbound personal access token the login mints.
 	CodeLogin(ctx context.Context, rq *Request) (login CodeLogin, ok bool)
 }
 

@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -12,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/clilogin"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // TestR_AUTH_034_TheApprovalPageWarnsOfAnotherNetworkNotOfAnotherFamily: addressDiffers of the approval page's record compares the
@@ -38,33 +40,64 @@ func TestR_AUTH_034_TheApprovalPageWarnsOfAnotherNetworkNotOfAnotherFamily(t *te
 	}
 }
 
-// TestR_AUTH_036_AnEndpointWithoutPageLinksOffersNoBrowserLogin: on a further endpoint whose ui_base_url is empty (endpoints.md
-// Q-EP-112) the device grant and the authorization code login answer 400 unauthorized_client before they start a login: the approval
-// is a page of the web interface the endpoint does not name. No database; microseconds.
-func TestR_AUTH_036_AnEndpointWithoutPageLinksOffersNoBrowserLogin(t *testing.T) {
+// endpointContext is the context of a request on the named endpoint of srv, as the endpoint's chain hands it to the stages.
+func endpointContext(t *testing.T, srv config.Server, name string) context.Context {
+	t.Helper()
+	var ctx context.Context
+	for _, r := range srv.ResolveEndpoints() {
+		if r.Name != name {
+			continue
+		}
+		ep, err := httpserver.NewEndpoint(r, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		httpserver.Chain{
+			Router: httpserver.NewEndpointRouter(ep), Endpoint: ep,
+			Authenticate: httpcaller.Stage(func(r *http.Request) (httpcaller.Principal, error) {
+				ctx = r.Context()
+				return httpcaller.AnonymousPrincipal(), nil
+			}),
+		}.Handler().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	}
+	if ctx == nil {
+		t.Fatalf("no request reached the stages of endpoint %s", name)
+	}
+	return ctx
+}
+
+// TestR_AUTH_036_AnEndpointThatRefusesTheTokenOffersNoBrowserLogin: the device grant and the authorization code login answer 400
+// unauthorized_client with the reason, before they start a login, on an endpoint that names no page of the web interface for the
+// approval or would refuse the token the login mints (endpoints.md Q-EP-113). No database; microseconds.
+func TestR_AUTH_036_AnEndpointThatRefusesTheTokenOffersNoBrowserLogin(t *testing.T) {
 	s := &Server{}
 	s.o.Auth.CLILogin = new(clilogin.Service)
-	sealed := httpserver.RequestInfo{BaseURL: "https://registry.example.com", UIBaseURL: "https://registry.example.com", NoPageLinks: true}
-	for _, c := range []struct {
-		name string
-		r    *http.Request
-		call func(http.ResponseWriter, *http.Request)
-	}{
-		{
-			"device", httptest.NewRequest("POST", "/api/v1/auth/device/authorize", strings.NewReader("client_id=quader-cli")),
-			s.AuthorizeDevice,
-		},
-		{
-			"authorization code", httptest.NewRequest("GET", "/api/v1/auth/code/authorize?response_type=code&client_id=terraform-cli", nil),
-			func(w http.ResponseWriter, r *http.Request) { s.AuthorizeCode(w, r, gen.AuthorizeCodeParams{}) },
-		},
+	further := func(ui *string, types ...string) config.Endpoint {
+		return config.Endpoint{
+			Listen: ":8443", BaseURL: "https://registry.example.com", UIBaseURL: ui, Surface: []string{"api"}, Auth: config.EndpointAuth{TokenTypes: types},
+		}
+	}
+	for why, ep := range map[string]config.Endpoint{
+		"names no page of the web interface": further(ptr(""), "pat"),
+		"takes no personal access token":     further(nil, "sat"),
+		"takes only tokens bound to it":      further(nil, "pat"),
 	} {
-		c.r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		w := httptest.NewRecorder()
-		c.call(w, c.r.WithContext(httpserver.WithResolved(c.r.Context(), sealed)))
-		if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"error":"unauthorized_client"`) ||
-			!strings.Contains(w.Body.String(), "names no page of the web interface") {
-			t.Errorf("%s: %d %s", c.name, w.Code, w.Body)
+		ctx := endpointContext(t, config.Server{BaseURL: "https://quader.example.com", Endpoints: map[string]config.Endpoint{"e": ep}}, "e")
+		for name, call := range map[string]func(http.ResponseWriter){
+			"device": func(w http.ResponseWriter) {
+				r := httptest.NewRequestWithContext(ctx, "POST", "/api/v1/auth/device/authorize", strings.NewReader("client_id=quader-cli"))
+				r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+				s.AuthorizeDevice(w, r)
+			},
+			"authorization code": func(w http.ResponseWriter) {
+				s.AuthorizeCode(w, httptest.NewRequestWithContext(ctx, "GET", "/api/v1/auth/code/authorize?response_type=code&client_id=terraform-cli", nil), gen.AuthorizeCodeParams{})
+			},
+		} {
+			w := httptest.NewRecorder()
+			call(w)
+			if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"error":"unauthorized_client"`) || !strings.Contains(w.Body.String(), why) {
+				t.Errorf("%s: %d %s, want the reason %q", name, w.Code, w.Body, why)
+			}
 		}
 	}
 }

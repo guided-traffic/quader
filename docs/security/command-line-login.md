@@ -68,8 +68,10 @@ sequenceDiagram
 - **The token is scoped to Terraform reads.** It reads every Terraform repository its owner reads and writes nothing; it is not bound to
   the host the page names
   ([H-3655](../spec/identity-and-authentication.md#h-3655--a-terraform-logins-token-reads-every-terraform-repository-of-the-person-not-only-the-hosts)).
-- **The host decides whether it offers the login.** Only an endpoint that serves the API and takes personal access tokens announces
-  `login.v1`; a Bastion's forward never does.
+- **The endpoint decides whether it offers the login.** Only one that names a page of the web interface, takes an unbound personal token and
+  serves the API announces `login.v1`; a Bastion's forward never does. npm's login and the device grant follow the same rule without the
+  API ([Q-AUTH-3980](../spec/identity-and-authentication.md#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential)),
+  so no endpoint starts a login whose token it would refuse.
 
 ## What binds the token to the person who started the login
 
@@ -93,7 +95,8 @@ sequenceDiagram
 
 ## What an anonymous caller can do
 
-- Start a login: npm's start, the device authorization and Terraform's authorization request need no credential, take one start of
+- Start a login on an endpoint that offers it, also with `auth.anonymous: false`: npm's start, the device authorization and Terraform's
+  authorization request need no credential, take one start of
   `auth.flow_starts` per address (an IPv6 `/64` as one) and write one row each.
 - Try a password at npm's legacy login: the route is reachable without a credential and accepts only a valid PAT or SAT, which comes
   back unchanged, so it creates no credential. A refused password counts against `auth.credential_failures` of the address.
@@ -119,7 +122,7 @@ a public ID or a token value.
   outside Quader, stopped by the address binding only for a reader outside the starting network.
 - [H-2720](../spec/identity-and-authentication.md#h-2720--the-command-line-login-tells-an-unauthenticated-caller-whether-a-repository-key-exists):
   npm's login routes and Conan's `authenticate` tell a caller without a credential, and one with any valid token, whether a name is a
-  repository of the format.
+  repository of the format; npm's start also on a further endpoint with `auth.anonymous: false` that offers the login.
 - [H-2721](../spec/identity-and-authentication.md#h-2721--distributed-starts-fill-cli_login-without-a-cap): starts from many addresses fill
   `cli_login` without a cap across addresses.
 - [H-3888](../spec/api-and-ui.md#h-3888--an-approval-over-the-other-address-family-is-named-not-warned-of): a login started over IPv4

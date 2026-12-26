@@ -62,7 +62,7 @@ type Endpoint struct {
 	BaseURL string `yaml:"base_url" json:"base_url,omitempty" doc:"The origin of the URLs the endpoint writes, scheme, host and optional port; required on a further endpoint, refused on default (server.base_url) (R-EP-001)."`
 	// UIBaseURL is the origin a further endpoint's links to a screen of the web interface name (endpoints.md Q-EP-112): unset is
 	// server.base_url, an origin is that address, and the empty string names no page at all.
-	UIBaseURL      *string           `yaml:"ui_base_url" json:"ui_base_url,omitempty" doc:"The origin of the web interface the endpoint's links to a page name; it must reach the default endpoint. Unset is server.base_url; \"\" names no page and offers no browser login. Refused on default (Q-EP-112)."`
+	UIBaseURL      *string           `yaml:"ui_base_url" json:"ui_base_url,omitempty" doc:"The origin of the web interface the endpoint's links to a page name; it must reach the default endpoint. Unset is server.base_url; \"\" names no page and offers no browser login, which also needs token_types with pat and bound_tokens_only false. Refused on default (Q-EP-112, Q-EP-113)."`
 	Hosts          []string          `yaml:"hosts" json:"hosts,omitempty" doc:"The exact host names the endpoint answers besides the base URL's host; another host answers 421 (R-EP-003)."`
 	WildcardHost   string            `yaml:"wildcard_host" json:"wildcard_host,omitempty" doc:"One host pattern *.<domain> the endpoint answers besides its hosts (R-EP-003)."`
 	HostRoots      map[string]string `yaml:"host_roots" json:"host_roots,omitempty" doc:"An exact host of the endpoint bound to one repository, <projectKey>/<repoKey> (R-EP-006)."`
@@ -98,7 +98,7 @@ func (t EndpointTLS) set() bool {
 type EndpointAuth struct {
 	TokenTypes      []string `yaml:"token_types" json:"token_types,omitempty" doc:"Token types accepted, of pat, sat, cit, lnk and olk. Further default [sat], default endpoint all five."`
 	BoundTokensOnly *bool    `yaml:"bound_tokens_only" json:"bound_tokens_only,omitempty" doc:"Only tokens bound to this endpoint. Further default true, default endpoint false."`
-	Anonymous       *bool    `yaml:"anonymous" json:"anonymous,omitempty" doc:"Requests without a credential read public content; false on default leaves only the sign-in open to them, and no level can be public (R-AUTH-037). Further default false, default endpoint true."`
+	Anonymous       *bool    `yaml:"anonymous" json:"anonymous,omitempty" doc:"Requests without a credential read public content; false leaves only the start of a browser login the endpoint offers open to them, on default the sign-in too, and there no level can be public (R-AUTH-037). Further default false, default endpoint true."`
 	// ClientCertificates makes the certificate the listener verified against tls.client_ca_file a credential: a request
 	// without a token is the certificate subject (R-EP-010 item 5, formats/clamav.md R-CLAMAV-010). A further endpoint
 	// with tls.client_ca_file only; false by default.

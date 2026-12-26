@@ -14833,7 +14833,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeviceAuthorization"
         "400":
-          description: The OAuth error response (`invalid_request`, `invalid_scope`).
+          description: The OAuth error response (`invalid_request`, `invalid_scope`; `unauthorized_client` on an endpoint that offers no browser login, Q-EP-113).
           content:
             application/json:
               schema:
@@ -14997,7 +14997,7 @@ paths:
                 type: string
                 enum: [no-store]
         "400":
-          description: The OAuth error response (`invalid_request`, `unauthorized_client`, `unsupported_response_type`).
+          description: The OAuth error response (`invalid_request`, `unauthorized_client`, also on an endpoint that offers no browser login, Q-EP-113, `unsupported_response_type`).
           content:
             application/json:
               schema:

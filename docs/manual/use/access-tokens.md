@@ -115,8 +115,8 @@ that lasts 30 days, or the shorter lifetime you choose. It reads every Terraform
 token you create. **Personal tokens** lists it as "Terraform login on" with the time of the login; revoke it there. After **Deny**, stop the
 waiting client with Ctrl+C. Terraform saves the token only into an existing `~/.terraform.d`; without it, it reports "Failed to save API token".
 
-On an installation that answers nothing without a credential (`endpoints.default.auth.anonymous: false`), `npm login`, `pnpm login` and the
-device login work, `terraform login` and `tofu login` do not: create a token and store it in the client's configuration.
+These logins also work on an installation that answers nothing else without a credential (`endpoints.default.auth.anonymous: false`). An
+address that does not accept the token they create does not offer them: create one it accepts and store it in the client's configuration.
 
 ## Personal and service-account tokens
 

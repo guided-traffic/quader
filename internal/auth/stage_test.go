@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -533,7 +534,7 @@ func TestR_AUTH_037_AnonymousAccess(t *testing.T) {
 }
 
 // signInRoutes are the routes a request without a credential reaches on every endpoint that serves the web interface, whatever its
-// auth.anonymous (R-AUTH-037 "Always unauthenticated"): the whole list, one row per rule and method.
+// auth.anonymous (R-AUTH-037 "Always unauthenticated"): the whole list of the sign-in, one row per rule and method.
 var signInRoutes = []struct{ m, p string }{
 	{"GET", "/"},
 	{"HEAD", "/"},
@@ -555,12 +556,87 @@ var signInRoutes = []struct{ m, p string }{
 	{"HEAD", "/api/v1/system/theme"},
 	{"GET", "/api/v1/system/time-format"},
 	{"HEAD", "/api/v1/system/time-format"},
-	{"POST", "/api/v1/auth/device/authorize"},
-	{"POST", "/api/v1/auth/device/token"},
 	{"POST", "/api/v1/tokens/revoke"},
-	{"POST", "/-/v1/login"},
-	{"POST", "/api/npm/it/npm-all/-/v1/login"},
 	{"PUT", "/api/npm/it/npm-all/-/user/org.couchdb.user:alice"},
+}
+
+// pollStarts and codeStarts are the routes at which a command-line login that ends in the browser begins, npm's and the device grant's,
+// and Terraform's: a request without a credential reaches them where the endpoint offers the login (R-AUTH-037).
+var (
+	pollStarts = []struct{ m, p string }{
+		{"POST", "/api/v1/auth/device/authorize"},
+		{"POST", "/api/v1/auth/device/token"},
+		{"POST", "/-/v1/login"},
+		{"POST", "/api/npm/it/npm-all/-/v1/login"},
+	}
+	codeStarts = []struct{ m, p string }{
+		{"GET", "/.well-known/terraform.json"},
+		{"HEAD", "/.well-known/terraform.json"},
+		{"GET", "/api/v1/auth/code/authorize"},
+		{"POST", "/api/v1/auth/code/token"},
+	}
+)
+
+// TestR_AUTH_037_AClosedEndpointOpensTheStartOfTheLoginsItOffers: with auth.anonymous false, the start of a command-line login answers
+// without a credential on the endpoint that offers it, with or without the web interface; where the endpoint does not, it is the one 401
+// of an unknown path. On an endpoint that admits anonymous requests the start reaches its handler either way, which says why.
+func TestR_AUTH_037_AClosedEndpointOpensTheStartOfTheLoginsItOffers(t *testing.T) {
+	s := newStage(&fakeTokens{}, Options{})
+	unknown := outcomeOf(s.Authenticate(req("GET", "/does-not-exist"), closedRules()))
+	if unknown.Status != 401 {
+		t.Fatalf("the unknown path: %+v", unknown)
+	}
+	check := func(what string, ep EndpointRules, m, p string, open bool) {
+		t.Helper()
+		got := outcomeOf(s.Authenticate(req(m, p), ep))
+		want := unknown
+		if strings.HasPrefix(p, "/api/npm/") {
+			want.Challenge = `Basic realm="quader"` // a package client gets the Basic challenge (R-AUTH-002)
+		}
+		if got.Anonymous != open || !open && got != want {
+			t.Errorf("%s: %s %s: %+v, want open %v", what, m, p, got, open)
+		}
+	}
+	for _, c := range []struct {
+		what                          string
+		signIn, browser, code, opened bool
+	}{
+		{"a further endpoint that offers every login", false, true, true, false},
+		{"a further endpoint without the management API", false, true, false, false},
+		{"a further endpoint with its defaults", false, false, false, false},
+		{"the web interface where personal tokens are refused", true, false, false, false},
+		{"an endpoint that admits anonymous requests and offers none", false, false, false, true},
+	} {
+		ep := closedRules()
+		ep.SignIn, ep.BrowserLogin, ep.CodeLogin, ep.Anonymous = c.signIn, c.browser, c.code, c.opened
+		for _, r := range pollStarts {
+			check(c.what, ep, r.m, r.p, c.browser || c.opened)
+		}
+		for _, r := range codeStarts {
+			check(c.what, ep, r.m, r.p, c.code || c.opened)
+		}
+	}
+	ep := closedRules()
+	ep.BrowserLogin, ep.CodeLogin = true, true
+	for _, r := range []struct{ m, p string }{
+		// Only the methods of the login, the document at the host's root, and the path as received.
+		{"POST", "/.well-known/terraform.json"},
+		{"GET", "/.well-known/terraform%2Ejson"},
+		{"GET", "/.well-known/terraform.json/x"},
+		{"GET", "/.well-known/x"},
+		{"POST", "/api/v1/auth/code/authorize"},
+		{"GET", "/api/v1/auth/code/token"},
+		{"GET", "/api/v1/auth/cod%65/authorize"},
+		// The sign-in is the web interface's endpoint's.
+		{"GET", "/ui/"},
+		{"POST", "/auth/local/login"},
+		{"POST", "/api/v1/tokens/revoke"},
+		{"PUT", "/api/npm/it/npm-all/-/user/org.couchdb.user:alice"},
+	} {
+		check("no start of a login", ep, r.m, r.p, false)
+	}
+	_, err := s.Authenticate(req("GET", "/.well-known/terraform.json", "Authorization", "Bearer "+newToken(t, token.TypePAT)), ep)
+	wantErr(t, err, 401, errs.CodeInvalidToken)
 }
 
 // TestR_AUTH_037_AClosedEndpointWithTheWebInterfaceOpensTheSignInOnly: with auth.anonymous false, the endpoint whose surface holds ui
@@ -597,7 +673,6 @@ func TestR_AUTH_037_AClosedEndpointWithTheWebInterfaceOpensTheSignInOnly(t *test
 			{"GET", "/api/v1/search", bearer},
 			{"GET", "/api/v1/system/ping", bearer},
 			{"GET", "/api/v1/auth/whoami", bearer},
-			{"GET", "/api/v1/auth/code/authorize", bearer},
 			{"GET", badge, bearer},
 			{"GET", "/docs/", bearer},
 			{"GET", "/api/npm/it/npm-all/lodash", basic},
@@ -641,13 +716,18 @@ func TestR_AUTH_037_AClosedEndpointWithTheWebInterfaceOpensTheSignInOnly(t *test
 	})
 	t.Run("R-ARCH-001 a process opens only what it serves", func(t *testing.T) {
 		for role, open := range map[string]func(string) bool{
-			"packages": func(p string) bool { return p == "/-/v1/login" || strings.HasPrefix(p, "/api/npm/") },
-			"api":      func(p string) bool { return p != "/-/v1/login" && !strings.HasPrefix(p, "/api/npm/") },
+			"packages": func(p string) bool {
+				return p == "/-/v1/login" || strings.HasPrefix(p, "/api/npm/") || strings.HasPrefix(p, "/.well-known/")
+			},
+			"api": func(p string) bool {
+				return p != "/-/v1/login" && !strings.HasPrefix(p, "/api/npm/") && !strings.HasPrefix(p, "/.well-known/")
+			},
 		} {
 			ep := signIn
+			ep.BrowserLogin, ep.CodeLogin = true, true
 			ep.Served = servedBy(role)
 			want := outcomeOf(s.Authenticate(req("GET", "/does-not-exist"), ep))
-			for _, c := range signInRoutes {
+			for _, c := range slices.Concat(signInRoutes, pollStarts, codeStarts) {
 				got := outcomeOf(s.Authenticate(req(c.m, c.p), ep))
 				if open(c.p) != got.Anonymous || !got.Anonymous && got != want {
 					t.Errorf("%s: %s %s: %+v, open %v, the unknown path: %+v", role, c.m, c.p, got, open(c.p), want)
@@ -669,7 +749,8 @@ func servedBy(role string) func(*http.Request) bool {
 		switch {
 		case p == "/", p == "/ui" || strings.HasPrefix(p, "/ui/"), strings.HasPrefix(p, "/auth/"), strings.HasPrefix(p, "/api/v1/"):
 			return role == "api"
-		case strings.HasPrefix(p, "/files/"), strings.HasPrefix(p, "/api/"), strings.HasPrefix(p, "/v2/"), p == "/-/v1/login":
+		case strings.HasPrefix(p, "/files/"), strings.HasPrefix(p, "/api/"), strings.HasPrefix(p, "/v2/"), p == "/-/v1/login",
+			strings.HasPrefix(p, "/.well-known/"):
 			return role == "packages"
 		}
 		return true
