@@ -476,6 +476,7 @@ func TestR_LIM_006_AReaderOfAnArrivingFilePaysItsOwnBytes(t *testing.T) {
 	w.whole(t, "the leader's part", leader, 206, 0, 1000)
 	fctx, fc := charged("follower")
 	follower := w.ask(fctx, &taker{}, nil)
+	follower.holds(t, "the follower", arrivingHalf) // it reads the arriving file: a later one would fetch the file itself
 	mctx, mc := charged("middle")
 	middle := w.ask(mctx, &taker{}, nil, "Range", "bytes=1000-1099")
 	w.whole(t, "the part from the middle", middle, 206, 1000, 1100)
@@ -486,6 +487,9 @@ func TestR_LIM_006_AReaderOfAnArrivingFilePaysItsOwnBytes(t *testing.T) {
 	close(w.items.gate)
 	w.whole(t, "the follower", follower, 200, 0, arrivingSize)
 	w.idle(t)
+	if n := w.items.commits.Load(); n != 1 {
+		t.Fatalf("%d commits, want one: a request that was to read the arriving file fetched it again", n)
+	}
 	for _, c := range []struct {
 		name             string
 		c                *limits.Charge
