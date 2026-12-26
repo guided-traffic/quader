@@ -2000,7 +2000,9 @@ Priority: **P1** · Covers: quader-only
 - **The lists' form** ([api-and-ui.md](api-and-ui.md) [Q-UI-969](api-and-ui.md#q-ui-969--the-signatures-lists-keep-one-form-a-table-at-1440-and-1024-px-blocks-at-390-px)): a
   list of anchors (here and in a project, R-SIG-037) has the columns **Trust anchor**, **Expires**, **Signatures**, **State** and the
   row's action; the kind and the source (or the project) are a line under the anchor's name, the expiry a relative time with the date
-  as its title, amber with "expired" under it once passed ([api-and-ui.md](api-and-ui.md) Q-UI-1876). The help of **Signatures** says
+  as its title. An anchor of several keys or certificates shows the next expiry among the valid ones, and how many have expired under it;
+  only an anchor whose every member has expired shows its last expiry in amber with "expired" under it
+  ([api-and-ui.md](api-and-ui.md) Q-UI-1876). The help of **Signatures** says
   where they are counted (R-UI-300): "The signatures this anchor knows in the installation's scope.", and for a project's anchors, here
   and on the project's page, "The signatures this anchor knows in its project." **Blocked signers** has
   **Signer** (the reason under it), **Signatures**, **Blocked** and the row's action. Each list is a table at 1,440 and 1,024 px and
@@ -2010,6 +2012,8 @@ Acceptance criteria:
 
 - Web unit (Vitest, under a second): the form shows the fields of the kind chosen; the switch is a checkbox for the holder of
   `security-settings:write` and text for an auditor; a shipped anchor offers only its switch.
+- Web unit ([anchor-expiry.spec.ts](../../web/src/app/shared/signatures/anchor-expiry.spec.ts), milliseconds): the expiry an anchor shows
+  with no, some and all of its members expired; the amber stands only where all have.
 
 ### R-SIG-037 · Trust anchors in a project
 Priority: **P1** · Covers: quader-only

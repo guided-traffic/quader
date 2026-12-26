@@ -41218,7 +41218,8 @@ version's details when it opens (R-UI-269) and decides the same way. **Applied i
 
 ### Q-UI-1876 · An expiry that has passed is amber with "expired" under it, for a trust anchor and a signing identity alike
 
-Status: **Decided by the development agent** on 2026-12-09; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-09; it stands until the owner objects. When an anchor of several keys or
+certificates counts as expired: **decided by the owner on 2026-12-26** (below).
 
 Context: on **Admin area › Settings › Signatures** an expired trust anchor's **Expires** stood in amber with "expired" under it, while
 the **Valid until** of a previous signing identity that had expired stood in the text's grey with the same word under it. One page, two
@@ -41234,6 +41235,25 @@ colours for the same fact.
 stops Quader's signing. **Applied in the spec:** [signatures.md](signatures.md) R-SIG-056 and the lists' form of R-SIG-036. Code:
 [signing-identity.html](../../web/src/app/features/settings/signing-identity.html),
 [anchor-table.ts](../../web/src/app/shared/signatures/anchor-table.ts).
+
+*Revised by the owner on 2026-12-26* ("Spalte zeigt den Zustand des Satzes, bitte bauen."): the column took the first expiry of any
+member, so the anchors of npm's keys and of nuget.org's certificates, which Quader ships and which verify new packages, read "expired"
+as an anchor does that verifies nothing new.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (1) The column shows the state of the set, the owner's choice | The next expiry among the valid members, "2 of 3 expired, kept for older signatures" under it; amber and "expired" only once every member has expired | The warning stands only where the anchor verifies nothing new | Which member expired when is not told |
+| (2) Also each member with its own date behind the row | (1) and a detail per anchor | Every date | A detail few need |
+| (3) Leave it and explain it in the manual | No change | No work | A working anchor warns, and one that verifies nothing new looks the same |
+
+| Members of the anchor | **Expires** shows | Under it |
+|---|---|---|
+| All valid | the next expiry, or "–" where none has one | nothing |
+| Some expired | the next expiry of the valid ones, or "–" | "2 of 3 expired, kept for older signatures", in grey; its tooltip says it as a sentence |
+| All expired | the last expiry, amber | "expired"; its tooltip says that the anchor verifies no signature made since |
+
+**Applied in the spec:** [signatures.md](signatures.md) R-SIG-036. Code: `anchorExpiry` of
+[anchor-expiry.ts](../../web/src/app/shared/signatures/anchor-expiry.ts).
 
 ### Q-UI-1877 · The project switcher lists the project upstream under Built-in, not under Your projects
 

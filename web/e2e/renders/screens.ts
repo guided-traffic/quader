@@ -5692,9 +5692,14 @@ async function openRoot(page: Page): Promise<void> {
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
 }
 
+/** The anchors with every key or certificate of the one with `key` expired, which no save accepts (R-SIG-015): answered in the browser. */
+const withExpired = (items: readonly Schema<'SignatureAnchor'>[], key: string): Schema<'SignatureAnchor'>[] =>
+  items.map((a) => (a.key === key ? { ...a, fingerprints: a.fingerprints.map((f, i) => ({ ...f, notAfter: i === 0 ? '2026-06-30T23:59:59Z' : '2025-03-31T23:59:59Z' })) } : a));
+
 /**
  * **Settings › Signatures** (R-SIG-036): as seeded (anchors of every kind and scope, the switch on, a block), the closed sections opened,
- * the form of each kind of anchor with a CA's More options, the form of a block, the impact of a removal and of a block; then the public
+ * the form of each kind of anchor with a CA's More options, the form of a block, the impact of a removal and of a block; an anchor
+ * whose every certificate has expired beside those of npm and nuget.org, and the tooltip of nuget.org's expired ones; then the public
  * root refreshed (the profile's own is the release's snapshot, Q-UI-1047), the switch off with a project's anchor kept, the public root
  * refreshed with a failure and a backlog, and the signatures off in the configuration. Nothing is saved.
  */
@@ -5777,6 +5782,13 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await page.unroute(impact);
+  const anchors = '**/api/v1/signatures/anchors*';
+  await answerWith<'SignatureAnchorList'>(page, anchors, (b) => ({ ...b, items: withExpired(b.items, 'example-code-signing') }));
+  await expect(page.locator('main quader-anchor-table td .warn')).toHaveCount(1);
+  yield 'anchors-expired';
+  await page.locator('main quader-anchor-table tr').filter({ hasText: 'nuget.org repository signing certificates' }).locator('.expiry-note').focus();
+  yield 'anchor-expiry-tip';
+  await page.unroute(anchors);
   // The profile does not refresh the public root (Q-UI-1047): 'sections' shows the release's snapshot, the stack's answer, and a
   // refreshed root is answered here, without a failure, and in 'switch-off' with one.
   await answerWith<'SignatureSettings'>(page, settings, (b) => ({
@@ -5871,7 +5883,10 @@ async function* setupVerify(page: Page): AsyncGenerator<string> {
   await page.unroute(url);
 }
 
-/** The project's section **Trust anchors** opened (R-SIG-037), its form for an Owner; then the switch off, with the anchor not applied. */
+/**
+ * The project's section **Trust anchors** opened (R-SIG-037), its form for an Owner; its anchor with its key expired; then the switch off,
+ * with the anchor not applied.
+ */
 async function* projectAnchors(page: Page): AsyncGenerator<string> {
   const anchors = `**/api/v1/projects/${mainProject}/signatures/anchors`;
   const { toggle } = sectionHeaded(page, ui('sig.project.heading', locale));
@@ -5886,6 +5901,12 @@ async function* projectAnchors(page: Page): AsyncGenerator<string> {
     yield 'add';
     await page.getByRole('dialog').getByRole('button', { name: ui('sig.form.cancel', locale) }).click();
   }
+  await answerWith<'ProjectSignatureAnchorList'>(page, anchors, (b) => ({ ...b, items: withExpired(b.items, 'web-team-release-key') }));
+  const again = sectionHeaded(page, ui('sig.project.heading', locale));
+  await again.toggle.click();
+  await expect(page.locator('main quader-anchor-table td .warn')).toHaveCount(1);
+  await settleAct(page);
+  yield 'expired';
   await answerWith<'ProjectSignatureAnchorList'>(page, anchors, (b) => ({
     ...b,
     projectAnchors: false,
@@ -8505,7 +8526,7 @@ export const screens: readonly Screen[] = [
   // The main project has no maximum: its read answers 200 with `maximum` null (Q-API-356).
   { id: 'project-settings-limits', path: `${P}/settings`, kinds: owners, de: ['admin'], walk: limitsSectionOpen, tables: 'quader-limit-rules quader-data-table' },
   // The project's trust anchors (R-SIG-037): the Owner's form, a member's read, and the switch off.
-  { id: 'project-settings-anchors', path: `${P}/settings`, kinds: [...owners, 'plain'], de: ['admin'], walk: projectAnchors, tables: 'quader-anchor-table > quader-data-table' },
+  { id: 'project-settings-anchors', path: `${P}/settings`, kinds: [...owners, 'plain'], de: ['admin'], walk: projectAnchors, tables: 'quader-anchor-table > quader-data-table', states: { expired: { widths: narrowAndWide } } },
   // The storage quotas (R-STOR-029): Size against a quota near it and over it, the administrator's section, a repository's own quota,
   // the line above a repository's content and an upload the quota refused.
   { id: 'project-settings-quota', path: `${P}/settings`, kinds: [...owners, 'plain'], walk: projectQuota, de: true },
@@ -8924,7 +8945,7 @@ export const screens: readonly Screen[] = [
   // The image scanning's page beside it (R-VULN-053): every state of the administrator's, and the auditor's read without Import now.
   { id: 'admin-settings-vulnerabilities', path: '/ui/admin/settings/vulnerabilities', kinds: admins, walk: vulnScanningSettings, de: true },
   { id: 'admin-settings-vulnerabilities-read', path: '/ui/admin/settings/vulnerabilities', kinds: ['auditor'], walk: vulnScanningSettings },
-  { id: 'admin-settings-signatures', path: '/ui/admin/settings/signatures', kinds: admins, walk: signatureSettings, tables: 'quader-data-table', de: true },
+  { id: 'admin-settings-signatures', path: '/ui/admin/settings/signatures', kinds: admins, walk: signatureSettings, tables: 'quader-data-table', de: true, states: { 'anchors-expired': { widths: narrowAndWide }, 'anchor-expiry-tip': { widths: narrowAndWide, dark: [1440] } } },
   // >>> download-links
   // Settings › Property sets (storage.md R-STOR-021, Q-UI-1842): the list, a set's editor, and a repository's choice in its settings,
   // every set for the administrator, the assigned ones for an Owner who may not read the others (Q-UI-1843, H-2830).

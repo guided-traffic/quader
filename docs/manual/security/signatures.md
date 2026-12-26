@@ -20,7 +20,7 @@ A signed version carries a badge beside its number and in its page's head; a sig
 
 Without one the details say **Not checked yet**, **Scheme not supported** (or its key, see **Verifier's note**),
 **Weak signature algorithm**, **Not verified: files without a signature** or **No signature**. A registry's signature or a receipt alone
-reads **No signature of the publisher**. A registry's signature is no badge; its entry says **Registry signature verified**.
+reads **No signature of the publisher**. A registry's is no badge; its entry says **Registry signature verified**.
 
 The tab **Signatures** names the origin, to your company the uploader, and each signature's signer, time, certificate, anchor and CI job
 (**Published from**). A virtual repository lists each readable member.
@@ -87,38 +87,37 @@ cosign verify-attestation --trusted-root root.json \
   quader.example.com/web/docker-local/app@sha256:<digest>
 ```
 
-The receipt has no log entry or timestamp, hence the `--insecure-ignore-…` flags. What it must say is your policy (`--policy`, your
-cluster's).
+The receipt has no log entry or timestamp, hence the `--insecure-ignore-…` flags. Your `--policy` checks what it says.
 
 ## Trust anchors
 
 **Who:** holders of `settings:read` read them; changes need `security-settings:write` (admin, security-admin), adding trust a recent sign-in
 **Where:** **Admin area › Settings › Signatures**
 
-| Anchor | What you can do |
+| Anchor | You can |
 |---|---|
-| Shipped with Quader | Switch it off and on |
+| Shipped with Quader | Switch off and on |
 | From `signatures.anchors` of the Helm values | Read-only |
-| Added by an administrator | Switch it off and on, **Remove** |
+| Added by an administrator | Switch off and on, **Remove** |
 
-**Add trust anchor** takes a kind, a title and public material; badges follow within minutes.
+**Expires** is the next expiry of valid keys or certificates; expired ones stay for older signatures. With none valid, the
+anchor reads **expired** and verifies nothing signed since.
+
+**Add trust anchor** takes a kind, title and public material; badges follow within minutes.
 
 | Kind | For |
 |---|---|
-| **CA certificate** | Your CA of code-signing certificates (Notation, NuGet, cosign with your PKI), or a pinned signer; optionally restricted by subject |
+| **CA certificate** | Your CA of code-signing certificates (Notation, NuGet, cosign with your PKI), or a pinned signer; optionally by subject |
 | **OpenPGP key** | A release key that signs files, Debian indexes or Ansible collections |
 | **Public key** | An ECDSA, RSA or Ed25519 key: `cosign sign-blob --key`'s, a registry's npm key |
-| **Sigstore identity** | A CI job's keyless signature: the OIDC issuer, the identity or a pattern, the public or your own trust root, whose logs must prove the signature |
-
-If your Sigstore keeps no log, leave logs out of its trust root.
+| **Sigstore identity** | A CI job's keyless signature: the OIDC issuer, the identity or a pattern, the public or your own trust root, whose logs, if any, must prove the signature |
 
 cosign 3 with your CA's certificate writes a format neither `cosign verify` nor Quader reads (**Scheme not supported**): sign with
 `--new-bundle-format=false`, or use Notation.
 
-**Project owners may add trust anchors for their project** (off by default) lets its Owners do so under
-**Settings › Trust anchors**, beside the installation's. **Block signer** (fingerprint, issuer and serial, key ID or Sigstore
-identity; with a reason) makes its signatures **Signed · signer not trusted**. **Withdraw these
-releases** covers its artifacts. Removing an anchor, blocking a signer or switching project anchors off first counts the refusals.
+**Project owners may add trust anchors for their project** (off by default) lets Owners do so under
+**Settings › Trust anchors**. **Block signer** (fingerprint, issuer and serial, key ID or identity; with a reason) makes its signatures
+**Signed · signer not trusted**. **Withdraw these releases** covers its artifacts. Removing an anchor, blocking a signer or switching project anchors off first counts the refusals.
 
 ## Signing identity
 

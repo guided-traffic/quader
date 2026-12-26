@@ -5,10 +5,12 @@ import { DataTable, TableColumn } from '../ui/data-table';
 import { NoValue } from '../ui/no-value';
 import { Switch } from '../ui/switch';
 import { TimeAgo } from '../ui/time-ago';
+import { Tooltip } from '../ui/tooltip';
 import { anchorKindWords, anchorScopeWords } from '../../views/signatures/signature-words';
 import { Busy } from '../ui/busy';
 import { HashDetails, HashFact, fingerprintFact, fingerprintsOf, keyIdFact } from '../ui/hash-details';
 import { Unavailable } from '../ui/unavailable';
+import { AnchorExpiry, anchorExpiry, expiredAnchorTip, expiredMembersText, expiredMembersTip } from './anchor-expiry';
 import { keyOwnerName } from './key-name';
 
 /**
@@ -23,8 +25,8 @@ export interface AnchorRowControls {
 
 /**
  * A list of trust anchors (R-SIG-015, R-SIG-036, R-SIG-037): per anchor its title with what identifies its material under it (the
- * subject or fingerprint of its first certificate or key, a Sigstore identity's issuer), its kind, where it comes from, the first
- * expiry of its material, the signatures it knows (`countedIn`), and whether it applies. The page decides per row what
+ * subject or fingerprint of its first certificate or key, a Sigstore identity's issuer), its kind, where it comes from, when it
+ * stops verifying new signatures (`anchorExpiry`), the signatures it knows (`countedIn`), and whether it applies. The page decides per row what
  * it offers (`controls`): a shipped anchor only its switch, an administrator's its switch and **Remove**, an anchor of the Helm
  * configuration both, greyed out with the key that sets it as their tooltip (R-UI-270); a project anchor that no longer applies says why. `project` names the project that owns each anchor instead of
  * where it comes from.
@@ -36,7 +38,7 @@ export interface AnchorRowControls {
 @Component({
   selector: 'quader-anchor-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, DataTable, DecimalPipe, HashDetails, NoValue, Switch, TimeAgo, Unavailable],
+  imports: [Busy, DataTable, DecimalPipe, HashDetails, NoValue, Switch, TimeAgo, Tooltip, Unavailable],
   template: `
     <quader-data-table [caption]="caption()" [columns]="columns()" [empty]="anchors().length === 0" [emptyText]="emptyText()" group="trust-anchors">
       @for (a of anchors(); track a.id) {
@@ -70,13 +72,16 @@ export interface AnchorRowControls {
             </span>
           </th>
           <td>
-            @if (expiry(a); as at) {
-              <quader-time-ago [class.warn]="isPast(at)" [at]="at" absolute="title" />
-              @if (isPast(at)) {
-                <span class="secondary">{{ expiredWord }}</span>
-              }
+            @let e = expiry(a);
+            @if (e.at; as at) {
+              <quader-time-ago [class.warn]="e.allExpired" [at]="at" absolute="title" />
             } @else {
               <quader-no-value />
+            }
+            @if (e.allExpired) {
+              <span class="secondary expiry-note" tabindex="0" [quaderTooltip]="expiredTip(a)" [quaderTooltipPin]="true">{{ expiredWord }}</span>
+            } @else if (e.expired > 0) {
+              <span class="secondary expiry-note" tabindex="0" [quaderTooltip]="membersTip(a.kind, e)" [quaderTooltipPin]="true">{{ membersText(e) }}</span>
             }
           </td>
           @if (showSignatures()) {
@@ -133,6 +138,20 @@ export interface AnchorRowControls {
       align-items: flex-start;
       gap: var(--quader-space-1);
     }
+    /* As wide as its words, so that the bubble points at them; on two lines in a table, where one line took its width from the names. */
+    .expiry-note {
+      inline-size: fit-content;
+      max-inline-size: 9rem;
+      text-wrap: balance;
+      cursor: inherit;
+      &:focus-visible {
+        outline: var(--quader-focus-ring);
+        outline-offset: 1px;
+      }
+    }
+    quader-data-table.stacked .expiry-note {
+      max-inline-size: none;
+    }
     .word {
       color: var(--quader-text-muted);
     }
@@ -183,6 +202,9 @@ export class AnchorTable {
   protected readonly onWord = $localize`:@@switch.on:On`;
   protected readonly offWord = $localize`:@@switch.off:Off`;
   protected readonly expiredWord = $localize`:@@sig.anchor.expired:expired`;
+  protected readonly expiredTip = expiredAnchorTip;
+  protected readonly membersText = expiredMembersText;
+  protected readonly membersTip = expiredMembersTip;
   protected readonly appliedWord = $localize`:@@sig.anchor.applied:Applied`;
   /** The reasons of an anchor of the Helm configuration's switch and **Remove** (R-UI-268's words, R-UI-270). */
   protected readonly fixedSwitch = $localize`:@@sig.anchor.helm-switch:Set in signatures.anchors of the Helm configuration: change it there.`;
@@ -217,14 +239,8 @@ export class AnchorTable {
     return fingerprintsOf(a.title);
   }
 
-  /** The first expiry of the anchor's material. */
-  protected expiry(a: SignatureAnchor): string | null {
-    const times = a.fingerprints.map((f) => f.notAfter).filter((t): t is string => !!t);
-    return times.length === 0 ? null : times.reduce((x, y) => (Date.parse(x) <= Date.parse(y) ? x : y));
-  }
-
-  protected isPast(at: string): boolean {
-    return Date.parse(at) < Date.now();
+  protected expiry(a: SignatureAnchor): AnchorExpiry {
+    return anchorExpiry(a, Date.now());
   }
 
   protected switchName(a: SignatureAnchor): string {

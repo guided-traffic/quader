@@ -8162,3 +8162,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats a format whose virtual index a job builds adds one such case; the rule itself is tested
 once.
+
+## 413. What the expiry of a trust anchor's set adds (SRF-ANCHOREXPIRY-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `anchor-expiry.spec.ts` | nine sets of members, the sentences, the table with one anchor of each state (with axe) | 0.26 s together | dates in memory | 0.3 s in the job `web` |
+| Renders | three states in two walks that exist (`anchors-expired`, `anchor-expiry-tip`, `expired`), at 1,440 and 390 px | about 2 s for the administrator's list and 3 s per kind of user of the project's (German pass, one run before and one after) | answered in the browser | about 11 s, spread over the legs that render the two screens |
+
+No new pair of screen and user, no server test. With 25 formats nothing grows.
