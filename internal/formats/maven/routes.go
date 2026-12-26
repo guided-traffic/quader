@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/maven/archetypes"
 	"github.com/guided-traffic/quader/internal/formats/maven2/layout"
 	"github.com/guided-traffic/quader/internal/sidecar"
 )
@@ -14,6 +15,7 @@ import (
 const (
 	routeFileGet     = "maven.file.get"
 	routeDocumentGet = "maven.metadata.get"
+	routeArchetypes  = "maven.archetypes.get"
 	routePut         = "maven.put"
 
 	paramPath    = "path"
@@ -86,7 +88,16 @@ func matchDocument(escaped string) (formats.Params, bool) {
 	return ps, true
 }
 
-// matchAny matches every clean path: a deploy answers a path outside the layout itself, with 400 invalid_path (Q-MVN-3).
+// matchArchetypes matches the root's archetype-catalog.xml and its checksum files (R-MVN-4900).
+func matchArchetypes(escaped string) (formats.Params, bool) {
+	p, ok := decoded(escaped)
+	if ok {
+		_, ok = archetypesPath(p)
+	}
+	return formats.Params{paramPath: p}, ok
+}
+
+// matchAny matches every clean path: a deploy answers a path outside the layout itself, with 400 invalid_path (Q-MVN-3, Q-MVN-5720).
 func matchAny(escaped string) (formats.Params, bool) {
 	p, ok := decoded(escaped)
 	if !ok {
@@ -136,6 +147,10 @@ func (f *Format) buildRoutes() []formats.Route {
 			Kind: formats.Metadata, Match: matchDocument, PackageParam: paramPackage, Handler: f.handleDocument,
 		},
 		{
+			Name: routeArchetypes, Method: http.MethodGet, Template: "/{path...}", Examples: []string{archetypes.Name, archetypes.Name + ".sha1"},
+			Action: formats.ActionRead, Kind: formats.Metadata, Match: matchArchetypes, Handler: f.handleArchetypes,
+		},
+		{
 			Name: routePut, Method: http.MethodPut, Template: "/{path...}", Examples: puts, Action: formats.ActionDeploy,
 			Kind: formats.Upload, Classes: []formats.Class{formats.Local}, Match: matchAny, PackageParam: paramPackage, Handler: f.handlePut,
 		},
@@ -146,10 +161,14 @@ func (f *Format) buildRoutes() []formats.Route {
 // version, which never changes (R-MVN-006, R-MVN-012), by an sbt plugin's legacy name too (R-MVN-029); a snapshot's base-version name
 // and a maven-metadata.xml are documents of their package, a snapshot version's document of its version too (R-MVN-008, R-MVN-010).
 // A folder names no package: `org/acme/lib` is the group org.acme.lib and the artifact org.acme:lib alike, and only the rows say which
-// holds anything. Any other path names nothing.
+// holds anything. The root's archetype-catalog.xml and its checksum files are a document of many names, cut to those the caller may read
+// (R-MVN-4900). Any other path names nothing.
 func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	if p.Folder {
 		return formats.PathInfo{Kind: formats.PathMetadata}
+	}
+	if _, ok := archetypesPath(p.Path); ok {
+		return formats.PathInfo{Kind: formats.PathMetadata, NameFiltered: true}
 	}
 	lp, err := layout.Parse(p.Path)
 	if err != nil {

@@ -244,9 +244,10 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 		// A file never changes under its name; the documents and the base-version name are computed from the rows at each request
 		// (formats/maven.md R-MVN-002).
 		"maven": {
-			"maven.file.get":     formats.Download,
-			"maven.metadata.get": formats.Metadata,
-			"maven.put":          formats.Upload,
+			"maven.file.get":       formats.Download,
+			"maven.metadata.get":   formats.Metadata,
+			"maven.archetypes.get": formats.Metadata,
+			"maven.put":            formats.Upload,
 		},
 		// A package file never changes under its name (Q-APK-10); an index is a document of its directory, the key list and a key are
 		// Quader's own (formats/alpine.md R-APK-002).

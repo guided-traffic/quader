@@ -1815,6 +1815,7 @@ type MavenFile struct {
 	Sha256      []byte
 	StoredAt    time.Time
 	RemovedAt   *time.Time
+	Archetype   bool
 }
 
 type MirrorPending struct {

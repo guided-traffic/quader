@@ -151,6 +151,19 @@ func TestR_MVN_025_ACopiedVersionIsStoredAsItsDeploy(t *testing.T) {
 	}
 }
 
+// TestR_MVN_4900_ACopiedArchetypeIsListedByItsTarget: the mark travels with the copy, which reads no JAR. Milliseconds; the in-memory twin,
+// files of bytes.
+func TestR_MVN_4900_ACopiedArchetypeIsListedByItsTarget(t *testing.T) {
+	src, dst := copyHosts(t)
+	seeded(t, src, archetypeRelease("org.acme", "lib", "1.0", "A library"), release("org.acme", "lib", "2.0"))
+	for _, v := range []string{"1.0", "2.0"} {
+		if err := copyMaven(t, src, dst, "org.acme:lib", v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wantArchetypes(t, dst, "org.acme:lib:1.0 = A library")
+}
+
 // TestR_MVN_005_ACopyAsksTheTargetsVersionPolicy: a target that takes one kind of version refuses the other's copy with the words of a
 // deploy and holds nothing of it; the default policy takes both (R-MVN-025). Milliseconds; the in-memory twin, files of bytes.
 func TestR_MVN_005_ACopyAsksTheTargetsVersionPolicy(t *testing.T) {

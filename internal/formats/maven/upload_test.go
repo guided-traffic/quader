@@ -92,10 +92,38 @@ func TestR_MVN_006_AClientsMetadataIsTakenAndNothingIsStored(t *testing.T) {
 // version folder that is no version 400 invalid_version (Q-MVN-3, R-MVN-004). Milliseconds; bytes.
 func TestR_MVN_006_APathOutsideTheLayoutIsRefused(t *testing.T) {
 	h := newHost()
-	for _, p := range []string{"archetype-catalog.xml", ".index/nexus-maven-repository-index.gz", "org/acme/lib/1.0/other-1.0.jar", "lib-1.0.jar"} {
+	for _, p := range []string{".index/nexus-maven-repository-index.gz", "org/acme/lib/1.0/other-1.0.jar", "lib-1.0.jar"} {
 		mustPut(t, h, p, jarOf(p), http.StatusBadRequest, "invalid_path")
 	}
 	mustPut(t, h, "org/acme/lib/1.0./lib-1.0..jar", jarOf("x"), http.StatusBadRequest, "invalid_version")
+}
+
+// TestR_MVN_4900_AnUploadedCatalogueIsRefusedWithTheReason: a PUT of the root's archetype-catalog.xml and of its checksum files, on the
+// format's route and through /files/, answers 400 invalid_path with the sentence that the catalogue is computed, and stores nothing.
+// Milliseconds; bytes.
+func TestR_MVN_4900_AnUploadedCatalogueIsRefusedWithTheReason(t *testing.T) {
+	const sentence = "A repository's archetype-catalog.xml is computed from the archetypes it holds and cannot be uploaded. " +
+		"Deploy the archetype; the catalogue then lists it."
+	h := newHost()
+	for _, p := range []string{"archetype-catalog.xml", "archetype-catalog.xml.sha1", "archetype-catalog.xml.sha512"} {
+		r, err := put(h, p, []byte("<archetype-catalog/>"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := "invalid_path: " + sentence; r.Code != http.StatusBadRequest || r.Body.String() != want {
+			t.Errorf("PUT %s: %d %q, want 400 %q", p, r.Code, r.Body, want)
+		}
+		rq, err := h.NewRequest(context.Background(), http.MethodPut, p, strings.NewReader("<archetype-catalog/>"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := New().RawDeploy(context.Background(), rq, formats.Digests{}); err == nil || !strings.Contains(err.Error(), "invalid_path: "+sentence) {
+			t.Errorf("a deploy of %s through /files/: %v", p, err)
+		}
+		if stored(t, h, p) {
+			t.Errorf("%s was stored", p)
+		}
+	}
 }
 
 // TestR_MVN_003_ANameOver1024BytesIsRefusedWithTheReasonFirst: a deploy of a file and of the client's document of a groupId:artifactId

@@ -257,7 +257,7 @@ func mergedFacts(held, src json.RawMessage, pom bool) (json.RawMessage, bool, er
 }
 
 // putCopied records the rows of the new files and of their builds in the target, as a deploy records them (R-MVN-006, R-MVN-008): a
-// tombstone of the same bytes is live again. A build's row is the copy's when the target has none, never marked stamped; a recorded build
+// tombstone of the same bytes is live again. The archetype's mark is the source row's (R-MVN-4900): a copy reads no JAR. A build's row is the copy's when the target has none, never marked stamped; a recorded build
 // stays as it is.
 func putCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, fresh []copiedFile) error {
 	for _, c := range fresh {
@@ -266,9 +266,14 @@ func putCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent
 		if c.lp.Signature {
 			ext += ".asc"
 		}
+		src, _, err := st.File(ctx, tx, e.Source.ID, c.it.Source.Path)
+		if err != nil {
+			return err
+		}
 		row := rows.File{
 			RepoID: e.Target.ID, Path: c.lp.String(), GroupID: file.GroupID, ArtifactID: file.ArtifactID, Version: file.Version,
 			BuildNumber: file.Build.Number, BuildTime: file.Build.Time, Classifier: file.Classifier, Extension: ext, SHA256: sum32(c.it.SHA256),
+			Archetype: src.Archetype,
 		}
 		if err := st.PutFile(ctx, tx, row); err != nil {
 			return err

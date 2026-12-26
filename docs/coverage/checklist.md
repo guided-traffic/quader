@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,108 spec
-requirements: 1,257 cover catalog features, 851 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,076 specified, 1,132 open. 2,109 spec
+requirements: 1,258 cover catalog features, 851 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -52,7 +52,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [Docker image format](#docker-image-format-pkg-docker) | `PKG-DOCKER` | 52 | – | 36 | 16 |
 | [OCI images and artifacts](#oci-images-and-artifacts-pkg-oci) | `PKG-OCI` | 20 | – | 19 | 1 |
 | [Helm chart format](#helm-chart-format-pkg-helm) | `PKG-HELM` | 25 | – | 17 | 8 |
-| [Maven package format](#maven-package-format-pkg-maven) | `PKG-MAVEN` | 39 | – | 27 | 12 |
+| [Maven package format](#maven-package-format-pkg-maven) | `PKG-MAVEN` | 39 | – | 28 | 11 |
 | [PyPI package format](#pypi-package-format-pkg-pypi) | `PKG-PYPI` | 29 | – | 27 | 2 |
 | [Go modules format](#go-modules-format-pkg-go) | `PKG-GO` | 16 | – | 10 | 6 |
 | [Generic format](#generic-format-pkg-generic) | `PKG-GENERIC` | 11 | – | 11 | 0 |
@@ -2031,10 +2031,10 @@ Catalog page: [formats/helm.md](../features/formats/helm.md) · specified by pri
 
 ## Maven package format (PKG-MAVEN)
 
-Catalog page: [formats/maven.md](../features/formats/maven.md) · specified by priority: P1 23 of 23 · P2 4 of 15 · Later 0 of 1
+Catalog page: [formats/maven.md](../features/formats/maven.md) · specified by priority: P1 23 of 23 · P2 5 of 15 · Later 0 of 1
 
 <details>
-<summary>39 features: 27 specified, 12 open</summary>
+<summary>39 features: 28 specified, 11 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
@@ -2076,7 +2076,7 @@ Catalog page: [formats/maven.md](../features/formats/maven.md) · specified by p
 | PKG-MAVEN-036 | Repository paths and HTTP semantics | P1 | specified | [R-MVN-002](../spec/formats/maven.md) |
 | PKG-MAVEN-037 | `maven-metadata.xml` documents | P1 | specified | [R-MVN-010](../spec/formats/maven.md) |
 | PKG-MAVEN-038 | Snapshot file naming | P1 | specified | [R-MVN-003](../spec/formats/maven.md), [R-MVN-008](../spec/formats/maven.md) |
-| PKG-MAVEN-039 | Repository-root auxiliary files | P2 | open | – |
+| PKG-MAVEN-039 | Repository-root auxiliary files | P2 | specified | [R-MVN-4900](../spec/formats/maven.md) |
 
 </details>
 

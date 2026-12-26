@@ -60,7 +60,8 @@ func conformance(t testing.TB) formattest.Fixture {
 			{Path: "org/acme/lib/4.3-SNAPSHOT/lib-4.3-SNAPSHOT.jar", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: lib, Version: "4.3-SNAPSHOT"}},
 			{Path: "org/acme/lib/maven-metadata.xml", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: lib}},
 			{Path: "org/acme/lib/4.3-SNAPSHOT/maven-metadata.xml", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: lib, Version: "4.3-SNAPSHOT"}},
-			{Path: "archetype-catalog.xml", Want: formats.PathInfo{Kind: formats.PathMetadata}},
+			{Path: "archetype-catalog.xml", Want: formats.PathInfo{Kind: formats.PathMetadata, NameFiltered: true}},
+			{Path: "archetype-catalog.xml.sha1", Want: formats.PathInfo{Kind: formats.PathMetadata, NameFiltered: true}},
 			{Path: "org/acme/lib/1.0/notes.txt", Want: formats.PathInfo{Kind: formats.PathMetadata}},
 		},
 		Names: []formattest.NameCase{
@@ -86,6 +87,9 @@ func conformance(t testing.TB) formattest.Fixture {
 			{Name: "a snapshot version's document", Path: "org/acme/lib/4.3-SNAPSHOT/maven-metadata.xml", Seed: snapshot},
 			{Name: "a snapshot's base-version name", Path: "org/acme/lib/4.3-SNAPSHOT/lib-4.3-SNAPSHOT.jar", Seed: snapshot},
 			{Name: "a group's document", Path: "org/acme/maven-metadata.xml", Seed: plugin("org.acme", "acme-maven-plugin", "1.0", "acme")},
+			{Name: "the archetype catalogue", Path: "archetype-catalog.xml", Seed: archetypeRelease("org.acme", "lib", "1.0", "A library's archetype")},
+			{Name: "the archetype catalogue's .sha1, HEAD", Method: http.MethodHead, Path: "archetype-catalog.xml.sha1", Seed: archetypeRelease("org.acme", "lib", "1.0", "")},
+			{Name: "the archetype catalogue of a repository without an archetype", Path: "archetype-catalog.xml", Seed: held, Status: http.StatusNotFound},
 			{Name: "the document of an artifact the repository does not hold", Path: "org/acme/none/maven-metadata.xml", Seed: held, Status: http.StatusNotFound},
 		},
 		Changes: []formattest.ChangeCase{
@@ -118,8 +122,9 @@ func conformance(t testing.TB) formattest.Fixture {
 				{Range: "[1.0],[3.0,)", In: []string{"1.0", "1.0.0", "3.0", "10.0"}, Out: []string{"2.0", "1.0.1"}},
 			},
 			Refused: []string{"", "1.0", "[1.0", "[2.0,1.0]", ">=1.0", "[1.0,2.0)x", "[1.0 2.0]", "[1.0,2.0)" + strings.Repeat(",[3.0]", 50)},
-			// Check 35 (R-MVN-024): the artifact's document, with the newest version hidden, its <latest> among them.
-			Documents: []string{"org/acme/lib/maven-metadata.xml"},
+			// Check 35 (R-MVN-024): the artifact's document, with the newest version hidden, its <latest> among them, and the archetype
+			// catalogue (R-MVN-4900).
+			Documents: []string{"org/acme/lib/maven-metadata.xml", "archetype-catalog.xml", "archetype-catalog.xml.sha1"},
 			Hidden:    "4.3-SNAPSHOT",
 		},
 		View: &formattest.ViewFixture{
@@ -149,7 +154,7 @@ func conformance(t testing.TB) formattest.Fixture {
 					if version.IsSnapshot(v) {
 						p = folderOf("org.acme", "lib", v) + "/lib-4.3-20261213.101500-1.jar"
 					}
-					if err := deployed(p, jarOf(v))(h); err != nil {
+					if err := deployed(p, archetypeJAR())(h); err != nil {
 						return err
 					}
 				}

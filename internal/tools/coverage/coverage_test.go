@@ -120,7 +120,7 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 	want := map[string][2]int{
 		prioMVP:   {395, 395},
 		prioP1:    {514, 421},
-		prioP2:    {853, 253},
+		prioP2:    {853, 254},
 		prioLater: {374, 6},
 		prioOut:   {72, 0},
 	}
@@ -142,11 +142,11 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		if got := len(m.Features); got != 2208 {
 			t.Errorf("catalog entries: got %d, want 2208", got)
 		}
-		if got := m.countSpecified(m.Features); got != 1075 {
-			t.Errorf("listed entries: got %d, want 1075", got)
+		if got := m.countSpecified(m.Features); got != 1076 {
+			t.Errorf("listed entries: got %d, want 1076", got)
 		}
-		if got := m.countOpen(m.Features); got != 1133 {
-			t.Errorf("not listed entries: got %d, want 1133", got)
+		if got := m.countOpen(m.Features); got != 1132 {
+			t.Errorf("not listed entries: got %d, want 1132", got)
 		}
 	})
 	t.Run("E0.8 requirement counts", func(t *testing.T) {
@@ -377,8 +377,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 2106 since a remote can hold its upstream requests to a pace (R-REPO-3270, P1).
 		// 2107 since a Debian version names and shows its maintainer scripts (R-DEB-3980, P1; the owner, 2026-12-26).
 		// 2108 since an entry of Ansible's documentation takes over the fragments of other collections (R-ANS-063, P1).
-		if len(m.Reqs) != 2108 || count[prioMVP] != 755 || count[prioP1] != 858 || count[prioP2] != 494 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2108 (755, 858, 494)",
+		// 2109 since a Maven repository computes its archetype catalogue (R-MVN-4900, P2), the first to cover PKG-MAVEN-039.
+		if len(m.Reqs) != 2109 || count[prioMVP] != 755 || count[prioP1] != 858 || count[prioP2] != 495 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2109 (755, 858, 495)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

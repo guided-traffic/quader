@@ -3,18 +3,18 @@
 
 -- name: MavenFile :many
 -- The row of a path, live or the tombstone of a removed file.
-SELECT group_id, artifact_id, version, build_number, build_time, classifier, extension, sha256, stored_at, removed_at
+SELECT group_id, artifact_id, version, build_number, build_time, classifier, extension, sha256, archetype, stored_at, removed_at
 FROM maven_files
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text;
 
 -- name: MavenPutFile :exec
 -- Records a stored file. A deploy's tombstone of the path holds the same bytes (the format checked them under the package's lock) and
 -- becomes live again; a remote's file fetched again after a removal takes the bytes its upstream holds now (R-MVN-014).
-INSERT INTO maven_files (repo_id, path, group_id, artifact_id, version, build_number, build_time, classifier, extension, sha256)
+INSERT INTO maven_files (repo_id, path, group_id, artifact_id, version, build_number, build_time, classifier, extension, sha256, archetype)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(group_id)::text, sqlc.arg(artifact_id)::text,
         sqlc.arg(version)::text, sqlc.arg(build_number)::integer, sqlc.narg(build_time), sqlc.arg(classifier)::text,
-        sqlc.arg(extension)::text, sqlc.arg(sha256)::bytea)
-ON CONFLICT (repo_id, path) DO UPDATE SET stored_at = now(), removed_at = NULL, sha256 = EXCLUDED.sha256;
+        sqlc.arg(extension)::text, sqlc.arg(sha256)::bytea, sqlc.arg(archetype)::boolean)
+ON CONFLICT (repo_id, path) DO UPDATE SET stored_at = now(), removed_at = NULL, sha256 = EXCLUDED.sha256, archetype = EXCLUDED.archetype;
 
 -- name: MavenPutBuild :exec
 -- Records a snapshot build at its first file, stamped when a base-version deploy opened it (R-MVN-028); a recorded build stays as it is.
@@ -70,6 +70,23 @@ FROM (SELECT unnest(sqlc.arg(artifact_ids)::text[]) AS artifact_id, unnest(sqlc.
 JOIN packages p ON p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = sqlc.arg(group_id)::text || ':' || v.artifact_id
 JOIN package_versions pv ON pv.package_id = p.id AND pv.version = v.version AND pv.trashed_at IS NULL
 ORDER BY v.artifact_id;
+
+-- name: MavenArchetypes :many
+-- The live archetypes' JARs of a repository after a key, in the key's order, each with its version's description (R-MVN-4900): one page
+-- of the partial index maven_files_archetypes, the files of one version sorted by path, then a lookup per row by the unique keys of
+-- packages and package_versions. A description of more than max_description bytes is left out.
+SELECT f.path, f.group_id, f.artifact_id, f.version, f.build_number, f.build_time,
+       (CASE WHEN octet_length(pv.attributes ->> 'description') <= sqlc.arg(max_description)::integer
+             THEN pv.attributes ->> 'description' ELSE '' END)::text AS description
+FROM (SELECT path, group_id, artifact_id, version, build_number, build_time
+      FROM maven_files
+      WHERE repo_id = sqlc.arg(repo_id)::bigint AND archetype AND removed_at IS NULL
+        AND (group_id, artifact_id, version, path) > (sqlc.arg(after_group)::text, sqlc.arg(after_artifact)::text, sqlc.arg(after_version)::text, sqlc.arg(after_path)::text)
+      ORDER BY group_id, artifact_id, version, path
+      LIMIT sqlc.arg(max_rows)::bigint) f
+LEFT JOIN packages p ON p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = f.group_id || ':' || f.artifact_id
+LEFT JOIN package_versions pv ON pv.package_id = p.id AND pv.version = f.version AND pv.trashed_at IS NULL
+ORDER BY f.group_id, f.artifact_id, f.version, f.path;
 
 -- name: MavenMarkRemoved :many
 -- Makes the row of a removed file its tombstone (R-MVN-013); a row that is one already is left. Returns the row it marked.

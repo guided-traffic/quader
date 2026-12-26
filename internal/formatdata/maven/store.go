@@ -90,7 +90,7 @@ func (s *Store) File(ctx context.Context, tx meta.Tx, repoID int64, path string)
 		out = rows.File{
 			RepoID: repoID, Path: path, GroupID: r.GroupID, ArtifactID: r.ArtifactID, Version: r.Version,
 			BuildNumber: int(r.BuildNumber), Classifier: r.Classifier, Extension: r.Extension, SHA256: digest(r.Sha256),
-			StoredAt: r.StoredAt.UTC(), Removed: r.RemovedAt != nil,
+			Archetype: r.Archetype, StoredAt: r.StoredAt.UTC(), Removed: r.RemovedAt != nil,
 		}
 		if r.BuildTime != nil {
 			out.BuildTime = r.BuildTime.UTC()
@@ -106,7 +106,7 @@ func (s *Store) PutFile(ctx context.Context, tx meta.Tx, f rows.File) error {
 	p := q.MavenPutFileParams{
 		RepoID: f.RepoID, Path: f.Path, GroupID: f.GroupID, ArtifactID: f.ArtifactID, Version: f.Version,
 		BuildNumber: int32(f.BuildNumber), BuildTime: timestamp(f.BuildTime), Classifier: f.Classifier, Extension: f.Extension, //nolint:gosec // G115: a build number has at most nine digits (R-MVN-003)
-		Sha256: f.SHA256[:],
+		Sha256: f.SHA256[:], Archetype: f.Archetype,
 	}
 	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.MavenPutFile(ctx, p) })
 }
@@ -291,6 +291,32 @@ func (s *Store) GroupPluginFacts(ctx context.Context, repoID int64, groupID stri
 		out = make(map[string][]byte, len(rs))
 		for _, r := range rs {
 			out[r.ArtifactID] = []byte(r.Attributes)
+		}
+		return nil
+	})
+	return out, err
+}
+
+// Archetypes implements the port.
+func (s *Store) Archetypes(ctx context.Context, repoID int64, after rows.ArchetypeKey, limit int) ([]rows.Archetype, error) {
+	var out []rows.Archetype
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.MavenArchetypes(ctx, q.MavenArchetypesParams{
+			RepoID: repoID, AfterGroup: after.GroupID, AfterArtifact: after.ArtifactID, AfterVersion: after.Version, AfterPath: after.Path,
+			MaxRows: int64(limit), MaxDescription: rows.MaxArchetypeDescription,
+		})
+		if err != nil {
+			return err
+		}
+		out = make([]rows.Archetype, len(rs))
+		for i, r := range rs {
+			out[i] = rows.Archetype{
+				ArchetypeKey: rows.ArchetypeKey{GroupID: r.GroupID, ArtifactID: r.ArtifactID, Version: r.Version, Path: r.Path},
+				BuildNumber:  int(r.BuildNumber), Description: r.Description,
+			}
+			if r.BuildTime != nil {
+				out[i].BuildTime = r.BuildTime.UTC()
+			}
 		}
 		return nil
 	})

@@ -37,6 +37,80 @@ func (q *Queries) BackupMavenDeleteRemoteFiles(ctx context.Context, repoID int64
 	return result.RowsAffected(), nil
 }
 
+const mavenArchetypes = `-- name: MavenArchetypes :many
+SELECT f.path, f.group_id, f.artifact_id, f.version, f.build_number, f.build_time,
+       (CASE WHEN octet_length(pv.attributes ->> 'description') <= $1::integer
+             THEN pv.attributes ->> 'description' ELSE '' END)::text AS description
+FROM (SELECT path, group_id, artifact_id, version, build_number, build_time
+      FROM maven_files
+      WHERE repo_id = $2::bigint AND archetype AND removed_at IS NULL
+        AND (group_id, artifact_id, version, path) > ($3::text, $4::text, $5::text, $6::text)
+      ORDER BY group_id, artifact_id, version, path
+      LIMIT $7::bigint) f
+LEFT JOIN packages p ON p.repo_id = $2::bigint AND p.name = f.group_id || ':' || f.artifact_id
+LEFT JOIN package_versions pv ON pv.package_id = p.id AND pv.version = f.version AND pv.trashed_at IS NULL
+ORDER BY f.group_id, f.artifact_id, f.version, f.path
+`
+
+type MavenArchetypesParams struct {
+	MaxDescription int32
+	RepoID         int64
+	AfterGroup     string
+	AfterArtifact  string
+	AfterVersion   string
+	AfterPath      string
+	MaxRows        int64
+}
+
+type MavenArchetypesRow struct {
+	Path        string
+	GroupID     string
+	ArtifactID  string
+	Version     string
+	BuildNumber int32
+	BuildTime   *time.Time
+	Description string
+}
+
+// The live archetypes' JARs of a repository after a key, in the key's order, each with its version's description (R-MVN-4900): one page
+// of the partial index maven_files_archetypes, the files of one version sorted by path, then a lookup per row by the unique keys of
+// packages and package_versions. A description of more than max_description bytes is left out.
+func (q *Queries) MavenArchetypes(ctx context.Context, arg MavenArchetypesParams) ([]MavenArchetypesRow, error) {
+	rows, err := q.db.Query(ctx, mavenArchetypes,
+		arg.MaxDescription,
+		arg.RepoID,
+		arg.AfterGroup,
+		arg.AfterArtifact,
+		arg.AfterVersion,
+		arg.AfterPath,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MavenArchetypesRow{}
+	for rows.Next() {
+		var i MavenArchetypesRow
+		if err := rows.Scan(
+			&i.Path,
+			&i.GroupID,
+			&i.ArtifactID,
+			&i.Version,
+			&i.BuildNumber,
+			&i.BuildTime,
+			&i.Description,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mavenDeleteEmptyBuild = `-- name: MavenDeleteEmptyBuild :exec
 DELETE FROM maven_builds b
 WHERE b.repo_id = $1::bigint AND b.group_id = $2::text AND b.artifact_id = $3::text
@@ -80,7 +154,7 @@ func (q *Queries) MavenDeleteEmptyBuild(ctx context.Context, arg MavenDeleteEmpt
 
 const mavenFile = `-- name: MavenFile :many
 
-SELECT group_id, artifact_id, version, build_number, build_time, classifier, extension, sha256, stored_at, removed_at
+SELECT group_id, artifact_id, version, build_number, build_time, classifier, extension, sha256, archetype, stored_at, removed_at
 FROM maven_files
 WHERE repo_id = $1::bigint AND path = $2::text
 `
@@ -99,6 +173,7 @@ type MavenFileRow struct {
 	Classifier  string
 	Extension   string
 	Sha256      []byte
+	Archetype   bool
 	StoredAt    time.Time
 	RemovedAt   *time.Time
 }
@@ -124,6 +199,7 @@ func (q *Queries) MavenFile(ctx context.Context, arg MavenFileParams) ([]MavenFi
 			&i.Classifier,
 			&i.Extension,
 			&i.Sha256,
+			&i.Archetype,
 			&i.StoredAt,
 			&i.RemovedAt,
 		); err != nil {
@@ -449,11 +525,11 @@ func (q *Queries) MavenPutBuild(ctx context.Context, arg MavenPutBuildParams) er
 }
 
 const mavenPutFile = `-- name: MavenPutFile :exec
-INSERT INTO maven_files (repo_id, path, group_id, artifact_id, version, build_number, build_time, classifier, extension, sha256)
+INSERT INTO maven_files (repo_id, path, group_id, artifact_id, version, build_number, build_time, classifier, extension, sha256, archetype)
 VALUES ($1::bigint, $2::text, $3::text, $4::text,
         $5::text, $6::integer, $7, $8::text,
-        $9::text, $10::bytea)
-ON CONFLICT (repo_id, path) DO UPDATE SET stored_at = now(), removed_at = NULL, sha256 = EXCLUDED.sha256
+        $9::text, $10::bytea, $11::boolean)
+ON CONFLICT (repo_id, path) DO UPDATE SET stored_at = now(), removed_at = NULL, sha256 = EXCLUDED.sha256, archetype = EXCLUDED.archetype
 `
 
 type MavenPutFileParams struct {
@@ -467,6 +543,7 @@ type MavenPutFileParams struct {
 	Classifier  string
 	Extension   string
 	Sha256      []byte
+	Archetype   bool
 }
 
 // Records a stored file. A deploy's tombstone of the path holds the same bytes (the format checked them under the package's lock) and
@@ -483,6 +560,7 @@ func (q *Queries) MavenPutFile(ctx context.Context, arg MavenPutFileParams) erro
 		arg.Classifier,
 		arg.Extension,
 		arg.Sha256,
+		arg.Archetype,
 	)
 	return err
 }

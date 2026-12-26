@@ -21595,10 +21595,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-63 questions on [spec/formats/maven.md](spec/formats/maven.md).
+64 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 63 questions</summary>
+<summary>Q-MVN: 64 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21665,6 +21665,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-63](spec/formats/maven.md#q-mvn-63--a-remotes-main-jar-streams-and-is-read-whole-before-its-last-64-kib) | A remote's main JAR streams and is read whole before its last 64 KiB | Decided by the development agent on 2026-12-22 in building package MAVEN-STREAM | (a) `StreamsFill` for a main JAR; the POM held | — |
 | [Q-MVN-64](spec/formats/maven.md#q-mvn-64--a-packages-name-has-at-most-1024-bytes) | A package's name has at most 1,024 bytes | Decided by the development agent on 2026-12-24 | (a) The layout refuses a longer name, for a file and for each level of a document's folder | — |
 | [Q-MVN-850](spec/formats/maven.md#q-mvn-850--a-copy-asks-the-targets-version-policy-as-a-deploy-does) | A copy asks the target's version policy as a deploy does | Decided by the development agent on 2026-12-25 | (a) The copy asks the deploy's rule and answers its code, `version_policy` | — |
+| [Q-MVN-5720](spec/formats/maven.md#q-mvn-5720--a-repositorys-archetype-catalogxml-is-computed-from-what-the-caller-can-fetch-in-every-class) | A repository's `archetype-catalog.xml` is computed from what the caller can fetch, in every class | Decided by the development agent on 2026-12-26 | (b) Computed in every class, an archetype known by the descriptor in its JAR | — |
 
 </details>
 

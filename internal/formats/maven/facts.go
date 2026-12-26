@@ -21,19 +21,24 @@ import (
 type facts = rows.Facts
 
 // jarFacts is what the upload or the fill of a main JAR read of it: the goal prefix of its plugin descriptor `META-INF/maven/plugin.xml`
-// (Q-MVN-12) and the Java line its classes need (Q-MVN-20), each "" where the JAR names none, and the number of its snapshot build.
+// (Q-MVN-12) and the Java line its classes need (Q-MVN-20), each "" where the JAR names none, whether it is an archetype's (R-MVN-4900), and
+// the number of its snapshot build.
 type jarFacts struct {
 	prefix, name string
 	java         string
+	archetype    bool
 	build        int
 }
+
+// isArchetype reports the mark of a JAR read; nil is a file that is no main JAR, or a JAR that names nothing.
+func (j *jarFacts) isArchetype() bool { return j != nil && j.archetype }
 
 // maxPrefixBytes bounds a goal prefix a group's document takes.
 const maxPrefixBytes = 128
 
-// readJAR reads a main JAR's plugin prefix and Java line within lim (R-MVN-010, R-MVN-023). A JAR the zip reader refuses, one past its
-// bounds (H-3427), and one with neither a descriptor naming a prefix of 1 to 128 letters, digits and `._-` nor a class file name nothing:
-// the JAR is stored as it is, only its facts are not taken.
+// readJAR reads a main JAR's plugin prefix, its Java line and an archetype's descriptor within lim (R-MVN-010, R-MVN-023, R-MVN-4900). A
+// JAR the zip reader refuses, one past its bounds (H-3427), and one with neither a descriptor naming a prefix of 1 to 128 letters, digits
+// and `._-` nor a class file nor an archetype's descriptor name nothing: the JAR is stored as it is, only its facts are not taken.
 func readJAR(ctx context.Context, sp formats.Spooled, build int, lim untrusted.Limits) *jarFacts {
 	ra, err := sp.ReaderAt()
 	if err != nil {
@@ -43,7 +48,7 @@ func readJAR(ctx context.Context, sp formats.Spooled, build int, lim untrusted.L
 	if err != nil {
 		return nil
 	}
-	out := jarFacts{build: build}
+	out := jarFacts{build: build, archetype: j.Archetype()}
 	if p, ok, err := j.Plugin(); err == nil && ok && p.GoalPrefix != "" && len(p.GoalPrefix) <= maxPrefixBytes && prefixBytes(p.GoalPrefix) {
 		out.prefix = p.GoalPrefix
 		if documentText(p.Name) {
@@ -53,7 +58,7 @@ func readJAR(ctx context.Context, sp formats.Spooled, build int, lim untrusted.L
 	if cv, ok, err := j.ClassVersion(); err == nil && ok && cv.Line() >= 1 {
 		out.java = strconv.Itoa(cv.Line())
 	}
-	if out.prefix == "" && out.java == "" {
+	if out.prefix == "" && out.java == "" && !out.archetype {
 		return nil
 	}
 	return &out

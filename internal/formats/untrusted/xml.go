@@ -44,7 +44,7 @@ func CheckXML(data []byte, l Limits) error {
 			depth--
 		case xml.ProcInst:
 			if m := encodingDecl.FindSubmatch(t.Inst); t.Target == "xml" && m != nil && !strings.EqualFold(string(m[1]), "utf-8") &&
-				(!asciiLabel(string(m[1])) || !isASCII(data)) {
+				(!ASCIILabel(string(m[1])) || !isASCII(data)) {
 				return Refused("the document is not UTF-8")
 			}
 		}
@@ -81,7 +81,7 @@ func UnmarshalXML(data []byte, l Limits, v any) error {
 func newXMLDecoder(data []byte) *xml.Decoder {
 	dec := xml.NewDecoder(bytes.NewReader(data))
 	dec.CharsetReader = func(label string, r io.Reader) (io.Reader, error) {
-		if !asciiLabel(label) || !isASCII(data) {
+		if !ASCIILabel(label) || !isASCII(data) {
 			return nil, fmt.Errorf("the encoding %q is not read", label)
 		}
 		return r, nil
@@ -89,9 +89,9 @@ func newXMLDecoder(data []byte) *xml.Decoder {
 	return dec
 }
 
-// asciiLabel reports whether label names US-ASCII (IANA's names of it that
+// ASCIILabel reports whether label names US-ASCII (IANA's names of it that
 // documents use).
-func asciiLabel(label string) bool {
+func ASCIILabel(label string) bool {
 	switch strings.ToLower(label) {
 	case "us-ascii", "ascii", "ansi_x3.4-1968", "iso646-us":
 		return true

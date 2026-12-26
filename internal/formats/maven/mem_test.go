@@ -3,7 +3,9 @@ package maven
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -168,6 +170,41 @@ func (t *twin) GroupPluginFacts(_ context.Context, _ int64, groupID string, vers
 		g, a, _ := strings.Cut(v.Package, ":")
 		if want, ok := versions[a]; ok && g == groupID && v.Version == want {
 			out[a] = v.Attributes
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) Archetypes(_ context.Context, repoID int64, after rows.ArchetypeKey, limit int) ([]rows.Archetype, error) {
+	t.mu.Lock()
+	t.reads++
+	h := t.host
+	var out []rows.Archetype
+	for k, f := range t.files {
+		if k.repo == repoID && f.Archetype && !f.Removed {
+			out = append(out, rows.Archetype{
+				ArchetypeKey: rows.ArchetypeKey{GroupID: f.GroupID, ArtifactID: f.ArtifactID, Version: f.Version, Path: f.Path},
+				BuildNumber:  f.BuildNumber, BuildTime: f.BuildTime,
+			})
+		}
+	}
+	t.mu.Unlock()
+	order := func(a, b rows.ArchetypeKey) int {
+		return cmp.Or(strings.Compare(a.GroupID, b.GroupID), strings.Compare(a.ArtifactID, b.ArtifactID),
+			strings.Compare(a.Version, b.Version), strings.Compare(a.Path, b.Path))
+	}
+	out = slices.DeleteFunc(out, func(a rows.Archetype) bool { return order(a.ArchetypeKey, after) <= 0 })
+	slices.SortFunc(out, func(a, b rows.Archetype) int { return order(a.ArchetypeKey, b.ArchetypeKey) })
+	out = out[:min(limit, len(out))]
+	if h == nil {
+		return out, nil
+	}
+	for _, v := range h.StoredVersions() {
+		for i, a := range out {
+			var fx rows.Facts
+			if a.GroupID+":"+a.ArtifactID == v.Package && a.Version == v.Version && json.Unmarshal(v.Attributes, &fx) == nil {
+				out[i].Description = fx.Description
+			}
 		}
 	}
 	return out, nil

@@ -168,3 +168,18 @@ func TestR_MVN_023_AHostileJARIsRefusedByTheBounds(t *testing.T) {
 		t.Errorf("no zip: %v", err)
 	}
 }
+
+// TestR_MVN_4900_AnArchetypeIsKnownByItsDescriptor: each of the three descriptors' names marks a JAR, whatever it holds; a JAR without
+// one, one that holds it as a folder or below another folder is none. Unit, JARs of about 150 bytes.
+func TestR_MVN_4900_AnArchetypeIsKnownByItsDescriptor(t *testing.T) {
+	for _, name := range []string{"META-INF/maven/archetype-metadata.xml", "META-INF/maven/archetype.xml", "META-INF/archetype.xml"} {
+		if !mustOpen(t, build(t, entry{name: "pom.xml"}, entry{name: name})).Archetype() {
+			t.Errorf("a JAR with %s is no archetype's", name)
+		}
+	}
+	for _, name := range []string{PluginDescriptor, "META-INF/archetype.xml/", "archetype-resources/META-INF/maven/archetype.xml"} {
+		if mustOpen(t, build(t, entry{name: name})).Archetype() {
+			t.Errorf("a JAR with %s alone is an archetype's", name)
+		}
+	}
+}

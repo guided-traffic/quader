@@ -21,11 +21,28 @@ type File struct {
 	// Classifier is empty for the main file; Extension is the file's, `jar.asc` for a signature as Maven names its kind.
 	Classifier, Extension string
 	SHA256                [32]byte
+	// Archetype marks the main JAR of an archetype, by the descriptor the store of the JAR read in it (R-MVN-4900).
+	Archetype bool
 	// StoredAt is when the bytes were stored; a write sets it to the transaction's time.
 	StoredAt time.Time
 	// Removed says that no item holds the path: the row is the tombstone of its bytes.
 	Removed bool
 }
+
+// ArchetypeKey is the key the archetypes of a repository are read by; the zero key is before the first.
+type ArchetypeKey struct{ GroupID, ArtifactID, Version, Path string }
+
+// Archetype is a live JAR marked as an archetype's (File.Archetype), its build's stamp and its version's description, as the POM has it
+// (R-MVN-4900).
+type Archetype struct {
+	ArchetypeKey
+	BuildNumber int
+	BuildTime   time.Time
+	Description string
+}
+
+// MaxArchetypeDescription is the longest description, in bytes, a read of the archetypes returns; a longer one reads as "".
+const MaxArchetypeDescription = 4096
 
 // Build is a row of maven_builds: one build of a snapshot version, the files that share its stamp (R-MVN-008).
 type Build struct {

@@ -58,6 +58,10 @@ func TestR_MVN_002_ALocalRepositoryOnOneInstallation(t *testing.T) {
 		e := e.at(t)
 		sbtPublishesAreStamped(t, e)
 	})
+	t.Run("R-MVN-4900 the archetype catalogue", func(t *testing.T) {
+		e := e.at(t)
+		theArchetypeCatalogue(t, e)
+	})
 	t.Run("R-MVN-003 R-REPO-023 a package of a long name is stored and claimed like any other", func(t *testing.T) {
 		e := e.at(t)
 		longNames(t, e)

@@ -287,12 +287,13 @@ func layerTable() []layerRule {
 		{"internal/formats/maven2/version", layerLeaf},
 		{"internal/formats/maven2/layout", layerLeaf},
 		// The Maven rule libraries import only the Maven 2 layout's leaves, internal/formats/untrusted, the standard library and each
-		// other: the POM's facts (pom), the computed maven-metadata.xml (metadata) and a JAR's plugin prefix and class-file version
-		// (jar). Leaves so that the format (edge), its data port and its vulnerability adapter read a POM one way (formats/maven.md
-		// R-MVN-007, R-MVN-010, R-MVN-023).
+		// other: the POM's facts (pom), the computed maven-metadata.xml (metadata), the archetype-catalog.xml (archetypes) and a JAR's
+		// plugin prefix, class-file version and archetype's descriptor (jar). Leaves so that the format (edge), its data port and its
+		// vulnerability adapter read a POM one way (formats/maven.md R-MVN-007, R-MVN-010, R-MVN-023, R-MVN-4900).
 		{"internal/formats/maven/pom", layerLeaf},
 		{"internal/formats/maven/metadata", layerLeaf},
 		{"internal/formats/maven/jar", layerLeaf},
+		{"internal/formats/maven/archetypes", layerLeaf},
 		// The Cargo rule libraries import only errs, internal/formats/untrusted, internal/formats/versionkey, BurntSushi/toml (cargo/crate
 		// alone, for Cargo.toml), the standard library and each other: crates.io's names, the canonical name and the index paths
 		// (names), versions and Cargo's requirements (semver), the publish frame, its JSON and the index line (index) and the .crate

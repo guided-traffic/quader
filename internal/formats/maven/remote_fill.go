@@ -180,6 +180,7 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	row := rows.File{
 		RepoID: c.Repo.ID, Path: lp.String(), GroupID: file.GroupID, ArtifactID: file.ArtifactID, Version: file.Version,
 		BuildNumber: file.Build.Number, BuildTime: file.Build.Time, Classifier: file.Classifier, Extension: ext, SHA256: sum32(c.Digests.SHA256),
+		Archetype: up.jar.isArchetype(),
 	}
 	if err := st.PutFile(ctx, tx, row); err != nil {
 		return err

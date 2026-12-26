@@ -93,6 +93,8 @@ offline on 2026-12-18 against a stand-in over TLS that answers as Quader does (t
 | Maven Central: `maven-metadata.xml` is `text/xml` with an `ETag` and no `Cache-Control`; artifacts are `application/java-archive`, an `.asc` of 228 bytes `text/plain`; `maven-core` 4.0.0-rc-5 has no `.sha256`, no `.sigstore.json` and no `.module` (`404`, `text/html` bodies); `org/apache/maven/apache-maven` names `<release>4.0.0-rc-7</release>` | [V-live] | R-MVN-014, Q-MVN-15, Q-MVN-19 |
 | Maven Central's publishing requirements ask an `.md5`, a `.sha1` and an `.asc` for every file, accept `.sha256` and `.sha512`, and name no Sigstore bundle | [V-live] | R-MVN-012, Q-MVN-19 |
 | Current releases: Maven 3.10.3 and 4.0.0-rc-7, Gradle 9.9.4 | [V-live] | R-MVN-026 |
+| `mvn archetype:generate` reads the catalogues `remote,local` by default; remote is `archetype-catalog.xml` of the repository with the id `archetype`, else of `central`, else of the mirror that stands for one of them, with that mirror's credentials; where none answers it offers its built-in list | [V-doc] the parameter and the ids, [I] the mirror and the built-in list | R-MVN-4900 |
+| The plugin takes a JAR as an archetype when it holds `META-INF/maven/archetype-metadata.xml`, `META-INF/maven/archetype.xml` or `META-INF/archetype.xml`; the POM's packaging does not decide | [I] | R-MVN-4900 |
 | sbt 1.13.2 publishes through Ivy (`sbt-ivy/2.3`): one `PUT` per file, then its `.sha1` and `.md5`, the POM first, then the JAR, `-sources.jar` and `-javadoc.jar`; no `GET` before and no `maven-metadata.xml` at any level; a snapshot by its base-version names (`lib_3-0.1.0-SNAPSHOT.jar`), never stamped | [V-run] | R-MVN-028, Q-MVN-54 |
 | Its first `PUT` carries no credentials: after the `401` it sends that file again with them and every later request at once, so a JAR of 6 MB met no `401` | [V-run] | R-MVN-028, R-MVN-030 |
 | A release's publish asks a `HEAD` of each file first (sbt 1.13.2 met `401`, then `404` with credentials); a `200` stops the publish in the client before its `PUT`, sbt 1.13.2 with `PUT operation failed because the destination file exists and overwriting is disabled`; a snapshot's publish asks none | [V-run] sbt 1, [V-doc] sbt 2's `checkRemoteOverwrite` | R-MVN-030 |
@@ -186,13 +188,15 @@ Below `<repo>` (R-ARCH-005's route row; every path is the Maven 2 layout of R-MV
 | `GET`, `HEAD` | `<g>/<a>/<v>/<file>` | `Download` | all | the stored file; a remote fetches and keeps it (R-MVN-014); a virtual resolves it (R-MVN-016) |
 | `GET`, `HEAD` | `<g>/<a>/maven-metadata.xml`, `<g>/<a>/<base>-SNAPSHOT/maven-metadata.xml`, `<g>/maven-metadata.xml` | `Metadata`: computed from the rows (local, virtual), fetched and rendered (remote, Q-MVN-31) | all | the document of R-MVN-010 |
 | `GET`, `HEAD` | `<g>/<a>/<base>-SNAPSHOT/<a>-<base>-SNAPSHOT[-<c>].<ext>` | `Metadata`; a remote fetches the build's file as a `Download` (Q-MVN-31) | all | the newest build's file (R-MVN-008) |
+| `GET`, `HEAD` | `archetype-catalog.xml` at the root | `Metadata`: computed at each read | all | the archetypes the caller can fetch (R-MVN-4900) |
 | `GET`, `HEAD` | any of the above plus `.sha1`, `.md5`, `.sha256`, `.sha512` | the kind of its file | all | R-MVN-012 |
 | `PUT` | `<g>/<a>/<v>/<file>` and its checksum files | `Upload` | local; virtual with a deploy target | R-MVN-006 |
 | `PUT` | a `maven-metadata.xml` and its checksum files | `Upload` | local; virtual with a deploy target | `201`, nothing stored (Q-MVN-9) |
 | `DELETE` | any | — | all | `405`: removal is the management API's and `/files/`'s (R-MVN-013) |
 
-- A path outside the layout, and the repository-root files `archetype-catalog.xml`, `.index/…` and `.meta/…`, answer `404` on a read and
-  `400 invalid_path` on a `PUT` (Q-MVN-3).
+- A path outside the layout, and the repository-root folders `.index/…` and `.meta/…`, answer `404` on a read and `400 invalid_path` on a
+  `PUT` (Q-MVN-3). The root's `archetype-catalog.xml` and its checksum files are a computed document on a read (R-MVN-4900) and answer
+  `400 invalid_path` on a `PUT`, with the sentence that the catalogue is computed (Q-MVN-5720).
 - Every answer of a document and of a stored file carries a strong `ETag` and answers `If-None-Match` with `304`; a file's `ETag` is its
   SHA-256, a document's the SHA-256 of its rendered bytes (R-ARCH-005, the Bastion's duties).
 - `/files/<p>/<r>/<path>` reads and writes the same items; a write through it passes the same checks (`RawDeployer`, R-MVN-006).
@@ -572,6 +576,27 @@ sequenceDiagram
   H->>S: a version without live files: trash, or delete when none lies in the trash can
   H->>S: BumpRevision
 ```
+
+### R-MVN-4900 · The archetype catalogue
+Priority: **P2** · Covers: PKG-MAVEN-039
+
+Status: **Built** for the class local ([archetypes.go](../../../internal/formats/maven/archetypes.go), the reader and the writer in
+[archetypes/](../../../internal/formats/maven/archetypes/archetypes.go), the mark in [jar.go](../../../internal/formats/maven/jar/jar.go) and
+[facts.go](../../../internal/formats/maven/facts.go)); unit `TestR_MVN_4900_*` of the three packages, kit checks 3, 7, 12, 19 and 35,
+integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` of `mavenlocal` and `TestR_MVN_4900_TheCataloguesPageReadsItsIndex` of `postgres`.
+
+- `GET` and `HEAD <repository>/archetype-catalog.xml` answer the archetypes the caller can fetch from this repository, in the form Maven's
+  archetype plugin reads: one `archetype` per version with `groupId`, `artifactId`, `version` and, where the POM has one, `description` on
+  one line. Nothing else is written; a client resolves every listed archetype from the repository it asked.
+- An archetype is a version whose main JAR holds one of the descriptors the plugin looks for (`META-INF/maven/archetype-metadata.xml`,
+  `META-INF/maven/archetype.xml`, `META-INF/archetype.xml`). The POM's packaging does not decide. The mark is read when the JAR is stored
+  (a deploy, a remote's fetch) and travels with a copy.
+- A local repository lists every live version with such a JAR that the endpoint lets through and whose JAR and POM the caller may read; an
+  artifact's versions newest first (R-MVN-004), a snapshot version once.
+- Nothing to list answers `404`. The document is computed for every request; its `ETag` is the SHA-256 of its bytes and `If-None-Match`
+  answers `304`; `.sha1`, `.md5`, `.sha256` and `.sha512` are the digests of the same bytes. No request holds a catalogue: a large one is
+  rendered once for its digests and once as it is sent, and an answer whose archetypes changed in between is broken off.
+- The catalogue cannot be uploaded: a `PUT` of it or of its checksum files answers `400 invalid_path` and says why (Q-MVN-5720).
 
 ## The remote class
 
@@ -1239,7 +1264,7 @@ needs no pattern: sbt's test and image live under `test/e2e/maven_` and `test/e2
 | PKG-MAVEN-021 | P2 | An upstream that needs cookies and credentials on another host (H-3419). |
 | PKG-MAVEN-026 | P2 | Signing JARs on download: it would change bytes whose checksums and `.asc` a client checks. |
 | PKG-MAVEN-030 | P2 | A personalised settings file: the setup already fills the caller's URL and user. |
-| PKG-MAVEN-031 to PKG-MAVEN-033, PKG-MAVEN-039 | P2 | The Maven Indexer's `.index/`, `archetype-catalog.xml` and `.meta/` (H-3415). |
+| PKG-MAVEN-031 to PKG-MAVEN-033, PKG-MAVEN-039 in part | P2 | The Maven Indexer's `.index/` and `.meta/` (H-3415). |
 | PKG-MAVEN-034, PKG-MAVEN-035 | P2, Later | A wrapper of the companion CLI and a build-tool plugin: Quader has neither. |
 | PKG-JVM-013 | P2 | sbt's layouts: the Maven 2 layout is the one served, with no choice at creation (Q-MVN-57); the default sbt layout and the sbt Ivy layout wait for Ivy (H-3413), by the owner's order of 2026-12-18. |
 | PKG-JVM-015 | P2 | Separate Maven and Ivy proxies for sbt: an Ivy remote of `repo.scala-sbt.org` waits for Ivy (H-3413); sbt 2 needs none, sbt 1 only for a plugin found there alone (H-4252). |
@@ -1296,7 +1321,8 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 | (a) `400 invalid_path` on a `PUT` outside the layout; `404` for `archetype-catalog.xml`, `.index/`, `.meta/` (chosen) | Every stored file has coordinates, so documents, rules and screens see all of it; F7's clients write nothing else | A hand-made file needs a generic repository |
 | (b) Accept and leave unindexed | Any file fits | Files no document, rule or screen sees |
 
-**Choice:** (a). **Applied in the spec:** R-MVN-002, R-MVN-003.
+**Choice:** (a). Q-MVN-5720 replaces it for the read of `archetype-catalog.xml`; `.index/`, `.meta/` and every `PUT` keep it. **Applied in
+the spec:** R-MVN-002, R-MVN-003.
 
 ### Q-MVN-4 · Versions in Maven Resolver's generic order; equal strings by their text
 
@@ -2246,6 +2272,26 @@ Context: a `PUT` of a snapshot into a repository of releases was refused; copyin
 **Choice:** (a). The copy's report names the version with the code; its other versions are copied. `version_policy` joins the API's list
 `CopyCode`, and the dialog says it in the reader's words. **Applied in the spec:** R-MVN-005, R-MVN-025.
 
+### Q-MVN-5720 · A repository's `archetype-catalog.xml` is computed from what the caller can fetch, in every class
+
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner objects. It replaces
+Q-MVN-3 for the catalogue's read. Built: R-MVN-4900 names the files and tests.
+
+Context: Q-MVN-3 answered what a deploy writes: no client uploads a catalogue. It did not weigh the read. The mirror of Quader's own setup
+(R-MVN-020) sends `mvn archetype:generate` to a remote or virtual repository for its catalogue, which answered `404`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Computed from the versions of packaging `maven-archetype`, for a local alone | Small | Archetypes of packaging `jar` are missing, `maven-archetype-quickstart` 1.0 among them; the client's request goes to a remote or a virtual |
+| (b) Computed in every class, an archetype known by the descriptor in its JAR (chosen) | Answered where the setup sends the client; true by construction, also after a removal, a rule or a claim | One column of `maven_files`; a remote keeps its upstream's catalogue as a stored document, 17 MB for Maven Central's |
+| (c) As (b) for a local, `404` for a remote and a virtual | No bound of a document changes | The client's request stays unanswered |
+| (d) An uploaded catalogue served as a file, an upstream's passed through | Smallest | A list kept by hand goes stale and names what the repository lacks or the caller may not read; a stored path never changes (Q-MVN-6), a catalogue must |
+| (e) A `PUT` answered `201` and stored nowhere, as a `maven-metadata.xml`'s (Q-MVN-9) | A script that uploads one does not fail | No client uploads one; the person is told that their list is served, and it is not |
+
+**Choice:** (b). The mark is a column of `maven_files` with a partial index, read where the JAR is read already: the POM's attributes would
+need a scan of the repository's versions. A remote whose upstream's catalogue can be had lists that one alone (H-5109). A `PUT` stays
+`400 invalid_path` and says that the catalogue is computed. **Applied in the spec:** R-MVN-001, R-MVN-002, R-MVN-4900.
+
 ## What this does not cover
 
 ### H-3410 · A range resolve during a release's deploy can name a version whose JAR has not arrived
@@ -2271,11 +2317,10 @@ at `repo.scala-sbt.org` (H-4252), Gradle's `ivy { }` repositories. Live as long 
 Component: signatures (R-MVN-022). Subject: `<file>.sigstore.json`. Live since MVN-3; stored and served as a plain file. What makes
 it real: Maven Central or Maven's tools adopting Sigstore bundles.
 
-### H-3415 · No Maven index and no archetype catalog
+### H-3415 · No Maven index
 
-Component: the routes (R-MVN-002). Subject: IDEs that search a repository's `.index/`, `mvn archetype:generate` against a repository's
-`archetype-catalog.xml`. Live: both answer `404`. What makes it real: a team that relies on IDE search of internal artifacts or on internal
-archetypes.
+Component: the routes (R-MVN-002). Subject: IDEs that search a repository's `.index/`. Live: `404`. What makes it real: a team that relies on
+IDE search of internal artifacts.
 
 ### H-3416 · A repository that hides its existence gets no credentials from Maven
 
@@ -2339,7 +2384,8 @@ names the new coordinates (**Moved to**) and links nothing.
 
 Component: the JAR's reads (R-MVN-010, R-MVN-023). Subject: a version whose main JAR has more entries than the zip reader's bound of
 R-ARCH-028, or declares more than 2 GiB in all. Live since MVN-3 for the prefix and since MVN-7 for Java. The JAR is stored and served; only
-its facts are not read, so such a plugin's prefix is missing from the group's document and such a version declares no Java. What makes it
+its facts are not read, so such a plugin's prefix is missing from the group's document, such a version declares no Java and is not marked as
+an archetype (R-MVN-4900). What makes it
 real: a fat JAR or a large SDK bundle published to a local repository.
 
 ### H-3443 · An artifact named like a snapshot version has no document beside that snapshot
@@ -2411,3 +2457,10 @@ publish, a file after the other principal's opens a new build: each publish's fi
 kinds only, and a base-version read, which answers each kind from the newest build that holds it (R-MVN-008), can mix the two publishes'
 files. No file is lost and none is stored twice. What makes it real: two pipelines with tokens of their own that publish one module's
 snapshot at once; one publishing job per snapshot version avoids it.
+
+### H-5109 · An archetype stored before the mark, or one its upstream no longer lists, is missing from the catalogue
+
+Component: the archetype catalogue (R-MVN-4900). Subject: a JAR stored before Quader read the mark, a JAR past the bounds of the JAR's reads
+(H-3427), and a version a remote holds that its upstream's catalogue no longer lists. Live since the first release with the catalogue. The
+files are served as before; only the list lacks them. What makes it real: a team whose archetype is not offered although the repository
+serves it. Deploying it again marks it, and `-DarchetypeGroupId`, `-DarchetypeArtifactId` and `-DarchetypeVersion` never need the catalogue.

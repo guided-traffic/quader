@@ -1,6 +1,6 @@
-// Package jar reads the two facts Quader takes from a JAR (formats/maven.md R-MVN-010, R-MVN-023): the `goalPrefix` of a Maven plugin's
-// descriptor `META-INF/maven/plugin.xml` (Q-MVN-12), and the class-file version of the main JAR's classes, which declares the Java a
-// version needs (Q-MVN-20). Both are read through untrusted's zip reader, within its bounds: 10,000 entries, a declared total of 2 GiB,
+// Package jar reads the facts Quader takes from a JAR (formats/maven.md R-MVN-010, R-MVN-023, R-MVN-4900): the `goalPrefix` of a Maven
+// plugin's descriptor `META-INF/maven/plugin.xml` (Q-MVN-12), the class-file version of the main JAR's classes, which declares the Java a
+// version needs (Q-MVN-20), and whether the JAR holds an archetype's descriptor. They are read through untrusted's zip reader, within its bounds: 10,000 entries, a declared total of 2 GiB,
 // a ratio of 100:1, the descriptor at most 1 MiB, and of a class only its first eight bytes are inflated.
 //
 // It is a leaf: it imports the untrusted readers and the standard library only.
@@ -34,7 +34,7 @@ const javaOffset = 44
 // (its error is in the chain too), or a plugin descriptor that is no XML of a plugin.
 var ErrInvalid = errors.New("not a readable JAR")
 
-// JAR is an archive opened for the two reads.
+// JAR is an archive opened for the reads.
 type JAR struct {
 	z *untrusted.ZipReader
 	l untrusted.Limits
@@ -51,6 +51,21 @@ func Open(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) (
 }
 
 func invalid(err error) error { return fmt.Errorf("%w: %w", ErrInvalid, err) }
+
+// Archetype reports whether the JAR is an archetype's: it holds one of the three descriptors Maven's archetype plugin knows one by
+// (R-MVN-4900), the current one or an older one's. The entries' names decide; none is read.
+func (j *JAR) Archetype() bool {
+	for _, e := range j.z.Entries() {
+		if e.Dir {
+			continue
+		}
+		switch e.Name {
+		case "META-INF/maven/archetype-metadata.xml", "META-INF/maven/archetype.xml", "META-INF/archetype.xml":
+			return true
+		}
+	}
+	return false
+}
 
 // Plugin is what is read of a plugin's descriptor.
 type Plugin struct {
