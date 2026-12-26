@@ -211,8 +211,8 @@ type DocsStore interface {
 	// match, in the order of the tier, the entry's name, the collection, the repository and the type. One statement.
 	SearchDocs(ctx context.Context, q rows.DocSearch) ([]rows.DocHit, error)
 	// DocCandidates lists the versions of the repositories that hold an entry the query matches, through the search index, at most
-	// limit (R-ANS-058, Q-ANS-127).
-	DocCandidates(ctx context.Context, repoIDs []int64, query string, limit int) ([]rows.DocVersionKey, error)
+	// limit (R-ANS-058, Q-ANS-127); with similar, those that hold an entry whose name holds one of these words (Q-ANS-20240).
+	DocCandidates(ctx context.Context, repoIDs []int64, query string, similar []string, limit int) ([]rows.DocVersionKey, error)
 	// DocSet reads the whole set of a version, for the protocol document; found is false when the version has no rows.
 	DocSet(ctx context.Context, repoID int64, name, version string) (rows.DocSet, bool, error)
 	// RebuildDocs is the documentation step of the job ansible-reindex for a local repository: it reads the archive of every stored item

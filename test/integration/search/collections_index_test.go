@@ -84,7 +84,7 @@ func TestR_ANS_057_R_ANS_058_TheSearchOfCollectionsAndOfTheirDocumentationUsesIt
 		name, file, statement, index, values string
 	}{
 		{"the find of collections", "ansible_local.sql", "AnsibleViewFind", "ansible_collection_versions_search", `10001, '''docker'':*', '{` + repoKey + `}', ''`},
-		{"the documentation's candidates", "ansible_docs.sql", "AnsibleDocsCandidates", "ansible_doc_entries_search", `'''docker'':*', '{` + repoID + `}', 20001`},
+		{"the documentation's candidates", "ansible_docs.sql", "AnsibleDocsCandidates", "ansible_doc_entries_search", `'''docker'':*', '{` + repoID + `}', '', 20001`},
 	} {
 		text := generatedStatement(t, c.file, c.statement)
 		for _, mode := range []string{"force_custom_plan", "force_generic_plan"} {

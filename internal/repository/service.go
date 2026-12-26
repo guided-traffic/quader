@@ -1128,6 +1128,8 @@ func journalEntry(r Repository) json.RawMessage {
 type ListFilter struct {
 	Classes, Formats []string
 	Query            string
+	// Similar matches Query with the names that are like it (textfold.Likeness) instead of those that hold it (Q-API-7501).
+	Similar bool
 	// State "inactive" keeps disabled repositories. Offline and circuit-open remote
 	// repositories (R-REPO-029) are inactive too once remote repositories exist.
 	State string
@@ -1168,7 +1170,7 @@ func (s *Service) List(ctx context.Context, f ListFilter) (ListResult, error) {
 	if err != nil {
 		return ListResult{}, err
 	}
-	needle := textfold.Fold(f.Query)
+	matches := queryFilter(f)
 	graph := graphOfRels(rels, rows)
 	var res ListResult
 	for _, row := range rows {
@@ -1202,7 +1204,7 @@ func (s *Service) List(ctx context.Context, f ListFilter) (ListResult, error) {
 			st.Document.Virtual.EffectiveMembers = graph.expand(row.ID)
 		}
 		st.Document.Bastions = orNone(bastions[row.ID])
-		if !queryMatches(needle, project, row.Key, st.Document.Description) {
+		if !matches(project, row.Key, st.Document.Description) {
 			continue
 		}
 		if f.State == "inactive" && !st.Repository.Disabled {
@@ -1241,6 +1243,16 @@ func (s *Service) LogicalBytes(ctx context.Context, repos []Repository) (map[str
 		return err
 	})
 	return out, err
+}
+
+// queryFilter is the filter q of a list: queryMatches, or with f.Similar the likeness of <project>/<key> to it.
+func queryFilter(f ListFilter) func(project, key, description string) bool {
+	needle := textfold.Fold(f.Query)
+	if f.Similar {
+		like := textfold.NewLikeness(needle)
+		return func(project, key, _ string) bool { return like.Of(project+"/"+key) > 0 }
+	}
+	return func(project, key, description string) bool { return queryMatches(needle, project, key, description) }
 }
 
 // queryMatches is the filter q of the list (R-REPO-012, Q-API-279): a case-insensitive substring of <project>/<key>, which

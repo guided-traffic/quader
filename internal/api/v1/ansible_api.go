@@ -40,8 +40,8 @@ type AnsibleStore interface {
 	// SearchDocs is one page of the documentation searched across collections (R-ANS-058).
 	SearchDocs(ctx context.Context, q rows.DocSearch) ([]rows.DocHit, error)
 	// DocCandidates lists the versions of the repositories that hold an entry the query matches, through the search index, at most
-	// limit (R-ANS-058, Q-ANS-127).
-	DocCandidates(ctx context.Context, repoIDs []int64, query string, limit int) ([]rows.DocVersionKey, error)
+	// limit (R-ANS-058, Q-ANS-127); with similar, those that hold an entry whose name holds one of these words (Q-ANS-20240).
+	DocCandidates(ctx context.Context, repoIDs []int64, query string, similar []string, limit int) ([]rows.DocVersionKey, error)
 	// The signatures a client posts for a version of a local repository (signatures.md R-SIG-031). own is the ownership rule of the
 	// collection (R-AUTHZ-018), asked in the transaction of the change under the package's lock.
 	AddSignature(ctx context.Context, in rows.SignatureInput, own func(context.Context, meta.Tx) error) (rows.PostedSignature, error)

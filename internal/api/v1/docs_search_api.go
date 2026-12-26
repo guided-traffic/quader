@@ -24,7 +24,8 @@ import (
 // R-UI-218), kept
 // where it is a candidate and the caller may read its wiki (R-ANS-037), and only then the entries of those versions (AnsibleDocsSearch).
 // So an entry the caller may not read is neither found nor counted, and a collection without a match costs nothing. A fixed number of
-// statements whatever the number of entries: the scope's, the candidates, the withheld versions, the newest versions, the entries.
+// statements whatever the number of entries: the scope's, the candidates, the withheld versions, the newest versions, the entries. A page
+// with room asks once more, for the entries with a name like the text (Q-ANS-20240): the similar words, then the same statements.
 
 // The bounds of the text: those of the search field's suggestions (R-API-060) and the terms of the documentation search (R-ANS-036).
 const (
@@ -86,13 +87,21 @@ func (s *Server) docSearch(r *http.Request, text, project string, after *rows.Do
 	if err != nil {
 		return nil, nil, err
 	}
-	keys, err := readableDocs(ctx, ps.View, st, sc, project, query)
-	if err != nil || len(keys) == 0 {
-		return nil, nil, err
+	ds := rows.DocSearch{Text: text, Query: query, After: after, Limit: limit + 1}
+	var hits []rows.DocHit
+	if after == nil || after.Tier <= rows.DocTierWords {
+		if hits, err = readDocs(ctx, ps.View, st, sc, project, ds); err != nil {
+			return nil, nil, err
+		}
+		ds.After = nil
 	}
-	hits, err := st.SearchDocs(ctx, rows.DocSearch{Versions: keys, Text: text, Query: query, After: after, Limit: limit + 1})
-	if err != nil {
-		return nil, nil, err
+	if ds.Limit -= len(hits); ds.Limit > 0 {
+		// The page has room: the entries with a name like the text (Q-ANS-20240).
+		similar, err := similarDocs(ctx, ps.View, st, sc, project, ds)
+		if err != nil {
+			return nil, nil, err
+		}
+		hits = append(hits, similar...)
 	}
 	out := make([]gen.DocumentationHit, 0, len(hits))
 	topo := sc.Topology()
@@ -115,10 +124,34 @@ func (s *Server) docSearch(r *http.Request, text, project string, after *rows.Do
 	return out, hits, nil
 }
 
+// readDocs is one page of the entries that match ds in the versions the caller may read; ds.Versions is filled here.
+func readDocs(ctx context.Context, v *view.Service, st AnsibleStore, sc view.Scope, project string, ds rows.DocSearch) ([]rows.DocHit, error) {
+	keys, err := readableDocs(ctx, v, st, sc, project, ds)
+	if err != nil || len(keys) == 0 {
+		return nil, err
+	}
+	ds.Versions = keys
+	return st.SearchDocs(ctx, ds)
+}
+
+// similarDocs is the similar rung of the search (Q-ANS-20240): the entries whose name holds a word of the vocabulary like the text and
+// that do not match the text itself, the most similar word first. Words that more collections hold than one request decides find nothing.
+func similarDocs(ctx context.Context, v *view.Service, st AnsibleStore, sc view.Scope, project string, ds rows.DocSearch) ([]rows.DocHit, error) {
+	var err error
+	if ds.Similar, err = v.SimilarWords(ctx, ds.Text); err != nil || len(ds.Similar) == 0 {
+		return nil, err
+	}
+	hits, err := readDocs(ctx, v, st, sc, project, ds)
+	if errors.Is(err, errDocsTooBroad) {
+		return nil, nil
+	}
+	return hits, err
+}
+
 // readableDocs are the versions whose entries the search reads: of the versions with a matching entry in the scope's repositories (in
 // the project when one is given), those that are the newest version of their collection in their repository and whose wiki the caller
 // may read (R-ANS-037).
-func readableDocs(ctx context.Context, v *view.Service, st AnsibleStore, sc view.Scope, project, query string) ([]rows.DocVersionKey, error) {
+func readableDocs(ctx context.Context, v *view.Service, st AnsibleStore, sc view.Scope, project string, ds rows.DocSearch) ([]rows.DocVersionKey, error) {
 	topo := sc.Topology()
 	var repos []int64
 	for _, id := range sc.Repos() {
@@ -126,7 +159,7 @@ func readableDocs(ctx context.Context, v *view.Service, st AnsibleStore, sc view
 			repos = append(repos, id)
 		}
 	}
-	cands, err := st.DocCandidates(ctx, repos, query, docSearchMaxVersions+1)
+	cands, err := st.DocCandidates(ctx, repos, ds.Query, ds.Similar, docSearchMaxVersions+1)
 	if err != nil || len(cands) == 0 {
 		return nil, err
 	}
@@ -171,7 +204,7 @@ func docHitAfter(key []string) (*rows.DocHit, bool) {
 	}
 	tier, err1 := strconv.Atoi(key[0])
 	repo, err2 := strconv.ParseInt(key[3], 10, 64)
-	if err1 != nil || err2 != nil || tier < 0 || tier > 3 {
+	if err1 != nil || err2 != nil || tier < 0 || tier > rows.DocTierWords+textfold.SimilarWords {
 		return nil, false
 	}
 	return &rows.DocHit{DocVersionKey: rows.DocVersionKey{RepoID: repo, Name: key[2]}, Type: key[4], Entry: key[1], Tier: tier}, true

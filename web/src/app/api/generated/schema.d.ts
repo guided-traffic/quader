@@ -11948,7 +11948,8 @@ export interface paths {
          *     caller is a member of, holds `projects:read` for, or whose level admits it; a file by the rule of
          *     `GET /api/v1/search/items` (R-API-028). A package and a file are matched on the ladder of R-API-062 (equal, prefix, word
          *     start, a part of 3 characters or more, a similar name of 4 or more), a package last also by a version's wiki text where its
-         *     format finds by it, for a caller who may read that wiki (Q-API-569). A text that is a checksum (the forms of the file
+         *     format finds by it, for a caller who may read that wiki (Q-API-569). Of the other kinds a name that holds every term matches, and
+         *     last a name like a text of one word of 4 characters or more (Q-API-7500). A text that is a checksum (the forms of the file
          *     search's `checksum`) suggests the files with that content, of every format. A file of a format with package names is
          *     suggested by its name only when `kind` does not ask for packages as well, which find it as its package (Q-API-501). The
          *     suggestions are filtered before they
@@ -11985,9 +11986,10 @@ export interface paths {
          *     values (the full-text configuration of R-ANS-036). The newest version is the one the package's page opens on (R-UI-218). The
          *     wiki gate holds per repository (R-ANS-037): an entry of a collection whose documentation the caller may not read is no hit and
          *     counts nowhere. The best first: a name equal to the text, then one that starts with it, then one that holds it, then a match in
-         *     the text; within that by the entry's name, the collection and the repository. A list of R-API-010 with `cursor`. It costs a
-         *     fixed number of statements whatever the number of entries (the scope's, the withheld versions, the newest versions, the
-         *     entries).
+         *     the text, then a name that holds a word like a text of one word of 4 characters or more (Q-ANS-20240); within that by the
+         *     entry's name, the collection and the repository. A list of R-API-010 with `cursor`. It costs a fixed number of statements
+         *     whatever the number of entries (the scope's, the withheld versions, the newest versions, the entries; once more for the
+         *     similar names while the page has room).
          */
         get: operations["searchDocumentation"];
         put?: never;
@@ -40813,7 +40815,10 @@ export interface operations {
     listProjects: {
         parameters: {
             query?: {
-                /** @description Case-insensitive substring of the key or the display name. */
+                /**
+                 * @description Case-insensitive substring of the key or the display name; when no project the caller sees holds a text of one word of 4
+                 *     characters or more, the projects with a name like it (Q-API-7501).
+                 */
                 q?: string;
                 /** @description `key` (default) or `-key`. */
                 sort?: "key" | "-key";
@@ -41547,7 +41552,10 @@ export interface operations {
                 class?: ("local" | "remote" | "virtual")[];
                 /** @description Repeat the parameter, or separate values with commas. */
                 format?: string[];
-                /** @description Case-insensitive substring of the key, of `<project>/<key>` or of the description. */
+                /**
+                 * @description Case-insensitive substring of the key, of `<project>/<key>` or of the description; when no repository the caller sees holds a
+                 *     text of one word of 4 characters or more, the repositories with a name like it (Q-API-7501).
+                 */
                 q?: string;
                 /**
                  * @description Qualified names `<project>/<key>`, repeated or comma-separated, at most 50 (R-API-063); keeps the named repositories

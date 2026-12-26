@@ -7245,3 +7245,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `blob` | one subtest in the installation of `TestR_STOR_014_TheSwitchReachesEveryReplica`: `quader admin post-restore` as a process on a copy of the database, a third replica | 3.3 s with the binary up to date, 18.4 s when it relinked | one blob of 40 bytes | about 3 s in the area's shard [I] |
 
 No client and no end-to-end case. With 25 formats nothing grows: the case is the installation's, whatever the format.
+
+## 346. What the similar names of every search add (GAP-67a, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/textfold` | `TestR_API_062_ANameLikeAText`, `TestR_ANS_058_TheQueryOfAnyOfSeveralWords` | under 0.01 s | about twenty names | none measurable |
+| Unit, `web/` | one case each in `principal-field.spec.ts` and `audit-log.spec.ts` | 0.3 s each at most | one person | under 1 s in the job `web` |
+| Integration, `search` | `TestR_API_062_AMisspelledNameIsFoundInEveryKind` (5 subtests) | 0.9 s | the area's fixture, one repository more | the same in the area's shard |
+| Integration, `ansiblelocal` | cases in the test of R-ANS-058 there was | a few requests, not measured apart | two modules more in its collection | none measurable |
+| Integration, `querybudget` | the misspelled text in the test of R-ANS-058 there was | about 0.2 s of its 1.6 s | the 10,000 rows it had | the same in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: a format adds nothing to a search.

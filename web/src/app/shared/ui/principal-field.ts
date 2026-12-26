@@ -28,7 +28,7 @@ import { Loading } from './loading';
 import { ProjectContext } from '../../core/project-context';
 import { ProjectMark } from './project-mark';
 import { localAdministratorName } from '../access/local-administrator';
-import { SHORT_SEARCH_MAX, SearchText, SearchTextHint } from './search-text';
+import { SHORT_SEARCH_MAX, SearchText, SearchTextHint, holdsText } from './search-text';
 import { principalIcon, principalPrimary, principalSecondary } from './principal-words';
 
 /**
@@ -61,6 +61,8 @@ export interface PrincipalChoice {
   readonly project?: string | null;
   /** The second line of a technical token (its account) or of a CI project (its issuer and ID). */
   readonly detail?: string | null;
+  /** The name is only like the text searched for: Enter alone does not take it (Q-API-7500). */
+  readonly similar?: boolean;
 }
 
 /** Debounce of the search while the person types. */
@@ -129,6 +131,11 @@ export function refOf(kind: PrincipalKind, name: string): string {
   }
 }
 
+/** The match of the suggestions, marked where its names do not hold the text and are only like it (R-API-062). */
+function likeness(c: PrincipalChoice, text: string): PrincipalChoice {
+  return holdsText(text, c.name, c.displayName) ? c : { ...c, similar: true };
+}
+
 let nextId = 1;
 
 /** Matches a field shows of a list it searches itself, as many as the project's lookup answers (R-API-077). */
@@ -187,7 +194,7 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
  * The field never widens what its caller may search: a refused search shows its failure.
  *
  * A combobox with a listbox (the ARIA pattern): the focus stays in the input, `aria-activedescendant` names the active match,
- * the arrows move it, Enter takes it, Escape closes the list and then empties the text, Backspace on an empty text removes the
+ * the arrows move it, Enter takes it (without one the only match, unless it is just a similar name), Escape closes the list and then empties the text, Backspace on an empty text removes the
  * last chip. A newer answer keeps the active match where it still lists it and leaves none active where it does not
  * (`ActiveOption`, Q-UI-700). Enter never submits the form around the field while there is text to search. The text searches after
  * `PRINCIPAL_MIN_CHARS` characters and a pause of `PRINCIPAL_DEBOUNCE_MS`; a late answer of an older text is dropped.
@@ -762,9 +769,11 @@ export class PrincipalField {
           event.preventDefault();
           return;
         }
-        // Enter takes the active match; while there is text it never submits the form around the field.
+        // Enter takes the active match, or the only one unless its name is just like the text; while there is text it never submits the
+        // form around the field.
         const active = this.active.index();
-        const match = this.open() ? this.matches()[active < 0 && count === 1 ? 0 : active] : undefined;
+        const only = active < 0 && count === 1 && !this.matches()[0]!.similar;
+        const match = this.open() ? this.matches()[only ? 0 : active] : undefined;
         if (match || this.text().trim() !== '') event.preventDefault();
         if (match) this.pick(match);
         return;
@@ -883,7 +892,7 @@ export class PrincipalField {
   private async searchProjects(text: string, signal: AbortSignal): Promise<{ items: PrincipalChoice[]; more: boolean }> {
     const answer = await this.searchApi.suggest({ q: text, kinds: ['project'], limit: SUGGEST_LIMIT, signal });
     const items = (answer.projects?.items ?? []).map((p): PrincipalChoice => ({ ref: refOf('project', p.key), kind: 'project', name: p.key, displayName: p.displayName }));
-    return { items, more: !!answer.projects?.more };
+    return { items: items.map((c) => likeness(c, text)), more: !!answer.projects?.more };
   }
 
   private async searchSubjects(
@@ -938,6 +947,6 @@ export class PrincipalField {
       }
     }
     const more = !!(answer.users?.more || answer.groups?.more || answer.serviceAccounts?.more);
-    return { items, more };
+    return { items: items.map((c) => likeness(c, text)), more };
   }
 }

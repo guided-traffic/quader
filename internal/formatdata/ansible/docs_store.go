@@ -72,6 +72,15 @@ func (s docsStore) PutDocs(ctx context.Context, tx meta.Tx, repoID int64, name, 
 				return err
 			}
 		}
+		if len(d.Entries) > 0 {
+			names := make([]string, len(d.Entries))
+			for i, e := range d.Entries {
+				names[i] = textfold.Fold(e.Name)
+			}
+			if err := qs.AnsibleDocsAddWords(ctx, names); err != nil {
+				return err
+			}
+		}
 		for _, f := range files {
 			if err := qs.AnsibleDocsInsertFile(ctx, q.AnsibleDocsInsertFileParams{
 				RepoID: repoID, Name: name, Version: version, FileName: f.Name, Format: f.Format, Body: f.Body,
@@ -421,13 +430,19 @@ func (s docsStore) SearchDocs(ctx context.Context, in rows.DocSearch) ([]rows.Do
 	}
 	p := q.AnsibleDocsSearchParams{
 		RepoIds: make([]int64, len(in.Versions)), Names: make([]string, len(in.Versions)), Versions: make([]string, len(in.Versions)),
-		TextPattern: textfold.Pattern(in.Text), Query: in.Query, MaxRows: int32(min(in.Limit, 1<<20)), //nolint:gosec // bounded above
+		TextPattern: textfold.Pattern(in.Text), Query: in.Query, SimilarRes: []string{}, MaxRows: int32(min(in.Limit, 1<<20)), //nolint:gosec // bounded above
+	}
+	if len(in.Similar) > 0 {
+		p.Query, p.Unlike = textfold.AnyPrefixQuery(in.Similar), in.Query
+		for _, w := range in.Similar {
+			p.SimilarRes = append(p.SimilarRes, textfold.WholeWordsAnyCase([]string{w}))
+		}
 	}
 	for i, k := range in.Versions {
 		p.RepoIds[i], p.Names[i], p.Versions[i] = k.RepoID, k.Name, k.Version
 	}
 	if a := in.After; a != nil {
-		p.HasAfter, p.AfterTier, p.AfterEntry, p.AfterName, p.AfterRepo, p.AfterType = true, int32(a.Tier), a.Entry, a.Name, a.RepoID, a.Type //nolint:gosec // a tier is 0 to 3
+		p.HasAfter, p.AfterTier, p.AfterEntry, p.AfterName, p.AfterRepo, p.AfterType = true, int32(a.Tier), a.Entry, a.Name, a.RepoID, a.Type //nolint:gosec // a tier is 0 to 11
 	}
 	var out []rows.DocHit
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
@@ -445,13 +460,18 @@ func (s docsStore) SearchDocs(ctx context.Context, in rows.DocSearch) ([]rows.Do
 }
 
 // DocCandidates implements ansible.DocsStore (R-ANS-058): the versions with a matching entry, one statement over the search index.
-func (s docsStore) DocCandidates(ctx context.Context, repoIDs []int64, query string, limit int) ([]rows.DocVersionKey, error) {
+func (s docsStore) DocCandidates(ctx context.Context, repoIDs []int64, query string, similar []string, limit int) ([]rows.DocVersionKey, error) {
+	if len(similar) > 0 {
+		query = textfold.AnyPrefixQuery(similar)
+	}
 	if len(repoIDs) == 0 || query == "" || limit <= 0 {
 		return nil, nil
 	}
 	var out []rows.DocVersionKey
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
-		got, err := qs.AnsibleDocsCandidates(ctx, q.AnsibleDocsCandidatesParams{Query: query, RepoIds: repoIDs, MaxRows: int32(min(limit, 1<<20))}) //nolint:gosec // bounded above
+		got, err := qs.AnsibleDocsCandidates(ctx, q.AnsibleDocsCandidatesParams{
+			Query: query, RepoIds: repoIDs, SimilarRe: textfold.WholeWordsAnyCase(similar), MaxRows: int32(min(limit, 1<<20)), //nolint:gosec // bounded above
+		})
 		for _, r := range got {
 			out = append(out, rows.DocVersionKey{RepoID: r.RepoID, Name: r.Name, Version: r.Version})
 		}

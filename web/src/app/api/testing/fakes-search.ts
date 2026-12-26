@@ -224,7 +224,9 @@ export class FakeSearchApi extends SearchApi {
       out.projects = cut(this.projects.filter((p) => matches(p.key) || matches(p.displayName)));
     }
     if (kinds.includes('user')) {
-      out.users = cut(this.users.filter((u) => matches(u.username) || matches(u.displayName)));
+      // A name only like the text comes last (Q-API-7500).
+      const like = (u: UserSuggestion): boolean => !matches(u.username) && !matches(u.displayName) && fakeMatch(u.username, request.q) === 'similar';
+      out.users = cut([...this.users.filter((u) => matches(u.username) || matches(u.displayName)), ...this.users.filter(like)]);
     }
     if (kinds.includes('group')) out.groups = cut(this.groups.filter((g) => matches(g.name)));
     if (kinds.includes('service_account')) out.serviceAccounts = cut(this.serviceAccounts.filter((a) => matches(a.name)));

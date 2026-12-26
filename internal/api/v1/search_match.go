@@ -77,18 +77,34 @@ func projectRank(text string, terms []string, key, displayName string) int {
 	return 3
 }
 
-// ranked is a match of a kind with its rank and the text it is ordered by within the rank.
+// similarRank is the rank of a repository or a project no name of which holds the text and one is like it (R-API-062, Q-API-7500): below
+// every other, the most similar first.
+const similarRank = 4
+
+// orSimilar is rank, or for no match (-1) similarRank with its likeness when one of the names is like the text.
+func orSimilar(rank int, like textfold.Likeness, names ...string) (int, float32) {
+	if rank >= 0 {
+		return rank, 0
+	}
+	if score := like.Of(names...); score > 0 {
+		return similarRank, score
+	}
+	return -1, 0
+}
+
+// ranked is a match of a kind with its rank, its likeness to the text (similarRank) and the text it is ordered by within them.
 type ranked[T any] struct {
 	rank  int
+	score float32
 	order string
 	item  T
 }
 
-// cutRanked orders the readable matches of a kind by rank, then by their text in byte order, and keeps limit of them; more
+// cutRanked orders the readable matches of a kind by rank, then the most similar first, then by their text in byte order, and keeps limit of them; more
 // reports that a readable match was left out (R-API-061, Q-API-276). The caller passes readable matches only.
 func cutRanked[T any](matches []ranked[T], limit int) (items []T, more bool) {
 	slices.SortStableFunc(matches, func(a, b ranked[T]) int {
-		return cmp.Or(cmp.Compare(a.rank, b.rank), strings.Compare(a.order, b.order))
+		return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(b.score, a.score), strings.Compare(a.order, b.order))
 	})
 	items = make([]T, 0, min(limit, len(matches)))
 	for _, m := range matches[:min(limit, len(matches))] {

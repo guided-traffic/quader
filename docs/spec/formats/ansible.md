@@ -2520,11 +2520,12 @@ The owner's decision d3 = b of W-30 (2026-11-25, [Q-ANS-125](#q-ans-125--the-doc
   per repository: the version the package's page opens on (R-UI-218), the highest release, else the highest pre-release. An entry is found when
   every word of the text (a run of letters and digits) begins a word of its name, its short description, its options or its return values
   (the search vector of R-ANS-036, read through its index); a name that only holds the text inside a word is not found
-  ([Q-ANS-127](#q-ans-127--the-search-starts-at-the-index-of-the-entries-no-new-storage)), and the name ranks the hits.
+  ([Q-ANS-127](#q-ans-127--the-search-starts-at-the-index-of-the-entries-no-new-storage)), and the name ranks the hits. Last come the entries whose
+  name holds, as a whole word, a word like a one-word text of 4 characters or more: `contaner` finds `container_info` ([Q-ANS-20240](#q-ans-20240--the-documentations-similar-names-come-from-the-vocabulary-which-its-writer-fills)).
 - **The wiki gate** holds per repository and version (R-ANS-037, R-AUTHZ-034): a collection whose documentation the reader may not read is
   left out before any entry is read, so its entries are no hit and are counted nowhere
   ([Q-ANS-126](#q-ans-126--the-wiki-gate-is-decided-per-version-before-an-entry-is-read)).
-- **At a Bastion** (amended on 2026-11-26 by W-35's P11, [bastion.md](../bastion.md) R-BAS-125): the same rule over the trees of the
+- **At a Bastion** (amended on 2026-11-26 by W-35's P11, [bastion.md](../bastion.md) R-BAS-125): the same rule, without the similar names, over the trees of the
   public packages' newest versions in the Bastion's catalogue, at `/ui/data/v1/search/documentation` in this operation's shape, while the
   Bastion's switch `docs` is on; links and anchors (R-ANS-048) are those of the catalogue's documents.
 - **Where.** `GET /api/v1/search/documentation?q=` (a list of R-API-010), the kind `documentation` of the suggestions (R-API-060), the group
@@ -2536,8 +2537,8 @@ The owner's decision d3 = b of W-30 (2026-11-25, [Q-ANS-125](#q-ans-125--the-doc
   deprecated in its repository (R-ANS-060) carries its `deprecation`, and the mark Deprecated stands beside the collection's name, read in
   the statement of the entries (no statement more). A role in a collection is one entry, found by the words of its entry points too; it
   opens the role's page, its entry points and then its README (R-ANS-052). The changelog (R-ANS-053) is no entry and no hit.
-- **The order**: a name equal to the text, starting with it, holding it, then a match of the words elsewhere; within that by the entry's name,
-  the collection and the repository.
+- **The order**: a name equal to the text, starting with it, holding it, then a match of the words elsewhere, then the similar names, the most similar word first; within
+  that by the entry's name, the collection and the repository.
 - **The cost** ([Q-ANS-127](#q-ans-127--the-search-starts-at-the-index-of-the-entries-no-new-storage)): it starts at the index. One
   statement finds the versions with a matching entry through `ansible_doc_entries_search` (`AnsibleDocsCandidates`), one the newest
   version of each of their collections, each package row by its key (`PackageViewLatestOfPackages`), and one the entries of the newest
@@ -2548,7 +2549,8 @@ The owner's decision d3 = b of W-30 (2026-11-25, [Q-ANS-125](#q-ans-125--the-doc
   for the list, 31 to 44 ms for the suggestions of `do`, `doc` and `docker`; a word of every entry takes 31 ms for the candidates and
   350 to 370 ms for the suggestions ([H-2157](#h-2157--a-word-that-nearly-every-row-holds-costs-the-search-in-proportion-to-its-matches)).
   Before this design the search read the newest version of all 50,000 collections and every entry of the 2,000 with documentation: 770 ms.
-  The statement budget's test holds the count: the same statements with 10 and with 10,000 entries.
+  The statement budget's test holds the count: the same statements with 10 and with 10,000 entries. A page with room left reads the
+  similar words and, when there are any, the same statements once more for them.
 
 Acceptance criteria:
 
@@ -5537,6 +5539,30 @@ a stored content document itself. No migration.
 [docs_job.go](../../../internal/formatdata/ansible/docs_job.go). Tests: `TestR_ANS_018_WhatARemoteShowsOfARemovedArchiveGoesWithIt`,
 `TestR_ANS_018_ACachedArchivesDocumentationIsFetchedAgain` (unit), `TestR_ANS_018_WhatARemoteKeepsOfAVersionGoesWithWhatItWasReadFrom`
 (integration `ansibleremote`).
+
+### Q-ANS-20240 · The documentation's similar names come from the vocabulary, which its writer fills
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-67a) — selected from the options below; it stands until
+the owner objects. **Built:** `PutDocs`, `DocCandidates` and `SearchDocs` of [docs_store.go](../../../internal/formatdata/ansible/docs_store.go),
+`similarDocs` of [docs_search_api.go](../../../internal/api/v1/docs_search_api.go). Tests:
+`TestR_ANS_058_TheDocumentationIsSearchedAcrossCollections`, `TestR_ANS_058_TheDocumentationSearchCostsAFixedNumberOfStatements`.
+
+Context: the search across collections (R-ANS-058) reads an index of word beginnings (Q-ANS-127), so a misspelled module was not found.
+Unlike the kinds of [Q-API-7500](../api-and-ui.md#q-api-7500--the-kinds-read-row-by-row-compare-the-text-with-the-names-themselves) it may
+hold hundreds of thousands of entries and must not read them all.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The writer of the documentation adds the words of the entries' names to `search_words`; the 8 words most like the text are looked up through the index there is (chosen)** | No migration and no index; one statement per version written | Which 8 words are followed depends on every name ([H-2616](../api-and-ui.md#h-2616--the-similar-rung-follows-the-8-words-of-all-names-most-like-the-text-readable-or-not)) |
+| (b) A trigger on `ansible_doc_entries`, as on files and packages | No writer can forget it | A migration; a trigger's run per entry, of which a version may have thousands |
+| (c) The text against every entry's name | No vocabulary | Reads every entry, which Q-ANS-127 ended |
+
+**Choice:** (a). `PutDocs` is the only writer of the entries. Only the name is matched, not the description or the options: a guess on a
+word of a text would answer far more than was meant. The similar names are read only when the page has room, and an entry the text
+itself finds is not repeated. More than 20,000 versions with a similar word find nothing instead of refusing the search. Documentation
+stored before this is found by a similar name once it is built again.
+
+**Applied in the spec:** R-ANS-058; [api-and-ui.md](../api-and-ui.md) R-API-062.
 
 ## What this does not cover
 

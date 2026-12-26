@@ -6813,7 +6813,7 @@
       <notes>
         <note category="location">src/app/features/audit/audit-log.html:413,415</note>
         <note category="location">src/app/features/audit/audit-log.ts:194</note>
-        <note category="location">src/app/features/audit/audit-search.ts:493</note>
+        <note category="location">src/app/features/audit/audit-search.ts:495</note>
       </notes>
       <segment>
         <source>Actor</source>
@@ -7138,7 +7138,7 @@
     </unit>
     <unit id="audit.search.label">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:363</note>
+        <note category="location">src/app/features/audit/audit-search.ts:365</note>
       </notes>
       <segment>
         <source>Search the log by person, token or address</source>
@@ -7146,7 +7146,7 @@
     </unit>
     <unit id="audit.search.placeholder">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:364</note>
+        <note category="location">src/app/features/audit/audit-search.ts:366</note>
       </notes>
       <segment>
         <source>Person, token, IP address or network</source>
@@ -7154,7 +7154,7 @@
     </unit>
     <unit id="audit.search.list">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:365</note>
+        <note category="location">src/app/features/audit/audit-search.ts:367</note>
       </notes>
       <segment>
         <source>Matches</source>
@@ -7162,7 +7162,7 @@
     </unit>
     <unit id="audit.search.chips">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:366</note>
+        <note category="location">src/app/features/audit/audit-search.ts:368</note>
       </notes>
       <segment>
         <source>Searched for</source>
@@ -7170,7 +7170,7 @@
     </unit>
     <unit id="audit.search.network">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:385</note>
+        <note category="location">src/app/features/audit/audit-search.ts:387</note>
       </notes>
       <segment>
         <source>Every address of this network</source>
@@ -7178,7 +7178,7 @@
     </unit>
     <unit id="audit.search.address">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:386</note>
+        <note category="location">src/app/features/audit/audit-search.ts:388</note>
       </notes>
       <segment>
         <source>IP address</source>
@@ -7186,7 +7186,7 @@
     </unit>
     <unit id="audit.search.token-id">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:394</note>
+        <note category="location">src/app/features/audit/audit-search.ts:396</note>
       </notes>
       <segment>
         <source>Token with this ID</source>
@@ -7194,7 +7194,7 @@
     </unit>
     <unit id="audit.search.actor-id">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:395</note>
+        <note category="location">src/app/features/audit/audit-search.ts:397</note>
       </notes>
       <segment>
         <source>Actor with this ID</source>
@@ -7202,7 +7202,7 @@
     </unit>
     <unit id="audit.search.actor-name">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:411</note>
+        <note category="location">src/app/features/audit/audit-search.ts:413</note>
       </notes>
       <segment>
         <source>Actor with exactly this name</source>
@@ -7210,8 +7210,8 @@
     </unit>
     <unit id="principal-field.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:427</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:628</note>
+        <note category="location">src/app/features/audit/audit-search.ts:429</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:635</note>
       </notes>
       <segment>
         <source>The search failed. Change the text to try again.</source>
@@ -7219,8 +7219,8 @@
     </unit>
     <unit id="principal-field.searching">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:428</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:629</note>
+        <note category="location">src/app/features/audit/audit-search.ts:430</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:636</note>
       </notes>
       <segment>
         <source>Searching…</source>
@@ -7228,8 +7228,8 @@
     </unit>
     <unit id="principal-field.one-match">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:435</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:651</note>
+        <note category="location">src/app/features/audit/audit-search.ts:437</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:658</note>
       </notes>
       <segment>
         <source>1 match.</source>
@@ -7237,8 +7237,8 @@
     </unit>
     <unit id="principal-field.matches">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:435</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:651</note>
+        <note category="location">src/app/features/audit/audit-search.ts:437</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:658</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> matches.</source>
@@ -7246,7 +7246,7 @@
     </unit>
     <unit id="audit.search.kind.token">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:489</note>
+        <note category="location">src/app/features/audit/audit-search.ts:491</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -7254,7 +7254,7 @@
     </unit>
     <unit id="audit.search.kind.address">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:491</note>
+        <note category="location">src/app/features/audit/audit-search.ts:493</note>
       </notes>
       <segment>
         <source>Address</source>
@@ -7262,7 +7262,7 @@
     </unit>
     <unit id="audit.search.remove">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:497</note>
+        <note category="location">src/app/features/audit/audit-search.ts:499</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="kind" disp="this.kindWord(c.kind)"/> <ph id="1" equiv="value" disp="c.label"/></source>
@@ -7270,7 +7270,7 @@
     </unit>
     <unit id="principal-field.kind-project-account">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:602</note>
+        <note category="location">src/app/features/audit/audit-search.ts:605</note>
         <note category="location">src/app/shared/ui/principal-words.ts:39</note>
       </notes>
       <segment>
@@ -7279,7 +7279,7 @@
     </unit>
     <unit id="principal-field.kind-account">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:603</note>
+        <note category="location">src/app/features/audit/audit-search.ts:606</note>
         <note category="location">src/app/shared/ui/principal-words.ts:40</note>
       </notes>
       <segment>
@@ -7288,7 +7288,7 @@
     </unit>
     <unit id="audit.search.token-expired">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:626</note>
+        <note category="location">src/app/features/audit/audit-search.ts:632</note>
       </notes>
       <segment>
         <source>expired</source>
@@ -7296,7 +7296,7 @@
     </unit>
     <unit id="audit.search.token-revoked">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:628</note>
+        <note category="location">src/app/features/audit/audit-search.ts:634</note>
       </notes>
       <segment>
         <source>revoked</source>
@@ -7304,7 +7304,7 @@
     </unit>
     <unit id="audit.search.token-active">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:630</note>
+        <note category="location">src/app/features/audit/audit-search.ts:636</note>
       </notes>
       <segment>
         <source>active</source>
@@ -94939,7 +94939,7 @@
     </unit>
     <unit id="principal-field.none-member">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:635</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:642</note>
       </notes>
       <segment>
         <source>No member of the project matches “<ph id="0" equiv="text" disp="text"/>”.</source>
@@ -94947,7 +94947,7 @@
     </unit>
     <unit id="principal-field.none-user">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:637</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:644</note>
       </notes>
       <segment>
         <source>Nobody matches “<ph id="0" equiv="text" disp="text"/>”. A person can be found after their first sign-in.</source>
@@ -94955,7 +94955,7 @@
     </unit>
     <unit id="principal-field.none">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:638</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:645</note>
       </notes>
       <segment>
         <source>Nothing matches “<ph id="0" equiv="text" disp="text"/>”.</source>
@@ -94963,7 +94963,7 @@
     </unit>
     <unit id="principal-field.more">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:642</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:649</note>
       </notes>
       <segment>
         <source>More match. Type more of the name.</source>
@@ -94971,7 +94971,7 @@
     </unit>
     <unit id="principal-field.list">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:704</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:711</note>
       </notes>
       <segment>
         <source>Matches for <ph id="0" equiv="field" disp="this.label()"/></source>
@@ -94979,7 +94979,7 @@
     </unit>
     <unit id="principal-field.chosen">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:708</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:715</note>
       </notes>
       <segment>
         <source>Chosen for <ph id="0" equiv="field" disp="this.label()"/></source>
@@ -94987,7 +94987,7 @@
     </unit>
     <unit id="principal-field.remove">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:712</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:719</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="name" disp="this.primaryOf(c)"/></source>
@@ -95075,7 +95075,7 @@
     </unit>
     <unit id="search-text.label">
       <notes>
-        <note category="location">src/app/shared/ui/search-text.ts:122</note>
+        <note category="location">src/app/shared/ui/search-text.ts:134</note>
       </notes>
       <segment>
         <source>Note on the search text</source>
@@ -95083,7 +95083,7 @@
     </unit>
     <unit id="search-text.cut">
       <notes>
-        <note category="location">src/app/shared/ui/search-text.ts:124</note>
+        <note category="location">src/app/shared/ui/search-text.ts:136</note>
       </notes>
       <segment>
         <source>The text was cut to <ph id="0" equiv="count" disp="this.of().searchTextMax() ?? 0"/> characters, the most this search takes.</source>

@@ -168,6 +168,21 @@ func (q *Queries) AnsibleChangelogUpsert(ctx context.Context, arg AnsibleChangel
 	return err
 }
 
+const ansibleDocsAddWords = `-- name: AnsibleDocsAddWords :exec
+INSERT INTO search_words (word)
+SELECT DISTINCT w FROM unnest($1::text[]) AS n, LATERAL search_words_of(n) AS w
+ ORDER BY w
+ON CONFLICT DO NOTHING
+`
+
+// The words of the entries' names (names, folded) join the vocabulary of the similar names (search_words, 00214, Q-API-500), so that the
+// documentation's search finds an entry by a similar name (Q-ANS-20240). Once a version, sorted, so that two writers of the same new
+// words wait for each other in one order; a word is never removed, as those of the files and the packages.
+func (q *Queries) AnsibleDocsAddWords(ctx context.Context, names []string) error {
+	_, err := q.db.Exec(ctx, ansibleDocsAddWords, names)
+	return err
+}
+
 const ansibleDocsAllEntries = `-- name: AnsibleDocsAllEntries :many
 SELECT content_type, content_name, short_description, has_docs, doc, readme_md, readme_html, search_text
   FROM ansible_doc_entries
@@ -265,13 +280,15 @@ SELECT DISTINCT e.repo_id, (e.name COLLATE "C")::text AS name, (e.version COLLAT
   FROM ansible_doc_entries e
  WHERE e.search @@ prefix_tsquery($1::text)
    AND e.repo_id = ANY($2::bigint[])
- LIMIT $3::int
+   AND ($3::text = '' OR e.content_name ~ $3::text)
+ LIMIT $4::int
 `
 
 type AnsibleDocsCandidatesParams struct {
-	Query   string
-	RepoIds []int64
-	MaxRows int32
+	Query     string
+	RepoIds   []int64
+	SimilarRe string
+	MaxRows   int32
 }
 
 type AnsibleDocsCandidatesRow struct {
@@ -287,9 +304,15 @@ type AnsibleDocsCandidatesRow struct {
 // what keeps the generic plan on ansible_doc_entries_search (a subquery read once lets it walk the primary key by repo_id and filter).
 // The search text was folded when the entry was stored (Q-HA-511).
 // The caller keeps the newest version of each collection the reader may read the wiki of, then reads their entries
-// (AnsibleDocsSearch); a version without a matching entry is never read.
+// (AnsibleDocsSearch); a version without a matching entry is never read. For the similar names (Q-ANS-20240) query names the similar
+// words, any of them, and similar_re is the expression of a name that holds one as a whole word (textfold.WholeWordsAnyCase), ” else.
 func (q *Queries) AnsibleDocsCandidates(ctx context.Context, arg AnsibleDocsCandidatesParams) ([]AnsibleDocsCandidatesRow, error) {
-	rows, err := q.db.Query(ctx, ansibleDocsCandidates, arg.Query, arg.RepoIds, arg.MaxRows)
+	rows, err := q.db.Query(ctx, ansibleDocsCandidates,
+		arg.Query,
+		arg.RepoIds,
+		arg.SimilarRe,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -735,13 +758,16 @@ WITH k AS (
          unnest($10::text[]) AS version
 ), hits AS (
   SELECT e.repo_id, e.name, e.version, e.content_type, e.content_name, e.short_description,
-         (CASE WHEN e.content_name ~ ('^' || $11::text || '$') THEN 0
-               WHEN e.content_name ~ ('^' || $11::text) THEN 1
-               WHEN e.content_name ~ $11::text THEN 2
+         (CASE WHEN cardinality($11::text[]) > 0
+               THEN (SELECT 3 + min(w.n) FROM unnest($11::text[]) WITH ORDINALITY AS w(re, n) WHERE e.content_name ~ w.re)
+               WHEN e.content_name ~ ('^' || $12::text || '$') THEN 0
+               WHEN e.content_name ~ ('^' || $12::text) THEN 1
+               WHEN e.content_name ~ $12::text THEN 2
                ELSE 3 END)::integer AS tier
     FROM k
     JOIN ansible_doc_entries e ON e.repo_id = k.repo_id AND e.name = k.name AND e.version = k.version
-   WHERE e.search @@ (SELECT prefix_tsquery($12::text))
+   WHERE e.search @@ (SELECT prefix_tsquery($13::text))
+     AND ($14::text = '' OR NOT e.search @@ (SELECT prefix_tsquery($14::text)))
 )
 SELECT pg.repo_id, pg.name, pg.version, pg.content_type, pg.content_name, pg.short_description, pg.tier,
        (d.repo_id IS NOT NULL)::boolean AS deprecated, COALESCE(d.message, '')::text AS deprecation_message
@@ -749,10 +775,10 @@ SELECT pg.repo_id, pg.name, pg.version, pg.content_type, pg.content_name, pg.sho
                (h.content_type COLLATE "C")::text AS content_type, (h.content_name COLLATE "C")::text AS content_name,
                h.short_description, h.tier
           FROM hits h
-         WHERE NOT $1::boolean
+         WHERE h.tier IS NOT NULL AND (NOT $1::boolean
             OR (h.tier, h.content_name COLLATE "C", h.name COLLATE "C", h.repo_id, h.content_type COLLATE "C")
                > ($2::integer, $3::text COLLATE "C", $4::text COLLATE "C",
-                  $5::bigint, $6::text COLLATE "C")
+                  $5::bigint, $6::text COLLATE "C"))
          ORDER BY h.tier, h.content_name COLLATE "C", h.name COLLATE "C", h.repo_id, h.content_type COLLATE "C"
          LIMIT $7::int) pg
   LEFT JOIN ansible_collection_deprecations d ON d.repo_id = pg.repo_id AND d.name = pg.name
@@ -770,8 +796,10 @@ type AnsibleDocsSearchParams struct {
 	RepoIds     []int64
 	Names       []string
 	Versions    []string
+	SimilarRes  []string
 	TextPattern string
 	Query       string
+	Unlike      string
 }
 
 type AnsibleDocsSearchRow struct {
@@ -792,7 +820,10 @@ type AnsibleDocsSearchRow struct {
 // the whole text in any case (text_pattern, textfold.Pattern of the text, Q-HA-511): 0 it equals the text, 1 it starts with it, 2 it
 // holds it, 3 a match of the words elsewhere. Keyset order: tier, the
 // entry's name, the collection, the repository and the type; after_* is the last entry of the previous page. The versions' entries are
-// read through the primary key and the vector's match, so the cost grows with the entries of the versions that match. deprecated and
+// read through the primary key and the vector's match, so the cost grows with the entries of the versions that match. For the similar
+// names (Q-ANS-20240) similar_res holds the expression of each similar word as a whole word, the most similar first, query names any of the
+// words, and unlike is the query of the text itself, whose entries the tiers 0 to 3 answered: the tier is 3 and the place of the first
+// similar word the name holds, and an entry whose name holds none is left out. Both are empty else. deprecated and
 // deprecation_message are the collection's deprecation in its repository (R-ANS-060), read for the page's hits by their key.
 func (q *Queries) AnsibleDocsSearch(ctx context.Context, arg AnsibleDocsSearchParams) ([]AnsibleDocsSearchRow, error) {
 	rows, err := q.db.Query(ctx, ansibleDocsSearch,
@@ -806,8 +837,10 @@ func (q *Queries) AnsibleDocsSearch(ctx context.Context, arg AnsibleDocsSearchPa
 		arg.RepoIds,
 		arg.Names,
 		arg.Versions,
+		arg.SimilarRes,
 		arg.TextPattern,
 		arg.Query,
+		arg.Unlike,
 	)
 	if err != nil {
 		return nil, err

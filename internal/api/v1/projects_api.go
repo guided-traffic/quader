@@ -94,13 +94,9 @@ func ownersOf(p project.Project) []string {
 
 func projectHref(r *http.Request, key string) string { return location(r, "/api/v1/projects/"+key) }
 
-// projectMatches is the filter q of the list: a substring of the key or of the display
+// projectMatches is the filter q of the list, folded: a substring of the key or of the display
 // name in any case (textfold.Fold, Q-HA-511).
 func projectMatches(p project.Project, q string) bool {
-	if q == "" {
-		return true
-	}
-	q = textfold.Fold(q)
 	return strings.Contains(p.Key, q) || strings.Contains(textfold.Fold(p.DisplayName), q)
 }
 
@@ -142,17 +138,29 @@ func (s *Server) ListProjects(w http.ResponseWriter, r *http.Request, _ gen.List
 		httpserver.Problem(w, r, errs.Wrap(err, "projects.list"))
 		return
 	}
-	rows := make([]project.Project, 0, lq.FetchLimit())
-	for _, p := range projectOrder(list, lq.Desc) {
-		if !sight.listed(sub, p, membership) || !projectMatches(p, lq.First("q")) {
-			continue
+	// page is the page of the projects the caller sees that match; found reports one on any page.
+	page := func(matches func(project.Project) bool) (rows []project.Project, found bool) {
+		rows = make([]project.Project, 0, lq.FetchLimit())
+		for _, p := range projectOrder(list, lq.Desc) {
+			if !sight.listed(sub, p, membership) || !matches(p) {
+				continue
+			}
+			found = true
+			if lq.After != nil && !projectAfter(p.Key, lq.After[0], lq.Desc) {
+				continue
+			}
+			if rows = append(rows, p); len(rows) == lq.FetchLimit() {
+				break
+			}
 		}
-		if lq.After != nil && !projectAfter(p.Key, lq.After[0], lq.Desc) {
-			continue
-		}
-		if rows = append(rows, p); len(rows) == lq.FetchLimit() {
-			break
-		}
+		return rows, found
+	}
+	q := textfold.Fold(lq.First("q"))
+	rows, found := page(func(p project.Project) bool { return projectMatches(p, q) })
+	if !found && textfold.HasSimilar(q) {
+		// No project the caller sees holds the text: those with a name like it (Q-API-7501).
+		like := textfold.NewLikeness(q)
+		rows, _ = page(func(p project.Project) bool { return like.Of(p.Key, p.DisplayName) > 0 })
 	}
 	err = s.forCaller(r.Context(), sight.all, rows)
 	var rd projectReads
@@ -163,8 +171,8 @@ func (s *Server) ListProjects(w http.ResponseWriter, r *http.Request, _ gen.List
 		httpserver.Problem(w, r, errs.Wrap(err, "projects.list"))
 		return
 	}
-	page := NewPage(lq, rows, func(p project.Project) []string { return []string{p.Key} })
-	WritePage(w, r, MapPage(page, func(p project.Project) gen.Project { return toProject(p, sight.roles[p.Key], rd) }))
+	out := NewPage(lq, rows, func(p project.Project) []string { return []string{p.Key} })
+	WritePage(w, r, MapPage(out, func(p project.Project) gen.Project { return toProject(p, sight.roles[p.Key], rd) }))
 }
 
 // projectOrder is the order of the list of projects (Q-UI-837): the built-in project upstream first, whatever the sort, then the

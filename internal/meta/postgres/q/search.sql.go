@@ -32,17 +32,21 @@ const searchGroups = `-- name: SearchGroups :many
 SELECT p.name, g.description
   FROM principal p
   JOIN user_group g ON g.principal_id = p.id
- WHERE p.kind = 'group'
-   AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(p.name, t) = 0)
- ORDER BY CASE WHEN p.name = $2::text THEN 0
-               WHEN starts_with(p.name, $2::text) THEN 1
+ CROSS JOIN LATERAL (
+       SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(p.name, t) = 0) THEN 2
+                   WHEN $2::real <= 1 THEN strict_word_similarity($3::text, p.name)
+                   ELSE 0 END AS score OFFSET 0) m
+ WHERE p.kind = 'group' AND m.score >= $2::real
+ ORDER BY CASE WHEN p.name = $3::text THEN 0
+               WHEN starts_with(p.name, $3::text) THEN 1
                ELSE 3 END,
-          p.name COLLATE "C"
- LIMIT $3::int
+          m.score DESC, p.name COLLATE "C"
+ LIMIT $4::int
 `
 
 type SearchGroupsParams struct {
 	Terms   []string
+	Least   float32
 	Text    string
 	MaxRows int32
 }
@@ -56,7 +60,12 @@ type SearchGroupsRow struct {
 // by name. A group's name holds no capital letter (R-AUTH-018), so the folded terms and text are compared as they are. At most
 // max_rows.
 func (q *Queries) SearchGroups(ctx context.Context, arg SearchGroupsParams) ([]SearchGroupsRow, error) {
-	rows, err := q.db.Query(ctx, searchGroups, arg.Terms, arg.Text, arg.MaxRows)
+	rows, err := q.db.Query(ctx, searchGroups,
+		arg.Terms,
+		arg.Least,
+		arg.Text,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -326,17 +335,21 @@ SELECT p.name, s.description, coalesce(pr.key, '')::text AS project_key
   FROM principal p
   JOIN service_account s ON s.principal_id = p.id
   LEFT JOIN project pr ON pr.id = s.project_id
- WHERE p.kind = 'service_account' AND p.status = 'active'
-   AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(p.name, t) = 0)
- ORDER BY CASE WHEN p.name = $2::text THEN 0
-               WHEN starts_with(p.name, $2::text) THEN 1
+ CROSS JOIN LATERAL (
+       SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(p.name, t) = 0) THEN 2
+                   WHEN $2::real <= 1 THEN strict_word_similarity($3::text, p.name)
+                   ELSE 0 END AS score OFFSET 0) m
+ WHERE p.kind = 'service_account' AND p.status = 'active' AND m.score >= $2::real
+ ORDER BY CASE WHEN p.name = $3::text THEN 0
+               WHEN starts_with(p.name, $3::text) THEN 1
                ELSE 3 END,
-          p.name COLLATE "C"
- LIMIT $3::int
+          m.score DESC, p.name COLLATE "C"
+ LIMIT $4::int
 `
 
 type SearchServiceAccountsParams struct {
 	Terms   []string
+	Least   float32
 	Text    string
 	MaxRows int32
 }
@@ -352,7 +365,12 @@ type SearchServiceAccountsRow struct {
 // project's account (<project key>/<name>, Q-AUTHZ-209) matches by its stored name; project_key is empty for an instance-wide account.
 // At most max_rows.
 func (q *Queries) SearchServiceAccounts(ctx context.Context, arg SearchServiceAccountsParams) ([]SearchServiceAccountsRow, error) {
-	rows, err := q.db.Query(ctx, searchServiceAccounts, arg.Terms, arg.Text, arg.MaxRows)
+	rows, err := q.db.Query(ctx, searchServiceAccounts,
+		arg.Terms,
+		arg.Least,
+		arg.Text,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -422,21 +440,28 @@ SELECT t.id::text AS id, t.type, t.description, t.hint, p.kind AS owner_kind, p.
   FROM api_token t
   JOIN principal p ON p.id = t.principal_id
   LEFT JOIN technical_token tt ON tt.id = t.technical_token_id
- WHERE t.type IN ('pat', 'sat')
-   AND (starts_with($1::text, t.hint)
-        OR NOT EXISTS (SELECT 1 FROM generate_series(1, cardinality($2::text[])) AS i
-                        WHERE t.hint !~ ($3::text[])[i]
-                          AND strpos(p.name, ($2::text[])[i]) = 0
-                          AND strpos(coalesce(tt.name, ''), ($2::text[])[i]) = 0
-                          AND t.description !~ ($3::text[])[i]))
- ORDER BY (t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())) DESC, t.created_at DESC, t.id
- LIMIT $4::int
+ CROSS JOIN LATERAL (
+       SELECT CASE WHEN starts_with($1::text, t.hint)
+                     OR NOT EXISTS (SELECT 1 FROM generate_series(1, cardinality($2::text[])) AS i
+                                     WHERE t.hint !~ ($3::text[])[i]
+                                       AND strpos(p.name, ($2::text[])[i]) = 0
+                                       AND strpos(coalesce(tt.name, ''), ($2::text[])[i]) = 0
+                                       AND t.description !~ ($3::text[])[i]) THEN 2
+                   WHEN $4::real <= 1 THEN GREATEST(strict_word_similarity($5::text, p.name),
+                                                                 strict_word_similarity($5::text, coalesce(tt.name, '')),
+                                                                 strict_word_similarity($5::text, t.description))
+                   ELSE 0 END AS score OFFSET 0) m
+ WHERE t.type IN ('pat', 'sat') AND m.score >= $4::real
+ ORDER BY m.score DESC, (t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())) DESC, t.created_at DESC, t.id
+ LIMIT $6::int
 `
 
 type SearchTokensParams struct {
 	Value    string
 	Terms    []string
 	Patterns []string
+	Least    float32
+	Text     string
 	MaxRows  int32
 }
 
@@ -455,13 +480,16 @@ type SearchTokensRow struct {
 // term is part of the description, of the hint, of the owner's name or of the technical token's name (the description and the hint are
 // matched by the patterns of textfold, as a display name is, the names, which hold no capital letter, by the folded terms), or whose hint
 // begins the text as typed (value, not folded: a token's value has capitals), so that a token pasted whole finds its token. A CI token (cit) is left out: a job's token lives minutes, and its events are found by the CI identity,
-// the actor. Active tokens first, then the newest; revoked and expired ones are found too, their events stay in the log. At most
+// the actor. Active tokens first, then the newest; revoked and expired ones are found too, their events stay in the log. A token whose
+// description or one of whose names is like the text (never its hint) comes last. At most
 // max_rows. The statement reads the table of tokens through no index of the text: its cost grows with the tokens of pat and sat kept.
 func (q *Queries) SearchTokens(ctx context.Context, arg SearchTokensParams) ([]SearchTokensRow, error) {
 	rows, err := q.db.Query(ctx, searchTokens,
 		arg.Value,
 		arg.Terms,
 		arg.Patterns,
+		arg.Least,
+		arg.Text,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -497,21 +525,26 @@ SELECT p.id::text AS id, p.name AS username, u.display_name, (p.status = 'disabl
   FROM principal p
   JOIN app_user u ON u.principal_id = p.id
   LEFT JOIN avatars a ON a.user_id = p.id AND a.part = 'icon'
- WHERE p.kind = 'user'
-   AND NOT EXISTS (SELECT 1 FROM generate_series(1, cardinality($1::text[])) AS i
-                    WHERE strpos(p.name, ($1::text[])[i]) = 0
-                      AND coalesce(u.display_name, '') !~ ($2::text[])[i])
- ORDER BY CASE WHEN p.name = $3::text THEN 0
-               WHEN starts_with(p.name, $3::text) THEN 1
-               WHEN coalesce(u.display_name, '') ~ ('(^|[\u0020\u0009\u000a\u000d])' || $4::text) THEN 2
+ CROSS JOIN LATERAL (
+       SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM generate_series(1, cardinality($1::text[])) AS i
+                                     WHERE strpos(p.name, ($1::text[])[i]) = 0
+                                       AND coalesce(u.display_name, '') !~ ($2::text[])[i]) THEN 2
+                   WHEN $3::real <= 1 THEN GREATEST(strict_word_similarity($4::text, p.name),
+                                                                 strict_word_similarity($4::text, coalesce(u.display_name, '')))
+                   ELSE 0 END AS score OFFSET 0) m
+ WHERE p.kind = 'user' AND m.score >= $3::real
+ ORDER BY CASE WHEN p.name = $4::text THEN 0
+               WHEN starts_with(p.name, $4::text) THEN 1
+               WHEN coalesce(u.display_name, '') ~ ('(^|[\u0020\u0009\u000a\u000d])' || $5::text) THEN 2
                ELSE 3 END,
-          u.list_key
- LIMIT $5::int
+          m.score DESC, u.list_key
+ LIMIT $6::int
 `
 
 type SearchUsersParams struct {
 	Terms       []string
 	Patterns    []string
+	Least       float32
 	Text        string
 	TextPattern string
 	MaxRows     int32
@@ -532,10 +565,15 @@ type SearchUsersRow struct {
 // patterns of textfold (terms side by side with their patterns, text_pattern the text's), so a letter outside ASCII matches in either
 // case (Q-HA-511). At most max_rows; the caller asks for one more than it shows. The avatar's digest is what a field that names a
 // person shows beside the name (R-UI-150).
+//
+// Here and in the three statements after it, a name that does not hold the text but is like it comes last, the most similar first
+// (Q-API-7500): m.score is 2 for a name every term is part of, else pg_trgm's strict_word_similarity of the text and the name when it
+// reaches least (textfold.LeastSimilarity: 2 for a text without the similar rung), OFFSET 0 computes it once a row.
 func (q *Queries) SearchUsers(ctx context.Context, arg SearchUsersParams) ([]SearchUsersRow, error) {
 	rows, err := q.db.Query(ctx, searchUsers,
 		arg.Terms,
 		arg.Patterns,
+		arg.Least,
 		arg.Text,
 		arg.TextPattern,
 		arg.MaxRows,

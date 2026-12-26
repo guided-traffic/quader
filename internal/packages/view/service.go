@@ -95,22 +95,38 @@ func (s *Service) read(ctx context.Context, fn func(*q.Queries) error) error {
 const readSettings = "SELECT set_config('jit', 'off', true), set_config('pg_trgm.similarity_threshold', '" +
 	textfold.SimilarityThreshold + "', true)"
 
-// SimilarRe is the expression of the names that hold a word of the vocabulary like the text as a whole word (SearchSimilarWords,
+// SimilarRe is the expression of the names that hold a word of the vocabulary like the text as a whole word ([similarWords],
 // textfold.WholeWords), "" for a text shorter than textfold.MinSimilar or without similar words. The similar rung of the package
 // searches reads it (Q-API-500).
 func SimilarRe(ctx context.Context, qs *q.Queries, text string) (string, error) {
+	words, err := similarWords(ctx, qs, text)
+	return textfold.WholeWords(words), err
+}
+
+// SimilarWords are the words of the vocabulary most like the folded text, the most similar first (Q-API-500), for a search of names
+// outside the package statements (the documentation's, Q-ANS-20240).
+func (s *Service) SimilarWords(ctx context.Context, text string) (words []string, err error) {
 	if !textfold.HasSimilar(text) {
-		return "", nil
+		return nil, nil
+	}
+	err = s.read(ctx, func(qs *q.Queries) (err error) {
+		words, err = similarWords(ctx, qs, text)
+		return err
+	})
+	return words, err
+}
+
+// similarWords reads the similar words in a transaction with the service's settings (SearchSimilarWords).
+func similarWords(ctx context.Context, qs *q.Queries, text string) ([]string, error) {
+	if !textfold.HasSimilar(text) {
+		return nil, nil
 	}
 	rows, err := qs.SearchSimilarWords(ctx, q.SearchSimilarWordsParams{NameText: text, MaxRows: textfold.SimilarWords})
-	if err != nil {
-		return "", err
-	}
 	words := make([]string, len(rows))
 	for i, r := range rows {
 		words[i] = r.Word
 	}
-	return textfold.WholeWords(words), nil
+	return words, err
 }
 
 // tooBroad refuses a list whose parameter param matches more than one request decides.

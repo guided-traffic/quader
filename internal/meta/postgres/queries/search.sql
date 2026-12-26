@@ -93,20 +93,28 @@ SELECT p.key, p.display_name, p.visibility
 -- patterns of textfold (terms side by side with their patterns, text_pattern the text's), so a letter outside ASCII matches in either
 -- case (Q-HA-511). At most max_rows; the caller asks for one more than it shows. The avatar's digest is what a field that names a
 -- person shows beside the name (R-UI-150).
+--
+-- Here and in the three statements after it, a name that does not hold the text but is like it comes last, the most similar first
+-- (Q-API-7500): m.score is 2 for a name every term is part of, else pg_trgm's strict_word_similarity of the text and the name when it
+-- reaches least (textfold.LeastSimilarity: 2 for a text without the similar rung), OFFSET 0 computes it once a row.
 SELECT p.id::text AS id, p.name AS username, u.display_name, (p.status = 'disabled')::boolean AS disabled,
        coalesce(encode(a.blob_sha256, 'hex'), '')::text AS avatar_sha256, u.origin
   FROM principal p
   JOIN app_user u ON u.principal_id = p.id
   LEFT JOIN avatars a ON a.user_id = p.id AND a.part = 'icon'
- WHERE p.kind = 'user'
-   AND NOT EXISTS (SELECT 1 FROM generate_series(1, cardinality(sqlc.arg(terms)::text[])) AS i
-                    WHERE strpos(p.name, (sqlc.arg(terms)::text[])[i]) = 0
-                      AND coalesce(u.display_name, '') !~ (sqlc.arg(patterns)::text[])[i])
+ CROSS JOIN LATERAL (
+       SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM generate_series(1, cardinality(sqlc.arg(terms)::text[])) AS i
+                                     WHERE strpos(p.name, (sqlc.arg(terms)::text[])[i]) = 0
+                                       AND coalesce(u.display_name, '') !~ (sqlc.arg(patterns)::text[])[i]) THEN 2
+                   WHEN sqlc.arg(least)::real <= 1 THEN GREATEST(strict_word_similarity(sqlc.arg(text)::text, p.name),
+                                                                 strict_word_similarity(sqlc.arg(text)::text, coalesce(u.display_name, '')))
+                   ELSE 0 END AS score OFFSET 0) m
+ WHERE p.kind = 'user' AND m.score >= sqlc.arg(least)::real
  ORDER BY CASE WHEN p.name = sqlc.arg(text)::text THEN 0
                WHEN starts_with(p.name, sqlc.arg(text)::text) THEN 1
                WHEN coalesce(u.display_name, '') ~ ('(^|[\u0020\u0009\u000a\u000d])' || sqlc.arg(text_pattern)::text) THEN 2
                ELSE 3 END,
-          u.list_key
+          m.score DESC, u.list_key
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: SearchGroups :many
@@ -116,12 +124,15 @@ SELECT p.id::text AS id, p.name AS username, u.display_name, (p.status = 'disabl
 SELECT p.name, g.description
   FROM principal p
   JOIN user_group g ON g.principal_id = p.id
- WHERE p.kind = 'group'
-   AND NOT EXISTS (SELECT 1 FROM unnest(sqlc.arg(terms)::text[]) t WHERE strpos(p.name, t) = 0)
+ CROSS JOIN LATERAL (
+       SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM unnest(sqlc.arg(terms)::text[]) t WHERE strpos(p.name, t) = 0) THEN 2
+                   WHEN sqlc.arg(least)::real <= 1 THEN strict_word_similarity(sqlc.arg(text)::text, p.name)
+                   ELSE 0 END AS score OFFSET 0) m
+ WHERE p.kind = 'group' AND m.score >= sqlc.arg(least)::real
  ORDER BY CASE WHEN p.name = sqlc.arg(text)::text THEN 0
                WHEN starts_with(p.name, sqlc.arg(text)::text) THEN 1
                ELSE 3 END,
-          p.name COLLATE "C"
+          m.score DESC, p.name COLLATE "C"
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: SearchServiceAccounts :many
@@ -133,12 +144,15 @@ SELECT p.name, s.description, coalesce(pr.key, '')::text AS project_key
   FROM principal p
   JOIN service_account s ON s.principal_id = p.id
   LEFT JOIN project pr ON pr.id = s.project_id
- WHERE p.kind = 'service_account' AND p.status = 'active'
-   AND NOT EXISTS (SELECT 1 FROM unnest(sqlc.arg(terms)::text[]) t WHERE strpos(p.name, t) = 0)
+ CROSS JOIN LATERAL (
+       SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM unnest(sqlc.arg(terms)::text[]) t WHERE strpos(p.name, t) = 0) THEN 2
+                   WHEN sqlc.arg(least)::real <= 1 THEN strict_word_similarity(sqlc.arg(text)::text, p.name)
+                   ELSE 0 END AS score OFFSET 0) m
+ WHERE p.kind = 'service_account' AND p.status = 'active' AND m.score >= sqlc.arg(least)::real
  ORDER BY CASE WHEN p.name = sqlc.arg(text)::text THEN 0
                WHEN starts_with(p.name, sqlc.arg(text)::text) THEN 1
                ELSE 3 END,
-          p.name COLLATE "C"
+          m.score DESC, p.name COLLATE "C"
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: SearchTokens :many
@@ -146,7 +160,8 @@ SELECT p.name, s.description, coalesce(pr.key, '')::text AS project_key
 -- term is part of the description, of the hint, of the owner's name or of the technical token's name (the description and the hint are
 -- matched by the patterns of textfold, as a display name is, the names, which hold no capital letter, by the folded terms), or whose hint
 -- begins the text as typed (value, not folded: a token's value has capitals), so that a token pasted whole finds its token. A CI token (cit) is left out: a job's token lives minutes, and its events are found by the CI identity,
--- the actor. Active tokens first, then the newest; revoked and expired ones are found too, their events stay in the log. At most
+-- the actor. Active tokens first, then the newest; revoked and expired ones are found too, their events stay in the log. A token whose
+-- description or one of whose names is like the text (never its hint) comes last. At most
 -- max_rows. The statement reads the table of tokens through no index of the text: its cost grows with the tokens of pat and sat kept.
 SELECT t.id::text AS id, t.type, t.description, t.hint, p.kind AS owner_kind, p.name AS owner_name,
        coalesce(tt.name, '')::text AS technical_token,
@@ -156,12 +171,17 @@ SELECT t.id::text AS id, t.type, t.description, t.hint, p.kind AS owner_kind, p.
   FROM api_token t
   JOIN principal p ON p.id = t.principal_id
   LEFT JOIN technical_token tt ON tt.id = t.technical_token_id
- WHERE t.type IN ('pat', 'sat')
-   AND (starts_with(sqlc.arg(value)::text, t.hint)
-        OR NOT EXISTS (SELECT 1 FROM generate_series(1, cardinality(sqlc.arg(terms)::text[])) AS i
-                        WHERE t.hint !~ (sqlc.arg(patterns)::text[])[i]
-                          AND strpos(p.name, (sqlc.arg(terms)::text[])[i]) = 0
-                          AND strpos(coalesce(tt.name, ''), (sqlc.arg(terms)::text[])[i]) = 0
-                          AND t.description !~ (sqlc.arg(patterns)::text[])[i]))
- ORDER BY (t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())) DESC, t.created_at DESC, t.id
+ CROSS JOIN LATERAL (
+       SELECT CASE WHEN starts_with(sqlc.arg(value)::text, t.hint)
+                     OR NOT EXISTS (SELECT 1 FROM generate_series(1, cardinality(sqlc.arg(terms)::text[])) AS i
+                                     WHERE t.hint !~ (sqlc.arg(patterns)::text[])[i]
+                                       AND strpos(p.name, (sqlc.arg(terms)::text[])[i]) = 0
+                                       AND strpos(coalesce(tt.name, ''), (sqlc.arg(terms)::text[])[i]) = 0
+                                       AND t.description !~ (sqlc.arg(patterns)::text[])[i]) THEN 2
+                   WHEN sqlc.arg(least)::real <= 1 THEN GREATEST(strict_word_similarity(sqlc.arg(text)::text, p.name),
+                                                                 strict_word_similarity(sqlc.arg(text)::text, coalesce(tt.name, '')),
+                                                                 strict_word_similarity(sqlc.arg(text)::text, t.description))
+                   ELSE 0 END AS score OFFSET 0) m
+ WHERE t.type IN ('pat', 'sat') AND m.score >= sqlc.arg(least)::real
+ ORDER BY m.score DESC, (t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())) DESC, t.created_at DESC, t.id
  LIMIT sqlc.arg(max_rows)::int;

@@ -15,7 +15,8 @@ import (
 
 // TestR_ANS_058_TheDocumentationSearchCostsAFixedNumberOfStatements: a search of the documentation across collections runs the same
 // statements, each as often, with 10 and with 10,000 entries in 20 collections (R-ANS-058, Q-ANS-127): the newest versions are one
-// statement, the entries one, and nothing runs per collection or per entry. The rows are written directly: 20 collections of one version
+// statement, the entries one, and nothing runs per collection or per entry; a misspelled text adds the similar words and their candidates
+// (Q-ANS-20240). The rows are written directly: 20 collections of one version
 // each, every one with 500 modules whose names and short descriptions hold the text, in the end.
 func TestR_ANS_058_TheDocumentationSearchCostsAFixedNumberOfStatements(t *testing.T) {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "querybudget"})
@@ -40,9 +41,11 @@ func TestR_ANS_058_TheDocumentationSearchCostsAFixedNumberOfStatements(t *testin
 	rt := testenv.NewRequestTransactions()
 	st.FoldText() // the rows went in by SQL: `quader migrate` folds their names (Q-HA-511)
 	r := st.Start(t, testenv.ReplicaOptions{Name: "web-docs", Database: []postgres.Option{rt.Option()}})
-	const path = "/api/v1/search/documentation?q=budget&limit=25"
+	// A page the ten entries fill, so that the similar rung runs for neither (Q-ANS-20240); the misspelled text runs it for both.
+	const path, misspelled = "/api/v1/search/documentation?q=budget&limit=5", "/api/v1/search/documentation?q=budgett&limit=5"
+	st.Exec(`INSERT INTO search_words (word) VALUES ('budget') ON CONFLICT DO NOTHING`) // the word the data port adds with the entries
 
-	measure := func(t *testing.T) (map[string]int, int, time.Duration) {
+	measure := func(t *testing.T, path string) (map[string]int, int, time.Duration) {
 		t.Helper()
 		if a := st.Do(r, "GET", path, tok, nil); a.Status != http.StatusOK {
 			t.Fatalf("warm-up: %d %s", a.Status, a.Body)
@@ -63,15 +66,21 @@ func TestR_ANS_058_TheDocumentationSearchCostsAFixedNumberOfStatements(t *testin
 		few, total := leastOf(rounds)
 		return few, total, took
 	}
-	few, fewTotal, fewTook := measure(t)
+	few, fewTotal, fewTook := measure(t, path)
+	fewLike, _, _ := measure(t, misspelled)
 	st.Exec(`DELETE FROM ansible_doc_entries`)
 	seed(1, 500)
 	st.Exec(`ANALYZE ansible_doc_entries`)
 	if n := st.Number(`SELECT count(*) FROM ansible_doc_entries`); n != 10_000 {
 		t.Fatalf("seeded %d entries", n)
 	}
-	many, manyTotal, manyTook := measure(t)
+	many, manyTotal, manyTook := measure(t, path)
+	manyLike, _, likeTook := measure(t, misspelled)
 	t.Logf("10 entries: %d statements (%s), %s; 10,000 entries: %d statements (%s), %s", fewTotal, describe(few), fewTook, manyTotal, describe(many), manyTook)
+	t.Logf("a misspelled text, 10,000 entries: %s, %s", describe(manyLike), likeTook)
+	if !maps.Equal(fewLike, manyLike) || manyLike["SearchSimilarWords"] != 1 || manyLike["AnsibleDocsCandidates"] != 2 || manyLike["AnsibleDocsSearch"] != 1 {
+		t.Errorf("Q-ANS-20240 the statements of a misspelled text: with 10 entries %s, with 10,000 %s", describe(fewLike), describe(manyLike))
+	}
 	if !maps.Equal(few, many) {
 		t.Errorf("R-ANS-058 the statements differ: with 10 entries %s, with 10,000 %s", describe(few), describe(many))
 	}

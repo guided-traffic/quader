@@ -5,9 +5,11 @@ package search
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/textfold"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -257,6 +259,98 @@ func TestR_API_062_SuggestionsAreRankedByTheirNames(t *testing.T) {
 		for _, q := range []string{"kit:*|!x", "a & b", "'kit'", "kit%", "k_t"} {
 			if a := f.get(f.tokFrank, "kind=package&q="+strings.NewReplacer("&", "%26", "%", "%25", "|", "%7C", "'", "%27", " ", "+").Replace(q)); a.Status != 200 {
 				t.Fatalf("q=%s: %d %s", q, a.Status, a.Body)
+			}
+		}
+	})
+}
+
+// TestR_API_062_AMisspelledNameIsFoundInEveryKind: the similar rung of the kinds that need no vocabulary (R-API-062, Q-API-7500): a
+// repository, a project, a user, a group, a service account and a token are suggested for a text of one word that their name does not
+// hold but resembles, after every name that holds it and only to who may read them; the lists of the results page answer the similar
+// names when no name holds the text.
+func TestR_API_062_AMisspelledNameIsFoundInEveryKind(t *testing.T) {
+	f := newFixture(t)
+	f.st.ServiceAccount("deploybot")
+	t.Run("R-API-062 a repository: Frank finds npm-internal by intrnal, Erin, who may not read it, nothing", func(t *testing.T) {
+		f := f.at(t)
+		if got := f.suggest(f.tokFrank, "intrnal", "&kind=repository").repos(); !slices.Equal(got, []string{"web/npm-internal"}) {
+			t.Fatalf("Frank: %v", got)
+		}
+		if got := f.suggest(f.tokErin, "intrnal", "&kind=repository"); len(got.repos()) != 0 || got.Repositories.More {
+			t.Fatalf("Erin: %v more=%v", got.repos(), got.Repositories.More)
+		}
+	})
+	t.Run("R-API-062 a name that holds the text comes before one that resembles it", func(t *testing.T) {
+		f := f.at(t)
+		if got := f.suggest(f.tokAda, "internl", "&kind=repository").repos(); !slices.Equal(got, []string{"web/internl-docs", "web/npm-internal"}) {
+			t.Fatalf("%v", got)
+		}
+	})
+	t.Run("R-API-062 a project, a user by both names, a group, a service account and a token", func(t *testing.T) {
+		f := f.at(t)
+		if got := f.suggest(f.tokAda, "mobille", "&kind=project"); len(got.Projects.Items) != 1 || got.Projects.Items[0].Key != "mobile" {
+			t.Errorf("projects %+v", got.Projects)
+		}
+		for q, want := range map[string]string{"carool": "carol", "extrnal": "erin"} {
+			if got := f.suggest(f.tokAda, q, "&kind=user"); len(got.Users.Items) != 1 || got.Users.Items[0].Username != want {
+				t.Errorf("q=%s: users %+v, want %s", q, got.Users, want)
+			}
+		}
+		if got := f.suggest(f.tokAda, "leadss", "&kind=group"); len(got.Groups.Items) != 1 || got.Groups.Items[0].Name != "web-leads" {
+			t.Errorf("groups %+v", got.Groups)
+		}
+		if got := f.suggest(f.tokAda, "deplybot", "&kind=service_account"); len(got.ServiceAccounts.Items) != 1 || got.ServiceAccounts.Items[0].Name != "deploybot" {
+			t.Errorf("service accounts %+v", got.ServiceAccounts)
+		}
+		if got := f.suggest(f.tokAda, "carool", "&kind=token"); len(got.Tokens.Items) != 1 || got.Tokens.Items[0].Owner.Name != "carol" {
+			t.Errorf("tokens %+v", got.Tokens)
+		}
+	})
+	t.Run("R-API-062 the lists of the results page name what only resembles the text when nothing holds it", func(t *testing.T) {
+		f := f.at(t)
+		names := func(tok, path string) (out []string) {
+			a := f.st.Do(f.r, "GET", path, tok, nil)
+			if a.Status != 200 {
+				t.Fatalf("%s: %d %s", path, a.Status, a.Body)
+			}
+			for _, i := range a.JSON(t)["items"].([]any) {
+				out = append(out, fmt.Sprint(i.(map[string]any)["key"]))
+			}
+			return out
+		}
+		if got := names(f.tokFrank, "/api/v1/repositories?q=intrnal"); !slices.Equal(got, []string{"npm-internal"}) {
+			t.Errorf("Frank's repositories for intrnal: %v", got)
+		}
+		if got := names(f.tokErin, "/api/v1/repositories?q=intrnal"); len(got) != 0 {
+			t.Errorf("Erin's repositories for intrnal: %v", got)
+		}
+		if got := names(f.tokAda, "/api/v1/repositories?q=internl"); !slices.Equal(got, []string{"internl-docs"}) {
+			t.Errorf("the repositories for internl, which one name holds: %v", got)
+		}
+		if got := names(f.tokAda, "/api/v1/projects?q=mobille"); !slices.Equal(got, []string{"mobile"}) {
+			t.Errorf("the projects for mobille: %v", got)
+		}
+		if got := names(f.tokFrank, "/api/v1/projects?q=mobille"); len(got) != 0 {
+			t.Errorf("Frank's projects for mobille, which is private: %v", got)
+		}
+	})
+	t.Run("R-API-062 the likeness computed in Go is the database's", func(t *testing.T) {
+		f := f.at(t)
+		for _, c := range [][2]string{
+			{"intrnal", "web/npm-internal"},
+			{"plugn", "plugin"},
+			{"pluginn", "my-plugin-docs"},
+			{"plugen", "plugin"},
+			{"pluign", "plugin"},
+			{"npmlocal", "npm-local"},
+			{"libs", "libfoo"},
+			{"lman", "Hans \u00d6lmann"},
+			{"team1", "team2/x"},
+			{"aaaa", "aaa-aaaaab"},
+		} {
+			want := f.st.Text(`SELECT (CASE WHEN s >= $3::real THEN s ELSE 0 END)::text FROM (SELECT strict_word_similarity($1, $2) AS s) x`, c[0], c[1], textfold.SimilarityThreshold)
+			if got := strconv.FormatFloat(float64(textfold.NewLikeness(c[0]).Of(c[1])), 'g', -1, 32); got != want {
+				t.Errorf("%q and %q: %s, the database says %s", c[0], c[1], got, want)
 			}
 		}
 	})

@@ -707,7 +707,9 @@ Priority: **MVP** · Covers: REPO-007, REPO-057, REPO-058, API-060, API-061
 
 - Filters: `class`, `format` and `visibility` take comma-separated lists (`visibility` matches the artifacts level,
   [api-and-ui.md](api-and-ui.md) R-API-057); `q` matches the key, `<project>/<key>` and the description case-insensitively
-  ([Q-API-279](api-and-ui.md#q-api-279--the-repository-lists-q-matches-the-qualified-name)); `name` keeps the named
+  ([Q-API-279](api-and-ui.md#q-api-279--the-repository-lists-q-matches-the-qualified-name)), and `<project>/<key>` by a similar spelling when
+  nothing the caller sees holds it
+  ([Q-API-7501](api-and-ui.md#q-api-7501--a-list-in-the-order-of-the-name-answers-similar-names-only-when-no-name-holds-the-text)); `name` keeps the named
   repositories, qualified names repeated or comma-separated, at most 50, on the instance-wide list only ([api-and-ui.md](api-and-ui.md)
   R-API-063); `project` filters by project key; `state=inactive` returns disabled
   repositories, offline remote repositories and remote repositories whose circuit is open

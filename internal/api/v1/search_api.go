@@ -309,13 +309,14 @@ func (s *Server) listedUpstream(ctx context.Context, names []qname.Repo, readsCo
 func repositorySuggestions(sr suggestRequest, facts []authz.RepositoryFacts, visible func([]qname.Repo) ([]qname.Repo, error)) (*gen.RepositorySuggestions, error) {
 	matches := map[qname.Repo]ranked[gen.RepositorySuggestion]{}
 	names := make([]qname.Repo, 0, len(facts))
+	like := textfold.NewLikeness(sr.text)
 	for _, f := range facts {
-		rank := repositoryRank(sr.text, sr.terms, f.Name)
+		rank, score := orSimilar(repositoryRank(sr.text, sr.terms, f.Name), like, f.Name.String())
 		if rank < 0 {
 			continue
 		}
 		names = append(names, f.Name)
-		matches[f.Name] = ranked[gen.RepositorySuggestion]{rank: rank, order: f.Name.String(), item: gen.RepositorySuggestion{
+		matches[f.Name] = ranked[gen.RepositorySuggestion]{rank: rank, score: score, order: f.Name.String(), item: gen.RepositorySuggestion{
 			Project: f.Name.Project, Key: f.Name.Key, Format: f.Format, Class: gen.RepositorySuggestionClass(f.Class),
 		}}
 	}
@@ -408,12 +409,13 @@ func (s *Server) suggestProjects(r *http.Request, sr suggestRequest) (*gen.Proje
 // projectSuggestions keeps the projects that match the text and that listed admits, ranks them and cuts them at the limit.
 func projectSuggestions(sr suggestRequest, rows []q.SearchProjectsRow, listed func(key, visibility string) bool) *gen.ProjectSuggestions {
 	kept := make([]ranked[gen.ProjectSuggestion], 0, len(rows))
+	like := textfold.NewLikeness(sr.text)
 	for _, p := range rows {
 		if !listed(p.Key, p.Visibility) {
 			continue
 		}
-		if rank := projectRank(sr.text, sr.terms, p.Key, p.DisplayName); rank >= 0 {
-			kept = append(kept, ranked[gen.ProjectSuggestion]{rank: rank, order: p.Key, item: gen.ProjectSuggestion{Key: p.Key, DisplayName: p.DisplayName}})
+		if rank, score := orSimilar(projectRank(sr.text, sr.terms, p.Key, p.DisplayName), like, p.Key, p.DisplayName); rank >= 0 {
+			kept = append(kept, ranked[gen.ProjectSuggestion]{rank: rank, score: score, order: p.Key, item: gen.ProjectSuggestion{Key: p.Key, DisplayName: p.DisplayName}})
 		}
 	}
 	items, more := cutRanked(kept, sr.limit)
@@ -468,7 +470,7 @@ func (s *Server) suggestTokens(ctx context.Context, sr suggestRequest) (*gen.Tok
 	if m == nil {
 		return nil, unavailable("The identity store")
 	}
-	tokens, more, err := m.SuggestTokens(ctx, sr.typed, sr.terms, sr.limit)
+	tokens, more, err := m.SuggestTokens(ctx, sr.typed, sr.text, sr.terms, sr.limit)
 	if err != nil {
 		return nil, err
 	}

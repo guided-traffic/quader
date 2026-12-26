@@ -1,14 +1,15 @@
 # Searching names
 
-The searches of names that run on trigrams: the file search (`GET /api/v1/search/items`, R-API-028), the suggestions' kinds `file` and
+The searches of names. On the trigram indexes: the file search (`GET /api/v1/search/items`, R-API-028), the suggestions' kinds `file` and
 `package` (R-API-060 to R-API-064), the package list's text (`GET /api/v1/packages?q=`, R-API-029), and the similar rung of NuGet's
-protocol search and autocomplete ([nuget.md](nuget.md#search), Q-NUGET-180). The rules are in
+protocol search and autocomplete ([nuget.md](nuget.md#search), Q-NUGET-180). The other kinds of the suggestions and the documentation
+across collections match in their own way ([below](#the-other-searches)). The rules are in
 [api-and-ui.md](../spec/api-and-ui.md) (R-API-028, Q-API-274, Q-API-500 to Q-API-503); what a caller may learn through them is in
 [security/search.md](../security/search.md).
 
 ## The ladder
 
-Every one of these searches matches a folded name ([textfold](../../internal/textfold/textfold.go), Q-HA-511) on one ladder, best first
+Every search on the trigram indexes matches a folded name ([textfold](../../internal/textfold/textfold.go), Q-HA-511) on one ladder, best first
 ([match.go](../../internal/textfold/match.go), `textfold.Match`):
 
 | Rung | The name … | Read through | From |
@@ -96,8 +97,25 @@ The top bar's field and the results page are the web UI's ([R-UI-095 to R-UI-099
 - **The length of the text**: 256 characters in a list (`edge.CheckFilter`), 100 in the suggestions; `textfold.Pattern`, which the formats'
   own texts are searched with, matches nothing above 1,024 code points (Q-API-640).
 - **The vocabulary** (`search_words`, 00214): the words of every file's and package's folded names, added by triggers on `items` and
-  `packages` (`search_words_of`), 9,894 words for the 1,020,000 names below. It is what keeps the similar rung's cost independent of
+  `packages` (`search_words_of`), and of the documentation entries' names, added by `PutDocs`; 9,894 words for the 1,020,000 names below. It is what keeps the similar rung's cost independent of
   how many names hold a word.
+
+## The other searches
+
+| Search | A name that holds the text | A name like it (one word of 4 characters or more) | Cost |
+|---|---|---|---|
+| Suggested repositories and projects ([search_match.go](../../internal/api/v1/search_match.go) `orSimilar`) | `repositoryRank`, `projectRank`: 0 to 3 | rank 4: `textfold.Likeness`, pg_trgm's `strict_word_similarity` in Go | every row, in memory |
+| Suggested users, groups, service accounts, tokens ([search.sql](../../internal/meta/postgres/queries/search.sql)) | `m.score` 2 | `m.score`: `strict_word_similarity` ≥ `least` (`textfold.LeastSimilarity`: 0.4, or 2 for a text without the rung) | every row of the kind, once (`OFFSET 0`) |
+| The lists `GET /api/v1/repositories?q=`, `GET /api/v1/projects?q=` | `queryMatches`, `projectMatches` | a second pass over the rows, only when the first found nothing the caller sees (Q-API-7501) | every row, in memory |
+| The documentation across collections ([docs_search_api.go](../../internal/api/v1/docs_search_api.go) `docSearch`) | tiers 0 to 3, through the index of the words | tiers 4 to 11, `3 +` the place of the similar word: `SearchSimilarWords`, then the same statements with any of the 8 words, only when the page has room (Q-ANS-20240) | the versions with such an entry |
+
+- **Two measures, one threshold.** `strict_word_similarity` compares the text with the closest run of whole words of a name, `similarity`
+  with one word of the vocabulary. They agree where one word is meant; the first also finds `npmlocal` for `npm-local`. The integration test
+  `TestR_API_062_AMisspelledNameIsFoundInEveryKind` holds `Likeness` to PostgreSQL's number.
+- **Measured once** (2026-12-26, a throwaway PostgreSQL 18.7, 50,000 rows like users', the machine loaded): `strict_word_similarity` 206 ms,
+  each word of the name by `similarity` 346 ms, by `search_words_of` 576 to 636 ms.
+- **Who takes a similar name.** `holdsText` of [search-text.ts](../../web/src/app/shared/ui/search-text.ts) marks a suggestion whose names do
+  not hold the text, so that Enter alone never takes it in the principal fields and the audit log's search.
 
 ## Measured at 1,000,000 files
 
@@ -150,8 +168,11 @@ them (84 and 37 µs a row); the trigger alone added about 12 % in the comparison
 
 ## What is not built
 
-- The other searches (repositories, projects, people, tokens, the documentation) are not on the ladder
-  ([H-2613](../spec/api-and-ui.md#h-2613--the-other-searches-are-not-on-the-ladder-yet)).
+- The similar names of a Bastion's searches: its package search finds a part of a name, its documentation search the start of a word
+  (R-BAS-125).
+- A mark **Similar name** on a suggested repository, project, person or documentation entry: only a file's and a package's answer carry
+  `match`.
+- A similar name for a text of several words, in any search.
 - A name wholly outside ASCII gets no trigrams under the C character type ([H-2612](../spec/api-and-ui.md#h-2612--a-name-of-letters-outside-ascii-is-matched-as-a-part-through-a-wider-read)),
   and two swapped letters are no similar name ([H-2614](../spec/api-and-ui.md#h-2614--two-letters-swapped-in-a-short-word-are-not-found-as-a-similar-name)).
 - The similar rung follows the 8 words of all names most like the text, readable or not

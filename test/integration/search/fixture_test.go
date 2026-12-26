@@ -21,6 +21,7 @@ import (
 //	  npm-private  private, hideExistence false
 //	  npm-all      virtual, internal, over the three
 //	  npm, npm-local, my-npm   private (the ranks of R-API-062)
+//	  internl-docs             private, a name that holds a misspelled text npm-internal resembles
 //	  asked        remote, internal, delivers only what a rule allows: quokka-part 1.0.0 (what an examination withholds, R-CUR-015)
 //	mobile         private, with npm-local
 //
@@ -63,7 +64,7 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{t: t, st: st}
 	st.Project("web")
 	st.Exec(`UPDATE project SET visibility = 'public' WHERE key = 'web'`)
-	for _, k := range []string{"npm-public", "npm-internal", "npm", "npm-local", "my-npm"} {
+	for _, k := range []string{"npm-public", "npm-internal", "npm", "npm-local", "my-npm", "internl-docs"} {
 		st.RepositoryIn("web", k, "local", "npm", `{}`)
 	}
 	st.RepositoryIn("web", "npm-private", "local", "npm", `{"hideExistence":"false"}`)

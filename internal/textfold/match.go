@@ -62,6 +62,21 @@ const MinSimilar = 4
 // short word stay below it (pluign: 0.27, H-2614).
 const SimilarityThreshold = "0.4"
 
+// similarityThreshold is [SimilarityThreshold] as the database compares it, a real.
+const similarityThreshold float32 = 0.4
+
+// LeastSimilarity is the least similarity of a similar name the statements over a small table take (Q-API-7500): the threshold for a
+// folded text with the similar rung ([HasSimilar]), above every similarity for another.
+func LeastSimilarity(text string) float32 {
+	if HasSimilar(text) {
+		return similarityThreshold
+	}
+	return noSimilarity
+}
+
+// noSimilarity is above every similarity, whose greatest is 1, and equal to the score those statements give a name that holds the text.
+const noSimilarity float32 = 2
+
 // HasSimilar reports whether the similar rung runs for a folded text: one word (no separator of [WordStart] in it) of at least
 // [MinSimilar] characters. A text of several words is no word to compare with the vocabulary's words: "team-a" would find every name
 // with the word team.
@@ -177,7 +192,13 @@ func WordStart(text string) string {
 // WholeWords is the regular expression in PostgreSQL's syntax that matches a folded name holding one of the words as a whole word:
 // between the start or a separator of [WordStart] and the end or such a separator. "" for no word. Every code point of a word is an
 // escape, so nothing of it is an operator, and pg_trgm reads the words' trigrams from the expression.
-func WholeWords(words []string) string {
+func WholeWords(words []string) string { return wholeWords(words, RegexpLiteral) }
+
+// WholeWordsAnyCase is [WholeWords] for a column that is not stored folded: every code point of a word stands for its case folding class,
+// as in [Pattern].
+func WholeWordsAnyCase(words []string) string { return wholeWords(words, Pattern) }
+
+func wholeWords(words []string, literal func(string) string) string {
 	if len(words) == 0 {
 		return ""
 	}
@@ -188,7 +209,7 @@ func WholeWords(words []string) string {
 		if i > 0 {
 			b.WriteByte('|')
 		}
-		b.WriteString(RegexpLiteral(w))
+		b.WriteString(literal(w))
 	}
 	b.WriteByte(')')
 	b.WriteString(wordEnd)

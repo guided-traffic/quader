@@ -26,6 +26,10 @@ what the browser keeps.
   (a person, a service account's technical token, a CI token, through a Bastion as at the main door; R-AUTHZ-030), so a user flagged
   external gets what grants, roles and `public` give it; a token's scope narrows grants and `internal`, not `public`; an endpoint's
   exposure rules narrow every caller on it.
+- A name only like the text (R-API-062) is decided as one that holds it. For repositories, projects, users, groups, service accounts and
+  tokens the text is compared with each name itself, so no other name decides what is found (Q-API-7500). A token's hint is never
+  compared, so a mistyped token value finds nothing by likeness. A field that names a principal, and the audit log's search, never take
+  such a match by a bare Enter: a policy or a filter names who was typed or chosen.
 - The suggestions are filtered before they are ranked and cut ([search_match.go](../../internal/api/v1/search_match.go)
   `cutRanked` receives readable matches only), and `more` reports only a readable match the answer left out. A repository the
   caller does not read at all contributes no row to any statement, so a name added to it or removed from it changes neither the
@@ -93,7 +97,7 @@ format. Subject: the names, paths, sizes, digests and times of files, which the 
   cursor is sealed as every list's ([api-edge.md](api-edge.md#the-cursors-of-the-lists)) and opens only for the same filters and sort,
   so a hidden row's position cannot be carried into another search. It is not bound to the caller: passed on, it gives another caller
   only the place to continue its own list.
-- **The vocabulary is not answered.** The similar rung picks its words from the words of every name (`search_words`, readable or
+- **The vocabulary is not answered.** The similar rung of files, packages and the documentation across collections picks its words from the words of every name (`search_words`, readable or
   not) and answers only the caller's rows that hold them; no word is in the answer, and which 8 words are followed depends on names
   outside the caller's reach ([H-2616](../spec/api-and-ui.md#h-2616--the-similar-rung-follows-the-8-words-of-all-names-most-like-the-text-readable-or-not)).
   NuGet's protocol search and autocomplete follow the same words into one repository's IDs (Q-NUGET-180 of

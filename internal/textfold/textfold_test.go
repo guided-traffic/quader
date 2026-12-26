@@ -174,3 +174,10 @@ func goSyntax(p string) string {
 	}
 	return b.String()
 }
+
+// TestR_ANS_058_TheQueryOfAnyOfSeveralWords: the question of the similar words asks for one of them, each a prefix.
+func TestR_ANS_058_TheQueryOfAnyOfSeveralWords(t *testing.T) {
+	if got := AnyPrefixQuery([]string{"container", "-", "contain"}); got != "'container':* | 'contain':*" {
+		t.Errorf("AnyPrefixQuery: %s", got)
+	}
+}

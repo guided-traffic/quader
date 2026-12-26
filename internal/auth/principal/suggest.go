@@ -9,7 +9,8 @@ import (
 
 // The users, groups and service accounts of the search field's suggestions (R-API-060 to R-API-062) and of the fields of the
 // admin area that name a principal (R-UI-150): one statement each, ranked in the statement and cut at limit + 1, for a holder of
-// identities:read, which the API checks before it asks (Q-API-272).
+// identities:read, which the API checks before it asks (Q-API-272). Below the names that hold the text each statement answers those
+// that are like it (textfold.LeastSimilarity, Q-API-7500).
 
 // UserSuggestion is a user as a suggestion names it.
 type UserSuggestion struct {
@@ -36,7 +37,7 @@ func (m *Manager) SuggestUsers(ctx context.Context, text string, terms []string,
 	}
 	err := m.db.Read(ctx, func(db q.DBTX) error {
 		rows, err := q.New(db).SearchUsers(ctx, q.SearchUsersParams{
-			Terms: terms, Patterns: patterns, Text: text, TextPattern: textfold.Pattern(text), MaxRows: int32(min(limit, 100) + 1), //nolint:gosec // bounded
+			Terms: terms, Patterns: patterns, Text: text, TextPattern: textfold.Pattern(text), Least: textfold.LeastSimilarity(text), MaxRows: int32(min(limit, 100) + 1), //nolint:gosec // bounded
 		})
 		if err != nil {
 			return err
@@ -58,7 +59,9 @@ func (m *Manager) SuggestUsers(ctx context.Context, text string, terms []string,
 func (m *Manager) SuggestGroups(ctx context.Context, text string, terms []string, limit int) ([]GroupSuggestion, bool, error) {
 	var out []GroupSuggestion
 	err := m.db.Read(ctx, func(db q.DBTX) error {
-		rows, err := q.New(db).SearchGroups(ctx, q.SearchGroupsParams{Terms: terms, Text: text, MaxRows: int32(min(limit, 100) + 1)}) //nolint:gosec // bounded
+		rows, err := q.New(db).SearchGroups(ctx, q.SearchGroupsParams{
+			Terms: terms, Text: text, Least: textfold.LeastSimilarity(text), MaxRows: int32(min(limit, 100) + 1), //nolint:gosec // bounded
+		})
 		if err != nil {
 			return err
 		}
@@ -87,7 +90,9 @@ type ServiceAccountSuggestion struct {
 func (m *Manager) SuggestServiceAccounts(ctx context.Context, text string, terms []string, limit int) ([]ServiceAccountSuggestion, bool, error) {
 	var out []ServiceAccountSuggestion
 	err := m.db.Read(ctx, func(db q.DBTX) error {
-		rows, err := q.New(db).SearchServiceAccounts(ctx, q.SearchServiceAccountsParams{Terms: terms, Text: text, MaxRows: int32(min(limit, 100) + 1)}) //nolint:gosec // bounded
+		rows, err := q.New(db).SearchServiceAccounts(ctx, q.SearchServiceAccountsParams{
+			Terms: terms, Text: text, Least: textfold.LeastSimilarity(text), MaxRows: int32(min(limit, 100) + 1), //nolint:gosec // bounded
+		})
 		if err != nil {
 			return err
 		}
@@ -116,9 +121,9 @@ type TokenSuggestion struct {
 
 // SuggestTokens returns at most limit personal and service-account tokens of which every term is part of the description, the hint,
 // the owner's name or the technical token's name, or whose hint begins value, active ones first, and whether another one matches.
-// value is the text as typed (a token's value has capitals), terms the parts between white space of the folded text (textfold.Fold).
+// value is the text as typed (a token's value has capitals), text the folded text (textfold.Fold), terms its parts between white space.
 // The caller holds tokens:read, which the API checks.
-func (m *Manager) SuggestTokens(ctx context.Context, value string, terms []string, limit int) ([]TokenSuggestion, bool, error) {
+func (m *Manager) SuggestTokens(ctx context.Context, value, text string, terms []string, limit int) ([]TokenSuggestion, bool, error) {
 	var out []TokenSuggestion
 	patterns := make([]string, len(terms))
 	for i, t := range terms {
@@ -126,7 +131,9 @@ func (m *Manager) SuggestTokens(ctx context.Context, value string, terms []strin
 	}
 	maxRows := int32(min(limit, 100) + 1) //nolint:gosec // at most 101
 	err := m.db.Read(ctx, func(db q.DBTX) error {
-		rows, err := q.New(db).SearchTokens(ctx, q.SearchTokensParams{Value: value, Terms: terms, Patterns: patterns, MaxRows: maxRows})
+		rows, err := q.New(db).SearchTokens(ctx, q.SearchTokensParams{
+			Value: value, Text: text, Terms: terms, Patterns: patterns, Least: textfold.LeastSimilarity(text), MaxRows: maxRows,
+		})
 		if err != nil {
 			return err
 		}

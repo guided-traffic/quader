@@ -322,6 +322,6 @@ func (s *Store) Requirement(_ context.Context, repoID int64, name, ver, collecti
 func (s *Store) SearchDocs(context.Context, rows.DocSearch) ([]rows.DocHit, error) { return nil, nil }
 
 // DocCandidates finds nothing: the search across collections is tested against PostgreSQL (R-ANS-058).
-func (s *Store) DocCandidates(context.Context, []int64, string, int) ([]rows.DocVersionKey, error) {
+func (s *Store) DocCandidates(context.Context, []int64, string, []string, int) ([]rows.DocVersionKey, error) {
 	return nil, nil
 }

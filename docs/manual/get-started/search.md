@@ -32,8 +32,10 @@ says when suggestions return. The filter button at the end of the field narrows 
 
 Packages are found in this order, the closest first: the name equals your text, starts with it, has a word that starts with it, or
 holds it (from three characters). Then come names with a word like your one-word text (from four characters): a letter missing, one too
-many or another, as in `plugn` for `plugin`. Case does not matter, also for letters such as `Ö`. Two letters swapped in a short word are not
-found.
+many or another, as in `plugn` for `plugin`. Repositories, projects, documentation and, for administrators, people and groups are found by
+such a spelling too, always after the names that hold your text; the tabs **Repositories** and **Projects** list them only when no name
+holds it. Case does not matter, also for letters such as `Ö`. A wrong letter in
+a word of five letters or fewer may not be found, nor two letters swapped in a short word.
 
 ## The results page
 

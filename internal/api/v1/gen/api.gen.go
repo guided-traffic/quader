@@ -36281,7 +36281,8 @@ type ReplacePermissionPolicyParams struct {
 
 // ListProjectsParams defines parameters for ListProjects.
 type ListProjectsParams struct {
-	// Q Case-insensitive substring of the key or the display name.
+	// Q Case-insensitive substring of the key or the display name; when no project the caller sees holds a text of one word of 4
+	// characters or more, the projects with a name like it (Q-API-7501).
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
 	// Sort `key` (default) or `-key`.
@@ -37691,7 +37692,8 @@ type ListRepositoriesParams struct {
 	// Format Repeat the parameter, or separate values with commas.
 	Format *[]string `form:"format,omitempty" json:"format,omitempty"`
 
-	// Q Case-insensitive substring of the key, of `<project>/<key>` or of the description.
+	// Q Case-insensitive substring of the key, of `<project>/<key>` or of the description; when no repository the caller sees holds a
+	// text of one word of 4 characters or more, the repositories with a name like it (Q-API-7501).
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
 	// Name Qualified names `<project>/<key>`, repeated or comma-separated, at most 50 (R-API-063); keeps the named repositories

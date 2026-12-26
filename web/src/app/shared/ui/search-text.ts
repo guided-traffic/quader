@@ -1,5 +1,6 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Component, DestroyRef, Directive, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { textFold } from '../text-fold';
 
 /** The most characters a search text of a list holds, `q` and `keyword` (R-API-011, `SearchTextMax` of the server's edge/list.go). */
 export const SEARCH_TEXT_MAX = 256;
@@ -15,6 +16,17 @@ export function characters(text: string): number {
 export function searchable(text: string, max: number): string {
   const plain = text.replaceAll('\0', '');
   return plain.length <= max ? plain : [...plain].slice(0, max).join('');
+}
+
+/**
+ * Every word of the text is part of one of the names, as the suggestions compare them (R-API-062). A match for which it is false is only
+ * like the text (Q-API-7500), and no field takes it by itself.
+ */
+export function holdsText(text: string, ...names: readonly (string | null | undefined)[]): boolean {
+  const held = names.map((n) => textFold(n ?? ''));
+  return textFold(text.trim())
+    .split(/\s+/)
+    .every((word) => held.some((name) => name.includes(word)));
 }
 
 let nextId = 1;

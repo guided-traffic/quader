@@ -230,7 +230,8 @@ type DocVersionKey struct {
 }
 
 // DocHit is an entry the search across collections found (R-ANS-058): its version, its type and name, its short description, and its tier
-// (0 the name equals the text, 1 it starts with it, 2 it holds it, 3 a match of the text's words elsewhere).
+// (0 the name equals the text, 1 it starts with it, 2 it holds it, 3 a match of the text's words elsewhere, 4 and above the name holds
+// the similar word at that place less 4, Q-ANS-20240).
 type DocHit struct {
 	DocVersionKey
 	Type, Entry, ShortDescription string
@@ -240,12 +241,18 @@ type DocHit struct {
 	DeprecationMessage string
 }
 
+// DocTierWords is the last tier of a hit that holds the words of the text; the similar names come after it.
+const DocTierWords = 3
+
 // DocSearch asks the search across collections for one page (R-ANS-058): the versions to read, the whole text lower-cased, its
 // to_tsquery text of folded prefix words (textfold.PrefixQuery), the hit after which the page starts (nil for the first), and the rows to answer.
+// With Similar, the words of the vocabulary most like the text, the page holds the entries whose name holds one of them and which do not
+// match Query (Q-ANS-20240).
 type DocSearch struct {
 	Versions []DocVersionKey
 	Text     string
 	Query    string
+	Similar  []string
 	After    *DocHit
 	Limit    int
 }

@@ -94,6 +94,18 @@ func PrefixQuery(s string) string {
 	return strings.Join(parts, " & ")
 }
 
+// AnyPrefixQuery is the tsquery text that finds what holds a word of any of the texts: [PrefixQuery] of each, one of them required. It is
+// for prefix_tsquery too. "" when no text has a word.
+func AnyPrefixQuery(texts []string) string {
+	parts := make([]string, 0, len(texts))
+	for _, t := range texts {
+		if q := PrefixQuery(t); q != "" {
+			parts = append(parts, q)
+		}
+	}
+	return strings.Join(parts, " | ")
+}
+
 // maxPattern is the most code points of a folded text [Pattern] makes a pattern of. It lies above every bound a request's search text has
 // where it is read (256 characters in a list, 511 in a VS Code search), so it is met only by a caller that forgot one: PostgreSQL compiles
 // a pattern several times as long as the text, and seconds long at tens of thousands of characters.

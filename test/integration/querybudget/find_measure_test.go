@@ -135,12 +135,12 @@ func TestMeasureTheSearchOfCollections(t *testing.T) {
 		return testenv.QueryText(t, "ansible_docs.sql", "AnsibleDocsSearch", map[string]string{
 			"repo_ids": arr("repo_id", "bigint[]"), "names": arr("name", "text[]"), "versions": arr("version", "text[]"),
 			"text": "'" + text + "'", "query": tsq(text), "has_after": "false", "after_tier": "0", "after_entry": "''",
-			"after_name": "''", "after_repo": "0", "after_type": "''", "max_rows": "26",
+			"after_name": "''", "after_repo": "0", "after_type": "''", "similar_res": "'{}'", "unlike": "''", "max_rows": "26",
 		})
 	}
 	cands := func(text string) string {
 		return testenv.QueryText(t, "ansible_docs.sql", "AnsibleDocsCandidates", map[string]string{
-			"query": tsq(text), "repo_ids": "ARRAY[(SELECT id FROM repositories WHERE key = 'ansible-local')]", "max_rows": "20001",
+			"query": tsq(text), "repo_ids": "ARRAY[(SELECT id FROM repositories WHERE key = 'ansible-local')]", "similar_re": "''", "max_rows": "20001",
 		})
 	}
 	cp, c1 := plan(cands("docker"))

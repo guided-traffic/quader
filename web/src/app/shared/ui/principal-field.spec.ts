@@ -317,6 +317,20 @@ describe('The principal field (R-UI-150)', () => {
     });
   });
 
+  it('R-UI-150 R-API-062 Enter never takes a name that is only like the text; the arrows still reach it', async () => {
+    const { fixture, root, host, options, key, search } = await render();
+    search.users = [{ id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a30', username: 'martin', displayName: 'Martin Weber', origin: 'jit', disabled: false, avatarUrl: null }];
+    typeInto(root, 'Bind to', 'matin');
+    await waitUntil(fixture, principalSearchAnswered, 'the answer of the search');
+    expect(options().map((o) => text(o))).toEqual([expect.stringContaining('@martin')]);
+    // The form around the field is not submitted either.
+    expect((await key('Enter')).defaultPrevented).toBe(true);
+    expect(host.value()).toEqual([]);
+    await key('ArrowDown');
+    await key('Enter');
+    expect(host.value()).toEqual(['user:martin']);
+  });
+
   it('R-UI-150 a stored reference reads as its kind and name', () => {
     expect(choiceFromRef('sa:web/deploy')).toMatchObject({ kind: 'service_account', name: 'web/deploy', project: 'web' });
     expect(choiceFromRef('group:web-leads')).toMatchObject({ kind: 'group', name: 'web-leads' });

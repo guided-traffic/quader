@@ -97,7 +97,8 @@ The documentation searched across collections (`GET /api/v1/search/documentation
 entry in the scope's repositories (`AnsibleDocsCandidates` through `ansible_doc_entries_search`, the data port's `DocCandidates`, at most
 20,000), the newest version of each of their package rows (`view.Service.NewestOf`: `PackageViewLatestOfPackages`, each row by its key, and
 `latestOf`, the version the package's page opens on), kept where it is a candidate and `Scope.MayReadWiki` allows it, then one statement over
-their entries (`AnsibleDocsSearch` through `SearchDocs`). `querybudget`'s `TestR_ANS_058_TheDocumentationSearchCostsAFixedNumberOfStatements`
+their entries (`AnsibleDocsSearch` through `SearchDocs`). A page with room runs the same statements once more for the names with a word like the text
+(`similarDocs`, Q-ANS-20240). `querybudget`'s `TestR_ANS_058_TheDocumentationSearchCostsAFixedNumberOfStatements`
 holds the count, `search`'s `TestR_ANS_057_R_ANS_058_TheSearchOfCollectionsAndOfTheirDocumentationUsesItsIndexes` the indexes.
 
 The find of collections (`AnsibleViewFind`, R-ANS-057) reads the index `ansible_collection_versions_search` on the stored vector `search`

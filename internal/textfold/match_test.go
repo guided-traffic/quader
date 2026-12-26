@@ -2,6 +2,7 @@ package textfold
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -100,6 +101,9 @@ func TestR_API_028_AWholeWord(t *testing.T) {
 			t.Errorf("HasWord on %q = %v", name, got)
 		}
 	}
+	if re := goRE(WholeWordsAnyCase([]string{"plugin"})); !re.MatchString("My-PlugIn_info") || re.MatchString("MyPlugin") {
+		t.Error("WholeWordsAnyCase matches a whole word in any case, and no part of one")
+	}
 	if WholeWords(nil) != "" || HasWord("plugin", "") {
 		t.Fatal("no word matches nothing")
 	}
@@ -111,5 +115,36 @@ func TestR_API_028_TheSimilarRungTakesOneWord(t *testing.T) {
 		if HasSimilar(text) != want {
 			t.Errorf("HasSimilar(%q) = %v", text, !want)
 		}
+	}
+}
+
+// TestR_API_062_ANameLikeAText: how like a text the most like run of words of a name is, with the numbers PostgreSQL's
+// strict_word_similarity gives (the integration area search compares the two), and nothing below the threshold or for a text without the
+// similar rung.
+func TestR_API_062_ANameLikeAText(t *testing.T) {
+	if s := strconv.FormatFloat(float64(similarityThreshold), 'g', -1, 32); s != SimilarityThreshold {
+		t.Fatalf("the threshold in Go is %s, in the statements %s", s, SimilarityThreshold)
+	}
+	for _, c := range []struct {
+		text string
+		want float32
+		name string
+	}{
+		{"plugn", 4. / 9, "plugin"},
+		{"pluginn", 4. / 6, "my-Plugin/docs"},
+		{"plugen", 4. / 10, "plugin"},
+		{"npmlocal", 7. / 12, "web/npm-local"},
+		{"pluign", 0, "plugin"},
+		{"libs", 0, "libfoo"},
+		{"plu", 0, "plu"},
+		{"team-a", 0, "team-a"},
+		{"plugin", 0, ""},
+	} {
+		if got := NewLikeness(c.text).Of("x", c.name); got != c.want {
+			t.Errorf("%q and %q: %v, want %v", c.text, c.name, got, c.want)
+		}
+	}
+	if LeastSimilarity("plugn") != similarityThreshold || LeastSimilarity("two words") <= 1 {
+		t.Error("the least similarity of a text")
 	}
 }

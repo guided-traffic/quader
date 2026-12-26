@@ -16,7 +16,7 @@ import { SearchApi, SuggestionKind } from '../../api/search-api';
 import { ActiveOption, heldEnter, optionDomId } from '../../shared/ui/active-option';
 import { QuaderAvatar } from '../../shared/ui/avatar';
 import { Loading } from '../../shared/ui/loading';
-import { SHORT_SEARCH_MAX, SearchText, SearchTextHint, characters } from '../../shared/ui/search-text';
+import { SHORT_SEARCH_MAX, SearchText, SearchTextHint, characters, holdsText } from '../../shared/ui/search-text';
 import { localAdministratorName } from '../../shared/access/local-administrator';
 import { addressOf } from './audit-address';
 
@@ -36,6 +36,8 @@ export interface SearchChoice {
   readonly avatar?: { readonly seed: string; readonly url: string | null } | null;
   /** The icon where there is no avatar. */
   readonly icon?: string;
+  /** The match is only like the text typed: Enter alone does not take it (Q-API-7500). */
+  readonly similar?: boolean;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -536,10 +538,11 @@ export class AuditSearch {
           event.preventDefault();
           return;
         }
-        // Enter takes the active match, or the first where none is active: an address typed and Enter is its filter.
+        // Enter takes the active match, or where none is active the first that holds the text: an address typed and Enter is its filter,
+        // a name nobody has is the actor by that name, never somebody whose name is only like it.
         const matches = this.matches();
         const i = this.active.index();
-        const match = this.open() ? matches[i < 0 ? 0 : i] : undefined;
+        const match = !this.open() ? undefined : i < 0 ? matches.find((m) => !m.similar) : matches[i];
         if (match || this.text().trim() !== '') event.preventDefault();
         if (match && this.phase() !== 'searching') this.pick(match);
         return;
@@ -591,7 +594,7 @@ export class AuditSearch {
       for (const u of answer.users?.items ?? []) {
         if (u.disabled) continue;
         const name = u.origin === 'system' ? localAdministratorName() : u.displayName || u.username;
-        out.push({ kind: 'actor', value: u.username, label: name, under: `@${u.username}`, avatar: { seed: u.id, url: u.avatarUrl } });
+        out.push({ kind: 'actor', value: u.username, label: name, under: `@${u.username}`, avatar: { seed: u.id, url: u.avatarUrl }, similar: !holdsText(text, u.username, u.displayName) });
       }
       for (const c of answer.serviceAccounts?.items ?? []) {
         out.push({
@@ -602,12 +605,15 @@ export class AuditSearch {
             ? $localize`:@@principal-field.kind-project-account:Service account of ${c.project}:project:`
             : $localize`:@@principal-field.kind-account:Service account`,
           icon: 'smart_toy',
+          similar: !holdsText(text, c.name),
         });
       }
       for (const t of answer.tokens?.items ?? []) {
         const owner = t.technicalToken ? `${t.owner.name} / ${t.technicalToken}` : t.owner.name;
         const state = t.state === 'active' ? '' : ` · ${tokenStateWord(t.state)}`;
-        out.push({ kind: 'token', value: t.id, label: t.description || t.hint, under: `${t.hint} · ${owner}${state}` });
+        // A token pasted whole begins with its hint.
+        const similar = !text.startsWith(t.hint) && !holdsText(text, t.hint, t.description, t.owner.name, t.technicalToken);
+        out.push({ kind: 'token', value: t.id, label: t.description || t.hint, under: `${t.hint} · ${owner}${state}`, similar });
       }
       this.found.set(out);
       this.phase.set('done');

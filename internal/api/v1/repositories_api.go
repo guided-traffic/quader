@@ -26,6 +26,7 @@ import (
 	"github.com/guided-traffic/quader/internal/managed"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The repository operations of R-REPO-003 and R-REPO-009 to R-REPO-013. The
@@ -791,6 +792,11 @@ func (s *Server) listRepositories(w http.ResponseWriter, r *http.Request, projec
 	}
 	f.IncludeDeleting = own.global || own.anyOwned()
 	rows, err := s.visibleRepositories(ctx, acc, svc, f, own, view == "full")
+	if err == nil && len(rows) == 0 && textfold.HasSimilar(textfold.Fold(f.Query)) {
+		// No repository the caller sees holds the text: those with a name like it (Q-API-7501).
+		f.Similar = true
+		rows, err = s.visibleRepositories(ctx, acc, svc, f, own, view == "full")
+	}
 	if err == nil && project != "" && len(rows) == 0 {
 		err = s.projectSeen(ctx, acc, svc, project, own)
 	}

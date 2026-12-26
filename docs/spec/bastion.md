@@ -8309,7 +8309,7 @@ Priority: **P1** · Covers: quader-only
   short description, the package's deprecation) in a list of R-API-010, pages of 50, at most 100. A hit is an entry each of whose words of
   the text (its folded words, `textfold.Words`, [ha-and-helm.md](ha-and-helm.md) Q-HA-511) begins a word of its `searchWords`; the best first: a name equal to
   the text, then one that starts with it, then one that holds it, then a match of the words elsewhere, within that by the entry's name,
-  the package, the repository and the type. A text of 2 to 100 characters after its control characters are taken out; any other parameter,
+  the package, the repository and the type; a similar name, the main installation's last rung, is not found here. A text of 2 to 100 characters after its control characters are taken out; any other parameter,
   text or limit is `400 malformed_request`. A hit is found only while `docs` is on and the repository its tree was read from is public
   with a public wiki; otherwise the list is empty, as for a reader who may read no wiki. The replica builds the index of the trees with
   each round, reading only a tree it has not parsed before; a tree it cannot read is left out and fetched again by the next round. The

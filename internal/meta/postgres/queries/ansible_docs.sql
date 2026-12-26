@@ -215,6 +215,15 @@ SELECT u.name, u.version
  ORDER BY u.name || '/' || u.version
  LIMIT sqlc.arg(row_limit)::integer;
 
+-- name: AnsibleDocsAddWords :exec
+-- The words of the entries' names (names, folded) join the vocabulary of the similar names (search_words, 00214, Q-API-500), so that the
+-- documentation's search finds an entry by a similar name (Q-ANS-20240). Once a version, sorted, so that two writers of the same new
+-- words wait for each other in one order; a word is never removed, as those of the files and the packages.
+INSERT INTO search_words (word)
+SELECT DISTINCT w FROM unnest(sqlc.arg(names)::text[]) AS n, LATERAL search_words_of(n) AS w
+ ORDER BY w
+ON CONFLICT DO NOTHING;
+
 -- name: AnsibleDocsCandidates :many
 -- The first step of the documentation searched across collections (R-ANS-058, Q-ANS-127): the versions of the repositories asked that
 -- hold an entry every word of the query begins a word of (its name, short description, options, return values: the search vector of
@@ -223,11 +232,13 @@ SELECT u.name, u.version
 -- what keeps the generic plan on ansible_doc_entries_search (a subquery read once lets it walk the primary key by repo_id and filter).
 -- The search text was folded when the entry was stored (Q-HA-511).
 -- The caller keeps the newest version of each collection the reader may read the wiki of, then reads their entries
--- (AnsibleDocsSearch); a version without a matching entry is never read.
+-- (AnsibleDocsSearch); a version without a matching entry is never read. For the similar names (Q-ANS-20240) query names the similar
+-- words, any of them, and similar_re is the expression of a name that holds one as a whole word (textfold.WholeWordsAnyCase), '' else.
 SELECT DISTINCT e.repo_id, (e.name COLLATE "C")::text AS name, (e.version COLLATE "C")::text AS version
   FROM ansible_doc_entries e
  WHERE e.search @@ prefix_tsquery(sqlc.arg(query)::text)
    AND e.repo_id = ANY(sqlc.arg(repo_ids)::bigint[])
+   AND (sqlc.arg(similar_re)::text = '' OR e.content_name ~ sqlc.arg(similar_re)::text)
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: AnsibleDocsSearch :many
@@ -237,20 +248,26 @@ SELECT DISTINCT e.repo_id, (e.name COLLATE "C")::text AS name, (e.version COLLAT
 -- the whole text in any case (text_pattern, textfold.Pattern of the text, Q-HA-511): 0 it equals the text, 1 it starts with it, 2 it
 -- holds it, 3 a match of the words elsewhere. Keyset order: tier, the
 -- entry's name, the collection, the repository and the type; after_* is the last entry of the previous page. The versions' entries are
--- read through the primary key and the vector's match, so the cost grows with the entries of the versions that match. deprecated and
+-- read through the primary key and the vector's match, so the cost grows with the entries of the versions that match. For the similar
+-- names (Q-ANS-20240) similar_res holds the expression of each similar word as a whole word, the most similar first, query names any of the
+-- words, and unlike is the query of the text itself, whose entries the tiers 0 to 3 answered: the tier is 3 and the place of the first
+-- similar word the name holds, and an entry whose name holds none is left out. Both are empty else. deprecated and
 -- deprecation_message are the collection's deprecation in its repository (R-ANS-060), read for the page's hits by their key.
 WITH k AS (
   SELECT unnest(sqlc.arg(repo_ids)::bigint[]) AS repo_id, unnest(sqlc.arg(names)::text[]) AS name,
          unnest(sqlc.arg(versions)::text[]) AS version
 ), hits AS (
   SELECT e.repo_id, e.name, e.version, e.content_type, e.content_name, e.short_description,
-         (CASE WHEN e.content_name ~ ('^' || sqlc.arg(text_pattern)::text || '$') THEN 0
+         (CASE WHEN cardinality(sqlc.arg(similar_res)::text[]) > 0
+               THEN (SELECT 3 + min(w.n) FROM unnest(sqlc.arg(similar_res)::text[]) WITH ORDINALITY AS w(re, n) WHERE e.content_name ~ w.re)
+               WHEN e.content_name ~ ('^' || sqlc.arg(text_pattern)::text || '$') THEN 0
                WHEN e.content_name ~ ('^' || sqlc.arg(text_pattern)::text) THEN 1
                WHEN e.content_name ~ sqlc.arg(text_pattern)::text THEN 2
                ELSE 3 END)::integer AS tier
     FROM k
     JOIN ansible_doc_entries e ON e.repo_id = k.repo_id AND e.name = k.name AND e.version = k.version
    WHERE e.search @@ (SELECT prefix_tsquery(sqlc.arg(query)::text))
+     AND (sqlc.arg(unlike)::text = '' OR NOT e.search @@ (SELECT prefix_tsquery(sqlc.arg(unlike)::text)))
 )
 SELECT pg.repo_id, pg.name, pg.version, pg.content_type, pg.content_name, pg.short_description, pg.tier,
        (d.repo_id IS NOT NULL)::boolean AS deprecated, COALESCE(d.message, '')::text AS deprecation_message
@@ -258,10 +275,10 @@ SELECT pg.repo_id, pg.name, pg.version, pg.content_type, pg.content_name, pg.sho
                (h.content_type COLLATE "C")::text AS content_type, (h.content_name COLLATE "C")::text AS content_name,
                h.short_description, h.tier
           FROM hits h
-         WHERE NOT sqlc.arg(has_after)::boolean
+         WHERE h.tier IS NOT NULL AND (NOT sqlc.arg(has_after)::boolean
             OR (h.tier, h.content_name COLLATE "C", h.name COLLATE "C", h.repo_id, h.content_type COLLATE "C")
                > (sqlc.arg(after_tier)::integer, sqlc.arg(after_entry)::text COLLATE "C", sqlc.arg(after_name)::text COLLATE "C",
-                  sqlc.arg(after_repo)::bigint, sqlc.arg(after_type)::text COLLATE "C")
+                  sqlc.arg(after_repo)::bigint, sqlc.arg(after_type)::text COLLATE "C"))
          ORDER BY h.tier, h.content_name COLLATE "C", h.name COLLATE "C", h.repo_id, h.content_type COLLATE "C"
          LIMIT sqlc.arg(max_rows)::int) pg
   LEFT JOIN ansible_collection_deprecations d ON d.repo_id = pg.repo_id AND d.name = pg.name

@@ -162,7 +162,7 @@ func TestR_UI_220_ANamespaceSaysWhoMayPublishToAReaderOfTheConfiguration(t *test
 
 // TestR_ANS_058_TheDocumentationIsSearchedAcrossCollections: the search finds the modules of the newest version of each collection the
 // caller may read, by name first; an older version's entries are no hit; a role with two entry points is one hit, found by a word of
-// an entry point, and the changelog is none; a caller who reads the artifacts and not the wiki finds nothing, in the list and in the
+// an entry point, and the changelog is none; a misspelled word finds the entry whose name holds the word it resembles, last; a caller who reads the artifacts and not the wiki finds nothing, in the list and in the
 // suggestions (R-ANS-058, R-ANS-037, R-ANS-052, R-ANS-053).
 func TestR_ANS_058_TheDocumentationIsSearchedAcrossCollections(t *testing.T) {
 	e := newEnvOpts(t, envOpts{seed: func(e *env) {
@@ -175,6 +175,8 @@ func TestR_ANS_058_TheDocumentationIsSearchedAcrossCollections(t *testing.T) {
 	newer := spec("2.0.0")
 	newer.Files["plugins/modules/mod_3.py"] = "DOCUMENTATION = r'''\nmodule: mod_3\nshort_description: Checks a host again\n'''\n"
 	newer.Files["plugins/modules/mod_30.py"] = "DOCUMENTATION = r'''\nmodule: mod_30\nshort_description: Thirty\n'''\n"
+	newer.Files["plugins/modules/container_info.py"] = "DOCUMENTATION = r'''\nmodule: container_info\nshort_description: Reads one\n'''\n"
+	newer.Files["plugins/modules/unit.py"] = "DOCUMENTATION = r'''\nmodule: unit\nshort_description: Runs a contaner\n'''\n"
 	newer.Files["roles/web/meta/argument_specs.yml"] = "argument_specs:\n  main:\n    short_description: Installs\n" +
 		"  reload:\n    short_description: Reloads gracefully\n"
 	newer.Files["changelogs/changelog.yaml"] = "releases:\n  2.0.0:\n    changes:\n      release_summary: Zeppelin.\n"
@@ -227,6 +229,20 @@ func TestR_ANS_058_TheDocumentationIsSearchedAcrossCollections(t *testing.T) {
 		rest.JSON(t)["items"].([]any)[0].(map[string]any)["name"] == page.JSON(t)["items"].([]any)[0].(map[string]any)["name"] {
 		t.Errorf("the second page: %d %s", rest.Status, rest.Body)
 	}
+	// The similar rung: an entry whose name holds a word like the text follows every match of the text itself, on the next page too.
+	like := e.st.Do(apiRep, "GET", "/api/v1/search/documentation?q=contaner&limit=1", e.tokC, nil)
+	next, _ = like.JSON(t)["nextCursor"].(string)
+	if items, _ := like.JSON(t)["items"].([]any); len(items) != 1 || items[0].(map[string]any)["name"] != "unit" || next == "" {
+		t.Errorf("the match of the text itself comes first: %s", like.Body)
+	}
+	like = e.st.Do(apiRep, "GET", "/api/v1/search/documentation?q=contaner&limit=1&cursor="+next, e.tokC, nil)
+	if items, _ := like.JSON(t)["items"].([]any); len(items) != 1 || items[0].(map[string]any)["name"] != "container_info" || like.JSON(t)["nextCursor"] != nil {
+		t.Errorf("the similar name follows on the second page, the last: %s", like.Body)
+	}
+	like = e.st.Do(apiRep, "GET", "/api/v1/search/suggestions?q=containr&kind=documentation", e.tokC, nil)
+	if docs, _ := like.JSON(t)["documentation"].(map[string]any); len(docs["items"].([]any)) != 1 || docs["more"] != false {
+		t.Errorf("the suggestions by a similar name: %s", like.Body)
+	}
 	sug := e.st.Do(apiRep, "GET", "/api/v1/search/suggestions?q=mod_3&kind=documentation", e.tokC, nil)
 	if docs, _ := sug.JSON(t)["documentation"].(map[string]any); sug.Status != http.StatusOK || len(docs["items"].([]any)) != 2 || docs["more"] != false {
 		t.Errorf("the suggestions: %d %s", sug.Status, sug.Body)
@@ -241,6 +257,9 @@ func TestR_ANS_058_TheDocumentationIsSearchedAcrossCollections(t *testing.T) {
 	}
 	if a := e.st.Do(apiRep, "GET", "/api/v1/search/suggestions?q=mod_3&kind=documentation", outsider, nil); len(a.JSON(t)["documentation"].(map[string]any)["items"].([]any)) != 0 {
 		t.Errorf("the outsider's suggestions: %s", a.Body)
+	}
+	if a := e.st.Do(apiRep, "GET", "/api/v1/search/documentation?q=containr", outsider, nil); a.Status != http.StatusOK || len(a.JSON(t)["items"].([]any)) != 0 {
+		t.Errorf("a similar name to the outsider: %d %s", a.Status, a.Body)
 	}
 	if a := e.st.Do(apiRep, "GET", "/api/v1/search/documentation?q=m", e.tokC, nil); a.Status != http.StatusUnprocessableEntity {
 		t.Errorf("a text of one character: %d %s", a.Status, a.Body)

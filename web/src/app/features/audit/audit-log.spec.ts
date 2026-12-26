@@ -654,6 +654,19 @@ describe('Audit log', () => {
       await expectAccessible(root);
     });
 
+    it('R-UI-037 R-API-062 Enter on a name nobody has filters by the actor of that name, not by a person whose name is only like it', async () => {
+      const { root, fixture, router, get } = await open();
+      (get(SearchApi) as FakeSearchApi).users = [
+        { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a30', username: 'martin', displayName: 'Martin Weber', origin: 'jit', disabled: false, avatarUrl: null },
+      ];
+      await search(fixture, root, 'matin');
+      expect(words()).toEqual(['Martin Weber | @martin', 'matin | Actor with exactly this name']);
+      combobox(root).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await settle(fixture);
+      const [, extras] = (router.navigate as ReturnType<typeof vi.fn>).mock.calls.at(-1)!;
+      expect(extras.queryParams).toMatchObject({ actor: 'matin' });
+    });
+
     it('R-UI-037 an address and a network are recognised as typed, IPv4 and IPv6, without asking the server; an ID offers a token and an actor', async () => {
       const { root, fixture, router, get } = await open();
       const asked = (get(SearchApi) as FakeSearchApi).requests.length;

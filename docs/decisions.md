@@ -17265,10 +17265,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-151 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+152 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 151 questions</summary>
+<summary>Q-ANS: 152 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17423,15 +17423,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-5394](spec/formats/ansible.md#q-ans-5394--the-client-images-install-every-package-by-its-hash) | The client images install every package by its hash | Decided by the development agent on 2026-12-26 | (b). | — |
 | [Q-ANS-9940](spec/formats/ansible.md#q-ans-9940--an-entry-takes-over-the-fragments-of-other-collections-when-it-is-read-from-any-repository-its-reader-may-read) | An entry takes over the fragments of other collections when it is read, from any repository its reader may read | Decided by the development agent on 2026-12-26 | (c) and (f). | — |
 | [Q-ANS-14850](spec/formats/ansible.md#q-ans-14850--what-a-remote-keeps-beside-an-archive-goes-with-the-last-of-what-it-was-read-from) | What a remote keeps beside an archive goes with the last of what it was read from | Decided by the development agent on 2026-12-26 | (d); the table of R-ANS-018 names the source of each row. | — |
+| [Q-ANS-20240](spec/formats/ansible.md#q-ans-20240--the-documentations-similar-names-come-from-the-vocabulary-which-its-writer-fills) | The documentation's similar names come from the vocabulary, which its writer fills | Decided by the development agent on 2026-12-26 | (a). | — |
 
 </details>
 
 ### Q-API
 
-282 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+284 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 282 questions</summary>
+<summary>Q-API: 284 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17717,6 +17718,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-1402](spec/api-and-ui.md#q-api-1402--a-decision-about-one-artifact-asks-for-no-recent-sign-in) | A decision about one artifact asks for no recent sign-in | Decided by the development agent | (a) No question for a release or a triage status | — |
 | [Q-API-2110](spec/api-and-ui.md#q-api-2110--the-cursor-of-every-list-is-sealed-with-the-installations-key) | The cursor of every list is sealed with the installation's key | Decided by the development agent on 2026-12-25 | (a). | [ADR-084](#adr-084--uniform-api-conventions-problem-details-cursors-merge-patch-etags-idempotency-keys) |
 | [Q-API-7100](spec/api-and-ui.md#q-api-7100--a-decode-stopped-by-its-deadline-is-a-busy-server-not-a-refused-image) | A decode stopped by its deadline is a busy server, not a refused image | Decided by the development agent on 2026-12-26 | (a) `503 server_busy` with `Retry-After: 1`, as for a slot that did not come free | — |
+| [Q-API-7500](spec/api-and-ui.md#q-api-7500--the-kinds-read-row-by-row-compare-the-text-with-the-names-themselves) | The kinds read row by row compare the text with the names themselves | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-API-7501](spec/api-and-ui.md#q-api-7501--a-list-in-the-order-of-the-name-answers-similar-names-only-when-no-name-holds-the-text) | A list in the order of the name answers similar names only when no name holds the text | Decided by the development agent on 2026-12-26 | (a). "Nothing holds it" is decided over the rows the caller sees, so a hidden name changes nothing. | — |
 
 </details>
 
