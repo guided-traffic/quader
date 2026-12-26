@@ -7021,3 +7021,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 No client and no end-to-end case. With 25 formats nothing grows: the documentation is Ansible's own. The render `ansible-doc-module` shows the
 page; no render key was added. The comparison with the 13 collections of the public Galaxy was run once and is no test
 ([R-ANS-063](../spec/formats/ansible.md#r-ans-063--an-entry-takes-over-the-fragments-of-other-collections)).
+
+## 329. What the reading of every zip inside a blob adds (SRF-SCANZIPNESTED-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/unpack` | the nine tests of [zip_inside_test.go](../../internal/malware/unpack/zip_inside_test.go): the kept end is lowered, so that no zip has to be large | 0.05 s together, the package 0.7 s, 2.7 s with the race detector | zips of under 5 KB, two files of 64 KB of line ends | nothing measurable |
+| Unit, `internal/malware/scanner` | the three of [nested_zip_test.go](../../internal/malware/scanner/nested_zip_test.go), against the fake `clamd` | 0.4 s together, of which 0.35 s wait for the lowered `scan_timeout` | zips just above 256 KB, since the scanner's kept end is what is tested, a tar of 0.4 MB | 0.4 s in the unit job |
+
+No integration case, no end-to-end case and no client. With 25 formats nothing grows: a zip is read the same whatever holds it and whatever
+format stored it. The times of real archives before and after, and the comparison with Python's `zipfile`, are measurements, in
+[R-MAL-007](../spec/malware-scanning.md#r-mal-007--the-malware-scanner-what-it-unpacks-and-what-it-hands-to-clamd) and
+[Q-MAL-21410](../spec/malware-scanning.md#q-mal-21410--a-zip-inside-the-blob-is-read-member-by-member-as-the-blob-is).
