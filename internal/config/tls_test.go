@@ -2,6 +2,7 @@ package config
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -180,4 +181,92 @@ func TestStructLists(t *testing.T) {
 			t.Fatalf("errs = %v", errs)
 		}
 	})
+}
+
+// TestR_ARCH_035_WhatNarrowsAClientCA: client_dns_names and client_crl_file belong beside a client_ca_file of the same block, on every
+// listener's block; each violation names its key. Milliseconds, a few lines of YAML each.
+func TestR_ARCH_035_WhatNarrowsAClientCA(t *testing.T) {
+	const (
+		pair     = "certificates: [{cert_file: /t.crt, key_file: /t.key}]"
+		clientCA = pair + ", client_ca_file: /ca.crt, client_auth: require"
+		further  = "server:\n  endpoints:\n    clamav:\n      listen: \":8443\"\n      base_url: https://clamav.example.com\n      tls: {" + pair
+	)
+	load := func(file string) (*Server, error) {
+		l, err := Load(Options{File: "/c.yaml", ReadFile: fakeFS(map[string]string{"/c.yaml": file}), Environ: minimalEnv(), Command: CommandAdmin})
+		if err != nil {
+			return nil, err
+		}
+		return &l.Config.Server, nil
+	}
+
+	s, err := load("server:\n  tls: {" + clientCA + ", client_dns_names: ['*.edge.example'], client_crl_file: /edge.crl}\n  endpoints:\n" +
+		"    clamav:\n      listen: \":8443\"\n      base_url: https://clamav.example.com\n      tls: {client_ca_file: /ca.crt, client_dns_names: [scan-1.example], client_crl_file: /ca.crl}\n" +
+		"    plain:\n      listen: \":8444\"\n      base_url: https://plain.example.com\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.TLS.ClientCRLFile != "/edge.crl" || !slices.Equal(s.TLS.ClientDNSNames, []string{"*.edge.example"}) {
+		t.Errorf("server.tls = %+v", s.TLS)
+	}
+	if ops := s.OpsListenerTLS(); ops.ClientCRLFile != "" || len(ops.ClientDNSNames) > 0 {
+		t.Errorf("the ops listener inherits %+v", ops)
+	}
+	for _, e := range s.ResolveEndpoints() {
+		switch b := e.TLS; e.Name {
+		case "clamav":
+			if b.ClientCRLFile != "/ca.crl" || !slices.Equal(b.ClientDNSNames, []string{"scan-1.example"}) {
+				t.Errorf("clamav = %+v", b)
+			}
+		case "plain":
+			if b.ClientCRLFile != "" || len(b.ClientDNSNames) > 0 {
+				t.Errorf("an endpoint without a client CA inherits %+v", b)
+			}
+		}
+	}
+	s, err = load("server:\n  ops_tls: {inherit: false, " + clientCA + ", client_dns_names: [prometheus.example], client_crl_file: /ops.crl}\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ops := s.OpsListenerTLS(); ops.ClientCRLFile != "/ops.crl" || len(ops.ClientDNSNames) != 1 {
+		t.Errorf("the ops listener's own block = %+v", ops)
+	}
+
+	many := "[a" + strings.Repeat(", a", MaxClientDNSNames) + "]"
+	for name, c := range map[string]struct {
+		yaml string
+		want []string
+	}{
+		"no client CA": {
+			"server:\n  tls: {" + pair + ", client_dns_names: [a.example], client_crl_file: /ca.crl}\n",
+			[]string{"server.tls.client_dns_names is set without client_ca_file", "server.tls.client_crl_file is set without client_ca_file"},
+		},
+		"a further endpoint without a client CA of its own": {
+			further + ", client_dns_names: [a.example], client_crl_file: /ca.crl}\n",
+			[]string{"server.endpoints.clamav.tls.client_dns_names is set without", "server.endpoints.clamav.tls.client_crl_file is set without"},
+		},
+		"what is no host pattern": {
+			"server:\n  tls: {" + clientCA + ", client_dns_names: ['CN=web', 'https://a.example']}\n",
+			[]string{`server.tls.client_dns_names "CN=web" must be a host name pattern`, `"https://a.example" must be`},
+		},
+		"too many patterns": {"server:\n  tls: {" + clientCA + ", client_dns_names: " + many + "}\n", []string{"server.tls.client_dns_names has 21 patterns; at most 20"}},
+		"the default endpoint": {
+			"server:\n  endpoints:\n    default:\n      tls: {client_crl_file: /ca.crl}\n",
+			[]string{"server.endpoints.default.tls is not allowed on the default endpoint; it is owned by server.tls"},
+		},
+		"the default endpoint, names alone": {
+			"server:\n  endpoints:\n    default:\n      tls: {client_dns_names: [a.example]}\n",
+			[]string{"server.endpoints.default.tls is not allowed on the default endpoint"},
+		},
+		"an ops block that is ignored": {
+			"server:\n  ops_tls: {client_dns_names: [a.example], client_crl_file: /ca.crl}\n",
+			[]string{"server.ops_tls.inherit is true", "client_dns_names client_crl_file"},
+		},
+	} {
+		_, err := load(c.yaml)
+		for _, want := range c.want {
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("%s: err = %v, want %q", name, err, want)
+			}
+		}
+	}
 }

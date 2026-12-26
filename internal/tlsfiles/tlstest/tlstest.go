@@ -1,5 +1,5 @@
 // Package tlstest issues throwaway certificates for tests of TLS code: a CA,
-// server and client leaves, PEM files written in place. Nothing outside _test.go
+// server and client leaves, revocation lists, PEM files written in place. Nothing outside _test.go
 // files and test/ may import it; no command or library of quader does.
 package tlstest
 
@@ -31,6 +31,17 @@ type CA struct {
 // NewCA creates a self-signed CA valid for a day.
 func NewCA(tb testing.TB, name string) *CA {
 	tb.Helper()
+	return newCA(tb, name, nil)
+}
+
+// IssueCA creates a CA whose certificate this CA signs.
+func (ca *CA) IssueCA(tb testing.TB, name string) *CA {
+	tb.Helper()
+	return newCA(tb, name, ca)
+}
+
+func newCA(tb testing.TB, name string, parent *CA) *CA {
+	tb.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		tb.Fatal(err)
@@ -40,7 +51,11 @@ func NewCA(tb testing.TB, name string) *CA {
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
 		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
 	}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	issuer, signer := tmpl, crypto.Signer(key)
+	if parent != nil {
+		issuer, signer = parent.Cert, parent.Key
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, issuer, &key.PublicKey, signer)
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -78,6 +93,46 @@ func LoadCA(tb testing.TB, certFile, keyFile string) *CA {
 	return &CA{Cert: cert, Key: key, PEM: certPEM}
 }
 
+// List shapes a revocation list.
+type List struct {
+	// Serials are revoked without a reason; Entries are added as they are.
+	Serials []*big.Int
+	Entries []x509.RevocationListEntry
+	// NextUpdate is the next update the list states; zero means an hour from now.
+	NextUpdate time.Time
+	// Extensions are added to the list's own.
+	Extensions []pkix.Extension
+}
+
+// Revoke signs a revocation list of the CA and returns it in DER.
+func (ca *CA) Revoke(tb testing.TB, l List) []byte {
+	tb.Helper()
+	if l.NextUpdate.IsZero() {
+		l.NextUpdate = time.Now().Add(time.Hour)
+	}
+	entries := l.Entries
+	for _, n := range l.Serials {
+		entries = append(entries, x509.RevocationListEntry{SerialNumber: n, RevocationTime: time.Now()})
+	}
+	der, err := x509.CreateRevocationList(rand.Reader, &x509.RevocationList{
+		Number: serial(tb), ThisUpdate: l.NextUpdate.Add(-24 * time.Hour), NextUpdate: l.NextUpdate,
+		RevokedCertificateEntries: entries, ExtraExtensions: l.Extensions,
+	}, ca.Cert, ca.Key)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return der
+}
+
+// ListPEM is revocation lists in DER as one PEM file.
+func ListPEM(lists ...[]byte) []byte {
+	var out []byte
+	for _, der := range lists {
+		out = append(out, pem.EncodeToMemory(&pem.Block{Type: "X509 CRL", Bytes: der})...)
+	}
+	return out
+}
+
 // Pool is a pool that holds only this CA.
 func (ca *CA) Pool() *x509.CertPool {
 	p := x509.NewCertPool()
@@ -97,7 +152,9 @@ func (ca *CA) WriteCA(tb testing.TB, dir, name string) string {
 // localhost and 127.0.0.1, valid for an hour, with an ECDSA key.
 type Options struct {
 	DNSNames []string
-	IPs      []net.IP
+	// CommonName is the subject's; empty is the first DNS name.
+	CommonName string
+	IPs        []net.IP
 	// Serial is the serial number; nil picks a random one.
 	Serial *big.Int
 	// NotAfter is the expiry; zero means an hour from now.
@@ -162,6 +219,9 @@ func (ca *CA) Issue(tb testing.TB, o Options) *Leaf {
 	cn := "leaf"
 	if len(o.DNSNames) > 0 {
 		cn = o.DNSNames[0]
+	}
+	if o.CommonName != "" {
+		cn = o.CommonName
 	}
 	tmpl := &x509.Certificate{
 		SerialNumber: o.Serial, Subject: pkix.Name{CommonName: cn},

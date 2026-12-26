@@ -346,6 +346,8 @@ option for it, and `freshclam` sends no token and no header of its own (read in 
       tls:
         existingSecret: quader-clamav-tls          # a pair for clamav.quader.example.com that the clients trust
         clientCaSecret: company-device-ca          # key ca.crt: the CAs whose certificates are admitted
+        clientDnsNames: ["*.clamav.example.com"]   # default []: every certificate of the CAs
+        clientCrlSecret: company-device-crl        # key ca.crl; default "": no revocation list is read
       ingress:
         enabled: true
         className: haproxy
@@ -359,7 +361,9 @@ option for it, and `freshclam` sends no token and no header of its own (read in 
   certificate that chains to one of the CAs of `tls.client_ca_file` and is valid at the handshake (Go's `RequireAndVerifyClientCert`,
   R-EP-004). A connection without one, with an expired one, one not valid yet, or one of another CA fails in the handshake, before any
   request is read: no status reaches the client, and `freshclam` counts a failed attempt and tries again at its next check, never a
-  cool-down (R-CLAMAV-005). Nothing changes for a request on any other endpoint.
+  cool-down (R-CLAMAV-005). Two optional keys narrow it in the same handshake ([architecture.md](../architecture.md) R-ARCH-035):
+  `tls.client_dns_names` admits only certificates one of whose DNS names matches a pattern, and `tls.client_crl_file` refuses the
+  certificates the CAs' revocation lists name. Nothing changes for a request on any other endpoint.
 - **As what: the certificate subject**
   ([Q-CLAMAV-9](#q-clamav-9--a-certificate-holder-is-a-subject-of-its-own-that-reads-at-internal-the-repositories-that-admit-certificates)):
   a request on such an endpoint that carries none of the credentials of
@@ -384,7 +388,8 @@ option for it, and `freshclam` sends no token and no header of its own (read in 
   one or more CAs, from the Secret `tls.clientCaSecret` (key `ca.crt`), mounted as a volume and rendered as `tls.client_ca_file`. The
   listener's reloader reads it every `server.tls.reload_interval` ([architecture.md](../architecture.md) R-ARCH-035): a CA added to the
   Secret admits its certificates, and a CA taken out refuses them, from the next handshake on, without a restart; connections already
-  open keep what they negotiated until they close. Its earliest expiry is
+  open keep what they negotiated until they close. The revocation lists of `tls.clientCrlSecret` (key `ca.crl`) reload the same way; a list
+  stays in use until a newer one loads (Q-ARCH-10761). The bundle's earliest expiry is
   `quader_tls_certificate_expiry_timestamp_seconds{kind="listener",listener="client:clamav"}` with the bundle's file as `name`. The
   operator of the installation changes it, through the chart; no screen of Quader edits a CA.
 - **Answers.** Every request that reaches HTTP on the endpoint carries a verified certificate, so a `401` happens only for a token that
@@ -403,8 +408,10 @@ option for it, and `freshclam` sends no token and no header of its own (read in 
   - an endpoint rate-limit class keyed `principal` keys the certificate subject on its subject (R-EP-015);
   - an audit event of the request (`authz.denied`) names the actor of the kind `certificate` with the subject and the serial.
   - A refused handshake reaches none of them: Go's server writes `http: TLS handshake error from <address>: <reason>` to the process log
-    at `WARN` (`httpserver.Server`'s `ErrorLog`), with the TCP peer's address
-    ([H-1180](../../security/clamav-definitions.md#h-1180--a-refused-handshake-leaves-only-a-line-of-the-process-log)).
+    at `WARN` (`httpserver.Server`'s `ErrorLog`), with the TCP peer's address, and
+    `quader_tls_client_certificates_refused_total{listener="client:clamav",reason}` counts it. The line of a certificate refused by its
+    name or a revocation list names its subject and serial
+    ([H-1180](../../security/clamav-definitions.md#h-1180--a-refused-handshake-is-counted-not-recorded)).
 - **The client** is set up by R-CLAMAV-006, the variant "With a client certificate".
 - **Another format later** uses the same admission by letting its repositories admit certificate readers; the endpoint key, the
   subject, its rule and its records stay as they are. Nothing of it is built for another format.
@@ -648,7 +655,7 @@ Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The certificate subject: no principal, decided by a fixed rule, `read` of a repository that admits certificate readers at `internal` and `public`, not at `private` (chosen) | One subject kind and one rule in the decision point, like the system subjects | Nothing to administer per installation of ClamAV: the CA is the list of who is in; it cannot read anything else, whatever an administrator binds or whatever other repository is `internal`; `private` keeps its meaning, members only | A ClamAV installation cannot read a `private` repository by its certificate (a token of a member's service account does); all certificates of a CA are alike |
+| (a) The certificate subject: no principal, decided by a fixed rule, `read` of a repository that admits certificate readers at `internal` and `public`, not at `private` (chosen) | One subject kind and one rule in the decision point, like the system subjects | Nothing to administer per installation of ClamAV: the CA is the list of who is in; it cannot read anything else, whatever an administrator binds or whatever other repository is `internal`; `private` keeps its meaning, members only | A ClamAV installation cannot read a `private` repository by its certificate (a token of a member's service account does); all certificates of a CA are alike (since 2026-12-26 the listener can admit by DNS name, [Q-ARCH-10760](../architecture.md#q-arch-10760--a-listener-admits-client-certificates-by-host-patterns-on-their-dns-names)) |
 | (b) The certificate's subject bound to a service account (a table of bindings and a screen) | A certificate holder is a principal | Grants, membership and `private` work as for any principal | A binding per installation, a screen, a renamed subject on every renewal policy of the CA; the administration the owner's goal ("nothing further stands in front of a ClamAV installation") avoids |
 | (c) The endpoint's CA admits at every level | The CA is the only door | Simplest | `private` would mean nothing on the endpoint |
 | (d) An internal subject (R-AUTHZ-030) | As a signed-in user | No new kind | It would read every `internal` repository the endpoint exposes, of every project |
@@ -680,7 +687,7 @@ Context: `freshclam` treats a failed connection and a `401` as a failed attempt 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The endpoint requires a verified certificate in the handshake (`RequireAndVerifyClientCert`, as `tls.client_ca_file` does today) (chosen) | No request without a certificate reaches HTTP | Nothing new; nothing of Quader runs for a stranger; `freshclam` tries again at its next check | The client reads a TLS error, not a status with a reason; Quader writes only a line of its process log ([H-1180](../../security/clamav-definitions.md#h-1180--a-refused-handshake-leaves-only-a-line-of-the-process-log)) |
+| (a) The endpoint requires a verified certificate in the handshake (`RequireAndVerifyClientCert`, as `tls.client_ca_file` does today) (chosen) | No request without a certificate reaches HTTP | Nothing new; nothing of Quader runs for a stranger; `freshclam` tries again at its next check | The client reads a TLS error, not a status with a reason; Quader counts it and writes a line of its process log ([H-1180](../../security/clamav-definitions.md#h-1180--a-refused-handshake-is-counted-not-recorded)) |
 | (b) `verify_if_given`, then `401` for a request without a certificate | A status | A person with `curl` reads a problem document | A certificate that does not verify still fails the handshake, so only the missing case changes; the endpoint then serves token callers and strangers the same routes |
 | (c) `404` for a request without a certificate | Hidden | — | Reads as "no definitions here" to the person who forgot the certificate |
 

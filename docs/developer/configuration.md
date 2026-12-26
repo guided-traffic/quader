@@ -215,6 +215,8 @@ server:
     #     key_file: /var/run/secrets/quader/tls/tls.key
     client_ca_file: ""                  # default: no client certificates
     client_auth: none                   # default; none | verify_if_given | require (needs client_ca_file)
+    client_dns_names: []                # default: every certificate of the CAs; example [edge.example.com, "*.edge.example.com"]; at most 20
+    client_crl_file: ""                 # default: no revocation list is read; example /var/run/secrets/quader/tls-client-crl/ca.crl
     min_version: "1.2"                  # default; "1.2" | "1.3"
     reload_interval: 10s                # default; at least 1s
   ops_tls:
@@ -222,13 +224,16 @@ server:
     certificates: []                    # default; with inherit false: the ops listener's own pairs
     client_ca_file: ""                  # default
     client_auth: none                   # default
+    client_dns_names: []                # default
+    client_crl_file: ""                 # default
     min_version: "1.2"                  # default
     reload_interval: 10s                # default
 ```
 
 Rules (`Server.Validate`): every entry names both files, no `cert_file` twice; `client_auth` other than `none` needs
 `client_ca_file`, and `client_ca_file` with `client_auth: none` is refused (it would look like mutual TLS and be none);
-client certificates need certificates on the listener; with `inherit: true` every other `ops_tls` key must keep its
+`client_dns_names` and `client_crl_file` need `client_ca_file`, and every pattern is one of
+[hostpattern](../../internal/hostpattern/hostpattern.go); client certificates need certificates on the listener; with `inherit: true` every other `ops_tls` key must keep its
 default (it would be ignored); with `inherit: false` and no certificates the ops listener would be plain HTTP beside a
 TLS client listener, which is refused. `database.ssl_cert_file` and `database.ssl_key_file` are set together.
 

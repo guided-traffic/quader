@@ -99,9 +99,10 @@ of it ([formats/clamav.md](../spec/formats/clamav.md) R-CLAMAV-010, Q-CLAMAV-8 t
   forwarded header cannot claim a subject. On every other endpoint a client certificate is no credential.
 - **Who decides who is in.** The CAs of the bundle, which the operator puts in the Secret `tls.clientCaSecret`; the listener's reloader
   reads the bundle every `server.tls.reload_interval` and takes a CA in or out from the next handshake, without a restart
-  ([architecture.md](../spec/architecture.md) R-ARCH-035). No screen and no API of Quader changes it. Every certificate a CA of the
-  bundle issued, for whatever purpose, is admitted ([H-1177](#h-1177--every-certificate-the-endpoints-cas-issued-is-admitted)), and a
-  revoked one until it expires ([H-1178](#h-1178--a-revoked-certificate-is-admitted-until-it-expires)).
+  ([architecture.md](../spec/architecture.md) R-ARCH-035). No screen and no API of Quader changes it. Two optional keys narrow the bundle:
+  `tls.client_dns_names` admits only a certificate with a matching DNS name
+  ([H-1177](#h-1177--a-client-certificate-is-admitted-by-its-ca-and-its-dns-names-alone)), and `tls.client_crl_file` refuses what the CAs'
+  revocation lists name ([H-67](transport-encryption.md#h-67--a-revoked-client-certificate-is-refused-only-from-a-list-the-operator-delivers)).
 - **What the holder reads.** The certificate subject has no principal, no group, no grant and no role, and is neither internal nor
   external; one fixed rule of the decision point lets it `read` the repositories that admit certificate readers while their artifacts are
   `internal` or `public`, which is `upstream/clamav` while its clients are switched on and nothing else
@@ -113,12 +114,13 @@ of it ([formats/clamav.md](../spec/formats/clamav.md) R-CLAMAV-010, Q-CLAMAV-8 t
 - **No refusal stops a client for long.** A refused handshake is a failed attempt for `freshclam`; on the HTTP level the format's
   answers stay `404` and `503` (R-CLAMAV-005).
 - **What is recorded.** The subject and serial in the request log and the usage store, the issuer in the request log (R-CLAMAV-010); a
-  refused handshake only as a line of the process log ([H-1180](#h-1180--a-refused-handshake-leaves-only-a-line-of-the-process-log));
+  refused handshake as a count per reason and a line of the process log ([H-1180](#h-1180--a-refused-handshake-is-counted-not-recorded));
   behind a passthrough the client's address is the controller's
   ([H-1179](#h-1179--behind-a-tls-passthrough-the-clients-address-is-the-ingress-controllers)).
 - **The client's key** lies on the ClamAV host in the file `FRESHCLAM_CLIENT_KEY` names; an encrypted key's password is in the unit's
   environment (`FRESHCLAM_CLIENT_KEY_PASSWD`). Nothing of it reaches `freshclam`'s log, unlike a token in the URL (H-1164). Whoever reads the
-  key on that host reads the definitions as that host until the certificate expires (H-1178).
+  key on that host reads the definitions as that host until the certificate expires or a revocation list names it
+  ([H-67](transport-encryption.md#h-67--a-revoked-client-certificate-is-refused-only-from-a-list-the-operator-delivers)).
 
 | Guarantee | Enforced by | Test |
 |---|---|---|
@@ -130,6 +132,8 @@ of it ([formats/clamav.md](../spec/formats/clamav.md) R-CLAMAV-010, Q-CLAMAV-8 t
 | no answer of the endpoint is a `403` or a `429` | the format's `WriteError` and the chain's error shape (R-CLAMAV-005) | `TestR_CLAMAV_005_NoAnswerIsA403OrA429` |
 | no caller deletes a definition file | `Repository.RefusesHandDelete` in `files.Service.Delete` (R-REPO-075, Q-REPO-416) | `TestR_REPO_075_NoOneDeletesADefinitionFileByHand`, `TestR_CLAMAV_009_AStockFreshclamUpdatesFromTheEndpoint` |
 | a client certificate is a credential only on an endpoint with `auth.client_certificates` and `tls.client_ca_file`, never on the default endpoint, and only one that verifies against the endpoint's CAs reaches a request | the configuration's validation (`validateClientCertificates`), the chart's validation, and the listener's TLS (R-EP-001, R-EP-004, R-EP-008, R-EP-010) | `TestR_CLAMAV_010_ClientCertificatesNeedAFurtherEndpointThatVerifiesThem` (`internal/config`), `TestEndpoints/R-EP-008_Q-EP-96_…` (`test/chart`), `TestR_CLAMAV_009_AStockFreshclamUpdatesFromTheEndpoint` (area `malware`: no certificate, an expired one and one of another CA fail the handshake) |
+| with `tls.client_dns_names`, a certificate without a matching DNS name fails the handshake; with `tls.client_crl_file`, so does one its CA's list names, on a resumed session too; a list that never loaded admits none | `ListenerTLS.verifyConnection` (R-ARCH-035) | `TestR_ARCH_035_AListenerAdmitsTheNamesItLists`, `TestR_ARCH_035_AListenerRefusesARevokedCertificate` (`internal/httpserver`), `TestR_EP_004_AnEndpointNarrowsItsClientCertificates` (`internal/app`) |
+| every refused client certificate is counted under its reason | `refusalCounter` on the server's error log (R-ARCH-035) | `TestR_ARCH_035_EveryRefusedClientCertificateIsCounted` (`internal/httpserver`) |
 | the certificate subject reads only repositories that admit certificate readers, at `internal` or `public`, never writes or fills, and is refused at `private` and while the switch is off; the exposure bounds it | the fixed rule of the decision point (R-AUTHZ-002, `decideCertificate` in `internal/authz/certificate.go`) | `TestR_CLAMAV_010_TheCertificateSubjectsRule` (`internal/authz`), `TestR_CLAMAV_009_AStockFreshclamUpdatesFromTheEndpoint` (area `malware`: `200` at internal, `404` at private and while off) |
 | a token on a request of that endpoint is decided as the token, and a refused one does not fall through to the certificate | the authentication stage's order (R-AUTH-001, `byClientCertificate` after the token and the session) | `TestR_CLAMAV_010_TheCertificateSubject` (`internal/auth`) |
 | the certificate is read from the handshake's verified chain, never from a header | `byClientCertificate` reads `tls.ConnectionState.VerifiedChains` only (Q-CLAMAV-8) | `TestR_CLAMAV_010_TheCertificateSubject` (`internal/auth`) |
@@ -178,23 +182,17 @@ set; it can stop offering newer ones. The set in use then ages: `QuaderMalwareDa
 repository's page marks a database older than 7 days as outdated, and the clients' `clamd` warns at 7 days. What makes it real: a flaw in
 `freshclam`'s download path exploited by a hostile answer of the network or of the mirror an installation names.
 
-### H-1177 · Every certificate the endpoint's CAs issued is admitted
+### H-1177 · A client certificate is admitted by its CA and its DNS names alone
 
 Component: the endpoint that takes client certificates ([formats/clamav.md](../spec/formats/clamav.md) R-CLAMAV-010,
 [endpoints.md](../spec/endpoints.md) R-EP-010). Subject: `upstream/clamav` at `internal`. Dormant until an operator configures an endpoint
-with `auth.client_certificates`. The listener admits any certificate that chains to a CA of `tls.client_ca_file` and is in its validity
-period; nothing narrows it by subject, by extended key usage or by issuing policy. A private CA that also issues laptops, users' e-mail
-certificates or other services' certificates admits all of their holders as ClamAV installations: each can download the definitions and
-spend its subject's budget. Certificates of the same subject from two CAs of the bundle share one subject in the usage store. What makes it
-real: a broad CA in the bundle instead of one that issues only to the hosts that run ClamAV.
-
-### H-1178 · A revoked certificate is admitted until it expires
-
-Component: the TLS of the endpoint that takes client certificates (`httpserver.NewListenerTLS`). Subject: `upstream/clamav` at
-`internal`. Dormant until such an endpoint is configured. Go's handshake checks the chain and the validity period, not a CRL or OCSP, and
-Quader keeps no list of refused certificates or serials: a certificate whose key was stolen from a ClamAV host, or of a host taken out of
-service, keeps reading the definitions until it expires or its CA leaves the bundle, which refuses every certificate of that CA. What makes
-it real: long-lived client certificates and a key that leaves its host.
+with `auth.client_certificates`. Without `tls.client_dns_names`, every valid certificate the bundle's CAs issued for client authentication,
+or without a usage, is admitted as a ClamAV installation: it can download the definitions and spend its subject's budget. With the key, a
+pattern is as strong as the CA's rule of who may request a name (as
+[H-1072](transport-encryption.md#h-1072--the-name-check-is-as-strong-as-the-issuers-rule-of-who-may-request-a-name) for the links). No other
+name and no certificate policy is read. Certificates of one subject from two CAs of the bundle share it in the usage store. What makes it
+real: a broad CA in the bundle without patterns, or a CA that signs any name asked for. What narrows it most: a bundle with the issuing CA
+of the ClamAV hosts alone.
 
 ### H-1179 · Behind a TLS passthrough the client's address is the ingress controller's
 
@@ -207,11 +205,12 @@ an endpoint class keyed `principal` key on the certificate's subject and are not
 LoadBalancer`) keeps the client's address where the load balancer does. What makes it real: an operator who needs the hosts' addresses in
 the log, or a class keyed `address` on that endpoint.
 
-### H-1180 · A refused handshake leaves only a line of the process log
+### H-1180 · A refused handshake is counted, not recorded
 
 Component: the TLS of the endpoint that takes client certificates. Subject: the record of who tried to reach the definitions without a
-certificate the endpoint admits. Dormant until such an endpoint is configured. A connection refused in the handshake reaches no request
-log, no usage row, no audit event and no metric of Quader; Go's server writes `http: TLS handshake error from <address>: <reason>` to the
-process log at `WARN` (`httpserver.Server`'s `ErrorLog`), with the TCP peer's address, which behind a passthrough is the controller's
-(H-1179). A ClamAV whose certificate expired is therefore noticed by its own log or by the age of its databases, not by Quader. What makes
-it real: a fleet of ClamAV hosts whose certificates expire unnoticed, or probing of the endpoint that nobody reads in the process log.
+certificate the endpoint admits. Dormant until such an endpoint is configured. `quader_tls_client_certificates_refused_total` counts each
+refusal by listener and reason, and the process log has a line at `WARN` with the TCP peer's address. No request log, usage row or audit
+event is written. The line names the certificate when Quader refused it by its name or a revocation list; a certificate that fails the
+verification of the chain (expired, another CA) is not named. Behind a passthrough the address is the controller's
+([H-1179](#h-1179--behind-a-tls-passthrough-the-clients-address-is-the-ingress-controllers)). What makes it real: a fleet in which one
+host's certificate expired, where the count shows that a host is refused and not which.

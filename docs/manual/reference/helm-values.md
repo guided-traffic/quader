@@ -605,7 +605,7 @@ system:                               # operations-and-observability.md R-OPS-10
 </details>
 
 <details>
-<summary>TLS on Quader's own listeners · 28 values</summary>
+<summary>TLS on Quader's own listeners · 31 values</summary>
 
 Every kind of pod (api, packages, worker, vuln-scanner-grype or vuln-scanner-trivy, malware-scanner-clamav, malware-updater-freshclam) has a pair and a name of its own: \<fullname\>-\<kind\>.\<namespace\>.svc, and \<fullname\>-ops.\<namespace\>.svc for the scrape. With tls.certManager the chart renders a cert-manager Certificate per kind into the Secret \<fullname\>-tls-\<kind\>; tls.existingSecrets names an existing Secret per kind instead. A pod mounts its kind's Secret only, as a directory volume without subPath, so a rotated Secret reaches its pods through the kubelet's atomic swap and the process reloads the files (tls.reloadInterval). tls.\* configures the default client listener :8080 and the operations listener :8081; each entry of endpoints carries its own tls block.
 
@@ -636,6 +636,9 @@ Every kind of pod (api, packages, worker, vuln-scanner-grype or vuln-scanner-tri
 | `tls.clientCA.secretName` | `""`; empty = no client certificates requested; example: quader-edge-ca |
 | `tls.clientCA.key` | `ca.crt`; key of the CA bundle in that Secret |
 | `tls.clientCA.auth` | `require`; require \| verify\_if\_given (server.tls.client\_auth) |
+| `tls.clientCA.dnsNames` | `[]`; empty = every certificate of the CAs; example: \[edge.example.com, "\*.edge.example.com"\] (one of the certificate's DNS names must match, server.tls.client\_dns\_names) |
+| `tls.clientCA.crlSecretName` | `""`; empty = no revocation list is read; example: quader-edge-crl, or the Secret of secretName (server.tls.client\_crl\_file) |
+| `tls.clientCA.crlKey` | `ca.crl`; key of the CAs' revocation lists in that Secret: PEM with any number of lists, or one list in DER |
 | `tls.backendTLSPolicy` | Gateway API: how the Gateway verifies quader (needs the BackendTLSPolicy CRD) |
 | `tls.backendTLSPolicy.enabled` | `false` |
 | `tls.backendTLSPolicy.caConfigMapName` | `""`; required when enabled; example: quader-tls-ca (a ConfigMap with ca.crt: Gateway API takes no Secret here); each policy verifies its Service's kind name |
@@ -1048,6 +1051,8 @@ customers:                           # example: the endpoint name, ^[a-z][a-z0-9
     existingSecret: ""               # "" = the pair of the kind of the pods that serve it; example quader-packages-tls (keys tls.crt, tls.key)
     extraSecrets: []                 # example [quader-packages-wildcard-tls]: further pairs, chosen by SNI
     clientCaSecret: ""               # no client certificates; example quader-customer-ca (key ca.crt)
+    clientDnsNames: []               # every certificate of the CAs; example ["*.hosts.example.com"]: one of the certificate's DNS names must match
+    clientCrlSecret: ""              # no revocation list is read; example quader-customer-crl, or the Secret of clientCaSecret (key ca.crl)
   pool:
     enabled: false                   # served by the main Deployments of the roles the surface holds; true renders <fullname>-packages-ep-<name> and, with api families, <fullname>-api-ep-<name>
     replicaCount: 2                  # every key of the role's values (api or packages) may be overridden here

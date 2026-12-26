@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/tlsfiles"
 	"github.com/guided-traffic/quader/internal/tlsfiles/tlstest"
 )
 
@@ -251,6 +252,14 @@ func TestR_ARCH_038_EachEndOfALinkRefusesACertificateOfTheCAWithAnotherKindsName
 			}
 		})
 	}
+	t.Run("R-ARCH-035 the listener's refusal is counted as a name and stays ErrPeerName", func(t *testing.T) {
+		wrong := ca.Issue(t, tlstest.Options{DNSNames: []string{names["api"]}}).Cert
+		err := listen(LinkScan, "packages", "vuln-scanner-trivy").verifyConnection(tls.ConnectionState{PeerCertificates: []*x509.Certificate{wrong}})
+		var refusal *ClientCertificateRefusal
+		if !errors.Is(err, ErrPeerName) || !errors.As(err, &refusal) || refusal.Reason != tlsfiles.RefusedName {
+			t.Errorf("err = %v", err)
+		}
+	})
 	t.Run("an empty client name lets the CA alone admit, as the role all does", func(t *testing.T) {
 		l, err := NewLinkListenerTLS(LinkVulnScannerTrivy, pairs["vuln-scanner-trivy"], nil)
 		if err != nil {

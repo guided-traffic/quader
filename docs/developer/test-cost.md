@@ -6577,3 +6577,17 @@ the class's mechanism send as many requests as before. No end-to-end case and no
 about the routes of a registry, and a format on that protocol adds its route table to the one unit test.
 
 Measured once, no test: a push and a pull of 1,531 tiny layers through a further endpoint, 25 s and 14 s.
+
+## 296. What the names and revocation lists of client certificates add (GAP-39, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tlsfiles` | `TestR_ARCH_035_WhatAFileOfRevocationListsMayHold`, `…ALoadedRevocationListStaysInUse`, `…WhichCertificatesAListIsAskedAbout` | 0.02 s | certificates and lists of a few hundred bytes made by the test; one file of 4 MiB, since its size is what is tested | none measurable |
+| Unit, `internal/httpserver` | `TestR_ARCH_035_AListenerAdmitsTheNamesItLists`, `…AListenerRefusesARevokedCertificate`, `…EveryRefusedClientCertificateIsCounted`, `…OnlyARefusedClientCertificateIsCounted`: real handshakes over the loopback | 0.09 s | the same | none measurable |
+| Unit, `internal/config`, `internal/hostpattern`, `internal/bastion/server` | `TestR_ARCH_035_WhatNarrowsAClientCA`, `TestR_ARCH_035_APatternMatchesANameOfACertificate`, `TestR_BAS_042_ARefusedClientCertificateIsCountedAndItsLineKeepsItsForm` | 0.03 s | strings, one certificate | none measurable |
+| Unit, `internal/app` | `TestR_EP_004_AnEndpointNarrowsItsClientCertificates`, in process | 0.45 s | one endpoint, three certificates | 0.5 s in `unit` |
+| Chart, `test/chart` | four renders more in `TestTLS` and `TestEndpoints`, one promtool case of `QuaderTLSRevocationListStale` | about 0.1 s a render, beside the others | none | under 1 s in the chart job |
+
+No integration case, no end-to-end case and no client. With 25 formats nothing grows: a listener is the same for every format.

@@ -10,6 +10,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"strings"
@@ -32,6 +33,8 @@ type Spec struct {
 	// CAFiles are PEM bundles: the client CAs of a listener or the trusted roots
 	// of a client.
 	CAFiles []string
+	// CRLFiles hold the revocation lists of the client CAs of a listener, PEM or DER (Revocation).
+	CRLFiles []string
 	// SystemRoots starts the pool from the system roots; the bundles are added.
 	SystemRoots bool
 }
@@ -89,11 +92,21 @@ type snapshot struct {
 	names   []map[string]struct{} // exact DNS names per certificate, lower case
 	pool    *x509.CertPool
 	missing error // why no certificate is served, when pairs are configured but none loaded
+	// revocation is nil without CRL files.
+	revocation *Revocation
 }
 
-// piece is one pair or one bundle with its own load state.
+type pieceKind int
+
+const (
+	pairPiece pieceKind = iota
+	bundlePiece
+	listPiece
+)
+
+// piece is one pair, one bundle or one file of revocation lists with its own load state.
 type piece struct {
-	pair   bool
+	kind   pieceKind
 	files  []string
 	series series
 
@@ -115,6 +128,7 @@ type piece struct {
 
 	cert  *tls.Certificate    // pair
 	certs []*x509.Certificate // bundle
+	lists []*revocationList   // file of revocation lists
 }
 
 // New reads every file of spec once and returns the reloader. A file that does
@@ -127,16 +141,20 @@ func New(spec Spec, labels Labels, opts ...Option) *Reloader {
 	}
 	for _, p := range spec.Pairs {
 		r.pieces = append(r.pieces, &piece{
-			pair: true, files: []string{p.CertFile, p.KeyFile},
+			kind: pairPiece, files: []string{p.CertFile, p.KeyFile},
 			series: series{kind: labels.Kind, listener: labels.Listener, name: p.CertFile},
 		})
 	}
-	for _, f := range spec.CAFiles {
-		r.pieces = append(r.pieces, &piece{
-			files:  []string{f},
-			series: series{kind: labels.Kind, listener: labels.Listener, name: f},
-		})
+	add := func(kind pieceKind, files []string) {
+		for _, f := range files {
+			r.pieces = append(r.pieces, &piece{
+				kind: kind, files: []string{f},
+				series: series{kind: labels.Kind, listener: labels.Listener, name: f},
+			})
+		}
 	}
+	add(bundlePiece, spec.CAFiles)
+	add(listPiece, spec.CRLFiles)
 	r.hasPairs = len(spec.Pairs) > 0
 	r.trusts = spec.SystemRoots || len(spec.CAFiles) > 0
 	if spec.SystemRoots {
@@ -259,7 +277,7 @@ func (r *Reloader) SystemRoots() bool { return r.sysRoots != nil }
 func (r *Reloader) CAFiles() []string {
 	var out []string
 	for _, p := range r.pieces {
-		if !p.pair {
+		if p.kind == bundlePiece {
 			out = append(out, p.files[0])
 		}
 	}
@@ -275,7 +293,7 @@ func (r *Reloader) CAFileOf(c *x509.Certificate) string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, p := range r.pieces {
-		if p.pair || !p.good {
+		if p.kind != bundlePiece || !p.good {
 			continue
 		}
 		for _, b := range p.certs {
@@ -292,6 +310,13 @@ func (r *Reloader) CAFileOf(c *x509.Certificate) string {
 // gives an empty pool, which trusts nothing (a nil RootCAs would mean the system
 // roots).
 func (r *Reloader) Pool() *x509.CertPool { return r.snap.Load().pool }
+
+// Revocation returns the revocation lists of the moment; nil when no CRL file is configured. Lists that never loaded refuse every
+// certificate.
+func (r *Reloader) Revocation() *Revocation { return r.snap.Load().revocation }
+
+// Metrics returns the families the reloader records on; nil records nothing.
+func (r *Reloader) Metrics() *Metrics { return r.m }
 
 // Leaves returns the leaf certificates served, in configuration order, without
 // the pairs that never loaded.
@@ -385,7 +410,7 @@ func (r *Reloader) passPiece(p *piece) bool {
 		return false // the content that failed before; counted and logged then
 	}
 	loaded, err := r.parse(p, parts)
-	if err != nil && p.pair {
+	if err != nil && p.kind == pairPiece {
 		// A pair is two files. A rotation that rewrites them one after the other
 		// can be read half-way; read once more before refusing the content.
 		if again, rerr := p.read(); rerr == nil {
@@ -415,13 +440,32 @@ func (r *Reloader) passPiece(p *piece) bool {
 func (p *piece) read() ([][]byte, error) {
 	out := make([][]byte, len(p.files))
 	for i, f := range p.files {
-		b, err := os.ReadFile(f) //nolint:gosec // G304: operator-configured TLS file
+		b, err := p.readFile(f)
 		if err != nil {
 			return nil, err // the error names the file
 		}
 		out[i] = b
 	}
 	return out, nil
+}
+
+func (p *piece) readFile(name string) ([]byte, error) {
+	if p.kind != listPiece {
+		return os.ReadFile(name) //nolint:gosec // G304: operator-configured TLS file
+	}
+	f, err := os.Open(name) //nolint:gosec // G304: operator-configured TLS file
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	b, err := io.ReadAll(io.LimitReader(f, MaxCRLFile+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > MaxCRLFile {
+		return nil, fmt.Errorf("revocation lists %s: the file is larger than %d MiB", name, MaxCRLFile>>20)
+	}
+	return b, nil
 }
 
 // hasEmpty reports whether one of the files read was empty.
@@ -453,15 +497,23 @@ func digest(parts [][]byte) [sha256.Size]byte {
 type loaded struct {
 	cert  *tls.Certificate
 	certs []*x509.Certificate
+	lists []*revocationList
 }
 
 func (r *Reloader) parse(p *piece, parts [][]byte) (loaded, error) {
-	if p.pair {
+	switch p.kind {
+	case pairPiece:
 		cert, err := r.parsePair(parts[0], parts[1])
 		if err != nil {
 			return loaded{}, fmt.Errorf("certificate %s with key %s: %w", p.files[0], p.files[1], err)
 		}
 		return loaded{cert: cert}, nil
+	case listPiece:
+		lists, err := parseLists(parts[0])
+		if err != nil {
+			return loaded{}, fmt.Errorf("revocation lists %s: %w", p.files[0], err)
+		}
+		return loaded{lists: lists}, nil
 	}
 	certs, err := parseBundle(parts[0])
 	if err != nil {
@@ -549,8 +601,11 @@ func (r *Reloader) attrs(p *piece) []any {
 	if r.labels.Listener != "" {
 		a = append(a, "listener", r.labels.Listener)
 	}
-	if p.pair {
+	switch p.kind {
+	case pairPiece:
 		return append(a, "cert_file", p.files[0], "key_file", p.files[1])
+	case listPiece:
+		return append(a, "crl_file", p.files[0])
 	}
 	return append(a, "ca_file", p.files[0])
 }
@@ -577,27 +632,36 @@ func (r *Reloader) fail(p *piece, err error, sum *[sha256.Size]byte) {
 
 func (r *Reloader) swap(p *piece, l loaded, sum [sha256.Size]byte) {
 	rotated := p.good
-	p.cert, p.certs = l.cert, l.certs
+	p.cert, p.certs, p.lists = l.cert, l.certs, l.lists
 	p.good, p.goodSum = true, sum
 	p.err, p.badSet = nil, false
-	notAfter := p.notAfter()
-	r.m.setExpiry(p.series, float64(notAfter.Unix()))
-	if !rotated {
-		return
+	if rotated {
+		r.m.reloaded(p.series)
 	}
-	r.m.reloaded(p.series)
-	a := append(r.attrs(p), "not_after", notAfter.UTC().Format(time.RFC3339))
-	if p.pair {
-		a = append(a, "serial", p.cert.Leaf.SerialNumber.Text(16), "subject", p.cert.Leaf.Subject.String())
-	} else {
-		a = append(a, "certificates", len(p.certs))
+	a := r.attrs(p)
+	switch p.kind {
+	case listPiece:
+		r.m.setNextUpdate(p.series, earliestUpdate(p.lists))
+		if a = append(a, listAttrs(p.lists)...); !rotated {
+			// Said at the first load too: which CA has a list here is seen nowhere else.
+			r.log.Info("revocation lists loaded", a...)
+		}
+	case pairPiece:
+		r.m.setExpiry(p.series, float64(p.notAfter().Unix()))
+		a = append(a, "not_after", p.notAfter().UTC().Format(time.RFC3339),
+			"serial", p.cert.Leaf.SerialNumber.Text(16), "subject", p.cert.Leaf.Subject.String())
+	case bundlePiece:
+		r.m.setExpiry(p.series, float64(p.notAfter().Unix()))
+		a = append(a, "not_after", p.notAfter().UTC().Format(time.RFC3339), "certificates", len(p.certs))
 	}
-	r.log.Info("TLS material reloaded", a...)
+	if rotated {
+		r.log.Info("TLS material reloaded", a...)
+	}
 }
 
 // notAfter is the leaf's expiry for a pair, the earliest for a bundle.
 func (p *piece) notAfter() time.Time {
-	if p.pair {
+	if p.kind == pairPiece {
 		return p.cert.Leaf.NotAfter
 	}
 	var first time.Time
@@ -613,13 +677,20 @@ func (p *piece) notAfter() time.Time {
 func (r *Reloader) publish() {
 	s := &snapshot{}
 	var missing []error
+	revocation := Revocation{log: r.log.With("kind", r.labels.Kind, "listener", r.labels.Listener)}
 	for _, p := range r.pieces {
 		switch {
+		case p.kind == listPiece:
+			// A file that never loaded leaves p.err; a later error of one that did does not take its lists out of use.
+			if s.revocation = &revocation; !p.good {
+				revocation.missing = errors.Join(revocation.missing, p.err)
+			}
+			revocation.lists = append(revocation.lists, p.lists...)
 		case !p.good:
-			if p.pair {
+			if p.kind == pairPiece {
 				missing = append(missing, p.err)
 			}
-		case p.pair:
+		case p.kind == pairPiece:
 			s.certs = append(s.certs, p.cert)
 			names := map[string]struct{}{}
 			for _, n := range p.cert.Leaf.DNSNames {
@@ -635,7 +706,7 @@ func (r *Reloader) publish() {
 			s.pool = x509.NewCertPool()
 		}
 		for _, p := range r.pieces {
-			if !p.pair && p.good {
+			if p.kind == bundlePiece && p.good {
 				for _, c := range p.certs {
 					s.pool.AddCert(c)
 				}

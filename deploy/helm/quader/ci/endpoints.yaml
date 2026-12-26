@@ -54,6 +54,8 @@ endpoints:
       existingSecret: quader-packages-tls          # example: keys tls.crt, tls.key
       extraSecrets: [quader-packages-wildcard-tls] # example: the wildcard pair, chosen by SNI
       clientCaSecret: quader-customer-ca           # example: mutual TLS from the customers' edge
+      clientDnsNames: ["*.edge.example.org"]       # example: the names of the customers' edge
+      clientCrlSecret: quader-customer-crl         # example: key ca.crl, the revocation list of that CA
     ingress:
       enabled: true
       className: traefik-external                  # example: another controller than the default endpoint

@@ -47,6 +47,8 @@ false.
 {{- $_ := set $out "tlsSecret" (dig "tls" "existingSecret" "" $e) -}}
 {{- $_ := set $out "tlsExtraSecrets" (dig "tls" "extraSecrets" (list) $e) -}}
 {{- $_ := set $out "tlsClientCaSecret" (dig "tls" "clientCaSecret" "" $e) -}}
+{{- $_ := set $out "tlsClientDnsNames" (dig "tls" "clientDnsNames" (list) $e) -}}
+{{- $_ := set $out "tlsClientCrlSecret" (dig "tls" "clientCrlSecret" "" $e) -}}
 {{- $_ := set $out "poolEnabled" (dig "pool" "enabled" false $e) -}}
 {{- if $out.poolEnabled -}}
 {{- $_ := set $out "pool" (printf "ep-%s" .name) -}}
@@ -185,6 +187,12 @@ Argument: the root context. Returns YAML, "{}" without endpoints.
 {{- end -}}
 {{- if $e.tlsClientCaSecret -}}
 {{- $_ := set $t "client_ca_file" (printf "/var/run/secrets/quader/endpoints/%s/client-ca/ca.crt" $name) -}}
+{{- if $e.tlsClientDnsNames -}}
+{{- $_ := set $t "client_dns_names" $e.tlsClientDnsNames -}}
+{{- end -}}
+{{- if $e.tlsClientCrlSecret -}}
+{{- $_ := set $t "client_crl_file" (printf "/var/run/secrets/quader/endpoints/%s/client-crl/ca.crl" $name) -}}
+{{- end -}}
 {{- end -}}
 {{- if $t -}}{{- $_ := set $c "tls" $t -}}{{- end -}}
 {{- end -}}
@@ -213,6 +221,9 @@ mount its Secrets (quader.unitEndpoints).
 {{- end -}}
 {{- if $e.tlsClientCaSecret -}}
 {{- $out = append $out (dict "name" (printf "ep-%s-client-ca" $name) "secret" $e.tlsClientCaSecret "path" (printf "%s/client-ca" $base) "items" (list (dict "key" "ca.crt" "path" "ca.crt"))) -}}
+{{- end -}}
+{{- if $e.tlsClientCrlSecret -}}
+{{- $out = append $out (dict "name" (printf "ep-%s-client-crl" $name) "secret" $e.tlsClientCrlSecret "path" (printf "%s/client-crl" $base) "items" (list (dict "key" "ca.crl" "path" "ca.crl"))) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

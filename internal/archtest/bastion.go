@@ -25,6 +25,8 @@ const (
 //     the client address and the problem rendering the role shares with the others. The caller of a request, its
 //     principal and the authentication stage are internal/httpserver/caller, which the core does not import and the
 //     Bastion does not reach;
+//   - internal/hostpattern: the spelling of a host pattern, which the shared TLS block's client_dns_names are checked and matched
+//     with (R-ARCH-035); a leaf of the standard library;
 //   - internal/outbound: the HTTP client factory, the one place an outbound dial is made (R-ARCH-022);
 //   - internal/hopmark: the loop mark of a remote's upstream requests, which the chain's RefuseLoops reads and the factory's
 //     remote clients send and refuse (repositories-and-proxy.md R-REPO-025); a leaf of errs and the standard library, and the
@@ -44,7 +46,7 @@ func bastionAllowed() []string {
 	return []string{
 		"internal/errs", "internal/config", "internal/buildinfo", "internal/qname",
 		"internal/observability", "internal/observability/health",
-		"internal/tlsfiles", "internal/outbound", "internal/hopmark",
+		"internal/tlsfiles", "internal/hostpattern", "internal/outbound", "internal/hopmark",
 		"internal/httpserver", "internal/httpserver/content", "internal/workmem",
 		"internal/blob/object",
 		"internal/syncwrite",

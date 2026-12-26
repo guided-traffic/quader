@@ -6732,6 +6732,34 @@ Listener side:
   certificate must chain to `client_ca_file`; a client without one is admitted) or `require` (a client without a
   verifying certificate is refused in the handshake). A `client_auth` other than `none` needs `client_ca_file`,
   and `client_ca_file` with `none` is refused. Mutual TLS lets a proxy connect to Quader (Q-ARCH-32); it is off by default.
+- Two optional keys beside a `client_ca_file` narrow what it admits, in `server.tls`, in `server.ops_tls` with `inherit: false` and in a
+  further endpoint's `tls`; each needs the `client_ca_file` of its own block, and no block inherits them from another:
+
+  ```yaml
+  server:
+    tls:
+      client_ca_file: /etc/quader/tls/edge-ca.crt     # example; default "": no client certificates
+      client_auth: require                            # example; default none
+      client_dns_names: [edge.example.com, "*.edge.example.com"]   # example; default []: every certificate of the CAs
+      client_crl_file: /etc/quader/tls/edge-ca.crl    # example; default "": no revocation list is read
+  ```
+
+  - `client_dns_names`: at most 20 host patterns, spelled as a client certificate's hosts are (R-REPO-034: `*` and `?` as wildcards, `*`
+    also spans dots). A certificate is admitted when one of its DNS names (subject alternative names) matches one. The common name and
+    every other name are not read ([Q-ARCH-10760](#q-arch-10760--a-listener-admits-client-certificates-by-host-patterns-on-their-dns-names)).
+  - `client_crl_file`: one file of at most 4 MiB with the revocation lists of the CAs, PEM with any number of lists or one list in DER. It
+    is a piece of the listener's material like the pairs and the bundle. A certificate, or an intermediate of its chain, that a list of its
+    issuer names is refused; one chain without a revoked certificate suffices. A CA of the bundle is looked up in no list: it is revoked by
+    taking it out ([Q-ARCH-10762](#q-arch-10762--a-revocation-list-is-asked-about-every-certificate-below-the-ca-of-the-bundle)). An
+    indirect list is refused. Quader fetches no list and asks no OCSP responder.
+  - A list is used from its first load until a newer one loads. One that never loaded refuses every client certificate and holds the first
+    readiness; a file that no longer loads, or a next update that has passed, takes no list out of use
+    ([Q-ARCH-10761](#q-arch-10761--a-loaded-revocation-list-stays-in-use-until-a-newer-one-loads)).
+  - Both are checked in the handshake after Go's verification of the chain, also when a TLS session is resumed.
+- A refused client certificate is counted in `quader_tls_client_certificates_refused_total{listener,reason}`: `none`, `expired`,
+  `unknown_ca`, `usage`, `invalid`, `name`, `revoked`, `revocation_list`
+  ([Q-ARCH-10763](#q-arch-10763--the-reason-of-a-refused-handshake-is-read-from-the-servers-own-line)). For the last three the process log
+  names the certificate's subject, serial and issuer.
 - Minimum TLS 1.2 (default) or 1.3, TLS 1.3 preferred. TLS 1.2 is offered with ECDHE key exchange and AES-GCM or
   ChaCha20-Poly1305 only. HTTP/2 is negotiated over TLS with ALPN (`h2`, `http/1.1`). What the default of 1.2 and an RSA pair
   leave open, and the strict setting, is [H-5029](../security/transport-encryption.md#h-5029--a-listener-accepts-tls-12-and-an-rsa-certificate-by-default).
@@ -6756,7 +6784,8 @@ Listener side:
   fails the construction of that client, and the process ends ([tls.md](../developer/tls.md)).
 - The expiry of every served piece is `quader_tls_certificate_expiry_timestamp_seconds{kind,listener,name}`: the
   notAfter of a pair's leaf, or the earliest notAfter of a CA bundle, so an expiry alert needs no log parsing.
-  `quader_tls_reloads_total{kind,listener,name}` counts the swaps after the first load. The label values are
+  `quader_tls_reloads_total{kind,listener,name}` counts the swaps after the first load. A file of revocation lists has no expiry series:
+  its earliest next update is `quader_tls_revocation_list_next_update_timestamp_seconds{kind,listener,name}`. The label values are
   fixed in [Q-EP-14](endpoints.md#q-ep-14--labels-of-the-tls-series-and-of-the-ops-series) for endpoint listeners.
 - **Endpoint listeners.** The listener of every further endpoint uses the same reloader, bound and
   failure rule for each pair of its certificate set, and chooses among its own pairs by the TLS
@@ -6782,6 +6811,12 @@ Acceptance criteria:
   the bound sees the new certificate.
 - With `client_ca_file` set, a client certificate that does not chain to it is refused in the TLS handshake,
   before any HTTP request is read.
+- With `client_dns_names`, a certificate of the CA none of whose DNS names matches fails the handshake, whatever its common name says.
+- A certificate, or an intermediate of its only chain, that a list of its issuer names fails the handshake from the next pass on, on a
+  resumed session too.
+- With a `client_crl_file` that never loaded, no client certificate is admitted and the replica is not ready. Once a list loaded, neither
+  its file's later state nor a date takes it out of use.
+- Every refused client certificate raises the counter of its listener once, under its reason.
 - A rotated PostgreSQL or Valkey client certificate is used by the next new connection or handshake, with no
   restart and no failed request on the replica.
 
@@ -9235,6 +9270,91 @@ proxy, not for people, which is why the identity model (INV-7) stays with the ex
 would revisit this when a proxy-to-Quader setup needs per-client identities, which the authentication work would carry.
 
 **Applied in the spec:** R-ARCH-035 states the switch and its default.
+
+### Q-ARCH-10760 · A listener admits client certificates by host patterns on their DNS names
+
+Status: **Decided by the development agent on 2026-12-26** (GAP-39) — selected from the options below; it stands until the owner objects.
+Built: `client_dns_names`, `ListenerTLS.verifyConnection` of [client_refused.go](../../internal/httpserver/client_refused.go),
+`hostpattern.Match`. Tests: `TestR_ARCH_035_AListenerAdmitsTheNamesItLists`, `TestR_ARCH_035_WhatNarrowsAClientCA`.
+
+Context: a listener with a client CA admitted every certificate the CA issued for client authentication or without a usage. A CA that also
+issues to laptops or other services admits all of them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Host patterns on the certificate's DNS names, a key of the listener's TLS block beside the CA (chosen) | The spelling an operator knows from a client certificate's hosts (R-REPO-034); the name a CA checks before it signs; the field the links between Quader's pods read ([Q-ARCH-552](#q-arch-552--each-end-of-a-link-requires-one-name-listed-exactly-in-the-other-ends-certificate)); holds for a certificate that only opens the connection and for one that is a credential | A certificate without a DNS name cannot be chosen by a pattern; its operator narrows by the bundle |
+| (b) One list matched against DNS names and the common name | Meets certificates that carry a subject only | The common name is free text in many CAs, so a pattern written for hosts meets the weakest name the CA signs |
+| (c) A list per kind of name (DNS, common name, URI, e-mail) | Every certificate can be chosen | Four more keys in three blocks and in the chart, for cases no installation has; can be added beside (a) |
+| (d) A regular expression over the subject | Free | Anchors, escapes and the order of attributes decide who is in |
+| (e) Patterns inside the endpoint's `auth.client_certificates` | One key | It cannot refuse in the handshake, and says nothing of a certificate that is no credential |
+
+**Choice:** (a). **Rationale:** the strongest narrowing exists already: the bundle may hold the issuing CA alone. The patterns are for a CA
+that cannot be split, and there the DNS name is the one name with a rule behind it. The default admits what the CAs issued, so the plain
+path stays a CA and a switch. The development agent would revisit this when a fleet's certificates carry no DNS name.
+
+**Applied in the spec:** R-ARCH-035; [endpoints.md](endpoints.md) R-EP-001, R-EP-004, R-EP-008;
+[formats/clamav.md](formats/clamav.md) R-CLAMAV-010.
+
+### Q-ARCH-10761 · A loaded revocation list stays in use until a newer one loads
+
+Status: **Decided by the development agent on 2026-12-26** (GAP-39) — selected from the options below; it stands until the owner objects.
+Built: `Spec.CRLFiles` and `parseLists` of [revocation.go](../../internal/tlsfiles/revocation.go), the alert
+`QuaderTLSRevocationListStale`. Tests: `TestR_ARCH_035_ALoadedRevocationListStaysInUse`, `TestR_ARCH_035_WhatAFileOfRevocationListsMayHold`.
+
+| Case | What Quader does |
+|---|---|
+| The file never loaded (missing, cut, no list in it, too large) | refuses every client certificate and holds the first readiness, as a pair or a bundle that never loaded |
+| A loaded file breaks | keeps the last list, counts the error, logs it, as every piece |
+| The list in use passes its next update | keeps it; the gauge and the alert show it |
+| A new file whose list is already past its next update, also at start | loads it |
+
+| Option for a list past its next update | For | Against |
+|---|---|---|
+| (a) Keep it, with a gauge and an alert (chosen) | One missed run of the job that delivers the file costs a warning, not the listener; a restart never turns an old list into an outage; as a served pair past its expiry (H-66) | A certificate revoked after the last list that loaded is admitted until a newer one loads ([H-67](../security/transport-encryption.md#h-67--a-revoked-client-certificate-is-refused-only-from-a-list-the-operator-delivers)) |
+| (b) Refuse every client certificate from the next update on | The strict reading of a list's validity | A missed run closes the listener for every client: every ClamAV host of an endpoint, or every request the edge forwards |
+| (c) A switch between the two | Each installation chooses | One more key in three blocks and the chart that nobody asked for |
+
+**Choice:** (a). **Rationale:** the list reaches Quader as a file the operator delivers, and is read as what it is there: a signed list of
+certificates to refuse, no proof that a certificate is not revoked. The development agent would revisit this when an installation needs the
+strict reading; (c) is then the way.
+
+**Applied in the spec:** R-ARCH-035; [ha-and-helm.md](ha-and-helm.md) R-HA-045 (the alert).
+
+### Q-ARCH-10762 · A revocation list is asked about every certificate below the CA of the bundle
+
+Status: **Decided by the development agent on 2026-12-26** (GAP-39) — selected from the options below; it stands until the owner objects.
+Built: `Revocation.Check` of [revocation.go](../../internal/tlsfiles/revocation.go). Tests:
+`TestR_ARCH_035_WhichCertificatesAListIsAskedAbout`, `TestR_ARCH_035_AListenerRefusesARevokedCertificate`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Admit when one verified chain holds no certificate that a list of its issuer names; the CA of the bundle is looked up in no list (chosen) | One valid path suffices, so a CA's move to a new intermediate locks nobody out | A CA of the bundle is revoked by taking it out, not by a list |
+| (b) Refuse when any chain holds a revoked certificate | Stricter | Refuses clients with a valid path during a CA's migration |
+| (c) Require a list of every issuer of the chain | A missing list is noticed | To revoke one certificate an operator must gather the lists of every CA, or lock the clients out |
+
+**Choice:** (a). **Rationale:** the bundle is the operator's own list of the CAs trusted. What (c) would notice, the log says when a list
+first loads: each list's issuer, its number of revoked certificates and its next update. A list counts as an issuer's when it carries the
+issuer's name and a signature the issuer's certificate verifies; one that carries the name alone is not used and logged once.
+
+**Applied in the spec:** R-ARCH-035.
+
+### Q-ARCH-10763 · The reason of a refused handshake is read from the server's own line
+
+Status: **Decided by the development agent on 2026-12-26** (GAP-39) — selected from the options below; it stands until the owner objects.
+Built: `refusals` and `refusalCounter` of [client_refused.go](../../internal/httpserver/client_refused.go). Tests:
+`TestR_ARCH_035_EveryRefusedClientCertificateIsCounted`, `TestR_ARCH_035_OnlyARefusedClientCertificateIsCounted`.
+
+Context: the handshake runs inside `net/http`, which reports its failure as one line of the server's error log and in no other way.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Compare the reason's beginning in that line with a fixed table (chosen) | The way a connection is accepted stays as it is; Quader's own refusals carry a text it wrote; a toolchain that words Go's reasons differently fails the test, which makes a real handshake per reason | Go's own refusals name no certificate, and a text is read |
+| (b) Quader runs the handshake before `net/http` | Typed errors | A second accept stage beside the connection cap and the drain (R-ARCH-024), for a counter |
+| (c) Quader verifies the chain itself (`RequireAnyClientCert`) | Every reason typed and every certificate named | Go's verification is no longer the enforcer, and the verified chains a certificate subject is read from ([Q-CLAMAV-8](formats/clamav.md#q-clamav-8--a-client-certificate-reaches-quader-on-an-endpoint-of-its-own-whose-tls-ends-at-quader)) are empty |
+
+**Choice:** (a). A line that begins with none of the table's texts, a broken connection or a protocol error, is not counted.
+
+**Applied in the spec:** R-ARCH-035; [operations-and-observability.md](operations-and-observability.md) R-OPS-007.
 
 ### Q-ARCH-33 · One certificate pair for both listeners, or one pair each
 

@@ -214,6 +214,7 @@ func TestEndpoints(t *testing.T) {
 			"quader-packages-tls":          "/var/run/secrets/quader/endpoints/customers/0",
 			"quader-packages-wildcard-tls": "/var/run/secrets/quader/endpoints/customers/1",
 			"quader-customer-ca":           "/var/run/secrets/quader/endpoints/customers/client-ca",
+			"quader-customer-crl":          "/var/run/secrets/quader/endpoints/customers/client-crl",
 		} {
 			v := secretVolume(web, secret)
 			if v == nil {
@@ -238,7 +239,9 @@ func TestEndpoints(t *testing.T) {
 		certs := list(c, "certificates")
 		if len(certs) != 2 || str(certs[0], "cert_file") != "/var/run/secrets/quader/endpoints/customers/0/tls.crt" ||
 			str(certs[1], "key_file") != "/var/run/secrets/quader/endpoints/customers/1/tls.key" ||
-			str(c, "client_ca_file") != "/var/run/secrets/quader/endpoints/customers/client-ca/ca.crt" {
+			str(c, "client_ca_file") != "/var/run/secrets/quader/endpoints/customers/client-ca/ca.crt" ||
+			str(c, "client_crl_file") != "/var/run/secrets/quader/endpoints/customers/client-crl/ca.crl" ||
+			str(c, "client_dns_names", "0") != "*.edge.example.org" {
 			t.Errorf("customers tls = %v", c)
 		}
 		// partners names no Secret: it serves the pair of its kind (server.tls) and renders none.
@@ -332,6 +335,10 @@ func TestEndpoints(t *testing.T) {
 			{"tls entries", with("endpoints.clamav.ingress.tls[0].secretName=x"), []string{"endpoints.clamav.ingress.tls"}},
 			{"a surface of both roles", with("endpoints.clamav.surface={packages,api}"), []string{"endpoints.clamav.surface"}},
 			{"client certificates without a client CA", with("endpoints.clamav.tls.clientCaSecret="), []string{"endpoints.clamav.tls.clientCaSecret"}},
+			{
+				"a revocation list and names without a client CA", with("endpoints.clamav.tls.clientCaSecret=", "endpoints.clamav.auth.clientCertificates=false", "endpoints.clamav.tls.clientCrlSecret=crl", "endpoints.clamav.tls.clientDnsNames={a.example}"),
+				[]string{"endpoints.clamav.tls.clientDnsNames and clientCrlSecret", "endpoints.clamav.tls.clientCaSecret"},
+			},
 			{"client certificates on the default endpoint", []string{"endpoints.default.auth.clientCertificates=true"}, []string{"endpoints.default.auth.clientCertificates"}},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
@@ -490,6 +497,7 @@ func TestEndpoints(t *testing.T) {
 			{"a pool below two replicas", base("endpoints.c.pool.enabled=true", "endpoints.c.pool.replicaCount=1"), []string{"endpoints.c.pool.replicaCount"}},
 			{"extra pairs without TLS", base("tls.enabled=false", "tls.certManager.issuerRef.name=", "endpoints.c.tls.extraSecrets={wild}"), []string{"endpoints.c.tls", "tls.enabled"}},
 			{"a client CA without TLS", base("tls.enabled=false", "tls.certManager.issuerRef.name=", "endpoints.c.tls.clientCaSecret=ca"), []string{"endpoints.c.tls", "tls.enabled"}},
+			{"a revocation list without TLS", base("tls.enabled=false", "tls.certManager.issuerRef.name=", "endpoints.c.tls.clientCrlSecret=crl"), []string{"endpoints.c.tls", "tls.enabled"}},
 			{"an endpoint Ingress that verifies with traefik and names no ServersTransport", base("endpoints.c.ingress.enabled=true", "endpoints.c.ingress.backendTLS.controller=traefik"), []string{"endpoints.c.ingress.backendTLS.serversTransports.packages", "traefik"}},
 			{"an endpoint of both roles behind traefik without a transport for api", base("endpoints.c.surface={packages,api}", "endpoints.c.ingress.enabled=true", "endpoints.c.ingress.backendTLS.controller=traefik", "endpoints.c.ingress.backendTLS.serversTransports.packages=p"), []string{"endpoints.c.ingress.backendTLS.serversTransports.api", "traefik"}},
 			{"an endpoint with a client CA behind haproxy and no client certificate Secret", base("endpoints.c.ingress.enabled=true", "endpoints.c.ingress.backendTLS.caSecret=ca", "endpoints.c.tls.existingSecret=c-tls", "endpoints.c.tls.clientCaSecret=c-ca"), []string{"endpoints.c.ingress.backendTLS.clientCertSecret", "haproxy"}},

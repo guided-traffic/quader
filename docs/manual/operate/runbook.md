@@ -42,7 +42,7 @@ commit answers `503` with its outcome unknown; repeating it is safe.
 | `QuaderSpoolNearlyFull` | W | A spool is over 90 % used; `role` names the unit | [Spool full](#without-an-alert) |
 | `QuaderGCStale` | W | No garbage collection has succeeded for two days | The `gc` jobs and the object store |
 | `QuaderDeletionsPaused` | W | Deletions paused over a day | [Storage](storage.md#deletions-paused) says why |
-| `QuaderAuditEventsDropped` | C | Access events did not reach the audit table this hour; they are in the log stream (`log: audit`). `reason` says why | `buffer_full`: PostgreSQL did not take them; the database alerts; a larger `audit.async_buffer`. `refused`: the app log's `an event the table refuses was dropped` names the event and the error, often a replica clock months off. `shutdown`: a drain ran out of time with PostgreSQL away; the replica's last warning holds the count |
+| `QuaderAuditEventsDropped` | C | Access events did not reach the audit table this hour; they are in the log (`log: audit`), `reason` says why | `buffer_full`: PostgreSQL did not take them; the database alerts; a larger `audit.async_buffer`. `refused`: the app log's `an event the table refuses was dropped` names the event and the error, often a replica clock months off. `shutdown`: a drain ran out of time with PostgreSQL away; the replica's last warning holds the count |
 | `QuaderLocalAdministratorSignedIn` | W | The local administrator signed in this hour | Expected in a recovery, else an incident: the audit's `auth.breakglass.login` names address, session and key. End the sessions, rotate the password Secret, drop a lost key ([The local administrator](../administer/sign-in-and-identity.md#the-local-administrator)) |
 
 ### Valkey
@@ -59,11 +59,10 @@ Valkey holds no only copy: while it is gone nothing fails, and replicas run degr
 
 ### Object store and storage
 
-The label `connection` names the connection. While another connection answers, only blobs the failing one alone holds answer `503`;
-an outage never marks a blob missing. A store that is full or over its provider's quota is no outage and raises none of these alerts.
-Uploads to it answer `507 quota_exceeded` with the connection and the store's code, and reads go on. The log says `the object store
+While another connection answers, only blobs the failing one alone holds answer `503`; an outage never marks a blob missing. A full store, or one over its quota, is no outage and raises none of these alerts.
+Uploads answer `507 quota_exceeded` with the connection and the store's code, reads go on. The log says `the object store
 refuses writes because it is full or over its quota` once a minute; `quader_storage_upload_rejections_total{reason="store_full"}`
-counts the refusals. Free space in the store or raise its quota.
+counts the refusals. Free space or raise the quota.
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
@@ -80,13 +79,15 @@ counts the refusals. Free space in the store or raise its quota.
 
 ### TLS certificates
 
-Quader re-reads every certificate, keeps the old one when a new file does not load, and serves an expired one too.
+Quader re-reads every file, keeps the old one when a new one does not load, and uses it past its date.
+`quader_tls_reload_errors_total` counts, the log names the file.
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
-| `QuaderTLSCertificateExpiring` | W | A certificate or CA file ends within 14 days | [Rotate a listener certificate](tls-and-certificates.md#rotate-a-listener-certificate); a rising `quader_tls_reload_errors_total` names the file that did not load |
-| `QuaderTLSCertificateExpired` | C | It has ended and is still served | Renew it at once; the issuer, the Secret, a mount with `subPath` (never updated) |
-| `QuaderClientCertificateExpiring` | W | An upstream's client certificate ends within 14 days or has ended | Store a renewed one under a new name, switch the remotes to it ([Client certificates](../administer/client-certificates.md#watch-the-expiry)) |
+| `QuaderTLSCertificateExpiring` | W | A certificate or CA file ends within 14 days | [Rotate a listener certificate](tls-and-certificates.md#rotate-a-listener-certificate) |
+| `QuaderTLSCertificateExpired` | C | It has ended and is still served | Renew it; the issuer, the Secret, a `subPath` mount (never updated) |
+| `QuaderTLSRevocationListStale` | W | A client CA's revocation list is past its next update | The job that writes its Secret |
+| `QuaderClientCertificateExpiring` | W | An upstream's client certificate ends within 14 days or has ended | [Renew it](../administer/client-certificates.md#watch-the-expiry) under a new name, switch the remotes |
 
 ### Backup and the revocation journal
 
@@ -100,7 +101,7 @@ The backup alerts exist only with `backup.enabled: true`.
 | `QuaderBackupGlobalHoldLong` | W | A backup has held garbage collection for 30 minutes | The active run |
 | `QuaderBackupSourceDamage` | C | The newest backup found blobs damaged or missing | [Storage](storage.md#availability); restore the objects (`quader admin storage restore-versions`) or upload them, then back up |
 | `QuaderBackupVerifyFindings` | C | The newest verification found missing, damaged or [unsigned](protect-backups.md) objects, or no complete backup | `GET /api/v1/system/backups/verifications`; take a backup; the target's lifecycle rules |
-| `QuaderBackupTargetBehind` | C | The newest backup in the target was older than the backup's overdue bound when it was verified | Compare the runs with `quader backup list`; the target, its lifecycle rules, the backup's login ([verify](backup-and-restore.md#check-that-a-backup-restores)) |
+| `QuaderBackupTargetBehind` | C | The newest backup in the target was past its overdue bound when verified | Compare the runs with `quader backup list`; the target, its lifecycle rules, the backup's login ([verify](backup-and-restore.md#check-that-a-backup-restores)) |
 | `QuaderBackupVerifyStale` | W | No verification of the target was recorded lately | The CronJob `quader-backup-verify` and its last pod; exit `2` naming H-555 means its login may not write the record |
 | `QuaderBackupCheckFailed` | C | A declared platform protection does not hold; `check` names it | `quader admin backup check` ([point in time](backup-and-restore.md#restore-to-a-point-in-time)) |
 | `QuaderRevocationJournalBacklog` | W | Journal entries have waited 15 minutes to ship | Workers on queue `journal`; object store; the credential's write access to `_journal/` |
@@ -110,7 +111,7 @@ The backup alerts exist only with `backup.enabled: true`.
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
-| `QuaderVulnerabilityDataStale` | W | No sync of a source succeeded within `vulnerabilities.stale_after` | The last error on [Advisory sources](../security/vulnerability-sources.md#check-that-it-works); a worker claims the queue `vuln` and reaches port 443 |
+| `QuaderVulnerabilityDataStale` | W | A source has not synced within `vulnerabilities.stale_after` | The last error on [Advisory sources](../security/vulnerability-sources.md#check-that-it-works); a worker claims the queue `vuln` and reaches port 443 |
 | `QuaderVulnerabilitySyncFailing` | W | Three sync runs in a row failed | As above; `shrink_refused` or `archive_digest_mismatch`: check the source before `acceptShrink` |
 | `QuaderVulnerabilitySyncWorkerLost` | W | A sync's worker died, none succeeded in six hours | The workers' restarts (`OOMKilled`) and memory |
 | `QuaderVulnerabilityEvaluationFailing` | W | An evaluation failed or lost its worker, none succeeded in six hours | The job's error, the worker log |
@@ -156,7 +157,7 @@ The backup alerts exist only with `backup.enabled: true`.
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
-| `QuaderBastionCallersPooled` | W | For 15 minutes a Bastion forwarded from an address its registration does not list: all its callers share one budget and one block | Add the address of its last contact on the Bastion's card ([addresses](../bastion/set-up-a-bastion.md#the-addresses-a-bastion-connects-from)) |
+| `QuaderBastionCallersPooled` | W | For 15 minutes a Bastion forwarded from an address its registration does not list: all its callers share one budget and block | Add the address of its last contact on the Bastion's card ([addresses](../bastion/set-up-a-bastion.md#the-addresses-a-bastion-connects-from)) |
 
 The alerts of the chart `quader-bastion` are in [Run a Bastion](../bastion/run-a-bastion.md#alerts).
 
@@ -194,12 +195,13 @@ A certificate refused on a link must list `TLS Web Client Authentication` beside
 | `kubectl drain` waits on a PodDisruptionBudget | A role's other replica is not ready | Find why; never delete the budget. Check **Not drain-safe** before draining |
 | A pod `Terminating` past its grace period | The node or kubelet does not act | Force-delete only when the node is gone: `kubectl delete pod <pod> --grace-period=0 --force` |
 | Connection errors on every drain | The drain delay is shorter than the ingress's endpoint removal | Raise `health.shutdown_drain_delay` and the grace period ([drains](maintenance.md#shutdown-and-node-drains)) |
-| A replica **Lost without draining** | It crashed, was `OOMKilled`, lost its node, or cannot reach PostgreSQL | `kubectl get pod <name>`: gone, nothing to do; alive, its `/readyz?verbose=1` and log; `OOMKilled`, raise its memory limit |
+| A replica **Lost without draining** | It crashed, was `OOMKilled`, lost its node, or cannot reach PostgreSQL | `kubectl get pod <name>`: gone, nothing to do; alive, its `/readyz?verbose=1` and log; `OOMKilled`, more memory |
 | Uploads answer `503` about the spool, or a pod is `Evicted` | The spool volume is full | Raise `spool.sizeLimit` (or the role's); for scanner pods `vulnScanner<Tool>.spool.sizeLimit` and `database.sizeLimit` |
 | `502 upstream_item_too_large` naming the spool | The file exceeds the spool | [Large files](storage.md#large-files) |
-| A new certificate in the Secret, the old one served | The kubelet has not synced, or the file does not load | Wait for the sync; `quader_tls_reload_errors_total` and the error log name the file. Stored-secret key files need a restart |
+| A new certificate or revocation list in the Secret, the old one used | The kubelet has not synced, or the file does not load | Wait for the sync; the error log. Stored-secret key files need a restart |
+| A revoked client certificate is admitted | Not its issuer's list, or an open connection | The log names the lists loaded |
 | Encrypted reads fail with the reason `destroyed_key` | A replica still configures a connection whose keys were destroyed | Remove the element everywhere; other connections rewrite the copies |
-| A `gc` job counts `refused`, or the log warns of a refused delete | An Object Lock retention or a bucket policy denies the delete; the warning names connection and key | Grant the delete, or let the retention end. Each run retries; no upload waits for it |
+| A `gc` job counts `refused`, or the log warns of a refused delete | An Object Lock retention or a bucket policy denies the delete; the warning names connection and key | Grant the delete or let the retention end; each run retries, no upload waits |
 | A mirror shows **Waiting** or a pass hangs | A rate limit, or the queue `mirror` is not claimed | **Run a pass now**, **Pause**; cancel a hanging `mirror-pass` job on the Jobs tab |
 
 Failed upgrades: [Upgrade](upgrades.md). Quader holds no Kubernetes permissions: every platform change is yours.

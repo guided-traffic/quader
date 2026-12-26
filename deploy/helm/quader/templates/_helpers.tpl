@@ -364,6 +364,12 @@ Probes and scrapers present no client certificate, which is why a client CA on :
 {{- if $t.clientCA.secretName -}}
 {{- $_ := set $srv "client_ca_file" "/var/run/secrets/quader/tls-client-ca/ca.crt" -}}
 {{- $_ := set $srv "client_auth" $t.clientCA.auth -}}
+{{- if $t.clientCA.dnsNames -}}
+{{- $_ := set $srv "client_dns_names" $t.clientCA.dnsNames -}}
+{{- end -}}
+{{- if $t.clientCA.crlSecretName -}}
+{{- $_ := set $srv "client_crl_file" "/var/run/secrets/quader/tls-client-crl/ca.crl" -}}
+{{- end -}}
 {{- end -}}
 {{- $server := dict "tls" $srv -}}
 {{- if $t.clientCA.secretName -}}

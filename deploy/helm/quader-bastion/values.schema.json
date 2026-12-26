@@ -1081,6 +1081,23 @@
                   "x-quader-chart-managed": true,
                   "x-quader-env": "QUADER_SERVER_OPS_TLS_CLIENT_CA_FILE"
                 },
+                "client_crl_file": {
+                  "default": "",
+                  "description": "With inherit false: file with the revocation lists of the ops listener's client CAs, as in server.tls.",
+                  "type": "string",
+                  "x-quader-chart-managed": true,
+                  "x-quader-env": "QUADER_SERVER_OPS_TLS_CLIENT_CRL_FILE"
+                },
+                "client_dns_names": {
+                  "default": [],
+                  "description": "With inherit false: host patterns of the DNS names admitted on the ops listener, as in server.tls.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "x-quader-chart-managed": true,
+                  "x-quader-env": "QUADER_SERVER_OPS_TLS_CLIENT_DNS_NAMES"
+                },
                 "inherit": {
                   "default": true,
                   "description": "true: the ops listener serves server.tls's certificates, min_version and reload_interval without client certificates; false: the keys below are its own block.",
@@ -1161,6 +1178,23 @@
                   "type": "string",
                   "x-quader-chart-managed": true,
                   "x-quader-env": "QUADER_SERVER_TLS_CLIENT_CA_FILE"
+                },
+                "client_crl_file": {
+                  "default": "",
+                  "description": "File with the revocation lists (CRL) of the client CAs, PEM or DER, at most 4 MiB; a certificate its issuer's list names is refused in the handshake. A list past its next update stays in use. Empty reads none; needs client_ca_file.",
+                  "type": "string",
+                  "x-quader-chart-managed": true,
+                  "x-quader-env": "QUADER_SERVER_TLS_CLIENT_CRL_FILE"
+                },
+                "client_dns_names": {
+                  "default": [],
+                  "description": "Host patterns (* and ? as wildcards): a client certificate is admitted when one of its DNS names (subject alternative names) matches one. Empty admits every certificate the CAs issued. At most 20; needs client_ca_file.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "x-quader-chart-managed": true,
+                  "x-quader-env": "QUADER_SERVER_TLS_CLIENT_DNS_NAMES"
                 },
                 "min_version": {
                   "default": "1.2",

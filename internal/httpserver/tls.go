@@ -9,12 +9,13 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/hostpattern"
 	"github.com/guided-traffic/quader/internal/tlsfiles"
 )
 
 // ListenerTLS is the TLS of one listener (R-ARCH-035): its certificates, picked
-// by SNI, its client-certificate policy and the reloader that replaces both
-// without a restart. Every listener takes its own block, so a further endpoint
+// by SNI, its client-certificate policy (the CAs, the DNS names admitted, the
+// revocation lists) and the reloader that replaces the files without a restart. Every listener takes its own block, so a further endpoint
 // listener gets its own certificates the same way.
 //
 // The handshake goes through tls.Config.GetConfigForClient: one *tls.Config per
@@ -33,6 +34,8 @@ type ListenerTLS struct {
 	temp     *temporaryCert
 	// verify is the check of a link's listener on the verified client certificate (NewLinkListenerTLS); nil checks nothing more.
 	verify func(tls.ConnectionState) error
+	// names are the patterns of client_dns_names; none admits every certificate of the client CAs.
+	names []string
 }
 
 type generationConfig struct {
@@ -68,9 +71,18 @@ func NewListenerTLS(listener string, b config.ServerTLS, opts ...tlsfiles.Option
 	if b.ClientCAFile != "" {
 		spec.CAFiles = []string{b.ClientCAFile}
 	}
+	if auth != tls.NoClientCert && b.ClientCRLFile != "" {
+		spec.CRLFiles = []string{b.ClientCRLFile}
+	}
 	l := &ListenerTLS{
 		material: tlsfiles.New(spec, tlsfiles.Labels{Kind: tlsfiles.KindListener, Listener: listener}, opts...),
 		interval: b.ReloadInterval, auth: auth, min: minVer, listener: listener,
+	}
+	for _, p := range b.ClientDNSNames {
+		l.names = append(l.names, hostpattern.Normalize(p))
+	}
+	if auth != tls.NoClientCert {
+		l.material.Metrics().InitClientRefused(listener)
 	}
 	if l.interval <= 0 {
 		l.interval = config.DefaultTLSReloadInterval
@@ -85,8 +97,8 @@ func NewListenerTLS(listener string, b config.ServerTLS, opts ...tlsfiles.Option
 	return l, nil
 }
 
-// Loaded returns nil once every pair and the client CA have loaded at least
-// once. Until then the listener refuses every handshake; the composition root
+// Loaded returns nil once every pair, the client CA and its revocation lists
+// have loaded at least once. Until then the listener refuses every handshake; the composition root
 // holds the first readiness on it.
 func (l *ListenerTLS) Loaded() error { return l.material.Loaded() }
 
@@ -122,8 +134,8 @@ func (l *ListenerTLS) configFor(*tls.ClientHelloInfo) (*tls.Config, error) {
 		if cfg.ClientCAs = l.material.Pool(); cfg.ClientCAs == nil {
 			cfg.ClientCAs = x509.NewCertPool()
 		}
+		cfg.VerifyConnection = l.verifyConnection
 	}
-	cfg.VerifyConnection = l.verify
 	l.cached.Store(&generationConfig{gen: gen, cfg: cfg})
 	return cfg, nil
 }

@@ -221,11 +221,14 @@ fullnameOverride that fit. A name that carries a value of the installation (a po
 {{- fail "quader: tls.clientCA requires ingress.backendTLS.clientCertSecret with controller haproxy: quader demands a client certificate and HAProxy Ingress needs a Secret with tls.crt and tls.key to present" -}}
 {{- end -}}
 {{- end -}}
+{{- if and (or $t.clientCA.dnsNames $t.clientCA.crlSecretName) (not $t.clientCA.secretName) -}}
+{{- fail "quader: tls.clientCA.dnsNames and tls.clientCA.crlSecretName need tls.clientCA.secretName: without the client CA no client certificate is asked for (R-ARCH-035)" -}}
+{{- end -}}
 {{- if and $v.tls.backendTLSPolicy.enabled (not $t.backendTLSPolicy.caConfigMapName) -}}
 {{- fail "quader: tls.backendTLSPolicy.caConfigMapName is required with tls.backendTLSPolicy.enabled (a ConfigMap with the CA as ca.crt)" -}}
 {{- end -}}
 {{- else -}}
-{{- if or $t.clientCA.secretName $t.backendTLSPolicy.enabled -}}
+{{- if or $t.clientCA.secretName $t.clientCA.dnsNames $t.clientCA.crlSecretName $t.backendTLSPolicy.enabled -}}
 {{- fail "quader: tls.clientCA and tls.backendTLSPolicy need tls.enabled: true" -}}
 {{- end -}}
 {{- end -}}
@@ -429,8 +432,11 @@ Endpoints (R-EP-008, R-HA-029): every failure names the value. Argument: the roo
 {{- $_ := set $wild (lower $e.wildcardHost) $name -}}
 {{- end -}}
 {{- /* TLS inputs need TLS on quader's listeners (R-HA-063). */ -}}
-{{- if and (not $v.tls.enabled) (or $e.tlsSecret $e.tlsExtraSecrets $e.tlsClientCaSecret) -}}
-{{- fail (printf "quader: %s.tls.existingSecret, extraSecrets and clientCaSecret need tls.enabled: true" $key) -}}
+{{- if and (not $v.tls.enabled) (or $e.tlsSecret $e.tlsExtraSecrets $e.tlsClientCaSecret $e.tlsClientDnsNames $e.tlsClientCrlSecret) -}}
+{{- fail (printf "quader: %s.tls.existingSecret, extraSecrets, clientCaSecret, clientDnsNames and clientCrlSecret need tls.enabled: true" $key) -}}
+{{- end -}}
+{{- if and (or $e.tlsClientDnsNames $e.tlsClientCrlSecret) (not $e.tlsClientCaSecret) -}}
+{{- fail (printf "quader: %s.tls.clientDnsNames and clientCrlSecret need %s.tls.clientCaSecret: without the client CA no client certificate is asked for (R-ARCH-035)" $key $key) -}}
 {{- end -}}
 {{- /* Client certificates as a credential (R-EP-010, formats/clamav.md R-CLAMAV-010): the endpoint verifies them against its client CA and admits no anonymous request. */ -}}
 {{- if and $e.clientCertificates (not $e.tlsClientCaSecret) -}}

@@ -1260,6 +1260,23 @@ tests:
             exp_annotations:
               summary: "A TLS certificate /etc/quader/tls/tls.crt (listener) has ended and is still served."
               description: "Clients that verify the certificate refuse every connection it serves (H-66). Renew it at once (kubectl describe certificate, the issuer's state); Quader loads the new one without a restart (R-ARCH-035)."
+
+  # --- QuaderTLSRevocationListStale (H-67) ------------------------------------------------------------------
+  # The list's next update is 600 s after the test's start; at 40 minutes a newer list has loaded.
+  - name: QuaderTLSRevocationListStale fires 15 minutes after a list's next update and ends with a newer list
+    interval: 1m
+    input_series:
+      - {series: 'quader_tls_revocation_list_next_update_timestamp_seconds{namespace="default",kind="listener",listener="client:clamav",name="/crl/ca.crl",pod="p1"}', values: '600x39 90000x20'}
+    alert_rule_test:
+      - {eval_time: 20m, alertname: QuaderTLSRevocationListStale, exp_alerts: []}
+      - eval_time: 30m
+        alertname: QuaderTLSRevocationListStale
+        exp_alerts:
+          - exp_labels: {severity: warning, kind: listener, listener: "client:clamav", name: "/crl/ca.crl"}
+            exp_annotations:
+              summary: "A revocation list in /crl/ca.crl (listener client:clamav) is past its next update."
+              description: "The list stays in use, so a certificate its CA revoked since is still admitted (R-ARCH-035, H-67). Look at what writes the Secret with the revocation list, and whether the CA has issued a newer one; quader_tls_reload_errors_total counts a newer file that did not load."
+      - {eval_time: 45m, alertname: QuaderTLSRevocationListStale, exp_alerts: []}
   - name: QuaderTLSCertificateExpiring and QuaderTLSCertificateExpired are quiet while the certificate has more than 14 days left
     interval: 1m
     input_series:

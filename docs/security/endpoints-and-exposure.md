@@ -11,7 +11,8 @@ rule (the update rule of R-HA-054, [journal/replay.go](../../internal/journal/re
 This page says what an audience that reaches a further endpoint can present, what it can retrieve, what a refusal tells it,
 and how fast a change of what it may retrieve takes effect. The listener, host and surface rules that decide which endpoint a
 request belongs to are in [roles-and-trust-boundaries.md](roles-and-trust-boundaries.md); the mechanics are in
-[developer/endpoints.md](../developer/endpoints.md); the rules are in [spec/endpoints.md](../spec/endpoints.md).
+[developer/endpoints.md](../developer/endpoints.md); the rules are in [spec/endpoints.md](../spec/endpoints.md). Which client certificates
+an endpoint's listener admits is in [transport-encryption.md](transport-encryption.md#listener-tls).
 
 ## Two ceilings, one decision point
 

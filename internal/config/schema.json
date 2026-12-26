@@ -4985,6 +4985,17 @@
                   "client_ca_file": {
                     "description": "PEM CA bundle; set, every connection needs a client certificate it verifies.",
                     "type": "string"
+                  },
+                  "client_crl_file": {
+                    "description": "File with the revocation lists of the client CAs, as in server.tls. Needs client_ca_file.",
+                    "type": "string"
+                  },
+                  "client_dns_names": {
+                    "description": "Host patterns of the DNS names a client certificate may carry, as in server.tls; empty admits every certificate of the CAs. Needs client_ca_file.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   }
                 },
                 "type": "object"
@@ -5112,6 +5123,21 @@
               "description": "With inherit false: CAs a client certificate on the ops listener must chain to.",
               "type": "string",
               "x-quader-env": "QUADER_SERVER_OPS_TLS_CLIENT_CA_FILE"
+            },
+            "client_crl_file": {
+              "default": "",
+              "description": "With inherit false: file with the revocation lists of the ops listener's client CAs, as in server.tls.",
+              "type": "string",
+              "x-quader-env": "QUADER_SERVER_OPS_TLS_CLIENT_CRL_FILE"
+            },
+            "client_dns_names": {
+              "default": [],
+              "description": "With inherit false: host patterns of the DNS names admitted on the ops listener, as in server.tls.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "x-quader-env": "QUADER_SERVER_OPS_TLS_CLIENT_DNS_NAMES"
             },
             "inherit": {
               "default": true,
@@ -5241,6 +5267,21 @@
               "description": "PEM bundle of the CAs a client certificate must chain to (mutual TLS for the edge). Required unless client_auth is none.",
               "type": "string",
               "x-quader-env": "QUADER_SERVER_TLS_CLIENT_CA_FILE"
+            },
+            "client_crl_file": {
+              "default": "",
+              "description": "File with the revocation lists (CRL) of the client CAs, PEM or DER, at most 4 MiB; a certificate its issuer's list names is refused in the handshake. A list past its next update stays in use. Empty reads none; needs client_ca_file.",
+              "type": "string",
+              "x-quader-env": "QUADER_SERVER_TLS_CLIENT_CRL_FILE"
+            },
+            "client_dns_names": {
+              "default": [],
+              "description": "Host patterns (* and ? as wildcards): a client certificate is admitted when one of its DNS names (subject alternative names) matches one. Empty admits every certificate the CAs issued. At most 20; needs client_ca_file.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "x-quader-env": "QUADER_SERVER_TLS_CLIENT_DNS_NAMES"
             },
             "min_version": {
               "default": "1.2",

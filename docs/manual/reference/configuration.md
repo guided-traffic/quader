@@ -866,7 +866,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `server`
 
 <details>
-<summary>37 keys</summary>
+<summary>41 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -889,6 +889,8 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `server.ops_tls.certificates[].key_file` | path of a secret file, required | PEM private key of the certificate; read again on every reload, never logged. |
 | `server.ops_tls.client_auth` `QUADER_SERVER_OPS_TLS_CLIENT_AUTH` | one of `none`, `verify_if_given`, `require`; default `none` | With inherit false: client certificates on the ops listener; probes present none, so require breaks HTTPS probes. |
 | `server.ops_tls.client_ca_file` `QUADER_SERVER_OPS_TLS_CLIENT_CA_FILE` | string; default `""` | With inherit false: CAs a client certificate on the ops listener must chain to. |
+| `server.ops_tls.client_crl_file` `QUADER_SERVER_OPS_TLS_CLIENT_CRL_FILE` | string; default `""` | With inherit false: file with the revocation lists of the ops listener's client CAs, as in server.tls. |
+| `server.ops_tls.client_dns_names` `QUADER_SERVER_OPS_TLS_CLIENT_DNS_NAMES` | list; default `[]` | With inherit false: host patterns of the DNS names admitted on the ops listener, as in server.tls. |
 | `server.ops_tls.inherit` `QUADER_SERVER_OPS_TLS_INHERIT` | boolean; default `true` | true: the ops listener serves server.tls's certificates, min\_version and reload\_interval without client certificates; false: the keys below are its own block. |
 | `server.ops_tls.min_version` `QUADER_SERVER_OPS_TLS_MIN_VERSION` | one of `1.2`, `1.3`; default `1.2` | With inherit false: lowest TLS version of the ops listener. |
 | `server.ops_tls.reload_interval` `QUADER_SERVER_OPS_TLS_RELOAD_INTERVAL` | duration, at least 1s; default `10s` | With inherit false: reload interval of the ops listener's files. |
@@ -903,6 +905,8 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `server.tls.certificates[].key_file` | path of a secret file, required | PEM private key of the certificate; read again on every reload, never logged. |
 | `server.tls.client_auth` `QUADER_SERVER_TLS_CLIENT_AUTH` | one of `none`, `verify_if_given`, `require`; default `none` | none: no client certificate is requested; verify\_if\_given: a presented certificate must chain to client\_ca\_file; require: a client without one is refused in the handshake. |
 | `server.tls.client_ca_file` `QUADER_SERVER_TLS_CLIENT_CA_FILE` | string; default `""` | PEM bundle of the CAs a client certificate must chain to (mutual TLS for the edge). Required unless client\_auth is none. |
+| `server.tls.client_crl_file` `QUADER_SERVER_TLS_CLIENT_CRL_FILE` | string; default `""` | File with the revocation lists (CRL) of the client CAs, PEM or DER, at most 4 MiB; a certificate its issuer's list names is refused in the handshake. A list past its next update stays in use. Empty reads none; needs client\_ca\_file. |
+| `server.tls.client_dns_names` `QUADER_SERVER_TLS_CLIENT_DNS_NAMES` | list; default `[]` | Host patterns (\* and ? as wildcards): a client certificate is admitted when one of its DNS names (subject alternative names) matches one. Empty admits every certificate the CAs issued. At most 20; needs client\_ca\_file. |
 | `server.tls.min_version` `QUADER_SERVER_TLS_MIN_VERSION` | one of `1.2`, `1.3`; default `1.2` | Lowest TLS version accepted; TLS 1.3 is preferred either way. |
 | `server.tls.reload_interval` `QUADER_SERVER_TLS_RELOAD_INTERVAL` | duration, at least 1s; default `10s` | How often every file of the block is read and compared by content. A changed certificate serves new handshakes within this interval. |
 | `server.transfer_stall_timeout` `QUADER_SERVER_TRANSFER_STALL_TIMEOUT` | duration; default `1m` |  |
@@ -1337,7 +1341,7 @@ A Bastion reads a tree of its own; the chart `quader-bastion` renders it from it
 </details>
 
 <details>
-<summary>server · 21 keys</summary>
+<summary>server · 25 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -1351,6 +1355,8 @@ A Bastion reads a tree of its own; the chart `quader-bastion` renders it from it
 | `server.ops_tls.certificates[].key_file` | path of a secret file, required | PEM private key of the certificate; read again on every reload, never logged. |
 | `server.ops_tls.client_auth` `QUADER_SERVER_OPS_TLS_CLIENT_AUTH` | one of `none`, `verify_if_given`, `require`; default `none` | With inherit false: client certificates on the ops listener; probes present none, so require breaks HTTPS probes. |
 | `server.ops_tls.client_ca_file` `QUADER_SERVER_OPS_TLS_CLIENT_CA_FILE` | string; default `""` | With inherit false: CAs a client certificate on the ops listener must chain to. |
+| `server.ops_tls.client_crl_file` `QUADER_SERVER_OPS_TLS_CLIENT_CRL_FILE` | string; default `""` | With inherit false: file with the revocation lists of the ops listener's client CAs, as in server.tls. |
+| `server.ops_tls.client_dns_names` `QUADER_SERVER_OPS_TLS_CLIENT_DNS_NAMES` | list; default `[]` | With inherit false: host patterns of the DNS names admitted on the ops listener, as in server.tls. |
 | `server.ops_tls.inherit` `QUADER_SERVER_OPS_TLS_INHERIT` | boolean; default `true` | true: the ops listener serves server.tls's certificates, min\_version and reload\_interval without client certificates; false: the keys below are its own block. |
 | `server.ops_tls.min_version` `QUADER_SERVER_OPS_TLS_MIN_VERSION` | one of `1.2`, `1.3`; default `1.2` | With inherit false: lowest TLS version of the ops listener. |
 | `server.ops_tls.reload_interval` `QUADER_SERVER_OPS_TLS_RELOAD_INTERVAL` | duration, at least 1s; default `10s` | With inherit false: reload interval of the ops listener's files. |
@@ -1359,6 +1365,8 @@ A Bastion reads a tree of its own; the chart `quader-bastion` renders it from it
 | `server.tls.certificates[].key_file` | path of a secret file, required | PEM private key of the certificate; read again on every reload, never logged. |
 | `server.tls.client_auth` `QUADER_SERVER_TLS_CLIENT_AUTH` | one of `none`, `verify_if_given`, `require`; default `none` | none: no client certificate is requested; verify\_if\_given: a presented certificate must chain to client\_ca\_file; require: a client without one is refused in the handshake. |
 | `server.tls.client_ca_file` `QUADER_SERVER_TLS_CLIENT_CA_FILE` | string; default `""` | PEM bundle of the CAs a client certificate must chain to (mutual TLS for the edge). Required unless client\_auth is none. |
+| `server.tls.client_crl_file` `QUADER_SERVER_TLS_CLIENT_CRL_FILE` | string; default `""` | File with the revocation lists (CRL) of the client CAs, PEM or DER, at most 4 MiB; a certificate its issuer's list names is refused in the handshake. A list past its next update stays in use. Empty reads none; needs client\_ca\_file. |
+| `server.tls.client_dns_names` `QUADER_SERVER_TLS_CLIENT_DNS_NAMES` | list; default `[]` | Host patterns (\* and ? as wildcards): a client certificate is admitted when one of its DNS names (subject alternative names) matches one. Empty admits every certificate the CAs issued. At most 20; needs client\_ca\_file. |
 | `server.tls.min_version` `QUADER_SERVER_TLS_MIN_VERSION` | one of `1.2`, `1.3`; default `1.2` | Lowest TLS version accepted; TLS 1.3 is preferred either way. |
 | `server.tls.reload_interval` `QUADER_SERVER_TLS_RELOAD_INTERVAL` | duration, at least 1s; default `10s` | How often every file of the block is read and compared by content. A changed certificate serves new handshakes within this interval. |
 | `server.trusted_proxies` `QUADER_SERVER_TRUSTED_PROXIES` | list; default `[]` | Addresses or CIDRs of the Bastion's own ingress that set the forwarding header. A /0 prefix is refused. |

@@ -5165,6 +5165,21 @@
                 "require",
                 "verify_if_given"
               ]
+            },
+            "dnsNames": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "crlSecretName": {
+              "type": "string"
+            },
+            "crlKey": {
+              "type": "string",
+              "minLength": 1
             }
           }
         },
@@ -5388,6 +5403,17 @@
                 }
               },
               "clientCaSecret": {
+                "type": "string"
+              },
+              "clientDnsNames": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "clientCrlSecret": {
                 "type": "string"
               }
             }

@@ -188,7 +188,7 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
 		IdleTimeout:       cfg.IdleTimeout,
 		MaxHeaderBytes:    cfg.MaxHeaderBytes,
-		ErrorLog:          errLog,
+		ErrorLog:          cfg.TLS.countRefusals(errLog),
 		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
 			return context.WithValue(ctx, ctxKeyConn{}, c)
 		},

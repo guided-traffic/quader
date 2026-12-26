@@ -198,7 +198,7 @@ The records: the request log's line of a certificate subject `{"endpoint":"clama
 "client_cert_issuer":"CN=Example Device CA","limits_subject":"certificate:CN=scan-01.example.com,O=Example","limits_rule":"builtin:technical_token",
 "remote_addr":"10.244.1.1"}`; the usage store's row `certificate | CN=scan-01.example.com,O=Example | 65fef6…0f1b | 18 requests | 112,832,785
 bytes`; each refused handshake one `WARN` line `http: TLS handshake error from <address>: EOF` with `"listener":"client:clamav"` and
-nothing else (H-1180). Not measured: a passthrough through HAProxy Ingress (the chart's rendering is the chart test's), an expired
+nothing else (H-1180; the counter by reason came on 2026-12-26). Not measured: a passthrough through HAProxy Ingress (the chart's rendering is the chart test's), an expired
 certificate with a real client (the integration case covers it), the owner's installation.
 
 ## The switch of the clients
@@ -222,7 +222,7 @@ endpoint key, the subject and its records are general, and only the repository f
 | Step | Where | What |
 |---|---|---|
 | The key | [endpoints.go](../../internal/config/endpoints.go) `EndpointAuth.ClientCertificates`, `validateClientCertificates` | `auth.client_certificates` of a further endpoint; refused on the default endpoint, without `tls.client_ca_file`, and with `auth.anonymous: true` |
-| The handshake | `httpserver.NewListenerTLS` (unchanged) | `tls.client_ca_file` makes the listener `RequireAndVerifyClientCert` against the bundle, read again by the reloader; a missing, expired or foreign certificate fails before a request is read |
+| The handshake | `httpserver.NewListenerTLS` | `tls.client_ca_file` makes the listener `RequireAndVerifyClientCert` against the bundle, read again by the reloader; a missing, expired or foreign certificate fails before a request is read, and with `client_dns_names` or `client_crl_file` one without a matching name or a revoked one ([tls.md](tls.md#who-a-client-certificate-admits)) |
 | The subject | [certificate.go](../../internal/auth/certificate.go) `byClientCertificate`, after the API key, the `Authorization` header and the session in `Stage.Authenticate` | the leaf of `r.TLS.VerifiedChains[0]`: the principal kind `certificate` without an ID, its name the subject (RFC 4514 by `pkix.Name.String`, cut at 255 bytes with `…[truncated]`), the credential `client_certificate` with the subject, the issuer and the serial in lower-case hexadecimal; never a header |
 | The edge | [m1_convert.go](../../internal/app/m1_convert.go) `principalFromResult` | `caller.KindCertificate`, `Credential.ClientCert` |
 | The rule | [certificate.go](../../internal/authz/certificate.go) `decideCertificate` in `evaluateWith`, `readShape` | the exposure first, then `read` of a repository whose `repoInfo.certificateReaders` is set while the part read is `internal` or `public`; every other action, populate and capability refused (`DenyHidden`); no role (`rolesOf`), never internal (`Subject.Internal`) |

@@ -155,6 +155,7 @@ runtime, live in PostgreSQL (R-EP-012).
     [Q-EP-23](#q-ep-23--an-empty-list-of-accepted-token-types));
   - `auth.client_certificates: true` on the default endpoint, on a further endpoint without `tls.client_ca_file`, or with
     `auth.anonymous: true` (R-EP-010, [formats/clamav.md](formats/clamav.md) R-CLAMAV-010);
+  - `tls.client_dns_names` or `tls.client_crl_file` without `tls.client_ca_file`, more than 20 patterns, or an invalid one (R-ARCH-035);
   - an invalid wildcard host or host-root binding (R-EP-003, R-EP-006);
   - a `pool` that does not match the endpoint name syntax.
 
@@ -177,6 +178,8 @@ server:
   #       certificates: []                # default (proposed): [] = the pair of server.tls (R-EP-004)
   #       # - {cert_file: /var/run/secrets/quader/endpoints/customers/0/tls.crt, key_file: /var/run/secrets/quader/endpoints/customers/0/tls.key}   # example
   #       client_ca_file: ""              # default (proposed): no client certificates (R-EP-004)
+  #       client_dns_names: []            # default: every certificate of the CAs; example ["*.hosts.example.com"] (R-EP-004)
+  #       client_crl_file: ""             # default: no revocation list is read; example /var/run/secrets/quader/endpoints/customers/client-crl/ca.crl (R-EP-004)
   #     surface: [packages]               # default (proposed) for a further endpoint (R-EP-005)
   #     auth:
   #       token_types: [sat]              # default (proposed) for a further endpoint (R-EP-010)
@@ -379,6 +382,8 @@ Every endpoint listener uses the TLS machinery of [architecture.md](architecture
   not the proxy that the default endpoint pins. The bundle is a CA file of the reloader (R-ARCH-035): a changed bundle admits
   and refuses from the next handshake, without a restart. With `auth.client_certificates: true` the verified certificate is
   also a credential (R-EP-010); without it the certificate only opens the connection, as for an edge proxy that presents one.
+  `tls.client_dns_names` admits only certificates with a matching DNS name, and `tls.client_crl_file` refuses what the CAs revoked
+  (R-ARCH-035); neither is inherited from `server.tls`.
 - TLS 1.2 is the minimum, TLS 1.3 is preferred, and HTTP/2 is negotiated with ALPN, as on the
   default endpoint.
 
@@ -396,6 +401,8 @@ Acceptance criteria:
   (the name is the certificate path; example).
 - With `tls.client_ca_file` set on `customers` only, a handshake on `:8443` without a client
   certificate fails before any HTTP request is read, and `:8080` is unaffected.
+- With `tls.client_dns_names` and `tls.client_crl_file` on `customers`, a certificate without a matching name and a revoked one fail the
+  handshake, and `quader_tls_client_certificates_refused_total{listener="client:customers"}` counts each under its reason.
 
 ### R-EP-005 · Surface per endpoint
 Priority: **MVP** · Covers: ART-043
@@ -676,6 +683,8 @@ endpoints: {}                             # default (proposed): only the default
 #      existingSecret: ""                 # default (proposed): "" = the pair of the kind of the pods that serve it (R-HA-063)
 #      extraSecrets: []                   # default (proposed); example [quader-packages-wildcard-tls]: further pairs, chosen by SNI
 #      clientCaSecret: ""                 # default (proposed): no client certificates
+#      clientDnsNames: []                 # default: every certificate of the CAs; example ["*.hosts.example.com"]
+#      clientCrlSecret: ""                # default: no revocation list is read; example quader-customer-crl, or the Secret of clientCaSecret (key ca.crl)
 #    pool:
 #      enabled: false                     # default (proposed): served by the main Deployments of the roles its surface holds (Q-EP-3, Q-EP-70)
 #      replicaCount: 2                    # default (proposed) when enabled; every key of the role's values may be overridden here, merged key by key over the values of each pool's role (api or packages; web before phase 6a) ([Q-EP-16](#q-ep-16--rendering-of-the-endpoint-map-and-of-the-pool-values))
@@ -704,7 +713,7 @@ endpoints: {}                             # default (proposed): only the default
 | Ingress | `<fullname>-ep-<name>`: `ingressClassName`, one rule per host of the endpoint (the base URL's host, every exact host, the wildcard host) with the paths of [ha-and-helm.md](ha-and-helm.md) R-HA-037's table whose families the surface holds, each `pathType: Prefix` to the Service of its role on `<port>` (path `/` to the one Service when the surface lies within one role), over TLS as R-HA-063 wires it, with the endpoint's own `ingress.backendTLS` keys overriding the global block key by key ([Q-EP-17](#q-ep-17--backend-tls-of-a-further-endpoints-ingress)), and the `tls` entries | `ingress.enabled` |
 | HTTPRoute, BackendTLSPolicy | `<fullname>-ep-<name>`: `parentRefs`, `hostnames` with the same hosts (a wildcard as a leading `*.` label), the same path rules as `PathPrefix` matches; a BackendTLSPolicy per Service it names | `gateway.enabled` |
 | NetworkPolicy | none of its own: the rule for `<port>`, from `networkPolicy.from` only, is part of the policy of every Deployment that opens the port ([ha-and-helm.md](ha-and-helm.md) R-HA-042, Q-HA-76; before phase 6a a policy `<fullname>-ep-<name>`) | `networkPolicy.enabled` |
-| Secret mounts | `tls.existingSecret` and each of `extraSecrets` at `/var/run/secrets/quader/endpoints/<name>/<n>/` (keys `tls.crt`, `tls.key`), rendered as `tls.certificates`; `clientCaSecret` (`ca.crt`) as `tls.client_ca_file`, mounted as a volume (no `subPath`), so a changed Secret reaches the reloader | per entry that names them |
+| Secret mounts | `tls.existingSecret` and each of `extraSecrets` at `/var/run/secrets/quader/endpoints/<name>/<n>/` (keys `tls.crt`, `tls.key`), rendered as `tls.certificates`; `clientCaSecret` (`ca.crt`) as `tls.client_ca_file` and `clientCrlSecret` (`ca.crl`, at `…/<name>/client-crl/`) as `tls.client_crl_file`, each mounted as a volume of its own (no `subPath`), so a changed Secret reaches the reloader | per entry that names them |
 
 - **Pods and ports.** The pods that serve an endpoint (the main Deployments of the roles its surface holds, or the
   endpoint's pools) get its container port; no other pod listens on it (R-EP-002). An endpoint pool follows
@@ -736,8 +745,8 @@ endpoints: {}                             # default (proposed): only the default
   for a `port` equal to 8080, 8081 or another endpoint's port; an invalid name or a name for which
   `<fullname>-api-ep-<name>` (a surface with families of both roles) or, with a pool, `<fullname>-packages-ep-<name>`
   exceeds 63 characters; a missing `baseUrl`; a host in two endpoints;
-  `config.server.endpoints` set inside `config`; `extraSecrets` or `clientCaSecret` with
-  `tls.enabled: false`; an endpoint pool below two replicas with `highAvailability.enforce`;
+  `config.server.endpoints` set inside `config`; `extraSecrets`, `clientCaSecret`, `clientDnsNames` or `clientCrlSecret` with
+  `tls.enabled: false`; `clientDnsNames` or `clientCrlSecret` without `clientCaSecret`; an endpoint pool below two replicas with `highAvailability.enforce`;
   `auth.clientCertificates: true` without `tls.clientCaSecret`, or on the entry `default`; and `ingress.tlsPassthrough: true` with
   `tls.enabled: false`, without `tls.existingSecret`, with `ingress.tls` entries, with a surface that holds families of both roles (no
   path inspection), or with the controller `traefik`. With `tlsPassthrough` the rule that `clientCaSecret` needs

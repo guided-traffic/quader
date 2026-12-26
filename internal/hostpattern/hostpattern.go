@@ -1,10 +1,11 @@
-// Package hostpattern is the one rule of a host pattern in the spelling of a remote's extraHosts and of a client certificate's hosts
-// (repositories-and-proxy.md R-REPO-024, R-REPO-034): a lower-case host name or address with the wildcards * and ?, no port, no path,
-// matched with path.Match. The standard library only, a leaf so that the repository's validation and the client certificates' store
-// refuse the same patterns.
+// Package hostpattern is the one rule of a host pattern in the spelling of a remote's extraHosts, of a client certificate's hosts
+// (repositories-and-proxy.md R-REPO-024, R-REPO-034) and of the names a listener admits (architecture.md R-ARCH-035): a lower-case host
+// name or address with the wildcards * and ?, no port, no path, matched with path.Match. The standard library only, a leaf so that the
+// repository's validation, the client certificates' store and the configuration refuse the same patterns.
 package hostpattern
 
 import (
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -27,6 +28,13 @@ func Check(p string) string {
 		return "must be a host name pattern in lower case: letters, digits, '.', '-', '_', with * and ? as wildcards (*.partner.example), without port or path"
 	}
 	return ""
+}
+
+// Match reports whether a valid pattern matches a name, compared in lower case and without a last dot. * spans dots. The name is text:
+// a wildcard in it stands for nothing.
+func Match(pattern, name string) bool {
+	ok, err := path.Match(pattern, strings.ToLower(strings.TrimSuffix(name, ".")))
+	return err == nil && ok
 }
 
 // Confined reports whether a valid pattern names one host or stays below one domain, as a pattern must whose hosts receive a credential

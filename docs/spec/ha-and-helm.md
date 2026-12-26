@@ -374,7 +374,8 @@ The chart wires TLS through Quader's listeners and the platform's connections. `
   without `subPath`, mode `0440`: `tls.crt` and `tls.key`, and `ca.crt` only where a link verifies with it, which is while either
   scanning is on in the `worker` pods, the main `packages` pods and the scanners (R-HA-066, R-HA-068); the chart sets that file as
   `server.internal_tls.ca_file`. No pod mounts the Secret of another kind. The chart sets `server.tls.certificates` to the pod's
-  pair and, when mutual TLS is configured, `server.tls.client_ca_file` with `client_auth` from `tls.clientCA.auth` (R-ARCH-035). A
+  pair and, when mutual TLS is configured, `server.tls.client_ca_file` with `client_auth` from `tls.clientCA.auth` (R-ARCH-035),
+  `client_dns_names` from `tls.clientCA.dnsNames`, and `client_crl_file` from `tls.clientCA.crlSecretName`, a volume of its own. A
   rotated Secret reaches the pods of its kind through the kubelet's swap of the whole volume, pair and CA together, and the reloader
   of R-ARCH-035 serves and presents it from the next handshake; each kind's Secret rotates on its own, and no pod restarts. The
   checksum annotation follows the settings and the paths, not the Secret's content, so a rotation does not roll the pods.
@@ -413,6 +414,7 @@ The chart wires TLS through Quader's listeners and the platform's connections. `
   `traefik`. `verify: false` encrypts the connection without verifying it, and the choice is explicit.
 - A Gateway route uses a `BackendTLSPolicy` per Service, rendered only with `tls.backendTLSPolicy.enabled`, which verifies the name of
   the Service's kind and takes its CA from a ConfigMap (`caConfigMapName`) because the Gateway API takes no Secret there.
+  `tls.clientCA.dnsNames` and `crlSecretName` need `tls.clientCA.secretName`.
   `tls.clientCA` and `tls.backendTLSPolicy` need `tls.enabled: true`; with `tls.enabled: false` the pair values may stay and render nothing.
 - The chart test renders `tls.enabled: true` and checks the Certificates, each Deployment's mount of its kind's Secret and of no
   other, the HTTPS probes, the `appProtocol` and the backend settings per kind, and that rendering without an issuer and without
@@ -4555,7 +4557,7 @@ The chart MUST refuse to render, naming the offending value, before anything is 
 | A provider of `config.auth.oidc.providers` with a `client_auth_method` other than `none` and no entry in `secrets.oidc` (R-HA-030, Q-HA-93) | the provider |
 | An entry of `config.ci.providers` with a `client_id` and no entry in `secrets.ciProviders`, an entry of `secrets.ciProviders` without a connection of that name, two entries of one name, or a `client_secret_file` set in `config.ci.providers` (R-CI-037) | the connection |
 | A `<fullname>` too long for a name built from it alone: the Service and the certificate name `<fullname>-<kind>` of every kind of `quader.tlsKindTable`, rendered or not, `<fullname>-ops` and `<fullname>-packages-scan` (DNS labels of at most 63 characters), the Jobs `<fullname>-migrate`, `-restore` and `-post-restore-<8 hex>` (at most 63) and the CronJob `<fullname>-backup` (at most 52); the tightest decides, today `<fullname>-malware-scanner-clamav`, so `<fullname>` has at most 40 characters ([Q-HA-374](#q-ha-374--the-chart-refuses-a-fullname-too-long-for-the-names-it-builds-and-never-cuts-it)) | the name that is too long, its length, and the longest release name and `fullnameOverride` that fit |
-| An endpoint whose `port` equals 8080, 8081 or another endpoint's port; an invalid endpoint name or one for which `<fullname>-api-ep-<name>` (a surface with families of both roles) or `<fullname>-packages-ep-<name>` (a pool) exceeds 63 characters; a missing `baseUrl`; a host in two endpoints; `extraSecrets` or `clientCaSecret` with `tls.enabled: false`; an endpoint pool below two replicas with `highAvailability.enforce` ([endpoints.md](endpoints.md) R-EP-008) | the endpoint and the value |
+| An endpoint whose `port` equals 8080, 8081 or another endpoint's port; an invalid endpoint name or one for which `<fullname>-api-ep-<name>` (a surface with families of both roles) or `<fullname>-packages-ep-<name>` (a pool) exceeds 63 characters; a missing `baseUrl`; a host in two endpoints; `extraSecrets`, `clientCaSecret`, `clientDnsNames` or `clientCrlSecret` with `tls.enabled: false`; `clientDnsNames` or `clientCrlSecret` without `clientCaSecret`; an endpoint pool below two replicas with `highAvailability.enforce` ([endpoints.md](endpoints.md) R-EP-008) | the endpoint and the value |
 | `gateway.enabled` without `gateway.parentRefs` and without `gateway.create.enabled` | `gateway.parentRefs` |
 | `gateway.enabled` and `.Capabilities.APIVersions` lacks `gateway.networking.k8s.io/v1/HTTPRoute` | the missing API |
 | `metrics.serviceMonitor.enabled` (or `prometheusRule`) and the `monitoring.coreos.com/v1` API missing | the missing API |
@@ -5467,6 +5469,9 @@ tls:
     secretName: ""                      # empty = no client certificates requested; example: quader-edge-ca
     key: ca.crt                         # key of the CA bundle in that Secret
     auth: require                       # require | verify_if_given (server.tls.client_auth)
+    dnsNames: []                        # empty = every certificate of the CAs; example: [edge.example.com, "*.edge.example.com"] (one of the certificate's DNS names must match, server.tls.client_dns_names)
+    crlSecretName: ""                   # empty = no revocation list is read; example: quader-edge-crl, or the Secret of secretName (server.tls.client_crl_file)
+    crlKey: ca.crl                      # key of the CAs' revocation lists in that Secret: PEM with any number of lists, or one list in DER
   backendTLSPolicy:                     # Gateway API: how the Gateway verifies quader (needs the BackendTLSPolicy CRD)
     enabled: false
     caConfigMapName: ""                 # required when enabled; example: quader-tls-ca (a ConfigMap with ca.crt: Gateway API takes no Secret here); each policy verifies its Service's kind name
@@ -6834,6 +6839,7 @@ templates over metrics the MVP already exports, so the change adds no backend wo
 | `QuaderSpoolNearlyFull` | `max by (role) (quader_spool_used_bytes / (quader_spool_used_bytes + quader_spool_free_bytes)) > 0.9`: one alert per unit, the scanner's spool included ([operations-and-observability.md](operations-and-observability.md) Q-OPS-237) | 10m | warning |
 | `QuaderTLSCertificateExpiring` | `min by (kind, listener, name) (quader_tls_certificate_expiry_timestamp_seconds) - time() < 14 * 86400 > 0`: a served certificate or CA bundle ends within 14 days, one alert per file ([security/transport-encryption.md](../security/transport-encryption.md) H-66) | 1h | warning |
 | `QuaderTLSCertificateExpired` | the same `- time() < 0`: it has ended and is still served | 0m | critical |
+| `QuaderTLSRevocationListStale` | `min by (kind, listener, name) (quader_tls_revocation_list_next_update_timestamp_seconds) - time() < 0`: a revocation list of a listener's client CAs is past its next update and stays in use, one alert per file ([architecture.md](architecture.md) R-ARCH-035, [H-67](../security/transport-encryption.md#h-67--a-revoked-client-certificate-is-refused-only-from-a-list-the-operator-delivers)) | 15m | warning |
 | `QuaderClientCertificateExpiring` | `min by (name) (quader_client_certificate_expiry_timestamp_seconds) - time() < 14 * 86400`: a client certificate for upstreams ends within 14 days or has ended, one alert per name ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-034) | 1h | warning |
 | `QuaderBlobMissing` | `increase(quader_storage_blobs_damaged_total{status="missing"}[1h]) > 0`: no connection holds the blob any more | 0m | critical |
 | `QuaderBlobCorrupt` | `increase(quader_storage_blobs_damaged_total{status="corrupt"}[1h]) > 0`: no connection holds the blob whole ([storage.md](storage.md) R-STOR-052) | 0m | critical |

@@ -9,6 +9,8 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -453,6 +455,62 @@ func TestEndpointListenerTLS(t *testing.T) {
 			t.Errorf("default listener changed: %d", got)
 		}
 	})
+}
+
+// TestR_EP_004_AnEndpointNarrowsItsClientCertificates: the two keys of an endpoint's block reach its listener, and its metrics carry the
+// listener client:<endpoint>. One process, three handshakes; what the listener checks is tested in internal/httpserver.
+func TestR_EP_004_AnEndpointNarrowsItsClientCertificates(t *testing.T) {
+	ca, hosts := tlstest.NewCA(t, "endpoint app ca"), tlstest.NewCA(t, "hosts ca")
+	dir := t.TempDir()
+	def, defKey := ca.Issue(t, tlstest.Options{}).Files(t, dir, "default")
+	admitted, revoked := hosts.Issue(t, tlstest.Options{DNSNames: []string{"scan-1.hosts.example"}}), hosts.Issue(t, tlstest.Options{DNSNames: []string{"scan-2.hosts.example"}})
+	crl := filepath.Join(dir, "ca.crl")
+	tlstest.WriteFile(t, crl, tlstest.ListPEM(hosts.Revoke(t, tlstest.List{Serials: []*big.Int{revoked.Cert.SerialNumber}})))
+	h := startEndpoints(t, "web", map[string]string{
+		"QUADER_SERVER_TLS_CERTIFICATES": certificatesEnv(def, defKey),
+		"QUADER_SERVER_ENDPOINTS": fmt.Sprintf(`{"clamav":{"listen":%q,"base_url":"https://clamav.example.com","tls":{"client_ca_file":%q,"client_dns_names":["*.hosts.example"],"client_crl_file":%q}}}`,
+			anyPort, hosts.WriteCA(t, dir, "hosts.crt"), crl),
+	})
+	call := func(leaf *tlstest.Leaf) error {
+		c := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{DisableKeepAlives: true, TLSClientConfig: &tls.Config{
+			RootCAs: ca.Pool(), ServerName: "localhost", MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{leaf.TLS},
+		}}}
+		resp, err := c.Get("https://" + h.app.EndpointAddr("clamav") + "/")
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+		return err
+	}
+	if err := call(admitted); err != nil {
+		t.Errorf("a certificate with an admitted name: %v", err)
+	}
+	if call(revoked) == nil {
+		t.Error("a revoked certificate was admitted")
+	}
+	if call(hosts.Issue(t, tlstest.Options{DNSNames: []string{"mail.example"}})) == nil {
+		t.Error("a certificate without an admitted name was admitted")
+	}
+	want := []string{
+		`quader_tls_client_certificates_refused_total{listener="client:clamav",reason="name"} 1`,
+		`quader_tls_client_certificates_refused_total{listener="client:clamav",reason="revoked"} 1`,
+		`quader_tls_client_certificates_refused_total{listener="client:clamav",reason="expired"} 0`,
+		fmt.Sprintf(`quader_tls_revocation_list_next_update_timestamp_seconds{kind="listener",listener="client:clamav",name=%q}`, crl),
+	}
+	deadline := time.Now().Add(startGuard)
+	for {
+		_, m, _, err := httpsGet(t, ca, "https://"+h.app.OpsAddr().String()+"/metrics")
+		if err != nil {
+			t.Fatal(err)
+		}
+		lacks := slices.DeleteFunc(slices.Clone(want), func(series string) bool { return strings.Contains(m, series) })
+		if len(lacks) == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("metrics lack %q\n%s", lacks, grepLines(m, "quader_tls_"))
+		}
+		time.Sleep(10 * time.Millisecond) // the client learns of a refusal before the listener's line is written
+	}
 }
 
 // Every process knows the addresses of all endpoints, those another role or pool serves included (endpoints.md Q-EP-3280).

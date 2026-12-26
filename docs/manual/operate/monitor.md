@@ -65,12 +65,12 @@ metrics:
 | Change log | `quader_cluster_poll_last_success_timestamp_seconds` |
 | Valkey | `quader_valkey_available`, `quader_valkey_circuit_open` |
 | Object store | `quader_storage_s3_circuit_open{connection}`, `quader_storage_blobs_damaged_total` |
-| TLS | `quader_tls_certificate_expiry_timestamp_seconds`, `quader_tls_reload_errors_total` |
+| TLS | `quader_tls_certificate_expiry_timestamp_seconds`, `quader_tls_reload_errors_total`, `quader_tls_client_certificates_refused_total{listener,reason}` |
 | Spool | `quader_spool_used_bytes`, `quader_spool_free_bytes` |
 | Audit | `quader_audit_events_dropped_total{reason}` |
 | Remote curation | `quader_remote_downloads{repo,state}`, `quader_remote_download_failures_total{repo,class}`, `quader_remote_delivery_requests_open{repo}` (open requests for an allow, set every minute) |
 
-Gauges read from PostgreSQL, such as `quader_jobs_queued`, come from every replica: aggregate them with `max`, not `sum`.
+Gauges read from PostgreSQL, such as `quader_jobs_queued`, come from every replica: aggregate with `max`, not `sum`.
 
 ## Logs
 

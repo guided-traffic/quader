@@ -81,6 +81,8 @@ endpoints:
     tls:
       existingSecret: quader-clamav-tls          # example: the pair the clients see
       clientCaSecret: company-device-ca          # example: ca.crt, the CAs whose certificates are admitted
+      clientDnsNames: ["*.clamav.example.com"]   # example; default []: every certificate of the CAs
+      clientCrlSecret: company-device-crl        # example: ca.crl; default "": a revoked certificate is admitted until it expires
     ingress:
       enabled: true
       tlsPassthrough: true                       # default false
@@ -88,7 +90,8 @@ endpoints:
 
 - Passthrough works with HAProxy Ingress and with ingress-nginx run with `--enable-ssl-passthrough`; Traefik is refused. Without an Ingress,
   `service.type: LoadBalancer` gives the endpoint an address of its own.
-- Every valid certificate of a CA in `clientCaSecret` is admitted until it expires: name only a CA that issues to the ClamAV hosts.
+- Every valid certificate of a CA in `clientCaSecret` is admitted: name the ClamAV hosts' CA, or
+  [narrow it](tls-and-certificates.md#client-certificates-mutual-tls).
 - A certificate reads only `upstream/clamav` and writes nothing; its subject is the caller in the request log and the usage store.
 
 ## Accepted credentials

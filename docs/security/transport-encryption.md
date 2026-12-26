@@ -49,6 +49,15 @@ The listener's TLS is built by [httpserver/tls.go](../../internal/httpserver/tls
 - Client certificates: `client_auth` is `none` (default), `verify_if_given` or `require`; the CA bundle is `client_ca_file`
   and a client certificate is verified against it. A further endpoint never inherits its `server.tls` client rules; with
   `client_ca_file` set, it requires one ([config/endpoints.go](../../internal/config/endpoints.go), `resolveEndpoint`).
+- What narrows a client CA ([R-ARCH-035](../spec/architecture.md#r-arch-035--tls-on-quaders-listeners-and-reloadable-tls-material),
+  [client_refused.go](../../internal/httpserver/client_refused.go)), checked in the handshake after the chain, on a resumed session too:
+
+  | Key beside `client_ca_file` | Default | Set |
+  |---|---|---|
+  | `client_dns_names` | `[]`: every certificate the CAs issued | one of the certificate's DNS names must match a host pattern |
+  | `client_crl_file` | `""`: no revocation list | a certificate, or an intermediate of its chain, that a list of its issuer names is refused ([H-67](#h-67--a-revoked-client-certificate-is-refused-only-from-a-list-the-operator-delivers)) |
+- A CA of the bundle is revoked by taking it out of the bundle; no list is asked about it.
+- `quader_tls_client_certificates_refused_total{listener,reason}` counts every refused client certificate.
 - The ops listener with `inherit: true` takes the pairs, `min_version` and `reload_interval` of `server.tls` and no client
   authentication, because the probes cannot present a certificate ([config/tls.go](../../internal/config/tls.go),
   `OpsListenerTLS`). With `inherit: false` it has its own block, and a client CA on the client listener does not extend to
@@ -59,7 +68,7 @@ The listener's TLS is built by [httpserver/tls.go](../../internal/httpserver/tls
 Every TLS file of Quader is read again and compared by content, not by time, so a Kubernetes Secret volume (which swaps a
 symlink) and a file rewritten in place both work. The mechanism is one package, [internal/tlsfiles](../../internal/tlsfiles/doc.go).
 
-- A **pass** reads each piece (one certificate/key pair or one CA bundle) and hashes its bytes. Unchanged content is a
+- A **pass** reads each piece (one certificate/key pair, one CA bundle or one file of revocation lists) and hashes its bytes. Unchanged content is a
   no-op. Changed content is parsed: a pair must be complete PEM, must load as an X.509 key pair and must not be expired and must already be valid (a pair whose `notBefore` lies ahead is refused and looked at again on every
   pass, so a pair rotated in early waits instead of breaking handshakes)
   ([reloader.go](../../internal/tlsfiles/reloader.go), `parsePair`, `complete`).
@@ -68,6 +77,9 @@ symlink) and a file rewritten in place both work. The mechanism is one package, 
   handshake never sees half a rotation.
 - A **broken rotation** keeps the previous content in service, counts it once in `quader_tls_reload_errors_total` and logs
   an error with the file names. Readiness does not change.
+- A **revocation list** past its next update loads and stays in use. One that never loaded refuses every client certificate of its
+  listener ([revocation.go](../../internal/tlsfiles/revocation.go), `Revocation.Check`). A file is read up to 4 MiB, and one file is parsed
+  at a time.
 - A **broken start** holds the first readiness: the `tls` check of [wire_tls.go](../../internal/app/wire_tls.go) fails until
   every listener's material has loaded. The listener binds and refuses handshakes until then, except the operations listener,
   which answers with a temporary self-generated certificate so that the HTTPS probes reach `/readyz` instead of restarting the
@@ -92,6 +104,7 @@ The developer procedure, the metric families and the tests are in [tls.md](../de
 | `quader_tls_certificate_expiry_timestamp_seconds{kind,listener,name}` | notAfter of the served leaf of each pair, the earliest of each bundle |
 | `quader_tls_reloads_total{kind,listener,name}` | changed content that loaded and replaced the previous one |
 | `quader_tls_reload_errors_total{kind,listener,name}` | content that did not load, once per distinct content |
+| `quader_tls_revocation_list_next_update_timestamp_seconds{kind,listener,name}` | the earliest next update of the lists in a `client_crl_file`; past it, `QuaderTLSRevocationListStale` fires |
 
 `kind` is `listener`, `client` (the pair a pod presents on a link between Quader's pods), `database`, `valkey`, `objectstore` or
 `outbound`. `listener` is `client`, `ops`, or `client:<endpoint>` for a further endpoint; on a link, at both of its ends, the unit or
@@ -157,6 +170,7 @@ Every kind of pod has a pair and a name of its own ([R-HA-063](../spec/ha-and-he
 | `tls.existingSecrets.<kind>` | `""` | an existing Secret per kind instead of the issuer; refused together with the issuer and when two kinds name one Secret |
 | `tls.minVersion`, `tls.reloadInterval` | `"1.2"`, `10s` | `server.tls.min_version` and `reload_interval` |
 | `tls.clientCA.secretName` | `""` | when set, `server.tls.client_ca_file` and `client_auth` (`require` by default) |
+| `tls.clientCA.dnsNames`, `tls.clientCA.crlSecretName`, `crlKey` | `[]`, `""`, `ca.crl` | `client_dns_names` and `client_crl_file` beside it; refused without `secretName` |
 | `ingress.backendTLS.controller` | `haproxy` | where the backend settings go: `haproxy`, `traefik`, `ingress-nginx` or `manual` |
 | `ingress.backendTLS.verify` | `true` | the controller verifies each backend under its kind's name; Traefik needs `serversTransports.api` and `.packages`, for the Ingress of the default endpoint and of every further endpoint (its own `ingress.backendTLS` merged over this block) |
 | `ingress.backendTLS.caSecret` | `""` | the Secret whose `ca.crt` the controller verifies with; empty is the Secret of the pair the backend serves |
@@ -248,17 +262,25 @@ chart, [tls.md](../developer/tls.md)). Subject: the availability of every client
 
 What makes it real: a renewal that stops, with the alerts disabled or not routed to anyone.
 
-### H-67 · No revocation check for client certificates
+### H-67 · A revoked client certificate is refused only from a list the operator delivers
 
-Stage: the client certificate on a listener with `client_auth` set ([httpserver/tls.go](../../internal/httpserver/tls.go)).
+Component: the client certificates of a listener with a `client_ca_file` ([revocation.go](../../internal/tlsfiles/revocation.go),
+[client_refused.go](../../internal/httpserver/client_refused.go)). Subject: whoever holds a revoked certificate or its key. Dormant by
+default, since the chart sets no client CA. Quader fetches no list, reads no distribution point, asks no OCSP responder and staples no
+answer. What stays open:
 
-Live on an installation that sets `tls.clientCA` or `server.tls.client_ca_file` (dormant by default, since the chart's
-`tls.clientCA.secretName` is empty). Quader checks a client certificate against its CA bundle only. It performs no CRL or OCSP
-check and does not staple OCSP responses. A certificate that the CA revokes is accepted until it expires. Subject: the
-clients of the mutual-TLS listener.
+| Case | A revoked certificate is admitted | What ends it |
+|---|---|---|
+| no `client_crl_file` | yes | its expiry, or its CA taken out of the bundle |
+| the list is past its next update, or its new file does not load | when it was revoked after the last list that loaded | a newer list that loads |
+| the list is signed by another certificate than the issuer's | yes, the list is not used; logged once | the issuer's own list |
+| a connection open at the revocation | until it closes ([H-65](#h-65--a-rotated-out-certificate-keeps-serving-open-connections)) | its close |
+| a CA of the bundle itself | its list is not asked | taking the CA out of the bundle |
+| the links between Quader's pods | yes, they read no list | the pair's expiry, or a new internal CA |
 
-What makes it real: a revoked client certificate that is still within its validity. The mitigation is a short validity of the
-issued certificates and a rotation of the CA bundle, both outside Quader.
+Live where a client CA is set without a list, and where a list is configured and its delivery has stopped. `QuaderTLSRevocationListStale` announces a list past its next update, and
+`quader_tls_reload_errors_total` counts a file that does not load. What makes it real: a revocation on an
+installation without a list, or one after the last list that loaded with the alert routed to nobody.
 
 ### H-68 · The operations listener serves a temporary certificate until its pair loads
 

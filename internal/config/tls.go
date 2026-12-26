@@ -1,6 +1,10 @@
 package config
 
-import "time"
+import (
+	"time"
+
+	"github.com/guided-traffic/quader/internal/hostpattern"
+)
 
 // Defaults of a listener's TLS block. The default tags below carry the same
 // values; a unit test keeps them equal.
@@ -15,6 +19,8 @@ const (
 	// ClientAuthRequire refuses a client without a certificate that chains to
 	// client_ca_file, in the handshake.
 	ClientAuthRequire = "require"
+	// MaxClientDNSNames is the most patterns of client_dns_names, the bound of a client certificate's hosts.
+	MaxClientDNSNames = 20
 )
 
 // ServerTLS is the TLS block of a listener (R-ARCH-035). The listener serves
@@ -24,6 +30,8 @@ const (
 type ServerTLS struct {
 	Certificates   []TLSCertificate `yaml:"certificates" default:"[]" doc:"Certificate/key pairs (PEM). SNI selects the pair whose names match, wildcard certificates included; the first pair is the default. Empty means plain HTTP."`
 	ClientCAFile   string           `yaml:"client_ca_file" default:"" doc:"PEM bundle of the CAs a client certificate must chain to (mutual TLS for the edge). Required unless client_auth is none."`
+	ClientDNSNames []string         `yaml:"client_dns_names" default:"[]" doc:"Host patterns (* and ? as wildcards): a client certificate is admitted when one of its DNS names (subject alternative names) matches one. Empty admits every certificate the CAs issued. At most 20; needs client_ca_file."`
+	ClientCRLFile  string           `yaml:"client_crl_file" default:"" doc:"File with the revocation lists (CRL) of the client CAs, PEM or DER, at most 4 MiB; a certificate its issuer's list names is refused in the handshake. A list past its next update stays in use. Empty reads none; needs client_ca_file."`
 	ClientAuth     string           `yaml:"client_auth" default:"none" validate:"oneof=none|verify_if_given|require" doc:"none: no client certificate is requested; verify_if_given: a presented certificate must chain to client_ca_file; require: a client without one is refused in the handshake."`
 	MinVersion     string           `yaml:"min_version" default:"1.2" validate:"oneof=1.2|1.3" doc:"Lowest TLS version accepted; TLS 1.3 is preferred either way."`
 	ReloadInterval time.Duration    `yaml:"reload_interval" default:"10s" validate:"min=1s" doc:"How often every file of the block is read and compared by content. A changed certificate serves new handshakes within this interval."`
@@ -43,6 +51,8 @@ type ServerOpsTLS struct {
 	Inherit        bool             `yaml:"inherit" default:"true" doc:"true: the ops listener serves server.tls's certificates, min_version and reload_interval without client certificates; false: the keys below are its own block."`
 	Certificates   []TLSCertificate `yaml:"certificates" default:"[]" doc:"With inherit false: the ops listener's certificate/key pairs; empty means plain HTTP, allowed only while server.tls is plain too."`
 	ClientCAFile   string           `yaml:"client_ca_file" default:"" doc:"With inherit false: CAs a client certificate on the ops listener must chain to."`
+	ClientDNSNames []string         `yaml:"client_dns_names" default:"[]" doc:"With inherit false: host patterns of the DNS names admitted on the ops listener, as in server.tls."`
+	ClientCRLFile  string           `yaml:"client_crl_file" default:"" doc:"With inherit false: file with the revocation lists of the ops listener's client CAs, as in server.tls."`
 	ClientAuth     string           `yaml:"client_auth" default:"none" validate:"oneof=none|verify_if_given|require" doc:"With inherit false: client certificates on the ops listener; probes present none, so require breaks HTTPS probes."`
 	MinVersion     string           `yaml:"min_version" default:"1.2" validate:"oneof=1.2|1.3" doc:"With inherit false: lowest TLS version of the ops listener."`
 	ReloadInterval time.Duration    `yaml:"reload_interval" default:"10s" validate:"min=1s" doc:"With inherit false: reload interval of the ops listener's files."`
@@ -55,6 +65,7 @@ func (t ServerTLS) Enabled() bool { return len(t.Certificates) > 0 }
 func (o ServerOpsTLS) own() ServerTLS {
 	return ServerTLS{
 		Certificates: o.Certificates, ClientCAFile: o.ClientCAFile, ClientAuth: o.ClientAuth,
+		ClientDNSNames: o.ClientDNSNames, ClientCRLFile: o.ClientCRLFile,
 		MinVersion: o.MinVersion, ReloadInterval: o.ReloadInterval,
 	}
 }
@@ -65,8 +76,13 @@ func (s *Server) OpsListenerTLS() ServerTLS {
 		return s.OpsTLS.own()
 	}
 	b := s.TLS
-	b.ClientCAFile, b.ClientAuth = "", ClientAuthNone
+	b.withoutClientCertificates()
 	return b
+}
+
+// withoutClientCertificates clears what a listener inherits from another's block about client certificates.
+func (t *ServerTLS) withoutClientCertificates() {
+	t.ClientCAFile, t.ClientAuth, t.ClientDNSNames, t.ClientCRLFile = "", ClientAuthNone, nil, ""
 }
 
 // validateTLS checks both listeners' blocks and how they combine.
@@ -85,6 +101,12 @@ func (s *Server) validateTLS(r *Report) {
 		}
 		if o.ClientAuth != ClientAuthNone {
 			set = append(set, "client_auth")
+		}
+		if len(o.ClientDNSNames) > 0 {
+			set = append(set, "client_dns_names")
+		}
+		if o.ClientCRLFile != "" {
+			set = append(set, "client_crl_file")
 		}
 		if o.MinVersion != DefaultTLSMinVersion {
 			set = append(set, "min_version")
@@ -121,5 +143,26 @@ func validateTLSBlock(r *Report, key string, b ServerTLS) {
 	}
 	if !b.Enabled() && (b.ClientCAFile != "" || (b.ClientAuth != ClientAuthNone && b.ClientAuth != "")) {
 		r.Add(key+".certificates", "is empty: client certificates need TLS on the listener")
+	}
+	validateClientNarrowing(r, key, b)
+}
+
+// validateClientNarrowing checks what narrows the certificates of client_ca_file: the DNS names admitted and the revocation lists.
+func validateClientNarrowing(r *Report, key string, b ServerTLS) {
+	if b.ClientCAFile == "" {
+		if len(b.ClientDNSNames) > 0 {
+			r.Add(key+".client_dns_names", "is set without client_ca_file: no client certificate is asked for, so there is none to admit by its name")
+		}
+		if b.ClientCRLFile != "" {
+			r.Add(key+".client_crl_file", "is set without client_ca_file: no client certificate is asked for, so there is none to revoke")
+		}
+	}
+	if n := len(b.ClientDNSNames); n > MaxClientDNSNames {
+		r.Add(key+".client_dns_names", "has %d patterns; at most %d may be configured", n, MaxClientDNSNames)
+	}
+	for _, p := range b.ClientDNSNames {
+		if why := hostpattern.Check(hostpattern.Normalize(p)); why != "" {
+			r.Add(key+".client_dns_names", "%q %s", p, why)
+		}
 	}
 }

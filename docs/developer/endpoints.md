@@ -67,6 +67,8 @@ server:
       tls:
         certificates: []               # default: the pair(s) of server.tls
         client_ca_file: ""             # default: no client certificates; set = require and verify (never inherited)
+        client_dns_names: []           # default: every certificate of the CAs; example ["*.hosts.example.com"]; needs client_ca_file
+        client_crl_file: ""            # default: no revocation list is read; needs client_ca_file
       surface: [packages]              # default for a further endpoint; ui is refused
       auth: {token_types: [sat], bound_tokens_only: true, anonymous: false, client_certificates: false}   # default for a further endpoint (R-EP-010); client_certificates needs tls.client_ca_file
       exposure: rules                  # default for a further endpoint: rules | all (R-EP-012)
@@ -93,7 +95,7 @@ authentication stage reads an empty list as no restriction, so it is refused rat
 (`validateClientCertificates`), and the TLS block rules of `server.tls` applied to the effective block.
 
 The effective TLS block of a further endpoint is `server.tls` with the endpoint's `certificates` (if any) and, when
-`client_ca_file` is set, `client_auth: require`; `min_version` and `reload_interval` are `server.tls`'s.
+`client_ca_file` is set, `client_auth: require` and the endpoint's own `client_dns_names` and `client_crl_file`; `min_version` and `reload_interval` are `server.tls`'s.
 
 ## Packages and files
 
@@ -370,7 +372,8 @@ handshake is chosen by `tlsfiles.Reloader.Certificate`: the pair whose names hol
 first pair a wildcard covers, else the first pair; a pair of another endpoint is never in the set. The `tls`
 readiness check covers every endpoint listener. Rotation and the failed-rotation counter are those of
 [tls.md](tls.md); the position of a pair in `tls.certificates` is the last path segment in the chart's mount
-(`…/endpoints/<name>/<n>/tls.crt`), and `name` in the TLS series is that path.
+(`…/endpoints/<name>/<n>/tls.crt`), and `name` in the TLS series is that path. Which client certificates the listener admits:
+[tls.md](tls.md#who-a-client-certificate-admits).
 
 ## Observability
 

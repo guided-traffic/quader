@@ -82,8 +82,15 @@ type Endpoint struct {
 // the reload interval are server.tls's; client certificates are required when a
 // client_ca_file is set and never inherited (R-EP-004).
 type EndpointTLS struct {
-	Certificates []TLSCertificate `yaml:"certificates" json:"certificates,omitempty" doc:"Certificate pairs chosen by SNI; empty is the pair of server.tls."`
-	ClientCAFile string           `yaml:"client_ca_file" json:"client_ca_file,omitempty" doc:"PEM CA bundle; set, every connection needs a client certificate it verifies."`
+	Certificates   []TLSCertificate `yaml:"certificates" json:"certificates,omitempty" doc:"Certificate pairs chosen by SNI; empty is the pair of server.tls."`
+	ClientCAFile   string           `yaml:"client_ca_file" json:"client_ca_file,omitempty" doc:"PEM CA bundle; set, every connection needs a client certificate it verifies."`
+	ClientDNSNames []string         `yaml:"client_dns_names" json:"client_dns_names,omitempty" doc:"Host patterns of the DNS names a client certificate may carry, as in server.tls; empty admits every certificate of the CAs. Needs client_ca_file."`
+	ClientCRLFile  string           `yaml:"client_crl_file" json:"client_crl_file,omitempty" doc:"File with the revocation lists of the client CAs, as in server.tls. Needs client_ca_file."`
+}
+
+// set reports whether a key of the block is set.
+func (t EndpointTLS) set() bool {
+	return len(t.Certificates) > 0 || t.ClientCAFile != "" || len(t.ClientDNSNames) > 0 || t.ClientCRLFile != ""
 }
 
 // EndpointAuth is the credential policy of an endpoint (R-EP-010), which the
@@ -213,13 +220,14 @@ func (s *Server) resolveEndpoint(name string) ResolvedEndpoint {
 			r.TrustedProxies = s.TrustedProxies
 		}
 		r.TLS = s.TLS
-		r.TLS.ClientCAFile, r.TLS.ClientAuth = "", ClientAuthNone
+		r.TLS.withoutClientCertificates()
 		if len(ep.TLS.Certificates) > 0 {
 			r.TLS.Certificates = ep.TLS.Certificates
 		}
 		if ep.TLS.ClientCAFile != "" {
 			r.TLS.ClientCAFile, r.TLS.ClientAuth = ep.TLS.ClientCAFile, ClientAuthRequire
 		}
+		r.TLS.ClientDNSNames, r.TLS.ClientCRLFile = ep.TLS.ClientDNSNames, ep.TLS.ClientCRLFile
 		r.Surface = orList(ep.Surface, []string{SurfacePackages})
 		r.TokenTypes = orList(ep.Auth.TokenTypes, []string{"sat"})
 		r.BoundTokensOnly, r.Anonymous = orBool(ep.Auth.BoundTokensOnly, true), orBool(ep.Auth.Anonymous, false)
@@ -361,7 +369,7 @@ func defaultOwnedKeys(ep Endpoint) []struct{ key, owner string } {
 	add(ep.BaseURL != "", "base_url", "server.base_url")
 	add(ep.UIBaseURL != nil, "ui_base_url", "server.base_url, where the default endpoint serves the web interface itself")
 	add(ep.MaxInFlight != 0, "max_in_flight", "server.max_in_flight")
-	add(len(ep.TLS.Certificates) > 0 || ep.TLS.ClientCAFile != "", "tls", "server.tls")
+	add(ep.TLS.set(), "tls", "server.tls")
 	add(len(ep.TrustedProxies) > 0, "trusted_proxies", "server.trusted_proxies")
 	add(ep.Pool != "", "pool", "the main web Deployment, which serves the default endpoint")
 	return out

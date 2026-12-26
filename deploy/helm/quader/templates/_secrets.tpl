@@ -124,8 +124,8 @@ backup (R-BAK-020), and the post-restore Job that replays the revocation journal
 TLS material of the listeners (R-HA-063, Q-HA-345): every pod of a role holds the pair of its kind (api, packages, worker), which
 its operations listener, its client listener and every further endpoint without a pair of its own serve, and never the pair of
 another kind; the Jobs serve no listener and hold none. ca.crt joins the pair, in the same volume so that the kubelet swaps both
-together, only where a link verifies with it (R-HA-066, quader.linkNeedsCA). The client CA belongs to the client listener of the
-default endpoint only.
+together, only where a link verifies with it (R-HA-066, quader.linkNeedsCA). The client CA and its revocation lists, a
+volume each, belong to the client listener of the default endpoint only.
 */ -}}
 {{- $t := .root.Values.tls -}}
 {{- if $t.enabled -}}
@@ -139,6 +139,9 @@ default endpoint only.
 {{- $out = append $out (dict "name" "tls" "secret" (include "quader.tlsSecret" (dict "root" .root "kind" $role)) "path" "/var/run/secrets/quader/tls" "items" $items) -}}
 {{- if and $client $t.clientCA.secretName -}}
 {{- $out = append $out (dict "name" "tls-client-ca" "secret" $t.clientCA.secretName "path" "/var/run/secrets/quader/tls-client-ca" "items" (list (dict "key" $t.clientCA.key "path" "ca.crt"))) -}}
+{{- end -}}
+{{- if and $client $t.clientCA.crlSecretName -}}
+{{- $out = append $out (dict "name" "tls-client-crl" "secret" $t.clientCA.crlSecretName "path" "/var/run/secrets/quader/tls-client-crl" "items" (list (dict "key" $t.clientCA.crlKey "path" "ca.crl"))) -}}
 {{- end -}}
 {{- end -}}
 {{- /* The Secrets of the endpoints this pod serves (R-EP-004, R-EP-008); worker pods and the Job serve none. */ -}}

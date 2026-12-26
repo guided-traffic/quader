@@ -57,3 +57,25 @@ func TestR_REPO_024_ACredentialsPatternStaysBelowOneDomain(t *testing.T) {
 		}
 	}
 }
+
+// TestR_ARCH_035_APatternMatchesANameOfACertificate: without regard to case and a last dot; the name is text, so a wildcard in it stands
+// for nothing.
+func TestR_ARCH_035_APatternMatchesANameOfACertificate(t *testing.T) {
+	for _, c := range []struct {
+		pattern, name string
+		want          bool
+	}{
+		{"*.hosts.example", "Web-1.Hosts.Example.", true},
+		{"*.hosts.example", "a.b.hosts.example", true},
+		{"web-?.hosts.example", "web-1.hosts.example", true},
+		{"web-?.hosts.example", "web-10.hosts.example", false},
+		{"web-1.hosts.example", "*.hosts.example", false},
+		{"*.hosts.example", "hosts.example", false},
+		{"*.hosts.example", "web.hosts.example.org", false},
+		{"*", "", true},
+	} {
+		if got := Match(c.pattern, c.name); got != c.want {
+			t.Errorf("Match(%q, %q) = %v, want %v", c.pattern, c.name, got, c.want)
+		}
+	}
+}

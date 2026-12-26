@@ -4,6 +4,7 @@ package chart_test
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -112,7 +113,7 @@ func TestTLS(t *testing.T) {
 		if got := str(cfg, "server", "tls", "reload_interval"); got != "10s" {
 			t.Errorf("server.tls.reload_interval = %q, want 10s", got)
 		}
-		for _, absent := range [][]string{{"server", "tls", "client_ca_file"}, {"server", "tls", "client_auth"}, {"server", "ops_tls"}} {
+		for _, absent := range [][]string{{"server", "tls", "client_ca_file"}, {"server", "tls", "client_auth"}, {"server", "tls", "client_dns_names"}, {"server", "tls", "client_crl_file"}, {"server", "ops_tls"}} {
 			if at(cfg, absent...) != nil {
 				t.Errorf("config %s is set without tls.clientCA", strings.Join(absent, "."))
 			}
@@ -236,6 +237,7 @@ func TestTLS(t *testing.T) {
 		t.Run("TLS options without tls.enabled fail", func(t *testing.T) {
 			t.Parallel()
 			renderFails(t, required(), []string{"tls.enabled=false", noIssuer, "tls.clientCA.secretName=edge"}, "tls.enabled")
+			renderFails(t, required(), []string{"tls.enabled=false", noIssuer, "tls.clientCA.crlSecretName=edge"}, "tls.enabled")
 			render(t, required(), "tls.enabled=false") // the issuer value may stay: without TLS it renders nothing
 		})
 	})
@@ -307,6 +309,45 @@ func TestTLS(t *testing.T) {
 			if got := str(configOf(t, docs), "server", "tls", "client_auth"); got != "verify_if_given" {
 				t.Errorf("client_auth = %q", got)
 			}
+		})
+		t.Run("R-ARCH-035 the names admitted and the revocation list, here from the CA's own Secret in a volume of its own", func(t *testing.T) {
+			t.Parallel()
+			_, docs := render(t, required(), "tls.clientCA.secretName=edge", "tls.clientCA.dnsNames={edge.example,*.edge.example}", "tls.clientCA.crlSecretName=edge", "tls.clientCA.crlKey=edge.crl")
+			c := at(configOf(t, docs), "server")
+			if str(c, "tls", "client_crl_file") != "/var/run/secrets/quader/tls-client-crl/ca.crl" || str(c, "tls", "client_dns_names", "1") != "*.edge.example" {
+				t.Errorf("server.tls = %v", at(c, "tls"))
+			}
+			if at(c, "ops_tls", "client_crl_file") != nil || at(c, "ops_tls", "client_dns_names") != nil {
+				t.Errorf("ops_tls = %v", at(c, "ops_tls"))
+			}
+			mounts := func(kind string) (found []string) {
+				pod := at(find(docs, "Deployment", "quader-"+kind), "spec", "template", "spec")
+				for _, m := range list(pod, "containers", "0", "volumeMounts") {
+					if strings.HasPrefix(str(m, "name"), "secret-tls-client-") {
+						found = append(found, str(m, "mountPath"))
+						if at(m, "subPath") != nil {
+							t.Errorf("%s: a mount with subPath: %v", kind, m)
+						}
+					}
+				}
+				for _, v := range list(pod, "volumes") {
+					if str(v, "name") == "secret-tls-client-crl" && (str(v, "secret", "secretName") != "edge" || str(v, "secret", "items", "0", "key") != "edge.crl" || str(v, "secret", "items", "0", "path") != "ca.crl") {
+						t.Errorf("%s: volume %v", kind, v)
+					}
+				}
+				return found
+			}
+			both := []string{"/var/run/secrets/quader/tls-client-ca", "/var/run/secrets/quader/tls-client-crl"}
+			if got := mounts("packages"); !slices.Equal(got, both) {
+				t.Errorf("packages mounts %v", got)
+			}
+			if got := mounts("worker"); len(got) != 0 {
+				t.Errorf("worker mounts %v", got)
+			}
+		})
+		t.Run("R-ARCH-035 a revocation list or names without the client CA fail", func(t *testing.T) {
+			t.Parallel()
+			renderFails(t, required(), []string{"tls.clientCA.crlSecretName=edge", "tls.clientCA.dnsNames={edge.example}"}, "tls.clientCA.secretName")
 		})
 		t.Run("an unknown mode fails schema validation", func(t *testing.T) {
 			t.Parallel()

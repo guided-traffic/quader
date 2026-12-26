@@ -732,6 +732,9 @@ tls:
     secretName: ""                      # empty = no client certificates requested; example: quader-edge-ca
     key: ca.crt                         # key of the CA bundle in that Secret
     auth: require                       # require | verify_if_given (server.tls.client_auth)
+    dnsNames: []                        # empty = every certificate of the CAs; example: [edge.example.com, "*.edge.example.com"] (one of the certificate's DNS names must match, server.tls.client_dns_names)
+    crlSecretName: ""                   # empty = no revocation list is read; example: quader-edge-crl, or the Secret of secretName (server.tls.client_crl_file)
+    crlKey: ca.crl                      # key of the CAs' revocation lists in that Secret: PEM with any number of lists, or one list in DER
   backendTLSPolicy:                     # Gateway API: how the Gateway verifies quader (needs the BackendTLSPolicy CRD)
     enabled: false
     caConfigMapName: ""                 # required when enabled; example: quader-tls-ca (a ConfigMap with ca.crt: Gateway API takes no Secret here); each policy verifies its Service's kind name
@@ -1138,6 +1141,8 @@ endpoints: {}                           # only the default endpoint; example:
 #      existingSecret: ""               # "" = the pair of the kind of the pods that serve it; example quader-packages-tls (keys tls.crt, tls.key)
 #      extraSecrets: []                 # example [quader-packages-wildcard-tls]: further pairs, chosen by SNI
 #      clientCaSecret: ""               # no client certificates; example quader-customer-ca (key ca.crt)
+#      clientDnsNames: []               # every certificate of the CAs; example ["*.hosts.example.com"]: one of the certificate's DNS names must match
+#      clientCrlSecret: ""              # no revocation list is read; example quader-customer-crl, or the Secret of clientCaSecret (key ca.crl)
 #    pool:
 #      enabled: false                   # served by the main Deployments of the roles the surface holds; true renders <fullname>-packages-ep-<name> and, with api families, <fullname>-api-ep-<name>
 #      replicaCount: 2                  # every key of the role's values (api or packages) may be overridden here
