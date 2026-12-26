@@ -237,7 +237,7 @@ func (f *Format) StoredPath(escaped string) (string, bool) {
 // the match.
 func CanonicalPath(route string, p formats.Params) (string, bool) {
 	switch route {
-	case routeCollection:
+	case routeCollection, routeChangeTask:
 		return CollectionDocumentPath(p[paramNamespace], p[paramName]), true
 	case routeVersions:
 		return VersionsDocumentPath(p[paramNamespace], p[paramName]), true

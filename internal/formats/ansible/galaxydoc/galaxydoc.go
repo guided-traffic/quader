@@ -81,6 +81,11 @@ func (a Addr) Artifact(file string) string { return a.Repo + "v3/artifacts/colle
 // Task is the address of an import task.
 func (a Addr) Task(id string) string { return a.Repo + "v3/imports/collections/" + id + "/" }
 
+// ChangeTask is the address of the task of a change of a collection (R-ANS-060).
+func (a Addr) ChangeTask(namespace, name, id string) string {
+	return a.Collection(namespace, name) + "tasks/" + id + "/"
+}
+
 // VersionEntry is one entry of a version list.
 type VersionEntry struct {
 	Version, RequiresAnsible string
@@ -351,6 +356,15 @@ func RenderTask(t Task) []byte {
 	}
 	m.WriteByte(']')
 	return o.raw("messages", m.Bytes()).bytes()
+}
+
+// RenderChangeTask renders the task of a change of a collection (R-ANS-060): completed, for the change is made before the task is named. Its
+// times are the collection's last change.
+func RenderChangeTask(c CollectionSummary) []byte {
+	at := ts(c.UpdatedAt)
+	return newObj().put("id", c.CollectionID).put("state", rows.TaskCompleted).put("namespace", c.Namespace).put("name", c.Name).
+		put("created_at", at).put("started_at", at).put("updated_at", at).put("finished_at", at).
+		raw("error", []byte("null")).raw("messages", []byte("[]")).bytes()
 }
 
 // upstreamVersion is the part of a version document of the public Galaxy that quader reads.

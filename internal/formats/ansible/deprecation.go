@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection"
+	"github.com/guided-traffic/quader/internal/formats/ansible/galaxydoc"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 )
 
@@ -124,8 +125,8 @@ const maxPatchBody = 64 << 10
 // handleCollectionPatch is Galaxy's PATCH v3/collections/{ns}/{name}/ with {"deprecated": true} or {"deprecated": false} (R-ANS-060,
 // Q-ANS-161), the write pulp_ansible's collection view takes and galaxy_ng's clients send: R-API-085's deprecation of the collection, decided
 // and written by Deprecate. Galaxy carries no message, so true keeps the message of a collection deprecated already and false clears the
-// deprecation with its message. The answer is the collection document the GET answers, which names the result; the change is made when it
-// is sent, so there is no task to wait for (H-3596).
+// deprecation with its message. The answer is pulp_ansible's 202 with the address of a task, which such a client polls to its end; the change
+// is made when the answer is sent, so the task is completed at its first read (handleChangeTask, Q-ANS-5393).
 func (f *Format) handleCollectionPatch(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name, err := collectionOf(rq)
 	if err != nil {
@@ -160,7 +161,32 @@ func (f *Format) handleCollectionPatch(ctx context.Context, rq *formats.Request,
 			return err
 		}
 	}
-	return f.handleCollection(ctx, rq, w)
+	return taskNamed(w, addrOf(rq).ChangeTask(ns, n, sum.CollectionID))
+}
+
+// handleChangeTask is GET v3/collections/{ns}/{name}/tasks/{id}/ (R-ANS-060, Q-ANS-5393): the task Galaxy's PATCH names. A change of a
+// collection is made in its request, so the collection has one task, always completed, under the collection's own id, and nothing is
+// stored for it. It is read as the collection document is.
+func (f *Format) handleChangeTask(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
+	name, err := collectionOf(rq)
+	if err != nil {
+		return err
+	}
+	v, err := f.open(ctx, rq, name)
+	if err != nil {
+		return err
+	}
+	sum, found, err := v.st.Collection(ctx, v.repo.ID, name)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return errNoCollection(name)
+	}
+	if rq.Params.Get(paramID) != sum.CollectionID {
+		return errs.NotFoundBecause("the collection " + name + " has no such task in this repository")
+	}
+	return reply(w, rq, galaxydoc.RenderChangeTask(sum))
 }
 
 // readDeprecated reads the member deprecated of a PATCH's JSON object, a boolean; the document's other members are read-only in

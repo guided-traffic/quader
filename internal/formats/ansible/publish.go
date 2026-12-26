@@ -328,8 +328,12 @@ func (f *Format) failedTask(ctx context.Context, rq *formats.Request, w http.Res
 
 // answerTask answers 202 with the address of the task, which the client polls (R-ANS-008 step 5).
 func (f *Format) answerTask(rq *formats.Request, w http.ResponseWriter, id string) error {
-	addr := galaxydoc.Addr{Repo: rq.Host.Links(rq).Registry(rq.Addressed())}
-	body := []byte(`{"task":` + string(jsonString(addr.Task(id))) + `}`)
+	return taskNamed(w, galaxydoc.Addr{Repo: rq.Host.Links(rq).Registry(rq.Addressed())}.Task(id))
+}
+
+// taskNamed answers 202 with the address of a task.
+func taskNamed(w http.ResponseWriter, address string) error {
+	body := []byte(`{"task":` + string(jsonString(address)) + `}`)
 	h := w.Header()
 	h.Set("Content-Type", "application/json")
 	h.Set("Content-Length", itoa(len(body)))

@@ -69,8 +69,8 @@ func TestR_ANS_060_TheCollectionDocumentCarriesTheFlagAndAVirtualTakesItsFirstMe
 }
 
 // TestR_ANS_060_GalaxysPatchDeprecatesTheCollection: Galaxy's PATCH of the collection document with {"deprecated": …} (Q-ANS-161) is
-// R-API-085's deprecation: true deprecates and answers the document, true again keeps the message the management operation gave and changes
-// nothing, false clears it; a body without the boolean is refused with the sentence of the body to send, and a missing collection is 404.
+// R-API-085's deprecation: each answers 202 with the address of a task that is completed at its first read (Q-ANS-5393); true deprecates,
+// true again keeps the message the management operation gave and changes nothing, false clears it; a body without the boolean is refused with the sentence of the body to send, and a missing collection is 404.
 func TestR_ANS_060_GalaxysPatchDeprecatesTheCollection(t *testing.T) {
 	st := &ansibletest.Store{}
 	o := hostOptions()
@@ -88,8 +88,32 @@ func TestR_ANS_060_GalaxysPatchDeprecatesTheCollection(t *testing.T) {
 		return r
 	}
 	const doc = "v3/collections/acme/tools/"
-	if r := patch(doc, `{"deprecated": true}`); r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"deprecated":true`) {
-		t.Fatalf("deprecate: %d %s", r.Code, r.Body.String())
+	var task string
+	change := func(body string) {
+		t.Helper()
+		r := patch(doc, body)
+		var a map[string]string
+		if err := json.Unmarshal(r.Body.Bytes(), &a); r.Code != http.StatusAccepted || err != nil || len(a) != 1 {
+			t.Fatalf("%s: %d %s", body, r.Code, r.Body.String())
+		}
+		_, path, ok := strings.Cut(a["task"], "/v3/collections/acme/tools/tasks/")
+		if !ok || !strings.HasPrefix(a["task"], "http") {
+			t.Fatalf("%s: the task's address is %q", body, a["task"])
+		}
+		task = doc + "tasks/" + path
+		var got struct {
+			ID, State  string
+			Error      any
+			FinishedAt string `json:"finished_at"`
+		}
+		if d := get(t, h, task); d.Code != http.StatusOK || json.Unmarshal(d.Body.Bytes(), &got) != nil || got.State != "completed" || got.Error != nil ||
+			got.FinishedAt == "" || got.ID != strings.TrimSuffix(path, "/") {
+			t.Fatalf("the task: %d %s", d.Code, d.Body.String())
+		}
+	}
+	change(`{"deprecated": true}`)
+	if r := get(t, h, doc); !strings.Contains(r.Body.String(), `"deprecated":true`) {
+		t.Fatalf("the document after the change: %s", r.Body.String())
 	}
 	rq, err := h.NewRequest(t.Context(), http.MethodGet, doc, nil)
 	if err != nil {
@@ -100,14 +124,13 @@ func TestR_ANS_060_GalaxysPatchDeprecatesTheCollection(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := h.RevSeq("acme.tools")
-	if r := patch(doc, `{"deprecated": true, "name": "tools"}`); r.Code != http.StatusOK {
-		t.Fatalf("deprecate again: %d %s", r.Code, r.Body.String())
-	}
+	change(`{"deprecated": true, "name": "tools"}`)
 	if d, _, _ := st.CollectionDeprecation(t.Context(), nil, repo, "acme.tools"); d.Message != "Use acme.kit." || h.RevSeq("acme.tools") != before {
 		t.Errorf("true again changed the deprecation: %+v, revision %d to %d", d, before, h.RevSeq("acme.tools"))
 	}
-	if r := patch(doc, `{"deprecated": false}`); r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"deprecated":false`) {
-		t.Fatalf("clear: %d %s", r.Code, r.Body.String())
+	change(`{"deprecated": false}`)
+	if r := get(t, h, doc); !strings.Contains(r.Body.String(), `"deprecated":false`) {
+		t.Fatalf("the document after the clear: %s", r.Body.String())
 	}
 	if _, found, _ := st.CollectionDeprecation(t.Context(), nil, repo, "acme.tools"); found {
 		t.Error("false left the deprecation")

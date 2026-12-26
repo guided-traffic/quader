@@ -85,6 +85,8 @@ func conformance(t testing.TB) formattest.Fixture {
 			{Name: "version", Path: "v3/collections/acme/tools/versions/1.0.0/", Seed: seed("1.0.0")},
 			{Name: "artifact", Path: "v3/artifacts/collections/acme-tools-1.0.0.tar.gz", Seed: seed("1.0.0")},
 			{Name: "documentation of a version", Path: "v3/collections/acme/tools/versions/1.0.0/docs-blob/", Seed: seed("1.0.0")},
+			{Name: "the task of a change", Path: "v3/collections/acme/tools/tasks/" + rows.CollectionUUID(1, "acme.tools") + "/", Seed: seed("1.0.0")},
+			{Name: "a task of another change", Path: "v3/collections/acme/tools/tasks/6f1c0000-0000-5000-8000-000000000003/", Seed: seed("1.0.0"), Status: http.StatusNotFound},
 			{Name: "an unknown collection", Path: "v3/collections/acme/nope/", Status: http.StatusNotFound},
 			{Name: "an unknown task", Path: "v3/imports/collections/6f1c0000-0000-4000-8000-000000000002/", Status: http.StatusNotFound},
 			// A publish's task id is random: the case stores a task of its own, as a publish's commit does (R-ANS-009).
@@ -108,7 +110,7 @@ func conformance(t testing.TB) formattest.Fixture {
 					if err != nil {
 						return err
 					}
-					if resp.Code != http.StatusOK {
+					if resp.Code != http.StatusAccepted {
 						return fmt.Errorf("PATCH of the collection document: %d %s", resp.Code, resp.Body.String())
 					}
 					return nil
@@ -138,9 +140,6 @@ func conformance(t testing.TB) formattest.Fixture {
 			},
 		},
 		NoRevision: map[string]string{},
-		Actions: map[string]formattest.RouteAction{
-			routeDeprecate: {Extra: []formats.Action{formats.ActionRead}, Why: "the answer is the collection document, which the GET answers to who may read it (Q-ANS-161)"},
-		},
 		View: &formattest.ViewFixture{
 			Versions: versions, Package: "acme.tools", Prereleases: []string{"2.0.0-beta.1"},
 			Lines: map[string]formattest.Line{

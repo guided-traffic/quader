@@ -95,6 +95,7 @@ func TestR_ANS_002_CanonicalPathOfARoute(t *testing.T) {
 		{routeVersion, formats.Params{"ns": "acme", "name": "tools", "version": "1.0.0"}, "collections/acme/tools/1.0.0.json", true},
 		{routeArtifact, formats.Params{"file": "acme-tools-1.0.0-rc.1.tar.gz"}, "collections/acme/tools/acme-tools-1.0.0-rc.1.tar.gz", true},
 		{routeArtifact, formats.Params{"file": "nope.tar.gz"}, "", false},
+		{routeChangeTask, formats.Params{"ns": "acme", "name": "tools", "id": "x"}, "collections/acme/tools/collection.json", true},
 		{routeRoot, formats.Params{}, "", false},
 		{routePublish, formats.Params{}, "", false},
 		{routeImport, formats.Params{"id": "x"}, "", false},

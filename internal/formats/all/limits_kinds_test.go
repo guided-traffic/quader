@@ -20,6 +20,7 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"ansible.collection.deprecate": formats.Admin,
 			"ansible.collection.get":       formats.Metadata,
 			"ansible.collection.publish":   formats.Upload,
+			"ansible.collection.task":      formats.Metadata,
 			"ansible.import.get":           formats.Metadata,
 			"ansible.role.archive":         formats.Download,
 			"ansible.role.versions":        formats.Metadata,

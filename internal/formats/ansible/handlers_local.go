@@ -29,6 +29,7 @@ func init() {
 		routeArtifact:   func(f *Format) formats.HandlerFunc { return f.handleArtifact },
 		routeImport:     func(f *Format) formats.HandlerFunc { return f.handleImport },
 		routeDeprecate:  func(f *Format) formats.HandlerFunc { return f.handleCollectionPatch },
+		routeChangeTask: func(f *Format) formats.HandlerFunc { return f.handleChangeTask },
 	} {
 		registerHandler(formats.Local, route, h)
 	}

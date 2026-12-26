@@ -18,6 +18,7 @@ const (
 	routeArtifact     = "ansible.artifact.get"
 	routePublish      = "ansible.collection.publish"
 	routeDeprecate    = "ansible.collection.deprecate"
+	routeChangeTask   = "ansible.collection.task"
 	routeImport       = "ansible.import.get"
 	routeRolesFind    = "ansible.roles.find"
 	routeRoleVersions = "ansible.role.versions"
@@ -75,6 +76,8 @@ func (f *Format) buildRoutes() []formats.Route {
 			"v3/artifacts/collections/acme-tools-1.0.0.tar.gz", "v3/artifacts/collections/acme-tools-1.0.0-rc.1.tar.gz"),
 		route(routeDeprecate, http.MethodPatch, "v3/collections/{ns}/{name}", formats.Admin, deploy, []formats.Class{local}, matchCollection,
 			"v3/collections/acme/tools", "v3/collections/acme/tools/"),
+		route(routeChangeTask, http.MethodGet, "v3/collections/{ns}/{name}/tasks/{id}", formats.Metadata, read, []formats.Class{local}, matchChangeTask,
+			"v3/collections/acme/tools/tasks/6f1c0000-0000-5000-8000-000000000003", "v3/collections/acme/tools/tasks/6f1c0000-0000-5000-8000-000000000003/"),
 		route(routePublish, http.MethodPost, "v3/artifacts/collections", formats.Upload, deploy, []formats.Class{local, virtual}, matchPublish,
 			"v3/artifacts/collections", "v3/artifacts/collections/"),
 		route(routeImport, http.MethodGet, "v3/imports/collections/{id}", formats.Metadata, read, []formats.Class{local, virtual}, matchImport,

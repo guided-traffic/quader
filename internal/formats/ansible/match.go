@@ -25,6 +25,7 @@ const (
 	segDocsBlob    = "docs-blob"
 	segArtifacts   = "artifacts"
 	segImports     = "imports"
+	segTasks       = "tasks"
 	segRoles       = "roles"
 	segArchives    = "archives"
 	segSearch      = "search"
@@ -107,6 +108,15 @@ func matchDocs(escaped string) (formats.Params, bool) {
 		return nil, false
 	}
 	return formats.Params{paramNamespace: s[2], paramName: s[3], paramVersion: s[5]}, true
+}
+
+// matchChangeTask matches "v3/collections/{ns}/{name}/tasks/{id}", the task a change of a collection names (R-ANS-060).
+func matchChangeTask(escaped string) (formats.Params, bool) {
+	s, ok := shape(escaped, 6, map[int]string{0: segV3, 1: segCollections, 4: segTasks})
+	if !ok {
+		return nil, false
+	}
+	return formats.Params{paramNamespace: s[2], paramName: s[3], paramID: s[5]}, true
 }
 
 // matchArtifact matches "v3/artifacts/collections/{file}".
