@@ -13,10 +13,11 @@ Written by the development agent on 2026-12-19 against `main` at `f5ad9cc8e`, fo
 of three new formats, after every other task, at low priority). Marks: **[V]** read in this repository's code or a test's
 record; **[V-doc]** read in the source of pub at the revision the Dart SDK 3.14.4 pins
 (`eca8f8ada939be70f0be3189db31e421dd0be7fd`, its `doc/repository-spec-v2.md` and `lib/src/`), of pub_semver 2.2.1 (corrected on
-2026-12-24, Q-PUB-61) and yaml 3.1.3 (the version that revision locks) or of `flutter_tools` 3.50.3; **[V-live]** one request to
-the upstream named, on 2026-12-19; **[V-run]** `dart pub` 3.14.4 in the official image `dart:3.14.4` (`linux/arm64`) run on
-2026-12-19 against a stand-in repository that logged every request; **[I]** computed or inferred. Builder-days and the seconds
-of tests to come are estimates [I].
+2026-12-24, Q-PUB-61) and yaml 3.1.3, the version that revision locks (corrected on 2026-12-26, Q-PUB-2420: the SDK builds its
+`pub` with a later revision of the reader, 3.2.0-wip) or of `flutter_tools` 3.50.3; **[V-live]** one request to the upstream
+named, on 2026-12-19; **[V-run]** `dart pub` 3.14.4 in the official image `dart:3.14.4` (`linux/arm64`) run on 2026-12-19
+against a stand-in repository that logged every request; **[I]** computed or inferred. Builder-days and the seconds of tests to
+come are estimates [I].
 
 ## pub in one flow
 
@@ -48,7 +49,7 @@ flowchart TB
 | The Bastion's own answers | five error shapes, `problem`, `npm`, `text`, `distribution`, `galaxy` ([shape.go](../../../internal/bastion/engine/shape.go), [wire.go](../../../internal/bastion/iface/wire.go), [bastion.go](../../../internal/formats/catalog/bastion.go)); a `401` takes `Basic realm="quader"` on a package family ([credential.go](../../../internal/bastion/engine/credential.go) `challenge`); `iface.InterfaceVersion` 30 ([version.go](../../../internal/bastion/iface/version.go)) | the client prints a reason only from `WWW-Authenticate: Bearer realm="pub", message="…"` on `401` and `403`, and reads `{"error": "<text>"}` as an invalid answer [V-doc, V-run] | a sixth shape `pub`: `{"error": {"code", "message"}}` and the challenge on `401` and `403`; the interface version 31; an ADR (ADR-792) | R-PUB-023, Q-PUB-11 (PUB-1) |
 | Errors at the main installation | a format's `WriteError` renders its refusals and sets its own headers, the challenge included ([errors.go](../../../internal/formats/cargo/errors.go) of Cargo) | JSON with the challenge; XML at the upload; `406` for another API version | none | R-PUB-005, Q-PUB-10 (PUB-4) |
 | The token | every route reads `Authorization: Bearer` (R-AUTH-001); Quader's tokens are `qdr_pat_`, `qdr_sat_`, `qdr_cit_` and Base62 | the client sends `Bearer` below the hosted URL; its alphabet `^[a-zA-Z0-9._~+/=-]+$` [V-doc] | none | R-PUB-006 (PUB-4) |
-| YAML of a hostile client | `go.yaml.in/yaml/v3 v3.0.6` ([go.mod](../../../go.mod)); RubyGems' bounded node walk ([yaml.go](../../../internal/formats/rubygems/gemfile/yaml.go)); `untrusted` has no YAML | `pubspec.yaml` as the JSON pub.dev writes, by yaml 3.1.3's scalar rules | none: a node walk in the format's leaf | R-PUB-004, Q-PUB-7 (PUB-3) |
+| YAML of a hostile client | `go.yaml.in/yaml/v3 v3.0.6` ([go.mod](../../../go.mod)); RubyGems' bounded node walk ([yaml.go](../../../internal/formats/rubygems/gemfile/yaml.go)); `untrusted` has no YAML | `pubspec.yaml` as JSON, by the scalar rules of the YAML reader the pinned Dart SDK is built with (Q-PUB-2420) | none: a node walk in the format's leaf | R-PUB-004, Q-PUB-7 (PUB-3) |
 | The archive | `untrusted.NewTarGz` within R-ARCH-028's bounds ([tar.go](../../../internal/formats/untrusted/tar.go)) | `pubspec.yaml`, README, CHANGELOG, the license file; the client's path rules | none | R-PUB-004 (PUB-3) |
 | A remote's archive named by a document | `DocumentNamedArtifacts`: the URL map's row is the archive's address, the engine fills the document first ([remote.go](../../../internal/formats/remote.go)); the host checked against the upstream and `extraHosts` when the archive is fetched ([Q-REPO-99](../../spec/repositories-and-proxy.md#q-repo-99--the-gone-package-gate-and-the-url-map)) | each version's `archive_url` from the listing; pub.dev's are `api/archives/…` [V-live] | none | R-PUB-014, Q-PUB-17 (PUB-6) |
 | The checksum of a remote's archive | `BeforeArtifact` announces `Digests`; `ChecksumAlwaysVerified` exists for npm, Cargo and RubyGems | `archive_sha256` held whatever the policy | none | R-PUB-016, Q-PUB-19 (PUB-6) |

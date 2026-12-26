@@ -237,7 +237,7 @@ section "What the builder proves with the real tool" of each package names the r
   3. **The scan** reads the decompressed stream tag by tag without building XML: it skips comments and CDATA, resolves character references
      in the two attributes, and refuses what would blind it: a document type declaration, an encoding other than UTF-8 or ASCII. A file whose content is not XML
      (`modules.yaml`, a product certificate, a database) passes. A file that `repomd.xml` names as `primary`, `filelists` or `other` and that Quader cannot decompress is refused.
-  4. **What keeps working:** a relative `href`, also one with `..`, which stays on Quader's host; files H-4014 names.
+  4. **What keeps working:** a relative `href`, also one with `..`, which stays on Quader's host; files with other namespace prefixes.
   5. **Rider SR-119, and one rule for parse and merge:** `ReadPrimary` refuses a second `name`, `arch`, `version`, `checksum` or `location` of a package and a
      `location` with a base. The branches that silently drop such packages (`virtual_build.go:454`, `remoteRow`) go: nothing can reach them.
 - **Decisions** (the development agent's, a Q-RPM block):
@@ -254,7 +254,7 @@ section "What the builder proves with the real tool" of each package names the r
 
   | Option | For | Against |
   |---|---|---|
-  | (a) A scan for the one element (**recommended**) | cost close to decompression alone [estimate]; does not refuse the files of H-4014 | a small lexer of its own |
+  | (a) A scan for the one element (**recommended**) | cost close to decompression alone [estimate]; does not refuse files with other namespace prefixes | a small lexer of its own |
   | (b) The XML reader of the parse | no new code | several times slower over Fedora's `primary` (191 MB) and `filelists`; refuses files clients read today |
   | (c) Only in the background parse | no wait | the parse comes after the client |
 
@@ -271,7 +271,7 @@ section "What the builder proves with the real tool" of each package names the r
 - **Gate:** `rpmlocal`, `rpmremote`, `rpmvirtual`, `conventions`
 - **Docs:** `docs/spec/formats/rpm.md` R-RPM-015, R-RPM-016, R-RPM-019 (line 908: "a remote member's package with an `xml:base` is left out" becomes "its index is refused"),
   a new block beside Q-RPM-18 (free from Q-RPM-205). **New gaps** (free from H-4753) on `rpm.md`: a repository whose metadata name another base is not served; a zchunk
-  `primary` is passed on unread, until SRF-RPMZCK-1. **H-4014** stays. `docs/security/remote-repositories.md` lines 182 and 225 ("no hook" is no longer true);
+  `primary` is passed on unread, until SRF-RPMZCK-1. H-4014 stayed then; GAP-51c closed it on 2026-12-26. `docs/security/remote-repositories.md` lines 182 and 225 ("no hook" is no longer true);
   `docs/security/repository-model.md:379`; `docs/developer/rpm.md:445`; `docs/manual/formats/rpm.md` one sentence.
 - **Depends on / collides with:** SR-021's package changes `remote_parse.go`: here one hunk in `remoteRow`, whoever lands second rebases. SR-020 (`attached.go`) and
   SRF-HOST-1 (`rpm/upload.go`): other files. None with the builders at work or KEY-LIST.
