@@ -1486,7 +1486,9 @@ short_description: Control active and configured mount points of the platform's 
 version_added: "1.0.0"
 extends_documentation_fragment:
   - acme.platform.connection
+  - acme.notes.audit
   - ansible.builtin.files
+  - community.general.attributes
 description:
   - Controls active and configured mount points in C(/etc/fstab) for the volumes of the platform, with retries for slow devices.
     Create the mount point first with M(ansible.builtin.file), and write the release notes of a mount with the filter
@@ -1734,6 +1736,29 @@ notes:
 '''
 `;
 
+/** The fragment of another collection the module extends (R-ANS-051): {@link ansibleNotesPackage} holds it, in the same repository. */
+const auditFragment = `# -*- coding: utf-8 -*-
+
+
+class ModuleDocFragment(object):
+    # The options of every module that writes a note about its change.
+    DOCUMENTATION = r'''
+options:
+  audit_note:
+    description:
+      - The text of the note the change leaves in the audit log. No note is written when it is empty.
+    type: str
+    version_added: 1.0.0
+  audit_level:
+    description: The least level of a change that is noted.
+    type: str
+    choices: [info, warning]
+    default: info
+notes:
+  - A note is written after the change, so a failed task leaves none.
+'''
+`;
+
 /** The argument specs of the role agent (R-ANS-052): two entry points, one with nested options. */
 const agentArgumentSpecs = `---
 argument_specs:
@@ -1902,7 +1927,7 @@ export function collection(namespace: string, name: string, version: string): Bu
   return archive(namespace, name, version, files, dirs);
 }
 
-/** The archive of {@link ansibleNotesPackage}: a README and a CHANGELOG.md (R-ANS-053). */
+/** The archive of {@link ansibleNotesPackage}: a README, a CHANGELOG.md (R-ANS-053) and a fragment another collection takes over (R-ANS-051). */
 function notesCollection(namespace: string, name: string, version: string): Buffer {
   const changelog = [
     '# Changelog',
@@ -1928,8 +1953,9 @@ function notesCollection(namespace: string, name: string, version: string): Buff
     ['README.md', Buffer.from(`# ${namespace}.${name}\n\nRelease notes in the play, version ${version}.\n`)],
     // ansible-core 2.9 and 2.10 only, both ended (R-VULN-038): N/A, its end of life beside it.
     ['meta/runtime.yml', Buffer.from("requires_ansible: '>=2.9,<2.11'\n")],
+    ['plugins/doc_fragments/audit.py', Buffer.from(auditFragment)],
   ];
-  return archive(namespace, name, version, files, ['meta']);
+  return archive(namespace, name, version, files, ['meta', 'plugins', 'plugins/doc_fragments']);
 }
 
 /**
