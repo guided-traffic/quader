@@ -1,6 +1,7 @@
 package osv_test
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -377,6 +378,66 @@ func TestR_VULN_009_AnEntryOfAReleaseIsKeyedByTheAdapter(t *testing.T) {
 	}
 	if len(plain.Advisory.Affected) != 1 || plain.Advisory.Affected[0].Name != "foo" {
 		t.Fatalf("an adapter without releases: %+v", plain.Advisory.Affected)
+	}
+}
+
+// binariesAdapter is a release adapter whose entries list binary packages (match.BinariesAdapter): "binaries" of ecosystem_specific as
+// name=version texts.
+type binariesAdapter struct{ releaseAdapter }
+
+func (binariesAdapter) AdvisoryBinaries(_ string, specific []byte) ([]match.Binary, bool) {
+	var e struct{ Binaries []string }
+	if err := json.Unmarshal(specific, &e); err != nil {
+		return nil, true
+	}
+	var out []match.Binary
+	for _, b := range e.Binaries {
+		name, fixed, _ := strings.Cut(b, "=")
+		out = append(out, match.Binary{Name: name, Fixed: fixed})
+	}
+	return out, true
+}
+
+// R-VULN-006, R-VULN-009, Q-RPM-13830: the binaries an entry lists take the entry's place, each once however often the record repeats it,
+// and the bound of a record counts them after the repeats are gone; an entry without a list, one whose range says something else than "all
+// before a fixed version", and a binary whose version does not parse are counted as unevaluable.
+func TestR_VULN_009_TheBinariesAnEntryListsAreItsEntries(t *testing.T) {
+	const fixed = `"ranges":[{"type":"ECOSYSTEM","events":[{"introduced":"0"},{"fixed":"9"}]}]`
+	entry := func(ranges, list string) string {
+		return `{"package":{"ecosystem":"Debian:1","name":"src"},` + ranges + `,"ecosystem_specific":{"binaries":[` + list + `]}}`
+	}
+	decode := func(entries ...string) (*osv.Record, error) {
+		return osv.Decode([]byte(`{`+base+`,"affected":[`+strings.Join(entries, ",")+`]}`), "Debian", binariesAdapter{})
+	}
+	r, err := decode(
+		entry(fixed, `"foo=1.2","bar=2.0"`), entry(fixed, `"foo=1.2","bar=2.0"`), entry(fixed, `"foo=x"`),
+		entry(`"ranges":[{"type":"ECOSYSTEM","events":[{"introduced":"1"},{"fixed":"9"}]}]`, `"baz=1.2"`),
+		`{"package":{"ecosystem":"Debian:1","name":"src"},`+fixed+`}`,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := ""
+	for _, a := range r.Advisory.Affected {
+		got += fmt.Sprint(a.Name, a.Ranges, a.Fixed, a.EveryVersion, ";")
+	}
+	if want := "one/foo[{ECOSYSTEM [{introduced 0} {fixed 1.2}]}] [1.2] false;one/bar[{ECOSYSTEM [{introduced 0} {fixed 2.0}]}] [2.0] false;"; got != want || r.Unevaluable != 3 {
+		t.Errorf("got %s, unevaluable %d; want %s, 3", got, r.Unevaluable, want)
+	}
+
+	list := func(n int) string {
+		var b strings.Builder
+		for i := range n {
+			fmt.Fprintf(&b, `,"p%d=1.2"`, i)
+		}
+		return b.String()[1:]
+	}
+	half := entry(fixed, list(osv.MaxAffected))
+	if r, err := decode(half, half); err != nil || len(r.Advisory.Affected) != osv.MaxAffected {
+		t.Errorf("a list repeated under two source packages: %v", err)
+	}
+	if _, err := decode(half, entry(fixed, `"one-more=1.2"`)); !errors.Is(err, osv.ErrRejected) {
+		t.Errorf("a record of more binaries than the bound: %v", err)
 	}
 }
 

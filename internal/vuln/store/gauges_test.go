@@ -136,13 +136,14 @@ func TestExpectedSources(t *testing.T) {
 	var v config.Vulnerabilities
 	v.Enabled = true
 	v.Sources.OSV.Mode, v.Sources.KEV.Mode, v.Sources.EOL.Mode = "online", "online", "online"
-	if got := ExpectedSources(v); len(got) != 18 || got[2] != (ExpectedSource{"osv", "Debian"}) || got[3] != (ExpectedSource{"osv", "PyPI"}) ||
+	if got := ExpectedSources(v); len(got) != 19 || got[2] != (ExpectedSource{"osv", "Debian"}) || got[3] != (ExpectedSource{"osv", "PyPI"}) ||
 		got[4] != (ExpectedSource{"osv", "Go"}) || got[5] != (ExpectedSource{"osv", "Maven"}) || got[6] != (ExpectedSource{"osv", "crates.io"}) ||
 		got[7] != (ExpectedSource{"osv", "Rocky Linux"}) || got[8] != (ExpectedSource{"osv", "AlmaLinux"}) ||
-		got[9] != (ExpectedSource{"osv", "Alpine"}) || got[10] != (ExpectedSource{"osv", "Packagist"}) ||
-		got[11] != (ExpectedSource{"osv", "RubyGems"}) || got[12] != (ExpectedSource{"osv", "Pub"}) ||
-		got[13] != (ExpectedSource{"osv", "CRAN"}) || got[14] != (ExpectedSource{"osv", "VSCode"}) || got[15] != (ExpectedSource{"osv", "Hex"}) ||
-		got[16] != (ExpectedSource{"kev", ""}) || got[17] != (ExpectedSource{"eol", ""}) {
+		got[9] != (ExpectedSource{"osv", "openSUSE"}) ||
+		got[10] != (ExpectedSource{"osv", "Alpine"}) || got[11] != (ExpectedSource{"osv", "Packagist"}) ||
+		got[12] != (ExpectedSource{"osv", "RubyGems"}) || got[13] != (ExpectedSource{"osv", "Pub"}) ||
+		got[14] != (ExpectedSource{"osv", "CRAN"}) || got[15] != (ExpectedSource{"osv", "VSCode"}) || got[16] != (ExpectedSource{"osv", "Hex"}) ||
+		got[17] != (ExpectedSource{"kev", ""}) || got[18] != (ExpectedSource{"eol", ""}) {
 		t.Errorf("default = %v", got)
 	}
 	v.Sources.OSV.Ecosystems = []string{"npm"}

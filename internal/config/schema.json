@@ -7399,7 +7399,9 @@
                 ],
                 "rpm": [
                   "dl.rockylinux.org",
-                  "repo.almalinux.org"
+                  "repo.almalinux.org",
+                  "downloadcontentcdn.opensuse.org",
+                  "download.opensuse.org"
                 ],
                 "rubygems": [
                   "rubygems.org",
@@ -7517,7 +7519,7 @@
                 },
                 "ecosystems": {
                   "default": [],
-                  "description": "OSV ecosystems to import. Empty: every ecosystem of a format that has the vulnerability adapter in this release (npm, NuGet, Debian, PyPI, Go, Maven, crates.io, Rocky Linux, AlmaLinux, Alpine, Packagist, RubyGems, Pub, CRAN, VSCode, Hex). The list may only narrow that set; an ecosystem without an adapter is refused. A repository of an ecosystem left out is not covered: it never waits for advisory data, and onMissingData block does not refuse its versions.",
+                  "description": "OSV ecosystems to import. Empty: every ecosystem of a format that has the vulnerability adapter in this release (npm, NuGet, Debian, PyPI, Go, Maven, crates.io, Rocky Linux, AlmaLinux, openSUSE, Alpine, Packagist, RubyGems, Pub, CRAN, VSCode, Hex). The list may only narrow that set; an ecosystem without an adapter is refused. A repository of an ecosystem left out is not covered: it never waits for advisory data, and onMissingData block does not refuse its versions.",
                   "items": {
                     "type": "string"
                   },

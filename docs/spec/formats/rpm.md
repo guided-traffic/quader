@@ -1335,35 +1335,49 @@ By "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-use
 ### R-RPM-027 · Advisories
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-18, package RPM-9): the format names both ecosystems and a remote's by its upstream through the contract's
-`RepositoryEcosystems` ([ADR-714](../../decisions.md#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository),
-[vulnerability-scanning.md](../vulnerability-scanning.md) Q-VULN-386), its adapter in [vuln.go](../../../internal/formats/rpm/vuln.go), the keys in
-[advisorykey](../../../internal/formats/rpm/advisorykey/advisorykey.go) and `RPMKeys` of
-[keys.go](../../../internal/vuln/evaluate/keys.go); a miss reads the `<EVR>` from the remote's row of the path, else from the file name
-(Q-RPM-83, Q-RPM-9830; not for a file whose name gives no version, H-5101); both ecosystems are imported with their attribution (Q-RPM-84). Unit `TestR_RPM_027_*` against two trimmed real records and
-`TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt`, integration
-`TestR_VULN_009_AnRPMRemoteOfRockyLinuxIsMatchedAgainstItsMajorRelease` and the archives of
-`TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes`. Both ecosystems name a record's CVEs in `upstream`, which the
-known-exploited flag and the EPSS score read ([vulnerability-scanning.md](../vulnerability-scanning.md) Q-VULN-391); a record of Rocky
-Linux that names them in `related` only carries neither (H-4177).
+Built (2026-12-18, package RPM-9; openSUSE 2026-12-26, package GAP-21b): the format names its three ecosystems and a remote's by its
+upstream through the contract's `RepositoryEcosystems`
+([ADR-714](../../decisions.md#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository),
+[vulnerability-scanning.md](../vulnerability-scanning.md) Q-VULN-386). The adapter is [vuln.go](../../../internal/formats/rpm/vuln.go), the
+keys are [advisorykey](../../../internal/formats/rpm/advisorykey/advisorykey.go), the stored side is `RPMKeys` and `OpenSUSEKeys` of
+[keys_rpm.go](../../../internal/vuln/evaluate/keys_rpm.go). Tests: unit `TestR_RPM_027_*` against real records, cut to what they show,
+`TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt` and `TestR_VULN_039_AnRPMVersionWaitsForDataThatIsNotComplete`; integration
+`TestR_VULN_009_AnRPMRemoteOfRockyLinuxIsMatchedAgainstItsMajorRelease`, `TestR_VULN_009_AnRPMRemoteOfOpenSUSEIsMatchedInTheReleaseOfItsPaths`
+and the archives of `TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes`.
 
-- **Ecosystems.** OSV publishes advisories of the ecosystems `Rocky Linux` and `AlmaLinux` that name binary packages and a release
-  (`Rocky Linux:9`, `AlmaLinux:10`), with `<EVR>` versions (Rocky Linux with the epoch, AlmaLinux without) [V-live]; OSV has no
-  ecosystem of Fedora, EPEL or CentOS Stream, and its `Red Hat` and `SUSE` records name products and source packages [V-live] (Q-RPM-32).
-- **Per repository.** A remote's stored packages are matched in the ecosystem of its upstream: `Rocky Linux` for `dl.rockylinux.org`,
-  `AlmaLinux` for `repo.almalinux.org`; the release is the major version the package's release names (`.el9`, `.el10_1`). Another
-  remote and a local repository are not matched (H-4003). This needs the platform to let a format name the ecosystem per repository
-  and to carry more than one ecosystem per format (Q-RPM-32; R-VULN-003 and R-VULN-009 gain RPM's rows when RPM-9 lands).
-- **`public_upstreams`** gains `rpm: [dl.rockylinux.org, repo.almalinux.org]`.
-- **Licenses.** AlmaLinux's OSV records are MIT [V-live]; the license of Rocky Linux's records is read before RPM-9 imports them, and an
-  ecosystem whose records Quader may not redistribute is not imported (R-VULN-003). Rocky Linux's records state CC-BY 4.0 in
-  `database_specific.license` and osv.dev lists the source as BSD [V-live 2026-12-18]: both allow it (Q-RPM-84).
+Each remote is matched in the ecosystem of its upstream's host, each package in one release:
+
+| | Rocky Linux | AlmaLinux | openSUSE |
+|---|---|---|---|
+| Upstream host, also in `public_upstreams` | `dl.rockylinux.org` | `repo.almalinux.org` | `downloadcontentcdn.opensuse.org`, `download.opensuse.org` |
+| OSV's ecosystem of an entry [V-live] | `Rocky Linux:9` | `AlmaLinux:10` | `openSUSE:Leap 15.6`, `openSUSE:Tumbleweed` |
+| An entry names | a binary package | a binary package | a source package, with the binaries of the update (Q-RPM-13830) |
+| A stored package's release | the major release in its own release: `.el9`, `.el10_1` | the same | the one its path names: `leap/15.6`, `tumbleweed` (Q-RPM-13840) |
+| Key | `9/kernel-core` | `10/kernel-core` | `Leap 15.6/netty` |
+| Versions compared | `<EVR>` | `<EVR>` | without the epoch (Q-RPM-13850) |
+| Severity in the records | yes | none | none |
+| Licence | CC-BY 4.0 (Q-RPM-84) | MIT | CC-BY 4.0 (Q-RPM-13820) |
+
+- **Not matched.** Another remote and a local repository have no ecosystem (H-4003). OSV has none of Fedora, EPEL or CentOS Stream
+  [V-live].
+- **No release.** A package of a matched remote that names no release, or one the complete data has no entry of, says `no_release`, and so
+  does a remote that holds only such packages (Q-RPM-13860).
+- **Before a fetch** the `<EVR>` is read from the remote's row of the path, else from the file name (Q-RPM-83, Q-RPM-9830; not for a file
+  whose name gives no version, H-5101), and openSUSE's release from the path.
+- **Severity.** The records of AlmaLinux and openSUSE state none, so their findings have the severity `unknown` (R-VULN-007).
+- **CVEs.** The three name a record's CVEs in `upstream`, which the known-exploited flag and the EPSS score read
+  ([vulnerability-scanning.md](../vulnerability-scanning.md) Q-VULN-391); a record of Rocky Linux that names them in `related` only carries
+  neither (H-4177).
 
 Acceptance criteria:
 
 - Unit (`formats/rpm`): an advisory of `Rocky Linux:9` for `kernel-core` matches the stored `kernel-core-0:5.14.0-503.el9` below its
   fixed version and not `kernel-core-0:6.12.0-55.el10`.
+- Unit: an entry of openSUSE is kept as one entry per listed binary in its release; a path below `repositories/` or `non-oss/` names no
+  release.
 - Integration (the `vuln` area): a remote of the stub declared as `dl.rockylinux.org` reports the finding of a test advisory.
+- Integration (the `vuln` area): in a remote of openSUSE's downloads a binary below the fixed version has a finding, the one at the fixed
+  version and the same package in another release have none, and a package below `repositories/` says `no_release`.
 
 ### R-RPM-028 · Malware, quotas, cleanup and dependencies
 Priority: **P2** · Covers: quader-only
@@ -1580,7 +1594,7 @@ Backports keys in `opensuse-keys`, signatures.md R-SIG-017, Q-SIG-519 and Q-SIG-
 | Catalog ID | Priority | Note |
 |---|---|---|
 | PKG-RPM-011 | P2 | Not offered: the instance-wide switches it holds (SHA-1 checksums, weak dependencies) are gone (Q-RPM-5), so there is nothing to set. |
-| — | — | Metalink and mirror lists in a remote (Q-RPM-22); writing zchunk and delta RPMs (Q-RPM-5); advisories of Red Hat's, SUSE's and openSUSE's records (H-4003). |
+| — | — | Metalink and mirror lists in a remote (Q-RPM-22); writing zchunk and delta RPMs (Q-RPM-5); advisories of Red Hat's and SUSE's records (H-4003). |
 
 ## Security notes
 
@@ -2056,8 +2070,8 @@ Context: a format names one OSV ecosystem today ([vulnerability.go](../../../int
 | (b) No advisories for RPM | No change | The most used server distributions unscanned |
 | (c) Every RPM repository matched against every RPM ecosystem | One ecosystem list | A Rocky package matched by AlmaLinux's records: wrong versions, false findings |
 
-**Choice:** (a). Red Hat's, SUSE's and openSUSE's records name products or source packages [V-live] and wait (H-4003). **Applied in
-the spec:** R-RPM-027.
+**Choice:** (a). Red Hat's and SUSE's records name products or source packages [V-live] and wait (H-4003); openSUSE's joined with
+[Q-RPM-13820](#q-rpm-13820--opensuse-is-the-third-ecosystem-attributed-under-cc-by-40). **Applied in the spec:** R-RPM-027.
 
 ### Q-RPM-33 · A package's own OpenPGP signature is detected, verified and gated
 
@@ -2801,7 +2815,7 @@ version (`3.el9`, `3.el9_4`).
 ### Q-RPM-83 · A miss reads the version's `<EVR>` from the remote's parsed rows
 
 Status: **Decided by the development agent** on 2026-12-18 while building RPM-9 — selected from the options below; it stands until the
-owner objects. Built: `RPMKeys.Miss` of [keys.go](../../../internal/vuln/evaluate/keys.go), the queries of
+owner objects. Built: `rpmKeys.Miss` of [keys_rpm.go](../../../internal/vuln/evaluate/keys_rpm.go), the queries of
 [vuln_rpm.sql](../../../internal/meta/postgres/queries/vuln_rpm.sql). For a version no row lists, "no key" is superseded by
 [Q-RPM-9830](#q-rpm-9830--an-rpm-no-row-names-is-compared-by-the-version-of-its-file-name-before-its-fetch).
 
@@ -2815,7 +2829,8 @@ Context: before a remote fetches a package, the rule of the download is applied 
 | (b) The file's version with epoch 0 | No read | A package of epoch 1 is matched as if it were older and blocked by an advisory fixed long before |
 | (c) Read the header of the file before the check | Exact | The check exists to avoid the fetch |
 
-**Choice:** (a), as Debian's miss reads its rows (Q-DEB-149). **Applied in the spec:** R-RPM-027.
+**Choice:** (a), as Debian's miss reads its rows (Q-DEB-149). A miss of openSUSE is compared without the epoch, in the release of its path
+([Q-RPM-13850](#q-rpm-13850--an-opensuse-version-is-compared-without-its-epoch)). **Applied in the spec:** R-RPM-027.
 
 ### Q-RPM-84 · Both ecosystems are imported; Rocky Linux's records are attributed under CC-BY 4.0
 
@@ -4084,7 +4099,7 @@ in about the same time (92 s of CPU after 87 s for the whole run) [V, measured 2
 ### Q-RPM-9830 · An RPM no row names is compared by the version of its file name before its fetch
 
 Status: **Decided by the development agent on 2026-12-26** (package GAP-21c) — selected from the options below; it stands until the owner
-objects. **Built:** `rpmKeys.Miss` and `rpmMiss` of [keys.go](../../../internal/vuln/evaluate/keys.go), the query `VulnRPMMissAt` of
+objects. **Built:** `rpmKeys.Miss` and `rpmMiss` of [keys_rpm.go](../../../internal/vuln/evaluate/keys_rpm.go), the query `VulnRPMMissAt` of
 [vuln_rpm.sql](../../../internal/meta/postgres/queries/vuln_rpm.sql).
 
 Context: a remote that has not parsed a root yet, or whose upstream added a package since, has no row of the package's path. The fill
@@ -4107,6 +4122,114 @@ What stays:
 
 **Applied in the spec:** R-RPM-027, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-015.
 
+### Q-RPM-13820 · openSUSE is the third ecosystem, attributed under CC-BY 4.0
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-21b) — selected from the options below; it stands until the owner
+objects. **Built:** `Ecosystems` and `EcosystemOfUpstream` of
+[advisorykey.go](../../../internal/formats/rpm/advisorykey/advisorykey.go), the source of
+[source.go](../../../internal/vuln/advisory/source.go), the defaults of [vulnerabilities.go](../../../internal/config/vulnerabilities.go).
+
+Context: a remote of the preset `opensuse` was not matched, though OSV publishes SUSE's advisories for openSUSE. R-VULN-003 imports an
+ecosystem only when its records may be redistributed. osv.dev's list of data sources names the source "SUSE / openSUSE" with the licence
+CC-BY 4.0 [V-live 2026-12-26]. The page it links for the licence was not opened, so that SUSE states the same is unverified.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Import `openSUSE`; attribute it as "SUSE security advisories via osv.dev", CC-BY 4.0 (chosen)** | The one preset with public data that was not matched | One more archive in the default sync: 24,623,743 bytes, 16,497 records [V, measured 2026-12-26] |
+| (b) `openSUSE` and `SUSE` | SUSE's enterprise products too | No preset and no host of Quader's serves them; their entries name products |
+| (c) Neither | Nothing to import | openSUSE's packages are never checked |
+
+**Choice:** (a). A record is linked at osv.dev, as AlmaLinux's. **Applied in the spec:** R-RPM-027, R-VULN-003, R-VULN-010, H-4003.
+
+### Q-RPM-13830 · An openSUSE entry is kept as one entry per binary it lists
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-21b) — selected from the options below; it stands until the owner
+objects. **Built:** `match.BinariesAdapter`
+([ADR-922](../../decisions.md#adr-922--the-format-contract-gains-the-binaries-an-advisorys-entry-lists)), `AdvisoryBinaries` of
+[vuln.go](../../../internal/formats/rpm/vuln.go), `binaryEntries` of [record.go](../../../internal/vuln/osv/record.go).
+
+Context: an entry of openSUSE names a source package, and Quader stores binary ones. The entry lists the binaries of the whole update with
+the version of each in `ecosystem_specific.binaries`; all 24,772 entries do, and each has one range from 0 to one fixed version
+[V, measured 2026-12-26].
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Each listed binary becomes an entry of its own, affected below its own version (chosen)** | A binary is compared with its own fixed version; a client's miss needs no source package | 142,110 entries of 24,772 |
+| (b) Match by the source package | Fewer rows | A row of the upstream's index names the source's file, a miss without a row names none; a binary's version can differ from its source's |
+| (c) Match the entry's name as a binary's | No new code | Only the binaries named as their source are checked |
+
+**Choice:** (a). The rules of the import:
+
+- **Repeats are removed before the bound counts.** A record that covers several source packages lists the same binaries under each. Entries
+  with the same release, name and fixed version are one, and the bound of 20,000 entries of a record
+  ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-006) counts what is left: at most 612 in one record, 65,025 with the
+  repeats [V, measured 2026-12-26].
+- **An entry without a list**, or with another range than from 0 to one fixed version, is left out and counted in `unevaluable`.
+
+**Applied in the spec:** R-RPM-027, R-VULN-006, R-VULN-009.
+
+### Q-RPM-13840 · The release of an openSUSE package is the one its path names
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-21b) — selected from the options below; it stands until the owner
+objects. **Built:** `PathRelease` of
+[advisorykey.go](../../../internal/formats/rpm/advisorykey/advisorykey.go), `OpenSUSEKeys` of
+[keys_rpm.go](../../../internal/vuln/evaluate/keys_rpm.go).
+
+Context: a package of Rocky Linux names its major release in its own release. One of openSUSE does not say reliably which Leap it is of.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The first directory of the upstream URL's path and the package's that names a release (chosen)** | The distribution's own layout; known before the fetch | A path outside that layout names none |
+| (b) The package's own release | One rule for all three | `150600.1.1` is a convention, and Tumbleweed has none |
+| (c) A setting of the repository | Any mirror | The user must say what the address already says; one remote holds several releases |
+
+**Choice:** (a), as apk's branch (Q-APK-65).
+
+| Path | Release |
+|---|---|
+| `update/leap/15.6/oss/…`, `distribution/leap/15.6/repo/oss/…` | `Leap 15.6` |
+| `tumbleweed/repo/oss/…` | `Tumbleweed` |
+| `…/leap-micro/5.5/…` | `Leap Micro 5.5` |
+| below `repositories/` | none: a project builds packages of its own, which the distribution's advisories do not describe |
+| below `non-oss/` | none: entries of a `NonFree` release (`Leap 15.6 NonFree`) are left out at the import, so nothing could match |
+
+**Applied in the spec:** R-RPM-027, H-4003.
+
+### Q-RPM-13850 · An openSUSE version is compared without its epoch
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-21b) — selected from the options below; it stands until the owner
+objects. **Built:** `WithoutEpoch` of
+[advisorykey.go](../../../internal/formats/rpm/advisorykey/advisorykey.go), at the import and on the stored side.
+
+Context: none of the 559,456 versions openSUSE's records list names an epoch [V, measured 2026-12-26]. A stored package of epoch 1 is newer
+in rpm's order than every version without one, so it would never have a finding.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Leave the epoch out on both sides (chosen)** | No package escapes by its epoch; the version of a row and the one of a file name compare alike | A package whose epoch rose within one release is compared by the rest alone |
+| (b) Compare as stored | rpm's order | A silent miss for every package with an epoch |
+| (c) A package with an epoch says it is not checked | Honest | A check that is possible is not made |
+
+**Choice:** (a). Rocky Linux's and AlmaLinux's versions keep their epoch. **Applied in the spec:** R-RPM-027, H-4003.
+
+### Q-RPM-13860 · An RPM of no release the data has an entry of says so
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-21b) — selected from the options below; it stands until the owner
+objects. **Built:** `rpmReleases` and `rpmUnreleased` of
+[release.go](../../../internal/vuln/report/release.go), the queries of
+[vuln_rpm.sql](../../../internal/meta/postgres/queries/vuln_rpm.sql).
+
+Context: a package of a matched remote whose release names no enterprise release was compared with nothing and still read "checked".
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `no_release`, where the package names no release or one the complete data has no entry of (chosen)** | Apk's rule (Q-APK-11840); a new release counts once the data knows it | One statement more for a report's page |
+| (b) `no_release` for a package without a release alone | No question to the data | A release the data does not cover reads "checked" |
+| (c) A list of the releases in the code | No question to the data | A new release waits for a release of Quader |
+
+**Choice:** (a). While an ecosystem's data is not complete the form of the release alone decides, and the package says that it waits for the
+data. **Applied in the spec:** R-RPM-027, R-VULN-021, R-VULN-039.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -4126,10 +4249,22 @@ checks with `gpgcheck=1`. What makes it real: a compromised upstream host or a T
 Component: the generated key (R-RPM-007). Subject: RHEL hosts in FIPS mode [I, not run]. The answer is an imported RSA key. What makes it
 real: a FIPS policy on the clients.
 
-### H-4003 · Only remotes of Rocky Linux and AlmaLinux are matched against advisories
+### H-4003 · Only remotes of Rocky Linux, AlmaLinux and openSUSE are matched against advisories
 
-Component: R-RPM-027. Subject: local repositories, remotes of Fedora, EPEL, CentOS Stream, openSUSE and any other host. Live with RPM-9.
-Their packages show no findings. What makes it real: a team that runs Fedora or EPEL packages, or rebuilds public packages locally.
+Component: R-RPM-027. Live. A package outside the match shows no finding:
+
+| What | What the UI says | Why |
+|---|---|---|
+| Local repositories | not scanned | Their packages are the team's own |
+| Remotes of a mirror on another host | not scanned | The host names the distribution, and a mirror's names none |
+| Fedora, EPEL, CentOS Stream | not scanned | They publish no advisory data in OSV's form |
+| Red Hat, SUSE's enterprise products, openEuler, Azure Linux, Photon OS, Mageia | not scanned | OSV has their records; Quader does not import them |
+| openSUSE's packages below `non-oss/` and `repositories/`, and any package that names no release | no release | Q-RPM-13840, Q-RPM-13860 |
+
+Two limits stay inside the match, and the UI does not show them: a record of openSUSE above the bound of a record's size (8 MiB) is left out
+([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-006), two of 16,497 on 2026-12-26 [V]; and a package of openSUSE whose
+epoch rose within a release is compared by the rest of its version (Q-RPM-13850). What makes it real: a team that runs packages of one of
+these rows, or rebuilds public packages locally.
 
 ### H-4004 · A release past its end moves to an archive host
 

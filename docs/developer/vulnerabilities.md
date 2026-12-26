@@ -153,8 +153,8 @@ only (`syncedEcosystems` of [env_test.go](../../test/integration/vulnsync/env_te
 
 ### RPM: an ecosystem per repository (ADR-714)
 
-RPM's advisories come from two OSV ecosystems, `Rocky Linux` and `AlmaLinux`, and which one a repository's packages belong to depends on
-its upstream ([Q-VULN-386](../spec/vulnerability-scanning.md#q-vuln-386--a-format-names-several-ecosystems-and-each-repository-is-matched-in-the-one-of-its-upstream)).
+RPM's advisories come from three OSV ecosystems, `Rocky Linux`, `AlmaLinux` and `openSUSE`, and which one a repository's packages belong to
+depends on its upstream ([Q-VULN-386](../spec/vulnerability-scanning.md#q-vuln-386--a-format-names-several-ecosystems-and-each-repository-is-matched-in-the-one-of-its-upstream)).
 
 ```mermaid
 flowchart LR
@@ -167,16 +167,19 @@ flowchart LR
 | Where | What |
 |---|---|
 | [formats/vulnerability.go](../../internal/formats/vulnerability.go), [catalog.go](../../internal/formats/catalog/catalog.go) | `RepositoryEcosystems`; `Entry.Ecosystems`, `Entry.RepositoryEcosystem`, `Entry.EcosystemOf` ("" for a virtual, for a format without the adapter, and for a repository its format puts in none) |
-| [rpm/vuln.go](../../internal/formats/rpm/vuln.go), [rpm/advisorykey](../../internal/formats/rpm/advisorykey/advisorykey.go) | The adapter: a remote of `dl.rockylinux.org` is `Rocky Linux`, of `repo.almalinux.org` `AlmaLinux`, anything else none; an entry of `Rocky Linux:9` is stored under `9/<name>`, a stored `<EVR>` is keyed by the major release its release names (`.el9_4` is 9) |
+| [rpm/vuln.go](../../internal/formats/rpm/vuln.go), [rpm/advisorykey](../../internal/formats/rpm/advisorykey/advisorykey.go) | The adapter: a remote of `dl.rockylinux.org` is `Rocky Linux`, of `repo.almalinux.org` `AlmaLinux`, of openSUSE's download hosts `openSUSE`, anything else none; an entry of `Rocky Linux:9` is stored under `9/<name>`, a stored `<EVR>` is keyed by the major release its release names (`.el9_4` is 9); an openSUSE package is keyed by the release its path names (`Leap 15.6/<name>`), without its epoch |
+| [match.go](../../internal/vuln/match/match.go) `BinariesAdapter`, [record.go](../../internal/vuln/osv/record.go) `binaryEntries` | openSUSE's entries name a source package and list its binaries: the import stores one entry per binary, repeats removed before the bound of a record's entries ([ADR-922](../decisions.md#adr-922--the-format-contract-gains-the-binaries-an-advisorys-entry-lists)) |
 | [evaluate/engine.go](../../internal/vuln/evaluate/engine.go) `ecosystemFor`, `perRepository` | A format's ecosystems by name; `Ecosystem.Repositories` says which repositories one of them matches (nil: all). A rescan of a per-repository format resolves the repository's findings of its other ecosystems first (`resolveRepo`, `VulnResolveRepoFindingsOutside`, Q-VULN-387) |
-| [evaluate/keys.go](../../internal/vuln/evaluate/keys.go) `RPMKeys` | Versions keyed by `advisorykey.KeyOf`; the miss reads the `<EVR>` with its epoch from the row of the asked path in `rpm_remote_packages` (`VulnRPMMissAt` of [vuln_rpm.sql](../../internal/meta/postgres/queries/vuln_rpm.sql); without a path `VulnRPMMissVersions`), else from the file name (Q-RPM-83, Q-RPM-9830) |
+| [evaluate/keys_rpm.go](../../internal/vuln/evaluate/keys_rpm.go) `RPMKeys`, `OpenSUSEKeys` | Versions keyed by `advisorykey.KeyOf`, openSUSE's by `KeyIn` with the paths of their files (`VulnRPMVersionFacts`); the miss reads the `<EVR>` with its epoch from the row of the asked path in `rpm_remote_packages` (`VulnRPMMissAt` of [vuln_rpm.sql](../../internal/meta/postgres/queries/vuln_rpm.sql); without a path `VulnRPMMissVersions`), else from the file name (Q-RPM-83, Q-RPM-9830) |
+| [report/release.go](../../internal/vuln/report/release.go) `rpmReleases`, `rpmUnreleased` | `no_release` of an RPM or a remote that names no release the complete data has an entry of, from [store/rpm.go](../../internal/vuln/store/rpm.go) `RPMHolderFiles` and `RPMRepositoryPlaces` and one question per ecosystem (`ReleasesWithEntries`, Q-RPM-13860) |
 | [wire_vuln_eval.go](../../internal/app/wire_vuln_eval.go), [wire_vuln_sync.go](../../internal/app/wire_vuln_sync.go) | One `evaluate.Ecosystem` per name of `Ecosystems()` with its `Keys` and `Repositories`; the sync maps every name to the format's adapter |
 
-Tests: `TestR_RPM_027_*` of [rpm/vuln_test.go](../../internal/formats/rpm/vuln_test.go) against two trimmed real records (milliseconds),
+Tests: `TestR_RPM_027_*` of [rpm/vuln_test.go](../../internal/formats/rpm/vuln_test.go) against four real records, three of them trimmed (milliseconds),
 `TestR_VULN_009_AFormatOfSeveralEcosystemsMatchesEachRepositoryInTheOneOfItsUpstream` (evaluate) and
-`TestR_VULN_009_RPMIsScannedInTheEcosystemOfEachRemotesUpstream` (app); one integration test in `vulnfindings`,
-`TestR_VULN_009_AnRPMRemoteOfRockyLinuxIsMatchedAgainstItsMajorRelease` (rows inserted directly, about 3 s), and the stub's two records in
-the sync's acceptance.
+`TestR_VULN_009_RPMIsScannedInTheEcosystemOfEachRemotesUpstream` (app); in `vulnfindings`
+`TestR_VULN_009_AnRPMRemoteOfRockyLinuxIsMatchedAgainstItsMajorRelease` and
+`TestR_VULN_009_AnRPMRemoteOfOpenSUSEIsMatchedInTheReleaseOfItsPaths` (rows inserted directly, 1 s and 3 s), and the stub's three records
+in the sync's acceptance.
 
 ### apk: the branch in the key (Q-APK-65)
 

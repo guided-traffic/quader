@@ -1,6 +1,7 @@
 package rpm
 
 import (
+	"maps"
 	"os"
 	"testing"
 
@@ -12,7 +13,9 @@ import (
 
 // decodeFixture reads a record of testdata/osv as the sync decodes it with the format's adapter. The fixtures are records OSV published,
 // fetched on 2026-12-18 from https://api.osv.dev/v1/query (RLSA-2026:100662 of `Rocky Linux:9`, ALSA-2026:A009 of `AlmaLinux:9`) and
-// trimmed to the fields the tests read: identifiers, dates, the licence, one reference and the entries of kernel and kernel-core.
+// trimmed to the fields the tests read: identifiers, dates, the licence, one reference and the entries of kernel and kernel-core. The two
+// of `openSUSE` (openSUSE-SU-2026:10001-1, whole, and SUSE-SU-2024:1079-2, one entry of another product and the references cut) are of
+// OSV's archive of 2026-12-25; SUSE publishes them, under CC-BY 4.0.
 func decodeFixture(t *testing.T, file, ecosystem string) *osv.Record {
 	t.Helper()
 	data, err := os.ReadFile("testdata/osv/" + file)
@@ -81,7 +84,7 @@ func TestR_RPM_027_AnAlmaLinuxAdvisoryWithoutEpochMeetsTheStoredVersion(t *testi
 }
 
 // TestR_RPM_027_ARepositoryIsMatchedInTheEcosystemOfItsUpstream: a remote of Rocky Linux in `Rocky Linux`, one of AlmaLinux in
-// `AlmaLinux`, a local repository and a remote of another host in none (H-4003); an entry of the plain ecosystem and one of a qualifier
+// `AlmaLinux`, one of openSUSE in `openSUSE`, a local repository and a remote of another host in none (H-4003); an entry of the plain ecosystem and one of a qualifier
 // that is no release are refused.
 func TestR_RPM_027_ARepositoryIsMatchedInTheEcosystemOfItsUpstream(t *testing.T) {
 	f := &Format{}
@@ -93,6 +96,8 @@ func TestR_RPM_027_ARepositoryIsMatchedInTheEcosystemOfItsUpstream(t *testing.T)
 		{formats.Remote, "https://dl.rockylinux.org/pub/rocky/", advisorykey.RockyLinux},
 		{formats.Remote, "https://DL.RockyLinux.org/vault/rocky/", advisorykey.RockyLinux},
 		{formats.Remote, "https://repo.almalinux.org/almalinux/", advisorykey.AlmaLinux},
+		{formats.Remote, "https://downloadcontentcdn.opensuse.org/", advisorykey.OpenSUSE},
+		{formats.Remote, "https://download.opensuse.org/update/leap/15.6/oss/", advisorykey.OpenSUSE},
 		{formats.Remote, "https://dl.fedoraproject.org/pub/epel/", ""},
 		{formats.Remote, "https://mirror.example/rocky/", ""},
 		{formats.Local, "", ""},
@@ -101,13 +106,13 @@ func TestR_RPM_027_ARepositoryIsMatchedInTheEcosystemOfItsUpstream(t *testing.T)
 			t.Errorf("RepositoryEcosystem(%s, %s) = %q, want %q", c.class, c.url, got, c.want)
 		}
 	}
-	if eco := f.Ecosystems(); len(eco) != 2 || eco[0] != f.Ecosystem() || eco[1] != advisorykey.AlmaLinux {
+	if eco := f.Ecosystems(); len(eco) != 3 || eco[0] != f.Ecosystem() || eco[1] != advisorykey.AlmaLinux || eco[2] != advisorykey.OpenSUSE {
 		t.Errorf("Ecosystems = %v", eco)
 	}
 	if _, ok := f.AdvisoryName("kernel-core"); ok {
 		t.Error("an entry of the plain ecosystem names no release and is refused")
 	}
-	for _, q := range []string{"", "9.4", "el9", "0"} {
+	for _, q := range []string{"", "9.4", "el9", "0", "Leap", "Leap 15", "Leap 15.6 NonFree", "tumbleweed"} {
 		if got, ok := f.AdvisoryQualifiedName(q, "kernel-core"); ok {
 			t.Errorf("AdvisoryQualifiedName(%q) = %q, want refused", q, got)
 		}
@@ -117,5 +122,61 @@ func TestR_RPM_027_ARepositoryIsMatchedInTheEcosystemOfItsUpstream(t *testing.T)
 	}
 	if c, err := f.CompareVersions("1:1.0-1.el9", "2.0-1.el9"); err != nil || c != 1 {
 		t.Errorf("an epoch orders first: %d, %v", c, err)
+	}
+}
+
+// TestR_RPM_027_AnOpenSUSEAdvisoryNamesTheBinariesOfItsUpdate (Q-RPM-13830): a record of openSUSE names source packages and lists the
+// update's binary packages under each; every binary is one entry of its release, affected below its own version, however often the record
+// lists it, and an entry of another product of SUSE is left out.
+func TestR_RPM_027_AnOpenSUSEAdvisoryNamesTheBinariesOfItsUpdate(t *testing.T) {
+	const upstream, path = "https://downloadcontentcdn.opensuse.org/", "update/leap/15.6/sle/noarch/p.rpm"
+	rec := decodeFixture(t, "SUSE-SU-2024_1079-2.json", advisorykey.OpenSUSE)
+	fixed := map[string]string{}
+	for _, e := range rec.Advisory.Affected {
+		if fixed[e.Name] != "" || len(e.Fixed) != 1 {
+			t.Fatalf("entries %+v", rec.Advisory.Affected)
+		}
+		fixed[e.Name] = e.Fixed[0]
+	}
+	if want := map[string]string{
+		"Leap 15.6/netty": "4.1.108-150200.4.23.1", "Leap 15.6/netty-javadoc": "4.1.108-150200.4.23.1", "Leap 15.6/netty-poms": "4.1.108-150200.4.23.1",
+		"Leap 15.6/netty-tcnative": "2.0.65-150200.3.19.1", "Leap 15.6/netty-tcnative-javadoc": "2.0.65-150200.3.19.1",
+	}; !maps.Equal(fixed, want) || rec.Unevaluable != 0 {
+		t.Fatalf("entries %v, unevaluable %d; want %v", fixed, rec.Unevaluable, want)
+	}
+	if rec.Own.Level != "unknown" {
+		t.Errorf("severity %q of a record that states none", rec.Own.Level)
+	}
+	for _, c := range []struct {
+		name, evr string
+		want      bool
+	}{
+		{"netty-tcnative-javadoc", "2.0.61-150200.3.16.1", true},
+		{"netty-tcnative-javadoc", "2.0.65-150200.3.19.1", false},
+		{"netty-poms", "2.0.65-150200.3.19.1", true}, // below its own version, not the other source package's
+		// The record states no epoch, so a package's is left out: compared with it, every build would be newer than the fixed one.
+		{"netty", "1:4.1.107-150200.4.20.1", true},
+		{"netty", "1:4.1.108-150200.4.23.1", false},
+	} {
+		key, version, ok := advisorykey.KeyIn(upstream, path, c.name, c.evr)
+		got := false
+		for _, e := range rec.Advisory.Affected {
+			got = got || e.Name == key && match.Affects(&Format{}, e, version).Affected
+		}
+		if !ok || got != c.want {
+			t.Errorf("%s %s affected = %v (%v), want %v", c.name, c.evr, got, ok, c.want)
+		}
+	}
+	if rec := decodeFixture(t, "openSUSE-SU-2026_10001-1.json", advisorykey.OpenSUSE); len(rec.Advisory.Affected) != 4 ||
+		rec.Advisory.Affected[0].Name != "Tumbleweed/dirmngr" {
+		t.Errorf("a record of Tumbleweed: %+v", rec.Advisory.Affected)
+	}
+	for _, specific := range []string{"", `{}`, `{"binaries":[]}`, `{"binaries":"x"}`} {
+		if list, listed := (&Format{}).AdvisoryBinaries(advisorykey.OpenSUSE, []byte(specific)); !listed || len(list) != 0 {
+			t.Errorf("AdvisoryBinaries(%s) = %v, %v", specific, list, listed)
+		}
+	}
+	if _, listed := (&Format{}).AdvisoryBinaries(advisorykey.RockyLinux, []byte(`{"binaries":[{"a":"1-1"}]}`)); listed {
+		t.Error("an entry of Rocky Linux names the binary package itself")
 	}
 }

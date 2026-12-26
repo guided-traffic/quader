@@ -100,7 +100,7 @@ A remote's version shows its name and files, not its details.
 ## On a customer endpoint
 
 An endpoint with exposure rules ([Endpoints](../operate/endpoints.md#exposure-rules)) serves a folder's metadata with only the packages and
-versions it exposes, signed with the repository's key, so the `.repo` file and the key file stay as they are.
+versions it exposes, signed with the repository's key, so the `.repo` and key files stay.
 
 - Versions compare as rpm compares them: `<2.0` hides every release of 2.0, `>=1:0` keeps epoch 1 and above.
 - A hidden package answers `404`. Groups, advisories and modules are not served there: `dnf group list` and `dnf updateinfo` find none.
@@ -124,17 +124,23 @@ largest cut file (2026-12-18, every package kept):
 | Rocky Linux 9 BaseOS | 1,887 | `primary`, 10.9 MB | about 87 MB |
 | EPEL 9 | 26,820 | `filelists`, 17.6 MB | about 141 MB |
 
-The default of 256 MiB keeps all three. Every format and endpoint shares it, so leave room. More needs a larger
+The default of 256 MiB keeps all three; every format and endpoint shares it. More needs a larger
 `packages.resources.limits.memory`; the chart refuses a limit the caches would fill. A cut of EPEL's size holds about 150 MiB of heap.
-Several at once can close the memory guard, and clients see `503 server_busy`: add `packages` replicas or memory
+Several at once can end in `503 server_busy`: add `packages` replicas or memory
 ([Scale the roles](../operate/maintenance.md#scale-the-roles)).
 
 ## Vulnerabilities and cleanup
 
-A remote of **Rocky Linux** (`dl.rockylinux.org`) is checked against Rocky Linux's advisories, one of **AlmaLinux**
-(`repo.almalinux.org`) against AlmaLinux's, each package in the major release its release names: `kernel-core` `5.14.0-503.el9` is
-checked in release 9. Every other repository reads **Not scanned**: Quader reads no other distribution's advisories, and a local
-repository's packages are your own. Findings, grades and the download block: [Vulnerabilities](../security/vulnerabilities.md).
+A remote of these hosts is checked against its distribution's advisories, each package in its release:
+
+| Host | Release |
+|---|---|
+| `dl.rockylinux.org` (Rocky Linux), `repo.almalinux.org` (AlmaLinux) | by the version: `5.14.0-503.el9` is 9 |
+| `downloadcontentcdn.opensuse.org`, `download.opensuse.org` (openSUSE) | by the path: `leap/15.6`, `tumbleweed` |
+
+A package of no release with advisories reads **No release**, as below openSUSE's `repositories/` and `non-oss/`; other repositories
+read **Not scanned**. AlmaLinux's and openSUSE's advisories state no severity: it reads **Unknown**. See
+[Vulnerabilities](../security/vulnerabilities.md).
 
 A cleanup rule by release line reads a version's epoch as its line and the first three numbers of its version: `1:2.4.1-3.el9` is 2.4.1
 in line 1.

@@ -192,7 +192,7 @@ func (s *Service) addCoverage(ctx context.Context, sc Scope, f store.Filter, dat
 		state vuln.CheckState
 	}
 	var covers []cover
-	var deb, apk, oci []int64
+	var ids heldIDs
 	for _, id := range sc.Readable {
 		r, _ := sc.snap.Repository(id)
 		if f.HasRepos && !slices.Contains(f.Repos, id) {
@@ -203,14 +203,16 @@ func (s *Service) addCoverage(ctx context.Context, sc Scope, f store.Filter, dat
 		switch {
 		case !matchable(state):
 		case r.Format == debFormat:
-			deb = append(deb, id)
+			ids.deb = append(ids.deb, id)
 		case r.Format == apkFormat:
-			apk = append(apk, id)
+			ids.apk = append(ids.apk, id)
+		case r.Format == rpmFormat:
+			ids.rpm = append(ids.rpm, id)
 		case r.VulnerabilityEcosystem() == advisory.EcosystemOCI:
-			oci = append(oci, id)
+			ids.oci = append(ids.oci, id)
 		}
 	}
-	unreleased, noImages, err := s.held(ctx, deb, apk, oci, data)
+	unreleased, noImages, err := s.held(ctx, ids, data)
 	if err != nil {
 		return err
 	}

@@ -15,7 +15,7 @@ import (
 )
 
 // R-VULN-003 acceptance: with the default configuration the sync requests exactly npm/all.zip, NuGet/all.zip, Debian/all.zip,
-// PyPI/all.zip, Go/all.zip, Maven/all.zip, crates.io/all.zip, Rocky%20Linux/all.zip, AlmaLinux/all.zip, Alpine/all.zip,
+// PyPI/all.zip, Go/all.zip, Maven/all.zip, crates.io/all.zip, Rocky%20Linux/all.zip, AlmaLinux/all.zip, openSUSE/all.zip, Alpine/all.zip,
 // Packagist/all.zip, RubyGems/all.zip, Pub/all.zip, CRAN/all.zip, VSCode/all.zip and Hex/all.zip, and later the change files, and nothing else under the archive root; Debian's entries of a release are stored under the release's key
 // (formats/debian.md Q-DEB-149), and so are those of Rocky Linux and AlmaLinux (formats/rpm.md R-RPM-027) and Alpine's (formats/alpine.md
 // R-APK-023); Drupal's entries in Packagist's archive are stored by the package's name alone (formats/composer.md R-COMPOSER-026); a
@@ -25,10 +25,10 @@ func TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes(t *testing.T)
 	e := newEnv(t, options{DefaultEcosystems: true})
 	e.mustSucceed(taskOSV, nil)
 	c := e.stub.Counts()
-	if c.Total != 16 || c.Path("/npm/all.zip").Requests != 1 || c.Path("/NuGet/all.zip").Requests != 1 || c.Path("/Debian/all.zip").Requests != 1 ||
+	if c.Total != 17 || c.Path("/npm/all.zip").Requests != 1 || c.Path("/NuGet/all.zip").Requests != 1 || c.Path("/Debian/all.zip").Requests != 1 ||
 		c.Path("/PyPI/all.zip").Requests != 1 || c.Path("/Go/all.zip").Requests != 1 ||
 		c.Path("/Maven/all.zip").Requests != 1 || c.Path("/crates.io/all.zip").Requests != 1 ||
-		c.Path("/Rocky Linux/all.zip").Requests != 1 || c.Path("/AlmaLinux/all.zip").Requests != 1 || c.Path("/Alpine/all.zip").Requests != 1 || c.Path("/Packagist/all.zip").Requests != 1 ||
+		c.Path("/Rocky Linux/all.zip").Requests != 1 || c.Path("/AlmaLinux/all.zip").Requests != 1 || c.Path("/openSUSE/all.zip").Requests != 1 || c.Path("/Alpine/all.zip").Requests != 1 || c.Path("/Packagist/all.zip").Requests != 1 ||
 		c.Path("/RubyGems/all.zip").Requests != 1 || c.Path("/Pub/all.zip").Requests != 1 || c.Path("/CRAN/all.zip").Requests != 1 ||
 		c.Path("/VSCode/all.zip").Requests != 1 || c.Path("/Hex/all.zip").Requests != 1 {
 		t.Fatalf("the first run asked for %v\n%s", c.Paths, e.requestLog())
@@ -40,6 +40,11 @@ func TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes(t *testing.T)
 		if got := e.text("SELECT COALESCE(string_agg(name, ','), '') FROM vuln_affected WHERE ecosystem = $1", eco); got != "9/"+osvstub.RPMVuln {
 			t.Errorf("the %s entries are stored as %q, want the key 9/%s", eco, got, osvstub.RPMVuln)
 		}
+	}
+	// An openSUSE record names its update's source package and lists the binaries: each is an entry of its own (formats/rpm.md Q-RPM-13830).
+	if got, want := e.text("SELECT COALESCE(string_agg(name, ',' ORDER BY name), '') FROM vuln_affected WHERE ecosystem = 'openSUSE'"),
+		"Leap 15.6/"+osvstub.SUSEVuln+",Leap 15.6/"+osvstub.SUSESource; got != want {
+		t.Errorf("the openSUSE entries are stored as %q, want %s", got, want)
 	}
 	if got := e.text("SELECT COALESCE(string_agg(name, ','), '') FROM vuln_affected WHERE ecosystem = 'Alpine'"); got != "v3.25/"+osvstub.ApkVuln {
 		t.Errorf("the Alpine entries are stored as %q, want the key v3.25/%s", got, osvstub.ApkVuln)
@@ -65,7 +70,7 @@ func TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes(t *testing.T)
 		case "/npm/all.zip", "/NuGet/all.zip", "/Debian/all.zip", "/PyPI/all.zip", "/Go/all.zip", "/Maven/all.zip",
 			"/npm/modified_id.csv", "/NuGet/modified_id.csv", "/Debian/modified_id.csv", "/PyPI/modified_id.csv", "/Go/modified_id.csv",
 			"/Maven/modified_id.csv", "/crates.io/all.zip", "/crates.io/modified_id.csv",
-			"/Rocky Linux/all.zip", "/Rocky Linux/modified_id.csv", "/AlmaLinux/all.zip", "/AlmaLinux/modified_id.csv",
+			"/Rocky Linux/all.zip", "/Rocky Linux/modified_id.csv", "/AlmaLinux/all.zip", "/AlmaLinux/modified_id.csv", "/openSUSE/all.zip", "/openSUSE/modified_id.csv",
 			"/Alpine/all.zip", "/Alpine/modified_id.csv", "/Packagist/all.zip", "/Packagist/modified_id.csv", "/RubyGems/all.zip", "/RubyGems/modified_id.csv",
 			"/Pub/all.zip", "/Pub/modified_id.csv", "/CRAN/all.zip", "/CRAN/modified_id.csv", "/VSCode/all.zip", "/VSCode/modified_id.csv",
 			"/Hex/all.zip", "/Hex/modified_id.csv":

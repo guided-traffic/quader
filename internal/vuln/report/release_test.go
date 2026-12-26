@@ -25,3 +25,28 @@ func TestR_VULN_039_AnApkVersionWaitsForDataThatIsNotComplete(t *testing.T) {
 		}
 	}
 }
+
+// R-VULN-039, Q-RPM-13860: the same for RPM. While an ecosystem's data is not complete a package of any release waits for it, and one that
+// names no release stands in none. Unit, microseconds.
+func TestR_VULN_039_AnRPMVersionWaitsForDataThatIsNotComplete(t *testing.T) {
+	const rocky, opensuse = "https://dl.rockylinux.org/pub/rocky/", "https://downloadcontentcdn.opensuse.org/"
+	for _, tc := range []struct {
+		at   store.RPMPackage
+		want vuln.CheckState
+	}{
+		{store.RPMPackage{EVR: "1.0-1.el7", Upstream: rocky}, vuln.CheckNoAdvisoryData},
+		{store.RPMPackage{EVR: "1.0-1", Upstream: rocky}, vuln.CheckNoRelease},
+		{store.RPMPackage{EVR: "1.0-1.1", Path: "distribution/leap/42.3/repo/oss/x86_64", Upstream: opensuse}, vuln.CheckNoAdvisoryData},
+		{store.RPMPackage{EVR: "1.0-1.1", Path: "repositories/devel/leap/15.6/x86_64", Upstream: opensuse}, vuln.CheckNoRelease},
+	} {
+		for _, data := range []map[string]DataInfo{nil, {"Rocky Linux": {}, "openSUSE": {}}, {"Debian": {Complete: true}}} {
+			has, err := (&Service{}).rpmReleases(t.Context(), data, slices.Values([][]store.RPMPackage{{tc.at}}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, state := releaseCoverage(vuln.EvaluationPendingData, vuln.CheckNoAdvisoryData, rpmUnreleased([]store.RPMPackage{tc.at}, has)); state != tc.want {
+				t.Errorf("%v: %+v says %s, want %s", data, tc.at, state, tc.want)
+			}
+		}
+	}
+}

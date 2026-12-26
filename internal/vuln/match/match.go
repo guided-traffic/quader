@@ -39,6 +39,22 @@ type QualifiedAdapter interface {
 	AdvisoryQualifiedName(qualifier, name string) (normalized string, ok bool)
 }
 
+// Binary is a binary package an advisory's entry lists beside the package it names, with the version the advisory fixes it in, both as
+// the record writes them.
+type Binary struct {
+	Name, Fixed string
+}
+
+// BinariesAdapter is the optional part of a [QualifiedAdapter] one of whose ecosystems names a source package in an entry and lists the
+// binary packages built from it, while a stored package is a binary one (openSUSE, formats/rpm.md Q-RPM-13830). The OSV decoder keeps
+// each listed binary as an entry of its own, affected below its version, in place of the entry.
+type BinariesAdapter interface {
+	QualifiedAdapter
+	// AdvisoryBinaries reads the binaries of an entry's ecosystem_specific, in a stable order; listed is false for an ecosystem whose
+	// entries name the packages themselves.
+	AdvisoryBinaries(ecosystem string, specific []byte) (binaries []Binary, listed bool)
+}
+
 // Result is what [Affects] says about one stored version and one affected entry.
 type Result struct {
 	// Affected is true when the entry's versions[] hold the version or one equal to it in the format's order, the entry is an

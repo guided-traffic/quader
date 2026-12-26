@@ -26,9 +26,46 @@ func TestR_RPM_027_APackageIsKeyedByTheMajorReleaseItsReleaseNames(t *testing.T)
 	if major, name, ok := SplitKey("10/openssl-libs"); !ok || major != "10" || name != "openssl-libs" {
 		t.Errorf("SplitKey = %q, %q, %v", major, name, ok)
 	}
-	for _, bad := range []string{"openssl", "el9/openssl", "9/", "", "0/openssl"} {
+	if release, name, ok := SplitKey("Leap 15.6/netty"); !ok || release != "Leap 15.6" || name != "netty" {
+		t.Errorf("SplitKey = %q, %q, %v", release, name, ok)
+	}
+	for _, bad := range []string{"openssl", "el9/openssl", "9/", "", "0/openssl", "Leap 15.6 NonFree/opera", "Leap/netty"} {
 		if _, _, ok := SplitKey(bad); ok {
 			t.Errorf("SplitKey(%q) is a key", bad)
 		}
+	}
+}
+
+// The release of openSUSE the paths of its download hosts name (formats/rpm.md Q-RPM-13840), the upstream URL's path first: the layouts of
+// real trees, and what names none.
+func TestR_RPM_027_AnOpenSUSEPackageStandsInTheReleaseItsPathNames(t *testing.T) {
+	const host = "https://downloadcontentcdn.opensuse.org/"
+	for _, c := range []struct {
+		upstream, path, release string
+	}{
+		{host, "distribution/leap/15.6/repo/oss/noarch/netty-4.1.108-1.1.noarch.rpm", "Leap 15.6"},
+		{host, "update/leap/15.6/sle/noarch/netty-4.1.108-1.1.noarch.rpm", "Leap 15.6"},
+		{host, "distribution/leap/16.0/repo/oss/x86_64/gpg2-2.5.16-1.1.x86_64.rpm", "Leap 16.0"},
+		{host, "distribution/leap-micro/5.5/product/repo/x/gpg2-2.5.16-1.1.x86_64.rpm", "Leap Micro 5.5"},
+		{host, "update/tumbleweed/x86_64/gpg2-2.5.16-1.1.x86_64.rpm", "Tumbleweed"},
+		{host, "tumbleweed/repo/oss/x86_64/gpg2-2.5.16-1.1.x86_64.rpm", "Tumbleweed"},
+		{host + "update/leap/15.6/oss/", "x86_64/gpg2-2.5.16-1.1.x86_64.rpm", "Leap 15.6"},
+		{"https://download.opensuse.org/distribution/leap", "15.6/repo/oss/x86_64/gpg2-2.5.16-1.1.x86_64.rpm", "Leap 15.6"},
+		{host, "tumbleweed/repo/non-oss/x86_64/opera-1.0-1.1.x86_64.rpm", ""},
+		{host, "update/leap/15.6/non-oss/x86_64/opera-1.0-1.1.x86_64.rpm", ""},
+		{host, "repositories/devel:/tools/openSUSE_Tumbleweed/x86_64/gpg2-2.5.16-1.1.x86_64.rpm", ""},
+		{host, "repositories/home:/someone/leap/15.6/x86_64/gpg2-2.5.16-1.1.x86_64.rpm", ""},
+		{host, "distribution/openSUSE-current/repo/oss/x86_64/gpg2-2.5.16-1.1.x86_64.rpm", ""},
+		{host, "leap/x86_64/gpg2-2.5.16-1.1.x86_64.rpm", ""},
+	} {
+		key, version, ok := KeyIn(c.upstream, c.path, "gpg2", "1:2.5.16-1.1")
+		if want := c.release + "/gpg2"; ok != (c.release != "") || ok && (key != want || version != "2.5.16-1.1") {
+			t.Errorf("KeyIn(%s, %s) = %q, %q, %v; want the release %q", c.upstream, c.path, key, version, ok, c.release)
+		}
+	}
+	// Another ecosystem's package is keyed by its <EVR>, whatever its path says, with its epoch.
+	if key, version, ok := KeyIn("https://dl.rockylinux.org/pub/rocky/", "leap/15.6/openssl-3.0.7-27.el9.x86_64.rpm", "openssl", "1:3.0.7-27.el9"); !ok ||
+		key != "9/openssl" || version != "1:3.0.7-27.el9" {
+		t.Errorf("a package of Rocky Linux: %q, %q, %v", key, version, ok)
 	}
 }

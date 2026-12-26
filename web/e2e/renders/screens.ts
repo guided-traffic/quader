@@ -3924,6 +3924,15 @@ const rpmScreens: Screen[] = [
   { id: 'repository-settings-rpm-remote', path: `${rpmBase}/repositories/${rpmRepos.remote}/settings`, kinds: ['admin'], walk: rpmRemoteUnchecked, de: true },
   { id: 'package-rpm', path: `${rpmBase}/packages/rpm/${rpmPackage.name}`, kinds: ['plain'], tables: 'quader-data-table.versions-table' },
   { id: 'package-version-rpm-details', path: `${rpmBase}/packages/rpm/${rpmPackage.name}@${rpmPackage.versions[1]}?tab=details`, kinds: ['plain'], de: true },
+  // An RPM version's card that names no release with advisories, and in a repository no advisory source covers (R-RPM-027): the sentence of
+  // each, the states answered in the browser.
+  {
+    id: 'package-version-rpm-scan-states',
+    path: `${rpmBase}/packages/rpm/${rpmPackage.name}@${rpmPackage.versions[1]}?tab=vulnerabilities`,
+    kinds: ['plain'],
+    walk: stateCards('no_release', 'format_not_scanned'),
+    de: true,
+  },
 ];
 
 /** The test of a remote's address that answered and that the format's hint fails at the stage Format (R-REPO-024, ADR-329). */
@@ -6482,6 +6491,12 @@ async function* staleAdvisories(page: Page): AsyncGenerator<string> {
     await about.click();
     await expect(about).toHaveAttribute('aria-expanded', 'true');
     yield 'about';
+  }
+  // What the number beside a severity is and what Unknown means, where the list is a table with its headings.
+  const help = page.locator('main quader-vulnerability-report thead .help-sign:visible').first();
+  if ((await help.count()) > 0) {
+    await pinned(page, help);
+    yield 'severity-help';
   }
   await page.unroute(summary);
 }

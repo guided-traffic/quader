@@ -349,7 +349,7 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `oci` | by image contents (OCI) |
 | `ollama` | – |
 | `pypi` | PyPI |
-| `rpm` | Rocky Linux, AlmaLinux, by the repository's upstream |
+| `rpm` | Rocky Linux, AlmaLinux, openSUSE, by the repository's upstream |
 | `rubygems` | RubyGems |
 | `terraform` | – |
 | `vsx` | VSCode |

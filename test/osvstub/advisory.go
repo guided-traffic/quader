@@ -43,6 +43,8 @@ type Affected struct {
 	Ranges           []Range        `json:"ranges,omitempty"`
 	Versions         []string       `json:"versions,omitempty"`
 	DatabaseSpecific map[string]any `json:"database_specific,omitempty"`
+	// EcosystemSpecific is what the entry's ecosystem adds: openSUSE's lists the binaries of the update.
+	EcosystemSpecific map[string]any `json:"ecosystem_specific,omitempty"`
 }
 
 // Package names a package of an ecosystem.

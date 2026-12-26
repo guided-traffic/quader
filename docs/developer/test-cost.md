@@ -6855,3 +6855,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | End to end, set `huggingface` | one `hf download` of one file more in an existing case | not run here; about 3 s by the case's other downloads | one file of under 1 KB | 3 s in the set's leg, no other leg |
 
 With 25 formats nothing grows: the names are the Hub's own, and what the engine does with a moved document is tested once.
+
+## 317. What checking an openSUSE remote adds (GAP-21b, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm` and its `advisorykey` | `TestR_RPM_027_AnOpenSUSEAdvisoryNamesTheBinariesOfItsUpdate`, `TestR_RPM_027_AnOpenSUSEPackageStandsInTheReleaseItsPathNames` | under 0.01 s | two real records, 4.4 KB together | none measurable |
+| Unit, `internal/vuln/osv` | `TestR_VULN_009_TheBinariesAnEntryListsAreItsEntries` | 0.05 s | one record of 20,001 binaries, built in memory for the bound | none measurable |
+| Unit, `internal/vuln/evaluate`, `internal/vuln/report` | four rows more in `TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt`, seven in `TestR_VULN_021_ARepositoryNoneOfWhoseVersionsIsMatchedIsNotCovered`; `TestR_VULN_039_AnRPMVersionWaitsForDataThatIsNotComplete` | under 0.01 s | structs | none measurable |
+| Integration, `vulnfindings` | `TestR_VULN_009_AnRPMRemoteOfOpenSUSEIsMatchedInTheReleaseOfItsPaths` | 2.9 s (three runs: 2.7 to 3.0 s) | seven packages as rows, no bytes | 2.9 s in the area's shard |
+| Integration, `vulnsync` | one archive more in `TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes` | none measurable | one record | none measurable |
+| Renders | one screen more, `package-version-rpm-scan-states`: two states | 11 s in one language | answers in the browser | 11 s in one leg |
+
+No client and no end-to-end case. With 25 formats nothing grows: the records and the release of a path are RPM's own.

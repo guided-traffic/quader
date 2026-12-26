@@ -17126,6 +17126,28 @@ sees no file stored before a gate was switched on).
 **Spec:** [formats/generic.md](spec/formats/generic.md) R-GENERIC-023; [signatures.md](spec/signatures.md) R-SIG-026, R-SIG-067;
 [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-922 · The format contract gains the binaries an advisory's entry lists
+
+**Status:** Decided by the development agent on 2026-12-26, building package GAP-21b
+([Q-RPM-13830](spec/formats/rpm.md#q-rpm-13830--an-opensuse-entry-is-kept-as-one-entry-per-binary-it-lists)); it stands until the owner
+objects. An addition: `ContractVersion` stays 35.
+
+**Context.** An affected entry of OSV's `openSUSE` names a source package. The binary packages, which are what a repository stores, stand
+with their versions in the entry's `ecosystem_specific.binaries`, a member OSV leaves to each ecosystem. The decoder read none of it.
+
+**Decision.** `match.BinariesAdapter`, optional beside `QualifiedAdapter`: `AdvisoryBinaries(ecosystem, specific)` returns the binaries with
+the version each is fixed in, or says that the ecosystem's entries name the packages themselves. The decoder writes one entry per binary,
+affected from the start to that version, removes repeats, and applies the bound of a record's entries to what is left.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the interface and `match.Binary`. RPM alone implements it, for openSUSE.
+The evaluation and the tables do not change: an entry of a binary is an entry like any other.
+
+**Alternatives considered.** Matching stored packages by their source package (a miss without a row of the upstream's index names none).
+Reading `ecosystem_specific` in the decoder by the ecosystem's name (a format's knowledge outside the format).
+
+**Spec:** [formats/rpm.md](spec/formats/rpm.md) R-RPM-027, Q-RPM-13830; [vulnerability-scanning.md](spec/vulnerability-scanning.md)
+R-VULN-006, R-VULN-009.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -22977,10 +22999,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-121 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+126 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 121 questions</summary>
+<summary>Q-RPM: 126 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23105,6 +23127,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-6120](spec/formats/rpm.md#q-rpm-6120--a-remote-serves-of-an-upstreams-repodata-only-what-repomdxml-names-and-reads-the-key-and-the-attached-documents) | A remote serves of an upstream's `repodata/` only what `repomd.xml` names, and reads the key and the attached documents | Decided by the development agent on 2026-12-26 | (a) and (a). | — |
 | [Q-RPM-9710](spec/formats/rpm.md#q-rpm-9710--an-entry-of-an-upstreams-lists-that-does-not-read-costs-only-itself) | An entry of an upstream's lists that does not read costs only itself | Decided by the development agent on 2026-12-26 | (a) in each. | — |
 | [Q-RPM-9830](spec/formats/rpm.md#q-rpm-9830--an-rpm-no-row-names-is-compared-by-the-version-of-its-file-name-before-its-fetch) | An RPM no row names is compared by the version of its file name before its fetch | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-RPM-13820](spec/formats/rpm.md#q-rpm-13820--opensuse-is-the-third-ecosystem-attributed-under-cc-by-40) | openSUSE is the third ecosystem, attributed under CC-BY 4.0 | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-RPM-13830](spec/formats/rpm.md#q-rpm-13830--an-opensuse-entry-is-kept-as-one-entry-per-binary-it-lists) | An openSUSE entry is kept as one entry per binary it lists | Decided by the development agent on 2026-12-26 | (a). | [ADR-922](#adr-922--the-format-contract-gains-the-binaries-an-advisorys-entry-lists) |
+| [Q-RPM-13840](spec/formats/rpm.md#q-rpm-13840--the-release-of-an-opensuse-package-is-the-one-its-path-names) | The release of an openSUSE package is the one its path names | Decided by the development agent on 2026-12-26 | (a), as apk's branch (Q-APK-65). | — |
+| [Q-RPM-13850](spec/formats/rpm.md#q-rpm-13850--an-opensuse-version-is-compared-without-its-epoch) | An openSUSE version is compared without its epoch | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-RPM-13860](spec/formats/rpm.md#q-rpm-13860--an-rpm-of-no-release-the-data-has-an-entry-of-says-so) | An RPM of no release the data has an entry of says so | Decided by the development agent on 2026-12-26 | (a). | — |
 
 </details>
 

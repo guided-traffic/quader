@@ -133,18 +133,31 @@ func TestR_VULN_021_AReasonOfTheRepositorysSettingsNamesItsRepositories(t *testi
 
 // R-VULN-021, Q-VULN-346: a repository none of whose versions the scanning matches is not covered, by the reason each of its versions
 // says: a Debian repository whose suites name no release and an apk repository whose directories name no branch the advisory data has an
-// entry of (no_release, Q-APK-11840), a repository of images that holds only other artifacts
+// entry of (no_release, Q-APK-11840), an RPM remote whose packages name no release it has an entry of (Q-RPM-13860), a repository of images that holds only other artifacts
 // (not_an_image); one with a release's suite or an image beside them, one that holds nothing, one of another format and one already
 // not covered stay as they were. The reason names its repositories. Unit, microseconds; no data.
 func TestR_VULN_021_ARepositoryNoneOfWhoseVersionsIsMatchedIsNotCovered(t *testing.T) {
 	checked, waits := vuln.EvaluationEvaluated, vuln.EvaluationPendingData
 	inData := func(branch string) bool { return branch == "v3.25" }
+	inRPMData := func(eco, release string) bool {
+		return eco == "Rocky Linux" && release == "9" || eco == "openSUSE" && release == "Leap 15.6"
+	}
+	places := func(format string, list []string) (out []store.RPMPackage) {
+		for _, s := range list {
+			if format == "rpm" {
+				out = append(out, store.RPMPackage{EVR: "0-0" + s, Path: "os/Packages", Upstream: "https://dl.rockylinux.org/pub/rocky/"})
+			} else {
+				out = append(out, store.RPMPackage{EVR: "0-0", Path: s, Upstream: "https://downloadcontentcdn.opensuse.org/"})
+			}
+		}
+		return out
+	}
 	for _, tc := range []struct {
 		name     string
 		e        vuln.Evaluation
 		state    vuln.CheckState
 		format   string
-		suites   []string // a Debian repository's suites, an apk repository's directories
+		suites   []string // a Debian repository's suites, an apk or openSUSE repository's directories, the ends of an RPM repository's releases
 		noImages bool
 		want     vuln.CheckState
 	}{
@@ -162,8 +175,16 @@ func TestR_VULN_021_ARepositoryNoneOfWhoseVersionsIsMatchedIsNotCovered(t *testi
 		{"apk in a branch without advisories only", checked, vuln.CheckChecked, "apk", []string{"v3.0/main/x86_64", "own/v1.4/x86_64"}, false, vuln.CheckNoRelease},
 		{"apk in a branch with advisories beside it", checked, vuln.CheckChecked, "apk", []string{"v3.0/main/x86_64", "v3.25/main/x86_64"}, false, vuln.CheckChecked},
 		{"apk holding nothing", checked, vuln.CheckChecked, "apk", nil, false, vuln.CheckChecked},
+		{"rpm of no release only", checked, vuln.CheckChecked, "rpm", []string{""}, false, vuln.CheckNoRelease},
+		{"rpm of a release beside it", checked, vuln.CheckChecked, "rpm", []string{"", ".el9_7"}, false, vuln.CheckChecked},
+		{"rpm of a release without advisories only", checked, vuln.CheckChecked, "rpm", []string{".el7"}, false, vuln.CheckNoRelease},
+		{"rpm holding nothing", checked, vuln.CheckChecked, "rpm", nil, false, vuln.CheckChecked},
+		{"openSUSE's projects only", checked, vuln.CheckChecked, "opensuse", []string{"repositories/devel/leap/15.6/x86_64"}, false, vuln.CheckNoRelease},
+		{"openSUSE's release beside them", checked, vuln.CheckChecked, "opensuse", []string{"repositories/devel/x86_64", "update/leap/15.6/oss/x86_64"}, false, vuln.CheckChecked},
+		{"openSUSE's release without advisories only", checked, vuln.CheckChecked, "opensuse", []string{"update/leap/42.3/oss/x86_64"}, false, vuln.CheckNoRelease},
 	} {
-		unreleased := tc.format == "deb" && debUnreleased(tc.suites) || tc.format == "apk" && apkUnreleased(store.ApkDirs{Dirs: tc.suites}, inData)
+		unreleased := tc.format == "deb" && debUnreleased(tc.suites) || tc.format == "apk" && apkUnreleased(store.ApkDirs{Dirs: tc.suites}, inData) ||
+			(tc.format == "rpm" || tc.format == "opensuse") && rpmUnreleased(places(tc.format, tc.suites), inRPMData)
 		e, state := heldCover(tc.e, tc.state, unreleased, tc.noImages)
 		if state != tc.want || (tc.want == vuln.CheckNoRelease || tc.want == vuln.CheckNotAnImage) != (e == vuln.EvaluationNotCovered && tc.e != vuln.EvaluationNotCovered) {
 			t.Errorf("%s: %s %s, want %s", tc.name, e, state, tc.want)

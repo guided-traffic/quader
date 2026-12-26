@@ -74,6 +74,12 @@ func newEnv(t *testing.T, extra ...string) *env { return newEnvRole(t, "all", ex
 // newEnvRole is newEnv with a replica of the given role: a web replica claims no job.
 func newEnvRole(t *testing.T, role string, extra ...string) *env {
 	t.Helper()
+	return newEnvSeeded(t, nil, role, extra...)
+}
+
+// newEnvSeeded is newEnvRole with a step that seeds more state before the replica starts, which reads who may read what then.
+func newEnvSeeded(t *testing.T, seed func(*testenv.Stack), role string, extra ...string) *env {
+	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "vulnfind"})
 	rita := st.User("rita")
 	st.Bind("admin", rita)
@@ -86,6 +92,9 @@ func newEnvRole(t *testing.T, role string, extra ...string) *env {
 	st.Repository("nuget-remote", "remote", "nuget", remoteCfg("https://api.nuget.org/", ""))
 	st.Repository("nuget-local", "local", "nuget", `{"vulnerabilities":{"matchPublicAdvisories":"always"}}`)
 	st.Repository("files-internal", "local", "generic", `{}`)
+	if seed != nil {
+		seed(st)
+	}
 	rep := st.Start(t, testenv.ReplicaOptions{Name: "rep-a", Role: role, Env: append([]string{"QUADER_JOBS_POLL_INTERVAL=200ms"}, extra...)})
 	return &env{t: t, st: st, rep: rep, adm: adm}
 }

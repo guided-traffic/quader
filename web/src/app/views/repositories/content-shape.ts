@@ -68,8 +68,8 @@ export interface ContentShape {
  * (formats/huggingface.md, no vulnerability matching in L1), nor an Ollama model, which never goes to the image scanner (formats/ollama.md
  * R-OLL-017); nor a Helm chart, whose vulnerabilities are its images' (formats/helm.md R-HELM-022); nor a conda package, which OSV has no ecosystem of
  * (formats/conda.md Q-CONDA-19), nor a Conan package (Q-CONAN-32). A Debian package is matched against
- * Debian's advisories by its source package and release (Q-DEB-26, Q-DEB-149). An RPM package is matched only in a remote of Rocky Linux
- * or AlmaLinux (formats/rpm.md R-RPM-027, H-4003); an apk package everywhere but in a remote of OpenWrt (formats/alpine.md R-APK-023).
+ * Debian's advisories by its source package and release (Q-DEB-26, Q-DEB-149). An RPM package is matched only in a remote of Rocky Linux,
+ * AlmaLinux or openSUSE (formats/rpm.md R-RPM-027, H-4003); an apk package everywhere but in a remote of OpenWrt (formats/alpine.md R-APK-023).
  */
 export function notScannedText(format: string | null | undefined): string {
   const f = format as FormatName;
@@ -108,9 +108,9 @@ export function notScannedText(format: string | null | undefined): string {
       // OSV has no ecosystem of conda, and a conda build of a Python distribution is not its PyPI release (formats/conda.md Q-CONDA-19).
       return $localize`:@@repo.content.no-scanning.conda:Conda packages are not checked for vulnerabilities: no public advisory source lists them, and a PyPI advisory does not describe a conda build.`;
     case 'rpm':
-      // An RPM version is matched in a remote of Rocky Linux or AlmaLinux (formats/rpm.md R-RPM-027); every other repository of the
-      // format is not, and says why.
-      return $localize`:@@repo.content.no-scanning.rpm:Only remotes of Rocky Linux and AlmaLinux are checked for vulnerabilities: no other distribution publishes advisories Quader reads, and a local repository's packages are your own.`;
+      // An RPM version is matched in a remote of Rocky Linux, AlmaLinux or openSUSE (formats/rpm.md R-RPM-027); every other repository of
+      // the format is not, and says why (H-4003).
+      return $localize`:@@repo.content.no-scanning.rpm:Only remotes of the download servers of Rocky Linux, AlmaLinux and openSUSE are checked for vulnerabilities. Fedora, EPEL and CentOS Stream publish no advisory data Quader can read, and a local repository's packages are your own.`;
     case 'cargo':
       // A crate version is matched against OSV's crates.io (formats/cargo.md R-CARGO-024): the sentence below stands only where the
       // installation does not import it.

@@ -9,9 +9,12 @@ import (
 )
 
 // R-VULN-015 (formats/rpm.md R-RPM-027, Q-RPM-9830): the miss of an RPM file is matched as the package its fill stores: the parsed row's of
-// its path, with the epoch, else the one its file name says. Unit, microseconds, strings.
+// its path, with the epoch, else the one its file name says; one of openSUSE in the release its path names, without the epoch (Q-RPM-13840,
+// Q-RPM-13850). Unit, microseconds, strings.
 func TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt(t *testing.T) {
 	m := vuln.Miss{Name: "quader-test-rpm", Version: "1.0-1.el9", Path: "Packages/q/quader-test-rpm-1.0-1.el9.x86_64.rpm"}
+	const opensuse = "https://downloadcontentcdn.opensuse.org/"
+	suse := vuln.Miss{Name: "quader-test-rpm", Version: "1.0-1.1", Path: "update/leap/15.6/oss/x86_64/quader-test-rpm-1.0-1.1.x86_64.rpm"}
 	for _, c := range []struct {
 		name   string
 		m      vuln.Miss
@@ -37,6 +40,27 @@ func TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt(t *testing.T) {
 			vuln.Miss{Name: m.Name, Version: "1.0-1"},
 			nil,
 			MissKeys{Name: m.Name, Stored: []string{"1.0-1"}},
+		},
+		{
+			"openSUSE: no row names the path, which names the release", suse,
+			[]store.RPMPackage{{Path: suse.Path, Upstream: opensuse}},
+			MissKeys{Name: suse.Name, Stored: []string{"1.0-1.1"}, Keys: []Key{{"Leap 15.6/quader-test-rpm", "1.0-1.1"}}},
+		},
+		{
+			"openSUSE: the row's epoch is stored and not compared", suse,
+			[]store.RPMPackage{{Name: suse.Name, EVR: "1:1.0-1.1", Path: suse.Path, Upstream: opensuse}},
+			MissKeys{Name: suse.Name, Stored: []string{"1.0-1.1", "1:1.0-1.1"}, Keys: []Key{{"Leap 15.6/quader-test-rpm", "1.0-1.1"}}},
+		},
+		{
+			"openSUSE: a project's own packages stand in no release", suse,
+			[]store.RPMPackage{{Path: "repositories/devel/leap/15.6/x86_64/quader-test-rpm-1.0-1.1.x86_64.rpm", Upstream: opensuse}},
+			MissKeys{Name: suse.Name, Stored: []string{"1.0-1.1"}},
+		},
+		{
+			"openSUSE: neither a row nor a path",
+			vuln.Miss{Name: suse.Name, Version: suse.Version},
+			nil,
+			MissKeys{Name: suse.Name, Stored: []string{"1.0-1.1"}},
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) {

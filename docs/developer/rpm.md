@@ -7,8 +7,8 @@ attached documents and the change of the folder depth (RPM-5); package signature
 `remote` with its snapshot, its parse and its catalogue (RPM-6, [below](#the-remote)); the presets with their keys and the connection
 test's stage Signature (RPM-7, [below](#the-presets-keys)); the class `virtual` with its merged, signed metadata and its member paths
 (RPM-8, [below](#the-virtual)); the setup, the guide and the screens (RPM-11, [below](#setup-and-screens)); the e2e set `rpm` with dnf
-4.20, dnf5 and zypper (RPM-12, [e2e.md](e2e.md#the-rpm-tests)); the advisories of Rocky Linux and AlmaLinux (RPM-9,
-[vuln.go](../../internal/formats/rpm/vuln.go)); the endpoint exposure and the cut for a caller who may not fill (RPM-EP, RPM-CUT, [below](#endpoint-exposure-and-the-cut-for-a-caller-who-may-not-fill)). Below the format lie its
+4.20, dnf5 and zypper (RPM-12, [e2e.md](e2e.md#the-rpm-tests)); the advisories of Rocky Linux, AlmaLinux and
+openSUSE (RPM-9, GAP-21b, [vuln.go](../../internal/formats/rpm/vuln.go)); the endpoint exposure and the cut for a caller who may not fill (RPM-EP, RPM-CUT, [below](#endpoint-exposure-and-the-cut-for-a-caller-who-may-not-fill)). Below the format lie its
 rule libraries (RPM-3).
 
 

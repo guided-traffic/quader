@@ -8,6 +8,7 @@ package osv
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -33,7 +34,8 @@ const (
 	// MaxCWEs is the number of CWE identifiers kept.
 	MaxCWEs = 100
 	// MaxAliases and MaxAffected bound what a record may list; a record above them is rejected, so that a hostile record
-	// cannot fan out into rows (vuln_affected.ord is a smallint).
+	// cannot fan out into rows (vuln_affected.ord is a smallint). The bound counts the entries kept too: those of the binaries a record
+	// lists, each once (match.BinariesAdapter).
 	MaxAliases  = 256
 	MaxAffected = 20000
 	// MaxUpstream bounds upstream[]; a record above it is rejected. A distribution's advisory names every CVE it fixes there: Debian's
@@ -66,8 +68,8 @@ type Record struct {
 	Advisory advisory.Advisory
 	// SHA256 is the digest of the record as received.
 	SHA256 [sha256.Size]byte
-	// Unevaluable counts the dropped affected entries (a name the format refuses) and the ranges one of whose versions the
-	// format cannot parse (R-VULN-009).
+	// Unevaluable counts the dropped affected entries (a name the format refuses, a list of binaries that is missing) and the ranges one
+	// of whose versions the format cannot parse (R-VULN-009).
 	Unevaluable int
 	// Own is the severity the record decided for itself.
 	Own Own
@@ -103,6 +105,8 @@ type wireRecord struct {
 			Events []advisory.Event `json:"events"`
 		} `json:"ranges"`
 		Versions []string `json:"versions"`
+		// EcosystemSpecific is the ecosystem's own part of an entry, read by the format's adapter alone (match.BinariesAdapter).
+		EcosystemSpecific json.RawMessage `json:"ecosystem_specific"`
 	} `json:"affected"`
 	References []struct {
 		Type string `json:"type"`
@@ -164,6 +168,8 @@ func Decode(data []byte, ecosystem string, ad match.Adapter) (*Record, error) {
 		return nil, reject("%d affected entries", len(w.Affected))
 	}
 	qa, qualified := ad.(match.QualifiedAdapter)
+	ba, _ := ad.(match.BinariesAdapter)
+	binaries := binaryEntries{seen: map[match.Binary]bool{}}
 	for _, e := range w.Affected {
 		var name string
 		var ok bool
@@ -175,6 +181,20 @@ func Decode(data []byte, ecosystem string, ad match.Adapter) (*Record, error) {
 			// version is published in, so it is left out like an entry of another ecosystem, not counted as unevaluable; so is a
 			// name the format refuses in it.
 			if name, ok = qa.AdvisoryQualifiedName(qualifier, e.Package.Name); !ok {
+				continue
+			}
+			if ba == nil {
+				break
+			}
+			if list, listed := ba.AdvisoryBinaries(ecosystem, e.EcosystemSpecific); listed {
+				if len(list) == 0 || !fixedFromTheStart(e.Ranges) {
+					rec.Unevaluable++
+					continue
+				}
+				rec.Unevaluable += binaries.add(ba, qualifier, list)
+				if len(binaries.entries) > MaxAffected {
+					return nil, reject("more than %d affected binaries", MaxAffected)
+				}
 				continue
 			}
 		default:
@@ -191,6 +211,7 @@ func Decode(data []byte, ecosystem string, ad match.Adapter) (*Record, error) {
 		}
 		a.Affected = append(a.Affected, aff)
 	}
+	a.Affected = append(a.Affected, binaries.entries...)
 
 	if len(w.Severity) > maxSeverities {
 		w.Severity = w.Severity[:maxSeverities]
@@ -289,6 +310,53 @@ func cweOf(in []string) []string {
 		}
 	}
 	return out
+}
+
+// binaryEntries collects the entries of the binaries a record lists, each package and version of a release once: a record repeats the
+// list of its whole update under every source package of it (formats/rpm.md Q-RPM-13830).
+type binaryEntries struct {
+	entries []advisory.Affected
+	seen    map[match.Binary]bool
+}
+
+// add adds the binaries of one entry of the release the qualifier names, each affected below its version, and returns the number of
+// those whose name or version the format refuses.
+func (b *binaryEntries) add(ad match.BinariesAdapter, qualifier string, list []match.Binary) int {
+	refused := 0
+	for _, p := range list {
+		name, ok := ad.AdvisoryQualifiedName(qualifier, p.Name)
+		fixed, parsed := parses(ad, p.Fixed)
+		if !ok || !parsed || hasControl(name) {
+			refused++
+			continue
+		}
+		if key := (match.Binary{Name: name, Fixed: fixed}); !b.seen[key] && len(b.entries) <= MaxAffected {
+			b.seen[key] = true
+			b.entries = append(b.entries, advisory.Affected{
+				Name: name, Fixed: []string{fixed},
+				Ranges: []advisory.Range{{Type: advisory.RangeEcosystem, Events: []advisory.Event{
+					{Kind: advisory.EventIntroduced, Version: "0"}, {Kind: advisory.EventFixed, Version: fixed},
+				}}},
+			})
+		}
+	}
+	return refused
+}
+
+// fixedFromTheStart reports whether the ranges of an entry say what its list of binaries is read as: every version is affected up to a
+// fixed one.
+func fixedFromTheStart(ranges []struct {
+	Type   string           `json:"type"`
+	Events []advisory.Event `json:"events"`
+},
+) bool {
+	for _, r := range ranges {
+		if advisory.RangeType(r.Type) != advisory.RangeEcosystem || len(r.Events) != 2 ||
+			r.Events[0] != (advisory.Event{Kind: advisory.EventIntroduced, Version: "0"}) || r.Events[1].Kind != advisory.EventFixed {
+			return false
+		}
+	}
+	return len(ranges) > 0
 }
 
 // affectedOf builds one stored entry: the evaluable ranges as published but for their limits ([oneLimit]), the versions and the

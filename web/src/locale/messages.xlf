@@ -83928,7 +83928,7 @@
         <note category="location">src/app/features/vulnerabilities/report-summary.ts:368</note>
       </notes>
       <segment>
-        <source>1 publishes only into suites or directories that name no release</source>
+        <source>1 holds only packages outside the releases the advisories name</source>
       </segment>
     </unit>
     <unit id="vuln.coverage.reason.no-release">
@@ -83936,7 +83936,7 @@
         <note category="location">src/app/features/vulnerabilities/report-summary.ts:369</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="count" disp="count"/> publish only into suites or directories that name no release</source>
+        <source><ph id="0" equiv="count" disp="count"/> hold only packages outside the releases the advisories name</source>
       </segment>
     </unit>
     <unit id="vuln.coverage.reason.not-an-image-one">
@@ -85104,10 +85104,10 @@
     </unit>
     <unit id="vuln.score.help">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vuln-labels.ts:177</note>
+        <note category="location">src/app/features/vulnerabilities/vuln-labels.ts:180</note>
       </notes>
       <segment>
-        <source>The number beside a severity is its CVSS base score, from 0 to 10.</source>
+        <source>The number beside a severity is its CVSS base score, from 0 to 10. Unknown: the advisory states no severity, as with AlmaLinux and openSUSE.</source>
       </segment>
     </unit>
     <unit id="vuln.score.tip">
@@ -96639,15 +96639,23 @@
     </unit>
     <unit id="vuln.check.no-release.apk">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:354</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:355</note>
       </notes>
       <segment>
         <source>Its directory names no release of Alpine, or one without advisories, so none are matched. Published below the directory of a release that has advisories, such as v3.25/main, it is checked.</source>
       </segment>
     </unit>
+    <unit id="vuln.check.no-release.rpm">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:358</note>
+      </notes>
+      <segment>
+        <source>It stands in no release of its distribution, or in one without advisories, so none are matched. A package of Rocky Linux or AlmaLinux names its release in its version, such as el9, one of openSUSE in its directory, such as leap/15.6.</source>
+      </segment>
+    </unit>
     <unit id="vuln.check.no-release">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:356</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:360</note>
       </notes>
       <segment>
         <source>Its suites name no release of Debian, so Debian&apos;s advisories, which name a release, are not matched. Published into a suite named after a release, such as bookworm or trixie-security, it is checked.</source>
@@ -96655,7 +96663,7 @@
     </unit>
     <unit id="vuln.check.not-an-image">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:358</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:362</note>
       </notes>
       <segment>
         <source>Not a container image: this kind of artifact is not scanned for vulnerabilities.</source>
@@ -96663,7 +96671,7 @@
     </unit>
     <unit id="vuln.check.pending">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:360</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:364</note>
       </notes>
       <segment>
         <source>This version has not been checked for vulnerabilities yet.</source>
@@ -96671,7 +96679,7 @@
     </unit>
     <unit id="vuln.check.not-checked">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:362</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:366</note>
       </notes>
       <segment>
         <source>This version is not checked for vulnerabilities.</source>
@@ -96679,7 +96687,7 @@
     </unit>
     <unit id="vuln.check.format-not-scanned">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:365</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:369</note>
       </notes>
       <segment>
         <source>Packages of this type are not scanned for vulnerabilities.</source>
@@ -96687,7 +96695,7 @@
     </unit>
     <unit id="vuln.grade.count.critical">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:377</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:381</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:28</note>
       </notes>
       <segment>
@@ -96696,7 +96704,7 @@
     </unit>
     <unit id="vuln.grade.count.high">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:378</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:382</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:30</note>
       </notes>
       <segment>
@@ -96705,7 +96713,7 @@
     </unit>
     <unit id="vuln.grade.count.medium">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:379</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:383</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:32</note>
       </notes>
       <segment>
@@ -96714,7 +96722,7 @@
     </unit>
     <unit id="vuln.grade.count.low">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:380</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:384</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:34</note>
       </notes>
       <segment>
@@ -96723,7 +96731,7 @@
     </unit>
     <unit id="vuln.grade.count.unknown">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:381</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:385</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:36</note>
       </notes>
       <segment>
@@ -96732,7 +96740,7 @@
     </unit>
     <unit id="vuln.col.help.package">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:404</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:408</note>
       </notes>
       <segment>
         <source>The grade of the newest version, from S (no known vulnerabilities) to E (more than 5 Critical); N/A when it is not checked, with the reason beside it. C at best when the OS of an image or the runtime a package needs is at its end of life. Open the grade for when, by what and against which data it was checked.</source>
@@ -96740,7 +96748,7 @@
     </unit>
     <unit id="vuln.col.help.version">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:405</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:409</note>
       </notes>
       <segment>
         <source>The grade of the version, from S (no known vulnerabilities) to E (more than 5 Critical); N/A when it is not checked, with the reason beside it. C at best when the OS of an image or the runtime a package needs is at its end of life. Open the grade for when, by what and against which data it was checked.</source>
@@ -96748,7 +96756,7 @@
     </unit>
     <unit id="repo.content.col.vulnerabilities">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:414</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:418</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -105710,7 +105718,7 @@
         <note category="location">src/app/views/repositories/content-shape.ts:113</note>
       </notes>
       <segment>
-        <source>Only remotes of Rocky Linux and AlmaLinux are checked for vulnerabilities: no other distribution publishes advisories Quader reads, and a local repository&apos;s packages are your own.</source>
+        <source>Only remotes of the download servers of Rocky Linux, AlmaLinux and openSUSE are checked for vulnerabilities. Fedora, EPEL and CentOS Stream publish no advisory data Quader can read, and a local repository&apos;s packages are your own.</source>
       </segment>
     </unit>
     <unit id="repo.content.no-scanning.conan">

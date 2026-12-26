@@ -566,7 +566,7 @@ type Entry struct {
 	// adapter. formats.Register derives it; the scanning imports each with the format's adapter (R-VULN-003, ADR-714).
 	Ecosystems []string
 	// RepositoryEcosystem names the ecosystem of one repository of the format, by its class and a remote's upstream URL, "" for none:
-	// the format's optional formats.RepositoryEcosystems (RPM's remotes of Rocky Linux and AlmaLinux, formats/rpm.md R-RPM-027). Nil: every
+	// the format's optional formats.RepositoryEcosystems (RPM's remotes of Rocky Linux, AlmaLinux and openSUSE, formats/rpm.md R-RPM-027). Nil: every
 	// repository that stores packages is matched in Ecosystem. Read it through EcosystemOf.
 	RepositoryEcosystem func(class Class, upstreamURL string) string
 	// ImageEcosystem is the ecosystem of a format whose content the image scanning reads (R-VULN-033), "" for any other: its repositories

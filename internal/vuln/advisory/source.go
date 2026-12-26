@@ -63,6 +63,12 @@ const (
 	ecosystemAlma      = "AlmaLinux"
 	sourceAlmaName     = "AlmaLinux OSV database"
 	sourceAlmaLicense  = "MIT"
+	// openSUSE's records (openSUSE-SU-, SUSE-SU- and their kin) are those SUSE publishes at ftp.suse.com/pub/projects/security/osv/; osv.dev's
+	// data sources name SUSE's and openSUSE's under CC-BY 4.0 (read 2026-12-26); the records state no licence of their own (formats/rpm.md
+	// Q-RPM-13820).
+	ecosystemOpenSUSE     = "openSUSE"
+	sourceOpenSUSEName    = "SUSE security advisories via osv.dev"
+	sourceOpenSUSELicense = "CC-BY 4.0"
 	// Alpine's records (ALPINE-CVE-) are those osv.dev converts from Alpine's SecDB; osv.dev's data sources name them under CC-BY-SA 4.0
 	// and link https://secdb.alpinelinux.org/license.txt, which serves the text of CC BY-SA 4.0 International (both read 2026-12-18); the
 	// records state no licence of their own (formats/alpine.md R-APK-023).
@@ -99,8 +105,8 @@ func ImageSource(id string) Source {
 	return Source{Name: "Trivy vulnerability database", License: "Apache-2.0", URL: "https://avd.aquasec.com/nvd/" + url.PathEscape(strings.ToLower(id))}
 }
 
-// SourceIn is the attribution of an advisory of the ecosystem: an image's by ImageSource, Debian's, Rocky Linux's, AlmaLinux's and
-// Alpine's by their source and the license it publishes them under, any other by SourceOf.
+// SourceIn is the attribution of an advisory of the ecosystem: an image's by ImageSource, Debian's, Rocky Linux's, AlmaLinux's, openSUSE's
+// and Alpine's by their source and the license it publishes them under, any other by SourceOf.
 func SourceIn(ecosystem, id string) Source {
 	switch ecosystem {
 	case EcosystemOCI:
@@ -111,6 +117,8 @@ func SourceIn(ecosystem, id string) Source {
 		return Source{Name: sourceRockyName, License: sourceRockyLicense, URL: rockyRecordBase + url.PathEscape(id)}
 	case ecosystemAlma:
 		return Source{Name: sourceAlmaName, License: sourceAlmaLicense, URL: osvRecordBase + url.PathEscape(id)}
+	case ecosystemOpenSUSE:
+		return Source{Name: sourceOpenSUSEName, License: sourceOpenSUSELicense, URL: osvRecordBase + url.PathEscape(id)}
 	case ecosystemAlpine:
 		return Source{Name: sourceAlpineName, License: sourceAlpineLicense, URL: osvRecordBase + url.PathEscape(id)}
 	}

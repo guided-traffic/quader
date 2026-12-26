@@ -3314,7 +3314,7 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
 | Cargo | graded from advisories by the crate's canonical name ([formats/cargo.md](formats/cargo.md) R-CARGO-024); a crate declares no runtime (Q-CARGO-23) | yes | yes |
 | RubyGems | graded from advisories by the gem's name, the end of life of the Ruby its files require ([formats/rubygems.md](formats/rubygems.md) R-GEMS-025) | yes | yes |
 | pub | graded from advisories by the package's name ([formats/pub.md](formats/pub.md) R-PUB-021); a package declares no runtime (Q-PUB-28) | yes | yes |
-| RPM | graded from Rocky Linux's or AlmaLinux's advisories by `<major>/<name>` in a remote of either ([formats/rpm.md](formats/rpm.md) R-RPM-027); any other repository **N/A · Not scanned** (H-4003) | yes | yes |
+| RPM | graded from Rocky Linux's, AlmaLinux's or openSUSE's advisories by `<release>/<name>` in a remote of one of them, **N/A · No release** where a package names none ([formats/rpm.md](formats/rpm.md) R-RPM-027); any other repository **N/A · Not scanned** (H-4003) | yes | yes |
 | Composer | graded from Packagist's advisories, Drupal's among them, by the name in lower case, the end of life of the PHP its `require.php` names ([formats/composer.md](formats/composer.md) R-COMPOSER-026) | yes | yes |
 | apk | graded from Alpine's advisories by `<branch>/<origin>` ([formats/alpine.md](formats/alpine.md) R-APK-023); a version in no directory of a branch with advisories **N/A · No release**, a remote of OpenWrt **N/A · Not scanned** (H-4022) | yes | yes |
 | Ansible Galaxy, ClamAV, Conan, generic files | **N/A · Not scanned** | yes | yes |
@@ -9159,8 +9159,9 @@ Priority: **P1** · Covers: quader-only
   [Q-UI-1244](#q-ui-1244--not-checked-for-vulnerabilities-says-the-reason-of-the-format)): an Ansible collection has no public advisory source that lists it by version, a file has no package
   name and version an advisory could name. **No release** (`no_release`) is a Debian version none of whose suites names a release of
   Debian, so Debian's advisories are not matched ([formats/debian.md](formats/debian.md#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release) Q-DEB-149),
-  or an apk version none of whose directories names a branch of Alpine that has advisories, with a sentence of its own
-  ([formats/alpine.md](formats/alpine.md) Q-APK-11840). Its sentence, why and what comes ("Waits for its
+  an apk version none of whose directories names a branch of Alpine that has advisories, or an RPM of a remote that names no release with
+  advisories, the last two with a sentence of their own ([formats/alpine.md](formats/alpine.md) Q-APK-11840,
+  [formats/rpm.md](formats/rpm.md) Q-RPM-13860). Its sentence, why and what comes ("Waits for its
   vulnerability scan since 25 Nov 2026, 08:31. It is scanned in turn, without anyone having to act."), is the cell's accessible
   description and the first line of its details, and the rule of the version page's card, which folds a failed or put-off scan's `stateCode` under
   **Technical details** ([technical-details.ts](../../web/src/app/shared/technical-details.ts), R-UI-214). One component says it in every

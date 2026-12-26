@@ -1,7 +1,10 @@
 package rpm
 
 import (
+	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/rpm/advisorykey"
@@ -11,23 +14,24 @@ import (
 
 // The format takes part in the vulnerability scanning through the optional adapter of the format contract (R-RPM-027, Q-RPM-32,
 // vulnerability-scanning.md R-VULN-009): a remote of Rocky Linux is matched against OSV's ecosystem `Rocky Linux`, one of AlmaLinux
-// against `AlmaLinux`, any other repository in none (formats.RepositoryEcosystems, ADR-714; H-4003). An entry names a binary package in a
-// major release ("Rocky Linux:9", "kernel-core"); the adapter keys it "<major>/<name>" (advisorykey), and the evaluation keys a stored
-// package by the major its release names with the same leaf. The order of versions is rpm's.
+// against `AlmaLinux`, one of openSUSE against `openSUSE`, any other repository in none (formats.RepositoryEcosystems, ADR-714; H-4003).
+// An entry names a binary package in a release ("Rocky Linux:9", "kernel-core"), one of openSUSE lists them; the adapter keys each
+// "<release>/<name>" (advisorykey), and the evaluation keys a stored package by its release with the same leaf. The order of versions is
+// rpm's.
 var (
 	_ formats.VulnerabilityAdapter = (*Format)(nil)
 	_ formats.RepositoryEcosystems = (*Format)(nil)
-	_ vmatch.QualifiedAdapter      = (*Format)(nil)
+	_ vmatch.BinariesAdapter       = (*Format)(nil)
 )
 
 // Ecosystem implements [formats.VulnerabilityAdapter]: the first of [Format.Ecosystems].
 func (*Format) Ecosystem() string { return advisorykey.RockyLinux }
 
-// Ecosystems implements [formats.RepositoryEcosystems]: Rocky Linux and AlmaLinux.
+// Ecosystems implements [formats.RepositoryEcosystems]: Rocky Linux, AlmaLinux and openSUSE.
 func (*Format) Ecosystems() []string { return advisorykey.Ecosystems() }
 
-// RepositoryEcosystem implements [formats.RepositoryEcosystems]: a remote by its upstream's host, `Rocky Linux` for dl.rockylinux.org
-// and `AlmaLinux` for repo.almalinux.org; a local repository and a remote of another host in none (H-4003).
+// RepositoryEcosystem implements [formats.RepositoryEcosystems]: a remote by its upstream's host (advisorykey.EcosystemOfUpstream); a
+// local repository and a remote of another host in none (H-4003).
 func (*Format) RepositoryEcosystem(class formats.Class, upstreamURL string) string {
 	if class != formats.Remote {
 		return ""
@@ -36,18 +40,40 @@ func (*Format) RepositoryEcosystem(class formats.Class, upstreamURL string) stri
 }
 
 // AdvisoryName implements [formats.VulnerabilityAdapter]: an entry of the plain ecosystem names no release, and a package is matched
-// only in the release its own release names, so it is refused and counted as unevaluable. Both distributions name a release in every
-// entry.
+// only in its own release, so it is refused and counted as unevaluable. The distributions name a release in every entry.
 func (*Format) AdvisoryName(string) (string, bool) { return "", false }
 
-// AdvisoryQualifiedName implements [vmatch.QualifiedAdapter]: an entry of "Rocky Linux:9" names the binary package in release 9, keyed
-// "9/<name>". A qualifier that is no major release and a name outside the grammar of R-RPM-004 are refused.
+// AdvisoryQualifiedName implements [vmatch.QualifiedAdapter]: an entry of "Rocky Linux:9" names the package in release 9, keyed
+// "9/<name>", one of "openSUSE:Leap 15.6" in Leap 15.6. A qualifier that is no release of advisorykey.ReleaseOf and a name outside the
+// grammar of R-RPM-004 are refused.
 func (*Format) AdvisoryQualifiedName(qualifier, name string) (string, bool) {
-	major, ok := advisorykey.ReleaseOf(qualifier)
+	release, ok := advisorykey.ReleaseOf(qualifier)
 	if !ok || !rpmver.ValidName(name) {
 		return "", false
 	}
-	return advisorykey.Key(major, name), true
+	return advisorykey.Key(release, name), true
+}
+
+// AdvisoryBinaries implements [vmatch.BinariesAdapter]: an entry of openSUSE names a source package and lists the update's binary
+// packages, each with its version, in ecosystem_specific.binaries; the versions are read without an epoch, as the stored ones are compared
+// (Q-RPM-13830, Q-RPM-13850). The other distributions' entries name the binary package itself.
+func (*Format) AdvisoryBinaries(ecosystem string, specific []byte) ([]vmatch.Binary, bool) {
+	if ecosystem != advisorykey.OpenSUSE {
+		return nil, false
+	}
+	var entry struct {
+		Binaries []map[string]string `json:"binaries"`
+	}
+	if len(specific) == 0 || json.Unmarshal(specific, &entry) != nil {
+		return nil, true // an entry without a list names no binary package
+	}
+	var out []vmatch.Binary
+	for _, packages := range entry.Binaries {
+		for _, name := range slices.Sorted(maps.Keys(packages)) {
+			out = append(out, vmatch.Binary{Name: name, Fixed: advisorykey.WithoutEpoch(packages[name])})
+		}
+	}
+	return out, true
 }
 
 // AdvisoryVersion implements [formats.VulnerabilityAdapter]: an <EVR> in the canonical form of a stored version, the epoch written only

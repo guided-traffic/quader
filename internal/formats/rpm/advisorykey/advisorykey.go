@@ -1,11 +1,13 @@
-// Package advisorykey names what an RPM package is matched by against the advisories of OSV's ecosystems `Rocky Linux` and `AlmaLinux`
-// (docs/spec/formats/rpm.md R-RPM-027, Q-RPM-32; vulnerability-scanning.md R-VULN-009).
+// Package advisorykey names what an RPM package is matched by against the advisories of OSV's ecosystems `Rocky Linux`, `AlmaLinux` and
+// `openSUSE` (docs/spec/formats/rpm.md R-RPM-027, Q-RPM-32, Q-RPM-13820 to Q-RPM-13860; vulnerability-scanning.md R-VULN-009).
 //
-// Both distributions' records name a binary package in one major release: the entry's ecosystem is "Rocky Linux:9" or "AlmaLinux:10",
-// its name "kernel-core", its versions an <EVR> in rpm's order. A stored package names its major release in its release, `.el9` or
-// `.el10_1`. Both sides meet in one key, "<major>/<name>" ("9/kernel-core"); the version of the key is the stored <EVR>.
+// The three name a binary package in one release: the entry's ecosystem is "Rocky Linux:9", "AlmaLinux:10" or "openSUSE:Leap 15.6", its
+// versions are in rpm's order. A package of the first two names its major release in its own release, `.el9` or `.el10_1`; a package of
+// openSUSE stands below a path that names it, `update/leap/15.6/oss/`. Both sides meet in one key, "<release>/<name>" ("9/kernel-core",
+// "Leap 15.6/netty").
 //
-// It is a leaf: the format's adapter maps the advisory side with it, the scanning's evaluation the stored side, so both spell one key.
+// It is a leaf: the format's adapter maps the advisory side with it, the scanning's evaluation and report the stored side, so all spell
+// one key.
 package advisorykey
 
 import (
@@ -17,13 +19,21 @@ import (
 const (
 	RockyLinux = "Rocky Linux"
 	AlmaLinux  = "AlmaLinux"
+	OpenSUSE   = "openSUSE"
+)
+
+// The releases of openSUSE as its records name them; a Leap and a Leap Micro are followed by their number.
+const (
+	tumbleweed = "Tumbleweed"
+	leap       = "Leap "
+	leapMicro  = "Leap Micro "
 )
 
 // Ecosystems are the ecosystems of RPM, Rocky Linux first.
-func Ecosystems() []string { return []string{RockyLinux, AlmaLinux} }
+func Ecosystems() []string { return []string{RockyLinux, AlmaLinux, OpenSUSE} }
 
-// EcosystemOfUpstream is the ecosystem a remote whose upstream is the URL is matched in, by the hosts of the presets of Rocky Linux and
-// AlmaLinux (R-RPM-015, R-RPM-027); "" for another host (H-4003).
+// EcosystemOfUpstream is the ecosystem a remote whose upstream is the URL is matched in, by the hosts that serve the trees of the
+// presets of Rocky Linux, AlmaLinux and openSUSE (R-RPM-015, R-RPM-027); "" for another host (H-4003).
 func EcosystemOfUpstream(upstreamURL string) string {
 	u, err := url.Parse(upstreamURL)
 	if err != nil {
@@ -34,29 +44,76 @@ func EcosystemOfUpstream(upstreamURL string) string {
 		return RockyLinux
 	case "repo.almalinux.org":
 		return AlmaLinux
+	case "downloadcontentcdn.opensuse.org", "download.opensuse.org":
+		return OpenSUSE
 	}
 	return ""
 }
 
-// Key is the key of a package name in a major release: "9/kernel-core".
-func Key(major, name string) string { return major + "/" + name }
-
-// SplitKey splits a key into its major release and its package name; false for a string that is no key.
-func SplitKey(key string) (major, name string, ok bool) {
-	major, name, ok = strings.Cut(key, "/")
-	if !ok || !number(major) || name == "" {
-		return "", "", false
+// ReleaseIn is the release a package of a remote stands in: of openSUSE the one the upstream URL's path followed by the package's path
+// names, of the others the one its <EVR> names (Major).
+func ReleaseIn(upstreamURL, path, evr string) (string, bool) {
+	if EcosystemOfUpstream(upstreamURL) == OpenSUSE {
+		return PathRelease(upstreamURL, path)
 	}
-	return major, name, true
+	return Major(evr)
 }
 
-// ReleaseOf is the major release an advisory entry's qualifier names: "9" of "Rocky Linux:9"; false for a qualifier that is no major
-// release.
-func ReleaseOf(qualifier string) (string, bool) {
-	if !number(qualifier) {
-		return "", false
+// PathRelease is the release of openSUSE a path names, in the layout of its download hosts (Q-RPM-13840): "tumbleweed" is Tumbleweed,
+// "leap/15.6" is Leap 15.6, "leap-micro/5.5" is Leap Micro 5.5. The path is the upstream URL's followed by the one below it. False for a
+// path that names none, for one below "repositories", whose projects build packages of their own, and for one below "non-oss", whose
+// packages Quader keeps no advisories of (Q-RPM-13840).
+func PathRelease(upstreamURL, path string) (string, bool) {
+	var dirs []string
+	if u, err := url.Parse(upstreamURL); err == nil {
+		dirs = strings.Split(strings.Trim(u.Path, "/"), "/")
 	}
-	return strings.TrimLeft(qualifier, "0"), true
+	dirs = append(dirs, strings.Split(path, "/")...)
+	release := ""
+	for i, d := range dirs {
+		number := ""
+		if i+1 < len(dirs) && pointRelease(dirs[i+1]) {
+			number = dirs[i+1]
+		}
+		switch {
+		case d == "repositories" || d == "non-oss":
+			return "", false
+		case release != "":
+		case d == "tumbleweed":
+			release = tumbleweed
+		case d == "leap" && number != "":
+			release = leap + number
+		case d == "leap-micro" && number != "":
+			release = leapMicro + number
+		}
+	}
+	return release, release != ""
+}
+
+// Key is the key of a package name in a release: "9/kernel-core".
+func Key(release, name string) string { return release + "/" + name }
+
+// SplitKey splits a key into its release and its package name; false for a string that is no key.
+func SplitKey(key string) (release, name string, ok bool) {
+	release, name, ok = strings.Cut(key, "/")
+	if of, is := ReleaseOf(release); !ok || !is || of != release || name == "" {
+		return "", "", false
+	}
+	return release, name, true
+}
+
+// ReleaseOf is the release an advisory entry's qualifier names: "9" of "Rocky Linux:9", "Leap 15.6" of "openSUSE:Leap 15.6"; false for a
+// qualifier that is none, "Leap 15.6 NonFree" among them (Q-RPM-13840).
+func ReleaseOf(qualifier string) (string, bool) {
+	if number(qualifier) {
+		return strings.TrimLeft(qualifier, "0"), true
+	}
+	for _, line := range []string{leapMicro, leap} {
+		if n, ok := strings.CutPrefix(qualifier, line); ok {
+			return qualifier, pointRelease(n)
+		}
+	}
+	return qualifier, qualifier == tumbleweed
 }
 
 // Major is the major release an <EVR>'s release names: the digits after the last "el" that follows a "." or a "+" ("503.el9" is 9,
@@ -83,7 +140,8 @@ func Major(evr string) (string, bool) {
 	return "", false
 }
 
-// KeyOf is the key a stored package of the name and <EVR> is matched under; false for a release that names no major release.
+// KeyOf is the key a stored package of Rocky Linux or AlmaLinux is matched under, by its name and <EVR>; false for a release that names no
+// major release.
 func KeyOf(name, evr string) (string, bool) {
 	major, ok := Major(evr)
 	if !ok {
@@ -92,15 +150,51 @@ func KeyOf(name, evr string) (string, bool) {
 	return Key(major, name), true
 }
 
+// KeyIn is the key and the version a stored package of a remote is matched under, whichever of the ecosystems the remote's upstream is
+// of; false for a package that stands in no release (ReleaseIn). A version of openSUSE is read without its epoch (WithoutEpoch).
+func KeyIn(upstreamURL, path, name, evr string) (key, version string, ok bool) {
+	release, ok := ReleaseIn(upstreamURL, path, evr)
+	if !ok {
+		return "", "", false
+	}
+	if EcosystemOfUpstream(upstreamURL) == OpenSUSE {
+		evr = WithoutEpoch(evr)
+	}
+	return Key(release, name), evr, true
+}
+
+// Released reports whether a package stands in a release that has says the advisory data covers: one that names no release, or one the
+// data has no entry of, is compared with nothing, which the report says by its own state (R-VULN-039 no_release, Q-RPM-13860).
+func Released(upstreamURL, path, evr string, has func(release string) bool) bool {
+	r, ok := ReleaseIn(upstreamURL, path, evr)
+	return ok && has(r)
+}
+
+// WithoutEpoch is an <EVR> without its epoch, the form openSUSE's records name a version in (Q-RPM-13850).
+func WithoutEpoch(evr string) string {
+	if epoch, rest, ok := strings.Cut(evr, ":"); ok && digits(epoch) {
+		return rest
+	}
+	return evr
+}
+
+// pointRelease reports whether s is a release of the form "15.6": two numbers of one to four digits.
+func pointRelease(s string) bool {
+	major, minor, ok := strings.Cut(s, ".")
+	return ok && len(major) <= 4 && len(minor) <= 4 && digits(major) && digits(minor)
+}
+
 // number reports whether s is a decimal number of at most four digits that is not 0: a major release.
 func number(s string) bool {
-	if s == "" || len(s) > 4 || strings.TrimLeft(s, "0") == "" {
-		return false
-	}
+	return len(s) <= 4 && digits(s) && strings.TrimLeft(s, "0") != ""
+}
+
+// digits reports whether s is one or more decimal digits.
+func digits(s string) bool {
 	for i := 0; i < len(s); i++ {
 		if s[i] < '0' || s[i] > '9' {
 			return false
 		}
 	}
-	return true
+	return s != ""
 }

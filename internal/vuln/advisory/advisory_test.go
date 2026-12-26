@@ -53,7 +53,7 @@ func TestKindValid(t *testing.T) {
 	}
 }
 
-// R-VULN-003: the source is taken from the identifier prefix, and Debian's, Rocky Linux's, AlmaLinux's and Alpine's records from their
+// R-VULN-003: the source is taken from the identifier prefix, and Debian's, Rocky Linux's, AlmaLinux's, openSUSE's and Alpine's records from their
 // ecosystem.
 func TestR_VULN_003_SourceOf(t *testing.T) {
 	cases := []struct {
@@ -90,6 +90,12 @@ func TestR_VULN_003_SourceOf(t *testing.T) {
 	}
 	if got := SourceIn("AlmaLinux", "ALSA-2026:A009"); got != (Source{"AlmaLinux OSV database", "MIT", "https://osv.dev/vulnerability/ALSA-2026:A009"}) {
 		t.Errorf("SourceIn(AlmaLinux) = %+v", got)
+	}
+	// openSUSE's by its ecosystem, whichever prefix SUSE gave the record (Q-RPM-13820).
+	for _, id := range []string{"SUSE-SU-2024:1079-2", "openSUSE-SU-2026:10001-1"} {
+		if got := SourceIn("openSUSE", id); got != (Source{"SUSE security advisories via osv.dev", "CC-BY 4.0", "https://osv.dev/vulnerability/" + id}) {
+			t.Errorf("SourceIn(openSUSE, %q) = %+v", id, got)
+		}
 	}
 	// Alpine's by its ecosystem (formats/alpine.md R-APK-023).
 	if got := SourceIn("Alpine", "ALPINE-CVE-2026-143862"); got != (Source{"Alpine SecDB via osv.dev", "CC-BY-SA 4.0", "https://osv.dev/vulnerability/ALPINE-CVE-2026-143862"}) {

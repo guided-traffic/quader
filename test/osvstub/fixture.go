@@ -47,6 +47,11 @@ const (
 	// R-RPM-027).
 	RPMVuln = "quader-test-rpm" // 1.0-1.el9 affected, 1.0-2.el9 fixed
 
+	// The openSUSE test packages: a record of Leap 15.6 names the source package and lists the binaries of its update (formats/rpm.md
+	// Q-RPM-13830).
+	SUSESource = "quader-test-suse"
+	SUSEVuln   = "libquadertest1" // 1.0-150600.1.1 affected, 1.0-150600.2.1 fixed
+
 	// The apk test source package: an entry of Alpine v3.25, the branch its record names (formats/alpine.md R-APK-023).
 	ApkVuln = "quader-test-apk" // 1.0-r0 affected, 1.0-r1 fixed
 
@@ -108,6 +113,7 @@ const (
 	IDCrate       = "GHSA-aaaa-aaaa-0501"
 	IDRocky       = "RLSA-2026:9001"
 	IDAlma        = "ALSA-2026:9001"
+	IDSUSE        = "SUSE-SU-2026:9001-1"
 	IDAlpine      = "ALPINE-CVE-2026-9001"
 	IDComposer    = "GHSA-aaaa-aaaa-0601"
 	IDDrupal      = "DRUPAL-CONTRIB-2026-9001"
@@ -193,6 +199,9 @@ func cratePkg(name string) Package { return Package{Ecosystem: "crates.io", Name
 // rpmPkg is a binary package in release 9 of a distribution, as Rocky Linux's and AlmaLinux's records name it.
 func rpmPkg(eco, name string) Package { return Package{Ecosystem: eco + ":9", Name: name} }
 
+// susePkg is a source package in openSUSE Leap 15.6, as SUSE's records name it.
+func susePkg(name string) Package { return Package{Ecosystem: "openSUSE:Leap 15.6", Name: name} }
+
 func packagistPkg(name string) Package { return Package{Ecosystem: "Packagist", Name: name} }
 
 // drupalPkg is a module of Drupal's own Composer repository, as Drupal's records name it.
@@ -241,7 +250,7 @@ func malicious(id, name string, pkg Package, versions ...string) Advisory {
 	}
 }
 
-// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, one Debian source package, one PyPI project, one Go module, one Maven artifact, one crate, one RPM package of Rocky Linux and AlmaLinux, one apk source package of Alpine, one Composer package, one Drupal module, one gem, two pub packages, one CRAN package, two VS Code extensions and one Hex package. Every call builds the
+// DefaultFixture is the dataset for the test packages of test/npmstub and test/nugetstub, one Debian source package, one PyPI project, one Go module, one Maven artifact, one crate, one RPM package of Rocky Linux and AlmaLinux, one update of openSUSE, one apk source package of Alpine, one Composer package, one Drupal module, one gem, two pub packages, one CRAN package, two VS Code extensions and one Hex package. Every call builds the
 // same set. The ids are synthetic (GHSA-aaaa-…, MAL-2026-…): none is a real advisory, but for the copy of the CRAN record RSEC-2023-0.
 func DefaultFixture() *Fixture {
 	vuln := ghsa(IDVuln, "quader-test-vuln before 1.0.1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
@@ -293,6 +302,12 @@ func DefaultFixture() *Fixture {
 	alma := ghsa(IDAlma, "quader-test-rpm before 1.0-2.el9", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
 		Affected{Package: rpmPkg("AlmaLinux", RPMVuln), Ranges: ecosystemRange(Introduced("0"), Fixed("1.0-2.el9"))})
 	alma.DatabaseSpecific = nil
+	suse := ghsa(IDSUSE, "quader-test-suse before 1.0-150600.2.1", nil,
+		Affected{
+			Package: susePkg(SUSESource), Ranges: ecosystemRange(Introduced("0"), Fixed("1.0-150600.2.1")),
+			EcosystemSpecific: map[string]any{"binaries": []map[string]string{{SUSESource: "1.0-150600.2.1", SUSEVuln: "1.0-150600.2.1"}}},
+		})
+	suse.DatabaseSpecific = nil
 	alpine := ghsa(IDAlpine, "quader-test-apk before 1.0-r1", []Severity{{Type: "CVSS_V3", Score: cvssHigh}},
 		Affected{Package: alpinePkg(ApkVuln), Ranges: ecosystemRange(Introduced("0"), Fixed("1.0-r1"))})
 	alpine.DatabaseSpecific = nil
@@ -359,6 +374,7 @@ func DefaultFixture() *Fixture {
 			"crates.io":   {rec(crate)},
 			"Rocky Linux": {rec(rocky)},
 			"AlmaLinux":   {rec(alma)},
+			"openSUSE":    {rec(suse)},
 			"Alpine":      {rec(alpine)},
 			"Packagist":   {rec(composer), rec(drupal)},
 			"RubyGems":    {rec(gem)},

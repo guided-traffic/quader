@@ -8,17 +8,25 @@ import (
 	"github.com/guided-traffic/quader/internal/vuln/evaluate"
 )
 
-// TestR_VULN_009_RPMIsScannedInTheEcosystemOfEachRemotesUpstream (ADR-714, formats/rpm.md R-RPM-027): the registry's RPM names Rocky Linux
-// and AlmaLinux, the evaluation matches each with RPM's keys in the remotes of its host, the sync imports both with RPM's adapter, and the
+// TestR_VULN_009_RPMIsScannedInTheEcosystemOfEachRemotesUpstream (ADR-714, formats/rpm.md R-RPM-027): the registry's RPM names Rocky Linux,
+// AlmaLinux and openSUSE, the evaluation matches each with its keys in the remotes of its host, the sync imports each with RPM's adapter, and the
 // catalog gives a local RPM repository none.
 func TestR_VULN_009_RPMIsScannedInTheEcosystemOfEachRemotesUpstream(t *testing.T) {
 	by := map[string]evaluate.Ecosystem{}
 	for _, e := range vulnEcosystems() {
 		by[e.Name] = e
 	}
-	for name, host := range map[string]string{"Rocky Linux": "https://dl.rockylinux.org/pub/rocky/", "AlmaLinux": "https://repo.almalinux.org/almalinux/"} {
+	for _, c := range []struct {
+		name, host string
+		keys       evaluate.Keys
+	}{
+		{"Rocky Linux", "https://dl.rockylinux.org/pub/rocky/", evaluate.RPMKeys},
+		{"AlmaLinux", "https://repo.almalinux.org/almalinux/", evaluate.RPMKeys},
+		{"openSUSE", "https://downloadcontentcdn.opensuse.org/", evaluate.OpenSUSEKeys},
+	} {
+		name, host := c.name, c.host
 		e, ok := by[name]
-		if !ok || len(e.Formats) != 1 || e.Formats[0] != "rpm" || e.Keys != evaluate.RPMKeys || e.Repositories == nil {
+		if !ok || len(e.Formats) != 1 || e.Formats[0] != "rpm" || e.Keys != c.keys || e.Repositories == nil {
 			t.Fatalf("%s: %+v", name, e)
 		}
 		if !e.Repositories(repository.Remote, host) || e.Repositories(repository.Local, "") {

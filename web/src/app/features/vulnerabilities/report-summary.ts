@@ -364,9 +364,9 @@ export function notCoveredReasonText(state: VulnerabilityCheckState, count: numb
         ? $localize`:@@vuln.coverage.reason.unknown-upstream-one:1 has an upstream that is not a known public registry`
         : $localize`:@@vuln.coverage.reason.unknown-upstream:${count}:count: have an upstream that is not a known public registry`;
     case 'no_release':
-      return one
-        ? $localize`:@@vuln.coverage.reason.no-release-one:1\u00a0publishes only into suites or directories that name no release`
-        : $localize`:@@vuln.coverage.reason.no-release:${count}:count:\u00a0publish only into suites or directories that name no release`;
+      return count === 1
+        ? $localize`:@@vuln.coverage.reason.no-release-one:1\u00a0holds only packages outside the releases the advisories name`
+        : $localize`:@@vuln.coverage.reason.no-release:${count}:count:\u00a0hold only packages outside the releases the advisories name`;
     case 'not_an_image':
       return one
         ? $localize`:@@vuln.coverage.reason.not-an-image-one:1\u00a0holds no container image, only other artifacts`

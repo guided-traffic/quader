@@ -1649,6 +1649,10 @@ match.Adapter: method AdvisoryName(string) (string, bool)
 match.Adapter: method AdvisoryVersion(string) (string, bool)
 match.Adapter: method CompareVersions(string, string) (int, error)
 match.Adapter: method Ecosystem() string
+match.BinariesAdapter: embedded QualifiedAdapter
+match.BinariesAdapter: method AdvisoryBinaries(string, []byte) ([]Binary, bool)
+match.Binary: field Fixed string
+match.Binary: field Name string
 match.Entry: method Affects(string) Result
 match.QualifiedAdapter: embedded Adapter
 match.QualifiedAdapter: method AdvisoryQualifiedName(string, string) (string, bool)

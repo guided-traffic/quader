@@ -260,9 +260,9 @@ func layerTable() []layerRule {
 		// The release keys of the presets' distributions, embedded and nothing else (formats/rpm.md R-RPM-017, Q-RPM-61): a leaf so that
 		// the format and the signatures read them one way.
 		{"internal/formats/rpm/keys", layerLeaf},
-		// The keys an RPM package is matched by against Rocky Linux's and AlmaLinux's advisories (formats/rpm.md R-RPM-027): the major
-		// release a release names and the host rule of a remote, standard library only, a leaf so that the format's adapter (edge) and the
-		// scanning's evaluation (domain) spell one key (R-VULN-009).
+		// The keys an RPM package is matched by against Rocky Linux's, AlmaLinux's and openSUSE's advisories (formats/rpm.md R-RPM-027): the
+		// release a package or its path names and the host rule of a remote, standard library only, a leaf so that the format's adapter
+		// (edge) and the scanning's evaluation and report (domain) spell one key (R-VULN-009).
 		{"internal/formats/rpm/advisorykey", layerLeaf},
 		// The apk rule libraries import only errs, internal/formats/untrusted, internal/formats/versionkey, the standard library and each
 		// other: apk's version order and dependency grammar (version), the reader of a v2 package and its signatures (apkfile), the ADB

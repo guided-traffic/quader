@@ -9,28 +9,88 @@ import (
 	"context"
 )
 
+const vulnRPMHolderFacts = `-- name: VulnRPMHolderFacts :many
+SELECT p.repo_id::bigint AS repo_id, p.name::text AS name, pv.version::text AS version, i.path::text AS path,
+       COALESCE(r.config -> 'remote' ->> 'url', '')::text AS upstream
+  FROM (SELECT unnest($1::bigint[]) AS repo_id, unnest($2::text[]) AS name,
+               unnest($3::text[]) AS version) AS h
+  JOIN packages p ON p.repo_id = h.repo_id AND p.name = h.name
+  JOIN repositories r ON r.id = p.repo_id AND r.format = 'rpm' AND r.class = 'remote'
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.version = h.version AND pv.trashed_at IS NULL
+  JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL AND i.kind = 'file'
+ ORDER BY p.repo_id, p.name, pv.version, i.path
+`
+
+type VulnRPMHolderFactsParams struct {
+	RepoIds  []int64
+	Names    []string
+	Versions []string
+}
+
+type VulnRPMHolderFactsRow struct {
+	RepoID   int64
+	Name     string
+	Version  string
+	Path     string
+	Upstream string
+}
+
+// The paths of the live package files of the versions of a report's page, named by repository, package and version (R-VULN-021): what tells
+// a version that stands in no release.
+func (q *Queries) VulnRPMHolderFacts(ctx context.Context, arg VulnRPMHolderFactsParams) ([]VulnRPMHolderFactsRow, error) {
+	rows, err := q.db.Query(ctx, vulnRPMHolderFacts, arg.RepoIds, arg.Names, arg.Versions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VulnRPMHolderFactsRow{}
+	for rows.Next() {
+		var i VulnRPMHolderFactsRow
+		if err := rows.Scan(
+			&i.RepoID,
+			&i.Name,
+			&i.Version,
+			&i.Path,
+			&i.Upstream,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const vulnRPMMissAt = `-- name: VulnRPMMissAt :many
-SELECT p.name::text AS name, p.evr::text AS evr
-  FROM rpm_remote_packages p
- WHERE p.repo_id = $1::bigint AND p.path = $2::text
- ORDER BY p.root
- LIMIT 1
+
+SELECT COALESCE(p.name, '')::text AS name, COALESCE(p.evr, '')::text AS evr, COALESCE(r.config -> 'remote' ->> 'url', '')::text AS upstream
+  FROM repositories r
+  LEFT JOIN LATERAL (SELECT rp.name, rp.evr FROM rpm_remote_packages rp
+                      WHERE rp.repo_id = r.id AND rp.path = $1::text
+                      ORDER BY rp.root LIMIT 1) p ON true
+ WHERE r.id = $2::bigint
 `
 
 type VulnRPMMissAtParams struct {
-	RepoID int64
 	Path   string
+	RepoID int64
 }
 
 type VulnRPMMissAtRow struct {
-	Name string
-	Evr  string
+	Name     string
+	Evr      string
+	Upstream string
 }
 
+// Statements of the vulnerability scanning that read what an RPM package of a remote is matched under (vulnerability-scanning.md R-VULN-009,
+// formats/rpm.md R-RPM-027). They return the raw facts, the <EVR>, the path and the remote's upstream URL; the release and the key are
+// derived by the caller (internal/formats/rpm/advisorykey), so the rule lives in one place.
 // The package a remote's parsed rows name for the path of a remote miss (formats/rpm.md Q-RPM-83, R-VULN-015), as the fill of the path
-// reads it: the row of the first root, none when no row names the path.
+// reads it: the row of the first root, empty when no row names the path.
 func (q *Queries) VulnRPMMissAt(ctx context.Context, arg VulnRPMMissAtParams) ([]VulnRPMMissAtRow, error) {
-	rows, err := q.db.Query(ctx, vulnRPMMissAt, arg.RepoID, arg.Path)
+	rows, err := q.db.Query(ctx, vulnRPMMissAt, arg.Path, arg.RepoID)
 	if err != nil {
 		return nil, err
 	}
@@ -38,7 +98,7 @@ func (q *Queries) VulnRPMMissAt(ctx context.Context, arg VulnRPMMissAtParams) ([
 	items := []VulnRPMMissAtRow{}
 	for rows.Next() {
 		var i VulnRPMMissAtRow
-		if err := rows.Scan(&i.Name, &i.Evr); err != nil {
+		if err := rows.Scan(&i.Name, &i.Evr, &i.Upstream); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -50,11 +110,12 @@ func (q *Queries) VulnRPMMissAt(ctx context.Context, arg VulnRPMMissAtParams) ([
 }
 
 const vulnRPMMissVersions = `-- name: VulnRPMMissVersions :many
-SELECT DISTINCT p.evr::text AS evr
+SELECT p.evr::text AS evr, p.path::text AS path, COALESCE(r.config -> 'remote' ->> 'url', '')::text AS upstream
   FROM rpm_remote_packages p
+  JOIN repositories r ON r.id = p.repo_id
  WHERE p.repo_id = $1::bigint AND p.name = $2::text
    AND (p.evr = $3::text OR regexp_replace(p.evr, '^[0-9]+:', '') = $3::text)
- ORDER BY 1
+ ORDER BY 1, 2
 `
 
 type VulnRPMMissVersionsParams struct {
@@ -63,21 +124,108 @@ type VulnRPMMissVersionsParams struct {
 	Version string
 }
 
-// The <EVR>s a remote's parsed rows list of a version named without a path (formats/rpm.md R-RPM-027, remote-curation.md R-CUR-009): the
-// version may be spelled without the epoch the rows carry.
-func (q *Queries) VulnRPMMissVersions(ctx context.Context, arg VulnRPMMissVersionsParams) ([]string, error) {
+type VulnRPMMissVersionsRow struct {
+	Evr      string
+	Path     string
+	Upstream string
+}
+
+// The <EVR>s and paths a remote's parsed rows list of a version named without a path (formats/rpm.md R-RPM-027, remote-curation.md
+// R-CUR-009): the version may be spelled without the epoch the rows carry.
+func (q *Queries) VulnRPMMissVersions(ctx context.Context, arg VulnRPMMissVersionsParams) ([]VulnRPMMissVersionsRow, error) {
 	rows, err := q.db.Query(ctx, vulnRPMMissVersions, arg.RepoID, arg.Name, arg.Version)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []VulnRPMMissVersionsRow{}
 	for rows.Next() {
-		var evr string
-		if err := rows.Scan(&evr); err != nil {
+		var i VulnRPMMissVersionsRow
+		if err := rows.Scan(&i.Evr, &i.Path, &i.Upstream); err != nil {
 			return nil, err
 		}
-		items = append(items, evr)
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const vulnRPMRepositoryFacts = `-- name: VulnRPMRepositoryFacts :many
+SELECT DISTINCT p.repo_id::bigint AS repo_id, i.parent_path::text AS dir,
+       COALESCE(substring(pv.version FROM '[.+]el[0-9].*$'), '')::text AS evr_end, COALESCE(r.config -> 'remote' ->> 'url', '')::text AS upstream
+  FROM packages p
+  JOIN repositories r ON r.id = p.repo_id AND r.format = 'rpm' AND r.class = 'remote'
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
+  JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL AND i.kind = 'file'
+ WHERE p.repo_id = ANY($1::bigint[])
+ ORDER BY 1, 2, 3
+`
+
+type VulnRPMRepositoryFactsRow struct {
+	RepoID   int64
+	Dir      string
+	EvrEnd   string
+	Upstream string
+}
+
+// What the live packages of the RPM remotes say of their releases, by repository (R-VULN-021, Q-VULN-346): the directories that hold one
+// and the end of the <EVR>s from the first ".el" or "+el" with a number on, each pair once; a remote that holds none is absent.
+func (q *Queries) VulnRPMRepositoryFacts(ctx context.Context, repoIds []int64) ([]VulnRPMRepositoryFactsRow, error) {
+	rows, err := q.db.Query(ctx, vulnRPMRepositoryFacts, repoIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VulnRPMRepositoryFactsRow{}
+	for rows.Next() {
+		var i VulnRPMRepositoryFactsRow
+		if err := rows.Scan(
+			&i.RepoID,
+			&i.Dir,
+			&i.EvrEnd,
+			&i.Upstream,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const vulnRPMVersionFacts = `-- name: VulnRPMVersionFacts :many
+SELECT i.version_id::bigint AS version_id, i.path::text AS path, COALESCE(r.config -> 'remote' ->> 'url', '')::text AS upstream
+  FROM items i
+  JOIN repositories r ON r.id = i.repo_id AND r.format = 'rpm' AND r.class = 'remote'
+ WHERE i.version_id = ANY($1::bigint[])
+   AND i.trashed_at IS NULL AND i.kind = 'file'
+ ORDER BY i.version_id, i.id
+`
+
+type VulnRPMVersionFactsRow struct {
+	VersionID int64
+	Path      string
+	Upstream  string
+}
+
+// The paths of the live package files of the versions.
+func (q *Queries) VulnRPMVersionFacts(ctx context.Context, versionIds []int64) ([]VulnRPMVersionFactsRow, error) {
+	rows, err := q.db.Query(ctx, vulnRPMVersionFacts, versionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VulnRPMVersionFactsRow{}
+	for rows.Next() {
+		var i VulnRPMVersionFactsRow
+		if err := rows.Scan(&i.VersionID, &i.Path, &i.Upstream); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

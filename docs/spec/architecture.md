@@ -3138,7 +3138,7 @@ type VulnerabilityAdapter interface {
 }
 
 // RepositoryEcosystems is the optional part of a VulnerabilityAdapter whose packages belong to one of several OSV ecosystems, which a
-// repository's upstream decides (vulnerability-scanning.md R-VULN-009, ADR-714): RPM's remotes of Rocky Linux and AlmaLinux.
+// repository's upstream decides (vulnerability-scanning.md R-VULN-009, ADR-714): RPM's remotes of Rocky Linux, AlmaLinux and openSUSE.
 type RepositoryEcosystems interface {
 	// Ecosystems names every ecosystem a repository of the format can be matched in, the adapter's Ecosystem first.
 	Ecosystems() []string

@@ -6,7 +6,6 @@ import (
 	"sort"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/advisorykey"
-	rpmkey "github.com/guided-traffic/quader/internal/formats/rpm/advisorykey"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 	"github.com/guided-traffic/quader/internal/vuln/match"
@@ -103,70 +102,6 @@ func (debianKeys) Miss(ctx context.Context, ev *store.Eval, repoID int64, m vuln
 		}
 	}
 	return out, nil
-}
-
-// RPMKeys are the [Keys] of the ecosystems Rocky Linux and AlmaLinux (formats/rpm.md R-RPM-027, Q-RPM-32): a stored package is matched
-// under "<major>/<name>" of the major release its release names, by the rule of internal/formats/rpm/advisorykey; a release that names
-// none is matched by nothing.
-var RPMKeys Keys = rpmKeys{}
-
-type rpmKeys struct{}
-
-func (rpmKeys) Versions(_ context.Context, _ *store.Eval, versions []store.StoredVersion) (map[int64][]Key, error) {
-	out := map[int64][]Key{}
-	for _, v := range versions {
-		if k, ok := rpmkey.KeyOf(v.Name, v.Version); ok {
-			out[v.VersionID] = []Key{{k, v.Version}}
-		}
-	}
-	return out, nil
-}
-
-func (rpmKeys) Stored(_ context.Context, _ *store.Eval, names []string) ([]string, error) {
-	var out []string
-	for _, n := range names {
-		if _, name, ok := rpmkey.SplitKey(n); ok && !slices.Contains(out, name) {
-			out = append(out, name)
-		}
-	}
-	return out, nil
-}
-
-// Miss reads the package and the <EVR> the fill will store the file under (rpm's fillIdentity, Q-RPM-9830): those of the parsed row that
-// names the path, whose <EVR> carries the epoch a file name cannot, else those the file's name says. A question without a path reads the
-// rows of the name and version.
-func (rpmKeys) Miss(ctx context.Context, ev *store.Eval, repoID int64, m vuln.Miss) (MissKeys, error) {
-	var (
-		listed []store.RPMPackage
-		err    error
-	)
-	if m.Path != "" {
-		listed, err = ev.RPMMissAt(ctx, repoID, m.Path)
-	} else {
-		listed, err = ev.RPMMissVersions(ctx, repoID, m.Name, m.Version)
-	}
-	if err != nil {
-		return MissKeys{}, err
-	}
-	return rpmMiss(m, listed), nil
-}
-
-// rpmMiss is what a miss is matched under when listed are the parsed rows of its file; none: the name and version of the miss.
-func rpmMiss(m vuln.Miss, listed []store.RPMPackage) MissKeys {
-	out := MissKeys{Name: m.Name, Stored: []string{m.Version}}
-	if len(listed) == 0 {
-		listed = []store.RPMPackage{{Name: m.Name, EVR: m.Version}}
-	}
-	for _, p := range listed {
-		out.Name = p.Name
-		if !slices.Contains(out.Stored, p.EVR) {
-			out.Stored = append(out.Stored, p.EVR)
-		}
-		if k, ok := rpmkey.KeyOf(p.Name, p.EVR); ok && !slices.Contains(out.Keys, Key{k, p.EVR}) {
-			out.Keys = append(out.Keys, Key{k, p.EVR})
-		}
-	}
-	return out
 }
 
 // keyNames is the set of names the keys of the versions name, in order.
