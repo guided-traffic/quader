@@ -177,13 +177,19 @@ func publicRoot(t *testing.T, vs *ca.VirtualSigstore) []byte {
 func (c *privateSigstore) leaf(t *testing.T, notBefore time.Time) (*x509.Certificate, *ecdsa.PrivateKey) {
 	t.Helper()
 	k := newKey(t)
+	return c.leafOf(t, notBefore, k.Public()), k
+}
+
+// leafOf issues that certificate for a key of the caller's.
+func (c *privateSigstore) leafOf(t *testing.T, notBefore time.Time, pub crypto.PublicKey) *x509.Certificate {
+	t.Helper()
 	u, _ := url.Parse(gitlabIdentity)
 	tmpl := &x509.Certificate{
 		SerialNumber: big.NewInt(time.Now().UnixNano()), NotBefore: notBefore, NotAfter: notBefore.Add(10 * time.Minute),
 		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageCodeSigning},
 		URIs: []*url.URL{u}, ExtraExtensions: gitlabExtensions(t),
 	}
-	return makeCert(t, tmpl, c.inter, k.Public(), c.interKey), k
+	return makeCert(t, tmpl, c.inter, pub, c.interKey)
 }
 
 // signedEntry makes a log entry of the private Sigstore's log with its signed entry timestamp.
@@ -216,8 +222,13 @@ func logEntry(t *testing.T, vs *ca.VirtualSigstore, logID, body []byte, at time.
 
 // hashedRekord is a hashedrekord 0.0.1 body: the artifact's SHA-256, the signature and the PEM of the certificate or key.
 func hashedRekord(digest, sig, pemBytes []byte) []byte {
-	return fmt.Appendf(nil, `{"apiVersion":"0.0.1","kind":"hashedrekord","spec":{"data":{"hash":{"algorithm":"sha256","value":"%s"}},`+
-		`"signature":{"content":"%s","publicKey":{"content":"%s"}}}}`, hex.EncodeToString(digest), base64.StdEncoding.EncodeToString(sig),
+	return hashedRekordOf("sha256", digest, sig, pemBytes)
+}
+
+// hashedRekordOf is a hashedrekord 0.0.1 body that names a digest of the hash alg.
+func hashedRekordOf(alg string, digest, sig, pemBytes []byte) []byte {
+	return fmt.Appendf(nil, `{"apiVersion":"0.0.1","kind":"hashedrekord","spec":{"data":{"hash":{"algorithm":"%s","value":"%s"}},`+
+		`"signature":{"content":"%s","publicKey":{"content":"%s"}}}}`, alg, hex.EncodeToString(digest), base64.StdEncoding.EncodeToString(sig),
 		base64.StdEncoding.EncodeToString(pemBytes))
 }
 

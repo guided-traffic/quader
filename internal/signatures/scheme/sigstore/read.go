@@ -56,6 +56,8 @@ type reading struct {
 	signedDigest []byte
 	digestAlg    string
 	stamps       []scheme.Timestamp
+	// laterDigests are the digests a key added later may need of a no_key signature that names no hash.
+	laterDigests map[string][]byte
 }
 
 // result is the reading as the Result's fields.
@@ -266,7 +268,8 @@ func algorithmName(pub crypto.PublicKey) string {
 	return ""
 }
 
-// hashName names the hash of the signature: a message signature's digest algorithm, a DSSE envelope's SHA-256.
+// hashName names the hash of the signature: a message signature's digest algorithm; SHA-256 for an envelope until a key verifies it over
+// another (signedOver).
 func hashName(o *object) string {
 	if len(o.digest) == 0 {
 		return "SHA-256"

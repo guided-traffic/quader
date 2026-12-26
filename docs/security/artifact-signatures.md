@@ -113,6 +113,11 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
   ([Q-SIG-1251](../spec/signatures.md#q-sig-1251--the-signed-text-of-an-inline-signature-is-the-message-the-object-itself-is)); a NuGet
   signature whose signed attribute names another content type than its content is `invalid`
   ([Q-SIG-1252](../spec/signatures.md#q-sig-1252--a-nuget-signatures-content-type-is-id-data-and-its-attribute-says-so)).
+- **A Sigstore signature is verified with the hash its signer used**, SHA-256, SHA-384 or SHA-512: the one a message signature names, else
+  the hash of the key's curve or SHA-256, by the check and by an ECDSA or RSA key added later alike. `invalid` means that a key
+  Quader reads does not verify it; a key of another curve, size or kind is `unsupported` and named, and called weak only where it is
+  ([Q-SIG-8750](../spec/signatures.md#q-sig-8750--a-sigstore-signature-is-verified-with-the-hash-its-signer-used),
+  [Q-SIG-8751](../spec/signatures.md#q-sig-8751--a-key-quader-does-not-read-is-named-not-called-weak)).
 - **SHA-1 is not accepted, but for an apk package** (H-4164). An OpenPGP or a CMS signature names its hash and is refused before it is
   verified; a gem's names none, so the check verifies it over SHA-256, then over SHA-1, and answers `unsupported`, `weak_algorithm` only
   where the signer's key made every signature. A changed gem stays `invalid`, whatever hash it was signed over

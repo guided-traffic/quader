@@ -222,6 +222,9 @@ type KeyEvidence struct {
 	KeyID string `json:"keyId,omitempty"`
 	// Hash is the hash of the signed digest ("sha256", "sha512", …).
 	Hash string `json:"hash"`
+	// Digests are the digests of the signed bytes by their other hashes ("sha384", "sha512"), of a signature of the Sigstore family that
+	// names no hash and that no known key verified: a key added later verifies the one its signer used (Q-SIG-8750).
+	Digests map[string][]byte `json:"digests,omitempty"`
 }
 
 // ParseChain parses a DER chain of evidence, at most max certificates.

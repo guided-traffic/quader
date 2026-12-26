@@ -40,15 +40,15 @@ func CheckUpload(ctx context.Context, in scheme.Input) (scheme.Output, error) {
 		return refused(in, nil, err)
 	}
 	rd := read(o, in)
-	if err := checkUpload(in, o, rd); err != nil {
+	if err := checkUpload(ctx, in, o, rd); err != nil {
 		return refused(in, rd, err)
 	}
 	return answer(o, rd), nil
 }
 
 // checkUpload runs steps 2 to 4 of the upload's check on a parsed attestation.
-func checkUpload(in scheme.Input, o *object, rd *reading) error {
-	if err := checkContent(in, o); err != nil {
+func checkUpload(ctx context.Context, in scheme.Input, o *object, rd *reading) error {
+	if err := checkContent(ctx, in, o); err != nil {
 		return err
 	}
 	if len(in.Publisher) == 0 {

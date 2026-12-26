@@ -8,9 +8,9 @@
 //
 // The check runs in this order, and the first step that fails decides the state: the object is found and parsed within the bounds of
 // R-SIG-013 (malformed, or unsupported for a bundle version Quader does not read); the read fills the signer (R-SIG-005); a weak algorithm
-// is unsupported; the bundle's digest or the statement's subject must name the subject (digest_mismatch, subject_mismatch); the chain the
-// signature carries must sign its leaf (chain_broken); the signature must verify with the leaf's key or a known key (signature_mismatch,
-// or no_key when no key is known, Q-SIG-23); every log entry and timestamp is verified against every trust root that knows its log or
+// or a key Quader does not read is unsupported; the bundle's digest or the statement's subject must name the subject (digest_mismatch,
+// subject_mismatch); the chain the signature carries must sign its leaf (chain_broken); the signature must verify with the leaf's key or a
+// known key (signature_mismatch, or no_key when no key is known, Q-SIG-23); every log entry and timestamp is verified against every trust root that knows its log or
 // authority (log_entry_invalid, timestamp_invalid; one no root knows leaves time_proof unset, R-SIG-006, R-SIG-007, Q-SIG-41); the leaf
 // must name the publisher a statement names (publisher_mismatch; a kind Quader does not compare is publisher_unknown, R-SIG-080).
 package sigstore
@@ -34,7 +34,7 @@ func Check(ctx context.Context, in scheme.Input) (scheme.Output, error) {
 		return refused(in, nil, err)
 	}
 	rd := read(o, in)
-	if err := checkIntegrity(in, o, rd); err != nil {
+	if err := checkIntegrity(ctx, in, o, rd); err != nil {
 		out, err := refused(in, rd, err)
 		if err == nil && out.Result.Reason == signatures.ReasonPublisherMismatch {
 			// Every Sigstore step passed before the publisher's, the last (R-SIG-084): the job judges this evidence against the public root
@@ -148,7 +148,7 @@ func evidenceOf(o *object, rd *reading) *scheme.Evidence {
 		ev.Chain = append(ev.Chain, c.Raw)
 	}
 	if o.leaf() == nil {
-		ev.Key = &scheme.KeyEvidence{Kind: keyKind(o.sig, rd.key), Signature: o.sig, KeyID: o.hint, Hash: rd.digestAlg}
+		ev.Key = &scheme.KeyEvidence{Kind: keyKind(o.sig, rd.key), Signature: o.sig, KeyID: o.hint, Hash: rd.digestAlg, Digests: rd.laterDigests}
 	}
 	return ev
 }

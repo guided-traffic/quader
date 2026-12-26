@@ -23183,10 +23183,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-305 questions on [spec/signatures.md](spec/signatures.md).
+307 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 305 questions</summary>
+<summary>Q-SIG: 307 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23495,6 +23495,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-2254](spec/signatures.md#q-sig-2254--the-bastions-strip-stays-as-a-second-hold) | The Bastion's strip stays as a second hold | Decided by the development agent on 2026-12-25 | (a) It nulls the three members of every `origin` and deletes `uploader` | — |
 | [Q-SIG-3440](spec/signatures.md#q-sig-3440--a-weak-key-is-called-weak-in-every-trust-anchor-and-a-weak-signatures-words-name-no-algorithm) | A weak key is called weak in every trust anchor, and a weak signature's words name no algorithm | Decided by the development agent on 2026-12-25 | (a) of both. | — |
 | [Q-SIG-4040](spec/signatures.md#q-sig-4040--a-kept-version-counts-while-its-document-verifies) | A kept version counts while its document verifies | Decided by the development agent on 2026-12-25 | (a) Keep each role's document and count its version while it verifies under the metadata the refresh verified | — |
+| [Q-SIG-8750](spec/signatures.md#q-sig-8750--a-sigstore-signature-is-verified-with-the-hash-its-signer-used) | A Sigstore signature is verified with the hash its signer used | Decided by the development agent on 2026-12-25 | (d) A verifier of Quader's own: the named hash, else the hashes a key is used with | — |
+| [Q-SIG-8751](spec/signatures.md#q-sig-8751--a-key-quader-does-not-read-is-named-not-called-weak) | A key Quader does not read is named, not called weak | Decided by the development agent on 2026-12-25 | (a) `version_unsupported`, the detail naming the curve or the kind | — |
 
 </details>
 

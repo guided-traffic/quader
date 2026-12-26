@@ -4,11 +4,13 @@ import (
 	"context"
 	"crypto"
 	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"regexp"
@@ -19,6 +21,7 @@ import (
 	notary "github.com/notaryproject/notation-core-go/signature"
 	_ "github.com/notaryproject/notation-core-go/signature/jws" // registers the JWS envelope
 	"github.com/notaryproject/tspclient-go"
+	"github.com/secure-systems-lab/go-securesystemslib/dsse"
 
 	qopenpgp "github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/signatures"
@@ -319,6 +322,69 @@ func TestR_SIG_008_AnNPMRegistrySignatureIsKnownByAPublicKeyAnchorUntilTheKeyExp
 	expired := key
 	expired.Expires = time.Now().Add(-time.Hour)
 	wantVerdict(t, Judge(stored, anchor(expired), nil), StateUntrusted)
+}
+
+// TestR_SIG_012_AnEnvelopeOfALargeCurveBecomesValidWithItsKey: a DSSE envelope names no hash, so its evidence keeps the digests a key added
+// later may need: a P-384 signature over either of its two usual hashes becomes valid under its key's anchor, whether or not the bundle
+// names the key, and a named key fails only when it verifies none of them. Unit, milliseconds, an envelope of 200 bytes.
+func TestR_SIG_012_AnEnvelopeOfALargeCurveBecomesValidWithItsKey(t *testing.T) {
+	k, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	subject := sha256.Sum256(image)
+	stmt := fmt.Appendf(nil, `{"_type":"https://in-toto.io/Statement/v1","subject":[{"name":"app","digest":{"sha256":%q}}],`+
+		`"predicateType":"https://slsa.dev/provenance/v1","predicate":{}}`, hex.EncodeToString(subject[:]))
+	keySum, _ := hex.DecodeString(pki.KeyID(k.Public()))
+	hint := base64.StdEncoding.EncodeToString(keySum)
+	stored := func(hint string, h crypto.Hash) Signature {
+		w := h.New()
+		w.Write(dsse.PAE("application/vnd.in-toto+json", stmt))
+		sig, err := ecdsa.SignASN1(rand.Reader, k, w.Sum(nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc := fmt.Appendf(nil, `{"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json","verificationMaterial":{"publicKey":{"hint":%q}},`+
+			`"dsseEnvelope":{"payload":%q,"payloadType":"application/vnd.in-toto+json","signatures":[{"sig":%q}]}}`,
+			hint, base64.StdEncoding.EncodeToString(stmt), base64.StdEncoding.EncodeToString(sig))
+		out, err := sigstore.Check(context.Background(), scheme.Input{
+			Scheme: signatures.SchemeSigstoreBundle, Role: signatures.RoleAttestation, Raw: doc, Subject: subject, Limits: scheme.DefaultLimits(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The trust step reads the evidence as the database keeps it.
+		row := signature(t, out, time.Now())
+		row.Evidence = &scheme.Evidence{}
+		if err := json.Unmarshal(out.Result.Evidence, row.Evidence); err != nil || row.State != signatures.StateNoKey {
+			t.Fatalf("state %s, evidence %v", row.State, err)
+		}
+		return row
+	}
+	keyOf := func(pub crypto.PublicKey, sum string) *Scope {
+		return &Scope{Anchors: []anchors.Anchor{{ID: 3, Scope: anchors.ScopeInstallation, Kind: anchors.KindPublicKey, Parsed: &anchors.Parsed{
+			Public: []anchors.ParsedKey{{Key: pub, KeyID: sum, SHA256: pki.KeyID(pub)}},
+		}}}}
+	}
+	other, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, hint := range []string{"", hint} {
+		for _, h := range []crypto.Hash{crypto.SHA256, crypto.SHA384} {
+			v := Judge(stored(hint, h), keyOf(k.Public(), hint), nil)
+			wantVerdict(t, v, StateInternal, 3)
+			if v.Integrity != signatures.StateValid {
+				t.Fatalf("hint %q, %s: integrity %q, want valid by the key added later", hint, h, v.Integrity)
+			}
+		}
+	}
+	if v := Judge(stored(hint, crypto.SHA384), keyOf(other.Public(), hint), nil); v.Integrity != signatures.StateInvalid {
+		t.Fatalf("a named key that verifies no digest: %+v", v)
+	}
+	if v := Judge(stored("", crypto.SHA384), keyOf(other.Public(), ""), nil); v.Integrity != "" || v.State != StateUntrusted {
+		t.Fatalf("a key the bundle does not name: %+v", v)
+	}
 }
 
 func TestR_SIG_008_ABundleOfAPrivateSigstoreIsKnownByItsIdentity(t *testing.T) {

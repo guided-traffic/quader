@@ -203,7 +203,7 @@ func keyKind(pub crypto.PublicKey) (string, error) {
 	case ed25519.PublicKey:
 		return "", pki.Unsupported(signatures.ReasonVersionUnsupported, "an Ed25519 signer, which RubyGems does not sign with")
 	}
-	return "", pki.Unsupported(signatures.ReasonWeakAlgorithm, "a signer's key of a kind Quader does not accept (%T)", pub)
+	return "", pki.Unsupported(signatures.ReasonVersionUnsupported, "a signer's key of a kind Quader does not read (%s)", pki.AlgorithmName(pub))
 }
 
 // shown says what the trust step does not judge of the chain (H-4233): whether each certificate is issued by the next, and whether the

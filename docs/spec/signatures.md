@@ -252,7 +252,7 @@ CREATE INDEX signatures_invalid ON signatures (checked_at) WHERE state = 'invali
   | `valid` | the signature matches its subject; the trust step decides the rest | by the trust step |
   | `no_key` | the signature carries no key (OpenPGP, `npm-registry`, `public-key`, `apk-rsa`, and a Sigstore bundle or an older cosign signature made with a key and no certificate) and no anchor or announced key with the signer's ID is known; the signature cannot be matched with the content yet | "Signed · signer not trusted" |
   | `invalid` | the signature does not match its subject, or a part the scheme requires is broken (a digest mismatch, a payload that names another digest, a certificate chain that does not sign the signature, a log entry that does not verify) | "Invalid signature" |
-  | `unsupported` | a scheme, an algorithm or a version Quader does not read, an OpenPGP signature with a critical notation ([Q-SIG-1250](#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)), or a key or a hash algorithm too weak to trust (`weak_algorithm`, the rule of R-SIG-013; an apk package's `RSA` signature over SHA-1 is read, [Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | no icon; "Scheme not supported", and for `weak_algorithm` "Weak signature algorithm" ([Q-SIG-542](#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause)) |
+  | `unsupported` | a scheme, an algorithm, a kind of key or a version Quader does not read ([Q-SIG-8751](#q-sig-8751--a-key-quader-does-not-read-is-named-not-called-weak)), an OpenPGP signature with a critical notation ([Q-SIG-1250](#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)), or a key or a hash algorithm too weak to trust (`weak_algorithm`, the rule of R-SIG-013; an apk package's `RSA` signature over SHA-1 is read, [Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | no icon; "Scheme not supported", and for `weak_algorithm` "Weak signature algorithm" ([Q-SIG-542](#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause)) |
   | `malformed` | the object does not parse within the bounds of R-SIG-013 | no icon; "Signature could not be read" |
   | `failed` | the check could not run `max_attempts` times (the object store, a subject that went) | no icon; "Not checked yet" |
 
@@ -374,8 +374,8 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
 
 | Scheme | The signature matches its subject when | Content read |
 |---|---|---|
-| `sigstore-bundle` | sigstore-go verifies the bundle's signature with its leaf certificate (or its public key) over the subject's digest or the DSSE payload, the payload's subject digest equals the subject, and every log entry and timestamp the bundle carries verifies against the trust root of an anchor's scope that knows its log or authority (a bundle whose log or authority no trust root knows is `valid` with `time_proof` unset) | none: the digest is the blob's SHA-256 or SHA-512 ([storage.md](storage.md) R-STOR-002) |
-| `cosign-legacy` | the payload names the subject's digest, the signature verifies over the payload with the annotated certificate (or the anchor's public key), the annotated chain signs the certificate, and the annotated log entry's signed timestamp verifies against a trust root of the scope | the payload layer (kilobytes) |
+| `sigstore-bundle` | the bundle's signature verifies with its leaf certificate (or its public key) over the subject's digest or the DSSE payload, with the hash its signer used ([Q-SIG-8750](#q-sig-8750--a-sigstore-signature-is-verified-with-the-hash-its-signer-used)), the payload's subject digest equals the subject, and every log entry and timestamp the bundle carries verifies against the trust root of an anchor's scope that knows its log or authority (a bundle whose log or authority no trust root knows is `valid` with `time_proof` unset) | none: the digest is the blob's SHA-256 or SHA-512 ([storage.md](storage.md) R-STOR-002); the subject once, up to `signatures.max_content_size`, for a message signature that names its SHA-384 |
+| `cosign-legacy` | the payload names the subject's digest, the signature verifies over the payload with the annotated certificate (or the anchor's public key), with the hash its signer used (Q-SIG-8750), the annotated chain signs the certificate, and the annotated log entry's signed timestamp verifies against a trust root of the scope | the payload layer (kilobytes) |
 | `notation-jws`, `notation-cose` | notation-core-go verifies the envelope with its leaf certificate, the chain signs the leaf, the payload's descriptor names the subject's digest and size | none |
 | `nuget-cms` | the CMS signature verifies with its signer's certificate over the signature content, the signed attributes the commitment type requires are there ([NuGet's technical details](https://github.com/NuGet/Home/wiki/Package-Signatures-Technical-Details)), and the content's hash equals the hash of the package's unsigned bytes: the package without the `.signature.p7s` entry's local header, data and central directory record, with the offsets of the later entries and of the central directory as they were before the signature was added; a countersignature verifies over the primary signature's value; the content's declared type is id-data and the signed content-type attribute names it ([Q-SIG-1252](#q-sig-1252--a-nuget-signatures-content-type-is-id-data-and-its-attribute-says-so)) | the package once, streamed, under the format's size limits |
 | `openpgp` | the signature verifies with a known key (R-SIG-008) over the content followed by the packet's trailer; a packet of version 4 or 6, or of version 3 by a version 4 RSA key whose key ID it names, its trailer the type and creation time it hashes, checked under the rules of version 4 ([formats/rpm.md](formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key) Q-RPM-89); a packet with a critical notation is `unsupported`, `version_unsupported` ([Q-SIG-1250](#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)); the signed text of an inline signature is the message the object itself is, with nothing before or after it, else `malformed` ([Q-SIG-1251](#q-sig-1251--the-signed-text-of-an-inline-signature-is-the-message-the-object-itself-is)) | the content once (a Debian release document, an Ansible `MANIFEST.json` with the chain to every file of the archive, a generic file, an RPM package's header, an R package's `SHA256` with every other file held to it) |
@@ -406,7 +406,7 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
   certificate to, `unsupported`) of R-SIG-080.
 - An `invalid` verdict records `signature.invalid` once per signature and counts in `quader_signatures_invalid` (R-SIG-039).
 - **The first step that fails decides** ([Q-SIG-112](#q-sig-112--the-first-step-of-the-check-that-fails-decides)): the object is found and
-  parsed within the bounds; the read; a weak algorithm; the subject or the digest; the chain; the signature; the log entries and
+  parsed within the bounds; the read; a weak algorithm or a key Quader does not read; the subject or the digest; the chain; the signature; the log entries and
   timestamps; the publisher statement (R-SIG-080). A gem's signature tells its hash only once it verified, so a weak one is known at the
   signature's step and not before: a changed gem signed over SHA-1 is `invalid`, a genuine one `weak_algorithm` (Q-GEMS-68). An OpenPGP
   signature whose committed digest does not begin with the packet's hash tag is `invalid` (`digest_mismatch`) without any key; a
@@ -429,6 +429,10 @@ Acceptance criteria:
   bytes and one CentOS Stream 9 header signature of 536 bytes): a version 3 RSA header signature is `valid` with its key, its stored digest
   verifies with a key added later, a changed payload is `digest_mismatch`, MD5 `weak_algorithm`, DSA `version_unsupported`; CentOS
   Stream 9's packet verifies with the preset's key.
+- Unit (`internal/signatures/scheme/sigstore`, `rawkey/pki` and `trust`, 0.6 s together, bytes and keys made by the test): the table of
+  Q-SIG-8750 for ECDSA P-256, P-384 and P-521, RSA and Ed25519, by certificate, by a named key and by a key no hint names; the log entry
+  of a P-384 signature over each of its hashes; an envelope over SHA-384 that is `no_key` until its key is an anchor's; the keys of
+  Q-SIG-8751 with their reason and detail.
 
 ### R-SIG-007 · Time: what proves when a signature was made
 Priority: **P1** · Covers: quader-only
@@ -5514,7 +5518,8 @@ accepts a certificate authority's leaf only with the extended key use `codeSigni
 identity against the alternative names; cert-manager issues ECDSA keys of 256 bits and the usage `code signing` (its API reference). The
 owner's Q-SIG-13 (a) names one identity "for attestations, OCI and the npm registry key". Verified on 2026-12-09: the verifier of a
 certificate's key in sigstore v1.11.1 (`pkg/signature/algorithm_registry.go`, `GetDefaultPublicKeyDetails`) takes ECDSA P-256 with SHA-256,
-P-384 with SHA-384, and RSA PKCS#1 v1.5 of 2048, 3072 and 4096 bits with SHA-256, and sigstore-go v1.4.0 loads that default; npm 11.21.3
+P-384 with SHA-384, and RSA PKCS#1 v1.5 of 2048, 3072 and 4096 bits with SHA-256, and sigstore-go v1.4.0 loads that default (Quader's own
+check takes more, [Q-SIG-8750](#q-sig-8750--a-sigstore-signature-is-verified-with-the-hash-its-signer-used)); npm 11.21.3
 (`lib/utils/verify-signatures.js`) reports every package without a registry signature as missing, exit 1, while the registry lists keys.
 Between 2026-12-09 and 2026-12-23 the key could also be RSA of 2048, 3072 or 4096 bits, for a CA whose profile issues RSA leaves only.
 
@@ -9648,6 +9653,60 @@ Context: an RSA key below 2048 bits answered `public_key` or `certificate` in a 
 
 **Choice:** (a) of both. A key above the largest size an apk remote takes keeps `public_key`: it is not weak. **Applied in the spec:**
 R-SIG-003, R-SIG-015, R-SIG-035, [formats/alpine.md](formats/alpine.md) R-APK-016.
+
+### Q-SIG-8750 · A Sigstore signature is verified with the hash its signer used
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-SIGSTOREP384-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: the integrity check of the Sigstore family used sigstore-go's default verifier, which pairs each curve with one hash. Signers use
+P-384 and P-521 with the curve's hash and with SHA-256, so a genuine signature read `invalid`, while the trust step verified the same one
+where no hint named its key.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The hash that belongs to the curve | Small | A signature over SHA-256 stays `invalid` |
+| (b) `unsupported` for the large curves | No false mismatch | None of them verifies, Quader's own P-384 attestations need an exception |
+| (c) sigstore-go's compatibility verifier in the check too | No code of Quader's | Its rule changes with the library; RSA and a subject named by SHA-384 stay out |
+| (d) A verifier of Quader's own: the named hash, else the hashes a key is used with (chosen) | Every form verifies; one rule for the check and for a key added later | Code to keep |
+
+**Choice:** (d).
+
+| Key | A message signature (the bundle names the hash) | An envelope, cosign's older layout (no hash is named) |
+|---|---|---|
+| ECDSA P-256 | SHA-256, SHA-384 or SHA-512, the named one alone | SHA-256 |
+| ECDSA P-384 | the same | SHA-384, then SHA-256 |
+| ECDSA P-521 | the same | SHA-512, then SHA-256 |
+| RSA of 2048, 3072 or 4096 bits, PKCS #1 v1.5 | the same | SHA-256 |
+| Ed25519 | SHA-512, pre-hashed | the bytes themselves |
+
+The evidence and the signer name the hash that verified, and a bundle converted from cosign's older layout names the payload's digest by
+it, so its log entry and the trust step read the same. A `no_key` signature that names no hash keeps the SHA-384 and SHA-512 of what it
+signs beside the SHA-256 (`KeyEvidence.Digests`): a key added later is tried with its curve's hash, then with SHA-256. An Ed25519 key
+added later verifies none of these: it signs the bytes, and the evidence keeps their digests. sigstore-go keeps the parsing, the log
+entries, the timestamps and the judgement of a Sigstore identity, which knows a certificate's signature over its curve's hash or SHA-256
+only. **Applied in the spec:** R-SIG-006. Code:
+[verifier.go](../../internal/signatures/scheme/sigstore/verifier.go), `SigningHashes` of
+[certs.go](../../internal/signatures/scheme/rawkey/pki/certs.go), `keyVerifies` of [trust.go](../../internal/signatures/trust/trust.go).
+
+### Q-SIG-8751 · A key Quader does not read is named, not called weak
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-SIGSTOREP384-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: every scheme answered `weak_algorithm` for a curve other than P-256, P-384 and P-521 and for any kind of key it does not know,
+although such a key need not be weak; the Sigstore family answered `signature_mismatch` for a key its library does not load.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `version_unsupported`, the detail naming the curve or the kind (chosen) | The reason of an unknown signature algorithm already; the detail is what a person reads | "Version" is a loose word for a key |
+| (b) A reason `key_unsupported` | The exact word | A contract change and a screen for keys hardly anybody signs with; the cases that share the looseness would have to move too |
+| (c) Keep `weak_algorithm` | No work | A sound key is called weak |
+
+**Choice:** (a). `weak_algorithm` stays for an RSA key below the minimum and for DSA. In the Sigstore family the leaf's key or the key a
+hint names is judged before the signature, an RSA key of another size than 2048, 3072 and 4096 bits included; a key no hint names is
+passed over. A certificate whose curve Go's parser does not know stays `malformed`. **Applied in the spec:** R-SIG-003, R-SIG-006. Code:
+`KeyRefusal` of [certs.go](../../internal/signatures/scheme/rawkey/pki/certs.go).
 
 ### H-1176 · Without a current P-256 signing identity, `npm audit signatures` through a virtual npm repository reports local packages as missing a registry signature
 

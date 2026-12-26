@@ -21,6 +21,7 @@ package trust
 
 import (
 	"bytes"
+	"crypto"
 	"crypto/x509"
 	"regexp"
 	"slices"
@@ -33,6 +34,7 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/openpgp"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey"
+	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey/pki"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/sigstore"
 )
 
@@ -399,7 +401,7 @@ func (j *judgement) publicKeyKnows(keys []anchors.ParsedKey) bool {
 	}
 	knows := false
 	for _, k := range try {
-		if _, ok := rawkey.Verify(ev.Key.Kind, k.Key, ev.Key.Hash, j.sig.SignedDigest, ev.Key.Signature); !ok {
+		if !keyVerifies(ev.Key, j.sig.SignedDigest, k.Key) {
 			j.keyFailed = j.keyFailed || counts
 			continue
 		}
@@ -411,6 +413,21 @@ func (j *judgement) publicKeyKnows(keys []anchors.ParsedKey) bool {
 		knows = knows || !rawkey.Expired(k, j.at)
 	}
 	return knows
+}
+
+// keyVerifies reports whether pub verifies a key signature against its stored digest, or against one of the digests the evidence keeps of a
+// signature that names no hash: the ones a signature of this key may be over (pki.SigningHashes, Q-SIG-8750).
+func keyVerifies(ev *scheme.KeyEvidence, signed []byte, pub crypto.PublicKey) bool {
+	if len(ev.Digests) > 0 {
+		for _, h := range pki.SigningHashes(pub) {
+			name := pki.HashKey(h)
+			if _, ok := rawkey.Verify(ev.Kind, pub, name, ev.Digests[name], ev.Signature); ok {
+				return true
+			}
+		}
+	}
+	_, ok := rawkey.Verify(ev.Kind, pub, ev.Hash, signed, ev.Signature)
+	return ok
 }
 
 // sigstoreKnows judges the evidence's bundle against a Sigstore identity anchor: its own trust root, or the public root in use when it

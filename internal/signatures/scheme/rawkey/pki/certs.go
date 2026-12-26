@@ -3,9 +3,12 @@ package pki
 import (
 	"bytes"
 	"crypto"
+	"crypto/dsa" //nolint:staticcheck // read only to name a DSA key of a certificate as weak
+	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
@@ -57,29 +60,61 @@ func CheckCertificate(c *x509.Certificate, l scheme.Limits) error {
 	return CheckKey(c.PublicKey, l)
 }
 
-// CheckKey refuses an RSA key below signatures' least modulus (weak_algorithm) or above its largest (limits_exceeded), a curve other than
-// P-256, P-384 and P-521, and any other kind of key than RSA, ECDSA and Ed25519.
+// CheckKey refuses a key KeyRefusal has a reason against.
 func CheckKey(pub crypto.PublicKey, l scheme.Limits) error {
+	switch reason, detail := KeyRefusal(pub, l); reason {
+	case "":
+		return nil
+	case signatures.ReasonLimitsExceeded:
+		return TooLarge("%s", detail)
+	default:
+		return Unsupported(reason, "%s", detail)
+	}
+}
+
+// KeyRefusal is why a check takes no signature of a key, "" for one it takes: ECDSA on P-256, P-384 and P-521, Ed25519, and RSA within the
+// bounds of R-SIG-013. A short RSA key and DSA are weak (weak_algorithm), an RSA key above the largest modulus is limits_exceeded, and any
+// other curve or kind is one Quader does not read (version_unsupported): the detail names it, for it need not be weak (Q-SIG-8751).
+func KeyRefusal(pub crypto.PublicKey, l scheme.Limits) (reason, detail string) {
 	switch k := pub.(type) {
 	case *rsa.PublicKey:
-		bits := k.N.BitLen()
-		if bits < l.MinRSABits {
-			return Unsupported(signatures.ReasonWeakAlgorithm, "an RSA key of %d bits is below %d", bits, l.MinRSABits)
+		switch bits := k.N.BitLen(); {
+		case bits < l.MinRSABits:
+			return signatures.ReasonWeakAlgorithm, fmt.Sprintf("an RSA key of %d bits is below %d", bits, l.MinRSABits)
+		case bits > l.MaxRSABits:
+			return signatures.ReasonLimitsExceeded, fmt.Sprintf("an RSA key of %d bits is above %d", bits, l.MaxRSABits)
 		}
-		if bits > l.MaxRSABits {
-			return TooLarge("an RSA key of %d bits is above %d", bits, l.MaxRSABits)
-		}
-		return nil
+		return "", ""
 	case *ecdsa.PublicKey:
 		switch k.Curve {
 		case elliptic.P256(), elliptic.P384(), elliptic.P521():
-			return nil
+			return "", ""
 		}
-		return Unsupported(signatures.ReasonWeakAlgorithm, "an ECDSA key on a curve Quader does not accept")
+		return signatures.ReasonVersionUnsupported, fmt.Sprintf("an ECDSA key on the curve %s, which Quader does not read", k.Curve.Params().Name)
 	case ed25519.PublicKey:
-		return nil
+		return "", ""
+	case *dsa.PublicKey:
+		return signatures.ReasonWeakAlgorithm, "a DSA key"
 	}
-	return Unsupported(signatures.ReasonWeakAlgorithm, "a key of a kind Quader does not accept (%T)", pub)
+	return signatures.ReasonVersionUnsupported, fmt.Sprintf("a key of a kind Quader does not read (%s)", AlgorithmName(pub))
+}
+
+// SigningHashes are the hashes a signature of pub may be over when its format names none, in the order they are tried: the hash of the
+// key's curve, then SHA-256; for RSA, SHA-256. An Ed25519 key signs the message itself and has none (Q-SIG-8750).
+func SigningHashes(pub crypto.PublicKey) []crypto.Hash {
+	switch k := pub.(type) {
+	case *ecdsa.PublicKey:
+		switch k.Curve {
+		case elliptic.P384():
+			return []crypto.Hash{crypto.SHA384, crypto.SHA256}
+		case elliptic.P521():
+			return []crypto.Hash{crypto.SHA512, crypto.SHA256}
+		}
+		return []crypto.Hash{crypto.SHA256}
+	case *rsa.PublicKey:
+		return []crypto.Hash{crypto.SHA256}
+	}
+	return nil
 }
 
 // ChainSigns checks that every certificate of a chain (leaf first) is issued by the next: its issuer is the next one's subject and the
@@ -197,7 +232,8 @@ func KeyID(pub crypto.PublicKey) string {
 	return hex.EncodeToString(s[:])
 }
 
-// AlgorithmName names a public key's algorithm as the signer shows it ("ECDSA P-256", "RSA 4096", "Ed25519").
+// AlgorithmName names a public key's algorithm as the signer shows it ("ECDSA P-256", "RSA 4096", "Ed25519"), a kind Quader does not read
+// too ("ML-DSA-65", "X25519").
 func AlgorithmName(pub crypto.PublicKey) string {
 	switch k := pub.(type) {
 	case *ecdsa.PublicKey:
@@ -206,6 +242,12 @@ func AlgorithmName(pub crypto.PublicKey) string {
 		return fmt.Sprintf("RSA %d", k.N.BitLen())
 	case ed25519.PublicKey:
 		return "Ed25519"
+	case *dsa.PublicKey:
+		return "DSA"
+	case *mldsa.PublicKey:
+		return k.Parameters().String()
+	case *ecdh.PublicKey:
+		return fmt.Sprint(k.Curve())
 	}
 	return fmt.Sprintf("%T", pub)
 }

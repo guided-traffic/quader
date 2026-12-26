@@ -2,11 +2,11 @@ package sigstore
 
 import (
 	"bytes"
+	"context"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/rsa"
-	"crypto/sha256"
 	"crypto/x509"
 	"encoding/asn1"
 	"encoding/hex"
@@ -15,10 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/secure-systems-lab/go-securesystemslib/dsse"
 	protocommon "github.com/sigstore/protobuf-specs/gen/pb-go/common/v1"
 	"github.com/sigstore/sigstore-go/pkg/root"
-	"github.com/sigstore/sigstore-go/pkg/verify"
 	"github.com/sigstore/sigstore/pkg/signature"
 	"github.com/sigstore/sigstore/pkg/signature/options"
 
@@ -31,8 +29,8 @@ import (
 // statement (R-SIG-080).
 
 // checkIntegrity runs the integrity check of o against the input; rd gains the key, the proofs and the evidence's parts.
-func checkIntegrity(in scheme.Input, o *object, rd *reading) error {
-	if err := checkContent(in, o); err != nil {
+func checkIntegrity(ctx context.Context, in scheme.Input, o *object, rd *reading) error {
+	if err := checkContent(ctx, in, o); err != nil {
 		return err
 	}
 	if err := checkSigned(in, o, rd); err != nil {
@@ -42,11 +40,11 @@ func checkIntegrity(in scheme.Input, o *object, rd *reading) error {
 }
 
 // checkContent is what the signature says of the subject: no weak algorithm, and it names the subject.
-func checkContent(in scheme.Input, o *object) error {
+func checkContent(ctx context.Context, in scheme.Input, o *object) error {
 	if err := checkAlgorithms(o, in.Limits); err != nil {
 		return err
 	}
-	return checkSubject(o, in)
+	return checkSubject(ctx, o, in)
 }
 
 // checkSigned is who signed and when: the chain signs the leaf, the signature verifies, and every log entry and timestamp a trust root
@@ -63,39 +61,32 @@ func checkSigned(in scheme.Input, o *object, rd *reading) error {
 }
 
 // checkAlgorithms refuses a weak algorithm (unsupported, weak_algorithm: a hash below SHA-256, RSA below signatures' minimum) and an RSA key above the
-// maximum (malformed, limits_exceeded), in every certificate the signature carries (R-SIG-013).
+// maximum (malformed, limits_exceeded), in every certificate the signature carries (R-SIG-013), and a leaf whose key the family verifies
+// nothing with (unsupported, version_unsupported).
 func checkAlgorithms(o *object, l scheme.Limits) error {
-	for _, c := range o.certs {
+	for i, c := range o.certs {
 		switch c.SignatureAlgorithm {
 		case x509.SHA1WithRSA, x509.ECDSAWithSHA1, x509.DSAWithSHA1, x509.MD5WithRSA, x509.MD2WithRSA:
 			return unsupported(signatures.ReasonWeakAlgorithm, "a certificate of the signature is signed with %s", c.SignatureAlgorithm)
 		}
-		if err := checkKey(c.PublicKey, l); err != nil {
+		var err error
+		if _, isRSA := c.PublicKey.(*rsa.PublicKey); i == 0 {
+			err = checkKey(c.PublicKey, l)
+		} else if isRSA {
+			err = boundKey(c.PublicKey, l)
+		}
+		if err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// checkKey bounds an RSA key: below MinRSABits is weak, above MaxRSABits is refused.
-func checkKey(pub crypto.PublicKey, l scheme.Limits) error {
-	k, ok := pub.(*rsa.PublicKey)
-	if !ok {
-		return nil
-	}
-	switch bits := k.N.BitLen(); {
-	case bits < l.MinRSABits:
-		return unsupported(signatures.ReasonWeakAlgorithm, "an RSA key of %d bits is below %d bits", bits, l.MinRSABits)
-	case bits > l.MaxRSABits:
-		return tooLarge("an RSA key of %d bits is above %d bits", bits, l.MaxRSABits)
-	}
-	return nil
-}
-
 // checkSubject checks that the signature names the subject and sets the artifact digest it is checked against: a message signature's
-// digest is the subject's SHA-256 (or SHA-512) or, for cosign's simple signing, the payload's, whose docker-manifest-digest must be the
-// subject; a statement must name the subject's SHA-256 or SHA-512 among its subjects (npm's provenance names the tarball by SHA-512).
-func checkSubject(o *object, in scheme.Input) error {
+// digest is the subject's SHA-256, SHA-512 or SHA-384 (computed for the check, Q-SIG-8750) or, for cosign's simple signing, the payload's,
+// whose docker-manifest-digest must be the subject; a statement must name the subject's SHA-256 or SHA-512 among its subjects (npm's
+// provenance names the tarball by SHA-512).
+func checkSubject(ctx context.Context, o *object, in scheme.Input) error {
 	if o.legacy != nil {
 		want := "sha256:" + hex.EncodeToString(in.Subject[:])
 		if !strings.EqualFold(o.legacy.Critical.Image.DockerManifestDigest, want) {
@@ -116,14 +107,28 @@ func checkSubject(o *object, in scheme.Input) error {
 		o.artifactAlg, want = "sha256", in.Subject[:]
 	case protocommon.HashAlgorithm_SHA2_512:
 		o.artifactAlg, want = "sha512", in.SubjectSHA512
+	case protocommon.HashAlgorithm_SHA2_384:
+		sum, err := subjectSHA384(ctx, in)
+		if err != nil {
+			return err
+		}
+		if sum == nil {
+			return digestNotKept(o)
+		}
+		o.artifactAlg, want = "sha384", sum
 	default:
-		return unsupported(signatures.ReasonVersionUnsupported, "the message digest algorithm %s is not one Quader keeps of a subject", o.digestAlg)
+		return digestNotKept(o)
 	}
 	if len(want) == 0 || !bytes.Equal(o.digest, want) {
 		return invalid(signatures.ReasonDigestMismatch, "the signature's digest is not the digest of the content")
 	}
 	o.artifactDigest = want
 	return nil
+}
+
+// digestNotKept is a message signature whose digest Quader cannot compare with the subject.
+func digestNotKept(o *object) error {
+	return unsupported(signatures.ReasonVersionUnsupported, "the message digest algorithm %s is not one Quader keeps of a subject", o.digestAlg)
 }
 
 // checkStatement looks for the subject among a statement's subjects, by SHA-256 first, then by SHA-512.
@@ -162,38 +167,24 @@ func checkChain(o *object) error {
 // first). No known key: the signature is no_key and keeps what a key added later verifies it against (Q-SIG-23). It answers the trust
 // material of the key the log entries are compared with.
 func checkSignature(o *object, in scheme.Input, rd *reading) (root.TrustedMaterial, error) {
-	sc, err := o.b.SignatureContent()
-	if err != nil {
-		return nil, malformed("the bundle's signature does not parse")
-	}
-	vc, err := o.b.VerificationContent()
-	if err != nil {
-		return nil, malformed("the bundle's certificate or key does not parse")
-	}
-	digests := []verify.ArtifactDigest{{Algorithm: o.artifactAlg, Digest: o.artifactDigest}}
-	run := func(tm root.TrustedMaterial) error {
-		if o.stmt != nil {
-			return verify.VerifySignature(sc, vc, tm)
-		}
-		return verify.VerifySignatureWithArtifactDigests(sc, vc, tm, digests)
-	}
-	if o.leaf() != nil {
-		if err := run(&root.BaseTrustedMaterial{}); err != nil {
+	if leaf := o.leaf(); leaf != nil {
+		h, ok := o.verifiedBy(leaf.PublicKey)
+		if !ok {
 			return nil, invalid(signatures.ReasonSignatureMismatch, "the signature does not verify with the certificate's key")
 		}
-		return nil, nil
+		return nil, signedOver(o, rd, h)
 	}
 	rd.signedDigest = signedDigest(o)
 	if o.stmt == nil {
 		rd.digestAlg = o.artifactAlg
 	}
-	return checkKeySignature(o, in, rd, run)
+	return checkKeySignature(o, in, rd)
 }
 
 // checkKeySignature verifies a key-signed bundle with the known keys: the keys its hint names first, every key when the hint names none
-// (or there is no hint). A named key that does not verify it is signature_mismatch; no key that verifies it is no_key, whose log entries
-// are compared with the key the log recorded.
-func checkKeySignature(o *object, in scheme.Input, rd *reading, run func(root.TrustedMaterial) error) (root.TrustedMaterial, error) {
+// (or there is no hint). A named key Quader does not read is unsupported, one that does not verify the signature signature_mismatch; no
+// key that verifies it is no_key, whose log entries are compared with the key the log recorded.
+func checkKeySignature(o *object, in scheme.Input, rd *reading) (root.TrustedMaterial, error) {
 	var named, others []anchors.ParsedKey
 	for _, k := range in.Keys.Public {
 		if hintMatches(o.hint, k.Key, k.SHA256, k.KeyID) {
@@ -206,28 +197,36 @@ func checkKeySignature(o *object, in scheme.Input, rd *reading, run func(root.Tr
 	if len(named) > 0 {
 		try = named
 	}
+	var unread error
 	for _, k := range try {
-		tm, err := keyMaterial(o, k.Key)
-		if err != nil {
+		if err := checkKey(k.Key, in.Limits); err != nil {
+			unread = err
 			continue
 		}
-		if run(tm) == nil {
-			return tm, keyFound(in, rd, k)
+		h, ok := o.verifiedBy(k.Key)
+		if !ok {
+			continue
 		}
+		tm, err := keyMaterial(o, k.Key)
+		if err != nil {
+			return nil, err
+		}
+		keyFound(rd, k)
+		return tm, signedOver(o, rd, h)
 	}
-	if len(named) > 0 {
+	switch {
+	case len(named) > 0 && unread != nil:
+		return nil, unread
+	case len(named) > 0:
 		return nil, invalid(signatures.ReasonSignatureMismatch, "the signature does not verify with the key its hint names")
 	}
-	rd.noKey = true
+	rd.noKey, rd.laterDigests = true, o.laterDigests()
 	rd.signer.Detail = joinDetail(rd.signer.Detail, "no known key verifies this signature yet")
-	return loggedKeyMaterial(o), nil
+	return loggedKeyMaterial(o)
 }
 
 // keyFound records the key that verified a key-signed bundle.
-func keyFound(in scheme.Input, rd *reading, k anchors.ParsedKey) error {
-	if err := checkKey(k.Key, in.Limits); err != nil {
-		return err
-	}
+func keyFound(rd *reading, k anchors.ParsedKey) {
 	id := k.SHA256
 	if id == "" {
 		id = keyID(k.Key)
@@ -238,10 +237,9 @@ func keyFound(in scheme.Input, rd *reading, k anchors.ParsedKey) error {
 	if k.KeyID != "" {
 		rd.keyIDs = appendUnique(rd.keyIDs, k.KeyID)
 	}
-	return nil
 }
 
-// keyMaterial is trust material that holds one key under the bundle's hint, as sigstore-go asks for it.
+// keyMaterial is trust material that holds one key under the bundle's hint, as sigstore-go asks for it to compare a log entry's key with.
 func keyMaterial(o *object, pub crypto.PublicKey) (root.TrustedMaterial, error) {
 	var opts []signature.LoadOption
 	if o.stmt == nil {
@@ -257,23 +255,28 @@ func keyMaterial(o *object, pub crypto.PublicKey) (root.TrustedMaterial, error) 
 
 // loggedKeyMaterial is the key a log entry of a no_key bundle recorded: the entry is checked for its own consistency with the bundle
 // (its signature and digest), which proves when it was logged and nothing about who signed.
-func loggedKeyMaterial(o *object) root.TrustedMaterial {
+//
+// The hash the logged key verifies over is the one the entry names, so a bundle converted from cosign's older layout takes it.
+func loggedKeyMaterial(o *object) (root.TrustedMaterial, error) {
 	entries, err := o.b.TlogEntries()
 	if err != nil || len(entries) == 0 {
-		return nil
+		return nil, nil //nolint:nilerr // prove reports an entry that does not parse
 	}
 	pub, ok := entries[0].PublicKey().(crypto.PublicKey)
 	if !ok || pub == nil {
-		return nil
+		return nil, nil
 	}
 	if _, isCert := pub.(*x509.Certificate); isCert {
-		return nil
+		return nil, nil
 	}
 	tm, err := keyMaterial(o, pub)
 	if err != nil {
-		return nil
+		return nil, nil //nolint:nilerr // a key sigstore-go does not load compares with nothing
 	}
-	return tm
+	if h, ok := o.verifiedBy(pub); ok && h != 0 {
+		return tm, o.nameHash(h)
+	}
+	return tm, nil
 }
 
 // signedDigest is what a key signature commits to (Q-SIG-23): a message signature's digest, or the SHA-256 of a DSSE envelope's
@@ -282,8 +285,7 @@ func signedDigest(o *object) []byte {
 	if o.stmt == nil {
 		return o.digest
 	}
-	s := sha256.Sum256(dsse.PAE(o.payloadType, o.payload))
-	return s[:]
+	return sha256Of(o.signedBytes())
 }
 
 // keyKind is the kind of a key signature for the evidence: by the key when one verified it, else by the signature's encoding (an ASN.1

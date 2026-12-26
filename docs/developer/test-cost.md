@@ -7035,3 +7035,15 @@ No integration case, no end-to-end case and no client. With 25 formats nothing g
 format stored it. The times of real archives before and after, and the comparison with Python's `zipfile`, are measurements, in
 [R-MAL-007](../spec/malware-scanning.md#r-mal-007--the-malware-scanner-what-it-unpacks-and-what-it-hands-to-clamd) and
 [Q-MAL-21410](../spec/malware-scanning.md#q-mal-21410--a-zip-inside-the-blob-is-read-member-by-member-as-the-blob-is).
+
+## 330. What the hashes of a Sigstore signature and the names of an unread key add (SRF-SIGSTOREP384-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/scheme/sigstore` | `TestR_SIG_006_ASigstoreSignatureVerifiesWithTheHashItsSignerUsed` (39 signatures, each by certificate and by key), `TestR_SIG_006_ASubjectNamedBySHA384IsHashedWithinItsBound`, `TestR_SIG_006_AKeyTheSigstoreFamilyDoesNotReadIsUnsupportedAndNamed`, `TestR_SIG_007_ALogEntryOfALargeCurvesSignatureProvesItsTime` | 0.6 s together, most of it two RSA keys | documents of about a kilobyte | under 1 s in the unit tier |
+| Unit, `internal/signatures/scheme/rawkey/pki` | `TestR_SIG_006_AKeyIsWeakOnlyWhenItIsAndElseNamed`, 11 keys | 0.01 s | keys made in the test, no RSA key generated | none measurable |
+| Unit, `internal/signatures/trust` | `TestR_SIG_012_AnEnvelopeOfALargeCurveBecomesValidWithItsKey` | 0.01 s | an envelope of 200 bytes | none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats nothing grows: the schemes are the same for every format.

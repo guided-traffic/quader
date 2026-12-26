@@ -18,9 +18,9 @@ A signed version carries a badge beside its number and in its page's head; a sig
 | **Signed** | No anchor knows the signer or its key yet, or an administrator blocked it (**Signed · signer not trusted**) |
 | **Invalid signature** | The only signatures do not match the content or the named publisher |
 
-Without a badge the details say **Not checked yet**, **Scheme not supported**, **Weak signature algorithm** (key or hash too weak) or
-**No signature**; beside a registry's signature or a receipt, **No signature of the publisher**. A registry's signature is no badge; a
-file's **Signature** and its entry name it: **Registry signature verified**.
+Without one the details say **Not checked yet**, **Scheme not supported** (or its key, see **Verifier's note**),
+**Weak signature algorithm** (key or hash) or **No signature**; beside a registry's signature or a receipt, **No signature of the
+publisher**. A registry's signature is no badge; a file's **Signature** and its entry name it: **Registry signature verified**.
 
 The tab **Signatures** names the origin, to your company the uploader, and each signature's signer, time, certificate, anchor and CI job
 (**Published from**). A virtual repository lists each readable member.
@@ -53,9 +53,9 @@ The tab **Signatures** names the origin, to your company the uploader, and each 
 something asks first, with numbers and examples. Who manages the repository or reads its settings sees the accepted anchors, every reader the
 decision.
 
-A refused download gets `signature_not_verified`; the version's page shows a banner with the reason, its tab **Files** says **Refused here**.
+A refused download gets `signature_not_verified`; the version's page shows a banner saying why, its tab **Files** says **Refused here**.
 An unsigned Ansible collection offers **Add signature** to its publishers. A multi-platform image is decided
-per platform: a passing one is served by digest. A version still being checked makes the client retry.
+per platform: a passing one is served by digest. A version being checked makes the client retry.
 Whoever may push an image may read it unsigned to sign it, audited. A holder of `vulnerabilities:triage` can
 **Release for this repository** with a reason; it holds until withdrawn, even if its signer is blocked.
 
