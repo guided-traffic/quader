@@ -167,7 +167,7 @@ func (t *twin) Listed(_ context.Context, repoID int64) ([]rows.Listed, error) {
 	defer t.mu.Unlock()
 	var out []rows.Listed
 	for _, f := range t.files {
-		if f.RepoID != repoID || f.State != rows.StateLive || f.Yanked {
+		if f.RepoID != repoID || f.State != rows.StateLive || f.Yanked || f.Unread {
 			continue
 		}
 		g := t.gems[t.gem(repoID, f.Fold)]
@@ -184,7 +184,7 @@ func (t *twin) Spec(_ context.Context, repoID int64, fold, version, platform str
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for _, f := range t.files {
-		if f.RepoID == repoID && f.Fold == fold && f.Version == version && f.Platform == platform && f.State == rows.StateLive {
+		if f.RepoID == repoID && f.Fold == fold && f.Version == version && f.Platform == platform && f.State == rows.StateLive && !f.Unread {
 			return f, true, nil
 		}
 	}
@@ -223,7 +223,7 @@ func (t *twin) ViewFiles(_ context.Context, versionIDs []int64, spec bool) ([]ro
 			_ = json.Unmarshal(f.Spec, &s)
 			vf := rows.ViewFile{
 				VersionID: id, Platform: f.Platform, SHA256: f.SHA256, Size: f.Size, Attestations: f.Attestations, Yanked: f.Yanked,
-				YankReason: f.YankReason,
+				YankReason: f.YankReason, Unread: f.Unread,
 			}
 			if s.Summary != nil {
 				vf.Summary = *s.Summary
@@ -317,7 +317,7 @@ func (t *twin) CopyFile(_ context.Context, _ formats.Tx, c rows.CopiedFile) (boo
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	i := t.file(c.FromRepoID, c.Fold, c.Version, c.Platform)
-	if i < 0 || t.files[i].State != rows.StateLive {
+	if i < 0 || t.files[i].State != rows.StateLive || t.files[i].Unread {
 		return false, nil
 	}
 	f := t.files[i]

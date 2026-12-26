@@ -16,14 +16,17 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rubygems/index"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // What a remote records of a .gem it stores (R-GEMS-015 to R-GEMS-017, R-GEMS-025): the gem read as a push's is (InspectFill), then in the
 // fill's transaction the version with the .gem linked, its properties, the file's row with its specification and its line as the
 // upstream's info wrote it, and what the version declares (its dependencies and its Ruby, from the specifications of its live files), so
 // that the screens, the cleanup rules, the held lines of info and the version's dependencies see a remote's files as a local's. A .gem whose gem the
-// upstream's info did not list is recorded with the line its specification gives and the property gem.unchecked (R-GEMS-017). No event is
-// recorded and nothing is claimed: no one in Quader published anything. A .rz is kept as a file of no version.
+// upstream's info did not list is recorded with the line its specification gives and the property gem.unchecked (R-GEMS-017). A .gem Quader
+// does not read is a version like any other, by what its path says: its row says that it was not read, so a block, the report and the
+// cleanup rules reach it, and no document Quader writes lists it (Q-GEMS-2010). No event is recorded and nothing is claimed: no one in
+// Quader published anything. A .rz is kept as a file of no version.
 //
 //	.gem fill ─▶ InspectFill: gemfile.Read, the file held to its path ─▶ OnCommit: the package, the version, the properties, the row,
 //	                                                                               the version's facts
@@ -40,8 +43,9 @@ type filledGem struct {
 	specJSON []byte
 	// unread is the reader's code for a .gem it refused, "" for one it read; spec and specJSON are then empty.
 	unread string
-	// part is the last part of the path's file name (names.Full), by which the upstream's index lists the file and the row keeps it.
-	part string
+	// full is what the path names: the gem, the version and the last part of the file name, by which the upstream's index lists the file and
+	// the row keeps it. A .gem that was read is held to it, one that was not is known by it alone.
+	full names.Full
 }
 
 // InspectsFill implements [formats.FillInspector]: every .gem a remote fetches.
@@ -53,9 +57,9 @@ func (remoteAdapter) StreamsFill(p formats.Path) bool { return classifyRemote(p)
 
 // InspectFill implements [formats.FillInspector] (R-GEMS-004, Q-GEMS-42): the .gem read within the format's bounds after the engine held
 // it to its line's checksum. A .gem that is not the file its path names (names.ParseGemPath, servedAs) is 502 upstream_package_mismatch and
-// is not stored. One Quader does not read, outside the reader's bounds or grammar, is stored as it came, without a version and a row and with
-// the reader's code as its property gem.unread: the client reads it as rubygems.org serves it; at a content address it is held to the
-// address first.
+// is not stored. One Quader does not read, outside the reader's bounds or grammar, is stored as it came, as the version its path names and
+// with the reader's code as its property gem.unread (Q-GEMS-2010): the client reads it as rubygems.org serves it; at a content address it is
+// held to the address first.
 func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	if classifyRemote(p) != pathGem {
 		return nil, nil
@@ -74,7 +78,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 				return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch,
 					"The upstream's "+gemFile(p.Path)+" is not the file its content address names; it is not stored.")
 			}
-			return &formats.Inspection{Payload: &filledGem{unread: e.Code}}, nil
+			return &formats.Inspection{Payload: &filledGem{unread: e.Code, full: full}}, nil
 		}
 		return nil, err
 	}
@@ -92,7 +96,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 	}
 	return &formats.Inspection{
 		Package: g.Spec.Name, Version: g.Spec.Version.String(), Properties: properties(g.Spec),
-		Payload: &filledGem{spec: g.Spec, specJSON: specJSON, part: full.Platform},
+		Payload: &filledGem{spec: g.Spec, specJSON: specJSON, full: full},
 	}, nil
 }
 
@@ -109,19 +113,51 @@ func addresses(part string, sum []byte) bool {
 }
 
 // ownLine is the line of a filled .gem the stored info file does not list: its specification's, under the last part of its path, with the
-// specification's platform as the key platform where that part is a content address (R-GEMS-005).
+// specification's platform as the key platform where that part is a content address (R-GEMS-005). Of a .gem Quader did not read it is the
+// path's facts and the checksum; the row keeps it and nothing serves it.
 func ownLine(g *filledGem, checksum string, at time.Time) string {
+	if g.unread != "" {
+		return index.InfoLine{
+			Version: g.full.Version.String(), Platform: indexPlatform(g.full.Platform), Checksum: checksum, CreatedAt: at.UTC().Format(time.RFC3339),
+		}.String()
+	}
 	l := index.FromSpec(g.spec, checksum, at)
-	l.Platform = indexPlatform(g.part)
-	if names.Address(g.part) {
+	l.Platform = indexPlatform(g.full.Platform)
+	if names.Address(g.full.Platform) {
 		l.BuiltFor = g.spec.Platform
 	}
 	return l.String()
 }
 
-// commitFill records a .gem a remote stored. A .rz records nothing. A .gem Quader does not read gets gem.unread, with
-// gem.unchecked where nothing held it either, and no version and no row. A gem whose name the remote holds in another spelling records
-// nothing: an upstream serves one spelling per name, so it is a file of a name the upstream renamed.
+// properties are the item properties of a filled .gem: those of the specification, or, for a .gem Quader did not read, gem.unread and the
+// name and the version of its path; gem.unchecked where nothing held the .gem.
+func (g *filledGem) properties(c formats.CommitEvent) map[string]string {
+	props := map[string]string{propUnread: g.unread, propName: g.full.Name, propVersion: g.full.Version.String()}
+	if g.unread == "" {
+		props = properties(g.spec)
+	}
+	if !heldToLine(c) {
+		props[propUnchecked] = "true"
+	}
+	return props
+}
+
+// row is the row of a filled .gem without its line, published at at.
+func (g *filledGem) row(c formats.CommitEvent, at time.Time) rows.File {
+	r := rows.File{
+		RepoID: c.Repo.ID, Fold: names.Fold(g.full.Name), Name: g.full.Name, Version: g.full.Version.String(), Platform: g.full.Platform,
+		Size: c.Size, Prerelease: g.full.Version.Prerelease(), Spec: g.specJSON, State: rows.StateLive, PublishedAt: at,
+	}
+	if g.unread != "" {
+		r.Spec, r.Unread = []byte(rows.NoSpec), true
+	}
+	copy(r.SHA256[:], c.Digests.SHA256)
+	return r
+}
+
+// commitFill records a .gem a remote stored, one Quader did not read as the version its path names (Q-GEMS-2010). A .rz records nothing.
+// A gem whose name the remote holds in another spelling records nothing, or that it was not read (gem.unread): an upstream serves one
+// spelling per name, so it is a file of a name the upstream renamed.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if classifyRemote(c.Path) != pathGem || c.Inspection == nil {
 		return nil
@@ -130,25 +166,27 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if !ok {
 		return nil
 	}
-	if g.unread != "" {
-		props := map[string]string{propUnread: g.unread}
-		if !heldToLine(c) {
-			props[propUnchecked] = "true"
-		}
-		return c.Packages.SetProperties(ctx, c.Item, props)
-	}
 	st, err := portOf(c.Data)
 	if err != nil {
 		return err
 	}
-	name, version := g.spec.Name, g.spec.Version.String()
+	name, version := g.full.Name, g.full.Version.String()
 	// The package row lock first, then the fold's row, in the order of a push.
 	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, name, name)
 	if err != nil {
 		return err
 	}
-	if held, err := st.LockGem(ctx, tx, c.Repo.ID, names.Fold(name), name); err != nil || held != name {
+	held, err := st.LockGem(ctx, tx, c.Repo.ID, names.Fold(name), name)
+	if err != nil {
 		return err
+	}
+	if held == name || g.unread != "" {
+		if err := c.Packages.SetProperties(ctx, c.Item, g.properties(c)); err != nil {
+			return err
+		}
+	}
+	if held != name {
+		return nil
 	}
 	live, err := c.Packages.Versions(ctx, pkg)
 	if err != nil {
@@ -162,24 +200,8 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	row := rows.File{
-		RepoID: c.Repo.ID, Fold: names.Fold(name), Name: name, Version: version, Platform: g.part,
-		Size: c.Size, Prerelease: g.spec.Version.Prerelease(), Spec: g.specJSON, State: rows.StateLive, PublishedAt: at,
-	}
-	copy(row.SHA256[:], c.Digests.SHA256)
-	props := properties(g.spec)
-	if !heldToLine(c) {
-		props[propUnchecked] = "true"
-	}
-	line, found, err := upstreamLine(ctx, st, tx, c.Repo.ID, listed{name: name, version: version, platform: g.part}, row.SHA256)
-	if err != nil {
-		return err
-	}
-	if !found {
-		line = ownLine(g, hex.EncodeToString(row.SHA256[:]), at)
-	}
-	row.Line = line
-	if err := c.Packages.SetProperties(ctx, c.Item, props); err != nil {
+	row := g.row(c, at)
+	if row.Line, err = filledLine(ctx, st, tx, g, row); err != nil {
 		return err
 	}
 	if err := st.PutFile(ctx, tx, row); err != nil {
@@ -188,6 +210,20 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	// What the version declares is what its live files declare together, read from the specifications the fills kept: no request to the
 	// upstream beyond the .gem's own (R-GEMS-025).
 	return st.PutVersionFacts(ctx, tx, int64(vid), c.Repo.ID, names.Fold(name), version)
+}
+
+// filledLine is the line the row of a filled .gem keeps: the upstream's own where its stored info file lists these bytes, else ownLine's. A
+// .gem Quader did not read keeps the upstream's only where the database takes it as it stands, because nothing serves that line and the
+// .gem is stored whatever its upstream wrote of it.
+func filledLine(ctx context.Context, st Store, tx formats.Tx, g *filledGem, row rows.File) (string, error) {
+	line, found, err := upstreamLine(ctx, st, tx, row.RepoID, listed{name: row.Name, version: row.Version, platform: row.Platform}, row.SHA256)
+	if err != nil {
+		return "", err
+	}
+	if !found || row.Unread && storedtext.Clean(line) != line {
+		line = ownLine(g, hex.EncodeToString(row.SHA256[:]), row.PublishedAt)
+	}
+	return line, nil
 }
 
 // joinFilled links the .gem to the live version of its string, or creates the version with the .gem as its lead. It returns the version.

@@ -26,7 +26,7 @@ FOR UPDATE;
 
 -- name: RubyGemsFiles :many
 -- Every file of a gem, in any state, without its specification: the push's checks (R-GEMS-010), the info file (R-GEMS-005), the yank.
-SELECT g.name, f.version, f.platform, f.sha256, f.size, f.prerelease, f.info_line, f.attestations, f.yanked,
+SELECT g.name, f.version, f.platform, f.sha256, f.size, f.prerelease, f.unread, f.info_line, f.attestations, f.yanked,
        f.yank_reason, f.state, f.published_at, f.removed_at
 FROM rubygems_files f
 JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
@@ -36,15 +36,15 @@ ORDER BY f.version, f.platform;
 -- name: RubyGemsPutFile :execrows
 -- Records a stored .gem as live, published at the time of the commit in microseconds since the epoch. A row of the same name, version and platform that is no longer live (a tombstone the format checked
 -- under the gem's lock) becomes live again with the new push's fields.
-INSERT INTO rubygems_files (repo_id, name_fold, version, platform, sha256, size, prerelease, spec, info_line,
+INSERT INTO rubygems_files (repo_id, name_fold, version, platform, sha256, size, prerelease, spec, unread, info_line,
                             attestations, yanked, yank_reason, published_at)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name_fold)::text, sqlc.arg(version)::text, sqlc.arg(platform)::text,
         sqlc.arg(sha256)::bytea, sqlc.arg(size)::bigint, sqlc.arg(prerelease)::boolean,
-        sqlc.arg(spec)::jsonb, sqlc.arg(info_line)::text, sqlc.arg(attestations)::boolean, sqlc.arg(yanked)::boolean,
+        sqlc.arg(spec)::jsonb, sqlc.arg(unread)::boolean, sqlc.arg(info_line)::text, sqlc.arg(attestations)::boolean, sqlc.arg(yanked)::boolean,
         sqlc.arg(yank_reason)::text, timestamptz 'epoch' + sqlc.arg(published_at_us)::bigint * interval '1 microsecond')
 ON CONFLICT (repo_id, name_fold, version, platform) DO UPDATE
    SET sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
-       prerelease = EXCLUDED.prerelease, spec = EXCLUDED.spec, info_line = EXCLUDED.info_line, attestations = EXCLUDED.attestations,
+       prerelease = EXCLUDED.prerelease, spec = EXCLUDED.spec, unread = EXCLUDED.unread, info_line = EXCLUDED.info_line, attestations = EXCLUDED.attestations,
        yanked = EXCLUDED.yanked, yank_reason = EXCLUDED.yank_reason, published_at = EXCLUDED.published_at, changed_at = now(),
        state = 'live', removed_at = NULL
  WHERE rubygems_files.state <> 'live';
@@ -64,45 +64,47 @@ UPDATE rubygems_files
 
 -- name: RubyGemsListed :many
 -- The files a repository lists, the live files of unyanked versions, with their gems' spellings and info MD5s, by the gem's name in bytes:
--- versions, names and the specs files (R-GEMS-005, R-GEMS-006).
+-- versions, names and the specs files (R-GEMS-005, R-GEMS-006). A remote's file Quader did not read is in none of them (R-GEMS-017).
 SELECT g.name_fold, g.name, g.info_md5, f.version, f.platform, f.prerelease
 FROM rubygems_files f
 JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
-WHERE f.repo_id = sqlc.arg(repo_id)::bigint AND f.state = 'live' AND NOT f.yanked
+WHERE f.repo_id = sqlc.arg(repo_id)::bigint AND f.state = 'live' AND NOT f.yanked AND NOT f.unread
 ORDER BY g.name, f.version, f.platform;
 
 -- name: RubyGemsSpec :many
--- A live file with its kept specification, for its .rz (R-GEMS-006).
+-- A live file with its kept specification, for its .rz (R-GEMS-006); none for a file Quader did not read.
 SELECT g.name, f.sha256, f.size, f.prerelease, f.spec::text AS spec, f.info_line, f.attestations, f.yanked,
        f.yank_reason, f.published_at
 FROM rubygems_files f
 JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
 WHERE f.repo_id = sqlc.arg(repo_id)::bigint AND f.name_fold = sqlc.arg(name_fold)::text AND f.version = sqlc.arg(version)::text
-  AND f.platform = sqlc.arg(platform)::text AND f.state = 'live';
+  AND f.platform = sqlc.arg(platform)::text AND f.state = 'live' AND NOT f.unread;
 
 -- name: RubyGemsVersionSpecs :many
 -- The kept specifications of the live files of a version, by platform: what the version declares, its dependencies and the Ruby it needs,
--- is read from them at a commit, a removal, a restore and a copy (R-GEMS-025).
+-- is read from them at a commit, a removal, a restore and a copy (R-GEMS-025). A file Quader did not read declares nothing.
 SELECT spec::text AS spec
 FROM rubygems_files
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND name_fold = sqlc.arg(name_fold)::text AND version = sqlc.arg(version)::text AND state = 'live'
+  AND NOT unread
 ORDER BY platform;
 
 -- name: RubyGemsVersionsSpecs :many
 -- The kept specifications of the live files of the given package versions, for the task describe's reading of their dependencies and
--- runtime (R-API-086, R-VULN-038): the version's package names the gem by its spelling. A version without a live file is absent.
+-- runtime (R-API-086, R-VULN-038): the version's package names the gem by its spelling. A version without a live file Quader read is absent.
 SELECT pv.id, f.spec::text AS spec
   FROM package_versions pv
   JOIN packages p ON p.id = pv.package_id
   JOIN rubygems_gems g ON g.repo_id = p.repo_id AND g.name = p.name
   JOIN rubygems_files f ON f.repo_id = g.repo_id AND f.name_fold = g.name_fold AND f.version = pv.version
- WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]) AND f.state = 'live'
+ WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]) AND f.state = 'live' AND NOT f.unread
  ORDER BY pv.id, f.platform;
 
 -- name: RubyGemsViewFiles :many
 -- The live files of the given package versions for the screens (R-GEMS-024): by version and platform, each with its SHA-256, size, yank
--- and summary, and with its kept specification where with_spec is set (an empty text otherwise: a list of versions reads the summary alone).
-SELECT pv.id AS version_id, f.platform, f.sha256, f.size, f.attestations, f.yanked, f.yank_reason,
+-- and summary, whether Quader read it, and with its kept specification where with_spec is set (an empty text otherwise: a list of versions
+-- reads the summary alone).
+SELECT pv.id AS version_id, f.platform, f.sha256, f.size, f.unread, f.attestations, f.yanked, f.yank_reason,
        COALESCE(f.spec ->> 'summary', '')::text AS summary,
        (CASE WHEN sqlc.arg(with_spec)::boolean THEN f.spec::text ELSE '' END)::text AS spec
   FROM package_versions pv
@@ -171,14 +173,15 @@ UPDATE rubygems_files
 -- name: RubyGemsCopyFile :execrows
 -- Records a file a copy stored in the target repository (R-GEMS-013, Q-GEMS-39): the source's live row with its specification, its info
 -- line and its publish time, under the target, with the yank the format decided. The format checked under the gem's lock that the target
--- holds no live row of the file and that a tombstone there keeps the same bytes; no row is written when the source holds no live row.
+-- holds no live row of the file and that a tombstone there keeps the same bytes; no row is written when the source holds no live row, or
+-- one of a file Quader did not read, which the platform refuses before (storage.md Q-STOR-2210).
 INSERT INTO rubygems_files (repo_id, name_fold, version, platform, sha256, size, prerelease, spec, info_line,
                             attestations, yanked, yank_reason, published_at)
 SELECT sqlc.arg(to_repo_id)::bigint, s.name_fold, s.version, s.platform, s.sha256, s.size, s.prerelease, s.spec,
        s.info_line, s.attestations, sqlc.arg(yanked)::boolean, sqlc.arg(yank_reason)::text, s.published_at
 FROM rubygems_files s
 WHERE s.repo_id = sqlc.arg(from_repo_id)::bigint AND s.name_fold = sqlc.arg(name_fold)::text AND s.version = sqlc.arg(version)::text
-  AND s.platform = sqlc.arg(platform)::text AND s.state = 'live'
+  AND s.platform = sqlc.arg(platform)::text AND s.state = 'live' AND NOT s.unread
 ON CONFLICT (repo_id, name_fold, version, platform) DO UPDATE
    SET sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
        prerelease = EXCLUDED.prerelease, spec = EXCLUDED.spec, info_line = EXCLUDED.info_line, attestations = EXCLUDED.attestations,

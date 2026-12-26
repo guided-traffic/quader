@@ -121,7 +121,7 @@ func (s *Store) Files(ctx context.Context, tx meta.Tx, repoID int64, fold string
 		for i, r := range rs {
 			f := rows.File{
 				RepoID: repoID, Fold: fold, Name: r.Name, Version: r.Version, Platform: r.Platform,
-				Size: r.Size, Prerelease: r.Prerelease, Line: r.InfoLine, Attestations: r.Attestations, Yanked: r.Yanked,
+				Size: r.Size, Prerelease: r.Prerelease, Unread: r.Unread, Line: r.InfoLine, Attestations: r.Attestations, Yanked: r.Yanked,
 				YankReason: r.YankReason, State: r.State, PublishedAt: r.PublishedAt.Time, RemovedAt: r.RemovedAt.Time,
 			}
 			copy(f.SHA256[:], r.Sha256)
@@ -148,7 +148,7 @@ func (s *Store) PutFile(ctx context.Context, tx meta.Tx, f rows.File) error {
 func fileRow(f rows.File) q.RubyGemsPutFileParams {
 	return q.RubyGemsPutFileParams{
 		RepoID: f.RepoID, NameFold: f.Fold, Version: f.Version, Platform: f.Platform,
-		Sha256: f.SHA256[:], Size: f.Size, Prerelease: f.Prerelease, Spec: storedtext.JSON(f.Spec), InfoLine: f.Line, Attestations: f.Attestations,
+		Sha256: f.SHA256[:], Size: f.Size, Prerelease: f.Prerelease, Spec: storedtext.JSON(f.Spec), Unread: f.Unread, InfoLine: f.Line, Attestations: f.Attestations,
 		Yanked: f.Yanked, YankReason: f.YankReason, PublishedAtUs: f.PublishedAt.UnixMicro(),
 	}
 }

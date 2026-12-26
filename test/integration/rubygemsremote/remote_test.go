@@ -42,6 +42,7 @@ func TestR_GEMS_015_ARemoteOfRubygemsOrg(t *testing.T) {
 	e.stub.Publish("broken", version("broken", "1.0.0"))
 	e.stub.Fail("broken", http.StatusInternalServerError)
 	pusher := catalogueRepos(e)
+	unreadRepos(e)
 	e.start()
 
 	// R-GEMS-015, Q-GEMS-17: versions, info and names are read from index.rubygems.org, an info file twice with one request; a path of
@@ -294,6 +295,7 @@ func TestR_GEMS_015_ARemoteOfRubygemsOrg(t *testing.T) {
 	})
 
 	catalogueCases(t, e, pusher)
+	unreadCases(t, e)
 }
 
 // refused checks a delivery rule's refusal: 403 with the code not_allowed_in_repository first, as gem prints it (R-GEMS-007).

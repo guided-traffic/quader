@@ -77,11 +77,11 @@ func (f *Format) handleInfo(ctx context.Context, rq *formats.Request, w http.Res
 	return writeDoc(w, rq, mediaText, body, index.MD5(body))
 }
 
-// listedFiles keeps the files an index lists: the live files of unyanked versions (R-GEMS-005, R-GEMS-012).
+// listedFiles keeps the files an index lists: the live files of unyanked versions (R-GEMS-005, R-GEMS-012) that Quader read (R-GEMS-017).
 func listedFiles(files []rows.File) []rows.File {
 	out := make([]rows.File, 0, len(files))
 	for _, f := range files {
-		if f.State == rows.StateLive && !f.Yanked {
+		if f.State == rows.StateLive && !f.Yanked && !f.Unread {
 			out = append(out, f)
 		}
 	}

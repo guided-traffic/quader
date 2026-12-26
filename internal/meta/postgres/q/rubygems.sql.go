@@ -77,7 +77,7 @@ SELECT $1::bigint, s.name_fold, s.version, s.platform, s.sha256, s.size, s.prere
        s.info_line, s.attestations, $2::boolean, $3::text, s.published_at
 FROM rubygems_files s
 WHERE s.repo_id = $4::bigint AND s.name_fold = $5::text AND s.version = $6::text
-  AND s.platform = $7::text AND s.state = 'live'
+  AND s.platform = $7::text AND s.state = 'live' AND NOT s.unread
 ON CONFLICT (repo_id, name_fold, version, platform) DO UPDATE
    SET sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
        prerelease = EXCLUDED.prerelease, spec = EXCLUDED.spec, info_line = EXCLUDED.info_line, attestations = EXCLUDED.attestations,
@@ -98,7 +98,8 @@ type RubyGemsCopyFileParams struct {
 
 // Records a file a copy stored in the target repository (R-GEMS-013, Q-GEMS-39): the source's live row with its specification, its info
 // line and its publish time, under the target, with the yank the format decided. The format checked under the gem's lock that the target
-// holds no live row of the file and that a tombstone there keeps the same bytes; no row is written when the source holds no live row.
+// holds no live row of the file and that a tombstone there keeps the same bytes; no row is written when the source holds no live row, or
+// one of a file Quader did not read, which the platform refuses before (storage.md Q-STOR-2210).
 func (q *Queries) RubyGemsCopyFile(ctx context.Context, arg RubyGemsCopyFileParams) (int64, error) {
 	result, err := q.db.Exec(ctx, rubyGemsCopyFile,
 		arg.ToRepoID,
@@ -116,7 +117,7 @@ func (q *Queries) RubyGemsCopyFile(ctx context.Context, arg RubyGemsCopyFilePara
 }
 
 const rubyGemsFiles = `-- name: RubyGemsFiles :many
-SELECT g.name, f.version, f.platform, f.sha256, f.size, f.prerelease, f.info_line, f.attestations, f.yanked,
+SELECT g.name, f.version, f.platform, f.sha256, f.size, f.prerelease, f.unread, f.info_line, f.attestations, f.yanked,
        f.yank_reason, f.state, f.published_at, f.removed_at
 FROM rubygems_files f
 JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
@@ -136,6 +137,7 @@ type RubyGemsFilesRow struct {
 	Sha256       []byte
 	Size         int64
 	Prerelease   bool
+	Unread       bool
 	InfoLine     string
 	Attestations bool
 	Yanked       bool
@@ -162,6 +164,7 @@ func (q *Queries) RubyGemsFiles(ctx context.Context, arg RubyGemsFilesParams) ([
 			&i.Sha256,
 			&i.Size,
 			&i.Prerelease,
+			&i.Unread,
 			&i.InfoLine,
 			&i.Attestations,
 			&i.Yanked,
@@ -246,7 +249,7 @@ const rubyGemsListed = `-- name: RubyGemsListed :many
 SELECT g.name_fold, g.name, g.info_md5, f.version, f.platform, f.prerelease
 FROM rubygems_files f
 JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
-WHERE f.repo_id = $1::bigint AND f.state = 'live' AND NOT f.yanked
+WHERE f.repo_id = $1::bigint AND f.state = 'live' AND NOT f.yanked AND NOT f.unread
 ORDER BY g.name, f.version, f.platform
 `
 
@@ -260,7 +263,7 @@ type RubyGemsListedRow struct {
 }
 
 // The files a repository lists, the live files of unyanked versions, with their gems' spellings and info MD5s, by the gem's name in bytes:
-// versions, names and the specs files (R-GEMS-005, R-GEMS-006).
+// versions, names and the specs files (R-GEMS-005, R-GEMS-006). A remote's file Quader did not read is in none of them (R-GEMS-017).
 func (q *Queries) RubyGemsListed(ctx context.Context, repoID int64) ([]RubyGemsListedRow, error) {
 	rows, err := q.db.Query(ctx, rubyGemsListed, repoID)
 	if err != nil {
@@ -309,15 +312,15 @@ func (q *Queries) RubyGemsLockGem(ctx context.Context, arg RubyGemsLockGemParams
 }
 
 const rubyGemsPutFile = `-- name: RubyGemsPutFile :execrows
-INSERT INTO rubygems_files (repo_id, name_fold, version, platform, sha256, size, prerelease, spec, info_line,
+INSERT INTO rubygems_files (repo_id, name_fold, version, platform, sha256, size, prerelease, spec, unread, info_line,
                             attestations, yanked, yank_reason, published_at)
 VALUES ($1::bigint, $2::text, $3::text, $4::text,
         $5::bytea, $6::bigint, $7::boolean,
-        $8::jsonb, $9::text, $10::boolean, $11::boolean,
-        $12::text, timestamptz 'epoch' + $13::bigint * interval '1 microsecond')
+        $8::jsonb, $9::boolean, $10::text, $11::boolean, $12::boolean,
+        $13::text, timestamptz 'epoch' + $14::bigint * interval '1 microsecond')
 ON CONFLICT (repo_id, name_fold, version, platform) DO UPDATE
    SET sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
-       prerelease = EXCLUDED.prerelease, spec = EXCLUDED.spec, info_line = EXCLUDED.info_line, attestations = EXCLUDED.attestations,
+       prerelease = EXCLUDED.prerelease, spec = EXCLUDED.spec, unread = EXCLUDED.unread, info_line = EXCLUDED.info_line, attestations = EXCLUDED.attestations,
        yanked = EXCLUDED.yanked, yank_reason = EXCLUDED.yank_reason, published_at = EXCLUDED.published_at, changed_at = now(),
        state = 'live', removed_at = NULL
  WHERE rubygems_files.state <> 'live'
@@ -332,6 +335,7 @@ type RubyGemsPutFileParams struct {
 	Size          int64
 	Prerelease    bool
 	Spec          json.RawMessage
+	Unread        bool
 	InfoLine      string
 	Attestations  bool
 	Yanked        bool
@@ -351,6 +355,7 @@ func (q *Queries) RubyGemsPutFile(ctx context.Context, arg RubyGemsPutFileParams
 		arg.Size,
 		arg.Prerelease,
 		arg.Spec,
+		arg.Unread,
 		arg.InfoLine,
 		arg.Attestations,
 		arg.Yanked,
@@ -479,7 +484,7 @@ SELECT g.name, f.sha256, f.size, f.prerelease, f.spec::text AS spec, f.info_line
 FROM rubygems_files f
 JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
 WHERE f.repo_id = $1::bigint AND f.name_fold = $2::text AND f.version = $3::text
-  AND f.platform = $4::text AND f.state = 'live'
+  AND f.platform = $4::text AND f.state = 'live' AND NOT f.unread
 `
 
 type RubyGemsSpecParams struct {
@@ -502,7 +507,7 @@ type RubyGemsSpecRow struct {
 	PublishedAt  pgtype.Timestamptz
 }
 
-// A live file with its kept specification, for its .rz (R-GEMS-006).
+// A live file with its kept specification, for its .rz (R-GEMS-006); none for a file Quader did not read.
 func (q *Queries) RubyGemsSpec(ctx context.Context, arg RubyGemsSpecParams) ([]RubyGemsSpecRow, error) {
 	rows, err := q.db.Query(ctx, rubyGemsSpec,
 		arg.RepoID,
@@ -605,6 +610,7 @@ const rubyGemsVersionSpecs = `-- name: RubyGemsVersionSpecs :many
 SELECT spec::text AS spec
 FROM rubygems_files
 WHERE repo_id = $1::bigint AND name_fold = $2::text AND version = $3::text AND state = 'live'
+  AND NOT unread
 ORDER BY platform
 `
 
@@ -615,7 +621,7 @@ type RubyGemsVersionSpecsParams struct {
 }
 
 // The kept specifications of the live files of a version, by platform: what the version declares, its dependencies and the Ruby it needs,
-// is read from them at a commit, a removal, a restore and a copy (R-GEMS-025).
+// is read from them at a commit, a removal, a restore and a copy (R-GEMS-025). A file Quader did not read declares nothing.
 func (q *Queries) RubyGemsVersionSpecs(ctx context.Context, arg RubyGemsVersionSpecsParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, rubyGemsVersionSpecs, arg.RepoID, arg.NameFold, arg.Version)
 	if err != nil {
@@ -642,7 +648,7 @@ SELECT pv.id, f.spec::text AS spec
   JOIN packages p ON p.id = pv.package_id
   JOIN rubygems_gems g ON g.repo_id = p.repo_id AND g.name = p.name
   JOIN rubygems_files f ON f.repo_id = g.repo_id AND f.name_fold = g.name_fold AND f.version = pv.version
- WHERE pv.id = ANY($1::bigint[]) AND f.state = 'live'
+ WHERE pv.id = ANY($1::bigint[]) AND f.state = 'live' AND NOT f.unread
  ORDER BY pv.id, f.platform
 `
 
@@ -652,7 +658,7 @@ type RubyGemsVersionsSpecsRow struct {
 }
 
 // The kept specifications of the live files of the given package versions, for the task describe's reading of their dependencies and
-// runtime (R-API-086, R-VULN-038): the version's package names the gem by its spelling. A version without a live file is absent.
+// runtime (R-API-086, R-VULN-038): the version's package names the gem by its spelling. A version without a live file Quader read is absent.
 func (q *Queries) RubyGemsVersionsSpecs(ctx context.Context, ids []int64) ([]RubyGemsVersionsSpecsRow, error) {
 	rows, err := q.db.Query(ctx, rubyGemsVersionsSpecs, ids)
 	if err != nil {
@@ -674,7 +680,7 @@ func (q *Queries) RubyGemsVersionsSpecs(ctx context.Context, ids []int64) ([]Rub
 }
 
 const rubyGemsViewFiles = `-- name: RubyGemsViewFiles :many
-SELECT pv.id AS version_id, f.platform, f.sha256, f.size, f.attestations, f.yanked, f.yank_reason,
+SELECT pv.id AS version_id, f.platform, f.sha256, f.size, f.unread, f.attestations, f.yanked, f.yank_reason,
        COALESCE(f.spec ->> 'summary', '')::text AS summary,
        (CASE WHEN $1::boolean THEN f.spec::text ELSE '' END)::text AS spec
   FROM package_versions pv
@@ -695,6 +701,7 @@ type RubyGemsViewFilesRow struct {
 	Platform     string
 	Sha256       []byte
 	Size         int64
+	Unread       bool
 	Attestations bool
 	Yanked       bool
 	YankReason   string
@@ -703,7 +710,8 @@ type RubyGemsViewFilesRow struct {
 }
 
 // The live files of the given package versions for the screens (R-GEMS-024): by version and platform, each with its SHA-256, size, yank
-// and summary, and with its kept specification where with_spec is set (an empty text otherwise: a list of versions reads the summary alone).
+// and summary, whether Quader read it, and with its kept specification where with_spec is set (an empty text otherwise: a list of versions
+// reads the summary alone).
 func (q *Queries) RubyGemsViewFiles(ctx context.Context, arg RubyGemsViewFilesParams) ([]RubyGemsViewFilesRow, error) {
 	rows, err := q.db.Query(ctx, rubyGemsViewFiles, arg.WithSpec, arg.Ids)
 	if err != nil {
@@ -718,6 +726,7 @@ func (q *Queries) RubyGemsViewFiles(ctx context.Context, arg RubyGemsViewFilesPa
 			&i.Platform,
 			&i.Sha256,
 			&i.Size,
+			&i.Unread,
 			&i.Attestations,
 			&i.Yanked,
 			&i.YankReason,

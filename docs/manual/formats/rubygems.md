@@ -70,8 +70,9 @@ the links of the gemspec's `metadata` above its tabs, and **Install** gives the 
 | **Details** | the description, the dependencies grouped as `runtime` and `development`, each with its requirement and the platforms that declare it; **Requires Ruby**, **Requires RubyGems**, the RubyGems that built it and the platforms |
 
 A remote marks what it could not check, in the **Details** of the file under **Set by Quader**: `gem.unchecked` is a `.gem` the upstream
-named no checksum for, `gem.unread` one that breaks the rules Quader reads a gem by. No version lists an unread gem. When a newer Quader
-reads it, delete the cached file: the next download gives the gem its version.
+named no checksum for, `gem.unread` one that breaks the rules Quader reads a gem by. An unread gem is the version its file name says: a block
+of that version holds for it, its page shows the file and nothing about its content, and it cannot be copied to another repository. When a
+newer Quader reads it, delete the cached file: the next download fills the page.
 
 A gem signed by RubyGems 2.6 or older reads **Weak signature algorithm** in the tab **Signatures**, and a repository that serves only
 verified artifacts refuses it, whatever its trust anchors: a holder of `vulnerabilities:triage` can

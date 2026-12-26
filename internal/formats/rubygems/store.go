@@ -28,10 +28,10 @@ type Store interface {
 	// the change yank or unyank (R-GEMS-012). changed is false when every file held the yank and the reason already; nothing is recorded
 	// then.
 	SetYank(ctx context.Context, tx formats.Tx, c rows.YankChange) (changed bool, err error)
-	// Listed reads the files the repository lists, the live files of unyanked versions, with their gems' spellings and MD5s, ordered by
+	// Listed reads the files the repository lists, the live files of unyanked versions that Quader read, with their gems' spellings and MD5s, ordered by
 	// the gem's name in bytes: what versions, names and the specs files are rendered from (R-GEMS-005, R-GEMS-006).
 	Listed(ctx context.Context, repoID int64) ([]rows.Listed, error)
-	// Spec reads a live file with its kept specification; found is false for a file the repository does not hold live.
+	// Spec reads a live file with its kept specification; found is false for a file the repository does not hold live, or did not read.
 	Spec(ctx context.Context, repoID int64, fold, version, platform string) (f rows.File, found bool, err error)
 	// ViewFiles reads the live files of package versions by their ids for the screens (R-GEMS-024): by version and platform, with the
 	// kept specification of each where spec is true.
@@ -43,7 +43,7 @@ type Store interface {
 	// text in any case (R-API-062).
 	ViewFind(ctx context.Context, repos []string, text string, limit int) ([]int64, error)
 	// PutVersionFacts writes in tx the rows of what a package version declares (package_dependencies, package_runtimes), read from the
-	// kept specifications of its live files: at the commit of a .gem (a push's or a remote's fill), a removal that leaves the version a
+	// kept specifications of the live files Quader read: at the commit of a .gem (a push's or a remote's fill), a removal that leaves the version a
 	// file, a restore and a copy (R-GEMS-025).
 	PutVersionFacts(ctx context.Context, tx formats.Tx, versionID, repoID int64, fold, version string) error
 	// StoredVersions lists at most limit versions of a gem with a live file, the newest publish first.
@@ -59,7 +59,7 @@ type Store interface {
 	// is false when none is stored or it is larger than limit (R-GEMS-017).
 	StoredDocument(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (doc []byte, found bool, err error)
 	// CopyFile records the source's live row of a file in the target in tx (R-GEMS-013, Q-GEMS-39), its specification, info line and
-	// publish time unchanged, with the yank given; found is false when the source holds no live row of it.
+	// publish time unchanged, with the yank given; found is false when the source holds no live row of it, or did not read the file.
 	CopyFile(ctx context.Context, tx formats.Tx, c rows.CopiedFile) (found bool, err error)
 
 	// The built index of a virtual repository and of a remote with delivery rules (R-GEMS-020, build.go).

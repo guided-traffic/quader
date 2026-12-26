@@ -93,7 +93,7 @@ func (viewAdapter) Find(ctx context.Context, ports formats.DataPorts, f formats.
 
 // Describe reads what the screens show of versions (the table at the top of this file) in one statement: the summary and the yank for a
 // list, the kept specifications for the version's page. A version without a live file describes nothing; a specification that does not
-// read describes nothing of its file.
+// read, and a file Quader did not read (R-GEMS-017), describe nothing beyond the file's platform, size and digest.
 func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
 	if len(vs) == 0 {
@@ -182,15 +182,24 @@ type specFile struct {
 	platform string
 }
 
-// leadOf is the index of the file whose summary, licenses, yank and required Ruby stand for the version: the pure-Ruby .gem, else the
-// first that is not at a content address, which is built for one Ruby alone, else the first.
+// leadOf is the index of the file whose summary, licenses, yank and required Ruby stand for the version: of the files Quader read, or of
+// all where it read none, the pure-Ruby .gem, else the first that is not at a content address, which is built for one Ruby alone, else the
+// first.
 func leadOf(fs []rows.ViewFile) int {
+	rank := func(f rows.ViewFile) int {
+		switch {
+		case f.Unread:
+			return 3
+		case f.Platform == rows.Ruby:
+			return 0
+		case !names.Address(f.Platform):
+			return 1
+		}
+		return 2
+	}
 	lead := 0
 	for i, f := range fs {
-		if f.Platform == rows.Ruby {
-			return i
-		}
-		if names.Address(fs[lead].Platform) && !names.Address(f.Platform) {
+		if rank(f) < rank(fs[lead]) {
 			lead = i
 		}
 	}
@@ -211,7 +220,7 @@ func describe(fs []rows.ViewFile, want formats.ViewFields) formats.ViewData {
 	files := make([]specFile, len(fs))
 	for i, f := range fs {
 		files[i].ViewFile = f
-		files[i].read = json.Unmarshal(f.Spec, &files[i].spec) == nil
+		files[i].read = !f.Unread && json.Unmarshal(f.Spec, &files[i].spec) == nil
 		files[i].platform = platformName(f.Platform, files[i].spec.Platform)
 	}
 	md := map[string]any{memberKind: kindGem, memberPlatforms: platformsOf(files)}

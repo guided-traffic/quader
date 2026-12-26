@@ -24,6 +24,9 @@ const (
 // Ruby is the platform of a pure-Ruby gem as the rows keep it.
 const Ruby = "ruby"
 
+// NoSpec is the kept specification of a file Quader did not read (File.Unread): none of its members.
+const NoSpec = "{}"
+
 // Gem is a gem name a local repository holds or held: its spelling, the key that keeps one spelling per name ignoring case (Q-GEMS-6),
 // and the MD5 of its info file as served, "" while no file of it is listed.
 type Gem struct {
@@ -47,6 +50,9 @@ type File struct {
 	Prerelease bool
 	// Spec is the kept specification as JSON (gemfile.Spec); set where it is written and where Spec reads it, nil elsewhere.
 	Spec []byte
+	// Unread says that Quader did not read the .gem, a remote's alone (R-GEMS-017): the row holds what its path, its bytes and its
+	// upstream's line say, Spec is NoSpec, and no document Quader writes lists the file.
+	Unread bool
 	// Line is the file's line of the gem's info file, without its "\n".
 	Line string
 	// Attestations says that the push kept Sigstore bundles beside the file (R-GEMS-009).
@@ -59,7 +65,8 @@ type File struct {
 	RemovedAt time.Time
 }
 
-// Listed is a file of a version the repository lists: a live file of an unyanked version, with its gem's spelling and info MD5.
+// Listed is a file of a version the repository lists: a live file of an unyanked version that Quader read, with its gem's spelling and info
+// MD5.
 type Listed struct {
 	Fold, Name, InfoMD5 string
 	Version, Platform   string
@@ -80,12 +87,13 @@ type YankChange struct {
 
 // ViewFile is a live file of a package version as the screens read it (R-GEMS-024): the last part of its file name, the .gem's SHA-256 and size, whether
 // its push kept attestations, the version's yank, the specification's summary and, for a version's page, the kept specification as JSON
-// (nil for a list, which reads the summary alone).
+// (nil for a list, which reads the summary alone). A file Quader did not read (Unread) says nothing beyond its name, digest and size.
 type ViewFile struct {
 	VersionID    int64
 	Platform     string
 	SHA256       [32]byte
 	Size         int64
+	Unread       bool
 	Attestations bool
 	Yanked       bool
 	YankReason   string

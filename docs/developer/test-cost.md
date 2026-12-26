@@ -6640,3 +6640,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `rpmremote` | two reads more in the first case | none measurable; the area takes 11 s | a key of under 1 KB, a refusal | nothing measurable |
 
 No end-to-end case and no client. With 25 formats nothing grows: the files are RPM's own.
+
+## 301. What the version of a gem a remote does not read adds (SRF-GEMUNREAD-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rubygems` | `unread_test.go`: five tests of a remote's `.gem` that is not read (R-GEMS-013, R-GEMS-016, R-GEMS-017, R-GEMS-024) | 0.03 s | files of 9 bytes, three gems of 4 KB | none measurable |
+| Integration, `rubygemsremote` | five subtests in the installation of `TestR_GEMS_015_ARemoteOfRubygemsOrg` (R-VULN-015, Q-GEMS-2010) | 1.0 s | files of 17 bytes, two gems of 4 KB, about 25 requests | 1.0 s in the area's shard |
+
+No end-to-end case and no client. With 25 formats nothing grows: the statements are RubyGems' own.

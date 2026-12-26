@@ -20330,10 +20330,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-65 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+66 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 65 questions</summary>
+<summary>Q-GEMS: 66 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20402,6 +20402,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-67](spec/formats/rubygems.md#q-gems-67--one-cr-lf-may-end-a-gem) | One CR LF may end a gem | Decided by the development agent on 2026-12-24 (package SRF-GEMREFUSED-1) | (a) Exactly CR LF as the file's last two bytes, for a gem alone | — |
 | [Q-GEMS-68](spec/formats/rubygems.md#q-gems-68--a-genuine-signature-over-sha-1-is-a-weak-algorithm-not-an-invalid-signature) | A genuine signature over SHA-1 is a weak algorithm, not an invalid signature | Decided by the development agent on 2026-12-24 in building package SRF-GEMSHA1-1 | (a) `unsupported`, `weak_algorithm`: recognised by a second try over SHA-1, named, never accepted | — |
 | [Q-GEMS-100](spec/formats/rubygems.md#q-gems-100--a-deploy-through-files-is-decided-on-its-path-before-its-body-is-taken) | A deploy through `/files/` is decided on its path before its body is taken | Decided by the development agent on 2026-12-24 | (a) Decide on the name and the version before the body where the path reads as a gem's, on the coordinate the push decides again | — |
+| [Q-GEMS-2010](spec/formats/rubygems.md#q-gems-2010--a-gem-a-remote-does-not-read-is-the-version-its-path-names) | A `.gem` a remote does not read is the version its path names | Decided by the development agent on 2026-12-26 | (a) Record the version of the path with a row that says it was not read, and list the row in no document Quader writes | — |
 
 </details>
 

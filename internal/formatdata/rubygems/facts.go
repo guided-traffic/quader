@@ -160,7 +160,7 @@ func (s *Store) ViewFiles(ctx context.Context, versionIDs []int64, spec bool) ([
 		out = make([]rows.ViewFile, len(rs))
 		for i, r := range rs {
 			f := rows.ViewFile{
-				VersionID: r.VersionID, Platform: r.Platform, Size: r.Size, Attestations: r.Attestations, Yanked: r.Yanked,
+				VersionID: r.VersionID, Platform: r.Platform, Size: r.Size, Unread: r.Unread, Attestations: r.Attestations, Yanked: r.Yanked,
 				YankReason: r.YankReason, Summary: r.Summary,
 			}
 			copy(f.SHA256[:], r.Sha256)

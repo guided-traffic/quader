@@ -2766,6 +2766,7 @@ type RubygemsFile struct {
 	ChangedAt    pgtype.Timestamptz
 	State        string
 	RemovedAt    pgtype.Timestamptz
+	Unread       bool
 }
 
 type RubygemsGem struct {

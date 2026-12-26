@@ -705,7 +705,8 @@ GEMS-6: `versions` named append-only, the periods, the stored `versions` served 
   the stored file no longer lists, in the stored line's form, in RubyGems' order of versions and then of platforms. An info file without
   held lines and without a line the caller may not read is the upstream's bytes; any other is rendered with an `ETag` of its own MD5. RubyGems knows no yank flag, so a held version stays resolvable by a new
   resolution, not only by a lockfile (H-4232). The specs files and `versions` are served as stored: a held version is resolved through
-  `info`, which both clients read [V-doc] [I: Bundler's resolution reads `info` alone].
+  `info`, which both clients read [V-doc] [I: Bundler's resolution reads `info` alone]. A held file Quader did not read adds no line and
+  no entry of the built index (Q-GEMS-2010).
 - **What a request reads of a stored info file**: the check of a `.gem` and its commit end at the file's line; the served file and the
   catalogue keep every line, within R-GEMS-015's bound.
 - **MD5s.** A served `info` with held lines no longer has the MD5 the stored `versions` names; Bundler then asks it on every run and gets
@@ -725,9 +726,10 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-GEMS-017
 
 Status: **Built** (GEMS-6: `BeforeArtifact` of [remote.go](../../../internal/formats/rubygems/remote.go), the fill's rows of
-[hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go); GEMS-RACE: `heldToLine` on `CommitEvent.Verified`; unit
+[hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go); GEMS-RACE: `heldToLine` on `CommitEvent.Verified`;
+SRF-GEMUNREAD-1: the version of a `.gem` Quader does not read; unit
 `TestR_GEMS_015_ARemoteGemIsRecordedWithItsUpstreamLine`, `TestR_GEMS_017_AGemIsRecordedCheckedExactlyWhenItsFillWasHeldToItsLine`,
-`TestR_GEMS_017_AGemQuaderDoesNotReadSaysSo`, integration `rubygemsremote`).
+`TestR_GEMS_017_AGemQuaderDoesNotReadSaysSo`, `TestR_GEMS_017_AnUnreadGemOfAnotherSpellingIsNoVersion`, integration `rubygemsremote`).
 
 RubyGems checks no `.gem` against the index; Bundler does, against the `checksum` of the info line, and records it in `Gemfile.lock`
 [V-doc]. The remote announces the line's `checksum` in `BeforeArtifact` and the engine checks every `.gem` it fills against it,
@@ -738,8 +740,23 @@ have, or whose line names no checksum, is filled unchecked and carries the prope
   version keeps the line Bundler checks: the upstream's line where the stored info file has one with that checksum, otherwise the line its
   specification gives, under the path's last part. A `.gem` that is not the file its path names (R-GEMS-004) is
   `502 upstream_package_mismatch` and stored nowhere. A `.gem` Quader does not read, one outside the bounds or the grammar of R-GEMS-004, is
-  stored as it came, without a version and a row; its property `gem.unread` holds the reader's code, and `gem.unchecked` stands beside it
-  where nothing held the fill (Q-GEMS-42).
+  stored as it came; its property `gem.unread` holds the reader's code, and `gem.unchecked` stands beside it where nothing held the fill
+  (Q-GEMS-42).
+- **A `.gem` Quader does not read is a version too**, the one its path names (Q-GEMS-2010). A stored download is decided by its version, so
+  a vulnerability block, a malicious finding and the rule on missing data hold for it as they did at its first fetch (R-VULN-015); findings,
+  the report and the cleanup rules see it.
+
+  | Of a `.gem` | Quader read | Quader did not read |
+  |---|---|---|
+  | the version, its lead `.gem` | the specification's, which the path must name | the path's |
+  | properties | those of the specification | `gem.unread`, `gem.name`, `gem.version` |
+  | the row | the specification, the line | `unread`, an empty specification, the upstream's line of these bytes, else one of the path's facts |
+  | a held line of `info`, the built index (R-GEMS-016, R-GEMS-020) | yes | no: Quader knows neither its dependencies nor its Ruby |
+  | the version's facts, its page (R-GEMS-024, R-GEMS-025) | all | none; the page names the file, its platform, size and SHA-256 |
+  | a copy to a local repository | yes | refused, with the version it belongs to ([storage.md](../storage.md) Q-STOR-2210) |
+  | the removal, the next fetch (R-GEMS-013) | by its row | by its row |
+
+  A gem whose name the remote holds in another spelling keeps the properties alone.
 - **Checked is what the fill passed.** `gem.unchecked` is absent exactly when the engine held this fill to a SHA-256 equal to the stored
   one (`CommitEvent.Verified`), whatever the stored info file says by the commit; another request may refresh it in between (Q-GEMS-55).
 
@@ -754,7 +771,10 @@ Acceptance criteria:
 - Integration (`rubygemsremote`): the stub serves a `.gem` that differs from its line: `502`, nothing stored; a matching one stored once,
   without `gem.unchecked`.
 - Unit: the info file refreshed between the gate and the commit changes neither the property nor the stored bytes' checksum in the line;
-  bytes that are no gem carry `gem.unread`, and `gem.unchecked` exactly where no checksum held them.
+  bytes that are no gem carry `gem.unread`, and `gem.unchecked` exactly where no checksum held them, and have the version, the row and the
+  line of their path.
+- Integration (`rubygemsremote`): a `.gem` that is not read has the version of its path and that version's finding; a block of the finding
+  refuses the stored download; no document lists the file; the delete takes the version, and the next fetch brings it back.
 
 ### R-GEMS-018 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-GEMS-017
@@ -1090,7 +1110,8 @@ flowchart LR
   declares none.
 - **Dependencies** (`DependencyRanges`): a version's runtime dependencies with their requirements, from the specifications of its live
   files, each once; a requirement holds for a pre-release only where it names one (`Gem::Requirement#prerelease?`). A remote reads them from
-  the specification of the `.gem` its fill read, with no request beyond the `.gem`'s own.
+  the specification of the `.gem` its fill read, with no request beyond the `.gem`'s own. A `.gem` it did not read adds nothing: a version
+  that has no other file declares neither dependencies nor a Ruby (Q-GEMS-2010).
 - **Cleanup** (`VersionLiner`): one line per gem name, major, minor and patch the first three numbers of the release; a version's files of
   all platforms age together; a pre-release counts in its release's line.
 - **Quotas and malware**: every `.gem` counts and passes the malware gate as a whole (R-MAL-013); the gate's refusal of a push answers
@@ -1228,7 +1249,7 @@ kind `rubygems-index` in architecture.md's jobs (GEMS-9); `include=platforms` of
 - **What a remote stores is what its line names.** Every `.gem` is held to the SHA-256 of the info line Bundler will read, whatever the
   policy (R-GEMS-017); a gem whose upstream has no info line is stored unchecked and marked so (H-4239). The mark is set from the check
   the fill passed, never from a document read again, so no unchecked gem is recorded as checked (Q-GEMS-55). A gem Quader could not
-  read says so too, with `gem.unread`.
+  read says so too, with `gem.unread`, and is the version its path names, so what blocks that version blocks the stored file (Q-GEMS-2010).
 - **A rule on a gem holds for each of its files.** A file's path has one reading (Q-GEMS-60), so no platform's file of a gem is decided as
   another gem's.
 - **A remote's file is held to its name.** An upstream cannot serve another gem, version or platform under a path, nor other bytes at a
@@ -1821,14 +1842,16 @@ candidate version before the `.gem`.
 ### Q-GEMS-42 · A `.gem` without its line is filled unchecked and marked; one Quader does not read is stored without a row
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-6; the property `gem.unread`: SRL-GEMNAMES-1, 2026-12-24.
+Built: GEMS-6; the property `gem.unread`: SRL-GEMNAMES-1, 2026-12-24. Narrowed on 2026-12-26 by
+[Q-GEMS-2010](#q-gems-2010--a-gem-a-remote-does-not-read-is-the-version-its-path-names):
+such a `.gem` has a version and a row since then; that it is stored, and marked, stands.
 
 Context: `BeforeArtifact` announces the checksum of the `.gem`'s info line. A gem server without a compact index has no info file, and an
 info line may name no checksum; a `.gem` the checksum held may lie outside the bounds or the grammar of the format's reader (R-GEMS-004).
 
 | Option | For | Against |
 |---|---|---|
-| (a) Without a line the `.gem` is filled unchecked with `gem.unchecked`; a `.gem` the reader refuses is stored without a row, with the reader's code as `gem.unread` and with `gem.unchecked` where nothing held it (chosen) | A server with only the classic index stays usable; the property says what was not checked; such a gem installs as rubygems.org serves it | Its bytes are held to nothing but the TLS of the upstream (H-4239); a gem without a row lists no version of its own (H-5024) |
+| (a) Without a line the `.gem` is filled unchecked with `gem.unchecked`; a `.gem` the reader refuses is stored without a row, with the reader's code as `gem.unread` and with `gem.unchecked` where nothing held it (chosen) | A server with only the classic index stays usable; the property says what was not checked; such a gem installs as rubygems.org serves it | Its bytes are held to nothing but the TLS of the upstream (H-4239); a gem without a row lists no version of its own (until Q-GEMS-2010) |
 | (b) Refuse a `.gem` without a line | Every stored `.gem` checked | A remote of a static gem server serves nothing |
 | (c) Refuse a `.gem` the reader refuses | Every stored `.gem` has a row | A public gem, checked by its line, cannot be installed |
 
@@ -2296,6 +2319,35 @@ ownership included. A path never names another gem than the one stored there: a 
 
 **Applied in the spec:** R-GEMS-011.
 
+### Q-GEMS-2010 · A `.gem` a remote does not read is the version its path names
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-GEMUNREAD-1) — selected from the options below; it stands until the
+owner objects.
+
+**Built:** `commitFill` of [hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go), the column `rubygems_files.unread`
+(migration [00368](../../../internal/meta/postgres/migrations/00368_rubygems_files_unread.sql)).
+
+Context: a remote stores a `.gem` its reader refuses (Q-GEMS-42). The first fetch is decided on the name and the version of the path, a
+stored download on the version its file belongs to; findings, the report and the cleanup rules go by that version too.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Record the version of the path with a row that says it was not read, and list the row in no document Quader writes (chosen) | One rule for every stored `.gem`: the block, the findings, the report, the cleanup, the removal by the row; no index states a fact nobody read | A version whose page has no facts; the statements that render an index or facts leave the row out |
+| (b) Record the version without a row | No column | The removal goes by the row: the version would stay behind its deleted file |
+| (c) Decide a stored download without a version by its path | No version without facts | A second way to decide, for one format; no finding, no report, no cleanup |
+| (d) Refuse what the reader refuses | Every stored `.gem` is read | A public gem that its line's checksum holds cannot be installed (Q-GEMS-42) |
+
+**Choice:** (a).
+
+- **No line, no entry.** A line of `info` made from an empty specification would say "no dependencies, any Ruby", which nobody read. The
+  upstream's own `info` still lists the file for as long as the upstream does.
+- **A column.** `versions` and the build read every row of a repository and no specification; `unread` keeps it so.
+- **A file that was read speaks for its version.** Where a version has both, the summary, the facts and the page come from the files Quader
+  read, whichever platform the other is for.
+- **A copy takes a version whole or not at all.** A version with an unread file is refused, also when its other files were read.
+
+**Applied in the spec:** R-GEMS-016, R-GEMS-017, R-GEMS-025.
+
 ## What this does not cover
 
 ### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
@@ -2375,8 +2427,8 @@ Component: the remote (R-GEMS-017, Q-GEMS-42). Subject: a remote whose upstream 
 by `gem generate_index` without the compact index, or whose line names no checksum. Live since GEMS-6. The `.gem` is filled and served
 held to nothing but the upstream's TLS; it carries `gem.unchecked`, and Bundler, which then has no checksum either, installs it. What makes
 it real: a private gem server that serves only the classic index, or a compromised one. A remote of rubygems.org names every checksum.
-A `.gem` that Quader does not read either has no version ([H-5024](#h-5024--a-gem-a-remote-stored-unread-has-no-version)); `gem.unread`
-beside `gem.unchecked` is all that tells of it.
+A `.gem` that Quader does not read either is known by its path alone
+([H-5024](#h-5024--a-gem-a-remote-stored-unread-is-a-version-without-facts)).
 
 ### H-4241 · `versions` names a version a delivery rule refuses
 
@@ -2444,10 +2496,12 @@ Platforms RubyGems reads as unknown share one name there: a gem for `x86_64-wind
 `x86_64-unknown`, and the second is refused. What makes it real: a native gem built for several Rubies apart; it needs one `.gem` that
 holds them all, as native gems have been built so far, or a version for each.
 
-### H-5024 · A gem a remote stored unread has no version
+### H-5024 · A gem a remote stored unread is a version without facts
 
-Component: the remote (R-GEMS-017, Q-GEMS-42). Subject: a `.gem` outside the bounds or the grammar of R-GEMS-004, stored with `gem.unread`.
-Live since GEMS-6; of 877 gems read on 2026-12-24 none is one. It has no version's page, licence or dependencies, and a stored download is
-decided by its version, so a vulnerability block does not reach it (R-GEMS-025). A gem a remote stored unread before its reader took it
-stays unread until the cached file is removed: nothing reads it again. What makes it real: an upstream whose gems the reader refuses. The
-property `gem.unread` finds them.
+Component: the remote (R-GEMS-017, Q-GEMS-2010). Subject: a `.gem` outside the bounds or the grammar of R-GEMS-004, stored with `gem.unread`.
+Live since GEMS-6; of 877 gems read on 2026-12-24 none is one. Its version is the one its path names, and a block holds for it. What Quader
+does not know of it stays unknown: its licence, its dependencies and its Ruby, so its page has none of them, it stands in no gem's **Used
+by**, and its runtime is not graded. `info` does not keep its line once the upstream drops it, and no copy takes it. Two cases have no
+version, and no block reaches their stored file: one stored before 2026-12-26, until its cached file is deleted and fetched again, and one
+of a name the remote holds in another spelling. A gem stored unread before its reader took it stays unread until then too: nothing reads it
+again. What makes it real: an upstream whose gems the reader refuses. The property `gem.unread` finds them.

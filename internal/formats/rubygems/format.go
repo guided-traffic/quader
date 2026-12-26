@@ -138,9 +138,15 @@ func contentRefused(err error) error {
 	return err
 }
 
+// The properties of every stored .gem, one a remote did not read included (hooks_remote.go).
+const (
+	propName    = "gem.name"
+	propVersion = "gem.version"
+)
+
 // properties are a .gem's properties (R-GEMS-001) as its specification names them.
 func properties(s gemfile.Spec) map[string]string {
-	p := map[string]string{"gem.name": s.Name, "gem.version": s.Version.String(), "gem.platform": s.Platform}
+	p := map[string]string{propName: s.Name, propVersion: s.Version.String(), "gem.platform": s.Platform}
 	if !s.RequiredRuby.IsDefault() {
 		p["gem.requiredRuby"] = s.RequiredRuby.Join(", ")
 	}
