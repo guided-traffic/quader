@@ -21630,10 +21630,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-131 questions on [spec/formats/npm.md](spec/formats/npm.md).
+132 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 131 questions</summary>
+<summary>Q-NPM: 132 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21768,6 +21768,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-1831](spec/formats/npm.md#q-npm-1831--a-version-copied-from-a-remote-is-treated-as-any-version-of-the-local-repository) | A version copied from a remote is treated as any version of the local repository | Decided by the development agent on 2026-12-25 | (a) Leave it out as for every local version | — |
 | [Q-NPM-1832](spec/formats/npm.md#q-npm-1832--the-merged-document-notes-which-of-its-publishers-are-the-installations) | The merged document notes which of its publishers are the installation's | Decided by the development agent on 2026-12-25 | (a) The merge writes a private member that names the versions a local member supplied and whether `maintainers` is a local one's; every answer takes it out, and the names with it where the caller is not told them | — |
 | [Q-NPM-3460](spec/formats/npm.md#q-npm-3460--the-allowance-beside-the-ratio-of-a-tarball-is-64-mib) | The allowance beside the ratio of a tarball is 64 MiB | Decided by the development agent on 2026-12-25 | (a) 64 MiB | — |
+| [Q-NPM-7690](spec/formats/npm.md#q-npm-7690--a-folder-entry-that-comes-again-and-a-plain-tar-have-one-reading-and-are-read) | A folder entry that comes again and a plain tar have one reading and are read | Decided by the development agent on 2026-12-26 | (a) Read the two shapes with one reading, name the others with their reason | — |
 
 </details>
 

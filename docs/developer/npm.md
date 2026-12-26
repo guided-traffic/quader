@@ -738,12 +738,12 @@ Errors are `*errs.Error` with the native npm codes `npm_bad_publish` (400), `npm
 
 | File | Responsibility |
 |---|---|
-| [tarball.go](../../internal/formats/npm/tarball/tarball.go) | `Validate`, `Limits`, `Result`; the reader stack over `untrusted.NewGuardedTar` (Q-ARCH-1600) with `AdmitGlobalHeader` (Q-ARCH-1599); the walker with the path, link and duplicate rules; `splitName` cleans a name after its first component, `twin` holds a second copy of a file against the first (Q-NPM-141) |
+| [tarball.go](../../internal/formats/npm/tarball/tarball.go) | `Validate`, `Limits`, `Result`; the reader stack over `untrusted.NewGuardedTar` (Q-ARCH-1600) with `AdmitGlobalHeader` (Q-ARCH-1599); the walker with the path, link and duplicate rules; `splitName` cleans a name after its first component, `twin` holds a second copy of a file against the first (Q-NPM-141); `openArchive` tells gzip from a plain tar, `place` passes over a folder that comes again (Q-NPM-7690) |
 
-`Validate(ctx, r, limits)` reads a gzip-compressed tar once. The reader stack, outermost first: a source
+`Validate(ctx, r, limits)` reads a tar once, gzip-compressed or plain. The reader stack, outermost first: a source
 reader (context, compressed-bytes cap, count) feeds a tee into SHA-1 and SHA-512, then a buffered reader and a
 byte counter (compressed position for the ratio check, and a 64 KiB guard while the gzip header is parsed),
-then `compress/gzip` with multistream off, then a reader that caps the inflated bytes, then `archive/tar`. The
+then `compress/gzip` with multistream off (left out for a plain tar), then a reader that caps the inflated bytes, then `archive/tar`. The
 walker looks at each header, reads every regular file through one SHA-256 and keeps its size and sum (40 bytes, counted
 against `MaxPathBytes`); content is kept only of `package.json` (1 MiB) and the first top-level README (64 KiB). The rest is
 still inflated, so the inflation cap is what bounds the cost of a bomb. After the last entry the rest of the inflated stream must be zero padding, the gzip

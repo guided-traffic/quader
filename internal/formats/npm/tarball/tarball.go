@@ -1,6 +1,7 @@
 // Package tarball validates an npm package tarball in one streaming pass
-// (R-NPM-007 step 3, R-ARCH-028): a gzip-compressed tar whose entries all share
-// one first path component, with exactly one regular package/package.json.
+// (R-NPM-007 step 3, R-ARCH-028): a tar, gzip-compressed or plain, whose entries
+// all share one first path component, with exactly one regular
+// package/package.json.
 //
 // Nothing is unpacked and no entry name is used as a file-system path. The
 // compressed stream is never held in memory; package.json and the README are
@@ -85,6 +86,9 @@ const (
 	totalRatioSlack = 64 << 20
 	// maxGzipHeaderBytes bounds the optional name, comment and extra fields.
 	maxGzipHeaderBytes = 64 << 10
+	// tarMagic at tarMagicAt of the first block is what tells a plain tar.
+	tarMagic   = "ustar"
+	tarMagicAt = 257
 	// entryOverhead is what the decompressed-bytes cap allows per entry beyond
 	// its content: header blocks, padding and extended headers.
 	entryOverhead = 2048
@@ -135,10 +139,10 @@ type Result struct {
 	// Facts are the install paths of the regular files, for the normalization
 	// steps of R-NPM-007.
 	Facts manifest.Facts
-	// SHA1 and SHA512 are the digests of the compressed bytes.
+	// SHA1 and SHA512 are the digests of the file's bytes, as they came.
 	SHA1   [sha1.Size]byte
 	SHA512 [sha512.Size]byte
-	// Size is the number of compressed bytes.
+	// Size is the number of the file's bytes.
 	Size int64
 	// FileCount and UnpackedSize are dist.fileCount and dist.unpackedSize:
 	// regular files and the sum of their sizes. A file the archive holds twice
@@ -290,8 +294,8 @@ type content struct {
 // contentBytes is what one content takes of MaxPathBytes.
 const contentBytes = 8 + sha256.Size
 
-// Validate reads a gzip-compressed npm tarball from r and checks it against
-// R-NPM-007 and the limits. Every violation is an *errs.Error: 400
+// Validate reads an npm tarball from r, a gzip-compressed tar or a plain one
+// (Q-NPM-7690), and checks it against R-NPM-007 and the limits. Every violation is an *errs.Error: 400
 // npm_bad_publish for a malformed or ambiguous archive, 413 npm_too_large for a
 // limit. An error from r or the context is returned wrapped, not classified.
 func Validate(ctx context.Context, r io.Reader, lim Limits) (*Result, error) {
@@ -300,16 +304,14 @@ func Validate(ctx context.Context, r io.Reader, lim Limits) (*Result, error) {
 	src := &sourceReader{r: r, st: st, max: lim.MaxCompressedBytes}
 	h1, h512 := sha1.New(), sha512.New() //nolint:gosec // see the import
 	br := bufio.NewReaderSize(io.TeeReader(src, io.MultiWriter(h1, h512)), 32<<10)
-	cr := &countReader{br: br, st: st, guard: maxGzipHeaderBytes}
+	cr := &countReader{br: br, st: st}
 
-	zr, err := gzip.NewReader(cr)
+	archive, err := openArchive(cr)
 	if err != nil {
 		return nil, classify(st, err)
 	}
-	cr.guard = 0
-	zr.Multistream(false)
 	inflateCap := lim.MaxUnpackedBytes + int64(lim.MaxEntries)*entryOverhead + 1<<20
-	inflated := &inflatedReader{r: zr, st: st, limit: inflateCap, cr: cr, ratio: int64(lim.MaxTotalRatio)}
+	inflated := &inflatedReader{r: archive, st: st, limit: inflateCap, cr: cr, ratio: int64(lim.MaxTotalRatio)}
 	tr := untrusted.NewGuardedTar(inflated)
 	tr.AdmitGlobalHeader()
 	w := &walker{lim: lim, tr: tr, cr: cr, kinds: map[string]kind{}, contents: map[string]content{}, sum: sha256.New(), buf: make([]byte, 32<<10)}
@@ -336,6 +338,41 @@ func Validate(ctx context.Context, r io.Reader, lim Limits) (*Result, error) {
 	return res, nil
 }
 
+// openArchive returns the bytes of the tar in cr: inflated, or as they are where the file is a plain tar. What starts with gzip's magic
+// is gzip and nothing else. What is neither is left to the gzip reader, whose error says so.
+func openArchive(cr *countReader) (io.Reader, error) {
+	plain, err := isPlainTar(cr.br)
+	if err != nil {
+		return nil, err
+	}
+	if plain {
+		return cr, nil
+	}
+	cr.guard = maxGzipHeaderBytes
+	zr, err := gzip.NewReader(cr)
+	if err != nil {
+		return nil, err
+	}
+	cr.guard = 0
+	zr.Multistream(false)
+	return zr, nil
+}
+
+// isPlainTar reports whether br starts with a tar header that carries the tar magic, and not with gzip's. It consumes nothing.
+func isPlainTar(br *bufio.Reader) (bool, error) {
+	head, err := br.Peek(2)
+	if err == nil && head[0] == 0x1f && head[1] == 0x8b {
+		return false, nil
+	}
+	if err == nil {
+		head, err = br.Peek(tarMagicAt + len(tarMagic))
+	}
+	if errors.Is(err, io.EOF) {
+		return false, nil // shorter than a header
+	}
+	return err == nil && string(head[tarMagicAt:]) == tarMagic, err
+}
+
 // classify turns what the layers returned into the error of Validate.
 func classify(st *state, err error) error {
 	if st.err != nil {
@@ -352,7 +389,7 @@ func classify(st *state, err error) error {
 	case errors.Is(err, gzip.ErrHeader), errors.Is(err, gzip.ErrChecksum), errors.Is(err, io.ErrUnexpectedEOF),
 		errors.Is(err, io.EOF), errors.Is(err, tar.ErrHeader), errors.Is(err, tar.ErrFieldTooLong),
 		errors.As(err, &corrupt):
-		return manifest.BadPublish("the file is not a valid gzip-compressed tar archive", errs.WithCause(err))
+		return manifest.BadPublish("the file is not a valid tar archive, gzip-compressed or plain", errs.WithCause(err))
 	default:
 		return fmt.Errorf("read tarball: %w", err)
 	}
@@ -375,7 +412,6 @@ type walker struct {
 
 	first     string
 	kinds     map[string]kind
-	rootSeen  bool
 	pathBytes int64
 	entries   int
 	declared  int64
@@ -640,17 +676,13 @@ func (w *walker) linkChains() error {
 	return nil
 }
 
-// place records an entry under its install path and refuses a second one (but
-// an equal file, which twin takes before), an entry below a file or a link, and a file where a folder is needed.
+// place records an entry under its install path and refuses a second one, an entry below a file or a link, and a file where a folder is
+// needed. Two are no second one: an equal file, which twin takes before, and a folder that is a folder already (Q-NPM-7690).
 func (w *walker) place(install string, k kind) error {
 	if install == "" {
 		if k != kindDir {
 			return bad("the package folder is not a directory")
 		}
-		if w.rootSeen {
-			return bad("the package folder appears twice")
-		}
-		w.rootSeen = true
 		return nil
 	}
 	var implicit []string
@@ -667,7 +699,7 @@ func (w *walker) place(install string, k kind) error {
 		}
 	}
 	if cur := w.kinds[install]; cur != 0 {
-		if cur == kindImplicit && k == kindDir {
+		if k == kindDir && (cur == kindImplicit || cur == kindDir) {
 			w.kinds[install] = kindDir
 			return nil
 		}

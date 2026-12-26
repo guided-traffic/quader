@@ -2,10 +2,16 @@ package tarball
 
 import (
 	"archive/tar"
+	"bytes"
+	"crypto/sha1" //nolint:gosec // npm's dist.shasum
+	"crypto/sha512"
+	"io"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/guided-traffic/quader/internal/formats/npm/manifest"
 )
@@ -13,8 +19,10 @@ import (
 // commented is the PAX global header `git archive` writes first.
 var commented = ent{typ: tar.TypeXGlobalHeader, pax: map[string]string{"comment": strings.Repeat("0a", 20)}}
 
+func dir(name string) ent { return ent{name: name, typ: tar.TypeDir} }
+
 // R-NPM-007: a "." component after the first is no folder of its own, a file held twice with the same bytes counts as one file and as two
-// entries, and the global header of `git archive` is passed over. Unit, archives below 1 KiB, milliseconds.
+// entries, a folder held twice is one folder, and the global header of `git archive` is passed over. Unit, archives below 1 KiB, milliseconds.
 func TestR_NPM_007_AnArchiveOfOneReadingIsRead(t *testing.T) {
 	pkg := ent{name: "package/package.json", body: pkgJSON}
 	a := ent{name: "package/dist/a.js", body: "a"}
@@ -39,6 +47,10 @@ func TestR_NPM_007_AnArchiveOfOneReadingIsRead(t *testing.T) {
 		{"a twin of the README", []ent{pkg, readme, {name: "package/./README.md", body: readme.body}}, "package.json README.md", 3},
 		{"a hard link to a name with ./", []ent{pkg, a, {name: "package/l", typ: tar.TypeLink, link: "package/./dist/a.js"}}, "package.json dist/a.js", 2},
 		{"the global header of git archive", []ent{commented, pkg, readme}, "package.json README.md", 2},
+		{"a folder twice", []ent{pkg, dir("package/dist/"), a, dir("package/dist/")}, "package.json dist/a.js", 2},
+		{"a folder twice, spelled with ./", []ent{dir("package/dist/"), dir("package/./dist/"), a, pkg}, "dist/a.js package.json", 2},
+		{"a folder after its entries, and again", []ent{pkg, a, dir("package/dist/"), dir("package/dist/")}, "package.json dist/a.js", 2},
+		{"the package folder three times", []ent{dir("package/"), dir("package/./"), pkg, dir("package/")}, "package.json", 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var size int64
@@ -81,7 +93,6 @@ func TestR_NPM_007_AnArchiveOfTwoReadingsIsRefused(t *testing.T) {
 	}
 	a, dotB := ent{name: "package/a.js", body: "a"}, ent{name: "package/./a.js", body: "b"}
 	link := ent{name: "package/l", typ: tar.TypeSymlink, link: "a.js"}
-	dir := func(name string) ent { return ent{name: name, typ: tar.TypeDir} }
 	global := func(pax map[string]string) ent { return ent{typ: tar.TypeXGlobalHeader, pax: pax} }
 	differ := func(name string) string {
 		return `the tarball holds the file "` + name + `" twice, and the two copies differ`
@@ -102,8 +113,10 @@ func TestR_NPM_007_AnArchiveOfTwoReadingsIsRefused(t *testing.T) {
 		{"a file where a link is", []ent{pkg, link, {name: "package/./l", body: "a"}}, `the install path "l" appears twice`},
 		{"a link twice", []ent{pkg, link, link}, `the install path "l" appears twice`},
 		{"an entry below a link", []ent{pkg, link, {name: "package/./l/x", body: "x"}}, `entry "l/x" lies below a file or a link`},
-		{"a folder twice", []ent{pkg, dir("package/d/"), dir("package/./d/")}, `the install path "d" appears twice`},
-		{"the package folder twice", []ent{dir("package/"), dir("package/./"), pkg}, "the package folder appears twice"},
+		{"a file where a folder is", []ent{pkg, dir("package/d/"), {name: "package/d", body: "x"}}, `the install path "d" appears twice`},
+		{"a link where a folder is", []ent{pkg, dir("package/l/"), link}, `the install path "l" appears twice`},
+		{"a folder where a file is", []ent{pkg, a, dir("package/a.js/")}, `the install path "a.js" appears twice`},
+		{"a folder where a link is", []ent{pkg, link, dir("package/l/")}, `the install path "l" appears twice`},
 		{"a file named by a dot", []ent{pkg, {name: "package/a/.", body: "x"}}, `entry "package/a/." is not a clean path`},
 		{"a hard link out of the package behind ./", []ent{pkg, {name: "package/l", typ: tar.TypeLink, link: "package/./../x"}}, `hard link "package/l" points outside the package`},
 		{"a hard link to the package folder", []ent{pkg, {name: "package/l", typ: tar.TypeLink, link: "package/."}}, `hard link "package/l" points outside the package`},
@@ -134,11 +147,13 @@ func wantSays(t *testing.T, data []byte, says string) {
 	}
 }
 
-// R-NPM-007, R-ARCH-028: a twin and the global header cost what any other entry costs. Unit, archives below 4 KiB, milliseconds.
+// R-NPM-007, R-ARCH-028: a twin, a folder that comes again and the global header count as any other entry; a folder that comes again
+// keeps nothing more. Unit, archives below 4 KiB, milliseconds.
 func TestR_NPM_007_ATwinCountsAgainstEveryBound(t *testing.T) {
 	pkg := ent{name: "package/package.json", body: pkgJSON}
 	big := ent{name: "package/a", body: strings.Repeat("x", 1000)}
 	twins := build(t, pkg, big, big)
+	folders := build(t, dir("package/"), dir("package/"), pkg, dir("package/d/"), dir("package/d/"))
 	for name, c := range map[string]struct {
 		data []byte
 		lim  func(n int) Limits
@@ -148,6 +163,8 @@ func TestR_NPM_007_ATwinCountsAgainstEveryBound(t *testing.T) {
 		"entries":        {twins, func(n int) Limits { return Limits{MaxEntries: n} }, 3},
 		"global header":  {build(t, commented, pkg), func(n int) Limits { return Limits{MaxEntries: n} }, 2},
 		"kept bytes":     {build(t, pkg), func(n int) Limits { return Limits{MaxPathBytes: int64(n)} }, len("package.json") + 48 + 40},
+		"folders":        {folders, func(n int) Limits { return Limits{MaxEntries: n} }, 5},
+		"kept folders":   {folders, func(n int) Limits { return Limits{MaxPathBytes: int64(n)} }, len("package.json") + 48 + 40 + len("d") + 48},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := validate(t, c.data, c.lim(c.at)); err != nil {
@@ -180,4 +197,58 @@ func TestR_NPM_007_TheTarballsOfRealPackersAreRead(t *testing.T) {
 			t.Errorf("%s: files %q, fileCount %d, README %q", c.file, got, res.FileCount, res.Readme)
 		}
 	}
+}
+
+// R-NPM-007: a tar that is not gzip-compressed is read with the facts of its gzip, under the same bounds. Unit, archives of 5 KiB, milliseconds.
+func TestR_NPM_007_APlainTarIsReadAsItsGzipIs(t *testing.T) {
+	raw := buildTar(t, goodEntries()...)
+	want, err := validate(t, gz(t, raw), Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, r := range map[string]io.Reader{
+		"whole":              bytes.NewReader(raw),
+		"one byte at a time": iotest.OneByteReader(bytes.NewReader(raw)),
+	} {
+		got, err := Validate(t.Context(), r, Limits{})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got.SHA1 != sha1.Sum(raw) || got.SHA512 != sha512.Sum512(raw) || got.Size != int64(len(raw)) { //nolint:gosec // npm's dist.shasum
+			t.Errorf("%s: the digests or the size (%d of %d) are not the file's", name, got.Size, len(raw))
+		}
+		got.SHA1, got.SHA512, got.Size = want.SHA1, want.SHA512, want.Size
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: read as %+v, its gzip as %+v", name, got, want)
+		}
+	}
+
+	noMagic := bytes.Clone(raw)
+	copy(noMagic[257:], make([]byte, 8))
+	gzipMagic := bytes.Clone(raw)
+	copy(gzipMagic, "\x1f\x8b")
+	const neither = "the file is not a valid tar archive, gzip-compressed or plain"
+	for _, c := range []struct {
+		name string
+		data []byte
+		says string
+	}{
+		{"bytes after its end", append(bytes.Clone(raw), 'x'), "the tarball holds data after the end of its tar archive"},
+		{"its gzip after its end", append(bytes.Clone(raw), gz(t, raw)...), "the tarball holds data after the end of its tar archive"},
+		{"no tar magic", noMagic, neither},
+		{"the gzip magic before a tar", gzipMagic, neither},
+		{"cut inside an entry", raw[:1200], neither},
+		{"cut inside the first header", raw[:300], neither},
+		{"two readings", buildTar(t, append(goodEntries(), ent{name: "package/index.js", body: "x"})...), `the tarball holds the file "index.js" twice, and the two copies differ`},
+	} {
+		t.Run(c.name, func(t *testing.T) { wantSays(t, c.data, c.says) })
+	}
+
+	size := int64(len(pkgJSON) + len("module.exports = 1\n") + len("# Acme UI\n"))
+	if _, err := validate(t, raw, Limits{MaxUnpackedBytes: size, MaxEntries: 3, MaxCompressedBytes: int64(len(raw))}); err != nil {
+		t.Errorf("at the bounds: %v", err)
+	}
+	wantTooLarge(t, raw, Limits{MaxUnpackedBytes: size - 1})
+	wantTooLarge(t, raw, Limits{MaxEntries: 2})
+	wantTooLarge(t, raw, Limits{MaxCompressedBytes: int64(len(raw)) - 1})
 }

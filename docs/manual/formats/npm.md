@@ -104,7 +104,7 @@ Through a Bastion the snippet adds `replace-registry-host=always`, so one lockfi
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
-A remote starts at **npm public registry** (`https://registry.npmjs.org/`), with a metadata period of 7,200 seconds and a remembered "not found" of 1,800 seconds. It refuses a tarball that differs from the integrity its package document announces (`502 upstream_integrity_mismatch`) and stores any other as the registry serves it. A very old version whose tarball Quader cannot read still installs and shows the registry's facts, without a README. The format's settings are in **npm settings**:
+A remote starts at **npm public registry** (`https://registry.npmjs.org/`), with a metadata period of 7,200 seconds and a remembered "not found" of 1,800 seconds. It refuses a tarball that differs from the integrity its package document announces (`502 upstream_integrity_mismatch`) and stores any other as the registry serves it. A malformed tarball from before 2017 still installs, without a README, but cannot be copied into a local repository. The format's settings are in **npm settings**:
 
 ![The npm settings of a virtual repository: the latest and dist-tag strategies and the security audit](../shots/settings-npm.light.webp)
 

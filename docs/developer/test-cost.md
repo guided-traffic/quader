@@ -6897,3 +6897,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Renders | the state `opened` of `package-oci-commit-tags` and `package-oci-branch-commit-tags`, the screen `package-oci-commit-tags-only`, both languages | about 7 s a language | images the seed has | about 7 s a pass, spread over the parts of `ui-layout` |
 
 No integration case, no client: the server's list is unchanged. With 25 formats nothing grows: only an image has commit tags.
+
+## 320. What reading a repeated folder and a plain tar adds (SRF-NPMOLD-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/npm/tarball` | `TestR_NPM_007_APlainTarIsReadAsItsGzipIs` | under 0.01 s | archives of 5 KiB built in the test | nothing |
+| Unit, the same | eight cases more in `TestR_NPM_007_AnArchiveOfOneReadingIsRead` and `TestR_NPM_007_AnArchiveOfTwoReadingsIsRefused`, two in `TestR_NPM_007_ATwinCountsAgainstEveryBound`; three gone from the tables that refused the two shapes | under 0.01 s | archives below 1 KiB | nothing |
+
+The publish and the copy with npm were run once and are no test
+([Q-NPM-7690](../spec/formats/npm.md#q-npm-7690--a-folder-entry-that-comes-again-and-a-plain-tar-have-one-reading-and-are-read)). With 25
+formats nothing grows: the reader is npm's own.

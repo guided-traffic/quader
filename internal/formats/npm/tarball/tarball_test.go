@@ -199,8 +199,6 @@ func TestPathRules(t *testing.T) {
 		{"package.json only below a folder", []ent{{name: "package/sub/package.json", body: pkgJSON}}},
 		{"an empty archive", nil},
 		{"the same file twice", withPkg(ent{name: "package/a.js", body: "1"}, ent{name: "package/a.js", body: "2"})},
-		{"a folder twice", withPkg(ent{name: "package/d/", typ: tar.TypeDir}, ent{name: "package/d/", typ: tar.TypeDir})},
-		{"the package folder twice", withPkg(ent{name: "package/", typ: tar.TypeDir}, ent{name: "package/", typ: tar.TypeDir})},
 		{"a file where a folder is", withPkg(ent{name: "package/d/x.js", body: "1"}, ent{name: "package/d", body: "2"})},
 		{"a folder after a file of its name", withPkg(ent{name: "package/d", body: "2"}, ent{name: "package/d/", typ: tar.TypeDir})},
 		{"an entry below a file", withPkg(ent{name: "package/f", body: "1"}, ent{name: "package/f/x", body: "2"})},
@@ -497,11 +495,10 @@ func TestStreamErrors(t *testing.T) {
 	good := build(t, goodEntries()...)
 	notTar := gz(t, []byte(strings.Repeat("this is not a tar archive\n", 100)))
 
-	t.Run("R-NPM-007 the tarball must be gzip-compressed tar", func(t *testing.T) {
+	t.Run("R-NPM-007 the tarball must be a whole tar archive", func(t *testing.T) {
 		for name, data := range map[string][]byte{
 			"empty":                  nil,
 			"plain text":             []byte("hello"),
-			"a plain tar":            buildTar(t, goodEntries()...),
 			"gzip of something else": notTar,
 			"truncated":              good[:len(good)/2],
 			"truncated in the CRC":   good[:len(good)-3],
@@ -631,6 +628,7 @@ func FuzzTarball(f *testing.F) {
 		{{name: "./package/package.json", body: pkgJSON}},
 		{{name: "package/package.json", declared: 2 << 30}},
 		{{name: "package/", typ: tar.TypeDir}, {name: "package/a/b/c", body: "x"}, {name: "package/package.json", body: pkgJSON}},
+		{dir("package/"), dir("package/"), dir("package/a/"), dir("package/a/"), {name: "package/package.json", body: pkgJSON}},
 	} {
 		f.Add(build(f, seed...))
 		f.Add(buildTar(f, seed...))

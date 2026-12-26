@@ -463,11 +463,12 @@ Processing:
      ending in `.sigstore` (stored, not interpreted; PKG-NPM-024 is deferred);
    - `dist.integrity` and `dist.shasum`: at least one present; every `sha512` entry of the SRI
      value and the SHA-1 MUST match the computed digests (mismatch: 409, R-STOR-004);
-   - the tarball is a gzip-compressed tar. An entry's *install path* is its name without the first path component, as npm's
+   - the tarball is a tar, gzip-compressed or plain (Q-NPM-7690): what starts with gzip's magic is read as gzip alone, anything else as a
+     plain tar if its first header carries the magic `ustar`. An entry's *install path* is its name without the first path component, as npm's
      extractor computes it: it removes that component as it is written and resolves the rest against the target folder
      ([pacote](https://github.com/npm/pacote/blob/main/lib/fetcher.js), `strip: 1`;
      [node-tar](https://github.com/isaacs/node-tar/blob/main/src/unpack.ts)). So that Quader checks the package a client installs,
-     each of these answers 400 `npm_bad_publish` when broken (Q-NPM-18, Q-NPM-141):
+     each of these answers 400 `npm_bad_publish` when broken (Q-NPM-18, Q-NPM-141, Q-NPM-7690):
      - a name is relative and holds no backslash, no empty and no `..` component; a folder's may end in one `/`;
      - all entries MUST share one first component, taken as it is written; it is not `.`: npm installs `./package/package.json` as
        `package/package.json` inside the package, not as its manifest;
@@ -476,11 +477,11 @@ Processing:
      - the install path `package.json` is there and is a regular file, no link; its `name` and `version` equal the manifest's;
      - an install path has one entry, but a regular file may come again with the same size and SHA-256: whichever copy an extractor keeps,
        it is the file Quader read. A copy that differs is refused, because readers do not agree on which copy they keep: the file a
-       validator read could be another than the one installed; so is a second link or folder, and any two entries of different types. An
+       validator read could be another than the one installed; so is a second link, and any two entries of different types. An
        equal copy counts against every bound below and in `dist.fileCount` and `dist.unpackedSize`, as on npmjs.com, and once in what
-       Quader reads from the files;
+       Quader reads from the files. A folder may come again, the package folder too: it is one folder, and each entry counts as one;
    - further archive rules, so that two readers cannot resolve the archive differently (Q-NPM-18), each answering 400
-     `npm_bad_publish`: the file is one gzip member, and nothing but zero padding follows it
+     `npm_bad_publish`: a compressed file is one gzip member, and nothing but zero padding follows it
      ([Q-ARCH-1601](../architecture.md#q-arch-1601--only-zero-padding-may-follow-the-gzip-stream-of-an-archive)) or the end of the tar
      archive; an entry is a regular file, a directory, a symbolic link or a hard link (no device, FIFO or sparse file); a PAX global header is
      refused but for the one `git archive` writes first, which is passed over and counts as an entry
@@ -655,9 +656,9 @@ Acceptance criteria:
   answers 400 `npm_bad_publish`; so do one whose `package/package.json` is a symbolic link, one
   whose entries are named `./package/…`, one holding both `package/package.json` and
   `other/package.json`, and one holding `package/a.js` and `package/./a.js` with different content.
-- A tarball that names a file `package/./…`, one that holds a file twice with the same content, and one that starts with the PAX
-  global header of `git archive` are published (`TestR_NPM_007_AnArchiveOfOneReadingIsRead`,
-  `TestR_NPM_007_TheTarballsOfRealPackersAreRead`).
+- A tarball that names a file `package/./…`, one that holds a file twice with the same content, one that holds a folder twice, and one that
+  starts with the PAX global header of `git archive` are published (`TestR_NPM_007_AnArchiveOfOneReadingIsRead`,
+  `TestR_NPM_007_TheTarballsOfRealPackersAreRead`). A plain tar is published as its gzip is (`TestR_NPM_007_APlainTarIsReadAsItsGzipIs`).
 - A tarball with a symbolic link to `../../etc/passwd`, a hard link to `other/package.json`, an
   entry below a link, any other PAX global header, an entry with two PAX headers, a `Package.json` next to `package.json`, or a byte
   that is not zero after its gzip stream or its tar end blocks answers 400 `npm_bad_publish`; a tarball
@@ -3936,7 +3937,8 @@ runs behind the guard of `untrusted`, which refuses an entry whose extension hea
 Narrowed on 2026-12-24 by [Q-NPM-141](#q-npm-141--a-tarball-with-one-reading-is-read-a--inside-a-name-an-equal-copy-of-a-file-the-header-of-git-archive):
 real packages hold a `./` inside a name, a file twice with the same content, and the global header of `git archive`. Each has one reading.
 Narrowed the same day by [Q-ARCH-1601](../architecture.md#q-arch-1601--only-zero-padding-may-follow-the-gzip-stream-of-an-archive): zeros after the
-gzip member are padding, which older versions of npm wrote.
+gzip member are padding, which older versions of npm wrote. Narrowed on 2026-12-26 by
+[Q-NPM-7690](#q-npm-7690--a-folder-entry-that-comes-again-and-a-plain-tar-have-one-reading-and-are-read): a folder that comes again, and a tar that is not compressed.
 
 **Applied in the spec:** R-NPM-007 step 3 (the bullet on further archive rules) and its
 acceptance criterion. Code: `internal/formats/npm/tarball`.
@@ -6479,7 +6481,7 @@ Real packages were refused for three forms that have one reading. Among them are
 
 | Option | For | Against |
 |---|---|---|
-| (a) A regular file passes when size and SHA-256 equal the first's, however the two are spelled and wherever they stand; everything else stays refused (chosen) | Whichever copy an extractor keeps, it is the one Quader read; every real pair is equal but that of `usb` 1.0.1 and 1.0.2 | The pass hashes every file (about a twentieth more time) and keeps 40 bytes for each |
+| (a) A regular file passes when size and SHA-256 equal the first's, however the two are spelled and wherever they stand; everything else stays refused (chosen; a folder is read since Q-NPM-7690) | Whichever copy an extractor keeps, it is the one Quader read; every real pair is equal but that of `usb` 1.0.1 and 1.0.2 | The pass hashes every file (about a twentieth more time) and keeps 40 bytes for each |
 | (b) The last copy counts | No hash | Rests on the order each client writes in; a scanner may read the other copy |
 | (c) Only two neighbours, one of them spelled with `./` | The narrowest | Refuses `data-uri-to-buffer` 5.0.0 and `typechain` 8.3.2; equal bytes need no such fence |
 | (d) Refuse every second entry | No hash | The same packages stay refused, with another sentence |
@@ -6592,8 +6594,8 @@ used packages and are no random draw.
 | A symbolic link with an absolute target | 4 | `microtime` 0.1.0, 0.1.1, 0.1.3, 0.1.3-1 |
 | A backslash or a control character in a name | 3 | `zombie` 2.0.0-alpha1, `racer` 0.0.12, `xmldom` 0.1.0 |
 | A file twice, the copies differ | 2 | `usb` 1.0.1, 1.0.2 |
-| A folder entry twice | 2 | `jasmine-node` 1.0.3, 1.0.4 |
-| Not gzip | 2 | `@types/node-fetch` 0.0.1, `@types/react-dom` 0.14.14 |
+| A folder entry twice | 2, no rule since Q-NPM-7690 | `jasmine-node` 1.0.3, 1.0.4 |
+| Not gzip | 2, a plain tar is read since Q-NPM-7690 | `@types/node-fetch` 0.0.1, `@types/react-dom` 0.14.14 |
 | No package folder | 1 | a publish test without content |
 
 npm 11.21.3 unpacks 80 of the 84 with their files; the other four are `xmldom` 0.1.0 and the publish test, which land empty, and `jsdom` 0.0.1
@@ -6741,6 +6743,57 @@ remote.
 **Choice:** (a). The four versions of `mongodb` stay refused ([H-5085](../architecture.md#h-5085--a-package-that-compresses-by-more-than-1001-as-a-whole-is-refused)):
 1.9 MB that unpack to 1.5 GB are what the bound is for. **Applied in the spec:** R-NPM-007 step 3, Q-NPM-54, Q-NPM-142, H-5019.
 
+### Q-NPM-7690 · A folder entry that comes again and a plain tar have one reading and are read
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-NPMOLD-1) — selected from the options below; it stands until the
+owner objects.
+
+**Built:** `openArchive`, `isPlainTar` and `place` of [tarball.go](../../../internal/formats/npm/tarball/tarball.go). Tests: the folder cases of
+`TestR_NPM_007_AnArchiveOfOneReadingIsRead` and `TestR_NPM_007_ATwinCountsAgainstEveryBound`, `TestR_NPM_007_APlainTarIsReadAsItsGzipIs`
+(unit, milliseconds).
+
+Context: after Q-NPM-3460 the reader refuses 60 of the 26,197 real tarballs of
+[Q-NPM-142](#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came), all published from 2010 to 2016. A remote serves each; none can
+be published into a local repository or copied there. The measure is Q-NPM-18's: every client that unpacks the file gets the files
+Quader read, or it fails.
+
+| Shape | Real versions | Read | Why |
+|---|---|---|---|
+| A folder entry twice | 2 of `jasmine-node` | **now** | A folder has no content, so there is no copy to keep |
+| A tar that is not compressed | `@types/node-fetch` 0.0.1, `@types/react-dom` 0.14.14 | **now** | The same entries as in its gzip |
+| `package.json` is no JSON | 35 | no | There is no manifest to read, and a lenient reading would be a second one of the document every statement about a version rests on |
+| A first component `.` beside the package folder | 7 of `log4js` | no | Clients do not agree on what they install |
+| A symbolic link with an absolute target | 4 of `microtime` | no | Clients do not agree on what they install |
+| A backslash or a control character in a name | `racer` 0.0.12, `xmldom` 0.1.0, `zombie` 2.0.0-alpha1 | no | The name is another path on another platform |
+| A file twice, the copies differ | `usb` 1.0.1, 1.0.2 | no | Q-NPM-141 |
+| Expands by more than 100:1 | 4 of `mongodb` | no | Q-NPM-3460 |
+| No package folder | a publish test | no | Nothing to install |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Read the two shapes with one reading, name the others with their reason (chosen) | No second reading; "why not this one" is answered once | 56 old versions stay out of local repositories |
+| (b) Read whatever npm unpacks | Up to 14 more | Quader would list files another client does not install, or miss one it does |
+| (c) Keep refusing all | Nothing to build | Two shapes are refused for a reason that does not hold for them |
+| (d) A lenient reader of `package.json` | Up to 35 more | A second grammar; Node.js 26 cannot load such a package by name [V] |
+
+**Choice:** (a).
+
+**Rationale:** the reader refuses what has two readings. A repeated folder and a missing compression have one. It reverses Q-NPM-141 for a
+folder alone. The two formats never meet: no entry name may hold a control character, so no tar Quader reads starts with gzip's magic.
+
+A repeated folder is an entry against `npm.publish.max_tar_entries` and adds nothing to the names kept. For a plain tar the compressed size is
+the unpacked size, so the ratio bounds hold by themselves; every other bound and rule is the one of a compressed file.
+
+Run on a development instance on 2026-12-26 with npm 11.21.3 [V-run], a made-up package of each shape: published, served byte for byte by the
+local repository and through a remote of it, copied out of that remote, and installed from the served file.
+
+Read on 2026-12-26 with the default limits, the four real tarballs of the public registry [V-live]: the reader before this decision refused
+each, the reader after it takes each, and the name and version of its `package.json` are the published ones. Both of `jasmine-node` name one
+folder twice, and six files twice with equal copies (Q-NPM-141); both of `@types` are plain tars with the `ustar` magic. A plain tar without
+the magic stays refused.
+
+**Applied in the spec:** R-NPM-007 step 3, Q-NPM-18, Q-NPM-141, Q-NPM-142, H-5019.
+
 ## What this does not cover
 
 ### H-31 · Trusted publishing widens the set of credentials that can publish
@@ -6874,7 +6927,7 @@ of its host; a git dependency has no such way.
 Component: the fill of an npm remote (R-NPM-025) and the job `npm-remote-describe` (R-NPM-050). Subject: whoever installs through the remote.
 Live, by choice ([Q-NPM-142](#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came)): a tarball is held to its announced digest alone.
 
-- **A real old version whose tarball the reader refuses** (60 of 26,197 sampled, Q-NPM-142) is served, and described from its entry in the upstream's
+- **A real old version whose tarball the reader refuses** (56 of 26,197 sampled, listed with the reason in Q-NPM-7690) is served, and described from its entry in the upstream's
   document, without a README. Its page does not say that Quader did not read the tarball, or for which rule.
 - **A crafted tarball**, from whoever may publish to the upstream or from the upstream itself, is served as well, also one with an entry a
   client would write through a link of the archive, or with a file held twice differently. What makes it real: a client that keeps a
