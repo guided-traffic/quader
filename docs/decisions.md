@@ -19588,10 +19588,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONAN
 
-78 questions on [spec/formats/conan.md](spec/formats/conan.md).
+79 questions on [spec/formats/conan.md](spec/formats/conan.md).
 
 <details>
-<summary>Q-CONAN: 78 questions</summary>
+<summary>Q-CONAN: 79 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19673,6 +19673,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-82](spec/formats/conan.md#q-conan-82--a-line-of-a-recipe-without-a-token-is-no-line) | A line of a recipe without a token is no line | Decided by the development agent on 2026-12-24 (package SRL-CONANPARSE-1) | (a) The lexer hands on only a line with a token; a fuzz target asserts that no input panics | — |
 | [Q-CONAN-83](spec/formats/conan.md#q-conan-83--a-set-of-the-searchs-pattern-is-a-table-of-ascii) | A set of the search's pattern is a table of ASCII | Decided by the development agent on 2026-12-24 (package SRL-CONANPARSE-1) | (a) A set compiled once into 128 bits, case fold and negation included | — |
 | [Q-CONAN-1190](spec/formats/conan.md#q-conan-1190--a-search-for-one-name-is-withheld-for-that-name-alone) | A search for one name is withheld for that name alone | Decided by the development agent on 2026-12-25 | (a), one name is judged exactly. | — |
+| [Q-CONAN-3180](spec/formats/conan.md#q-conan-3180--every-token-the-endpoint-accepts-logs-conan-in-without-a-setting) | Every token the endpoint accepts logs Conan in, without a setting | Decided by the development agent on 2026-12-26 | (c): the route hands back the token the stage accepted. | — |
 
 </details>
 

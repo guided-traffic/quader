@@ -30,4 +30,6 @@ steps:
       conan remote auth {{registryname .Key}}
 ```
 
+A job that trades its CI system's ID token for a Quader token sets the password in its script, before `conan remote auth`: `export CONAN_PASSWORD_{{envname (registryname .Key)}}="${{.TokenEnvVar}}"`.
+
 The variables name the remote in upper case with `-` written `_`. A revoked or expired token is answered with `401`; conan then logs in again from the variables or the prompt, or stops with "Conan interactive mode disabled".{{end}}

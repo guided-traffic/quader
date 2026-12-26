@@ -347,13 +347,18 @@ Status: **Built** (CONAN-3: [login.go](../../../internal/formats/conan/login.go)
 `conanlocal`).
 
 - **Every route** reads the credentials of R-AUTH-001: `Authorization: Bearer <token>` and Basic with any user and the token as password.
-- **`v2/users/authenticate`** is an identity route (`Route.Identity`, [route.go](../../../internal/formats/route.go) [V]): the
-  authentication stage reads the request's Basic credentials first, so a password that is no Quader token is refused there with `401`
-  before the route runs, as npm's legacy login (R-AUTH-035); for a token the route answers `200 text/plain` with **that token** through
-  `Host.Logins().Legacy` ([logins.go](../../../internal/formats/logins.go) [V]) (Q-CONAN-5). No token is minted; the user name is not
-  read. A request without Basic credentials answers `401` with the challenge. Such a `401` to a valid token says nothing about the token:
-  a Bastion goes on serving it ([bastion.md](../bastion.md) Q-BAS-604). The repository must exist and be of the format, so the
-  answer tells which names do
+- **`v2/users/authenticate`** is an identity route (`Route.Identity`, [route.go](../../../internal/formats/route.go) [V]) that answers
+  `200 text/plain` with **the token sent as the password** of the request's Basic credentials (Q-CONAN-5). The authentication stage
+  decides that token before the route runs, as on every route, and the route asks nothing more (Q-CONAN-3180):
+
+  | Sent | Answer |
+  |---|---|
+  | Basic with a token the endpoint accepts: a personal, a service account's or a CI identity's | `200`, the same token. None is minted; the user name is not read |
+  | Basic with anything else, or with any token while `auth.clients.basic.enabled` is off | `401` of the stage |
+  | A token as Bearer, an empty password, no credentials | `401` with the challenge |
+
+  A `401` to a valid Bearer token says nothing about the token: a Bastion goes on serving it ([bastion.md](../bastion.md) Q-BAS-604).
+  The repository must exist and be of the format, so the answer tells which names do
   ([H-2720](../identity-and-authentication.md#h-2720--the-command-line-login-tells-an-unauthenticated-caller-whether-a-repository-key-exists)).
 - **`v2/users/check_credentials`** answers `200 text/plain` with the caller's name (`alice`; `sa:<name>` for a service account, `ci:<name>`
   for a CI identity, as R-AUTH-033 writes them); an anonymous caller `401` with the challenge, so `conan remote auth` always logs in and never reports "accepted anonymous access".
@@ -363,8 +368,9 @@ Status: **Built** (CONAN-3: [login.go](../../../internal/formats/conan/login.go)
 
 Acceptance criteria:
 
-- Integration (`conanlocal`): `authenticate` with a PAT as Basic password answers the PAT; with a wrong password `401` before the route;
-  without credentials `401`; `check_credentials` names the PAT's owner and answers `401` anonymously.
+- Integration (`conanlocal`), with `auth.clients.npm_legacy_login` off: `authenticate` with a PAT or a CI identity's token as Basic
+  password answers that token; with a wrong password `401` before the route; without credentials `401`; `check_credentials` names the
+  PAT's owner and the CI identity and answers `401` anonymously.
 
 ### R-CONAN-009 · Anonymous callers and the challenge
 Priority: **P2** · Covers: PKG-CONAN-005
@@ -912,7 +918,8 @@ environment, never written into a command, a URL or a file the snippet writes:
   the process list), `credentials.json` (the token in a file the snippet would write), `conan remote add --insecure` (no TLS check), a
   second remote ConanCenter beside the virtual repository over it (Conan would take a name from whichever answers first).
 - **CI**: the guide's GitLab CI and GitHub Actions lines set the two variables from the CI's secret, `core:non_interactive=True` so a
-  missing credential fails at once, and lock with `conan lock create` before `conan install --lockfile`.
+  missing credential fails at once; a job with a CI identity's token sets the password from it in its script. They lock with
+  `conan lock create` before `conan install --lockfile`.
 - **The guide** (R-UI-049) explains the plain path once: one remote over the virtual repository, ConanCenter disabled, the organization's
   recipes and binaries uploaded by CI, lockfiles for reproducible builds, and that the token lands in Conan's `.conan.db` (H-4347).
 
@@ -1239,6 +1246,9 @@ answers the same token (R-AUTH-035, `Logins().Legacy` [V]); a password is never 
 | (c) A user's password accepted | The catalogue's "login" | R-AUTH-001 forbids it |
 
 **Choice:** (a). **Applied in the spec:** R-CONAN-008.
+
+*Note of 2026-12-26:* "as npm's legacy login" is about the answer. The route no longer calls npm's login, whose setting and kinds of token
+are npm's ([Q-CONAN-3180](#q-conan-3180--every-token-the-endpoint-accepts-logs-conan-in-without-a-setting)).
 
 ### Q-CONAN-6 · No setting "force authentication": visibility decides
 
@@ -2435,6 +2445,29 @@ protected name. A virtual repository judged a pattern of one name and each hit b
 [virtual_read.go](../../../internal/formats/conan/virtual_read.go), `KeepsName` of
 [searchguard.go](../../../internal/formats/searchguard/searchguard.go). Tested by `TestR_CONAN_019_APatternOfAProtectedNameStaysHere` and
 `TestR_CONAN_021_AHitIsJudgedByItsExactName` (unit).
+
+### Q-CONAN-3180 · Every token the endpoint accepts logs Conan in, without a setting
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-CONANLOGIN-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: `authenticate` called npm's legacy login (R-AUTH-035), which brought two refusals along: `auth.clients.npm_legacy_login: false`
+refused every Conan login, with a sentence about `.npmrc`, and the token of a CI identity was refused always, though every other route of
+the format takes it. The route is the client's only way to credentials (Q-CONAN-5).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every token, and a setting of Conan's own | The two clients are apart; a switch for the operator | Off makes every Conan repository that is not public unusable; a key nobody asked for |
+| (b) Every token, and one setting for both clients | One key | Renames npm's key for no gain to npm; an operator who means npm alone still switches Conan off |
+| **(c) Every token the authentication stage accepted, no setting (chosen)** | One place decides a token, by the endpoint's rules, as on every other route; `auth.clients.basic.enabled` already switches a token as a password | Conan's login cannot be switched off alone |
+
+**Choice:** (c): the route hands back the token the stage accepted. The legacy login of npm carries its token in the request's body, past
+the stage, so it has a check and a switch of its own. Conan's token arrives in the `Authorization` header, and the stage has decided it
+when the route runs: the route adds no way in. A token sent as Bearer stays a `401` (option (b) of Q-BAS-604, not chosen).
+
+**Applied in the spec:** R-CONAN-008, a note at Q-CONAN-5; [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-033,
+R-AUTH-035; [bastion.md](../bastion.md) Q-BAS-604. Code: `handleAuthenticate` of
+[login.go](../../../internal/formats/conan/login.go). Tested by `TestR_CONAN_008_Login` (unit) and `conanlocal` (integration).
 
 ## What this does not cover
 

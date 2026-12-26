@@ -19554,8 +19554,8 @@ owner objects.
 
 Context: R-BAS-013, R-BAS-020, R-BAS-036, [Q-BAS-71](#q-bas-71--the-mark-stage-is-an-edge-package-and-learns-the-caller-from-the-authentication-stage),
 [formats/conan.md](formats/conan.md) R-CONAN-008. The marking stated `invalid` on every `401`, and a Bastion keeps that as the credential's
-rejection for the answer period. Conan's login route answers `401` to a valid token too: to one sent as Bearer, to a CI identity's, and to
-every one while `auth.clients.npm_legacy_login` is off. The Bastion then refused that token on every route and counted a failed
+rejection for the answer period. Conan's login route answers `401` to a valid token too, to one sent as Bearer (until 2026-12-26 also to a
+CI identity's, and to every one while npm's legacy login was off, [formats/conan.md](formats/conan.md) Q-CONAN-3180). The Bastion then refused that token on every route and counted a failed
 authentication. No other read route of a format answers `401` to an accepted token today.
 
 | Option | For | Against |

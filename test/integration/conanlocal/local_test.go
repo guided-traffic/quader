@@ -61,6 +61,19 @@ func TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes(t *testing.T) {
 				t.Fatalf("check_credentials with %s: %d %s", how, a.Status, a.Body)
 			}
 		}
+		// A CI identity's token, on an installation whose switch of npm's legacy login is off: it logs in where it may read nothing, and is
+		// named where everybody reads.
+		pipe := testenv.StartPipeline(t)
+		pipe.Issuer(e.st, e.r, e.admin, "gitlab")
+		pipe.Choose(e.st, e.r, e.admin, "gitlab", "build")
+		job := pipe.Token(e.st, e.r)
+		if a := basic("v2/users/authenticate", job); a.Status != http.StatusOK || string(a.Body) != job {
+			t.Fatalf("authenticate with a CI identity's token: %d %s", a.Status, a.Body)
+		}
+		a := e.send(http.MethodGet, "/api/conan/"+project+"/"+public+"/v2/users/check_credentials", job, nil)
+		if a.Status != http.StatusOK || string(a.Body) != "ci:gitlab/provisioning:build" {
+			t.Fatalf("check_credentials with a CI identity's token: %d %s", a.Status, a.Body)
+		}
 	})
 
 	t.Run("uploads in Conan's order", func(t *testing.T) {

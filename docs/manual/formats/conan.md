@@ -42,8 +42,8 @@ conan install --requires=zlib/1.3.1 -r cpp
 |---|---|
 | remote name | the repository's key, other characters than letters, digits, `-` and `_` written `-` |
 | `--index 0`, `conan remote disable conancenter` | every recipe comes through Quader. A local repository is added beside the others instead |
-| `conan remote login` | the user name is free, the password is a [token](../use/access-tokens.md). Conan keeps the token in `.conan.db` in its home folder, in plain text |
-| `CONAN_LOGIN_USERNAME_CPP`, `CONAN_PASSWORD_CPP`, then `conan remote auth cpp` | the same in CI, without a prompt; the name after `_` is the remote's in upper case |
+| `conan remote login` | any user name, a [token](../use/access-tokens.md) as password. Conan keeps it in plain text in `.conan.db` of its home folder |
+| `CONAN_LOGIN_USERNAME_CPP`, `CONAN_PASSWORD_CPP`, then `conan remote auth cpp` | the same in CI without a prompt, also for a job's [CI identity](../use/ci-jobs.md); `CPP` is the remote's name in upper case |
 | a public repository | an install needs no login, an upload does |
 
 The guide below the snippets has the lines for GitLab CI and GitHub Actions.

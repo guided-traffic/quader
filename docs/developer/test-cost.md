@@ -6713,3 +6713,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `npm` | two endpoints and four requests more in `TestR_NPM_048_DocumentsOnAnEndpointWithRules` | under 0.02 s | requests without content | none measurable |
 
 No end-to-end case and no client. With 25 formats nothing grows: the rule is the endpoint's, not a format's.
+
+## 307. What Conan's login with every accepted token adds (SRF-CONANLOGIN-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conan` | `TestR_CONAN_008_Login`, rewritten: three kinds of token, five refusals | under 0.01 s | strings | nothing |
+| Unit, `internal/api/bastionmark` | `TestR_BAS_013_ALoginRoutesRefusalIsNoStatementAboutTheToken`: 7 requests as before, without the login service | 0.02 s | no body | nothing |
+| Integration, `conanlocal` | a CI identity's token in the case of the login: an issuer double, one exchange, two requests | 0.25 s | no file | 0.25 s in the area's shard |
+
+No end-to-end case and no client. With 25 formats nothing grows: the route is Conan's own.

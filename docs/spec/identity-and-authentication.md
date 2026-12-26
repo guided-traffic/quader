@@ -3444,7 +3444,8 @@ under the rules of this table.
 (IAM-036, ADMAPI-055). This breaks NuGet restore and `_auth` users, and (P1) every OCI registry
 client: the token service takes the Quader token as Basic or as the password of the OAuth 2.0 form,
 which counts as a Basic presentation, so Docker, Podman and containerd get no registry token
-([formats/oci.md](formats/oci.md) R-OCI-004, Q-OCI-57). The default is on, and the settings response
+([formats/oci.md](formats/oci.md) R-OCI-004, Q-OCI-57). Nor can a Conan client log in, whose login is Basic alone
+([formats/conan.md](formats/conan.md) R-CONAN-008). The default is on, and the settings response
 warns when it is off. Basic with a password is impossible regardless (R-AUTH-014).
 
 Configuration:
@@ -3734,6 +3735,8 @@ auth:
     npm_legacy_login: true   # default (proposed)
     npm_logout_revokes: true # default (proposed); a shared PAT dies everywhere on one logout
 ```
+
+Both keys are npm's alone: no other client's login reads them ([formats/conan.md](formats/conan.md) Q-CONAN-3180).
 
 Acceptance criteria:
 

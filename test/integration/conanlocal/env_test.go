@@ -1,12 +1,13 @@
 //go:build integration
 
 // Package conanlocal tests what only the integration stack shows of the local class of the Conan format (formats/conan.md): the routes
-// through the dispatcher and the paths that are none (R-CONAN-002), the ping and the login with a personal access token (R-CONAN-007,
-// R-CONAN-008), the challenge (R-CONAN-009), an upload in Conan's order into PostgreSQL's rows and the object store, its completion and its
-// refusals (R-CONAN-010 to R-CONAN-014), the stored paths (R-CONAN-016), and what conan search, conan list, conan install and conan
-// download read of it (R-CONAN-005, R-CONAN-006, R-CONAN-024), what conan remove takes, the trash can, a copy and a move (R-CONAN-015), and
-// the mark of a signing plugin's file (R-CONAN-029). The sentence of every refusal, the races of a completion, the bounds of the
-// searches and the readers are the unit tests' and the kit's. Recipes and binaries of a few hundred bytes built in the test.
+// through the dispatcher and the paths that are none (R-CONAN-002), the ping and the login with a personal and a CI identity's token
+// while npm's legacy login is off (R-CONAN-007, R-CONAN-008), the challenge (R-CONAN-009), an upload in Conan's order into PostgreSQL's
+// rows and the object store, its completion and its refusals (R-CONAN-010 to R-CONAN-014), the stored paths (R-CONAN-016), and what
+// conan search, conan list, conan install and conan download read of it (R-CONAN-005, R-CONAN-006, R-CONAN-024), what conan remove
+// takes, the trash can, a copy and a move (R-CONAN-015), and the mark of a signing plugin's file (R-CONAN-029). The sentence of every
+// refusal, the races of a completion, the bounds of the searches and the readers are the unit tests' and the kit's. Recipes and binaries
+// of a few hundred bytes built in the test.
 package conanlocal
 
 import (
@@ -60,6 +61,7 @@ func newEnv(t *testing.T) *env {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "conanlocal", Env: []string{
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off", "QUADER_MALWARE_ENABLED=false",
+		"QUADER_AUTH_CLIENTS_NPM_LEGACY_LOGIN=false", testenv.PipelineEgress, // npm's switch is npm's alone (R-AUTH-035)
 	}})
 	e := &env{t: t, st: st, base: base}
 	alice, carol, dave, ops := st.User("alice"), st.User("carol"), st.User("dave"), st.User("ops")

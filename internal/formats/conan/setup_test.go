@@ -117,7 +117,7 @@ func TestR_CONAN_025_TheGuideGivesACIJobItsLines(t *testing.T) {
 	out := render(formats.Virtual, false)
 	for _, w := range []string{
 		"  CONAN_PASSWORD_CONAN_ALL: \"$QUADER_TOKEN\"\n", "  CONAN_PASSWORD_CONAN_ALL: ${{ secrets.QUADER_TOKEN }}\n",
-		"core:non_interactive=True", "  - conan remote add conan-all https://quader.example.com/api/conan/acme/conan.all --index 0\n",
+		"`export CONAN_PASSWORD_CONAN_ALL=\"$QUADER_TOKEN\"`", "core:non_interactive=True", "  - conan remote add conan-all https://quader.example.com/api/conan/acme/conan.all --index 0\n",
 		"  - conan remote disable conancenter\n", "  - conan remote auth conan-all\n", ".conan.db",
 	} {
 		if !strings.Contains(out, w) {

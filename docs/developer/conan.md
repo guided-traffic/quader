@@ -223,7 +223,7 @@ flowchart TB
 | [format.go](../../internal/formats/conan/format.go) | The descriptor of the class `local` (R-CONAN-001), to which `remoteFacts` adds the remote's, the name rule, `Inspect` of a file that reaches the repository beside the upload |
 | [routes.go](../../internal/formats/conan/routes.go) | Every route of R-CONAN-002 with its matcher; `Classify` of a stored and of a client path; the search path as the package's document path |
 | [paths.go](../../internal/formats/conan/paths.go) | `location`: a file's place, between the client's path and the stored one (R-CONAN-005); the forms of a revision and a package ID |
-| [login.go](../../internal/formats/conan/login.go) | The ping with its capabilities and `ETag`, `authenticate`, `check_credentials` (R-CONAN-007, R-CONAN-008) |
+| [login.go](../../internal/formats/conan/login.go) | The ping with its capabilities and `ETag`, `authenticate`, which hands back the token the authentication stage accepted without asking `Host.Logins()` (Q-CONAN-3180), `check_credentials` (R-CONAN-007, R-CONAN-008) |
 | [upload.go](../../internal/formats/conan/upload.go) | The upload of one file and its decisions |
 | [complete.go](../../internal/formats/conan/complete.go) | R-CONAN-012's checks over the pending files, with the leaves below |
 | [hooks.go](../../internal/formats/conan/hooks.go) | `OnCommit` of the three kinds of file, `ServeCheck` for a pending file |

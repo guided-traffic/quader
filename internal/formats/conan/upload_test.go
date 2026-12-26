@@ -14,6 +14,8 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 
+	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conan/conantest"
@@ -447,28 +449,15 @@ func TestR_CONAN_011_OnlyAnUploadWrites(t *testing.T) {
 	}
 }
 
-// logins accepts one token.
-type logins struct {
-	formats.CommandLineLogins
-	token string
-}
-
-func (l logins) Legacy(_ context.Context, _ *formats.Request, password string) (string, error) {
-	if password != l.token {
-		return "", errs.E(errs.Unauthenticated, errs.CodeInvalidCredentials, "The token is not valid.")
-	}
-	return password, nil
-}
-
-// TestR_CONAN_008_Login: authenticate answers the token it is sent as a password, whatever the user name; check_credentials the caller's
-// name; everything else is 401 with the challenge the client logs in on.
+// TestR_CONAN_008_Login: authenticate answers the token of the Basic credentials the authentication stage accepted, whatever kind of
+// token it is and whatever the user name, on a host that offers no command-line login; every other request is 401 with the challenge the
+// client logs in on, as is check_credentials of an anonymous caller.
 func TestR_CONAN_008_Login(t *testing.T) {
-	token := strings.Join([]string{"qdr", "pat", "test"}, "_")
-	o := hostOptions()
-	o.Logins = logins{token: token}
-	h, _ := newHost(t, o)
-	get := func(path string, mod func(*http.Request)) *formattest.Response {
+	get := func(caller authz.Subject, path string, mod func(*http.Request)) *formattest.Response {
 		t.Helper()
+		o := hostOptions()
+		o.Subject, o.Logins = caller, formats.NoCommandLineLogins()
+		h, _ := newHost(t, o)
 		res, err := send(h, http.MethodGet, path, nil, mod)
 		if err != nil {
 			t.Fatal(err)
@@ -478,13 +467,25 @@ func TestR_CONAN_008_Login(t *testing.T) {
 	basic := func(password string) func(*http.Request) {
 		return func(r *http.Request) { r.SetBasicAuth("anyone", password) }
 	}
-	res := get(pathAuthenticate, basic(token))
-	if res.Code != 200 || res.Body.String() != token || res.Header().Get("Cache-Control") != "no-store" || res.Header().Get("Content-Type") != mediaText {
-		t.Fatalf("%d %v", res.Code, res.Header())
+	none := func(*http.Request) {}
+	accepted, anonymous := authz.Subject{Kind: principal.KindUser, Name: "carol"}, authz.Subject{Anonymous: true}
+	secret := func(kind string) string { return strings.Join([]string{"qdr", kind, "test"}, "_") }
+	for kind, caller := range map[string]authz.Subject{
+		"pat": accepted,
+		"sat": {Kind: principal.KindServiceAccount, Name: "web/build"},
+		"cit": {Kind: principal.KindCI, Name: "gitlab/web/release"},
+	} {
+		res := get(caller, pathAuthenticate, basic(secret(kind)))
+		if res.Code != 200 || res.Body.String() != secret(kind) || res.Header().Get("Cache-Control") != "no-store" || res.Header().Get("Content-Type") != mediaText {
+			t.Errorf("%s: %d %v %s", kind, res.Code, res.Header(), res.Body)
+		}
 	}
 	for name, r := range map[string]*formattest.Response{
-		"a wrong password": get(pathAuthenticate, basic("wrong")), "an empty password": get(pathAuthenticate, basic("")),
-		"no credentials": get(pathAuthenticate, func(*http.Request) {}), "an anonymous caller": get(pathCheckLogin, func(*http.Request) {}),
+		"an empty password":                        get(accepted, pathAuthenticate, basic("")),
+		"a token as Bearer":                        get(accepted, pathAuthenticate, func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+secret("pat")) }),
+		"no credentials":                           get(anonymous, pathAuthenticate, none),
+		"a password of a caller nobody accepted":   get(anonymous, pathAuthenticate, basic(secret("pat"))),
+		"check_credentials of an anonymous caller": get(anonymous, pathCheckLogin, none),
 	} {
 		if r.Code != 401 || r.Header().Get("WWW-Authenticate") != `Basic realm="quader"` {
 			t.Errorf("%s: %d %q", name, r.Code, r.Header().Get("WWW-Authenticate"))
