@@ -1,9 +1,27 @@
-ansible-core==2.21.6
-cffi==2.1.1
-cryptography==50.0.2
-Jinja2==3.1.6
-MarkupSafe==3.0.4
-packaging==26.3
-pycparser==3.12
-PyYAML==6.0.3
-resolvelib==1.2.1
+# Every package the client image of ansible-core 2.21 installs, ansible-core itself among them, each with the SHA-256 of every file pip may
+# take for it on linux/amd64 and linux/arm64 with Python 3.13: the wheel of a pure package, else the cp313 manylinux wheels (cryptography's
+# are its cp311-abi3 ones). The Dockerfile installs with --require-hashes: a file whose bytes differ, or a package this file does not name,
+# fails the build. Resolved again, with the hashes from https://pypi.org/pypi/<name>/<version>/json, when E2E_ANSIBLECLIENTS_CORE221_VERSION moves:
+#   docker run --rm <E2E_ANSIBLECLIENTS_CORE221_IMAGE> sh -c 'pip install -q ansible-core==<pin> && pip freeze'
+ansible-core==2.21.6 \
+    --hash=sha256:c1fc3cbe821176ba4227b1cae8c748e1d28d42dde605e807d23c58f71b6d1a74
+cffi==2.1.1 \
+    --hash=sha256:a931079504ecc49efed7744c476a5c343a92fabf66dec2db95edb1b2fdc770e2 \
+    --hash=sha256:f16c709686a78c727bbbf059f92b0bf41c6fc60deec706d2dc19f529175a6125
+cryptography==50.0.2 \
+    --hash=sha256:9dab55f57c74c3cad24c323bacbbd04be4705ba6eb0d92e920b1fc4837ed5079 \
+    --hash=sha256:87e9ce85beb6b328ba370cc6e6aea483c92617b4c95b1d33a49297eb662bfb04
+Jinja2==3.1.6 \
+    --hash=sha256:85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67
+MarkupSafe==3.0.4 \
+    --hash=sha256:434139499bb20b502ed3baa1f169e618f924a97e7a777fea1a49446d80106cf6 \
+    --hash=sha256:7018d4af1cd272e847aa5917983ab5e83e4f6579f9dbfecd4a79c0ca80b144c2
+packaging==26.3 \
+    --hash=sha256:d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c
+pycparser==3.12 \
+    --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e
+PyYAML==6.0.3 \
+    --hash=sha256:0f29edc409a6392443abf94b9cf89ce99889a1dd5376d94316ae5145dfedd5d6 \
+    --hash=sha256:ee2922902c45ae8ccada2c5b501ab86c36525b883eff4255313a253a3160861c
+resolvelib==1.2.1 \
+    --hash=sha256:fb06b66c8da04172d9e72a21d7d06186d8919e32ae5ab5cdf5b9d920be805ac2
