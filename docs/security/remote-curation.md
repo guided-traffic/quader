@@ -341,7 +341,7 @@ sequenceDiagram
   | the search field's suggestions | the same, by the versions' ids | `view.Suggest` (Q-API-632) |
   | the files view, its search, a download through the API, a checksum file | the files, and a folder that holds nothing else (its first 200 files are read) | `files.keptFrom` |
   | the findings lists, detail, summary, trend, export, advisory page, version and package reports, the list's and a hit's grades, badges | the findings of a withheld version (of an image, its tag's manifests no other tag stands for), not listed and not counted | `report.withhold` (R-VULN-019, Q-VULN-374) |
-  | the malware finds, a blob's status; the signature findings, the refused downloads, the gate's preview and releases, a signature's original | the files of a withheld version, not listed and not counted; content held only by them answers `404` | `malwareScope.withholds` (R-MAL-022, Q-MAL-178) |
+  | the malware finds, a blob's status, the file named in the scan controller's queue and the oldest checks; the signature findings, the refused downloads, the gate's preview and releases, a signature's original | the files of a withheld version, not listed and not counted; content held only by them answers `404` | `malwareScope.withholds` (R-MAL-022, Q-MAL-178) |
 
   What is withheld is read per request from the open entries with an asker and the requests' examination rows, the stored versions
   of their names and the files their examinations recorded, against the rules of the answering replica; a system subject and a

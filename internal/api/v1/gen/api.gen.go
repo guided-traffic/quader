@@ -23205,7 +23205,7 @@ type MalwareOldestCheck struct {
 	Age       *MalwareAge `json:"age"`
 	CheckedAt time.Time   `json:"checkedAt"`
 
-	// Item The first item over the blob; null for a blob no live item holds.
+	// Item The first file over the blob that the caller sees (Q-MAL-26870); null for a blob without such a file.
 	Item *MalwareItemRef `json:"item"`
 
 	// Pressure The scan pressure in percent of the cycle, as `MalwareStatus.pressure`.
@@ -23230,7 +23230,7 @@ type MalwareQueueEntry struct {
 	// DownloadsSince The downloads of the blob since its check.
 	DownloadsSince int64 `json:"downloadsSince"`
 
-	// Item The first item over the blob; null for a caller without `content:metadata-read` (Q-API-468) and for a blob no live item holds.
+	// Item The first file over the blob that the caller sees (Q-MAL-26870); null for a caller without `content:metadata-read` (Q-API-468) and for a blob without such a file.
 	Item *MalwareItemRef `json:"item"`
 
 	// Lane `asked`, a download waits; `new`, no verdict yet; `retry`, after a failed attempt; `pressure`, its scan pressure reached the cycle.

@@ -52550,7 +52550,7 @@ components:
             - $ref: "#/components/schemas/MalwareRequested"
             - type: "null"
         item:
-          description: The first item over the blob; null for a caller without `content:metadata-read` (Q-API-468) and for a blob no live item holds.
+          description: The first file over the blob that the caller sees (Q-MAL-26870); null for a caller without `content:metadata-read` (Q-API-468) and for a blob without such a file.
           oneOf:
             - $ref: "#/components/schemas/MalwareItemRef"
             - type: "null"
@@ -52613,7 +52613,7 @@ components:
           format: int64
           description: The scan pressure in percent of the cycle, as `MalwareStatus.pressure`.
         item:
-          description: The first item over the blob; null for a blob no live item holds.
+          description: The first file over the blob that the caller sees (Q-MAL-26870); null for a blob without such a file.
           oneOf:
             - $ref: "#/components/schemas/MalwareItemRef"
             - type: "null"

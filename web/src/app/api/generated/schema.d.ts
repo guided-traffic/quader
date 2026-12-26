@@ -25656,7 +25656,7 @@ export interface components {
             downloadsSince: number;
             /** @description What requested a rescan of it; null for none. */
             requested: components["schemas"]["MalwareRequested"] | null;
-            /** @description The first item over the blob; null for a caller without `content:metadata-read` (Q-API-468) and for a blob no live item holds. */
+            /** @description The first file over the blob that the caller sees (Q-MAL-26870); null for a caller without `content:metadata-read` (Q-API-468) and for a blob without such a file. */
             item: components["schemas"]["MalwareItemRef"] | null;
         };
         /** @description How current the checks are (R-MAL-041), for the page Malware of the security audit. */
@@ -25695,7 +25695,7 @@ export interface components {
              * @description The scan pressure in percent of the cycle, as `MalwareStatus.pressure`.
              */
             pressure: number | null;
-            /** @description The first item over the blob; null for a blob no live item holds. */
+            /** @description The first file over the blob that the caller sees (Q-MAL-26870); null for a blob without such a file. */
             item: components["schemas"]["MalwareItemRef"] | null;
         };
         /**

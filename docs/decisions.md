@@ -21460,10 +21460,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-160 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+161 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 160 questions</summary>
+<summary>Q-MAL: 161 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21627,6 +21627,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-21420](spec/malware-scanning.md#q-mal-21420--a-zip-above-the-scanners-bound-inside-a-blob-is-read-by-member-and-stays-not-checkable) | A zip above the scanner's bound inside a blob is read by member and stays not checkable | Decided by the development agent on 2026-12-26 in building package SRF-SCANZIPNESTED-1 | (a) Its members are read as those of any zip; the answer is `infected` or `limits_exceeded` as before | — |
 | [Q-MAL-26850](spec/malware-scanning.md#q-mal-26850--what-shows-a-stored-file-through-malwares-scope-leaves-out-a-claimed-name-of-a-remote) | What shows a stored file through malware's scope leaves out a claimed name of a remote | Decided by the development agent on 2026-12-26 | (a), through `ClaimKeeps` of [kept.go](../internal/files/kept.go). | — |
 | [Q-MAL-26860](spec/malware-scanning.md#q-mal-26860--a-filter-of-the-finds-is-met-by-a-file-the-caller-sees) | A filter of the finds is met by a file the caller sees | Decided by the development agent on 2026-12-26 | (a) The statement marks each item that meets the filters and reads those first; a find is listed where a marked one is seen | — |
+| [Q-MAL-26870](spec/malware-scanning.md#q-mal-26870--the-scan-controllers-queue-and-the-oldest-checks-name-a-file-the-caller-sees) | The scan controller's queue and the oldest checks name a file the caller sees | Decided by the development agent on 2026-12-26 | (a) The first of the blob's first 20 files that the caller sees by the finds' rule; none where all are kept | — |
 
 </details>
 
