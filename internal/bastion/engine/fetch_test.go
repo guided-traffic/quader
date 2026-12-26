@@ -731,7 +731,7 @@ func TestR_BAS_032_AnObjectThatChangedInTheBackendAbortsTheTransferAndTheNextOne
 }
 
 func TestR_BAS_032_AnEntryRewrittenToPointAtOtherBytesIsIgnored(t *testing.T) {
-	s := newSiteHarness(t, options{signer: true})
+	s := newSiteHarness(t, options{})
 	body := payload(2000)
 	s.site.artifacts[tgz] = body
 	s.get(tgz, "Authorization", bearer(s.full))

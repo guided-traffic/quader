@@ -2228,19 +2228,22 @@ Priority: **MVP** · Covers: quader-only
 - Artifact bytes are stored under their SHA-256 and verified while they are served, with R-STOR-013's verifying reader and its
   hold-back: a mismatch aborts the transfer, deletes the object and its entries, and counts
   `quader_bastion_cache_corrupt_total`.
-- Entries (and documents' digests in them), negative entries and answers in Valkey are signed with HMAC-SHA-256 under the key of
-  `secrets.signingKey`, over every field and the cache key; a record that fails its signature is ignored and deleted. A holder
-  of write access to the bucket or Valkey without the key can delete records but cannot make the Bastion serve other bytes or
-  accept a forged answer (H-387).
-- The key is required with the bucket backend or Valkey; it is rotated by replacing the Secret, which makes every signed record
-  unverifiable and costs one refill (performance only). With the volume backend and no Valkey the key may be absent: the entries are
-  then stored without a signature, the bytes are verified all the same ([Q-BAS-98](#q-bas-98--the-cache-takes-no-signer-where-the-configuration-allows-no-key-and-keeps-plain-entries), H-460).
+- Every record a replica serves from is signed with HMAC-SHA-256 under the key of `secrets.signingKey`, over every field and the cache
+  key: entries (and documents' digests in them), negative entries, the stored configuration (R-BAS-093), the catalogue's state record
+  (R-BAS-110) and the answers in Valkey. A record that fails its signature, or carries none, is ignored and deleted. A holder of write
+  access to the volume, the bucket or Valkey without the key can delete records but cannot make the Bastion serve other bytes or
+  accept a forged answer (H-387). The files of the audit spool (R-BAS-039) carry no signature: no replica serves from them.
+- The key is required to serve, whatever the cache backend and with or without Valkey: without `bastion.signing_key_file` the role
+  does not start, and without its Secret the chart does not render ([Q-BAS-98](#q-bas-98--every-cache-is-opened-with-a-signer-and-the-signing-key-is-required-for-every-backend),
+  [Q-BAS-6310](#q-bas-6310--the-signing-key-comes-from-a-secret-the-operator-names-and-no-render-makes-one)). It is rotated by replacing the Secret and rolling out, which makes every signed record unverifiable and costs
+  one refill (performance only).
 
 Acceptance criteria:
 
 - Replacing a cached tarball's object in the bucket with other bytes makes the next download abort before its last 64 KiB, and
   the following one fetch from the main installation.
 - An entry rewritten in the bucket to point at another content address, and an answer written into Valkey by hand, are ignored.
+- A configuration without `bastion.signing_key_file` is refused with every backend, naming the key; a record without a signature is a miss.
 
 ### R-BAS-061 · The cache encrypted in the stored format
 Priority: **P1** · Covers: quader-only
@@ -2306,7 +2309,8 @@ Acceptance criteria (unit, `internal/bastion/cache`, a temporary volume; chart r
 - With a key, after a tarball's fill no object below the cache's prefix contains a 16-byte run of the tarball and no name contains its SHA-256
   or the hash of its cache key; a second cache over the same directory serves it; a flipped bit makes the read abort and the entry go.
 - With another key the first read is a miss and the next sweep removes the old tree; without a key the layout is R-BAS-030's.
-- The chart mounts `secrets.cacheKey` into the Bastion's pods and sets `bastion.cache.encryption_key_file` only when `existingSecret` is set.
+- The chart mounts `secrets.cacheKey` into the Bastion's pods and sets `bastion.cache.encryption_key_file` only when `existingSecret` is
+  set; its install notes say whether the cache is plain or encrypted.
 
 Built: `TestR_BAS_061_*` in [sealed_test.go](../../internal/bastion/cache/sealed_test.go) (every family of the store, a changed byte, an
 object of another name, family or key, a restart, another key, the key file and its known answers, ranges, the sweep, the race detector),
@@ -2896,6 +2900,9 @@ carries an address, a token, a path or a repository's name):
 | `quader_bastion_catalogue_bytes`, `quader_bastion_catalogue_max_bytes`, `quader_bastion_catalogue_documents` | gauge | — |
 | `quader_bastion_catalogue_sync_total` | counter | `outcome` (`confirmed`, `failed`, `followed`) |
 
+- `/metrics` follows `metrics.auth` as on the main installation (R-OPS-006): `none` (default) or `static`, which asks for the bearer token of
+  `metrics.bearer_token_file` (`secrets.metricsToken` of the chart, read on every scrape) and does not start without it. `/healthz` and
+  `/readyz` stay open ([H-428](#h-428--the-ops-listener-of-a-bastion-serves-its-metrics-without-authentication)).
 - The last four rows are the public catalogue's of the web interface (W-35's P7, built on 2026-11-26): `quader_bastion_gui_enabled` is 1
   while the switch gui is on for the replica (R-BAS-102); `…_confirmed_timestamp_seconds` the Unix time of the replica's last confirmed
   state, 0 while it holds none, and `…_stale_after_seconds` `bastion.gui.stale_after` (R-BAS-111); `…_catalogue_bytes` what the catalogue's
@@ -3157,10 +3164,13 @@ A second Helm chart for this instance type (owner, [Q-BAS-5](#q-bas-5--a-second-
 | ServiceAccount | `<fullname>` | `automountServiceAccountToken: false`; no Role, no RoleBinding |
 | ServiceMonitor, PrometheusRule | `<fullname>` | R-BAS-041 |
 
-- It renders no Secret: the Bastion token, the signing key, the cache key, the bucket and Valkey credentials come from existing Secrets
-  (`secrets.*`, created by GitOps, the internal-secrets-operator or the stackit-s3-provisioner).
+- It renders no Secret: the Bastion token, the signing key, the cache key, the metrics token, the bucket and Valkey credentials come from
+  existing Secrets (`secrets.*`, created by GitOps, the internal-secrets-operator or the stackit-s3-provisioner). Two renders with the
+  same values are the same bytes, with and without a cluster ([Q-BAS-6310](#q-bas-6310--the-signing-key-comes-from-a-secret-the-operator-names-and-no-render-makes-one)).
 - **Validation** (fail at `helm template`): `config.server.base_url` and `config.bastion.main.url` set and `https`;
-  `secrets.mainToken.existingSecret` set; `secrets.signingKey.existingSecret` set with the bucket backend or Valkey;
+  `secrets.mainToken.existingSecret` set; `secrets.signingKey.existingSecret` set, the error printing the command that creates the
+  Secret; `secrets.metricsToken.existingSecret` with `config.metrics.auth: static`, and the ServiceMonitor then in the release's
+  namespace, where the token's Secret is read;
   `config.bastion.cache.bucket.bucket` with the bucket backend; `routeByPath` only with the volume backend and `ingress.enabled`;
   `edgeLimit` wider than the Bastion's limits (R-BAS-038); `config.server.trusted_proxies` while `ingress.enabled`, because behind
   the Ingress every request arrives from the controller's pods
@@ -3191,7 +3201,8 @@ A second Helm chart for this instance type (owner, [Q-BAS-5](#q-bas-5--a-second-
 Acceptance criteria:
 
 - `helm template` with only the required values (`config.server.base_url`, `config.server.trusted_proxies`,
-  `config.bastion.main.url`, `secrets.mainToken.existingSecret` and a certificate source `tls.certManager.issuerRef.name`,
+  `config.bastion.main.url`, `secrets.mainToken.existingSecret`, `secrets.signingKey.existingSecret` and a certificate source
+  `tls.certManager.issuerRef.name`,
   [Q-BAS-55](#q-bas-55--what-a-render-needs-and-what-the-values-file-left-open)) renders a
   Deployment with two replicas, a PDB, the Ingress with the edge-limit annotations, a NetworkPolicy, and no Secret, no Role and no
   PersistentVolumeClaim.
@@ -3218,7 +3229,8 @@ default is empty (owner, 2026-11-04: no content-free comments). Keys under `conf
 are the Bastion's configuration file (R-BAS-001); the chart-managed keys (`server.tls`, `bastion.main.token_file`,
 `bastion.main.ca_file`, `bastion.signing_key_file`, `bastion.cache.encryption_key_file`, `bastion.cache.volume.dir` and `persistent`, `bastion.cache.bucket.ca_file`,
 `bastion.cache.bucket.credentials.access_key_id_file` and `secret_access_key_file`, `bastion.replicas`, `bastion.edge_limit`, the Valkey secret files
-`valkey.username_file`, `valkey.password_file`, `valkey.sentinel.username_file`, `valkey.sentinel.password_file` and `valkey.tls.ca_file`) are rendered by the chart and refused when set; the binary
+`valkey.username_file`, `valkey.password_file`, `valkey.sentinel.username_file`, `valkey.sentinel.password_file` and `valkey.tls.ca_file`,
+`metrics.bearer_token_file`) are rendered by the chart and refused when set; the binary
 marks them in its schema (`x-quader-chart-managed`), and so are `server.ops_tls` and `tracing.ca_file`. The schema the chart
 validates `config` against is `internal/config/bastion.schema.json`. The role has no `incoming_context` key under `tracing`
 (R-BAS-042).
@@ -3380,6 +3392,8 @@ config:
     command_timeout: 500ms
   log:
     level: info                         # operations-and-observability.md
+  metrics:
+    auth: none                          # none | static (needs secrets.metricsToken): /metrics on the ops port asks for a bearer token
   tracing:                              # operations-and-observability.md
     enabled: false
     endpoint: ""                        # example: https://otel-collector.observability:4318
@@ -3407,11 +3421,14 @@ secrets:
     existingSecret: ""                  # required; example: quader-bastion-token (the qdr_bst_ token)
     key: token
   signingKey:
-    existingSecret: ""                  # required with the bucket backend or Valkey; example: quader-bastion-signing (32 random bytes)
+    existingSecret: ""                  # required; example: quader-bastion-signing (32 random bytes)
     key: key
   cacheKey:
     existingSecret: ""                  # empty = the cache stays plain; example: quader-bastion-cache-key (32 random bytes); a new key empties the cache
     key: key
+  metricsToken:
+    existingSecret: ""                  # needed with config.metrics.auth static; example: quader-bastion-metrics (the scrape's bearer token)
+    key: token
   cacheBucket:
     existingSecret: ""                  # required with credentials.source static; example: quader-bastion-s3 (stackit-s3-provisioner)
     accessKeyIdKey: access-key-id
@@ -3586,7 +3603,8 @@ Bastion pods, with `policyTypes: [Ingress]`:
 - the `https` port only from `networkPolicy.ingress.https.from`, the ingress controller's namespace: the Bastion is reached
   through its Ingress, never directly. An empty list is refused at render time, because Kubernetes reads it as "from anywhere";
 - the ops port only from `networkPolicy.ingress.ops.from` (the monitoring namespace) and `networkPolicy.ingress.probeCIDRs`;
-  with neither, the rule is left out and no pod reaches the port.
+  with neither, the rule is left out and no pod reaches the port. `config.metrics.auth: static` adds a bearer token to `/metrics`
+  behind that rule (R-BAS-040).
 - **Egress.** None. The chart renders no egress rule and has no `networkPolicy.egress` values. Until 2026-11-05 it rendered an
   egress policy, on by default; the owner removed it under ADR-154 and rejected keeping it as an exception of this chart or as
   an opt-in. Containing the outbound connections of a taken-over Bastion pod is the cluster operator's own policy; the gap is
@@ -5906,7 +5924,7 @@ of the main installation decides; the chart keeps what the installation of the p
 - **While the main installation cannot be reached**
   ([Q-BAS-327](#q-bas-327--a-replica-without-its-configuration-serves-with-the-stored-one-else-with-a-built-in-one-that-fails-closed)):
   a running replica keeps applying its last configuration. Each replica that applied a configuration writes it as one object of its cache
-  backend, `configuration/current.json`, signed with `bastion.signing_key_file` where the backend's entries are signed (R-BAS-032) and in
+  backend, `configuration/current.json`, signed with `bastion.signing_key_file` (R-BAS-032) and in
   R-BAS-061's stored format with a cache key; a replica that starts while the main installation is unreachable applies that object when
   its signature holds, and otherwise a built-in configuration that fails closed: every switch off, the Internet preset's flood figures,
   slots and ceiling, Enforce, the throughput of Q-BAS-455. It leaves the built-in or the stored configuration at its first handshake.
@@ -7628,7 +7646,7 @@ Priority: **P1** · Covers: quader-only
   Which path holds which document is a manifest of 256 shards, each a document of the same tree, a path's shard chosen by its unit (a
   package, a repository's set-up, a generic repository's files), so that a change of one package rewrites one shard. The state record,
   `catalogue/state.json` (with a cache key `bc-<id>/c/catalogue`, bound to its name), names the shards, the cursor, `confirmedAt`, the
-  public set and the switches; it is signed with the signing key in the domain `catalogue` where entries are signed (Q-BAS-98). It is
+  public set and the switches; it is signed with the signing key in the domain `catalogue` (R-BAS-032). It is
   written when the cursor, a shard, the public set or a switch changed, and otherwise every minute for its `confirmedAt`
   ([Q-BAS-374](#q-bas-374--the-state-record-is-written-when-it-changed-and-every-minute-for-its-time)).
 - **The share** ([Q-BAS-380](#q-bas-380--the-catalogues-share-is-reserved-always-a-catalogue-above-it-is-kept-and-alerted)).
@@ -10378,8 +10396,9 @@ another section is refused with the key and the role in the message, and a mappi
 `database`; the keys the chart renders carry the tag `chart:"managed"`, which the schema exports as `x-quader-chart-managed: true`
 (`server.tls`, `server.ops_tls`, `bastion.main.token_file`, `bastion.main.ca_file`, `bastion.signing_key_file`,
 `bastion.cache.volume.dir`, `bastion.cache.bucket.ca_file`, the three bucket credential files, `bastion.replicas`, the Valkey
-username and password files, `tracing.ca_file`); the role has `server.ops_tls` (R-BAS-044 names the ops listener's TLS); the sections
-`health` and `metrics` of the main tree do not exist in the role, the server uses their defaults and a fixed drain delay of 5 s;
+username and password files, `tracing.ca_file`, `metrics.bearer_token_file`); the role has `server.ops_tls` (R-BAS-044 names the ops
+listener's TLS); the section `health` of the main tree does not exist in the role, the server uses its defaults and a fixed drain delay
+of 5 s; of `metrics` the role has `auth` and `bearer_token_file` (since 2026-12-26, Q-BAS-6310);
 `valkey.key_prefix` empty is derived from the host of `server.base_url` and the client sees `quader-bastion:<prefix>:`; the schema file
 is `internal/config/bastion.schema.json`, written by the same `go generate` as `schema.json`.
 
@@ -11471,28 +11490,28 @@ development agent would revisit (c) when a Bastion needs an address of an endpoi
 
 **Applied in the spec:** R-BAS-007. Implementation: `bastionBase` in [packages_api.go](../../internal/api/v1/packages_api.go).
 
-### Q-BAS-98 · The cache takes no signer where the configuration allows no key, and keeps plain entries
+### Q-BAS-98 · Every cache is opened with a signer, and the signing key is required for every backend
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent; revised on 2026-12-26 from option (a) to option (d)** — it stands until the owner objects.
 
-Context: R-BAS-032 requires the signing key with the bucket backend or Valkey, and the configuration accepts a missing key with the volume backend and no
-Valkey. `cache.New` required a signer, so the role could not start in the one configuration that the validation allows.
+Context: R-BAS-032 required the signing key with the bucket backend or Valkey only, so a Bastion with the volume backend and no Valkey
+kept its entries, its stored configuration and its catalogue's state record without a signature.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `cache.New` accepts a nil signer; `SignEntry` and `VerifyEntry` of a nil signer write and read the plain JSON (chosen) | The volume keeps unsigned entries; the bytes are still verified against their content address | The configuration stays as specified; the cache survives a restart; one code path | Whoever can write the volume can point an entry at other bytes of the volume (H-460) |
-| (b) A key per process, generated at start | Entries are signed | Looks uniform | Every restart makes every entry unverifiable: the volume's persistence is worth nothing |
-| (c) A key generated into the volume | Entries are signed | Persists | The key lies next to the data it protects: no protection |
-| (d) Require the key always | The validation changes | One mode | The chart and the configuration contract change for a case in which the writer of the volume is the pod itself |
+| (a) `cache.New` accepts a nil signer (chosen until 2026-12-26) | The volume keeps unsigned records; the bytes are still verified against their content address | One Secret fewer | Whoever can write the volume writes records the replica trusts; a second mode in the library |
+| (b) A key per process, generated at start | Records are signed | Looks uniform | Every restart makes every record unverifiable: the volume's persistence is worth nothing |
+| (c) A key generated into the volume | Records are signed | Persists | The key lies next to the data it protects: no protection |
+| **(d) Require the key always (chosen)** | `ValidateFor` and the chart ask for it whatever the backend; `cache.New` refuses a missing signer | One mode: no configuration and no code path writes or accepts an unsigned entry, configuration or state record | One more Secret before the first install |
 
-**Choice:** (a).
+**Choice:** (d) — the configuration and the chart ask for the key whatever the backend, and `cache.New` refuses a missing signer.
 
-**Rationale:** with the volume backend and no Valkey the only writers of the entries are the replica and whoever has the volume, and that writer can already delete
-the cache or fill it with objects under any content address it can compute; the digest check at every read still stops a replaced object. The signature
-exists for the shared stores (the bucket, Valkey), where the key separates the replicas from a writer of the store (H-387). The development agent would
-revisit this if the volume is ever shared by several pods or by a sidecar.
+**Rationale:** the volume now also keeps the configuration and the catalogue a replica starts with during an outage, so its records decide
+more than which bytes an entry names. The library keeps no mode without a signer: with the key required no configuration reaches it, and
+pre-alpha needs no fallback. A cache that ran without a key starts empty once.
 
-**Applied in the spec:** R-BAS-032, H-460; code: `internal/bastion/cache/sign.go`, `internal/bastion/cache/store.go`, `TestR_BAS_032_WithoutASigningKey…`.
+**Applied in the spec:** R-BAS-032, R-BAS-045, R-BAS-093, R-BAS-110; code: `BastionConfig.ValidateFor` of
+[bastion_role.go](../../internal/config/bastion_role.go), `cache.New` and `ErrNoSigner` of [internal/bastion/cache](../../internal/bastion/cache/sign.go).
 
 ### Q-BAS-99 · A replica that has not handshaken answers an anonymous request 503
 
@@ -19767,6 +19786,38 @@ its grant is verified on every read (Q-BAS-563). Without the main installation n
 [architecture.md](architecture.md) R-ARCH-010 checks 12 and 38; [formats/huggingface.md](formats/huggingface.md) R-HF-009;
 [formats/terraform.md](formats/terraform.md) R-TF-015.
 
+### Q-BAS-6310 · The signing key comes from a Secret the operator names, and no render makes one
+
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner objects.
+
+Context: with the signing key required ([Q-BAS-98](#q-bas-98--every-cache-is-opened-with-a-signer-and-the-signing-key-is-required-for-every-backend)), somebody has to make it. A chart sees the cluster only where Helm talks to
+one: `helm template`, a client-side dry run and a controller that renders by itself see none.
+
+| Option | For | Against |
+|---|---|---|
+| (A) The chart generates the key and keeps it with `lookup` | One Secret fewer to prepare | Another key at every render that does not see the cluster, and the chart cannot tell that case from a first install; the release never matches its source. Against R-BAS-045, [ADR-079](../decisions.md#adr-079--the-chart-validates-before-it-renders-and-never-creates-secrets) and [Q-HA-8](ha-and-helm.md#q-ha-8--who-creates-the-first-encryption-key) |
+| **(B) The operator names a Secret; without it the render fails and prints the command (chosen)** | Every render is the same, with or without a cluster; one rule for every Secret of both charts; works by hand, with sealed manifests and with a secrets operator; the chart needs no permission | One step more before the first install, which the error spells out |
+| (C) A hook Job creates the Secret once | Nothing to prepare | The release needs the right to write Secrets; a deleted Secret comes back with another key |
+| (D) Each replica draws a key at its start | Nothing to prepare | Every restart starts with an empty cache, and the configuration and catalogue kept for an outage are lost |
+| (E) The replica derives the key from its token | Nothing to prepare | The token is renewed and re-read while replicas run, so their keys would change at different moments; one secret for two purposes |
+
+**Choice:** (B) — the operator names the Secret, and a render without it fails with the command that creates it.
+
+Decided with it:
+
+| Question | Decision | Why |
+|---|---|---|
+| Is the cache key required too? | No: `secrets.cacheKey` stays empty by default, and the install notes say `plain` or `encrypted` | The owner's decision 13 (a) of 2026-11-22 (R-BAS-061) |
+| Default of the Bastion's `metrics.auth` | `none`, `static` on request | The main installation's default, behind the same NetworkPolicy rule (R-BAS-047) |
+
+**Rationale:** what was missing was a key, not a generator. A template has no memory where it sees no cluster, and a cache whose key
+changes stops working without saying so.
+
+**Applied in the spec:** R-BAS-032, R-BAS-040, R-BAS-045 to R-BAS-047, R-BAS-061; code: `_validate.tpl`, `_helpers.tpl` and `_notes.tpl` of
+[the chart](../../deploy/helm/quader-bastion/templates/_validate.tpl). Tests: `TestR_BAS_032_EveryRenderNeedsTheSigningKeysSecret`,
+`TestR_BAS_045_NoChartCallsAFunctionThatDiffersBetweenTwoRenders`, `TestR_BAS_061_TheNotesSayWhetherTheCacheIsPlain` and
+`TestR_BAS_040_StaticMetricsAuthentication` in [test/chart](../../test/chart/bastion_signingkey_test.go).
+
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 
 Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects.
@@ -19849,8 +19900,8 @@ unknown addresses.
 
 Stage: R-BAS-032 and R-BAS-034. Subject: what the Bastion serves to whom, and the integrity of its cached bytes.
 
-Live on every Bastion with the bucket backend or Valkey. The signing key is a Secret every replica
-mounts. Whoever holds it and can write the Bastion's Valkey can store a signed `full` answer for a credential of their choice and
+Live on every Bastion; its reach is widest with the bucket backend or Valkey, which every replica reads. The signing key is a Secret
+every replica mounts. Whoever holds it and can write the Bastion's Valkey can store a signed `full` answer for a credential of their choice and
 read every cached artifact with it; whoever holds it and can write the bucket can point an entry at bytes of their choice, which
 the Bastion then serves under a URL clients trust. Write access without the key deletes (performance), or puts back a record signed
 earlier, which a replica that restarts during an outage applies ([H-2479](../security/bastion.md#h-2479--a-writer-of-the-cache-store-can-put-back-an-older-stored-configuration)). What makes it real: a
@@ -19909,11 +19960,12 @@ real: long outages of the main installation, crashes, and the volume backend wit
 
 Stage: R-BAS-040 and R-BAS-047. Subject: what the series of the Bastion tell a party that reaches the ops port.
 
-Live on every Bastion from the first build of the role. The role has no `metrics` section: the ops listener serves `/metrics` as the
-main installation does with `metrics.auth: none`, and the chart's NetworkPolicy admits the ops port from the monitoring namespace and
-the probe CIDRs only (R-BAS-047). The series carry no address, token, path or repository key (R-BAS-040), but they tell how much
-traffic the Bastion carries, how full its cache is, whether the main installation is reachable and when its token expires. What makes
-it real: a pod in the allowed namespace that is not the monitoring stack, or a chart with `networkPolicy.enabled: false`.
+Live on every Bastion with the default `metrics.auth: none`, the main installation's default too
+([H-41](operations-and-observability.md#h-41--ingress-enforcement-is-verified-on-one-cni-only)): the chart's NetworkPolicy then admits
+the ops port from the monitoring namespace and the probe CIDRs only (R-BAS-047), and nothing else guards `/metrics`. The series carry no
+address, token, path or repository key (R-BAS-040), but they tell how much traffic the Bastion carries, how full its cache is, whether the
+main installation is reachable and when its token expires. What makes it real: a pod in the allowed namespace that is not the monitoring
+stack, a CNI that does not enforce the policy, or `networkPolicy.enabled: false`. `config.metrics.auth: static` closes it.
 
 ### H-432 · The edge limit counts per TCP peer address and has no burst
 
@@ -20202,17 +20254,6 @@ holder of the token who reports another listed address adds it beside the real d
 the snippets' default and the base URL the catalogue is rendered on; the real deployments still serve their pages on their own addresses
 (they replace the catalogue's), so what moves is the default of Set up client and the links of a deployment that does not exist. Closing
 it is what closes H-386.
-
-### H-460 · Without a signing key the entries on the volume are not authenticated
-
-Stage: R-BAS-032, Q-BAS-98. Subject: which bytes an entry names.
-
-Live on every Bastion with the volume backend and no Valkey that has no `signing_key_file` and no cache key; dormant otherwise (the bucket and Valkey require the signing key, and with a
-cache key every entry is an object of the stored format bound to its name, which authenticates it without a signature, R-BAS-061). The entry names the content address
-and the headers of a cached response and is stored as plain JSON. Whoever can write the volume can point an entry at another object of the volume, or change its headers and its
-`validatedAt`, so that a caller receives other cached bytes under the name of the first, or an entry that never expires. The bytes themselves are verified against their content address at every
-read, and a replaced object is detected. What makes it real: write access to the volume of a replica, which is a compromised pod or a mounted volume that something else writes to; the
-chart gives the volume to one pod.
 
 ### H-461 · The suite's front reaches the main installation's replica in plain HTTP
 

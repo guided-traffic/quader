@@ -339,9 +339,9 @@ func TestR_BAS_024_ACallerWithoutAnAnswerIsForwardedBeforeANegativeEntryIsReplay
 func TestR_BAS_024_NegativeEntriesAreSharedThroughTheSharedStore(t *testing.T) {
 	st := shared.NewLocal(1, nil)
 	st.Shared = func() bool { return true }
-	a := newSiteHarness(t, options{signer: true, state: st})
+	a := newSiteHarness(t, options{state: st})
 	a.get("/api/npm/web/npm-all/missing", "Authorization", bearer(a.full))
-	b := newHarness(t, options{signer: true, state: st, cache: a.cache, main: a.main, clock: a.clock})
+	b := newHarness(t, options{state: st, cache: a.cache, main: a.main, clock: a.clock})
 	// replica B has the answers of replica A and the negative entry: no request
 	before := a.main.count()
 	if w := b.get("/api/npm/web/npm-all/missing", "Authorization", bearer(a.full)); w.Code != 404 {
@@ -510,8 +510,8 @@ func TestR_BAS_025_ConcurrentColdRequestsAcrossReplicasCauseOneRequestWithTheBuc
 	st.Shared = func() bool { return true }
 	bucket := func(c *configT) { c.Bastion.Cache.Backend = "bucket" }
 	m := &fakeMain{delay: 150 * time.Millisecond}
-	a := newSiteHarness(t, options{signer: true, state: st, main: m, cfg: []func(*configT){bucket}})
-	b := newHarness(t, options{signer: true, state: st, cache: a.cache, main: m, clock: a.clock, cfg: []func(*configT){bucket}})
+	a := newSiteHarness(t, options{state: st, main: m, cfg: []func(*configT){bucket}})
+	b := newHarness(t, options{state: st, cache: a.cache, main: m, clock: a.clock, cfg: []func(*configT){bucket}})
 	body := payload(50000)
 	a.site.artifacts[tgz] = body
 	var wg sync.WaitGroup
@@ -544,12 +544,12 @@ func TestR_BAS_025_ConcurrentColdRequestsAcrossReplicasCauseOneRequestWithTheBuc
 // learned the target's Vary yet: the names are read from the entry at the plain key (found by the end-to-end run of
 // R-BAS-049, where the second client run reached the other replica and sent a document request to the main installation).
 func TestR_BAS_023_AnotherReplicaServesTheDocumentAPeerKeptWithoutKnowingItsVary(t *testing.T) {
-	a := newSiteHarness(t, options{signer: true})
+	a := newSiteHarness(t, options{})
 	a.site.docs[doc] = "all packages"
 	if w := a.get(doc, "Authorization", bearer(a.full)); w.Code != 200 || w.Body.String() != "all packages" {
 		t.Fatalf("replica A: %d %q", w.Code, w.Body)
 	}
-	b := newHarness(t, options{signer: true, cache: a.cache, main: a.main})
+	b := newHarness(t, options{cache: a.cache, main: a.main})
 	if _, known := b.e.vary.get(doc); known {
 		t.Fatal("replica B knows the Vary of the target before its first request")
 	}

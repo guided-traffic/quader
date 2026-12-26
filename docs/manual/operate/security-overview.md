@@ -38,7 +38,7 @@ revocation journal, so whoever holds only the object-store credential cannot pla
 |---|---|---|
 | Client `:8080` | `/ui/`, `/api/v1/`, `/auth/`, `/docs/` on `api`; `/api/<format>/`, `/v2/`, `/files/` on `packages` | Anyone the NetworkPolicy admits (anywhere by default) |
 | Further endpoints | Their surface, credentials and exposure rules ([Endpoints and exposure](endpoints.md)) | Their `networkPolicy.from` |
-| Ops `:8081` | `/healthz`, `/readyz`, `/metrics`, without authentication unless `metrics.auth: static` | The `monitoring` namespace |
+| Ops `:8081` | `/healthz`, `/readyz`, `/metrics`, without authentication unless `metrics.auth: static`; a Bastion the same | The `monitoring` namespace |
 | Scan `:8082` on `packages` | One image or blob per scan token | The scanner pods |
 
 Without a credential a caller reads only **Public** content, and only where the endpoint allows anonymous reads; with

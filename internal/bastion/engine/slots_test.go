@@ -77,7 +77,7 @@ func TestR_BAS_025_EveryPathClosesTheResponseBodyAndSoReleasesItsSlot(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	tc := newTestCache(t, cfg, nil, bm, clk.now)
+	tc := newTestCache(t, cfg, bm, clk.now)
 	holder := mainclient.NewHolder(mainclient.Token{Value: m.NewToken(), Hint: "qdr_bst_test"})
 	client, err := mainclient.New(mainclient.Options{
 		URL: m.URL(), BaseURL: "https://packages.example.com", Replica: "bastion-0", Release: "test", Tokens: holder,

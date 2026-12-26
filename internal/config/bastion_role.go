@@ -30,6 +30,7 @@ type BastionConfig struct {
 	Bastion BastionSettings `yaml:"bastion"`
 	Valkey  BastionValkey   `yaml:"valkey"`
 	Log     Log             `yaml:"log"`
+	Metrics BastionMetrics  `yaml:"metrics"`
 	Tracing BastionTracing  `yaml:"tracing"`
 	Runtime Runtime         `yaml:"runtime"`
 	UI      BastionUI       `yaml:"ui"`
@@ -39,6 +40,13 @@ type BastionConfig struct {
 // Bastion's own texts, set in its own chart by its operator, never read from the main installation.
 type BastionUI struct {
 	Legal UILegal `yaml:"legal"`
+}
+
+// BastionMetrics is the metrics section of the role (R-BAS-040): the main installation's choice metrics.auth with its token file
+// and nothing else of that section.
+type BastionMetrics struct {
+	Auth            string `yaml:"auth" default:"none" validate:"oneof=none|static" doc:"Authentication of /metrics on the ops listener: none, or static, a bearer token (R-BAS-040). The probes stay open."`
+	BearerTokenFile string `yaml:"bearer_token_file" default:"" secret:"file" chart:"managed" doc:"File with the bearer token of auth static, read at every scrape; rendered by the chart from secrets.metricsToken."`
 }
 
 // BastionServer is the server section of the role: the two listeners, the base URL the Bastion answers for,
@@ -76,8 +84,8 @@ type BastionSettings struct {
 	// Replicas is the number of replicas the chart runs at most (replicaCount, or autoscaling.maxReplicas): the
 	// divisor of the budgets and limits without Valkey (R-BAS-025, Q-BAS-34).
 	Replicas int `yaml:"replicas" default:"1" validate:"min=1,max=1000" chart:"managed" doc:"Rendered by the chart: replicaCount, or autoscaling.maxReplicas with autoscaling (R-BAS-025)."`
-	// SigningKeyFile is the HMAC key of the signed entries and answers (R-BAS-032).
-	SigningKeyFile string `yaml:"signing_key_file" default:"" secret:"file" chart:"managed" doc:"File with the HMAC-SHA-256 key (32 random bytes) that signs cache entries, negative entries and answers in Valkey; required with the bucket backend or Valkey (R-BAS-032)."`
+	// SigningKeyFile is the HMAC key of every record a replica serves from (R-BAS-032).
+	SigningKeyFile string `yaml:"signing_key_file" default:"" secret:"file" chart:"managed" doc:"File with the HMAC-SHA-256 key (32 random bytes) that signs every record the replica serves from: cache entries, the stored configuration, the catalogue's state record, and negative entries and answers in Valkey; required to serve (R-BAS-032). Rendered by the chart from secrets.signingKey; read at start."`
 }
 
 // BastionMain is the connection to the main installation (R-BAS-006, R-BAS-021, R-BAS-025, R-BAS-027).
@@ -385,7 +393,7 @@ func (v BastionValkey) Valkey() Valkey {
 // BastionKeyspace starts every Valkey key of a Bastion (R-BAS-034).
 const BastionKeyspace = "quader-bastion:"
 
-// ValidateFor requires what a serving Bastion needs (R-BAS-001, R-BAS-006, R-BAS-030, R-BAS-032, R-BAS-034).
+// ValidateFor requires what a serving Bastion needs (R-BAS-001, R-BAS-006, R-BAS-030, R-BAS-032, R-BAS-034, R-BAS-040).
 func (c *BastionConfig) ValidateFor(cmd Command, r *Report) {
 	if !cmd.runsReplica() {
 		return
@@ -394,8 +402,11 @@ func (c *BastionConfig) ValidateFor(cmd Command, r *Report) {
 	if b.Main.TokenFile == "" {
 		r.Add("bastion.main.token_file", "is required to serve: the Bastion token is read from this file (R-BAS-006); the chart renders it from secrets.mainToken")
 	}
-	if (b.Cache.Backend == "bucket" || c.Valkey.Mode != "none") && b.SigningKeyFile == "" {
-		r.Add("bastion.signing_key_file", "is required with the bucket backend or Valkey: the entries and answers they hold are signed (R-BAS-032)")
+	if b.SigningKeyFile == "" {
+		r.Add("bastion.signing_key_file", "is required to serve: every entry, the stored configuration and the catalogue's state record are signed (R-BAS-032); the chart renders it from secrets.signingKey")
+	}
+	if c.Metrics.Auth == "static" && c.Metrics.BearerTokenFile == "" {
+		r.Add("metrics.bearer_token_file", "is required with metrics.auth static (R-BAS-040); the chart renders it from secrets.metricsToken")
 	}
 	if b.Cache.Backend == "volume" && b.Cache.Volume.Dir == "" {
 		r.Add("bastion.cache.volume.dir", "is required with the volume backend")
@@ -452,10 +463,13 @@ func (c *BastionConfig) ServerSection() Server {
 	return s
 }
 
-// MetricsSection returns the metrics section of the main tree at its defaults: the ops listener serves
-// /metrics without authentication, as the Bastion's chart scrapes it through the ops port (R-BAS-040). The
-// role has no metrics keys of its own.
-func (c *BastionConfig) MetricsSection() Metrics { return mustDefaults[Metrics]() }
+// MetricsSection returns the metrics section of the main tree at its defaults, with the role's choice of authentication for
+// /metrics (R-BAS-040).
+func (c *BastionConfig) MetricsSection() Metrics {
+	m := mustDefaults[Metrics]()
+	m.Auth, m.BearerTokenFile = c.Metrics.Auth, c.Metrics.BearerTokenFile
+	return m
+}
 
 // HealthSection returns the health section of the main tree at its defaults, with the drain delay of the role
 // (BastionShutdownDrainDelay). The role has no health keys of its own.

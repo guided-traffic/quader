@@ -1293,7 +1293,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 </details>
 
 <details>
-<summary>Bastion configuration (rendered to /etc/quader/quader.yaml) · 69 values</summary>
+<summary>Bastion configuration (rendered to /etc/quader/quader.yaml) · 70 values</summary>
 
 | Value | Default and description |
 |---|---|
@@ -1357,6 +1357,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `config.valkey.connect_timeout` | `2s` |
 | `config.valkey.command_timeout` | `500ms` |
 | `config.log.level` | `info`; operations-and-observability.md |
+| `config.metrics.auth` | `none`; none \| static (needs secrets.metricsToken): /metrics on the ops port asks for a bearer token |
 | `config.tracing.enabled` | `false` |
 | `config.tracing.endpoint` | `""`; example: https://otel-collector.observability:4318 |
 | `config.tracing.sample_ratio` | `0.1` |
@@ -1370,17 +1371,19 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 </details>
 
 <details>
-<summary>Existing Secrets (the chart never creates one) · 21 values</summary>
+<summary>Existing Secrets (the chart never creates one) · 23 values</summary>
 
 | Value | Default and description |
 |---|---|
 | `secrets.mainToken` | The Bastion's token: issued on the main installation's Bastions page, or declared in its values (bastions.declared), where the main installation's migration Job reads the same value from a Secret of its namespace, so that the registration survives a fresh database. Make a value with `quader admin bastion token generate`. |
 | `secrets.mainToken.existingSecret` | `""`; required; example: quader-bastion-token (the qdr\_bst\_ token) |
 | `secrets.mainToken.key` | `token` |
-| `secrets.signingKey.existingSecret` | `""`; required with the bucket backend or Valkey; example: quader-bastion-signing (32 random bytes) |
+| `secrets.signingKey.existingSecret` | `""`; required; example: quader-bastion-signing (32 random bytes) |
 | `secrets.signingKey.key` | `key` |
 | `secrets.cacheKey.existingSecret` | `""`; empty = the cache stays plain; example: quader-bastion-cache-key (32 random bytes); a new key empties the cache |
 | `secrets.cacheKey.key` | `key` |
+| `secrets.metricsToken.existingSecret` | `""`; needed with config.metrics.auth static; example: quader-bastion-metrics (the scrape's bearer token) |
+| `secrets.metricsToken.key` | `token` |
 | `secrets.cacheBucket.existingSecret` | `""`; required with credentials.source static; example: quader-bastion-s3 (stackit-s3-provisioner) |
 | `secrets.cacheBucket.accessKeyIdKey` | `access-key-id` |
 | `secrets.cacheBucket.secretAccessKeyKey` | `secret-access-key` |

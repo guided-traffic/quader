@@ -18,8 +18,8 @@ import (
 //
 // With a cache key the documents are objects of the stored format below bc-<id>/g/ under keyed names, and the state record is
 // bc-<id>/c/catalogue, bound to its name like the stored configuration. The state record is signed with the signing key in the
-// domain catalogue where entries are signed (Q-BAS-98's rule), so that a write to the bucket or the volume without the key
-// cannot make a replica serve another catalogue (H-2316).
+// domain catalogue (R-BAS-032), so that a write to the bucket or the volume without the key cannot make a replica serve another
+// catalogue.
 //
 // The bytes are opaque here: the catalogue package verifies a document's SHA-256 of its raw bytes after it decompresses it, on
 // the way in and on every read (R-BAS-109, R-BAS-113). A listing names a document by its base name, the content address in the
@@ -142,13 +142,10 @@ func (c *Cache) ListCatalogue(ctx context.Context, fn func(CatalogueObject) erro
 	return c.back.fail(metrics.OpList, err)
 }
 
-// StoreCatalogueState keeps the state record of the public catalogue: signed in the domain catalogue where entries are signed, and
+// StoreCatalogueState keeps the state record of the public catalogue: signed in the domain catalogue, and
 // with a cache key an object of the stored format bound to its name.
 func (c *Cache) StoreCatalogueState(ctx context.Context, payload []byte) error {
-	rec := payload
-	if c.signer != nil {
-		rec = c.signer.Sign(DomainCatalogue, fileCatalogueState, payload)
-	}
+	rec := c.signer.Sign(DomainCatalogue, fileCatalogueState, payload)
 	key := c.back.catalogueState()
 	if c.back.seal != nil {
 		return c.back.fail(metrics.OpPut, c.back.putSealedBytes(ctx, key, rec))
@@ -172,9 +169,6 @@ func (c *Cache) LoadCatalogueState(ctx context.Context) ([]byte, error) {
 	}
 	if err != nil {
 		return nil, c.back.fail(metrics.OpGet, err)
-	}
-	if c.signer == nil {
-		return rec, nil
 	}
 	return c.signer.Verify(DomainCatalogue, fileCatalogueState, rec)
 }

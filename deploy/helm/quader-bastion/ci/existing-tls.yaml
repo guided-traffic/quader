@@ -16,6 +16,8 @@ secrets:
   mainToken:
     existingSecret: quader-bastion-token
     key: bastion-token
+  signingKey:
+    existingSecret: quader-bastion-signing
 trustedCA:
   existingSecret: corp-ca-bundle
 tls:

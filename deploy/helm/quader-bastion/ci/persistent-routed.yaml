@@ -11,6 +11,8 @@ edgeLimit:
 secrets:
   mainToken:
     existingSecret: quader-bastion-token
+  signingKey:
+    existingSecret: quader-bastion-signing
 cacheVolume:
   type: persistent
   size: 50Gi

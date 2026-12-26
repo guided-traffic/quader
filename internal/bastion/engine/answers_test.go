@@ -82,9 +82,9 @@ func TestR_BAS_020_AnAnswerObtainedBeforeARevocationIsNeverUsedAfterIt(t *testin
 	t.Run("an answer that reaches Valkey after the entry", func(t *testing.T) {
 		st := shared.NewLocal(1, nil)
 		st.Shared = func() bool { return true }
-		a := newSiteHarness(t, options{signer: true, state: st})
+		a := newSiteHarness(t, options{state: st})
 		warm(t, a)
-		b := newHarness(t, options{signer: true, state: st, cache: a.cache, main: a.main, clock: a.clock})
+		b := newHarness(t, options{state: st, cache: a.cache, main: a.main, clock: a.clock})
 		// replica B received the revocation after A obtained the answers
 		a.clock.advance(time.Second)
 		b.feed.Record(iface.FeedEntry{ID: "r1", Kind: iface.FeedToken, Tokens: []string{"full"}}, a.clock.now())
@@ -205,9 +205,9 @@ func TestR_BAS_020_TheAnswersAreBoundedAndCounted(t *testing.T) {
 func TestR_BAS_020_AnswersAreSharedThroughTheSharedStoreAndAnUnreadableRecordIsIgnored(t *testing.T) {
 	st := shared.NewLocal(1, nil)
 	st.Shared = func() bool { return true }
-	a := newSiteHarness(t, options{signer: true, state: st})
+	a := newSiteHarness(t, options{state: st})
 	warm(t, a)
-	b := newHarness(t, options{signer: true, state: st, cache: a.cache, main: a.main, clock: a.clock})
+	b := newHarness(t, options{state: st, cache: a.cache, main: a.main, clock: a.clock})
 	before := a.main.count()
 	w := b.get(tgz, "Authorization", bearer(a.full))
 	if w.Code != 200 || a.main.count() != before {
@@ -235,8 +235,8 @@ func TestR_BAS_036_AStaleAnswerInMemoryDoesNotHideTheFreshOneAnotherReplicaShare
 	clk := &testClock{t: epoch}
 	st := shared.NewLocal(1, clk.now)
 	st.Shared = func() bool { return true }
-	a := newSiteHarness(t, options{signer: true, state: st, clock: clk})
-	b := newHarness(t, options{signer: true, state: st, cache: a.cache, main: a.main, clock: clk})
+	a := newSiteHarness(t, options{state: st, clock: clk})
+	b := newHarness(t, options{state: st, cache: a.cache, main: a.main, clock: clk})
 	a.site.artifacts[tgz] = payload(1000)
 	if w := b.get(tgz, "Authorization", bearer(a.full)); w.Code != http.StatusOK {
 		t.Fatalf("replica B, first request: %d", w.Code)

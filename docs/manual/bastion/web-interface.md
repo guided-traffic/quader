@@ -85,8 +85,8 @@ last copy, a repository made private included; downloads are still decided by th
 
 A replica without a copy answers **Not available right now** (`503`, `Retry-After: 30`) until it has read the catalogue, seconds while
 the main installation answers. A replica on an ephemeral volume that restarts during an outage shows it until the connection returns.
-Without a bucket or Valkey, `secrets.signingKey` is optional; without it whoever can write the volume can change what the replica
-shows.
+The copy is signed with `secrets.signingKey`, so whoever can write the volume or the bucket cannot make the replica show
+anything the main installation did not publish.
 
 The catalogue takes a share of the cache, [`bastion.gui.max_bytes`](../reference/configuration.md#bastion), reserved whether or not
 the interface is on. Nothing evicts it: above its share it stays whole and `QuaderBastionCatalogueOverBound` fires. The default holds

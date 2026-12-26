@@ -154,6 +154,8 @@ config:
     command_timeout: 500ms
   log:
     level: info                         # operations-and-observability.md
+  metrics:
+    auth: none                          # none | static (needs secrets.metricsToken): /metrics on the ops port asks for a bearer token
   tracing:                              # operations-and-observability.md
     enabled: false
     endpoint: ""                        # example: https://otel-collector.observability:4318
@@ -181,11 +183,14 @@ secrets:
     existingSecret: ""                  # required; example: quader-bastion-token (the qdr_bst_ token)
     key: token
   signingKey:
-    existingSecret: ""                  # required with the bucket backend or Valkey; example: quader-bastion-signing (32 random bytes)
+    existingSecret: ""                  # required; example: quader-bastion-signing (32 random bytes)
     key: key
   cacheKey:
     existingSecret: ""                  # empty = the cache stays plain; example: quader-bastion-cache-key (32 random bytes); a new key empties the cache
     key: key
+  metricsToken:
+    existingSecret: ""                  # needed with config.metrics.auth static; example: quader-bastion-metrics (the scrape's bearer token)
+    key: token
   cacheBucket:
     existingSecret: ""                  # required with credentials.source static; example: quader-bastion-s3 (stackit-s3-provisioner)
     accessKeyIdKey: access-key-id

@@ -543,6 +543,7 @@ export interface DocPages {
     | 'choose-what-it-distributes'
     | 'declare-the-bastion-in-the-values'
     | 'install-the-chart'
+    | 'make-the-signing-key'
     | 'register-it-on-the-screen'
     | 'settings-on-the-main-installation'
     | 'several-deployments-with-one-token'

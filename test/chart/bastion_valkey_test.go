@@ -41,7 +41,7 @@ func TestR_BAS_034_AValkeyNeedsItsPassword(t *testing.T) {
 	t.Run("refused without the Secret, in both modes", func(t *testing.T) {
 		t.Parallel()
 		bstFails(t, []string{bastionSet("bucket-valkey")}, []string{"secrets.valkey.existingSecret="}, "secrets.valkey.existingSecret", "config.valkey.mode")
-		standalone := []string{"config.valkey.mode=standalone", "config.valkey.address=v:6379", "highAvailability.enforce=false", "secrets.signingKey.existingSecret=k"}
+		standalone := []string{"config.valkey.mode=standalone", "config.valkey.address=v:6379", "highAvailability.enforce=false"}
 		bstFails(t, bstRequired(), standalone, "secrets.valkey.existingSecret")
 	})
 	t.Run("rendered with it, the password mounted", func(t *testing.T) {

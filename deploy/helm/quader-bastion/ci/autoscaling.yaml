@@ -9,6 +9,8 @@ config:
 secrets:
   mainToken:
     existingSecret: quader-bastion-token
+  signingKey:
+    existingSecret: quader-bastion-signing
 autoscaling:
   enabled: true
   minReplicas: 2

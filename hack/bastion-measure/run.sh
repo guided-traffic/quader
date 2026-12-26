@@ -76,6 +76,8 @@ start_bastion() {
   stop "$name"
   rm -rf "$E4/cache-$name"
   mkdir -p "$E4/cache-$name"
+  # The signing key every Bastion needs (R-BAS-032): one for the measurement's replicas, made once.
+  [ -s "$E4/signing-key" ] || (umask 077 && head -c 32 /dev/urandom > "$E4/signing-key")
   cat > "$E4/$name.yaml" <<YAML
 # Written by hack/bastion-measure/run.sh: a Bastion of the measurement, one replica, the volume backend, no Valkey,
 # every figure at its default unless the run names one.
@@ -89,6 +91,7 @@ server:
         key_file: "$E4/certs/e4.key"
 $5
 bastion:
+  signing_key_file: "$E4/signing-key"
   main:
     url: https://localhost:$E4_MAIN_PORT
     token_file: "$E4/bastion-token"

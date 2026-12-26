@@ -102,6 +102,7 @@ changed with it; the model's Vitest holds the list as built. Live with every rel
 Component: the Bastion's cache store ([bastion.md](../spec/bastion.md) R-BAS-061, R-BAS-030). Subject: what a Bastion holds in the DMZ. With
 a cache key a holder of the cache store learns object sizes (and so plaintext sizes, the frame in front of each object adding a fixed 182
 bytes), their number, their times and the access markers' times, which the eviction needs, and from the names of the audit spool's files the
-replicas that spooled and when; the answers in Valkey stay signed and not encrypted. Without a key, the default, the cache store holds artifacts,
-documents, entries naming request paths, and the audit spool of download events in the clear, as today. Live for every Bastion with a cache; a
+replicas that spooled and when; the answers in Valkey stay signed and not encrypted. Without a key the cache store holds artifacts,
+documents, entries naming request paths, and the audit spool of download events in the clear. That is the default by the owner's decision
+13 (a) of 2026-11-22 (R-BAS-061); the chart's install notes say which of the two a release runs. Live for every Bastion with a cache; a
 key in its chart closes everything but sizes and times.

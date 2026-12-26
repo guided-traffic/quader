@@ -188,7 +188,12 @@ the internet, to partners, customers and anonymous visitors, while your main ins
 
 Register it on the main installation first: put a token made with `quader admin bastion token generate` into a Secret in both
 namespaces and declare it in the main installation's values (`bastions.declared`), or issue the token under **Admin area › Bastions**.
-Then install its chart:
+Make the key it signs its cache with, then install its chart:
+
+```shell
+kubectl -n quader-bastion create secret generic quader-bastion-signing \
+  --from-file=key=<(head -c 32 /dev/urandom)
+```
 
 ```yaml
 config:
@@ -201,6 +206,8 @@ config:
 secrets:
   mainToken:
     existingSecret: quader-bastion-token  # example
+  signingKey:
+    existingSecret: quader-bastion-signing  # example
 tls:
   certManager:
     issuerRef:

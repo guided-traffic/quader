@@ -5,7 +5,7 @@ Bastion {{ $fullname }} is installed as release {{ .Release.Name }} in namespace
 
   public URL      {{ dig "server" "base_url" "" .Values.config }}
   main endpoint   {{ dig "bastion" "main" "url" "" .Values.config }}
-  cache           {{ dig "bastion" "cache" "backend" "volume" .Values.config }}{{ if eq (include "quader-bastion.workloadKind" .) "StatefulSet" }} (persistent volume per pod){{ end }}
+  cache           {{ dig "bastion" "cache" "backend" "volume" .Values.config }}{{ if eq (include "quader-bastion.workloadKind" .) "StatefulSet" }} (persistent volume per pod){{ end }}, {{ if .Values.secrets.cacheKey.existingSecret }}encrypted (secrets.cacheKey){{ else }}plain (no secrets.cacheKey){{ end }}
   replicas        {{ include "quader-bastion.replicas" . }}{{ if .Values.autoscaling.enabled }} at most (autoscaling){{ end }}
 {{- $n := include "quader-bastion.replicas" . | int }}
   Valkey          {{ if include "quader-bastion.valkeyOn" . }}{{ dig "valkey" "mode" "none" .Values.config }}; the replicas share their limits and blocks{{ else if eq $n 1 }}none; the one replica holds every figure{{ else }}none; each of the {{ $n }} replicas holds {{ if eq $n 2 }}half{{ else }}1/{{ $n }}{{ end }} of every figure, and a block holds on the replica that set it{{ end }}
@@ -14,6 +14,8 @@ The Bastion serves a read only after the main installation has said that the cal
 installation and issue its token there first (the registration's base URL must equal config.server.base_url); the token
 goes into the Secret {{ .Values.secrets.mainToken.existingSecret }}, key {{ .Values.secrets.mainToken.key }}, which this chart never creates. A
 replaced token is picked up within config.bastion.main.token_reload_interval without a restart.
+
+Every record a replica serves from is signed with the key of the Secret {{ .Values.secrets.signingKey.existingSecret }}, key {{ .Values.secrets.signingKey.key }}, which this chart never creates either.
 {{- if include "quader-bastion.valkeyOn" . }}
 
 The Valkey must be the Bastion's own. A Valkey that carries the main installation's mark is refused: the replicas count per

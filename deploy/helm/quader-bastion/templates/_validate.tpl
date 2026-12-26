@@ -28,6 +28,15 @@ generated schema of the role bastion (docs/developer/helm-chart.md, Bastion char
 {{- if not $v.secrets.mainToken.existingSecret -}}
 {{- fail "quader-bastion: secrets.mainToken.existingSecret is required; the chart never creates a Secret (example: quader-bastion-token, the qdr_bst_ token of the registration, R-BAS-006)" -}}
 {{- end -}}
+{{- /* The signing key (R-BAS-032): required for every backend, never generated (Q-BAS-98). */ -}}
+{{- if not $v.secrets.signingKey.existingSecret -}}
+{{- fail (printf "quader-bastion: secrets.signingKey.existingSecret is required: every Bastion signs the records it serves from (R-BAS-032). The chart never creates a Secret (a key made at a render would be another at the next). Create it before the first install:\n\n  kubectl -n %s create secret generic quader-bastion-signing \\\n    --from-file=key=<(head -c 32 /dev/urandom)\n\nthen set secrets.signingKey.existingSecret=quader-bastion-signing." .Release.Namespace) -}}
+{{- end -}}
+{{- /* The scrape's bearer token (R-BAS-040). */ -}}
+{{- $metricsAuth := dig "metrics" "auth" "none" $cfg -}}
+{{- if and (eq $metricsAuth "static") (not $v.secrets.metricsToken.existingSecret) -}}
+{{- fail "quader-bastion: config.metrics.auth: static needs secrets.metricsToken.existingSecret (example: quader-bastion-metrics, the bearer token of the scrape); the chart never creates a Secret" -}}
+{{- end -}}
 
 {{- /* Cache backend (R-BAS-030). */ -}}
 {{- if not (has $backend (list "volume" "bucket")) -}}
@@ -102,9 +111,6 @@ generated schema of the role bastion (docs/developer/helm-chart.md, Bastion char
 {{- fail (printf "quader-bastion: config.valkey.address is required with config.valkey.mode: %s" $valkey) -}}
 {{- end -}}
 {{- end -}}
-{{- if and (or (eq $backend "bucket") (ne $valkey "none")) (not $v.secrets.signingKey.existingSecret) -}}
-{{- fail "quader-bastion: secrets.signingKey.existingSecret is required with config.bastion.cache.backend: bucket or a Valkey (config.valkey.mode other than none); the records in them are signed (R-BAS-032). Example: quader-bastion-signing, 32 random bytes" -}}
-{{- end -}}
 {{- /* A Valkey needs its password (Q-BAS-538): the block list and the timeouts in it are not signed. */ -}}
 {{- if and (ne $valkey "none") (not $v.secrets.valkey.existingSecret) -}}
 {{- fail "quader-bastion: secrets.valkey.existingSecret is required with a Valkey (config.valkey.mode other than none): the block list and the timeouts in it are not signed, so whoever reaches a Valkey without a password blocks any address or lifts a block on every replica (R-BAS-034). Example: quader-bastion-valkey-password, the auth Secret of the guided-traffic valkey-operator, with secrets.valkey.usernameKey set empty" -}}
@@ -126,9 +132,11 @@ generated schema of the role bastion (docs/developer/helm-chart.md, Bastion char
 {{- if and (not $v.tls.existingSecret) $v.tls.certManager.enabled (not $v.tls.certManager.issuerRef.name) -}}
 {{- fail "quader-bastion: tls.certManager.issuerRef.name is required with tls.certManager.enabled while tls.existingSecret is empty (example: internal-ca), or name the listener's Secret with tls.existingSecret" -}}
 {{- end -}}
-{{- if and $v.metrics.serviceMonitor.enabled $v.metrics.serviceMonitor.namespace (ne $v.metrics.serviceMonitor.namespace .Release.Namespace) -}}
-{{- fail (printf "quader-bastion: metrics.serviceMonitor.namespace %q differs from the release namespace %q while tls.enabled is true; the ServiceMonitor reads the CA from a Secret in its own namespace. Leave it empty, or set tls.enabled: false" $v.metrics.serviceMonitor.namespace .Release.Namespace) -}}
 {{- end -}}
+{{- /* The Prometheus operator reads the Secrets a ServiceMonitor names, the CA and the bearer token, from the ServiceMonitor's own namespace. */ -}}
+{{- $sm := $v.metrics.serviceMonitor -}}
+{{- if and $sm.enabled $sm.namespace (ne $sm.namespace .Release.Namespace) (or $v.tls.enabled (eq $metricsAuth "static")) -}}
+{{- fail (printf "quader-bastion: metrics.serviceMonitor.namespace %q differs from the release namespace %q while %s; the ServiceMonitor reads %s from a Secret in its own namespace. Leave it empty, or set %s" $sm.namespace .Release.Namespace (ternary "tls.enabled is true" "config.metrics.auth is static" $v.tls.enabled) (ternary "the CA" "the bearer token" $v.tls.enabled) (ternary "tls.enabled: false" "config.metrics.auth: none" $v.tls.enabled)) -}}
 {{- end -}}
 
 {{- /* The client address (R-BAS-019, Q-BAS-130): behind the Ingress every request arrives from the controller's pods. */ -}}

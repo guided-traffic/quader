@@ -2,10 +2,15 @@ package cache
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/bastion/metrics"
 )
 
 func testKey() []byte { return bytes.Repeat([]byte{7}, MinKeyBytes) }
@@ -56,5 +61,53 @@ func TestR_BAS_032_AShortKeyIsRefused(t *testing.T) {
 func TestR_BAS_030_KeyHashIsTheSHA256OfTheCacheKey(t *testing.T) {
 	if got := KeyHash(""); got != "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" {
 		t.Fatalf("KeyHash(\"\") = %s", got)
+	}
+}
+
+// TestR_BAS_032_TheCacheIsNotOpenedWithoutASigner: no cache serves from unsigned records, whatever its backend (Q-BAS-98).
+func TestR_BAS_032_TheCacheIsNotOpenedWithoutASigner(t *testing.T) {
+	for _, backend := range []string{"volume", "bucket"} {
+		cfg := testConfig(filepath.Join(t.TempDir(), "volume"))
+		cfg.Backend = backend
+		if _, err := New(context.Background(), cfg, nil, Options{}); !errors.Is(err, ErrNoSigner) {
+			t.Errorf("%s: %v, want ErrNoSigner", backend, err)
+		}
+	}
+}
+
+// TestR_BAS_032_AnUnsignedRecordIsNeverUsed: an entry, the stored configuration and the catalogue's state record that carry no
+// signature are refused as they lie on the volume; the entry is a miss, counted as stale and deleted.
+func TestR_BAS_032_AnUnsignedRecordIsNeverUsed(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	data := payload(11, 400)
+	r.fillObject(EntryArtifact, data)
+	plain, err := json.Marshal(r.entry(EntryArtifact, data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Backend().PutEntry(ctx, KeyHash("/k"), plain); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := r.LookupEntry(ctx, "/k"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("an unsigned entry: %v, want a miss", err)
+	}
+	if evictions(t, r.m, metrics.EvictStale) != 1 {
+		t.Error("the unsigned entry was not counted as stale")
+	}
+	if _, err := r.Backend().GetEntry(ctx, KeyHash("/k")); !errors.Is(err, ErrNotFound) {
+		t.Errorf("the unsigned entry was kept: %v", err)
+	}
+	if err := r.back.putConfiguration(ctx, []byte(`{"revision":17}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.LoadConfiguration(ctx); !errors.Is(err, ErrBadSignature) {
+		t.Errorf("an unsigned configuration: %v, want ErrBadSignature", err)
+	}
+	if err := r.back.s.putBytes(ctx, r.back.catalogueState(), []byte(`{"cursor":17}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.LoadCatalogueState(ctx); !errors.Is(err, ErrBadSignature) {
+		t.Errorf("an unsigned state record: %v, want ErrBadSignature", err)
 	}
 }

@@ -1003,7 +1003,7 @@ deploy/helm/quader-bastion/
     ├── _helpers.tpl        names, labels, image, config merge, secret and ConfigMap mounts, probes, topology spread
     ├── _validate.tpl       fail-fast validation (R-BAS-045), managed-key refusal (R-BAS-002)
     ├── _rules.tpl          the alerts of R-BAS-041 and the list of their names
-    ├── _notes.tpl          NOTES.txt
+    ├── _notes.tpl          NOTES.txt: among others whether the cache is plain or encrypted
     ├── workload.yaml       Deployment, or StatefulSet with cacheVolume.type: persistent
     ├── configmap.yaml  services.yaml  ingress.yaml  certificate.yaml  networkpolicy.yaml  pdb.yaml  hpa.yaml
     ├── serviceaccount.yaml  servicemonitor.yaml  prometheusrule.yaml  extra-objects.yaml  validate.yaml  NOTES.txt
@@ -1020,8 +1020,9 @@ HPA owns it. The NetworkPolicy holds ingress rules only, as the chart `quader`'s
 
 **Configuration (R-BAS-002).** `quader-bastion.config` merges `config` with the keys the chart manages (managed wins):
 `bastion.main.token_file`, `bastion.main.ca_file` and `bastion.cache.bucket.ca_file` (the one key of `trustedCA`),
-`bastion.signing_key_file`, `bastion.cache.encryption_key_file` (`/var/run/secrets/quader/cache-key/key`, only while
-`secrets.cacheKey.existingSecret` is set, R-BAS-061), `bastion.cache.volume.dir` (`/var/cache/quader-bastion`, volume backend) with `persistent` (true for `cacheVolume.type: persistent`, which a replica
+`bastion.signing_key_file` (always: `secrets.signingKey` is required), `bastion.cache.encryption_key_file` (`/var/run/secrets/quader/cache-key/key`, only while
+`secrets.cacheKey.existingSecret` is set, R-BAS-061), `metrics.bearer_token_file` (`/var/run/secrets/quader/metrics/token`, from
+`secrets.metricsToken`, only with `config.metrics.auth: static`; the ServiceMonitor then sends the same Secret's value, R-BAS-040), `bastion.cache.volume.dir` (`/var/cache/quader-bastion`, volume backend) with `persistent` (true for `cacheVolume.type: persistent`, which a replica
 reports as whether its public catalogue survives a restart, R-BAS-111), the bucket credential
 files (`source: static`), `bastion.replicas`, `bastion.edge_limit` (from `edgeLimit`: `enabled`, `requests_per_second`, `connections`, which
 the Bastion reports with every handshake, R-BAS-093), `valkey.username_file`, `valkey.password_file`, `valkey.sentinel.username_file`, `valkey.sentinel.password_file`
@@ -1046,8 +1047,9 @@ binary) and rolls nothing, while any change of `config` rolls the pods.
 read against: verify the keys in the controller's `keys.md`, `haproxy.tmpl` and `annotations/backend.go` at the new tag with `gh api`,
 then move the constant. That the controller refuses a flood and pins a path is the e2e suite's (R-BAS-049).
 
-**Validation.** Every row fails `helm template` and names the values: the two URLs (set, `https`), the token Secret, the signing key
-with the bucket backend or Valkey, the bucket and its credentials Secret, `cacheVolume.type: persistent` with the bucket backend,
+**Validation.** Every row fails `helm template` and names the values: the two URLs (set, `https`), the token Secret, the signing key's
+Secret (the error prints the command that creates it; the chart generates none, [Q-BAS-6310](../spec/bastion.md#q-bas-6310--the-signing-key-comes-from-a-secret-the-operator-names-and-no-render-makes-one)),
+`secrets.metricsToken` with `config.metrics.auth: static` and then a ServiceMonitor in the release's namespace, the bucket and its credentials Secret, `cacheVolume.type: persistent` with the bucket backend,
 `routeByPath` without the volume backend or without `ingress.enabled`, `edgeLimit.connections` below 1, `config.server.trusted_proxies` while `ingress.enabled` (behind the Ingress every
 request comes from the controller's pods, so without it all callers count as one address, [Q-BAS-130](../spec/bastion.md#q-bas-130--behind-the-ingress-the-chart-requires-the-trusted-proxies);
 the message names the value and says to list the controller's pod CIDRs), the spool and the volumes it lives in (below), a certificate source, the

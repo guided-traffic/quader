@@ -3,7 +3,8 @@
 R-BAS-040: scrapes the ops port of <fullname>-ops, every pod, path /metrics. The first relabeling is fixed
 and sets role="bastion"; metrics.serviceMonitor.relabelings are appended after it. With TLS the endpoint
 verifies the pods against ca.crt of the listener's Secret, which is read from the namespace of the
-ServiceMonitor (validated: the release namespace) under the name of the ops Service.
+ServiceMonitor (validated: the release namespace) under the name of the ops Service. With config.metrics.auth
+static the bearer token is read from secrets.metricsToken in the same namespace.
 */ -}}
 {{- $sm := .Values.metrics.serviceMonitor }}
 {{- $fullname := include "quader-bastion.fullname" . }}
@@ -45,6 +46,13 @@ spec:
           secret:
             name: {{ include "quader-bastion.tlsSecretName" . }}
             key: ca.crt
+      {{- end }}
+      {{- if include "quader-bastion.metricsStatic" . }}
+      authorization:
+        type: Bearer
+        credentials:
+          name: {{ .Values.secrets.metricsToken.existingSecret }}
+          key: {{ .Values.secrets.metricsToken.key }}
       {{- end }}
       relabelings:
         - targetLabel: role

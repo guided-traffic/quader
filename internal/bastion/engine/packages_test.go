@@ -395,11 +395,11 @@ func TestR_BAS_084_PackageAnswers(t *testing.T) {
 	t.Run("with the local shared store an answer recorded on replica A serves on B", func(t *testing.T) {
 		st := shared.NewLocal(1, nil)
 		st.Shared = func() bool { return true }
-		a := newPkgHarness(t, options{signer: true, state: st})
+		a := newPkgHarness(t, options{state: st})
 		blob := a.site.blob("app", "s", 64)
 		reg := a.registryReader(t, "qt-3", pull("app"))
 		a.viaSibling(t, blob, reg)
-		b := newHarness(t, options{signer: true, state: st, cache: a.cache, main: a.main, clock: a.clock})
+		b := newHarness(t, options{state: st, cache: a.cache, main: a.main, clock: a.clock})
 		m := a.mark()
 		if w := b.get(blob, "Authorization", bearer(reg)); w.Code != http.StatusOK || w.Body.Len() != 64 {
 			t.Fatalf("replica B: %d", w.Code)

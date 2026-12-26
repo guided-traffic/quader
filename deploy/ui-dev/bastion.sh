@@ -81,6 +81,9 @@ if [ ! -s "$dir/token" ]; then
   (umask 077 && printf '%s\n' "$token" > "$dir/token")
 fi
 
+# The signing key every Bastion needs (R-BAS-032): 32 random bytes, made once and kept, so the cache of the last start still verifies.
+[ -s "$dir/signing-key" ] || (umask 077 && head -c 32 /dev/urandom > "$dir/signing-key")
+
 # The replica's configuration: the instance's certificate on both listeners (localhost, 127.0.0.1), the main installation's listener
 # with the profile's CA, a volume cache of 1 GiB with a catalogue share of 128 MiB (the dev profile's Bastions'), quick polls.
 cat > "$dir/quader.yaml" <<YAML
@@ -94,6 +97,7 @@ server:
       - cert_file: "$state/certs/server.crt"
         key_file: "$state/certs/server.key"
 bastion:
+  signing_key_file: "$dir/signing-key"
   main:
     url: $backend
     token_file: "$dir/token"

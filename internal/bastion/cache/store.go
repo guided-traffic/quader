@@ -150,12 +150,14 @@ type Cache struct {
 }
 
 // New opens the backend of cfg.Backend and returns the cache. The signer holds the signing key of
-// bastion.signing_key_file (R-BAS-032); it may be nil only where the configuration allows no key (the volume
-// backend without Valkey), and entries are then stored without a signature (Q-BAS-98). With
+// bastion.signing_key_file and signs every record a replica serves from (R-BAS-032); without one New returns [ErrNoSigner]. With
 // bastion.cache.encryption_key_file New reads the cache key, and every object the cache writes is encrypted or
 // sealed below the tree of its identifier (R-BAS-061); a key file that cannot be read stops the start. New does not
 // touch the backend's storage beyond preparing directories; [Cache.Ready] is the first check.
 func New(ctx context.Context, cfg config.BastionCache, signer *Signer, o Options) (*Cache, error) {
+	if signer == nil {
+		return nil, ErrNoSigner
+	}
 	o.fill()
 	seal, err := openSealer(cfg.EncryptionKeyFile)
 	if err != nil {
@@ -247,14 +249,10 @@ func (c *Cache) StoreEntry(ctx context.Context, cacheKey string, e Entry) error 
 }
 
 // StoreConfiguration keeps the configuration a replica applied, configuration/current.json (R-BAS-093, Q-BAS-327): signed with
-// the signing key where entries are signed, and with a cache key an object of the stored format bound to its name. The bucket
+// the signing key, and with a cache key an object of the stored format bound to its name. The bucket
 // backend's replicas share the one object; the last replica that applied a configuration wrote it.
 func (c *Cache) StoreConfiguration(ctx context.Context, payload []byte) error {
-	rec := payload
-	if c.signer != nil {
-		rec = c.signer.Sign(DomainConfiguration, fileConfiguration, payload)
-	}
-	return c.back.putConfiguration(ctx, rec)
+	return c.back.putConfiguration(ctx, c.signer.Sign(DomainConfiguration, fileConfiguration, payload))
 }
 
 // LoadConfiguration reads the stored configuration and returns its payload. A missing object is [ErrNotFound]; one whose
@@ -264,9 +262,6 @@ func (c *Cache) LoadConfiguration(ctx context.Context) ([]byte, error) {
 	rec, err := c.back.getConfiguration(ctx)
 	if err != nil {
 		return nil, err
-	}
-	if c.signer == nil {
-		return rec, nil
 	}
 	return c.signer.Verify(DomainConfiguration, fileConfiguration, rec)
 }

@@ -28,6 +28,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/bastion/cache"
 	"github.com/guided-traffic/quader/internal/bastion/engine"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/maintest"
@@ -39,15 +40,15 @@ import (
 type Backend struct {
 	// Name labels the run.
 	Name string
-	// YAML returns the lines below `bastion:` that configure the cache and what it needs (indented by two
-	// spaces); dir is a temporary directory of the run.
+	// YAML returns the lines below `bastion:` that configure the cache and what it needs besides the signing key
+	// (indented by two spaces); dir is a temporary directory of the run.
 	YAML func(dir string) string
 	// Client sends the scenario's requests to the role's listeners. The caller builds it in its _test.go file,
 	// because a client is made only by internal/outbound or by a test (R-ARCH-022).
 	Client *http.Client
 }
 
-// Volume is the volume backend on a directory of the run, without a signing key (Q-BAS-98).
+// Volume is the volume backend on a directory of the run.
 func Volume() Backend {
 	return Backend{Name: "volume", YAML: func(dir string) string {
 		return "  cache:\n    backend: volume\n    volume:\n      dir: " + filepath.Join(dir, "cache") + "\n"
@@ -166,6 +167,8 @@ func Run(t *testing.T, b Backend) {
 
 	tokenFile := filepath.Join(dir, "token")
 	write(t, tokenFile, main.NewToken()+"\n")
+	keyFile := filepath.Join(dir, "signing-key")
+	write(t, keyFile, strings.Repeat("k", cache.MinKeyBytes))
 	cfgFile := filepath.Join(dir, "quader.yaml")
 	write(t, cfgFile, fmt.Sprintf(`server:
   listen: 127.0.0.1:0
@@ -173,6 +176,7 @@ func Run(t *testing.T, b Backend) {
   base_url: https://%s
 bastion:
   replicas: 1
+  signing_key_file: %s
   main:
     url: %s
     token_file: %s
@@ -188,7 +192,7 @@ bastion:
     grace_period: %s
   audit:
     flush_interval: 1h
-%s`, hostName, main.URL(), tokenFile, main.CAFile(dir), period, grace, b.YAML(dir)))
+%s`, hostName, keyFile, main.URL(), tokenFile, main.CAFile(dir), period, grace, b.YAML(dir)))
 
 	// What quader-bastion does with the file, then the server of the role.
 	loaded, err := config.LoadBastion(config.Options{File: cfgFile, Command: config.CommandServe})

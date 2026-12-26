@@ -268,11 +268,9 @@ func TestR_BAS_045_RequiredValuesRenderTheResources(t *testing.T) {
 			{"main url missing", []string{"config.bastion.main.url="}, []string{"config.bastion.main.url"}},
 			{"main url http", []string{"config.bastion.main.url=http://quader.example.com"}, []string{"config.bastion.main.url", "https"}},
 			{"token Secret missing", []string{"secrets.mainToken.existingSecret="}, []string{"secrets.mainToken.existingSecret"}},
-			{"bucket backend without a signing key", []string{"config.bastion.cache.backend=bucket", "config.bastion.cache.bucket.bucket=b", "secrets.cacheBucket.existingSecret=s"}, []string{"secrets.signingKey.existingSecret"}},
-			{"Valkey without a signing key", []string{"config.valkey.mode=standalone", "config.valkey.address=v:6379", "highAvailability.enforce=false"}, []string{"secrets.signingKey.existingSecret"}},
-			{"bucket backend without a bucket", []string{"config.bastion.cache.backend=bucket", "secrets.signingKey.existingSecret=k"}, []string{"config.bastion.cache.bucket.bucket"}},
-			{"bucket credentials without a Secret", []string{"config.bastion.cache.backend=bucket", "config.bastion.cache.bucket.bucket=b", "secrets.signingKey.existingSecret=k"}, []string{"secrets.cacheBucket.existingSecret"}},
-			{"persistent volume with the bucket backend", []string{"config.bastion.cache.backend=bucket", "config.bastion.cache.bucket.bucket=b", "secrets.signingKey.existingSecret=k", "secrets.cacheBucket.existingSecret=s", "cacheVolume.type=persistent"}, []string{"cacheVolume.type", "config.bastion.cache.backend"}},
+			{"bucket backend without a bucket", []string{"config.bastion.cache.backend=bucket"}, []string{"config.bastion.cache.bucket.bucket"}},
+			{"bucket credentials without a Secret", []string{"config.bastion.cache.backend=bucket", "config.bastion.cache.bucket.bucket=b"}, []string{"secrets.cacheBucket.existingSecret"}},
+			{"persistent volume with the bucket backend", []string{"config.bastion.cache.backend=bucket", "config.bastion.cache.bucket.bucket=b", "secrets.cacheBucket.existingSecret=s", "cacheVolume.type=persistent"}, []string{"cacheVolume.type", "config.bastion.cache.backend"}},
 			{"no certificate source", []string{"tls.certManager.enabled=false"}, []string{"tls.existingSecret", "tls.certManager.enabled"}},
 			{"cert-manager without an issuer", []string{"tls.certManager.issuerRef.name="}, []string{"tls.certManager.issuerRef.name"}},
 			{"two trust bundle sources", []string{"trustedCA.existingSecret=a", "trustedCA.existingConfigMap=b"}, []string{"trustedCA.existingSecret", "trustedCA.existingConfigMap"}},
@@ -466,7 +464,7 @@ func TestR_BAS_002_ConfigurationOnlyThroughTheChart(t *testing.T) {
 	t.Run("a chart-managed key under config is refused", func(t *testing.T) {
 		t.Parallel()
 		for _, p := range []string{
-			"bastion.main.token_file", "bastion.main.ca_file", "bastion.signing_key_file", "bastion.cache.volume.dir",
+			"bastion.main.token_file", "bastion.main.ca_file", "bastion.signing_key_file", "bastion.cache.volume.dir", "metrics.bearer_token_file",
 			"bastion.cache.bucket.ca_file", "bastion.cache.bucket.credentials.access_key_id_file",
 			"bastion.cache.bucket.credentials.secret_access_key_file", "bastion.replicas",
 			"valkey.username_file", "valkey.password_file", "valkey.tls.ca_file", "server.tls", "server.ops_tls",
@@ -904,11 +902,11 @@ func TestR_BAS_043_PodDisruptionBudgetAndSpreading(t *testing.T) {
 	})
 	t.Run("Valkey in standalone mode is development only", func(t *testing.T) {
 		t.Parallel()
-		bstFails(t, bstRequired(), []string{"config.valkey.mode=standalone", "config.valkey.address=v:6379", "secrets.signingKey.existingSecret=k"}, "highAvailability.enforce", "standalone")
+		bstFails(t, bstRequired(), []string{"config.valkey.mode=standalone", "config.valkey.address=v:6379"}, "highAvailability.enforce", "standalone")
 	})
 	t.Run("Valkey behind a primary endpoint passes highAvailability.enforce and needs its address (R-HA-056)", func(t *testing.T) {
 		t.Parallel()
-		endpoint := []string{"config.valkey.mode=endpoint", "secrets.signingKey.existingSecret=k", "secrets.valkey.existingSecret=v"}
+		endpoint := []string{"config.valkey.mode=endpoint", "secrets.valkey.existingSecret=v"}
 		bstFails(t, bstRequired(), endpoint, "config.valkey.address", "endpoint")
 		_, docs := bstRender(t, bstRequired(), append(endpoint, "config.valkey.address=v.example.com:6379")...)
 		if got := at(bstConfig(t, docs), "valkey", "mode"); got != "endpoint" {

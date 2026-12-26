@@ -260,15 +260,13 @@ func (s *Server) buildDeps() (engine.Deps, error) {
 	}
 	s.bm.TokenReloads.WithLabelValues(bmetrics.ReloadLoaded).Inc()
 	s.log.Info("bastion token loaded", "hint", tok.Hint)
-	var signer *cache.Signer
-	if b.SigningKeyFile != "" {
-		key, err := os.ReadFile(b.SigningKeyFile)
-		if err != nil {
-			return engine.Deps{}, fmt.Errorf("bastion.signing_key_file: %w", err)
-		}
-		if signer, err = cache.NewSigner(key); err != nil {
-			return engine.Deps{}, fmt.Errorf("bastion.signing_key_file %s: %w", b.SigningKeyFile, err)
-		}
+	key, err := os.ReadFile(b.SigningKeyFile)
+	if err != nil {
+		return engine.Deps{}, fmt.Errorf("bastion.signing_key_file: %w", err)
+	}
+	signer, err := cache.NewSigner(key)
+	if err != nil {
+		return engine.Deps{}, fmt.Errorf("bastion.signing_key_file %s: %w", b.SigningKeyFile, err)
 	}
 	s.exportConstants()
 	c, err := cache.New(context.Background(), b.Cache, signer, cache.Options{

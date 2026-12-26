@@ -12,8 +12,8 @@
 #
 #   bastion.sh infra              the namespace, the dev CA and the bucket credentials copied into it, the Valkey, the
 #                                 certificates, the signing key, the bucket; idempotent
-#   bastion.sh infra oci          the namespace, the dev CA and its trust bundle, the edge certificate of bastion-oci: what the Bastion of the
-#                                 set oci needs and nothing more; idempotent
+#   bastion.sh infra oci          the namespace, the dev CA and its trust bundle, the edge certificate and the signing key of bastion-oci:
+#                                 what the Bastion of the set oci needs and nothing more; idempotent
 #   bastion.sh install <volume|bucket|oci>
 #                                 helm upgrade --install of one release and wait until its replicas are ready. The token Secret
 #                                 (bastion-token-<variant>) must exist: the e2e test creates the registration and the token
@@ -88,12 +88,23 @@ load_image() {
   kind load docker-image "$IMAGE" --name "$CLUSTER" >/dev/null 2>&1 || die "kind load docker-image $IMAGE failed"
 }
 
-# infra_oci: what the Bastion of the set oci needs besides: the Issuer and the edge certificate of its host (oci-bastion.yaml).
+# wait_secret <name> <key>: until the internal-secrets-operator has filled the key of a Secret of the Bastion namespace.
+wait_secret() {
+  local start; start="$(date +%s)"
+  until [ -n "$(bn get secret "$1" -o "go-template={{with index .data \"$2\"}}{{.}}{{end}}" 2>/dev/null || true)" ]; do
+    [ $(( $(date +%s) - start )) -lt 120 ] || die "Secret $1 has no field $2 after 120s: is the internal-secrets-operator running?"
+    sleep 1
+  done
+}
+
+# infra_oci: what the Bastion of the set oci needs besides: the Issuer, the edge certificate of its host and its signing key
+# (oci-bastion.yaml).
 infra_oci() {
   require_cluster
   local start; start="$(date +%s)"
   infra_base
   render_b "$DEV_DIR/oci-bastion.yaml" | kubectl --context "$CTX" apply -f - >/dev/null
+  wait_secret bastion-oci-signing-key key
   bn wait --for=condition=Ready certificate/bastion-oci-edge-tls --timeout=3m >/dev/null
   log "infra of the Bastion of the set oci ready in $(elapsed "$start")"
 }
@@ -108,13 +119,9 @@ infra() {
   log "applying bastion.yaml (Valkey, certificates, signing key, bucket)"
   render_b "$DEV_DIR/bastion.yaml" | kubectl --context "$CTX" apply -f - >/dev/null
 
-  local start spec; start="$(date +%s)"
-  for spec in bastion-valkey-auth:password bastion-signing-key:key; do
-    until [ -n "$(bn get secret "${spec%%:*}" -o "go-template={{with index .data \"${spec#*:}\"}}{{.}}{{end}}" 2>/dev/null || true)" ]; do
-      [ $(( $(date +%s) - start )) -lt 120 ] || die "Secret ${spec%%:*} has no field ${spec#*:} after 120s: is the internal-secrets-operator running?"
-      sleep 1
-    done
-  done
+  local start; start="$(date +%s)"
+  wait_secret bastion-valkey-auth password
+  wait_secret bastion-signing-key key
   bn wait --for=condition=Ready certificate/bastion-volume-edge-tls certificate/bastion-bucket-edge-tls --timeout=3m >/dev/null
   until bn get statefulset bastion-valkey bastion-valkey-sentinel >/dev/null 2>&1; do sleep 1; done
   (NS="$BNS"; sts_wait_ready bastion-valkey 2 300; sts_wait_ready bastion-valkey-sentinel 3 300)

@@ -34,6 +34,7 @@ server:
   ops_listen: localhost:0
   base_url: https://packages.example.com
 bastion:
+  signing_key_file: %s
   main:
     url: %s
     token_file: %s
@@ -50,7 +51,7 @@ bastion:
   cache:
     volume:
       dir: %s
-%s`, main.URL(), tokenFile, main.CAFile(dir), filepath.Join(dir, "cache"), extra)
+%s`, signingKeyFile(dir), main.URL(), tokenFile, main.CAFile(dir), filepath.Join(dir, "cache"), extra)
 }
 
 func tokenFileFor(t *testing.T, dir, token string) string {
@@ -152,7 +153,11 @@ func TestR_BAS_043_AReplicaThatCannotReachTheMainInstallationBecomesReadyAndConn
 // backend of the configuration, wrapped with cache.Fault).
 func faultyCache(f *cache.Fault) func(*engine.Deps) {
 	return func(d *engine.Deps) {
-		c, err := cache.New(context.Background(), d.Config.Bastion.Cache, nil, cache.Options{Metrics: d.Metrics, Fault: f})
+		signer, err := cache.NewSigner(bytes.Repeat([]byte{5}, cache.MinKeyBytes))
+		if err != nil {
+			panic(err)
+		}
+		c, err := cache.New(context.Background(), d.Config.Bastion.Cache, signer, cache.Options{Metrics: d.Metrics, Fault: f})
 		if err != nil {
 			panic(err)
 		}

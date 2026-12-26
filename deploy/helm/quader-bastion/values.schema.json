@@ -818,7 +818,7 @@
             },
             "signing_key_file": {
               "default": "",
-              "description": "File with the HMAC-SHA-256 key (32 random bytes) that signs cache entries, negative entries and answers in Valkey; required with the bucket backend or Valkey (R-BAS-032).",
+              "description": "File with the HMAC-SHA-256 key (32 random bytes) that signs every record the replica serves from: cache entries, the stored configuration, the catalogue's state record, and negative entries and answers in Valkey; required to serve (R-BAS-032). Rendered by the chart from secrets.signingKey; read at start.",
               "type": "string",
               "x-quader-chart-managed": true,
               "x-quader-env": "QUADER_BASTION_SIGNING_KEY_FILE",
@@ -944,6 +944,30 @@
               "minimum": 0,
               "type": "integer",
               "x-quader-env": "QUADER_LOG_RING_BUFFER_RECORDS"
+            }
+          },
+          "type": "object"
+        },
+        "metrics": {
+          "additionalProperties": false,
+          "properties": {
+            "auth": {
+              "default": "none",
+              "description": "Authentication of /metrics on the ops listener: none, or static, a bearer token (R-BAS-040). The probes stay open.",
+              "enum": [
+                "none",
+                "static"
+              ],
+              "type": "string",
+              "x-quader-env": "QUADER_METRICS_AUTH"
+            },
+            "bearer_token_file": {
+              "default": "",
+              "description": "File with the bearer token of auth static, read at every scrape; rendered by the chart from secrets.metricsToken.",
+              "type": "string",
+              "x-quader-chart-managed": true,
+              "x-quader-env": "QUADER_METRICS_BEARER_TOKEN_FILE",
+              "x-quader-secret": "file-only"
             }
           },
           "type": "object"
@@ -1593,6 +1617,19 @@
           "additionalProperties": false
         },
         "cacheKey": {
+          "type": "object",
+          "properties": {
+            "existingSecret": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "metricsToken": {
           "type": "object",
           "properties": {
             "existingSecret": {

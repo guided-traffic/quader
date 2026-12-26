@@ -8,11 +8,14 @@ import (
 	"time"
 )
 
+// bastionSigningKey is the line of bastionMinimal that names the signing key, which every serving replica needs (R-BAS-032).
+const bastionSigningKey = "  signing_key_file: /run/secrets/signing-key/key\n"
+
 const bastionMinimal = `
 server:
   base_url: https://packages.example.com
 bastion:
-  main:
+` + bastionSigningKey + `  main:
     url: https://quader.example.com
     token_file: /run/secrets/token/token
 `
@@ -170,7 +173,7 @@ func TestR_BAS_046_TheRangesOfTheSpecificationAreEnforced(t *testing.T) {
 			file := strings.Replace(bastionMinimal, "bastion:\n", "bastion:\n  "+c.patch, 1)
 			if strings.Contains(c.patch, "\n  main:") {
 				// the patch carries its own main block: merge it with the minimal one
-				file = strings.Replace(bastionMinimal, "bastion:\n  main:\n", "bastion:\n  "+c.patch+"    url: https://quader.example.com\n    token_file: /t\n", 1)
+				file = strings.Replace(bastionMinimal, "bastion:\n"+bastionSigningKey+"  main:\n", "bastion:\n"+bastionSigningKey+"  "+c.patch+"    url: https://quader.example.com\n    token_file: /t\n", 1)
 				file = strings.Replace(file, "    url: https://quader.example.com\n    token_file: /run/secrets/token/token\n", "", 1)
 			}
 			msg := bastionIssues(t, file)
@@ -220,7 +223,7 @@ func TestR_BAS_046_TheChartManagedKeysAreMarkedInTheSchema(t *testing.T) {
 		"server.tls.certificates": true, "server.tls.client_ca_file": true, "server.tls.client_auth": true,
 		"server.tls.min_version": true, "server.tls.reload_interval": true,
 		"server.ops_tls.inherit": true, "server.ops_tls.certificates": true,
-		"bastion.main.token_file": true, "bastion.main.ca_file": true, "bastion.signing_key_file": true,
+		"bastion.main.token_file": true, "bastion.main.ca_file": true, "bastion.signing_key_file": true, "metrics.bearer_token_file": true,
 		"bastion.cache.volume.dir": true, "bastion.cache.volume.persistent": true, "bastion.cache.bucket.ca_file": true, "bastion.replicas": true, "bastion.cache.encryption_key_file": true,
 		"bastion.edge_limit.enabled": true, "bastion.edge_limit.requests_per_second": true, "bastion.edge_limit.connections": true,
 		"bastion.cache.bucket.credentials.access_key_id_file": true, "bastion.cache.bucket.credentials.secret_access_key_file": true,
@@ -256,10 +259,10 @@ func TestR_BAS_046_TheGeneratedSchemaHoldsExactlyTheKeysOfTheRole(t *testing.T) 
 		t.Fatal(err)
 	}
 	props := doc["properties"].(map[string]any)
-	if len(props) != 7 {
-		t.Errorf("sections = %v, want server, bastion, valkey, log, tracing, runtime, ui", props)
+	if len(props) != 8 {
+		t.Errorf("sections = %v, want server, bastion, valkey, log, metrics, tracing, runtime, ui", props)
 	}
-	for _, s := range []string{"server", "bastion", "valkey", "log", "tracing", "runtime", "ui"} {
+	for _, s := range []string{"server", "bastion", "valkey", "log", "metrics", "tracing", "runtime", "ui"} {
 		if _, ok := props[s]; !ok {
 			t.Errorf("section %s is missing", s)
 		}
@@ -276,22 +279,65 @@ func TestR_BAS_046_TheGeneratedSchemaHoldsExactlyTheKeysOfTheRole(t *testing.T) 
 	}
 }
 
-// TestR_BAS_001_ValkeyIsOffByDefaultAndNeedsTheSigningKeyWhenOn: the mode none is the default; Valkey or the
-// bucket backend without a signing key stops startup (R-BAS-032, R-BAS-034).
-func TestR_BAS_001_ValkeyIsOffByDefaultAndNeedsTheSigningKeyWhenOn(t *testing.T) {
+// TestR_BAS_032_NoBastionServesWithoutASigningKey: every configuration a replica can serve with needs bastion.signing_key_file,
+// whichever backend keeps the cache and with or without Valkey (Q-BAS-98). Unit, milliseconds.
+func TestR_BAS_032_NoBastionServesWithoutASigningKey(t *testing.T) {
+	const bucket = "cache:\n    backend: bucket\n    bucket:\n      bucket: b\n      credentials:\n        source: default\n"
+	const valkey = "valkey:\n  mode: sentinel\n  password_file: /p\n  sentinel:\n    addresses: [s:26379]\n    primary_name: p\n"
+	for _, c := range []struct{ name, bastion, valkey string }{
+		{"the volume backend", "", ""},
+		{"a persistent volume", "cache:\n    volume:\n      persistent: true\n", ""},
+		{"the volume backend with Valkey", "", valkey},
+		{"the bucket backend", bucket, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			file := bastionMinimal + c.valkey
+			if c.bastion != "" {
+				file = strings.Replace(file, "bastion:\n", "bastion:\n  "+c.bastion, 1)
+			}
+			mustLoadBastion(t, file)
+			msg := bastionIssues(t, strings.Replace(file, bastionSigningKey, "", 1))
+			if !strings.Contains(msg, "bastion.signing_key_file") || !strings.Contains(msg, "secrets.signingKey") {
+				t.Fatalf("the error does not name the key and the chart's value:\n%s", msg)
+			}
+		})
+	}
+}
+
+// TestR_BAS_040_MetricsAuthIsNoneByDefaultAndStaticNeedsItsToken: the role takes the main installation's choice metrics.auth and
+// nothing else of that section; static without the token's file stops startup, and with it the ops listener's handler gets both.
+func TestR_BAS_040_MetricsAuthIsNoneByDefaultAndStaticNeedsItsToken(t *testing.T) {
+	if m := mustLoadBastion(t, bastionMinimal).MetricsSection(); !m.Enabled || m.Auth != "none" || m.BearerTokenFile != "" {
+		t.Fatalf("the default: %+v", m)
+	}
+	if msg := bastionIssues(t, bastionMinimal+"metrics:\n  auth: static\n"); !strings.Contains(msg, "metrics.bearer_token_file") ||
+		!strings.Contains(msg, "secrets.metricsToken") {
+		t.Fatalf("static without the token's file: %s", msg)
+	}
+	m := mustLoadBastion(t, bastionMinimal+"metrics:\n  auth: static\n  bearer_token_file: /m\n").MetricsSection()
+	if !m.Enabled || m.Auth != "static" || m.BearerTokenFile != "/m" {
+		t.Fatalf("static: %+v", m)
+	}
+	if msg := bastionIssues(t, bastionMinimal+"metrics:\n  auth: basic\n"); !strings.Contains(msg, "metrics.auth") {
+		t.Fatalf("an unknown choice: %s", msg)
+	}
+	if msg := bastionIssues(t, bastionMinimal+"metrics:\n  enabled: false\n"); !strings.Contains(msg, "metrics.enabled") {
+		t.Fatalf("another key of the main installation's section: %s", msg)
+	}
+}
+
+// TestR_BAS_034_ValkeyIsOffByDefault: the mode none is the default; a Valkey's keyspace is derived from the base URL's host, and
+// the mode sentinel needs its addresses.
+func TestR_BAS_034_ValkeyIsOffByDefault(t *testing.T) {
 	c := mustLoadBastion(t, bastionMinimal+"valkey:\n  mode: none\n")
 	if c.Valkey.Mode != "none" {
 		t.Fatalf("mode = %s", c.Valkey.Mode)
 	}
-	msg := bastionIssues(t, bastionMinimal+"valkey:\n  mode: sentinel\n  sentinel:\n    addresses: [s:26379]\n    primary_name: p\n")
-	if !strings.Contains(msg, "bastion.signing_key_file") {
-		t.Fatalf("Valkey without a signing key: %s", msg)
-	}
-	c = mustLoadBastion(t, bastionMinimal+"bastion:\n  signing_key_file: /k\nvalkey:\n  mode: sentinel\n  password_file: /p\n  sentinel:\n    addresses: [s:26379]\n    primary_name: p\n")
+	c = mustLoadBastion(t, bastionMinimal+"valkey:\n  mode: sentinel\n  password_file: /p\n  sentinel:\n    addresses: [s:26379]\n    primary_name: p\n")
 	if got := c.Valkey.Valkey().KeyPrefix; got != "quader-bastion:packages.example.com:" {
 		t.Fatalf("derived key prefix = %q", got)
 	}
-	msg = bastionIssues(t, bastionMinimal+"valkey:\n  mode: sentinel\n")
+	msg := bastionIssues(t, bastionMinimal+"valkey:\n  mode: sentinel\n")
 	if !strings.Contains(msg, "valkey.sentinel.addresses") {
 		t.Fatalf("a sentinel mode without addresses: %s", msg)
 	}
@@ -300,14 +346,14 @@ func TestR_BAS_001_ValkeyIsOffByDefaultAndNeedsTheSigningKeyWhenOn(t *testing.T)
 // TestR_BAS_034_ABastionsValkeyNeedsAPasswordFile: a Bastion with Valkey and no password file does not start (R-BAS-034);
 // without Valkey nothing is required.
 func TestR_BAS_034_ABastionsValkeyNeedsAPasswordFile(t *testing.T) {
-	valkey := "bastion:\n  signing_key_file: /k\nvalkey:\n  mode: standalone\n  address: v:6379\n"
+	valkey := "valkey:\n  mode: standalone\n  address: v:6379\n"
 	if msg := bastionIssues(t, bastionMinimal+valkey); !strings.Contains(msg, "valkey.password_file") {
 		t.Fatalf("Valkey without a password file: %s", msg)
 	}
 	mustLoadBastion(t, bastionMinimal+valkey+"  password_file: /p\n")
 	mustLoadBastion(t, bastionMinimal+"valkey:\n  mode: none\n")
 	// A primary endpoint is a mode of the Bastion's Valkey too (R-HA-056, Q-HA-540).
-	mustLoadBastion(t, bastionMinimal+"bastion:\n  signing_key_file: /k\nvalkey:\n  mode: endpoint\n  address: v.example.com:6379\n  password_file: /p\n")
+	mustLoadBastion(t, bastionMinimal+"valkey:\n  mode: endpoint\n  address: v.example.com:6379\n  password_file: /p\n")
 }
 
 // TestR_BAS_138_AHandshakeIntervalAboveAMinuteIsRefused: a replica handshakes at least once a minute, so the main installation
@@ -407,7 +453,7 @@ func TestR_BAS_093_AKeyThatMovedIntoTheConfigurationStopsStartupNamingIt(t *test
 		}
 	}
 	for _, key := range []string{"max_concurrent: 64", "anonymous_share: 0.25", "queue_timeout: 2s"} {
-		msg := bastionIssues(t, strings.Replace(bastionMinimal, "bastion:\n  main:\n", "bastion:\n  main:\n    "+key+"\n", 1))
+		msg := bastionIssues(t, strings.Replace(bastionMinimal, "  main:\n", "  main:\n    "+key+"\n", 1))
 		want := "bastion.main." + strings.SplitN(key, ":", 2)[0]
 		if !strings.Contains(msg, want) || !strings.Contains(msg, "the role bastion") {
 			t.Errorf("error does not name %q and the role:\n%s", want, msg)

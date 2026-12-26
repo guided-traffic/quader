@@ -34,6 +34,19 @@ Every replica serves its metrics on the ops listener, port 8081, which the chart
 | `quader_bastion_main_token_refused` | `0` | The main installation refuses the token |
 | `quader_bastion_token_remaining_seconds` | positive | Seconds left of the token in use |
 
+`/metrics` asks for no credential by default; the chart's network policy admits only the `monitoring` namespace. To ask for a bearer token
+as well, name its Secret; the ServiceMonitor then sends it and must stand in the release's namespace:
+
+```yaml
+config:
+  metrics:
+    auth: static                             # default: none
+secrets:
+  metricsToken:
+    existingSecret: quader-bastion-metrics   # example
+    key: token                               # default
+```
+
 ## While the main installation is unreachable
 
 A replica serves cached artifacts and metadata to callers whose token it has checked, for the answer period plus the grace period
@@ -95,6 +108,9 @@ A token issued on the screen is renewed with an overlap:
 4. Choose **Invalidate** on the old token.
 
 The Bastion logs a warning daily, and `QuaderBastionTokenExpiresSoon` fires, once less than `bastion.token.warn_before` is left.
+
+The signing key (`secrets.signingKey`) needs no renewal. If it leaked, put a new one into its Secret and restart the pods, since it is
+read at the start only; the cache starts empty once.
 
 ## Disable or delete a Bastion
 

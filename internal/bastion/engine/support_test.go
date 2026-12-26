@@ -45,7 +45,7 @@ func testConfig(t *testing.T, mods ...func(*config.BastionConfig)) *config.Basti
 		File: "/etc/quader/quader.yaml", Command: config.CommandServe,
 		ReadFile: func(name string) ([]byte, error) {
 			if name == "/etc/quader/quader.yaml" {
-				return []byte("server:\n  base_url: https://packages.example.com\nbastion:\n  main:\n    url: https://quader.example.com\n    token_file: /nonexistent\n"), nil
+				return []byte("server:\n  base_url: https://packages.example.com\nbastion:\n  main:\n    url: https://quader.example.com\n    token_file: /nonexistent\n  signing_key_file: /nonexistent\n"), nil
 			}
 			return nil, os.ErrNotExist
 		},
@@ -327,8 +327,12 @@ type testCache struct {
 	fault *cache.Fault
 }
 
-func newTestCache(t *testing.T, cfg *config.BastionConfig, signer *cache.Signer, m *metrics.Metrics, now func() time.Time) *testCache {
+func newTestCache(t *testing.T, cfg *config.BastionConfig, m *metrics.Metrics, now func() time.Time) *testCache {
 	t.Helper()
+	signer, err := cache.NewSigner(bytes.Repeat([]byte{7}, cache.MinKeyBytes))
+	if err != nil {
+		t.Fatal(err)
+	}
 	f := &cache.Fault{}
 	cc := cfg.Bastion.Cache
 	cc.Backend = "volume" // a test that sets the bucket backend in the configuration (for the cross-replica lock) still runs on a volume
@@ -543,12 +547,11 @@ var epoch = time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 
 // options tweak a harness before the engine is built.
 type options struct {
-	cfg    []func(*config.BastionConfig)
-	signer bool
-	state  *shared.State
-	cache  *testCache
-	main   *fakeMain
-	guard  *fakeGuard
+	cfg   []func(*config.BastionConfig)
+	state *shared.State
+	cache *testCache
+	main  *fakeMain
+	guard *fakeGuard
 	// realGuard, when set, is the engine's guard instead of the double (a test that counts with guard.New).
 	realGuard guard.Guard
 	clock     *testClock
@@ -593,15 +596,8 @@ func newHarness(t *testing.T, o options) *harness {
 	if h.state == nil {
 		h.state = shared.NewLocal(1, h.clock.now)
 	}
-	var signer *cache.Signer
-	if o.signer {
-		var err error
-		if signer, err = cache.NewSigner(bytes.Repeat([]byte{7}, 32)); err != nil {
-			t.Fatal(err)
-		}
-	}
 	if h.cache == nil {
-		h.cache = newTestCache(t, cfg, signer, h.m, h.clock.now)
+		h.cache = newTestCache(t, cfg, h.m, h.clock.now)
 	}
 	h.main.mu.Lock()
 	if h.main.hs.InterfaceVersion == 0 {

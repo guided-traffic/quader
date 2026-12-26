@@ -63,7 +63,7 @@ The chart mounts each Secret into the pods that need it and nowhere else ([_secr
 - in the `worker` pods while the image scanning is on, the worker's pair as the identity they present to the scanner, and the internal
   CA; in the main `packages` pods, the internal CA for the scan listener ([R-HA-066](../spec/ha-and-helm.md#r-ha-066--the-links-of-the-image-scanning-inside-the-chart));
 - the object-store credentials only with `credentials_source: static`, per connection;
-- the metrics token only with `metrics.auth: static`;
+- the metrics token only with `metrics.auth: static`, in the pods of a Bastion too (its chart's own `secrets.metricsToken`);
 - the accounts of the well-known repositories (`secrets.upstreamAccounts`) in the pods of `api`, `packages` and `worker`, their pools and
   endpoint pools, which build the clients of the upstreams; never in a scanner, the updater, the migration Job (which applies the
   declaration from the configuration alone) or a backup, restore or post-restore Job ([R-HA-073](../spec/ha-and-helm.md));

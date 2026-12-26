@@ -26,6 +26,7 @@ server:
   ops_listen: localhost:0
   base_url: https://packages.example.com
 bastion:
+  signing_key_file: %s
   main:
     url: %s
     token_file: %s
@@ -42,7 +43,7 @@ bastion:
   cache:
     volume:
       dir: %s
-`, main.URL(), tokenFile, main.CAFile(dir), filepath.Join(dir, "cache"))
+`, signingKeyFile(dir), main.URL(), tokenFile, main.CAFile(dir), filepath.Join(dir, "cache"))
 }
 
 // slowClientsSlots are the slots the main installation's configuration gives the replica: 4, of which anonymous callers may

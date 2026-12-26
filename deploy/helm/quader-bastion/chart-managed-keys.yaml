@@ -10,6 +10,7 @@
 - bastion.main.token_file
 - bastion.replicas
 - bastion.signing_key_file
+- metrics.bearer_token_file
 - server.ops_tls
 - server.tls
 - tracing.ca_file

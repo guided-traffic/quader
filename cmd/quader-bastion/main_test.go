@@ -30,21 +30,21 @@ func writeConfig(t *testing.T, content string) string {
 // internal/bastion/server and test/integration/bastion*.
 func TestBastionCommand(t *testing.T) {
 	t.Run("R-BAS-001 a file that holds database.host stops the Bastion naming the key and the role", func(t *testing.T) {
-		cfg := writeConfig(t, "server:\n  base_url: https://packages.example.com\nbastion:\n  main:\n    url: https://quader.example.com\n    token_file: /t\ndatabase:\n  host: db.example\n")
+		cfg := writeConfig(t, "server:\n  base_url: https://packages.example.com\nbastion:\n  signing_key_file: /k\n  main:\n    url: https://quader.example.com\n    token_file: /t\ndatabase:\n  host: db.example\n")
 		code, _, stderr := runCmd(t, nil, "--config", cfg)
 		if code != 1 || !strings.Contains(stderr, "database.host") || !strings.Contains(stderr, "role bastion") {
 			t.Fatalf("code %d stderr %q", code, stderr)
 		}
 	})
 	t.Run("R-BAS-001 an environment variable of another section stops the Bastion too", func(t *testing.T) {
-		cfg := writeConfig(t, "server:\n  base_url: https://packages.example.com\nbastion:\n  main:\n    url: https://quader.example.com\n    token_file: /t\n")
+		cfg := writeConfig(t, "server:\n  base_url: https://packages.example.com\nbastion:\n  signing_key_file: /k\n  main:\n    url: https://quader.example.com\n    token_file: /t\n")
 		code, _, stderr := runCmd(t, []string{"QUADER_DATABASE_HOST=db.example"}, "--config", cfg)
 		if code != 1 || !strings.Contains(stderr, "QUADER_DATABASE_HOST") || !strings.Contains(stderr, "role bastion") {
 			t.Fatalf("code %d stderr %q", code, stderr)
 		}
 	})
 	t.Run("R-BAS-044 an http main URL stops the Bastion naming bastion.main.url", func(t *testing.T) {
-		cfg := writeConfig(t, "server:\n  base_url: https://packages.example.com\nbastion:\n  main:\n    url: http://quader.example.com\n    token_file: /t\n")
+		cfg := writeConfig(t, "server:\n  base_url: https://packages.example.com\nbastion:\n  signing_key_file: /k\n  main:\n    url: http://quader.example.com\n    token_file: /t\n")
 		code, _, stderr := runCmd(t, nil, "--config", cfg)
 		if code != 1 || !strings.Contains(stderr, "bastion.main.url") {
 			t.Fatalf("code %d stderr %q", code, stderr)
@@ -52,7 +52,7 @@ func TestBastionCommand(t *testing.T) {
 	})
 	t.Run("R-BAS-006 a missing token file stops the Bastion at start naming the key", func(t *testing.T) {
 		missing := filepath.Join(t.TempDir(), "token")
-		cfg := writeConfig(t, "server:\n  listen: 127.0.0.1:0\n  ops_listen: localhost:0\n  base_url: https://packages.example.com\nbastion:\n  main:\n    url: https://quader.example.com\n    token_file: "+missing+"\n")
+		cfg := writeConfig(t, "server:\n  listen: 127.0.0.1:0\n  ops_listen: localhost:0\n  base_url: https://packages.example.com\nbastion:\n  signing_key_file: /k\n  main:\n    url: https://quader.example.com\n    token_file: "+missing+"\n")
 		code, _, stderr := runCmd(t, nil, "--config", cfg)
 		if code != 1 || !strings.Contains(stderr, "bastion.main.token_file") {
 			t.Fatalf("code %d stderr %q", code, stderr)

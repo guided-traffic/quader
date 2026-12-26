@@ -40,6 +40,9 @@ func NewSigner(key []byte) (*Signer, error) {
 	return &Signer{key: append([]byte(nil), key...)}, nil
 }
 
+// ErrNoSigner is returned by [New] without a signer: a cache serves from no unsigned record (R-BAS-032, Q-BAS-98).
+var ErrNoSigner = errors.New("cache: a signing key is required: every record a replica serves from is signed")
+
 const separator = "\n"
 
 func (s *Signer) mac(d Domain, key string, payload []byte) string {
@@ -68,15 +71,11 @@ func (s *Signer) Verify(d Domain, key string, record []byte) ([]byte, error) {
 	return payload, nil
 }
 
-// SignEntry marshals and signs an entry under its cache key. A nil signer (the configuration allows no key with
-// the volume backend and no Valkey, Q-BAS-98) stores the plain JSON.
+// SignEntry marshals and signs an entry under its cache key.
 func (s *Signer) SignEntry(cacheKey string, e Entry) ([]byte, error) {
 	b, err := json.Marshal(e)
 	if err != nil {
 		return nil, err
-	}
-	if s == nil {
-		return b, nil
 	}
 	return s.Sign(DomainEntry, cacheKey, b), nil
 }
@@ -84,12 +83,9 @@ func (s *Signer) SignEntry(cacheKey string, e Entry) ([]byte, error) {
 // VerifyEntry verifies and unmarshals an entry record read under cacheKey. A record that fails its signature,
 // or that does not decode, is [ErrBadSignature]: the caller deletes it and counts the metric.
 func (s *Signer) VerifyEntry(cacheKey string, record []byte) (Entry, error) {
-	payload := record
-	if s != nil {
-		var err error
-		if payload, err = s.Verify(DomainEntry, cacheKey, record); err != nil {
-			return Entry{}, err
-		}
+	payload, err := s.Verify(DomainEntry, cacheKey, record)
+	if err != nil {
+		return Entry{}, err
 	}
 	var e Entry
 	if err := json.Unmarshal(payload, &e); err != nil {

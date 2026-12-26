@@ -184,6 +184,13 @@ true
 {{- end -}}
 {{- end -}}
 
+{{/* Does /metrics need the bearer token (config.metrics.auth static, R-BAS-040)? Renders "true" or nothing. */}}
+{{- define "quader-bastion.metricsStatic" -}}
+{{- if eq (dig "metrics" "auth" "none" .Values.config) "static" -}}
+true
+{{- end -}}
+{{- end -}}
+
 {{/*
 The configuration file (R-BAS-002): config merged with the keys the chart manages. The managed keys
 win; setting one inside config is refused by quader-bastion.validate. The files named here are the
@@ -198,10 +205,7 @@ Secret rolls nothing.
 {{- if $trust -}}
 {{- $_ := set $main "ca_file" $trust -}}
 {{- end -}}
-{{- $bastion := dict "main" $main "replicas" (include "quader-bastion.replicas" . | int) -}}
-{{- if $s.signingKey.existingSecret -}}
-{{- $_ := set $bastion "signing_key_file" "/var/run/secrets/quader/signing-key/key" -}}
-{{- end -}}
+{{- $bastion := dict "main" $main "replicas" (include "quader-bastion.replicas" . | int) "signing_key_file" "/var/run/secrets/quader/signing-key/key" -}}
 {{- $cache := dict -}}
 {{- if $s.cacheKey.existingSecret -}}
 {{- $_ := set $cache "encryption_key_file" "/var/run/secrets/quader/cache-key/key" -}}
@@ -227,6 +231,9 @@ Secret rolls nothing.
 {{- $_ := set $bastion "edge_limit" (dict "enabled" false) -}}
 {{- end -}}
 {{- $managed := dict "bastion" $bastion -}}
+{{- if include "quader-bastion.metricsStatic" . -}}
+{{- $_ := set $managed "metrics" (dict "bearer_token_file" "/var/run/secrets/quader/metrics/token") -}}
+{{- end -}}
 {{- if include "quader-bastion.valkeyOn" . -}}
 {{- $vk := dict -}}
 {{- if $s.valkey.existingSecret -}}
@@ -270,8 +277,9 @@ and the TLS material), and never become environment variables.
 {{- $s := .Values.secrets -}}
 {{- $out := list -}}
 {{- $out = append $out (dict "name" "main-token" "kind" "secret" "object" $s.mainToken.existingSecret "path" "/var/run/secrets/quader/main-token" "items" (list (dict "key" $s.mainToken.key "path" "token"))) -}}
-{{- if $s.signingKey.existingSecret -}}
 {{- $out = append $out (dict "name" "signing-key" "kind" "secret" "object" $s.signingKey.existingSecret "path" "/var/run/secrets/quader/signing-key" "items" (list (dict "key" $s.signingKey.key "path" "key"))) -}}
+{{- if include "quader-bastion.metricsStatic" . -}}
+{{- $out = append $out (dict "name" "metrics" "kind" "secret" "object" $s.metricsToken.existingSecret "path" "/var/run/secrets/quader/metrics" "items" (list (dict "key" $s.metricsToken.key "path" "token"))) -}}
 {{- end -}}
 {{- if $s.cacheKey.existingSecret -}}
 {{- $out = append $out (dict "name" "cache-key" "kind" "secret" "object" $s.cacheKey.existingSecret "path" "/var/run/secrets/quader/cache-key" "items" (list (dict "key" $s.cacheKey.key "path" "key"))) -}}

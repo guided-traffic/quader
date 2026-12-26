@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -124,5 +125,49 @@ func TestR_BAS_021_ASpoolBudgetOfZeroIsNoBound(t *testing.T) {
 	defer f.Abort()
 	if _, err := f.Write(bytes.Repeat([]byte{1}, 500)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestR_BAS_021_AKeptFillCanStillAnswerAfterTheCommitWasRefused: Keep leaves the spooled bytes readable after
+// Commit, so that a caller whose backend refused the write can still answer (R-BAS-030); Abort releases the file.
+func TestR_BAS_021_AKeptFillCanStillAnswerAfterTheCommitWasRefused(t *testing.T) {
+	r := newRig(t)
+	fl := &Fault{}
+	r.back.s = &faultStore{store: r.back.s, f: fl}
+	data := payload(12, 300)
+
+	f, err := r.NewFill(EntryArtifact, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Keep()
+	if _, err := f.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	fl.SetFailPut(true)
+	if err := f.Commit(context.Background(), digest(data)); err == nil {
+		t.Fatal("the commit succeeded on a backend that refuses writes")
+	}
+	b, err := io.ReadAll(f.Reader())
+	if err != nil || !bytes.Equal(b, data) {
+		t.Fatalf("the kept bytes: %d bytes, %v", len(b), err)
+	}
+	f.Abort()
+	if left, _ := os.ReadDir(r.back.s.tmpDir()); len(left) != 0 {
+		t.Fatalf("%d spool files left after Abort", len(left))
+	}
+
+	// Without Keep a commit removes the spool file, as before.
+	fl.SetFailPut(false)
+	g, err := r.NewFill(EntryArtifact, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = g.Write(data)
+	if err := g.Commit(context.Background(), digest(data)); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := os.ReadDir(r.back.s.tmpDir()); len(left) != 0 {
+		t.Fatalf("%d spool files left after Commit", len(left))
 	}
 }

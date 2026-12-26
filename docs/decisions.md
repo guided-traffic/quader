@@ -10436,7 +10436,8 @@ replica counts above zero while a restore is enabled ([Q-HA-18](spec/ha-and-helm
 **Consequences.** First installs need the operator to create Secrets up front, documented with
 commands. That includes the encryption key, which the operator creates by hand or through secret
 tooling; the rendering error prints the one-line command that creates it ([Q-HA-8](spec/ha-and-helm.md#q-ha-8--who-creates-the-first-encryption-key), option (b)).
-No secret is ever rotated by an upgrade by accident.
+No secret is ever rotated by an upgrade by accident. The chart `quader-bastion` follows the same rule for its required signing key
+([Q-BAS-6310](spec/bastion.md#q-bas-6310--the-signing-key-comes-from-a-secret-the-operator-names-and-no-render-makes-one)).
 
 **Alternatives considered.** Validation at start-up only: the error surfaces in a crash loop instead
 of the install command. A chart-generated key kept with Helm's `lookup`, or an opt-in hook Job that
@@ -18848,10 +18849,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-513 questions on [spec/bastion.md](spec/bastion.md).
+514 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 513 questions</summary>
+<summary>Q-BAS: 514 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18952,7 +18953,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-95](spec/bastion.md#q-bas-95--the-bastions-screen-is-one-page-with-a-card-per-registration) | The Bastions screen is one page with a card per registration | Decided by the development agent | (b) One page, a card per registration | — |
 | [Q-BAS-96](spec/bastion.md#q-bas-96--a-bastion-is-a-target-of-the-setup-page-and-of-the-guides-read-only-and-by-link-for-everyone) | A Bastion is a target of the setup page and of the guides, read only, and by link for everyone | Decided by the development agent | (b) Both pages offer it; a guide for a Bastion shows the Bastion's address and the configure and install snippets of the setup operation, not the format's text | [ADR-149](#adr-149--the-format-contract-gains-setupdatabastion-under-version-1) |
 | [Q-BAS-97](spec/bastion.md#q-bas-97--the-reported-address-is-matched-against-the-listed-addresses-and-the-setup-needs-no-base-url-of-its-own) | The reported address is matched against the listed addresses, and the setup needs no base URL of its own | Decided by the development agent | (b) Comparison of the origin, ignoring a trailing slash and the case | — |
-| [Q-BAS-98](spec/bastion.md#q-bas-98--the-cache-takes-no-signer-where-the-configuration-allows-no-key-and-keeps-plain-entries) | The cache takes no signer where the configuration allows no key, and keeps plain entries | Decided by the development agent | (a) `cache.New` accepts a nil signer; `SignEntry` and `VerifyEntry` of a nil signer write and read the plain JSON | — |
+| [Q-BAS-98](spec/bastion.md#q-bas-98--every-cache-is-opened-with-a-signer-and-the-signing-key-is-required-for-every-backend) | Every cache is opened with a signer, and the signing key is required for every backend | Decided by the development agent; revised on 2026-12-26 from option (a) to option (d) | (d) — the configuration and the chart ask for the key whatever the backend, and `cache.New` refuses a missing signer. | — |
 | [Q-BAS-99](spec/bastion.md#q-bas-99--a-replica-that-has-not-handshaken-answers-an-anonymous-request-503) | A replica that has not handshaken answers an anonymous request 503 | Decided by the development agent | (a) `503 unavailable` until the first handshake | — |
 | [Q-BAS-100](spec/bastion.md#q-bas-100--one-implementation-of-the-link-the-budget-the-sweep-and-the-cache-use-and-the-role-builds-real-components-only) | One implementation of the link, the budget, the sweep and the cache use, and the role builds real components only | Decided by the development agent | (a) `link.Link`, `mainclient.SlotBudget`, `Cache.RunSweeper`, `cache.Cache` and the Valkey `AnswerStore` stay; the engine's copies go | — |
 | [Q-BAS-101](spec/bastion.md#q-bas-101--the-server-runs-the-cache-sweeper-and-the-drain-stops-it-before-the-engine) | The server runs the cache sweeper, and the drain stops it before the engine | Decided by the development agent | (a) `Cache.RunSweeper` is started by the server with `shared.State` as its lease source, and stopped with the flush loop, before `Engine.Drain` | — |
@@ -19367,6 +19368,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-1480](spec/bastion.md#q-bas-1480--the-permission-of-a-registrations-patch-is-decided-on-what-the-patch-writes) | The permission of a registration's patch is decided on what the patch writes | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-BAS-5950](spec/bastion.md#q-bas-5950--a-bastion-passes-no-start-of-a-login-on) | A Bastion passes no start of a login on | Decided by the development agent on 2026-12-25 | (b) The pages say which logins work and what to do instead | — |
 | [Q-BAS-5951](spec/bastion.md#q-bas-5951--a-refused-login-gets-the-sentence-of-every-refused-write) | A refused login gets the sentence of every refused write | Decided by the development agent on 2026-12-25 | (c) The sentence stays | — |
+| [Q-BAS-6310](spec/bastion.md#q-bas-6310--the-signing-key-comes-from-a-secret-the-operator-names-and-no-render-makes-one) | The signing key comes from a Secret the operator names, and no render makes one | Decided by the development agent on 2026-12-26 | (B) — the operator names the Secret, and a render without it fails with the command that creates it. | [ADR-079](#adr-079--the-chart-validates-before-it-renders-and-never-creates-secrets) |
 | [Q-BAS-10460](spec/bastion.md#q-bas-10460--an-answer-that-names-its-caller-is-volatile-and-the-kit-asks-two-signed-in-callers) | An answer that names its caller is Volatile, and the kit asks two signed-in callers | Decided by the development agent on 2026-12-26 | (b) Every route that answers by who asks has the kind `Volatile`, and the kit holds it | — |
 
 </details>

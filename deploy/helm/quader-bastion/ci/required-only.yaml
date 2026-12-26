@@ -1,6 +1,6 @@
 # The values a render needs: the Bastion's own URL, the pods of its ingress controller, the main installation's
-# URL, the Secret of the Bastion token and a certificate source for the listener. Everything else is the chart's
-# default.
+# URL, the Secrets of the Bastion token and of the signing key, and a certificate source for the listener. Everything
+# else is the chart's default.
 config:
   server:
     base_url: https://packages.example.com
@@ -11,6 +11,8 @@ config:
 secrets:
   mainToken:
     existingSecret: quader-bastion-token
+  signingKey:
+    existingSecret: quader-bastion-signing
 tls:
   certManager:
     issuerRef:

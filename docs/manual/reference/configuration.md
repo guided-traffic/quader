@@ -1305,7 +1305,7 @@ A Bastion reads a tree of its own; the chart `quader-bastion` renders it from it
 | `bastion.main.unreachable_after` `QUADER_BASTION_MAIN_UNREACHABLE_AFTER` | duration, at least 3s; default `10s` | No successful feed poll for this long makes the replica treat the main installation as unreachable; at least 3 x bastion.feed.poll\_interval. |
 | `bastion.main.url` `QUADER_BASTION_MAIN_URL` | string, required; default `""` | The main endpoint of the main installation, for example https://quader.example.com; https only. |
 | `bastion.replicas` `QUADER_BASTION_REPLICAS` | integer, 1 to 1000; default `1` | Rendered by the chart: replicaCount, or autoscaling.maxReplicas with autoscaling. |
-| `bastion.signing_key_file` `QUADER_BASTION_SIGNING_KEY_FILE` | path of a secret file; default `""` | File with the HMAC-SHA-256 key (32 random bytes) that signs cache entries, negative entries and answers in Valkey; required with the bucket backend or Valkey. |
+| `bastion.signing_key_file` `QUADER_BASTION_SIGNING_KEY_FILE` | path of a secret file; default `""` | File with the HMAC-SHA-256 key (32 random bytes) that signs every record the replica serves from: cache entries, the stored configuration, the catalogue's state record, and negative entries and answers in Valkey; required to serve. Rendered by the chart from secrets.signingKey; read at start. |
 | `bastion.token.warn_before` `QUADER_BASTION_TOKEN_WARN_BEFORE` | duration, at least 1h; default `720h` | The log warns and QuaderBastionTokenExpiresSoon fires below this remaining lifetime of the token. |
 
 </details>
@@ -1325,6 +1325,16 @@ A Bastion reads a tree of its own; the chart `quader-bastion` renders it from it
 | `log.request.redact_query_params` `QUADER_LOG_REQUEST_REDACT_QUERY_PARAMS` | list; default `["token","access_token","password","secret","sig","signature","X-Amz-Signature","X-Amz-Credential","X-Amz-Security-Token","X-Goog-Signature","X-Goog-Credential","validate_token","verify","jwt","hmac","cf_sign"]` | Query parameters whose value is redacted in the request path and in logged URLs. |
 | `log.ring_buffer_bytes` `QUADER_LOG_RING_BUFFER_BYTES` | size, at least 0; default `8MiB` | Upper bound of the bytes the ring buffer holds; the oldest records go first. A record above 16 KiB is kept as a stub. |
 | `log.ring_buffer_records` `QUADER_LOG_RING_BUFFER_RECORDS` | integer, at least 0; default `5000` |  |
+
+</details>
+
+<details>
+<summary>metrics · 2 keys</summary>
+
+| Key and variable | Type and default | Description |
+|---|---|---|
+| `metrics.auth` `QUADER_METRICS_AUTH` | one of `none`, `static`; default `none` | Authentication of /metrics on the ops listener: none, or static, a bearer token. The probes stay open. |
+| `metrics.bearer_token_file` `QUADER_METRICS_BEARER_TOKEN_FILE` | path of a secret file; default `""` | File with the bearer token of auth static, read at every scrape; rendered by the chart from secrets.metricsToken. |
 
 </details>
 

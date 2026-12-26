@@ -28,7 +28,7 @@ import (
 )
 
 // TestR_BAS_048_TheWholeRoleServesAColdMissAWarmHitARevocationAndTheOutage_Bucket: the same scenario as the
-// volume run, with the bucket backend (and so with the signing key the bucket requires, R-BAS-032).
+// volume run, with the bucket backend.
 func TestR_BAS_048_TheWholeRoleServesAColdMissAWarmHitARevocationAndTheOutage_Bucket(t *testing.T) {
 	s := testenv.S3Config(t)
 	ca := testenv.CAFile(t)
@@ -77,13 +77,8 @@ func TestR_BAS_048_TheWholeRoleServesAColdMissAWarmHitARevocationAndTheOutage_Bu
 		}
 	})
 
-	roletest.Run(t, roletest.Backend{Name: "bucket", Client: &http.Client{Timeout: 10 * time.Second}, YAML: func(dir string) string {
-		key := make([]byte, 32)
-		if _, err := rand.Read(key); err != nil {
-			t.Fatal(err)
-		}
+	roletest.Run(t, roletest.Backend{Name: "bucket", Client: &http.Client{Timeout: 10 * time.Second}, YAML: func(string) string {
 		var b strings.Builder
-		b.WriteString("  signing_key_file: " + write(dir, "signing-key", string(key)) + "\n")
 		b.WriteString("  cache:\n    backend: bucket\n    bucket:\n")
 		b.WriteString("      endpoint: " + s.Endpoint + "\n      region: " + s.Region + "\n      bucket: " + s.BackupsBucket + "\n")
 		b.WriteString("      prefix: " + prefix + "\n      ca_file: " + ca + "\n")

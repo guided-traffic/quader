@@ -7089,3 +7089,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No sleep: the upstream holds the second half back until the readers have the first. No client and no end-to-end case. With 25 formats
 nothing grows: the engine and the host read for every format, and none is named.
+
+## 334. What the signing key of every Bastion and its metrics token add (GAP-4a, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/config` | `TestR_BAS_032_NoBastionServesWithoutASigningKey` (4 cases), `TestR_BAS_040_MetricsAuthIsNoneByDefaultAndStaticNeedsItsToken` | under 0.01 s | configurations of a few hundred bytes | none measurable |
+| Unit, `internal/bastion/cache` | `TestR_BAS_032_TheCacheIsNotOpenedWithoutASigner`, `TestR_BAS_032_AnUnsignedRecordIsNeverUsed` | under 0.01 s | records of a few hundred bytes on a temporary volume | none measurable |
+| Unit, `internal/bastion/server` | `TestR_BAS_040_StaticAuthenticationProtectsTheMetricsAndLeavesTheProbesOpen` | 0.03 s | three requests without a body | none measurable |
+| Chart render, `test/chart` | [bastion_signingkey_test.go](../../test/chart/bastion_signingkey_test.go), four tests; one of them reads the templates of both charts without Helm | under 0.5 s together | the chart | under 0.5 s in the job that runs the chart's tests |
+| End to end, set `oci` | the script waits for one Secret more of the secrets operator | not run here; about 1 s by the set `bastion`'s same wait | 32 bytes | 1 s in the set's leg, no other leg |
+
+With 25 formats nothing grows: the key and the token are the Bastion's, not a format's.

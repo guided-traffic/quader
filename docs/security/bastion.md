@@ -32,7 +32,7 @@ and its permissions in [permissions.md](permissions.md); the rules are in the sp
 | The Bastion token (`qdr_bst_`), read from a mounted Secret and re-read on change (R-BAS-006) | Any user, group, policy, token hash or session of the main installation (R-BAS-020) |
 | The main installation's answers about callers, keyed by the SHA-256 of the presented token, for at most `bastion.answers.period` (plus the grace period while the main installation is unreachable) | A caller's token beyond the request: never on disk, never in Valkey (R-BAS-019) |
 | Cached artifacts under their SHA-256, shared documents, negative entries, and per-caller documents in memory only (R-BAS-022 to R-BAS-024) | Any credential for the main installation's object store, PostgreSQL or upstream registries (R-BAS-030); the chart does not limit where its pods connect ([H-522](#h-522--the-chart-restricts-no-egress-of-the-bastion-pods)) |
-| The signing key for its records in Valkey and the bucket (R-BAS-032) | A right to write Kubernetes Secrets or to issue tokens (R-BAS-006, R-BAS-045) |
+| The signing key for every record it serves from, on a volume, in the bucket and in Valkey (R-BAS-032) | A right to write Kubernetes Secrets or to issue tokens (R-BAS-006, R-BAS-045) |
 | The cache key, when its chart gives one (`secrets.cacheKey`): every object of its cache store is then an object of the stored format under keys derived from it ([below](#with-a-cache-key), R-BAS-061; [stored-content-visibility.md](stored-content-visibility.md#h-1318--the-bastions-cache-shows-sizes-counts-and-times-and-stays-plain-without-a-key)) | Any key of the main installation's stored content ([stored-content-keys.md](stored-content-keys.md)) |
 | With the handover switched on for its registration, for the length of one read: the link of one object of the main installation's store and, on an encrypted connection, that object's data key (R-BAS-070 to R-BAS-079, built; [bastion-handover.md](bastion-handover.md)) | An account of the main installation's store, a storage key, a name key or anything of the key ring; a data key it was not handed for a caller's fill |
 
@@ -404,7 +404,7 @@ What each layer of the cache holds, and what protects it, without a cache key (t
 
 | Held | Where | Protected by | What write access without the key does |
 |---|---|---|---|
-| Entries (content address, size, headers, repository, `validatedAt`) | `entries/` | HMAC-SHA-256 over every field and the cache key (`cache.Signer`); a record that fails is ignored, deleted and counted as `stale`. **Without a key** (the volume backend with no Valkey, Q-BAS-98) the entry is plain JSON and nothing protects it (H-460) | Deletes; cannot point an entry at other bytes, move it to another key, or extend its validity. Without a key it can do all three |
+| Entries (content address, size, headers, repository, `validatedAt`) | `entries/` | HMAC-SHA-256 over every field and the cache key (`cache.Signer`); a record that fails, or carries no signature, is ignored, deleted and counted as `stale`. The key is required to serve with every backend ([Q-BAS-98](../spec/bastion.md#q-bas-98--every-cache-is-opened-with-a-signer-and-the-signing-key-is-required-for-every-backend)) | Deletes; cannot point an entry at other bytes, move it to another key, or extend its validity |
 | Artifact and document bytes | `sha256/`, `documents/` | the content address, checked while served by a verifying reader that withholds the last 64 KiB until the SHA-256 and the length match | Replaces: the next whole read aborts, deletes the object and the entry, and counts `quader_bastion_cache_corrupt_total`; the next request refetches. A range is answered through the verifying read of the whole object (Q-BAS-82, H-449), so it is verified too; the replacement stays until read (H-453) |
 | Access markers, modification times | `access/` | nothing | Steers the order of eviction (H-453) |
 | The audit spool | `audit-spool/` | nothing; the files are events the main installation receives as reports of the Bastion's own token | Deletes events or adds events marked with the Bastion's registration (H-386's capability, from the bucket) |
@@ -431,7 +431,7 @@ layout family by family is on the [developer page](../developer/bastion.md#the-c
 | Held | With a cache key it is | What write access to the store without the cache key does |
 |---|---|---|
 | Artifact and document bytes | encrypted, named by an HMAC of their digest under the name key; read as the copy of their content address, so the record must bind that digest before a byte leaves; then the verifying reader as without a key | Replaces or moves: refused at the record or at the first changed segment, before a byte of it leaves; the object and its entry are deleted and counted in `quader_bastion_cache_corrupt_total`. A range authenticates the segments of its window ([H-451](../spec/bastion.md#h-451--a-ranged-read-of-a-cached-artifact-is-not-verified) narrowed) |
-| Entries | encrypted, their plaintext the object's name and the signed entry, named by an HMAC of the cache key's hash | Moves or rewrites: refused, deleted, counted as `stale`. The binding to the name authenticates an entry also where no signing key is configured, so [H-460](../spec/bastion.md#h-460--without-a-signing-key-the-entries-on-the-volume-are-not-authenticated) is closed while a cache key is set, and pointing an entry at other bytes needs the cache key besides the signing key ([H-387](../spec/bastion.md#h-387--the-signing-key-and-write-access-to-the-bastions-valkey-or-bucket-together-forge-answers-and-entries)) |
+| Entries | encrypted, their plaintext the object's name and the signed entry, named by an HMAC of the cache key's hash | Moves or rewrites: refused, deleted, counted as `stale`. The entry is bound to its name besides its signature, so pointing one at other bytes needs the cache key besides the signing key ([H-387](../spec/bastion.md#h-387--the-signing-key-and-write-access-to-the-bastions-valkey-or-bucket-together-forge-answers-and-entries)) |
 | Access markers | empty objects named by their object's keyed name | Steers the order of eviction as without a key ([H-453](../spec/bastion.md#h-453--objects-and-markers-are-not-signed-a-replaced-object-is-found-only-when-it-is-read-and-markers-steer-eviction)) |
 | The audit spool | encrypted and bound to its name `s/<replica>/<unix ms>` | Deletes events; a forged or moved file is refused, deleted and counted corrupt, so events can no longer be made up through the store (H-386's capability through the bucket); a copy of a genuine file put back is delivered again and records nothing, since the main installation holds its events' IDs until they expire ([Q-BAS-546](../spec/bastion.md#q-bas-546--a-spooled-download-event-carries-an-id-and-the-main-installation-records-each-id-once)) |
 | An object of another key or another tree put into the tree | refused for its key identifier (`unknown_key` counts as a refusal here: the tree holds only what its key wrote) | Deleted when read |
@@ -667,7 +667,7 @@ means for trust:
 |---|---|---|
 | No page view reaches the main installation | The reader answers from the replica's memory and its cache backend; the only requests to the main installation are the sync's, which the Bastion token makes, which take no slot of the callers' budget and are paced in the throughput's class `catalogue`, below the callers' misses. A visitor, a crawler or a scraper costs the Bastion and never the main installation | R-BAS-109, R-BAS-113, Q-BAS-381 |
 | Every document is verified, on the way in and on every read | A document is decompressed to at most the size its change named and held to the SHA-256 of its raw bytes before it is kept, and again whenever it is read; one that fails is not served, is deleted and is fetched again by the next round (W-35's D6) | R-BAS-109, R-BAS-113, Q-BAS-372 |
-| The state record is signed | The record that names the cursor, the public set, the switches and the shards of the manifest is signed with the signing key in the domain `catalogue` and, with a cache key, sealed and bound to its name, so a write to the bucket or the volume without the keys cannot make a replica serve another catalogue; without a signing key (the volume backend without Valkey) it is not authenticated ([H-2316](#h-2316--without-a-signing-key-the-catalogues-state-record-is-not-authenticated)) | R-BAS-110, Q-BAS-374 |
+| The state record is signed | The record that names the cursor, the public set, the switches and the shards of the manifest is signed with the signing key in the domain `catalogue` and, with a cache key, sealed and bound to its name, so a write to the bucket or the volume without the keys cannot make a replica serve another catalogue | R-BAS-110, Q-BAS-374 |
 | The public set hides at once | A feed entry of a narrowing makes the replica read the public set before anything else, and a package none of whose repositories is in it is no longer answered; its documents go at the builder's run ([H-2321](#h-2321--a-package-still-public-in-another-repository-shows-what-a-narrowed-one-held-until-the-run)) | R-BAS-112, Q-BAS-376, Q-BAS-377 |
 | The switch gui off | Every read answers off at once, the sync stops and the catalogue's tree is deleted; a replica that does not know its switches (the built-in configuration without a stored state) answers not ready, never off | R-BAS-102, R-BAS-112, Q-BAS-379 |
 | Serving on during an outage | The owner's choice (W-35's B.2b): the pages serve their last state whatever its age and say how old it is, so a narrowing made during an outage stays visible until the link returns ([H-2319](#h-2319--a-narrowing-made-during-an-outage-stays-on-the-pages-until-the-link-returns)) | R-BAS-111 |
@@ -777,7 +777,7 @@ that no mechanism of the Bastion holds, because the chart leaves it to the clust
 [H-522](#h-522--the-chart-restricts-no-egress-of-the-bastion-pods). The gaps of the owner's decisions of 2026-11-26 (W-34)
 are recorded on this page as well, each with the package whose mechanism has it: H-2280 to H-2283, H-2285, H-2289 to H-2297,
 H-2349 to H-2351, H-2355 (H-2291 and H-2349 are E13's, built; H-2281 to H-2283 and H-2355 E8's, live); so are the gaps of the public catalogue's wire (W-35, interface version 8),
-H-2305 to H-2307 and H-4886, of its builder (W-35's P6), H-2308 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
+H-2305 to H-2307 and H-4886, of its builder (W-35's P6), H-2308 to H-2314, of the catalogue at the Bastion (W-35's P7), H-2315 and H-2317 to H-2321, of the web interface (W-35's P9), H-2324 to H-2327, of what the web interface shows (W-35's P12), H-2330, and of its search engines (W-35's P10), H-2334 to H-2337; so are the gaps of the packages built since: H-2356
 (E9a), H-2360 and H-2361 (E10), H-2362 (E11), H-2323 (W-35's P8 with E17), H-2370 (E19), H-2582 (W82-E);
 and of a registration the configuration declares (R-BAS-127), H-2366 and H-2367; and of the documentation of the web interface (W-35's
 P11), H-2338 and H-2339; and of what a Bastion may distribute (R-BAS-134, W-41's B1), H-2445; and of the mark that keeps a Bastion off the main installation's Valkey (R-BAS-136), H-2451
@@ -812,7 +812,7 @@ marked [derived] are calculated from the defaults, not measured.
 - [H-391](../spec/bastion.md#h-391--download-events-lost-to-a-full-buffer-a-crash-or-an-ephemeral-spool-are-missing-from-the-audit):
   download events lost before they reach the audit;
 - [H-428](../spec/bastion.md#h-428--the-ops-listener-of-a-bastion-serves-its-metrics-without-authentication): the ops listener's
-  metrics carry no authentication;
+  metrics carry no authentication by default (`config.metrics.auth: static` asks for a token);
 - [H-432](../spec/bastion.md#h-432--the-edge-limit-counts-per-tcp-peer-address-and-has-no-burst): the edge limit keys on the TCP
   peer address, counts at each controller replica on its own and has no burst;
 - [H-434](../spec/bastion.md#h-434--a-controller-that-ignores-the-annotations-turns-the-edge-limit-and-routing-off-silently): a
@@ -856,8 +856,6 @@ marked [derived] are calculated from the defaults, not measured.
   blocks set without Valkey are forgotten at a restart;
 - [H-458](../spec/bastion.md#h-458--the-address-a-registration-reports-chooses-among-the-listed-addresses-and-the-name-is-testable):
   the reported address chooses among the listed addresses, and the name is testable;
-- [H-460](../spec/bastion.md#h-460--without-a-signing-key-the-entries-on-the-volume-are-not-authenticated): without a signing key the entries on the
-  volume are not authenticated;
 - [H-461](../spec/bastion.md#h-461--the-suites-front-reaches-the-main-installations-replica-in-plain-http): the suite's front reaches the main installation's replica in plain HTTP;
 - [H-462](../spec/bastion.md#h-462--a-main-installation-that-reports-a-higher-interface-version-in-its-own-problem-body-is-not-exercised): a main installation that reports a higher interface version in its own problem body is not exercised;
 - [H-463](../spec/bastion.md#h-463--the-bound-on-the-upload-body-a-bastion-reads-is-shown-by-the-answer-not-by-a-counter): the bound on the upload body a Bastion reads is shown by the answer, not by a counter;
@@ -979,10 +977,8 @@ networks, the slots and the anonymous ceiling. Live wherever an attacker can ans
 from a CA the Bastion trusts (the system roots or `bastion.main.ca_file`) together with a position on the path, or a main installation
 taken over. What it gains beyond today's forged answers: the web interface switched on, Unlimited figures, no ceiling and no throughput cap
 at that Bastion. What still holds: every forward is decided and charged at the real main installation, which a forged handshake does not
-reach (two budgets, Q-LIM-306). Without a signing key the stored configuration on a volume is not authenticated either (as
-[H-460](../spec/bastion.md#h-460--without-a-signing-key-the-entries-on-the-volume-are-not-authenticated)), so a writer of the volume sets the
-figures a restarted replica applies during an outage. No package closes it; TLS verification of the link and a signing key are the
-mechanisms.
+reach (two budgets, Q-LIM-306), and the configuration a replica stores for an outage is signed, on a volume as in a bucket (R-BAS-032).
+No package closes it; TLS verification of the link is the mechanism.
 
 ### H-2281 · The check answer names each caller's subject key and rule to the Bastion
 
@@ -1372,15 +1368,6 @@ scope, so a package in one project and one repository adds about 1.9 KiB (about 
 scopes' pages are the same bytes, which share their entries. Dormant until a
 catalogue of that size; the pod's memory limit is the operator's. What holds: the map is cloned only in the shards a round changed, so a
 round of one publish costs a shard, not the map.
-
-### H-2316 · Without a signing key the catalogue's state record is not authenticated
-
-Stage: the store (R-BAS-110, Q-BAS-374). Subject: someone who can write the cache volume of a Bastion that runs the volume backend without
-Valkey and has no signing key, which only the bucket backend and Valkey require (Q-BAS-98). The state record is then stored plain, so such a writer can make a
-replica serve, after its next start, a catalogue of the writer's making: the documents are held to the addresses the record's shards name,
-and the writer writes those too. Dormant: it needs write access to the pod's volume, which is already the cache's (H-460's case). What
-holds: with a signing key, which the bucket backend and Valkey require, the record is signed in the domain `catalogue`; with a cache key it
-is sealed and bound to its name.
 
 ### H-2317 · A catalogue above its share is kept, and the cache may pass its size
 

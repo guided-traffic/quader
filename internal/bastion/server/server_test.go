@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/internal/bastion/cache"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -56,6 +57,15 @@ func writeTokenFile(t *testing.T, dir string) string {
 	return path
 }
 
+// signingKeyFile writes the signing key every replica needs (R-BAS-032) into dir and returns its path.
+func signingKeyFile(dir string) string {
+	path := filepath.Join(dir, "signing-key")
+	if err := os.WriteFile(path, bytes.Repeat([]byte{5}, cache.MinKeyBytes), 0o600); err != nil {
+		panic(err)
+	}
+	return path
+}
+
 func load(t *testing.T, file string, env ...string) (*config.BastionLoaded, error) {
 	t.Helper()
 	return config.LoadBastion(config.Options{
@@ -69,8 +79,8 @@ func load(t *testing.T, file string, env ...string) (*config.BastionLoaded, erro
 	})
 }
 
-// minimal is the configuration of the acceptance of R-BAS-001: the keys of the role, the main URL and the token
-// file, listening on loopback with kernel-chosen ports.
+// minimal is the configuration of the acceptance of R-BAS-001: the keys of the role, the main URL, the token
+// file and the signing key's file, listening on loopback with kernel-chosen ports.
 func minimal(tokenFile string, extra string) string {
 	return fmt.Sprintf(`
 server:
@@ -79,13 +89,14 @@ server:
   base_url: https://packages.example.com
 %s
 bastion:
+  signing_key_file: %s
   cache:
     volume:
       dir: %s
   main:
     url: https://quader.example.com
     token_file: %s
-`, extra, filepath.Join(filepath.Dir(tokenFile), "cache"), tokenFile)
+`, extra, signingKeyFile(filepath.Dir(tokenFile)), filepath.Join(filepath.Dir(tokenFile), "cache"), tokenFile)
 }
 
 func start(t *testing.T, cfgYAML string) *harness {
@@ -299,16 +310,49 @@ func TestR_BAS_006_AMalformedTokenFileStopsStartup(t *testing.T) {
 	}
 }
 
+// TestR_BAS_040_StaticAuthenticationProtectsTheMetricsAndLeavesTheProbesOpen: with metrics.auth static the ops listener answers
+// /metrics to the bearer token of the file alone, read at every scrape, and the probes to everyone. In process, milliseconds.
+func TestR_BAS_040_StaticAuthenticationProtectsTheMetricsAndLeavesTheProbesOpen(t *testing.T) {
+	dir := t.TempDir()
+	tokenFile := filepath.Join(dir, "metrics-token")
+	writeToken := func(v string) {
+		if err := os.WriteFile(tokenFile, []byte(v+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeToken("scrape-1")
+	h := start(t, minimal(writeTokenFile(t, dir), "metrics:\n  auth: static\n  bearer_token_file: "+tokenFile+"\n"))
+	waitReady(t, h)
+	ops := "http://" + h.srv.OpsAddr().String()
+	code, hd, body := get(t, ops+"/metrics")
+	if code != http.StatusUnauthorized || !strings.HasPrefix(hd.Get("WWW-Authenticate"), "Bearer") || strings.Contains(body, "quader_") {
+		t.Errorf("/metrics without the token = %d %v %.80q", code, hd, body)
+	}
+	if code, _, _ := get(t, ops+"/metrics", "Authorization", "Bearer other"); code != http.StatusUnauthorized {
+		t.Errorf("/metrics with another token = %d", code)
+	}
+	if code, _, body := get(t, ops+"/metrics", "Authorization", "Bearer scrape-1"); code != 200 || !strings.Contains(body, "quader_bastion_") {
+		t.Errorf("/metrics with the token = %d %.80q", code, body)
+	}
+	writeToken("scrape-2")
+	if code, _, _ := get(t, ops+"/metrics", "Authorization", "Bearer scrape-2"); code != 200 {
+		t.Errorf("/metrics with the replaced token = %d", code)
+	}
+	for _, probe := range []string{"/healthz", "/readyz"} {
+		if code, _, body := get(t, ops+probe); code != 200 {
+			t.Errorf("%s without a token = %d %s", probe, code, body)
+		}
+	}
+}
+
 // TestR_BAS_032_ATooShortSigningKeyStopsStartup: the key of the signed entries is at least 32 bytes.
 func TestR_BAS_032_ATooShortSigningKeyStopsStartup(t *testing.T) {
 	dir := t.TempDir()
-	keyFile := filepath.Join(dir, "key")
-	if err := os.WriteFile(keyFile, []byte("short"), 0o600); err != nil {
+	loaded, err := load(t, minimal(writeTokenFile(t, dir), ""))
+	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := minimal(writeTokenFile(t, dir), "") + fmt.Sprintf("  signing_key_file: %s\n", keyFile)
-	loaded, err := load(t, cfg)
-	if err != nil {
+	if err := os.WriteFile(loaded.Config.Bastion.SigningKeyFile, []byte("short"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := New(Options{Loaded: loaded, LogWriter: &syncBuffer{}}); err == nil || !strings.Contains(err.Error(), "signing_key_file") {

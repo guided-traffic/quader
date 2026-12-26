@@ -7,18 +7,18 @@ Register a Bastion on the main installation, give it a token, install its chart 
 | Where | What you need |
 |---|---|
 | Main installation | A registration and its token; the Bastion's address in `server.additional_base_urls` |
-| Bastion's namespace | The token's Secret; a TLS source for its listener (cert-manager or a Secret); a public name and certificate on its ingress |
+| Bastion's namespace | The token's Secret and the [signing key's](#make-the-signing-key); a TLS source for its listener (cert-manager or a Secret); a public name and certificate on its ingress |
 | Network | The Bastion reaches the main installation's endpoint on port 443; the main installation never connects to the Bastion |
 
 ## Declare the Bastion in the values
 
 **Who:** whoever runs the main installation's Helm release
 
-For an installation run from Git: the registration then survives a fresh database.
+The registration then survives a fresh database.
 
 1. Make the token's value once with `quader admin bastion token generate`; a random string is no Bastion token.
 2. Put the value into a Secret in both namespaces: the main installation's, for its migration Job, and the Bastion's, for
-   `secrets.mainToken`. The charts never create a Secret.
+   `secrets.mainToken`.
 3. Declare it in the values of the chart `quader` and roll out:
 
 ```yaml
@@ -62,6 +62,34 @@ kubectl -n quader-bastion create secret generic quader-bastion-token \
 A registration holds at most three unrevoked tokens by default
 ([`auth.tokens.max_active_per_principal.bst`](../reference/configuration.md#auth)), enough for a renewal with an overlap
 ([Renew the token](run-a-bastion.md#renew-the-token)). Bastion tokens show only on the card, never on the Tokens screen.
+
+## Make the signing key
+
+A Bastion signs the records it serves from. The chart never creates the key; a render without it fails with this command:
+
+```shell
+# example: the namespace and the Secret's name; bash or zsh
+kubectl -n quader-bastion create secret generic quader-bastion-signing \
+  --from-file=key=<(head -c 32 /dev/urandom)
+```
+
+Or let a secrets operator make it:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: quader-bastion-signing              # example
+  namespace: quader-bastion
+  annotations:
+    # filled by the guided-traffic internal-secrets-operator: 32 random bytes
+    iso.gtrfc.com/autogenerate: key
+    iso.gtrfc.com/type: bytes
+    iso.gtrfc.com/length: "32"
+type: Opaque
+# One Secret may hold the token and this key: name it in both secrets.mainToken
+# and secrets.signingKey, each with its own "key".
+```
 
 ## The addresses a Bastion connects from
 
@@ -117,6 +145,8 @@ config:
 secrets:
   mainToken:
     existingSecret: quader-bastion-token    # example
+  signingKey:
+    existingSecret: quader-bastion-signing  # example
 tls:
   certManager:
     issuerRef:
@@ -133,22 +163,22 @@ Two replicas run across nodes, each with a cache on an ephemeral volume and its 
 `https`; give a private CA with `trustedCA`. The chart's network policy admits only incoming traffic: allow outgoing only to DNS, the
 main installation, its own Valkey, a cache bucket and a span collector.
 
-For clients that depend on it, share the cache and the counters:
+To share the cache and the counters:
 
 | Value | What it changes |
 |---|---|
-| `config.bastion.cache.backend: bucket` | One cache in a bucket for every replica, kept across restarts; needs `secrets.signingKey` and `secrets.cacheBucket` |
+| `config.bastion.cache.backend: bucket` | One cache in a bucket for every replica, kept across restarts; needs `secrets.cacheBucket` |
 | `cacheVolume.type: persistent`, `routeByPath: true` | A volume per pod, HAProxy Ingress routing a path to one replica; not with the bucket |
 | `config.valkey.mode: sentinel`/`endpoint` | Limits, blocks and answers shared through a Valkey of its own (below) |
-| `secrets.cacheKey` | Every cached object encrypted; a new key empties the cache |
+| `secrets.cacheKey` | Every cached object encrypted; empty *(default)*: a plain cache. A new key empties it |
 | `config.bastion.cache.max_bytes`, `max_object_bytes`, `spool_max_bytes` | The cache's size; a larger file passes through uncached, so raise them for large image layers |
 | Hugging Face models | `max_object_bytes` and `spool_max_bytes` above the largest file to keep (often 2 to 50 GB), `max_bytes` for several models |
 
 ### A Valkey of the Bastion's own
 
-Optional: without it each replica counts its share alone. Never the main installation's Valkey: it carries a mark, and a Bastion that
+Optional. Never the main installation's Valkey: it carries a mark, and a Bastion that
 finds it writes nothing there and `QuaderBastionValkeyRefused` fires. The chart requires `secrets.valkey`, since
-whoever reaches a Valkey without a password can block any address. The recommended way to run it is the
+whoever reaches a Valkey without a password can block any address. Recommended: the
 [guided-traffic valkey-operator](https://github.com/guided-traffic/valkey-operator), with TLS and Sentinel failover:
 
 ```yaml
@@ -219,8 +249,6 @@ config:
         - quader-bastion-valkey-sentinel-0.quader-bastion-valkey-sentinel-headless.quader-bastion.svc.cluster.local:36379
       primary_name: quader-bastion-valkey   # example
 secrets:
-  signingKey:
-    existingSecret: quader-bastion-signing   # example: 32 random bytes
   valkey:
     existingSecret: quader-bastion-valkey-password   # example
     usernameKey: ""                                  # the default user
@@ -249,7 +277,7 @@ its base URL is a host of `endpoints.default.hostRoots` of the chart `quader`, s
 ## Verify
 
 1. Within a minute of the start the card's head says **Connected**, followed by the host its replicas reported; it must be your
-   `base_url`. **Replicas** lists each replica, the address the main installation saw, its version and its last contact.
+   `base_url`. **Replicas** lists each replica with its last contact.
 2. The **Replicas** line says how the limits count:
 
 | The line | Means |
