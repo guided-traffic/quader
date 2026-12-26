@@ -21302,10 +21302,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-152 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+154 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 152 questions</summary>
+<summary>Q-MAL: 154 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21461,6 +21461,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-8780](spec/malware-scanning.md#q-mal-8780--the-files-clamd-reads-of-one-part-are-a-setting-of-quaders) | The files clamd reads of one part are a setting of Quader's | Decided by the development agent on 2026-12-26 in building package TORCH-FILES | (a) A key of its own, `malware.scanner.max_files`, 1,000,000 by default | — |
 | [Q-MAL-8781](spec/malware-scanning.md#q-mal-8781--the-walk-of-a-zip-remembers-the-members-it-reads-again-and-of-the-others-how-far-it-looked) | The walk of a zip remembers the members it reads again, and of the others how far it looked | Decided by the development agent on 2026-12-26 in building package TORCH-FILES | (a) Only the headers of zstd members are noted; of the others the walk keeps the offset up to which it looked | — |
 | [Q-MAL-8782](spec/malware-scanning.md#q-mal-8782--a-scan-whose-clamd-ended-with-its-content-spends-an-attempt) | A scan whose clamd ended with its content spends an attempt | Decided by the development agent on 2026-12-26 in building package TORCH-FILES | (a) A code of its own, `clamd_lost`, that spends an attempt | — |
+| [Q-MAL-12610](spec/malware-scanning.md#q-mal-12610--every-member-of-a-zip-that-can-be-read-in-more-than-one-way-is-a-part) | Every member of a zip that can be read in more than one way is a part | Decided by the development agent on 2026-12-26 in building package SRF-SCANZIPUNREAD-1 | (a) in all three. | — |
+| [Q-MAL-12620](spec/malware-scanning.md#q-mal-12620--a-blob-token-lives-as-long-as-the-scanner-may-work-on-the-call) | A blob token lives as long as the scanner may work on the call | Decided by the development agent on 2026-12-26 in building package SRF-SCANZIPUNREAD-1 | (a): the token still reads one blob, from the malware scanner's certificate only, while its repository holds the blob. | — |
 
 </details>
 

@@ -52002,10 +52002,11 @@ components:
         (what it reads of one part, archives inside included; `malware.scanner.max_scan_size`), `max_file_size` (one file inside a
         part; `malware.scanner.max_file_size`), `max_stream_length` (one part handed to it; the same setting), `max_recursion` (how
         deeply archives nest), `max_files` (the files of one part, those of archives inside included; `malware.scanner.max_files`),
-        `max_scan_time` (the time for one part), `mail_structure` (a mail message's headers and parts), `other` (a bound this list does
+        `max_scan_time` (the time for one part or for the members of a zip), `mail_structure` (a mail message's headers and parts), `other` (a bound this list does
         not name; `signature` names it). The scanner's own unpacking's:
         `max_uncompressed_size`, `max_entries`, `unpack_depth` (three levels, eight tars inside one another), `unreadable_content` (a
-        stream that does not decompress or whose window is above 64 MiB, a tar or an `ar` archive that breaks off). The scanner's own name of what tripped is `signature`.
+        stream that does not decompress or that needs a zstd window above 128 MiB or an xz dictionary above 64 MiB, a tar or an `ar`
+        archive that breaks off, a member of a zip that cannot be read). The scanner's own name of what tripped is `signature`.
     MalwareSwitch:
       type: object
       additionalProperties: false

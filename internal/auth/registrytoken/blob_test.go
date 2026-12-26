@@ -30,8 +30,8 @@ func blobClaims() Claims {
 }
 
 // R-MAL-006, Q-MAL-26: a blob token names the subject malware-scanner-clamav, the endpoint scan, one digest, one repository and a scan ID,
-// and no grant entry; it lives malware.read_timeout, checked against that bound alone, and is refused on every other endpoint and once
-// it has expired.
+// and no grant entry; it lives the lifetime the signer has for it, checked against that bound alone, and is refused on every other endpoint
+// and once it has expired.
 func TestR_MAL_006_ABlobTokenIsIssuedAndVerifiedWithItsClaims(t *testing.T) {
 	s := blobSigner(t)
 	tok, sid, err := s.IssueBlob(npmRepo, blobDigest, t0)
@@ -47,7 +47,7 @@ func TestR_MAL_006_ABlobTokenIsIssuedAndVerifiedWithItsClaims(t *testing.T) {
 		t.Fatalf("claims %+v", c)
 	}
 	if got := c.ExpiresAt.Sub(c.IssuedAt); got != 10*time.Minute {
-		t.Fatalf("lifetime %s, want read_timeout", got)
+		t.Fatalf("lifetime %s, want the blob lifetime", got)
 	}
 	if strings.Contains(tok.String(), Prefix) {
 		t.Fatal("the token renders itself")
@@ -63,13 +63,13 @@ func TestR_MAL_006_ABlobTokenIsIssuedAndVerifiedWithItsClaims(t *testing.T) {
 			}
 		}
 	})
-	t.Run("its span is checked against read_timeout, not pull_timeout or oci.token_lifetime", func(t *testing.T) {
+	t.Run("its span is checked against the blob lifetime, not pull_timeout or oci.token_lifetime", func(t *testing.T) {
 		short, err := signer(t, "k1", keyFile(t, t.TempDir(), "k1", 1)).ForBlobs(time.Minute)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if _, err := short.Verify(tok.Reveal(), ScanEndpoint, t0.Add(time.Second)); !errors.Is(err, ErrLifetime) {
-			t.Fatalf("a span above the verifier's read_timeout: %v", err)
+			t.Fatalf("a span above the verifier's lifetime: %v", err)
 		}
 		images, err := signer(t, "k1", keyFile(t, t.TempDir(), "k1", 1)).ForScans(time.Hour, "trivy")
 		if err != nil {
@@ -83,7 +83,7 @@ func TestR_MAL_006_ABlobTokenIsIssuedAndVerifiedWithItsClaims(t *testing.T) {
 		}
 		for _, d := range []time.Duration{30 * time.Second, 2 * time.Hour} {
 			if _, err := images.ForBlobs(d); err == nil {
-				t.Errorf("read_timeout %s accepted", d)
+				t.Errorf("the lifetime %s accepted", d)
 			}
 		}
 	})

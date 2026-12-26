@@ -209,7 +209,7 @@ type Signer struct {
 	scanLifetime time.Duration
 	// scanSubject is the subject of the scan tokens the signer issues: the unit of the installation's tool (R-VULN-057).
 	scanSubject string
-	// blobLifetime is malware.read_timeout, the bound of a blob token (R-MAL-006); 0 issues and accepts none.
+	// blobLifetime is the longest work of the malware scanner on one call, the bound of a blob token (R-MAL-006); 0 issues and accepts none.
 	blobLifetime time.Duration
 }
 

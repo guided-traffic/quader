@@ -618,7 +618,8 @@ leaves their text to them.
   `clamd --foreground --config-file=/etc/clamd/clamd.conf`. The chart renders `clamd.conf` in a ConfigMap from `config.malware.scanner`:
   `LocalSocket /run/clamd/clamd.sock`, no `TCPSocket`, `DatabaseDirectory /var/lib/clamav`, `TemporaryDirectory /var/tmp/clamd`,
   `MaxThreads` = `slots`, `MaxFileSize` and `StreamMaxLength` = `max_file_size`, `MaxScanSize` = `max_scan_size`, `MaxFiles` =
-  `max_files`, `MaxScanTime` = `scan_timeout`, `AlertExceedsMax`, `AlertEncrypted`, `AlertEncryptedArchive` and `AlertEncryptedDoc` `yes`, `DetectPUA no`,
+  `max_files`, `MaxScanTime` = `scan_timeout`, `ReadTimeout` = `scan_timeout` and 60 seconds
+  ([malware-scanning.md](malware-scanning.md#r-mal-008--limits) R-MAL-008), `AlertExceedsMax`, `AlertEncrypted`, `AlertEncryptedArchive` and `AlertEncryptedDoc` `yes`, `DetectPUA no`,
   `ConcurrentDatabaseReload no`, `SelfCheck 0`, logging to standard error (every option checked with `clamconf` of 1.5.5). Its probes:
   liveness and readiness by `clamdscan --ping` over the socket once the marker exists; before it they pass, the container waiting.
 - **Pod.** The security context of R-HA-033 for both containers (user and group 65532, `readOnlyRootFilesystem`, no privilege escalation,
@@ -674,7 +675,7 @@ Acceptance criteria:
 
 - Chart test (`test/chart`, about 1 s): with default values the Deployment `quader-malware-scanner-clamav` has the containers `quader`
   (`--role scanner`, the kind `clamav`) and `clamd` (the pinned image), the volumes above and no other, no Secret but the TLS pair and the CA in
-  `quader`, none in `clamd`; `clamd.conf` holds `LocalSocket`, no `TCPSocket`, `AlertExceedsMax yes` and `ConcurrentDatabaseReload no`; the
+  `quader`, none in `clamd`; `clamd.conf` holds `LocalSocket`, no `TCPSocket`, `AlertExceedsMax yes`, `ConcurrentDatabaseReload no` and a `ReadTimeout` a minute above `MaxScanTime`; the
   policy admits `:8080` from the worker pool that claims `malware` only; the Service `quader-malware-scanner-clamav-pods` is headless and publishes no address of a
   pod that is not ready, and no Service `quader-malware-scanner-clamav` renders; with `config.malware.enabled: false` nothing of it renders.
 

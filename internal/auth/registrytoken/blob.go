@@ -16,8 +16,8 @@ import (
 // token; it names the system subject malware-scanner-clamav, the scan's ID, the endpoint scan, one blob's digest and the one repository that
 // holds it which the job chose (malware_scan.holder_repo_id), and no grant entry and no image. No quader token stands behind it, so
 // its verification costs no query. It is good on the scan listener only, on the blob route only, for that digest, while that
-// repository holds an item over it (the route checks the last), for malware.read_timeout. It is held in a [ScanToken], which renders
-// nothing of it.
+// repository holds an item over it (the route checks the last), for the longest work of the malware scanner on one call. It is held in a
+// [ScanToken], which renders nothing of it.
 
 // BlobSubject is the system subject of a blob token (R-AUTHZ-002): the claim s, and the name of the principal of kind system the stage
 // of the scan listener yields on the malware scanning's routes. It is the name of the unit that reads, malware-scanner-clamav
@@ -94,15 +94,15 @@ type BlobRef struct {
 // ErrNoBlobs is the refusal of a blob token by a [Signer] that has no blob lifetime: a replica that does not issue them.
 var ErrNoBlobs = errors.New("registrytoken: this signer issues and accepts no blob token")
 
-// ForBlobs returns a signer that issues and verifies blob tokens with the lifetime readTimeout (malware.read_timeout, 1 minute to 1
-// hour) besides the tokens of s. A blob token is checked against this bound and never against oci.token_lifetime or the image
+// ForBlobs returns a signer that issues and verifies blob tokens with the lifetime given, 1 minute to 1 hour (the longest work of the
+// malware scanner on one call), besides the tokens of s. A blob token is checked against this bound and never against oci.token_lifetime or the image
 // scanning's pull_timeout.
-func (s *Signer) ForBlobs(readTimeout time.Duration) (*Signer, error) {
-	if readTimeout < time.Minute || readTimeout > MaxLifetime {
-		return nil, fmt.Errorf("registrytoken: the blob token lifetime %s is not between 1m and %s", readTimeout, MaxLifetime)
+func (s *Signer) ForBlobs(lifetime time.Duration) (*Signer, error) {
+	if lifetime < time.Minute || lifetime > MaxLifetime {
+		return nil, fmt.Errorf("registrytoken: the blob token lifetime %s is not between 1m and %s", lifetime, MaxLifetime)
 	}
 	out := *s
-	out.blobLifetime = readTimeout
+	out.blobLifetime = lifetime
 	return &out, nil
 }
 

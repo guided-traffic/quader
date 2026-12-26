@@ -6772,3 +6772,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 The measurement of `clamd` is no test ([malware.md](malware.md#an-archive-of-many-files-m)). No integration case, no end-to-end case and no
 client. With 25 formats nothing grows: the bound knows no format.
+
+## 311. What the reading of every member of a zip adds (SRF-SCANZIPUNREAD-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/unpack` | the two `TestR_MAL_007_…` and the `TestR_MAL_008_…` of [zip_entries_test.go](../../internal/malware/unpack/zip_entries_test.go) | 0.05 s together, 0.3 s with the race detector | zips of under 1 KB, a tar of 10 KB and one zip of 0.2 MB whose number of members is the point | nothing measurable |
+| Unit, `internal/malware/scanner` | the three tests of [zip_test.go](../../internal/malware/scanner/zip_test.go) | 0.5 s, of which 0.3 s a call that runs past its time | zips of at most 10 KB, the fake `clamd` | nothing measurable |
+| Unit, `internal/app` | `TestR_MAL_005_ACallAndItsTokenOutlastTheScannersWork` | under 0.01 s | none | nothing |
+| End to end, `e2e (vuln)` | one upload more in `TestVuln_R_MAL_030_TheRealClamdFindsTheTestsMarker` | not run: 2 s at most, a verdict its case waits for beside others | 220 bytes | 2 s at most in that leg |
+| Chart | the line `ReadTimeout` in the `clamd.conf` case of `TestR_HA_068_TheMalwareScannerAndClamd`, no render more | nothing | rendered YAML | nothing |
+
+No integration case, no leg and no client. With 25 formats nothing grows: a zip is read the same whatever format stored it.
