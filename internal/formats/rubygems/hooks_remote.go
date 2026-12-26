@@ -112,21 +112,15 @@ func addresses(part string, sum []byte) bool {
 	return names.Address(part) && strings.HasPrefix(hex.EncodeToString(sum), part)
 }
 
-// ownLine is the line of a filled .gem the stored info file does not list: its specification's, under the last part of its path, with the
-// specification's platform as the key platform where that part is a content address (R-GEMS-005). Of a .gem Quader did not read it is the
-// path's facts and the checksum; the row keeps it and nothing serves it.
+// ownLine is the line of a filled .gem the stored info file does not list: its specification's under the last part of its path (specLine),
+// as a push writes it. Of a .gem Quader did not read it is the path's facts and the checksum; the row keeps it and nothing serves it.
 func ownLine(g *filledGem, checksum string, at time.Time) string {
 	if g.unread != "" {
 		return index.InfoLine{
 			Version: g.full.Version.String(), Platform: indexPlatform(g.full.Platform), Checksum: checksum, CreatedAt: at.UTC().Format(time.RFC3339),
 		}.String()
 	}
-	l := index.FromSpec(g.spec, checksum, at)
-	l.Platform = indexPlatform(g.full.Platform)
-	if names.Address(g.full.Platform) {
-		l.BuiltFor = g.spec.Platform
-	}
-	return l.String()
+	return specLine(g.spec, g.full.Platform, checksum, at)
 }
 
 // properties are the item properties of a filled .gem: those of the specification, or, for a .gem Quader did not read, gem.unread and the

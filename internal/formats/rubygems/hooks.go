@@ -6,7 +6,9 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/gemfile"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/index"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
 )
 
@@ -64,7 +66,7 @@ func (f *Format) commitGem(ctx context.Context, tx formats.Tx, c formats.CommitE
 	switch {
 	case err != nil:
 		return err
-	case repeat:
+	case repeat != nil:
 		// The same .gem stored meanwhile: the push finds the repeat when it asks again (publish).
 		return versionExists(in.name(), in.label())
 	}
@@ -84,7 +86,7 @@ func (f *Format) commitGem(ctx context.Context, tx formats.Tx, c formats.CommitE
 		return err
 	}
 	row := rows.File{
-		RepoID: c.Repo.ID, Fold: in.fold, Name: in.name(), Version: in.version(), Platform: in.spec.Platform,
+		RepoID: c.Repo.ID, Fold: in.fold, Name: in.name(), Version: in.version(), Platform: in.full.Platform,
 		SHA256: in.gem.SHA256, Size: c.Size,
 		Prerelease: in.spec.Version.Prerelease(), Spec: in.specJSON, Attestations: in.attestations != nil, State: rows.StateLive,
 		PublishedAt: at,
@@ -92,7 +94,7 @@ func (f *Format) commitGem(ctx context.Context, tx formats.Tx, c formats.CommitE
 	// A file of a yanked version is yanked with it: a version is yanked as a whole (R-GEMS-012).
 	row.Yanked, row.YankReason = versionYank(files, in.version())
 	// The line's created_at is the file's publish time in Quader (R-GEMS-005), read from PostgreSQL after the lock.
-	row.Line = infoLine(in, at)
+	row.Line = specLine(in.spec, in.full.Platform, in.gem.Checksum(), at)
 	if err := st.PutFile(ctx, tx, row); err != nil {
 		return err
 	}
@@ -104,7 +106,7 @@ func (f *Format) commitGem(ctx context.Context, tx formats.Tx, c formats.CommitE
 		return err
 	}
 	pub := rows.Published{
-		RepoKey: p.repoKey, Name: in.name(), Version: in.version(), Platform: in.spec.Platform, Path: c.Path.Path,
+		RepoKey: p.repoKey, Name: in.name(), Version: in.version(), Platform: in.full.Platform, Path: c.Path.Path,
 		SHA256: in.gem.SHA256, Size: c.Size, Actor: c.Actor,
 	}
 	if ownFirst {
@@ -113,14 +115,20 @@ func (f *Format) commitGem(ctx context.Context, tx formats.Tx, c formats.CommitE
 	return st.RecordPublished(ctx, tx, pub)
 }
 
-// infoLine is the file's line of the gem's info file (R-GEMS-005): its runtime dependencies, its checksum, its requirements on Ruby and
-// RubyGems and its publish time.
-func infoLine(in *incoming, at time.Time) string {
-	return index.FromSpec(in.spec, in.gem.Checksum(), at).String()
+// specLine is the line of the gem's info file Quader writes for a file whose name ends in part (R-GEMS-005): the version and that part,
+// its runtime dependencies, its checksum, its requirements on Ruby and RubyGems, the specification's platform as the key platform where
+// part is a content address, and its publish time.
+func specLine(s gemfile.Spec, part, checksum string, at time.Time) string {
+	l := index.FromSpec(s, checksum, at)
+	l.Platform = indexPlatform(part)
+	if names.Address(part) {
+		l.BuiltFor = s.Platform
+	}
+	return l.String()
 }
 
 // joinVersion links the .gem to the live version of its string, or creates the version with the .gem as its lead: a version holds one
-// file per platform (R-GEMS-003). Either is a write of the gem its owners may do (R-AUTHZ-018); for the gem's first own version, a file that
+// file per name (R-GEMS-003). Either is a write of the gem its owners may do (R-AUTHZ-018); for the gem's first own version, a file that
 // joins a copy of an upstream's version included, the namespace auto claim runs (R-REPO-023). It returns the version.
 func joinVersion(ctx context.Context, c formats.CommitEvent, p *upload, pkg formats.PackageRef, live []formats.VersionRow) (vid formats.VersionID, claim string, ownFirst bool, err error) {
 	in := p.in

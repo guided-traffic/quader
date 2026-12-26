@@ -180,6 +180,33 @@ func (r Requirement) Below(v Version) bool {
 	return false
 }
 
+// Series is the one release series r allows where it is exactly one "~> X.Y.0", as a build for one Ruby pins it: "X.Y". ok is false for
+// any other requirement.
+func (r Requirement) Series() (series string, ok bool) {
+	if len(r) != 1 || r[0].Op != OpPessimistic {
+		return "", false
+	}
+	segs := segments(r[0].Version.s)
+	if len(segs) != 3 || !segs[0].num || !segs[1].num || !segs[2].zero() {
+		return "", false
+	}
+	return join(segs[:2]), true
+}
+
+// Floored reports whether one of r's lower bounds (">=", ">", "~>", "=") is at or above v, so that r alone keeps every version below v
+// out.
+func (r Requirement) Floored(v Version) bool {
+	for _, c := range r {
+		switch c.Op {
+		case OpGe, OpGt, OpPessimistic, OpEq:
+			if Compare(c.Version, v) >= 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Prerelease reports whether a constraint names a pre-release (Gem::Requirement#prerelease?): only then does RubyGems pick a
 // pre-release for it.
 func (r Requirement) Prerelease() bool {

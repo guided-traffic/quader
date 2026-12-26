@@ -10,7 +10,7 @@ Quader answers a refusal with one line, `<code>: <sentence>`, which gem prints a
 | 405 | `method_not_allowed` | A push or a yank to a remote repository | Push to a local repository, or through a virtual one |
 | 405 | `no_deploy_target` | A push or a yank to a virtual repository without a deployment target | Push to one of its local members |
 | 409 | `rubygems_name_taken` | The repository holds the gem under another spelling of case | Push under the spelling the sentence names |
-| 409 | `rubygems_version_exists` | The file of this version and platform is published with other bytes, was and was deleted, or equals a published version in RubyGems' order (`1.0` and `1.0.0`) | Push a new version |
+| 409 | `rubygems_version_exists` | The file of this version and platform, or its build for this platform and Ruby, is published with other bytes, was and was deleted, or equals a published version in RubyGems' order (`1.0` and `1.0.0`) | Push a new version |
 | 413 | `payload_too_large` | The push is larger than the upload limit of the repository | Make the gem smaller; ask an administrator about the limit |
 | 422 | `rubygems_invalid_gem` | The `.gem` could not be read or crosses a bound | Build the gem again with `gem build`; the sentence names the entry and the rule |
 | 422 | `rubygems_invalid_name`, `rubygems_invalid_version`, `rubygems_invalid_platform`, `rubygems_invalid_requirement` | A name, a version, a platform or a dependency's requirement outside RubyGems' rules, or a file name that reads as another gem's | Fix what the sentence names |

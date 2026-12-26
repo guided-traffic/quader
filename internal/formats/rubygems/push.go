@@ -16,7 +16,6 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemfile"
-	"github.com/guided-traffic/quader/internal/formats/rubygems/gemver"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -48,8 +47,11 @@ const tombstoneKeeps = 90 * 24 * time.Hour
 type incoming struct {
 	gem  gemfile.Gem
 	spec gemfile.Spec
-	// fold keeps one spelling per name (names.Fold); path is the .gem's, gems/<full>.gem.
-	fold, path string
+	// fold keeps one spelling per name (names.Fold).
+	fold string
+	// full is the name the file is stored under (pushedName) and path its .gem's, gems/<full>.gem.
+	full names.Full
+	path string
 	// specJSON is the kept specification (R-GEMS-004).
 	specJSON []byte
 	sp       formats.Spooled
@@ -60,12 +62,13 @@ type incoming struct {
 func (in *incoming) name() string    { return in.spec.Name }
 func (in *incoming) version() string { return in.spec.Version.String() }
 
-// label is the file's version and platform as rubygems.org names them in its answers: <version>[-<platform>].
+// label is the file's version and the last part of its name as rubygems.org names them in its answers: <version>[-<last part>].
 func (in *incoming) label() string { return in.key().label() }
 
-// sentence is the answer of a push, the one rubygems.org writes: "Successfully registered gem: <name> (<version>[-<platform>])".
-func (in *incoming) sentence() string {
-	return "Successfully registered gem: " + in.name() + " (" + in.label() + ")"
+// place names the file a push stores, given the files the repository holds of the gem.
+func (in *incoming) place(held []rows.File) {
+	in.full = pushedName(in.spec, in.gem.SHA256, held)
+	in.path = names.GemPath(in.full)
 }
 
 // handlePush is POST api/v1/gems (R-GEMS-009): the .gem as application/octet-stream, or the multipart form of gem push --attestation.
@@ -80,10 +83,12 @@ func (f *Format) handlePush(ctx context.Context, rq *formats.Request, w http.Res
 	if err != nil {
 		return err
 	}
-	if _, err := f.publish(ctx, rq, in); err != nil {
+	p, err := f.publish(ctx, rq, in, "")
+	if err != nil {
 		return err
 	}
-	body := in.sentence()
+	// The sentence rubygems.org answers a push with, which gem push prints.
+	body := "Successfully registered gem: " + in.name() + " (" + p.label + ")"
 	h := w.Header()
 	h.Set("Content-Type", mediaText)
 	h.Set("Content-Length", strconv.Itoa(len(body)))
@@ -255,43 +260,58 @@ func (f *Format) read(ctx context.Context, sp formats.Spooled) (*incoming, error
 	if err != nil {
 		return nil, ioError(err)
 	}
-	if err := names.ReadsBack(g.Spec.Full()); err != nil {
+	in := &incoming{gem: g, spec: g.Spec, fold: names.Fold(g.Spec.Name), sp: sp}
+	in.place(nil)
+	if err := names.ReadsBack(in.full); err != nil {
 		return nil, err
 	}
-	specJSON, err := json.Marshal(g.Spec)
-	if err != nil {
+	if in.specJSON, err = json.Marshal(g.Spec); err != nil {
 		return nil, err
 	}
-	return &incoming{gem: g, spec: g.Spec, fold: names.Fold(g.Spec.Name), path: names.GemPath(g.Spec.Full()), specJSON: specJSON, sp: sp}, nil
+	return in, nil
 }
 
 // publish checks and stores a read .gem (R-GEMS-009, R-GEMS-010), in the order of R-GEMS-009: deploy on the .gem's path (403); the name's
 // spelling (409); the file once and the version's spelling (409, or a repeat of the same bytes); the claims and the shadowing check of
 // the gem's first version (403); the commit, with the malware gate, of the .gem and the attestations kept beside it. What makes the
-// commit safe runs again in OnCommit. created is false for a repeat.
-func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming) (created bool, err error) {
+// commit safe runs again in OnCommit. at is the path a deploy names, "" for a push: after the authorization it must be the .gem's own
+// (422, deployPath).
+func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming, at string) (published, error) {
 	st, err := hostPort(rq.Host)
 	if err != nil {
-		return false, err
+		return published{}, err
+	}
+	repo := rq.RepoRef()
+	if names.Address(in.full.Platform) {
+		held, err := st.Files(ctx, nil, repo.ID, in.fold)
+		if err != nil {
+			return published{}, err
+		}
+		in.place(held)
 	}
 	target := formats.Target{Package: in.name(), Version: in.version(), Path: in.path, Actions: []formats.Action{formats.ActionDeploy}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
-		return false, mayNotDeploy(err, rq.Repo.Name)
+		return published{}, mayNotDeploy(err, rq.Repo.Name)
 	}
-	repo := rq.RepoRef()
-	if repeat, _, err := admissible(ctx, st, nil, repo.ID, in.key(), time.Now()); err != nil || repeat {
-		return false, err
+	if at != "" && at != in.path {
+		return published{}, deployPath("The .gem of "+in.name()+" ("+in.label()+") belongs at "+in.path+"; deploy it there.", in.path)
+	}
+	switch repeat, _, err := admissible(ctx, st, nil, repo.ID, in.key(), time.Now()); {
+	case err != nil:
+		return published{}, err
+	case repeat != nil:
+		return heldAs(*repeat), nil
 	}
 	live, _, err := rq.Host.Packages().Versions(ctx, repo, in.name())
 	if err != nil {
-		return false, err
+		return published{}, err
 	}
 	if err := rq.Host.CheckOwnership(ctx, rq, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
-		return false, err
+		return published{}, err
 	}
 	shadow, skipped, err := shadowCheck(ctx, rq, in.name(), formats.OwnVersions(live))
 	if err != nil {
-		return false, err
+		return published{}, err
 	}
 	c := formats.Commit{
 		Path: formats.Path{Path: in.path}, MediaType: mediaGem,
@@ -302,7 +322,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 		asp, err := rq.Host.Ingest().Spool(ctx, rq, bytes.NewReader(in.attestations),
 			formats.IngestOptions{MediaType: mediaAttestations, Length: int64(len(in.attestations))})
 		if err != nil {
-			return false, ioError(err)
+			return published{}, ioError(err)
 		}
 		c.Companions = []formats.Companion{{
 			Spooled: asp, Path: formats.Path{Path: in.path + attestationsSuffix}, MediaType: mediaAttestations, Payload: &kept{},
@@ -315,73 +335,24 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 		repeat, _, terr := admissible(ctx, st, nil, repo.ID, in.key(), time.Now())
 		switch {
 		case terr != nil:
-			return false, terr
-		case repeat:
-			return false, nil
+			return published{}, terr
+		case repeat != nil:
+			return heldAs(*repeat), nil
 		}
-		return false, err
+		return published{}, err
 	}
-	return !done.Identical, nil
+	return published{label: in.label(), path: in.path, created: !done.Identical}, nil
 }
 
-// admissible applies R-GEMS-003 and R-GEMS-010 to a read .gem before a push stores it, as of now. A name the repository holds in another
-// spelling is 409 rubygems_name_taken. Of the files of the same name, version and platform: a live one with the same bytes is a repeat;
-// a live one with other bytes, one in the trash, and a tombstone younger than 90 days of other bytes are 409 rubygems_version_exists. A
-// version the repository holds live or in the trash written otherwise but equal in RubyGems' order (1.0 beside 1.0.0) is 409 too.
-// It returns the gem's files as read, for the commit.
-func admissible(ctx context.Context, st Store, tx formats.Tx, repoID int64, k fileKey, now time.Time) (repeat bool, files []rows.File, err error) {
-	g, found, err := st.Gem(ctx, tx, repoID, k.fold)
-	switch {
-	case err != nil:
-		return false, nil, err
-	case found && g.Name != k.name:
-		return false, nil, nameTaken(k.name, g.Name)
-	}
-	if files, err = st.Files(ctx, tx, repoID, k.fold); err != nil {
-		return false, nil, err
-	}
-	for _, f := range files {
-		if f.Version == k.version() && f.Platform == k.platform {
-			same := f.SHA256 == k.sha256
-			switch {
-			case f.State == rows.StateLive && same:
-				return true, files, nil
-			case f.State == rows.StateLive:
-				return false, nil, versionExists(k.name, k.label())
-			case f.State == rows.StateTrashed:
-				return false, nil, versionTrashed(k.name, k.label())
-			case !same && now.Sub(f.RemovedAt) < tombstoneKeeps:
-				return false, nil, versionExists(k.name, k.label())
-			}
-			continue
-		}
-		if f.Version == k.version() || f.State == rows.StateDeleted {
-			continue
-		}
-		if v, err := gemver.Parse(f.Version); err == nil && gemver.Equal(v, k.v) {
-			return false, nil, versionEqual(k.name, k.version(), f.Version)
-		}
-	}
-	return false, files, nil
+// published is the file a push ended with: the one it stored, or, for a repeat, the one the repository holds with the same bytes.
+type published struct {
+	label, path string
+	created     bool
 }
 
-// fileKey is what R-GEMS-010's checks know of a file: its gem's fold and spelling, its version, its platform and its SHA-256.
-type fileKey struct {
-	fold, name, platform string
-	v                    gemver.Version
-	sha256               [32]byte
-}
-
-func (k fileKey) version() string { return k.v.String() }
-
-// label is the file's version and platform as rubygems.org names them in its answers: <version>[-<platform>].
-func (k fileKey) label() string {
-	return strings.TrimPrefix(names.Full{Name: k.name, Version: k.v, Platform: k.platform}.String(), k.name+"-")
-}
-
-// key is the file a push brings.
-func (in *incoming) key() fileKey {
-	return fileKey{fold: in.fold, name: in.name(), platform: in.spec.Platform, v: in.spec.Version, sha256: in.gem.SHA256}
+// heldAs is the answer of a repeat: the held file under the name it has.
+func heldAs(f rows.File) published {
+	return published{label: labelOf(f.Version, f.Platform), path: gemPathOf(f)}
 }
 
 // shadowCheck is the shadowing check of a gem's first version (R-REPO-048). It runs with no transaction open. skipped says that the

@@ -9,7 +9,8 @@ Install and push Ruby gems with Bundler and RubyGems, and cache rubygems.org.
 | Virtual | its members' gems behind one index; a gem name comes whole from the first member that holds it | the `Gemfile`'s `source` or the mirror; a push goes to its deployment target |
 
 A gem's name is its package, kept as written. A version holds one `.gem` per platform (`ruby` for the pure gem, `x86_64-linux-gnu`,
-`arm64-darwin` for native builds); each file is published once and never changes, so every `CHECKSUMS` line of a `Gemfile.lock` stays true.
+`arm64-darwin` for native builds), or one per platform and Ruby ([below](#publish-a-build-per-ruby)). Each file is published once and
+never changes, so every `CHECKSUMS` line of a `Gemfile.lock` stays true.
 A gem whose file name reads as another gem's is refused: `foo-1.0-universal-darwin` in version `20` would be version `1.0` of `foo`, and
 so would `foo-1.0` in version `20261224`.
 
@@ -50,6 +51,20 @@ gem push acme-billing-2.4.0.gem --host https://quader.example.com/api/rubygems/p
 The guide below the snippets has the lines for GitLab CI and GitHub Actions, which set `BUNDLE_<HOST>` and `GEM_HOST_API_KEY` from the
 CI's secret, and `gem`'s credentials file as the other place of the push key.
 
+### Publish a build per Ruby
+
+A native gem can be built once for each Ruby instead of once for all. RubyGems 4.1 or later builds and installs such files:
+
+```sh
+gem build acme-native.gemspec --content-addressable   # once under each Ruby
+gem push acme-native-2.4.0-0a6fa489.gem --host https://quader.example.com/api/rubygems/platform/gems-local   # example
+```
+
+The gemspec names a platform and one Ruby, `required_ruby_version = "~> 4.0.0"`. `gem build` names the file by the beginning of its SHA-256;
+Quader knows it by its specification, so a local repository needs no setting. A version holds one build per platform and Ruby: a second one
+answers `409 rubygems_version_exists`. An older RubyGems does not install these files, so push a `.gem` of the platform or a pure gem beside them
+for it.
+
 ## Create a repository
 
 **New RubyGems repository** asks the class and the key. A remote offers **rubygems.org** with one click, `https://rubygems.org/` in the
@@ -66,7 +81,7 @@ the links of the gemspec's `metadata` above its tabs, and **Install** gives the 
 
 | Tab | What it shows |
 |---|---|
-| **Files** | one `.gem` per platform with **Download**. A file rubygems.org names by a hash is named by its platform and Ruby, "arm64-darwin, Ruby 4.0". Its details hold the real file name and the SHA-256, each with a copy button |
+| **Files** | one `.gem` per platform with **Download**. A file built for one Ruby, whose real name ends in a hash, is named by its platform and Ruby, "arm64-darwin, Ruby 4.0". Its details hold the real file name and the SHA-256, each with a copy button |
 | **Details** | the description, the dependencies grouped as `runtime` and `development`, each with its requirement and the platforms that declare it; **Requires Ruby**, **Requires RubyGems**, the RubyGems that built it and the platforms |
 
 A remote marks what it could not check, in the **Details** of the file under **Set by Quader**: `gem.unchecked` is a `.gem` the upstream
@@ -85,7 +100,7 @@ code.
 | Code | Means |
 |---|---|
 | `credentials_required`, `invalid_token` | no token, or one that is unknown, expired or revoked: set a new one |
-| `rubygems_version_exists` | this version's file of this platform is published: build a new version |
+| `rubygems_version_exists` | this version's file of this platform, or its build for this platform and Ruby, is published: build a new version |
 | `rubygems_invalid_name` | the name breaks RubyGems' rules, or the gem's file name reads as another gem's: rename the gem |
 | `rubygems_name_taken` | the gem is held in another spelling of case: push under the one the detail names |
 | `upstream_package_mismatch` | the upstream sent another gem, version or platform than the file's name says; nothing was kept: tell an administrator |

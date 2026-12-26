@@ -35,6 +35,8 @@ type Spec struct {
 	Summary string
 	// RequiredRuby is the requirement on Ruby, its constraints like ">= 3.2", none for any Ruby.
 	RequiredRuby []string
+	// RequiredRubyGems is the requirement on RubyGems, none for any; `gem build --content-addressable` writes ">= 4.1.0.a".
+	RequiredRubyGems []string
 	// Deps are the gem's dependencies.
 	Deps []Dep
 	// Data is the content of data.tar.gz, which nothing unpacks; "" stands for a line naming the gem.
@@ -99,7 +101,7 @@ func Metadata(s Spec) string {
 	b.WriteString("email:\n- dev@example.com\nexecutables: []\nextensions: []\nextra_rdoc_files: []\nfiles:\n- lib/" + s.Name + ".rb\n")
 	b.WriteString("licenses:\n- MIT\nmetadata: {}\nrdoc_options: []\nrequire_paths:\n- lib\n")
 	b.WriteString("required_ruby_version: !ruby/object:Gem::Requirement\n" + requirement(s.RequiredRuby, "  "))
-	b.WriteString("required_rubygems_version: !ruby/object:Gem::Requirement\n" + requirement(nil, "  "))
+	b.WriteString("required_rubygems_version: !ruby/object:Gem::Requirement\n" + requirement(s.RequiredRubyGems, "  "))
 	b.WriteString("requirements: []\nrubygems_version: 4.0.20\nspecification_version: 4\nsummary: " + summary + "\ntest_files: []\n")
 	return b.String()
 }

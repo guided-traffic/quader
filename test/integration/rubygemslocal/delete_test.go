@@ -50,11 +50,11 @@ func (e *env) fileState(key string, s gemtest.Spec) string {
 }
 
 // TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove: the delete of one platform's .gem leaves its line out of the gem's info and the
-// versions file, refuses its push naming the trash, and the trash's restore brings the line back as it was; the attestations kept beside
-// a .gem are refused alone and go with it; a delete for good leaves the tombstone, which takes the same bytes again and refuses other
-// bytes; a copy of a version of two platforms serves both .gem files at the target with the same lines and records the source; a copy of a
-// further platform into a version others own is refused as its push is (R-STOR-019); a move leaves the source each file's tombstone
-// (R-GEMS-010, R-GEMS-013). One installation, about fifty requests, gems of 4 KB.
+// versions file, refuses its push naming the trash, and the trash's restore brings the line back as it was; the attestations kept beside a
+// .gem are refused alone and go with it; a delete for good leaves the tombstone, which takes the same bytes again and refuses other bytes;
+// a build per Ruby is a file of its own at its content address, one per platform and Ruby also after a delete (R-GEMS-003, R-GEMS-011); a copy of a version of two platforms serves both .gem files at the target with the
+// same lines and records the source; a copy of a further platform into a version others own is refused as its push is (R-STOR-019); a move
+// leaves the source each file's tombstone (R-GEMS-010, R-GEMS-013). One installation, about sixty requests, gems of 4 KB.
 func TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove(t *testing.T) {
 	e := newEnv(t)
 	pure := gemtest.Spec{Name: "acme-multi", Version: "1.0.0"}
@@ -133,6 +133,49 @@ func TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove(t *testing.T) {
 		status(t, e.push(e.tokA, gemtest.Gem(pure)), http.StatusOK, "")
 		if s := e.fileState(repo, pure); s != "live" || !hasLine(e.infoLines(repo, "acme-multi"), "1.0.0") {
 			t.Fatalf("the same bytes again: row %q, info %q", s, e.infoLines(repo, "acme-multi"))
+		}
+	})
+
+	t.Run("a build per Ruby at its content address", func(t *testing.T) {
+		e := e.at(t)
+		build := func(ruby, summary string) (gem []byte, stored gemtest.Spec) {
+			s := gemtest.Spec{
+				Name: "acme-built", Version: "1.0.0", Platform: "arm64-darwin", Summary: summary,
+				RequiredRuby: []string{"~> " + ruby + ".0"}, RequiredRubyGems: []string{">= 4.1.0.a"},
+			}
+			gem = gemtest.Gem(s)
+			s.Platform = sum(gem)[:8]
+			return gem, s
+		}
+		for _, ruby := range []string{"3.4", "4.0"} {
+			gem, stored := build(ruby, "")
+			if a := e.push(e.tokA, gem); a.Status != http.StatusOK || string(a.Body) != "Successfully registered gem: acme-built (1.0.0-"+stored.Platform+")" {
+				t.Fatalf("the build for Ruby %s: %d %s", ruby, a.Status, a.Body)
+			}
+			line := "1.0.0-" + stored.Platform + " |checksum:" + sum(gem) + ",ruby:~> " + ruby + ".0,rubygems:>= 4.1.0.a,platform:arm64-darwin,created_at:"
+			if info := e.infoLines(repo, "acme-built"); !strings.Contains(info, line) {
+				t.Errorf("the info %q lacks %q", info, line)
+			}
+			if a := e.get(e.tokC, gemtest.Path(stored)); a.Status != http.StatusOK || !bytes.Equal(a.Body, gem) {
+				t.Errorf("%s: %d, %d bytes", gemtest.Path(stored), a.Status, len(a.Body))
+			}
+		}
+		again, _ := build("4.0", "Built again.")
+		status(t, e.push(e.tokA, again), http.StatusConflict, "rubygems_version_exists")
+		// The tombstone keeps what the build was for.
+		e.st.Exec(`UPDATE storage_settings SET trash_enabled = false WHERE id = 1`)
+		defer e.st.Exec(`UPDATE storage_settings SET trash_enabled = true WHERE id = 1`)
+		_, gone := build("4.0", "")
+		status(t, del(e.tokA, gemtest.Path(gone)), http.StatusNoContent, "")
+		if s := e.fileState(repo, gone); s != "deleted" {
+			t.Fatalf("after the delete for good the row is %q", s)
+		}
+		status(t, e.push(e.tokA, again), http.StatusConflict, "rubygems_version_exists")
+
+		gem, stored := build("3.3", "")
+		a := e.send(http.MethodPut, files+"gems/acme-built-1.0.0-arm64-darwin.gem", e.tokA, basic, gem)
+		if a.Status != http.StatusUnprocessableEntity || !bytes.Contains(a.Body, []byte(`"canonicalPath":"`+gemtest.Path(stored)+`"`)) {
+			t.Errorf("a deploy at the platform's path: %d %s", a.Status, a.Body)
 		}
 	})
 

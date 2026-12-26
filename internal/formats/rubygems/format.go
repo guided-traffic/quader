@@ -105,8 +105,8 @@ func (f *Format) limits() untrusted.Limits {
 	return untrusted.DefaultLimits().Tighten(f.Descriptor().Limits)
 }
 
-// Inspect reads the identity of a .gem that reached the repository by its path (R-GEMS-004): the gem must read, its path must be
-// gems/<full>.gem of its specification, and that path must read as the gem (names.ReadsBack). No route of the format reaches it: the
+// Inspect reads the identity of a .gem that reached the repository by its path (R-GEMS-004): the gem must read, its path must be the one
+// a push gives it (pushedName), and that path must read as the gem (names.ReadsBack). No route of the format reaches it: the
 // push and the deploy through /files/ read the .gem themselves (push.go, deploy.go). A refusal is 422 content_refused.
 func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats.Inspection, error) {
 	if !isGem(in.Path.Path) {
@@ -121,11 +121,18 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 	if err != nil {
 		return nil, contentRefused(err)
 	}
-	if want := names.GemPath(g.Spec.Full()); want != in.Path.Path {
-		return nil, errs.E(errs.Unprocessable, errs.CodeContentRefused, "The gem "+g.Spec.Full().String()+" belongs at "+want+".")
-	}
-	if err := names.ReadsBack(g.Spec.Full()); err != nil {
+	full := pushedName(g.Spec, g.SHA256, nil)
+	if err := names.ReadsBack(full); err != nil {
 		return nil, contentRefused(err)
+	}
+	// An address may be longer than the one a file is given first (pushedName).
+	at, _ := names.ParseGemPath(in.Path.Path)
+	longer := names.Address(full.Platform) && addresses(at.Platform, g.SHA256[:])
+	if longer {
+		full.Platform = at.Platform
+	}
+	if want := names.GemPath(full); want != in.Path.Path {
+		return nil, errs.E(errs.Unprocessable, errs.CodeContentRefused, "The gem "+full.String()+" belongs at "+want+".")
 	}
 	return &formats.Inspection{Package: g.Spec.Name, Version: g.Spec.Version.String(), Properties: properties(g.Spec)}, nil
 }

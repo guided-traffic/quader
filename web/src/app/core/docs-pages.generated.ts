@@ -220,7 +220,11 @@ export interface DocPages {
     | 'size-the-cache-for-large-roots'
     | 'vulnerabilities-and-cleanup';
   'formats/conda': 'a-versions-page' | 'configure-the-client' | 'create-a-repository';
-  'formats/rubygems': 'a-gems-and-a-versions-page' | 'configure-the-client' | 'create-a-repository';
+  'formats/rubygems':
+    | 'a-gems-and-a-versions-page'
+    | 'configure-the-client'
+    | 'create-a-repository'
+    | 'publish-a-build-per-ruby';
   'formats/pub':
     | 'a-packages-page'
     | 'advisories'

@@ -93,6 +93,17 @@ describe("The screens' upload of a gem (R-GEMS-011, R-GEMS-024)", () => {
     await expect(r.api.publish('acme/gems-local', new File(['unread'], 'rack.gem'))).resolves.toEqual({ name: 'rack', version: '3.1.8', platform: 'ruby' });
     expect(r.put.mock.calls.map((c) => c[1])).toEqual(['/files/acme/gems-local/gems/rack.gem', '/files/acme/gems-local/gems/rack-3.1.8.gem']);
 
+    // A build for one Ruby is stored at its content address: the result names the platform of the .gem, never the hash (R-UI-283).
+    const addressed = new ApiError(422, { code: 'rubygems_deploy_path', status: 422, canonicalPath: 'gems/nokogiri-1.18.3-0a6fa489.gem' }, 'r-3');
+    for (const [chosen, platform] of [[file, 'x86_64-linux-gnu'], [new File(['unread'], 'upload.gem'), 'ruby']] as const) {
+      let sent = 0;
+      const b = api(async () => {
+        if (sent++ === 0) throw addressed;
+        return stored();
+      });
+      await expect(b.api.publish('acme/gems-local', chosen)).resolves.toEqual({ name: 'nokogiri', version: '1.18.3', platform });
+    }
+
     // Any other refusal is the answer, after one upload, and the token is revoked.
     const exists = new ApiError(409, { code: 'rubygems_version_exists', status: 409 }, 'r-2');
     const x = api(async () => {

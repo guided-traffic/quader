@@ -63,8 +63,8 @@ func Fold(name string) string { return strings.ToLower(name) }
 type Full struct {
 	Name    string
 	Version gemver.Version
-	// Platform is the file name's last part, [gemver.Ruby] for a pure gem's file, which has none: the platform, in a remote also the
-	// platform in the gem's own spelling or the file's content address (Address).
+	// Platform is the file name's last part, [gemver.Ruby] for a pure gem's file, which has none: the platform or the file's content address
+	// (Address), in a remote also the platform in the gem's own spelling.
 	Platform string
 }
 
@@ -87,6 +87,13 @@ var (
 	reSpelled = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._]*(?:-[A-Za-z][A-Za-z0-9._]*)*$`)
 	// reRubyTail is a Windows platform of today with the one or two Ruby versions the file was built for: x64-mingw-ucrt-3.2-3.2.2.
 	reRubyTail = regexp.MustCompile(`^(?:x86-mingw32|x86-mswin32|x64-mingw32|x64-mingw-ucrt)(?:-[0-9]+(?:\.[0-9]+)+){1,2}$`)
+)
+
+// The lengths of a content address: the least, which a file is given unless another file of its version begins with the same digits, and
+// the whole SHA-256.
+const (
+	MinAddress = 8
+	MaxAddress = 64
 )
 
 // Address reports whether a file name's last part is a content address: 8 to 64 lower-case hexadecimal digits, by which rubygems.org

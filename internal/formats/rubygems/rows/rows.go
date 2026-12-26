@@ -14,7 +14,7 @@ package rows
 import "time"
 
 // The states of a file's row (R-GEMS-010, R-GEMS-013): served, in the trash with its item, or the tombstone of a deleted file, which
-// keeps its SHA-256 so that the same name, version and platform take no other bytes.
+// keeps its SHA-256 and its line so that the same file, and the same build, take no other bytes.
 const (
 	StateLive    = "live"
 	StateTrashed = "trashed"
@@ -36,13 +36,13 @@ type Gem struct {
 	InfoMD5 string
 }
 
-// File is a file of a gem version: one platform's .gem.
+// File is a file of a gem version: the .gem of one platform, or of one platform and Ruby.
 type File struct {
 	RepoID int64
 	// Fold is the gem's key (names.Fold), Name its spelling.
 	Fold, Name string
-	// Version is the version as RubyGems writes it; Platform the last part of its file name: Ruby for a pure gem, else its platform, or in
-	// a remote and in what was copied from one the upstream's own spelling of it or the file's content address (Q-GEMS-63).
+	// Version is the version as RubyGems writes it; Platform the last part of its file name: Ruby for a pure gem, else its platform or
+	// the file's content address, in a remote and in what was copied from one also the upstream's own spelling of the platform (Q-GEMS-63).
 	Version, Platform string
 	SHA256            [32]byte
 	Size              int64

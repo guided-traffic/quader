@@ -96,8 +96,8 @@ type Gem struct {
 // Checksum is the gem's SHA-256 in lower-case hexadecimal.
 func (g Gem) Checksum() string { return hex.EncodeToString(g.SHA256[:]) }
 
-// FileName is <full>.gem of the specification's name, version and platform: the name the gem is kept under whatever the client named
-// the file.
+// FileName is <full>.gem of the specification's name, version and platform as RubyGems writes it today, the name `gem build` gives the
+// file. A repository may keep it under another (R-GEMS-003).
 func (g Gem) FileName() string { return g.Spec.Full().String() + ".gem" }
 
 // Read reads the .gem in r to its end within l tightened to the bounds of R-GEMS-004. A gem it does not read is

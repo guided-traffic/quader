@@ -11,7 +11,7 @@ import (
 var _ formats.RawDeployer = (*Format)(nil)
 
 // RawDeploy implements [formats.RawDeployer]: PUT /files/<project>/<repository>/gems/<full>.gem is a push (R-GEMS-011, Q-GEMS-15). A
-// .gem describes itself, so the file is read and checked as a push's, and the path must be the one of the specification read: any other
+// .gem describes itself, so the file is read and checked as a push's, and the path must be the one a push gives it (pushedName): any other
 // answers 422 rubygems_deploy_path naming the expected path, in the detail and in the problem's canonicalPath, which the screen's upload
 // follows once. A path that names a gem is decided before the body is taken, on the coordinate publish decides again (Q-GEMS-100). A
 // deploy keeps no attestations.
@@ -33,14 +33,11 @@ func (f *Format) RawDeploy(ctx context.Context, rq *formats.Request, declared fo
 	if err != nil {
 		return formats.Deployed{}, err
 	}
-	if rq.Path.Path != in.path {
-		return formats.Deployed{}, deployPath("The .gem of "+in.name()+" ("+in.label()+") belongs at "+in.path+"; deploy it there.", in.path)
-	}
-	created, err := f.publish(ctx, rq, in)
+	p, err := f.publish(ctx, rq, in, rq.Path.Path)
 	if err != nil {
 		return formats.Deployed{}, err
 	}
-	return formats.Deployed{Path: in.path, Created: created}, nil
+	return formats.Deployed{Path: p.path, Created: p.created}, nil
 }
 
 // deployPath is the 422 of a deploy to a path that is not the .gem's own; canonical, when known, is the path it belongs at.

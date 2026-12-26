@@ -10,7 +10,7 @@ import (
 type Spec struct {
 	Name    string         `json:"name"`
 	Version gemver.Version `json:"version"`
-	// Platform is the platform as RubyGems writes it in a file name, [gemver.Ruby] for a pure gem.
+	// Platform is the platform as RubyGems writes it today, [gemver.Ruby] for a pure gem.
 	Platform string `json:"platform"`
 	// OriginalPlatform is the platform the gem was built for as its specification names it (original_platform), which differs from
 	// Platform only for platforms RubyGems renamed since: a spelling RubyGems maps to Platform, Platform itself otherwise. A version's .rz
@@ -90,9 +90,21 @@ type Dependency struct {
 	Prerelease  bool               `json:"prerelease"`
 }
 
-// Full is the full name of the specification's file.
+// Full is the specification's full name with its platform as RubyGems writes it today (Gem::BasicSpecification#full_name). The file a
+// repository keeps may be named otherwise (R-GEMS-003).
 func (s Spec) Full() names.Full {
 	return names.Full{Name: s.Name, Version: s.Version, Platform: s.Platform}
+}
+
+// addressableFrom is the first RubyGems that reads a file at a content address; `gem build --content-addressable` raises the
+// specification's required_rubygems_version to it, so that an older RubyGems refuses the file.
+const addressableFrom = "4.1.0.a"
+
+// ContentAddressable reports whether the specification is one of a content-addressable build (R-GEMS-003): built for a platform and for
+// one Ruby alone ("~> X.Y.0"), and closed to every RubyGems that knows no content address.
+func (s Spec) ContentAddressable() bool {
+	_, pinned := s.RequiredRuby.Series()
+	return s.Platform != gemver.Ruby && pinned && s.RequiredRubyGems.Floored(gemver.MustParse(addressableFrom))
 }
 
 // Runtime is the runtime dependencies in the specification's order: those a compact index line lists.

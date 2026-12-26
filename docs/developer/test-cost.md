@@ -6802,3 +6802,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `genericremote` | `TestR_GENERIC_023_AGatedFileIsJudgedWithTheSignatureFilesItsUpstreamHasBesideIt`, four subtests in one installation | 3 s | files of 64 bytes, three OpenPGP signatures of a key made in the test | 3 s in the area's shard |
 
 No end-to-end case and no client. With 25 formats nothing grows: the rules are the generic format's own, and the gate's is tested once.
+
+## 313. What a build per Ruby in a local RubyGems repository adds (SRF-GEMLOCAL-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it, the unit tests with the race detector [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rubygems` (Q-GEMS-5800) | `TestR_GEMS_003_APushedFilesName` | under 0.01 s | strings | none measurable |
+| Unit, `internal/formats/rubygems` | `TestR_GEMS_010_AVersionHoldsABuildPerRuby`, `TestR_GEMS_010_ABuildOnce`, `TestR_GEMS_011_ADeployNamesTheFileAsAPushDoes` | 0.08 s together | gems of 4 KB built in the test, four at most | none measurable |
+| Integration, `rubygemslocal` | one subtest in the installation of `TestR_GEMS_010_R_GEMS_013_DeleteRestoreCopyAndMove` | 0.3 s | five gems of 4 KB, about ten requests | `integration` 0.3 s |
+| Web unit, `rubygems-api.spec.ts` | two uploads more in the test of the upload | under 0.01 s | strings | none measurable |
+
+No area, no end-to-end case and nothing in another format's leg. With 25 formats the cost stays the same: no other format names a file so.

@@ -21,11 +21,18 @@ import (
 // readIncoming reads a gem the test built as a push would.
 func readIncoming(t *testing.T, s gemtest.Spec) *incoming {
 	t.Helper()
-	g, err := gemfile.Read(context.Background(), bytes.NewReader(gemtest.Gem(s)), untrusted.DefaultLimits())
+	return incomingOf(t, gemtest.Gem(s))
+}
+
+func incomingOf(t *testing.T, gem []byte) *incoming {
+	t.Helper()
+	g, err := gemfile.Read(context.Background(), bytes.NewReader(gem), untrusted.DefaultLimits())
 	if err != nil {
-		t.Fatalf("read %s: %v", gemtest.Full(s), err)
+		t.Fatal(err)
 	}
-	return &incoming{gem: g, spec: g.Spec, fold: names.Fold(g.Spec.Name), path: names.GemPath(g.Spec.Full())}
+	in := &incoming{gem: g, spec: g.Spec, fold: names.Fold(g.Spec.Name)}
+	in.place(nil)
+	return in
 }
 
 func codeOf(err error) string {
@@ -95,7 +102,7 @@ func TestR_GEMS_010_AFileOnce(t *testing.T) {
 			}
 			st.files = c.files
 			repeat, _, err := admissible(context.Background(), st, nil, 1, in.key(), now)
-			if repeat != c.repeat || codeOf(err) != c.code {
+			if (repeat != nil) != c.repeat || codeOf(err) != c.code {
 				t.Fatalf("admissible = %v, %q; want %v, %q", repeat, codeOf(err), c.repeat, c.code)
 			}
 		})

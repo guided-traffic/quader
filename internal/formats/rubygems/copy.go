@@ -63,10 +63,10 @@ type copiedGem struct {
 // stored there as its pushes store it, in the copy's transaction. The copier reads no byte and decides what a push decides (R-GEMS-009,
 // R-GEMS-010), as the caller of the copy:
 //
-//   - under the gem's package row and its fold's row: the name's spelling (409), each file once by name, version and platform and its
-//     SHA-256, the same file at the same place being the same copy again, a file in the target's trash and a younger tombstone of other
-//     bytes refusing it, a version written otherwise than an equal one refused, as are other attestations of a .gem the target holds
-//     (Q-STOR-862);
+//   - under the gem's package row and its fold's row: the name's spelling (409), each file once by its name and its SHA-256 and a
+//     content-addressable build once per platform and Ruby, the same file at the same place being the same copy again, a file in the
+//     target's trash and a younger tombstone of other bytes refusing it, a version written otherwise than an equal one refused, as are
+//     other attestations of a .gem the target holds (Q-STOR-862);
 //   - the package's ownership and, for its first version, the auto claim (storage.md Q-STOR-762); of files that join a version the target
 //     holds the host decides it (Q-STOR-861);
 //   - the version with the first new .gem as its lead, or the files joined to the version the target holds; the source's rows with their
@@ -103,13 +103,13 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 		if err != nil {
 			return undescribed(e)
 		}
-		k := fileKey{fold: fold, name: name, platform: g.row.Platform, v: v, sha256: g.row.SHA256}
+		k := fileKey{fold: fold, name: name, platform: g.row.Platform, v: v, sha256: g.row.SHA256, build: buildOf(g.row), placed: true}
 		repeat, held, err := admissible(ctx, st, tx, e.Target.ID, k, time.Now())
 		if err != nil {
 			return err
 		}
 		files = held
-		if !repeat {
+		if repeat == nil {
 			fresh = append(fresh, g)
 			continue
 		}

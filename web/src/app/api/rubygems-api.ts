@@ -56,7 +56,7 @@ export class HttpRubygemsApi extends RubygemsApi {
         path = canonical;
         await send(path);
       }
-      return read && gemPath(read) === path ? read : (gemOf(path) ?? { name: '', version: '', platform: 'ruby' });
+      return storedAt(path, read);
     } finally {
       // The token served one upload: it is revoked once it answered, failed or was cancelled (Q-ANS-140).
       this.tokens.revoke(issued);
@@ -82,6 +82,20 @@ export function gemOf(path: string): GemPublished | null {
   if (at < 0) return null;
   const platform = parts.slice(at + 1).join('-');
   return { name: parts.slice(0, at).join('-'), version: parts[at]!, platform: platform || 'ruby' };
+}
+
+/** A file name's last part that is the file's content address (R-GEMS-003): the server names a build for one Ruby alone by it. */
+const ADDRESS = /^[0-9a-f]{8,64}$/;
+
+/**
+ * The gem an upload stored at a path. A content address is a hash and no platform (R-UI-283): the platform is then the one read from the
+ * .gem, and none is named where the screen could not read it.
+ */
+function storedAt(path: string, read: GemPublished | null): GemPublished {
+  const at = gemOf(path) ?? { name: '', version: '', platform: 'ruby' };
+  const address = ADDRESS.test(at.platform);
+  if (read && (address || gemPath(read) === path)) return read;
+  return address ? { ...at, platform: 'ruby' } : at;
 }
 
 /**

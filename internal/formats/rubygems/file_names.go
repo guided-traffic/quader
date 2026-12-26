@@ -3,7 +3,6 @@ package rubygems
 import (
 	"context"
 	"encoding/json"
-	"regexp"
 	"strconv"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -107,16 +106,11 @@ func fileLabel(f rows.AddressFile) string {
 	return platform + ", Ruby " + rubyWords(ruby)
 }
 
-// reSeries is the first version of a Ruby series, 4.0.0.
-var reSeries = regexp.MustCompile(`^([0-9]+\.[0-9]+)\.0$`)
-
 // rubyWords is a required Ruby as a person says it: "~> 4.0.0", every release of Ruby 4.0, is "4.0"; any other requirement stands as the
 // gem writes it, ">= 3.2, < 4.1.dev".
 func rubyWords(r gemver.Requirement) string {
-	if len(r) == 1 && r[0].Op == gemver.OpPessimistic {
-		if m := reSeries.FindStringSubmatch(r[0].Version.String()); m != nil {
-			return m[1]
-		}
+	if series, ok := r.Series(); ok {
+		return series
 	}
 	return r.String()
 }
