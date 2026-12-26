@@ -2407,7 +2407,9 @@ a row is true ([Q-API-343](#q-api-343--a-remote-lists-a-version-once-a-client-fe
   repository entry says `available: false` with `unavailableReason` `blocked`, `notAllowed` or `outsideRange` (a version outside the
   range of versions of its package's allow, [remote-curation.md](remote-curation.md) R-CUR-026), so no install command is offered through
   it ([remote-curation.md](remote-curation.md) R-CUR-014, Q-CUR-26). What a request's examination stored is not listed to a reader who
-  does not decide the repository's requests until a decision ([remote-curation.md](remote-curation.md) R-CUR-015, Q-CUR-283). A client
+  does not decide the repository's requests until a decision ([remote-curation.md](remote-curation.md) R-CUR-015, Q-CUR-283), and what a
+  remote stored of a globally claimed name only to who manages it or is served it through a pin rule
+  ([repositories-and-proxy.md](repositories-and-proxy.md#q-repo-18850--the-package-screens-show-a-claimed-name-of-a-remote-to-who-manages-it-and-where-a-pin-rule-serves-it) Q-REPO-18850). A client
   that only checked a version lists it once its background download stored the content. Per format:
 
   | Format | A version is listed once | The upstream's metadata alone lists nothing |
@@ -3697,7 +3699,8 @@ decision point and the same index of the request:
   ([Q-API-277](#q-api-277--an-entry-names-the-project-of-a-repository-or-a-package-by-its-key)). Its display name appears only in a
   project entry, which the project rule admits.
 - **What a request's examination stored** in a remote is suggested only to who decides the remote's requests, as on the package list
-  ([Q-API-632](#q-api-632--the-suggestions-leave-out-by-id-what-a-requests-examination-withholds)).
+  ([Q-API-632](#q-api-632--the-suggestions-leave-out-by-id-what-a-requests-examination-withholds)); a package of a globally claimed name as
+  the list shows it (Q-REPO-18850).
 - **Filtered before it is cut** ([Q-API-276](#q-api-276--more-reports-only-readable-matches-the-answer-left-out)). Each kind is ranked
   among the readable matches (R-API-062) and then cut at `limit`. `more` is `true` when the kind left out a readable match it found.
   The work per request is bounded (R-API-064), so `more` may be `false` while the results page holds more; it is never `true` because

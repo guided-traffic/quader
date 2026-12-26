@@ -48,6 +48,8 @@ type Options struct {
 	// Withheld reads what the requests' examinations keep from a caller who may not decide a remote's requests (remote-curation.md
 	// Q-CUR-283); nil withholds nothing.
 	Withheld rc.WithheldReader
+	// Claims states the names global claims refuse a remote repository (repositories-and-proxy.md Q-REPO-18850); nil refuses none.
+	Claims Claims
 }
 
 // Service is the read model.
@@ -57,6 +59,7 @@ type Service struct {
 	maxRows    int
 	maxMatches int
 	examined   rc.WithheldReader
+	claims     Claims
 }
 
 // New creates the service.
@@ -64,7 +67,7 @@ func New(o Options) (*Service, error) {
 	if o.DB == nil || o.Adapters == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "view: a transaction runner and the adapters are required")
 	}
-	s := &Service{db: o.DB, adapters: o.Adapters, maxRows: o.MaxRows, maxMatches: o.MaxMatches, examined: o.Withheld}
+	s := &Service{db: o.DB, adapters: o.Adapters, maxRows: o.MaxRows, maxMatches: o.MaxMatches, examined: o.Withheld, claims: o.Claims}
 	if s.maxRows <= 0 {
 		s.maxRows = DefaultMaxRows
 	}
@@ -258,9 +261,10 @@ type ScopeRequest struct {
 // in.
 func (s *Service) Scope(ctx context.Context, rs authz.ReadScope, topo Topology, virtualReadable []int64, r ScopeRequest) (Scope, error) {
 	sc := Scope{topo: topo, virtualReadable: map[int64]bool{}, wiki: rs.MayReadWiki, readable: rowfilter.Filter{}, uploaders: r.Uploaders}
+	var refused refusedIn
 	sc.packageRead = func(id int64, name string) bool {
 		key := topo.Name(id)
-		return topo.Admits(id, name) && (rs.Shape(key) == authz.ReadAll || rs.MayRead(key, name, ""))
+		return topo.Admits(id, name) && !refused.holds(id, name) && (rs.Shape(key) == authz.ReadAll || rs.MayRead(key, name, ""))
 	}
 	if pr, ok := rs.(authz.PathReader); ok {
 		sc.path = pr.MayReadPath
@@ -292,11 +296,17 @@ func (s *Service) Scope(ctx context.Context, rs authz.ReadScope, topo Topology, 
 			rowIDs = append(rowIDs, id)
 		}
 	}
-	examined, err := s.examinedOf(ctx, topo, append(append(slices.Clone(sc.whole), sc.compiled...), rowIDs...), r.Decides)
+	read := append(append(slices.Clone(sc.whole), sc.compiled...), rowIDs...)
+	examined, err := s.examinedOf(ctx, topo, read, r.Decides)
 	if err != nil {
 		return Scope{}, err
 	}
 	sc.withhold(examined)
+	refused, err = s.refusedOf(ctx, topo, read, r.Decides, func(v int64) bool { return sc.virtualReadable[v] })
+	if err != nil {
+		return Scope{}, err
+	}
+	sc.refuse(refused)
 	sc.readableJSON = sc.readable.JSON()
 	if len(rowIDs) == 0 {
 		return sc, nil
@@ -319,7 +329,7 @@ func (s *Service) Scope(ctx context.Context, rs authz.ReadScope, topo Topology, 
 		return Scope{}, tooBroad("repository", "The repositories you may read only in part")
 	}
 	for _, c := range cands {
-		if !topo.Admits(c.RepoID, c.Name) || examined[c.RepoID].Version(c.Name, c.Version) {
+		if !topo.Admits(c.RepoID, c.Name) || examined[c.RepoID].Version(c.Name, c.Version) || refused.holds(c.RepoID, c.Name) {
 			continue
 		}
 		if name := topo.Name(c.RepoID); rs.Shape(name) == authz.ReadAll || rs.MayRead(name, c.Name, c.Version) {
@@ -358,23 +368,26 @@ func (sc *Scope) withhold(withheld map[int64]rc.Withheld) {
 		if len(factors) == 0 {
 			continue
 		}
-		var f rowfilter.Repo
-		switch {
-		case slices.Contains(sc.whole, id):
-			sc.whole = slices.DeleteFunc(sc.whole, func(x int64) bool { return x == id })
-			sc.compiled = append(sc.compiled, id)
-			slices.Sort(sc.compiled)
-			f = rowfilter.All()
-		default:
-			var ok bool
-			if f, ok = sc.readable[id]; !ok {
-				continue // decided row by row: the candidates leave the withheld rows out
+		sc.narrow(id, func(f rowfilter.Repo) rowfilter.Repo {
+			for _, factor := range factors {
+				f = f.And(factor)
 			}
-		}
-		for _, factor := range factors {
-			f = f.And(factor)
-		}
-		sc.readable[id] = f
+			return f
+		})
+	}
+}
+
+// narrow adds to the row decision of a repository: one read whole is then decided row by row by what is added alone.
+func (sc *Scope) narrow(id int64, add func(rowfilter.Repo) rowfilter.Repo) {
+	f, ok := sc.readable[id]
+	if slices.Contains(sc.whole, id) {
+		sc.whole = slices.DeleteFunc(sc.whole, func(x int64) bool { return x == id })
+		sc.compiled = append(sc.compiled, id)
+		slices.Sort(sc.compiled)
+		f, ok = rowfilter.All(), true
+	}
+	if ok { // else decided row by row in Go: the candidates leave the rows out
+		sc.readable[id] = add(f)
 	}
 }
 

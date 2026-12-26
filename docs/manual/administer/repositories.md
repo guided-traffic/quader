@@ -83,7 +83,7 @@ In a virtual repository, a public package could replace an internal one of the s
 
 | Defence | What it does |
 |---|---|
-| Namespace claim of a local repository | A claimed name resolves only from the claimant: in the virtual repositories containing it, or in all of the format and refused at its remotes, stored files included |
+| Namespace claim of a local repository | A claimed name resolves only from the claimant: in the virtual repositories containing it, or format-wide and refused at the format's remotes, whose stored copies only their managers still see |
 | Shadowing check | A first publish of a name a remote member serves needs a claim or `manage` (`403 shadows_remote_package`), also of a name held only as fetched copies. A change, switch-on, claim removal or delete that shadows lists the names first, audited |
 | Pin rule of a virtual repository | Names come only from the listed members |
 

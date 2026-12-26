@@ -48,6 +48,9 @@ the client setup page of the admin UI ([web-ui.md](web-ui.md#package-screens-and
    virtual ones, then `view.Service.Scope`.
 3. `Scope` takes the repositories that are `ReadAll` and have no include or exclude patterns (`Repository.Restricts`, R-REPO-005) as a list of repository IDs (`Topology.Physical` is keyed by ID; the statements compare `packages.repo_id`, see [Repositories as IDs in the statements](vulnerabilities.md#repositories-as-ids-in-the-statements-r-vuln-028)). Every other repository that is not `ReadNone` gets its compiled decision (`compiledRows`: `authz.RowCompiler.CompileRows` for `ReadRows`, everything for `ReadAll`, and the repository's patterns as one more factor, `Topology.NameRegexps`), passed to every statement as the JSON `readable` that `readable_packages` (per package) or `row_readable` (per version, a filter with a version expression) applies (Q-API-489); a statement of one package of one repository takes the holder's filter only when it is versioned, else `Scope.packageRead` reads the package whole or not at all. Only where that fails (the forms of Q-API-489 left to Go) it reads their version triples (`PackageViewCandidates`, which returns `repo_id`,
    at most 200 000, narrowed by format and name prefix), keeps the ones the repository's patterns admit (`Topology.Admits`) and the caller may read (`ReadScope.MayRead` with `Topology.Name(id)`, a map lookup; skipped for a `ReadAll` repository) as `repositoryId US name US version` strings (`rowKey`).
+   What the caller may not see of a remote it does not manage joins the decision here: the versions examinations withhold (`withhold`,
+   Q-CUR-283) and the names global claims refuse (`refuse`, [claimed.go](../../internal/packages/view/claimed.go), Q-REPO-18850:
+   `Routing.RefusedNames` states them as factors, `PackageViewStoresRefused` says which remotes store any).
 4. `Service.List` asks the adapters for the versions that match `q` (`FindRanked` of `view.Ranker`, which the host's bridge answers with the format's
    `formats.ViewRanker` where it has one and rank 0 otherwise, R-ANS-057) and `keyword` (`Find`) and for the withheld versions (`Withheld`); a format
    with a `formats.ViewWikiFinder` also names the versions whose wiki text holds `q` (`findWiki`: at most `maxMatches`, one `PackageViewVersionsByID`
@@ -293,7 +296,7 @@ budget cuts the trailing commit tags into a short page, and the lead check of 64
 `PackageViewCandidates`: it classifies the physical repositories of formats with an adapter as the list's `Scope` does (`ReadAll` without
 patterns is read whole, every other shape but `ReadNone` in part), asks the adapters for their withheld versions and, for the remotes the
 caller does not decide (`SuggestQuery.Decides`), the requests' service for the versions examinations withhold (`examinedOf`, whose
-`Withheld.IDs` join the same list; `suggestReadable` checks the names again, Q-API-632), and in one transaction
+`Withheld.IDs` join the same list; `suggestReadable` checks the names again, Q-API-632, and leaves out those `refusedOf` names), and in one transaction
 runs `SearchCustomPlans` (each statement planned for its text), statement A `SearchPackagesByPrefix` (the folded names in `[low, high)` of
 `packages_name_fold`) and, while A found no more than `limit` readable packages, statement B `SearchPackagesByWords` (the word prefixes
 on `packages_name_words`, without A's rows), each at most `SuggestCandidates` (200) rows with a live, served version

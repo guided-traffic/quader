@@ -1757,7 +1757,9 @@ patterns.
   looking it up as written would miss the claim on its folded form (Q-REPO-123). The same holds for the files the remote stored of the
   name ([Q-REPO-739](#q-repo-739--the-stored-files-of-a-globally-claimed-name-are-served-to-nobody-and-shown-to-who-manages-the-remote)):
   `/files/`, its folder index, the checksum files and a deploy by checksum answer every caller, an administrator included, as if they
-  were not stored; the management item API shows them on the remote itself to a holder of `manage`, so that `delete` can remove them. A generic
+  were not stored; the management item API shows them on the remote itself to a holder of `manage`, so that `delete` can remove them. The
+  package list, a package's pages and the suggestions follow the same rule
+  ([Q-REPO-18850](#q-repo-18850--the-package-screens-show-a-claimed-name-of-a-remote-to-who-manages-it-and-where-a-pin-rule-serves-it)). A generic
   virtual repository asks such a remote for nothing
   ([Q-REPO-738](#q-repo-738--the-routing-of-a-virtual-repository-of-any-format-drops-a-remote-that-refuses-a-claimed-name)).
 - Overlapping claims of different repositories are allowed and reported as the warning
@@ -15893,6 +15895,34 @@ where none of them is, the folder is hidden. A folder with a shown file only aft
 answers at its own path; showing a folder nothing was found in would say that something is kept there. A file of no package is asked by
 its routing name ([formats/nuget.md](formats/nuget.md) Q-NUGET-266). **Applied in the spec:** R-REPO-023,
 R-REPO-005.
+
+### Q-REPO-18850 · The package screens show a claimed name of a remote to who manages it, and where a pin rule serves it
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-CLAIMVIEW-1, SR-206) — selected from the options below; it stands
+until the owner objects. **Built:** `RefusedNames` of [refused_names.go](../../internal/repository/refused_names.go), `refusedOf` of
+[claimed.go](../../internal/packages/view/claimed.go). Tests: `TestR_REPO_023_TheRefusedNamesAreWhatTheRemoteRefuses` (unit),
+`TestR_REPO_023_ThePackageScreensLeaveOutAClaimedNameOfARemote` (integration, area `search`).
+
+Context: Q-REPO-739 hid the files a remote stored of a globally claimed name. The package list, the package's pages and the suggestions
+still named the package to every reader of the remote.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The refusal joins the row decision of the statements, compiled from the claims and pin rules as a grant's patterns are (chosen) | Every list, count and page follows at once; the size of the remote does not matter | A second form of `RemoteRefused`, held to it by a test |
+| (b) Ask `RemoteRefused` for each stored name | One form | Every name of every remote is read for a page of 20 |
+| (c) Leave out by version ID, as the suggestions do for examinations | No pattern | The IDs of everything a broad claim covers travel with every statement |
+
+**Choice:** (a). Of a package a remote stored and a `global` claim covers:
+
+| Caller | Shown |
+|---|---|
+| holds `manage` on the remote | yes, to delete it |
+| reads a virtual repository whose pin rule names the remote for the name | yes: that repository serves it |
+| everybody else | as not stored: in no list, count or suggestion, its pages `404` |
+
+A package another repository holds as well stays, without the remote's versions. One statement by index asks first whether the remote stores
+any such name, so a remote that stores none, the usual case, is read as before.
+**Applied in the spec:** R-REPO-023; [api-and-ui.md](api-and-ui.md) R-API-029, R-API-061.
 
 ### Q-REPO-742 · The smallest document limit applies, and an artifact's stays the repository's
 

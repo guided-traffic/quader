@@ -25,7 +25,7 @@ func TestR_API_061_ASuggestionStoredDuringTheReadIsWithheld(t *testing.T) {
 	examined := map[int64]rc.Withheld{remote: rc.NewWithheld([]string{"asked", "part"}, map[string][]string{"part": {"1.0.0"}},
 		func(name, version string) bool { return name == "part" && version == "1.0.0" })}
 	for _, whole := range []map[int64]bool{{local: true, remote: true}, {}} {
-		readable := suggestReadable(allReadable{}, topo, whole, examined)
+		readable := suggestReadable(allReadable{}, topo, whole, examined, nil)
 		for _, tc := range []struct {
 			c    candidate
 			want bool

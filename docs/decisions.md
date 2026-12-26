@@ -22658,10 +22658,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-398 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+399 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 398 questions</summary>
+<summary>Q-REPO: 399 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23063,6 +23063,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-13400](spec/repositories-and-proxy.md#q-repo-13400--a-file-is-read-while-it-arrives-by-every-request-of-the-replica-that-fetches-it) | A file is read while it arrives by every request of the replica that fetches it | Decided by the development agent on 2026-12-26 | (a) Every request of the fetching replica reads the arriving file | — |
 | [Q-REPO-13410](spec/repositories-and-proxy.md#q-repo-13410--everything-but-a-files-last-64-kib-may-leave-before-the-checks-to-a-part-as-to-the-whole) | Everything but a file's last 64 KiB may leave before the checks, to a part as to the whole | Decided by the development agent on 2026-12-26 | (a) Everything but the file's last 64 KiB, to a part as to the whole | — |
 | [Q-REPO-13420](spec/repositories-and-proxy.md#q-repo-13420--a-reader-holds-the-spooled-file-until-it-ends-each-write-within-a-minute) | A reader holds the spooled file until it ends, each write within a minute | Decided by the development agent on 2026-12-26 | (a), with this bound: a write carries at most 256 KiB, and a client that does not take it within a minute is dropped. | — |
+| [Q-REPO-18850](spec/repositories-and-proxy.md#q-repo-18850--the-package-screens-show-a-claimed-name-of-a-remote-to-who-manages-it-and-where-a-pin-rule-serves-it) | The package screens show a claimed name of a remote to who manages it, and where a pin rule serves it | Decided by the development agent on 2026-12-26 | (a) The refusal joins the row decision of the statements, compiled from the claims and pin rules as a grant's patterns are | — |
 
 </details>
 

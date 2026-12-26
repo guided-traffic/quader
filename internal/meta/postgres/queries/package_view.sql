@@ -1173,6 +1173,20 @@ SELECT p.repo_id, p.name, pv.version
  ORDER BY p.repo_id, p.name, pv.version
  LIMIT sqlc.arg(max_rows)::int;
 
+-- name: PackageViewStoresRefused :many
+-- The remote repositories among those asked that hold a package a global claim may refuse them (repositories-and-proxy.md R-REPO-023,
+-- Q-REPO-18850): one of the exact names, or one from a low bound up to and without its high bound, each side by side with its
+-- repository. A remote it does not answer is read as before, whole; for one it does, the refused names join the row decision.
+SELECT e.repo_id::bigint AS repo_id
+  FROM (SELECT unnest(sqlc.arg(exact_repos)::bigint[]) AS repo_id, unnest(sqlc.arg(exact_names)::text[]) AS name) e
+  JOIN packages p ON p.repo_id = e.repo_id AND p.name = e.name
+UNION
+SELECT x.repo_id::bigint
+  FROM (SELECT unnest(sqlc.arg(range_repos)::bigint[]) AS repo_id, unnest(sqlc.arg(lows)::text[]) AS low,
+               unnest(sqlc.arg(highs)::text[]) AS high) x
+ WHERE EXISTS (SELECT 1 FROM packages p
+                WHERE p.repo_id = x.repo_id AND p.name COLLATE "C" >= x.low AND p.name COLLATE "C" < x.high);
+
 -- name: PackageViewVerified :many
 -- The versions among the given ones (package_version_listing ids) that carry a verified signature, with the best trust: internal before
 -- public (R-ANS-057, Q-ANS-122). The rule of R-SIG-009 for verified_internal and verified_public as PackageViewList's filter signed

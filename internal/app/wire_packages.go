@@ -27,13 +27,14 @@ type packagesAPIArea struct{ services v1.PackageServices }
 // origins, and the keys of ui.client_setup. A part that cannot be built, such as a README
 // renderer the ui.readme keys do not allow, stops the start-up: the operations are not served
 // as 503 by a replica that says it is ready (Q-ARCH-209).
-func (a *App) wirePackagesAPI(_ context.Context, in infra, az authzArea, repo repositoryArea, fp formatPortsArea) (packagesAPIArea, error) {
+func (a *App) wirePackagesAPI(_ context.Context, in infra, az authzArea, repo repositoryArea, vr virtualArea, fp formatPortsArea) (packagesAPIArea, error) {
 	if err := requireInputs(AreaPackagesAPI, given("decision point", az.engine),
-		given("repository reader", repo.reader), given("format view adapters", fp.views)); err != nil {
+		given("repository reader", repo.reader), given("claim routing", vr.routing), given("format view adapters", fp.views)); err != nil {
 		return packagesAPIArea{}, err
 	}
-	// What a request's examination stored is the deciders' until an allow (remote-curation.md Q-CUR-283).
-	svc, err := view.New(view.Options{DB: in.db, Adapters: fp.views, Withheld: a.examinedReader()})
+	// What a request's examination stored is the deciders' until an allow (remote-curation.md Q-CUR-283), and what a remote stored of a
+	// claimed name its managers' (repositories-and-proxy.md Q-REPO-18850).
+	svc, err := view.New(view.Options{DB: in.db, Adapters: fp.views, Withheld: a.examinedReader(), Claims: vr.routing})
 	if err != nil {
 		return packagesAPIArea{}, fmt.Errorf("%s: the read model: %w", AreaPackagesAPI, err)
 	}

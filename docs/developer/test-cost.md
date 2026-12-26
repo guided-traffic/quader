@@ -7272,3 +7272,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `debremote` | two subtests in an installation the area starts anyway: three remotes of built archives; the first also removes its two cached files | 1.1 s and 0.4 s | nine files of a kilobyte | 1.5 s in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: the rule is Debian's own.
+
+## 348. What the screens and lists that hide a claimed or examined file add (bundle SIGHT, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Row | Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|---|
+| SRF-CLAIMVIEW-1 | Unit, `internal/repository` | `TestR_REPO_023_TheRefusedNamesAreWhatTheRemoteRefuses` (5 cases) | 0.01 s | none | none measurable |
+| SRF-CLAIMVIEW-1 | Integration, `search` | `TestR_REPO_023_ThePackageScreensLeaveOutAClaimedNameOfARemote` (4 callers) | 3.8 s, most of it the start of its stack | three package rows, no file | the same in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: the rules are the same for every format.

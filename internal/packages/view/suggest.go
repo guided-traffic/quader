@@ -45,6 +45,8 @@ type SuggestQuery struct {
 	Limit int
 	// Decides reports whether the caller decides the requests of a remote repository, as in [ScopeRequest]; nil decides none.
 	Decides func(repoID int64) bool
+	// Virtual reports whether the caller reads a virtual repository; nil reads none.
+	Virtual func(repoID int64) bool
 }
 
 // Suggestion is one package of the suggestions, placed in the first repository by qualified name that holds it and that the
@@ -99,7 +101,11 @@ func (s *Service) Suggest(ctx context.Context, rs authz.ReadScope, topo Topology
 	for _, w := range examined {
 		withheld = append(withheld, w.IDs()...)
 	}
-	readable := suggestReadable(rs, topo, whole, examined)
+	refused, err := s.refusedOf(ctx, topo, repos, sq.Decides, sq.Virtual)
+	if err != nil {
+		return nil, false, err
+	}
+	readable := suggestReadable(rs, topo, whole, examined, refused)
 	found := map[string]Suggestion{}
 	keep := func(rows []candidate) {
 		for _, c := range rows {
@@ -154,11 +160,13 @@ func (s *Service) Suggest(ctx context.Context, rs authz.ReadScope, topo Topology
 }
 
 // suggestReadable decides a candidate for the caller of rs: whole are the repositories it reads whole, examined what the requests'
-// examinations withhold from it. The statements leave the withheld versions out by their ids already; the check by name holds for a
+// examinations withhold from it, refused what the claims refuse its remotes. The statements leave the withheld versions out by their ids already; the check by name holds for a
 // version an examination stored after examined was read.
-func suggestReadable(rs authz.ReadScope, topo Topology, whole map[int64]bool, examined map[int64]rc.Withheld) func(candidate) bool {
+func suggestReadable(rs authz.ReadScope, topo Topology, whole map[int64]bool, examined map[int64]rc.Withheld,
+	refused refusedIn,
+) func(candidate) bool {
 	return func(c candidate) bool {
-		if x := examined[c.repo]; x.Package(c.name) || c.byWiki && x.Version(c.name, c.version) {
+		if x := examined[c.repo]; refused.holds(c.repo, c.name) || x.Package(c.name) || c.byWiki && x.Version(c.name, c.version) {
 			return false
 		}
 		if c.byWiki && !rs.MayReadWiki(topo.Name(c.repo), c.name, c.version) {

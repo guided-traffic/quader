@@ -164,6 +164,9 @@ func (r Repository) Members() []Repository              // the member repositori
 func (r Repository) DeployTarget() (Repository, bool)   // R-REPO-021
 ```
 
+`RefusedNames` ([refused_names.go](../../internal/repository/refused_names.go)) states what `RemoteRefused` answers for every name of a remote
+as factors of a row decision (`internal/rowfilter`), for the statements of the package view (Q-REPO-18850).
+
 `DropRefusedClaimed` is a remote member of a virtual repository of any format whose own package name a global claim covers
 (`routeAnyFormat`, Q-REPO-738).
 

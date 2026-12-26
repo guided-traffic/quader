@@ -146,8 +146,8 @@ func TestR_ARCH_024_AMissingPrerequisiteIsAStartupError(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "no virtual engine") {
 			t.Fatalf("format host without the virtual engine: %v", err)
 		}
-		_, err = (&App{}).wirePackagesAPI(t.Context(), infra{}, authzArea{}, repositoryArea{}, formatPortsArea{})
-		if err == nil || !strings.HasPrefix(err.Error(), "packages-api: no decision point, no repository reader, no format view adapters") {
+		_, err = (&App{}).wirePackagesAPI(t.Context(), infra{}, authzArea{}, repositoryArea{}, virtualArea{}, formatPortsArea{})
+		if err == nil || !strings.HasPrefix(err.Error(), "packages-api: no decision point, no repository reader, no claim routing, no format view adapters") {
 			t.Fatalf("package services without their inputs: %v", err)
 		}
 	})

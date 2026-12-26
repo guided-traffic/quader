@@ -1701,6 +1701,55 @@ func (q *Queries) PackageViewProvidedBy(ctx context.Context, versionIds []int64)
 	return items, nil
 }
 
+const packageViewStoresRefused = `-- name: PackageViewStoresRefused :many
+SELECT e.repo_id::bigint AS repo_id
+  FROM (SELECT unnest($1::bigint[]) AS repo_id, unnest($2::text[]) AS name) e
+  JOIN packages p ON p.repo_id = e.repo_id AND p.name = e.name
+UNION
+SELECT x.repo_id::bigint
+  FROM (SELECT unnest($3::bigint[]) AS repo_id, unnest($4::text[]) AS low,
+               unnest($5::text[]) AS high) x
+ WHERE EXISTS (SELECT 1 FROM packages p
+                WHERE p.repo_id = x.repo_id AND p.name COLLATE "C" >= x.low AND p.name COLLATE "C" < x.high)
+`
+
+type PackageViewStoresRefusedParams struct {
+	ExactRepos []int64
+	ExactNames []string
+	RangeRepos []int64
+	Lows       []string
+	Highs      []string
+}
+
+// The remote repositories among those asked that hold a package a global claim may refuse them (repositories-and-proxy.md R-REPO-023,
+// Q-REPO-18850): one of the exact names, or one from a low bound up to and without its high bound, each side by side with its
+// repository. A remote it does not answer is read as before, whole; for one it does, the refused names join the row decision.
+func (q *Queries) PackageViewStoresRefused(ctx context.Context, arg PackageViewStoresRefusedParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, packageViewStoresRefused,
+		arg.ExactRepos,
+		arg.ExactNames,
+		arg.RangeRepos,
+		arg.Lows,
+		arg.Highs,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var repo_id int64
+		if err := rows.Scan(&repo_id); err != nil {
+			return nil, err
+		}
+		items = append(items, repo_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const packageViewTagKeyAsc = `-- name: PackageViewTagKeyAsc :many
 SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sort_key, e.blob_sha256 AS digest
   FROM remote_cache_entries e

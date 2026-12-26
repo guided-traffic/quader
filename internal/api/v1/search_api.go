@@ -362,6 +362,11 @@ func (s *Server) suggestPackages(ctx context.Context, acc *edge.Access, sr sugge
 		Fuzzy: textfold.HasSimilar(sr.text),
 		// What a request's examination stored of a remote is the deciders' until an allow, as on the package list (Q-API-632).
 		Decides: func(id int64) bool { return downloadManager(ctx, acc, topo.Name(id)) },
+		// A name a claim refuses the remote is suggested to the reader of a virtual repository that serves it (Q-REPO-18850).
+		Virtual: func(id int64) bool {
+			read, err := acc.Readable(ctx, []qname.Repo{topo.Name(id)})
+			return err == nil && len(read) == 1
+		},
 	}
 	if n >= textfold.MinPart {
 		sq.Contains = textfold.Contains(sr.text)

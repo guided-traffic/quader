@@ -108,7 +108,8 @@ therefore which source a client's `npm install` trusts. It has four properties t
 - **A global claim is a separate privilege.** A `global` claim is in effect in every virtual repository of the format and, with
   `proxy.claims.remote_refusal`, at every remote repository: also for the files a remote stored before the claim, which `/files/`, a
   deploy by checksum and a generic virtual repository serve to nobody, an administrator included; the item API shows them on the remote
-  to a holder of `manage`, so that `delete` can remove them (Q-REPO-738, Q-REPO-739). A file of no package is covered by its routing name
+  to a holder of `manage`, so that `delete` can remove them (Q-REPO-738, Q-REPO-739), and so do the package screens and the suggestions,
+  which also show a name to the reader of a virtual repository whose pin rule serves it (Q-REPO-18850). A file of no package is covered by its routing name
   (Q-NUGET-266). Writing one needs `repositories:write-config`; `manage` on the
   repository is enough for `members` claims. The claim set is one resource replaced under `If-Match` on `claims_version`
   (428 and 412), and a request that narrows or drops a global claim needs the permission as well, so a manager cannot reopen a
