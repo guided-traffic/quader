@@ -21417,10 +21417,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-154 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+156 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 154 questions</summary>
+<summary>Q-MAL: 156 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21578,6 +21578,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-8782](spec/malware-scanning.md#q-mal-8782--a-scan-whose-clamd-ended-with-its-content-spends-an-attempt) | A scan whose clamd ended with its content spends an attempt | Decided by the development agent on 2026-12-26 in building package TORCH-FILES | (a) A code of its own, `clamd_lost`, that spends an attempt | — |
 | [Q-MAL-12610](spec/malware-scanning.md#q-mal-12610--every-member-of-a-zip-that-can-be-read-in-more-than-one-way-is-a-part) | Every member of a zip that can be read in more than one way is a part | Decided by the development agent on 2026-12-26 in building package SRF-SCANZIPUNREAD-1 | (a) in all three. | — |
 | [Q-MAL-12620](spec/malware-scanning.md#q-mal-12620--a-blob-token-lives-as-long-as-the-scanner-may-work-on-the-call) | A blob token lives as long as the scanner may work on the call | Decided by the development agent on 2026-12-26 in building package SRF-SCANZIPUNREAD-1 | (a): the token still reads one blob, from the malware scanner's certificate only, while its repository holds the blob. | — |
+| [Q-MAL-16770](spec/malware-scanning.md#q-mal-16770--every-member-of-every-zip-blob-is-a-part) | Every member of every zip blob is a part | Decided by the development agent on 2026-12-26 in building package SRF-SCANZIPLOCAL-1 | (a) in all three. | — |
+| [Q-MAL-16780](spec/malware-scanning.md#q-mal-16780--a-large-pytorch-archive-is-the-model-checks-alone) | A large PyTorch archive is the model check's alone | Decided by the development agent on 2026-12-26 in building package SRF-SCANZIPLOCAL-1 | (b) The file is the model check's alone, as R-MAL-046 says of a tar's large entry | — |
 
 </details>
 

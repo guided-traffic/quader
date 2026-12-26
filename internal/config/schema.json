@@ -3637,7 +3637,7 @@
             },
             "max_file_size": {
               "default": "1GiB",
-              "description": "Largest part handed to clamd whole, and clamd's MaxFileSize and StreamMaxLength; the scanner unpacks every tar, ar archive and gzip, xz, bzip2 or zstd stream whatever its size, and a larger part it does not open is unscannable limits_exceeded (R-MAL-007, R-MAL-008), except an entry of an uncompressed tar, which the model check reads in its place (R-MAL-046). At most 2GiB less one byte: ClamAV scans nothing larger.",
+              "description": "Largest part handed to clamd whole, and clamd's MaxFileSize and StreamMaxLength; the scanner unpacks every tar, ar archive and gzip, xz, bzip2 or zstd stream whatever its size, and a larger part it does not open is unscannable limits_exceeded (R-MAL-007, R-MAL-008), except a model file, bare or in an uncompressed tar, which the model check reads in its place (R-MAL-044, R-MAL-046). At most 2GiB less one byte: ClamAV scans nothing larger.",
               "type": [
                 "string",
                 "integer"
@@ -3678,7 +3678,7 @@
             },
             "scan_timeout": {
               "default": "5m",
-              "description": "clamd's MaxScanTime for one part, and the malware scanner's bound on the work of one call after its read; a call past it ends timeout. The read of every member of a zip that can be read in more than one way has what is left of the call, and this time at least; past it the content is unscannable limits_exceeded (R-MAL-008).",
+              "description": "clamd's MaxScanTime for one part, and the malware scanner's bound on the work of one call after its read; a call past it ends timeout. The read of the members of a zip has what is left of the call, and this time at least; past it the content is unscannable limits_exceeded (R-MAL-008).",
               "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
               "type": "string",
               "x-quader-env": "QUADER_MALWARE_SCANNER_SCAN_TIMEOUT",

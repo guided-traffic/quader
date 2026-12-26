@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -167,19 +168,12 @@ func TestR_MAL_046_TheBlobRouteServesOneRangeOfTheBlob(t *testing.T) {
 	}
 	for spec, want := range map[string]string{"bytes=2-10": "kilobyte ", "bytes=0-38": string(content), "bytes=38-38": "o"} {
 		w := get(spec)
-		code := 206
-		if len(want) == len(content) {
-			code = 200 // the whole blob
-		}
-		if w.Code != code || w.Body.String() != want || w.Header().Get("Content-Length") != strconv.Itoa(len(want)) {
+		if w.Code != 206 || w.Body.String() != want || w.Header().Get("Content-Length") != strconv.Itoa(len(want)) {
 			t.Fatalf("%s: %d %q %v", spec, w.Code, w.Body.String(), w.Header())
 		}
-		if code == 206 && w.Header().Get("Content-Range") == "" {
-			t.Fatalf("%s: no Content-Range", spec)
+		if cr := w.Header().Get("Content-Range"); cr != strings.Replace(spec, "=", " ", 1)+"/39" {
+			t.Fatalf("%s: Content-Range %q", spec, cr)
 		}
-	}
-	if cr := get("bytes=2-10").Header().Get("Content-Range"); cr != "bytes 2-10/39" {
-		t.Fatalf("Content-Range %q", cr)
 	}
 	for _, spec := range []string{"bytes=0-39", "bytes=5-4", "bytes=-4", "bytes=4-", "bytes=0-1,4-5", "items=0-1", "bytes= 0-1", "bytes=+1-2"} {
 		if w := get(spec); w.Code != 416 || w.Header().Get("Content-Range") != "bytes */39" || w.Body.Len() == 0 {

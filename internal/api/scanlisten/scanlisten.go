@@ -118,7 +118,7 @@ func (h *handler) blob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	size := held.Size
-	off, n, ok := byteRange(r, size)
+	off, n, ranged, ok := byteRange(r, size)
 	if !ok {
 		w.Header().Set("Content-Range", "bytes */"+strconv.FormatInt(size, 10))
 		httpserver.Problem(w, r, errs.E(errs.RangeNotSatisfiable, errs.CodeRangeNotSatisfiable,
@@ -136,7 +136,10 @@ func (h *handler) blob(w http.ResponseWriter, r *http.Request) {
 	hd.Set("Cache-Control", "no-store")
 	status, o := http.StatusOK, blob.OpenOptions{}
 	if n != size {
-		status, o.Range = http.StatusPartialContent, &object.ByteRange{Offset: off, Length: n}
+		o.Range = &object.ByteRange{Offset: off, Length: n}
+	}
+	if ranged {
+		status = http.StatusPartialContent
 		hd.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", off, off+n-1, size))
 	}
 	if r.Method == http.MethodHead {
@@ -161,23 +164,23 @@ func (h *handler) blob(w http.ResponseWriter, r *http.Request) {
 }
 
 // byteRange reads the Range of a blob's request: the whole blob without one or on HEAD, the range `bytes=<first>-<last>` with
-// first <= last < size; ok is false for any other Range, which the route does not serve.
-func byteRange(r *http.Request, size int64) (off, n int64, ok bool) {
+// first <= last < size, ranged then, also where it is the whole blob; ok is false for any other Range, which the route does not serve.
+func byteRange(r *http.Request, size int64) (off, n int64, ranged, ok bool) {
 	spec := r.Header.Get("Range")
 	if spec == "" || r.Method != http.MethodGet {
-		return 0, size, true
+		return 0, size, false, true
 	}
 	rest, ok := strings.CutPrefix(spec, "bytes=")
 	first, last, cut := strings.Cut(rest, "-")
 	if !ok || !cut || !digits(first) || !digits(last) {
-		return 0, 0, false
+		return 0, 0, false, false
 	}
 	from, ferr := strconv.ParseInt(first, 10, 64)
 	to, terr := strconv.ParseInt(last, 10, 64)
 	if ferr != nil || terr != nil || from > to || to >= size {
-		return 0, 0, false
+		return 0, 0, false, false
 	}
-	return from, to - from + 1, true
+	return from, to - from + 1, true, true
 }
 
 func digits(s string) bool {

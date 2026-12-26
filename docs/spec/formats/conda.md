@@ -1054,7 +1054,8 @@ commit, a removal that leaves files and a restore, and read again by the task de
   version is protected by the format. Quotas count every stored file and shard row.
 - **Malware**: every package file is scanned and gated as every stored file (R-MAL-013). A `.conda`'s content lies in zstd members of a
   zip, which ClamAV 1.5.5 does not read ([malware-scanning.md](../malware-scanning.md) R-MAL-007 [V]); the scanner hands a zip blob whole,
-  then reads each stored zstd member again and walks it as a part (Q-CONDA-22, Q-MAL-166, CONDA-3, made). A `.tar.bz2` is read as a bzip2
+  then reads every member again as a part and opens each stored zstd member (Q-CONDA-22, Q-MAL-166, CONDA-3, made;
+  [Q-MAL-16770](../malware-scanning.md#q-mal-16770--every-member-of-every-zip-blob-is-a-part)). A `.tar.bz2` is read as a bzip2
   stream and a tar today [V]. When the gate holds a file back the answer is `403` (R-MAL-016's row, CONDA-6).
 
 Acceptance criteria:
@@ -1456,7 +1457,8 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 | (a) A zip that holds a member with zstd's magic: each such member's stream is a part, and the zip is handed whole as before (chosen) | A `.conda`'s content is scanned; every other zip is handed to ClamAV as today | The scanner reads the zip's directory |
 | (b) The format unpacks before the scan | No change of the scanner | A format-specific scan path, which R-MAL-007 avoids |
 
-**Choice:** (a). **Applied in the spec:** R-CONDA-023; R-MAL-007's row and [Q-MAL-166](../malware-scanning.md#q-mal-166--a-zip-blobs-stored-zstd-members-are-read-again-after-the-zip-as-pythons-zipfile-finds-them), which settles how the members are found (CONDA-3, made).
+**Choice:** (a). **Applied in the spec:** R-CONDA-023; R-MAL-007's row and [Q-MAL-166](../malware-scanning.md#q-mal-166--a-zip-blobs-stored-zstd-members-are-read-again-after-the-zip-as-pythons-zipfile-finds-them), which settles how the members are found (CONDA-3, made). Since
+2026-12-26 every member of every zip blob is a part ([Q-MAL-16770](../malware-scanning.md#q-mal-16770--every-member-of-every-zip-blob-is-a-part)).
 
 ### Q-CONDA-23 · The rule libraries are leaves below the format, not the data port
 

@@ -6760,7 +6760,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/malware/unpack` | `TestR_MAL_007_TheMembersClamdReadAreNotReadAgain` | 0.01 s, 0.08 s with the race detector and coverage | three zips of about 0.4 MB made in memory: the number of their members is the point | nothing measurable |
+| Unit, `internal/malware/unpack` | `TestR_MAL_007_ManyMembersAreReadFromOneRange` | 0.01 s, 0.08 s with the race detector and coverage | three zips of about 0.4 MB made in memory: the number of their members is the point | nothing measurable |
 | Unit, `internal/malware/job` | `TestR_MAL_008_TheFingerprintHoldsTheLimitsValues` | under 0.01 s | none | nothing |
 | Unit, `internal/malware`, `internal/config` | the new key in the fingerprint's test, in the defaults and in the refused values | under 0.01 s | none | nothing |
 | Chart | the line `MaxFiles` in the `clamd.conf` case of `TestR_HA_068_TheMalwareScannerAndClamd`, no render more | nothing | rendered YAML | nothing |
@@ -6964,3 +6964,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No screen, no client: the renders of the commit tags show the form on tags the seed has. With 25 formats nothing grows: only an image has
 commit tags.
+
+## 325. What the reading of every member of every zip adds (SRF-SCANZIPLOCAL-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/unpack` | `TestR_MAL_007_EveryMemberOfAZipIsAPart` with more forms, `TestR_MAL_007_TheMembersArePartsBehindABound`; the tests of section 435 that said when a zip is not read again now say that it is | 0.05 s together, the package 0.6 s, 2.4 s with the race detector | zips of under 1 KB, a tar of 10 KB, one zip of 0.4 MB whose number of members is the point | nothing measurable |
+| Unit, `internal/malware/scanner` | `TestR_MAL_007_TheScannerReadsEveryMemberOfAZip`, `TestR_MAL_046_TheZipASplitTarEndsWithIsReadToo` | 0.05 s together | zips and tars of at most 10 KB, the fake `clamd` | nothing measurable |
+| Unit, `internal/malware/unpack`, `modelcheck`, `job` and `scanner` | the file that is the model check's alone (Q-MAL-16780) and the end record: `TestR_MAL_007_TheEndRecordIsLookedForInTheLastBytesFirst`, `TestR_MAL_046_OnlyAZipOfExactlyTheBytesIsLeft`, `TestR_MAL_046_AWholeArchiveIsToldByItsDirectory`, `TestR_MAL_046_TheCallNamesTheFileThatIsTheModelChecksAlone`, `TestR_MAL_044_BothTakeTheSameLimitsAsBoundsOfSize`, `TestR_MAL_046_TheModelChecksFileIsNotReadMemberByMember`, more refused calls in `TestR_MAL_005_TheScannerRefusesMalformedCallsAndCountsItsSlots` | 0.1 s together | a few KB built in the test, the bound set to 1 KiB, the fixtures of `testdata` | nothing measurable |
+| Unit, `internal/api/scanlisten` | a range of the whole blob in the existing `TestR_MAL_046_TheBlobRouteServesOneRangeOfTheBlob` | nothing measurable | 39 bytes | nothing |
+
+No integration case, no end-to-end case and no client. With 25 formats nothing grows: a zip is read the same whatever format stored it.
+The times of real archives before and after are a measurement, in
+[R-MAL-007](../spec/malware-scanning.md#r-mal-007--the-malware-scanner-what-it-unpacks-and-what-it-hands-to-clamd).
