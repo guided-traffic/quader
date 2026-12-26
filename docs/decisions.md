@@ -20647,10 +20647,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-320 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+321 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 320 questions</summary>
+<summary>Q-HA: 321 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20974,6 +20974,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-4320](spec/ha-and-helm.md#q-ha-4320--the-docker-scout-report-of-a-release-is-a-job-nothing-waits-for) | The Docker Scout report of a release is a job nothing waits for | Decided by the development agent on 2026-12-25 | (b). | — |
 | [Q-HA-4960](spec/ha-and-helm.md#q-ha-4960--a-replica-leaves-its-service-after-two-failed-readiness-probes-in-a-row) | A replica leaves its Service after two failed readiness probes in a row | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-HA-8270](spec/ha-and-helm.md#q-ha-8270--the-two-largest-model-checks-count-in-a-workers-memory) | The two largest model checks count in a worker's memory | Decided by the development agent on 2026-12-25 in building package SRF-MODELHEAVYCOUNT-1 | (b). | — |
+| [Q-HA-12860](spec/ha-and-helm.md#q-ha-12860--a-call-under-a-slow-valkey-is-held-to-command_timeout-by-the-time-the-process-ran) | A call under a slow Valkey is held to `command_timeout` by the time the process ran | Decided by the development agent on 2026-12-26 | (b). | — |
 
 </details>
 

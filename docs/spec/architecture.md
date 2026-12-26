@@ -18701,7 +18701,7 @@ R-NPM-010 to the nightly run; every other integration test that bounds a tail (a
 | `TestR_VULN_020_TheFirstPageAtScale` (`vulnapi`, R-VULN-020) | the median of five first pages of each sort within 300 ms, one second for a pattern grant | the administrator's list reads at most 1,000 of the 100,000 findings, a subplan of either runs at most once per row of the page; the medians with the switch |
 | `TestR_VULN_028_TheSearchesOfTheDashboardAtScale` (`vulnapi`, V-7) | the median of five within 300 ms | a subplan runs at most once per row of the page, a search by advisory, package or prefix reads at most 1,000 findings and 1,000 advisory records, and so does the export's count of a search by advisory ([Q-VULN-393](vulnerability-scanning.md#q-vuln-393--a-search-by-advisory-reads-the-ids-of-the-advisorys-findings-first-and-the-list-reads-them-by-the-primary-key)); a free-text search `q` reads at most 1,000 findings and 1,000 records in the list (10,000 for a text of 111 summaries and one of two digits), at most 2,002 rows in each statement before it (5,000 records for the text of 111 summaries, H-4379), and so does the export's count of a rare text ([Q-VULN-395](vulnerability-scanning.md#q-vuln-395--the-free-text-search-q-reads-the-records-and-then-the-findings-it-matches-through-trigram-indexes)); the medians with the switch |
 | `TestIdempotentCreate` (`api`, R-API-014) | each of 50 duplicates within 2.5 s, 1.5 s with the switch | unchanged: the 50 wait at once, so a stall moves them together; the ceiling is the 1 s `lock_timeout` plus 1.5 s |
-| `TestR_HA_057_SlowValkeyBoundsEachRequest` (`valkey`) | the longest command within `command_timeout` + 150 ms, the p99 of a request within twice it | unchanged: every call ends at its timer (Q-HA-569), the regression it found was one call in a run at twice the timeout, which a count would pass; 32 callers share a stall |
+| `TestR_HA_057_SlowValkeyBoundsEachRequest` (`valkey`) | the longest command within `command_timeout` + 150 ms, the p99 of a request within twice it | the longest command by the time the process ran, without its stalls (`WatchStalls`, [Q-HA-12860](ha-and-helm.md#q-ha-12860--a-call-under-a-slow-valkey-is-held-to-command_timeout-by-the-time-the-process-ran), 2026-12-26): the regression it found was one call in a run at twice the timeout, which a count would pass; the p99 unchanged |
 | `TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind` (`bastion`) | each revocation within 5 s | unchanged: the bound is five feed polls of 1 s |
 | `TestR_DEB_010_DelayBound`, `TestR_DEB_026_…`, `TestR_NPM_010_ThousandVersions` | the p50 with a margin of 5 s; skipped; a bound relative to the load | already this form |
 | `TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun` (`vulnapi`), `TestR_VULN_028_TheEvaluationOfAPublishIsMeasured` (`vulnfindings`) | the p99 with the switch only, which no job set for them | per change the page's statements, and that every publish is evaluated; the p99 is dropped (2026-12-20): V-7b and V-4 are bounded by the vulnerability performance run (`perf/vuln`) |
@@ -18713,13 +18713,13 @@ R-NPM-010 to the nightly run; every other integration test that bounds a tail (a
 | (c) Keep them, rerun on failure | — | — | Red pushes that say nothing about the change |
 
 **Choice:** (a). Samples taken in parallel share a stall, so a one-in-ten rule does not fit them; their per-change bound keeps a margin
-instead (`TestIdempotentCreate`, `TestR_HA_057_SlowValkeyBoundsEachRequest`). `Percentile` is the nearest rank, so P-13's p99 of 200
+(`TestIdempotentCreate`) or leaves the stall out (`TestR_HA_057_SlowValkeyBoundsEachRequest`). `Percentile` is the nearest rank, so P-13's p99 of 200
 samples is the third largest; the helper before returned the maximum, against its comment. `deblocal` and `perf/vuln` use it and the
 switch instead of copies of their own since 2026-12-20, and every integration test reads the switch through `PerfGate`; both call the
 leaf of [Q-ARCH-1397](#q-arch-1397--the-performance-switch-and-the-percentile-are-a-leaf-under-test-that-every-test-reads), which
 the unit and end-to-end tests read too. **Applied in the spec:**
 [operations-and-observability.md](operations-and-observability.md) R-OPS-021 (the mechanism). Code: `CheckWoken`, `CheckPolled`,
-`CheckTail`, `PerfGate` and `Percentile` of [testenv/latency.go](../../test/integration/testenv/latency.go); `RequestTransactions.Ran`
+`CheckTail`, `WatchStalls`, `PerfGate` and `Percentile` of [testenv/latency.go](../../test/integration/testenv/latency.go); `RequestTransactions.Ran`
 keeps a statement's arguments, and `Stack.RowsRead` and `Stack.SubPlanLoops` take them. Tests: the table's, and
 `TestR_ARCH_027_TheChecksOfAPushTellAStallFromABrokenMechanism` (unit, `test/integration/testenv`).
 

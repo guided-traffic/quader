@@ -60,3 +60,33 @@ func TestR_ARCH_027_TheChecksOfAPushTellAStallFromABrokenMechanism(t *testing.T)
 	check("the recorded tail with the switch", func(tb testing.TB) { CheckTail(tb, "p99", Percentile(stalled, 0.99), bound) }, true)
 	check("a tail within the bound with the switch", func(tb testing.TB) { CheckTail(tb, "p99", Percentile(stalled[:11], 0.99), bound) }, false)
 }
+
+// A call that a stall held counts the time the process ran, and one its mechanism held counts whole. The cases are measured ones of
+// a command under valkey.command_timeout (500 ms) (Q-HA-12860): the runner stood still for 459.8 ms past the deadline; the caller of
+// a command answered after 0.6 ms went on 727.7 ms later; the client library held a command for 997.7 ms (Q-HA-569).
+func TestR_ARCH_027_AStallIsNoTimeOfACall(t *testing.T) {
+	start := time.Now()
+	at := func(ms float64) time.Time { return start.Add(time.Duration(ms * float64(time.Millisecond))) }
+	for name, c := range map[string]struct {
+		stalls []stall
+		end    float64
+		want   time.Duration
+	}{
+		"no stall":                           {nil, 500.3, 500300 * time.Microsecond},
+		"a stall past the deadline":          {[]stall{{at(499), at(959.8)}}, 959.9, 499100 * time.Microsecond},
+		"a stall after the answer":           {[]stall{{at(-40), at(728)}}, 728.3, 300 * time.Microsecond},
+		"a stall that goes on after the end": {[]stall{{at(490), at(800)}}, 700, 490 * time.Millisecond},
+		"two stalls":                         {[]stall{{at(100), at(150)}, {at(450), at(620)}}, 630, 410 * time.Millisecond},
+		"stalls before and after the call":   {[]stall{{at(-90), at(-10)}, {at(600), at(700)}}, 510, 510 * time.Millisecond},
+		"a call its mechanism held":          {[]stall{{at(200), at(215)}}, 997.7, 982700 * time.Microsecond},
+	} {
+		s := &Stalls{spans: c.stalls}
+		if got := s.Ran(start, at(c.end)).Round(time.Microsecond); got != c.want {
+			t.Errorf("%s: ran %s, want %s", name, got, c.want)
+		}
+	}
+
+	watch := WatchStalls()
+	time.Sleep(3 * time.Millisecond)
+	watch.Stop() // on a machine that gives the process its CPU nothing is recorded, on another whatever was: only the end is asserted
+}

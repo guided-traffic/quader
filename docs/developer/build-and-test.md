@@ -252,13 +252,15 @@ mechanism ([Q-ARCH-1394](../spec/architecture.md#q-arch-1394--a-tail-or-a-median
 | a poll | at most one sample in ten past the poll plus its work | `testenv.CheckPolled` |
 | an index | the rows the statement reads, planned again with the values the replica sent | `Stack.RowsRead`, `Stack.SubPlanLoops`, `RequestTransactions.Ran` |
 | a call that must not wait | a count of slow calls, one stall stops one | the test's own |
+| a call that a timer of the product ends | the time the process ran while the call waited, its stalls left out | `testenv.WatchStalls`, `Stalls.Ran` |
 
 `testenv.CheckTail` logs the tail on a push and fails it with the switch. The switch (`perfgate.On`) and the percentile
 (`perfgate.Percentile`, the nearest rank) are in the leaf [test/perfgate](../../test/perfgate/perfgate.go), standard library only, so
 that every test reads them there: the unit tests of `internal/`, the end-to-end tests and their drivers, and through `testenv.PerfGate`
 and `testenv.Percentile` the integration tests and `perf/vuln` ([Q-ARCH-1397](../spec/architecture.md#q-arch-1397--the-performance-switch-and-the-percentile-are-a-leaf-under-test-that-every-test-reads)). Samples taken in
-parallel share a stall, so a one-in-ten rule does not fit them: their bound keeps a margin per change instead (`TestIdempotentCreate`,
-`TestR_HA_057_SlowValkeyBoundsEachRequest`).
+parallel share a stall, so a one-in-ten rule does not fit them: their bound keeps a margin per change (`TestIdempotentCreate`) or leaves
+the stall out (`TestR_HA_057_SlowValkeyBoundsEachRequest`,
+[Q-HA-12860](../spec/ha-and-helm.md#q-ha-12860--a-call-under-a-slow-valkey-is-held-to-command_timeout-by-the-time-the-process-ran)).
 
 A wait in a test is a guard or a budget, and only a budget may be tight. A guard bounds a wait for something that happens on its
 own (a replica that starts, a writer that retries, a loop that repeats) and fails only when it never happens; it is generous (30 to 60 s:

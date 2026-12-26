@@ -15863,3 +15863,42 @@ their bounds change and the template's figures do not.
 
 **Applied in the spec:** R-HA-031, R-HA-050, [malware-scanning.md](malware-scanning.md) R-MAL-047. Tested by `TestR_ARCH_016_WorkerSlots`,
 and by `TestR_HA_050_SizingProfiles` for the profiles.
+
+### Q-HA-12860 · A call under a slow Valkey is held to `command_timeout` by the time the process ran
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-VALKEYBOUND-2) — selected from the options below; it stands until
+the owner objects. Extends [Q-HA-569](#q-ha-569--every-valkey-call-ends-at-command_timeout-whatever-the-client-library-does).
+
+Context: in CI run 51932989127 (`integration (shard a)`) `TestR_HA_057_SlowValkeyBoundsEachRequest` saw one command take 689.8 ms by the
+clock, 39.8 ms past `command_timeout` (500 ms) plus 150 ms. After Q-HA-569 the caller waits for the call's own timer and for two
+locks that nobody holds across I/O; the call that opens or closes the circuit also writes the log line. The instants inside the client
+were measured against the caller's clock, on a machine with a load of 10 to 113:
+
+| State of the test's process | Runs | Past 650 ms | Longest command: median, maximum | The most the timer, then the caller, was late | Longest command without the stalls past its deadline |
+|---|---|---|---|---|---|
+| As CI's job (`GOMAXPROCS=8`) | 20 | 0 | 500.6, 504.5 ms | 4.4 ms, 0.6 ms | 504.5 ms |
+| `GOMAXPROCS=2` | 20 | 0 | 500.6, 512.9 ms | 12.8 ms, 1.7 ms | 507.1 ms |
+| 20 busy loops beside it | 20 | 0 | 509.6, 519.8 ms | 19.7 ms, 3.3 ms | 509.9 ms |
+| Linux, 40 ms of CPU a second | 20 | 10 | 672.5, 959.9 ms | 459.9 ms, 0.6 ms | 504.4 ms |
+| Linux, a hog of 256 times its CPU weight | 20 | 1 | 522.2, 744.0 ms | 244.0 ms, 243.2 ms | 649.4 ms |
+| Linux, without Q-HA-569's bound | 40 | 3 | 502.7, 1,003.1 ms | 0.2 ms in the three; the client library held them 500 ms more | 1,000.5 ms |
+
+A starved process runs its timers late or wakes the caller late: one command had its answer after 0.6 ms and its caller went on 727.7 ms
+later. The run in CI recorded no instants, so that a stall caused it is concluded from these runs, not read from it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) More slack | One number | The stalls measured reach 900 ms, the regression of Q-HA-569 is 500 ms: no number tells them apart |
+| **(b) Hold a command to the bound by the time the process ran while it waited, and log the clock's time (chosen)** | The bound and its 150 ms stay, on every push; the regression has no stall to explain it | A command held for 500 ms more is missed in a run whose stalls cover 350 ms of it |
+| (c) The clock's time only in the nightly run | The form of the other tails | The nightly shares the runners' hosts; it would report the neighbour, and a push would check nothing |
+| (d) Leave it | Nothing to build | Red pushes that say nothing about the change |
+
+**Choice:** (b). `testenv.WatchStalls` sleeps 1 ms at a time and records each sleep of 10 ms or more; `Ran` takes them out of a command's
+time. Measured with it: 20 runs at 40 ms of CPU a second, 16 of them past 650 ms by the clock, and 20 beside the hog all pass, with at
+most 503.3 and 543.0 ms of the process's time; without Q-HA-569's bound the one run of 40 with a late command (1,001.1 ms by both)
+fails. The p99 of a request stays by the clock: it reached 990 ms in the most starved runs, against 1,150 ms. The mechanism itself is
+held without a cluster by
+`TestR_HA_057_ACallEndsAtTheCommandTimeoutWhileTheClientHoldsItsCommand`. **Applied in the spec:**
+[architecture.md](architecture.md#q-arch-1394--a-tail-or-a-median-of-an-integration-test-is-enforced-with-the-switch-and-a-push-checks-the-mechanism)
+Q-ARCH-1394. Code: [testenv/latency.go](../../test/integration/testenv/latency.go). Tests: `TestR_HA_057_SlowValkeyBoundsEachRequest`,
+`TestR_ARCH_027_AStallIsNoTimeOfACall` (unit).

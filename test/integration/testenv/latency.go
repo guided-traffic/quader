@@ -76,3 +76,73 @@ func CheckPolled(tb testing.TB, what string, lat []time.Duration, bound time.Dur
 		tb.Fatalf("%d of %d %s took more than %s: the poll did not carry them", late, len(lat), what, bound)
 	}
 }
+
+// Stalls are the times this process stood still: a goroutine that sleeps 1 ms at a time woke stallMin or more later, because the
+// machine gave the process no CPU. A bound on one call that a mechanism ends by a timer (valkey.command_timeout) is checked on the
+// time the process ran (Ran): a stall ends every timer late, and no code of the call can end it sooner (Q-HA-12860).
+type Stalls struct {
+	stop, done chan struct{}
+	spans      []stall // written by watch, read once done is closed
+}
+
+type stall struct{ from, to time.Time }
+
+const stallMin = 10 * time.Millisecond
+
+// WatchStalls records the stalls from now until Stop.
+func WatchStalls() *Stalls {
+	s := &Stalls{stop: make(chan struct{}), done: make(chan struct{})}
+	go s.watch()
+	return s
+}
+
+func (s *Stalls) watch() {
+	defer close(s.done)
+	for from := time.Now(); ; {
+		select {
+		case <-s.stop:
+			return
+		default:
+		}
+		time.Sleep(time.Millisecond)
+		to := time.Now()
+		if to.Sub(from) >= stallMin {
+			s.spans = append(s.spans, stall{from, to})
+		}
+		from = to
+	}
+}
+
+// Stop ends the watch; Ran and Longest are read after it. The caller stops once: the calls it asks about have returned by then, so
+// a stall that held one of them is recorded.
+func (s *Stalls) Stop() {
+	close(s.stop)
+	<-s.done
+}
+
+// Ran is the time between from and to without the stalls in it.
+func (s *Stalls) Ran(from, to time.Time) time.Duration {
+	ran := to.Sub(from)
+	for _, st := range s.spans {
+		lo, hi := st.from, st.to
+		if lo.Before(from) {
+			lo = from
+		}
+		if hi.After(to) {
+			hi = to
+		}
+		if hi.After(lo) {
+			ran -= hi.Sub(lo)
+		}
+	}
+	return ran
+}
+
+// Longest is the longest stall, zero without one.
+func (s *Stalls) Longest() time.Duration {
+	var longest time.Duration
+	for _, st := range s.spans {
+		longest = max(longest, st.to.Sub(st.from))
+	}
+	return longest
+}

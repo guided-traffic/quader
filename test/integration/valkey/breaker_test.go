@@ -66,7 +66,9 @@ func TestBreaker(t *testing.T) {
 // pauses (deploy/dev/valkey-slow.sh's pattern, kept below the stack's down-after-milliseconds), while 32 callers each run requests of
 // three commands one after the other. No command waits past valkey.command_timeout, and a request of three waits at most twice it:
 // once the circuit is open the commands fail at once, and the probe that closes it in a gap lets through only what the next pause
-// holds once. A p99 past the kind leg's bound with this one green is the leg's CPU, not the client.
+// holds once. A command is held to its bound by the time the process ran while it waited (testenv.Stalls): a runner that stands still
+// ends the client's timer late and wakes its caller late, which no code of the client can shorten (Q-HA-12860); the longest wall-clock
+// time is logged. A p99 past the kind leg's bound with this one green is the leg's CPU, not the client.
 func TestR_HA_057_SlowValkeyBoundsEachRequest(t *testing.T) {
 	v := testenv.ValkeyConfig(t)
 	cfg := stackConfig(t, 2*time.Second)
@@ -77,7 +79,7 @@ func TestR_HA_057_SlowValkeyBoundsEachRequest(t *testing.T) {
 	k, _ := c.Key(kvFamily, "slow", randHex(4))
 
 	const pause, gap, rounds, callers = 1500 * time.Millisecond, 300 * time.Millisecond, 4, 32
-	slack := 150 * time.Millisecond // scheduling of 32 goroutines on a loaded machine
+	slack := 150 * time.Millisecond // scheduling of 32 goroutines on a loaded machine that runs the process
 	stop := make(chan struct{})
 	pauses := make(chan error, 1)
 	go func() {
@@ -92,9 +94,11 @@ func TestR_HA_057_SlowValkeyBoundsEachRequest(t *testing.T) {
 		pauses <- nil
 	}()
 
+	type command struct{ from, to time.Time }
 	var mu sync.Mutex
 	var requests []time.Duration
-	var longest time.Duration
+	var waited []command // the commands that took command_timeout or longer by the clock
+	stalls := testenv.WatchStalls()
 	var wg sync.WaitGroup
 	for range callers {
 		wg.Add(1)
@@ -115,10 +119,11 @@ func TestR_HA_057_SlowValkeyBoundsEachRequest(t *testing.T) {
 					} else {
 						_, _, _ = c.Get(ctx, k)
 					}
-					d := time.Since(s)
-					mu.Lock()
-					longest = max(longest, d)
-					mu.Unlock()
+					if e := time.Now(); e.Sub(s) >= cfg.CommandTimeout {
+						mu.Lock()
+						waited = append(waited, command{s, e})
+						mu.Unlock()
+					}
 				}
 				d := time.Since(start)
 				mu.Lock()
@@ -129,6 +134,7 @@ func TestR_HA_057_SlowValkeyBoundsEachRequest(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+	stalls.Stop()
 	if err := <-pauses; err != nil {
 		t.Fatalf("CLIENT PAUSE: %v", err)
 	}
@@ -136,10 +142,14 @@ func TestR_HA_057_SlowValkeyBoundsEachRequest(t *testing.T) {
 		t.Fatal("no command ran into a pause: the test held nothing")
 	}
 	p99 := testenv.Percentile(requests, 0.99)
-	t.Logf("%d requests of three commands: p50 %s, p99 %s, max %s; longest command %s (command_timeout %s)",
-		len(requests), testenv.Percentile(requests, 0.5), p99, testenv.Percentile(requests, 1), longest, cfg.CommandTimeout)
-	if longest > cfg.CommandTimeout+slack {
-		t.Errorf("a command waited %s, past command_timeout %s", longest, cfg.CommandTimeout)
+	var longest, ran time.Duration
+	for _, w := range waited {
+		longest, ran = max(longest, w.to.Sub(w.from)), max(ran, stalls.Ran(w.from, w.to))
+	}
+	t.Logf("%d requests of three commands: p50 %s, p99 %s, max %s; longest command %s by the clock, %s of the process's time (command_timeout %s); longest stall of the process %s",
+		len(requests), testenv.Percentile(requests, 0.5), p99, testenv.Percentile(requests, 1), longest, ran, cfg.CommandTimeout, stalls.Longest())
+	if ran > cfg.CommandTimeout+slack {
+		t.Errorf("a command waited %s while the process ran, past command_timeout %s", ran, cfg.CommandTimeout)
 	}
 	if p99 > 2*cfg.CommandTimeout+slack {
 		t.Errorf("the p99 of a request of three commands is %s, past twice command_timeout (%s)", p99, 2*cfg.CommandTimeout)

@@ -6992,3 +6992,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats a format adds the milliseconds of check 38; the integration test shows the Bastion's side
 once and gains no case per format.
+
+## 327. What the slow-Valkey test adds by leaving a stalled runner out (SRF-VALKEYBOUND-2, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`, load 10 to 113) and in a Linux container on it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `test/integration/testenv` | `TestR_ARCH_027_AStallIsNoTimeOfACall`: seven calls with and without a stall | under 0.01 s | none | none measurable |
+| Integration, `valkey` | `TestR_HA_057_SlowValkeyBoundsEachRequest` runs one goroutine more that sleeps 1 ms at a time | 7.3 s, as before | none | 0 s |
+
+With 25 formats nothing grows. The runs that split a late command into its parts were made once and are no test
+([Q-HA-12860](../spec/ha-and-helm.md#q-ha-12860--a-call-under-a-slow-valkey-is-held-to-command_timeout-by-the-time-the-process-ran)).
