@@ -119,6 +119,7 @@ export const cachedSources = {
   ollamaCache: 'ollama-docs-cache',
   cran: 'cran-cloud-source',
   hex: 'hex-cache-source',
+  roles: 'role-archives-source',
 } as const;
 /**
  * A remote over the same upstream whose tag arrived by a background download (W-25, R-REPO-065): the seed asks only `HEAD` of the
@@ -467,6 +468,8 @@ export const repositories: readonly RepoSeed[] = [
   { project: otherProject, key: cachedSources.cran, format: 'cran', class: 'local', description: 'The upstream of cran-cloud while the seed fills it.', visibility: { artifacts: 'public', wiki: 'public' } },
   // The upstream of hex-cache while the seed fills it (hex.ts seedHexCache).
   { project: otherProject, key: cachedSources.hex, format: 'hex', class: 'local', description: 'The upstream of hex-cache while the seed fills it.', visibility: { artifacts: 'public', wiki: 'public' } },
+  // The archives of the roles galaxy read, until its rows hold them (roles.ts seedRoleArchives).
+  { project: otherProject, key: cachedSources.roles, format: 'generic', class: 'local', description: 'The role archives of galaxy while the seed fills it.' },
 ];
 
 /** Who is what: the project roles of R-AUTHZ-026 and the system role `admin` (R-AUTHZ-010); see R-UI-067. */

@@ -1,4 +1,6 @@
-import { Api, expectStatus, lit, otherProject, patient, psql } from './seed';
+import type { APIRequestContext } from '@playwright/test';
+
+import { Api, cachedSources, expectStatus, lit, otherProject, patient, psql, repoId, tarGz } from './seed';
 
 /**
  * Roles an Ansible Galaxy remote read (formats/ansible.md R-ANS-056). The render profile reaches no Galaxy, so the seed writes what the
@@ -6,9 +8,11 @@ import { Api, expectStatus, lit, otherProject, patient, psql } from './seed';
  * role's facts with the upstream's README in `ansible_roles`. The README is HTML as the Galaxy renders one, with headings, a table, code
  * blocks, an image and a badge; the server sanitizes it when the page asks for it (R-ANS-039).
  *
- * - geerlingguy.pip (role/16): twenty versions, many tags, the README;
+ * - geerlingguy.pip (role/16): twenty versions, many tags, the README; the archive of its newest version names a licence, a minimum
+ *   Ansible version, platforms and two entry points;
  * - acme.rolex (role/17): blocked by a rule of the remote, so its page says it is not delivered;
- * - role/18: a role the remote holds without facts, as one cached before the remote kept them (Q-ANS-113).
+ * - role/18: a role the remote holds without facts, as one cached before the remote kept them (Q-ANS-113); the archive of its newest
+ *   version names none either.
  */
 export const pipRole = { format: 'ansible', name: 'role/16', display: 'geerlingguy.pip', version: '3.9.0' } as const;
 export const blockedRole = { format: 'ansible', name: 'role/17', display: 'acme.rolex', version: '1.0.0' } as const;
@@ -123,4 +127,142 @@ COMMIT;
   const rules = `/api/v1/projects/${otherProject}/repositories/galaxy/delivery-rules`;
   const res = await patient(() => admin.post(rules, { kind: 'package', name: blockedRole.name, effect: 'block' }));
   await expectStatus(res, [200, 201, 409], `block ${blockedRole.name} in ${otherProject}/galaxy`);
+}
+
+const pipMeta = `---
+dependencies: []
+
+galaxy_info:
+  role_name: pip
+  author: geerlingguy
+  description: Pip (Python package manager) for Linux.
+  issue_tracker_url: https://github.com/geerlingguy/ansible-role-pip/issues
+  company: "Midwestern Mac, LLC"
+  license: "license (BSD, MIT)"
+  min_ansible_version: 2.10
+  platforms:
+    - name: Fedora
+      versions:
+        - all
+    - name: Debian
+      versions:
+        - bullseye
+        - bookworm
+        - trixie
+    - name: Ubuntu
+      versions:
+        - focal
+        - jammy
+        - noble
+    - name: EL
+      versions:
+        - "8"
+        - "9"
+  galaxy_tags:
+    - system
+    - pip
+`;
+
+const pipSpecs = `---
+argument_specs:
+  main:
+    short_description: Install pip and the Python packages you list
+    description:
+      - Installs the package that brings C(pip) and then every package of O(pip_install_packages).
+      - On a distribution that manages its Python itself, list the packages with a virtual environment.
+    author:
+      - Jeff Geerling
+    options:
+      pip_package:
+        type: str
+        default: python3-pip
+        description: The package that brings pip on the system.
+      pip_executable:
+        type: path
+        description:
+          - The pip to run.
+          - Found by O(pip_package) when it is not set.
+      pip_install_packages:
+        type: list
+        elements: dict
+        default: []
+        description: The packages to install with pip.
+        options:
+          name:
+            type: str
+            required: true
+            description: The name of the package.
+          version:
+            type: str
+            description: The version to install, the newest without one.
+          state:
+            type: str
+            choices: [absent, forcereinstall, latest, present]
+            default: present
+            description: What to do with the package.
+          virtualenv:
+            type: path
+            description: The virtual environment to install the package into.
+  uninstall:
+    short_description: Remove the packages again
+    options:
+      pip_uninstall_packages:
+        type: list
+        elements: str
+        required: true
+        description: The names of the packages to remove.
+`;
+
+/** The archive of a role as a source host packs one: its files below one directory. */
+function roleArchive(top: string, files: Readonly<Record<string, string>>): Buffer {
+  return tarGz([[`${top}/`, Buffer.alloc(0)], ...Object.entries(files).map(([path, text]) => [`${top}/${path}`, Buffer.from(text)] as const)]);
+}
+
+const roleArchives = [
+  {
+    role: pipRole,
+    archive: roleArchive('ansible-role-pip-3.9.0', {
+      'README.md': '# Ansible Role: Pip (for Python)\n',
+      'defaults/main.yml': '---\npip_package: python3-pip\npip_install_packages: []\n',
+      'meta/main.yml': pipMeta,
+      'meta/argument_specs.yml': pipSpecs,
+      'tasks/main.yml': '---\n- name: Ensure Pip is installed.\n  package:\n    name: "{{ pip_package }}"\n    state: present\n',
+    }),
+  },
+  {
+    role: bareRole,
+    archive: roleArchive('ansible-role-bare-1.2.0', {
+      'meta/main.yml': '---\ngalaxy_info:\n  description: A role that names nothing else.\n  platforms: []\n',
+      'tasks/main.yml': '---\n- name: Say hello\n  debug:\n    msg: hello\n',
+    }),
+  },
+];
+
+/**
+ * The archives of the newest version of geerlingguy.pip and of role/18 as the remote caches them: each is uploaded to a repository of its
+ * own, which the seed deletes again (cached.ts removeCachedSources), the remote's file row holds the same bytes, and the reindex of the
+ * remote reads them, as an upgrade's does.
+ */
+export async function seedRoleArchives(ctx: APIRequestContext, token: string): Promise<void> {
+  const remote = repoId(otherProject, 'galaxy');
+  const source = repoId(otherProject, cachedSources.roles);
+  for (const { role, archive } of roleArchives) {
+    const id = role.name.slice('role/'.length);
+    const path = `roles/${id}/${role.version}.tar.gz`;
+    const put = await patient(() =>
+      ctx.put(`/files/${otherProject}/${cachedSources.roles}/${path}`, { data: archive, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/gzip' } }),
+    );
+    await expectStatus(put, [200, 201], `upload ${path}`);
+    psql(`
+INSERT INTO items (repo_id, path, parent_path, kind, blob_sha256, size, media_type, version_id)
+SELECT ${remote}, s.path, s.parent_path, 'file', s.blob_sha256, s.size, 'application/gzip', v.id
+  FROM items s, package_versions v JOIN packages p ON p.id = v.package_id
+ WHERE s.repo_id = ${source} AND s.path = ${lit(path)} AND s.trashed_at IS NULL
+   AND p.repo_id = ${remote} AND p.name = ${lit(role.name)} AND v.version = ${lit(role.version)}
+ON CONFLICT DO NOTHING;`);
+  }
+  psql(`
+INSERT INTO job (id, kind, queue, dedup_key, dedup_mode, target_kind, target_key)
+SELECT gen_random_uuid(), 'ansible-reindex', 'index', 'index:' || ${remote}, 'coalesce', 'repository', ${remote}::text
+ON CONFLICT DO NOTHING;`);
 }

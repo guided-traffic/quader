@@ -40,7 +40,7 @@ import { seedDebDocs } from './debdocs';
 import { seedDeprecations } from './deprecations';
 import { seedFacts } from './facts';
 import { seedUsedBy } from './used-by';
-import { seedRoles } from './roles';
+import { seedRoleArchives, seedRoles } from './roles';
 import { LinkDownloads, seedFileLinks, seedForeignFileLinks } from './file-links';
 import { seedOllamaKeys } from './ollama';
 import { seedSizes } from './sizes';
@@ -291,6 +291,8 @@ async function publishAsPowerUser(browser: Browser, admin: Api): Promise<LinkDow
       await seedRubygemsVersions(admin, context.request, otherProject, value);
       // After the Hex releases: the remote of hex-local in the main project fetches two of them (hex.ts).
       await seedHexCache(admin, context.request, otherProject, mainProject, value);
+      // The archives of two of the remote's roles, whose rows seedRoles wrote (roles.ts).
+      await seedRoleArchives(context.request, value);
       // A second cached tag of the remote model, pulled after the first while its source stands (ollama-cleanup.ts).
       await seedOllamaCacheTags(context.request, value);
       await seedDebDocs(context.request, value);
