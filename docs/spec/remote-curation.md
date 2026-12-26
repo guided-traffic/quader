@@ -436,7 +436,8 @@ it bounds every counter at zero from below and every bulk's bounds at one.
 - **Canonical forms.** A name is stored by the format's name rule (`catalog.Names.Normalize`); a pattern folded by it; a version by the
   format's canonical form, which the format declares as `catalog.VersionCanon` (new, beside its `catalog.Names`; R-CUR-007): npm and
   Ansible Galaxy the SemVer text as given, NuGet the identity of its versions, the URL form of R-NUGET-003 (normalized, lowercased,
-  without build metadata, so `1.0.0-Beta` and `1.0.0-beta` are one, Q-CUR-3), Debian the version as the index row has it, OCI the tag as given. A
+  without build metadata, so `1.0.0-Beta` and `1.0.0-beta` are one, Q-CUR-3), pub its canonical form, `0.0.1` for `0.0.01`
+  ([formats/pub.md](formats/pub.md) Q-PUB-2380), Debian the version as the index row has it, OCI the tag as given. A
   name the rule refuses answers `422 invalid_name` (registered with the rules' package, `internal/errs/codes.go`), a version the format
   cannot read `422 invalid_version`, a pattern the matcher refuses `422 invalid_pattern`, a range as R-CUR-026 says; the decision folds what it is
   asked with the same functions, so `NuGet 1.0` and a rule on `1.0.0` meet. A name with two spellings in the repository (an official image

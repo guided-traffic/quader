@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/pub/names"
+	"github.com/guided-traffic/quader/internal/formats/pub/pubver"
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
@@ -53,7 +54,7 @@ func remoteFacts(d *formats.Descriptor) {
 	// The upstream catalogue: the lookup by exact name over the package's listing, the search through the upstream's api/search
 	// (catalogue.go).
 	d.Catalogue = formats.CatalogueDeclaration{Lookup: true, Search: true, NoLevels: noLevels}
-	d.VersionCanon = versionCanon{} // the version as written (R-PUB-003): delivery rules and the catalogue
+	d.VersionCanon = versionCanon{} // the canonical form (R-PUB-003): delivery rules and the catalogue
 	// A version is one archive (R-OPS-049).
 	d.DownloadUnit = formats.DownloadUnitVersion
 	// A fill of a listing replaces a stored document without raising a package row, so it signals the early eviction of merged documents
@@ -328,15 +329,15 @@ func (remoteAdapter) DeletedVersions(p formats.Path, _ string) (string, string, 
 	return name, "", ok
 }
 
-// versionCanon is the format's version canon (remote-curation.md R-CUR-006): a version as written, the identity of a version in a
-// listing and in the rows (R-PUB-003); anything pub does not read is no version.
+// versionCanon is the format's version canon (remote-curation.md R-CUR-006): pub's canonical form (R-PUB-003), so that a rule, a request
+// and a question typed 0.0.01 are the version a listing names 0.0.1 (Q-PUB-2380); anything pub does not read is no version.
 type versionCanon struct{}
 
 // Canonical implements [catalog.VersionCanon].
 func (versionCanon) Canonical(v string) (string, bool) {
-	v = strings.TrimSpace(v)
-	if !validVersion(v) {
+	p, err := pubver.Parse(strings.TrimSpace(v))
+	if err != nil {
 		return "", false
 	}
-	return v, true
+	return p.Canonical(), true
 }

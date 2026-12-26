@@ -65,10 +65,10 @@ func (remoteAdapter) InspectsFill(p formats.Path) bool {
 
 // InspectFill implements [formats.FillInspector] (R-PUB-004, Q-PUB-33): the archive read within the format's bounds after the engine held
 // it to its listing's archive_sha256. An archive whose pubspec names another package than its path, or a version that is not equal to the
-// path's under pub's equality (pubver.Equal, Q-PUB-60), is 502 upstream_package_mismatch and is not stored. The version is recorded as the
-// path spells it, which is the listing's spelling: the pubspec of 0.0.1 may say 0.0.01, and the listing's facts, the served listing and the
-// delivery rules find a version by the listing's text. An archive that breaks a rule or crosses a bound is refused (refusedArchive): the
-// reader stops there, so what follows is not known (Q-PUB-62). One read to its end whose pubspec.yaml alone Quader does not take, past its
+// path's under pub's equality (pubver.Equal, Q-PUB-60), is 502 upstream_package_mismatch and is not stored. The version is recorded as
+// the path spells it, which is the listing's spelling: the pubspec of 0.0.1 may say 0.0.01, and the listing's facts and the served
+// listing find a version by the listing's text. An archive that breaks a rule or crosses a bound is refused (refusedArchive): the reader
+// stops there, so what follows is not known (Q-PUB-62). One read to its end whose pubspec.yaml alone Quader does not take, past its
 // bound, no YAML of pub's or with a name or a version pub refuses, is stored as it came with the minimal row of its listing (Q-PUB-44).
 func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	name, version, ok := parseArchivePath(p.Path)

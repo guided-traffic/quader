@@ -117,7 +117,7 @@ The format `pub` is registered in `internal/formats/all` ([all.go](../../../inte
 | `PropertyPrefix` | `pub.` | `pub.name`, `pub.version`, `pub.sdk` (the Dart SDK constraint), `pub.flutter` (the Flutter constraint, where the pubspec names one) on every archive |
 | `Ecosystem` | `Pub` | OSV's name (R-PUB-021) |
 | `MaxDocumentBytes` | 16 MiB | an upstream's listing, 75 KB for `http`'s 131 versions [V-live]; a package of a few thousand versions stays below it [I] |
-| `VersionCanon` | the version as written (R-PUB-003) | delivery rules and the catalogue |
+| `VersionCanon` | the canonical form (R-PUB-003, Q-PUB-2380) | delivery rules, requests, the catalogue and the version lists of an exposure rule |
 | `VersionFetch` | `FetchLeadFile`, the archive | a resolution reads listings and no archive: such a read is no fetch |
 | `DownloadUnit` | `DownloadUnitVersion` | one archive per version |
 | `ChecksumAlwaysVerified` | `true` | every client checks the archive against `archive_sha256`, so the remote checks it whatever the policy (Q-PUB-19) |
@@ -189,7 +189,9 @@ Status: **Built** (PUB-2: the grammar, [names.go](../../../internal/formats/pub/
 [hooks.go](../../../internal/formats/pub/hooks.go), `latest` by [listing.go](../../../internal/formats/pub/listing.go), unit
 `TestR_PUB_003_ASecondSpellingOfANameIs409`, `TestR_PUB_010_AVersionIsPublishedOnce`, `TestR_PUB_007_LatestIsThePrimaryVersionNotRetracted`;
 PUB-5: the same checks at the deploy by path, R-PUB-011; the canonical form a local records and pub_semver 2.2.1's numbers, Q-PUB-61, unit
-`TestR_PUB_003_*` of `pubver`, `TestR_PUB_009_AVersionIsRecordedInItsCanonicalForm`).
+`TestR_PUB_003_*` of `pubver`, `TestR_PUB_009_AVersionIsRecordedInItsCanonicalForm`; the canon of
+[remote.go](../../../internal/formats/pub/remote.go), Q-PUB-2380, unit `TestR_CUR_006_PubsCanonIsItsCanonicalForm`,
+`TestR_CUR_006_ARuleOfPubMeetsTheVersionInEverySpelling`).
 
 Two leaves hold pub's grammar: `internal/formats/pub/names` (Q-PUB-5) and `internal/formats/pub/pubver` (Q-PUB-6). Each refusal is
 `400` with its code: `pub_invalid_name`, `pub_invalid_version`, `pub_invalid_constraint`.
@@ -206,7 +208,9 @@ Two leaves hold pub's grammar: `internal/formats/pub/names` (Q-PUB-5) and `inter
   metadata). At most 128 bytes (Quader's bound, Q-PUB-37).
 - **One spelling per version.** Two texts equal under pub_semver's equality (`1.0.0-01` and `1.0.0-1`) are one version. Its canonical form
   is its numbers without leading zeros and its texts as written. A version is identified by its text in the repository: a local records
-  the canonical form of its pubspec's, `2026.1.5` for `2026.01.05` (Q-PUB-61), a remote its listing's text (Q-PUB-60).
+  the canonical form of its pubspec's, `2026.1.5` for `2026.01.05` (Q-PUB-61), a remote its listing's text (Q-PUB-60). A delivery rule and
+  a request keep the canonical form and every question is folded to it (R-CUR-006), so a rule typed `0.0.01` decides the listed `0.0.1`
+  (Q-PUB-2380).
 - **Constraints** follow pub_semver: `any`, an exact version, `^<v>`, and `<`, `<=`, `>`, `>=` combined by a space; `^1.2.3` is
   `>=1.2.3 <2.0.0`, `^0.2.3` `>=0.2.3 <0.3.0`; an exclusive upper bound that is a release excludes its pre-releases unless the lower bound is
   a pre-release of the same version. At most 1,024 bytes (Q-PUB-37). They are read for exposure ranges (R-PUB-022) and dependencies
@@ -698,7 +702,8 @@ the mirror of [mirror.go](../../../internal/formats/pub/mirror.go); unit `TestR_
 `TestR_PUB_001_Conformance`, integration `pubremote` ([catalogue_test.go](../../../test/integration/pubremote/catalogue_test.go)),
 the render `new-pub-remote`; the render `repository-pub-upstream`, the tab Upstream with a search, a version's lookup and a name the
 upstream does not hold; PUB-10: a pasted command or page,
-[catalogue_read.go](../../../internal/formats/pub/catalogue_read.go), unit `TestR_CUR_029_APubLookupReadsACopiedCommandOrPage`).
+[catalogue_read.go](../../../internal/formats/pub/catalogue_read.go), unit `TestR_CUR_029_APubLookupReadsACopiedCommandOrPage`; the versions
+in canonical form, Q-PUB-2380).
 
 - **The preset** `pub-dev`: "pub.dev", `https://pub.dev/`, no `extraHosts`, no terms (Q-PUB-21; R-REPO-062's row). The repository
   of the project `upstream` keyed `pub-dev` (R-REPO-066).
@@ -718,11 +723,14 @@ upstream does not hold; PUB-10: a pasted command or page,
   | a listing of `meta` on a host the repository reaches, a refusal, a `5xx` | none: the stages' own verdicts |
 
 - **The probe** of a version (R-REPO-065) is a `HEAD` of its archive, which downloads it.
-- **The catalogue** (`Lookup`, `VersionProbe`) reads the listing; `Search` asks `api/search?q=<text>` and lists the first page's names,
-  ten on pub.dev [V-live 2026-12-20] (Q-PUB-23); a text that is a package's exact name answers that package first, from the page or
-  from its listing. The search's hint is `pubSearch`. An upstream that answers `api/search` with `404`, `405`, `406`, `410` or `501`, or
-  with JSON that is no page of names, has no search for the engine's cache period, with the hint `noSearch`; another status is
-  `502 upstream_error`. A page names more than ten names only through its `next`, which the search marks as cut and the tab says
+- **The catalogue** (`Lookup`, `VersionProbe`) reads the listing. The lookup names each version once, in its canonical form, the first
+  listed of two texts of one version, and a version typed in another spelling finds it; `VersionProbe` finds a version by its text, else
+  the first listed one equal to it, and names the listing's text, which the archive's path carries (Q-PUB-2380). `Search` asks
+  `api/search?q=<text>` and lists the first page's names, ten on pub.dev [V-live 2026-12-20] (Q-PUB-23); a text that is a package's exact
+  name answers that package first, from the page or from its listing. The search's hint is `pubSearch`. An upstream that answers
+  `api/search` with `404`, `405`, `406`, `410` or `501`, or with JSON that is no page of names, has no search for the engine's cache
+  period, with the hint `noSearch`; another status is `502 upstream_error`. A page names more than ten names only through its `next`,
+  which the search marks as cut and the tab says
   ([Q-UI-2429](../api-and-ui.md#q-ui-2429--a-search-cut-by-an-upstream-that-counts-no-hits-says-how-far-it-reaches), H-4330). No levels:
   pub names have none.
 - **The shadowing check** (R-REPO-048) asks the remote members' listings of the name: the format's `PackageDocumentPath`, no code of
@@ -892,7 +900,8 @@ filter needs no change; the kit's exposure checks, integration `publocal` `TestR
 a merged listing, integration `pubvirtual`).
 
 `Exposure()` names packages by name, versions by version and a range in pub's constraint grammar (`^1.2.0`, `>=1.0.0 <2.0.0`; Q-PUB-29).
-An endpoint that exposes a part filters the listing while it is sent, and `latest` is computed over what is left (R-EP-018).
+An endpoint that exposes a part filters the listing while it is sent, and `latest` is computed over what is left (R-EP-018). A version a
+rule lists is written in its canonical form: `0.0.01` is refused with `422`, and the detail names `0.0.1` (Q-EP-69).
 
 Acceptance criteria:
 
@@ -2024,7 +2033,8 @@ version or another package.
 
 **Choice:** (a) in each, the version by pub's equality, recorded as the listing spells it, a local's spelling left to Q-PUB-61. The check
 keeps an upstream from handing out another package or another version under a path, and pub itself says what another version is: every
-difference it counts stays `502`. **Applied in the spec:** R-PUB-003, R-PUB-016.
+difference it counts stays `502`. The delivery rules meet the listing's text through the canon since (Q-PUB-2380). **Applied in the spec:**
+R-PUB-003, R-PUB-016.
 
 ### Q-PUB-61 · A local records a version in its canonical form; digits alone are a number
 
@@ -2198,6 +2208,42 @@ without a name or a version, or with either named twice, states neither; a membe
 2026-12-25 over eight listings of pub.dev with 1,412 versions, `listview_infinite_pagination` among them: none is left out [V-live].
 Reading `syncfusion_flutter_charts`' 402 versions takes 8.6 ms instead of 3.4 ms. **Applied in the spec:** R-PUB-014, R-PUB-015.
 
+### Q-PUB-2380 · The version canon of pub is its canonical form
+
+Status: **Decided by the development agent** on 2026-12-26 (package SRF-PUBCANON-1) — selected from the options below; it stands until
+the owner objects. Built: `versionCanon` of [remote.go](../../../internal/formats/pub/remote.go), `asked` of
+[rewrite.go](../../../internal/formats/pub/rewrite.go), `Package` and `VersionProbe` of
+[catalogue.go](../../../internal/formats/pub/catalogue.go); tests `TestR_CUR_006_*` and `TestR_PUB_017_*` of `formats/pub`.
+
+Context: a delivery rule is stored in the format's canon and what is asked is folded by the same function (R-CUR-006). pub's canon returned
+the version as written, so a rule typed `0.0.01`, as an old pubspec writes it, was kept under another text than the `0.0.1` pub.dev lists.
+
+| Typed | Stored, asked and shown |
+|---|---|
+| `0.0.01`, `2026.01.05` | `0.0.1`, `2026.1.5` |
+| `1.0.0-beta.02`, `1.0.0+02` | `1.0.0-beta.2`, `1.0.0+2` |
+| `1.0.0+2`, `1.0.0-Beta` | the same text |
+
+*What happens to a version typed in another spelling*
+
+| Option | For | Against |
+|---|---|---|
+| (a) The canon brings the rule, the request and the question to the canonical form (chosen) | R-CUR-006's rule, which NuGet follows; the rule works and is shown as the version the listing names; the catalogue, the preview and the check of a request find the version too | An upstream that lists another text needs a lookup by equality |
+| (b) Refuse such a rule | No version is rewritten | The format knows which version is meant; each other place would need the refusal too |
+| (c) As it was | Nothing to build | A rule kept under a text no listing of pub.dev names |
+
+*Where a listing is searched by equality*
+
+| Option | For | Against |
+|---|---|---|
+| (a) In the plan of a version alone (`VersionProbe`) (chosen) | The one caller that asks with a canonical or a typed text | Two lookups in one type |
+| (b) In every lookup of a listing | One lookup | An archive's address, a stored row and a held version are texts: a held `0.0.01` would leave the listing once the upstream names `0.0.1` (R-PUB-015), and a path no listing names would pass the archive's gate |
+
+**Choice:** (a) in each: a rule, a request and a question are folded, and only the plan of a version searches a listing by equality.
+pub.dev lists each sampled version in its canonical form (H-5018), so nothing it lists is named otherwise than before. What Quader still
+compares as text for a remote of another upstream is H-5018. **Applied in the spec:** R-PUB-001, R-PUB-003, R-PUB-017, R-PUB-022,
+R-CUR-006.
+
 ## What this does not cover
 
 ### H-4320 · An upstream without the package `meta` fails the connection test
@@ -2277,8 +2323,11 @@ Owner can raise the repository's limit, which changes no bound of the reader; th
 Component: the remote and a copy from it (R-PUB-013, R-PUB-016, R-PUB-021). Subject: a version an upstream lists as `0.0.01`, stored by a
 remote, and its copy in a local. Dormant for pub.dev: each of 64,715 versions sampled there is listed in its canonical form. The remote
 records its listing's text (Q-PUB-60) and a copy carries it, so the scanning, which compares a record's list as text, does not match an
-advisory that names `0.0.1` in a list alone, and a publish of the same archive over the copy is `409`. An advisory with a range matches, and
-the answer to the client names `0.0.1` (Q-PUB-61). What makes it real: a private pub server that lists a version as its pubspec writes it.
+advisory that names `0.0.1` in a list alone, and a publish of the same archive over the copy is `409`. An advisory with a range matches,
+and the answer to the client names `0.0.1` (Q-PUB-61). The catalogue names such a version `0.0.1` (Q-PUB-2380) while its row says
+`0.0.01`: the preview of a download and the verdicts of the tab **Upstream** do not count it as stored, and an exposure rule reaches it by
+a range or a pattern, not by its number. The delivery rules decide it in either spelling. What makes it real: a private pub server that
+lists a version as its pubspec writes it.
 
 ### H-4330 · A search of pub.dev reaches its first ten names
 

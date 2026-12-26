@@ -60,13 +60,31 @@ type upstreamListing struct {
 	left int
 }
 
-// entry finds the version as written.
+// entry finds the version as written: what a path, a row and a held version name.
 func (l *upstreamListing) entry(version string) (upstreamEntry, bool) {
 	i, ok := l.at[version]
 	if !ok {
 		return upstreamEntry{}, false
 	}
 	return l.entries[i], true
+}
+
+// asked finds the version a question names, in its canonical form or as a person typed it (R-CUR-006): the version as written, else the
+// first listed one equal to it by pub's equality.
+func (l *upstreamListing) asked(version string) (upstreamEntry, bool) {
+	if e, ok := l.entry(version); ok {
+		return e, true
+	}
+	want, err := pubver.Parse(version)
+	if err != nil {
+		return upstreamEntry{}, false
+	}
+	for _, e := range l.entries {
+		if v, err := pubver.Parse(e.version); err == nil && pubver.Equal(v, want) {
+			return e, true
+		}
+	}
+	return upstreamEntry{}, false
 }
 
 // listed returns the versions the listing names, and those of them it marks retracted.

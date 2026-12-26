@@ -6677,3 +6677,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `rpmremote` | the subtest `R-RPM-016 a package that does not read costs only itself` | 0.17 s of 9 | the stub's `primary` of three packages | 0.2 s in `integration` alone |
 
 No end-to-end case and no client. With 25 formats nothing grows: the files are RPM's own.
+
+## 304. What pub's version canon adds (SRF-PUBCANON-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pub` | `TestR_CUR_006_PubsCanonIsItsCanonicalForm`, `TestR_CUR_006_ARuleOfPubMeetsTheVersionInEverySpelling` | under 0.01 s each | strings of bytes, one rule | nothing measurable |
+| Unit, `internal/formats/pub` | `TestR_PUB_017_TheCatalogueNamesAVersionInItsCanonicalForm`, `TestR_PUB_017_AVersionsPlanReachesTheListedText` | under 0.01 s each | listings of two to five versions, at most 3 KB | nothing measurable |
+| Unit, `internal/formats/pub` | one version more in `TestR_PUB_015_AListingsVersionIsFoundByItsName` | nothing | none | nothing |
+
+No integration and no end-to-end case. With 25 formats nothing grows: the canon is pub's.

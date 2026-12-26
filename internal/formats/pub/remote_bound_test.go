@@ -106,8 +106,8 @@ func TestR_PUB_015_AListingIsReadUpToItsBoundOfVersions(t *testing.T) {
 	}
 }
 
-// TestR_PUB_015_AListingsVersionIsFoundByItsName: a version is found first, last and in the middle of the listing, one it does not name is
-// not, a version named twice keeps its first object, and of a member named twice the last counts. A listing nested without end is 502.
+// TestR_PUB_015_AListingsVersionIsFoundByItsName: a version is found first, last and in the middle of the listing by its text, one it does
+// not name or writes otherwise is not (a held version keeps its own place), a version named twice keeps its first object, and of a member named twice the last counts. A listing nested without end is 502.
 // Unit, documents of a few hundred bytes, and one of a kilobyte.
 func TestR_PUB_015_AListingsVersionIsFoundByItsName(t *testing.T) {
 	entry := func(v, at string) string {
@@ -120,7 +120,7 @@ func TestR_PUB_015_AListingsVersionIsFoundByItsName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for v, at := range map[string]string{"1.0.0": "a", "1.1.0": "b", "1.2.0": "c", "9.9.9": "", "1.0": ""} {
+	for v, at := range map[string]string{"1.0.0": "a", "1.1.0": "b", "1.2.0": "c", "9.9.9": "", "1.0": "", "1.0.00": ""} {
 		if e, ok := l.entry(v); ok != (at != "") || ok && e.url != "https://pub.kit.test/"+at || hasEntry(l, v) != ok {
 			t.Errorf("%s: %+v %t, want the object at %q", v, e, ok, at)
 		}

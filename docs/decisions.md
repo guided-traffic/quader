@@ -22340,10 +22340,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-64 questions on [spec/formats/pub.md](spec/formats/pub.md).
+65 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 64 questions</summary>
+<summary>Q-PUB: 65 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22411,6 +22411,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-64](spec/formats/pub.md#q-pub-64--the-compression-ratio-of-a-package-archive-is-the-archives-not-a-files) | The compression ratio of a package archive is the archive's, not a file's | Decided by the development agent on 2026-12-24 (package SRF-PUBRATIO-1) | (a) 100:1 over the whole archive read so far, beyond 128 KiB | — |
 | [Q-PUB-100](spec/formats/pub.md#q-pub-100--a-deploy-through-files-is-decided-on-its-path-before-its-body-is-taken) | A deploy through `/files/` is decided on its path before its body is taken | Decided by the development agent on 2026-12-24 | (a) Decide on the name and the canonical version before the body where the path names them, on the coordinate the publish decides again | — |
 | [Q-PUB-310](spec/formats/pub.md#q-pub-310--a-listed-version-whose-pubspec-names-another-is-left-out) | A listed version whose pubspec names another is left out | Decided by the development agent on 2026-12-24 (package SRI-PUBLISTING-1) | (a) Leave the object out unless its pubspec states the listing's name as written and a version equal to the object's | — |
+| [Q-PUB-2380](spec/formats/pub.md#q-pub-2380--the-version-canon-of-pub-is-its-canonical-form) | The version canon of pub is its canonical form | Decided by the development agent on 2026-12-26 (package SRF-PUBCANON-1) | (a) in each: a rule, a request and a question are folded, and only the plan of a version searches a listing by equality. pub.dev lists each sampled version in its canonical form (H-5018), so nothing it lists is named otherwise than before. | — |
 
 </details>
 

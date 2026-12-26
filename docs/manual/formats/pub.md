@@ -100,7 +100,8 @@ An upstream that keeps its archives on another host needs that host under **Upst
 drops stays listed while the remote holds it.
 
 A version is listed as the upstream lists it. The `pubspec.yaml` of an old package may write the same version with a leading zero,
-`0.0.01` for `0.0.1`; it installs like any other.
+`0.0.01` for `0.0.1`; it installs like any other. A [delivery rule](../security/remote-curation.md), a request or a lookup typed `0.0.01` is
+kept as `0.0.1` and applies to that version.
 
 The tab **Upstream** [searches pub.dev](../security/remote-curation.md#the-tab-upstream). In the mode
 [**Mirror**](../administer/remote-repositories.md#mirror) a remote stores every version of the packages that **Mirror only these packages**
@@ -136,7 +137,8 @@ to a local repository counts as internal and gets none, unless the repository's 
 ## On a customer endpoint
 
 An [exposure rule](../operate/endpoints.md#exposure-rules) narrows by names, versions and a range as a pubspec writes it: `^1.2.0` or
-`>=1.0.0 <2.0.0`. The listing names only what the rules expose.
+`>=1.0.0 <2.0.0`. A single version is written in pub's normal form, `0.0.1` and not `0.0.01`. The listing names only what the rules
+expose.
 
 ## Refusals
 

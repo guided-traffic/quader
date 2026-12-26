@@ -28,7 +28,7 @@ import (
 //
 //	Search(q)             ─▶ GET <url>api/search?q=<q> ─▶ a package the text names exactly first ─▶ the page's other names from the
 //	                         cursor's offset
-//	Package(name)         ─▶ u.Document(api/packages/<name>) ─▶ its versions, newest first
+//	Package(name)         ─▶ u.Document(api/packages/<name>) ─▶ its versions in canonical form, newest first
 //	VersionProbe(name, v) ─▶ the same ─▶ the version's archive (a probe, R-CUR-011)
 
 // noLevels is the declaration's reason for no levels.
@@ -202,7 +202,8 @@ func pinnedHit(ctx context.Context, u discover.Upstream, text string, found []st
 			newest = e
 		}
 	}
-	return discover.Hit{Name: up.name, Latest: newest.version, Description: description(newest.pubspec)}, true, nil
+	latest, _ := versionCanon{}.Canonical(newest.version)
+	return discover.Hit{Name: up.name, Latest: latest, Description: description(newest.pubspec)}, true, nil
 }
 
 // Children implements [discover.Catalogue]: a package name has no levels.
@@ -231,8 +232,9 @@ func catalogueListing(ctx context.Context, m *workmem.Meter, u discover.Upstream
 	return up, len(up.entries) > 0, nil
 }
 
-// Package implements [discover.Catalogue]: the versions the package's listing names, newest first by pub's order, each with its
-// publish's time and the flag yanked (retracted); the description is the newest version's pubspec's.
+// Package implements [discover.Catalogue]: the versions the package's listing names, newest first by pub's order, each once, in its
+// canonical form (R-CUR-006) and the first listed of two texts of one version, with its publish's time and the flag yanked (retracted);
+// the description is the newest version's pubspec's. A filter that is a version finds it in whichever spelling it is typed.
 func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
 	if names.Valid(strings.TrimSpace(name)) != nil {
 		return discover.PackageInfo{}, lookupShape()
@@ -243,7 +245,7 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 	if err != nil || !found {
 		return discover.PackageInfo{}, err
 	}
-	entries := slices.Clone(up.entries)
+	entries := canonicalEntries(up.entries)
 	slices.SortStableFunc(entries, func(a, b upstreamEntry) int { return pubver.CompareStrings(b.version, a.version) })
 	facts := make([]discover.VersionFacts, 0, len(entries))
 	for _, e := range entries {
@@ -253,9 +255,29 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 		}
 		facts = append(facts, f)
 	}
+	// The typed text is one more name of the version it is equal to, beside the texts that hold it.
+	var typed map[string]string
+	if v, ok := (versionCanon{}).Canonical(rq.Filter); ok {
+		typed = map[string]string{strings.TrimSpace(rq.Filter): v}
+	}
 	info := discover.PackageInfo{Found: true, Name: up.name, Description: description(entries[0].pubspec)}
-	info.Versions, info.Total, info.Cursor, info.Done = discover.PageVersions(facts, rq)
+	info.Versions, info.Total, info.Cursor, info.Done = discover.PageTaggedVersions(facts, typed, rq)
 	return info, nil
+}
+
+// canonicalEntries are the entries under their versions' canonical forms, in their order: the first of those equal under pub's equality.
+func canonicalEntries(entries []upstreamEntry) []upstreamEntry {
+	out := make([]upstreamEntry, 0, len(entries))
+	seen := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		v, ok := versionCanon{}.Canonical(e.version)
+		if !ok || seen[v] {
+			continue
+		}
+		seen[v], e.version = true, v
+		out = append(out, e)
+	}
+	return out
 }
 
 // description is a pubspec's description, "" for none.
@@ -269,8 +291,8 @@ func description(pubspec json.RawMessage) string {
 	return strings.TrimSpace(p.Description)
 }
 
-// VersionProbe implements [formats.VersionProber] (remote-curation.md R-CUR-011): a version the package's listing names, by its archive.
-// A version the listing does not name is not there.
+// VersionProbe implements [formats.VersionProber] (remote-curation.md R-CUR-011): a version the package's listing names, by its archive,
+// under the listing's text, which its path carries, in whichever spelling it is asked. A version the listing does not name is not there.
 func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name, v string) (formats.Probe, bool, error) {
 	m := readMeter(ctx)
 	defer m.Release()
@@ -278,7 +300,7 @@ func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name
 	if err != nil || !found {
 		return formats.Probe{}, false, err
 	}
-	e, ok := up.entry(strings.TrimSpace(v))
+	e, ok := up.asked(strings.TrimSpace(v))
 	if !ok {
 		return formats.Probe{}, false, nil
 	}
