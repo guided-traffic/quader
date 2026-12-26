@@ -135,6 +135,7 @@ func TestR_ARCH_010_Defects(t *testing.T) {
 		},
 		{"R-AUTHZ-005 a format that says its packages have no document and answers one fails check 10", testformat.ClaimsNoDocument, formattest.CheckNames, "says its packages have no document", nil},
 		{"R-BAS-013 a package document that names the caller fails check 12", testformat.VariesByCaller, formattest.CheckShared, "the document differs between", nil},
+		{"R-BAS-013 a package document whose link carries its reader's grant fails check 12", testformat.GrantsInDocument, formattest.CheckShared, "the document differs between", nil},
 		{"R-BAS-013 a package document that varies by a request header it does not name in Vary fails check 12", testformat.VariesByHeader, formattest.CheckShared, "the document differs between", nil},
 		{"R-AUTHZ-005 a handler that authorizes a package without a path fails check 13", testformat.AuthorizesWithoutPath, formattest.CheckAuthzPaths, "and no path", nil},
 		{"R-AUTHZ-005 a handler that authorizes the repository for a package's document fails check 13", testformat.AuthorizesRepositoryLevel, formattest.CheckAuthzPaths, "authorized no target that names the package at a path", nil},

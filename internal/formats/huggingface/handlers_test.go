@@ -28,8 +28,8 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// TestR_HF_009_WhoamiNamesTheCaller: whoami-v2 names a signed-in caller as a user, so that hf auth login accepts a Quader token, and
-// answers 401 with a Bearer challenge to an anonymous caller (R-HF-009). Unit tier, microseconds, no data.
+// TestR_HF_009_WhoamiNamesTheCaller: whoami-v2 names a signed-in caller as a user, so that hf auth login accepts a Quader token, in an
+// answer nothing stores, and answers 401 with a Bearer challenge to an anonymous caller (R-HF-009). Unit tier, microseconds, no data.
 func TestR_HF_009_WhoamiNamesTheCaller(t *testing.T) {
 	h := remoteHost(upstream(), formattest.HostOptions{Subject: authz.Subject{Kind: principal.KindUser, ID: "u1", Name: "alice"}})
 	resp, err := h.Serve(context.Background(), http.MethodGet, whoamiPath, nil, false)
@@ -39,6 +39,9 @@ func TestR_HF_009_WhoamiNamesTheCaller(t *testing.T) {
 	var who struct{ Type, Name string }
 	if resp.Code != http.StatusOK || json.Unmarshal(resp.Body.Bytes(), &who) != nil || who.Type != "user" || who.Name != "alice" {
 		t.Errorf("signed in: %d %s", resp.Code, resp.Body.String())
+	}
+	if h := resp.Header(); h.Get("Cache-Control") != "no-store" || h.Get("ETag") != "" {
+		t.Errorf("signed in: Cache-Control %q, ETag %q, want no-store and none", h.Get("Cache-Control"), h.Get("ETag"))
 	}
 	anon := remoteHost(upstream(), formattest.HostOptions{Subject: authz.Subject{Anonymous: true}})
 	resp, err = anon.Serve(context.Background(), http.MethodGet, whoamiPath, nil, false)

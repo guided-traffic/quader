@@ -151,7 +151,7 @@ func (h hostLogins) Logout(ctx context.Context, _ *formats.Request, tok string) 
 // CodeLogin implements formats.CommandLineLogins: terraform login's authorization code login (R-AUTH-036), offered where the request's
 // endpoint offers it (httpserver.Endpoint.OffersCodeLogin, Q-TF-91): the replicas of the role api serve its two endpoints, whichever
 // replica answers the discovery document. A Bastion's forward gets none: the Bastion's host serves no login, and a Bastion keeps the
-// document for every caller (bastion.md R-BAS-005, R-BAS-013).
+// document for every caller (bastion.md R-BAS-003, R-BAS-013).
 func (h hostLogins) CodeLogin(ctx context.Context, _ *formats.Request) (formats.CodeLogin, bool) {
 	if !httpserver.EndpointFrom(ctx).OffersCodeLogin() || h.a.cliLoginService() == nil {
 		return formats.CodeLogin{}, false

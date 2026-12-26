@@ -322,8 +322,9 @@ the kit's route checks and `FuzzR_ARCH_028_Match`.
 | A write to a path of a route above (`PUT`, `POST` or `DELETE` of a model info, a file) | 405 `method_not_allowed`: a remote is read-only | — |
 | A write to a path of no route above (`POST …/commit/…`, `…/preupload/…`, `api/repos/create`, an LFS batch) | 404 `EntryNotFound`, as every other path ([Q-HF-19](#q-hf-19--a-write-to-a-path-of-no-route-answers-404)); from L3 the write routes of R-HF-021, which answer 405 on a remote | — |
 
-Request kinds (R-REPO-003): `resolve` is the artifact; model info, tree, paths-info and refs are metadata; `whoami-v2` is other. A
-`POST` of `paths-info` is a metadata read: it is answered from the stored listing and sends no `POST` upstream.
+Request kinds (R-REPO-003): `resolve` is the artifact; model info, tree, paths-info and refs are metadata; `whoami-v2` is
+the caller's own answer, `Volatile` and `no-store` (R-HF-009). A `POST` of `paths-info` is a metadata read: it is answered from the stored
+listing and sends no `POST` upstream.
 
 Acceptance criteria (unit, `formattest` example per route; kit check of route matching): every row matches its examples and no other;
 `api/models/a/b/resolve/main/x` is no `resolve` of a model `api/models`, because the name grammar refuses `api` as its first segment.
@@ -513,7 +514,8 @@ carries one. e2e: the `hf` client image has `hf_xet` installed and downloads by 
 ### R-HF-009 · Credentials: the client's and the upstream's
 Priority: **P2** · Covers: PKG-HF-003, PKG-HF-013
 
-Status: **Built** (HF-12): `whoami-v2`, unit `TestR_HF_009_WhoamiNamesTheCaller`; the upstream's token is the engine's `authMode: bearer`.
+Status: **Built** (HF-12): `whoami-v2`, unit `TestR_HF_009_WhoamiNamesTheCaller`, `Volatile` since 2026-12-26 so that a Bastion answers
+each caller its own name ([Q-BAS-10460](../bastion.md#q-bas-10460--an-answer-that-names-its-caller-is-volatile-and-the-kit-asks-two-signed-in-callers)); the upstream's token is the engine's `authMode: bearer`.
 Integration `TestR_HF_009_TheRemotesTokenReadsAModelOnlyItsAccountMayRead` (HF-3). The Hub spelling (HF-TOK): every route declares
 `Route.HubTokenSpelling` ([format.go](../../../internal/formats/huggingface/format.go)); unit
 `TestR_HF_009_EveryRouteOfTheFormatReadsTheHubSpelling` (the dispatcher), `TestR_HF_009_TheHubSpellingIsAQuaderTokenOnlyOnARouteThatDeclaresIt`

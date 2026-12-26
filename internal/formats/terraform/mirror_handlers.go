@@ -40,7 +40,8 @@ func (f Format) mirrorRoutes() []formats.Route {
 		{
 			Name: RouteMirrorVersion, Method: http.MethodGet, Template: "/mirror/v1/{hostname}/{namespace}/{type}/{version}.json", Classes: classes,
 			Examples: []string{"mirror/v1/registry.terraform.io/hashicorp/null/3.2.4.json"},
-			Action:   formats.ActionRead, Kind: formats.Metadata, Handler: f.mirrorVersion, Match: matchMirrorVersion,
+			// Its links carry the download grant of the caller (R-TF-015), so no Bastion keeps it for another (bastion.md R-BAS-013).
+			Action: formats.ActionRead, Kind: formats.Volatile, Handler: f.mirrorVersion, Match: matchMirrorVersion,
 		},
 		{
 			Name: RouteMirrorArchive, Method: http.MethodGet, Template: "/mirror/v1/{hostname}/{namespace}/{type}/{version}/{file}", Classes: classes,

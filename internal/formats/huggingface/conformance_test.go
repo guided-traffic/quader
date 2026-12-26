@@ -292,7 +292,7 @@ func conformance() formattest.Fixture {
 			{Path: RefsPath(testModel), Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testModel}},
 			{Path: ListingPath(testModel, refusedCommit), Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testModel, Version: refusedCommit}},
 			{Path: RevisionInfoPath(testModel, refusedCommit), Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testModel, Version: refusedCommit}},
-			{Path: whoamiPath, Want: formats.PathInfo{Kind: formats.PathComputed}},
+			{Path: whoamiPath, Want: formats.PathInfo{Kind: formats.PathVolatile}},
 			{Path: "", Want: formats.PathInfo{Kind: formats.PathComputed}},
 			{Path: "other/file/x", Want: formats.PathInfo{Kind: formats.PathMetadata}},
 			{Path: "acme/tiny", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: testModel}},
@@ -354,7 +354,7 @@ func conformance() formattest.Fixture {
 		OptionNames: []string{"HF_TOKEN", "--token"},
 		NoContent: map[string]string{
 			RoutePathsInfo:  "a POST, which the checks of a document's headers and of a Bastion's kept answers do not send: its case here only refuses, TestR_HF_005_R_HF_016_PathsInfoAnswersFromTheListing serves it",
-			RouteWhoami:     "the kit's caller is anonymous, and whoami answers 401 to an anonymous caller (R-HF-009); TestR_HF_009_WhoamiNamesTheCaller serves it signed in",
+			RouteWhoami:     "the kit's caller is anonymous, and whoami answers 401 to an anonymous caller (R-HF-009); TestR_HF_009_WhoamiNamesTheCaller and check 38 serve it signed in",
 			RouteXetReconV2: "answers 501 alone, on which hf_xet asks v1 (R-HF-034); its case is local Xet reconstruction by v2",
 			RouteDatasetPathsInfo: "a POST, which the checks of a document's headers and of a Bastion's kept answers do not send: its case here only " +
 				"refuses, TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins serves it",

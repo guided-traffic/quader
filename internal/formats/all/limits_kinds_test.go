@@ -131,7 +131,7 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"huggingface.paths_info.post": formats.Metadata, // a read answered from the stored listing (R-HF-005)
 			"huggingface.refs.get":        formats.Metadata,
 			"huggingface.file.get":        formats.Download,
-			"huggingface.whoami.get":      formats.Computed,
+			"huggingface.whoami.get":      formats.Volatile, // the caller's own name
 			// The routes of L3 (R-HF-021): the writes and their steps, the Xet reads and the pages.
 			"huggingface.repo.create":         formats.Upload,
 			"huggingface.repo.delete":         formats.Delete,
@@ -196,7 +196,7 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"terraform.provider.upload":   formats.Upload,
 			"terraform.signing_key.get":   formats.Computed,
 			"terraform.mirror.index":      formats.Metadata,
-			"terraform.mirror.version":    formats.Metadata,
+			"terraform.mirror.version":    formats.Volatile, // its links carry the caller's download grant
 			"terraform.mirror.archive":    formats.Download,
 		},
 		// A manifest by tag is the document a tag names; by digest it is immutable content, as a blob is (formats/ollama.md R-OLL-003).

@@ -114,7 +114,8 @@ func sharedHeaders() []string {
 // there is a credential) must be rendered by a Volatile route. Every content case that a Metadata or Computed
 // route serves is sent once to a Host seeded as the fixture says, as each of three callers; the status, the body
 // and the validators must be equal. The callers differ in the subject, in the request context and in every
-// request header of callerHeaders that the first answer does not name in Vary. The seed is made once, by the
+// request header of callerHeaders that the first answer does not name in Vary, and each is given download grants of its own, so a
+// document whose links carry its reader's grant differs. A route that refuses the anonymous caller is check 38's. The seed is made once, by the
 // fixture's own subject, so only the rendering is compared and not what a publisher left in the rows.
 func (r *run) shared() {
 	routes := r.f.Routes()
@@ -143,7 +144,7 @@ func (r *run) shared() {
 		if want >= http.StatusBadRequest {
 			continue // an error has no document to share
 		}
-		h := r.contentHost(c, false, nil)
+		h := r.contentHost(c, false, func(o *HostOptions) { o.Grants = callerGrants{} })
 		if c.Seed != nil {
 			if err := c.Seed(h); err != nil {
 				r.failf("content case %q: the seed fails: %v", c.Name, err)

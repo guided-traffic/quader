@@ -267,7 +267,8 @@ func (f Format) buildRoutes() []formats.Route {
 		},
 		{
 			Name: RouteWhoami, Method: http.MethodGet, Template: "/" + whoamiPath, Examples: []string{whoamiPath},
-			Action: formats.ActionRead, Kind: formats.Computed, Handler: f.whoami,
+			// The answer is the caller's own, so no Bastion keeps it for another (bastion.md R-BAS-013).
+			Action: formats.ActionRead, Kind: formats.Volatile, Handler: f.whoami,
 		},
 	}
 	routes = append(routes, f.l3Routes()...)
@@ -478,8 +479,11 @@ func unescapeRevision(seg string) (string, bool) {
 // is what its route serves, of its package (and of its commit where the revision is one); the root and a folder are computed listings;
 // every other path is metadata of no package, which costs a refetch and never freezes a list.
 func (f Format) Classify(p formats.Path) formats.PathInfo {
-	if p.Path == "" || p.Path == whoamiPath {
+	switch p.Path {
+	case "":
 		return formats.PathInfo{Kind: formats.PathComputed}
+	case whoamiPath:
+		return formats.PathInfo{Kind: formats.PathVolatile}
 	}
 	if s, ok := parseStored(p.Path); ok && !p.Folder {
 		switch s.kind {

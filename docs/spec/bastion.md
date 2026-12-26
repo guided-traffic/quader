@@ -950,6 +950,9 @@ recognized Bastion request; no format code is involved, because the dispatcher k
   headers of its own (credential, client, session, forwarded address), except the headers the first answer names in `Vary`, which
   all send alike - and compares status, bytes and validators.
   npm's `-/whoami` and `-/ping` answer by who asks and are `Volatile` since that check found them.
+  **An answer that depends on who asks is never `shared`:** a route that names its caller, or hands out a token or a grant of the
+  caller's, is `Volatile`, also where it refuses the anonymous caller ([Q-BAS-10460](#q-bas-10460--an-answer-that-names-its-caller-is-volatile-and-the-kit-asks-two-signed-in-callers); kit check 38,
+  `TestR_BAS_013_AnAnswerThatDependsOnTheCallerIsEachCallersOwn`).
   *Amended on 2026-11-22, built on 2026-11-22 (R-BAS-082):* `shared` is set for a `200` or `304` of a `Metadata` or `Computed` route
   when `Quader-Bastion-Read` is `full` **or** `Quader-Bastion-Package-Read` is `full`; kit check 21 (R-BAS-086) holds that a reader of
   only the response's package receives what a reader of the whole repository receives. `absent` stays tied to a `full` shape on the
@@ -996,6 +999,9 @@ Acceptance criteria:
 - The kit check passes for npm and NuGet: two `full` subjects receive byte-identical documents and the same ETag on every
   `Metadata` and `Computed` route of the fixture.
 - No response to a request without a valid Bastion token carries a `Quader-Bastion-` header (contract test over the route table).
+- Through one Bastion, two tokens that read the whole repository each get their own name from Hugging Face's `api/whoami-v2` and links
+  with their own grant from the version document of Terraform's mirror, in every round
+  (`TestR_BAS_013_AnAnswerThatDependsOnTheCallerIsEachCallersOwn`, area `bastion`, documents of a few hundred bytes).
 - *Added on 2026-12-16 (LO-55):* a `/files/` read of a virtual repository through a Bastion is the caller's own read of the file its
   members store ([storage.md](storage.md) Q-STOR-795): the member's bytes without `Quader-Resolved-From`; a reader who may read the path
   through no member gets the `404` of a missing file from the main installation on every read, while the Bastion keeps the bytes for a
@@ -1703,7 +1709,7 @@ for the metadata period with each caller for whom the main installation confirme
   caller with a conditional request on every use: the Bastion keeps the caller's last copy in memory only, under (credential
   key, cache key), at most `bastion.cache.private_documents_max_bytes` per replica (a copy counts its body, its headers and a fixed
   overhead), and sends its validator; `304` serves the copy. The cache key holds the values of the headers the copy's own `Vary` names (R-BAS-018). A private copy is never written to the cache backend or to Valkey.
-- **Search** and every other `pass` answer (`Volatile` routes, `-/whoami`) go to the main installation per caller on every
+- **Search** and every other `pass` answer (`Volatile` routes, such as npm's `-/whoami` and Hugging Face's `api/whoami-v2`) go to the main installation per caller on every
   request and are never kept ([Q-BAS-41](#q-bas-41--search-results-go-to-the-main-installation-per-caller)).
 - **`HEAD`** (*added on 2026-11-26 by [Q-BAS-475](#q-bas-475--a-head-of-a-document-is-answered-from-what-the-bastion-keeps),
   built the same day*): a `HEAD` of a document is answered from the shared entry, the caller's copy or the anonymous caller's copy under the
@@ -4350,7 +4356,7 @@ The contract a format keeps so that every Bastion serves it without a decision o
 | Duty | Why the Bastion needs it | Held by |
 |---|---|---|
 | A `Download` route serves immutable bytes for a path, with `Content-Length` and a strong `ETag` that is a content address (`"<hex>"` or `"sha256:<hex>"`) equal to the SHA-256 of the body | the Bastion keeps an artifact under its content address and verifies it; without one it passes the bytes through on every request | kit check 19 |
-| A `Metadata` or `Computed` document is the same for every reader of the whole repository, or the route is `Volatile` | a shared document is served to every `full` reader | kit check 12 (built) |
+| A `Metadata` or `Computed` document is the same for every reader of the whole repository, or the route is `Volatile` | a shared document is served to every `full` reader | kit check 12 (built); a route that refuses the anonymous caller: kit check 38 (built) |
 | A document route answers a conditional request with its own validator `304` | the Bastion revalidates documents with conditional requests; a route that ignores them costs a whole transfer per revalidation | kit check 19 |
 | Every response header of a content route is a representation header of the core, a header of the core's own (a request ID, a rate-limit field), or one of `catalog.Facts.Bastion.ReplayHeaders` | a cached answer replays the representation headers and the declared ones, and drops every other | kit check 19 |
 | Every request header an answer of a content route names in `Vary` is one a Bastion forwards (R-BAS-021); a route that reads a new one adds it to `mainclient.ForwardedHeaders` and to the kit's list | the main installation never sees another, so every caller of a Bastion would get the answer to none | kit check 19 |
@@ -19729,6 +19735,37 @@ read-only: it serves downloads and accepts no uploads."
 **Choice:** (c).
 
 **Applied in the spec:** none; `errs.ReadOnlyDetail` is unchanged.
+
+### Q-BAS-10460 · An answer that names its caller is Volatile, and the kit asks two signed-in callers
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-WHOAMISHARED-1) — selected from the options below; it stands until
+the owner objects. It closes a gap of [Q-BAS-72](#q-bas-72--the-conformance-kit-compares-documents-between-callers-as-check-12).
+
+Context: R-BAS-013, R-BAS-023. Two routes had a kind whose answers a Bastion shares between the readers of a whole repository, and answered
+by who asks. Within `metadata_revalidate_after` a second reader got the first one's answer.
+
+| Route | Was | What the second reader got | Why check 12 did not see it |
+|---|---|---|---|
+| Hugging Face's `api/whoami-v2` | `Computed` | the first reader's name | it refuses the anonymous caller, whom check 12 needs; the fixture lists it in `NoContent` |
+| Terraform's `mirror/v1/…/<version>.json` | `Metadata` | links with the download grant of the first reader's token | the kit's Host minted no grants |
+
+| Option | For | Against |
+|---|---|---|
+| (a) `api/whoami-v2` alone | One line | The mirror's document stays shared, and the next format repeats it |
+| (b) Every route that answers by who asks has the kind `Volatile`, and the kit holds it (chosen) | The kind exists; one rule for every format; found in the unit tier | The mirror's version document is asked of the main installation on every read |
+| (c) The marking derives the class from whether the handler read the caller | No declaration to forget | Every handler reads the caller for its log or its decision, so almost nothing would be shared |
+
+**Choice:** (b). The cost of the mirror is one small document per provider version and `init`; its archive already costs a request, because
+its grant is verified on every read (Q-BAS-563). Without the main installation neither was usable before.
+
+- **Check 12** gives each caller grants of its own, so a kept document that carries one differs.
+- **Check 38** serves what check 12 leaves out (`Volatile` and login routes, routes in `NoContent`, cases that answer `401`) to two signed-in
+  callers. Where their answers differ, the kind must be `Volatile`, and `Cache-Control` must not say `public`, `must-revalidate` or
+  `s-maxage`, with which an HTTP cache may reuse an answer to an authenticated request (RFC 9111 section 3.5).
+
+`ContractVersion` stays 35: no field and no kind is new. **Applied in the spec:** R-BAS-013, R-BAS-023, R-BAS-058;
+[architecture.md](architecture.md) R-ARCH-010 checks 12 and 38; [formats/huggingface.md](formats/huggingface.md) R-HF-009;
+[formats/terraform.md](formats/terraform.md) R-TF-015.
 
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 

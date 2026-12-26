@@ -53,7 +53,7 @@ var kitChecks = [...]Check{
 	CheckRevision, CheckNames, CheckView, CheckShared, CheckAuthzPaths, CheckWiki, CheckAdmission, CheckMalware, CheckSignatures,
 	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted, CheckAbsent, CheckSidecars,
 	CheckWriteRefusals, CheckVersionPlan, CheckExposure, CheckHidden, CheckCopy, CheckPassThrough, CheckFileProperties, CheckDocumentRows,
-	CheckExposedDocuments, CheckTrashTwice, CheckIdentity,
+	CheckExposedDocuments, CheckTrashTwice, CheckIdentity, CheckCaller,
 }
 
 // checkNames are the short names of the checks, by number.
@@ -94,6 +94,7 @@ var checkNames = [...]string{
 	CheckExposedDocuments: "exposed documents",
 	CheckTrashTwice:       "deleted twice",
 	CheckIdentity:         "login routes",
+	CheckCaller:           "caller's answers",
 }
 
 // name is the short name of the check.
@@ -642,6 +643,7 @@ func checkRun(c Check) func(*run) {
 		CheckExposedDocuments: (*run).exposedDocuments,
 		CheckTrashTwice:       (*run).trashTwice,
 		CheckIdentity:         (*run).identity,
+		CheckCaller:           (*run).caller,
 	}[c]
 }
 

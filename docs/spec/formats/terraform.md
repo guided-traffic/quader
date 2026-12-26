@@ -875,7 +875,8 @@ origin addresses unchanged ([Q-TF-11](#q-tf-11--remote-providers-are-served-thro
 - `<hostname>` is the origin registry's host (`registry.terraform.io`); a remote answers only for the host of its upstream (`404`
   otherwise). No binding is needed: the client names the URL in its CLI configuration.
 - `zh:` comes from the upstream's verified `SHA256SUMS` (R-TF-016); `h1:` once the zip is stored. The archive URLs are relative to the
-  version document and carry a grant for a token caller.
+  version document and carry a grant for a token caller, so the document is that caller's own: its route is `Volatile`, and a Bastion asks
+  for it on every read ([Q-BAS-10460](../bastion.md#q-bas-10460--an-answer-that-names-its-caller-is-volatile-and-the-kit-asks-two-signed-in-callers)).
 - A provider of a remote is never served through the registry protocol under Quader's host: its address would change, and with it the
   dependency lock of every configuration.
 

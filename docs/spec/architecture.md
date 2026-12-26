@@ -4597,8 +4597,8 @@ own tests:
 12. For a format with routes: the document of every `Metadata` and `Computed` route that a content case serves is the same
     for a user, a service account and the anonymous caller, on one seeded Host: equal status, equal bytes and equal
     `ETag`, `Content-Type`, `Content-Encoding`, `Vary` and `Cache-Control` (R-BAS-013, Q-BAS-72). A route whose document
-    depends on who asks is `Volatile`. A `Metadata` or `Computed` route without a content case that serves a document and
-    without a `NoContent` entry fails, as in check 7.
+    depends on who asks is `Volatile`. Each caller gets download grants of its own, so a document that carries one differs. A
+    `Metadata` or `Computed` route without a content case that serves a document and without a `NoContent` entry fails, as in check 7.
 13. For a format with routes: every target a handler hands `Host.Authorize`, `Host.CheckOwnership` or
     `PackageWriter.Claim` while the content cases and the change cases run on a local repository, the documents of the
     `Remote` fixture on a remote one and the cases of the `Merge` fixture on a virtual one names the canonical path of what
@@ -4869,6 +4869,13 @@ built in [checks_identity.go](../../internal/formats/formattest/checks_identity.
 37. Login names, for a format with identity routes (`Route.Identity`): each of them answers a caller without a credential alike at a
     repository that exists and at a missing name: status, headers and body, and of a JSON body with random values its members. Skipped by
     a format without an identity route. In process, bytes, milliseconds.
+
+Check 38 is specified with the class `shared` ([Q-BAS-10460](bastion.md#q-bas-10460--an-answer-that-names-its-caller-is-volatile-and-the-kit-asks-two-signed-in-callers),
+built in [checks_caller.go](../../internal/formats/formattest/checks_caller.go)):
+
+38. Caller's answers, for a format with a route that answers two signed-in callers, who both read the whole repository, differently: the
+    route is `Volatile`, and its answer lets no shared HTTP cache keep it. It asks what check 12 leaves out: `Volatile` and identity routes,
+    the routes in `NoContent` and the cases that answer `401`. Skipped by a format without such a route. In process, bytes, milliseconds.
 
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a

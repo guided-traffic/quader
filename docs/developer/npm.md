@@ -92,7 +92,7 @@ with any other package of the format.
 | `publish` | PUT `{name}` | upload, deploy | `handlePublish` | built |
 | `unpublish.put`, `unpublish.delete`, `unpublish.tarball` | PUT, DELETE `{name}/-rev/{rev}`, DELETE `{name}/-/{file}/-rev/{rev}` | delete, delete | `handleUnpublish*` | built |
 | `disttags.get`, `disttag.put`, `disttag.delete` | GET `-/package/{name}/dist-tags`, PUT, DELETE `…/{tag}` | metadata read; admin deploy | `handleDistTags`, `handleDistTagSet`, `handleDistTagDelete` | built |
-| `ping`, `whoami` | GET `-/ping`, `-/whoami` | volatile, read (they answer by who asks, kit check 12) | `handlePing`, `handleWhoami` | built |
+| `ping`, `whoami` | GET `-/ping`, `-/whoami` | volatile, read (they answer by who asks, kit check 38) | `handlePing`, `handleWhoami` | built |
 | `audit.bulk` | POST `-/npm/v1/security/advisories/bulk` | volatile, read | `handleAudit` | built ([Security audit](#security-audit)) |
 | `audit.legacy` | POST `-/npm/v1/security/audits`, `…/audits/quick` | volatile, read | `handleAuditLegacy` | built (501) |
 | `search` | GET `-/v1/search` | volatile, read (the hits are the caller's) | `handleSearch` | built ([Search](#search)) |

@@ -18845,10 +18845,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-512 questions on [spec/bastion.md](spec/bastion.md).
+513 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 512 questions</summary>
+<summary>Q-BAS: 513 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19364,6 +19364,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-1480](spec/bastion.md#q-bas-1480--the-permission-of-a-registrations-patch-is-decided-on-what-the-patch-writes) | The permission of a registration's patch is decided on what the patch writes | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-BAS-5950](spec/bastion.md#q-bas-5950--a-bastion-passes-no-start-of-a-login-on) | A Bastion passes no start of a login on | Decided by the development agent on 2026-12-25 | (b) The pages say which logins work and what to do instead | — |
 | [Q-BAS-5951](spec/bastion.md#q-bas-5951--a-refused-login-gets-the-sentence-of-every-refused-write) | A refused login gets the sentence of every refused write | Decided by the development agent on 2026-12-25 | (c) The sentence stays | — |
+| [Q-BAS-10460](spec/bastion.md#q-bas-10460--an-answer-that-names-its-caller-is-volatile-and-the-kit-asks-two-signed-in-callers) | An answer that names its caller is Volatile, and the kit asks two signed-in callers | Decided by the development agent on 2026-12-26 | (b) Every route that answers by who asks has the kind `Volatile`, and the kit holds it | — |
 
 </details>
 

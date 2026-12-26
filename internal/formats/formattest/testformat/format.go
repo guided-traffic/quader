@@ -124,6 +124,9 @@ const (
 	// "your" groups or marks what the caller may publish does: a Metadata route must answer every caller
 	// that may read everything alike, so check 12 fails it (R-BAS-013).
 	VariesByCaller Defect = "varies-by-caller"
+	// GrantsInDocument lets the package document link its file with the download grant of its reader: a Metadata route would hand one
+	// reader's grant to the next, so check 12 fails it (R-BAS-013).
+	GrantsInDocument Defect = "grants-in-document"
 	// VariesByHeader lets the package document name the client's Npm-Session, a request header it does not name
 	// in Vary: a shared copy keyed by what Vary names would serve one client's document to another, so check 12
 	// fails it (R-BAS-013, Q-BAS-86).
@@ -906,6 +909,9 @@ func (f Format) Routes() []formats.Route {
 	if f.has(string(LogsIn)) {
 		rs = append(rs, f.loginRoute())
 	}
+	if f.has(string(NamesCaller)) {
+		rs = append(rs, f.whoamiRoute())
+	}
 	if f.has(string(UndeclaredReadWithBody)) {
 		rs = append(rs, formats.Route{
 			Name: "tf.search.post", Method: http.MethodPost, Template: "/-/search", Examples: []string{"-/search"},
@@ -1575,6 +1581,13 @@ func (f Format) docGet(ctx context.Context, rq *formats.Request, w http.Response
 	}
 	if f.has(string(VariesByCaller)) {
 		doc = append(append([]byte(nil), doc...), []byte("\n// served to "+rq.Subject.Name)...)
+	}
+	if f.has(string(GrantsInDocument)) {
+		link, err := rq.Host.DownloadGrants().URL(rq, "https://quader.example/file.tgz")
+		if err != nil {
+			return err
+		}
+		doc = append(append([]byte(nil), doc...), []byte("\n// "+link)...)
 	}
 	if f.has(string(VariesByHeader)) {
 		doc = append(append([]byte(nil), doc...), []byte("\n// rendered for "+rq.Header.Get("Npm-Session"))...)

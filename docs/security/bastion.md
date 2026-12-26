@@ -333,6 +333,12 @@ backstop; a Bastion sends none. The code is
 - **A shared document is the same for every full reader.** Kit check 12 sends each `Metadata` and `Computed` document as a user, a
   service account and the anonymous caller, each with its own request context and its own credential, client, session and forwarded
   headers except those the answer names in `Vary`; npm's `-/whoami` and `-/ping`, which differed, are `Volatile`.
+- **An answer that depends on who asks is never shared.** A route that names its caller, or hands out a token or a grant of the caller's, is
+  `Volatile`; kit check 38 asks each such route as two signed-in callers. Before, within a minute of one reader's request
+  (`metadata_revalidate_after`), another reader of the whole repository could get that reader's name from Hugging Face's `api/whoami-v2`,
+  and from the version document of Terraform's mirror links with the download grant of that reader's token: no more than it could read
+  itself, but fetched and recorded as the other. Closed by [Q-BAS-10460](../spec/bastion.md#q-bas-10460--an-answer-that-names-its-caller-is-volatile-and-the-kit-asks-two-signed-in-callers),
+  test `TestR_BAS_013_AnAnswerThatDependsOnTheCallerIsEachCallersOwn`.
 - **A refused read says nothing about the caller's shape.** The marking learns the decision only once a read was allowed, on `/files/` as
   on the format routes, so a refusal carries no `Quader-Bastion-Read`.
 - **The Bastion token cannot write.** A write route (kind `Upload`, `Delete`, `Admin`, or an action other than `read`) is refused before any

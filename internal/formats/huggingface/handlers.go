@@ -553,7 +553,7 @@ func (f Format) writeEntryHeaders(rq *formats.Request, h http.Header, id, commit
 }
 
 // whoami is GET api/whoami-v2 (R-HF-009): the caller's name, so that hf auth login --token accepts a Quader token; 401 for an anonymous
-// caller.
+// caller. It is the caller's own answer: no validator, and nothing between the client and Quader stores it.
 func (f Format) whoami(_ context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name := rq.Subject.Name
 	if rq.Subject.Anonymous || name == "" {
@@ -563,7 +563,16 @@ func (f Format) whoami(_ context.Context, rq *formats.Request, w http.ResponseWr
 	if err != nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "huggingface: whoami does not encode", errs.WithCause(err))
 	}
-	return writeDocument(rq, w, body, "")
+	h := w.Header()
+	h.Set("Content-Type", "application/json")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(http.StatusOK)
+	if rq.Method == http.MethodHead {
+		return nil
+	}
+	_, err = w.Write(body)
+	return err
 }
 
 // writeDocument writes a document the format rendered: JSON, its ETag the SHA-256 of the bytes, answered 304 to a client that holds

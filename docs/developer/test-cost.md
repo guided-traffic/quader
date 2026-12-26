@@ -6979,3 +6979,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 No integration case, no end-to-end case and no client. With 25 formats nothing grows: a zip is read the same whatever format stored it.
 The times of real archives before and after are a measurement, in
 [R-MAL-007](../spec/malware-scanning.md#r-mal-007--the-malware-scanner-what-it-unpacks-and-what-it-hands-to-clamd).
+
+## 326. What asking a route as two signed-in callers adds (SRF-WHOAMISHARED-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Kit, each format's conformance test | check 38: conan, hex, huggingface, npm and terraform are judged, the others skip it after asking their `Volatile` routes; check 12 with grants of the caller | 0.04 s for huggingface, at most 0.01 s for each other format | bytes | none measurable |
+| Unit, `testformat` | `TestR_BAS_013_KitCheck38`; one defect more in the table of check 12 | 0.09 s; the defect one run of the kit | bytes | none measurable |
+| Integration, `bastion` | `TestR_BAS_013_AnAnswerThatDependsOnTheCallerIsEachCallersOwn`: two callers, one Bastion, two rounds | 9.9 s, of which 6 s are the main installation and the Bastion starting | documents of a few hundred bytes | about 10 s in the area's shard |
+
+No client and no end-to-end case. With 25 formats a format adds the milliseconds of check 38; the integration test shows the Bastion's side
+once and gains no case per format.
