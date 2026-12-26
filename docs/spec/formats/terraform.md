@@ -2063,7 +2063,6 @@ Status: **Decided by the owner on 2026-12-10** (the plan's question 1, his choic
 | (a) The CI system's own state (GitLab's `http` backend) | The project that runs the pipeline holds it | No infrastructure | GitLab only |
 | (b) The `s3` backend on a bucket of the installation's object store, `use_lockfile = true` (chosen) | A bucket next to Quader's, not inside Quader | Both clients support it ([Terraform](https://developer.hashicorp.com/terraform/language/backend/s3), [OpenTofu](https://opentofu.org/docs/language/settings/backends/s3/)); a broken Quader can still be repaired by the pipeline | Whether the Ceph object gateway honours `If-None-Match` for the lock file is not verified; the `kubernetes` backend is the fallback |
 | (c) The `kubernetes` backend | A Secret per state, a Lease as the lock | Runners in the cluster reach it | A Secret's size limit |
-| (d) A state backend in Quader | A repository type with locking, encryption, history | One product | 6 to 10 builder-days, and circular: a Quader that fails holds the state needed to repair it |
 
 **Choice:** (b). The provisioning pipeline's snippet ([terraform-provider.md](../terraform-provider.md) R-TFP-012) shows the backend
 block with the bucket as a placeholder.
