@@ -594,14 +594,16 @@ func (q *Queries) DebRemoteFileOf(ctx context.Context, arg DebRemoteFileOfParams
 const debRemoteFilesOfComponent = `-- name: DebRemoteFilesOfComponent :many
 SELECT dir, path, sha256, size FROM deb_remote_files
  WHERE repo_id = $1::bigint AND current
-   AND CASE WHEN $2::text = '' THEN strpos(path, '/') = 0
-            ELSE starts_with(path, $2::text || '/') END
+   AND CASE WHEN $2::boolean THEN true
+            WHEN $3::text = '' THEN strpos(path, '/') = 0
+            ELSE starts_with(path, $3::text || '/') END
  ORDER BY dir, path
 `
 
 type DebRemoteFilesOfComponentParams struct {
-	RepoID    int64
-	Component string
+	RepoID       int64
+	AnyComponent bool
+	Component    string
 }
 
 type DebRemoteFilesOfComponentRow struct {
@@ -612,9 +614,10 @@ type DebRemoteFilesOfComponentRow struct {
 }
 
 // The current files the releases of every directory of a remote list below a component, or at the top of a directory for a flat
-// repository (component ”): the indexes that could list a package file whose rows the gate misses (R-DEB-022, Q-DEB-160).
+// repository (component ”), or all of them (any_component): the indexes that could list a package file whose rows the gate misses
+// (R-DEB-022, Q-DEB-160, Q-DEB-17210).
 func (q *Queries) DebRemoteFilesOfComponent(ctx context.Context, arg DebRemoteFilesOfComponentParams) ([]DebRemoteFilesOfComponentRow, error) {
-	rows, err := q.db.Query(ctx, debRemoteFilesOfComponent, arg.RepoID, arg.Component)
+	rows, err := q.db.Query(ctx, debRemoteFilesOfComponent, arg.RepoID, arg.AnyComponent, arg.Component)
 	if err != nil {
 		return nil, err
 	}

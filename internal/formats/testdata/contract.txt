@@ -562,6 +562,7 @@ formats.PathInfo: field Kind PathKind
 formats.PathInfo: field NameFiltered bool
 formats.PathInfo: field Package string
 formats.PathInfo: field RoutingName string
+formats.PathInfo: field Unnamed bool
 formats.PathInfo: field Version string
 formats.PathKind: method RequestKind() RequestKind
 formats.PathKind: method String() string

@@ -232,9 +232,10 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
   decided by the version with epoch its own control data declares, which its fill wrote as its version row, and one not stored by the
   version its parsed index lists; one not stored that no parsed index lists is refused with a 404 while its package's decision depends
   on the version (R-DEB-036). A file whose control data and the index row of its digest disagree is not stored. The architecture and the
-  extension of a pool file's name are read whatever their case, so `hello_1.0_amd64.DEB` is held to the rules of `hello`. A file whose
-  name has another form names no package, and no rule decides it
-  ([H-2468](#h-2468--a-debian-package-file-whose-name-has-another-form-is-decided-by-no-rule)).
+  extension of a pool file's name are read whatever their case, so `hello_1.0_amd64.DEB` is held to the rules of `hello`. A package file
+  whose name has another form is decided by the package its index row or, once stored, its control data names; one that nothing names is
+  refused in `onlyAllowed`, and with any other rule no byte of it leaves before its control data was read
+  ([Q-DEB-17210](../spec/formats/debian.md#q-deb-17210--a-package-file-of-another-name-is-decided-by-the-package-its-index-or-its-control-data-names)).
 - A remote of a format without package names is decided on the file's path (R-CUR-001): its `section` rules are path patterns whose `*`
   stays within one segment, matched on the cleaned path the dispatcher hands the format (`Request.Path`); `repository.CleanPath`
   answers `400` for a `.`, `..` or empty segment and decodes escapes once, so no spelling of a path goes around a block. Nothing else names such a file: a rule, request, bulk or sync that names a package answers `422`.
@@ -537,18 +538,6 @@ use of an upstream. Live, per case:
 
 The address the limit counts is not kept. What makes it real: an upstream account whose quota or window is a commercial figure.
 
-### H-2468 · A Debian package file whose name has another form is decided by no rule
-
-Component: the delivery decision of a file of a remote (`UndeliveredFile` of [delivery.go](../../internal/formats/delivery.go))
-and the Debian path classification ([paths.go](../../internal/formats/deb/paths.go) `classifyFile`). Subject: a Debian remote with delivery
-rules, mode `onlyAllowed` included, whose archive names its package files in a form of its own, such as `hello-1.0-amd64.deb`.
-Live for a remote of such an archive: all of Elastic's files, a third of Grafana's, some of Brave's, 1Password's and TeamViewer's
-([Q-DEB-11860](../spec/formats/debian.md#q-deb-11860--a-pool-files-name-is-read-whatever-its-case-and-a-name-of-another-form-stays-undecided)).
-Such a name gives no package, and a file without a package is delivered whatever the rules say. Debian's and Ubuntu's archives name every
-package file in the form. A virtual repository over the remote does not list a package the rules refuse, so `apt` does not find it there;
-the file still answers at its address. What makes it real: a rule on a remote of such an archive, and a client that reads the
-remote directly or asks for the file by its path.
-
 ### H-3484 · The site link sends the typed text from the person's browser to the provider's site
 
 Component: the links of the tab Upstream ([name-guide.ts](../../web/src/app/features/repositories/upstream/name-guide.ts), R-CUR-029).
@@ -682,13 +671,14 @@ that must stay unknown to another project, or to the readers of a remote that is
 
 Component: `undelivered` of [delivery_file.go](../../internal/formathost/delivery_file.go) and `memberUndelivered` of
 [virtual_remotes.go](../../internal/formathost/virtual_remotes.go)
-([Q-REPO-2271](../spec/repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read)). Subject: a Debian pool file whose package has a rule on versions or a range. Its version with epoch is known
-only from the stored file or a parsed index (R-DEB-036), so before the cache is read the rules decide the package alone, which they deliver.
+([Q-REPO-2271](../spec/repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read)). Subject: a Debian package file whose package has a rule on versions or a range, or whose name does not say its package. The version with epoch,
+or the package, is known only from the stored file or a parsed index (R-DEB-036), so before the cache is read the rules decide the package
+alone, which they deliver, or nothing.
 
 | Who asks through a virtual repository | Refused and stored | Refused and not stored |
 |---|---|---|
 | A reader who may not fill the member's cache | `403` | `404` |
 | The explanation | `hit` | `miss` or `no-cache-fill` |
 
-What it tells is one bit per name asked, and no digest. What makes it real: a Debian remote with a rule on versions behind a virtual
+What it tells is one bit per name asked, and no digest. What makes it real: a Debian remote with such a file and a rule for it behind a virtual
 repository, and an examined version whose existence there must stay unknown.

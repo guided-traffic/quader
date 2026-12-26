@@ -34,7 +34,9 @@ const (
 
 // fileScopeOf is what a path says about the indexes that list its file: a binary package file below pool/<component>/<x>/<source>/
 // names its component, a .udeb the component's debian-installer section, its name the architecture; a file outside pool/ belongs to a
-// flat repository. ok is false for every other file (a source package's files: a remote parses no Sources index).
+// flat repository. A file whose name does not have the form names no component, and an architecture where the name ends with one
+// (Q-DEB-17210). ok is false for every other file: a pool path of another depth, and a source package's files, which no rule reaches and
+// no Packages index lists.
 func fileScopeOf(repoID int64, p string) (rows.FileScope, bool) {
 	segs := strings.Split(p, "/")
 	file := segs[len(segs)-1]
@@ -43,7 +45,7 @@ func fileScopeOf(repoID int64, p string) (rows.FileScope, bool) {
 	}
 	_, _, arch, ok := fileForm(file)
 	if !ok {
-		return rows.FileScope{}, false
+		return rows.FileScope{RepoID: repoID, AnyComponent: true, Architecture: archAtEnd(file)}, true
 	}
 	sc := rows.FileScope{RepoID: repoID, Architecture: arch}
 	if segs[0] == dirPool {
@@ -58,6 +60,17 @@ func fileScopeOf(repoID int64, p string) (rows.FileScope, bool) {
 	return sc, true
 }
 
+// archAtEnd is the architecture a file name without the form ends with ("hello-1.0-amd64.deb"), "" when it ends with none of Debian's.
+func archAtEnd(file string) string {
+	name := strings.ToLower(file[:len(file)-len(fileExt(file))-1])
+	for _, a := range []string{"all", "amd64", "arm64", "armel", "armhf", "i386", "loong64", "mips64el", "mipsel", "ppc64el", "riscv64", "s390x"} {
+		if rest, ok := strings.CutSuffix(name, a); ok && rest != "" && strings.ContainsRune("-_.+~", rune(rest[len(rest)-1])) {
+			return a
+		}
+	}
+	return ""
+}
+
 // notFoundPeriod is the remote's not-found period (remote.cache.notFoundTtlSeconds, R-REPO-028): how long the gate does not parse a scope
 // again whose parse ran to its end (Q-DEB-163), as the remote does not ask the upstream again for a path it answered 404.
 func notFoundPeriod(rq *formats.Request) time.Duration {
@@ -66,10 +79,12 @@ func notFoundPeriod(rq *formats.Request) time.Duration {
 }
 
 // awaitsParse reports whether the gate waits for the parse of a file's indexes: the file is to be filled (no cached item, not a view of
-// the cache) and its policy compares a digest. A cached file is served as it is: nothing is verified.
+// the cache), and its policy compares a digest or its delivery rules decide it by what the rows name (R-DEB-036). A cached file is served
+// as it is: nothing is verified.
 func awaitsParse(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) bool {
 	st, ok := rq.Repo.Remote()
-	if !ok || rq.CacheView || st.Integrity.ChecksumPolicy != checksumVerifyIfAvailable && st.Integrity.ChecksumPolicy != checksumRequire {
+	verifies := st.Integrity.ChecksumPolicy == checksumVerifyIfAvailable || st.Integrity.ChecksumPolicy == checksumRequire
+	if !ok || rq.CacheView || !verifies && formats.Delivery(rq) == nil {
 		return false
 	}
 	_, cached, err := h.Remote().Cached(ctx, rq, p)
@@ -89,7 +104,11 @@ func (f *Format) parseIndexesOf(ctx context.Context, r *replica, st RemoteStore,
 	if bound <= 0 {
 		bound = reparseBound
 	}
-	key := strconv.FormatInt(sc.RepoID, 10) + "\x00" + sc.Component + "\x00" + sc.Architecture
+	component := sc.Component
+	if sc.AnyComponent {
+		component = "*" // no component is named so
+	}
+	key := strconv.FormatInt(sc.RepoID, 10) + "\x00" + component + "\x00" + sc.Architecture
 	if r.parsed.recent(key, period) {
 		return
 	}

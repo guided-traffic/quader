@@ -60,12 +60,13 @@ type NPMRemoteFacts struct {
 }
 
 // DebRemoteFacts are the columns of the Debian remote kind: whether a parsed index lists the path and, when it does, the digest and
-// size the newest parsed index gives it. The remote adapter's [formats.FactsGate] decides on them (R-DEB-022). Version is the version
-// with its epoch: for a stored file the one of its version row, which the fill took from the file's own control data, else the one the
-// newest parsed index lists for the path, "" when neither is known: the delivery rules decide the file by it, never by its file name,
-// which has no epoch (R-DEB-036).
+// size the newest parsed index gives it. The remote adapter's [formats.FactsGate] decides on them (R-DEB-022). Package and Version, with
+// its epoch, are what the delivery rules decide the file by (R-DEB-036): for a stored file those of its version row, which the fill took
+// from the file's own control data, else those the newest parsed index lists for the path, "" when neither is known and for a source
+// package's file.
 type DebRemoteFacts struct {
 	Known   bool
+	Package string
 	SHA256  [32]byte
 	Size    int64
 	Version string
@@ -92,9 +93,9 @@ type Facts struct {
 // For reports whether the facts were read for the key, so that a check may decide on them.
 func (f Facts) For(k Key) bool { return !k.Zero() && f.Key == k }
 
-// VersionInFacts reports whether the delivery rules decide a file of the kind by the version its facts name, never by the version its
-// path classifies as: a Debian pool file's name has no epoch (`hello_2.0_amd64.deb` is the file of `1:2.0`), while the rules, the
-// catalogue and the index rows hold the version with it (R-DEB-036).
+// VersionInFacts reports whether the delivery rules decide a file of the kind by the package and the version its facts name, never by the
+// version its path classifies as: a Debian pool file's name has no epoch (`hello_2.0_amd64.deb` is the file of `1:2.0`), while the rules,
+// the catalogue and the index rows hold the version with it, and it need not name the package at all (R-DEB-036).
 func (k Kind) VersionInFacts() bool { return k == DebRemote }
 
 // NameVersion spells a version as the file names of the kind spell it: without its epoch for a Debian pool file, as it is otherwise.
@@ -110,23 +111,31 @@ func (k Kind) NameVersion(version string) string {
 	return version
 }
 
-// FileVersion is the version the delivery rules decide a file by (remote-curation.md R-CUR-003 points 1 and 2): the version its path
-// classifies as, or for a file whose key's kind is VersionInFacts the one the facts name. known is false when they name none; read is
-// false when the facts were not read for the key at all, so their silence says nothing (step 5a before the format's gate read them).
-func FileVersion(key Key, classified string, f Facts) (version string, known, read bool) {
-	if !key.Kind.VersionInFacts() || classified == "" {
-		return classified, true, true
-	}
-	version, known = f.DeliveryVersion()
-	return version, known, f.For(key)
+// Subject is what the delivery rules decide a file by (remote-curation.md R-CUR-003 points 1 and 2).
+type Subject struct {
+	Package, Version string
+	// Known is false when the version is not known although the rules decide such a file by one.
+	Known bool
+	// Read is false when the facts were not read for the file, so their silence says nothing: step 5a before the format's gate read them.
+	Read bool
+	// Unnamed marks a package's file of which neither the path nor the facts name the package.
+	Unnamed bool
 }
 
-// DeliveryVersion is the version the facts name for the file, for a kind whose files the rules decide by it (VersionInFacts): the
-// version with its epoch of the stored file's version row, else the one the newest parsed index lists for the path. known is false when
-// the facts were read for such a kind and name none.
-func (f Facts) DeliveryVersion() (version string, known bool) {
-	if f.Key.Kind == DebRemote && f.DebRemote.Version != "" {
-		return f.DebRemote.Version, true
+// FileSubject is the subject of a file: the package and the version its path classifies as, or for a file whose key's kind is
+// VersionInFacts what the facts name. unnamed says that the path is a package's file whose name does not say whose
+// (formats.PathInfo.Unnamed).
+func FileSubject(key Key, pkg, version string, unnamed bool, f Facts) Subject {
+	if !key.Kind.VersionInFacts() || version == "" && !unnamed {
+		return Subject{Package: pkg, Version: version, Known: true, Read: true}
 	}
-	return "", false
+	s := Subject{Package: pkg, Read: f.For(key)}
+	if s.Read {
+		if f.DebRemote.Package != "" {
+			s.Package = f.DebRemote.Package
+		}
+		s.Version, s.Known = f.DebRemote.Version, f.DebRemote.Version != ""
+	}
+	s.Unnamed = s.Package == ""
+	return s
 }

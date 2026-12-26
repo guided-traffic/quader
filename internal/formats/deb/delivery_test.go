@@ -174,3 +174,60 @@ func TestR_DEB_036_ASpellingThatDiffersByCaseAloneIsHeldToTheSameRules(t *testin
 		t.Errorf("a source package's file in onlyAllowed: %d, want 200", code)
 	}
 }
+
+// TestR_DEB_036_AFileOfAnotherNameIsDecidedByThePackageItsIndexLists: a package file whose name is not
+// <package>_<version>_<architecture>.deb is decided by the package and the version its index row names, under a block, a version's block
+// and in onlyAllowed. One no index lists is refused in onlyAllowed, and a source package's file is decided by no rule (R-DEB-036,
+// Q-DEB-17210).
+func TestR_DEB_036_AFileOfAnotherNameIsDecidedByThePackageItsIndexLists(t *testing.T) {
+	const (
+		listed   = "pool/main/h/hello/hello-1.0-amd64.deb"
+		flat     = "binary/hello.deb"
+		unlisted = "pool/main/h/hello/hello-0.9-amd64.deb"
+		source   = "pool/main/h/hello/hello-1.0.tar.xz"
+	)
+	rule := func(kind rc.RuleKind, name, version string, effect rc.Effect) rules.Rule {
+		return rules.Rule{Kind: kind, Name: name, Version: version, Effect: effect}
+	}
+	except := func(r rules.Rule) *formattest.DeliveryRules {
+		return &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{r}}
+	}
+	only := func(r rules.Rule) *formattest.DeliveryRules {
+		return &formattest.DeliveryRules{Mode: rc.OnlyAllowed, Rules: []rules.Rule{r}}
+	}
+	block, blockVersion := except(rule(rc.KindPackage, "hello", "", rc.Block)), except(rule(rc.KindVersion, "hello", "1:1.0", rc.Block))
+	allow, allowOther := only(rule(rc.KindPackage, "hello", "", rc.Allow)), only(rule(rc.KindPackage, "world", "", rc.Allow))
+	for _, tc := range []struct {
+		name  string
+		rules *formattest.DeliveryRules
+		path  string
+		want  int
+	}{
+		{"a block of the package", block, listed, http.StatusForbidden},
+		{"a block of the package, flat", block, flat, http.StatusForbidden},
+		{"a block of the version", blockVersion, listed, http.StatusForbidden},
+		{"a block of another version", except(rule(rc.KindVersion, "hello", "1:2.0", rc.Block)), listed, http.StatusOK},
+		{"the package is allowed", allow, listed, http.StatusOK},
+		{"another package is allowed", allowOther, listed, http.StatusForbidden},
+		{"no index lists it, onlyAllowed", allow, unlisted, http.StatusForbidden},
+		{"a source package's file, onlyAllowed", allowOther, source, http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tw := newTwin()
+			tw.listed(rows.Entry{Package: "hello", Version: "1:1.0", Architecture: "amd64", Path: listed})
+			tw.listed(rows.Entry{Package: "hello", Version: "1:1.0", Architecture: "all", Path: flat})
+			tw.listed(rows.Entry{Package: "hello", Version: "1:1.0", Architecture: "source", Path: source})
+			m := &formattest.MemRemote{Artifacts: map[string][]byte{listed: []byte("1"), flat: []byte("f"), unlisted: []byte("0"), source: []byte("s")}}
+			h := formattest.NewHost(New(), formattest.HostOptions{
+				Class: formats.Remote, Data: twinPort{twinStore: tw}, Resolver: noShadow{}, Remote: m, Delivery: tc.rules,
+			})
+			resp, err := h.Serve(context.Background(), http.MethodGet, tc.path, nil, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.Code != tc.want || (tc.want != http.StatusOK && resp.Header().Get("Cache-Control") != "no-store") {
+				t.Errorf("%s: %d %q %s, want %d", tc.path, resp.Code, resp.Header().Get("Cache-Control"), resp.Body.String(), tc.want)
+			}
+		})
+	}
+}

@@ -75,7 +75,7 @@ APT checks every index's signature, so the class decides whom the client trusts.
 | A version the upstream dropped | downloadable by its pool path while cached, not listed | listed while a remote member holds its file |
 | A version the delivery rules refuse | listed; its download fails with `403` and no reason | not listed |
 
-Rules know a file as `<package>_<version>_<architecture>.deb`; a remote delivers a file named otherwise, as Elastic's are.
+Rules decide a package file by its package and version, whatever the file is called. A remote that delivers only what is allowed refuses a file whose package neither its name nor the archive's index says.
 
 A reader who may not fill a remote member (`remote.cacheFillAction: deploy`, or an endpoint without cache fill) gets an index of what it has cached, signed with the same key. Reading a virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Point clients at a remote to mirror an archive without a key exchange; at a virtual repository when builds must keep what the upstream removed or the remote has delivery rules ([Curating a remote repository](../security/remote-curation.md)). Through a Bastion the snippets name its address.
 

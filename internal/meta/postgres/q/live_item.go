@@ -64,6 +64,7 @@ type GetLiveItemRow struct {
 	FactDebRemoteKnown     bool
 	FactDebRemoteSha256    []byte
 	FactDebRemoteSize      int64
+	FactDebRemotePackage   string
 	FactDebRemoteVersion   string
 	FactNugetStored        bool
 	FactNugetListed        bool
@@ -165,6 +166,7 @@ func (q *Queries) GetLiveItem(ctx context.Context, arg GetLiveItemParams) ([]Get
 			&i.FactDebRemoteKnown,
 			&i.FactDebRemoteSha256,
 			&i.FactDebRemoteSize,
+			&i.FactDebRemotePackage,
 			&i.FactDebRemoteVersion,
 			&i.FactNugetStored,
 			&i.FactNugetListed,

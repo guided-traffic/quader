@@ -47,9 +47,9 @@ func (s *packageSeam) ServeFactsKey(repository.Repository, string) servefacts.Ke
 	return servefacts.Key{}
 }
 
-// DeliveryVersion is the classification's version: the seam's file names carry it.
-func (s *packageSeam) DeliveryVersion(repo repository.Repository, path string, _ servefacts.Facts) (string, bool, bool) {
-	return s.Classify(repo, repository.Cleaned{Path: path}).Version, true, true
+// DeliverySubject is the classification's: the seam's file names carry the version.
+func (s *packageSeam) DeliverySubject(repo repository.Repository, path, pkg string, _ servefacts.Facts) servefacts.Subject {
+	return servefacts.Subject{Package: pkg, Version: s.Classify(repo, repository.Cleaned{Path: path}).Version, Known: true, Read: true}
 }
 
 // ChecksumSidecars: the seam's package format answers none; every other repository is generic.

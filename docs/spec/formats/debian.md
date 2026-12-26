@@ -198,12 +198,13 @@ Priority: **P2** · Covers: PKG-DEB-002, PKG-DEB-013
 - **Classify.** A path below `pool/` or `members/<memberKey>/` whose file name has the form `<package>_<version>_<arch>.<ext>`
   belongs to the package and the version of its name (the version without its epoch, which file names omit). The architecture and the
   extension are read whatever their case, so `hello_1.0_amd64.DEB` of an upstream that ignores case is a file of `hello` too
-  ([Q-DEB-11860](#q-deb-11860--a-pool-files-name-is-read-whatever-its-case-and-a-name-of-another-form-stays-undecided)). Every other path
+  ([Q-DEB-11860](#q-deb-11860--a-pool-files-name-is-read-whatever-its-case)). Every other path
   (release documents, index files, by-hash files, `signing-key.asc`) belongs to no package: it is a coordinate of the
   repository without a package name, which only grants without package patterns cover (R-DEB-004, Q-DEB-20). A pool path whose
   file name does not follow the form has no package and gets the part of its file name before the first `_` as its routing
   name, so that patterns and claims still protect it (R-REPO-003), on a remote addressed directly too: one whose routing name a
-  `global` claim covers, or that is no Debian package name, answers 404 there ([nuget.md](nuget.md) Q-NUGET-266).
+  `global` claim covers, or that is no Debian package name, answers 404 there ([nuget.md](nuget.md) Q-NUGET-266). A binary package file (`.deb`, `.udeb`,
+  `.ddeb`) of such a name is marked (`PathInfo.Unnamed`), so that a remote's rules decide it by what its index names (R-DEB-036).
 - Classification is by path and file name only, never by stored state (R-ARCH-008): a `.deb` in a flat directory is a package
   file, an index name in a flat directory an index file.
 - **The flat root.** For `deb <repo URL> ./` APT requests `<repo URL>/./InRelease` (verified, see
@@ -1219,7 +1220,9 @@ Priority: **P2** · Covers: PKG-DEB-021
   under either policy enqueues `deb-remote-parse` for each index that could list it, has no rows of the hash its current release names
   (the component of the pool path, the architecture of the file name, in every release directory of the remote) and has no parse queued
   or running, and asks the rows again once no such parse runs, waits for its first run or is due for a retry, at most 10 seconds; the
-  gates of one component and architecture in a replica wait on one loop ([Q-DEB-160](#q-deb-160--the-gate-of-a-package-file-whose-index-rows-are-gone-parses-its-indexes-and-waits-10-seconds)). A release
+  gates of one component and architecture in a replica wait on one loop. A file whose name does not say its package could be listed by the
+  indexes of every component, of the architecture its name ends with, else of every architecture. The gate does so under another policy too
+  where the remote has delivery rules, which need the rows ([Q-DEB-160](#q-deb-160--the-gate-of-a-package-file-whose-index-rows-are-gone-parses-its-indexes-and-waits-10-seconds)). A release
   whose document went is fetched again by that parse; a parse that fails ends the wait
   ([Q-DEB-161](#q-deb-161--a-release-or-an-index-that-is-gone-is-fetched-again-by-the-parse)). A scope whose parse ran to its end is
   not parsed again by the gate within the remote's not-found period; a parse that waits for its retry is left to its backoff
@@ -2396,10 +2399,18 @@ answers what `apt search` answers.
   ([Q-CUR-269](../remote-curation.md#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5),
   which records the sizes and the search's times measured on trixie's `main`).
 - **The rules** see a binary package's name (`Package`) and its version; a source package's name is no subject of a rule.
-  A file whose name is not of the form `<package>_<version>_<arch>.<ext>` (R-DEB-003) names no package, so no rule decides it, a source
-  package's files and a binary package under a name of the archive's own alike
-  ([Q-DEB-11860](#q-deb-11860--a-pool-files-name-is-read-whatever-its-case-and-a-name-of-another-form-stays-undecided),
-  [H-2468](../../security/remote-curation.md#h-2468--a-debian-package-file-whose-name-has-another-form-is-decided-by-no-rule)).
+  No rule reaches a source package's files.
+- **A package file is decided by its package, whatever it is called.** The package comes from where the version comes from (next point):
+  the stored file's version row, else the newest parsed index row of the path. A file whose name says another package than that is
+  delivered only when the rules deliver both. One that nothing names yet, by its name, a row or a version row:
+
+  | Mode | What happens |
+  |---|---|
+  | `onlyAllowed` | 403, and the upstream is not asked |
+  | `allExceptBlocked` with a rule | It is fetched and no byte leaves; stored, it is decided by its own control data. One Quader cannot read, or that is not stored, answers 404 with `Cache-Control: no-store` |
+  | no rule | It is delivered |
+
+  ([Q-DEB-17210](#q-deb-17210--a-package-file-of-another-name-is-decided-by-the-package-its-index-or-its-control-data-names)).
 - **A pool file is decided by its version with the epoch.** Its name has none (`hello_2.0_amd64.deb` is the file of `1:2.0`).
   A stored file is held to the version its own control data declares, the one dpkg installs: the fill reads it from the spooled file
   (the remote adapter's `FillInspector`, which streams, `FillStreamer`) and the commit writes it as the file's version row, so it is
@@ -2441,6 +2452,10 @@ Acceptance criteria:
   as soon as its first download answered, before the remote parsed its index, and a version block refuses it with `403`.
 - Unit (`TestR_DEB_036_ASpellingThatDiffersByCaseAloneIsHeldToTheSameRules`): `hello_1.0_amd64.DEB` and its like answer 403 under a block
   of `hello` and in `onlyAllowed` without it, and 404 under a block of a version while no index lists them; a source package's file is served.
+- Unit (`TestR_DEB_036_AFileOfAnotherNameIsDecidedByThePackageItsIndexLists`): `hello-1.0-amd64.deb`, which the index lists as `hello`,
+  under a block, a version's block and in `onlyAllowed`. Integration (area `debremote`, a
+  subtest of `TestR_DEB_036_TheCatalogueSearchesTheIndexesTheRemoteParsed`): the same without a request to the upstream; a file no index lists is decided
+  by its control data, on `/files/` too; a file whose rows went is decided once they are parsed again.
 - End-to-end (the leg `deb`, about 10 s): `apt-get install` through the virtual repository of a refused package answers apt's "Unable to
   locate package", an allowed one installs.
 
@@ -5914,7 +5929,7 @@ set, so nothing is journaled as removed; the setting itself is no narrowing the 
 brings it back with its warning. An RPM remote verifies a stored pair again because the sum it is held under covers the setting.
 **Applied in the spec:** R-DEB-020, R-RPM-017.
 
-### Q-DEB-11860 · A pool file's name is read whatever its case, and a name of another form stays undecided
+### Q-DEB-11860 · A pool file's name is read whatever its case
 
 Status: **Decided by the development agent on 2026-12-26** (package GAP-41) — selected from the options below; it stands until the owner
 objects. **Built:** `fileForm`, `isBinaryPackage` of [paths.go](../../../internal/formats/deb/paths.go).
@@ -5924,10 +5939,10 @@ differs from a package file's by its case alone, which an upstream that ignores 
 
 | Option | For | Against |
 |---|---|---|
-| (a) The architecture and the extension are read whatever their case; a name of another form stays decided by no rule (chosen) | Another spelling of a file meets the file's rules; no archive loses a file | A package under a name of the archive's own passes the rules ([H-2468](../../security/remote-curation.md#h-2468--a-debian-package-file-whose-name-has-another-form-is-decided-by-no-rule)) |
+| (a) The architecture and the extension are read whatever their case (chosen) | Another spelling of a file meets the file's rules; no archive loses a file | A package under a name of the archive's own needs (d) |
 | (b) With any rule, every pool file whose name does not have the form is refused | Nothing passes the rules | Refuses `apt-get source` (R-DEB-029) and every file of the archives below, also of a package a rule allows |
 | (c) (b) for binary packages only | `apt-get source` keeps working | The same archives fail as soon as one rule is set |
-| (d) A name of another form is decided by the package its index row lists | Decides every listed file rightly | A column more in the item lookup's statement, a migration, and an answer for a file no index lists: a change of its own |
+| (d) A name of another form is decided by the package its index row lists | Decides every listed file rightly | A column more in the item lookup's statement, a migration, and an answer for a file no index lists: a change of its own, built since ([Q-DEB-17210](#q-deb-17210--a-package-file-of-another-name-is-decided-by-the-package-its-index-or-its-control-data-names)) |
 
 **Choice:** (a). The version keeps its case, as dpkg tells `1.0A` from `1.0a`; a package name in capitals is no Debian name and answers 404
 (R-DEB-003). Measured once on 2026-12-24 over the indexes of 40 public archives: none of the 1,576 files of Elastic's archive has the
@@ -5952,6 +5967,35 @@ mirror that lacks them makes the update report errors while the upstream is away
 **Choice:** (a). The icon sizes are a fixed list, so a release cannot add to it; a size outside it stays pull-through. `Contents-*`
 stays out: only a client with `apt-file` asks for it ([H-628](#h-628--an-offline-mirror-fails-the-update-of-a-client-with-apt-file)).
 **Applied in the spec:** R-DEB-024, [Mirror discovery](#mirror-discovery).
+
+### Q-DEB-17210 · A package file of another name is decided by the package its index or its control data names
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-DEBNAMEFORM-1) — selected from the options below; it stands until
+the owner objects. **Built:** `FileSubject` of [servefacts.go](../../../internal/servefacts/servefacts.go), `Set.DecideFile` of
+[rules.go](../../../internal/remotecuration/rules/rules.go), `holdUndecided` of
+[delivery_file.go](../../../internal/formathost/delivery_file.go), migration 00374.
+
+Context: some archives name their package files in a form of their own ([Q-DEB-11860](#q-deb-11860--a-pool-files-name-is-read-whatever-its-case)).
+Such a name gives no package, and a file without one passed every rule, in `onlyAllowed` too.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The package is read where the version is: the item lookup's facts for a stored file, the gate's row for another (chosen) | No statement more; a refused file is not fetched | A column of `live_item` |
+| (b) The path is looked up in the rows when a request asks | No column | A second statement for every download (R-ARCH-027), and nothing for a stored file whose rows went |
+| (c) The package is recorded with the item at the fill alone | The file's own word | Every refused file is fetched first |
+
+A file no index lists:
+
+| Option | For | Against |
+|---|---|---|
+| (d) Refused in `onlyAllowed`; with a block it is fetched, held back and decided by its control data (chosen) | Nothing passes a rule; a client with older lists than the remote's still gets what no rule blocks | One fetch of a file that may be refused |
+| (e) Refused in `onlyAllowed`, delivered otherwise | Less code | A blocked package's earlier file passes once |
+| (f) Refused in every mode | Least code | Fails a client with older lists, for a package no rule names |
+
+**Choice:** (a) and (d). Every archive of the measurement keeps working: its names were read from the `Filename` of the archives' own
+indexes, so each has a row. A client that asks before the index is parsed waits for the parse (R-DEB-022). A name that ends with no
+architecture asks the indexes of all of them, at most once per not-found period.
+**Applied in the spec:** R-DEB-003, R-DEB-022, R-DEB-036, [architecture.md](../architecture.md) R-ARCH-008.
 
 ## What this does not cover
 

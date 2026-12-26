@@ -16,7 +16,7 @@ import (
 // finds a package by its name and, unless names only are asked, by a word of its short description, which the parse keeps with Provides
 // (Q-CUR-16); the root level lists the suite and a lookup lists the package's version from the rows. Nothing is read from the upstream.
 // The lookup and the search made before the parse find nothing, and the catalogue does not keep a page that found nothing without asking
-// the upstream (R-CUR-008, Q-CUR-164): the case waits on the catalogue's lookup, not on the rows. About 3 s, the stub archive.
+// the upstream (R-CUR-008, Q-CUR-164): the case waits on the catalogue's lookup, not on the rows. About 3 s, the stub archive, and the case of names_test.go.
 func TestR_DEB_036_TheCatalogueSearchesTheIndexesTheRemoteParsed(t *testing.T) {
 	e := newEnv(t)
 	repo := e.fresh(true)
@@ -92,4 +92,8 @@ func TestR_DEB_036_TheCatalogueSearchesTheIndexesTheRemoteParsed(t *testing.T) {
 	if a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"version":"`+version+`"`) {
 		t.Fatalf("the lookup of %s: %d %s", pkg, a.Status, a.Body)
 	}
+	t.Run("R-DEB-036 a package file of any name is decided by its package", func(t *testing.T) {
+		e := e.at(t)
+		namesDecided(t, e)
+	})
 }

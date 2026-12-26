@@ -65,7 +65,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 func fillIdentity(c formats.CommitEvent, e rows.Entry, listed bool) (name, version string, ok bool, err error) {
 	in := inspected(c)
 	if in == nil {
-		if !listed || e.Architecture == "source" || e.Package == "" || e.Version == "" {
+		if !listed || e.Architecture == archSource || e.Package == "" || e.Version == "" {
 			return "", "", false, nil
 		}
 		return e.Package, e.Version, true, nil

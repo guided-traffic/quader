@@ -169,8 +169,8 @@ func (r rulesRemote) key(rq *formats.Request, p formats.Path) formats.ServeKey {
 	return formats.ServeKey{}
 }
 
-// decide is formathost's decision of a file: by the version servefacts.FileVersion reads, the package's decision while it names none
-// (R-CUR-003, R-DEB-036), and for a format without package names by the path (Q-REPO-545).
+// decide is formathost's decision of a file by its subject (R-CUR-003, R-DEB-036), and for a format without package names by the path
+// (Q-REPO-545).
 func (r rulesRemote) decide(rq *formats.Request, p formats.Path, facts formats.ServeFacts, final bool, kind rules.RefusalKind) error {
 	info := r.f.Classify(p)
 	set := formats.Delivery(rq)
@@ -180,18 +180,15 @@ func (r rulesRemote) decide(rq *formats.Request, p formats.Path, facts formats.S
 		}
 		return nil
 	}
-	if set == nil || info.Package == "" {
-		return nil
-	}
-	version, known, read := servefacts.FileVersion(r.key(rq, p), info.Version, facts)
-	version, d, unknown := set.DecideFile(info.Package, version, known, final && read)
+	f := servefacts.FileSubject(r.key(rq, p), info.Package, info.Version, info.Unnamed, facts)
+	version, d, unknown := set.DecideFile(f, final)
 	switch {
 	case unknown:
-		return rules.VersionUnknown(rq.Repo.Name, info.Package)
+		return rules.FileUnknown(rq.Repo.Name, f.Package, p.Path)
 	case d.Delivered:
 		return nil
 	}
-	return formats.RefusalOf(rq, set, info.Package, version, d.Reason, kind)
+	return formats.RefusalOf(rq, set, f.Package, version, d.Reason, kind)
 }
 
 // fileRefusal is step 5a once more for a file whose name does not carry the version its rules compare, with the facts the format's
@@ -205,7 +202,10 @@ func (r rulesRemote) fileRefusal(ctx context.Context, rq *formats.Request, p for
 	if err != nil {
 		return err
 	}
-	return r.decide(rq, p, facts, true, rules.KindArtifact)
+	if err := r.decide(rq, p, facts, true, rules.KindArtifact); !rules.IsPackageUnknown(err) {
+		return err
+	}
+	return nil // formathost stores the file first and decides it at the serve point by its own control data, which the kit does not keep
 }
 
 func (r rulesRemote) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, error) {

@@ -110,21 +110,27 @@ func TestR_DEB_022_TheIndexesThatListAPackageFile(t *testing.T) {
 		return out
 	}
 	for _, c := range []struct {
-		files           []rows.ReleaseFile
-		component, arch string
-		want            []string
+		files []rows.ReleaseFile
+		scope rows.FileScope
+		want  []string
 	}{
-		{debian, "main", "arm64", []string{"main/binary-arm64/Packages.xz"}},
-		{debian, "main", "all", []string{"main/binary-all/Packages.xz"}},
-		{debian, "main/debian-installer", "amd64", []string{"main/debian-installer/binary-amd64/Packages.xz"}},
-		{debian, "non-free", "amd64", nil},
-		{debian, "", "amd64", nil},
-		{ubuntu, "main", "all", []string{"main/binary-amd64/Packages.gz"}},
-		{flat, "", "amd64", []string{"Packages.gz"}},
-		{flat, "main", "amd64", nil},
+		{debian, rows.FileScope{Component: "main", Architecture: "arm64"}, []string{"main/binary-arm64/Packages.xz"}},
+		{debian, rows.FileScope{Component: "main", Architecture: "all"}, []string{"main/binary-all/Packages.xz"}},
+		{debian, rows.FileScope{Component: "main/debian-installer", Architecture: "amd64"}, []string{"main/debian-installer/binary-amd64/Packages.xz"}},
+		{debian, rows.FileScope{Component: "non-free", Architecture: "amd64"}, nil},
+		{debian, rows.FileScope{Architecture: "amd64"}, nil},
+		{ubuntu, rows.FileScope{Component: "main", Architecture: "all"}, []string{"main/binary-amd64/Packages.gz"}},
+		{flat, rows.FileScope{Architecture: "amd64"}, []string{"Packages.gz"}},
+		{flat, rows.FileScope{Component: "main", Architecture: "amd64"}, nil},
+		{debian, rows.FileScope{AnyComponent: true, Architecture: "arm64"}, []string{"main/binary-arm64/Packages.xz"}},
+		{debian, rows.FileScope{AnyComponent: true, Architecture: "all"}, []string{
+			"contrib/binary-amd64/Packages.xz", "main/binary-all/Packages.xz", "main/debian-installer/binary-amd64/Packages.xz",
+		}},
+		{ubuntu, rows.FileScope{AnyComponent: true}, []string{"main/binary-amd64/Packages.gz", "main/binary-i386/Packages.gz"}},
+		{flat, rows.FileScope{AnyComponent: true}, []string{"Packages.gz"}},
 	} {
-		if got := paths(rows.IndexesForFile(c.files, c.component, c.arch)); !slices.Equal(got, c.want) {
-			t.Errorf("%q %q: %v, want %v", c.component, c.arch, got, c.want)
+		if got := paths(rows.IndexesForFile(c.files, c.scope)); !slices.Equal(got, c.want) {
+			t.Errorf("%+v: %v, want %v", c.scope, got, c.want)
 		}
 	}
 }

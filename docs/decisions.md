@@ -17171,6 +17171,24 @@ Reading `ecosystem_specific` in the decoder by the ecosystem's name (a format's 
 **Spec:** [formats/rpm.md](spec/formats/rpm.md) R-RPM-027, Q-RPM-13830; [vulnerability-scanning.md](spec/vulnerability-scanning.md)
 R-VULN-006, R-VULN-009.
 
+### ADR-923 · A format says that a package file's name does not name the package
+
+**Status:** Decided by the development agent on 2026-12-26
+([Q-DEB-17210](spec/formats/debian.md#q-deb-17210--a-package-file-of-another-name-is-decided-by-the-package-its-index-or-its-control-data-names));
+it stands until the owner objects. An addition: `ContractVersion` stays 35.
+
+**Context.** A path of no package is decided by no delivery rule: an index, a source package's file. A Debian package file under a name of
+the archive's own looked the same to the core, although it belongs to a package.
+
+**Decision.** `formats.PathInfo` gains `Unnamed`, which a format's `Classify` sets for a package's file whose path does not say whose. The
+core decides such a file by the package its serve facts name (`servefacts.FileSubject`).
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the field. Debian alone sets it. The seam of `/files/` answers the whole
+subject (`DeliverySubject`) where it answered the version.
+
+**Alternatives considered.** Deciding every path without a package by its facts (a source package's file has none, and would be refused in
+`onlyAllowed`). A serve-facts kind of its own (the same rows under two names).
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -20202,10 +20220,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-164 questions on [spec/formats/debian.md](spec/formats/debian.md).
+165 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 164 questions</summary>
+<summary>Q-DEB: 165 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20371,8 +20389,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-6676](spec/formats/debian.md#q-deb-6676--a-script-is-shown-as-plain-text-in-the-order-of-its-bytes-and-what-was-left-out-is-counted) | A script is shown as plain text in the order of its bytes, and what was left out is counted | Decided by the development agent on 2026-12-26 | — | — |
 | [Q-DEB-6677](spec/formats/debian.md#q-deb-6677--every-stored-package-file-is-read-again-once-for-its-scripts) | Every stored package file is read again once for its scripts | Decided by the development agent on 2026-12-26 | (a) The reader's version is raised, and the task `describe` reads every file again | — |
 | [Q-DEB-7390](spec/formats/debian.md#q-deb-7390--switching-acceptexpiredkeys-off-verifies-the-releases-of-expired-keys-again) | Switching `acceptExpiredKeys` off verifies the releases of expired keys again | Decided by the development agent on 2026-12-26 | (a) The change clears `verified_by` of what a key that has expired verified, as the removal of that key does, and the job verifies it again | — |
-| [Q-DEB-11860](spec/formats/debian.md#q-deb-11860--a-pool-files-name-is-read-whatever-its-case-and-a-name-of-another-form-stays-undecided) | A pool file's name is read whatever its case, and a name of another form stays undecided | Decided by the development agent on 2026-12-26 | (a) The architecture and the extension are read whatever their case; a name of another form stays decided by no rule | — |
+| [Q-DEB-11860](spec/formats/debian.md#q-deb-11860--a-pool-files-name-is-read-whatever-its-case) | A pool file's name is read whatever its case | Decided by the development agent on 2026-12-26 | (a) The architecture and the extension are read whatever their case | — |
 | [Q-DEB-12660](spec/formats/debian.md#q-deb-12660--a-mirror-keeps-the-dep11-and-cnf-files-its-releases-list-without-a-setting) | A mirror keeps the `dep11` and `cnf` files its releases list, without a setting | Decided by the development agent on 2026-12-26 | (a) The metadata and commands of the named components and architectures and the icons, always | — |
+| [Q-DEB-17210](spec/formats/debian.md#q-deb-17210--a-package-file-of-another-name-is-decided-by-the-package-its-index-or-its-control-data-names) | A package file of another name is decided by the package its index or its control data names | Decided by the development agent on 2026-12-26 | (a) The package is read where the version is: the item lookup's facts for a stored file, the gate's row for another; (d) Refused in `onlyAllowed`; with a block it is fetched, held back and decided by its control data | [ADR-923](#adr-923--a-format-says-that-a-package-files-name-does-not-name-the-package) |
 
 </details>
 

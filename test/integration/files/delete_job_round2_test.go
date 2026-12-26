@@ -204,9 +204,9 @@ func (s *ownershipSeam) ServeFactsKey(repository.Repository, string) servefacts.
 	return servefacts.Key{}
 }
 
-// DeliveryVersion is the classification's: a generic repository's file has no version.
-func (s *ownershipSeam) DeliveryVersion(repository.Repository, string, servefacts.Facts) (string, bool, bool) {
-	return "", true, true
+// DeliverySubject is the classification's: a generic repository's file has no version.
+func (s *ownershipSeam) DeliverySubject(_ repository.Repository, _, pkg string, _ servefacts.Facts) servefacts.Subject {
+	return servefacts.Subject{Package: pkg, Known: true, Read: true}
 }
 
 func (s *ownershipSeam) RawDeploy(repository.Repository) error { return nil }

@@ -583,15 +583,16 @@ func (s *FilesSeam) Unexposed(ctx context.Context, repo repository.Repository, x
 	}, paths)
 }
 
-// DeliveryVersion implements [files.Formats]: the version the delivery rules decide a stored file by, read from the facts of its
-// lookup where the file's name does not carry it (servefacts.FileVersion, R-DEB-036).
-func (s *FilesSeam) DeliveryVersion(repo repository.Repository, path string, facts servefacts.Facts) (version string, known, read bool) {
+// DeliverySubject implements [files.Formats]: what the delivery rules decide a stored file by, read from the facts of its lookup where
+// the file's name does not carry it (servefacts.FileSubject, R-DEB-036).
+func (s *FilesSeam) DeliverySubject(repo repository.Repository, path, pkg string, facts servefacts.Facts) servefacts.Subject {
 	f, ok := s.d.lookup(repo.Format)
 	if !ok {
-		return "", false, false
+		return servefacts.Subject{Package: pkg}
 	}
 	p := formats.Path{Path: path}
-	return servefacts.FileVersion(serveKeyOf(repoRef(repo), p), f.Classify(p).Version, facts)
+	info := f.Classify(p)
+	return servefacts.FileSubject(serveKeyOf(repoRef(repo), p), pkg, info.Version, info.Unnamed, facts)
 }
 
 // ServeFactsKey implements [files.Formats]: the rows the format's ServeCheck decides on for a path, read by the item lookup.

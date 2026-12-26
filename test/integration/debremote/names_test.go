@@ -1,0 +1,168 @@
+//go:build integration
+
+package debremote
+
+import (
+	"bytes"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/ProtonMail/go-crypto/openpgp"
+	"github.com/ProtonMail/go-crypto/openpgp/clearsign"
+
+	"github.com/guided-traffic/quader/test/debstub/debgen"
+	"github.com/guided-traffic/quader/test/integration/testenv"
+)
+
+// tinyArchive is an upstream of one suite, dists/edge, with an InRelease no key verifies, whose files a test names: it counts the requests per path.
+type tinyArchive struct {
+	files map[string][]byte
+	mu    sync.Mutex
+	seen  map[string]int
+}
+
+func (a *tinyArchive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	p := strings.TrimPrefix(r.URL.Path, "/")
+	a.mu.Lock()
+	a.seen[p]++
+	a.mu.Unlock()
+	b, ok := a.files[p]
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	_, _ = w.Write(b)
+}
+
+func (a *tinyArchive) requests(p string) int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.seen[p]
+}
+
+// newTinyArchive builds the archive of the files listed (path to package) in dists/edge's Packages of main, and the files beside.
+func newTinyArchive(t *testing.T, listed map[string]debgen.Spec, beside map[string][]byte) *tinyArchive {
+	t.Helper()
+	a := &tinyArchive{files: map[string][]byte{}, seen: map[string]int{}}
+	var index strings.Builder
+	for p, spec := range listed {
+		a.files[p] = buildDeb(t, spec)
+		index.WriteString("Package: " + spec.Package + "\nVersion: " + spec.Version + "\nArchitecture: " + spec.Architecture + "\nFilename: " + p +
+			"\nSize: " + strconv.Itoa(len(a.files[p])) + "\nSHA256: " + sum(a.files[p]) + "\nDescription: a test package\n\n")
+	}
+	for p, b := range beside {
+		a.files[p] = b
+	}
+	a.files["dists/edge/"+packages] = []byte(index.String())
+	a.files["dists/edge/InRelease"] = clearSigned(t, "Suite: edge\nCodename: edge\nComponents: main\nArchitectures: amd64\nDate: "+
+		time.Now().UTC().Format("Mon, 02 Jan 2006 15:04:05 UTC")+"\nSHA256:\n "+sum([]byte(index.String()))+" "+strconv.Itoa(index.Len())+" "+packages+"\n")
+	return a
+}
+
+// clearSigned signs the text with a key of its own, which no remote knows.
+func clearSigned(t *testing.T, text string) []byte {
+	t.Helper()
+	key, err := openpgp.NewEntity("tiny archive", "", "tiny@quader.invalid", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	w, err := clearsign.Encode(&out, key.PrivateKey, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = w.Write([]byte(text)); err == nil {
+		err = w.Close()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+func buildDeb(t *testing.T, spec debgen.Spec) []byte {
+	t.Helper()
+	p, err := debgen.Build(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p.Bytes
+}
+
+// tinyRemote creates a remote of the archive with the rules, reads its release and its index as `apt-get update` does, and waits for the
+// rows.
+func (e *denv) tinyRemote(key string, a *tinyArchive, mode string, rule testenv.Rule) {
+	e.t.Helper()
+	srv := httptest.NewServer(a)
+	e.t.Cleanup(srv.Close)
+	st, _, raw := e.api(http.MethodPost, reposPath, map[string]any{
+		"key": key, "class": "remote", "format": "deb",
+		"remote": map[string]any{"url": srv.URL + "/", "delivery": map[string]any{"mode": mode}},
+	})
+	if st != http.StatusCreated {
+		e.t.Fatalf("create %s: %d %s", key, st, raw)
+	}
+	e.st.MustPutDeliveryRule(e.r, e.admin, key, rule)
+	e.st.WaitDelivered(e.t, e.r, e.admin, key, rule.Name, "", rule.Effect == "allow")
+	for _, p := range []string{"dists/edge/InRelease", "dists/edge/" + packages} {
+		if r := e.get(key, p); r.Status != http.StatusOK {
+			e.t.Fatalf("%s: %s: %d %s", key, p, r.Status, r.Body)
+		}
+	}
+	id := e.repoID(key)
+	eventually(e.t, 10*time.Second, "the rows of "+key, func() bool { return e.liveRows(id, "") > 0 })
+}
+
+// namesDecided: a package file whose name does not say its package is decided by the package its index row names before the upstream is
+// asked, and one no index lists by its own control data once it is stored, on the protocol and on /files/; onlyAllowed refuses the second
+// without a request (R-DEB-036, Q-DEB-17210). Two remotes of a test's installation, seven files of a kilobyte.
+func namesDecided(t *testing.T, e *denv) {
+	t.Helper()
+	const (
+		listed, other = "pool/tool-1.0-amd64.deb", "pool/other-1.0-amd64.deb"
+		old, unread   = "pool/tool-0.9-amd64.deb", "pool/broken.deb"
+	)
+	tool := debgen.Spec{Package: "tool", Version: "1:1.0", Architecture: "amd64"}
+	before := tool
+	before.Version = "1:0.9"
+	archive := func() *tinyArchive {
+		return newTinyArchive(t, map[string]debgen.Spec{listed: tool, other: {Package: "other", Version: "1.0", Architecture: "amd64"}},
+			map[string][]byte{old: buildDeb(t, before), unread: []byte("no package")})
+	}
+	check := func(repo string, a *tinyArchive, p string, status, requests int) {
+		t.Helper()
+		r := e.get(repo, p)
+		if r.Status != status || a.requests(p) != requests {
+			t.Errorf("%s: %s: %d after %d requests, want %d after %d: %.300s", repo, p, r.Status, a.requests(p), status, requests, r.Body)
+		}
+		if status == http.StatusForbidden && r.Code(t) != "not_allowed_in_repository" {
+			t.Errorf("%s: %s: %s", repo, p, r.Body)
+		}
+	}
+
+	blocked := archive()
+	e.tinyRemote("deb-blocked", blocked, "allExceptBlocked", testenv.PackageRule("tool", "block"))
+	check("deb-blocked", blocked, listed, http.StatusForbidden, 0)
+	check("deb-blocked", blocked, other, http.StatusOK, 1)
+	check("deb-blocked", blocked, old, http.StatusForbidden, 1)
+	check("deb-blocked", blocked, old, http.StatusForbidden, 1) // the stored file
+	check("deb-blocked", blocked, unread, http.StatusNotFound, 1)
+	if r := e.st.Do(e.r, http.MethodGet, "/files/"+project+"/deb-blocked/"+old, e.admin, nil); r.Status != http.StatusForbidden {
+		t.Errorf("/files/: %d %s, want 403", r.Status, r.Body)
+	}
+
+	allowed := archive()
+	e.tinyRemote("deb-allowed", allowed, "onlyAllowed", testenv.PackageRule("tool", "allow"))
+	// The rows went with the index, as the cache cleanup leaves them: the gate has them parsed again (Q-DEB-160).
+	id := e.repoID("deb-allowed")
+	e.parsesSettled(id)
+	e.st.Exec(`DELETE FROM deb_remote_indexes WHERE repo_id = $1`, id)
+	check("deb-allowed", allowed, listed, http.StatusOK, 1)
+	check("deb-allowed", allowed, other, http.StatusForbidden, 0)
+	check("deb-allowed", allowed, old, http.StatusForbidden, 0)
+}

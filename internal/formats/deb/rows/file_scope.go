@@ -1,6 +1,9 @@
 package rows
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // FileScope is what the path of a binary package file of a remote says about the indexes that list it (formats/debian.md R-DEB-022,
 // Q-DEB-160): a pool path names the component, the file name the architecture, and no path names a suite, so every release directory of
@@ -10,7 +13,11 @@ type FileScope struct {
 	// Component is the component of a file below pool/ ("main"; "main/debian-installer" for a .udeb), "" for a file of a flat
 	// repository, which the indexes at the top of its release directory list.
 	Component string
-	// Architecture is the architecture of the file's name: "amd64", or "all" for an architecture-independent package.
+	// AnyComponent says that the path names no component: the indexes of every component and of a flat repository are asked, and Component
+	// is "" (a file whose name does not say its package, Q-DEB-17210).
+	AnyComponent bool
+	// Architecture is the architecture of the file's name: "amd64", or "all" for an architecture-independent package. "" is a name that says
+	// none: the indexes of every architecture are asked.
 	Architecture string
 }
 
@@ -51,33 +58,38 @@ func ScopeState(list []IndexParse) ParseState {
 	return st
 }
 
-// IndexesForFile lists the Packages indexes of a release that list a binary package file of the component and the architecture, each as
-// the variant the parse prefers: the component's index of the architecture; for an architecture-independent file the component's
-// binary-all index when the release lists one, else the index of the first architecture by name, since every architecture's index
-// lists the architecture-independent packages; for a flat repository (component "") the indexes at the top of the directory.
-func IndexesForFile(files []ReleaseFile, component, arch string) []IndexRef {
-	var out, first []IndexRef
+// IndexesForFile lists the Packages indexes of a release that list a binary package file of the scope, each as the variant the parse
+// prefers: the component's index of the architecture; for an architecture-independent file the component's binary-all index when the
+// release lists one, else the index of the first architecture by name, since every architecture's index lists the
+// architecture-independent packages; for a flat repository (component "") the indexes at the top of the directory.
+func IndexesForFile(files []ReleaseFile, sc FileScope) []IndexRef {
+	var out []IndexRef
+	first := map[string]IndexRef{} // the first index of a component without a binary-all one, for an architecture-independent file
+	ofAll := map[string]bool{}
 	for _, ref := range PreferredIndexes(files, false) {
-		parts := strings.Split(ref.Path, "/")
-		if len(parts) < 3 {
-			if component == "" {
-				out = append(out, ref)
+		component, arch := "", ""
+		if parts := strings.Split(ref.Path, "/"); len(parts) >= 3 {
+			a, ok := strings.CutPrefix(parts[len(parts)-2], "binary-")
+			if !ok {
+				continue
 			}
+			component, arch = strings.Join(parts[:len(parts)-2], "/"), a
+		}
+		if !sc.AnyComponent && component != sc.Component {
 			continue
 		}
-		a, ok := strings.CutPrefix(parts[len(parts)-2], "binary-")
-		if component == "" || !ok || strings.Join(parts[:len(parts)-2], "/") != component {
-			continue
+		switch _, seen := first[component]; {
+		case component == "" || sc.Architecture == "" || arch == sc.Architecture:
+			out, ofAll[component] = append(out, ref), true
+		case sc.Architecture == "all" && !seen:
+			first[component] = ref // the refs are sorted by path, so the first is the first architecture by name
 		}
-		switch {
-		case a == arch:
+	}
+	for component, ref := range first {
+		if !ofAll[component] {
 			out = append(out, ref)
-		case arch == "all" && first == nil:
-			first = []IndexRef{ref} // the refs are sorted by path, so the first is the first architecture by name
 		}
 	}
-	if arch == "all" && len(out) == 0 {
-		return first
-	}
+	slices.SortFunc(out, func(a, b IndexRef) int { return strings.Compare(a.Path, b.Path) })
 	return out
 }

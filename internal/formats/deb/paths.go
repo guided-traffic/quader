@@ -154,7 +154,8 @@ func reservedFirst(seg string) bool {
 // A path below pool/ or members/<memberKey>/ whose file name has the form <package>_<version>_<arch>.<ext> belongs to the package
 // and the version of its name (the version without its epoch, which file names omit). A path of that kind whose name does not have
 // the form has no package and gets the part of its file name before the first '_' as its routing name, so that patterns and claims
-// still protect it. Every other path (release documents, index files, by-hash files, the signing key) is a coordinate of the
+// still protect it; a binary package's is marked, so that a remote's rules decide it by the package its index lists (R-DEB-036). Every
+// other path (release documents, index files, by-hash files, the signing key) is a coordinate of the
 // repository without a package name, which only grants without package patterns cover (Q-DEB-20).
 func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	segs := strings.Split(p.Path, "/")
@@ -198,7 +199,7 @@ func classifyFile(segs []string) formats.PathInfo {
 	if pkg, version, _, ok := fileForm(file); ok {
 		return formats.PathInfo{Kind: formats.Content, Package: pkg, Version: version}
 	}
-	info := formats.PathInfo{Kind: formats.Content}
+	info := formats.PathInfo{Kind: formats.Content, Unnamed: isBinaryPackage(file)}
 	if name, _, found := strings.Cut(file, "_"); found && name != "" {
 		info.RoutingName = name
 	}

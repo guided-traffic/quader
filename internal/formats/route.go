@@ -623,6 +623,9 @@ type PathInfo struct {
 	// RoutingName is the name a format derives for an artifact that belongs to no
 	// package, so that patterns, claims and pin rules can protect it.
 	RoutingName string
+	// Unnamed marks a package's file whose path does not say whose: Package is "", and the delivery rules decide it by the package its
+	// facts name (servefacts.FileSubject, R-DEB-036). A path of no package at all is not one.
+	Unnamed bool
 	// NameFiltered marks a path in no package that is a document of many names the format
 	// serves each caller filtered to the names it may read (a Conda subdir's index or shard,
 	// a Cargo search): a virtual repository's plan of it, and the resolution explanation of

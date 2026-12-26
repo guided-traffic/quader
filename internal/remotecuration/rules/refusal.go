@@ -130,12 +130,23 @@ func EventReason(r rc.Reason) string {
 	return "blocked"
 }
 
-// VersionUnknown is the answer for a file of a remote whose version is not known while the rules decide its package by the version
-// (R-DEB-036): no index the repository read names the file's version, so no rule can be held against it. It is a 404 with
-// Cache-Control: no-store, so the client asks again once the repository has read the index that lists the file. It is no refusal of the
-// rules and is not recorded as one.
-func VersionUnknown(repo qname.Repo, name string) error {
+// errPackageUnknown is the cause of a [FileUnknown] that names no package.
+var errPackageUnknown = errors.New("rules: nothing read names the package of the file")
+
+// IsPackageUnknown reports whether err is a [FileUnknown] of a file whose package is not known.
+func IsPackageUnknown(err error) bool { return errors.Is(err, errPackageUnknown) }
+
+// FileUnknown is the answer for a file of a remote no rule can be held against (R-DEB-036): no index the repository read names its
+// version, or for a file whose name does not say its package (name "") its package. It is a 404 with Cache-Control: no-store, so the
+// client asks again once the repository has read the index that lists the file. It is no refusal of the rules and is not recorded as one.
+func FileUnknown(repo qname.Repo, name, path string) error {
+	noStore := errs.WithHeader("Cache-Control", "no-store")
+	if name == "" {
+		return errs.E(errs.NotFound, errs.CodeNotFound,
+			"The package of "+path+" is not known: no index "+repo.String()+" has read lists the file, and its delivery rules decide by the "+
+				"package. Read the repository's index first.", noStore, errs.WithCause(errPackageUnknown))
+	}
 	return errs.E(errs.NotFound, errs.CodeNotFound,
 		"The version of this file of "+name+" is not known: no index "+repo.String()+" has read lists it, and its delivery rules decide "+name+
-			" by the version. Read the repository's index first.", errs.WithHeader("Cache-Control", "no-store"))
+			" by the version. Read the repository's index first.", noStore)
 }

@@ -74,7 +74,9 @@ func (s remoteStore) fileParses(ctx context.Context, sc rows.FileScope) ([]Parse
 	var parsed []q.DebRemoteIndexesOfDirsRow
 	err := s.g().read(ctx, nil, func(qs *q.Queries) error {
 		var err error
-		files, err = qs.DebRemoteFilesOfComponent(ctx, q.DebRemoteFilesOfComponentParams{RepoID: sc.RepoID, Component: sc.Component})
+		files, err = qs.DebRemoteFilesOfComponent(ctx, q.DebRemoteFilesOfComponentParams{
+			RepoID: sc.RepoID, AnyComponent: sc.AnyComponent, Component: sc.Component,
+		})
 		if err != nil || len(files) == 0 {
 			return err
 		}
@@ -101,7 +103,7 @@ func (s remoteStore) fileParses(ctx context.Context, sc rows.FileScope) ([]Parse
 		for ; i < len(files) && files[i].Dir == dir; i++ {
 			list = append(list, rows.ReleaseFile{Path: files[i].Path, SHA256: sum32(files[i].Sha256), Size: files[i].Size})
 		}
-		for _, ref := range rows.IndexesForFile(list, sc.Component, sc.Architecture) {
+		for _, ref := range rows.IndexesForFile(list, sc) {
 			if sha, ok := have[[2]string{dir, ref.Path}]; !ok || sha != ref.SHA256 {
 				out = append(out, ParseArgs{RepoID: sc.RepoID, Dir: dir, Path: ref.Path})
 			}

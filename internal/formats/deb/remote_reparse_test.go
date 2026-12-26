@@ -382,7 +382,7 @@ func TestR_DEB_022_AFillLeavesAParseThatWaitsForItsRetryToItsBackoff(t *testing.
 func TestR_DEB_022_APackageFilesPathNamesTheIndexesThatListIt(t *testing.T) {
 	for p, want := range map[string]rows.FileScope{
 		"pool/main/h/hello/hello_1.0_amd64.deb":         {RepoID: 3, Component: "main", Architecture: "amd64"},
-		"pool/contrib/t/tool/tool_2:1.0_all.deb":        {},
+		"pool/contrib/t/tool/tool_2:1.0_all.deb":        {RepoID: 3, AnyComponent: true, Architecture: "all"},
 		"pool/contrib/t/tool/tool_1.0_all.deb":          {RepoID: 3, Component: "contrib", Architecture: "all"},
 		"pool/updates/main/o/ssl/ssl_3.0_arm64.deb":     {RepoID: 3, Component: "updates/main", Architecture: "arm64"},
 		"pool/main/d/di/di-utils_1.2_amd64.udeb":        {RepoID: 3, Component: "main/debian-installer", Architecture: "amd64"},
@@ -392,7 +392,10 @@ func TestR_DEB_022_APackageFilesPathNamesTheIndexesThatListIt(t *testing.T) {
 		"pool/main/hello_1.0_amd64.deb":                 {},
 		"pool/main/h/hello/hello_1.0.dsc":               {},
 		"pool/main/h/hello/hello_1.0.orig.tar.gz":       {},
-		"pool/main/h/hello/hello.deb":                   {},
+		"pool/main/h/hello/hello.deb":                   {RepoID: 3, AnyComponent: true},
+		"pool/main/hello-1.0-amd64.deb":                 {RepoID: 3, AnyComponent: true, Architecture: "amd64"},
+		"binary/Hello_1.0-ALL.deb":                      {RepoID: 3, AnyComponent: true, Architecture: "all"},
+		"binary/install.deb":                            {RepoID: 3, AnyComponent: true},
 	} {
 		got, ok := fileScopeOf(3, p)
 		if ok != (want != rows.FileScope{}) || got != want {

@@ -2267,3 +2267,11 @@ entry's documentation is. The rows are written with the version's row of `ansibl
 with the version. Export class `transient` (R-BAK-004): the reindex reads them again. The statements are `AnsibleFragment*` and
 `AnsibleVersionRequirement` in [ansible_docs.sql](../../internal/meta/postgres/queries/ansible_docs.sql). Expand phase only, nothing is filled:
 `docgen.Version` was raised, so the task `describe` queues the reindex.
+
+## The package of a Debian remote's file in the item lookup (00374)
+
+[00374_deb_remote_package](../../internal/meta/postgres/migrations/00374_deb_remote_package.sql) creates `live_item` anew with the column
+`fact_deb_remote_package`
+([Q-DEB-17210](../spec/formats/debian.md#q-deb-17210--a-package-file-of-another-name-is-decided-by-the-package-its-index-or-its-control-data-names)):
+package and version are the version row's of a stored file, else those of the newest parsed index that lists the path, and `''` for a source
+package's file. The scan side is [q/live_item.go](../../internal/meta/postgres/q/live_item.go). Expand phase only, no table changes.

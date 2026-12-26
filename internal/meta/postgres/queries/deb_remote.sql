@@ -371,10 +371,12 @@ SELECT EXISTS (
 
 -- name: DebRemoteFilesOfComponent :many
 -- The current files the releases of every directory of a remote list below a component, or at the top of a directory for a flat
--- repository (component ''): the indexes that could list a package file whose rows the gate misses (R-DEB-022, Q-DEB-160).
+-- repository (component ''), or all of them (any_component): the indexes that could list a package file whose rows the gate misses
+-- (R-DEB-022, Q-DEB-160, Q-DEB-17210).
 SELECT dir, path, sha256, size FROM deb_remote_files
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND current
-   AND CASE WHEN sqlc.arg(component)::text = '' THEN strpos(path, '/') = 0
+   AND CASE WHEN sqlc.arg(any_component)::boolean THEN true
+            WHEN sqlc.arg(component)::text = '' THEN strpos(path, '/') = 0
             ELSE starts_with(path, sqlc.arg(component)::text || '/') END
  ORDER BY dir, path;
 

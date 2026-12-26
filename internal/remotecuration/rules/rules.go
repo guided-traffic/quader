@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/servefacts"
 )
 
 // Rule is one delivery rule as the store holds it (R-CUR-006): a subject and an effect. The subject's members are in their canonical
@@ -332,21 +333,25 @@ func (s *Set) VersionDecides(name string) bool {
 	return p != nil && (len(p.versions) > 0 || p.rng != nil)
 }
 
-// DecideFile is the decision for a file of a package (R-CUR-003 points 1 and 2): by its version when it is known, by the package alone
-// for a file of no version. A file whose version is not known is decided by the package alone when the package's decision does not
-// depend on the version; when it does, unknown is true once the caller holds all it will read of the file (final), and the caller
-// refuses it with [VersionUnknown] (R-DEB-036). version is the version decided, "" for the package's decision.
-func (s *Set) DecideFile(name, version string, known, final bool) (decided string, d rc.Decision, unknown bool) {
-	if !known {
-		if final && s.VersionDecides(name) {
-			return "", rc.Decision{}, true
-		}
-		version = ""
+// DecideFile is the decision of a file of the repository (R-CUR-003 points 1 and 2) by its subject (servefacts.FileSubject). While the
+// version is not known the file is decided by its package alone. final says that what the caller read is all it will read: unknown then
+// reports a file no rule can be held against, which the caller refuses with [FileUnknown] (R-DEB-036): one of a package decided by its
+// version, or one nothing names the package of while the mode delivers what no rule blocks. Where the mode delivers only what is allowed,
+// such a file is not. version is the version decided, "" for the package's decision; a file of no package is decided by no rule.
+func (s *Set) DecideFile(f servefacts.Subject, final bool) (version string, d rc.Decision, unknown bool) {
+	final = final && f.Read
+	switch {
+	case s == nil || f.Package == "" && (!f.Unnamed || !final):
+		return "", rc.Delivered(), false
+	case f.Package == "":
+		d = s.modeDecision()
+		return "", d, d.Delivered
+	case !f.Known && final && s.VersionDecides(f.Package):
+		return "", rc.Decision{}, true
+	case !f.Known || f.Version == "":
+		return "", s.Package(f.Package), false
 	}
-	if version == "" {
-		return "", s.Package(name), false
-	}
-	return version, s.Decide(name, version), false
+	return f.Version, s.Decide(f.Package, f.Version), false
 }
 
 // Counts is the number of the set's package and version rules that allow and that block, and of its sections (R-CUR-025's summary).

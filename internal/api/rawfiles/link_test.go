@@ -74,8 +74,8 @@ func (gateFormat) ServeFactsKey(repository.Repository, string) servefacts.Key {
 	return servefacts.Key{}
 }
 
-func (gateFormat) DeliveryVersion(repository.Repository, string, servefacts.Facts) (string, bool, bool) {
-	return "", false, false
+func (gateFormat) DeliverySubject(_ repository.Repository, _, pkg string, _ servefacts.Facts) servefacts.Subject {
+	return servefacts.Subject{Package: pkg}
 }
 func (gateFormat) RawDeploy(repository.Repository) error                      { return nil }
 func (gateFormat) ChecksumSidecars(repository.Repository) bool                { return true }

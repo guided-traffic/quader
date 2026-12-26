@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/proxy"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -88,6 +89,7 @@ func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 	if err != nil {
 		return err
 	}
+	undecided := false // the rules cannot decide the file before its own control data was read
 	if expected.SHA256 == nil && expected.SHA512 == nil && expected.SHA1 == nil && expected.MD5 == nil {
 		// The format's marks and the digests its metadata announces (BeforeArtifact). A cached artifact is read first, in one
 		// statement with the rows the gate decides on, so that the hit costs no second one (R-ARCH-027): the gate works on
@@ -125,7 +127,9 @@ func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 		} else {
 			var facts formats.ServeFacts
 			if expected, facts, err = r.gateWith(ctx, rq, p, formats.ServeFacts{}); err == nil {
-				err = r.fileUndelivered(ctx, rq, p, facts)
+				if err = r.fileUndelivered(ctx, rq, p, facts); rules.IsPackageUnknown(err) {
+					undecided, err = true, nil
+				}
 			}
 			if err != nil {
 				noteRemote(rq, err)
@@ -141,6 +145,9 @@ func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 	}
 	if preq.BodyGate, err = r.h.bodyGate(ctx, rq, p.Path); err != nil {
 		return err
+	}
+	if undecided {
+		holdUndecided(&preq, rq, p.Path)
 	}
 	preq.Serve = func(ctx context.Context, w http.ResponseWriter, it items.Item) error {
 		fi := itemOf(rq.RepoRef(), it)

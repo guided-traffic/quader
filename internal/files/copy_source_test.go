@@ -147,8 +147,8 @@ func (s *sourceSeam) Classify(repo repository.Repository, p repository.Cleaned) 
 	return s.packageSeam.Classify(repo, p)
 }
 
-func (s *sourceSeam) DeliveryVersion(repo repository.Repository, path string, _ servefacts.Facts) (string, bool, bool) {
-	return s.Classify(repo, repository.Cleaned{Path: path}).Version, true, true
+func (s *sourceSeam) DeliverySubject(repo repository.Repository, path, pkg string, _ servefacts.Facts) servefacts.Subject {
+	return servefacts.Subject{Package: pkg, Version: s.Classify(repo, repository.Cleaned{Path: path}).Version, Known: true, Read: true}
 }
 
 func (s *sourceSeam) ServeCheck(_ context.Context, _ repository.Repository, it items.Item) error {

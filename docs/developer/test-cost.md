@@ -7259,3 +7259,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `querybudget` | the misspelled text in the test of R-ANS-058 there was | about 0.2 s of its 1.6 s | the 10,000 rows it had | the same in the area's shard |
 
 No client and no end-to-end case. With 25 formats nothing grows: a format adds nothing to a search.
+
+## 347. What the package of a Debian file of any name adds (SRF-DEBNAMEFORM-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `formats/deb`, `formats/deb/rows` | `TestR_DEB_036_AFileOfAnotherNameIsDecidedByThePackageItsIndexLists`; seven rows more in the tables of a file's indexes | 0.01 s | bytes | none measurable |
+| Integration, `debremote` | one subtest in an installation the area starts anyway: two remotes of a built archive | 1.1 s | seven files of a kilobyte | 1.1 s in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: the rule is Debian's own.

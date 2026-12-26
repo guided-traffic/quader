@@ -1985,6 +1985,9 @@ type PathInfo struct {
 	Package     string // normalized, "" when the path belongs to no package
 	Version     string
 	RoutingName string // for an artifact without a package, so patterns, claims and pins can protect it
+	// Unnamed: a package's file whose path does not say whose (a Debian package file of another name); the delivery rules decide it by the
+	// package its facts name (formats/debian.md Q-DEB-17210, ADR-923).
+	Unnamed bool
 	// NameFiltered: a document of many names served filtered by name (a Conda index, a Cargo search); a virtual's plan and the
 	// resolution explanation decide each member of it anywhere in the member (authorization.md Q-AUTHZ-456, ADR-319).
 	NameFiltered bool

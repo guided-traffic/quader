@@ -12,6 +12,9 @@ import (
 // a file nothing announces a digest for (R-REPO-041).
 const checksumVerifyIfAvailable = "verify-if-available"
 
+// archSource is the architecture the rows of a Sources index have.
+const archSource = "source"
+
 // checksumRequire is the value of remote.integrity.checksumPolicy that refuses a file nothing announces a digest for (R-REPO-041).
 const checksumRequire = "require"
 
@@ -31,8 +34,8 @@ func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *f
 
 // BeforeArtifactWith is [remoteAdapter.BeforeArtifact] for a caller that holds the rows the item lookup of the cached file read
 // (have): they are the facts of the gate when they were read for this path's key, and the data port is asked otherwise. The facts
-// returned are the ones the serve check is to use (R-DEB-022, R-ARCH-027); their version, with its epoch, is the one the core holds the
-// delivery rules against (R-DEB-036).
+// returned are the ones the serve check is to use (R-DEB-022, R-ARCH-027); their package and version, with its epoch, are what the core
+// holds the delivery rules against (R-DEB-036).
 //
 // A path no parsed index lists announces no digest: the engine stores the file unverified under the policy verify-if-available (and
 // the format counts it, H-625) and refuses it under require with 502 upstream_digest_missing. A path below dists/ that is neither a
@@ -76,6 +79,9 @@ func (a remoteAdapter) BeforeArtifactWith(ctx context.Context, h formats.Host, r
 			}
 		}
 		facts = formats.ServeDebRemoteFacts{Known: found, SHA256: e.SHA256, Size: e.Size, Version: e.Version}
+		if e.Architecture != archSource {
+			facts.Package = e.Package // no rule reaches a source package's files (R-DEB-036)
+		}
 	}
 	current := formats.ServeFacts{Key: key, DebRemote: facts}
 	if facts.Known {
