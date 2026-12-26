@@ -20,6 +20,8 @@ type replica struct {
 	cfg config.Ansible
 	// publish counts the outcomes of a publish; nil on a Host nobody bound with a metrics registry.
 	publish *prometheus.CounterVec
+	// docs are the slots of the docs-blob/ answers the replica builds at a time (docs_build.go).
+	docs chan struct{}
 	// ext holds what the class files bind per replica (the remote class's metrics, the virtual class's), keyed by a value of their own.
 	ext map[any]any
 }
@@ -55,7 +57,7 @@ func init() {
 // It is the one place a class binds per-replica state: the local class's publish counter is registered above, the remote class's metrics
 // in remote_bind.go, and the virtual class adds its own with registerBinder from its class file; no class defines a second Bind.
 func (f *Format) Bind(h formats.Host, cfg *config.Config, m *observability.Metrics) {
-	r := &replica{cfg: cfg.Ansible, ext: map[any]any{}}
+	r := &replica{cfg: cfg.Ansible, docs: make(chan struct{}, docsSlots), ext: map[any]any{}}
 	if m != nil {
 		for _, fn := range binders.fns {
 			fn(r, m)
@@ -89,8 +91,9 @@ func (f *Format) replicaOf(h formats.Host) *replica {
 // defaultReplica is the replica of a Host nobody bound: the defaults of the ansible section of the configuration.
 func defaultReplica() *replica {
 	return &replica{
-		cfg: config.Ansible{MaxArchiveBytes: config.ByteSize(1 << 30), RoleArchiveMaxBytes: config.ByteSize(256 << 20), ImportTaskKeep: 720 * time.Hour},
-		ext: map[any]any{},
+		cfg:  config.Ansible{MaxArchiveBytes: config.ByteSize(1 << 30), RoleArchiveMaxBytes: config.ByteSize(256 << 20), ImportTaskKeep: 720 * time.Hour},
+		docs: make(chan struct{}, docsSlots),
+		ext:  map[any]any{},
 	}
 }
 

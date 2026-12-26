@@ -94,6 +94,21 @@ type DocSet struct {
 // with the generator's version, so the reindex does not read the archive again, and is read as no documentation (Q-ANS-167).
 func (d DocSet) Empty() bool { return d.Readme == nil && len(d.Files) == 0 && len(d.Entries) == 0 }
 
+// TextBytes is the size of the texts of the set that a document is rendered from.
+func (d DocSet) TextBytes() int64 {
+	n := 0
+	if d.Readme != nil {
+		n += len(d.Readme.Body)
+	}
+	for _, f := range d.Files {
+		n += len(f.Body)
+	}
+	for _, e := range d.Entries {
+		n += len(e.Doc) + len(e.ReadmeMD) + len(e.ReadmeHTML)
+	}
+	return int64(n)
+}
+
 // DocChangelog is the changelog of a version (R-ANS-053): the member of the archive it was read from, its format ([DocFormatMarkdown] for
 // changelogs/changelog.yaml rendered by the generator and for a CHANGELOG.md, [DocFormatText] for a CHANGELOG.rst), the body, and whether a
 // bound cut it.

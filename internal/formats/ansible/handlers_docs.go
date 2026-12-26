@@ -5,16 +5,14 @@ import (
 	"context"
 	"net/http"
 	"slices"
-	"strconv"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/ansible/galaxydoc"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 )
 
 // The route ansible.version.docs, GET v3/collections/{ns}/{name}/versions/{version}/docs-blob/ (R-ANS-035): the documentation of a version
-// in the Galaxy's shape. A local repository renders it from its rows, a virtual repository from the first member that has it (R-ANS-041),
+// in the Galaxy's shape. A local repository renders it from its rows, a virtual repository from the member that holds the version (R-ANS-041),
 // a remote repository serves the upstream's document as a stored metadata document (handlers_remote_docs.go). Every one of them asks the
 // wiki check before it reads a row or a stored document (R-ANS-037) and answers an absent resource when the check says no.
 
@@ -41,42 +39,7 @@ func docsTarget(ns, name, ver string) formats.Target {
 	return formats.Target{Package: ns + "." + name, Version: ver, Path: DocsDocumentPath(ns, name, ver), Actions: []formats.Action{formats.ActionRead}}
 }
 
-// serveDocs answers the document of a set under the Host's renderer, with the validator of its rows (galaxydoc.DocsTag): what decides
-// the answer (the rows, the version of the document's shape and the Host's markup policy).
-func serveDocs(rq *formats.Request, w http.ResponseWriter, set rows.DocSet) error {
-	return replyDocs(rq, w, galaxydoc.DocsTag(set, rq.Host.Markup().Policy()), func() (rows.DocSet, error) { return set, nil })
-}
-
-// replyDocs answers the 304 of a validator that matches before the set is loaded or anything rendered, so a revalidation loads and
-// renders nothing; otherwise the document of the set load returns. The renderer keeps what it rendered, so a full answer renders a text
-// once per replica (R-UI-008). A Host without a renderer fails the request: nothing unrendered is served.
-func replyDocs(rq *formats.Request, w http.ResponseWriter, etag string, load func() (rows.DocSet, error)) error {
-	h := w.Header()
-	if matches(rq.Header.Get("If-None-Match"), etag) {
-		h.Set("Content-Type", "application/json")
-		h.Set("ETag", etag)
-		w.WriteHeader(http.StatusNotModified)
-		return nil
-	}
-	set, err := load()
-	if err != nil {
-		return err
-	}
-	body, err := galaxydoc.RenderDocsBlob(set, rq.Host.Markup())
-	if err != nil {
-		return errs.E(errs.Internal, errs.CodeInternal, "The documentation of the version cannot be rendered on this replica.", errs.WithCause(err))
-	}
-	h.Set("Content-Type", "application/json")
-	h.Set("ETag", etag)
-	h.Set("Content-Length", strconv.Itoa(len(body)))
-	w.WriteHeader(http.StatusOK)
-	if rq.Method != http.MethodHead {
-		_, _ = w.Write(body)
-	}
-	return nil
-}
-
-// handleDocs is the local class: the document is rendered from the rows of the data port (serveDocs).
+// handleDocs is the local class: the document is rendered from the rows of the data port (serveDocs, docs_build.go).
 func (f *Format) handleDocs(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name, err := collectionOf(rq)
 	if err != nil {
@@ -98,18 +61,13 @@ func (f *Format) handleDocs(ctx context.Context, rq *formats.Request, w http.Res
 	if err != nil {
 		return err
 	}
-	set, found, err := st.DocSet(ctx, rq.RepoRef().ID, name, ver)
-	if err != nil {
-		return err
-	}
-	if !found {
-		return errNoDocs(name, ver)
-	}
-	return serveDocs(rq, w, set)
+	return f.serveDocs(ctx, rq, w, name, ver, rowDocs(st, rq.RepoRef().ID, name, ver))
 }
 
-// virtualDocs serves the documentation of the first member that has it, in the order of the plan (R-ANS-041). The walk is the format's
-// own and not the merged-metadata cache: the wiki check depends on the caller, and a document cached for one caller must not reach another.
+// virtualDocs serves the documentation of the member the version comes from: the first member of the plan that holds it (R-ANS-041). A
+// member that holds the version and has no documentation ends the walk, for a later member may hold other bytes under the number
+// (Q-ANS-5391); a member whose wiki the caller may not read is passed (R-ANS-037). The walk is the format's own and not the merged-metadata
+// cache: the wiki check depends on the caller, and a document cached for one caller must not reach another.
 func (f *Format) virtualDocs(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	ns, n, err := collectionParams(rq)
 	if err != nil {
@@ -135,44 +93,97 @@ func (f *Format) virtualDocs(ctx context.Context, rq *formats.Request, w http.Re
 	if !plan.Admitted {
 		return errNoSuchVersion()
 	}
-	// The members are tried by tier and then by position, as the first match of R-ANS-022 is: a local member before a remote one.
-	members := slices.Clone(plan.Members)
-	slices.SortStableFunc(members, func(a, b formats.PlannedMember) int {
-		return cmp.Or(cmp.Compare(a.Tier, b.Tier), cmp.Compare(a.Position, b.Position))
-	})
-	for _, pm := range members {
+	members := docsMembers(rq, plan, name, ver)
+	for i, pm := range members {
 		mrq, err := memberRequest(rq, pm.Member.Name)
 		if err != nil {
 			return err
 		}
 		if !wikiReadable(ctx, mrq, t) {
-			continue
+			continue // as a member the caller may not read (R-AUTHZ-034)
 		}
-		set, found, err := f.memberDocs(ctx, mrq, pm.Member, ns, n, ver)
+		src, found, err := f.memberDocs(ctx, mrq, pm, ns, n, ver)
 		if err != nil {
 			return err
 		}
-		if !found {
-			continue
+		if found {
+			return f.serveDocs(ctx, rq, w, name, ver, src)
 		}
-		return serveDocs(rq, w, set)
+		if i == len(members)-1 {
+			break // nobody is left whose documentation the version's holder would keep out
+		}
+		if held, err := memberHolds(ctx, mrq, pm, ns, n, ver); err != nil {
+			return err
+		} else if held {
+			break
+		}
 	}
 	return errNoDocs(name, ver)
 }
 
-// memberDocs reads the documentation of a version from one member: the rows of a local one, the stored document of a remote one (through the
-// engine, which contacts the upstream only for a caller who may fill the cache, R-AUTHZ-008).
-func (f *Format) memberDocs(ctx context.Context, mrq *formats.Request, member formats.RepoRef, ns, n, ver string) (rows.DocSet, bool, error) {
+// docsMembers are the members that may hold the version, tried by tier and then by position, as the first match of R-ANS-022 is: a local
+// member before a remote one. A remote member whose delivery rules refuse the version serves neither its document nor its archive, so it is
+// passed (R-CUR-003).
+func docsMembers(rq *formats.Request, plan *formats.VirtualPlan, name, ver string) []formats.PlannedMember {
+	members := slices.DeleteFunc(slices.Clone(plan.Members), func(pm formats.PlannedMember) bool {
+		set := memberDelivery(rq, pm.Member.Name)
+		return set != nil && !set.Decide(name, ver).Delivered
+	})
+	slices.SortStableFunc(members, func(a, b formats.PlannedMember) int {
+		return cmp.Or(cmp.Compare(a.Tier, b.Tier), cmp.Compare(a.Position, b.Position))
+	})
+	return members
+}
+
+// memberDocs finds the documentation of a version in one member without reading it: the rows of a local one, the stored document of a
+// remote one through the engine. A remote member the caller may not fill has what it has stored and is asked for nothing else (R-AUTHZ-008).
+func (f *Format) memberDocs(ctx context.Context, mrq *formats.Request, pm formats.PlannedMember, ns, n, ver string) (docsSource, bool, error) {
 	name := ns + "." + n
-	switch member.Class {
+	switch pm.Member.Class {
 	case formats.Local:
 		st, err := storeOf(mrq.Host.FormatData(ID))
 		if err != nil {
-			return rows.DocSet{}, false, err
+			return docsSource{}, false, err
 		}
-		return st.DocSet(ctx, member.ID, name, ver)
+		state, err := st.DocState(ctx, pm.Member.ID, name, ver)
+		return rowDocs(st, pm.Member.ID, name, ver), state.State == rows.DocAvailable, err
 	case formats.Remote:
-		return f.remoteDocSet(ctx, mrq, ns, n, ver)
+		if !pm.MayFill {
+			if e, err := mrq.Host.Remote().EntryState(ctx, mrq, formats.Path{Path: DocsDocumentPath(ns, n, ver)}); err != nil || !e.Stored {
+				return docsSource{}, false, err
+			}
+		}
+		doc, found, err := f.remoteDocDocument(ctx, mrq, ns, n, ver)
+		if err != nil || !found {
+			return docsSource{}, false, err
+		}
+		return storedDocs(mrq, doc), true, nil
 	}
-	return rows.DocSet{}, false, nil
+	return docsSource{}, false, nil
+}
+
+// memberHolds reports whether the member serves the version document, and so the version: a local one by its row, a remote one by the
+// document the engine has or, for a caller who may fill the cache, fetches (R-AUTHZ-008).
+func memberHolds(ctx context.Context, mrq *formats.Request, pm formats.PlannedMember, ns, n, ver string) (bool, error) {
+	switch pm.Member.Class {
+	case formats.Local:
+		st, err := storeOf(mrq.Host.FormatData(ID))
+		if err != nil {
+			return false, err
+		}
+		_, held, err := st.Version(ctx, pm.Member.ID, ns+"."+n, ver)
+		return held, err
+	case formats.Remote:
+		path := VersionDocumentPath(ns, n, ver)
+		if !pm.MayFill {
+			e, err := mrq.Host.Remote().EntryState(ctx, mrq, formats.Path{Path: path})
+			return e.Stored, err
+		}
+		_, err := storedDocument(ctx, mrq, path, documentVariant)
+		if errs.KindOf(err) == errs.NotFound {
+			return false, nil
+		}
+		return err == nil, err
+	}
+	return false, nil
 }

@@ -44,19 +44,7 @@ func (f *Format) remoteDocs(ctx context.Context, rq *formats.Request, w http.Res
 	if !found {
 		return errNoDocs(ns+"."+name, ver)
 	}
-	return replyDocs(rq, w, galaxydoc.StoredDocsTag(doc.Digest, rq.Host.Markup().Policy()), func() (rows.DocSet, error) {
-		return parseStoredDocs(ctx, doc)
-	})
-}
-
-// remoteDocSet reads and parses the documentation of a version of a remote member for a virtual repository (remoteDocDocument).
-func (f *Format) remoteDocSet(ctx context.Context, rq *formats.Request, ns, name, ver string) (rows.DocSet, bool, error) {
-	doc, found, err := f.remoteDocDocument(ctx, rq, ns, name, ver)
-	if err != nil || !found {
-		return rows.DocSet{}, false, err
-	}
-	set, err := parseStoredDocs(ctx, doc)
-	return set, err == nil, err
+	return f.serveDocs(ctx, rq, w, ns+"."+name, ver, storedDocs(rq, doc))
 }
 
 // parseStoredDocs reads and parses a stored upstream documentation document.
@@ -97,6 +85,9 @@ func (f *Format) remoteDocDocument(ctx context.Context, rq *formats.Request, ns,
 			_ = st.SetDocFetch(ctx, nil, repo, pkg, ver, rows.DocFetchNone, "") //nolint:errcheck // a note for the screens; the answer is the 404
 			f.countFill(rq.Host.FormatData(ID), fillNone)
 			return nil, false, nil
+		}
+		if errs.KindOf(err) == errs.Forbidden {
+			return nil, false, err // what this caller may not is no failure of the upstream, so the screens note none (R-AUTHZ-008)
 		}
 		// A failure to fetch or to use the document is the state unavailable; the previous documentation, if any, stays.
 		reason := galaxydoc.FetchFailure(err)

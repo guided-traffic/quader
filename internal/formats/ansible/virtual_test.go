@@ -230,6 +230,14 @@ func (r *fakeRemote) Probed(_ context.Context, rq *formats.Request, p formats.Pr
 	r.probes = append(r.probes, rq.Repo.Name.Key+" "+p.Name+" "+p.Version+" "+strings.Join(files, ","))
 }
 
+// EntryState says stored of a path the remote has a document for, without an ask.
+func (r *fakeRemote) EntryState(_ context.Context, rq *formats.Request, p formats.Path) (formats.EntryState, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, ok := r.docs[rkey(rq.Repo.Name.Key, p.Path, documentVariant)]
+	return formats.EntryState{Stored: ok}, nil
+}
+
 func rkey(member, path, variant string) string { return member + "|" + path + "|" + variant }
 
 func (r *fakeRemote) Metadata(_ context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, error) {
