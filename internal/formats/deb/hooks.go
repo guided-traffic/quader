@@ -2,7 +2,9 @@ package deb
 
 import (
 	"context"
+	"maps"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -81,8 +83,8 @@ func byHashFilled(ctx context.Context, tx formats.Tx, c formats.CommitEvent) err
 // version, the first file of a version as its lead and the file of another architecture beside it. Which package and version a file
 // is comes from its own control data, which the fill read (InspectFill), else from the remote's parsed index rows (R-DEB-022): the
 // version row is the version the delivery rules hold the stored file to (R-DEB-036). A file neither names, a source package's file and
-// every file under dists/ get no row. A file Quader's reader refused is marked, listed or not (markUnread). The row of deb_binaries the screens read, with the file's control paragraph, is written by the
-// job the commit queues (R-DEB-037). A cached file gets no row of deb_coordinates and no raise of a suite: nothing builds an index of a
+// an index file get no row. A file Quader's reader refused is marked, listed or not (markUnread). The row of deb_binaries the screens
+// read, with the file's control paragraph, is written by the job the commit queues (R-DEB-037). A cached file gets no row of deb_coordinates and no raise of a suite: nothing builds an index of a
 // remote. The suites and components its parsed index rows list it in are recorded beside it, so that a virtual repository that never
 // listed the file lists it after the upstream dropped it (R-DEB-025, Q-DEB-13).
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
@@ -146,50 +148,60 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 }
 
 // removeCached takes the version of a cached package file out with the file that was its lead (R-API-081): a remote repository lists
-// what it holds. The file of another architecture that stays loses its link with the version and is listed again when it is fetched
-// again; a file that was linked beside the lead takes nothing with it. The row of each removed file's control paragraph goes with the
-// file (R-DEB-037).
+// what it holds. Which package the version belongs to is read from the version, as commitFill recorded it from the file's control data:
+// the file's name may say none, or another (Q-DEB-17230). The file of another architecture that stays loses its link with the version and
+// is listed again when it is fetched again; a file that was linked beside the lead takes nothing with it. The row of each removed file's
+// control paragraph goes with the file (R-DEB-037).
 func (f *Format) removeCached(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if err := forgetCached(ctx, tx, e); err != nil {
 		return err
 	}
-	locked := map[string]formats.PackageRef{}
+	removed := map[int64][]int64{} // the version -> its removed files
 	for _, it := range e.Items {
-		if it.Version == 0 {
-			continue
-		}
-		name := f.Classify(formats.Path{Path: it.Item.Path}).Package
-		if name == "" {
-			continue
-		}
-		pkg, ok := locked[name]
-		if !ok {
-			var err error
-			if pkg, _, err = e.Packages.EnsureLocked(ctx, e.Repo, name, name); err != nil {
-				return err
-			}
-			locked[name] = pkg
-		}
-		live, err := e.Packages.Versions(ctx, pkg)
-		if err != nil {
-			return err
-		}
-		for _, v := range live {
-			// The removal of the item cleared the version's link to it (the foreign key sets lead_item_id to NULL): a version of the
-			// removed file without a lead lost its lead with it.
-			if v.ID == it.Version && (v.LeadItem == 0 || v.LeadItem == it.Item.ID) {
-				if err := e.Packages.TrashOrDeleteVersion(ctx, v.ID, true); err != nil {
-					return err
-				}
-			}
+		if v := int64(it.Version); v != 0 {
+			removed[v] = append(removed[v], it.Item.ID)
 		}
 	}
-	for _, pkg := range locked {
-		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
+	if len(removed) == 0 {
+		return nil
+	}
+	st, err := storeOf(e.Data)
+	if err != nil {
+		return err
+	}
+	packages, err := st.PackagesOfVersions(ctx, tx, e.Repo.ID, slices.Sorted(maps.Keys(removed)))
+	if err != nil {
+		return err
+	}
+	for _, name := range packages {
+		if err := removeVersions(ctx, e, name, removed); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// removeVersions takes out the versions of a package of a remote's cache whose lead is among the removed files.
+func removeVersions(ctx context.Context, e formats.ItemsEvent, name string, removed map[int64][]int64) error {
+	pkg, _, err := e.Packages.EnsureLocked(ctx, e.Repo, name, name)
+	if err != nil {
+		return err
+	}
+	live, err := e.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	for _, v := range live {
+		// The removal of the item cleared the version's link to it (the foreign key sets lead_item_id to NULL): a version of the
+		// removed file without a lead lost its lead with it.
+		if files, ok := removed[int64(v.ID)]; ok && (v.LeadItem == 0 || slices.Contains(files, v.LeadItem)) {
+			if err := e.Packages.TrashOrDeleteVersion(ctx, v.ID, true); err != nil {
+				return err
+			}
+		}
+	}
+	_, _, err = e.Packages.BumpRevision(ctx, pkg)
+	return err
 }
 
 // forgetCached deletes the rows of the removed files of a remote's cache (R-DEB-037).

@@ -139,6 +139,15 @@ func (s remoteStore) ForgetCached(ctx context.Context, tx meta.Tx, repoID int64,
 	})
 }
 
+// PackagesOfVersions reads the names of the packages the versions of a remote repository belong to (Q-DEB-17230).
+func (s remoteStore) PackagesOfVersions(ctx context.Context, tx meta.Tx, repoID int64, versionIDs []int64) (names []string, err error) {
+	err = s.g().read(ctx, tx, func(qs *q.Queries) (err error) {
+		names, err = qs.DebRemotePackagesOfVersions(ctx, q.DebRemotePackagesOfVersionsParams{RepoID: repoID, VersionIds: versionIDs})
+		return err
+	})
+	return names, err
+}
+
 // DescribeCached writes the row of deb_binaries of every live package file a remote repository cached of the package and has no row for
 // (R-DEB-037). A file whose control data Quader refuses (a package an upload would be refused for, or a stored object that is lost) gets
 // the paragraph its parsed index row gives (cachedParagraph), so that no file is tried again for ever; a blob store that fails is an

@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -155,6 +156,7 @@ func namesDecided(t *testing.T, e *denv) {
 	if r := e.st.Do(e.r, http.MethodGet, "/files/"+project+"/deb-blocked/"+old, e.admin, nil); r.Status != http.StatusForbidden {
 		t.Errorf("/files/: %d %s, want 403", r.Status, r.Body)
 	}
+	versionsGo(t, e, "deb-blocked", map[string]string{other: "other", old: "tool"})
 
 	allowed := archive()
 	e.tinyRemote("deb-allowed", allowed, "onlyAllowed", testenv.PackageRule("tool", "allow"))
@@ -165,6 +167,32 @@ func namesDecided(t *testing.T, e *denv) {
 	check("deb-allowed", allowed, listed, http.StatusOK, 1)
 	check("deb-allowed", allowed, other, http.StatusForbidden, 0)
 	check("deb-allowed", allowed, old, http.StatusForbidden, 0)
+}
+
+// versionsGo: the version of each cached file (path to package) leaves the remote's list with the file, though the file's name does not say
+// the package (R-DEB-037, Q-DEB-17230).
+func versionsGo(t *testing.T, e *denv, repo string, files map[string]string) {
+	t.Helper()
+	id := e.repoID(repo)
+	listed := func() string {
+		return e.st.Text(`SELECT COALESCE(string_agg(p.name || ' ' || v.version, ', ' ORDER BY p.name), '') FROM package_versions v
+			JOIN packages p ON p.id = v.package_id WHERE p.repo_id = $1`, id)
+	}
+	if got := listed(); got != "other 1.0, tool 1:0.9" {
+		t.Errorf("%s lists %q before the removal, want other 1.0 and tool 1:0.9", repo, got)
+	}
+	for p, pkg := range files {
+		if a := e.st.Do(e.r, http.MethodDelete, reposPath+"/"+repo+"/items?path="+url.QueryEscape(p), e.admin, nil); a.Status >= 300 {
+			t.Fatalf("remove %s of %s: %d %s", p, pkg, a.Status, a.Body)
+		}
+	}
+	if got := listed(); got != "" {
+		t.Errorf("%s lists %q after the files left its cache, want nothing", repo, got)
+	}
+	a := e.st.Do(e.r, http.MethodGet, "/api/v1/packages?format=deb&repository="+url.QueryEscape(project+"/"+repo), e.admin, nil)
+	if items, _ := a.JSON(t)["items"].([]any); a.Status != http.StatusOK || len(items) != 0 {
+		t.Errorf("the packages of %s after the removal: %d %s, want none", repo, a.Status, a.Body)
+	}
 }
 
 // belowDists: an archive that keeps its package files below dists/<suite>/ installs through a remote. The file its index lists is verified

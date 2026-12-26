@@ -1217,6 +1217,41 @@ func (q *Queries) DebRemoteOrphanByHash(ctx context.Context, arg DebRemoteOrphan
 	return items, nil
 }
 
+const debRemotePackagesOfVersions = `-- name: DebRemotePackagesOfVersions :many
+SELECT DISTINCT p.name
+  FROM package_versions v
+  JOIN packages p ON p.id = v.package_id
+ WHERE v.id = ANY($1::bigint[]) AND p.repo_id = $2::bigint
+ ORDER BY p.name
+`
+
+type DebRemotePackagesOfVersionsParams struct {
+	VersionIds []int64
+	RepoID     int64
+}
+
+// The packages the versions of a remote's removed files belong to, in the order their rows are locked in (Q-DEB-17230): the file's name
+// need not say its package.
+func (q *Queries) DebRemotePackagesOfVersions(ctx context.Context, arg DebRemotePackagesOfVersionsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, debRemotePackagesOfVersions, arg.VersionIds, arg.RepoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debRemoteParseStates = `-- name: DebRemoteParseStates :many
 SELECT dedup_key::text AS key,
        bool_or(state IN ('running', 'cancelling') OR (state = 'queued' AND (attempt = 0 OR run_at <= now())))::boolean AS runs,

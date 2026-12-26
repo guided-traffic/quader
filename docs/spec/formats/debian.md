@@ -1814,7 +1814,8 @@ regularly carries is shown wherever it is present
   A copy of a version with a file without its row is refused with `not_described_yet`, "Copy the version again in a moment"
   ([npm.md Q-NPM-133](npm.md#q-npm-133--a-copy-refused-until-the-remote-has-described-the-version-answers-a-code-of-its-own)), and queues
   the job itself, in a transaction of its own ([npm.md Q-NPM-132](npm.md#q-npm-132--a-copy-refused-for-a-version-without-its-row-queues-its-description-again)).
-- **The removal.** The removal of a cached file deletes its row in the removal's transaction (R-API-081), and a restore without remote
+- **The removal.** The removal of a cached file takes, in its transaction, its row and the version it was the first file of (R-API-081),
+  whatever the file is called: the package is read from the version, not from the name ([Q-DEB-17230](#q-deb-17230--the-package-of-a-removed-cached-file-is-read-from-its-version)). A restore without remote
   caches erases the cached files through the same path (R-DEB-032).
 
 Acceptance criteria:
@@ -1824,6 +1825,8 @@ Acceptance criteria:
   failed after its attempts leaves it, a run of `describe` writes it again without a request to the upstream, and the run after it
   queues nothing; its removal deletes the row (`TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph`, integration area
   `debremote`).
+- A remote no longer lists a version whose file left its cache when the file's name says no package, or another than its control data
+  (unit, `TestR_DEB_037_AVersionLeavesTheListWithItsCachedFileWhateverTheFileIsCalled`; integration, `versionsGo` in `debremote`).
 - The paragraph of a refused file, of one without an index row and the error that is tried again
   (`TestR_DEB_037_ACachedFileIsDescribedOnceWhateverIsReadable`, unit).
 
@@ -6027,6 +6030,24 @@ a pool file, and the member path of a virtual repository admits a package file o
 what they were. A local or virtual repository has no package file below its own `dists/`.
 **Applied in the spec:** R-DEB-003, R-DEB-021, R-DEB-022, R-DEB-027, [storage.md](../storage.md) R-STOR-071,
 [repositories-and-proxy.md](../repositories-and-proxy.md).
+
+### Q-DEB-17230 · The package of a removed cached file is read from its version
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-DEBNAMEFORM-1) — selected from the options below; it stands until
+the owner objects. **Built:** `removeCached` of [hooks.go](../../../internal/formats/deb/hooks.go), `RemoteStore.PackagesOfVersions`,
+the statement `DebRemotePackagesOfVersions`.
+
+Context: a remote records a cached file under the package its control data names. The removal looked the package up by the file's name, so the
+version of a file whose name says none, or another, stayed in the list without a file (reproduced on 2026-12-26).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The package is read from the version the file belonged to (chosen) | Right for every name; no change of the schema | One statement by primary key in the removal's transaction |
+| (b) The control data of the stored file is read again | No statement | Reads the object store in a transaction; a file whose control data does not read has none |
+| (c) The package is read from the file's row of `deb_binaries` | No join | A job writes the row later; a file removed before has none |
+
+**Choice:** (a). The packages of one removal are locked in the order of their names.
+**Applied in the spec:** R-DEB-037.
 
 ## What this does not cover
 

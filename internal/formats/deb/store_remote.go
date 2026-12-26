@@ -62,6 +62,9 @@ type RemoteStore interface {
 	DropIndexes(ctx context.Context, tx formats.Tx, repoID int64, gone []rows.RemovedIndex) error
 	// ForgetCached deletes, in tx, the rows of deb_binaries of package files the remote removed from its cache (R-DEB-037).
 	ForgetCached(ctx context.Context, tx formats.Tx, repoID int64, itemIDs []int64) error
+	// PackagesOfVersions reads, in tx, the names of the packages the versions of the repository belong to, each once and in order
+	// (Q-DEB-17230); a version that is gone has none.
+	PackagesOfVersions(ctx context.Context, tx formats.Tx, repoID int64, versionIDs []int64) ([]string, error)
 	// FileParses lists the indexes that could list a package file of the scope and have no rows of the hash their directory's current
 	// release names, in every release directory of the remote (R-DEB-022, Q-DEB-160), each with where its parse stands (Q-DEB-163).
 	FileParses(ctx context.Context, sc rows.FileScope) ([]rows.IndexParse, error)

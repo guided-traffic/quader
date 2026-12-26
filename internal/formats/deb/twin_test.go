@@ -47,6 +47,8 @@ type twinStore struct {
 	Dropped []rows.RemovedIndex
 	// entries are the rows of a remote's parsed indexes by path, as EntryDigest reads them (R-DEB-022).
 	entries map[string]rows.Entry
+	// packages are the packages of the versions a test seeded, which PostgreSQL reads from the version's row (Q-DEB-17230).
+	packages map[int64]string
 	// live, when set, says whether the item at a path is live in the host, so that the files of a version that remain are counted as the
 	// SQL counts them: only those whose item the removal has not taken, the other files of the same event included. Nil counts every
 	// row that is not trashed.
@@ -110,6 +112,19 @@ func (t *twinStore) ForgetCached(_ context.Context, _ formats.Tx, _ int64, itemI
 	return nil
 }
 
+func (t *twinStore) PackagesOfVersions(_ context.Context, _ formats.Tx, _ int64, versionIDs []int64) ([]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var names []string
+	for _, v := range versionIDs {
+		if name, ok := t.packages[v]; ok {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return slices.Compact(names), nil
+}
+
 func (t *twinStore) DropIndexes(_ context.Context, _ formats.Tx, _ int64, gone []rows.RemovedIndex) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -134,7 +149,7 @@ func (t *twinStore) FileParses(context.Context, rows.FileScope) ([]rows.IndexPar
 func (t *twinStore) QueueParses(context.Context, int64, []rows.IndexParse) error { return nil }
 
 func newTwin() *twinStore {
-	return &twinStore{binaries: map[int64]*rows.Binary{}, seqs: map[string]int64{}, entries: map[string]rows.Entry{}}
+	return &twinStore{binaries: map[int64]*rows.Binary{}, seqs: map[string]int64{}, entries: map[string]rows.Entry{}, packages: map[int64]string{}}
 }
 
 type twinPort struct {

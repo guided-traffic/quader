@@ -78,6 +78,7 @@ func TestR_API_081_ARemoteListsThePackageFileItCachedAndItsRemovalTakesTheVersio
 		t.Errorf("recorded the coordinates of %v, want the two files of hello, the amd64 file first", port.Recorded)
 	}
 
+	port.packages[int64(vs[0].ID)] = "hello"
 	if err := h.Remove(ctx, nil, "delete", amd); err != nil {
 		t.Fatal(err)
 	}

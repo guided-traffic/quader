@@ -490,6 +490,15 @@ ON CONFLICT (item_id) DO NOTHING;
 -- The rows of package files a remote repository removed from its cache (R-DEB-037): they go with the file, in the removal's transaction.
 DELETE FROM deb_binaries WHERE repo_id = sqlc.arg(repo_id)::bigint AND item_id = ANY(sqlc.arg(item_ids)::bigint[]);
 
+-- name: DebRemotePackagesOfVersions :many
+-- The packages the versions of a remote's removed files belong to, in the order their rows are locked in (Q-DEB-17230): the file's name
+-- need not say its package.
+SELECT DISTINCT p.name
+  FROM package_versions v
+  JOIN packages p ON p.id = v.package_id
+ WHERE v.id = ANY(sqlc.arg(version_ids)::bigint[]) AND p.repo_id = sqlc.arg(repo_id)::bigint
+ ORDER BY p.name;
+
 -- name: DebUndescribedPackages :many
 -- The packages of Debian remote repositories after the cursor (by package id) that hold a live package file of a live version without a
 -- row of deb_binaries (R-DEB-037): what the task describe queues the job deb-remote-describe for, at most row_limit of them.

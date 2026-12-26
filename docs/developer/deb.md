@@ -471,7 +471,8 @@ for the package (`RemoteStore.QueueDescribe`, coalesced per repository and packa
 [describe.go](../../internal/formatdata/deb/describe.go)) reads every live file of the package without a row of `deb_binaries` with `debfile.Read` over ranged
 reads of the stored blob (`Options.Blobs`, the composition root's `blobRanges`), and writes the row (`DebForgetCachedRow`, `DebPutCachedRow`). No
 `deb_coordinates` row is written: `Describe` in [view_store.go](../../internal/formatdata/deb/view_store.go) reads a cached file's coordinates from the parsed
-entries that list its path (`DebViewRemoteCoordinates`). `removeCached` deletes the rows of the removed files (`RemoteStore.ForgetCached`). The handler is
+entries that list its path (`DebViewRemoteCoordinates`). `removeCached` deletes the rows of the removed files (`RemoteStore.ForgetCached`) and
+the versions they led, whose packages it reads from the versions, not from the file names (`RemoteStore.PackagesOfVersions`, Q-DEB-17230). The handler is
 built by `startRemoteDescribe` ([wire_remote_describe.go](../../internal/app/wire_remote_describe.go)) on a replica that claims jobs. A file
 the reader refuses gets the paragraph of its parsed index row (`cachedParagraph`). The task `describe`
 ([internal/packages/remotedescribe](../../internal/packages/remotedescribe/remotedescribe.go)) queues the job for the packages with a file

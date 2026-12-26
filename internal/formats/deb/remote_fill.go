@@ -19,8 +19,8 @@ var (
 	_ formats.FillStreamer  = remoteAdapter{}
 )
 
-// InspectsFill declares the hook for a binary package file outside dists/ (.deb, .udeb, .ddeb). A source package's files and
-// everything below dists/ are stored as the upstream sent them.
+// InspectsFill declares the hook for a binary package file (.deb, .udeb, .ddeb), wherever the archive keeps it. A source package's files
+// and an index file are stored as the upstream sent them.
 func (remoteAdapter) InspectsFill(p formats.Path) bool {
 	return analyzeRemote(p.Path).kind == rkContent && isBinaryPackage(path.Base(p.Path))
 }
