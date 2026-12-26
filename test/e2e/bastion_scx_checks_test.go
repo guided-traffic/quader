@@ -16,15 +16,17 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// TestBastion_R_BAS_049_ChartRender (R-BAS-045): helm template with only the required values renders a Deployment with two
-// replicas, a PodDisruptionBudget, the Ingress with the edge-limit annotations and a NetworkPolicy, and no Secret, no Role and no
-// PersistentVolumeClaim; a key that moved into the Bastion's registration (R-BAS-093) fails and names the key.
+// TestBastion_R_BAS_049_ChartRender (R-BAS-045): helm template with only the required values, the Secret of the signing key among them
+// (R-BAS-032), renders a Deployment with two replicas, a PodDisruptionBudget, the Ingress with the edge-limit annotations and a
+// NetworkPolicy, and no Secret, no Role and no PersistentVolumeClaim; without the signing key the render fails and names its value, and
+// a key that moved into the Bastion's registration (R-BAS-093) fails and names the key.
 func TestBastion_R_BAS_049_ChartRender(t *testing.T) {
 	chart := filepath.Join(cfg.repo, "deploy/helm/quader-bastion")
 	required := []string{
 		"--set", "config.server.base_url=https://packages.example.com",
 		"--set", "config.bastion.main.url=https://quader.example.com",
 		"--set", "secrets.mainToken.existingSecret=quader-bastion-token",
+		"--set", "secrets.signingKey.existingSecret=quader-bastion-signing",
 		"--set", "tls.certManager.issuerRef.name=internal-ca",
 		"--set", "config.server.trusted_proxies[0]=10.244.0.0/16", // required behind an Ingress (Q-BAS-130)
 	}
@@ -74,6 +76,14 @@ func TestBastion_R_BAS_049_ChartRender(t *testing.T) {
 		if ann[k] == nil {
 			t.Errorf("the Ingress has no %s annotation: %v", k, ann)
 		}
+	}
+	// every Bastion signs what it serves from, and the chart makes no key (R-BAS-032, R-BAS-045)
+	out, err = render("--set", "secrets.signingKey.existingSecret=")
+	if err == nil {
+		t.Fatalf("helm template without the signing key succeeded, want a failure")
+	}
+	if !strings.Contains(out, "secrets.signingKey.existingSecret is required") {
+		t.Errorf("the failure does not name the signing key's value:\n%s", tail(out, 600))
 	}
 	// a flood figure is a member of the registration now (R-BAS-093): the chart refuses its old key, naming it
 	out, err = render("--set", "config.bastion.limits.anonymous.requests_per_second=50")
