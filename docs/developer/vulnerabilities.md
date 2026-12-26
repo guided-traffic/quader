@@ -73,7 +73,7 @@ replica that has not wired the scanning, and every consumer reads it that way.
 | Port | Implemented by | Consumed by | Contract |
 |---|---|---|---|
 | `States` | A (`sync/states.go`) | the Host, C (the block check), D, G | `State(ecosystem) DataState{Complete, Stale, SyncedAt, Epoch}` from the per-replica cache `vuln_source_state` (area `vuln_data`, safety TTL 60 s); no query per call; an unknown ecosystem is the zero value (not complete) |
-| `Evaluator` | B (`evaluate`) | the item store's commit hook, C (remote miss) | `OnVersionCommitted(ctx, tx, CommittedVersion{RepoID, Format, ItemID, Trigger})` in the commit transaction after the format's `OnCommit` linked the item to its version (the version is the item's `items.version_id`); `OnVersionsRemoved(ctx, tx, versionIDs)`; `EvaluateMiss(ctx, Miss{RepoKey, Format, Name, Version}) (Block, error)` before a fetch, reading the repository's snapshot itself |
+| `Evaluator` | B (`evaluate`) | the item store's commit hook, C (remote miss) | `OnVersionCommitted(ctx, tx, CommittedVersion{RepoID, Format, ItemID, Trigger})` in the commit transaction after the format's `OnCommit` linked the item to its version (the version is the item's `items.version_id`); `OnVersionsRemoved(ctx, tx, versionIDs)`; `EvaluateMiss(ctx, Miss{RepoKey, Format, Name, Version, Path}) (Block, error)` before a fetch, reading the repository's snapshot itself; `Path` is empty for the upstream catalogue |
 | `Advisories` | D (store plus evaluate helpers) | the Host, hence the formats | `ForNames` (one query, non-withdrawn), `All` (the NuGet page), `InternalNames(ctx, format, repo, names)` (the claims rule of R-VULN-010 for an audit through `repo`, from the claim index and the snapshot), `ReachKey` (the ids of the holders that audit reaches, for the NuGet page's key) |
 
 The seam of the commit hook is `items.Hooks`: B writes a decorator (`evaluate.Hooks(inner, evaluator)`) and enables it in `vulnArea.hooks`, which `wireFormats` already calls.
@@ -169,7 +169,7 @@ flowchart LR
 | [formats/vulnerability.go](../../internal/formats/vulnerability.go), [catalog.go](../../internal/formats/catalog/catalog.go) | `RepositoryEcosystems`; `Entry.Ecosystems`, `Entry.RepositoryEcosystem`, `Entry.EcosystemOf` ("" for a virtual, for a format without the adapter, and for a repository its format puts in none) |
 | [rpm/vuln.go](../../internal/formats/rpm/vuln.go), [rpm/advisorykey](../../internal/formats/rpm/advisorykey/advisorykey.go) | The adapter: a remote of `dl.rockylinux.org` is `Rocky Linux`, of `repo.almalinux.org` `AlmaLinux`, anything else none; an entry of `Rocky Linux:9` is stored under `9/<name>`, a stored `<EVR>` is keyed by the major release its release names (`.el9_4` is 9) |
 | [evaluate/engine.go](../../internal/vuln/evaluate/engine.go) `ecosystemFor`, `perRepository` | A format's ecosystems by name; `Ecosystem.Repositories` says which repositories one of them matches (nil: all). A rescan of a per-repository format resolves the repository's findings of its other ecosystems first (`resolveRepo`, `VulnResolveRepoFindingsOutside`, Q-VULN-387) |
-| [evaluate/keys.go](../../internal/vuln/evaluate/keys.go) `RPMKeys` | Versions keyed by `advisorykey.KeyOf`; the miss reads the `<EVR>` with its epoch from `rpm_remote_packages` (`VulnRPMMissVersions` of [vuln_rpm.sql](../../internal/meta/postgres/queries/vuln_rpm.sql), Q-RPM-83) |
+| [evaluate/keys.go](../../internal/vuln/evaluate/keys.go) `RPMKeys` | Versions keyed by `advisorykey.KeyOf`; the miss reads the `<EVR>` with its epoch from the row of the asked path in `rpm_remote_packages` (`VulnRPMMissAt` of [vuln_rpm.sql](../../internal/meta/postgres/queries/vuln_rpm.sql); without a path `VulnRPMMissVersions`), else from the file name (Q-RPM-83, Q-RPM-9830) |
 | [wire_vuln_eval.go](../../internal/app/wire_vuln_eval.go), [wire_vuln_sync.go](../../internal/app/wire_vuln_sync.go) | One `evaluate.Ecosystem` per name of `Ecosystems()` with its `Keys` and `Repositories`; the sync maps every name to the format's adapter |
 
 Tests: `TestR_RPM_027_*` of [rpm/vuln_test.go](../../internal/formats/rpm/vuln_test.go) against two trimmed real records (milliseconds),
@@ -187,7 +187,7 @@ Alpine's advisories are one ecosystem, `Alpine`, whose entries name a source pac
 | Where | What |
 |---|---|
 | [apk/vuln.go](../../internal/formats/apk/vuln.go) | The adapter, `QualifiedAdapter`, and `RepositoryEcosystems` only so that a remote of `openwrt.org` is in none |
-| [evaluate/keys_apk.go](../../internal/vuln/evaluate/keys_apk.go) `AlpineKeys` | A version's live files keyed by the branch of the remote's upstream URL's path and the file's directory, and the file's origin; `Stored` reads the packages of an origin; the miss reads the upstream index's rows |
+| [evaluate/keys_apk.go](../../internal/vuln/evaluate/keys_apk.go) `AlpineKeys` | A version's live files keyed by the branch of the remote's upstream URL's path and the file's directory, and the file's origin; `Stored` reads the packages of an origin; the miss reads the upstream index's rows, and is `Provisional` where the row of the asked directory names no origin (Q-APK-11880) |
 | [store/apk.go](../../internal/vuln/store/apk.go), [vuln_apk.sql](../../internal/meta/postgres/queries/vuln_apk.sql) | One statement each: a version's files (`VulnApkVersionFacts`), the packages of origins (`VulnApkStoredNames`, index `apk_packages_origin`), a miss's index rows with their origin (`VulnApkMissFacts`, `apk_remote_entries.origin` of migration 00307), the directories of a grade's holders and of repositories (`VulnApkHolderFacts`, `VulnApkRepositoryDirs`) |
 | [report/release.go](../../internal/vuln/report/release.go) | `no_release` of an apk version or repository whose directories name no branch the complete data has an entry of, beside Debian's: `apkBranches` asks [store/api.go](../../internal/vuln/store/api.go) `ReleasesWithEntries` for the branches the directories name, one index probe each (Q-APK-11840); while the data is not complete the form decides |
 
@@ -493,7 +493,8 @@ Files: [internal/vuln/match/affects.go](../../internal/vuln/match/affects.go) (t
   `reevaluateClaimed` (a manual claim, its scope), `reevaluateHolder` (`matchPublicAdvisories` to or from `always`), `finishDelete` (global claims), and
   `claimReachBefore` with `reevaluateReach` around every write of a member list (`saveVirtual`, `detachReferences`, `deleteNow`). A new path that writes
   `virtual_members` needs that pair.
-- **The remote miss.** `Service.EvaluateMiss` returns the whole verdict (Q-VULN-38) and writes nothing.
+- **The remote miss.** `Service.EvaluateMiss` returns the whole verdict (Q-VULN-38) and writes nothing. `Block.Provisional` says that the
+  stored file may be judged otherwise; `GateMiss` hands it to the engine, which holds the fill (R-VULN-015).
 - **The npm remote fill** records the version (Q-VULN-37) in the commit that caches the tarball, and the removal of a cached tarball deletes it: see
   [npm.md](npm.md#remote-fills-record-the-version). No other path gives a cached file a version (Q-VULN-67).
 - **Kind, merge, re-key.** `VulnAffectedForNames` returns the kind of the record the entry belongs to; `matchVersion` makes a match malicious when a record of the group whose entry affects the

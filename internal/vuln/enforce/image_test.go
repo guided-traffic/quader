@@ -120,7 +120,7 @@ func TestR_VULN_016_APackagesMissingDataRefusalNamesTheAdvisoryDataOfItsEcosyste
 	p := scanned
 	p.OnMissingData = vuln.MissingBlock
 	m := Miss{Repo: repository.Repository{Name: qr("npm-remote"), Format: "npm"}, Package: "left-pad", Version: "1.3.0"}
-	err := f.e.gate(context.Background(), p, m)
+	_, err := f.e.gate(context.Background(), p, m)
 	e, ok := errs.As(err)
 	if !ok || e.Code != errs.CodeVulnerabilityDataMissing || errs.AwaitsScan(err) {
 		t.Fatalf("gate = %v, marked as ended by a scan: %v", err, errs.AwaitsScan(err))

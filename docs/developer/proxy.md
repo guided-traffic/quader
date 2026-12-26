@@ -578,7 +578,7 @@ a client's flight that failed with `shutting_down`.
 `flight_role` is defined in Q-REPO-92.
 
 The leader's own client is streamed (`stream`) when the request is a plain `GET` and `fillHeld` says no: no `HoldFill` (a strict malware
-gate or a signature gate), no fill hook for the path that does not stream it (`inspectedHeld`: a `FillInspector` path without
+gate or a signature gate, set by the host; a provisional vulnerability verdict, set by `artifact` from `GateMiss`, R-VULN-015), no fill hook for the path that does not stream it (`inspectedHeld`: a `FillInspector` path without
 `StreamedFill`), an announced length longer than the withheld tail (64 KiB), and no resumed staged fill. Everything else is served from the
 stored entry like a waiter, with every header of a stored answer. A streamed answer carries the headers the host names in `Request.Headers`
 (`Accept-Ranges`, `Cache-Control`), not the validators but `streamedETag` (Q-NUGET-86, Q-BAS-588). Before the last 64 KiB leave:
@@ -797,6 +797,7 @@ virtual request records its allowed populate event with the grant reason of the 
 | unit | [fill_memory_test.go](../../internal/proxy/fill_memory_test.go) | R-ARCH-005 ([Q-ARCH-1566](../spec/architecture.md#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory)): a format's read refused by the memory guard is 503 `server_busy` for a client, or the stale copy, a wait of 5 s for a background request, and no failed download; nor is a shutdown during its wait. Milliseconds, two bytes |
 | unit | [verified_test.go](../../internal/proxy/verified_test.go) | R-REPO-041, Q-ARCH-1381: a fill's commit carries the digests the body was held to (`heldTo`): the announced ones where they bind, none where the policy ignores them or none were announced |
 | unit | [held_test.go](../../internal/proxy/held_test.go) | R-REPO-041, Q-NUGET-86: `fillHeld`, a body within the withheld tail is answered from the stored entry and not streamed, a longer one streams unless the format inspects it or the host holds the fill |
+| unit | [provisional_test.go](../../internal/proxy/provisional_test.go) | R-VULN-015 (Q-APK-11880): a provisional miss sends no byte before the commit and is answered by the serve point, a settled one streams, a remote that passes through holds nothing |
 | unit | [remote_test.go](../../internal/formathost/remote_test.go) | mode, settings member, currency of the bridge |
 | unit | [virtual_remotes_verify_test.go](../../internal/formathost/virtual_remotes_verify_test.go) | R-REPO-041 through the binding to the virtual engine: the request for a remote member binds the digests where the format binds them for the remote itself (an npm tarball and document), whatever the member's `checksumPolicy`, and a Debian pool file follows the policy, for `Metadata` and `Cached` |
 | unit | [slots_exchange_test.go](../../internal/proxy/slots_exchange_test.go) | R-REPO-040, R-REPO-055 (Q-REPO-235): the repository's share returns when the exchange ends and the replica's slot when the fetch ends, a background fetch past its exchange is not pre-empted by a client or the signal, the counters' invariants through the parts, a hold pre-empted before its exchange changes nothing afterwards |

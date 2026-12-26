@@ -50,7 +50,7 @@ func TestR_VULN_016_TheMissRefusalNamesTheAddressedRepository(t *testing.T) {
 	f.ev.block = vuln.Block{Reason: vuln.BlockMalicious, AdvisoryID: "MAL-2026-1234"}
 	m := Miss{Addressed: "npm-all", Package: "quader-test-mal", Version: "1.0.0", Path: "p"}
 	m.Repo.Name = qr("npm-member-remote")
-	err := f.e.gate(context.Background(), scanned, m)
+	_, err := f.e.gate(context.Background(), scanned, m)
 	e, ok := errs.As(err)
 	if !ok || !strings.Contains(e.Detail, " in npm-all: ") || strings.Contains(e.Detail, "npm-member-remote") {
 		t.Fatalf("text = %v", err)

@@ -84,6 +84,7 @@ type Server struct {
 	signer  string // the key the indexes are signed with
 	forged  bool   // the packages' bytes differ from what the indexes list
 	openwrt []byte // the feed's v3 package, nil before OpenWrt
+	added   []added
 	files   map[string][]byte
 }
 
@@ -138,6 +139,22 @@ func (s *Server) OpenWrt(v3 []byte) error {
 	return s.build()
 }
 
+// added is a package a test brought: its bytes, and whether the indexes name the origin it has.
+type added struct {
+	Package
+	body   []byte
+	origin bool
+}
+
+// Add serves the package p with the bytes pkg from now on and lists it in the indexes of its directory, one Packages lists something in;
+// origin false leaves its origin out of them, as an index tool that knows none does.
+func (s *Server) Add(p Package, pkg []byte, origin bool) error {
+	s.mu.Lock()
+	s.added = append(s.added, added{p, pkg, origin})
+	s.mu.Unlock()
+	return s.build()
+}
+
 // SignWith signs the indexes with the stub key name from now on.
 func (s *Server) SignWith(name string) error {
 	s.mu.Lock()
@@ -184,6 +201,18 @@ func (s *Server) build() error {
 		if s.forged {
 			files[p.File()] = apktest.Build(apktest.Spec{Name: p.Name, Version: p.Version, Arch: s.arch, Data: "forged " + p.Name + "\n"})
 		}
+	}
+	for _, a := range s.added {
+		info, err := infoOf(a.body)
+		if err != nil {
+			return err
+		}
+		if !a.origin {
+			info.Origin = ""
+		}
+		a.Dir = s.dirOf(a.Dir)
+		byDir[a.Dir] = append(byDir[a.Dir], info)
+		files[a.File()] = a.body
 	}
 	for dir, infos := range byDir {
 		var v2, v3 bytes.Buffer

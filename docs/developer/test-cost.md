@@ -6738,3 +6738,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. The statement's cost was measured once and is no test ([Q-APK-11840](../spec/formats/alpine.md#q-apk-11840--a-directory-names-a-release-only-where-alpines-data-has-an-entry-of-its-branch)).
 With 25 formats nothing grows: only formats whose advisories name a release ask.
+
+## 309. What judging a first download as its fill adds (GAP-21c, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/vuln/evaluate` | `TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt`, `TestR_VULN_015_AnApkMissWithoutAnOriginIsProvisional` | under 0.01 s | structs | none measurable |
+| Unit, `internal/vuln/enforce` | a case more in a test it has | under 0.01 s | structs | none measurable |
+| Unit, `internal/formats/rpm` | `TestR_RPM_016_ACachedPackageIsTheVersionItsRowNames` | under 0.01 s | one row in memory | none measurable |
+| Unit, `internal/proxy` | `TestR_VULN_015_AProvisionalMissIsAnsweredFromTheStoredItem`, three cases | 0.06 s with the race detector | bodies of 80 KiB in memory | none measurable |
+| Integration, `vulnfindings` | `TestR_VULN_015_AnApkPackageWithoutAnOriginInItsIndexIsJudgedBeforeItsFirstByte` | 1.3 s | four packages of 100 KiB: a body must be longer than the 64 KiB the engine withholds | 1.3 s in the area's shard |
+| Integration, `vulnfindings` | four statements more in the RPM test it has | none measurable; the test takes 1.0 s | rows | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the hold is the engine's, and the two readings are RPM's and apk's own.

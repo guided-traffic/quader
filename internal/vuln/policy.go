@@ -137,6 +137,9 @@ type Block struct {
 	ScanError string
 	// Enforced is false in the mode report: the condition holds and nothing is refused.
 	Enforced bool
+	// Provisional is a remote miss's alone (Evaluator.EvaluateMiss): the version was compared under a name its file may replace, so the
+	// answer stands only once the stored file was judged (formats/alpine.md Q-APK-11880).
+	Provisional bool
 }
 
 // Active reports whether a blocking condition holds, enforced or not. The metrics and the audit event count it.

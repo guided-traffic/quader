@@ -428,25 +428,27 @@ type Miss struct {
 
 // GateMiss is the gate of the remote miss (R-VULN-015 "Remote miss"): the version a path maps to is evaluated before anything
 // is fetched, and the rule of the item lookup applies. It returns the refusal, or nil when the fetch may go on (also in the
-// mode report, after counting the would-be block). A blocked version is not fetched, stored or served.
-func (e *Enforcer) GateMiss(ctx context.Context, m Miss) error {
+// mode report, after counting the would-be block). A blocked version is not fetched, stored or served. provisional says that the stored
+// file may be judged otherwise (vuln.Block.Provisional): a caller that streams the fetched file to its client holds it until then.
+func (e *Enforcer) GateMiss(ctx context.Context, m Miss) (provisional bool, refused error) {
 	if e == nil || e.o.States == nil || m.Version == "" {
-		return nil
+		return false, nil
 	}
 	return e.gate(ctx, e.PolicyOf(m.Repo), m)
 }
 
 // gate is GateMiss for a resolved policy.
-func (e *Enforcer) gate(ctx context.Context, p vuln.Policy, m Miss) error {
+func (e *Enforcer) gate(ctx context.Context, p vuln.Policy, m Miss) (provisional bool, refused error) {
 	if !p.Enabled {
-		return nil
+		return false, nil
 	}
 	var block vuln.Block
 	if e.o.Evaluator != nil {
-		b, err := e.o.Evaluator.EvaluateMiss(ctx, vuln.Miss{Repo: m.Repo.Name, Format: m.Repo.Format, Name: m.Package, Version: m.Version})
+		b, err := e.o.Evaluator.EvaluateMiss(ctx, vuln.Miss{Repo: m.Repo.Name, Format: m.Repo.Format, Name: m.Package, Version: m.Version, Path: m.Path})
 		if err != nil {
-			return err
+			return false, err
 		}
+		provisional = b.Provisional
 		if b.Active() {
 			// The evaluation names the block; whether it is enforced is the installation's mode, not the evaluation's.
 			block = vuln.Block{Reason: b.Reason, FindingID: b.FindingID, AdvisoryID: b.AdvisoryID, Enforced: p.Enforcement != vuln.EnforceReport}
@@ -459,7 +461,7 @@ func (e *Enforcer) gate(ctx context.Context, p vuln.Policy, m Miss) error {
 	if addressed == "" {
 		addressed = m.Repo.Name.String()
 	}
-	return e.Refuse(ctx, Download{
+	return provisional, e.Refuse(ctx, Download{
 		Addressed: addressed, Store: m.Repo.Name.String(), RepoID: m.Repo.ID, Format: m.Repo.Format, Path: m.Path,
 		Package: m.Package, Version: m.Version, Ecosystem: p.Ecosystem, Stored: false, Block: block,
 		Actor: m.Actor, Source: m.Source, Endpoint: m.Endpoint, NoClient: m.NoClient,

@@ -9,6 +9,46 @@ import (
 	"context"
 )
 
+const vulnRPMMissAt = `-- name: VulnRPMMissAt :many
+SELECT p.name::text AS name, p.evr::text AS evr
+  FROM rpm_remote_packages p
+ WHERE p.repo_id = $1::bigint AND p.path = $2::text
+ ORDER BY p.root
+ LIMIT 1
+`
+
+type VulnRPMMissAtParams struct {
+	RepoID int64
+	Path   string
+}
+
+type VulnRPMMissAtRow struct {
+	Name string
+	Evr  string
+}
+
+// The package a remote's parsed rows name for the path of a remote miss (formats/rpm.md Q-RPM-83, R-VULN-015), as the fill of the path
+// reads it: the row of the first root, none when no row names the path.
+func (q *Queries) VulnRPMMissAt(ctx context.Context, arg VulnRPMMissAtParams) ([]VulnRPMMissAtRow, error) {
+	rows, err := q.db.Query(ctx, vulnRPMMissAt, arg.RepoID, arg.Path)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VulnRPMMissAtRow{}
+	for rows.Next() {
+		var i VulnRPMMissAtRow
+		if err := rows.Scan(&i.Name, &i.Evr); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const vulnRPMMissVersions = `-- name: VulnRPMMissVersions :many
 SELECT DISTINCT p.evr::text AS evr
   FROM rpm_remote_packages p
@@ -23,8 +63,8 @@ type VulnRPMMissVersionsParams struct {
 	Version string
 }
 
-// The <EVR>s a remote's parsed rows list of a version a remote miss names (formats/rpm.md R-RPM-027, R-VULN-015): the package and its
-// version as the file name spells it, without the epoch the rows carry.
+// The <EVR>s a remote's parsed rows list of a version named without a path (formats/rpm.md R-RPM-027, remote-curation.md R-CUR-009): the
+// version may be spelled without the epoch the rows carry.
 func (q *Queries) VulnRPMMissVersions(ctx context.Context, arg VulnRPMMissVersionsParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, vulnRPMMissVersions, arg.RepoID, arg.Name, arg.Version)
 	if err != nil {

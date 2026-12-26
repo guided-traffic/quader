@@ -2,9 +2,11 @@ package evaluate
 
 import (
 	"context"
+	"path"
 	"slices"
 
 	apkkey "github.com/guided-traffic/quader/internal/formats/apk/advisorykey"
+	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/store"
 )
 
@@ -53,16 +55,30 @@ func (alpineKeys) Stored(ctx context.Context, ev *store.Eval, names []string) ([
 
 // Miss reads the directories and the origin of the version from the remote's index rows, since a miss names neither: a version the rows do
 // not list has no key and is matched by nothing until its fill stores it, as Debian's (Q-DEB-149).
-func (alpineKeys) Miss(ctx context.Context, ev *store.Eval, repoID int64, name, version string) ([]Key, []string, error) {
-	entries, err := ev.ApkMissEntries(ctx, repoID, name, version)
+func (alpineKeys) Miss(ctx context.Context, ev *store.Eval, repoID int64, m vuln.Miss) (MissKeys, error) {
+	entries, err := ev.ApkMissEntries(ctx, repoID, m.Name, m.Version)
 	if err != nil {
-		return nil, nil, err
+		return MissKeys{}, err
 	}
-	var keys []Key
+	return alpineMiss(m, entries), nil
+}
+
+// alpineMiss is what a miss is matched under when entries are the index rows of its name and version. A row of the file's directory that
+// names no origin makes it provisional (Q-APK-11880): the row is keyed by the package's name, the stored file by the origin its own data
+// names.
+func alpineMiss(m vuln.Miss, entries []store.ApkFile) MissKeys {
+	out := MissKeys{Name: m.Name, Stored: []string{m.Version}}
 	for _, e := range entries {
-		if k, ok := apkkey.KeyOf(e.Upstream, e.Dir, name, e.Origin); ok && !slices.Contains(keys, Key{k, version}) {
-			keys = append(keys, Key{k, version})
+		k, ok := apkkey.KeyOf(e.Upstream, e.Dir, m.Name, e.Origin)
+		if !ok {
+			continue // a directory that names no branch: the stored file has no key either
+		}
+		if !slices.Contains(out.Keys, Key{k, m.Version}) {
+			out.Keys = append(out.Keys, Key{k, m.Version})
+		}
+		if e.Origin == "" && e.Dir == path.Dir(m.Path) {
+			out.Provisional = true
 		}
 	}
-	return keys, []string{version}, nil
+	return out
 }

@@ -242,6 +242,7 @@ type Request struct {
 	// HoldFill holds the fill of an artifact: the leader's own client gets no byte while the body arrives, and is served from the
 	// stored item like every waiter of the flight. The host sets it where the malware gate is strict for the addressed or the
 	// storing repository, so that no byte of content without a verdict reaches a client (malware-scanning.md R-MAL-015, Q-MAL-30).
+	// The engine sets it itself for a miss whose vulnerability verdict the stored file may change (R-VULN-015, formats/alpine.md Q-APK-11880).
 	HoldFill bool
 	// BodyGate decides, on the row of its digest, a verified body the engine gives its client itself rather than through Serve: the
 	// first answer of a miss before its withheld tail leaves (Q-REPO-726), and a body it passes on unstored, because the object store

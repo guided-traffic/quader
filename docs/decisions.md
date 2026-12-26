@@ -17621,10 +17621,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-84 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+85 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 84 questions</summary>
+<summary>Q-APK: 85 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17712,6 +17712,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-4663](spec/formats/alpine.md#q-apk-4663--the-names-in-a-v2-packages-data-member-are-not-checked) | The names in a v2 package's data member are not checked | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-APK-8170](spec/formats/alpine.md#q-apk-8170--an-entry-of-an-upstreams-index-that-does-not-read-costs-only-itself) | An entry of an upstream's index that does not read costs only itself | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-APK-11840](spec/formats/alpine.md#q-apk-11840--a-directory-names-a-release-only-where-alpines-data-has-an-entry-of-its-branch) | A directory names a release only where Alpine's data has an entry of its branch | Decided by the development agent on 2026-12-26 | (b). | — |
+| [Q-APK-11880](spec/formats/alpine.md#q-apk-11880--a-package-whose-index-row-names-no-origin-is-judged-by-its-stored-file-before-the-first-byte) | A package whose index row names no origin is judged by its stored file before the first byte | Decided by the development agent on 2026-12-26 | (a). | — |
 
 </details>
 
@@ -22914,10 +22915,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-120 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+121 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 120 questions</summary>
+<summary>Q-RPM: 121 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23041,6 +23042,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-4250](spec/formats/rpm.md#q-rpm-4250--a-local-root-lists-no-more-than-quaders-readers-take-of-one-root) | A local root lists no more than Quader's readers take of one root | Decided by the development agent on 2026-12-25 | (a) in each. | — |
 | [Q-RPM-6120](spec/formats/rpm.md#q-rpm-6120--a-remote-serves-of-an-upstreams-repodata-only-what-repomdxml-names-and-reads-the-key-and-the-attached-documents) | A remote serves of an upstream's `repodata/` only what `repomd.xml` names, and reads the key and the attached documents | Decided by the development agent on 2026-12-26 | (a) and (a). | — |
 | [Q-RPM-9710](spec/formats/rpm.md#q-rpm-9710--an-entry-of-an-upstreams-lists-that-does-not-read-costs-only-itself) | An entry of an upstream's lists that does not read costs only itself | Decided by the development agent on 2026-12-26 | (a) in each. | — |
+| [Q-RPM-9830](spec/formats/rpm.md#q-rpm-9830--an-rpm-no-row-names-is-compared-by-the-version-of-its-file-name-before-its-fetch) | An RPM no row names is compared by the version of its file name before its fetch | Decided by the development agent on 2026-12-26 | (a). | — |
 
 </details>
 

@@ -118,12 +118,16 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 	}
 	// The remote miss of the vulnerability scanning (R-VULN-015): the version the path maps to is evaluated before anything
 	// is fetched; a blocked version is not fetched, not stored and not served, and no upstream is contacted for it.
-	if err := e.o.Enforce.GateMiss(ctx, enforce.Miss{
+	provisional, err := e.o.Enforce.GateMiss(ctx, enforce.Miss{
 		Repo: rem.Repo, Addressed: rq.Addressed, Package: rq.Package, Version: rq.Version, Path: rq.Path,
 		Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint,
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
+	// A verdict the stored file may change holds the fill: the client is answered from the store, whose serve point applies the block the
+	// commit's evaluation sets. What passes through is never stored, so nothing is gained by a wait.
+	rq.HoldFill = rq.HoldFill || provisional && !pass
 	// What this replica refused of the path is answered from memory, before the package's document or a HEAD costs a request (Q-REPO-744).
 	if err := e.refusedBefore(rq); err != nil {
 		e.m.lookup(rem.Repo.Name.String(), Artifact, resultRefused)
@@ -579,8 +583,8 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 // Nor does a body that fits in the withheld tail: no byte of it would leave before the commit, so streaming it gains nothing, and the
 // stored entry answers it with every header of a stored answer, the validators included (Q-NUGET-86).
 //
-// Nor does a fill the host holds because the malware gate is strict: the stored item is scanned before its first byte leaves, through the
-// gate of the host's Serve (R-MAL-015).
+// Nor does a fill that is held because a gate judges the stored item: a strict malware gate's, which scans it before its first byte leaves
+// (R-MAL-015), or one of a miss whose vulnerability verdict is provisional (R-VULN-015). The host's Serve applies either.
 func fillHeld(rq Request, contentLength int64) bool {
 	return inspectedHeld(rq) || contentLength <= withheldTail || rq.HoldFill
 }

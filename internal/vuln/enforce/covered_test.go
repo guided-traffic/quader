@@ -40,7 +40,7 @@ func TestR_VULN_015_MissingDataAppliesOnlyToACoveredPolicy(t *testing.T) {
 				t.Errorf("Decide = %+v, want active %v", b, tc.want)
 			}
 			m := Miss{Repo: repository.Repository{Name: qr("npm-remote"), Format: "npm"}, Package: "p", Version: "1.0.0"}
-			if err := f.e.gate(context.Background(), p, m); (err != nil) != tc.want {
+			if _, err := f.e.gate(context.Background(), p, m); (err != nil) != tc.want {
 				t.Errorf("gate = %v, want refusal %v", err, tc.want)
 			}
 		})
@@ -99,7 +99,7 @@ func TestR_VULN_015_AnEcosystemTheInstallationDoesNotImportIsNeverRefusedForMiss
 	if b := e.Decide(ctx, p, vuln.BlockRow{}, 7); b.Active() {
 		t.Errorf("a stored version refused for missing data: %+v", b)
 	}
-	if err := e.gate(ctx, p, Miss{Repo: nuget, Package: "Contoso.Json", Version: "1.0.0"}); err != nil {
+	if _, err := e.gate(ctx, p, Miss{Repo: nuget, Package: "Contoso.Json", Version: "1.0.0"}); err != nil {
 		t.Errorf("a miss refused for missing data: %v", err)
 	}
 	if b := e.Decide(ctx, p, malRow(), 7); !b.Refused() || b.Reason != vuln.BlockMalicious {
@@ -153,7 +153,7 @@ func TestR_VULN_015_AnImageIsNeverRefusedForMissingDataWhileTheImageScanningIsOf
 	if err := off.GateImage(ctx, pull); err != nil {
 		t.Errorf("an unscanned image refused while the image scanning is off: %v", err)
 	}
-	if err := off.GateMiss(ctx, Miss{Repo: oci, Package: "team/app", Version: "sha256:01"}); err != nil {
+	if _, err := off.GateMiss(ctx, Miss{Repo: oci, Package: "team/app", Version: "sha256:01"}); err != nil {
 		t.Errorf("a remote miss of an image refused while the image scanning is off: %v", err)
 	}
 	if b := off.Decide(ctx, p, vuln.BlockRow{}, 7); b.Active() {

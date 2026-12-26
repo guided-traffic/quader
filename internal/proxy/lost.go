@@ -240,7 +240,7 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 	if !e.mayFill(ctx, rq) {
 		return lostContent(ctx, damage, "the caller may not fill the cache of "+rem.Repo.Name.String(), nil)
 	}
-	if err := e.o.Enforce.GateMiss(ctx, enforce.Miss{
+	if _, err := e.o.Enforce.GateMiss(ctx, enforce.Miss{
 		Repo: rem.Repo, Addressed: rq.Addressed, Package: rq.Package, Version: rq.Version, Path: rq.Path,
 		Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint,
 	}); err != nil {

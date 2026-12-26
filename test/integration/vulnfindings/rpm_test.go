@@ -15,8 +15,8 @@ import (
 
 // R-VULN-009 (formats/rpm.md R-RPM-027): a remote of RPM packages declared as dl.rockylinux.org is matched against the advisories of
 // `Rocky Linux` under "<major>/<name>" of the release its version names, a remote of another host against none; before a fetch the
-// version's <EVR> is read from the remote's parsed rows, the epoch included, and a version the rows do not list is matched by nothing; an
-// upstream that moves the remote to another host resolves its findings.
+// version's <EVR> is read from the remote's parsed row of the path, the epoch included, and a path no row names is matched as the version its
+// file name says (Q-RPM-9830); an upstream that moves the remote to another host resolves its findings.
 func TestR_VULN_009_AnRPMRemoteOfRockyLinuxIsMatchedAgainstItsMajorRelease(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
@@ -75,9 +75,35 @@ func TestR_VULN_009_AnRPMRemoteOfRockyLinuxIsMatchedAgainstItsMajorRelease(t *te
 	if b := miss("1.0-1.el9"); b.Reason != vuln.BlockMalicious || b.AdvisoryID != "MAL-2026-9002" {
 		t.Errorf("the miss of a version the rows list with its epoch: %+v", b)
 	}
-	if b := miss("1.0-3.el9"); b.Active() {
-		t.Errorf("the miss of a version the rows do not list: %+v", b)
+	// A path no row names: the fill stores the version the file name says, and the miss is judged as that version. A blocked finding of it
+	// whose file the cache no longer holds refuses the next request, a row of the path takes the place of the name.
+	const vulnFile = "Packages/q/quader-test-rpm-1.0-1.el9.x86_64.rpm"
+	at := func(name, version, path string) vuln.Block {
+		t.Helper()
+		b, err := svc.EvaluateMiss(ctx, vuln.Miss{Repo: qr("rpm-rocky"), Format: "rpm", Name: name, Version: version, Path: path})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
 	}
+	if b := at("quader-test-rpm-mal", "1.0-3.el9", "Packages/q/quader-test-rpm-mal-1.0-3.el9.x86_64.rpm"); b.Reason != vuln.BlockMalicious || b.Provisional {
+		t.Errorf("the miss of a path no row names, a malicious package: %+v", b)
+	}
+	if b := at("quader-test-rpm", "1.0-1.el9", vulnFile); b.Active() {
+		t.Errorf("the miss of a path no row names, a finding nobody blocked: %+v", b)
+	}
+	e.st.Exec(`UPDATE vuln_finding SET status = 'resolved', status_before_resolution = 'blocked', resolved_reason = 'version_removed', resolved_at = now()
+		WHERE package_name = 'quader-test-rpm' AND version = '1.0-1.el9'`)
+	if b := at("quader-test-rpm", "1.0-1.el9", vulnFile); b.Reason != vuln.BlockTriage || b.AdvisoryID != "RLSA-2026:9001" {
+		t.Errorf("the miss of a path no row names, a version blocked in triage: %+v", b)
+	}
+	e.st.Exec(`INSERT INTO rpm_remote_packages (repo_id, root, path, name, evr, arch, size, checksum_type, checksum)
+		SELECT id, '', $1, 'quader-test-rpm', '1:1.0-1.el9', 'x86_64', 1, 'sha256', sha256('\x00') FROM repositories WHERE key = 'rpm-rocky'`, vulnFile)
+	if b := at("quader-test-rpm", "1.0-1.el9", vulnFile); b.Active() {
+		t.Errorf("the miss of a path whose row names a later epoch: %+v", b)
+	}
+	e.st.Exec(`UPDATE vuln_finding SET status = 'needs_triage', status_before_resolution = NULL, resolved_reason = NULL, resolved_at = NULL
+		WHERE package_name = 'quader-test-rpm' AND version = '1.0-1.el9'`)
 
 	// An upstream that moves the remote out of the ecosystem rescans it, and its findings resolve (vulnerability-scanning.md Q-VULN-387).
 	e.patchRescanned("rpm-rocky", `{"remote":{"url":"https://rpm-mirror.corp.example/rocky/9/BaseOS/x86_64/os/"}}`)

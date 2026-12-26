@@ -270,14 +270,18 @@ func (s *Service) EvaluateMiss(ctx context.Context, m vuln.Miss) (vuln.Block, er
 	if b.Reason == vuln.BlockMissingData && !s.imported(eco.Name) {
 		// The installation does not import the ecosystem's data, so it never comes: the version is not covered, and the missing-data
 		// rule does not hold it (Q-VULN-344). A finding of data an earlier import left still blocks, as it does the stored version.
-		return vuln.Block{}, nil
+		b = vuln.Block{}
 	}
+	b.Provisional = in.provisional
 	return b, nil
 }
 
 // missInput is what the evaluation of a miss reads: the advisories that affect the version, the findings of the version in the
-// repository and where the advisories of findings that are no canonical identifier any more went.
+// repository, where the advisories of findings that are no canonical identifier any more went, and whether the fill may be matched under
+// another name (MissKeys.Provisional).
 type missInput struct {
+	provisional bool
+
 	found    map[string]*matched
 	existing []store.Finding
 	rekey    map[string]string
@@ -292,16 +296,16 @@ func (s *Service) readMiss(ctx context.Context, eco Ecosystem, repoID int64, m v
 		if err != nil {
 			return err
 		}
-		stored := []string{m.Version}
+		of := MissKeys{Name: m.Name, Stored: []string{m.Version}}
 		if eco.Keys != nil {
-			// The keys of the version the path names come from the upstream's index rows; a version the index does not list has none
-			// and is matched by nothing (formats/debian.md Q-DEB-149).
-			var keys []Key
-			if keys, stored, err = eco.Keys.Miss(ctx, ev, repoID, m.Name, m.Version); err != nil {
+			// The keys come from the upstream's index rows. What a version the index does not list is matched under is the format's: an
+			// RPM package under its file name (Q-RPM-9830), any other by nothing (formats/debian.md Q-DEB-149).
+			if of, err = eco.Keys.Miss(ctx, ev, repoID, m); err != nil {
 				return err
 			}
-			names := make([]string, 0, len(keys))
-			for _, k := range keys {
+			in.provisional = of.Provisional
+			names := make([]string, 0, len(of.Keys))
+			for _, k := range of.Keys {
 				names = append(names, k.Name)
 			}
 			var rows []store.AffectedRow
@@ -310,7 +314,7 @@ func (s *Service) readMiss(ctx context.Context, eco Ecosystem, repoID int64, m v
 					return err
 				}
 			}
-			in.found = matchKeys(eco.Adapter, groupAffected(rows), keys, &st)
+			in.found = matchKeys(eco.Adapter, groupAffected(rows), of.Keys, &st)
 		} else {
 			rows, err := ev.AffectedForNames(ctx, eco.Name, []string{m.Name})
 			if err != nil {
@@ -318,14 +322,14 @@ func (s *Service) readMiss(ctx context.Context, eco Ecosystem, repoID int64, m v
 			}
 			in.found = matchVersion(eco.Adapter, groupAffected(rows)[m.Name], m.Version, &st)
 		}
-		all, err := ev.FindingsOfRepoNames(ctx, repoID, eco.Name, []string{m.Name})
+		all, err := ev.FindingsOfRepoNames(ctx, repoID, eco.Name, []string{of.Name})
 		if err != nil {
 			return err
 		}
 		in.existing = in.existing[:0]
 		var stray []string
 		for _, f := range all {
-			if slices.Contains(stored, f.Version) {
+			if slices.Contains(of.Stored, f.Version) {
 				in.existing = append(in.existing, f)
 				if in.found[f.AdvisoryID] == nil {
 					stray = append(stray, f.AdvisoryID)

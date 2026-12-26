@@ -990,7 +990,9 @@ flowchart LR
   form of the directory decides, and the version says `no_advisory_data`. A directory of a publisher's own that carries the number of a
   branch with entries is matched as that branch.
 - **A remote miss** is keyed by the upstream index's rows of the name and version: each row's directory and origin (Q-APK-66). A version
-  the rows do not list has no key until its fill stores it, as Debian's; a row without an origin is keyed by its name (H-4163).
+  the rows do not list has no key until its fill stores it, as Debian's. A row without an origin is compared by the package's name, and
+  the stored file, whose own data names the origin, decides before the client gets a byte (Q-APK-11880). A row whose origin differs from
+  the file's is the upstream's to correct: the stored version is evaluated by the file's.
 - **A changed advisory** reaches the packages built from its source package through `apk_packages_origin`.
 - **The source** of a record is "Alpine SecDB via osv.dev, CC-BY-SA 4.0", linked at osv.dev: osv.dev's data sources name the SecDB under
   CC-BY-SA 4.0 and link `https://secdb.alpinelinux.org/license.txt`, the text of CC BY-SA 4.0 International (both read 2026-12-18); the
@@ -1009,7 +1011,8 @@ Acceptance criteria:
 - Integration (`apklocal`, about 1 s of its own): a package published to `v3.25/main/x86_64/` is evaluated against a seeded record by its
   origin, a changed advisory reaches it, one in `edge/main/x86_64/` and one in `v3.0/main/x86_64/`, of which the data has no entry, say
   `no_release` (`TestR_APK_023_APackageIsMatchedByItsOriginInTheBranchOfItsPath`); (`vulnfindings`) a remote miss is keyed by its index row's origin
-  and branch, a remote of OpenWrt by nothing (`TestR_VULN_015_AnApkRemoteMissIsMatchedByTheOriginAndBranchOfItsIndexRow`).
+  and branch, a remote of OpenWrt by nothing (`TestR_VULN_015_AnApkRemoteMissIsMatchedByTheOriginAndBranchOfItsIndexRow`); a package
+  whose row names no origin is judged by its stored file (`TestR_VULN_015_AnApkPackageWithoutAnOriginInItsIndexIsJudgedBeforeItsFirstByte`).
 
 ### R-APK-024 · Signatures: a v2 package's signature, the indexes' keys, the gate
 Priority: **P2** · Covers: quader-only
@@ -2557,6 +2560,27 @@ for apk names both cases. A repository counts as not covered, by `no_release`, w
 **Applied in the spec:** R-APK-023; [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-009, R-VULN-021, R-VULN-039;
 [api-and-ui.md](../api-and-ui.md) R-UI-091.
 
+### Q-APK-11880 · A package whose index row names no origin is judged by its stored file before the first byte
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-21c) — selected from the options below; it stands until the owner
+objects. **Built:** `alpineMiss` of [keys_apk.go](../../../internal/vuln/evaluate/keys_apk.go) (`Provisional`), `GateMiss` of
+[enforce.go](../../../internal/vuln/enforce/enforce.go), `artifact` of [artifact.go](../../../internal/proxy/artifact.go), which holds the
+fill.
+
+Context: an advisory names the source package (Q-APK-66). Where an upstream's index leaves the origin (`o:`) out, only the package's own
+data name it, and those are there after the fetch. The indexes `main` and `community` of Alpine v3.25 name an origin in each of their
+28,645 entries [V].
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The check says that its answer is provisional, and the client is answered from the stored file (chosen)** | The first download and every later one answer alike, with the reason (R-VULN-016); the mechanism is the one of the strict malware gate (R-MAL-015) | With such an index the first download of a package starts after Quader has the whole file |
+| (b) The name stands for the origin | Nothing waits | The check and the stored version answer differently for a subpackage |
+| (c) Every first download waits | One rule | Indexes that name their origins would pay for those that do not |
+| (d) The answer is cut when the evaluation of the stored file blocks it | Nothing waits | A broken transfer that does not say why |
+
+**Choice:** (a). A package already refused by its name is not fetched, as before. A package in a directory that names no branch is compared
+with nothing and holds nothing. **Applied in the spec:** R-APK-023, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-015.
+
 ## What this does not cover
 
 ### H-5091 · The names in a v2 package's data member are not checked
@@ -2616,13 +2640,6 @@ has no record of `edge`, and `latest-stable` names no release. Such packages say
 Component: the advisories (R-APK-023). Subject: every package of OpenWrt. Live with APK-9. OSV has no ecosystem of OpenWrt [V-live]. A
 remote of `openwrt.org` says it is not scanned; a local repository or a mirror on another host says `no_release` (Q-APK-65). What makes it
 real: a fleet of routers whose packages nobody checks elsewhere.
-
-### H-4163 · A remote's package whose index row names no origin is keyed by its name before its fetch
-
-Component: the remote miss (R-APK-023, Q-APK-66). Subject: a row of `apk_remote_entries` whose index entry has no `o:`. Live with APK-6.
-Such a row is keyed by its name, so a subpackage of an advisory's source package is not blocked before its first fetch; the evaluation of
-the stored file after the fill reads the package's own origin and finds it. What makes it real: an upstream index written by a tool that
-leaves `o:` out.
 
 ### H-4023 · Quader cannot tell which clients still trust only a retired key
 

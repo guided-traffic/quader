@@ -81,7 +81,7 @@ func (e *Engine) linkOrRefuse(ctx context.Context, rq Request, w http.ResponseWr
 		return refusal
 	}
 	rem := rq.Remote
-	if err := e.o.Enforce.GateMiss(ctx, enforce.Miss{
+	if _, err := e.o.Enforce.GateMiss(ctx, enforce.Miss{
 		Repo: rem.Repo, Addressed: rq.Addressed, Package: rq.Package, Version: rq.Version, Path: rq.Path,
 		Actor: auditActor(rq.Caller), Source: rq.Caller.Source, Endpoint: rq.Caller.Endpoint,
 	}); err != nil {

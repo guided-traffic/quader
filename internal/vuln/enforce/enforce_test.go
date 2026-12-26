@@ -234,7 +234,8 @@ func TestR_CUR_014_AFillWithoutAClientIsNoRefusedDownload(t *testing.T) {
 	f.ev.block = vuln.Block{Reason: vuln.BlockMalicious, AdvisoryID: "MAL-2026-1234"}
 	m := Miss{Package: "quader-test-mal", Version: "1.0.0", Path: "quader-test-mal/-/quader-test-mal-1.0.0.tgz", NoClient: true}
 	m.Repo.Name = qr("npm-remote")
-	if e, ok := errs.As(f.e.gate(context.Background(), scanned, m)); !ok || e.Code != errs.CodeVulnerabilityBlocked {
+	_, refused := f.e.gate(context.Background(), scanned, m)
+	if e, ok := errs.As(refused); !ok || e.Code != errs.CodeVulnerabilityBlocked {
 		t.Fatalf("the gate let a known-malicious version be fetched: %v", e)
 	}
 	if n := counter(t, f.m.DownloadsBlocked.WithLabelValues("npm", "malicious", "enforce")); n != 0 {
@@ -251,11 +252,11 @@ func TestR_VULN_015_TheMissGateAppliesTheEvaluationAndTheMissingDataRule(t *test
 	f := newFixture(t, states{"npm": {Complete: true}}, vuln.EnforceBlocks)
 	m := Miss{Package: "quader-test-mal", Version: "1.0.0", Path: "quader-test-mal/-/quader-test-mal-1.0.0.tgz"}
 	m.Repo.Name = qr("npm-remote")
-	if err := f.e.gate(context.Background(), scanned, m); err != nil {
+	if _, err := f.e.gate(context.Background(), scanned, m); err != nil {
 		t.Fatalf("nothing blocks: %v", err)
 	}
 	f.ev.block = vuln.Block{Reason: vuln.BlockMalicious, AdvisoryID: "MAL-2026-1234"}
-	err := f.e.gate(context.Background(), scanned, m)
+	_, err := f.e.gate(context.Background(), scanned, m)
 	e, ok := errs.As(err)
 	if !ok || e.Code != errs.CodeVulnerabilityBlocked {
 		t.Fatalf("gate = %v", err)
@@ -267,30 +268,36 @@ func TestR_VULN_015_TheMissGateAppliesTheEvaluationAndTheMissingDataRule(t *test
 	if _, has := e.Extensions["findingId"]; has {
 		t.Error("a miss without a finding names a finding")
 	}
-	if len(f.ev.calls) != 2 || f.ev.calls[0].Repo.Key != "npm-remote" || f.ev.calls[0].Name != "quader-test-mal" || f.ev.calls[0].Version != "1.0.0" {
+	if len(f.ev.calls) != 2 || f.ev.calls[0].Path != m.Path || f.ev.calls[0].Repo.Key != "npm-remote" || f.ev.calls[0].Name != "quader-test-mal" || f.ev.calls[0].Version != "1.0.0" {
 		t.Errorf("EvaluateMiss calls = %+v", f.ev.calls)
 	}
+	// An evaluation the stored file may change says so beside the verdict (Q-APK-11880).
+	f.ev.block = vuln.Block{Provisional: true}
+	if provisional, err := f.e.gate(context.Background(), scanned, m); err != nil || !provisional {
+		t.Errorf("a provisional verdict: %v, %v", provisional, err)
+	}
+	f.ev.block = vuln.Block{Reason: vuln.BlockMalicious, AdvisoryID: "MAL-2026-1234"}
 	// A block the evaluation found and a report-mode installation: counted, not refused.
 	rp := scanned
 	rp.Enforcement = vuln.EnforceReport
-	if err := f.e.gate(context.Background(), rp, m); err != nil {
+	if _, err := f.e.gate(context.Background(), rp, m); err != nil {
 		t.Errorf("report mode refuses a miss: %v", err)
 	}
 	// The data is not complete and onMissingData is block.
 	f = newFixture(t, states{}, vuln.EnforceBlocks)
 	bp := scanned
 	bp.OnMissingData = vuln.MissingBlock
-	err = f.e.gate(context.Background(), bp, m)
+	_, err = f.e.gate(context.Background(), bp, m)
 	if e, ok := errs.As(err); !ok || e.Code != errs.CodeVulnerabilityDataMissing {
 		t.Fatalf("missing data gate = %v", err)
 	}
 	// An error of the evaluation is the miss's error: nothing is fetched on a verdict that could not be read.
 	f.ev.err = errors.New("db down")
-	if err := f.e.gate(context.Background(), scanned, m); err == nil {
+	if _, err := f.e.gate(context.Background(), scanned, m); err == nil {
 		t.Error("an evaluation error lets the fetch go on")
 	}
 	// A miss that maps to no version is no download of a version.
-	if err := f.e.GateMiss(context.Background(), Miss{Path: "p"}); err != nil {
+	if _, err := f.e.GateMiss(context.Background(), Miss{Path: "p"}); err != nil {
 		t.Errorf("a miss without a version is gated: %v", err)
 	}
 }

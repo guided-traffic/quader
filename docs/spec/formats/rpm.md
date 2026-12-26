@@ -1339,13 +1339,13 @@ Built (2026-12-18, package RPM-9): the format names both ecosystems and a remote
 `RepositoryEcosystems` ([ADR-714](../../decisions.md#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository),
 [vulnerability-scanning.md](../vulnerability-scanning.md) Q-VULN-386), its adapter in [vuln.go](../../../internal/formats/rpm/vuln.go), the keys in
 [advisorykey](../../../internal/formats/rpm/advisorykey/advisorykey.go) and `RPMKeys` of
-[keys.go](../../../internal/vuln/evaluate/keys.go); a miss reads the `<EVR>` from the remote's rows (Q-RPM-83); both ecosystems are
-imported with their attribution (Q-RPM-84). Unit `TestR_RPM_027_*` against two trimmed real records, integration
+[keys.go](../../../internal/vuln/evaluate/keys.go); a miss reads the `<EVR>` from the remote's row of the path, else from the file name
+(Q-RPM-83, Q-RPM-9830; not for a file whose name gives no version, H-5101); both ecosystems are imported with their attribution (Q-RPM-84). Unit `TestR_RPM_027_*` against two trimmed real records and
+`TestR_VULN_015_AnRPMMissIsMatchedAsItsFillStoresIt`, integration
 `TestR_VULN_009_AnRPMRemoteOfRockyLinuxIsMatchedAgainstItsMajorRelease` and the archives of
 `TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes`. Both ecosystems name a record's CVEs in `upstream`, which the
 known-exploited flag and the EPSS score read ([vulnerability-scanning.md](../vulnerability-scanning.md) Q-VULN-391); a record of Rocky
-Linux that names them in `related` only carries neither (H-4177), and a version the remote's rows do not list is not checked before its
-fetch (H-4159).
+Linux that names them in `related` only carries neither (H-4177).
 
 - **Ecosystems.** OSV publishes advisories of the ecosystems `Rocky Linux` and `AlmaLinux` that name binary packages and a release
   (`Rocky Linux:9`, `AlmaLinux:10`), with `<EVR>` versions (Rocky Linux with the epoch, AlmaLinux without) [V-live]; OSV has no
@@ -2801,8 +2801,9 @@ version (`3.el9`, `3.el9_4`).
 ### Q-RPM-83 · A miss reads the version's `<EVR>` from the remote's parsed rows
 
 Status: **Decided by the development agent** on 2026-12-18 while building RPM-9 — selected from the options below; it stands until the
-owner objects. Built: `RPMKeys.Miss` of [keys.go](../../../internal/vuln/evaluate/keys.go), the query `VulnRPMMissVersions` of
-[vuln_rpm.sql](../../../internal/meta/postgres/queries/vuln_rpm.sql).
+owner objects. Built: `RPMKeys.Miss` of [keys.go](../../../internal/vuln/evaluate/keys.go), the queries of
+[vuln_rpm.sql](../../../internal/meta/postgres/queries/vuln_rpm.sql). For a version no row lists, "no key" is superseded by
+[Q-RPM-9830](#q-rpm-9830--an-rpm-no-row-names-is-compared-by-the-version-of-its-file-name-before-its-fetch).
 
 Context: before a remote fetches a package, the rule of the download is applied to its version (R-VULN-015). The file name
 `<name>-<version>-<release>.<arch>.rpm` carries no epoch, but a Rocky Linux record names its fixed versions with it
@@ -2810,7 +2811,7 @@ Context: before a remote fetches a package, the rule of the download is applied 
 
 | Option | For | Against |
 |---|---|---|
-| (a) The `<EVR>`s of the name the remote's parsed rows list for that version, the epoch included; none listed: no key (chosen) | The version is compared as the fill will store it; the rows are already in the database | A version the rows do not list is not checked before its fetch (H-4159) |
+| (a) The `<EVR>`s of the name the remote's parsed rows list for that version, the epoch included; none listed: no key (chosen) | The version is compared as the fill will store it; the rows are already in the database | A version the rows do not list is not checked before its fetch |
 | (b) The file's version with epoch 0 | No read | A package of epoch 1 is matched as if it were older and blocked by an advisory fixed long before |
 | (c) Read the header of the file before the check | Exact | The check exists to avoid the fetch |
 
@@ -4080,6 +4081,32 @@ in about the same time (92 s of CPU after 87 s for the whole run) [V, measured 2
 
 **Applied in the spec:** R-RPM-016, R-RPM-019, R-RPM-020, R-RPM-021, Q-RPM-38, H-4120.
 
+### Q-RPM-9830 · An RPM no row names is compared by the version of its file name before its fetch
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-21c) — selected from the options below; it stands until the owner
+objects. **Built:** `rpmKeys.Miss` and `rpmMiss` of [keys.go](../../../internal/vuln/evaluate/keys.go), the query `VulnRPMMissAt` of
+[vuln_rpm.sql](../../../internal/meta/postgres/queries/vuln_rpm.sql).
+
+Context: a remote that has not parsed a root yet, or whose upstream added a package since, has no row of the package's path. The fill
+stores such a package with the version its file name says; the check before the fetch had no version to compare (Q-RPM-83).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The row of the asked path gives the `<EVR>`; without one the file name does, as at the fill (chosen)** | The check and the fill judge the same version; nothing waits | The file name carries no epoch, and neither does the version stored from it |
+| (b) No version, no check | Nothing to build | The check and the stored version answer differently |
+| (c) The client waits until the file is stored | The stored file decides | Every package of a new remote waits for its whole body until the root is parsed |
+| (d) The answer is cut when the evaluation of the stored file blocks it | Nothing waits | A broken transfer that does not say why |
+
+**Choice:** (a). The upstream catalogue, which asks without a path, reads the rows of the name and version and falls back the same way.
+What stays:
+
+- A file whose name gives no version is not checked before its fetch, though a row may name its version
+  ([H-5101](../../security/vulnerability-scanning.md#h-5101--an-rpm-whose-file-name-gives-no-version-is-not-checked-before-its-fetch)).
+- A parse that ends between the check and the commit can store another `<EVR>` than the one compared. Accepted: the time between them is
+  one fetch, the commit evaluates the version it stores, and the next request reads that finding.
+
+**Applied in the spec:** R-RPM-027, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-015.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -4302,13 +4329,6 @@ not enforced: an administrator who leaves it stays on TLS. Live since RPM-11 for
 these cases. What makes it real: a remote saved without testing and set up on clients before its first fill, or a notice left standing. What
 would end it: the setup snippet of such a remote naming the stored signature as the page does, or a save of a remote of no preset that runs
 the stage Signature itself.
-
-### H-4159 · A version a remote's rows do not list is not checked before its fetch
-
-Component: the miss of an RPM remote (Q-RPM-83). Subject: a package fetched before the remote's parse lists it (the first fetch of a root,
-or a package the upstream added after the parse). Its `<EVR>` is unknown, so the rule of the download is not applied; the version is
-evaluated once the fill stores it. Live since RPM-9. What makes it real: a malicious record and a client that fetches a package by a path
-it did not read from Quader's metadata. What would end it: the miss reading the epoch from the fetched header before the file is served.
 
 ### H-4178 · A client cannot tell an endpoint's cut from the whole tree by its signature
 

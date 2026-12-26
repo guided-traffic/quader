@@ -126,5 +126,8 @@ A package is checked against Alpine's advisories by the release its directory na
 | `edge`, `latest-stable`, a layout of your own, a release Alpine has no advisories for (`v3.0`) | **No release**: Alpine publishes advisories per release, and there are none for these |
 | a remote of OpenWrt (`downloads.openwrt.org`) | **Not scanned**: no public advisory source lists OpenWrt's packages |
 
+Where the index of a remote's upstream leaves a package's origin out, the first download starts once Quader holds the whole file: only
+the file names the origin the advisories need. Alpine's own indexes name it.
+
 Findings, grades and the download block work as for every format ([Vulnerabilities](../security/vulnerabilities.md)). The advisories
 are Alpine's SecDB, which osv.dev publishes under CC-BY-SA 4.0 ([Vulnerability sources](../security/vulnerability-sources.md)).

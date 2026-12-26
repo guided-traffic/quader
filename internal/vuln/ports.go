@@ -42,6 +42,9 @@ type Miss struct {
 	Format string
 	// Name and Version are normalized by the format.
 	Name, Version string
+	// Path is the path of the repository the request asks for, "" for a question about a version alone (the upstream catalogue's). Where
+	// the upstream's index names the file, the path finds the entry the fill will store it by.
+	Path string
 }
 
 // Evaluator is the evaluation of stored versions that the commit path and the remote engine call. Work package B
@@ -56,7 +59,7 @@ type Evaluator interface {
 	OnVersionsRemoved(ctx context.Context, tx meta.Tx, versionIDs []int64) error
 	// EvaluateMiss returns the block the miss would carry once fetched, without storing anything: a finding of the
 	// version in the repository that resolved with version_removed while blocked counts as blocked (R-VULN-015). The
-	// zero Block is no block.
+	// zero Block is no block; Block.Provisional says that the fill may be judged otherwise.
 	EvaluateMiss(ctx context.Context, m Miss) (Block, error)
 }
 

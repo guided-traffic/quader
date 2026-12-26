@@ -57,7 +57,7 @@ A request for an artifact passes these checks in this order before anything is s
 | 7 | the circuit is open | a stored document as stale within `cache.maxStaleSeconds`, else `503 upstream_assumed_offline` with `Retry-After` |
 | 8 | a valid negative entry | `404`; its `Cache-Status: quader; hit; detail=negative` goes to the log only, as every `404`'s ([Q-ARCH-1254](../spec/architecture.md#q-arch-1254--no-404-carries-cache-status)) |
 | 9 | the populate check ([R-AUTHZ-008](../spec/authorization.md#r-authz-008--remote-repositories-who-may-populate-the-cache)) | a stored document as stale, else `403 populate_not_permitted`, audited as `deny.populate`; no negative entry is written |
-| scan | the version the path maps to is blocked (R-VULN-015, `Enforce.GateMiss`) | the refusal of the scanning; nothing is fetched |
+| scan | the version the path maps to is blocked (R-VULN-015, `Enforce.GateMiss`) | the refusal of the scanning; nothing is fetched. A provisional answer lets the fetch run and holds its body until the stored file is judged |
 | refused | this replica refused the file less than 5 minutes ago ([refused.go](../../internal/proxy/refused.go), [Q-REPO-744](../spec/repositories-and-proxy.md#q-repo-744--a-replica-remembers-for-five-minutes-that-it-refused-a-file)) | the same refusal, `detail=refused`; a stored document as stale within `cache.maxStaleSeconds`; nothing is fetched |
 | 10 | the collapsing protocol, then the fetch | below |
 
@@ -197,7 +197,7 @@ item, through the format's serve check and the gates ([artifact.go](../../intern
 
 | Road | When | What the leader receives when a check refuses |
 |---|---|---|
-| Held whole | the malware gate is strict or a signature gate applies (`HoldFill`); the format's hook reads the path and does not stream it; the body fits in 64 KiB or announces no length; a `Range` request; a resumed staged fill | no byte; the answer every request of the flight gets (`502`, the gate's refusal) |
+| Held whole | the malware gate is strict, a signature gate applies, or the vulnerability check before the fetch is provisional (`HoldFill`, R-VULN-015); the format's hook reads the path and does not stream it; the body fits in 64 KiB or announces no length; a `Range` request; a resumed staged fill | no byte; the answer every request of the flight gets (`502`, the gate's refusal) |
 | Streamed | every other `GET` | the status line, the announced length and at most all but the last 64 KiB, then the connection is closed (HTTP/2: the stream reset), so the client's own length check fails |
 | Streamed, tail at verification | the address fixes a SHA-256 the body is verified against (R-REPO-078 rule 2: OCI and Ollama by digest, Debian's by-hash files, a Hugging Face LFS file, a Conda shard, an RPM repodata file) | as streamed; the last 64 KiB leave after the hook and the gate below, before the commit |
 

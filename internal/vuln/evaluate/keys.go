@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/deb/advisorykey"
 	rpmkey "github.com/guided-traffic/quader/internal/formats/rpm/advisorykey"
+	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 	"github.com/guided-traffic/quader/internal/vuln/match"
 	"github.com/guided-traffic/quader/internal/vuln/store"
@@ -25,9 +26,20 @@ type Keys interface {
 	Versions(ctx context.Context, ev *store.Eval, versions []store.StoredVersion) (map[int64][]Key, error)
 	// Stored returns the stored package names that the advisory names concern: what the evaluation of a changed advisory reads.
 	Stored(ctx context.Context, ev *store.Eval, names []string) ([]string, error)
-	// Miss returns the keys of a version a remote miss names, and the stored versions that version is (the miss spells a version as
-	// its path does, which may differ from the stored version).
-	Miss(ctx context.Context, ev *store.Eval, repoID int64, name, version string) (keys []Key, stored []string, err error)
+	// Miss returns what a remote miss is matched under before its file is fetched: what the fill will store, as far as the upstream's
+	// index and the path say it.
+	Miss(ctx context.Context, ev *store.Eval, repoID int64, m vuln.Miss) (MissKeys, error)
+}
+
+// MissKeys is what a remote miss is matched under.
+type MissKeys struct {
+	Keys []Key
+	// Name is the package the fill stores the file under, and Stored are the versions it may be stored as: the miss spells both as its
+	// path does, which may differ. A finding of one of them is a finding of the miss.
+	Name   string
+	Stored []string
+	// Provisional says that a key rests on a name the file itself may replace (vuln.Block.Provisional).
+	Provisional bool
 }
 
 // DebianKeys are the [Keys] of the ecosystem Debian (formats/debian.md Q-DEB-149): a binary package is matched under its source
@@ -74,24 +86,23 @@ func (debianKeys) Stored(ctx context.Context, ev *store.Eval, names []string) ([
 	return ev.DebStoredNames(ctx, sources)
 }
 
-func (debianKeys) Miss(ctx context.Context, ev *store.Eval, repoID int64, name, version string) ([]Key, []string, error) {
-	entries, err := ev.DebMissEntries(ctx, repoID, name, version)
+func (debianKeys) Miss(ctx context.Context, ev *store.Eval, repoID int64, m vuln.Miss) (MissKeys, error) {
+	entries, err := ev.DebMissEntries(ctx, repoID, m.Name, m.Version)
 	if err != nil {
-		return nil, nil, err
+		return MissKeys{}, err
 	}
-	var keys []Key
-	stored := []string{version}
+	out := MissKeys{Name: m.Name, Stored: []string{m.Version}}
 	for _, e := range entries {
-		if !slices.Contains(stored, e.Version) {
-			stored = append(stored, e.Version)
+		if !slices.Contains(out.Stored, e.Version) {
+			out.Stored = append(out.Stored, e.Version)
 		}
-		for _, m := range advisorykey.Keys(name, e.Version, e.Source, []string{e.Suite}) {
-			if k := (Key{m.Name, m.Version}); !slices.Contains(keys, k) {
-				keys = append(keys, k)
+		for _, n := range advisorykey.Keys(m.Name, e.Version, e.Source, []string{e.Suite}) {
+			if k := (Key{n.Name, n.Version}); !slices.Contains(out.Keys, k) {
+				out.Keys = append(out.Keys, k)
 			}
 		}
 	}
-	return keys, stored, nil
+	return out, nil
 }
 
 // RPMKeys are the [Keys] of the ecosystems Rocky Linux and AlmaLinux (formats/rpm.md R-RPM-027, Q-RPM-32): a stored package is matched
@@ -121,24 +132,41 @@ func (rpmKeys) Stored(_ context.Context, _ *store.Eval, names []string) ([]strin
 	return out, nil
 }
 
-// Miss reads the <EVR> of the version from the remote's parsed rows, since a file name carries no epoch: a version the rows do not list
-// has no key and is matched by nothing until its fill stores it, as Debian's (Q-DEB-149).
-func (rpmKeys) Miss(ctx context.Context, ev *store.Eval, repoID int64, name, version string) ([]Key, []string, error) {
-	evrs, err := ev.RPMMissVersions(ctx, repoID, name, version)
+// Miss reads the package and the <EVR> the fill will store the file under (rpm's fillIdentity, Q-RPM-9830): those of the parsed row that
+// names the path, whose <EVR> carries the epoch a file name cannot, else those the file's name says. A question without a path reads the
+// rows of the name and version.
+func (rpmKeys) Miss(ctx context.Context, ev *store.Eval, repoID int64, m vuln.Miss) (MissKeys, error) {
+	var (
+		listed []store.RPMPackage
+		err    error
+	)
+	if m.Path != "" {
+		listed, err = ev.RPMMissAt(ctx, repoID, m.Path)
+	} else {
+		listed, err = ev.RPMMissVersions(ctx, repoID, m.Name, m.Version)
+	}
 	if err != nil {
-		return nil, nil, err
+		return MissKeys{}, err
 	}
-	var keys []Key
-	stored := []string{version}
-	for _, evr := range evrs {
-		if !slices.Contains(stored, evr) {
-			stored = append(stored, evr)
+	return rpmMiss(m, listed), nil
+}
+
+// rpmMiss is what a miss is matched under when listed are the parsed rows of its file; none: the name and version of the miss.
+func rpmMiss(m vuln.Miss, listed []store.RPMPackage) MissKeys {
+	out := MissKeys{Name: m.Name, Stored: []string{m.Version}}
+	if len(listed) == 0 {
+		listed = []store.RPMPackage{{Name: m.Name, EVR: m.Version}}
+	}
+	for _, p := range listed {
+		out.Name = p.Name
+		if !slices.Contains(out.Stored, p.EVR) {
+			out.Stored = append(out.Stored, p.EVR)
 		}
-		if k, ok := rpmkey.KeyOf(name, evr); ok && !slices.Contains(keys, Key{k, evr}) {
-			keys = append(keys, Key{k, evr})
+		if k, ok := rpmkey.KeyOf(p.Name, p.EVR); ok && !slices.Contains(out.Keys, Key{k, p.EVR}) {
+			out.Keys = append(out.Keys, Key{k, p.EVR})
 		}
 	}
-	return keys, stored, nil
+	return out
 }
 
 // keyNames is the set of names the keys of the versions name, in order.
