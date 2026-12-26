@@ -5,16 +5,16 @@ freigegeben"), GAP-49 with chain 30, GAP-23 with chain 31, GAP-50 and GAP-39 wit
 35, and GAP-21 whole with chain 36. Chain 33 also landed the parts GAP-22a and GAP-51a, chain 34 the part GAP-51c. The triage of
 2026-12-26 [added eight](#the-30-headings-triaged-on-2026-12-26), GAP-90 to GAP-97, of which GAP-90 landed with chain 35, and
 the owner pulled three more the same day, [GAP-98 to GAP-100](#g--pulled-by-the-owner-on-2026-12-26), of which GAP-98 landed
-with chain 36. So 89 packages are left, about 160.5 builder-days [I]. The owner released them into the current fix run on
-2026-12-25** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen fix lauf mit ein.", [step
-4](#continue-in-a-separate-session)); 87 are to build, since GAP-47 and GAP-96 go into packages of [the fix
-run](security-fixes-plan.md). GAP-99 is in work since 2026-12-26; GAP-4a and GAP-73a are decided and wait for a builder. A
-planner took the count again on 2026-12-25 (step 5) and placed them [beside the run's other
-packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of `05ce724f4` are triaged and consolidated: 1,045
-ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages of 173.5 builder-days [I] (80 code packages of
-163.5 days, 9 documentation packages of 10 days). The plan's one question for the owner, on the parked items, [is
-answered](#questions-for-the-owner). Once every package has landed about 930 headings remain [I]: the 829 accepted limits that
-stay, the 90 dormant gaps, the 3 OWNER rows that stay parked and 8 headings of other verdicts narrowed to their rest.
+with chain 36 and GAP-99 with chain 37. So 88 packages are left, about 159 builder-days [I]. The owner released them into the
+current fix run on 2026-12-25** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen fix lauf mit ein.",
+[step 4](#continue-in-a-separate-session)); 86 are to build, since GAP-47 and GAP-96 go into packages of [the fix
+run](security-fixes-plan.md). GAP-4a and GAP-73a are in work since 2026-12-26. A planner took the count again on 2026-12-25
+(step 5) and placed them [beside the run's other packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of
+`05ce724f4` are triaged and consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages
+of 173.5 builder-days [I] (80 code packages of 163.5 days, 9 documentation packages of 10 days). The plan's one question for the
+owner, on the parked items, [is answered](#questions-for-the-owner). Once every package has landed about 930 headings remain
+[I], namely the 829 accepted limits that stay, the 90 dormant gaps, the 3 OWNER rows that stay parked and 8 headings of other
+verdicts narrowed to their rest.
 
 The owner, 2026-12-21: "Starte die Planung für die H-Lücken", and the same hour: "Das Ergebnis der H-Lücken muss unbedingt in einer
 seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren kann." This file and the folder
@@ -77,8 +77,8 @@ H-5096, which left 1,524 open headings; chain 33 removes H-650, H-1178, H-3761, 
 H-67, H-1177, H-1180, H-4354, H-4393 and H-5024, and adds H-5098 and H-5099, which left 1,520; chain 34 removes H-4014, H-4159,
 H-4162 and H-4163, extends H-4120, rewrites H-5018 and adds H-5101, which left 1,517; chain 35 removes H-865, H-900, H-901,
 H-2473, H-3596 and H-4303, narrows H-3231, H-3233, H-4871 and H-5016, amends H-4057 and adds H-5100, H-5102 and H-5103, which
-left 1,514; chain 36 removes H-2170 and H-2720, narrows H-4003, changes H-4881 and H-5019 and adds H-5104 and H-5105, which
-leaves 1,514.
+left 1,514; chain 36 removes H-2170 and H-2720, narrows H-4003, changes H-4881 and H-5019 and adds H-5104 and H-5105, which left
+1,514; chain 37 removes H-891, changes H-2540, H-2541, H-3180, H-4057 and H-4836 and adds H-5107 and H-5110, which leaves 1,515.
 
 **The packages:** other work has finished none of them. GAP-47 is taken over by SRF-RANGEWAIT-1. Nine are narrower than their
 sections say (GAP-2, GAP-3, GAP-10, GAP-33, GAP-35, GAP-37, GAP-41, GAP-55 and GAP-77), 78 are unchanged. 87 are to build: 38 of
@@ -102,13 +102,13 @@ lane, with this plan's packages alone:
 |---|---|
 | CI and tests | GAP-38, GAP-65, GAP-64, GAP-80 |
 | Malware, models, images, advisories | GAP-26, GAP-27, GAP-29, GAP-16, GAP-30, GAP-46, GAP-28, GAP-43, GAP-77, GAP-72a, GAP-68 |
-| Single formats (only the packages of one format follow each other) | GAP-99 (in work), then GAP-100 (after SRF-ANSIBLELEFTOVER-1 too); GAP-17a, GAP-17b, GAP-19, GAP-58, GAP-62, GAP-44, GAP-35, GAP-75, GAP-72b, GAP-71b, GAP-79, GAP-93 |
-| The shared readers of archives | GAP-24 (after SRF-SCANZIPNESTED-1), GAP-22b, GAP-25, GAP-92 |
+| Single formats (only the packages of one format follow each other) | GAP-100 (after SRF-ANSIBLELEFTOVER-1); GAP-17a, GAP-17b, GAP-19, GAP-58, GAP-62, GAP-44, GAP-35, GAP-75, GAP-72b, GAP-71b, GAP-79, GAP-93 |
+| The shared readers of archives | GAP-24, GAP-22b, GAP-25, GAP-92 |
 | Sign-in, endpoints, limits | GAP-10, GAP-33, GAP-9, GAP-45 |
 | Alpine | GAP-15, GAP-20, GAP-52, GAP-55, GAP-78 |
-| RubyGems, npm, Maven, pub | GAP-3, GAP-59, GAP-61, GAP-73a, GAP-73b |
+| RubyGems, npm, Maven, pub | GAP-73a (in work), GAP-3, GAP-59, GAP-61, GAP-73b |
 | Screens (only the packages of one screen follow each other) | GAP-32, GAP-40, GAP-67a, GAP-69, GAP-70, GAP-66, GAP-71a, GAP-67b, GAP-97 |
-| Bastion | GAP-7, GAP-34, GAP-5, GAP-4a, GAP-4b, GAP-8, GAP-57, GAP-42, GAP-63 |
+| Bastion | GAP-4a (in work), GAP-7, GAP-34, GAP-5, GAP-4b, GAP-8, GAP-57, GAP-42, GAP-63 |
 | RPM and Debian | GAP-41, GAP-2, GAP-31, GAP-56, GAP-76, GAP-74; GAP-94 in any free slot |
 | Conda and CRAN | GAP-51b, GAP-36, GAP-53, GAP-60b, GAP-95, GAP-60a, GAP-54; GAP-96, inside SRF-FORMATCACHE-1 |
 | Downloads from a remote | GAP-47, inside SRF-RANGEWAIT-1 |
@@ -119,9 +119,9 @@ lane, with this plan's packages alone:
 GAP-41, GAP-35, GAP-74, GAP-12 and GAP-67a. The others start as soon as what they wait for stands in an assembled chain: GAP-51b
 after the bundle CONDA, and GAP-22b after the bundle FAILWORDS and GAP-24.
 
-**Decided by the deciding agent on 2026-12-26:** GAP-4a and GAP-73a, which wait for a builder. What each builds, and what the
-plan had otherwise, stands in its section. **Left to decide:** GAP-53, once SRF-FORMATCACHE-1 has landed (GAP-54 follows its
-answer), and SRF-SCANBROKENINNER-1 of [the fix run](security-fixes-plan.md) before GAP-25.
+**Decided by the deciding agent on 2026-12-26:** GAP-4a and GAP-73a, both in work. What each builds, and what the plan had
+otherwise, stands in its section. **Left to decide:** GAP-53, once SRF-FORMATCACHE-1 has landed (GAP-54 follows its answer), and
+SRF-SCANBROKENINNER-1 of [the fix run](security-fixes-plan.md) before GAP-25.
 
 **Nothing of this plan waits for the owner.** He answered on 2026-12-26: a measurement at a public registry may send a contact
 address ([decisions.md](../decisions.md#2026-12-26--a-contact-address-may-go-with-every-measurement-at-a-public-registry)), and
@@ -255,7 +255,7 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-19](#gap-19--nuget-and-pub-answers) | NUGET-AND-PUB-ANSWERS | H-3575, H-4321, H-345 | 2.5 | — | — |
 | [GAP-20](#gap-20--shadowing-asks-upstream) | SHADOWING-ASKS-UPSTREAM | H-4036, H-4110, H-4123 | 2.5 | — | — |
 | [GAP-22](#gap-22--archive-walk) | ARCHIVE-WALK | H-4051 | 2 | GAP-24 | GAP-25, GAP-41 |
-| [GAP-24](#gap-24--malware-walk-depth) | MALWARE-WALK-DEPTH | H-2541, H-4057 | 1.75 | SRF-SCANZIPNESTED-1 | — |
+| [GAP-24](#gap-24--malware-walk-depth) | MALWARE-WALK-DEPTH | H-2541, H-4057 | 1.75 | — | — |
 | [GAP-25](#gap-25--malware-walk-inner) | MALWARE-WALK-INNER | H-2540 | 2.75 | GAP-24, SRF-SCANBROKENINNER-1 decided | GAP-22, GAP-41 |
 | [GAP-26](#gap-26--model-check-forms) | MODEL-CHECK-FORMS | H-3061; narrows H-3062 | 2 | — | — |
 | [GAP-27](#gap-27--model-check-nested) | MODEL-CHECK-NESTED | H-3062, H-3145 | 2.5 | GAP-26 | — |
@@ -330,8 +330,7 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-96](#gap-96--conda-classic-budget) | CONDA-CLASSIC-BUDGET | narrows H-5015 | 0.5 | — | — |
 | [GAP-97](#gap-97--links-list) | LINKS-LIST | narrows H-5025 | 0.5 | — | GAP-12, GAP-34 |
 | **G** | **Pulled by the owner on 2026-12-26** | | | | |
-| [GAP-99](#gap-99--ansible-fragments) | ANSIBLE-FRAGMENTS | H-891 | 1.5 | — | GAP-100 |
-| [GAP-100](#gap-100--ansible-role-facts) | ANSIBLE-ROLE-FACTS | H-2120, H-2141 | 2 | SRF-ANSIBLELEFTOVER-1 | GAP-99 |
+| [GAP-100](#gap-100--ansible-role-facts) | ANSIBLE-ROLE-FACTS | H-2120, H-2141 | 2 | SRF-ANSIBLELEFTOVER-1 | — |
 
 ### A · Data and security
 
@@ -385,7 +384,8 @@ Every Bastion signs and authenticates what it keeps, by default.
 - **Decided by the deciding agent on 2026-12-26:** GAP-4a, size M, no migration, no screen. All five gaps hold; the plan's way to close them does not. A chart that generates a Secret contradicts R-BAS-045, ADR-079 and Q-HA-8 (b), and a cache key by default contradicts the owner's choice.
 - **Change, GAP-4a:** The signing key is a required Secret for every cache backend; a rendering without it fails and prints the one command that creates it, as the main chart does for its encryption key. The cache library's mode without a signer goes (Q-BAS-98). The cache key stays off, and the install notes say whether the cache is plain or encrypted. The Bastion role gets `metrics.auth`, none or static, none by default. `deploy/ui-dev/bastion.sh` and `hack/bastion-measure/run.sh`, which start a Bastion without a key, change with it.
 - **Change, GAP-4b:** The first ranged read of a kept object per validation does the whole verifying read where no cache key is set, which is the default; with one, `serveXorbEntry` reads authenticated segments.
-- **Order:** GAP-4a after SRF-LOGUPSTREAM-1 and the bundle BASTION, before GAP-4b and GAP-42.
+- **Order:** GAP-4a before GAP-4b and GAP-42.
+- **Before GAP-4a lands:** the owner's installation follows the newest chart. What it must have before that version is read from the builder's report and prepared in the deployment repository first.
 - **Files:** `internal/config/bastion_role.go`, `deploy/helm/quader-bastion/` (values, the Secret template, NOTES, the chart's README), `internal/bastion/engine/xet.go`, `internal/bastion/cache/store.go`; spec `bastion.md`; security `bastion.md`, `stored-content-visibility.md`; the manual's Bastion sizing page. The chart change is rendered against the owner's Bastion values before the landing (rules.md §6).
 - **Tests:** config unit (ms); the chart's render test (seconds, no cluster); engine unit: a replaced kept object refused at a xorb range (ms, KiB).
 - **What CI gains:** `make test` about +1 s (the render test); no integration, no e2e.
@@ -572,11 +572,11 @@ The malware walk reads past three levels.
 
 - **Closes:** [H-2541](../../security/malware-scanning.md#h-2541--below-three-levels-a-gzip-xz-or-bzip2-stream-is-handed-to-clamd-whole), [H-4057](../../security/malware-scanning.md#h-4057--a-zip-reader-other-than-pythons-zipfile-may-find-members-the-scanner-does-not-read).
 - **Change:** At depth three and below a gzip, xz or bzip2 stream is decompressed and its bytes handed on, `unpack_depth` when they begin with zstd or `ar` (`internal/malware/unpack/unpack.go:185`).
-- **Changed by the decisions of 2026-12-26:** a zip that readers can read in more than one way is no longer refused here, since Quader's own reader reads its members (SRF-SCANZIPUNREAD-1 and SRF-SCANZIPLOCAL-1, landed; SRF-SCANZIPNESTED-1 of [the fix run](security-fixes-plan.md), which comes first). This package keeps the depth below three levels and the readers other than the zip reader. What is left of H-4057 by then is read when it starts.
+- **Changed by the decisions of 2026-12-26:** nothing is to be done here for a zip above the third level. The files of a zip artifact are each checked, and a zip inside an artifact's layers or members is checked down to the second level (SRF-SCANZIPUNREAD-1, SRF-SCANZIPLOCAL-1 and SRF-SCANZIPNESTED-1, all landed; Q-MAL-21410). This package keeps the depth below three levels, the zip on the third level that H-2541 names, and the readers other than the zip reader. What is left of H-4057 is read when it starts.
 - **Files:** `internal/malware/unpack/unpack.go`, `zip.go`; spec `malware-scanning.md` (R-MAL-007, Q-MAL-166); security `malware-scanning.md`.
 - **Tests:** unit, under 2 s: five crafted archives under 4 KiB built in the test.
 - **What CI gains:** `make test` +2 s.
-- **Builder-days [I]:** 1.75. **Depends on:** SRF-SCANZIPNESTED-1.
+- **Builder-days [I]:** 1.75. **Depends on:** —.
 - **From:** G2 · G2-MAL-WALK.
 
 #### GAP-25 · MALWARE-WALK-INNER
@@ -585,7 +585,8 @@ The malware walk opens zips and cpio at any level, and the streams ClamAV cannot
 
 - **Closes:** [H-2540](../../security/malware-scanning.md#h-2540--a-zstd-stream-or-an-ar-archive-inside-a-zip-7z-or-cpio-is-read-by-nothing).
 - **Change:** The walk streams every zip it meets by its local headers (stored, deflated, method 93), every cpio (newc, odc), and lz4, lzip and `compress` streams; zstd and `ar` inside them are opened. 7z and brotli (no magic) stay in the gap's text. The new decoders go into `internal/formats/untrusted` beside the zstd and xz readers.
-- **Changed by the decisions of 2026-12-26:** the zip streamer goes, since SRF-SCANZIPNESTED-1 of [the fix run](security-fixes-plan.md) reads the members of a zip inside the content. The other containers and compressions stay. Before it, SRF-SCANBROKENINNER-1 is decided: what happens to an archive that carries broken archives as its test data.
+- **Changed by the decisions of 2026-12-26:** the zip streamer goes: a zip inside an artifact's layers or members is checked file by file since SRF-SCANZIPNESTED-1 (landed with chain 37). The other containers and compressions stay. Before it, SRF-SCANBROKENINNER-1 is decided: what happens to an archive that carries broken archives as its test data.
+- **From SRF-SCANZIPNESTED-1's builder:** the help text of `malware.scanner.max_uncompressed_size` (`internal/config/malware.go`) names ar archives, tars and compressed streams, and not the members of a zip, which count against it too. Two Go modules whose test data pass that bound stay not checkable until this package.
 - **Files:** `internal/malware/unpack` (a zip streamer beside `zip.go`, `cpio.go`), the decoders in `internal/formats/untrusted`; spec `malware-scanning.md`; security `malware-scanning.md`.
 - **Tests:** unit, under 3 s: nested fixtures under 8 KiB built in the test.
 - **What CI gains:** `make test` +3 s.
@@ -610,7 +611,7 @@ The model check judges GGUF chat templates, NumPy and Keras.
 A pickle inside an archive is judged, and DDUF is split by range.
 
 - **Closes:** [H-3062](../../security/malware-scanning.md#h-3062--forms-of-a-model-file-the-model-check-does-not-read-are-judged-by-clamav-alone), [H-3145](../../security/malware-scanning.md#h-3145--a-model-in-a-compressed-tar-or-a-dduf-file-above-clamavs-limits-stays-unscannable).
-- **Change:** A pickle inside a `.tar.gz` or a zip that is not PyTorch's is walked. A zip of stored entries (DDUF) is split as a tar is: large stored members go to the model check by range, the rest to ClamAV. It builds on the call's member `model`, by which a file above `malware.scanner.max_file_size` that is a whole PyTorch archive is already the model check's alone (SRF-SCANZIPLOCAL-1).
+- **Change:** A pickle inside a `.tar.gz` or a zip that is not PyTorch's is walked. A zip of stored entries (DDUF) is split as a tar is: large stored members go to the model check by range, the rest to ClamAV. It builds on the call's member `model`, by which a file above `malware.scanner.max_file_size` that is a whole PyTorch archive is already the model check's alone (SRF-SCANZIPLOCAL-1). A zip inside an artifact's layers or members is checked file by file by ClamAV since SRF-SCANZIPNESTED-1; the model check reads nothing in such a zip yet, and that is this package's.
 - **Files:** `internal/malware/modelcheck` (`tar.go`, `zip.go`), `internal/malware/scanner/service.go` (`scanRanges`); spec `malware-scanning.md`; security `malware-scanning.md`.
 - **Tests:** unit, under 2 s: stored zips of KB members with a lowered `max_file_size`.
 - **What CI gains:** `make test` +2 s.
@@ -1142,7 +1143,7 @@ Maven's archetype catalog and Flutter's storage.
 - **Decided by the deciding agent on 2026-12-26:** GAP-73a, the catalogue, size L, one migration (a column and a partial index, nothing filled), no screen, no change of the format contract. H-3415 holds. Two premises of the plan did not: a catalogue somebody uploads is refused today, and the packaging alone does not tell every archetype.
 - **Change, GAP-73a:** `archetype-catalog.xml` is a computed document in every class. A local repository lists the archetypes it holds that the caller may read; a remote serves its upstream's catalogue, cut to what it would serve that caller, or what it holds; a virtual repository merges its members' parts in their order. An archetype is marked when its JAR is stored. An upload stays refused, with a sentence that says why and what to do instead. The catalogue alone gets a larger bound and is read as a stream.
 - **Change, GAP-73b:** a generic remote preset of Flutter's storage with its setup line.
-- **Order:** GAP-73a after the bundle REALFILES and SRF-REREAD-1; not in one chain with another migration unless the lander numbers them again.
+- **Order:** GAP-73a started on 2026-12-26, before the bundle REALFILES and SRF-REREAD-1, which it was to follow; whichever lands second takes over the other's changes. Not in one chain with another migration unless the lander numbers them again.
 - **First step:** write the spec lines first (R-MVN, R-PUB).
 - **Files:** `internal/formats/maven/`, the generic presets, `internal/formats/pub/setup.go`; spec `formats/maven.md` (R-MVN), `formats/pub.md` (R-PUB), `formats/generic.md`.
 - **Tests:** unit; integration `maven`, `genericremote` (about 0.5 s each).
@@ -1515,17 +1516,7 @@ The list of a repository's links shows all of them.
 
 His answers stand in [decisions.md](../decisions.md#2026-12-26--four-of-the-parked-gaps-are-built-three-stay-parked). Days and sizes are estimates [I].
 
-<details><summary>2 packages, 3.5 builder-days [I]: GAP-99 and GAP-100</summary>
-
-#### GAP-99 · ANSIBLE-FRAGMENTS
-
-The tables of an uploaded Ansible collection show the options its modules take over from other collections.
-
-- **Closes:** [H-891](../../spec/formats/ansible.md#h-891--fragments-of-ansiblebuiltin-and-of-other-collections-are-not-merged-into-a-generated-entry), in the option he chose.
-- **Change, size M:** The documentation fragments of the collections that the installation holds are merged into the generated entry; the others are named. No text of `ansible.builtin` is shipped in Quader, so no question of a licence arises.
-- **Order:** in the generator (`internal/formats/ansible/docgen`); before GAP-100, unless a first read shows that the two share no file.
-- **From GAP-13's builder:** the generator's version (`docgen.Version`) rises, so that the reindex builds the rows again; a text added to `rows.DocSet` counts in `TextBytes`; a changed shape of the document raises `docsShape`; every answer goes through `serveDocs`.
-- **Builder-days [I]:** 1.5. **Depends on:** —. **Not at once with:** GAP-100.
+<details><summary>1 package, 2 builder-days [I]: GAP-100</summary>
 
 #### GAP-100 · ANSIBLE-ROLE-FACTS
 
@@ -1533,9 +1524,10 @@ The page of an Ansible role shows its minimum Ansible version, its platforms, it
 
 - **Closes:** [H-2120](../../spec/formats/ansible.md#h-2120--a-roles-minimum-ansible-version-platforms-and-licence-are-not-shown), [H-2141](../../spec/formats/ansible.md#h-2141--a-remotes-role-has-no-entry-points).
 - **Change, size M:** One reader takes both from the role's archive, which is read already to check it (R-ANS-020). By R-UI-221 the licence stands in the line of facts, and what only a role has stands in the package details.
-- **Order:** after GAP-99 (GAP-98, which changed the same page of a version, has landed), and after SRF-ANSIBLELEFTOVER-1 of [the fix run](security-fixes-plan.md), since facts read from a role's archive need the lifetime rule it brings. What GAP-13's builder left for GAP-99 holds here too.
+- **Order:** after SRF-ANSIBLELEFTOVER-1 of [the fix run](security-fixes-plan.md), since facts read from a role's archive need the lifetime rule it brings. GAP-98 and GAP-99, which changed the same page and the same generator, have landed; it is built on a base that holds chain 37.
+- **From GAP-13's and GAP-99's builders:** the generator's version (`docgen.Version`, 8 since GAP-99) rises when what it writes changes, so that the reindex builds the rows again; a text added to `rows.DocSet` counts in `TextBytes`; a changed shape of the document raises `docsShape`; every answer goes through `serveDocs`.
 - **Renders:** a changed screen; they go to the owner before it lands.
-- **Builder-days [I]:** 2. **Depends on:** SRF-ANSIBLELEFTOVER-1. **Not at once with:** GAP-99.
+- **Builder-days [I]:** 2. **Depends on:** SRF-ANSIBLELEFTOVER-1.
 
 </details>
 
@@ -1666,7 +1658,7 @@ einplanen").
 | Parked item | His answer | What follows |
 |---|---|---|
 | #126 H-2170, closed by GAP-98 | to be built: "Hinweis oben und Text in den Details, bitte bauen" | landed with chain 36 |
-| #120 [H-891](../../spec/formats/ansible.md#h-891--fragments-of-ansiblebuiltin-and-of-other-collections-are-not-merged-into-a-generated-entry) | to be built, in option (b) | [GAP-99](#gap-99--ansible-fragments) |
+| #120 H-891, closed by GAP-99 | to be built, in option (b) | landed with chain 37 |
 | #125 [H-2120](../../spec/formats/ansible.md#h-2120--a-roles-minimum-ansible-version-platforms-and-licence-are-not-shown), [H-2141](../../spec/formats/ansible.md#h-2141--a-remotes-role-has-no-entry-points) | to be built, against the recommendation | [GAP-100](#gap-100--ansible-role-facts) |
 | #118 [H-2183](../../spec/formats/ansible.md#h-2183--the-import-does-not-check-a-licence-against-spdx-the-sanity-ignore-files-or-the-execution-environments-files), #37 [H-35](../../spec/formats/nuget.md#h-35--cached-nuget-packages-are-not-checked-against-an-upstream-digest), #31 [H-22](../../spec/authorization.md#h-22--no-two-person-rule-for-permission-changes) | stay parked | the headings stay as they are |
 

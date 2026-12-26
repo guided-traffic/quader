@@ -94,7 +94,8 @@ put to him one item at a time. It is answered whole.
   with chain 36 after he had [seen the
   renders](#2026-12-26--the-renders-of-a-debian-packages-scripts-and-of-an-images-page-are-released).
 - **H-891, the shared documentation fragments of an Ansible collection:** "option b". The fragments of the collections the
-  installation holds are merged and the others named; no text of `ansible.builtin` is shipped in Quader. GAP-99.
+  installation holds are merged and the others named; no text of `ansible.builtin` is shipped in Quader. GAP-99, landed with
+  chain 37.
 - **H-2120 and H-2141, the facts of an Ansible role:** "option a", against the recommendation to leave them parked. The page of
   a role shows its minimum Ansible version, its platforms, its licence and its entry points. GAP-100; renders go to him first.
 - **H-2183, the checks of Galaxy's own import:** "option c". They are not built, and it stays parked.

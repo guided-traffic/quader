@@ -84,7 +84,7 @@ the final name is:
   - The rule: a route that reaches its handler without a decision that allowed the caller answers the same for every repository name, or is reached only where the name cannot be guessed.
   1. **Terraform's discovery.** In `serveRoute`, `anonymousPasses` also requires a host bound to the repository (`m.boundRepo`). Below `/api/terraform/<project>/<key>/` an anonymous caller hears the 401 challenge before any lookup. `Register` refuses `AnswersAnonymous` on a route whose template is not one of the format's bound paths. Decision: the bound host only, because terraform and tofu read the document at the host root and nowhere else (R-TF-002).
   2. **cargo's `me`.** `ConstantAnswer` gains `Page`, a page of the web interface: the answer is 303 to that page on the endpoint's web origin (`httpserver.InfoFrom`, `qname.Page`), or the 404 problem where the endpoint names no pages, before the decision and the lookup. `checkConstant` accepts a page or a body, not both; the archtest holds `Page` to a constant expression. The route loses its handler and `AnswersAnonymous`. Decision: a constant and not a refusal, because the address `cargo login` prints is opened in a browser without a credential. As built (Q-ARCH-1602), a page is segments of a-z, 0-9 and - alone, and H-4673 says that behind a Bastion `me` can still answer 401.
-  3. **The identity routes stay** (npm's four login routes, Conan's `v2/users/authenticate`). Decision: a login needs the repository's name for the approval and the token's scope, and one that succeeds at a missing repository reports a mistyped address only at the first install. H-2720 is widened to Conan's route and to a caller with a token.
+  3. **The identity routes** (npm's four login routes, Conan's `v2/users/authenticate`) stayed as they were with this package, and H-2720 was widened to Conan's route and to a caller with a token. SRF-LOGINNAMES-1 replaced that on 2026-12-26 (chain 36, [Q-ARCH-14990](../../../spec/architecture.md#q-arch-14990--a-login-route-decides-the-repository-for-the-credential-the-login-presents)) and closed H-2720. A login route decides the repository for the credential the login presents: without a credential every name gets one answer and no repository is looked up; a credential that may know the repository gets the login, also without a right on it; any other hears the `404` of a missing one. A mistyped address of npm's web login is told on the approval page, before a token is stored.
   4. The comment of `resolve` says which routes reach it without an allowing decision.
 - **Where:** `internal/api/dispatch/dispatcher.go` (`serveRoute`, `serveConstant`, `resolve`'s comment); `internal/formats/route.go`, `serve.go`, `formats.go` (`checkConstant`, the `AnswersAnonymous` check); `internal/archtest/constanswer.go`; `internal/formats/cargo/routes.go`, `owners.go`; the contract block in `docs/spec/architecture.md`, which `contract_spec_test.go` compares.
 - **Tests:**
@@ -110,12 +110,14 @@ the final name is:
   **Chosen:** SRL-ROUTES-1. - Terraform: an anonymous caller passes the coarse check of an `AnswersAnonymous` route only on a
   host bound to the repository. At the repository's path it hears the 401 challenge for every name. - cargo `me`: becomes a
   constant route that answers 303 to the token page for every name (`ConstantAnswer` gains a page of the web interface). - The
-  identity routes stay. H-2720 is widened to Conan's `v2/users/authenticate` and to a caller with a token.
+  identity routes stayed, and H-2720 was widened to Conan's `v2/users/authenticate` and to a caller with a token;
+  SRF-LOGINNAMES-1 has replaced both (item 3 above).
 
   **Why:** The two routes that need no repository are closed at no cost to anyone: terraform and tofu read the discovery
   document at the host root only, and `me` never read the repository. A login is different: it needs the repository's name for
   the approval and the token's scope, and a login that succeeds at a missing repository tells a person of a mistyped address
-  only at the first install. That gap is already written down for npm.
+  only at the first install. That gap was already written down for npm. Since 2026-12-26 the login's own credential decides, so
+  the reason no longer holds.
 
   **Checked in the code by the decider:** Read `internal/api/dispatch/dispatcher.go` `serveRoute`: an `Identity` route skips the
   coarse check, `anonymousPasses` lets a `DenyUnauthenticated` through, and both reach `resolve`, which answers four different

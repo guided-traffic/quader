@@ -75,11 +75,11 @@ every size below is computed or estimated, and marked so where it decides someth
 
   Every CI leg gains nothing but the unit step, well under a second.
 - **Gate:** `ansiblelocal`, `ansibleremote`, `conventions`
-- **Docs:** `docs/spec/formats/ansible.md`: R-ANS-051 ("Several fragments merge in the order named" gains "each once" and the bound),
-  R-ANS-053, the bounds table of R-ANS-031, a new decision block beside Q-ANS-96 (next free number today: Q-ANS-173).
-  `docs/security/untrusted-markup.md:74` says the changelog's conversion is linear, about 70 ms: false today, true after the package.
-  `docs/security/ansible-documentation.md`, rows 3a, 3b and 4. `docs/developer/ansible-docs.md`. Gap H-891
-  (`docs/spec/formats/ansible.md`; parked with the owner as #120): left as it is.
+- **Docs:** `docs/spec/formats/ansible.md`: R-ANS-051 ("Several fragments merge in the order named" gains "each once" and the
+  bound), R-ANS-053, the bounds table of R-ANS-031, a new decision block beside Q-ANS-96 (next free number today: Q-ANS-173).
+  `docs/security/untrusted-markup.md:74` says the changelog's conversion is linear, about 70 ms: false today, true after the
+  package. `docs/security/ansible-documentation.md`, rows 3a, 3b and 4. `docs/developer/ansible-docs.md`. Gap H-891
+  (`docs/spec/formats/ansible.md`; parked with the owner as #120 then): left as it is; GAP-99 closed it on 2026-12-26.
 - **Depends on / collides with:** no shared file with another package of this group. SR-020's package (another group) uses the same
   `yamlscan` approach in `internal/formats/rpm`: same mechanism, no shared file. SR-120 and SR-124 are Ansible findings in other files
   (`collection/archive.go`, `roles.go`). None with SR-001, SR-002, SR-003-004 or KEY-LIST.
