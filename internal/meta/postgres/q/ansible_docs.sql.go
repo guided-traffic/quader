@@ -336,8 +336,9 @@ type AnsibleDocsDeleteVersionParams struct {
 	Version string
 }
 
-// The statements of the documentation of Ansible Galaxy collections (R-ANS-033 to R-ANS-036, R-ANS-044). The tables are
-// ansible_doc_tables (ansible_version_docs, ansible_doc_entries, ansible_doc_files) and ansible_doc_fetches. The documentation is derived data.
+// The statements of the documentation of Ansible Galaxy collections (R-ANS-033 to R-ANS-036, R-ANS-044, R-ANS-053, R-ANS-063). The tables
+// are ansible_doc_tables (ansible_version_docs, ansible_doc_entries, ansible_doc_files), ansible_doc_fetches, ansible_changelogs and
+// ansible_doc_fragments. The documentation is derived data.
 // The rows of a version go with their version row: the entries and files cascade.
 func (q *Queries) AnsibleDocsDeleteVersion(ctx context.Context, arg AnsibleDocsDeleteVersionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, ansibleDocsDeleteVersion, arg.RepoID, arg.Name, arg.Version)
@@ -1138,6 +1139,138 @@ func (q *Queries) AnsibleDocsUpsertFetch(ctx context.Context, arg AnsibleDocsUps
 	return err
 }
 
+const ansibleFragmentHolders = `-- name: AnsibleFragmentHolders :many
+SELECT v.repo_id, v.version
+  FROM ansible_collection_versions v
+  JOIN items i ON i.id = v.item_id AND i.trashed_at IS NULL
+ WHERE v.repo_id = ANY($1::bigint[]) AND v.name = $2::text
+ ORDER BY v.sort_key DESC, v.repo_id
+ LIMIT 5000
+`
+
+type AnsibleFragmentHoldersParams struct {
+	RepoIds []int64
+	Name    string
+}
+
+type AnsibleFragmentHoldersRow struct {
+	RepoID  int64
+	Version string
+}
+
+// The versions of a collection the given repositories hold an archive of, the highest first; the limit leaves out the oldest.
+func (q *Queries) AnsibleFragmentHolders(ctx context.Context, arg AnsibleFragmentHoldersParams) ([]AnsibleFragmentHoldersRow, error) {
+	rows, err := q.db.Query(ctx, ansibleFragmentHolders, arg.RepoIds, arg.Name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AnsibleFragmentHoldersRow{}
+	for rows.Next() {
+		var i AnsibleFragmentHoldersRow
+		if err := rows.Scan(&i.RepoID, &i.Version); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ansibleFragmentInsert = `-- name: AnsibleFragmentInsert :exec
+INSERT INTO ansible_doc_fragments (repo_id, name, version, fragment, attribute, doc)
+VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::text,
+        $6::jsonb)
+`
+
+type AnsibleFragmentInsertParams struct {
+	RepoID    int64
+	Name      string
+	Version   string
+	Fragment  string
+	Attribute string
+	Doc       json.RawMessage
+}
+
+func (q *Queries) AnsibleFragmentInsert(ctx context.Context, arg AnsibleFragmentInsertParams) error {
+	_, err := q.db.Exec(ctx, ansibleFragmentInsert,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.Fragment,
+		arg.Attribute,
+		arg.Doc,
+	)
+	return err
+}
+
+const ansibleFragmentsDelete = `-- name: AnsibleFragmentsDelete :exec
+DELETE FROM ansible_doc_fragments
+ WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
+`
+
+type AnsibleFragmentsDeleteParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+func (q *Queries) AnsibleFragmentsDelete(ctx context.Context, arg AnsibleFragmentsDeleteParams) error {
+	_, err := q.db.Exec(ctx, ansibleFragmentsDelete, arg.RepoID, arg.Name, arg.Version)
+	return err
+}
+
+const ansibleFragmentsGet = `-- name: AnsibleFragmentsGet :many
+SELECT fragment, attribute, doc
+  FROM ansible_doc_fragments
+ WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text
+   AND ($4::boolean OR fragment = ANY($5::text[]))
+ ORDER BY fragment, attribute
+`
+
+type AnsibleFragmentsGetParams struct {
+	RepoID    int64
+	Name      string
+	Version   string
+	Every     bool
+	Fragments []string
+}
+
+type AnsibleFragmentsGetRow struct {
+	Fragment  string
+	Attribute string
+	Doc       json.RawMessage
+}
+
+// The attributes of the fragments of the given names in one version, or of every fragment of it (a copy).
+func (q *Queries) AnsibleFragmentsGet(ctx context.Context, arg AnsibleFragmentsGetParams) ([]AnsibleFragmentsGetRow, error) {
+	rows, err := q.db.Query(ctx, ansibleFragmentsGet,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+		arg.Every,
+		arg.Fragments,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AnsibleFragmentsGetRow{}
+	for rows.Next() {
+		var i AnsibleFragmentsGetRow
+		if err := rows.Scan(&i.Fragment, &i.Attribute, &i.Doc); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ansibleReindexRepository = `-- name: AnsibleReindexRepository :many
 SELECT r.class::text AS class
   FROM repositories r
@@ -1163,6 +1296,32 @@ func (q *Queries) AnsibleReindexRepository(ctx context.Context, repoID int64) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const ansibleVersionRequirement = `-- name: AnsibleVersionRequirement :one
+SELECT COALESCE(dependencies ->> $1::text, '')::text AS requirement
+  FROM ansible_collection_versions
+ WHERE repo_id = $2::bigint AND name = $3::text AND version = $4::text
+`
+
+type AnsibleVersionRequirementParams struct {
+	Collection string
+	RepoID     int64
+	Name       string
+	Version    string
+}
+
+// What a collection version declares it needs of another collection; ” for no dependency on it.
+func (q *Queries) AnsibleVersionRequirement(ctx context.Context, arg AnsibleVersionRequirementParams) (string, error) {
+	row := q.db.QueryRow(ctx, ansibleVersionRequirement,
+		arg.Collection,
+		arg.RepoID,
+		arg.Name,
+		arg.Version,
+	)
+	var requirement string
+	err := row.Scan(&requirement)
+	return requirement, err
 }
 
 const ansibleViewReadme = `-- name: AnsibleViewReadme :many

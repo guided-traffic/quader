@@ -56662,8 +56662,8 @@
         <note category="location">src/app/features/repositories/upstream/name-guide.ts:344,346</note>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.html:41,43</note>
         <note category="location">src/app/features/system/version-card.html:32,34</note>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:387,389</note>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:402,404</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:393,395</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:408,410</note>
         <note category="location">src/app/views/packages/package-readme.ts:221</note>
         <note category="location">src/app/views/packages/package-version-view.html:171,173</note>
         <note category="location">src/app/views/packages/version-facts.ts:129,131</note>
@@ -97402,7 +97402,7 @@
     <unit id="docs.col.name">
       <notes>
         <note category="location">src/app/views/packages/ansible-contents.ts:143</note>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:117</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:134</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -97435,9 +97435,9 @@
     <unit id="docs.added-in">
       <notes>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:9</note>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:86</note>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:141</note>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:297</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:92</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:147</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:303</note>
       </notes>
       <segment>
         <source>added in</source>
@@ -97500,9 +97500,17 @@
         <source>Synopsis</source>
       </segment>
     </unit>
-    <unit id="docs.fragments">
+    <unit id="docs.merged-fragments">
       <notes>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:73</note>
+      </notes>
+      <segment>
+        <source>Parts of this page come from other collections:</source>
+      </segment>
+    </unit>
+    <unit id="docs.fragments">
+      <notes>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:79</note>
       </notes>
       <segment>
         <source>Documentation fragments that are not merged into this page:</source>
@@ -97510,7 +97518,7 @@
     </unit>
     <unit id="docs.parameters">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:93,96</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:99,102</note>
         <note category="location">src/app/views/packages/docs-model.ts:387</note>
       </notes>
       <segment>
@@ -97519,8 +97527,8 @@
     </unit>
     <unit id="docs.suboption-of">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:120</note>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:284</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:126</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:290</note>
       </notes>
       <segment>
         <source>suboptions of</source>
@@ -97528,7 +97536,7 @@
     </unit>
     <unit id="docs.aliases">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:128</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:134</note>
       </notes>
       <segment>
         <source>aliases:</source>
@@ -97536,7 +97544,7 @@
     </unit>
     <unit id="docs.required">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:136,138</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:142,144</note>
       </notes>
       <segment>
         <source>Required</source>
@@ -97544,7 +97552,7 @@
     </unit>
     <unit id="docs.choice-default">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:155,156</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:161,162</note>
       </notes>
       <segment>
         <source>(default)</source>
@@ -97552,7 +97560,7 @@
     </unit>
     <unit id="docs.configuration">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:168,170</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:174,176</note>
       </notes>
       <segment>
         <source>Configuration</source>
@@ -97560,8 +97568,8 @@
     </unit>
     <unit id="docs.notes">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:188,189</note>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:221,222</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:194,195</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:227,228</note>
         <note category="location">src/app/views/packages/docs-model.ts:431</note>
       </notes>
       <segment>
@@ -97570,8 +97578,8 @@
     </unit>
     <unit id="docs.requirements">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:192,193</note>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:228,229</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:198,199</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:234,235</note>
         <note category="location">src/app/views/packages/docs-model.ts:432</note>
       </notes>
       <segment>
@@ -97580,8 +97588,8 @@
     </unit>
     <unit id="docs.attributes">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:200,201</note>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:239,240</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:206,207</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:245,246</note>
         <note category="location">src/app/views/packages/docs-model.ts:433</note>
       </notes>
       <segment>
@@ -97590,8 +97598,8 @@
     </unit>
     <unit id="docs.see-also">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:204,205</note>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:246,247</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:210,211</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:252,253</note>
         <note category="location">src/app/views/packages/docs-model.ts:434</note>
       </notes>
       <segment>
@@ -97600,8 +97608,8 @@
     </unit>
     <unit id="docs.authors">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:208,209</note>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:333,334</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:214,215</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:339,340</note>
         <note category="location">src/app/views/packages/docs-model.ts:437</note>
       </notes>
       <segment>
@@ -97610,7 +97618,7 @@
     </unit>
     <unit id="docs.examples">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:253,254</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:259,260</note>
         <note category="location">src/app/views/packages/docs-model.ts:435</note>
       </notes>
       <segment>
@@ -97619,7 +97627,7 @@
     </unit>
     <unit id="docs.returns">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:263,264</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:269,270</note>
         <note category="location">src/app/views/packages/docs-model.ts:436</note>
       </notes>
       <segment>
@@ -97628,7 +97636,7 @@
     </unit>
     <unit id="docs.readme">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.html:344,345</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.html:350,351</note>
         <note category="location">src/app/views/packages/docs-model.ts:423</note>
       </notes>
       <segment>
@@ -97637,7 +97645,7 @@
     </unit>
     <unit id="docs.col.description">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:118</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:135</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -97645,7 +97653,7 @@
     </unit>
     <unit id="docs.col.choices">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:121</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:138</note>
       </notes>
       <segment>
         <source>Choices</source>
@@ -97653,7 +97661,7 @@
     </unit>
     <unit id="docs.col.default">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:122</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:139</note>
       </notes>
       <segment>
         <source>Default</source>
@@ -97661,7 +97669,7 @@
     </unit>
     <unit id="docs.col.returned">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:123</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:140</note>
       </notes>
       <segment>
         <source>Returned</source>
@@ -97669,7 +97677,7 @@
     </unit>
     <unit id="docs.col.sample">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:124</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:141</note>
       </notes>
       <segment>
         <source>Sample</source>
@@ -97677,7 +97685,7 @@
     </unit>
     <unit id="docs.copy-sample">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:125</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:142</note>
       </notes>
       <segment>
         <source>Copy the sample</source>
@@ -97685,7 +97693,7 @@
     </unit>
     <unit id="docs.options.caption">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:126</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:143</note>
       </notes>
       <segment>
         <source>Parameters of this entry</source>
@@ -97693,7 +97701,7 @@
     </unit>
     <unit id="docs.returns.caption">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:127</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:144</note>
       </notes>
       <segment>
         <source>Return values of this entry</source>
@@ -97701,7 +97709,7 @@
     </unit>
     <unit id="docs.copy-name">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:128</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:145</note>
       </notes>
       <segment>
         <source>Copy the full name</source>
@@ -97709,7 +97717,7 @@
     </unit>
     <unit id="docs.copy-examples">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:129</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:146</note>
       </notes>
       <segment>
         <source>Copy the examples</source>
@@ -97717,7 +97725,7 @@
     </unit>
     <unit id="docs.contents">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:130</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:147</note>
       </notes>
       <segment>
         <source>Contents of this page</source>
@@ -97725,7 +97733,7 @@
     </unit>
     <unit id="docs.copy-link">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:191</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:208</note>
       </notes>
       <segment>
         <source>Copy the link to <ph id="0" equiv="name" disp="row.name"/></source>
@@ -97733,7 +97741,7 @@
     </unit>
     <unit id="docs.config.ini">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:197</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:214</note>
       </notes>
       <segment>
         <source>INI entry</source>
@@ -97741,7 +97749,7 @@
     </unit>
     <unit id="docs.config.env">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:199</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:216</note>
       </notes>
       <segment>
         <source>Environment variable</source>
@@ -97749,7 +97757,7 @@
     </unit>
     <unit id="docs.config.vars">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:201</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:218</note>
       </notes>
       <segment>
         <source>Variable</source>
@@ -97757,7 +97765,7 @@
     </unit>
     <unit id="docs.config.keyword">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:203</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:220</note>
       </notes>
       <segment>
         <source>Keyword</source>
@@ -97765,7 +97773,7 @@
     </unit>
     <unit id="docs.config.cli">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:205</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:222</note>
       </notes>
       <segment>
         <source>Command line</source>
@@ -97773,7 +97781,7 @@
     </unit>
     <unit id="docs.unfold">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:233</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:250</note>
       </notes>
       <segment>
         <source>Show the suboptions of <ph id="0" equiv="name" disp="row.name"/></source>
@@ -97781,7 +97789,7 @@
     </unit>
     <unit id="docs.fold">
       <notes>
-        <note category="location">src/app/views/packages/ansible-doc-entry.ts:234</note>
+        <note category="location">src/app/views/packages/ansible-doc-entry.ts:251</note>
       </notes>
       <segment>
         <source>Hide the suboptions of <ph id="0" equiv="name" disp="row.name"/></source>

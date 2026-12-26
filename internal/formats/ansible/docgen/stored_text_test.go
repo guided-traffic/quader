@@ -23,6 +23,7 @@ func TestR_ARCH_028_WhatAGeneratedDocumentationSaysIsStorable(t *testing.T) {
 		"roles/web/README.md":             "ro\x00le",
 		"roles/" + long + "/x":            "",
 		"plugins/modules/ping.py":         "DOCUMENTATION = r'''\nmodule: ping\nshort_description: Pings\ndescription: \"pro\\0be\"\noptions:\n  \"ho\\0st\": {}\n'''\nEXAMPLES = '- pi\\0ng'\n",
+		"plugins/doc_fragments/conn.py":   "class ModuleDocFragment:\n    DOCUMENTATION = r'''\noptions: {url: {description: \"fra\\0gment\"}}\n'''\n",
 		"plugins/modules/side.py":         "",
 		"plugins/modules/side.yml":        "DOCUMENTATION:\n  module: side\n  description: \"si\\x00de\"\n",
 		"plugins/modules/" + long + ".py": "",
@@ -43,7 +44,10 @@ func TestR_ARCH_028_WhatAGeneratedDocumentationSaysIsStorable(t *testing.T) {
 	if set.Changelog == nil || !strings.Contains(set.Changelog.Body, "fir\uFFFDst") {
 		t.Errorf("changelog = %+v", set.Changelog)
 	}
-	if len(set.Entries) != 3 {
+	if f := set.Fragments; len(f) != 1 || !storedtext.Storable(f[0].Doc) || !strings.Contains(strings.ReplaceAll(string(f[0].Doc), "\uFFFD", `\ufffd`), `fra\ufffdgment`) {
+		t.Errorf("fragments = %+v", f)
+	}
+	if len(set.Entries) != 4 {
 		t.Errorf("entries = %+v", set.Entries)
 	}
 

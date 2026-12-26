@@ -88,12 +88,20 @@ func TestR_ANS_026_ACollectionInstalledThroughARemoteIsListedAndItsDocumentation
 	if cl.Status != http.StatusOK || !strings.Contains(html, "v2.0.0") || strings.Index(html, "v2.0.0") > strings.Index(html, "v1.0.0") {
 		t.Errorf("changelog: %d %s", cl.Status, cl.Body)
 	}
-	// A changelog an older generator recorded (as every cached archive has none before the upgrade) is read again from the cached archive
-	// by the reindex the task describe queues, which a starting worker queues itself (Q-ANS-99); the upstream is not asked.
+	// R-ANS-063: and its documentation fragments, which the entries of other collections take over.
 	rid := e.repoID(repo)
+	fragments := func() int64 {
+		return e.st.Number(`SELECT count(*) FROM ansible_doc_fragments WHERE repo_id = $1 AND fragment = 'conn' AND doc->'options'->0->>'name' = 'url'`, rid)
+	}
+	if n := fragments(); n != 1 {
+		t.Errorf("%d fragments of the cached archive, want 1", n)
+	}
+	// Both, where an older generator recorded them (as every cached archive has none before the upgrade), are read again from the archive
+	// by the reindex the task describe queues, which a starting worker queues itself (Q-ANS-99); the upstream is not asked.
 	e.st.Exec(`DELETE FROM ansible_changelogs WHERE repo_id = $1`, rid)
+	e.st.Exec(`DELETE FROM ansible_doc_fragments WHERE repo_id = $1`, rid)
 	e.st.Start(t, testenv.ReplicaOptions{Name: "all-late", Role: "all", DialOverride: e.dial})
-	eventually(t, 60*time.Second, "the changelog read again", func() bool {
-		return e.st.Number(`SELECT count(*) FROM ansible_changelogs WHERE repo_id = $1 AND format = 'markdown'`, rid) == 1
+	eventually(t, 60*time.Second, "the changelog and the fragments read again", func() bool {
+		return e.st.Number(`SELECT count(*) FROM ansible_changelogs WHERE repo_id = $1 AND format = 'markdown'`, rid) == 1 && fragments() == 1
 	})
 }

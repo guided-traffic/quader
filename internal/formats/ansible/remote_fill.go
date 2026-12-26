@@ -57,10 +57,10 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 			Payload: &inspectedRole{id: t.roleID, fetchDocs: memberSettings(rc.Settings).FetchDocumentation},
 		}, nil
 	}
-	// The changelog is read in the same pass (R-ANS-053): the upstream's docs-blob carries none, and the rest of a remote's documentation
-	// stays the upstream's.
-	cl := docgen.NewChangelogReader()
-	arc, err := collection.ReadArchive(ctx, body, lim, collection.WithTap(cl))
+	// The changelog and the fragments are read in the same pass (R-ANS-053, R-ANS-063): the upstream's docs-blob carries neither, and the
+	// rest of a remote's documentation stays the upstream's.
+	texts := docgen.NewArchiveTextsReader()
+	arc, err := collection.ReadArchive(ctx, body, lim, collection.WithTap(texts))
 	if err != nil {
 		var ce *collection.Error
 		if errors.As(err, &ce) {
@@ -76,13 +76,14 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
 			"The upstream served an archive for "+t.ns+"."+t.name+" "+t.version+" that declares "+arc.Namespace+"."+arc.Name+" "+arc.Version+" (identity_mismatch).")
 	}
+	read := texts.Texts(t.ns + "." + t.name)
 	return &formats.Inspection{
 		Package: t.ns + "." + t.name, Version: t.version,
 		Properties: map[string]string{
 			"ansible.namespace": arc.Namespace, "ansible.name": arc.Name, "ansible.requires_ansible": arc.RequiresAnsible,
 			"ansible.dependency_count": strconv.Itoa(len(arc.Dependencies)),
 		},
-		Payload: &inspected{archive: arc, changelog: cl.Changelog(t.ns + "." + t.name), changelogRead: true},
+		Payload: &inspected{archive: arc, texts: &read},
 	}, nil
 }
 
@@ -174,10 +175,10 @@ func (a remoteAdapter) putManifest(ctx context.Context, tx formats.Tx, c formats
 	}); err != nil {
 		return err
 	}
-	if !ins.changelogRead {
+	if ins.texts == nil {
 		return nil
 	}
-	return st.PutChangelog(ctx, tx, c.Repo.ID, c.Inspection.Package, arc.Version, ins.changelog)
+	return st.PutArchiveTexts(ctx, tx, c.Repo.ID, c.Inspection.Package, arc.Version, *ins.texts)
 }
 
 // inspectedRole is what InspectFill hands the commit of a role archive.

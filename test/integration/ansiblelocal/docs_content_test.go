@@ -95,12 +95,14 @@ func TestR_ANS_051_R_ANS_052_R_ANS_053_TheFragmentsTheEntryPointsAndTheChangelog
 		t.Errorf("the changelog in the state none: %d %s", f.Status, f.Body)
 	}
 
-	// A changelog an older generator recorded is read again by the reindex the task describe queues; a starting worker queues the task.
+	// A changelog an older generator recorded, and the fragments it did not keep (R-ANS-063), are read again by the reindex the task describe queues; a starting worker queues the task.
 	stale := func() {
 		e.st.Exec(`UPDATE ansible_changelogs SET generator = $2, body = 'old' WHERE repo_id = $1`, id, docgen.Version-1)
+		e.st.Exec(`DELETE FROM ansible_doc_fragments WHERE repo_id = $1`, id)
 	}
 	current := func() bool {
-		return e.st.Number(`SELECT count(*) FROM ansible_changelogs WHERE repo_id = $1 AND generator = $2 AND body <> 'old'`, id, docgen.Version) == 1
+		return e.st.Number(`SELECT count(*) FROM ansible_changelogs WHERE repo_id = $1 AND generator = $2 AND body <> 'old'`, id, docgen.Version) == 1 &&
+			e.st.Number(`SELECT count(*) FROM ansible_doc_fragments WHERE repo_id = $1 AND fragment = 'conn'`, id) == 1
 	}
 	stale()
 	e.st.Start(t, testenv.ReplicaOptions{Name: "web-late", Role: "all"})

@@ -22676,10 +22676,17 @@ export interface components {
             seealso?: components["schemas"]["PackageDocSeeAlso"][];
             attributes?: components["schemas"]["PackageDocAttribute"][];
             /**
-             * @description The documentation fragments that were not merged into the entry: a generated entry merges the fragments of its own collection
-             *     (R-ANS-051), so these are fragments of `ansible.builtin`, of another collection, or ones that could not be read.
+             * @description The documentation fragments that were not merged into the entry, whose options it therefore lacks: fragments of
+             *     `ansible.builtin`, of a collection the installation does not hold in a repository the caller may read, or ones that could not
+             *     be read (R-ANS-051, R-ANS-063).
              */
             extendsFragments?: string[];
+            /**
+             * @description The documentation fragments of other collections merged into the entry, with the version and the repository each was taken from
+             *     (R-ANS-063). Which ones depends on what the caller may read. A fragment of the entry's own collection is merged without being
+             *     named.
+             */
+            mergedFragments?: components["schemas"]["PackageDocMergedFragment"][];
             /** @description Roles. The README of the role as sanitized HTML. */
             readmeHtml?: string;
             /**
@@ -22687,6 +22694,23 @@ export interface components {
              *     is `parameter-<entry point>--<path>`, and its prose links `O()` of the entry point's own options to it.
              */
             entryPoints?: components["schemas"]["PackageDocEntryPoint"][];
+        };
+        /** @description A documentation fragment an entry took over from another collection (R-ANS-063). */
+        PackageDocMergedFragment: {
+            /**
+             * @description The name as the entry writes it.
+             * @example acme.base.connection
+             */
+            name: string;
+            /** @example acme.base */
+            collection: string;
+            /** @example 1.4.0 */
+            version: string;
+            /**
+             * @description The repository that holds the version, `<projectKey>/<repoKey>`.
+             * @example platform/collections
+             */
+            repository: string;
         };
         /** @description One entry point of a role (R-ANS-052); the prose members are sanitized HTML as in an entry. */
         PackageDocEntryPoint: {

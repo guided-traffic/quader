@@ -68,6 +68,12 @@
       </section>
     }
 
+    @if (sources().length > 0) {
+      <p class="doc-muted" data-testid="doc-merged-fragments">
+        <ng-container i18n="@@docs.merged-fragments">Parts of this page come from other collections:</ng-container>{{ ' ' }}@for (s of sources(); track s.label) {<a [routerLink]="s.commands" translate="no">{{ s.label }}</a>{{ ' ' }}<span translate="no">({{ s.repository }})</span>@if (!$last) {{{ ', ' }}}}
+      </p>
+    }
+
     @if (entry().extendsFragments?.length) {
       <p class="doc-muted" data-testid="doc-fragments">
         <ng-container i18n="@@docs.fragments">Documentation fragments that are not merged into this page:</ng-container>{{ ' ' }}<span translate="no">{{ (entry().extendsFragments ?? []).join(', ') }}</span>

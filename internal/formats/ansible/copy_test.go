@@ -103,7 +103,10 @@ func TestR_ANS_012_ACopyStoresAVersionWithItsRowsDocumentationAndSignatures(t *t
 	if err := st.PutVersion(ctx, nil, row, rowsAudit(), rows.PublishInfo{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.PutChangelog(ctx, nil, 1, "acme.tools", "1.0.0", &rows.DocChangelog{Source: "CHANGELOG.md", Format: rows.DocFormatMarkdown, Body: "# 1.0.0"}); err != nil {
+	if err := st.PutArchiveTexts(ctx, nil, 1, "acme.tools", "1.0.0", rows.ArchiveTexts{
+		Changelog: &rows.DocChangelog{Source: "CHANGELOG.md", Format: rows.DocFormatMarkdown, Body: "# 1.0.0"},
+		Fragments: []rows.DocFragment{{Name: "conn", Attribute: "DOCUMENTATION", Doc: []byte(`{"options":[{"name":"url"}]}`)}},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	published := len(st.Published)
@@ -128,6 +131,9 @@ func TestR_ANS_012_ACopyStoresAVersionWithItsRowsDocumentationAndSignatures(t *t
 	}
 	if len(st.SignatureCopies) != 1 || st.SignatureCopies[0] != wantCopy {
 		t.Errorf("the signature copies are %+v, want %+v", st.SignatureCopies, wantCopy)
+	}
+	if f, err := st.DocFragments(ctx, 2, "acme.tools", "1.0.0", nil); err != nil || len(f) != 1 || f[0].Name != "conn" {
+		t.Errorf("the target's fragments are %v, %v, want the source's (R-ANS-063)", f, err)
 	}
 	if len(st.Published) != published+1 || st.Published[published].CopiedFrom != src.Ref().Name.String() {
 		t.Errorf("package.published of the copy: %+v, want one naming %s", st.Published[published:], src.Ref().Name)

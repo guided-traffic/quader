@@ -17,9 +17,8 @@ import (
 type inspected struct {
 	archive *collection.Archive
 	docs    *rows.DocSet
-	// changelog is what the fill of a remote's archive read of its changelog (R-ANS-053), nil for none; changelogRead says it was read.
-	changelog     *rows.DocChangelog
-	changelogRead bool
+	// texts is what the fill of a remote's archive read of its changelog and its fragments (R-ANS-053, R-ANS-063), nil for a publish.
+	texts *rows.ArchiveTexts
 	// noChangelog says that the archive of a publish has no changelog member: its import task warns (R-ANS-062).
 	noChangelog bool
 }

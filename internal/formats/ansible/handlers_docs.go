@@ -39,7 +39,8 @@ func docsTarget(ns, name, ver string) formats.Target {
 	return formats.Target{Package: ns + "." + name, Version: ver, Path: DocsDocumentPath(ns, name, ver), Actions: []formats.Action{formats.ActionRead}}
 }
 
-// handleDocs is the local class: the document is rendered from the rows of the data port (serveDocs, docs_build.go).
+// handleDocs is the local class: the document is rendered from the rows of the data port (serveDocs, docs_build.go), with the fragments of
+// other collections the repository holds (docs_fragments.go).
 func (f *Format) handleDocs(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name, err := collectionOf(rq)
 	if err != nil {
@@ -61,7 +62,11 @@ func (f *Format) handleDocs(ctx context.Context, rq *formats.Request, w http.Res
 	if err != nil {
 		return err
 	}
-	return f.serveDocs(ctx, rq, w, name, ver, rowDocs(st, rq.RepoRef().ID, name, ver))
+	repoID := rq.RepoRef().ID
+	src := withFragments(rowDocs(st, repoID, name, ver), st, repoID, name, ver, func(context.Context, string) ([][]fragmentPlace, error) {
+		return [][]fragmentPlace{{placeOf(ctx, rq, rq)}}, nil
+	})
+	return f.serveDocs(ctx, rq, w, name, ver, src)
 }
 
 // virtualDocs serves the documentation of the member the version comes from: the first member of the plan that holds it (R-ANS-041). A
@@ -102,7 +107,7 @@ func (f *Format) virtualDocs(ctx context.Context, rq *formats.Request, w http.Re
 		if !wikiReadable(ctx, mrq, t) {
 			continue // as a member the caller may not read (R-AUTHZ-034)
 		}
-		src, found, err := f.memberDocs(ctx, mrq, pm, ns, n, ver)
+		src, found, err := f.memberDocs(ctx, rq, mrq, pm, ns, n, ver)
 		if err != nil {
 			return err
 		}
@@ -137,7 +142,8 @@ func docsMembers(rq *formats.Request, plan *formats.VirtualPlan, name, ver strin
 
 // memberDocs finds the documentation of a version in one member without reading it: the rows of a local one, the stored document of a
 // remote one through the engine. A remote member the caller may not fill has what it has stored and is asked for nothing else (R-AUTHZ-008).
-func (f *Format) memberDocs(ctx context.Context, mrq *formats.Request, pm formats.PlannedMember, ns, n, ver string) (docsSource, bool, error) {
+// rq is the request of the virtual repository, whose members the fragments of other collections come from (R-ANS-063).
+func (f *Format) memberDocs(ctx context.Context, rq, mrq *formats.Request, pm formats.PlannedMember, ns, n, ver string) (docsSource, bool, error) {
 	name := ns + "." + n
 	switch pm.Member.Class {
 	case formats.Local:
@@ -146,7 +152,8 @@ func (f *Format) memberDocs(ctx context.Context, mrq *formats.Request, pm format
 			return docsSource{}, false, err
 		}
 		state, err := st.DocState(ctx, pm.Member.ID, name, ver)
-		return rowDocs(st, pm.Member.ID, name, ver), state.State == rows.DocAvailable, err
+		src := withFragments(rowDocs(st, pm.Member.ID, name, ver), st, pm.Member.ID, name, ver, f.memberPlaces(rq, pm.Member))
+		return src, state.State == rows.DocAvailable, err
 	case formats.Remote:
 		if !pm.MayFill {
 			if e, err := mrq.Host.Remote().EntryState(ctx, mrq, formats.Path{Path: DocsDocumentPath(ns, n, ver)}); err != nil || !e.Stored {

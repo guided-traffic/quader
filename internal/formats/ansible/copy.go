@@ -189,15 +189,18 @@ func copyDocs(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent,
 	if !found || d.Source != rows.DocSourceGenerated {
 		return st.QueueReindex(ctx, tx, e.Target.ID, name, stored, e.Actor)
 	}
+	texts := rows.ArchiveTexts{}
 	cl, has, err := st.DocChangelog(ctx, e.Source.ID, name, stored)
 	if err != nil {
 		return err
 	}
-	var c *rows.DocChangelog
 	if has {
-		c = &cl
+		texts.Changelog = &cl
 	}
-	if err := st.PutChangelog(ctx, tx, e.Target.ID, name, stored, c); err != nil {
+	if texts.Fragments, err = st.DocFragments(ctx, e.Source.ID, name, stored, nil); err != nil {
+		return err
+	}
+	if err := st.PutArchiveTexts(ctx, tx, e.Target.ID, name, stored, texts); err != nil {
 		return err
 	}
 	return st.PutDocs(ctx, tx, e.Target.ID, name, stored, d)

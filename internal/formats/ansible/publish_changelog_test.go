@@ -73,11 +73,11 @@ func TestR_ANS_053_TheFillOfARemotesArchiveReadsItsChangelog(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := ins.Payload.(*inspected)
-	if !p.changelogRead || p.changelog == nil || p.changelog.Format != rows.DocFormatText || p.docs != nil {
+	if p.texts == nil || p.texts.Changelog == nil || p.texts.Changelog.Format != rows.DocFormatText || p.docs != nil {
 		t.Errorf("payload = %+v", p)
 	}
 	ins, _ = a.InspectFill(context.Background(), formats.RemoteContext{}, path, spooled{collectiontest.Build(collectiontest.Spec{Namespace: "acme", Name: "tools", Version: "1.0.0"})})
-	if p := ins.Payload.(*inspected); !p.changelogRead || p.changelog != nil {
+	if p := ins.Payload.(*inspected); p.texts == nil || p.texts.Changelog != nil {
 		t.Errorf("none = %+v", p)
 	}
 }

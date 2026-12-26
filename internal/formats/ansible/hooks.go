@@ -160,8 +160,8 @@ func (f *Format) commitVersion(ctx context.Context, tx formats.Tx, c formats.Com
 		return err
 	}
 	if d := p.docs; d != nil {
-		// The changelog commits with the version too, a row of none included (R-ANS-053).
-		if err := st.PutChangelog(ctx, tx, c.Repo.ID, name, a.Version, d.Changelog); err != nil {
+		// The changelog commits with the version too, a row of none included (R-ANS-053), and so do the fragments (R-ANS-063).
+		if err := st.PutArchiveTexts(ctx, tx, c.Repo.ID, name, a.Version, d.ArchiveTexts()); err != nil {
 			return err
 		}
 	}

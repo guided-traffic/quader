@@ -20,7 +20,7 @@ type versionDef struct {
 	signed          bool
 	// links are the symbolic links of the version's archive (ansiblegen.Spec.Links).
 	links map[string]string
-	// changelog gives the archive a changelogs/changelog.yaml of two releases (R-ANS-053).
+	// changelog gives the archive a changelogs/changelog.yaml of two releases (R-ANS-053) and a documentation fragment (R-ANS-063).
 	changelog bool
 	// seq orders the creation times: version n was created n days after the start of the corpus.
 	seq int
@@ -210,8 +210,11 @@ func (c *archiveCache) collection(def *collectionDef, v *versionDef, kind archiv
 	}
 	spec := ansiblegen.Spec{Namespace: def.ns, Name: def.name, Version: v.version, Dependencies: v.deps, RequiresAnsible: v.requiresAnsible, Links: v.links}
 	if v.changelog {
-		spec.Extra = map[string]string{"changelogs/changelog.yaml": "releases:\n  1.0.0:\n    changes:\n      release_summary: First release.\n" +
-			"  " + v.version + ":\n    changes:\n      major_changes:\n      - Needs ansible-core 2.15.\n"}
+		spec.Extra = map[string]string{
+			"changelogs/changelog.yaml": "releases:\n  1.0.0:\n    changes:\n      release_summary: First release.\n" +
+				"  " + v.version + ":\n    changes:\n      major_changes:\n      - Needs ansible-core 2.15.\n",
+			"plugins/doc_fragments/conn.py": "class ModuleDocFragment:\n    DOCUMENTATION = '''\noptions:\n  url: {type: str}\n'''\n",
+		}
 	}
 	switch kind {
 	case kindVariant:

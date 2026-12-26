@@ -376,8 +376,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 2105 since Quader looks for its newest released version once a day (R-OPS-1080, one P1 requirement; the owner, 2026-12-25).
 		// 2106 since a remote can hold its upstream requests to a pace (R-REPO-3270, P1).
 		// 2107 since a Debian version names and shows its maintainer scripts (R-DEB-3980, P1; the owner, 2026-12-26).
-		if len(m.Reqs) != 2107 || count[prioMVP] != 755 || count[prioP1] != 857 || count[prioP2] != 494 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2107 (755, 857, 494)",
+		// 2108 since an entry of Ansible's documentation takes over the fragments of other collections (R-ANS-063, P1).
+		if len(m.Reqs) != 2108 || count[prioMVP] != 755 || count[prioP1] != 858 || count[prioP2] != 494 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2108 (755, 858, 494)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

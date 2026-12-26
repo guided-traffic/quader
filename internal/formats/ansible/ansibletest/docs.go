@@ -2,6 +2,7 @@ package ansibletest
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -253,9 +254,14 @@ func changelogKey(repoID int64, name, version string) string {
 	return strconv.FormatInt(repoID, 10) + "/" + name + "/" + version
 }
 
-// PutChangelog records the changelog of a version, nil for none (R-ANS-053).
-func (s *Store) PutChangelog(_ context.Context, _ formats.Tx, repoID int64, name, version string, c *rows.DocChangelog) error {
+// PutArchiveTexts records the changelog of a version, nil for none (R-ANS-053), and its fragments (R-ANS-063).
+func (s *Store) PutArchiveTexts(_ context.Context, _ formats.Tx, repoID int64, name, version string, t rows.ArchiveTexts) error {
 	defer s.lock()()
+	if s.Fragments == nil {
+		s.Fragments = map[string][]rows.DocFragment{}
+	}
+	s.Fragments[changelogKey(repoID, name, version)] = append([]rows.DocFragment(nil), t.Fragments...)
+	c := t.Changelog
 	if s.Changelogs == nil {
 		s.Changelogs = map[string]*rows.DocChangelog{}
 	}
@@ -280,6 +286,36 @@ func (s *Store) DocChangelog(_ context.Context, repoID int64, name, version stri
 		return *c, true, nil
 	}
 	return rows.DocChangelog{}, false, nil
+}
+
+// DocFragments reads the fragments of the names, every one for nil.
+func (s *Store) DocFragments(_ context.Context, repoID int64, name, version string, names []string) ([]rows.DocFragment, error) {
+	defer s.lock()()
+	var out []rows.DocFragment
+	for _, f := range s.Fragments[changelogKey(repoID, name, version)] {
+		if names == nil || slices.Contains(names, f.Name) {
+			out = append(out, f)
+		}
+	}
+	return out, nil
+}
+
+// FragmentHolders lists the versions of a collection in the repositories, the highest of each first.
+func (s *Store) FragmentHolders(_ context.Context, repoIDs []int64, name string) ([]rows.DocVersionKey, error) {
+	defer s.lock()()
+	var out []rows.DocVersionKey
+	for _, id := range repoIDs {
+		for _, v := range s.sorted(id, name) {
+			out = append(out, rows.DocVersionKey{RepoID: id, Name: name, Version: v.Version})
+		}
+	}
+	return out, nil
+}
+
+// Requirement is what a version declares it needs of another collection.
+func (s *Store) Requirement(_ context.Context, repoID int64, name, ver, collection string) (string, error) {
+	defer s.lock()()
+	return s.versions[key{repoID, name, ver}].Dependencies[collection], nil
 }
 
 // SearchDocs finds nothing: the search across collections is tested against PostgreSQL (R-ANS-058).

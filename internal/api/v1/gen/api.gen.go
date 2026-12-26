@@ -24689,16 +24689,22 @@ type PackageDocEntry struct {
 	// Examples Text, shown in a code block; the client highlights it as YAML (R-ANS-050), and Quader never runs it.
 	Examples *string `json:"examples,omitempty"`
 
-	// ExtendsFragments The documentation fragments that were not merged into the entry: a generated entry merges the fragments of its own collection
-	// (R-ANS-051), so these are fragments of `ansible.builtin`, of another collection, or ones that could not be read.
+	// ExtendsFragments The documentation fragments that were not merged into the entry, whose options it therefore lacks: fragments of
+	// `ansible.builtin`, of a collection the installation does not hold in a repository the caller may read, or ones that could not
+	// be read (R-ANS-051, R-ANS-063).
 	ExtendsFragments *[]string `json:"extendsFragments,omitempty"`
 
 	// FullName `<namespace>.<name>.<content name>`.
-	FullName string              `json:"fullName"`
-	HasDocs  bool                `json:"hasDocs"`
-	Name     string              `json:"name"`
-	Notes    *[]string           `json:"notes,omitempty"`
-	Options  *[]PackageDocOption `json:"options,omitempty"`
+	FullName string `json:"fullName"`
+	HasDocs  bool   `json:"hasDocs"`
+
+	// MergedFragments The documentation fragments of other collections merged into the entry, with the version and the repository each was taken from
+	// (R-ANS-063). Which ones depends on what the caller may read. A fragment of the entry's own collection is merged without being
+	// named.
+	MergedFragments *[]PackageDocMergedFragment `json:"mergedFragments,omitempty"`
+	Name            string                      `json:"name"`
+	Notes           *[]string                   `json:"notes,omitempty"`
+	Options         *[]PackageDocOption         `json:"options,omitempty"`
 
 	// Positional Filter, test and lookup plugins. The names of the options that are positional parameters, in their order (R-ANS-050).
 	Positional *[]string `json:"positional,omitempty"`
@@ -24790,6 +24796,18 @@ type PackageDocGroup struct {
 
 // PackageDocGroupCategory defines model for PackageDocGroup.Category.
 type PackageDocGroupCategory string
+
+// PackageDocMergedFragment A documentation fragment an entry took over from another collection (R-ANS-063).
+type PackageDocMergedFragment struct {
+	Collection string `json:"collection"`
+
+	// Name The name as the entry writes it.
+	Name string `json:"name"`
+
+	// Repository The repository that holds the version, `<projectKey>/<repoKey>`.
+	Repository string `json:"repository"`
+	Version    string `json:"version"`
+}
 
 // PackageDocOption defines model for PackageDocOption.
 type PackageDocOption struct {

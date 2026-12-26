@@ -191,6 +191,24 @@ func TestR_ANS_051_OneFragmentServesManyEntries(t *testing.T) {
 	}
 }
 
+// TestR_ANS_051_APrivateFragmentIsMergedAndListedNowhere: a fragment whose file starts with an underscore, as larger collections keep the
+// ones only they use, is merged by its name and by an attribute; it is no entry, and a private module still is none. Unit, bytes.
+func TestR_ANS_051_APrivateFragmentIsMergedAndListedNowhere(t *testing.T) {
+	set := build(t, docgen.DefaultLimits(), "", map[string]string{
+		"plugins/doc_fragments/_conn.py": fragmentFile("DOCUMENTATION", "options:\n  url: {type: str}", "TLS", "options:\n  cert: {type: path}"),
+		"plugins/doc_fragments/open.py":  "",
+		"plugins/modules/_old.py":        "DOCUMENTATION = 'module: old'\n",
+		"plugins/modules/m.py":           "DOCUMENTATION = '''\nmodule: m\nextends_documentation_fragment: [acme.tools._conn, acme.tools._conn.tls]\n'''\n",
+	})
+	doc := docOf(t, entry(t, set, "module", "m"))
+	if opts := named(doc["options"]); len(opts) != 2 || opts["url"] == nil || opts["cert"] == nil || doc["extends_documentation_fragment"] != nil {
+		t.Errorf("doc = %v", doc)
+	}
+	if len(set.Entries) != 2 || set.Entries[0].Name != "open" || len(set.Fragments) != 2 || len(set.Warnings) != 0 {
+		t.Errorf("entries %+v, fragments %+v, warnings %+v", set.Entries, set.Fragments, set.Warnings)
+	}
+}
+
 // TestR_ANS_051_AFragmentNamedAgainIsMergedOnce: a fragment of 50 notes that a module names 200 times, in both spellings of its name, gives 50
 // notes and one see-also, and no spelling of it stays listed; a foreign fragment named twice stays as written. Unit, under 10 KiB.
 func TestR_ANS_051_AFragmentNamedAgainIsMergedOnce(t *testing.T) {

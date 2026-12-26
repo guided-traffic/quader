@@ -328,6 +328,26 @@ describe('An entry page of the documentation', () => {
     await expectAccessible(r.root);
   });
 
+  it('R-ANS-063 names the collections parts of the page come from, each once, with its page and the repository that holds it', async () => {
+    const from = { collection: 'acme.base', version: '1.4.0', repository: 'ops/collections' };
+    const r = await show({
+      ...CHECK_HOST_REACHABLE,
+      mergedFragments: [
+        { name: 'acme.base.connection', ...from },
+        { name: 'acme.base.connection.tls', ...from },
+        { name: 'acme.notes.audit', collection: 'acme.notes', version: '1.0.0', repository: 'it/ansible' },
+      ],
+    });
+    const line = r.root.querySelector('[data-testid="doc-merged-fragments"]')!;
+    expect(text(line)).toBe('Parts of this page come from other collections: acme.base 1.4.0 (ops/collections), acme.notes 1.0.0 (it/ansible)');
+    expect([...line.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/projects/ops/packages/ansible/acme.base@1.4.0',
+      '/projects/it/packages/ansible/acme.notes@1.0.0',
+    ]);
+    expect(r.root.querySelector('[data-testid="doc-fragments"]')).toBeNull();
+    await expectAccessible(r.root);
+  });
+
   it('R-UI-061 names the documentation fragments that were not merged', async () => {
     const r = await show({ ...CHECK_HOST_REACHABLE, extendsFragments: ['community.general.attributes'] });
     expect(text(r.root.querySelector('[data-testid="doc-fragments"]')!)).toContain('community.general.attributes');

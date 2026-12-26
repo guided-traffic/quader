@@ -23,7 +23,7 @@ import {
   visibleRows,
 } from './docs-model';
 import { PackageReadmeView } from './package-readme';
-import { safeHttpUrl, EXTERNAL_REL } from '../../features/packages/package-links';
+import { safeHttpUrl, versionCommands, EXTERNAL_REL } from '../../features/packages/package-links';
 
 /** A sample of this many characters or fewer on one line stays inline in its cell; anything else is a code block with a copy button. */
 const INLINE_SAMPLE = 60;
@@ -32,6 +32,13 @@ const INLINE_SAMPLE = 60;
 interface ParamTable {
   readonly group: ParamGroup;
   readonly rows: readonly DocRow[];
+}
+
+/** A collection version parts of the page were taken over from (R-ANS-063), with its page and the repository that holds it. */
+interface FragmentSource {
+  readonly label: string;
+  readonly repository: string;
+  readonly commands: readonly string[];
 }
 
 /**
@@ -86,6 +93,16 @@ export class AnsibleDocEntry {
   );
   protected readonly returns = computed(() => visibleRows(this.allReturns(), this.foldedReturns()));
   protected readonly addedIn = computed(() => addedText(this.entry().versionAdded, this.entry().versionAddedCollection));
+  /** The collections whose fragments were merged into the page (R-ANS-063), each once. */
+  protected readonly sources = computed<readonly FragmentSource[]>(() => {
+    const out = new Map<string, FragmentSource>();
+    for (const f of this.entry().mergedFragments ?? []) {
+      const label = `${f.collection} ${f.version}`;
+      const project = f.repository.split('/', 1)[0]!;
+      out.set(label, { label, repository: f.repository, commands: versionCommands(project, 'ansible', f.collection, f.version) });
+    }
+    return [...out.values()];
+  });
   /** The examples without the blank lines a source's literal starts with. */
   protected readonly examples = computed(() => highlightYaml((this.entry().examples ?? '').replace(/^(\s*\n)+/, '')));
   /** The full name in its parts: a long name breaks after a dot at 390 px, not inside a word. */

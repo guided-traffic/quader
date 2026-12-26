@@ -123,6 +123,15 @@ type AnsibleDocFile struct {
 	Body     string
 }
 
+type AnsibleDocFragment struct {
+	RepoID    int64
+	Name      string
+	Version   string
+	Fragment  string
+	Attribute string
+	Doc       json.RawMessage
+}
+
 type AnsibleImportTask struct {
 	ID               pgtype.UUID
 	RepoID           int64

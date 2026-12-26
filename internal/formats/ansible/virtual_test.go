@@ -1,6 +1,7 @@
 package ansible
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -138,7 +139,7 @@ func (r *fakeResolver) Plan(_ context.Context, _ *formats.Request, _ formats.Pat
 		return plan, nil
 	}
 	for _, m := range r.members {
-		if info.RoutingName != "" && r.keeps(m.key, info.RoutingName) {
+		if name := cmp.Or(info.RoutingName, info.Package); name != "" && r.keeps(m.key, name) {
 			continue
 		}
 		tier := formats.TierLocal

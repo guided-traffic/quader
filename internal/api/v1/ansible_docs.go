@@ -54,6 +54,9 @@ type docsRead struct {
 	state rows.DocState
 	// collections is the lookup of the references to other collections (R-ANS-048), nil where none links (a Bastion's catalogue).
 	collections func(collection string) (project string, ok bool)
+	// fragments merges the fragments of other collections into an entry (R-ANS-063), nil where none is merged: an upstream's
+	// documentation, which has them, and a Bastion's catalogue.
+	fragments *docgen.Foreign
 }
 
 // DocsReadCounter counts a documentation operation by the outcome of its error (R-ANS-045).
@@ -125,7 +128,7 @@ func (s *Server) resolveDocs(r *http.Request, id gen.PackageId, version gen.Pack
 	if err != nil {
 		return nil, err
 	}
-	return s.docsReadOf(ctx, ps, scopeOf, name, version, repo, state), nil
+	return s.docsReadOf(ctx, ps, scopeOf, name, version, repo, state, held), nil
 }
 
 // docsHolder picks the candidate whose documentation is read, with its state. mayRead asks the wiki of the repository the documentation
@@ -163,14 +166,26 @@ func docsHolder(ctx context.Context, st AnsibleStore, cands []repository.Reposit
 // one stays code. Each lookup is a scope and a package read.
 const maxCollectionLookups = 16
 
+// docsReadOf is the read of the version in repo; held are the repositories the caller is shown the version in, with their classes.
 func (s *Server) docsReadOf(ctx context.Context, ps PackageServices, scopeOf func(view.ScopeRequest) (view.Scope, error), name, version string,
-	repo repository.Repository, state rows.DocState,
+	repo repository.Repository, state rows.DocState, held map[qname.Repo]string,
 ) *docsRead {
 	d := &docsRead{ps: ps, st: s.o.Ansible, ctx: ctx, name: name, ver: version, repo: repo, state: state}
 	// A Bastion's catalogue keeps the pages it renders for its anonymous readers: the main installation's projects are no address
-	// there (bastion.md R-BAS-124), so a reference to another collection stays code.
-	if httpcaller.BastionFrom(ctx) == "" {
-		d.collections = collectionLookup(ctx, ps, scopeOf, repo.Name.Project)
+	// there (bastion.md R-BAS-124), so a reference to another collection stays code. It renews a page by the rows of the version alone, so
+	// what another collection adds to it would go stale: no fragment of one is merged there (Q-ANS-9940).
+	if httpcaller.BastionFrom(ctx) != "" {
+		return d
+	}
+	d.collections = collectionLookup(ctx, ps, scopeOf, repo.Name.Project)
+	if state.Source == rows.DocSourceGenerated {
+		f := foreignDocs{ps: ps, st: d.st, scopeOf: scopeOf, repo: repo, name: name, ver: version}
+		for n, class := range held {
+			if class == string(repository.Virtual) {
+				f.virtuals = append(f.virtuals, n)
+			}
+		}
+		d.fragments = docgen.NewForeign(name, func(coll string) (*docgen.Holding, error) { return f.hold(ctx, coll) })
 	}
 	return d
 }
@@ -510,11 +525,17 @@ func (s *Server) GetPackageVersionDocEntry(w http.ResponseWriter, r *http.Reques
 	if err == nil && !found {
 		err = docsNotFound()
 	}
+	var taken []docgen.Taken
+	if err == nil {
+		e.Doc, taken, err = d.fragments.Merge(e.Doc)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeTagged(w, r, entryOf(d, e))
+	out := entryOf(d, e)
+	out.MergedFragments = mergedFragments(taken)
+	writeTagged(w, r, out)
 }
 
 // markupHTML converts the Ansible markup of a prose string and sanitizes the result with the README policy (R-ANS-039). links is the page the

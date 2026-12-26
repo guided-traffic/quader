@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,107 spec
-requirements: 1,257 cover catalog features, 850 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,108 spec
+requirements: 1,257 cover catalog features, 851 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2922,7 +2922,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>850 requirements</summary>
+<summary>851 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3338,6 +3338,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-ANS-057 | Collections are found by namespace, tags and description, ranked, filtered by namespace and signature | P1 | [formats/ansible.md](../spec/formats/ansible.md) |
 | R-ANS-058 | The documentation is searched across collections | P1 | [formats/ansible.md](../spec/formats/ansible.md) |
 | R-ANS-062 | The import warns of a missing changelog, README, requires_ansible and licence | P1 | [formats/ansible.md](../spec/formats/ansible.md) |
+| R-ANS-063 | An entry takes over the fragments of other collections | P1 | [formats/ansible.md](../spec/formats/ansible.md) |
 | R-CARGO-013 | Deleting, restoring and copying a version | P2 | [formats/cargo.md](../spec/formats/cargo.md) |
 | R-CARGO-024 | Advisories, the runtime, dependencies, cleanup, quotas and malware | P2 | [formats/cargo.md](../spec/formats/cargo.md) |
 | R-CARGO-025 | Endpoint exposure | P2 | [formats/cargo.md](../spec/formats/cargo.md) |

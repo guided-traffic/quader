@@ -32,6 +32,11 @@ type AnsibleStore interface {
 	DocChangelog(ctx context.Context, repoID int64, name, version string) (rows.DocChangelog, bool, error)
 	// HasChangelog reports whether the version has a changelog, without reading it (Q-API-263).
 	HasChangelog(ctx context.Context, repoID int64, name, version string) (bool, error)
+	// The fragments the entries of other collections take over (R-ANS-063): who holds a collection, what a version requires of it, and the
+	// fragments of one version.
+	FragmentHolders(ctx context.Context, repoIDs []int64, name string) ([]rows.DocVersionKey, error)
+	Requirement(ctx context.Context, repoID int64, name, version, collection string) (string, error)
+	DocFragments(ctx context.Context, repoID int64, name, version string, names []string) ([]rows.DocFragment, error)
 	// SearchDocs is one page of the documentation searched across collections (R-ANS-058).
 	SearchDocs(ctx context.Context, q rows.DocSearch) ([]rows.DocHit, error)
 	// DocCandidates lists the versions of the repositories that hold an entry the query matches, through the search index, at most

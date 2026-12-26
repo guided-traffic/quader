@@ -375,7 +375,7 @@ func (s docsStore) rebuildVersionDocs(ctx context.Context, repoID int64, dr rows
 	}
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		// The changelog is recorded whether the archive holds one or not, so the next reindex does not read it again (R-ANS-053).
-		if err := s.PutChangelog(ctx, tx, repoID, v.Name, v.Version, set.Changelog); err != nil {
+		if err := s.PutArchiveTexts(ctx, tx, repoID, v.Name, v.Version, set.ArchiveTexts()); err != nil {
 			return err
 		}
 		// A set without documentation is stored too, with the generator's version, so the next reindex does not read the archive again

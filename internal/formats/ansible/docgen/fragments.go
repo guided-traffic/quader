@@ -6,6 +6,9 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // The documentation fragments of the collection (R-ANS-051, Q-ANS-96): an entry's extends_documentation_fragment names fragments, and a
@@ -15,7 +18,8 @@ import (
 // attributes merge like options. A fragment is the attribute DOCUMENTATION of the class ModuleDocFragment of plugins/doc_fragments/<name>.py,
 // or the attribute an entry names after a last dot, upper-cased ("ns.coll.files.validate" reads VALIDATE of ns.coll.files); the attribute
 // is read as the literal it is, never evaluated. A fragment of ansible.builtin, of another collection or one that cannot be read stays in
-// extends_documentation_fragment, the list of fragments that were not merged (H-891).
+// extends_documentation_fragment, the list of fragments the generator did not merge; those of other collections are merged when the entry is
+// read ([Foreign]), for which every readable fragment of a collection is kept beside its documentation ([Generator.Fragments]).
 //
 // Unlike ansible-doc, a fragment is merged once per entry however often the entry names it, and a merge is refused before it is made when the
 // fragments of the entry together pass Limits.Entry, or those of the version Limits.BytesPerVersion (Q-ANS-173). The merge itself takes time
@@ -25,6 +29,9 @@ import (
 // missing or is no literal, its YAML is refused, it holds neither options nor attributes, which ansible-doc refuses too, or it passes a
 // bound.
 const CodeFragmentNotRead = "docs_fragment_not_read"
+
+// fragmentDefault is the attribute a fragment's name without a further part reads.
+const fragmentDefault = "DOCUMENTATION"
 
 // fragmentKey is what a name of extends_documentation_fragment resolves to: "ns.coll.name" and "ns.coll.name.documentation" have one key.
 type fragmentKey struct {
@@ -48,7 +55,7 @@ func (g *Generator) fragmentOf(slug string) (key fragmentKey, ok bool) {
 		return fragmentKey{}, false
 	}
 	if it, found := g.items["doc_fragments\x00"+rest]; found {
-		return fragmentKey{it, "DOCUMENTATION"}, true
+		return fragmentKey{it, fragmentDefault}, true
 	}
 	if i := strings.LastIndexByte(rest, '.'); i > 0 {
 		if it, found := g.items["doc_fragments\x00"+rest[:i]]; found {
@@ -69,29 +76,32 @@ func (g *Generator) fragment(key fragmentKey) fragment {
 }
 
 func (g *Generator) readFragment(it *item, attr string) fragment {
-	p := it.path + ".py"
 	if it.cut {
 		return fragment{}
 	}
+	f, code, why := shapeFragment(it, attr)
+	if !f.ok {
+		g.warns.add(it.path+".py", code, why)
+	}
+	return f
+}
+
+// shapeFragment reads the attribute of a fragment; code and why are the warning of one that cannot be read.
+func shapeFragment(it *item, attr string) (f fragment, code, why string) {
 	lit, have := it.lits[attr]
 	switch {
 	case !have:
-		g.warns.add(p, CodeFragmentNotRead, "the fragment has no attribute "+attr+" whose value is a string literal, so it is not merged")
-		return fragment{}
+		return f, CodeFragmentNotRead, "the fragment has no attribute " + attr + " whose value is a string literal, so it is not merged"
 	case lit.status == litNotLiteral:
-		g.warns.add(p, CodeFragmentNotRead, notReadMessage(attr, lit.line)+"; the fragment is not merged")
-		return fragment{}
+		return f, CodeFragmentNotRead, notReadMessage(attr, lit.line) + "; the fragment is not merged"
 	case lit.status == litTooLarge:
-		g.warns.add(p, CodeLiteralTooLarge, attr+" is larger than the bound of a literal")
-		return fragment{}
+		return f, CodeLiteralTooLarge, attr + " is larger than the bound of a literal"
 	case lit.status == litUnterminated:
-		g.warns.add(p, CodeLiteralUnterminate, attr+" does not close")
-		return fragment{}
+		return f, CodeLiteralUnterminate, attr + " does not close"
 	}
 	n, err := parseYAML(lit.text)
 	if err != nil {
-		g.warns.add(p, CodeYAMLRefused, attr+": "+err.Error())
-		return fragment{}
+		return f, CodeYAMLRefused, attr + ": " + err.Error()
 	}
 	var w searchWords
 	doc := map[string]any{}
@@ -103,8 +113,7 @@ func (g *Generator) readFragment(it *item, attr string) fragment {
 	}
 	// ansible-doc asks for the keys, not for content: a fragment of notes alone writes "options: {}".
 	if member(n, "options") == nil && member(n, "attributes") == nil {
-		g.warns.add(p, CodeFragmentNotRead, attr+" holds neither options nor attributes, so it is not merged")
-		return fragment{}
+		return f, CodeFragmentNotRead, attr + " holds neither options nor attributes, so it is not merged"
 	}
 	for _, f := range []string{"notes", "requirements"} {
 		if v := textList(member(n, f)); v != nil {
@@ -116,10 +125,45 @@ func (g *Generator) readFragment(it *item, attr string) fragment {
 	}
 	blob, err := json.Marshal(doc)
 	if err != nil {
-		g.warns.add(p, CodeFragmentNotRead, attr+" cannot be written as JSON, so it is not merged")
-		return fragment{}
+		return f, CodeFragmentNotRead, attr + " cannot be written as JSON, so it is not merged"
 	}
-	return fragment{doc: doc, words: w.parts, size: int64(len(blob)), ok: true}
+	return fragment{doc: doc, words: w.parts, size: int64(len(blob)), ok: true}, "", ""
+}
+
+// Fragments are the collection's fragments as the entries of other collections take them over (R-ANS-063), in the order of their names, at
+// most rows.MaxDocFragments of them and up to the first that passes rows.MaxDocFragmentBytes together. One that cannot be read is left out
+// without a warning of its own: whoever takes it over sees its name, and the collection's own entries have warned of it.
+func (g *Generator) Fragments() []rows.DocFragment {
+	var out []rows.DocFragment
+	var total int64
+	for _, k := range slices.Sorted(maps.Keys(g.items)) {
+		it := g.items[k]
+		if it.typ != "doc_fragments" {
+			continue
+		}
+		for _, attr := range slices.Sorted(maps.Keys(it.lits)) {
+			f, read := g.fragments[fragmentKey{it, attr}]
+			if !read {
+				f, _, _ = shapeFragment(it, attr)
+			}
+			if !f.ok || f.size > g.lim.Entry || len(attr) > rows.MaxDocNameLength {
+				continue
+			}
+			if total+f.size > rows.MaxDocFragmentBytes {
+				return out
+			}
+			doc, err := json.Marshal(f.doc)
+			if err != nil {
+				continue
+			}
+			total += f.size
+			out = append(out, rows.DocFragment{Name: it.name, Attribute: attr, Doc: storedtext.JSON(doc)})
+			if len(out) >= rows.MaxDocFragments {
+				return out
+			}
+		}
+	}
+	return out
 }
 
 // mergeFragments merges the collection's fragments an entry names into its shaped documentation, in the order named, each once, and leaves

@@ -32,8 +32,8 @@ import (
 // argument specs and the changelog (R-ANS-051 to R-ANS-053); 4 reads a changelog in docs/ as well (R-ANS-053, R-ANS-062); 5 warns of a
 // documentation string assigned a value it does not read (docs_not_read, Q-ANS-150); 6 renders changelog.yaml with the titles and the
 // order of changelogs/config.yaml (R-ANS-053, Q-ANS-98); 7 merges a fragment once per entry and within the bounds of an entry and a version
-// (R-ANS-051, Q-ANS-173).
-const Version = 7
+// (R-ANS-051, Q-ANS-173); 8 keeps the collection's fragments for the entries of other collections (R-ANS-063).
+const Version = 8
 
 // Limits are the bounds the generator reads under (R-ANS-031). A bound crossed drops that part, sets Truncated and adds a warning; it
 // never fails a publish (R-ANS-034).
@@ -104,7 +104,7 @@ func pluginType(dir string) (typ string, ok bool) {
 	return "", false
 }
 
-// hasNoDocs are the types that are listed and never carry documentation of their own (H-891).
+// hasNoDocs are the types that are listed and never carry documentation of their own (R-ANS-034).
 func hasNoDocs(typ string) bool { return typ == "module_utils" || typ == "doc_fragments" }
 
 type item struct {
@@ -189,7 +189,7 @@ func (g *Generator) wants(p string) (int64, bool) {
 		file := segs[len(segs)-1]
 		switch {
 		case strings.HasSuffix(file, ".py"):
-			if file == "__init__.py" || strings.HasPrefix(file, "_") {
+			if noItem(typ, file) {
 				return 0, false
 			}
 			if typ == "module_utils" {
@@ -263,7 +263,7 @@ func (g *Generator) addPlugin(m Member, typ string, rest []string) {
 	default:
 		return
 	}
-	if file == "__init__.py" || strings.HasPrefix(file, "_") {
+	if noItem(typ, file) {
 		return
 	}
 	parts := append(append([]string(nil), rest[:len(rest)-1]...), stem)
@@ -306,6 +306,12 @@ func (g *Generator) addPlugin(m Member, typ string, rest []string) {
 		kept += int64(len(l.text))
 	}
 	g.release(int64(len(m.Body)) - kept)
+}
+
+// noItem reports whether a Python file of plugins/ is not read: __init__.py and a private file, "_name.py". A private fragment is read, for
+// the collection's own entries extend it, and is listed nowhere ([Generator.entries]).
+func noItem(typ, file string) bool {
+	return file == "__init__.py" || strings.HasPrefix(file, "_") && typ != "doc_fragments"
 }
 
 // release gives back n bytes of what Wants reserved.
@@ -369,6 +375,7 @@ func (g *Generator) Build(readmeName, collection string) rows.DocSet {
 	set.Readme, set.Files, total = g.files(readmeName, &set)
 	entries := g.entries(&total, &set)
 	set.Entries = entries
+	set.Fragments = g.Fragments()
 	set.Warnings, set.MoreWarnings = g.warns.list, g.warns.more
 	return set
 }
@@ -377,8 +384,10 @@ func (g *Generator) Build(readmeName, collection string) rows.DocSet {
 func (g *Generator) entries(total *int64, set *rows.DocSet) []rows.DocEntry {
 	var out []rows.DocEntry
 	keys := make([]string, 0, len(g.items))
-	for k := range g.items {
-		keys = append(keys, k)
+	for k, it := range g.items {
+		if !strings.HasPrefix(path.Base(it.path), "_") { // a private fragment is no entry
+			keys = append(keys, k)
+		}
 	}
 	for r := range g.roles {
 		if !validName(r) || len(r) > rows.MaxDocNameLength {

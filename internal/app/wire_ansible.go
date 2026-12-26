@@ -39,9 +39,9 @@ func (b ansibleBlobReader) Open(ctx context.Context, sha256 [32]byte, size int64
 type ansibleArchives struct{ blobs ansibledata.BlobReader }
 
 var (
-	_ rows.ArchiveReader   = ansibleArchives{}
-	_ rows.DocsReader      = ansibleArchives{}
-	_ rows.ChangelogReader = ansibleArchives{}
+	_ rows.ArchiveReader      = ansibleArchives{}
+	_ rows.DocsReader         = ansibleArchives{}
+	_ rows.ArchiveTextsReader = ansibleArchives{}
 )
 
 // ReadDocs generates the documentation of a stored archive in the one pass of the reader, as a publish does (R-ANS-034, R-ANS-044).
@@ -59,19 +59,19 @@ func (r ansibleArchives) ReadDocs(ctx context.Context, ref rows.ArchiveRef) (row
 	return gen.Build(a.ReadmeName, a.Namespace+"."+a.Name), nil
 }
 
-// ReadChangelog reads only the changelog of a stored archive, for the reindex of a remote (R-ANS-053).
-func (r ansibleArchives) ReadChangelog(ctx context.Context, ref rows.ArchiveRef) (*rows.DocChangelog, error) {
+// ReadArchiveTexts reads only the changelog and the fragments of a stored archive, for the reindex of a remote (R-ANS-053, R-ANS-063).
+func (r ansibleArchives) ReadArchiveTexts(ctx context.Context, ref rows.ArchiveRef) (rows.ArchiveTexts, error) {
 	body, err := r.blobs.Open(ctx, ref.SHA256, ref.Size)
 	if err != nil {
-		return nil, err
+		return rows.ArchiveTexts{}, err
 	}
 	defer func() { _ = body.Close() }()
-	cl := docgen.NewChangelogReader()
-	a, err := collection.ReadArchive(ctx, body, collection.DefaultLimits(), collection.WithTap(cl))
+	texts := docgen.NewArchiveTextsReader()
+	a, err := collection.ReadArchive(ctx, body, collection.DefaultLimits(), collection.WithTap(texts))
 	if err != nil {
-		return nil, err
+		return rows.ArchiveTexts{}, err
 	}
-	return cl.Changelog(a.Namespace + "." + a.Name), nil
+	return texts.Texts(a.Namespace + "." + a.Name), nil
 }
 
 func (r ansibleArchives) ReadArchive(ctx context.Context, ref rows.ArchiveRef) (rows.ArchiveFacts, error) {

@@ -10,17 +10,25 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// The changelog of a collection version (R-ANS-053): the table ansible_changelogs (migration ansible_changelogs). A row records that the
-// archive was read for it, with format none when it holds none, so the reindex and the start-up check read an archive once per generator.
+// What is read of an archive in both classes: the changelog of a collection version (R-ANS-053, the table ansible_changelogs) and its
+// documentation fragments (R-ANS-063, the table ansible_doc_fragments, fragments_store.go). A row of ansible_changelogs records that the
+// archive was read for both, with format none when it holds no changelog, so the reindex and the start-up check read an archive once per
+// generator.
 
-// PutChangelog implements ansible.DocsStore: the changelog the generator or the fill's reader read, nil for none, in the transaction that
-// writes the version row.
-func (s docsStore) PutChangelog(ctx context.Context, tx meta.Tx, repoID int64, name, version string, c *rows.DocChangelog) error {
+// PutArchiveTexts implements ansible.DocsStore: what the generator or the fill's reader read, in the transaction that writes the version
+// row.
+func (s docsStore) PutArchiveTexts(ctx context.Context, tx meta.Tx, repoID int64, name, version string, t rows.ArchiveTexts) error {
+	c := t.Changelog
 	p := q.AnsibleChangelogUpsertParams{RepoID: repoID, Name: name, Version: version, Generator: docgen.Version, Format: "none"}
 	if c != nil {
 		p.Format, p.Source, p.Body, p.Truncated = c.Format, c.Source, c.Body, c.Truncated
 	}
-	return s.read(ctx, tx, func(qs *q.Queries) error { return qs.AnsibleChangelogUpsert(ctx, p) })
+	return s.read(ctx, tx, func(qs *q.Queries) error {
+		if err := qs.AnsibleChangelogUpsert(ctx, p); err != nil {
+			return err
+		}
+		return putFragments(ctx, qs, repoID, name, version, t.Fragments)
+	})
 }
 
 // HasChangelog reports whether a version has a changelog, without its body: the announcement of the documentation says so in every state
@@ -65,9 +73,10 @@ func changelogHead(ctx context.Context, qs *q.Queries, repoID int64, name, versi
 	return &rows.DocChangelog{Source: r.Source, Format: r.Format, Truncated: r.Truncated}, nil
 }
 
-// RebuildChangelogs is the step of the reindex of a remote (R-ANS-053): it reads the changelog of every cached archive after the
-// checkpoint that was not read by this generator, one transaction per version. An archive the reader cannot read is left as it is.
-func (s docsStore) RebuildChangelogs(ctx context.Context, repoID int64, reader rows.ChangelogReader, checkpoint string) (string, bool, error) {
+// RebuildArchiveTexts is the step of the reindex of a remote (R-ANS-053, R-ANS-063): it reads the changelog and the fragments of every
+// cached archive after the checkpoint that was not read by this generator, one transaction per version. An archive the reader cannot read
+// is left as it is.
+func (s docsStore) RebuildArchiveTexts(ctx context.Context, repoID int64, reader rows.ArchiveTextsReader, checkpoint string) (string, bool, error) {
 	var list []q.AnsibleChangelogStaleVersionsRow
 	if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
 		list, err = qs.AnsibleChangelogStaleVersions(ctx, q.AnsibleChangelogStaleVersionsParams{
@@ -80,11 +89,11 @@ func (s docsStore) RebuildChangelogs(ctx context.Context, repoID int64, reader r
 	next := checkpoint
 	for _, v := range list {
 		next = v.Name + "/" + v.Version
-		c, err := reader.ReadChangelog(ctx, rows.ArchiveRef{ItemID: v.ItemID, Path: v.Path, SHA256: digestOf(v.Sha256), Size: v.Size})
+		t, err := reader.ReadArchiveTexts(ctx, rows.ArchiveRef{ItemID: v.ItemID, Path: v.Path, SHA256: digestOf(v.Sha256), Size: v.Size})
 		if err != nil {
 			continue // an archive the reader refuses or cannot read keeps no row and is read again by the next reindex
 		}
-		if err := s.o.DB.InTx(ctx, func(tx meta.Tx) error { return s.PutChangelog(ctx, tx, repoID, v.Name, v.Version, c) }); err != nil {
+		if err := s.o.DB.InTx(ctx, func(tx meta.Tx) error { return s.PutArchiveTexts(ctx, tx, repoID, v.Name, v.Version, t) }); err != nil {
 			return next, false, err
 		}
 	}

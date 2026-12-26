@@ -17265,10 +17265,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-149 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+150 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 149 questions</summary>
+<summary>Q-ANS: 150 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17421,6 +17421,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-5392](spec/formats/ansible.md#q-ans-5392--a-replica-builds-four-docs-blob-answers-at-a-time-and-charges-them-to-the-memory-guard) | A replica builds four docs-blob answers at a time and charges them to the memory guard | Decided by the development agent on 2026-12-26 | (c). | — |
 | [Q-ANS-5393](spec/formats/ansible.md#q-ans-5393--galaxys-patch-is-answered-with-a-task-that-is-completed) | Galaxy's PATCH is answered with a task that is completed | Decided by the development agent on 2026-12-26 | (c). | — |
 | [Q-ANS-5394](spec/formats/ansible.md#q-ans-5394--the-client-images-install-every-package-by-its-hash) | The client images install every package by its hash | Decided by the development agent on 2026-12-26 | (b). | — |
+| [Q-ANS-9940](spec/formats/ansible.md#q-ans-9940--an-entry-takes-over-the-fragments-of-other-collections-when-it-is-read-from-any-repository-its-reader-may-read) | An entry takes over the fragments of other collections when it is read, from any repository its reader may read | Decided by the development agent on 2026-12-26 | (c) and (f). | — |
 
 </details>
 

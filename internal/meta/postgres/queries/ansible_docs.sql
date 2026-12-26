@@ -1,5 +1,6 @@
--- The statements of the documentation of Ansible Galaxy collections (R-ANS-033 to R-ANS-036, R-ANS-044). The tables are
--- ansible_doc_tables (ansible_version_docs, ansible_doc_entries, ansible_doc_files) and ansible_doc_fetches. The documentation is derived data.
+-- The statements of the documentation of Ansible Galaxy collections (R-ANS-033 to R-ANS-036, R-ANS-044, R-ANS-053, R-ANS-063). The tables
+-- are ansible_doc_tables (ansible_version_docs, ansible_doc_entries, ansible_doc_files), ansible_doc_fetches, ansible_changelogs and
+-- ansible_doc_fragments. The documentation is derived data.
 
 -- name: AnsibleDocsDeleteVersion :execrows
 -- The rows of a version go with their version row: the entries and files cascade.
@@ -277,3 +278,35 @@ SELECT f.body
   JOIN ansible_doc_files f ON f.repo_id = vd.repo_id AND f.name = vd.name AND f.version = vd.version AND f.file_name = 'README.md'
  WHERE pv.id = sqlc.arg(version_id)::bigint AND vd.source = 'generated' AND f.format = 'markdown'
    AND NOT vd.warnings @> jsonb_build_array(jsonb_build_object('path', sqlc.arg(readme_path)::text));
+
+-- name: AnsibleFragmentsDelete :exec
+DELETE FROM ansible_doc_fragments
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;
+
+-- name: AnsibleFragmentInsert :exec
+INSERT INTO ansible_doc_fragments (repo_id, name, version, fragment, attribute, doc)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(fragment)::text, sqlc.arg(attribute)::text,
+        sqlc.arg(doc)::jsonb);
+
+-- name: AnsibleFragmentsGet :many
+-- The attributes of the fragments of the given names in one version, or of every fragment of it (a copy).
+SELECT fragment, attribute, doc
+  FROM ansible_doc_fragments
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text
+   AND (sqlc.arg(every)::boolean OR fragment = ANY(sqlc.arg(fragments)::text[]))
+ ORDER BY fragment, attribute;
+
+-- name: AnsibleFragmentHolders :many
+-- The versions of a collection the given repositories hold an archive of, the highest first; the limit leaves out the oldest.
+SELECT v.repo_id, v.version
+  FROM ansible_collection_versions v
+  JOIN items i ON i.id = v.item_id AND i.trashed_at IS NULL
+ WHERE v.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND v.name = sqlc.arg(name)::text
+ ORDER BY v.sort_key DESC, v.repo_id
+ LIMIT 5000;
+
+-- name: AnsibleVersionRequirement :one
+-- What a collection version declares it needs of another collection; '' for no dependency on it.
+SELECT COALESCE(dependencies ->> sqlc.arg(collection)::text, '')::text AS requirement
+  FROM ansible_collection_versions
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text;

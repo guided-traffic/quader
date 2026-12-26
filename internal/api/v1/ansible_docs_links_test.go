@@ -214,11 +214,11 @@ func TestR_ANS_048_AReferenceToAnotherCollectionLinksToItsPageOrToThePublicDocum
 		t.Errorf("seealso hrefs = %q, want %q; %+v", hrefs, want, sa)
 	}
 
-	s := &Server{}
-	if b := s.docsReadOf(httpcaller.WithBastion(context.Background(), "edge"), PackageServices{}, nil, "acme.tools", "1.0.0", repository.Repository{}, rows.DocState{}); b.collections != nil {
-		t.Error("a Bastion's catalogue looks other collections up")
+	s, generated := &Server{}, rows.DocState{Source: rows.DocSourceGenerated}
+	if b := s.docsReadOf(httpcaller.WithBastion(context.Background(), "edge"), PackageServices{}, nil, "acme.tools", "1.0.0", repository.Repository{}, generated, nil); b.collections != nil || b.fragments != nil {
+		t.Error("a Bastion's catalogue looks other collections up (R-ANS-048, R-ANS-063)")
 	}
-	if m := s.docsReadOf(context.Background(), PackageServices{}, nil, "acme.tools", "1.0.0", repository.Repository{}, rows.DocState{}); m.collections == nil {
+	if m := s.docsReadOf(context.Background(), PackageServices{}, nil, "acme.tools", "1.0.0", repository.Repository{}, generated, nil); m.collections == nil || m.fragments == nil {
 		t.Error("the main installation looks no other collection up")
 	}
 }

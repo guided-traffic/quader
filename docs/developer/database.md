@@ -2251,3 +2251,13 @@ it at a blob's commit; `OCIPutCacheConfigRead` clears it and sets `image`; a cop
 characters in place of 128: the fingerprint names `malware.scanner.max_files` too
 ([Q-MAL-8780](../spec/malware-scanning.md#q-mal-8780--the-files-clamd-reads-of-one-part-are-a-setting-of-quaders)). A limit more in
 `job.Fingerprint` is held against that length by `TestR_MAL_008_TheFingerprintHoldsTheLimitsValues`. Expand phase only, nothing is filled.
+
+## The documentation fragments of a collection version (00371)
+
+[00371_ansible_doc_fragments](../../internal/meta/postgres/migrations/00371_ansible_doc_fragments.sql) adds `ansible_doc_fragments`, what the
+documentation of other Ansible collections takes over from this one
+([formats/ansible.md](../spec/formats/ansible.md) R-ANS-063, Q-ANS-9940): one row per version, fragment and attribute, `doc` shaped as an
+entry's documentation is. The rows are written with the version's row of `ansible_changelogs`, whose `generator` says by which code, and go
+with the version. Export class `transient` (R-BAK-004): the reindex reads them again. The statements are `AnsibleFragment*` and
+`AnsibleVersionRequirement` in [ansible_docs.sql](../../internal/meta/postgres/queries/ansible_docs.sql). Expand phase only, nothing is filled:
+`docgen.Version` was raised, so the task `describe` queues the reindex.

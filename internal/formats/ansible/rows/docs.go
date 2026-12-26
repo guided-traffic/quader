@@ -60,11 +60,14 @@ const (
 	MaxDocNameLength        = 256
 	MaxDocFiles             = 64
 	MaxDocEntriesPerVersion = 5000
-	MaxDocEntryBytes        = 1 << 20
-	MaxDocSearchTerms       = 8
-	MaxDocSearchTermLength  = 64
-	MinDocQueryLength       = 2
-	MaxDocQueryLength       = 512
+	// MaxDocFragments and MaxDocFragmentBytes bound the fragments of a version kept for the entries of other collections (R-ANS-063).
+	MaxDocFragments        = 1000
+	MaxDocFragmentBytes    = 4 << 20
+	MaxDocEntryBytes       = 1 << 20
+	MaxDocSearchTerms      = 8
+	MaxDocSearchTermLength = 64
+	MinDocQueryLength      = 2
+	MaxDocQueryLength      = 512
 )
 
 // DocSet is the documentation of one version in the one form every source is turned into (generated from an archive, parsed from an
@@ -88,6 +91,28 @@ type DocSet struct {
 	// Changelog is the changelog the generator read from the archive, nil when it holds none (R-ANS-053). It is stored apart from the other
 	// rows (ansible_changelogs), because a remote's comes with the archive and its other rows with the upstream's docs-blob.
 	Changelog *DocChangelog
+	// Fragments are the collection's documentation fragments, which the entries of other collections take over (R-ANS-063). They are stored
+	// with the changelog, for the same reason, and are no part of the set a read returns.
+	Fragments []DocFragment
+}
+
+// DocFragment is one attribute of a documentation fragment, shaped as an entry's documentation is: options, attributes, notes,
+// requirements and seealso. Name is the fragment's name without the collection, Attribute the attribute of its class.
+type DocFragment struct {
+	Name, Attribute string
+	Doc             json.RawMessage
+}
+
+// ArchiveTexts is what is read of an archive in the local and the remote class alike, beside a local version's documentation: the
+// changelog, nil for none (R-ANS-053), and the fragments (R-ANS-063).
+type ArchiveTexts struct {
+	Changelog *DocChangelog
+	Fragments []DocFragment
+}
+
+// ArchiveTexts are the texts of the set that both classes keep.
+func (d DocSet) ArchiveTexts() ArchiveTexts {
+	return ArchiveTexts{Changelog: d.Changelog, Fragments: d.Fragments}
 }
 
 // Empty reports whether a set holds no README, no file and no entry: the archive was read and yields no documentation. Its row is stored
@@ -105,6 +130,9 @@ func (d DocSet) TextBytes() int64 {
 	}
 	for _, e := range d.Entries {
 		n += len(e.Doc) + len(e.ReadmeMD) + len(e.ReadmeHTML)
+	}
+	for _, f := range d.Fragments {
+		n += len(f.Doc)
 	}
 	return int64(n)
 }
@@ -188,10 +216,10 @@ type DocsReader interface {
 	ReadDocs(ctx context.Context, ref ArchiveRef) (DocSet, error)
 }
 
-// ChangelogReader is the optional interface of an [ArchiveReader] that reads only the changelog of an archive (R-ANS-053): the reindex of
-// a remote repository asks for it, whose other documentation is the upstream's. A nil changelog is an archive that holds none.
-type ChangelogReader interface {
-	ReadChangelog(ctx context.Context, ref ArchiveRef) (*DocChangelog, error)
+// ArchiveTextsReader is the optional interface of an [ArchiveReader] that reads only the changelog and the fragments of an archive
+// (R-ANS-053, R-ANS-063): the reindex of a remote repository asks for it, whose other documentation is the upstream's.
+type ArchiveTextsReader interface {
+	ReadArchiveTexts(ctx context.Context, ref ArchiveRef) (ArchiveTexts, error)
 }
 
 // DocVersionKey names the documentation of one version of a collection in one repository: what the search across collections reads

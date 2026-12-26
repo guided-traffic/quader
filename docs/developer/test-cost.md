@@ -7004,3 +7004,20 @@ Measured on the development machine (`darwin/arm64`, load 10 to 113) and in a Li
 
 With 25 formats nothing grows. The runs that split a late command into its parts were made once and are no test
 ([Q-HA-12860](../spec/ha-and-helm.md#q-ha-12860--a-call-under-a-slow-valkey-is-held-to-command_timeout-by-the-time-the-process-ran)).
+
+## 328. What the fragments of other Ansible collections add (GAP-99, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/ansible/docgen` | `foreign_test.go` (`TestR_ANS_063_…`, five tests), `TestR_ANS_051_APrivateFragmentIsMergedAndListedNowhere`, one text more in `TestR_ARCH_028_WhatAGeneratedDocumentationSaysIsStorable` | about 0.02 s together | sources of about 1 KiB; one bound with 1.4 MiB in memory | none measurable |
+| Unit, `internal/formats/ansible` | `TestR_ANS_063_DocsBlobTakesFragmentsOfWhatTheSameAddressServes` (10 cases); the fragments in the test of a copy | under 0.01 s | documents of about 200 bytes | none measurable |
+| Unit, `internal/api/v1` | `TestR_ANS_063_TheNearestRepositoriesAreLookedInFirst`; the Bastion's case in an existing test | under 0.01 s | structs | none measurable |
+| Unit, `web` | one case of `ansible-doc-entry.spec.ts` | 0.13 s | one entry | none measurable |
+| Integration, `ansiblelocal` | `TestR_ANS_063_AModuleTakesTheOptionsOfAFragmentOfAnotherCollectionOver` | 3.0 s, starting the instance included | five archives of about 1 KiB | the same in the area's shard |
+| Integration, `ansiblelocal`, `ansibleremote` | the fragments beside the changelog in two tests they have | under 0.05 s | one file of 100 bytes in the stub's archive | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the documentation is Ansible's own. The render `ansible-doc-module` shows the
+page; no render key was added. The comparison with the 13 collections of the public Galaxy was run once and is no test
+([R-ANS-063](../spec/formats/ansible.md#r-ans-063--an-entry-takes-over-the-fragments-of-other-collections)).

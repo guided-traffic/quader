@@ -17,13 +17,13 @@ markup converter), [internal/formats/ansible](../../internal/formats/ansible) (`
 
 | Step | What is decided | Where | Result |
 |---|---|---|---|
-| 1 | Only text is read: members under `plugins/<type>/` (the fragments of `plugins/doc_fragments/` included), `roles/<role>/README.md`, a role's argument specs below `roles/<role>/meta/`, `README.md`, `docs/*.md`, sidecar `.yml` files, and the changelog (`changelogs/changelog.yaml`, `CHANGELOG.md`, `CHANGELOG.rst`). **Nothing is executed**: no `ansible-doc`, no Python, no import of a plugin, no template. `go list -deps` of the generator names no `os/exec` (a test) | `docgen` | A crafted source is data |
+| 1 | Only text is read: members under `plugins/<type>/` (the fragments of `plugins/doc_fragments/` included), `roles/<role>/README.md`, a role's argument specs below `roles/<role>/meta/`, `README.md`, `docs/*.md`, sidecar `.yml` files, and the changelog (`changelogs/changelog.yaml`, `CHANGELOG.md`, `CHANGELOG.rst`). Of a remote's archive only the fragments and the changelog are read. **Nothing is executed**: no `ansible-doc`, no Python, no import of a plugin, no template. `go list -deps` of the generator names no `os/exec` (a test) | `docgen` | A crafted source is data |
 | 2 | A source is read up to 2 MiB, a literal up to 512 KiB, 256 MiB of Python source scanned per archive, 64 files of `docs/` kept. Everything the generator keeps (sidecar YAML, Markdown, role READMEs and argument specs, changelogs, literals) is at most 40 MiB together, reserved from the member's declared size before it is read, and within the 64 MiB that one read of an ingest may hold with the reader's own documents (R-ARCH-028); the rest of a member is discarded while it streams through its digest | the archive reader's tap (`Generator.Wants`, `collection.TapBytes`) | A bound crossed drops that part with a warning and never fails the publish; a publish holds at most 40 MiB of documentation, whatever its archive |
 | 3 | The three strings are found by a lexical scan of module-level assignments of one string literal, a fragment's by the same scan of the statements of its class `ModuleDocFragment`; an f-string, a call, a name or a literal inside a function is not read | `docgen` | No expression is evaluated; the entry is listed without documentation, a fragment stays unmerged with a warning |
-| 3a | A fragment is merged only from the archive being published and only into its own collection's entries; a name of another collection or of `ansible.builtin` is never resolved, so a publish reads nothing outside its archive (R-ANS-051). It is merged once per entry, and only while the fragments of the entry stay within 1 MiB of JSON and those of the version within 16 MiB, compared before the merge (Q-ANS-173) | `docgen/fragments.go` | A hostile fragment can change only the documentation of its own collection, which its publisher writes anyway; naming fragments thousands of times multiplies nothing |
+| 3a | A publish merges a fragment only from its own archive and only into its own collection's entries, so it reads nothing outside its archive (R-ANS-051). The names of other collections are resolved when an entry is read ([below](#what-an-entry-takes-over-from-other-collections)). A fragment is merged once per entry, and only while the fragments of the entry stay within 1 MiB of JSON and those of the version within 16 MiB, compared before the merge (Q-ANS-173) | `docgen/fragments.go` | At a publish a hostile fragment changes only the documentation of its own collection, which its publisher writes anyway; naming fragments thousands of times multiplies nothing |
 | 3b | A changelog member is read up to 4 MiB; changelog.yaml is decoded under the walker below with a bound of 100,000 nodes and converted in time linear in its bytes; the stored changelog is at most 512 KiB, cut after a whole version or line; every character of an entry of changelog.yaml is escaped as Markdown, its literals become code spans and only `http` and `https` targets become links (R-ANS-053) | `docgen/changelog.go` | A changelog of megabytes is cut, never refused; an entry's `<script>` is text before the renderer and the allowlist see it |
 | 4 | `DOCUMENTATION`, `RETURN`, a fragment's attribute and a role's argument specs (at most 512 KiB) are decoded as a YAML node tree and walked, never into Go values; an anchor, alias, tag, merge key, more than 20,000 nodes or nesting beyond 24 refuses that entry, fragment or role. A role's argument specs alone expand an anchor's plain alias into a copy, every copy counted against the 20,000 nodes and the depth, so an alias bomb is refused. A text with more YAML indicators than twice its node bound is refused before the tree is built (Q-ANS-174) | `parseTree`, then the walker of `meta/runtime.yml` | The entry has no documentation (a role keeps its README), a warning says why |
-| 5 | The result is stored as structured text and Markdown (a reStructuredText changelog as text), never as HTML, with U+FFFD in place of what the database refuses, so no text fails the publish or the fill that stores it (Q-ANS-220) | `ansible_doc_entries`, `ansible_doc_files`, `ansible_changelogs` | Nothing stored can run |
+| 5 | The result is stored as structured text and Markdown (a reStructuredText changelog as text), never as HTML, with U+FFFD in place of what the database refuses, so no text fails the publish or the fill that stores it (Q-ANS-220) | `ansible_doc_entries`, `ansible_doc_files`, `ansible_changelogs`, `ansible_doc_fragments` | Nothing stored can run |
 | 6 | Names are values of columns; no name builds a path, a statement or an object-store key | the data port | A hostile name is a string |
 
 ## What reaches a browser
@@ -74,6 +74,25 @@ addressed and for the member read; a member whose wiki the caller may not read i
 A virtual repository shows the documentation of the member that holds the version, or none: a later member may hold other bytes under the
 number ([Q-ANS-5391](../spec/formats/ansible.md#q-ans-5391--the-first-member-that-holds-the-version-ends-the-walk-for-its-documentation)).
 
+## What an entry takes over from other collections
+
+An entry of a generated documentation can name fragments of other collections; each read merges those the caller may read (R-ANS-063,
+[Q-ANS-9940](../spec/formats/ansible.md#q-ans-9940--an-entry-takes-over-the-fragments-of-other-collections-when-it-is-read-from-any-repository-its-reader-may-read)).
+
+| Question | Control |
+|---|---|
+| Whose rights decide? | The caller's, at each read: the read scope and the wiki check for the other collection, its version and its repository, and the version must be one the caller is shown (a withheld one gives nothing). Nothing merged is stored, so no reader gets it by another's rights |
+| What does a caller without the right see? | The name the entry itself holds. Neither the repository nor that the collection exists there |
+| What does `docs-blob/` merge? | What the same address serves: the repository's own collections; through a virtual repository those of the members an install takes, under its claims, pin rules, patterns and the members' delivery rules, each member's wiki asked |
+| Can it reach an upstream? | No. Only archives the installation holds are used |
+| Can it stand in for `ansible.builtin`? | No. `ansible.builtin`, `ansible.legacy` and short names are never looked up, whatever a repository holds |
+| What does it cost? | At most 16 collections, 16 versions tried of each, 64 fragments and 4 MiB read; 1 MiB merged into an entry and 16 MiB into a `docs-blob/` answer. The merge is linear in the fragments (Q-ANS-173) |
+| How does it reach the browser? | As the entry's own text: the same converter and sanitizer. The page names the collection, the version and the repository of what it took over |
+
+The code is `Foreign` in [foreign.go](../../internal/formats/ansible/docgen/foreign.go), `foreignDocs` in
+[ansible_fragments.go](../../internal/api/v1/ansible_fragments.go) and `withFragments` in
+[docs_fragments.go](../../internal/formats/ansible/docs_fragments.go).
+
 ## How long it stays
 
 | Class | The rows of a version go |
@@ -84,18 +103,28 @@ number ([Q-ANS-5391](../spec/formats/ansible.md#q-ans-5391--the-first-member-tha
 ## What this does not cover
 
 - [H-890](../spec/formats/ansible.md#h-890--the-size-of-the-documentation-of-a-full-mirror-and-of-many-local-versions-is-not-measured): the size of a full mirror's documentation is not measured.
-- [H-891](../spec/formats/ansible.md#h-891--fragments-of-ansiblebuiltin-and-of-other-collections-are-not-merged-into-a-generated-entry): fragments of `ansible.builtin` and of other collections are not merged.
 - [H-893](../spec/formats/ansible.md#h-893--an-upstreams-html-and-the-sanitizer-policy-can-differ-in-what-they-keep): an upstream's HTML and the policy differ in what they keep.
 - [H-894](../spec/formats/ansible.md#h-894--the-wiki-gate-registry-proves-the-surfaces-it-lists-not-that-it-lists-every-surface): the registry proves the surfaces it lists.
 
 ### H-4836 · What the generator builds of a text is bounded, and not charged to the memory guard
 
-Stage: the generator of a local publish and of the reindex (R-ANS-034), and the changelog of a remote's fill (R-ANS-053). The 40 MiB of
+Stage: the generator of a local publish and of the reindex (R-ANS-034), and the changelog and the fragments of a remote's fill (R-ANS-053, R-ANS-063). The 40 MiB of
 `Limits.Held` count the texts kept of an archive, not what is built of them. Two shapes are much larger than their text: the fragments
 read are kept shaped until the documentation is built, within 16 MiB of JSON, and fragments of thousands of empty options held 417 MiB
 (measured on 2026-12-23, 15 MB of source, which compresses well); the YAML tree of a changelog is at most about 150 MB (computed, Q-ANS-174).
 Both are gone when the archive has been read. Live for every local repository and, for the changelog, every remote. What makes it real: a few
 such archives published at once by a caller with `deploy`, or served by a remote's upstream, on a replica with little memory.
+
+### H-5107 · What an entry takes over from another collection is that collection's publisher's word, and only the page shows it
+
+Stage: the read of a generated entry (R-ANS-063). A collection's name belongs to nobody across repositories, so whoever may `deploy` to any
+Ansible repository a reader may read can publish the collection a fragment is named after, and its options, notes and links then stand on
+that reader's page of the module. The nearer repositories go first, the declared dependency bounds the version, and the page names the
+collection, the version and the repository; nothing checks that it is the collection the module's author meant. It is documentation: no
+install takes anything from it. Live for an entry that names a fragment of a collection no nearer repository holds.
+
+The search of the documentation does not find an option that is taken over this way, and the pages of a Bastion's catalogue name such
+fragments without merging them.
 
 ### H-895 · A request for `docs-blob/` of a public remote makes Quader fetch up to 6.5 MB per version
 

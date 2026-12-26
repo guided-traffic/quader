@@ -76,7 +76,7 @@ collection and a role were installed from the public Galaxy with `-vvvv` and the
 | The version document of the public Galaxy is large (community.general 10.0.0: 848,148 bytes, because `metadata.contents` lists every plugin) and its `download_url` is `https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/artifacts/<ns>-<name>-<version>.tar.gz`, which answers 302 to a signed `https://galaxy.ansible.com/api/pulp/content/published/<file>?expires=…&validate_token=…` on the same host | `curl` | Bound of a stored document and the trimmed rendering (R-ANS-017, Q-ANS-10) |
 | The documentation of a version is **not** in the version document. The public Galaxy and the owner's galaxy_ng serve it at the version's `href` plus `docs-blob/` (`…/collections/index/<ns>/<name>/versions/<version>/docs-blob/`) as `{"docs_blob":{"contents":[…],"collection_readme":{"name","html"},"documentation_files":[{"name","html"}]}}`. The version document carries `metadata.contents` (`name`, `description`, `content_type` per entry) and, outside `metadata`, `manifest`, `files`, `git_url` and `git_commit_sha`; it has no `docs_blob` member (checked on both servers). An item of `docs_blob.contents` is `{content_name, content_type, doc_strings, readme_file, readme_html}`; `doc_strings` is `{doc, return, examples, metadata}` in the form ansible-doc prints it, except that `doc.options` and `return` are lists of named objects (`name` plus the fields) with `suboptions` and `contains` nested the same way; `readme_*` are set for roles. Sizes of the `docs-blob/` answer on 2026-11-11: community.general 10.0.0 3,472,149 bytes (833 entries: 591 module, 77 module_utils, 42 doc_fragments, 34 lookup, 26 callback, 21 filter, 13 inventory, 10 become, 10 connection, 4 cache, 3 test, 2 action; 709 with `doc_strings`, a median entry 3.6 KB, the largest 59 KB), community.general 14.0.1 3.3 MB, fortinet.fortios 2.6.0 6.5 MB, amazon.aws 12.1.0 2.0 MB, cisco.ios 11.6.0 1.2 MB, ansible.netcommon 8.7.1 155 KB. The owner's `hans_fischer.common` 1.5.0: 4,122 bytes, 32 entries (8 module, 8 filter, 16 module_utils), **every `doc_strings` null**, `collection_readme.html` set, `documentation_files` empty | `curl` (GET, 2026-11-11); `galaxy_importer/schema.py` (`DocsBlob`, `DocsBlobContentItem`) and `loaders/doc_string.py` (`_transform_doc_strings`) of galaxy-importer, master | R-ANS-033 to R-ANS-036, Q-ANS-56 |
 | The importer produces the document at import, not from the archive as such: it unpacks the collection into a collections tree and runs the program `ansible-doc --json` of its own environment once per plugin type (`become`, `cache`, `callback`, `cliconf`, `connection`, `filter`, `httpapi`, `inventory`, `lookup`, `shell`, `module`, `strategy`, `test`, `vars`); without that program it logs a warning and leaves `doc_strings` empty (the state of the owner's collection). A content item exists for every file of `plugins/<type>/`, for `module_utils` and `doc_fragments` too, which have no `doc_strings`. The README is `README.md`, the documentation files are the `.md` files directly in `docs/`, each at most 512 KiB, rendered by Python-Markdown (`extra`) and sanitized by nh3 against a small allowlist; **reStructuredText is not rendered** (`DOCFILE_EXTENSIONS = [".md"]`). A content name must match `^(?!.*__)[a-z_][0-9a-z_]*$`. A role has a `readme_html` from the `README.md` of the role | `galaxy_importer/loaders/doc_string.py`, `loaders/content.py`, `utils/markup.py`, `constants.py` of galaxy-importer, master | Q-ANS-57, Q-ANS-58, Q-ANS-64 |
-| Whether `ansible-doc` executes plugin code was **not verified** here: for modules it reads the `DOCUMENTATION`, `EXAMPLES` and `RETURN` strings from the source without importing it; for some plugin types it loads the plugin. Fragments (`extends_documentation_fragment`) are merged by ansible-doc, from the same collection, from `ansible.builtin` and from other collections; how they merge was read in `add_fragments` and `merge_fragment` of `ansible/utils/plugin_docs.py` of ansible-core 2.15.8 on 2026-11-26 and run against a fixture (R-ANS-051) | reading the importer; ansible-core 2.15.8's `plugin_docs.py` | Q-ANS-58, Q-ANS-96, H-891 |
+| Whether `ansible-doc` executes plugin code was **not verified** here: for modules it reads the `DOCUMENTATION`, `EXAMPLES` and `RETURN` strings from the source without importing it; for some plugin types it loads the plugin. Fragments (`extends_documentation_fragment`) are merged by ansible-doc, from the same collection, from `ansible.builtin` and from other collections; how they merge was read in `add_fragments` and `merge_fragment` of `ansible/utils/plugin_docs.py` of ansible-core 2.15.8 on 2026-11-26 and run against a fixture (R-ANS-051) | reading the importer; ansible-core 2.15.8's `plugin_docs.py` | Q-ANS-58, Q-ANS-96, Q-ANS-9940 |
 | Publishing is `POST <api root>v3/artifacts/collections/` with `multipart/form-data` of two parts, `sha256` (the hex digest of the archive) and `file`; the answer is JSON with `task` (resolved with `urljoin(api root, task)`); the client then polls that URL with GET, reading `state`, `finished_at`, `messages[].level/message` and, when `state` is `failed`, `error.code` and `error.description`; a 404 while polling is retried | `publish_collection`, `wait_import_task` in 2.21.6 | R-ANS-008, R-ANS-009 |
 | The galaxy_ng documentation shows the part order `file`, then `sha256`; the client sends `sha256` first | the documentation page of the v3 API; `prepare_multipart` call in 2.21.6 | A publish handler accepts both orders (R-ANS-008) |
 | The client sends a configured `token=` or `--token` as `Authorization: Token <token>` (class `GalaxyToken`), a configured `username` and `password` as Basic, and a `token` with `auth_url` as a Bearer token it obtains from that URL with a refresh-token grant; the download of the archive carries the same header with `unredirected_headers=['Authorization']`; a role archive is downloaded with `open_url` **without** that header, which falls back to `~/.netrc` (a preemptive Basic header for the host) | `token.py`, `cli/galaxy.py` lines 650 to 690, `_download_file`, `role.py` `fetch`, `urls.py` `_configure_auth` in 2.21.6 | R-ANS-006, R-ANS-015 |
@@ -1251,13 +1251,16 @@ The archive a client uploads, an upstream's archive that a fill inspects and the
 | Documentation: YAML nodes / nesting / anchors, aliases, tags, merge keys | 20,000 / 24 / refused | `Inspect` (R-ANS-034) |
 | Documentation: YAML indicators of a text before its tree is built | twice its node bound: 40,000, of a changelog.yaml 200,000 ([Q-ANS-174](#q-ans-174--a-documentation-text-far-denser-in-yaml-than-its-node-bound-is-refused-before-its-tree-is-built)) | `Inspect` (R-ANS-034), `InspectFill` (R-ANS-053) |
 | Documentation: the fragments merged into one entry / into the entries of a version, as JSON | 1 MiB / 16 MiB | `Inspect` (R-ANS-051) |
+| Documentation: the fragments kept of a collection for the entries of others | 1,000 and 4 MiB, 1 MiB each | publish, remote fill (R-ANS-063) |
+| Documentation: other collections looked up / their versions tried for the reader / fragments read / their bytes, for one read | 16 / 16 each / 64 / 4 MiB | the entry operation, `docs-blob/` (R-ANS-063) |
+| Documentation: fragments of other collections merged into one entry / into one answer, as JSON | 1 MiB / 16 MiB | the entry operation, `docs-blob/` (R-ANS-063) |
 | Documentation: one stored entry / entries per version / stored bytes per version / name of an entry or a file | 1 MiB / 5,000 / 16 MiB / 256 bytes | publish, remote fill (R-ANS-033, R-ANS-035) |
 | Documentation: a README or Markdown file / files below `docs/` | 512 KiB / 64 | publish (R-ANS-034) |
 | Documentation: the stored `docs-blob/` document of a remote | 16 MiB (`MaxDocumentBytes`) | remote fill (R-ANS-035) |
 | Documentation: search terms / characters per term / entries answered | 8 / 64 / 5,000 | the operations (R-ANS-036) |
 | Documentation: Python source scanned per archive / input of one markup conversion | 256 MiB / 64 KiB | `Inspect` (R-ANS-034), the operations (R-ANS-039) |
 | Documentation: what the generator keeps of an archive (sidecar YAML, Markdown, role READMEs and argument specs, changelogs, the literals of the sources) | 40 MiB, and never more than the archive reader leaves of the 64 MiB one read may hold (R-ARCH-028, `collection.TapBytes`: 64 MiB less `MANIFEST.json`, `FILES.json` and `meta/runtime.yml` at their bounds) | `Inspect` (R-ANS-034) |
-| Documentation: the changelog members a remote's fill keeps | 16 MiB and 64 KiB (four members at 4 MiB, `changelogs/config.yaml`) | `InspectFill` (R-ANS-053) |
+| Documentation: the changelog members / the fragments a remote's fill keeps while it reads | 16 MiB and 64 KiB (four members at 4 MiB, `changelogs/config.yaml`) / 8 MiB | `InspectFill` (R-ANS-053, R-ANS-063) |
 
 Text is measured as it is stored, with U+FFFD in place of what the database refuses ([Q-ANS-220](#q-ans-220--what-the-database-refuses-in-ansible-text-is-replaced-before-the-text-is-measured)).
 
@@ -1311,7 +1314,8 @@ files of the collection's `docs/` directory, and one **entry** per content item 
 An entry has a type, a name, a short description and, where the source documents it, the documentation of the plugin in the Galaxy form
 (`doc`, `return`, `examples`, R-ANS-035). The documentation is **derived data**: nothing in it is a source of truth for the archive, and it
 can be rebuilt (below). The changelog of a version (R-ANS-053) is read from the archive in both the local and the remote class and kept
-in a table of its own, `ansible_changelogs`.
+in a table of its own, `ansible_changelogs`; the documentation fragments, which the entries of other collections take over (R-ANS-063), are read
+with it and kept in `ansible_doc_fragments`.
 
 | Class | Where the documentation comes from | What is kept | When |
 |---|---|---|---|
@@ -1377,7 +1381,7 @@ CREATE TABLE ansible_doc_fetches (
   `simple` configuration, which is why the search text repeats the name with its separators as spaces and the search also matches the name as a
   substring (R-ANS-036).
 - **Deleting the version** deletes its rows (`OnItemsRemoved`; the cascade of the repository), a remote's once its stored document is gone too
-  (R-ANS-043). The four tables are **not exported** by a backup
+  (R-ANS-043). These tables, `ansible_changelogs` and `ansible_doc_fragments` are **not exported** by a backup
   (R-BAK-004): a restore enqueues the reindex, which rebuilds the generated rows from the archives and the remote's rows from the stored
   documents; a restore without remote caches (R-BAK-008) drops the remote's rows with the documents (R-ANS-029, R-ANS-044).
 - **States** the screens and the operations report: `available` (an `ansible_version_docs` row exists), `pending` (a `queued` fetch row and no
@@ -1437,8 +1441,7 @@ decoded under bounds ([Q-ANS-58](#q-ans-58--the-generator-scans-the-python-sourc
 
   A `doc_fragments` source is
   scanned for the literal attributes of its class `ModuleDocFragment`, which are merged into the entries that name them (R-ANS-051);
-  `doc_fragments` and `module_utils` are listed and have no `doc` of their own
-  ([H-891](#h-891--fragments-of-ansiblebuiltin-and-of-other-collections-are-not-merged-into-a-generated-entry)).
+  `doc_fragments` and `module_utils` are listed and have no `doc` of their own.
 - **Decoding.** The text of `DOCUMENTATION` and `RETURN` is YAML decoded into a node tree and walked, never into Go values, with the walker and the
   refusals of `meta/runtime.yml` (Q-ANS-30): an anchor, an alias, a tag or a merge key, more than 20,000 nodes or a nesting deeper than 24 makes
   the entry `has_docs` false with the warning `docs_yaml_refused`. A text with more than 40,000 YAML indicators is refused the same way
@@ -1470,7 +1473,7 @@ Acceptance criteria:
 - Crafted sources through `formattest.InspectTarGz` and the generator's unit tests: a module with a `DOCUMENTATION` in a triple-quoted raw string
   with options and suboptions; one with a sidecar `.yml`; one whose `DOCUMENTATION` is assembled by `"".join(...)` (no docs, no warning); an
   unterminated literal (warning); a 600 KiB literal (warning); YAML with an anchor, with `<<` and with 30,000 nodes (each `docs_yaml_refused`); a
-  `DOCUMENTATION` inside a function (not read); an `__init__.py` and `_private.py` (no items); a name with a double underscore (warning); an
+  `DOCUMENTATION` inside a function (not read); an `__init__.py` and `_private.py` (no items; a private file of `plugins/doc_fragments/` is read and not listed, R-ANS-051); a name with a double underscore (warning); an
   `EXAMPLES` with a `</script>` (kept as text); 6,000 plugin files (5,000 entries and `truncated`); the same archive twice (identical rows).
 - The README of `hans_fischer.common`-like collection (`README.md` with one heading) is `ansible_doc_files` row `README.md`, `markdown`.
 - A publish whose documentation hits a bound is accepted, and the import task shows the warning.
@@ -1608,13 +1611,14 @@ plan of R-ANS-022, whatever that member's documentation (R-ANS-041). The answer 
   the two equal.
 - **The entry** (`getPackageVersionDocEntry`): `{type, name, fullName, shortDescription, hasDocs, source, builtAt, versionAdded,
   versionAddedCollection, positional[], deprecated, description[], notes[], requirements[], author[], options[], returnValues[], examples,
-  seealso[], attributes[], extendsFragments[], readmeHtml}` where `description`, `notes`, `requirements` and the `description` of an option or return value are **arrays of sanitized HTML
+  seealso[], attributes[], extendsFragments[], mergedFragments[], readmeHtml}` where `description`, `notes`, `requirements` and the `description` of an option or return value are **arrays of sanitized HTML
   strings**, one per paragraph, whose links to the version's own documentation are those of R-ANS-048; names, types, `returned`, `version_added`, authors, choices, defaults and samples are text and typed JSON
   values (the UI shows them as text, a default of `1000` as `1000`); `options` and `returnValues` are the named lists of R-ANS-035 with
   `suboptions` and `contains` nested to a depth of 12 (deeper is dropped with the warning kept in the tree's `warnings`), an option with its
   `configuration` and `versionAddedCollection` and a return value with its `versionAddedCollection` (R-ANS-049); `examples` is the text
   (the UI highlights it as YAML, R-ANS-050; Quader never runs it); `seealso` entries carry `module`, `entry` (R-ANS-048), `description` and `link` (a link is kept only
-  for `http` and `https`); `extendsFragments` is the list of fragment names that were **not** merged (R-ANS-051, H-891); `readmeHtml` is set
+  for `http` and `https`); `extendsFragments` is the list of fragment names that were **not** merged (R-ANS-051, R-ANS-063), `mergedFragments` the fragments of
+  other collections that were, each `{name, collection, version, repository}` (R-ANS-063); `readmeHtml` is set
   for roles, and `entryPoints` for a role with argument specs (R-ANS-052). The tree carries `changelog` and the file operation answers the
   name `changelog` (R-ANS-053). `fullName` is
   `<ns>.<name>.<content name>`. An entry that does not exist is `404 not_found`; one with `hasDocs` false answers 200 with the header
@@ -1873,7 +1877,7 @@ The `ansible-reindex` job (R-ANS-012) gains a documentation step: for every stor
 none, whose `generator` is below `docgen.Version`, or whose changelog row (R-ANS-053) is missing or older (the archive is read anyway). An archive that
 yields no documentation records an empty set of its generator, at the publish and in the step, which reads as none and is not read again
 ([Q-ANS-167](#q-ans-167--an-archive-without-documentation-records-an-empty-set-that-reads-as-none)). For a remote
-repository the job reads the changelog of every cached archive whose row is missing or older, from the archive in the store and without asking the upstream;
+repository the job reads the changelog and the fragments (R-ANS-063) of every cached archive whose changelog row is missing or older, from the archive in the store and without asking the upstream;
 its other documentation is fetched by the job `ansible-docs-fill` (R-ANS-042). `RebuildRemoteDocs` of the port, which would re-derive a remote's rows from the
 stored `docs-blob/` documents, is not called by the job (read on 2026-11-26). The enqueue of a restore (R-BAK-008) covers it, and the task
 `describe` ([operations-and-observability.md](../operations-and-observability.md) R-OPS-019) has an Ansible Galaxy entry that queues the
@@ -1997,7 +2001,7 @@ because several blocks are held equal to the code by tests.
 | [import.md](../import.md) | The Scope paragraph: Galaxy is imported (R-ANS-027), the format table | Q-ANS-21 |
 | [vulnerability-scanning.md](../vulnerability-scanning.md) | The format's repositories are `not_covered` (no OSV ecosystem) | Q-ANS-15 |
 | [api-and-ui.md](../api-and-ui.md) | R-API-029: a pointer to the three documentation operations of R-ANS-036 and the `metadata.docs` member; R-UI-007: the tabs of an Ansible version; R-UI-060 to R-UI-064; Q-UI-240 to Q-UI-247; Q-API-260 to Q-API-262 | R-ANS-036, Q-ANS-63 |
-| [backup-and-restore.md](../backup-and-restore.md) | R-BAK-004: the four documentation tables are derived and not exported | R-ANS-029, R-ANS-044, Q-ANS-59 |
+| [backup-and-restore.md](../backup-and-restore.md) | R-BAK-004: the documentation's tables are derived and not exported | R-ANS-029, R-ANS-044, Q-ANS-59 |
 | [authorization.md](../authorization.md) | R-AUTHZ-034 (T-18): the list of Ansible surfaces that are wiki content (R-ANS-037) is the format's input to the wiki check | R-ANS-037 |
 | [architecture.md](../architecture.md) | R-ARCH-008: the Host method `Markup` (R-ANS-039) is added to the contract's list of Host capabilities | Q-ANS-66 |
 | [operations-and-observability.md](../operations-and-observability.md) | The job kind `ansible-docs-fill` and the three series of R-ANS-045 | R-ANS-042, R-ANS-045 |
@@ -2158,6 +2162,7 @@ ansible-core 2.15.8, read; [Q-ANS-96](#q-ans-96--a-fragment-of-the-collection-is
   the archive; when no such file exists, the part after the last dot names an attribute of the file before it, upper-cased
   (`ns.coll.files.validate` is `VALIDATE` of `files.py`). The attribute is read as the literal it is, by the scanner of R-ANS-034 applied
   to the statements of the class body; an attribute built by an expression is not read. Its YAML is decoded under the same refusals.
+  A private file (`_name.py`, named `ns.coll._name`) is read like any other and is no item of the version.
 - **How it merges.** An option of both keeps the entry's place and the entry's members, with the members of the fragment's option it
   lacks; an option of the fragment alone is appended, in the fragment's order; attributes merge the same way; notes and see-also are
   appended; requirements become the sorted union. Several fragments merge in the order named, each once however often and in whichever
@@ -2167,8 +2172,8 @@ ansible-core 2.15.8, read; [Q-ANS-96](#q-ans-96--a-fragment-of-the-collection-is
   names the bound. A merge takes time in proportion to the fragments merged
   ([Q-ANS-173](#q-ans-173--a-fragment-is-merged-once-per-entry-and-a-merge-past-the-bounds-of-the-entry-or-the-version-is-not-made)).
 - **What stays listed.** A fragment of `ansible.builtin` (by its full or its short name), of another collection, or one of the collection
-  that cannot be read stays in `extends_documentation_fragment`, the list `extendsFragments` of R-ANS-036, which now means "not merged"
-  only for these ([H-891](#h-891--fragments-of-ansiblebuiltin-and-of-other-collections-are-not-merged-into-a-generated-entry)). A fragment
+  that cannot be read stays in `extends_documentation_fragment` of the stored entry. A read merges those of other collections (R-ANS-063);
+  the rest is the list `extendsFragments` of R-ANS-036. A fragment
   of the collection that cannot be read is a warning `docs_fragment_not_read` (a missing attribute, a value that is no literal, a fragment
   with neither `options` nor `attributes`, which ansible-doc refuses too) or `docs_yaml_refused`. A fragment is no entry with
   documentation of its own; it is listed as before.
@@ -2180,7 +2185,8 @@ Acceptance criteria:
   extends two fragments of its collection (one by an attribute) and `ansible.builtin.files` has the options, notes, requirements, see-also
   and attributes that `ansible-doc --json` of ansible-core 2.15.8 made of the same files (`ansible-doc-module.json`), without the options of
   `ansible.builtin.files`, which stays listed.
-- `TestR_ANS_051_AFragmentThatCannotBeReadStaysListed`, `TestR_ANS_051_OneFragmentServesManyEntries`,
+- `TestR_ANS_051_AFragmentThatCannotBeReadStaysListed`, `TestR_ANS_051_APrivateFragmentIsMergedAndListedNowhere`,
+  `TestR_ANS_051_OneFragmentServesManyEntries`,
   `TestR_ANS_051_AFragmentNamedAgainIsMergedOnce`, `TestR_ANS_051_FragmentsPastTheBoundOfAnEntryOrAVersionStayListed` and
   `TestR_ANS_051_ManyFragmentsOfOneEntryMergeInLinearTime` (unit).
 - `ansiblelocal` (integration): the operation answers the merged option and `extendsFragments` `[ansible.builtin.files]`.
@@ -2685,6 +2691,48 @@ Acceptance criteria:
 - `TestR_ANS_062_AChangelogInDocsIsReadAfterTheRootsAndEveryKindCountsAsOne` (unit, the generator, microseconds).
 - `ansiblelocal` (integration): the task the screens' publish answers carries `No changelog found` for an archive without a changelog
   (in `TestR_ANS_061_…`).
+
+### R-ANS-063 · An entry takes over the fragments of other collections
+Priority: **P1** · Covers: quader-only
+
+A generated entry (R-ANS-034) that names a documentation fragment of another collection shows the fragment's options, attributes, notes,
+requirements and see-also entries when the installation holds that collection and the reader may read it there
+([Q-ANS-9940](#q-ans-9940--an-entry-takes-over-the-fragments-of-other-collections-when-it-is-read-from-any-repository-its-reader-may-read)).
+The rows keep the names; each read merges, so nothing of another collection is stored with an entry.
+
+| Question | Rule |
+|---|---|
+| Which repositories | Every Ansible repository of the installation that holds an **archive** of the collection, a remote's cached one included. Nothing is fetched. Looked in, in this order: the repository of the documentation; the other members of the virtual repositories the reader gets the version through; the project's others; every other |
+| Which version | In the nearest of them, the highest version the declared dependency on the collection admits (`version.RequirementHolds`, as ansible-galaxy resolves); without a dependency, or with one ansible-galaxy cannot read, the highest. A release goes before a pre-release; with a dependency a pre-release counts only when it is pinned |
+| Who | The caller of the read: `read` and the wiki check (R-ANS-037) for that collection in that repository, and a version that is not withheld from them. Anybody else sees the name in `extendsFragments`, and no word of the repository |
+| How it merges | As a fragment of the collection's own (R-ANS-051), after them, in the order named, each once. A `version_added` of the fragment counts in the fragment's collection |
+| What is shown | `mergedFragments` of the entry operation: the name, the collection, the version and the repository each was taken from. The page says "Parts of this page come from other collections" with a link to each. `extendsFragments` keeps the rest |
+| A later upload, a replaced or a deleted version | Shows at the next read |
+| `ansible.builtin`, `ansible.legacy`, a short name | Never looked up, and no text of them is part of Quader: they stay in `extendsFragments` |
+| The bounds | R-ANS-031. A fragment past a bound stays listed |
+
+- **`docs-blob/`** (R-ANS-035) answers for its address: it merges what the same repository holds, a virtual one what an install of the other
+  collection through it takes (its claims, pin rules, patterns and the members' delivery rules apply). The validator covers the merged text.
+- **Not merged:** an entry of a remote (its upstream merged it) and the pages of a Bastion's catalogue, which are renewed by the rows of the
+  version alone ([bastion.md](../bastion.md) R-BAS-124); there the names stay listed.
+- **The search** (R-ANS-036, R-ANS-058) finds the options of the collection's own fragments, not those of another collection.
+- **What is kept.** `ansible_doc_fragments`: one row per collection version, fragment and attribute that can be read, written with the changelog
+  at a publish, a copy and the fill of a remote's archive, read again by the reindex for a row of an older generator (R-ANS-044), and gone with
+  the version.
+
+Acceptance criteria:
+
+- `TestR_ANS_063_AModuleTakesTheOptionsOfAFragmentOfAnotherCollectionOver` (integration `ansiblelocal`): a reader of both repositories gets the
+  option from the newest version the dependency admits, with its provenance; a reader of the module's repository alone gets the name and
+  nothing of the other repository; the own repository goes first; a later upload and a deletion show at the next read; `docs-blob/` merges
+  what its repository holds, under another validator.
+- `TestR_ANS_063_…` of `docgen` (unit): the merge, the provenance, the names never looked up, the bounds, the order of versions and
+  repositories, what an archive gives. `TestR_ANS_063_DocsBlobTakesFragmentsOfWhatTheSameAddressServes` (unit, the format): the members, the
+  claim, the closed wiki, the delivery rules, the withheld number. `TestR_ANS_063_TheNearestRepositoriesAreLookedInFirst` (unit, the API).
+- `ansibleremote` (integration): the cached archive's fragments are kept, and read again by the reindex.
+- Measured once, 2026-12-26, not a test: of 13 collections of the public Galaxy (8,497 pages with documentation, 8,791 fragments taken over), every
+  page that took its own collection's fragments over by this path, as if they were another's, equalled the page the generator merged. A page
+  took at most 2.3 ms; the largest set of fragments (`community.general` 14.1.0) is 53 rows of 47 KB.
 
 ## Used by
 
@@ -3626,7 +3674,7 @@ above). So the question is what Quader, which never ran a collection through an 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Local: generated by Quader at publish from the archive's text; remote: kept as received; virtual: the winner's (chosen) | R-ANS-033 to R-ANS-036 | The owner's own collections are local ones and the screen he asked for needs exactly this; no process is run; the three classes show the same screens | A parser to maintain; the result is weaker than ansible-doc's where fragments matter (H-891) |
+| (a) Local: generated by Quader at publish from the archive's text; remote: kept as received; virtual: the winner's (chosen) | R-ANS-033 to R-ANS-036 | The owner's own collections are local ones and the screen he asked for needs exactly this; no process is run; the three classes show the same screens | A parser to maintain; the result is weaker than ansible-doc's where a plugin takes options over from `ansible.builtin` (Q-ANS-9940) |
 | (b) Local: only the README and the contents list (file names), remote: as received | No parsing | Cheap and cannot be wrong | The pages "Modules (8)" would open empty for a local collection: the screen exists to read what a module takes |
 | (c) Pass through from an upstream only | Remote and virtual only | Nothing to generate | Nothing for a local repository, the class the owner publishes his collections to |
 | (d) Run `ansible-doc` as the importer does | Exact output, fragments merged | Fidelity | A Python and ansible-core installation in the image, a process that loads plugin code of uploaded archives: rejected as a trust boundary (R-ARCH-028) and as a second runtime |
@@ -3634,7 +3682,7 @@ above). So the question is what Quader, which never ran a collection through an 
 **Choice:** (a). **Rationale:** (b) and (c) leave the repository the owner uses without the feature, (d) puts uploaded code next to the server.
 The galaxy_ng of the owner shows `doc_strings` null for every entry of `hans_fischer.common` 1.5.0: even there the pages hold what the
 importer's environment could produce, so "the plugin's own DOCUMENTATION string, shown as written" is not below the reference. Revisit if the
-owner finds generated pages too thin for his collections (then fragments, H-891) or if a safe way to run `ansible-doc` exists.
+owner finds generated pages too thin for his collections (then the fragments of `ansible.builtin`, Q-ANS-9940) or if a safe way to run `ansible-doc` exists.
 
 **Applied in the spec:** R-ANS-033 to R-ANS-036, R-ANS-038.
 
@@ -3661,7 +3709,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A lexical scan for module-level `DOCUMENTATION`, `EXAMPLES`, `RETURN` string literals, plus YAML sidecars; YAML decoded into a node tree under the bounds of `meta/runtime.yml`; fragments not merged (chosen) | R-ANS-034 | No execution; what ansible-doc itself does for modules (it reads these strings from the source); bounded; deterministic; a leaf package with a fuzz target | A value built by an expression is not read; fragments are listed, not merged (H-891); a string built in Python warns (Q-ANS-150) |
+| (a) A lexical scan for module-level `DOCUMENTATION`, `EXAMPLES`, `RETURN` string literals, plus YAML sidecars; YAML decoded into a node tree under the bounds of `meta/runtime.yml`; fragments not merged (chosen) | R-ANS-034 | No execution; what ansible-doc itself does for modules (it reads these strings from the source); bounded; deterministic; a leaf package with a fuzz target | A value built by an expression is not read; fragments are listed, not merged (merged since: Q-ANS-96, Q-ANS-9940); a string built in Python warns (Q-ANS-150) |
 | (b) A real Python parser | Parse the module to an AST | Handles every literal form | A Go Python parser is a large dependency and a new untrusted-input parser for little gain |
 | (c) Merge same-collection fragments too | Resolve `extends_documentation_fragment` of `plugins/doc_fragments/` | Closer to ansible-doc for collections that use their own fragments | The merge rules (options override, lists extend, per-key exceptions) are ansible-doc's to define; a wrong merge shows wrong parameters; the builtin and other collections' fragments stay unresolvable anyway |
 
@@ -3669,7 +3717,7 @@ Status: **Decided by the development agent** — selected from the options below
 what the author wrote and names the fragments, (c) can be added later without changing the stored shape (`extendsFragments` already carries the names). Revisit
 when an owner collection uses fragments for its parameters.
 
-**Applied in the spec:** R-ANS-034; H-891.
+**Applied in the spec:** R-ANS-034.
 
 ### Q-ANS-59 · The documentation is derived tables, one row per entry, not a document per version
 
@@ -4160,11 +4208,11 @@ ersetzen") makes the documentation site the measure, which merges them. A fragme
 |---|---|---|---|
 | (a) Merge the collection's own fragments by ansible-doc's rules, read from the literal attributes of `class ModuleDocFragment` by the scanner; the entry's option keeps its place, the fragment's follow (chosen) | `fragments.go` | What ansible-doc shows, proven against its output for the same files; nothing is executed; one fragment serves every entry | A fragment computed in Python is not read; it warns `docs_fragment_not_read` |
 | (b) As (a), with the options sorted by name, as the documentation site lists them | — | The site's order | Quader's tables keep the source's order everywhere else, and a remote's entry (ansible-doc's JSON) is in (a)'s order: the two classes would differ |
-| (c) Also fetch fragments of other collections from repositories this installation holds | — | `community.general.*` fragments merged | A publish would depend on another repository and on the reader's rights to it; `ansible.builtin` is not in any repository |
+| (c) Also fetch fragments of other collections from repositories this installation holds | — | `community.general.*` fragments merged | A publish would depend on another repository and on the reader's rights to it; `ansible.builtin` is not in any repository. Done since at the read, not at the publish: Q-ANS-9940 |
 
 **Choice:** (a). **Rationale:** it is the measure's behaviour for what the archive holds, and the order is the one a remote's
 upstream sends. **Revisit** when the owner wants `ansible.builtin`'s fragments (a bundled copy of ansible-core's fragments, then a
-version question). **Applied in the spec:** R-ANS-034, R-ANS-051; H-891 narrowed.
+version question). **Applied in the spec:** R-ANS-034, R-ANS-051.
 
 ### Q-ANS-97 · A role's entry points are groups of its page, with the tables of a plugin's options
 
@@ -5410,6 +5458,37 @@ the owner objects. **Built.** R-ANS-032.
 constraint. [check-pins.mjs](../../../test/e2e/ansibleclients/check-pins.mjs) fails on a package without a hash and on an install without
 `--require-hashes`.
 
+### Q-ANS-9940 · An entry takes over the fragments of other collections when it is read, from any repository its reader may read
+
+Status: **Decided by the development agent on 2026-12-26** (package GAP-99, H-891 closed) — selected from the options below; it stands until
+the owner objects. **Built.** R-ANS-063.
+
+Context: the owner decided on 2026-12-26 that a generated entry merges the fragments of the collections the installation holds and names the
+others, and that no text of `ansible.builtin` is shipped. Open was what "holds" means: for whom, which version, and what a later change does.
+
+| When it is merged | For | Against |
+|---|---|---|
+| (a) At the publish, into the stored entry | One read of the rows shows it; the search finds it | The publisher's rights would decide what every reader sees; a collection uploaded later never shows, a deleted one stays |
+| (b) As (a), with a job that writes the entries again when a collection changes | A later change shows, after the job | The rights as in (a), or rows per reader; one upload of a widely used collection writes every entry that names it |
+| **(c) At each read, from the fragments kept with their own version (chosen)** | The reader's own rights decide; a change shows at the next read; nothing is stored twice | A few statements more for an entry that names such a fragment; the search does not see the options |
+
+| Which repositories count | For | Against |
+|---|---|---|
+| (d) The documentation's own repository | The simplest rule | A collection is seldom beside those it builds on: most names would stay listed |
+| (e) Its project | The project's people know its repositories | Narrower than the decision |
+| **(f) Every repository of the installation the reader may read, the nearest first (chosen)** | The decision as it was given, narrowed by the permissions alone | A page can hold text of a project that has nothing to do with it; it is named with its repository |
+
+**Choice:** (c) and (f). The highest version the declared dependency admits is what an install takes; a version outside the range would show
+options the module does not get. `docs-blob/` is a client's document of one address, so it takes what that address serves. A Bastion's
+catalogue merges nothing: it renews a page by the version's rows, and what another collection adds would go stale unseen.
+
+**Revisit** when the search must find such options, or when the fragments of `ansible.builtin` are wanted after all (then the question of which
+ansible-core's). Supersedes the rejection of option (c) of Q-ANS-96.
+
+**Applied:** `Foreign` and `PickHeld` of [foreign.go](../../../internal/formats/ansible/docgen/foreign.go), `foreignDocs` of
+[ansible_fragments.go](../../../internal/api/v1/ansible_fragments.go), `withFragments` of
+[docs_fragments.go](../../../internal/formats/ansible/docs_fragments.go), the table `ansible_doc_fragments`.
+
 ## What this does not cover
 
 ### H-2182 · The screen's upload needs the packages family on the UI's own endpoint
@@ -5661,14 +5740,6 @@ The rows of R-ANS-033 cost, for the largest collections of the public Galaxy, 1 
 `fetchDocumentation` on keeps both for every version it keeps, and each version is one upstream request. Nothing bounds the total per repository, only
 the bounds per version (R-ANS-031). Live for a mirror whose patterns select large collections with many versions, and for a local repository that
 publishes a documented version often; dormant for a pull-through remote that only fills what clients ask for. The setting switches the fetch off per remote.
-
-### H-891 · Fragments of ansible.builtin and of other collections are not merged into a generated entry
-
-ansible-doc merges `extends_documentation_fragment` from the same collection, from `ansible.builtin` and from other collections. Quader's
-generator merges the collection's own (R-ANS-051) and lists the others (`extendsFragments`), so a parameter that a plugin takes through
-`ansible.builtin.files` (mode, owner, group and the like) or a fragment of another collection is missing from its parameter table, and
-`module_utils` and `doc_fragments` files are listed without a page. Live for every generated entry that extends such a fragment (most file
-modules extend `ansible.builtin.files`); an entry of a **remote** is not affected, its upstream merged them.
 
 ### H-893 · An upstream's HTML and the sanitizer policy can differ in what they keep
 
