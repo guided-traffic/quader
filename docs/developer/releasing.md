@@ -1169,7 +1169,7 @@ number of branches is bounded (owner, 2026-10-31). What a daily run does:
   `testdata/` and `examples/` (`ignorePaths`). The preset `:ignoreModulesAndTests` of `config:recommended` is off: its `**/test/**`
   hid the npm client matrix of `test/e2e/clients`, and its own list for NuGet would read the NuGet reference again.
 
-- Go modules, the Go version (`go.mod`, grouped with `golang.org/x/*`) and GitHub Actions merge on
+- Go modules, the Go version (`go.mod` with `GO_BUILD_IMAGE`) and GitHub Actions merge on
   their own once CI passes; majors wait for approval, and those of Go modules for review as well. All
   three first [wait seven days](#the-waiting-time-of-renovates-updates).
 - The pins of [tools/versions.env](../../tools/versions.env) are read by custom managers: a
@@ -1215,25 +1215,45 @@ found and withdrawn within days. With the Monday set, an update merges seven to 
 | Go modules, direct and indirect: minor, patch, digest | 7 days |
 | GitHub Actions: major, minor, patch, digest | 7 days |
 | The Go version of `go.mod` | 7 days |
-| Every pin of `tools/versions.env`, and its copies in the chart's values and `deploy/compose/compose.yaml`, which chart tests hold equal | 7 days; [without a readable release date](#images-without-a-release-date) no wait |
-| Majors of Go modules, and Syft and Grype in `cmd/quader-grype/go.mod` | no, a person reviews them; the rule of the two sets `null`, because the Go modules' rule matches them too |
+| Every pin of `tools/versions.env`, and its copies in the chart's values and `deploy/compose/compose.yaml`, which chart tests hold equal; not Syft's | 7 days; [without a readable release date](#images-without-a-release-date) no wait |
+| Majors of Go modules; Syft and Grype (`SYFT_VERSION`, `SYFT_IMAGE`, `cmd/quader-grype/go.mod`) | no, a person reviews them; the group of the two sets `null`, because the rules of the pins and of the Go modules match them too |
 | A security update (`osvVulnerabilityAlerts`, `vulnerabilityAlerts`) | no, Renovate sets its waiting time to null |
 | The rest: npm, Node.js in `web/.nvmrc`, Helm charts outside `tools/versions.env` | no |
 
 - A version that is too young gets no branch and no pull request (`internalChecksFilter: strict`). A pull request whose members are
   all too young is listed under "Pending Status Checks" in the Dependency Dashboard, where ticking it opens it at once. In a group
-  with an older member the young ones are left out, and the dashboard does not list them.
+  with an older member the young ones are left out, and the dashboard does not list them
+  ([pins that belong together](#pins-that-belong-together)).
 - No security update exists for three kinds, so their security fixes wait as well: an action (Renovate asks OSV about none, and
   Dependabot alerts were off on 2026-12-23), the Go version (Renovate skips the `go` line of `go.mod`) and an image with a release date. While a fix of
   Go waits, `govulncheck` can fail on `main`; the way out is to raise the `go` line by hand.
-- A pull request that carries a new Syft opens on the day of the release with the module and `SYFT_IMAGE`, which has no readable date.
-  `SYFT_VERSION` follows after seven days, and until then `make versions-check` fails in it. A new Grype alone has no pin and passes.
-- The cert-manager and HAProxy Ingress pull requests open with the images, which have no date, and fail `make versions-check` until
-  their chart follows after seven days.
-- The pull request of a new Go version does the same: it opens with `GO_BUILD_IMAGE`, which has no date, and fails `make versions-check`
-  until `go.mod` follows after seven days. One of a new Node.js version fails it until both images of that version exist.
+- A pull request of a new Node.js version fails `make versions-check` until both images of that version exist.
 - The two PostgreSQL images are the group `PostgreSQL`. `make versions-check` holds them to one version, so a version that only one
   of them has yet fails in that pull request and not in the set `non-major dependencies`.
+
+##### Pins that belong together
+
+`make versions-check` fails when pins of one version differ, so each such set is one group. A group alone does not wait: Renovate leaves
+out the members that are too young and opens the pull request with the rest, which was red for up to seven days. Where one member has a
+release date and another has none, the group counts its members or nobody waits (the owner, 2026-12-26,
+[ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard)):
+
+| Set (group) | Members | A new version's pull request opens |
+|---|---|---|
+| `Go version` | the `go` line of `go.mod` (dated), `GO_BUILD_IMAGE` | with both (`minimumGroupSize: 2`), once the version is seven days old |
+| `cert-manager` | `DEV_CERT_MANAGER_CHART_VERSION` (dated) and its four images | with all five (`minimumGroupSize: 5`), once the chart is seven days old |
+| `haproxy-ingress` | `DEV_HAPROXY_INGRESS_CHART_VERSION` (dated), `DEV_HAPROXY_INGRESS_IMAGE` | with both (`minimumGroupSize: 2`), once the chart is seven days old |
+| `syft and grype` | `SYFT_VERSION` (dated), `SYFT_IMAGE`, the modules Syft and Grype | at once: no member waits |
+
+- Until the last member is there, the Dependency Dashboard lists the others under "Group Size Not Met". Ticking the entry opens the pull
+  request with those alone, so it fails `make versions-check`.
+- The three counted groups hold versions only. A new digest of one of their images moves in the set `non-major dependencies`: in the group
+  it would count as a member, and Renovate does not count a version that joins an open branch.
+- The count compares no versions. When a second release follows within seven days, the images are taken at the newer one and the chart or
+  `go.mod` at the older: that pull request is red until the newer one is seven days old too.
+
+`TestPinsThatBelongTogetherMoveTogether` (`internal/tools/ciworkflows`) holds every set of `make versions-check` to one group, and the
+three counts to the sizes of their sets.
 
 ##### Images without a release date
 

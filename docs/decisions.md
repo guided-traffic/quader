@@ -11233,9 +11233,28 @@ published from a hijacked account shortly before the Monday run could be merged 
 | (c) No waiting time, the gap written down | No delay | A hijacked version is released before anybody can report it |
 
 **Choice:** (a), for the automerging rules of the managers `gomod` and `github-actions`, the Go version and every pin of
-`tools/versions.env` with its copies. The automerge itself is unchanged. A pin without a readable release
+`tools/versions.env` with its copies, since 2026-12-26 without Syft's (below). The automerge itself is unchanged. A pin without a readable release
 date does not wait, the release image's base among them; a module, an action or a Go version without one is held. What waits and what does not: [releasing.md](developer/releasing.md#the-waiting-time-of-renovates-updates);
 what stays open: [H-4881](security/data-and-secret-flow.md#h-4881--a-bad-version-that-nobody-reports-within-seven-days-still-merges).
+
+**Pins that belong together (2026-12-26).** Status: **Decided by the owner on 2026-12-26** — option (b). It replaces his answer of the
+same day, one group that waits as a whole, which Renovate cannot do.
+
+Context: `make versions-check` holds sets of pins to one version, and each set is one Renovate group. In four of them one member has a
+release date and waits while another has none and does not: cert-manager, HAProxy Ingress, the Go version and Syft. A group alone does not
+wait: Renovate's code (`generateBranchConfig`, read in 44.264.1 and 45.46.0) takes the waiting members out of a branch in which another
+member does not wait, and opens the pull request with the rest.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Leave it | No work | The half pull request is red for up to seven days |
+| (b) `minimumGroupSize` for cert-manager, HAProxy Ingress and the Go version; no wait for Syft (chosen) | No pull request with half a set; the wait stays where a date exists; a new Syft reaches its review on the day of its release, as decided on 2026-12-20 | A new member of a set needs the number raised (a test holds it); the count compares no versions |
+| (c) No wait for any tied pin | One rule for every set | The Go version and the charts lose the seven days |
+| (d) A wait for pins without a date too | Every member waits | Renovate holds a pin without a date for good ([H-4881](security/data-and-secret-flow.md#h-4881--a-bad-version-that-nobody-reports-within-seven-days-still-merges)) |
+
+**Choice:** (b), for new versions; a digest alone moves without the others. `golang.org/x/*` leaves the group of the Go version: no check
+ties it, and it would count as a member. The sets and what they wait for:
+[releasing.md](developer/releasing.md#pins-that-belong-together).
 
 **Rationale:** the owner's decision: the organisation's standard governs the pins, and the owner accepted the risk after it was
 named. The residual risk and the hardening that would mitigate it are [H-325](security/data-and-secret-flow.md#h-325--a-moved-action-tag-runs-in-a-job-that-holds-release-secrets). The development agent records no
@@ -18287,7 +18306,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1600](spec/architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind) | An entry of a tar has one extension header of a kind | Decided by the development agent on 2026-12-24 | (a) The table; (a) The table; (a) The table | — |
 | [Q-ARCH-1601](spec/architecture.md#q-arch-1601--only-zero-padding-may-follow-the-gzip-stream-of-an-archive) | Only zero padding may follow the gzip stream of an archive | Decided by the development agent on 2026-12-24 | (a) Zeros to the end of the file, in every gzip-compressed tar | — |
 | [Q-ARCH-1602](spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside) | A route without an allowing decision answers every repository name alike, a login aside | Decided by the development agent on 2026-12-24 | (a) The two routes that need no repository answer before it is looked up; the logins stay | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
-| [Q-ARCH-1680](spec/architecture.md#q-arch-1680--the-images-that-build-the-release-are-pinned-by-digest) | The images that build the release are pinned by digest | Decided by the development agent on 2026-12-24 | (a) Tag and digest in `tools/versions.env`, passed as build arguments; `make versions-check` holds the tags to `go.mod` and `web/.nvmrc` | — |
+| [Q-ARCH-1680](spec/architecture.md#q-arch-1680--the-images-that-build-the-release-are-pinned-by-digest) | The images that build the release are pinned by digest | Decided by the development agent on 2026-12-24 | (a) Tag and digest in `tools/versions.env`, passed as build arguments; `make versions-check` holds the tags to `go.mod` and `web/.nvmrc` | [ADR-130](#adr-130--the-organisations-ci-and-release-standard) |
 | [Q-ARCH-1681](spec/architecture.md#q-arch-1681--the-docker-compose-setup-runs-a-quader-release-by-its-digest) | The Docker Compose setup runs a Quader release by its digest | Decided by the development agent on 2026-12-24 | (a) `${QUADER_VERSION:-<version>@sha256:<digest>}`, moved by Renovate as a group of its own outside the limits | — |
 | [Q-ARCH-1682](spec/architecture.md#q-arch-1682--a-job-that-publishes-takes-nothing-from-a-test-job-unchecked) | A job that publishes takes nothing from a test job unchecked | Decided by the development agent on 2026-12-24 | (a) The publishing job fills a cache of its own, and reads an artifact's files by name without unpacking it | — |
 | [Q-ARCH-1683](spec/architecture.md#q-arch-1683--the-release-tooling-is-installed-without-install-scripts) | The release tooling is installed without install scripts | Decided by the development agent on 2026-12-24 | (a) `npm ci --ignore-scripts`, in the release and in the job that tests the tooling | — |

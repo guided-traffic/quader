@@ -6921,3 +6921,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/outbound` | `TestR_OPS_011_TheLevelOfTheComponentGovernsTheUpstreamLog` | under 0.01 s | two requests without content on the loopback address | nothing |
 
 With 25 formats nothing grows: the log is the outbound client's.
+
+## 322. What holding pins that belong together adds (SRF-RENOVATEPAIRS-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestPinsThatBelongTogetherMoveTogether`: every set of `make versions-check` against the rules of `renovate.json` | 0.01 s | four files of the repository | none measurable |
+
+With 25 formats nothing grows: a format's client pins belong to no such set.

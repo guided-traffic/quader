@@ -51,32 +51,26 @@
       "groupSlug": "non-major"
     },
     {
-      "description": "Go version: group all Go version updates together to keep them in sync (go.mod, which the workflows read, and GO_BUILD_IMAGE of tools/versions.env, the next rule). A Go version waits seven days, as the modules do (owner, 2026-12-23)",
+      "description": "Go version: a version waits seven days, as the modules do (owner, 2026-12-23)",
       "matchDatasources": [
         "golang-version"
       ],
-      "groupName": "Go version",
-      "groupSlug": "go-version",
       "minimumReleaseAge": "7 days"
     },
     {
-      "description": "Go version: the image that builds the release (GO_BUILD_IMAGE of tools/versions.env) carries go.mod's version in its tag (make versions-check), so one pull request moves both (Q-ARCH-1680)",
+      "description": "Go version: the go line of go.mod, which the workflows read, and the image that builds the release (GO_BUILD_IMAGE of tools/versions.env, Q-ARCH-1680) are one version; make versions-check fails when they differ. The image has no release date and does not wait, and Renovate opens a group without its waiting members, so minimumGroupSize holds the pull request until both are there (owner, 2026-12-26). Versions only: a new digest of the image moves with the non-major updates, because here it would count as a member, and a version that joins its open branch is not counted at all",
       "matchDepNames": [
+        "golang",
         "docker.io/library/golang"
       ],
-      "groupName": "Go version",
-      "groupSlug": "go-version"
-    },
-    {
-      "description": "Bundle golang.org/x/* updates with Go version bumps so govulncheck sees a consistent set (e.g. golang.org/x/net fixes shipped alongside Go releases)",
-      "matchManagers": [
-        "gomod"
-      ],
-      "matchPackageNames": [
-        "/^golang\\.org\\/x\\//"
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
       ],
       "groupName": "Go version",
-      "groupSlug": "go-version"
+      "groupSlug": "go-version",
+      "minimumGroupSize": 2
     },
     {
       "description": "Go version: automerge minor and patch updates after CI passes",
@@ -305,7 +299,7 @@
       ]
     },
     {
-      "description": "Every pin of tools/versions.env waits seven days (owner, 2026-12-23), whatever its datasource and update type. The images of the chart's values and of the Docker Compose setup are copies of these pins that chart tests hold equal, so they wait with them; Quader's own image is none. A pin without a release date moves at once, as before (timestamp-optional; owner, 2026-12-23): of the container registries only Docker Hub gives one, only for a tag that is a version and an image of at most 1,000 tags, and Renovate would hold every other image for good (H-4881)",
+      "description": "Every pin of tools/versions.env waits seven days (owner, 2026-12-23), whatever its datasource and update type, but Syft's (owner, 2026-12-26; the group syft and grype below). The images of the chart's values and of the Docker Compose setup are copies of these pins that chart tests hold equal, so they wait with them; Quader's own image is none. A pin without a release date moves at once, as before (timestamp-optional; owner, 2026-12-23): of the container registries only Docker Hub gives one, only for a tag that is a version and an image of at most 1,000 tags, and Renovate would hold every other image for good (H-4881)",
       "matchFileNames": [
         "tools/versions.env",
         "deploy/helm/quader/values.yaml",
@@ -373,7 +367,7 @@
       "groupSlug": "kind-node-134"
     },
     {
-      "description": "Syft and Grype: SYFT_VERSION and SYFT_IMAGE are one version twice in tools/versions.env, and the module of quader-grype (cmd/quader-grype/go.mod, R-VULN-057, ADR-373) pins Grype and the Syft it embeds; make versions-check fails when the tags or the module's Syft differ from SYFT_VERSION, so one pull request carries all four. It is created and updated on any day, after the release image's base and held by no limit of branches or pull requests (owner, 2026-12-20): a new analyser reaches its review the day it is released, not the next Monday. SYFT_IMAGE has no readable release date and moves at once, SYFT_VERSION waits seven days like every dated pin, so until it follows, make versions-check fails in the pull request of a new Syft; a new version still waits for review (the rule below), and only a new digest of the same Syft image merges on green CI, as it would on Monday",
+      "description": "Syft and Grype: SYFT_VERSION and SYFT_IMAGE are one version twice in tools/versions.env, and the module of quader-grype (cmd/quader-grype/go.mod, R-VULN-057, ADR-373) pins Grype and the Syft it embeds; make versions-check fails when the tags or the module's Syft differ from SYFT_VERSION, so one pull request carries all four. It is created and updated on any day, after the release image's base and held by no limit of branches or pull requests (owner, 2026-12-20): a new analyser reaches its review the day it is released, not the next Monday. For the same reason none of the four waits seven days: his decision of 2026-12-20 stands again (owner, 2026-12-26), because SYFT_IMAGE has no readable release date and moves at once, and with SYFT_VERSION a week behind it make versions-check failed in the pull request. null takes back the seven days of the pins and of the Go modules; a new version still waits for review (the rule below), and only a new digest of the same Syft image merges on green CI, as it would on Monday",
       "matchDepNames": [
         "anchore/syft",
         "docker.io/anchore/syft",
@@ -382,6 +376,7 @@
       ],
       "groupName": "syft and grype",
       "groupSlug": "syft-grype",
+      "minimumReleaseAge": null,
       "schedule": [
         "at any time"
       ],
@@ -391,13 +386,12 @@
       "prHourlyLimit": 0
     },
     {
-      "description": "Syft and Grype: a new version of the image scanning's analyser is reviewed by hand, as Trivy's is (Q-HA-381): it makes the scanners analyse every stored image again, and a Grype that reads another database schema than v6 needs the task's and the loader's change. No waiting time: the rule of the Go modules above matches both modules, and null takes its seven days back",
+      "description": "Syft and Grype: a new version of the image scanning's analyser is reviewed by hand, as Trivy's is (Q-HA-381): it makes the scanners analyse every stored image again, and a Grype that reads another database schema than v6 needs the task's and the loader's change.",
       "matchDepNames": [
         "github.com/anchore/syft",
         "github.com/anchore/grype"
       ],
       "automerge": false,
-      "minimumReleaseAge": null,
       "labels": [
         "dependencies",
         "grype-version"
@@ -636,7 +630,7 @@
       "groupSlug": "internal-secrets-operator"
     },
     {
-      "description": "cert-manager of the dev profile: DEV_CERT_MANAGER_CHART_VERSION and its four images (DEV_CERT_MANAGER_*_IMAGE) in tools/versions.env are one release; make versions-check (tools/check-server-pins.sh, Q-ARCH-1291) fails when an image's tag is not the chart's version, so one pull request moves all five",
+      "description": "cert-manager of the dev profile: DEV_CERT_MANAGER_CHART_VERSION and its four images (DEV_CERT_MANAGER_*_IMAGE) in tools/versions.env are one release; make versions-check (tools/check-server-pins.sh, Q-ARCH-1291) fails when an image's tag is not the chart's version, so one pull request moves all five. The chart has a release date and waits seven days, its images have none and do not, so minimumGroupSize holds the pull request until all five are there (owner, 2026-12-26). Versions only: a new digest moves with the non-major updates (the reason stands at the Go version)",
       "matchFileNames": [
         "tools/versions.env"
       ],
@@ -647,8 +641,14 @@
         "quay.io/jetstack/cert-manager-cainjector",
         "quay.io/jetstack/cert-manager-startupapicheck"
       ],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
+      ],
       "groupName": "cert-manager",
-      "groupSlug": "cert-manager"
+      "groupSlug": "cert-manager",
+      "minimumGroupSize": 5
     },
     {
       "description": "kube-prometheus-stack of the dev profile's alerts profile: DEV_PROMETHEUS_STACK_CHART_VERSION and its images in tools/versions.env (the operator, its config reloader, Prometheus and kube-state-metrics, each the chart's default pinned by digest) are one release in one pull request",
@@ -687,7 +687,7 @@
       "allowedVersions": "/^v0\\.94\\./"
     },
     {
-      "description": "HAProxy Ingress of the dev profile: DEV_HAPROXY_INGRESS_CHART_VERSION and DEV_HAPROXY_INGRESS_IMAGE in tools/versions.env are one release, the image tagged with the chart's appVersion (its version with a leading v); make versions-check (tools/check-server-pins.sh, Q-ARCH-1291) fails when they differ, so one pull request moves both. DEV_HAPROXY_INGRESS_CHART_SHA256 is edited by hand in that pull request",
+      "description": "HAProxy Ingress of the dev profile: DEV_HAPROXY_INGRESS_CHART_VERSION and DEV_HAPROXY_INGRESS_IMAGE in tools/versions.env are one release, the image tagged with the chart's appVersion (its version with a leading v); make versions-check (tools/check-server-pins.sh, Q-ARCH-1291) fails when they differ, so one pull request moves both. The chart has a release date and waits seven days, its image has none and does not, so minimumGroupSize holds the pull request until both are there (owner, 2026-12-26). Versions only: a new digest moves with the non-major updates (the reason stands at the Go version). DEV_HAPROXY_INGRESS_CHART_SHA256 is edited by hand in that pull request",
       "matchFileNames": [
         "tools/versions.env"
       ],
@@ -695,8 +695,14 @@
         "haproxy-ingress",
         "quay.io/jcmoraisjr/haproxy-ingress"
       ],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch"
+      ],
       "groupName": "haproxy-ingress",
-      "groupSlug": "haproxy-ingress"
+      "groupSlug": "haproxy-ingress",
+      "minimumGroupSize": 2
     },
     {
       "description": "Envoy Gateway of the dev profile: DEV_ENVOY_GATEWAY_CHART_VERSION and DEV_ENVOY_GATEWAY_IMAGE in tools/versions.env are one release; make versions-check (tools/check-server-pins.sh, Q-ARCH-1291) fails when the image's tag is not the chart's version, so one pull request moves both. DEV_ENVOY_GATEWAY_CHART_SHA256 is edited by hand in that pull request. Only the tags with a leading v count: the chart's repository also carries each release without it (1.10.1 beside v1.10.1, another archive), and the image's tag has the v",

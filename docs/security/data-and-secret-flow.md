@@ -812,7 +812,10 @@ What the wait does not stop:
 - **The 43 images without a readable release date**, which merge without a wait: `quay.io` 10, `ghcr.io` 6, `mcr.microsoft.com` 3,
   `gcr.io` 1 (the release image's base), `registry.k8s.io` 1, Docker Hub 22 (20 of repositories with more than 1,000 tags, `SYFT_IMAGE`
   and the two build images among them, and 2 whose tag is no version; [the list](../developer/releasing.md#images-without-a-release-date)). A Docker Hub
-  repository joins them when it passes 1,000 tags, and every one does for a run in which Docker Hub's tag list fails.
+  repository joins them when it passes 1,000 tags, and every one does for a run in which Docker Hub's tag list fails. Six of them wait
+  with a pin that has a date, for a new version and not for a new digest: `GO_BUILD_IMAGE` with `go.mod`, and the images of cert-manager
+  and HAProxy Ingress with their charts ([pins that belong together](../developer/releasing.md#pins-that-belong-together)).
+- **A new Syft or Grype**, which does not wait (the owner, 2026-12-26): a person reviews the version instead.
 - **A backdated version** of a module, an action or a Go tool. Without a GitHub release, Renovate takes the age from the date in the
   commit or the tag, which its author writes; with one, GitHub's publication time counts when it is later. The date of a Helm chart is
   the `created` field its publisher writes.

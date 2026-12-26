@@ -25,6 +25,7 @@ type renovateRule struct {
 	MinimumReleaseAge   json.RawMessage `json:"minimumReleaseAge"`
 	Undated             json.RawMessage `json:"minimumReleaseAgeBehaviour"`
 	GroupName           json.RawMessage `json:"groupName"`
+	GroupSize           json.RawMessage `json:"minimumGroupSize"`
 	SemanticCommitType  json.RawMessage `json:"semanticCommitType"`
 	BranchLimit         json.RawMessage `json:"branchConcurrentLimit"`
 	PRLimit             json.RawMessage `json:"prConcurrentLimit"`
@@ -93,7 +94,7 @@ func loadRenovateConfig(t *testing.T) renovateConfig {
 
 // renovateSettings is what the rules that match an update combine to.
 type renovateSettings struct {
-	automerge, age, undated, group, commit, branches, prs string
+	automerge, age, undated, group, size, commit, branches, prs string
 }
 
 // effective combines the rules that match the update, the later over the earlier, as Renovate does. An undated version waits for good
@@ -112,6 +113,7 @@ func (c renovateConfig) effective(u renovateUpdate) renovateSettings {
 			{rule.MinimumReleaseAge, &s.age},
 			{rule.Undated, &s.undated},
 			{rule.GroupName, &s.group},
+			{rule.GroupSize, &s.size},
 			{rule.SemanticCommitType, &s.commit},
 			{rule.BranchLimit, &s.branches},
 			{rule.PRLimit, &s.prs},
@@ -179,39 +181,58 @@ func TestAutomergedGoModulesAndActionsWaitSevenDays(t *testing.T) {
 	}
 }
 
-// TestTheGoVersionAndThePinsWaitSevenDays holds the owner's second answer of the same day: the Go version and every pin of
-// tools/versions.env wait as well. The pins are read with the custom managers of renovate.json, so a new pin is checked as soon as
-// Renovate reads it. The copies of these pins in the chart's values and the Docker Compose setup wait with them, because chart tests
-// refuse a copy that differs; Quader's own image in the Compose setup is no such pin. A pin without a release date moves at once (his
-// third answer), a Go version without one waits. The two PostgreSQL images, which make versions-check holds to one version, are one
-// group, so that an update of one never holds the other pins back.
-func TestTheGoVersionAndThePinsWaitSevenDays(t *testing.T) {
-	config := loadRenovateConfig(t)
-	updates := []renovateUpdate{{manager: "gomod", datasource: "golang-version", depType: "golang", file: "go.mod", name: "go"}}
-	for _, file := range []string{"go.mod", "tools/versions.env", "deploy/helm/quader/values.yaml", "deploy/compose/compose.yaml"} {
+// renovatePin is one pin a custom manager of renovate.json reads: the name of its line in tools/versions.env, else its file.
+type renovatePin struct {
+	pin    string
+	update renovateUpdate
+}
+
+// pins reads the files with the custom managers of renovate.json, so a new pin is checked as soon as Renovate reads it.
+func (c renovateConfig) pins(t *testing.T, files ...string) []renovatePin {
+	t.Helper()
+	line := regexp.MustCompile(`(?m)^([A-Z0-9_]+)=`)
+	var pins []renovatePin
+	for _, file := range files {
 		text := readRepoFile(t, file)
-		for _, m := range config.CustomManagers {
+		for _, m := range c.CustomManagers {
 			if !slices.ContainsFunc(m.ManagerFilePatterns, func(p string) bool { return renovatePattern(p, file) }) {
 				continue
 			}
 			for _, expression := range m.MatchStrings {
 				re := regexp.MustCompile(expression)
 				for _, match := range re.FindAllStringSubmatch(text, -1) {
-					u := renovateUpdate{manager: "custom.regex", datasource: m.DatasourceTemplate, file: file, name: m.DepNameTemplate}
+					p := renovatePin{file, renovateUpdate{manager: "custom.regex", datasource: m.DatasourceTemplate, file: file, name: m.DepNameTemplate}}
+					if name := line.FindStringSubmatch(match[0]); name != nil {
+						p.pin = name[1]
+					}
 					for i, group := range re.SubexpNames() {
 						switch group {
 						case "datasource":
-							u.datasource = match[i]
+							p.update.datasource = match[i]
 						case "depName":
-							u.name = match[i]
+							p.update.name = match[i]
 						case "currentValue":
-							u.current = match[i]
+							p.update.current = match[i]
 						}
 					}
-					updates = append(updates, u)
+					pins = append(pins, p)
 				}
 			}
 		}
+	}
+	return pins
+}
+
+// TestTheGoVersionAndThePinsWaitSevenDays holds the owner's second answer of the same day: the Go version and every pin of
+// tools/versions.env wait as well, but Syft's two, which move at once (2026-12-26). The copies of these pins in the chart's values and the Docker Compose setup wait with them, because chart tests
+// refuse a copy that differs; Quader's own image in the Compose setup is no such pin. A pin without a release date moves at once (his
+// third answer), a Go version without one waits. The two PostgreSQL images, which make versions-check holds to one version, are one
+// group, so that an update of one never holds the other pins back.
+func TestTheGoVersionAndThePinsWaitSevenDays(t *testing.T) {
+	config := loadRenovateConfig(t)
+	updates := []renovateUpdate{{manager: "gomod", datasource: "golang-version", depType: "golang", file: "go.mod", name: "go"}}
+	for _, p := range config.pins(t, "go.mod", "tools/versions.env", "deploy/helm/quader/values.yaml", "deploy/compose/compose.yaml") {
+		updates = append(updates, p.update)
 	}
 	composeImage := regexp.MustCompile(`(?m)^\s+image: ([a-z0-9./_-]+):([A-Za-z0-9._-]+)@sha256:`)
 	for _, match := range composeImage.FindAllStringSubmatch(readRepoFile(t, "deploy/compose/compose.yaml"), -1) {
@@ -239,6 +260,9 @@ func TestTheGoVersionAndThePinsWaitSevenDays(t *testing.T) {
 		age, undated := `"7 days"`, `"timestamp-optional"`
 		if u.name == "docker.io/guidedtraffic/quader" {
 			age, undated = "null", `"timestamp-required"`
+		}
+		if u.name == "anchore/syft" || u.name == "docker.io/anchore/syft" {
+			age = "null"
 		}
 		if u.datasource == "golang-version" {
 			undated = `"timestamp-required"`

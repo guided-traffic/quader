@@ -21525,7 +21525,7 @@ image of the release was pinned by digest. The Node.js image is the slim Debian 
 
 | Option | For | Against |
 |---|---|---|
-| (a) Tag and digest in `tools/versions.env`, passed as build arguments; `make versions-check` holds the tags to `go.mod` and `web/.nvmrc` (chosen) | The rule of the runtime base, on the checks and the Renovate manager that exist; one commit, one toolchain | The image may follow the Go release later, or the `go` line the image: that pull request is red until both agree |
+| (a) Tag and digest in `tools/versions.env`, passed as build arguments; `make versions-check` holds the tags to `go.mod` and `web/.nvmrc` (chosen) | The rule of the runtime base, on the checks and the Renovate manager that exist; one commit, one toolchain | The image may follow the Go release later, or the `go` line the image: the pull request waits for both ([ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard), 2026-12-26) |
 | (b) Document it | No work | The release keeps the one input that changes without a commit |
 
 **Choice:** (a). Renovate still merges a new digest on green CI ([H-578](../security/data-and-secret-flow.md#h-578--renovate-merges-digest-updates-of-digest-pinned-images-on-green-ci)):
