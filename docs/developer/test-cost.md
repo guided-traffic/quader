@@ -7047,3 +7047,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/signatures/trust` | `TestR_SIG_012_AnEnvelopeOfALargeCurveBecomesValidWithItsKey` | 0.01 s | an envelope of 200 bytes | none measurable |
 
 No integration case, no client and no end-to-end case. With 25 formats nothing grows: the schemes are the same for every format.
+
+## 331. What an index without a ratio and a marked package of an apk remote add (SRF-APKREMOTERATIO-1, SRF-APKFILLINFO-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/apk/apkindex`, `internal/formats/apk/adb` | `TestR_APK_015_AnIndexIsHeldToItsSizesAlone` in each | 0.09 s and 0.01 s | an index of at most 900 KB, built in memory | 0.1 s in the unit tier, no other leg |
+| Unit, `internal/formats/apk` | `TestR_APK_015_APackageAnUploadWouldRefuseForItsEntryIsMarked`, four packages | 0.08 s | packages of at most 1 MB, built in memory, as the size is what is tested | 0.1 s in the unit tier, no other leg |
+| Integration, `apkremote` | no new case; the stub's index is one the former rule refused | none measurable | an index of under 1 MB, a few KB sent | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: both rules are apk's own.

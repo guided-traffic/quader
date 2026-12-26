@@ -6,12 +6,17 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // The check and the record of a package file a remote fetched (R-APK-015, Q-APK-36): InspectFill reads the file as an upload is read and
 // holds its identity to the rows of its directory's stored indexes before anything is stored; the commit gives it its version, its
 // properties and its row in apk_packages, as an upload's, without a claim and without marking the directory, whose indexes are the
-// upstream's.
+// upstream's. A package an upload would refuse for its entry is stored and served as well, marked, and its row holds what names the file
+// (Q-APK-16631).
+
+// propUnread marks a remote's package file an upload would refuse, with the upload's code (formats.PropertyUnread).
+const propUnread = "apk." + formats.PropertyUnread
 
 var (
 	_ formats.FillInspector = remoteAdapter{}
@@ -68,10 +73,37 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	}
 	for _, e := range es {
 		if bytes.Equal(e.Identity, in.info.Hash) {
-			return &formats.Inspection{Package: in.info.Name, Version: in.info.Version, Properties: properties(fetchedAt(ap, in.info), in.info), Payload: in}, nil
+			at := fetchedAt(ap, in.info)
+			if in, err = in.recorded(at, sp.Size()); err != nil {
+				return nil, err
+			}
+			return &formats.Inspection{Package: in.info.Name, Version: in.info.Version, Properties: in.fetched(at), Payload: in}, nil
 		}
 	}
 	return nil, identityMismatch(p.Path, "has the identity "+in.info.Checksum()+", which no index of its directory names for it", nil)
+}
+
+// recorded is what the remote records of the package, a file of size bytes fetched to at: all of it, or what names the file, marked,
+// when an upload would refuse its entry (Q-APK-16631).
+func (in *incoming) recorded(at apkPath, size int64) (*incoming, error) {
+	_, err := in.entry(at.arch, size)
+	if err == nil {
+		return in, nil
+	}
+	code, refused := untrusted.UnreadCode(err)
+	if !refused {
+		return nil, err
+	}
+	return in.named(code), nil
+}
+
+// fetched are the properties of the package a remote stored at at: an upload's, and the mark of one an upload would refuse.
+func (in *incoming) fetched(at apkPath) map[string]string {
+	p := properties(at, in.info)
+	if in.unread != "" {
+		p[propUnread] = in.unread
+	}
+	return p
 }
 
 // identityMismatch is the 502 of a fetched package the remote does not store (R-APK-015).
@@ -112,7 +144,7 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		return err
 	}
 	at := fetchedAt(ap, in.info)
-	if err := c.Packages.SetProperties(ctx, c.Item, properties(at, in.info)); err != nil {
+	if err := c.Packages.SetProperties(ctx, c.Item, in.fetched(at)); err != nil {
 		return err
 	}
 	return st.PutPackage(ctx, tx, in.row(c, at))

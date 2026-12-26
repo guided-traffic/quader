@@ -14048,7 +14048,7 @@ queues the target's index build). What a publish queues for the target is queued
   [Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
 - A file of a remote that an upload would refuse is refused by the platform before the copier runs, by the mark the remote's own read left
   ([Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)): npm, PyPI, Maven, Debian, pub and
-  RubyGems. Helm's copier asks the source's row, where the remote's fill kept the same
+  RubyGems. An apk remote marks the same way, though no copy of a package exists yet (formats/alpine.md Q-APK-27). Helm's copier asks the source's row, where the remote's fill kept the same
   ([Q-HELM-901](formats/helm.md#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take)), and reads the provenance file it brings
   ([Q-HELM-900](formats/helm.md#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive)). Composer's and Cargo's
   remotes read no archive ([H-5049](../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated)).
@@ -16326,7 +16326,9 @@ options below; it stands until the owner objects.
 **Built:** `formats.PropertyUnread` and `untrusted.UnreadCode`; the marks of PyPI
 ([remote_fill.go](../../internal/formats/pypi/remote_fill.go)), Maven ([remote_fill.go](../../internal/formats/maven/remote_fill.go)),
 npm ([describe.go](../../internal/formatdata/npm/describe.go)) and Debian ([remote_fill.go](../../internal/formats/deb/remote_fill.go)),
-beside those of pub and RubyGems; `refuseUnread` of
+beside those of pub and RubyGems, and since 2026-12-26 of apk
+([Q-APK-16631](formats/alpine.md#q-apk-16631--a-fetched-package-an-upload-would-refuse-for-its-entry-is-served-and-marked-and-its-texts-are-not-kept));
+`refuseUnread` of
 [formathost/copy.go](../../internal/formathost/copy.go); Conan's own check answers the same code. Tests: unit
 `TestR_STOR_019_AFileItsRemoteCouldNotReadIsNotCopied`, `TestR_PYPI_013_AFileAnUploadWouldRefuseIsMarked`,
 `TestR_MVN_014_APOMADeployWouldRefuseIsMarked`, `TestR_NPM_050_ATarballAPublishWouldRefuseIsMarked`; integration

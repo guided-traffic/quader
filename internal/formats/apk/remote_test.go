@@ -3,17 +3,23 @@ package apk
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/apk/adb"
+	"github.com/guided-traffic/quader/internal/formats/apk/advisorykey"
+	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/apktest"
+	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
@@ -120,6 +126,104 @@ func TestR_APK_015_AFetchedPackageIsTheOneItsIndexLists(t *testing.T) {
 			t.Errorf("%s: %v, want %s", name, err, errs.CodeAPKIdentityMismatch)
 		}
 	}
+}
+
+// v3Package is an unsigned v3 package without data: the smallest file apk's schema pckg allows, its values written one after another.
+func v3Package(name, version, origin, description string) []byte {
+	payload := make([]byte, 8) // the header, whose second word is the root
+	put := func(typ uint32, count int, body []byte) uint32 {
+		payload = append(payload, make([]byte, (4-len(payload)%4)%4)...)
+		off := uint32(len(payload))                                                         //nolint:gosec // G115: a test's block of a megabyte
+		payload = append(binary.LittleEndian.AppendUint32(payload, uint32(count)), body...) //nolint:gosec // G115: as above
+		return typ<<28 | off
+	}
+	text := func(s string) uint32 {
+		if s == "" {
+			return 0
+		}
+		return put(0xa, len(s), []byte(s))
+	}
+	object := func(fields ...uint32) uint32 {
+		var b []byte
+		for _, f := range fields {
+			b = binary.LittleEndian.AppendUint32(b, f)
+		}
+		return put(0xe, len(fields)+1, b)
+	}
+	info := object(text(name), text(version), 0, text(description), text("x86_64"), text("MIT"), text(origin))
+	binary.LittleEndian.PutUint32(payload[4:], object(info))
+	file := binary.LittleEndian.AppendUint32([]byte("ADB.pckg"), uint32(len(payload)+4)) //nolint:gosec // G115: as above
+	file = append(file, payload...)
+	return append(file, make([]byte, (8-(len(payload)+4)%8)%8)...)
+}
+
+// TestR_APK_015_APackageAnUploadWouldRefuseForItsEntryIsMarked: a package the upstream's index names whose entry is larger than an upload's
+// may be is stored with the property apk.unread, the code of the upload's refusal, and a row that names the file and holds none of its texts
+// but an origin that is a package's name, by which the advisories still find it (R-APK-023); so is one with a line longer than apk reads. One
+// within the rule is recorded whole (Q-APK-16631). Unit tier, 1 MB built in the test.
+func TestR_APK_015_APackageAnUploadWouldRefuseForItsEntryIsMarked(t *testing.T) {
+	large := strings.Repeat("d", dirindex.MaxEntryBytes)
+	line := apktest.Build(apktest.Spec{
+		Name: "libcrypto3", Version: "3.5.0-r0", Arch: "x86_64", Origin: "openssl", Depends: []string{"musl"},
+		Info: []string{"maintainer = " + strings.Repeat("m", apkindex.MaxLineBytes)},
+	})
+	path := remoteDir + "/" + FileName("libcrypto3", "3.5.0-r0")
+	for _, c := range []struct {
+		name           string
+		body           []byte
+		origin, unread string
+		key            string // what the advisories match the stored file by
+	}{
+		{"an entry above the bound", v3Package("libcrypto3", "3.5.0-r0", "openssl", large), "openssl", errs.CodeTooLarge, "v3.25/openssl"},
+		{"an entry within it", v3Package("libcrypto3", "3.5.0-r0", "openssl", "small"), "openssl", "", "v3.25/openssl"},
+		{"an origin that is no name", v3Package("libcrypto3", "3.5.0-r0", "a "+large, "small"), "", errs.CodeTooLarge, "v3.25/libcrypto3"},
+		{"a line longer than apk reads", line, "openssl", errs.CodeTooLarge, "v3.25/openssl"},
+	} {
+		in, err := readPackage(bytes.NewReader(c.body), New().Descriptor().Limits)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		o := remoteHost()
+		o.Class, o.RemoteURL = formats.Remote, "https://apk.upstream.test/"
+		h := formattest.NewHost(New(), o)
+		if err := listed(h, remoteDir, remotePkg{body: c.body, info: in.info}); err != nil {
+			t.Fatal(err)
+		}
+		ins, err := remoteAdapter{f: New()}.InspectFill(t.Context(), formats.RemoteContext{Repo: h.Repo(), Data: twinOf(h)}, formats.Path{Path: path}, formattest.Spool(c.body))
+		if err != nil {
+			t.Fatalf("%s: InspectFill: %v", c.name, err)
+		}
+		cm, err := h.Fill(t.Context(), formats.Path{Path: path}, MediaType, c.body, ins)
+		if err != nil {
+			t.Fatalf("%s: the fill: %v", c.name, err)
+		}
+		props, row := h.ItemProperties(cm.Item.ID), twinOf(h).rows[cm.Item.ID]
+		if props["apk.unread"] != c.unread || props["apk.name"] != "libcrypto3" || props["apk.version"] != "3.5.0-r0" ||
+			props["apk.arch"] != "x86_64" || props["apk.path"] != "v3.25/main" || props["apk.origin"] != c.origin {
+			t.Errorf("%s: the properties %v", c.name, props)
+		}
+		if k, ok := advisorykey.KeyOf("", row.Dir, row.Name, row.Origin); !ok || k != c.key {
+			t.Errorf("%s: the advisories match it by %q, want %q", c.name, k, c.key)
+		}
+		want := in.row(formats.CommitEvent{Item: cm.Item, Repo: h.Ref(), Size: int64(len(c.body)), Digests: formats.Digests{SHA256: row.SHA256[:]}}, fetchedAt(mustPath(t, path), in.info))
+		if c.unread != "" {
+			want.Origin, want.BuildTime, want.ProviderPriority = c.origin, 0, 0
+			want.Description, want.URL, want.License, want.Maintainer, want.Commit = "", "", "", "", ""
+			want.Depends, want.Provides, want.InstallIf, want.Replaces = []string{}, []string{}, []string{}, []string{}
+		}
+		if row.SHA256 != sha256.Sum256(c.body) || !reflect.DeepEqual(row, want) {
+			t.Errorf("%s: the row %.300v, want %.300v", c.name, row, want)
+		}
+	}
+}
+
+func mustPath(t *testing.T, p string) apkPath {
+	t.Helper()
+	ap, ok := parsePath(p)
+	if !ok {
+		t.Fatalf("%s is no path of the layout", p)
+	}
+	return ap
 }
 
 // TestR_APK_015_NoChecksumPolicyButTheDefaultApplies: every package is held to its index's identity whatever the policy says, so ignore

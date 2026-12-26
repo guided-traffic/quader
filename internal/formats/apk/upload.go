@@ -32,6 +32,8 @@ type incoming struct {
 	sigs     []rows.Signature
 	// takes is what the package takes of its directory's indexes, which check measures: zero for a remote's fill, which has none to build.
 	takes rows.Entries
+	// unread is the code of the refusal an upload of the file gets for its entry, for a remote's fill; "" for a file within the rule.
+	unread string
 }
 
 // readPackage reads a package file from r within lim, telling the generation by its first bytes (R-APK-013): a gzip member is a v2
@@ -103,13 +105,34 @@ func (in *incoming) check(ap apkPath, size int64) error {
 		return archMismatch(in.info.Arch, ap.arch)
 	}
 	var err error
-	if in.takes, err = dirindex.Entry(in.format, ap.arch, size, in.info); err != nil {
-		return apkfile.Invalid("no index can list it: " + err.Error())
+	in.takes, err = in.entry(ap.arch, size)
+	return err
+}
+
+// entry is what the package, a file of size bytes, takes of the indexes of a directory of arch, or the refusal of an entry not every
+// reader of them takes: the rule of an upload, by which a remote's fill marks what it fetched (Q-APK-16631).
+func (in *incoming) entry(arch string, size int64) (rows.Entries, error) {
+	takes, err := dirindex.Entry(in.format, arch, size, in.info)
+	if err != nil {
+		return rows.Entries{}, apkfile.Invalid("no index can list it: " + err.Error())
 	}
 	if err := dirindex.LinesFit(in.format, in.info); err != nil {
-		return err
+		return rows.Entries{}, err
 	}
-	return dirindex.EntryFits(in.takes, dirindex.MaxEntryBytes)
+	return takes, dirindex.EntryFits(takes, dirindex.MaxEntryBytes)
+}
+
+// named is the package with no more of what it declares than names its file: every text and list is empty, but an origin that is a
+// package's name, by which the advisories find a subpackage (R-APK-023).
+func (in *incoming) named(unread string) *incoming {
+	i := in.info
+	out := &incoming{format: in.format, dataHash: in.dataHash, sigs: in.sigs, unread: unread, info: apkfile.Info{
+		Name: i.Name, Version: i.Version, Arch: i.Arch, Hash: i.Hash, FileSize: i.FileSize, InstalledSize: i.InstalledSize,
+	}}
+	if apkfile.ValidName(i.Origin) {
+		out.info.Origin = i.Origin
+	}
+	return out
 }
 
 // checkName holds the file name to the package: `<name>-<version>.apk` of it. A remote checks no more of the path, as an upstream's

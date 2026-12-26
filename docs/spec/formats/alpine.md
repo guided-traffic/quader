@@ -126,7 +126,7 @@ is `internal/formats/apk`, its data port `internal/formatdata/apk` (Q-APK-1). It
 | `patternSubject`, `packageNames` | `name`, `true` | patterns, claims and rules act on the package name |
 | `priorityMembers`, `pinsAndClaims`, `ownershipDefault` | `true`, `true`, `enforce` | a local package name keeps remotes away from it (R-APK-019) |
 | `clients` | `apk` (Alpine) and `apk-openwrt` (OpenWrt) | R-APK-021 |
-| `PropertyPrefix` | `apk.` | `apk.name`, `apk.version`, `apk.arch`, `apk.path`, `apk.origin` on every package (R-APK-003, R-APK-022) |
+| `PropertyPrefix` | `apk.` | `apk.name`, `apk.version`, `apk.arch`, `apk.path`, `apk.origin` on every package (R-APK-003, R-APK-022); `apk.unread` on a remote's package an upload would refuse for its entry (R-APK-015) |
 | `settingsSchema` | the member `apk`: a remote's `upstreamKeys` | R-APK-016 |
 | `MaxDocumentBytes` | 64 MiB | an upstream's `APKINDEX.tar.gz` or `Packages.adb` (R-APK-015) |
 | `VersionFetch` | `FetchAnyFile` | a version is one `.apk` per architecture directory |
@@ -535,7 +535,7 @@ directories is one version of the package with one file per directory (Q-APK-26)
   the file's SHA-256 is the stored one, else `409` `apk_package_exists`. Another directory is another package file.
 - **An entry has a size**: a package whose entry in either index would take more than 1 MiB is `413` `payload_too_large`, the index named; so
   is a v2 package of which one field or one dependency would be a line of more than 127 KiB, the field named (Q-APK-4660). A remote's fetch
-  is not held to either: its indexes are its upstream's.
+  is not refused for either, as its indexes are its upstream's: it marks the package and keeps none of its texts (R-APK-015).
 - **A full directory** takes no further package: `409` `apk_directory_full` (R-APK-009).
 - The answer is `201` with the package's metadata, its `directory` and the directory's `changeSeq`; the indexes list it within R-APK-009's
   bound, which `GET …/index?waitFor=<directory>:<changeSeq>` waits for (R-API-090).
@@ -625,6 +625,11 @@ flowchart LR
   architecture is not held to its directory, whose name the upstream chooses (OpenWrt's `base`, Q-APK-51). A fetched package gets a row
   in `apk_packages` and its version, as an upload does, without a claim and without a mark of its directory, whose indexes are the
   upstream's (Q-APK-36). A v2 package's identity is a SHA-1, as apk's own check is (H-4025).
+- **A package an upload would refuse for its entry** (R-APK-013: its size, or a line apk does not read) is stored and served as its
+  upstream sent it. The file has the property `apk.unread` with the code of the upload's refusal, and its row keeps what names the file:
+  the directory, the name, the version, the architecture, the format, the identity, `datahash`, the sizes and the signatures. Every text
+  and list is empty but the origin, which is kept when it is a package's name (R-APK-005), as the advisories match by it
+  ([Q-APK-16631](#q-apk-16631--a-fetched-package-an-upload-would-refuse-for-its-entry-is-served-and-marked-and-its-texts-are-not-kept)).
 - **No checksum policy but the default** (Q-APK-78): an index names a package's identity, never a digest of its file, so the gate announces
   none, and the identity is compared whatever `integrity.checksumPolicy` says. `ignore` and `pass-through` would change nothing, and
   `require` would refuse every package before its fetch: all three answer 422 with the reason `not_for_kind` (`ChecksumAlwaysVerified`,
@@ -648,7 +653,8 @@ Acceptance criteria:
   `TestR_APK_015_AnIndexIsReadWithoutItsTextInMemory` and `TestR_APK_015_AnIndexIsChargedWhileItsEntriesAreUsed` (unit), the
   sizes and no ratio in `TestR_APK_015_AnIndexIsHeldToItsSizesAlone` (`apkindex`, `adb`), the
   `pkgname-spec` in `TestR_APK_015_AnIndexThatSendsApkElsewhereIsRefused` and `TestR_APK_015_APkgnameSpecStaysBelowItsDirectory` (unit), OpenWrt's feed
-  in `TestR_APK_015_AnOpenWrtFeedPassesThroughARemote` (unit), an entry that does not read, from the fill to a virtual's merge, in
+  in `TestR_APK_015_AnOpenWrtFeedPassesThroughARemote` (unit), the mark, the row and the advisories' key of a package an upload would refuse
+  for its entry in `TestR_APK_015_APackageAnUploadWouldRefuseForItsEntryIsMarked` (unit), an entry that does not read, from the fill to a virtual's merge, in
   `TestR_APK_015_R_APK_018_AnUnreadableEntryCostsOnlyItself` (unit), the delivery rules, the pass-through and the rows in the kit's checks 4,
   23, 24, 28, 32 and 34.
 
@@ -949,6 +955,8 @@ By the owner's "simple by default" (R-UI-067):
   the maintainer, the installed size, the build time, the provider priority, the URL and the relations (**Depends**, **Provides**,
   **Install if**, **Replaces**) as written, a `!` marked as a conflict, none linked and no **Used by** (Q-APK-57); each file's SHA-256, index
   checksum and data hash and the commit stand in the details with a copy action (R-UI-283). A version's facts are its first file's (H-4148).
+  Of a remote's package marked `apk.unread` it shows the name, the version, the architecture, the installed size, the checksums and at most
+  the origin; the mark stands among the file's properties (R-APK-015).
 - **The signing keys** in the repository's settings: each key by its creation, the key file's address of the primary and of a next key
   with **Copy**, the fingerprint and the key id in the details, and the platform's rotation actions.
 - **Search** (PKG-APK-005): an origin is a keyword, a word of the description a text (Q-APK-56).
@@ -994,6 +1002,8 @@ flowchart LR
   the rows do not list has no key until its fill stores it, as Debian's. A row without an origin is compared by the package's name, and
   the stored file, whose own data names the origin, decides before the client gets a byte (Q-APK-11880). A row whose origin differs from
   the file's is the upstream's to correct: the stored version is evaluated by the file's.
+- **A stored file marked `apk.unread`** is matched by its origin like any other. Where its origin is no package's name (R-APK-005) none is
+  kept, and the file is matched by its own name (Q-APK-16631).
 - **A changed advisory** reaches the packages built from its source package through `apk_packages_origin`.
 - **The source** of a record is "Alpine SecDB via osv.dev, CC-BY-SA 4.0", linked at osv.dev: osv.dev's data sources name the SecDB under
   CC-BY-SA 4.0 and link `https://secdb.alpinelinux.org/license.txt`, the text of CC BY-SA 4.0 International (both read 2026-12-18); the
@@ -1708,7 +1718,8 @@ own rows are per index entry.
 | (a) The fill's commit writes the row and the version, as an upload's, without a claim and without a mark of the directory (chosen) | The screens, the cleanup and the exposure read one table for both classes | A row per stored file beside the entry rows |
 | (b) The screens read the entry rows of a remote | No second row | Every reader of `apk_packages` learns a second source |
 
-**Choice:** (a). **Applied in the spec:** R-APK-015.
+**Choice:** (a). **Applied in the spec:** R-APK-015. *Narrowed on 2026-12-26 by [Q-APK-16631](#q-apk-16631--a-fetched-package-an-upload-would-refuse-for-its-entry-is-served-and-marked-and-its-texts-are-not-kept):* the row of
+a package an upload would refuse for its entry holds what names the file.
 
 ### Q-APK-37 · A change of the keys verifies the stored indexes again
 
@@ -2602,6 +2613,30 @@ another installation's repository could so refuse a directory that installation 
 no longer to the index's 64 MiB. A package keeps its ratio (R-APK-003, R-APK-004). The connection test's bounds (Q-APK-44) lose the
 ratio too. Alpine v3.25 `main` and `community` and OpenWrt 25.12.6 `packages`, in the forms each has, are read as before: every entry,
 none left out [V, copies of 2026-12-23].
+
+### Q-APK-16631 · A fetched package an upload would refuse for its entry is served and marked, and its texts are not kept
+
+Status: **Decided by the development agent on 2026-12-26** (package SRF-APKFILLINFO-1) — selected from the options below; it stands until
+the owner objects. **Built:** `entry` and `named` of [upload.go](../../../internal/formats/apk/upload.go), `recorded` and `fetched` of
+[remote_fill.go](../../../internal/formats/apk/remote_fill.go). R-APK-013, R-APK-015, R-APK-022, R-APK-023. Narrows Q-APK-36.
+
+Context: an upload is held to the size of its entry and to the lines apk reads (R-APK-013). A remote's fill recorded what a package declares
+without either rule.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The file is stored, served and marked, and its row keeps what names it (chosen)** | A client gets what its distribution publishes. Every row of `apk_packages` stays within the rule of an upload. The mark is the one of the other formats ([Q-STOR-2210](../storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)) | The version's page shows nothing of what such a package declares |
+| (b) The fill refuses the file | One rule for both roads | The rule is about what Quader keeps and lists, not about what a client may have: the upstream's index lists the package |
+| (c) The row as before, and each of its readers bounded | The page shows the whole package | Every reader of the table, now and later, needs a bound of its own |
+
+**Choice:** (a). The mark holds the code of the upload's refusal.
+
+**One text is kept, the origin, when it is a package's name** (R-APK-005, at most 128 bytes). The advisories name source packages: without
+its origin a subpackage would be judged by another name than its source's. A name is bounded, so keeping it costs the rule nothing. An
+origin of another form is left empty, and the file is matched by its own name, as one that names none (R-APK-023).
+
+The rows of the upstream's index are not touched: an index is held to its own bounds (R-APK-015). A package stored before this rule keeps
+its row until it is fetched again.
 
 ## What this does not cover
 

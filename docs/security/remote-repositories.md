@@ -233,7 +233,7 @@ is the format's `InspectFill`, its paths `InspectsFill` and `StreamsFill` in `in
 | Format | Held whole, its hook before the first byte | Streamed, its hook before the last 64 KiB | Never checked (its gap) |
 |---|---|---|---|
 | `ansible` | a collection's or a role's archive: identity | – | – |
-| `apk` | – | a package: identity against its signed index | – |
+| `apk` | – | a package: identity against its signed index; one an upload would refuse for its entry is marked `apk.unread`, and its row keeps none of its texts but a valid origin | – |
 | `cargo`, `composer`, `generic` | – | – (no hook; the digest alone) | – |
 | `conan` | a revision's manifest: against its revision; its other files: against the manifest | an archive: against the manifest | an archive past the check's bounds ([H-4391](../spec/formats/conan.md#h-4391--a-remotes-archive-past-the-bounds-of-the-check-is-not-compared-with-its-manifest)) |
 | `conda` | a shard: the name its index gives it, no address for a file | a package file: against its record | a file no record lists ([H-4042](../spec/formats/conda.md#h-4042--a-remote-stores-a-file-its-upstreams-index-does-not-list-without-checking-it)) |

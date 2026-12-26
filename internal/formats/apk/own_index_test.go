@@ -71,7 +71,7 @@ func TestR_APK_015_R_APK_018_AnIndexIsReadByItsSizesWhoeverWroteIt(t *testing.T)
 
 // TestR_APK_013_APackageNoIndexCanListIsRefused: an upload whose package has an entry above the bound of one package is 413, of either
 // generation, and so is a v2 package whose description is longer than a line apk reads; the fill of a remote, whose indexes are its
-// upstream's, takes it and counts nothing. Unit tier, 1 MB in memory.
+// upstream's, takes it and counts nothing (TestR_APK_015_APackageAnUploadWouldRefuseForItsEntryIsMarked). Unit tier, 1 MB in memory.
 func TestR_APK_013_APackageNoIndexCanListIsRefused(t *testing.T) {
 	ap, _ := parsePath("main/x86_64/big-1.0-r0.apk")
 	for _, format := range []string{rows.FormatV2, rows.FormatV3} {

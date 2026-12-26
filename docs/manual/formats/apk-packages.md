@@ -103,6 +103,10 @@ and upgrades nothing; repeat the command ([Requests answered 503](../operate/tro
 
 The search finds a package by its origin as a keyword and by a word of its description.
 
+A remote serves a package whose description or lists are longer than an upload may have, and keeps none of them. The version's page then
+shows the file, its sizes and checksums and, where it is a package's name, the origin, by which the advisories still find it. The file's
+**Details** say so under **Set by Quader**: `apk.unread` with the code an upload would answer.
+
 ## On a customer endpoint
 
 An endpoint with exposure rules ([Endpoints](../operate/endpoints.md#exposure-rules)) serves a directory's `APKINDEX.tar.gz` and
