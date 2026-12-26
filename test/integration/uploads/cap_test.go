@@ -43,7 +43,7 @@ func TestR_STOR_011_AStartAboveTheCapIsRefusedByTheDatabase(t *testing.T) {
 		t.Fatalf("another principal: %v", err)
 	}
 	anon := w.sc
-	anon.Principal = ""
+	anon.Principal = uploads.AnonymousKey("192.0.2.1")
 	for i := range 2 {
 		if _, err := r.svc.Start(ctx, w.p.repo, anon, 0, 0); err != nil {
 			t.Fatalf("anonymous start %d: %v", i, err)
@@ -51,6 +51,10 @@ func TestR_STOR_011_AStartAboveTheCapIsRefusedByTheDatabase(t *testing.T) {
 	}
 	if _, err := r.svc.Start(ctx, w.p.repo, anon, 0, 0); kind(err) != errs.RateLimited {
 		t.Fatalf("the third anonymous start: %v", err)
+	}
+	anon.Principal = uploads.AnonymousKey("192.0.2.2")
+	if _, err := r.svc.Start(ctx, w.p.repo, anon, 0, 0); err != nil {
+		t.Fatalf("an anonymous start from another address: %v", err)
 	}
 	if err := r.svc.Abort(ctx, first.ID, w.sc); err != nil {
 		t.Fatal(err)

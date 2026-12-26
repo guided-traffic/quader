@@ -25,7 +25,7 @@ checked on every call, and a decision:
 |---|---|---|
 | The repository the client addressed is the one the session was started on (`addressed_repo_id`) | `row.matches` | 404 `BLOB_UPLOAD_UNKNOWN` |
 | The binding (the OCI image name) is the one the session was started with, up to 512 bytes | `row.matches` | 404 |
-| The principal is the one that started it (`principal_id`; none for an anonymous start; the id of its token for a CI job, so that two jobs of one identity mapping are two principals) | `row.matches` | 404 |
+| The principal is the one that started it (`principal_id`; the id of its token for a CI job, so that two jobs of one identity mapping are two principals; for an anonymous caller a key of its address, IPv6 by its `/64`, [Q-STOR-8790](../spec/storage.md#q-stor-8790--an-anonymous-callers-upload-sessions-belong-to-its-address)) | `row.matches` | 404 |
 | The repository the session writes to is still where the addressed repository sends writes (itself, or the current deployment target of a virtual repository) | [`sessions.session`](../../internal/formathost/uploads.go) | 404 |
 | `deploy` on that target, decided again on the request's index, with the image name as the package and the repository's include and exclude patterns; a finalize decides it again on the path it commits | `sessions.decide`, `Finalize`, through `Host.Authorize` | 404 for a refusal of `Forbidden`, `NotFound` or `Unauthenticated` kind (a permission revoked during an upload ends it, and a caller that is no longer signed in learns nothing of the session); other errors (an index that is not confirmed) pass |
 
@@ -187,7 +187,7 @@ What keeps two files or two accounts apart:
 
 - [H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks): principals of the object store bypass Quader's checks; the staging area is part of what they can read and replace.
 - [H-13](../spec/storage.md#h-13--deduplication-reveals-the-existence-of-known-content-through-upload-timing): a finalize whose blob is stored already copies nothing and answers sooner.
-- [H-14](../spec/storage.md#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole): the requests of a session are bodies like any other and count against the caller's share of the replica's spool (50 %, at least one upload of `storage.upload.max_size`, keyed as the session is: principal, CI token, or all anonymous callers together); a caller holds that share on every replica at once, and several callers together the whole.
+- [H-14](../spec/storage.md#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole): the requests of a session are bodies like any other and count against the caller's share of the replica's spool (50 %, at least one upload of `storage.upload.max_size`, keyed by the principal or the CI token; all anonymous callers would share one, [Q-STOR-8790](../spec/storage.md#q-stor-8790--an-anonymous-callers-upload-sessions-belong-to-its-address)); a caller holds that share on every replica at once, and several callers together the whole.
 - [H-552](../spec/storage.md#h-552--a-deduplication-hit-across-projects-can-be-told-apart-by-its-timing): the same timing across projects.
 
 ### H-590 · The cap on the number of open sessions is per principal and repository, and the bytes they stage are bounded per key, not per person
@@ -210,7 +210,8 @@ default) both answer 429 `upload_staging_limit`
 [Q-STOR-561](../spec/storage.md#q-stor-561--the-staged-bytes-of-a-principal-are-read-before-each-body-not-held-under-a-lock)). What
 stays: the sum is read before the body, so a principal stages beyond the bound what it has in flight at that moment, each body at most
 the rest of its session's bound (`storage.uploads.max_size`, R-STOR-117), though a body holds at most one part of the spool at a time; the bound is per key, and a CI identity gets a new key per token (several per job), so a person with several
-principals or tokens has a bound per key; the number of a principal's sessions is read before a start as well, so the starts in flight may
+principals or tokens has a bound per key; a caller without a credential never deploys
+([R-AUTHZ-003](../spec/authorization.md#r-authz-003--requests-without-a-credential)), and were one admitted, its key is its address ([Q-STOR-8790](../spec/storage.md#q-stor-8790--an-anonymous-callers-upload-sessions-belong-to-its-address)); the number of a principal's sessions is read before a start as well, so the starts in flight may
 pass it by a few, and principals times 16,384 sessions can be open, each holding a place for `session_ttl` (4 h) and, once continued, its staged bytes for up to
 `session_max_age`; and what is stored is bounded by the storage quota of R-STOR-029, which asks at a session's start, its appends and
 its finalize and only where a quota is set, not by this bound
@@ -234,18 +235,6 @@ recorded present and not verified, and the scrub (R-STOR-027) reads the copies n
 verified earlier, and replace the copy from another connection where one holds the blob; a download verifies the digest before it releases the last bytes (R-STOR-013). The
 window of the replacement is the time between the two steps, normally seconds and as long as a finalize that was cut waits for its retry. Live today for every session; it
 needs write access to the bucket, which already breaks every other integrity guarantee of the blob store.
-
-### H-592 · The sessions of anonymous callers are one principal's: they share each other's sessions and one cap
-
-Component: the scope check (`row.matches`) and the cap on open sessions. Subject: an endpoint that allows anonymous `deploy`. The principal
-of an anonymous session is recorded as none, so every anonymous caller who knows the id, the repository and the image name satisfies the
-check, and the only protection of an upload against another anonymous client is that the id is a random 122-bit value that appears in the
-upload URL: a caller who reads it (a log, a proxy) can continue or abort that upload, although it cannot swap the content of a blob that
-is committed under its digest. The cap is shared too: all anonymous callers are one principal on a repository, so one anonymous client that
-starts `max_open_sessions` (100) sessions and leaves them open blocks every anonymous push to that repository for `session_ttl` (4 h). A CI
-job is not in this gap: its session and its cap are keyed on its token, which each exchange issues (a job can hold several, and an issuer that does not make an id_token single-use lets one be exchanged several times, so this is a finer key than the identity mapping and no guarantee of one cap per job). Dormant unless an
-endpoint allows anonymous writes; live where it does. The same anonymous caller could push the same bytes under its own session anyway,
-and could fill the repository with them.
 
 ### H-593 · The staged bytes of a deleted repository's sessions outlive it until the next orphan sweep
 

@@ -10,7 +10,9 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/uploads"
@@ -137,8 +139,13 @@ func uploadTarget(rq *formats.Request) (repository.Repository, error) {
 
 // scope is what the session must match for this request.
 func scopeOf(rq *formats.Request, binding string) uploads.Scope {
-	// A CI job's sessions and caps are keyed on its token, every other caller's on its principal (Subject.UploaderKey, Q-STOR-176).
-	return uploads.Scope{Addressed: rq.RepoRef().ID, Binding: binding, Principal: rq.Subject.UploaderKey()}
+	// A CI job's sessions and caps are keyed on its token, every other caller's on its principal (Subject.UploaderKey, Q-STOR-176), an
+	// anonymous caller's on its address as the rate limiter counts it (Q-STOR-8790).
+	key := rq.Subject.UploaderKey()
+	if key == "" {
+		key = uploads.AnonymousKey(limits.AddressPrefix(httpserver.InfoFrom(rq.Context()).Client))
+	}
+	return uploads.Scope{Addressed: rq.RepoRef().ID, Binding: binding, Principal: key}
 }
 
 // decide is the decision of `deploy` on the target for the binding as the package, on the request's index. The coordinate is the

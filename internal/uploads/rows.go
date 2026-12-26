@@ -70,13 +70,16 @@ type row struct {
 	Declared int64
 }
 
-// uploader is whose share of the spool the row's segments count against: the principal's, all anonymous callers' for none, and nobody's
-// for a fill, which only the spool's budget bounds (R-STOR-004, H-14).
+// uploader is whose share of the spool the row's segments count against: the principal's, the one share of all anonymous callers whatever
+// their address, and nobody's for a fill, which only the spool's budget bounds (R-STOR-004, H-14).
 func (r row) uploader() string {
 	if r.Fill {
 		return ""
 	}
-	return blob.UploaderOf(r.Principal)
+	if isAnonymous(r.Principal) {
+		return blob.AnonymousUploader
+	}
+	return r.Principal
 }
 
 // tailSeg is one recorded segment of the tail: the object tail-<Writer>, written by the request of that claim token (Q-STOR-174).
@@ -129,7 +132,7 @@ type rows interface {
 	insertFill(ctx context.Context, r row) error
 	// findFill are the stages of the item at path that a fill may continue (Q-STOR-851), the one with the most bytes first.
 	findFill(ctx context.Context, repo int64, path string) ([]foundFill, error)
-	// staged is what the principal's live sessions across every repository hold (H-590); an empty principal is the anonymous callers'.
+	// staged is what the principal's live sessions across every repository hold (H-590).
 	staged(ctx context.Context, principal string) (holding, error)
 	// findDeclared is the id of the newest live session of the scope whose start declared the SHA-256 digest (ADR-537); false for none.
 	findDeclared(ctx context.Context, sc Scope, digest []byte) (uuid.UUID, bool, error)

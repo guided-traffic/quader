@@ -357,7 +357,8 @@ type IngestOptions struct {
 	Arriving func(*Arrival)
 }
 
-// AnonymousUploader is the key all anonymous callers share as uploaders: one principal, as for the upload sessions (H-592).
+// AnonymousUploader is the key all anonymous callers share as uploaders: one share of the spool,
+// whatever their address (H-14).
 const AnonymousUploader = "anonymous"
 
 // UploaderOf is the uploader key of a caller whose key is key (authz.Subject.UploaderKey): the key, or [AnonymousUploader] when it

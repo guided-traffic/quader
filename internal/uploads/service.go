@@ -32,7 +32,7 @@ type Scope struct {
 	Addressed int64
 	// Binding is the format's string, repeated by every request.
 	Binding string
-	// Principal is the id of the principal of the request, empty for an anonymous one.
+	// Principal is the id of the principal of the request, [AnonymousKey] for an anonymous one.
 	Principal string
 }
 

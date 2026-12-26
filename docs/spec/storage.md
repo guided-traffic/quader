@@ -1469,7 +1469,7 @@ CREATE TABLE upload_sessions (
     repo_id           bigint NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,   -- the repository the session writes to
     addressed_repo_id bigint NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,   -- the repository the client addressed (a virtual one forwards to its deployment target)
     binding           text CHECK (length(binding) <= 512),   -- a string of the format, repeated by every request: the OCI image name
-    principal_id      uuid,                        -- every request must come from this principal
+    principal_id      uuid,                        -- every request must come from this principal: a principal's id, a CI job's token, an anonymous caller's address as a version 8 UUID (Q-STOR-8790); NULL for a remote's fill
     received          bigint NOT NULL DEFAULT 0,
     hash_state        bytea NOT NULL,              -- SHA-256, SHA-1, MD5, SHA-512 states at `received`
     part_size         bigint NOT NULL,             -- fixed when the session starts
@@ -1527,8 +1527,8 @@ storage:
 across every repository and replica in PostgreSQL, before a start and before every request that carries bytes. At or above
 `storage.uploads.max_staged_bytes` the start or the request answers `429` with `Retry-After` (30 s) and the problem code
 `upload_staging_limit`, whose members `stagedBytes` and `limitBytes` give both figures; OCI renders it as `TOOMANYREQUESTS`. A finalize
-is never refused here, since it is what frees the bytes. The key is the principal of the session: a CI job's token, and all anonymous
-callers together, as for the cap on open sessions (Q-STOR-176). The default holds one session of the largest blob (`storage.uploads.max_size`)
+is never refused here, since it is what frees the bytes. The key is the principal of the session: a CI job's token, and an anonymous
+caller's address, as for the cap on open sessions (Q-STOR-176, [Q-STOR-8790](#q-stor-8790--an-anonymous-callers-upload-sessions-belong-to-its-address)). The default holds one session of the largest blob (`storage.uploads.max_size`)
 beside smaller ones ([usage-and-limits.md](usage-and-limits.md) does not count these: they protect the installation, they are no figure of a
 limit profile). Startup refuses a value below `storage.uploads.max_size`, at which a session of the largest blob would refuse its own last
 chunk. The sum is read before the body, so what one principal stages beyond the bound is the
@@ -1584,6 +1584,8 @@ Acceptance criteria:
 - With `max_staged_bytes` set to 2 KiB, one principal's two sessions on two repositories through two replicas that hold 1 KiB each: a
   third start and a further chunk of either session answer `429 upload_staging_limit`, a start of another principal succeeds, and once
   one session is aborted the other takes its chunk.
+- The session service, asked for two anonymous callers of two addresses: one at its cap of open sessions does not keep the other from
+  starting, and a session's id answers `404` from the other address; two addresses of one IPv6 `/64` are one caller.
 - A chunked upload whose three chunks are sent through three different replicas (the test pins
   each request to one pod) yields a blob whose SHA-256 equals the file's.
 - A 2 GiB blob sent as one streamed `PATCH` while the receiving `web` pod is drained: the `PATCH`
@@ -9976,7 +9978,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (b).
 
-**Rationale:** the cap is the bound where the work is created, and the immediate removal keeps a start-and-cancel loop from growing the table at all, which the run alone could not (it removes at a rate, an attacker starts at another). The members of a group count as one here and are bounded by [Q-STOR-1420](#q-stor-1420--a-principal-holds-a-bounded-number-of-live-sessions-across-every-repository). What the cap does not bound is a caller that starts sessions and leaves them open: each holds a place for `session_ttl` (4 h), so one principal blocks itself, and, for an **anonymous** caller, every anonymous caller of the repository, with 100 starts per 4 h (H-590, H-592). A CI job is keyed on its token (`Subject.TokenID`: each exchange issues one), so the sessions of one token do not fill the cap of another token under the same mapping; a job can hold several tokens (several id_tokens), and an issuer that does not make an id_token single-use lets one be exchanged several times, so the token is a finer key than the mapping and not a guarantee of one cap per job. A shorter idle time for sessions that never received a byte was considered and not taken: a caller that sends one byte per session keeps it at `session_ttl` anyway, and the extra key would be a second knob for the same exposure. The index on `(repo_id, COALESCE(principal_id, all-zero uuid))` serves the count (`IS NOT DISTINCT FROM` cannot use an index; a session without a principal is the all-zero uuid for the count), and `(state, last_activity_at)` serves the listing in order; `TestR_STOR_011_TheCapCountAndTheCleaningListingUseTheirIndexes` runs `EXPLAIN` over 60,000 rows and requires both indexes and no sort. The locks of a start are taken in one order, a key share on the addressed repository (a virtual one whose configuration may be updated at the same time locks its row and then its members) before the lock on the target row, so a start through a virtual repository and the update of its configuration never wait for each other in a cycle (`TestR_STOR_011_AStartThroughAVirtualRepositoryDoesNotDeadlockWithItsConfigurationUpdate`); an advisory lock is not used (R-ARCH-017). The development agent would revisit a global cap, or a per-endpoint one for anonymous callers, if H-590 or H-592 shows up in a real installation.
+**Rationale:** the cap is the bound where the work is created, and the immediate removal keeps a start-and-cancel loop from growing the table at all, which the run alone could not (it removes at a rate, an attacker starts at another). The members of a group count as one here and are bounded by [Q-STOR-1420](#q-stor-1420--a-principal-holds-a-bounded-number-of-live-sessions-across-every-repository). What the cap does not bound is a caller that starts sessions and leaves them open: each holds a place for `session_ttl` (4 h), so one principal blocks itself, and an **anonymous** caller those of its address ([Q-STOR-8790](#q-stor-8790--an-anonymous-callers-upload-sessions-belong-to-its-address)), with 100 starts per 4 h (H-590). A CI job is keyed on its token (`Subject.TokenID`: each exchange issues one), so the sessions of one token do not fill the cap of another token under the same mapping; a job can hold several tokens (several id_tokens), and an issuer that does not make an id_token single-use lets one be exchanged several times, so the token is a finer key than the mapping and not a guarantee of one cap per job. A shorter idle time for sessions that never received a byte was considered and not taken: a caller that sends one byte per session keeps it at `session_ttl` anyway, and the extra key would be a second knob for the same exposure. The index on `(repo_id, COALESCE(principal_id, all-zero uuid))` serves the count (`IS NOT DISTINCT FROM` cannot use an index; a session without a principal is the all-zero uuid for the count), and `(state, last_activity_at)` serves the listing in order; `TestR_STOR_011_TheCapCountAndTheCleaningListingUseTheirIndexes` runs `EXPLAIN` over 60,000 rows and requires both indexes and no sort. The locks of a start are taken in one order, a key share on the addressed repository (a virtual one whose configuration may be updated at the same time locks its row and then its members) before the lock on the target row, so a start through a virtual repository and the update of its configuration never wait for each other in a cycle (`TestR_STOR_011_AStartThroughAVirtualRepositoryDoesNotDeadlockWithItsConfigurationUpdate`); an advisory lock is not used (R-ARCH-017). The development agent would revisit a global cap, or a per-endpoint one for anonymous callers, if H-590 or H-592 shows up in a real installation.
 
 **Applied:** R-STOR-011 (configuration, *Expiry*), `internal/uploads/service.go` (`Start`, `endAndRemove`), `internal/uploads/finalize.go` (`complete`), `internal/formathost/uploads.go` (`scopeOf`), `internal/meta/postgres/queries/uploads.sql` (`UploadLockRepository`, `UploadInsertSession`, `UploadListAborted`, `UploadListDone`, `UploadDeleteCleanedBulk`, `UploadMarkCleaned`, `UploadBumpActivity`), migration 00058, `internal/blob/gc_uploads.go` (`cleanSessions`, `inBudget`), `internal/config/storage.go`. Tests: `TestR_STOR_011_AStartAboveTheCapOfOpenSessionsIsRefused`, `TestR_STOR_011_ConcurrentStartsNeverExceedTheCapOfOpenSessions`, `TestR_STOR_011_AnAbortThatRemovedTheObjectsDeletesTheRowAndOneThatDidNotLeavesItForTheRun`, `TestR_STOR_011_ASessionOfACIJobIsKeyedOnItsToken`.
 
@@ -13959,7 +13961,7 @@ started ([upload-sessions.md](../security/upload-sessions.md#a-remotes-fill), H-
 |---|---|---|---|
 | (a) Announced bytes per replica, a share per caller, reserved before the first byte, in memory (chosen) | `proxy.staged_fills.max_bytes`, `max_caller_percent` | Bounds what the object store holds, the quantity at risk; no row, no query; the spool's pattern (`max_principal_percent`) | A fill of unknown length reserves its remote's limit; per replica, so a caller holds its share on each |
 | (b) A count of staged fills per replica and per caller | Two integers | Needs no length | Bounds bytes only through each remote's limit, which an operator may raise without end |
-| (c) Fills count toward the caller's `storage.uploads.max_staged_bytes`, summed in PostgreSQL | One bound per caller for the installation | Covers every replica at once | The fill's row needs its caller (a migration), every fill a query, anonymous callers are one key (H-592), and the replica's total stays unbounded |
+| (c) Fills count toward the caller's `storage.uploads.max_staged_bytes`, summed in PostgreSQL | One bound per caller for the installation | Covers every replica at once | The fill's row needs its caller (a migration), every fill a query, and the replica's total stays unbounded |
 
 **Choice:** (a). **Rationale:** the caller is the subject the download limits charge the fill to (R-LIM-001): the request that leads the
 flight, so an anonymous client is its address prefix and not every anonymous client at once, a background download its starter, a mirror's
@@ -16378,6 +16380,28 @@ listing showed it, and no request could read or delete it.
 whether the caller may read each is not decided yet. The transaction asks once more before it writes a unit. **Applied in the spec:**
 R-STOR-003, R-STOR-019.
 
+### Q-STOR-8790 · An anonymous caller's upload sessions belong to its address
+
+Status: **Decided by the development agent** on 2026-12-26 — selected from the options below; it stands until the owner objects. Built:
+`AnonymousKey` of [anonymous.go](../../internal/uploads/anonymous.go), `scopeOf` of [uploads.go](../../internal/formathost/uploads.go).
+
+Context: a session recorded no principal for an anonymous caller, so all of them were one: one that left 100 sessions open would keep every
+other from pushing to the repository for `session_ttl` (4 h), and whoever read an upload's URL in a log could continue or abort it. No
+request reaches this today, since the anonymous subject never writes ([R-AUTHZ-003](authorization.md#r-authz-003--requests-without-a-credential)):
+the decision `deploy` before every call refuses it. The bound is the session service's own, should a level ever admit a write.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The sessions are recorded with a key of the caller's address as the rate limiter counts it, IPv4 whole and IPv6 by its `/64` (R-LIM-002) (chosen) | The cap, the staged bytes and the session itself are the address's; no migration: the key is a UUID computed from the address, of version 8, which no principal and no token has | A client whose address changes during a push (IPv4 and IPv6 side by side, a pool of egress addresses) would be answered `404` and start the upload again: to be weighed again before a level admits a write; the anonymous callers together are bounded only by their number of addresses |
+| (b) A secret in the upload's URL | The session is the client's whatever its address | It is in the same logs as the id, and the caps stay shared |
+| (c) Unchanged | A push survives a change of address | One caller blocks all others |
+
+**Choice:** (a). **Rationale:** the rate limits, the download limits and the staged fills already take an anonymous client for its address.
+Behind a proxy that `server.trusted_proxies` does not name, every client has the proxy's address and shares its bounds, as for the rate
+limits. The share of the spool stays one for all anonymous callers (R-STOR-004,
+[H-14](#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole)): it protects a replica's disk,
+which many addresses together could fill. **Applied in the spec:** R-STOR-011, Q-STOR-176.
+
 ### H-4810 · A file that a copy adds to a held PyPI file or gem is stored and not named
 
 Component: the copiers of PyPI and RubyGems ([pypi/copy.go](../../internal/formats/pypi/copy.go),
@@ -16431,8 +16455,9 @@ token with `deploy` that holds many slow uploads no longer exhausts a replica's 
 share is per replica, and the Service spreads a caller's connections over every replica (INV-12), so one caller holds its share on each
 of them at once; with the chart's default spool the share is one upload of 10 GiB out of 18 GiB, so two callers that each hold slow
 uploads fill a replica's budget, and a caller with several principals or several CI tokens (each exchange issues one) has a share per
-key. All anonymous callers share one key, so one anonymous client that holds its share blocks every other anonymous upload on that
-replica. The cluster-scope limiter of [architecture.md](architecture.md) R-ARCH-034 counts requests per second, not bodies in flight.
+key. No request without a credential reaches the spool as an upload today, since the anonymous subject never writes
+([R-AUTHZ-003](authorization.md#r-authz-003--requests-without-a-credential)); were one admitted, the share would stay one for all anonymous
+callers ([Q-STOR-8790](#q-stor-8790--an-anonymous-callers-upload-sessions-belong-to-its-address)). The cluster-scope limiter of [architecture.md](architecture.md) R-ARCH-034 counts requests per second, not bodies in flight.
 Live for every principal with `deploy` on any repository; real where upload clients are not all trusted. Mitigation outside Quader:
 per-client connection limits and request-body timeouts at the edge proxy ([ha-and-helm.md](ha-and-helm.md) R-HA-039). Closing it
 completely would need a count across replicas that releases the slots of a crashed replica, and a bound on the number of keys a

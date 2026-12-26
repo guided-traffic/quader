@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/netip"
 	"strings"
 	"testing"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/packages"
@@ -259,6 +261,37 @@ func TestR_STOR_011_TheHostDecidesDeployOnTheTargetBeforeEveryCall(t *testing.T)
 				t.Fatalf("coordinate = %+v", c)
 			}
 		})
+	}
+}
+
+func TestR_STOR_011_AnAnonymousCallersSessionsAreItsAddresses(t *testing.T) {
+	scopeFrom := func(address string) uploads.Scope {
+		f := newSessionFixture(t, localRepo())
+		f.rq.Subject = authz.Subject{Endpoint: "default"}
+		addr, _ := netip.ParseAddr(address)
+		f.rq.Request = f.rq.WithContext(httpserver.WithClient(f.rq.Context(), addr))
+		if _, err := f.h.Uploads().Start(f.rq.Context(), f.rq, f.rq.RepoRef(), "team/app", 0); err != nil {
+			t.Fatal(err)
+		}
+		return f.svc.scope
+	}
+	one := scopeFrom("2001:db8:1:2::3")
+	if one.Principal == "" || one.Addressed != 42 || one.Binding != "team/app" {
+		t.Fatalf("scope = %+v", one)
+	}
+	if got := scopeFrom("2001:db8:1:2:ffff::9"); got != one {
+		t.Errorf("another address of the same /64: %+v, want %+v", got, one)
+	}
+	seen := map[string]string{one.Principal: "2001:db8:1:2::/64"}
+	for _, address := range []string{"2001:db8:1:3::3", "192.0.2.1", "192.0.2.2", ""} {
+		key := scopeFrom(address).Principal
+		if other, twice := seen[key]; twice {
+			t.Errorf("%q has the sessions of %q", address, other)
+		}
+		seen[key] = address
+	}
+	if mapped, v4 := scopeFrom("::ffff:192.0.2.1"), scopeFrom("192.0.2.1"); mapped != v4 {
+		t.Errorf("an IPv4 address in its IPv6 form: %+v, want %+v", mapped, v4)
 	}
 }
 
