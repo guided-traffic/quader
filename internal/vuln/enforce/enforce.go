@@ -42,7 +42,7 @@ const maxTracked = 4096
 
 // NameReader names a stored version for the text of a refusal; *store.Enforce implements it.
 type NameReader interface {
-	VersionNames(ctx context.Context, versionID int64) (pkg, version string, found bool, err error)
+	VersionNames(ctx context.Context, versionID int64) (names store.VersionNames, found bool, err error)
 }
 
 // ImageReader reads the verdict of a manifest; *store.Images implements it.
@@ -69,10 +69,10 @@ type Options struct {
 	// NameDecides reports whether the namespace claims decide the scope of a version of the repository by its name (R-VULN-010:
 	// a local repository with matchPublicAdvisories auto); nil decides none by name.
 	NameDecides func(repository.Repository) bool
-	// Internal reports whether a package name of the format is internal for the versions the repository of the id stores
-	// (evaluate.ClaimRule.Claim): a missing-data block of a repository whose claims decide is lifted for an internal name
+	// Internal reports whether a version of a package name of the format that the repository of the id stores is internal, upstream being
+	// its mark (evaluate.ClaimRule.Claim): a missing-data block of a repository whose claims decide is lifted for an internal version
 	// (R-VULN-015, Q-VULN-75). Nil lifts none.
-	Internal func(ctx context.Context, format, name string, repo int64) (bool, error)
+	Internal func(ctx context.Context, format, name string, upstream bool, repo int64) (bool, error)
 	// Evaluator evaluates a remote miss; nil evaluates none (only the missing-data rule applies).
 	Evaluator vuln.Evaluator
 	// Names reads the package and version of a stored version when a download is refused; nil names the path only.
@@ -101,8 +101,8 @@ type Enforcer struct {
 }
 
 type namedVersion struct {
-	pkg, version string
-	at           time.Time
+	store.VersionNames
+	at time.Time
 }
 
 // New returns the enforcer.
@@ -147,18 +147,18 @@ func (e *Enforcer) Decide(ctx context.Context, p vuln.Policy, row vuln.BlockRow,
 	return b
 }
 
-// internal reports whether the version's name is internal in a repository whose claims decide by name: such a version is out
+// internal reports whether the version is internal in a repository whose claims decide by name: such a version is out
 // of scope of public advisories and needs none of their data (R-VULN-010, R-VULN-015). It runs only on the path of a
-// missing-data block, reads the name once a minute per version, and answers false when it cannot tell, which keeps the block.
+// missing-data block, reads the name and the upstream mark once a minute per version, and answers false when it cannot tell, which keeps the block.
 func (e *Enforcer) internal(ctx context.Context, p vuln.Policy, versionID int64) bool {
 	if p.ClaimFormat == "" || e.o.Internal == nil {
 		return false
 	}
-	pkg, _, ok := e.versionNames(ctx, versionID)
+	v, ok := e.versionNames(ctx, versionID)
 	if !ok {
 		return false
 	}
-	in, err := e.o.Internal(ctx, p.ClaimFormat, pkg, p.ClaimRepository)
+	in, err := e.o.Internal(ctx, p.ClaimFormat, v.Package, v.Upstream, p.ClaimRepository)
 	if err != nil {
 		e.log.WarnContext(ctx, "the claims of a version's name could not be read", "version", versionID, "error", err)
 		return false
@@ -248,38 +248,38 @@ func (e *Enforcer) named(ctx context.Context, d Download) (pkg, version string) 
 	if d.VersionID == 0 {
 		return d.Package, d.Version
 	}
-	pkg, version, _ = e.versionNames(ctx, d.VersionID)
-	return pkg, version
+	v, _ := e.versionNames(ctx, d.VersionID)
+	return v.Package, v.Version
 }
 
-// versionNames reads the package and version of a stored version, kept for a minute; ok is false when there is no reader, the
+// versionNames reads the names and the upstream mark of a stored version, kept for a minute; ok is false when there is no reader, the
 // version is gone or the read failed.
-func (e *Enforcer) versionNames(ctx context.Context, versionID int64) (pkg, version string, ok bool) {
+func (e *Enforcer) versionNames(ctx context.Context, versionID int64) (v store.VersionNames, ok bool) {
 	if e.o.Names == nil {
-		return "", "", false
+		return v, false
 	}
 	now := e.o.Now()
 	e.mu.Lock()
 	n, hit := e.names[versionID]
 	e.mu.Unlock()
 	if hit && now.Sub(n.at) < DedupWindow {
-		return n.pkg, n.version, true
+		return n.VersionNames, true
 	}
-	p, v, found, err := e.o.Names.VersionNames(ctx, versionID)
+	v, found, err := e.o.Names.VersionNames(ctx, versionID)
 	if err != nil {
 		e.log.WarnContext(ctx, "the blocked version could not be named", "version", versionID, "error", err)
-		return "", "", false
+		return store.VersionNames{}, false
 	}
 	if !found {
-		return "", "", false
+		return store.VersionNames{}, false
 	}
 	e.mu.Lock()
 	if len(e.names) >= maxTracked {
 		clear(e.names)
 	}
-	e.names[versionID] = namedVersion{pkg: p, version: v, at: now}
+	e.names[versionID] = namedVersion{VersionNames: v, at: now}
 	e.mu.Unlock()
-	return p, v, true
+	return v, true
 }
 
 func (e *Enforcer) count(d Download) {

@@ -11,7 +11,7 @@ import (
 
 const getVersionNames = `-- name: GetVersionNames :many
 
-SELECT p.name::text AS package_name, v.version::text AS version
+SELECT p.name::text AS package_name, v.version::text AS version, v.upstream
   FROM package_versions v
   JOIN packages p ON p.id = v.package_id
  WHERE v.id = $1::bigint
@@ -20,12 +20,14 @@ SELECT p.name::text AS package_name, v.version::text AS version
 type GetVersionNamesRow struct {
 	PackageName string
 	Version     string
+	Upstream    bool
 }
 
 // Statements of the vulnerability scanning, work package enforce (docs/developer/vulnerabilities.md). One file per work package;
 // every statement of this file is the package's. Plain Go types only (no pgtype): COALESCE nullable columns.
-// The package name and version a stored version has, for the text of a refusal (R-VULN-016). It runs only when a download is
-// refused, never on a served one (R-VULN-015 keeps the one-query budget of a download).
+// The package name and version a stored version has, for the text of a refusal (R-VULN-016), and its upstream mark (R-REPO-023), which
+// says with the name whether missing data refuse it (R-VULN-010). It runs only when a download is refused or would be for missing data,
+// never on another served one (R-VULN-015 keeps the one-query budget of a download).
 func (q *Queries) GetVersionNames(ctx context.Context, versionID int64) ([]GetVersionNamesRow, error) {
 	rows, err := q.db.Query(ctx, getVersionNames, versionID)
 	if err != nil {
@@ -35,7 +37,7 @@ func (q *Queries) GetVersionNames(ctx context.Context, versionID int64) ([]GetVe
 	items := []GetVersionNamesRow{}
 	for rows.Next() {
 		var i GetVersionNamesRow
-		if err := rows.Scan(&i.PackageName, &i.Version); err != nil {
+		if err := rows.Scan(&i.PackageName, &i.Version, &i.Upstream); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

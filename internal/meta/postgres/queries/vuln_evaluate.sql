@@ -45,8 +45,10 @@ SELECT a.name::text AS name, v.id::text AS record_id, v.canonical_id::text AS ca
 -- name: VulnStoredVersions :many
 -- The stored versions of the names in the repositories of the formats (the lookup of the advisory-driven evaluation by name,
 -- served by packages_name, Q-VULN-24); repo_id restricts it to one repository, 0 is every repository. A repository being
--- deleted and a trashed version are not stored versions.
-SELECT p.repo_id::bigint AS repo_id, p.id::bigint AS package_id, p.name::text AS name, pv.id::bigint AS version_id, pv.version::text AS version
+-- deleted and a trashed version are not stored versions. upstream is the mark of R-REPO-023: no claim makes such a version internal
+-- (R-VULN-010).
+SELECT p.repo_id::bigint AS repo_id, p.id::bigint AS package_id, p.name::text AS name, pv.id::bigint AS version_id, pv.version::text AS version,
+       pv.upstream
   FROM packages p
   JOIN repositories r ON r.id = p.repo_id
   JOIN package_versions pv ON pv.package_id = p.id
@@ -90,7 +92,7 @@ SELECT count(*)::bigint
 -- The version an item of a commit belongs to (items.version_id, set by the format's OnCommit): the name and the normalized
 -- version. No row for an item that belongs to no version, or whose version is trashed.
 SELECT pv.id::bigint AS version_id, p.id::bigint AS package_id, p.name::text AS name, pv.version::text AS version,
-       COALESCE(pv.lead_item_id, 0)::bigint AS lead_item_id
+       COALESCE(pv.lead_item_id, 0)::bigint AS lead_item_id, pv.upstream
   FROM items i
   JOIN package_versions pv ON pv.id = i.version_id
   JOIN packages p ON p.id = pv.package_id

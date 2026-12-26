@@ -176,11 +176,11 @@ func TestR_VULN_015_AnImageIsNeverRefusedForMissingDataWhileTheImageScanningIsOf
 }
 
 // R-VULN-015, R-VULN-010: in a local repository with matchPublicAdvisories auto, a version whose name a claim makes internal needs no
-// advisory data, so missing data does not refuse it; a public name stays refused, and so does a name whose claims cannot be read. The
-// name is read once a minute per version, and only on the path of a missing-data block.
+// advisory data, so missing data does not refuse it; a public name stays refused, and so do a name whose claims cannot be read and a
+// version of a claimed name that a copy brought out of a remote. The name is read once a minute per version, and only on the path of a missing-data block.
 func TestR_VULN_015_AClaimedNameOfALocalRepositoryIsServedWithoutAdvisoryData(t *testing.T) {
 	lookups := 0
-	internal := func(_ context.Context, format, name string, repo int64) (bool, error) {
+	internal := func(_ context.Context, format, name string, upstream bool, repo int64) (bool, error) {
 		lookups++
 		if format != "npm" || repo != 70 {
 			t.Errorf("claims asked for the format %q and the repository %d", format, repo)
@@ -188,6 +188,8 @@ func TestR_VULN_015_AClaimedNameOfALocalRepositoryIsServedWithoutAdvisoryData(t 
 		switch name {
 		case "quader-test-mal":
 			return true, nil
+		case copiedName:
+			return !upstream, nil
 		case "unreadable":
 			return false, errors.New("the claim index is not loaded")
 		}
@@ -217,7 +219,7 @@ func TestR_VULN_015_AClaimedNameOfALocalRepositoryIsServedWithoutAdvisoryData(t 
 		t.Errorf("a finding of a claimed name: %+v", b)
 	}
 	p.BlockMalicious = false
-	for _, name := range []string{"left-pad", "unreadable"} {
+	for _, name := range []string{"left-pad", "unreadable", copiedName} {
 		e := New(Options{Enabled: true, States: states{"npm": {}}, Names: namedAs(name), Internal: internal})
 		if b := e.Decide(context.Background(), p, vuln.BlockRow{}, 7); b.Reason != vuln.BlockMissingData {
 			t.Errorf("%s: %+v, want refused for missing data", name, b)
@@ -231,6 +233,9 @@ func TestR_VULN_015_AClaimedNameOfALocalRepositoryIsServedWithoutAdvisoryData(t 
 
 type namedAs string
 
-func (n namedAs) VersionNames(context.Context, int64) (string, string, bool, error) {
-	return string(n), "1.0.0", true, nil
+// copiedName is a claimed name whose version is an upstream's.
+const copiedName = "quader-test-copied"
+
+func (n namedAs) VersionNames(context.Context, int64) (store.VersionNames, bool, error) {
+	return store.VersionNames{Package: string(n), Version: "1.0.0", Upstream: n == copiedName}, true, nil
 }

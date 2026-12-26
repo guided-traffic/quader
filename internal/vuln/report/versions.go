@@ -293,12 +293,17 @@ func (s *Service) version(ctx context.Context, sc Scope, format, name, version s
 	if err != nil {
 		return nil, false, err
 	}
+	upstream, err := s.upstreamHolders(ctx, sc.snap, holders)
+	if err != nil {
+		return nil, false, err
+	}
 	out := make([]RepositoryVersion, 0, len(repos))
 	scanners := &presenceOnce{s: s.scanners}
 	for _, id := range repos {
 		r, _ := sc.snap.Repository(id)
-		eval, base := s.coverage(ctx, r, name, data)
-		eval, base = releaseCoverage(eval, base, unreleased[holderKey{id, gradeKey{Name: name, Version: version}}])
+		hk := holderKey{id, gradeKey{Name: name, Version: version}}
+		eval, base := s.coverage(ctx, r, name, upstream[hk], data)
+		eval, base = releaseCoverage(eval, base, unreleased[hk])
 		rv := RepositoryVersion{Repository: r.Name.String(), Evaluation: eval, Findings: []Finding{}}
 		check := Check{State: base}
 		if format == imageFormat {
@@ -333,7 +338,7 @@ func (s *Service) version(ctx context.Context, sc Scope, format, name, version s
 		b := vuln.Verdict(p, s.blockingRow(p, rv.Findings), state)
 		rv.Blocked, rv.BlockReason = b.Active(), b.Reason
 		rv.Missing = notChecked(format == imageFormat, rv.Evaluation, missing)
-		rv.Grade = gradeIn(rv.Repository, rv.Evaluation, open[id], rv.Images, judged[holderKey{id, gradeKey{Name: name, Version: version}}], info.SyncedAt)
+		rv.Grade = gradeIn(rv.Repository, rv.Evaluation, open[id], rv.Images, judged[hk], info.SyncedAt)
 		rv.Grade.Check = check
 		if sc.anonymous {
 			rv = publicVersion(rv)

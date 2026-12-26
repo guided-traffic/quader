@@ -97,8 +97,8 @@ func coverOf(f coverFacts) (vuln.Evaluation, vuln.CheckState) {
 }
 
 // coverage reads the facts of coverOf for a version of the name in the repository (name "" for the repository as a whole, which a local
-// repository's names count as public for).
-func (s *Service) coverage(ctx context.Context, r repository.Repository, name string, data map[string]DataInfo) (vuln.Evaluation, vuln.CheckState) {
+// repository's names count as public for); upstream is the version's mark (upstreamHolders).
+func (s *Service) coverage(ctx context.Context, r repository.Repository, name string, upstream bool, data map[string]DataInfo) (vuln.Evaluation, vuln.CheckState) {
 	settings := r.VulnerabilitySettings()
 	f := coverFacts{
 		Ecosystem: r.VulnerabilityEcosystem(), Virtual: r.Class == repository.Virtual, Installation: s.cfg.Enabled,
@@ -108,9 +108,44 @@ func (s *Service) coverage(ctx context.Context, r repository.Repository, name st
 	f.Complete = data[f.Ecosystem].Complete
 	if f.Ecosystem != "" && !f.Virtual && f.Installation && f.Imported && f.Repository {
 		// An error of the rule leaves the name matched, as the evaluation does: a rule that cannot read a claim withholds less.
-		f.Scope, _, _ = evaluate.ScopeOf(ctx, r, name, s.rule, s.cfg.PublicUpstreams)
+		f.Scope, _, _ = evaluate.ScopeOf(ctx, r, name, upstream, s.rule, s.cfg.PublicUpstreams)
 	}
 	return coverOf(f)
+}
+
+// upstreamHolders returns those of the holders whose version a copy brought out of a remote: no claim makes them internal (R-VULN-010).
+// The mark decides only where a claim covers the name, so only those holders are read: one statement, and none without such a name.
+func (s *Service) upstreamHolders(ctx context.Context, sn *Snapshot, holders []store.Candidate) (map[holderKey]bool, error) {
+	type nameIn struct {
+		repo int64
+		name string
+	}
+	claimed := map[nameIn]bool{}
+	var ask []store.Candidate
+	for _, h := range holders {
+		k := nameIn{h.RepoID, h.Package}
+		is, done := claimed[k]
+		if !done {
+			if r, ok := sn.Repository(h.RepoID); ok && evaluate.NameDecides(s.cfg.PublicUpstreams, r) {
+				// An error of the rule leaves the name matched, as in coverage.
+				sc, _, err := evaluate.ScopeOf(ctx, r, h.Package, false, s.rule, s.cfg.PublicUpstreams)
+				is = err == nil && sc == evaluate.ScopeInternal
+			}
+			claimed[k] = is
+		}
+		if is {
+			ask = append(ask, h)
+		}
+	}
+	marked, err := s.st.UpstreamHolders(ctx, ask)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[holderKey]bool, len(marked))
+	for _, h := range marked {
+		out[holderKey{h.RepoID, gradeKey{Name: h.Package, Version: h.Version}}] = true
+	}
+	return out, nil
 }
 
 // failedCheck is the state of a failed scan by the class of its failure (vuln.ImageMissingCause): judged under the bounds, under the

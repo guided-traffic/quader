@@ -25590,10 +25590,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-266 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+267 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 266 questions</summary>
+<summary>Q-VULN: 267 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25863,6 +25863,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-500](spec/vulnerability-scanning.md#q-vuln-500--a-range-is-stored-with-at-most-one-limit) | A range is stored with at most one limit | Decided by the development agent on 2026-12-24 | (a), with every adapter version raised by one, so the next run imports each ecosystem in full (Q-VULN-63). | — |
 | [Q-VULN-2530](spec/vulnerability-scanning.md#q-vuln-2530--a-listed-version-is-compared-in-the-formats-order) | A listed version is compared in the format's order | Decided by the development agent on 2026-12-26 | (a) A listed version is compared in the format's order where the text differs | — |
 | [Q-VULN-3850](spec/vulnerability-scanning.md#q-vuln-3850--a-scan-that-ended-for-missing-layers-is-due-again-once-the-layers-are-stored) | A scan that ended for missing layers is due again once the layers are stored | Decided by the development agent on 2026-12-26 | (a). | [ADR-919](#adr-919--a-format-hands-the-host-a-read-that-is-refused-until-its-image-is-scanned) |
+| [Q-VULN-9560](spec/vulnerability-scanning.md#q-vuln-9560--a-version-copied-out-of-a-remote-is-matched-whatever-the-claims-say) | A version copied out of a remote is matched whatever the claims say | Decided by the development agent on 2026-12-26 | (b), with these bounds: | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

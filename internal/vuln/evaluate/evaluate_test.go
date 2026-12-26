@@ -357,9 +357,13 @@ func TestR_VULN_010_ClaimRule(t *testing.T) {
 	shares := map[[2]int64]bool{{own, sibling}: true, {own, vendored}: true}
 	for what, c := range cases {
 		rule := ClaimRule{Claims: sharedClaims{fakeClaims{"npm/x": c.claims}, shares}, Repos: repos}
-		by, internal, err := rule.Claim(context.Background(), "npm", "x", own)
+		by, internal, err := rule.Claim(context.Background(), "npm", "x", false, own)
 		if err != nil || internal != c.internal || by != c.by {
 			t.Errorf("%s: Claim = %q, %v, %v; want %q, %v", what, by, internal, err, c.by, c.internal)
+		}
+		// A version a copy brought out of a remote is internal under none of them (R-REPO-023).
+		if by, internal, err := rule.Claim(context.Background(), "npm", "x", true, own); err != nil || internal || by != "" {
+			t.Errorf("%s, an upstream's version: Claim = %q, %v, %v; want none", what, by, internal, err)
 		}
 		claimant, claimed, err := rule.Claimant(context.Background(), "npm", "x")
 		if want := c.claimant != "-"; err != nil || claimed != want || want && claimant != c.claimant {
@@ -369,7 +373,7 @@ func TestR_VULN_010_ClaimRule(t *testing.T) {
 	// A holder the snapshot cannot read is an error, never an answer: a failing read must not pass for "withheld".
 	for what, key := range map[string]string{"unreadable": "it/broken", "malformed": "no-slash"} {
 		failing := ClaimRule{Claims: fakeClaims{"npm/x": {{Repository: key, RepoID: missing, Scope: global}}}, Repos: repos}
-		if repo, internal, err := failing.Claim(context.Background(), "npm", "x", own); err == nil {
+		if repo, internal, err := failing.Claim(context.Background(), "npm", "x", false, own); err == nil {
 			t.Errorf("Claim, %s = %q, %v, nil; want an error", what, repo, internal)
 		}
 		if repo, claimed, err := failing.Claimant(context.Background(), "npm", "x"); err == nil {
@@ -479,7 +483,7 @@ func TestR_VULN_010_ScopeOfARemote(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got, _, err := s.scopeOf(context.Background(), c.view, "x", ClaimRule{})
+			got, _, err := s.scopeOf(context.Background(), c.view, "x", false, ClaimRule{})
 			if err != nil || got != c.want {
 				t.Errorf("scope = %v, %v; want %v", got, err, c.want)
 			}

@@ -71,7 +71,7 @@ One switched off later stays listed as a placeholder, skipped:
 
 | Badge | What to do |
 |---|---|
-| **Not switched on**, **Switched off** | Ask an administrator; the virtual repository needs no change |
+| **Not switched on**, **Switched off** | Ask an administrator; the repository needs no change |
 | **No longer offered** | Remove the member |
 
 A name only the placeholder would serve gets `404` with that reason. Who reads through the member is the registry's
@@ -83,15 +83,15 @@ In a virtual repository, a public package could replace an internal one of the s
 
 | Defence | What it does |
 |---|---|
-| Namespace claim of a local repository | A claimed name resolves only from the claimant: in the virtual repositories containing it, or format-wide and refused at the format's remotes, whose stored copies only their managers still see |
-| Shadowing check | A first publish of a name a remote member serves needs a claim or `manage` (`403 shadows_remote_package`), also of a name held only as fetched copies. A change, switch-on, claim removal or delete that shadows lists the names first, audited |
+| Namespace claim of a local repository | A claimed name resolves only from the claimant: in the virtual repositories containing it, or format-wide and refused at its remotes, whose stored copies only their managers see |
+| Shadowing check | A first publish of a name a remote member serves needs a claim or `manage` (`403 shadows_remote_package`), also of one held only as fetched copies. A change, switch-on, claim removal or delete that shadows lists the names first, audited |
 | Pin rule of a virtual repository | Names come only from the listed members |
 
-A virtual repository with local and remote members, no pin rule, no claim and the first-publish claim off warns
+A virtual repository with local and remote members, no pin rule or claim, and the first-publish claim off warns
 `dependency_confusion_unprotected`.
 
-Audits through the claimant or its virtual repositories omit the name's public advisories; its findings are hidden in the
-claimant and local members beside it.
+Audits through the claimant or its virtual repositories omit the name's public advisories; the claimant and
+local members beside it hide its findings, except on copies from a remote.
 
 ## Settings that are set through the API
 

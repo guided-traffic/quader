@@ -485,9 +485,9 @@ Files: [internal/vuln/match/affects.go](../../internal/vuln/match/affects.go) (t
   `SKIP LOCKED` (`VulnDismissalsEndedLock`), each returned by `vuln.StatusAfterDismissal` through the evaluation's `VulnSetFindingStatus`, with the
   history row `reopened` (`dismissal_expired`) and `vulnerability.finding.reopened` in the reopen's shape (`block: set` and the journal entry when it
   blocks again). A re-detection after the end passed returns the same way (`redetected` reads `DismissalOver`, computed by `now()` in the statement).
-- **The claims rule** is one exported value: `evaluate.ClaimRule{Claims, Repos}`. `Claim(ctx, format, name, repo)` counts the claims in effect in the
-  repository of that id (its own, one it shares a virtual repository with: `ClaimIndex.SharesVirtual`, a global one; Q-VULN-402) and serves the evaluation,
-  the download gate and the report; `Claimant(ctx, format, name)` counts every holder of the installation, for the claimed-name matches; `InternalNames(ctx, format, repo, names)` and `ReachKey` count only the holders an audit
+- **The claims rule** is one exported value: `evaluate.ClaimRule{Claims, Repos}`. `Claim(ctx, format, name, upstream, repo)` counts the claims in effect in the
+  repository of that id (its own, one it shares a virtual repository with: `ClaimIndex.SharesVirtual`, a global one; Q-VULN-402), none for a version with the mark `package_versions.upstream` (Q-VULN-9560), and serves the evaluation,
+  the download gate and the report (`upstreamHolders` reads the marks of the versions whose name a claim covers, `VulnUpstreamHolders`); `Claimant(ctx, format, name)` counts every holder of the installation, for the claimed-name matches; `InternalNames(ctx, format, repo, names)` and `ReachKey` count only the holders an audit
   through `repo` reaches (`Reach`: `repo` when local, its local members when virtual, none for a remote; Q-VULN-301) and serve the client audits through
   `store.Audits`. `Service.Claims()` returns it over the replica's claim index.
 - **A change of a claim, or of where it is in effect, re-evaluates** ([claimreach.go](../../internal/repository/claimreach.go)). `queueClaimedNames` queues
@@ -549,7 +549,7 @@ with `block_malicious` as a parameter, and returns `items.version_id` and the ro
 | `/files/` | [files/download.go](../../internal/files/download.go) | `Service.Stat`, after `ServeCheck` |
 | the remote engine | [proxy/artifact.go](../../internal/proxy/artifact.go) | `Engine.liveRef` for `serveStored` and `Cached`; the miss gate `Enforcer.GateMiss` between `mayFill` and the HEAD or the fetch |
 | the decision and the refusal | [vuln/enforce](../../internal/vuln/enforce/enforce.go) | `PolicyOf`, `Decide`, `Refuse`, `GateMiss`; the text, the extensions `advisory` and `findingId`, `Cache-Control: no-store`, the metric, the audit event with its one-minute dedup in the replica's memory |
-| the name of a refused version | [vuln/store/enforce.go](../../internal/vuln/store/enforce.go), [queries/vuln_enforce.sql](../../internal/meta/postgres/queries/vuln_enforce.sql) | `VersionNames`, read when a download is refused (and kept for a minute), never on a served one |
+| the name and the upstream mark of a refused version | [vuln/store/enforce.go](../../internal/vuln/store/enforce.go), [queries/vuln_enforce.sql](../../internal/meta/postgres/queries/vuln_enforce.sql) | `VersionNames`, read when a download is refused (and kept for a minute), never on a served one |
 | the wiring | [app/wire_vuln.go](../../internal/app/wire_vuln.go) (the enforcer, built last), `wireFiles`, `wireProxyEngine`, `wireFormatHost` | `vulnArea.enforcer`; the three consumers take the area |
 
 **The missing-data rule is scoped by the repository (C6, Q-VULN-75).** `Enforcer.PolicyOf` fills `vuln.Policy.Covered` through `enforce.Options.Covered`,
@@ -568,7 +568,7 @@ import is not covered either ([Q-VULN-344](../spec/vulnerability-scanning.md#q-v
 
 In a local repository with `auto` the claims
 decide by name: `PolicyOf` sets `ClaimFormat` (`Options.NameDecides`, wired to `evaluate.NameDecides`), and `Decide` lifts a missing-data block when
-`Options.Internal` (`evaluate.ClaimRule.Claim`) finds the version's name internal in the policy's `ClaimRepository`; the name is read only on that path.
+`Options.Internal` (`evaluate.ClaimRule.Claim`) finds the version internal in the policy's `ClaimRepository`; its name and mark are read only on that path.
 
 The refusal needs no code in a format: the npm and NuGet `WriteError` and the problem writer render kind, code, text and headers of an `errs`
 error already, so the npm body, the NuGet line and the problem details of R-VULN-016 are one error.

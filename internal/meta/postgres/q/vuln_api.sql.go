@@ -2060,3 +2060,46 @@ func (q *Queries) VulnTrendResolved(ctx context.Context, arg VulnTrendResolvedPa
 	}
 	return items, nil
 }
+
+const vulnUpstreamHolders = `-- name: VulnUpstreamHolders :many
+SELECT p.repo_id, p.name, pv.version
+  FROM (SELECT unnest($1::bigint[]) AS repo_id, unnest($2::text[]) AS name,
+               unnest($3::text[]) AS version) AS h
+  JOIN packages p ON p.repo_id = h.repo_id AND p.name = h.name
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.version = h.version
+ WHERE pv.trashed_at IS NULL AND pv.upstream
+`
+
+type VulnUpstreamHoldersParams struct {
+	RepoIds  []int64
+	Names    []string
+	Versions []string
+}
+
+type VulnUpstreamHoldersRow struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+// Those of the given holders whose version a copy brought out of a remote (package_versions.upstream, R-REPO-023): no claim makes such a
+// version internal (R-VULN-010). The parallel arrays are VulnRuntimeNeeds'; the caller asks only for holders whose name a claim covers.
+func (q *Queries) VulnUpstreamHolders(ctx context.Context, arg VulnUpstreamHoldersParams) ([]VulnUpstreamHoldersRow, error) {
+	rows, err := q.db.Query(ctx, vulnUpstreamHolders, arg.RepoIds, arg.Names, arg.Versions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VulnUpstreamHoldersRow{}
+	for rows.Next() {
+		var i VulnUpstreamHoldersRow
+		if err := rows.Scan(&i.RepoID, &i.Name, &i.Version); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

@@ -125,6 +125,8 @@ type StoredVersion struct {
 	Name, Version                string
 	// LeadItemID is the version's lead item, 0 for none; set by ItemVersion only.
 	LeadItemID int64
+	// Upstream marks a version of a local repository that a copy brought out of a remote (package_versions.upstream, R-REPO-023).
+	Upstream bool
 }
 
 // StoredVersions returns the stored versions of the names in the repositories of the formats, in one repository when repoID is
@@ -136,7 +138,7 @@ func (e *Eval) StoredVersions(ctx context.Context, formats, names []string, repo
 	}
 	out := make([]StoredVersion, len(rows))
 	for i, r := range rows {
-		out[i] = StoredVersion{RepoID: r.RepoID, PackageID: r.PackageID, VersionID: r.VersionID, Name: r.Name, Version: r.Version}
+		out[i] = StoredVersion{RepoID: r.RepoID, PackageID: r.PackageID, VersionID: r.VersionID, Name: r.Name, Version: r.Version, Upstream: r.Upstream}
 	}
 	return out, nil
 }
@@ -158,7 +160,9 @@ func (e *Eval) ItemVersion(ctx context.Context, itemID int64) (StoredVersion, bo
 		return StoredVersion{}, false, err
 	}
 	r := rows[0]
-	return StoredVersion{PackageID: r.PackageID, VersionID: r.VersionID, Name: r.Name, Version: r.Version, LeadItemID: r.LeadItemID}, true, nil
+	return StoredVersion{
+		PackageID: r.PackageID, VersionID: r.VersionID, Name: r.Name, Version: r.Version, LeadItemID: r.LeadItemID, Upstream: r.Upstream,
+	}, true, nil
 }
 
 // Finding is a row of vuln_finding as the evaluation reads it.

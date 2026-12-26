@@ -1955,6 +1955,10 @@ local repository that held it as an upstream's. Every other version is **L's own
 | A signature, a provenance, a documentation or a generated file added to a version | unchanged; it is no publish |
 | A restore from the trash can or a backup, a replay | what it was |
 
+Public advisories follow the same line: under a claim L's own versions are internal, and an upstream's keep their findings and blocks
+([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-010,
+[Q-VULN-9560](vulnerability-scanning.md#q-vuln-9560--a-version-copied-out-of-a-remote-is-matched-whatever-the-claims-say)).
+
 Item operations report a refusal per item (`shadows_remote_package`, `shadow_check_unavailable`)
 and leave that item unchanged. Without them, a `deploy` holder could publish a name into a
 repository that no virtual repository contains, where nothing is exposed, and copy it into L

@@ -7366,3 +7366,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `endpoints` | four requests more in `TestR_AUTH_037_TerraformLoginOnAClosedInstallation`, no new installation | under 0.1 s of its 2.4 s | bytes, two rows | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the rule is that of one login.
+
+## 355. What the findings of a copied version under a claimed name add (SRF-COPYFINDINGS-1, 2026-12-26)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `vuln/evaluate`, `vuln/enforce` | `TestR_VULN_010_AClaimMakesOnlyTheRepositorysOwnVersionsInternal`; one question more per case of `TestR_VULN_010_ClaimRule`; one name more in `TestR_VULN_015_AClaimedNameOfALocalRepositoryIsServedWithoutAdvisoryData` | under 0.01 s each | strings | none measurable |
+| Integration, `vulnfindings` | `TestR_VULN_010_AClaimLeavesTheCopiesOfFetchedVersionsMatched` | 2.3 s | five tarballs of a few hundred bytes, two advisories | 2.3 s in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: the rule lies below the formats, and one format shows it.

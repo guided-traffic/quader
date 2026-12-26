@@ -1237,7 +1237,7 @@ func (q *Queries) VulnInsertFindingEvent(ctx context.Context, arg VulnInsertFind
 
 const vulnItemVersion = `-- name: VulnItemVersion :many
 SELECT pv.id::bigint AS version_id, p.id::bigint AS package_id, p.name::text AS name, pv.version::text AS version,
-       COALESCE(pv.lead_item_id, 0)::bigint AS lead_item_id
+       COALESCE(pv.lead_item_id, 0)::bigint AS lead_item_id, pv.upstream
   FROM items i
   JOIN package_versions pv ON pv.id = i.version_id
   JOIN packages p ON p.id = pv.package_id
@@ -1251,6 +1251,7 @@ type VulnItemVersionRow struct {
 	Name       string
 	Version    string
 	LeadItemID int64
+	Upstream   bool
 }
 
 // The version an item of a commit belongs to (items.version_id, set by the format's OnCommit): the name and the normalized
@@ -1270,6 +1271,7 @@ func (q *Queries) VulnItemVersion(ctx context.Context, itemID int64) ([]VulnItem
 			&i.Name,
 			&i.Version,
 			&i.LeadItemID,
+			&i.Upstream,
 		); err != nil {
 			return nil, err
 		}
@@ -1850,7 +1852,8 @@ func (q *Queries) VulnSourceFullEvaluations(ctx context.Context) ([]VulnSourceFu
 }
 
 const vulnStoredVersions = `-- name: VulnStoredVersions :many
-SELECT p.repo_id::bigint AS repo_id, p.id::bigint AS package_id, p.name::text AS name, pv.id::bigint AS version_id, pv.version::text AS version
+SELECT p.repo_id::bigint AS repo_id, p.id::bigint AS package_id, p.name::text AS name, pv.id::bigint AS version_id, pv.version::text AS version,
+       pv.upstream
   FROM packages p
   JOIN repositories r ON r.id = p.repo_id
   JOIN package_versions pv ON pv.package_id = p.id
@@ -1875,11 +1878,13 @@ type VulnStoredVersionsRow struct {
 	Name      string
 	VersionID int64
 	Version   string
+	Upstream  bool
 }
 
 // The stored versions of the names in the repositories of the formats (the lookup of the advisory-driven evaluation by name,
 // served by packages_name, Q-VULN-24); repo_id restricts it to one repository, 0 is every repository. A repository being
-// deleted and a trashed version are not stored versions.
+// deleted and a trashed version are not stored versions. upstream is the mark of R-REPO-023: no claim makes such a version internal
+// (R-VULN-010).
 func (q *Queries) VulnStoredVersions(ctx context.Context, arg VulnStoredVersionsParams) ([]VulnStoredVersionsRow, error) {
 	rows, err := q.db.Query(ctx, vulnStoredVersions, arg.Names, arg.Formats, arg.RepoID)
 	if err != nil {
@@ -1895,6 +1900,7 @@ func (q *Queries) VulnStoredVersions(ctx context.Context, arg VulnStoredVersions
 			&i.Name,
 			&i.VersionID,
 			&i.Version,
+			&i.Upstream,
 		); err != nil {
 			return nil, err
 		}

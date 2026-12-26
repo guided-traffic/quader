@@ -25144,7 +25144,7 @@ export interface components {
         VulnerabilityResolvedReason: "no_longer_affected" | "advisory_withdrawn" | "version_removed" | "scanning_disabled";
         /**
          * @description The derived evaluation state of a stored version in a repository (R-VULN-001): `evaluated` (the advisory data is
-         *     complete), `pending_data` (it was never imported completely), `internal` (public advisories do not apply to the name)
+         *     complete), `pending_data` (it was never imported completely), `internal` (public advisories do not apply to the version)
          *     or `not_covered` (scanning is off, the upstream is not recognised, or the format has no adapter). For an image also
          *     `pending_scan` (its manifests have not been scanned yet, so the absence of findings says nothing) and `scan_failed` (the scan of one of
          *     them did not finish; `images` names why).

@@ -198,7 +198,7 @@ func (s *Service) addCoverage(ctx context.Context, sc Scope, f store.Filter, dat
 		if f.HasRepos && !slices.Contains(f.Repos, id) {
 			continue
 		}
-		e, state := s.coverage(ctx, r, "", data)
+		e, state := s.coverage(ctx, r, "", false, data)
 		covers = append(covers, cover{id, r, e, state})
 		switch {
 		case !matchable(state):

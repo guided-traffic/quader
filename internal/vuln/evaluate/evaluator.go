@@ -251,7 +251,7 @@ func (s *Service) EvaluateMiss(ctx context.Context, m vuln.Miss) (vuln.Block, er
 		return vuln.Block{}, nil
 	}
 	started := time.Now()
-	if sc, _, err := s.scopeOf(ctx, rv, m.Name, s.rule); err != nil || sc != ScopeMatched {
+	if sc, _, err := s.scopeOf(ctx, rv, m.Name, false, s.rule); err != nil || sc != ScopeMatched {
 		return vuln.Block{}, err
 	}
 	pol := repo.VulnerabilityPolicy(s.o.Enabled, s.o.Enforcement)

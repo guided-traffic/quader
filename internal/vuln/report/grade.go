@@ -332,25 +332,34 @@ func (s *Service) eachGrade(ctx context.Context, sc Scope, format string, holder
 	if err != nil {
 		return err
 	}
-	// The evaluation of a repository depends on the name, not the version (R-VULN-010); an image's is refined by its scans.
+	upstream, err := s.upstreamHolders(ctx, sc.snap, holders)
+	if err != nil {
+		return err
+	}
+	// The evaluation of a repository depends on the name and the version's upstream mark (R-VULN-010); an image's is refined by its scans.
 	type covered struct {
 		eval  vuln.Evaluation
 		state vuln.CheckState
 	}
-	evals := map[holderKey]covered{}
+	type nameIn struct {
+		repo     int64
+		name     string
+		upstream bool
+	}
+	evals := map[nameIn]covered{}
 	scanners := &presenceOnce{s: s.scanners}
 	for _, h := range holders {
 		r, ok := sc.snap.Repository(h.RepoID)
 		if !ok {
 			continue
 		}
-		ek := holderKey{h.RepoID, gradeKey{Name: h.Package}}
+		k := holderKey{h.RepoID, gradeKey{Name: h.Package, Version: h.Version}}
+		ek := nameIn{h.RepoID, h.Package, upstream[k]}
 		base, done := evals[ek]
 		if !done {
-			base.eval, base.state = s.coverage(ctx, r, h.Package, data)
+			base.eval, base.state = s.coverage(ctx, r, h.Package, ek.upstream, data)
 			evals[ek] = base
 		}
-		k := holderKey{h.RepoID, gradeKey{Name: h.Package, Version: h.Version}}
 		var images []ImageState
 		eval, state := releaseCoverage(base.eval, base.state, unreleased[k])
 		check := Check{State: state}

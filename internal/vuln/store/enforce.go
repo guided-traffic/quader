@@ -17,9 +17,15 @@ type Enforce struct{ run meta.Runner }
 // NewEnforce returns the reader on a transaction runner.
 func NewEnforce(run meta.Runner) *Enforce { return &Enforce{run: run} }
 
-// VersionNames returns the package name and the version of a stored version (package_versions.id), for the text of a
-// refusal. It is read when a download is refused, never when one is served; found is false when the version is gone.
-func (s *Enforce) VersionNames(ctx context.Context, versionID int64) (pkg, version string, found bool, err error) {
+// VersionNames are the package name and the version of a stored version, with its upstream mark (package_versions.upstream, R-REPO-023).
+type VersionNames struct {
+	Package, Version string
+	Upstream         bool
+}
+
+// VersionNames returns the names and the mark of a stored version (package_versions.id), for the text of a refusal and for the
+// missing-data rule (R-VULN-010). found is false when the version is gone.
+func (s *Enforce) VersionNames(ctx context.Context, versionID int64) (names VersionNames, found bool, err error) {
 	err = s.run.InTx(ctx, func(tx meta.Tx) error {
 		ptx, ok := postgres.Unwrap(tx)
 		if !ok {
@@ -29,8 +35,8 @@ func (s *Enforce) VersionNames(ctx context.Context, versionID int64) (pkg, versi
 		if err != nil || len(rows) == 0 {
 			return err
 		}
-		pkg, version, found = rows[0].PackageName, rows[0].Version, true
+		names, found = VersionNames{Package: rows[0].PackageName, Version: rows[0].Version, Upstream: rows[0].Upstream}, true
 		return nil
 	})
-	return pkg, version, found, err
+	return names, found, err
 }

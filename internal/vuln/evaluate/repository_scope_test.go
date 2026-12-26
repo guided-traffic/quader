@@ -1,6 +1,7 @@
 package evaluate
 
 import (
+	"context"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/repository"
@@ -45,5 +46,27 @@ func TestR_VULN_015_RepositoryCoveredDefaultsToCovered(t *testing.T) {
 	}
 	if NameDecides(nil, repository.Repository{Name: qr("x"), Format: "raw"}) {
 		t.Error("the claims decide by name in a repository without the scanning")
+	}
+}
+
+// R-VULN-010, R-REPO-023: in a local repository with auto a claim makes internal the repository's own versions of the name; one a copy
+// brought out of a remote is matched as in the remote. never and always decide without the mark.
+func TestR_VULN_010_AClaimMakesOnlyTheRepositorysOwnVersionsInternal(t *testing.T) {
+	const repo int64 = 7
+	rule := ClaimRule{Claims: fakeClaims{"npm/ui": {{Repository: "it/npm-local", RepoID: repo, Scope: repository.ScopeMembers}}}}
+	for _, tc := range []struct {
+		mode        vuln.MatchPublic
+		own, copied Scope
+	}{
+		{vuln.MatchAuto, ScopeInternal, ScopeMatched},
+		{vuln.MatchNever, ScopeInternal, ScopeInternal},
+		{vuln.MatchAlways, ScopeMatched, ScopeMatched},
+	} {
+		rv := repoView{ID: repo, Format: "npm", Class: repository.Local, Settings: vuln.Settings{Enabled: true, MatchPublicAdvisories: tc.mode}}
+		for upstream, want := range map[bool]Scope{false: tc.own, true: tc.copied} {
+			if got, _, err := (&Service{}).scopeOf(context.Background(), rv, "ui", upstream, rule); err != nil || got != want {
+				t.Errorf("%s, upstream %v: scope %v, %v; want %v", tc.mode, upstream, got, err, want)
+			}
+		}
 	}
 }

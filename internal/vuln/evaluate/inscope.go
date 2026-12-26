@@ -23,7 +23,7 @@ func (s *Service) InScope(ctx context.Context, repo repository.Repository, name 
 	if _, known := s.eco[rv.Ecosystem]; !known || !s.imported(rv.Ecosystem) {
 		return false, nil
 	}
-	sc, _, err := s.scopeOf(ctx, rv, name, s.rule)
+	sc, _, err := s.scopeOf(ctx, rv, name, false, s.rule)
 	if err != nil {
 		return false, err
 	}

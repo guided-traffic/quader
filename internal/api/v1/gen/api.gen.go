@@ -29800,7 +29800,7 @@ type SignatureReceiptVulnerabilities struct {
 	Grade  *string                 `json:"grade,omitempty"`
 
 	// State The derived evaluation state of a stored version in a repository (R-VULN-001): `evaluated` (the advisory data is
-	// complete), `pending_data` (it was never imported completely), `internal` (public advisories do not apply to the name)
+	// complete), `pending_data` (it was never imported completely), `internal` (public advisories do not apply to the version)
 	// or `not_covered` (scanning is off, the upstream is not recognised, or the format has no adapter). For an image also
 	// `pending_scan` (its manifests have not been scanned yet, so the absence of findings says nothing) and `scan_failed` (the scan of one of
 	// them did not finish; `images` names why).
@@ -34089,7 +34089,7 @@ type VulnerabilityEpssSource struct {
 }
 
 // VulnerabilityEvaluation The derived evaluation state of a stored version in a repository (R-VULN-001): `evaluated` (the advisory data is
-// complete), `pending_data` (it was never imported completely), `internal` (public advisories do not apply to the name)
+// complete), `pending_data` (it was never imported completely), `internal` (public advisories do not apply to the version)
 // or `not_covered` (scanning is off, the upstream is not recognised, or the format has no adapter). For an image also
 // `pending_scan` (its manifests have not been scanned yet, so the absence of findings says nothing) and `scan_failed` (the scan of one of
 // them did not finish; `images` names why).
@@ -34246,7 +34246,7 @@ type VulnerabilityGrade struct {
 	EndOfLife *VulnerabilityEndOfLife `json:"endOfLife,omitempty"`
 
 	// Evaluation The derived evaluation state of a stored version in a repository (R-VULN-001): `evaluated` (the advisory data is
-	// complete), `pending_data` (it was never imported completely), `internal` (public advisories do not apply to the name)
+	// complete), `pending_data` (it was never imported completely), `internal` (public advisories do not apply to the version)
 	// or `not_covered` (scanning is off, the upstream is not recognised, or the format has no adapter). For an image also
 	// `pending_scan` (its manifests have not been scanned yet, so the absence of findings says nothing) and `scan_failed` (the scan of one of
 	// them did not finish; `images` names why).
@@ -34694,7 +34694,7 @@ type VulnerabilityVersionReport struct {
 		Blocked     bool                             `json:"blocked"`
 
 		// Evaluation The derived evaluation state of a stored version in a repository (R-VULN-001): `evaluated` (the advisory data is
-		// complete), `pending_data` (it was never imported completely), `internal` (public advisories do not apply to the name)
+		// complete), `pending_data` (it was never imported completely), `internal` (public advisories do not apply to the version)
 		// or `not_covered` (scanning is off, the upstream is not recognised, or the format has no adapter). For an image also
 		// `pending_scan` (its manifests have not been scanned yet, so the absence of findings says nothing) and `scan_failed` (the scan of one of
 		// them did not finish; `images` names why).

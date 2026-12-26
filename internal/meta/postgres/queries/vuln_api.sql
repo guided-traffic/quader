@@ -548,6 +548,16 @@ SELECT p.repo_id, p.name, pv.version
    AND NOT concat_ws(chr(31), p.repo_id::text, p.name) = ANY(sqlc.arg(withheld_packages)::text[])
  ORDER BY p.repo_id, p.name, pv.version;
 
+-- name: VulnUpstreamHolders :many
+-- Those of the given holders whose version a copy brought out of a remote (package_versions.upstream, R-REPO-023): no claim makes such a
+-- version internal (R-VULN-010). The parallel arrays are VulnRuntimeNeeds'; the caller asks only for holders whose name a claim covers.
+SELECT p.repo_id, p.name, pv.version
+  FROM (SELECT unnest(sqlc.arg(repo_ids)::bigint[]) AS repo_id, unnest(sqlc.arg(names)::text[]) AS name,
+               unnest(sqlc.arg(versions)::text[]) AS version) AS h
+  JOIN packages p ON p.repo_id = h.repo_id AND p.name = h.name
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.version = h.version
+ WHERE pv.trashed_at IS NULL AND pv.upstream;
+
 -- name: VulnRuntimeNeeds :many
 -- The runtimes the given holders declare (package_runtimes, R-VULN-038): repo_ids, names and versions are parallel arrays, one holder per
 -- entry, which VulnGradeHolders read in the caller's scope; one statement however many holders (R-VULN-039).

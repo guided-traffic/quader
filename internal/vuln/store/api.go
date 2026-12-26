@@ -645,6 +645,25 @@ func (a *API) GradeHolders(ctx context.Context, sc Scope, format string, pairs [
 	return out, err
 }
 
+// UpstreamHolders returns those of the holders whose version a copy brought out of a remote (package_versions.upstream, R-REPO-023), in
+// one statement however many.
+func (a *API) UpstreamHolders(ctx context.Context, holders []Candidate) ([]Candidate, error) {
+	if len(holders) == 0 {
+		return nil, nil
+	}
+	repos, names, versions := holderArrays(holders)
+	var rows []q.VulnUpstreamHoldersRow
+	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
+		rows, err = q.New(db).VulnUpstreamHolders(ctx, q.VulnUpstreamHoldersParams{RepoIds: repos, Names: names, Versions: versions})
+		return err
+	})
+	out := make([]Candidate, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Candidate{RepoID: r.RepoID, Package: r.Name, Version: r.Version})
+	}
+	return out, err
+}
+
 // GradeCounts returns the open findings of the versions of one format in scope, per repository, version and severity, in one
 // statement however many versions (R-VULN-039). An image's versions are its tags: [API.ImageGradeCounts] counts them.
 func (a *API) GradeCounts(ctx context.Context, sc Scope, format string, pairs []NameVersion, f Filter) ([]GradeCount, error) {

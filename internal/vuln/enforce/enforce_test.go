@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 	"github.com/guided-traffic/quader/internal/vuln/metrics"
+	"github.com/guided-traffic/quader/internal/vuln/store"
 )
 
 type states map[string]advisory.DataState
@@ -54,9 +55,9 @@ func (e *evaluator) EvaluateMiss(_ context.Context, m vuln.Miss) (vuln.Block, er
 
 type names struct{ calls int }
 
-func (n *names) VersionNames(context.Context, int64) (string, string, bool, error) {
+func (n *names) VersionNames(context.Context, int64) (store.VersionNames, bool, error) {
 	n.calls++
-	return "quader-test-mal", "1.0.0", true, nil
+	return store.VersionNames{Package: "quader-test-mal", Version: "1.0.0"}, true, nil
 }
 
 type fixture struct {
