@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # The names, ports and paths of one instance of the UI development profile; sourced by up.sh, config.sh, serve.sh, web.sh,
-# renders.sh and down.sh of this directory.
+# renders.sh and down.sh of this directory (web-packages.sh takes ui_main and ui_is_worktree alone).
 #
 #   ui_instance <checkout>      reads UI_INSTANCE; claims the instance for the checkout (below)
 #   ui_release <checkout>       gives the checkout's claim of UI_INSTANCE back (down.sh --purge)

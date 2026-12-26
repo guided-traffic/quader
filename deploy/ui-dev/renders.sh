@@ -56,8 +56,14 @@ if [ "$docs_shots" = 1 ] && [ "$theme" != warm ]; then
   echo "make docs-shots takes the shots in the factory theme, Warm: unset UI_RENDERS_THEME" >&2
   exit 1
 fi
+# The packages before everything that reads them: the layout checks (npx --no installs no Playwright of its own), the dev server, and
+# serve.sh and bastion.sh, which start beside it and build the documentation's and the Bastion's bundles. A dev server that runs
+# already works with the packages there are, and none are replaced under it.
+if ! curl -skf -o /dev/null "https://localhost:$UI_WEB_PORT/ui/"; then
+  deploy/ui-dev/web-packages.sh
+fi
 if [ -z "$shard" ] && [ "$docs_shots" != 1 ]; then
-  (cd web && npx playwright test -c e2e/playwright.layout.config.ts --project "$engine")
+  (cd web && npx --no playwright test -c e2e/playwright.layout.config.ts --project "$engine")
 fi
 
 # A backend the run starts runs no scanner (Q-ARCH-1064): the screens' scanner replicas are rows the seed writes, and no render fetches
@@ -126,12 +132,6 @@ wait_for() { # wait_for <what> <seconds> <url> <log> <pid>: until the URL answer
 # its proxy reaches quader per request. Started after them, its build of about a minute came on top of theirs in each leg of ui-layout.
 web_pid=
 if ! curl -skf -o /dev/null "https://localhost:$UI_WEB_PORT/ui/"; then
-  # web.sh installs the packages again when the lock file is newer than the last install. Here that comes first: serve.sh and
-  # bastion.sh, which start beside the dev server, build the documentation's and the Bastion's bundles from the same node_modules.
-  if [ ! -f web/node_modules/.package-lock.json ] || [ web/package-lock.json -nt web/node_modules/.package-lock.json ]; then
-    echo "ui-renders: web/package-lock.json is newer than web/node_modules; npm ci" >&2
-    (cd web && npm ci)
-  fi
   echo "ui-renders: starting the dev server in $locale (log: $web_log)"
   # web.sh execs the ng process itself, not npm around it, so that the TERM of cleanup reaches it. It builds once and does not watch: a
   # pass renders the tree as it was when the pass began. Watching, a change under web/src during the pass rebuilt the app and reloaded
@@ -199,7 +199,7 @@ cd web
 # Without arguments every screen is rendered into an empty folder; with --grep, and in a part, the other pictures stay, uncounted.
 if [ "$#" -eq 0 ] && [ -z "$shard" ] && [ "$docs_shots" != 1 ]; then export UI_RENDERS_CLEAN=1; fi
 status=0
-npx playwright test -c e2e/playwright.renders.config.ts "$@" || status=$?
+npx --no playwright test -c e2e/playwright.renders.config.ts "$@" || status=$?
 # No render reaches the internet (Q-UI-2149): every walk answers an upstream's calls in the browser, and a call it forgot went to the
 # public registry and failed only when that was slow. The log of the quader this run started is read for a request to a host outside this
 # machine; one fails the pass and names the call of the screen that asked it. A backend the run found running is not read.

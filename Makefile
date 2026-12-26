@@ -146,8 +146,8 @@ build: ## Build the static binaries bin/quader and bin/quader-bastion (CGO_ENABL
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/quader-bastion ./cmd/quader-bastion
 
 .PHONY: web-ci
-web-ci: ## npm ci in web/ (Node from web/.nvmrc; fails when package.json and the lockfile disagree)
-	cd web && npm ci
+web-ci: ## npm ci in web/ (Node from web/.nvmrc; fails when package.json and the lockfile disagree); a worktree without packages clones the main checkout's when both files are equal; UI_NO_INSTALL=1 forbids the install (deploy/ui-dev/web-packages.sh)
+	deploy/ui-dev/web-packages.sh --ci
 
 # The README's banners (docs/images/banner-{light,dark}.{svg,png} at the top, banner-bastion-* at the Bastion's section):
 # web/scripts/readme-banner.mjs draws them from the marks of web/public/brand and outlines of Inter, renders the PNGs in
@@ -270,12 +270,12 @@ ui-dev-down: ## Stop the UI development services; PURGE=1 also removes their dat
 # the job ui-layout (Q-ARCH-1071).
 .PHONY: ui-layout-test
 ui-layout-test: ## The layout checks of the renders on fixture pages in Chromium, Firefox and WebKit: no stack, seconds (after web-ci and `npx playwright install chromium firefox webkit`; web/e2e/playwright.layout.config.ts)
-	cd web && npx playwright test -c e2e/playwright.layout.config.ts
+	cd web && npx --no playwright test -c e2e/playwright.layout.config.ts
 
 .PHONY: ui-states
 ui-states: ## Every dialog, its failure and its validation, the confirm shapes, the token's secret and tooltips at the edge, measured by the layout checks in headless Chromium at 390 and 1440 px, in English and in German: no stack, about 1.5 minutes (after web-ci and `npx playwright install chromium`; UI_STATES_PICTURES=1 writes .out/ui-states and .out/ui-states/de; docs/developer/web-ui.md#dialog-states)
-	cd web && npx ng run web:states --no-watch
-	cd web && npx ng run web:states:de --no-watch
+	cd web && npx --no ng run web:states --no-watch
+	cd web && npx --no ng run web:states:de --no-watch
 
 .PHONY: ui-renders
 ui-renders: ## Render every screen as every kind of user, light and dark, at 1440, 1024 and 390 px into .out/ui-renders (after web-ci; GREP=<regex> limits the screens; SHARD=i/n renders the i-th of n parts, as a leg of CI does; deploy/ui-dev/renders.sh)

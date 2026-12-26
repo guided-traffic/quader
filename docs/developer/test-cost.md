@@ -6815,3 +6815,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Web unit, `rubygems-api.spec.ts` | two uploads more in the test of the upload | under 0.01 s | strings | none measurable |
 
 No area, no end-to-end case and nothing in another format's leg. With 25 formats the cost stays the same: no other format names a file so.
+
+## 314. What the one script that installs the web packages adds (SRF-RENDERSNPMCI-1, 2026-12-26)
+
+Measured in the pinned Linux image and on the development machine (`darwin/arm64`, load 34) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `webpackages_test.go`: a link is refused, a worktree clones, an install where no clone fits, one script installs, and `npx` installs nothing; the first three in a git repository of their own with stubs of `npm`, `npx` and `curl` | on Linux 0.2 to 0.3 s each, side by side 0.3 s; on the loaded machine 0.9 to 2.6 s each, 2.9 s together | files of a few bytes | 0.3 s in the unit tier, no other leg |
+
+Nothing is installed or fetched. With 25 formats nothing grows: no format is named.

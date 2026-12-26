@@ -69,6 +69,22 @@ Run in `web/` after `nvm use` (or any Node matching `.nvmrc`).
 `make web` runs `make web-ci` (`npm ci`) and `make web-embed` (`npm run build:embed`); lint and the unit tests are
 `make web-lint` and `make web-test`.
 
+### The packages of the workspace
+
+[web-packages.sh](../../deploy/ui-dev/web-packages.sh) is the one script that installs `web/node_modules`. `web.sh` (`make ui-dev-web`)
+and `renders.sh` (`make ui-renders`, `make docs-shots`) call it before they start a dev server, `make web-ci` calls it with `--ci`.
+
+| `web/node_modules` | What happens |
+|---|---|
+| A symbolic link, or `web/` leads out of the checkout | Refused, nothing installed or deleted: `npm ci` empties the folder a link leads to, and did so to the main checkout's under every worktree that used it (2026-12-26). Remove the link |
+| Not older than `web/package-lock.json` | Nothing; `make web-ci` runs `npm ci` all the same |
+| Missing or older, in a git worktree, and the main checkout has the same lock file and packages not older than it | Cloned from the main checkout (`cp -c` on macOS, `cp --reflink=auto` on Linux, a plain copy where the file system has no clones); nothing is fetched. `make web-ci` also wants the same `package.json`, since only `npm ci` finds one that disagrees with the lock file |
+| Missing or older otherwise | `npm ci` |
+
+`UI_NO_INSTALL=1` forbids `npm ci`: the script stops and says what is missing. The clone stays allowed, and `make web-ci` then
+accepts packages that are up to date. It may be exported for a whole session. With or without it the scripts and Make targets call
+`npx --no`, which fails where a program is not installed instead of installing it.
+
 ## Local UI development
 
 Hot reload against a real Quader, without the kind cluster: the Angular dev server serves the UI from the
@@ -530,7 +546,8 @@ count only the manifests of this pass. A grep or a part keeps the other pictures
 | A leg of CI's `ui-layout` (`SHARD=i/n`) | the leg's own, empty | its part: one sheet per leg |
 | `make docs-shots` | kept | none written: the last pass's stays |
 
-**What it does.** [deploy/ui-dev/renders.sh](../../deploy/ui-dev/renders.sh) runs `up.sh` (idempotent), then starts what is not
+**What it does.** [deploy/ui-dev/renders.sh](../../deploy/ui-dev/renders.sh) brings [the packages](#the-packages-of-the-workspace) up
+to date unless a dev server runs already, runs `up.sh` (idempotent), then starts what is not
 running and stops only what it started: the dev server first, which builds while Quader with the sign-in provider (`serve.sh`) and
 the profile's Bastion (`bastion.sh`) build and start one after the other, and it waits for the dev server last. The dev server it
 starts builds once and does not watch (`--watch=false`): a pass renders the tree as it was when it began, and an edit under `web/src`

@@ -25,7 +25,7 @@ measurements='^(live-cost|slow-loads)\.spec\.ts$'
 list() {
   local out="$1"
   shift
-  env "$@" npx playwright test -c e2e/playwright.renders.config.ts --list --reporter=list >"$out.raw" 2>&1 || {
+  env "$@" npx --no playwright test -c e2e/playwright.renders.config.ts --list --reporter=list >"$out.raw" 2>&1 || {
     cat "$out.raw" >&2
     return 1
   }
