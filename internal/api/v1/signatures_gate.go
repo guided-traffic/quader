@@ -265,11 +265,15 @@ func (g gateReader) through(ctx context.Context, path string) ([]sgate.Repo, err
 	return out, nil
 }
 
-// kept reports whether the holder keeps its item at the path from the caller: a request's examination stored it and the caller does not
-// decide the holder's requests (malware_scope_withheld.go, Q-MAL-178). It is asked of the item and not in through, which names the
+// kept reports whether the holder keeps its item at the path from the caller, read through the repository: a request's examination stored
+// it or a global claim covers its name (malware_scope_kept.go, Q-MAL-178, Q-MAL-26850). It is asked of the item and not in through, which names the
 // members whose attachments the pull's gate reads.
 func (g gateReader) kept(ctx context.Context, holder int64, path string) (bool, error) {
-	return g.scope.withholds(ctx, malware.Item{RepoID: holder, Path: path})
+	var via *repository.Repository
+	if g.repo.Class == repository.Virtual {
+		via = &g.repo
+	}
+	return g.scope.withholds(ctx, malware.Item{RepoID: holder, Path: path}, via)
 }
 
 // itemView answers the members the gate reads for a stored item of the holder at the path (none for a repository that is not virtual),

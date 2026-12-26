@@ -1759,7 +1759,9 @@ patterns.
   `/files/`, its folder index, the checksum files and a deploy by checksum answer every caller, an administrator included, as if they
   were not stored; the management item API shows them on the remote itself to a holder of `manage`, so that `delete` can remove them. The
   package list, a package's pages and the suggestions follow the same rule
-  ([Q-REPO-18850](#q-repo-18850--the-package-screens-show-a-claimed-name-of-a-remote-to-who-manages-it-and-where-a-pin-rule-serves-it)). A generic
+  ([Q-REPO-18850](#q-repo-18850--the-package-screens-show-a-claimed-name-of-a-remote-to-who-manages-it-and-where-a-pin-rule-serves-it)), and
+  so do the malware finds and the lists of the signatures
+  ([Q-MAL-26850](malware-scanning.md#q-mal-26850--what-shows-a-stored-file-through-malwares-scope-leaves-out-a-claimed-name-of-a-remote)). A generic
   virtual repository asks such a remote for nothing
   ([Q-REPO-738](#q-repo-738--the-routing-of-a-virtual-repository-of-any-format-drops-a-remote-that-refuses-a-claimed-name)).
 - Overlapping claims of different repositories are allowed and reported as the warning

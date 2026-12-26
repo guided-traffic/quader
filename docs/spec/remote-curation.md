@@ -5495,7 +5495,7 @@ R-CUR-015; [api-and-ui.md](api-and-ui.md) R-API-081, Q-UI-2152. Code: `Withheld`
 ([Q-API-632](api-and-ui.md#q-api-632--the-suggestions-leave-out-by-id-what-a-requests-examination-withholds));
 the malware finds and the lists of the signatures on 2026-12-24
 ([Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)):
-`withholds` of [malware_scope_withheld.go](../../internal/api/v1/malware_scope_withheld.go).
+`withholds` of [malware_scope_kept.go](../../internal/api/v1/malware_scope_kept.go).
 
 ### Q-CUR-284 · A refused examination is stored as a code
 

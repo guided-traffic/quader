@@ -1,6 +1,7 @@
 package files
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -248,6 +249,25 @@ func (k *kept) refuses(ctx context.Context, name string) (bool, error) {
 	}
 	k.refused[name] = refused
 	return refused, nil
+}
+
+// ClaimKeeps answers of a stored file of the remote whether a global claim keeps it from who may not see it there to delete it, by the
+// package its row names, else the package or the routing name its format gives the path: the question of keptFrom, for a list that shows
+// files beside this package's roads (Q-MAL-26850). via is the virtual repository the read goes through, nil for the remote itself; who
+// manages the remote is the caller's own question. A name is asked once per answer returned, which is not safe for concurrent use.
+func (s *Service) ClaimKeeps(remote repository.Repository, via *repository.Repository) func(ctx context.Context, pkg, path string) (bool, error) {
+	k := s.keptFrom(Caller{}, remote, via, serves)
+	k.claims, k.refused = s.router != nil && remote.Class == repository.Remote, map[string]bool{}
+	return func(ctx context.Context, pkg, path string) (bool, error) {
+		if pkg == "" && k.claims {
+			pc := s.classify(remote, path, false)
+			pkg = cmp.Or(pc.Package, pc.RoutingName)
+		}
+		if pkg == "" {
+			return false, nil
+		}
+		return k.refuses(ctx, pkg)
+	}
 }
 
 // folderProbe is the most files a folder of no package is read for one that is shown. A folder whose first folderProbe files are all kept

@@ -274,7 +274,8 @@ Who released an artifact and the written reason are null for a caller who is not
 ([visibility.md](visibility.md#who-reads-what), Q-MAL-179).
 The lists of findings, refused downloads and releases answer an unknown repository in their filter as an unreadable one, with an empty page
 ([permissions.md](permissions.md#what-a-refusal-reveals)). They, the preview and a signature's original leave out what an open request's
-examination stored, for a caller who does not decide the request ([remote-curation.md](remote-curation.md), Q-MAL-178).
+examination stored, for a caller who does not decide the request ([remote-curation.md](remote-curation.md), Q-MAL-178), and what a remote
+stored of a globally claimed name, for a caller who does not manage the remote (Q-MAL-26850).
 Before 2026-12-15 a holder of `repositories:read-config` saw the names, counts and verdicts of files outside its read in the preview of
 every class, and of a virtual repository saw a pass the pull refused and could release such a file; a triager with a path grant saw in the
 lists the path, package, version, digest and reason of a release outside its read. Until 2026-12-16 a reader of a virtual repository's

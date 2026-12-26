@@ -24932,7 +24932,8 @@ paths:
         `limit` when the caller reads only some items of a repository; `nextCursor` is null only on the last page. A find lists at
         most 100 of its items and 100 of its repositories; `itemCount`, `repositoryCount` and `itemsTruncated` say how many the
         caller may see. Files of a version an open request's examination stored are left out for a caller who does not decide the
-        remote's requests, a holder of `content:metadata-read` included (Q-MAL-178). Filters: `state` (repeatable), `released`,
+        remote's requests, a holder of `content:metadata-read` included (Q-MAL-178), and so are the files a remote stored of a globally
+        claimed name, for a caller who does not manage the remote (Q-MAL-26850). Filters: `state` (repeatable), `released`,
         `repository` (`<project>/<key>`), `q` (a fragment of a path or of the signature, any case). An unknown filter answers `400`.
       x-quader-permission:
         authenticated: true
@@ -26155,7 +26156,8 @@ paths:
         `content:metadata-read` sees every entry; a caller with `read` on some repositories sees the files in those, and an entry only
         with them. A page may hold fewer entries than `limit`; `nextCursor` is null only on the last page. An entry lists at most 100
         files and 100 repositories. Files of a version an open request's examination stored are left out for a caller who does not
-        decide the remote's requests (Q-MAL-178). Filters: `kind` (repeatable), `repository` (`<project>/<key>`), `q` (a fragment of
+        decide the remote's requests (Q-MAL-178), the files a remote stored of a globally claimed name for a caller who does not manage
+        the remote (Q-MAL-26850). Filters: `kind` (repeatable), `repository` (`<project>/<key>`), `q` (a fragment of
         the signer's subject, identity or key ID, any case). An unknown filter answers `400`. Every text a signature carries is text and is never
         rendered as markup.
       x-quader-permission:
@@ -26436,7 +26438,8 @@ paths:
         the first and the last refusal, their count, and the release that passes the artifact since. A pending answer is no refusal.
         A holder of `content:metadata-read` sees every entry; a caller with `read` on some repositories sees the entries of those
         whose path it may read. An entry of a file an open request's examination stored is left out for a caller who does not decide the
-        remote's requests (Q-MAL-178). A page may hold fewer entries than `limit`; `nextCursor` is null only on the last page. Filters:
+        remote's requests (Q-MAL-178), and those of a globally claimed name of a remote for a caller who does not manage it
+        (Q-MAL-26850). A page may hold fewer entries than `limit`; `nextCursor` is null only on the last page. Filters:
         `repository` (`<project>/<key>`), `reason`.
       x-quader-permission:
         authenticated: true

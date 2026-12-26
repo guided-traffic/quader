@@ -1871,7 +1871,8 @@ The operations, in `api/openapi.yaml` under the tag `signatures` ([Q-SIG-44](#q-
 - The findings and a signature's original leave out what a request's examination stored and nobody decided yet, for a caller who does not
   decide the remote's requests, a holder of `content:metadata-read` included
   ([Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)); the
-  original of a signature held only there answers `404`.
+  original of a signature held only there answers `404`. They leave out what a remote stored of a globally claimed name the same way, for a
+  caller who does not manage the remote ([Q-MAL-26850](malware-scanning.md#q-mal-26850--what-shows-a-stored-file-through-malwares-scope-leaves-out-a-claimed-name-of-a-remote)).
 - **Built** ([http-api.md](../developer/http-api.md)): every operation of the table, the Ansible operation of R-SIG-031 with the formats'
   package. The version list carries the member per row from one statement for the page's files and one count per project of the rows'
   repositories, none per row. `covering` lists the releases Debian's coverage port names (`formats.SignatureCoverage`) with the
@@ -4070,6 +4071,7 @@ CREATE TABLE signature_releases (
   withdraw them in the same act (R-SIG-071, [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)).
 - **What an open request's examination stored** is released by who decides the remote's requests; to any other triager the artifact answers
   `404` until the decision ([Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)).
+  What a remote stored of a globally claimed name is released by who manages the remote ([Q-MAL-26850](malware-scanning.md#q-mal-26850--what-shows-a-stored-file-through-malwares-scope-leaves-out-a-claimed-name-of-a-remote)).
 - **Recorded:** `signature.release.granted`, not journaled (it widens); `signature.release.withdrawn`, journaled, which reaches the Bastions
   as a feed entry (R-SIG-075).
 
@@ -4164,7 +4166,8 @@ from locking a team out.
   ([Q-SIG-502](#q-sig-502--the-preview-of-a-virtual-repository-reads-a-member-where-the-caller-pulls-through-it)); a remote its cache (what it
   has not stored, it does not know).
 - What an open request's examination stored in the holding repository is neither counted nor named for a caller who does not decide its
-  requests ([Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)).
+  requests ([Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)),
+  nor what a remote stored of a globally claimed name where the caller could not read it ([Q-MAL-26850](malware-scanning.md#q-mal-26850--what-shows-a-stored-file-through-malwares-scope-leaves-out-a-claimed-name-of-a-remote)).
 - Permission: whoever may change the member: `repositories:read-config`, or the project's Owner.
 - The section of R-SIG-074 asks before it saves a narrowing whose preview refuses anything, and shows the examples.
 
@@ -4209,7 +4212,8 @@ In `api/openapi.yaml` under the tag `signatures`:
 - **The filter `repository`** of the refusals and of the releases answers a repository the caller does not read and a name no repository has
   with the same empty page ([Q-API-630](api-and-ui.md#q-api-630--a-filter-by-a-repository-no-one-has-is-the-empty-page-of-a-hidden-one)).
 - **The refused downloads and the releases** leave out a file an open request's examination stored, for a caller who does not decide the
-  remote's requests ([Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)).
+  remote's requests ([Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)),
+  and a claimed name of a remote for a caller who does not manage it ([Q-MAL-26850](malware-scanning.md#q-mal-26850--what-shows-a-stored-file-through-malwares-scope-leaves-out-a-claimed-name-of-a-remote)).
 - **`releasedBy` and `reason`** of a release, in the lists and at a refused download, are null for a caller who is not internal or asks
   through a Bastion ([Q-MAL-179](malware-scanning.md#q-mal-179--who-released-a-file-and-why-is-told-to-an-internal-caller-only)).
 - **A release** names its artifact: `format`, and `path`, `package` and `version` of a stored file that holds its bytes and whose path the

@@ -246,7 +246,7 @@ type Options struct {
 	// <<< T-24 requests
 
 	// Withheld reads what the requests' examinations keep from a caller who does not decide a remote's requests (remote-curation.md
-	// Q-CUR-283), for the malware finds and the lists of the signatures (malware_scope_withheld.go); nil withholds nothing.
+	// Q-CUR-283), for the malware finds and the lists of the signatures (malware_scope_kept.go); nil withholds nothing.
 	Withheld remotecuration.WithheldReader
 
 	// >>> M2 packages
