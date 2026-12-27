@@ -31,10 +31,11 @@ func TestNPMHA_R_REPO_058_DrainOfTheNodeOfAMirrorPass(t *testing.T) {
 	remote := body["remote"].(map[string]any)
 	// the mirror's scope (R-CUR-017)
 	remote["mirror"] = map[string]any{"concurrency": concurrency, "maxVersionsPerPackage": 1, "include": []string{"e2e-mirror-" + e.run + "-*"}}
-	key := e.create(t, body)
+	// before the creation: a new remote's mirror is due at once, and the minute's mirror-dispatch can start the pass before run_ asks for it
 	s.setMode(t, npmstub.Mode{DelayMS: map[string]int{"document": 100, "tarball": 1000}})
 	t.Cleanup(func() { s.setMode(t, npmstub.Mode{}) })
 	s.reset(t)
+	key := e.create(t, body)
 
 	e.run_(t, key, false)
 	st := e.awaitPassStarted(t, key, 40)
@@ -141,20 +142,21 @@ func TestNPMHA_R_REPO_058_DrainOfTheNodeOfAMirrorPass(t *testing.T) {
 		t.Errorf("the pass ended %+v, want complete with %d packages and none failed", *sum, mirrorExtraPackages)
 	}
 	counts := tarballCounts(t, "e2e-mirror-"+e.run+"-")
-	twice, missing := 0, 0
+	twice := 0
+	var missing []string
 	for _, name := range e.extras {
 		switch n := counts["/"+name+"/-/"+name+"-1.0.0.tgz"]; {
 		case n == 0:
-			missing++
+			missing = append(missing, name)
 		case n == 2:
 			twice++
 		case n > 2:
 			t.Errorf("the test upstream served the tarball of %s %d times", name, n)
 		}
 	}
-	t.Logf("the test upstream served %d tarballs: %d never, %d twice (the fetches in flight at the drain)", len(counts), missing, twice)
-	if missing > 0 {
-		t.Errorf("the test upstream never served %d of the %d tarballs", missing, len(e.extras))
+	t.Logf("the test upstream served %d tarballs: %d never, %d twice (the fetches in flight at the drain)", len(counts), len(missing), twice)
+	if len(missing) > 0 {
+		t.Errorf("the test upstream never served %d of the %d tarballs: %s", len(missing), len(e.extras), strings.Join(missing, ", "))
 	}
 	if twice > concurrency {
 		t.Errorf("R-REPO-058: %d tarballs were served twice, want at most concurrency = %d", twice, concurrency)

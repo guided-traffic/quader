@@ -25,6 +25,8 @@ func TestOCILong_R_REPO_058_DrainOfTheNodeOfAMirrorPass(t *testing.T) {
 	fx := &ociFixture{adm: e.adm, token: e.token, run: e.run} // the service account and the run of the mirror environment
 	host := ociRegistryHost(t)
 	const concurrency = 2
+	// before the creation, and not again after it: a new remote's mirror is due at once, the minute's mirror-dispatch can start the pass before
+	// run_ asks for it, and a manifest served before a later reset would be missing from the count of those served twice
 	s.resetAll(t)
 	s.ociMode(t, ocistub.Mode{Catalog: true, DelayMS: map[string]int{ocistub.ClassManifest: 300}})
 	t.Cleanup(func() { s.resetAll(t) })
@@ -33,7 +35,6 @@ func TestOCILong_R_REPO_058_DrainOfTheNodeOfAMirrorPass(t *testing.T) {
 	body["remote"].(map[string]any)["mirror"] = map[string]any{"concurrency": concurrency, "maxVersionsPerPackage": 400}
 	key := e.create(t, body)
 	t.Cleanup(func() { e.drop(t, key); e.awaitNoPassRunning(t) })
-	s.reset(t)
 	e.run_(t, key, false)
 	st := e.awaitPassRunning(t, key)
 	jobID := st.Pass.Job.ID

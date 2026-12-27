@@ -93,9 +93,9 @@ type heldPass struct {
 	doneAtStart      int64
 }
 
-// startHeldPass creates the remote of the scenario over the range `digit` of the run's extra packages, sets the test upstream's mode,
-// starts a pass and waits until it has filled `filled` packages. It names the process that holds the pass and requires the other
-// process of the pool to be on another node.
+// startHeldPass sets the test upstream's mode, zeroes its counters, creates the remote of the scenario over the range `digit` of the run's
+// extra packages, starts a pass and waits until it has filled `filled` packages. It names the process that holds the pass and requires the
+// other process of the pool to be on another node.
 func (e *mirrorEnv) startHeldPass(t *testing.T, label string, digit int, mode npmstub.Mode, filled int64) *heldPass {
 	t.Helper()
 	s := stub(t)
@@ -112,10 +112,12 @@ func (e *mirrorEnv) startHeldPass(t *testing.T, label string, digit int, mode np
 		s.setMode(t, npmstub.Mode{})
 		e.drop(t, hp.key)
 	})
-	e.create(t, body)
 	hp.stored, hp.unfilled = hp.names[0], hp.names[len(hp.names)-1]
+	// before the creation: a new remote's mirror is due at once, so the minute's mirror-dispatch can start the pass before run_ asks for it,
+	// and the delays and the counters have to cover the pass from its first request
 	s.setMode(t, mode)
 	s.reset(t)
+	e.create(t, body)
 
 	e.run_(t, hp.key, false)
 	st := e.awaitPassStarted(t, hp.key, filled)
@@ -168,12 +170,13 @@ func assertFetchedOnce(t *testing.T, hp *heldPass, exempt string, atMostTwice, t
 			}
 		}
 	}
-	twice, missing := 0, 0
+	twice := 0
+	var missing []string
 	for _, name := range hp.names {
 		n := counts["/"+name+"/-/"+name+"-1.0.0.tgz"]
 		switch {
 		case n == 0:
-			missing++
+			missing = append(missing, name)
 		case name == exempt && n <= 2:
 		case n == 2:
 			twice++
@@ -181,9 +184,9 @@ func assertFetchedOnce(t *testing.T, hp *heldPass, exempt string, atMostTwice, t
 			t.Errorf("the test upstream served the tarball of %s %d times", name, n)
 		}
 	}
-	t.Logf("the test upstream served %d tarballs of the range: %d never, %d twice (the fetches in flight when the process was lost)", len(counts), missing, twice)
-	if missing > 0 {
-		t.Errorf("the test upstream never served %d of the %d tarballs", missing, len(hp.names))
+	t.Logf("the test upstream served %d tarballs of the range: %d never, %d twice (the fetches in flight when the process was lost)", len(counts), len(missing), twice)
+	if len(missing) > 0 {
+		t.Errorf("the test upstream never served %d of the %d tarballs: %s", len(missing), len(hp.names), strings.Join(missing, ", "))
 	}
 	if twice > atMostTwice {
 		t.Errorf("R-REPO-053: %d tarballs were served twice, want at most %d", twice, atMostTwice)

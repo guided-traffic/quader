@@ -76,10 +76,12 @@ func (e *mirrorEnv) clientsFirstNPM(t *testing.T) {
 		}
 		bases = append(bases, base.Dur)
 
-		// the run with the pass: requested now, and it has filled packages before the install starts
+		// the run with the pass: requested now, and it has filled packages before the install starts. The counters and the maximum of open
+		// requests are zeroed before the creation: a new remote's mirror is due at once, and the minute's mirror-dispatch can start the pass
+		// before run_ asks for it.
+		s.reset(t)
 		key = e.create(t, e.npmBody(fmt.Sprintf("npm-mirror%d-%s", i, e.run), false))
 		rd.event(i, "loaded-created", map[string]any{"key": key})
-		s.reset(t) // the counters and the maximum of open requests count from the pass's start
 		rd.event(i, "pass-requested", nil)
 		e.run_(t, key, false)
 		st := e.awaitPassStarted(t, key, 5)

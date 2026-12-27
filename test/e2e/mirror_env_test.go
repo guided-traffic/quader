@@ -379,7 +379,8 @@ func (e *mirrorEnv) status(t testing.TB, key string) mirrorStatus {
 	return mirrorStatusAt(t, e.adm, key)
 }
 
-// run asks for a pass now; a pass that is queued or running is the answer 409 and is no error.
+// run_ asks for a pass now; a pass that is queued or running is the answer 409 and is no error: a new remote's mirror is due at once, so
+// the minute's mirror-dispatch may have started its pass before. The log says which of the two answers it was.
 func (e *mirrorEnv) run_(t testing.TB, key string, full bool) {
 	t.Helper()
 	for range 20 {
@@ -389,6 +390,11 @@ func (e *mirrorEnv) run_(t testing.TB, key string, full bool) {
 			continue
 		}
 		r.want(t, "run a pass of "+key, 202, 409)
+		if r.Status == http.StatusAccepted {
+			t.Logf("the pass of %s was started by this request (202)", key)
+		} else {
+			t.Logf("the pass of %s was not started by this request (409 %s)", key, r.Code())
+		}
 		return
 	}
 	t.Fatalf("run a pass of %s: rate limited for 40 s", key)
