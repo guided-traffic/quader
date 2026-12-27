@@ -316,5 +316,6 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   aufgeräumt. Du musst mir helfen, dass Repo so zu gestalten, dass ich über mein MacBook die Entwicklung fortsetzen kann."): a rule,
   a plan an open item depends on, or a script a gate runs is committed (rules here, plans as spec or plan pages, scripts under
   `hack/`). `.dev/` holds only what may be lost: logs, scratch, stack state.
-- **Report to the owner** in German, short: what was built, how it was verified (runs, tests), the decisions taken (IDs), what is
-  open, what needs him.
+- **Report to the owner** in German, short: what was built, how it was verified (runs, tests), the decisions taken (IDs), what
+  is open, what needs him. Asked where things stand, the answer begins with the count of the [gaps plan](plans/gaps-plan.md)
+  (2026-12-27).
