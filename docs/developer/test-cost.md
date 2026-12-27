@@ -7436,3 +7436,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `identity` | one read of a token's row in the test of R-AUTH-045 there was | one statement | none | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the rules are the same for every format.
+
+## 361. What the levels of the malware walk below the third add (GAP-24, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/unpack` | `TestR_MAL_007_AStreamBelowTheThirdLevelIsDecompressed`, `TestR_MAL_008_ASeventeenthLevelIsUnpackDepth`, `TestR_MAL_008_TheOpenStreamsHoldAtMostThreeWindows`; seven cases in `TestR_MAL_008_AFourthLevelIsUnpackDepth`, one more in `TestR_MAL_007_AZipInAZipIsReadMemberByMember` | 0.6 s together | nested archives of under 10 KiB, built by the test | 0.6 s in the job `unit` |
+| Unit, `internal/malware/unpack` | `TestR_MAL_007_ContentThatOnlyLooksLikeATarIsHandedOnAsItIs`, `TestR_MAL_007_ATarIsOneHoweverItStatesItsChecksum` | under 0.01 s | bytes | none measurable |
+
+No client, no integration and no end-to-end case: the walk is a function of a stream. With 25 formats nothing grows: the levels are the
+walk's, whatever format holds the artifact. The survey of real archives and the runs for memory were measurements, run once
+([Q-MAL-32960](../spec/malware-scanning.md#q-mal-32960--a-compressed-file-and-a-zip-below-the-third-level-are-opened)).
