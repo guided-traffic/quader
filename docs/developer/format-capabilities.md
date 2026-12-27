@@ -406,8 +406,8 @@ Exposure rules: a dash refuses a rule on the format, and an endpoint with `expos
 | `rpm` | `epel` | EPEL | `https://dl.fedoraproject.org/pub/epel/` | – | – | – |
 | `rpm` | `opensuse` | openSUSE | `https://downloadcontentcdn.opensuse.org/` | – | – | – |
 | `rubygems` | `rubygems` | rubygems.org | `https://rubygems.org/` | `index.rubygems.org` | yes | – |
-| `terraform` | `terraform-registry` | Terraform Registry | `https://registry.terraform.io/` | `releases.hashicorp.com`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`, `codeload.github.com` | yes | – |
-| `terraform` | `opentofu-registry` | OpenTofu Registry | `https://registry.opentofu.org/` | `api.opentofu.org`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`, `codeload.github.com` | – | – |
+| `terraform` | `terraform-registry` | Terraform Registry | `https://registry.terraform.io/` | `releases.hashicorp.com`, `github.com`, `codeload.github.com` | yes | – |
+| `terraform` | `opentofu-registry` | OpenTofu Registry | `https://registry.opentofu.org/` | `api.opentofu.org`, `github.com`, `codeload.github.com` | – | – |
 | `vsx` | `open-vsx` | Open VSX | `https://open-vsx.org/` | `openvsx.eclipsecontent.org` | yes | – |
 
 This page is generated from the registered formats (`internal/formats/all`) by `go generate ./internal/manual`; change the source, not the page.

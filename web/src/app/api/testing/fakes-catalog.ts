@@ -168,8 +168,6 @@ export const TERRAFORM_PRESETS: readonly UpstreamPreset[] = [
     extraHosts: [
       { pattern: 'releases.hashicorp.com', sendCredentials: false },
       { pattern: 'github.com', sendCredentials: false },
-      { pattern: 'objects.githubusercontent.com', sendCredentials: false },
-      { pattern: 'release-assets.githubusercontent.com', sendCredentials: false },
       { pattern: 'codeload.github.com', sendCredentials: false },
     ],
     default: true,
@@ -181,8 +179,6 @@ export const TERRAFORM_PRESETS: readonly UpstreamPreset[] = [
     extraHosts: [
       { pattern: 'api.opentofu.org', sendCredentials: false },
       { pattern: 'github.com', sendCredentials: false },
-      { pattern: 'objects.githubusercontent.com', sendCredentials: false },
-      { pattern: 'release-assets.githubusercontent.com', sendCredentials: false },
       { pattern: 'codeload.github.com', sendCredentials: false },
     ],
     default: false,

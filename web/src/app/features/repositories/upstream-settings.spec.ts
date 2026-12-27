@@ -604,14 +604,12 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       expect(hostRows(r.root).map((h) => h.pattern)).toEqual([
         'releases.hashicorp.com',
         'github.com',
-        'objects.githubusercontent.com',
-        'release-assets.githubusercontent.com',
         'codeload.github.com',
         'gitlab.com',
         'www.googleapis.com',
         'storage.googleapis.com',
       ]);
-      expect(hostRows(r.root).slice(5)).toEqual([
+      expect(hostRows(r.root).slice(3)).toEqual([
         { pattern: 'gitlab.com', send: false },
         { pattern: 'www.googleapis.com', send: false },
         { pattern: 'storage.googleapis.com', send: false },

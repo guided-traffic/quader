@@ -94,7 +94,9 @@ func (Format) Descriptor() formats.Descriptor {
 			// access of remote.sources (R-TF-017, Q-TF-105 to Q-TF-107).
 			SourceAccess: true,
 			// The public registries as one-click choices (R-TF-018): the hosts their download answers name for the zips, SHA256SUMS
-			// and its signature, which receive no credential of the remote. The Terraform Registry's terms bound it to a cache of what
+			// and its signature (releases.hashicorp.com, github.com), and codeload.github.com, where a remote fetches a module whose
+			// location names a GitHub repository. None receives the credential of the remote. The host a GitHub release redirects to is
+			// not listed: no answer names it, and a redirect is followed without the credential (R-REPO-039, Q-TF-8650). The Terraform Registry's terms bound it to a cache of what
 			// is installed (Q-TF-13); no format of Quader mirrors a provider registry whole.
 			UpstreamPresets: []catalog.UpstreamPreset{
 				{
@@ -102,8 +104,6 @@ func (Format) Descriptor() formats.Descriptor {
 					ExtraHosts: []catalog.PresetHost{
 						{Pattern: "releases.hashicorp.com"},
 						{Pattern: "github.com"},
-						{Pattern: "objects.githubusercontent.com"},
-						{Pattern: "release-assets.githubusercontent.com"},
 						{Pattern: "codeload.github.com"},
 					},
 				},
@@ -113,8 +113,6 @@ func (Format) Descriptor() formats.Descriptor {
 					ExtraHosts: []catalog.PresetHost{
 						{Pattern: "api.opentofu.org"},
 						{Pattern: "github.com"},
-						{Pattern: "objects.githubusercontent.com"},
-						{Pattern: "release-assets.githubusercontent.com"},
 						{Pattern: "codeload.github.com"},
 					},
 				},

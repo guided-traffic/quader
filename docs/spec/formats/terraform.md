@@ -1187,17 +1187,26 @@ Status: **Built** (TF-6), without the mirror mode of the OpenTofu preset
 
 | Preset | Upstream URL | Extra hosts the fill may reach | Modes |
 |---|---|---|---|
-| Terraform Registry | `https://registry.terraform.io/` | `releases.hashicorp.com`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`, `codeload.github.com` | `pullThrough` only |
-| OpenTofu Registry | `https://registry.opentofu.org/` | `api.opentofu.org` (the documentation, R-TF-024), `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`, `codeload.github.com` | `pullThrough`, `mirror` |
+| Terraform Registry | `https://registry.terraform.io/` | `releases.hashicorp.com`, `github.com`, `codeload.github.com` | `pullThrough` only |
+| OpenTofu Registry | `https://registry.opentofu.org/` | `api.opentofu.org` (the documentation, R-TF-024), `github.com`, `codeload.github.com` | `pullThrough`, `mirror` |
 
 - The creation form offers both as one-click choices, with the connection test (`GET /.well-known/terraform.json` of the upstream).
 - The Terraform Registry preset carries the sentence that its terms limit use to Terraform and forbid storing a significant portion of
   its content; it offers no mirror mode ([Q-TF-13](#q-tf-13--registryterraformio-is-a-pull-through-preset-with-its-terms-and-no-mirror)).
 - Another registry (GitLab's, HCP Terraform, another Quader) is a remote with its URL and an optional bearer token as the remote's
   credential (R-REPO-024); the fill sends it to the upstream's API host only, never to the extra hosts.
-- The extra hosts of a preset are those its download answers were seen to name on 2026-12-10 (`releases.hashicorp.com`, a GitHub release
-  for registry.opentofu.org); the GitHub release-asset hosts a redirect reaches are not verified and are confirmed by TF-6 against the
-  live answers once.
+- The extra hosts of a preset are those its registry's answers name, read once on 2026-12-27
+  ([Q-TF-8650](#q-tf-8650--a-preset-lists-the-hosts-an-answer-names-not-those-a-redirect-reaches)):
+
+  | Host | Named by |
+  |---|---|
+  | `releases.hashicorp.com` | `download_url`, `shasums_url` and `shasums_signature_url` of the Terraform Registry for `hashicorp/random` |
+  | `github.com` | the same three fields of the Terraform Registry for `integrations/github` and of the OpenTofu Registry for `hashicorp/random` |
+  | `codeload.github.com` | no answer: Quader fetches a module there whose location names a GitHub repository (R-TF-017) |
+  | `api.opentofu.org` | no answer: the documentation of a provider (R-TF-024) |
+
+  A release's zip at `github.com` answers `302` with a `Location` on `release-assets.githubusercontent.com`. That host needs no entry: a
+  redirect is followed without the credential ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-039).
 
 Acceptance criteria:
 
@@ -1211,8 +1220,8 @@ Acceptance criteria:
   through the stored-secret path. Metadata is cached 600 s and a missing version 300 s
   ([Q-TF-42](#q-tf-42--a-remotes-documents-live-600-s-and-a-missing-version-300-s)). Tested by
   `TestR_TF_018_TheTokenOfARemoteReachesTheRegistryAndNoReleaseHost` (integration area `terraformremote`: the connection test, and the token
-  at the registry and never at the release host) and the screen's unit test. The extra hosts of the live registries' answers are not
-  confirmed against a live answer (H-3040).
+  at the registry and never at the release host) and the screen's unit test. The lists are held by
+  `TestR_TF_018_ThePresetsListTheHostsOfTheRegistriesAnswers` (unit).
 
 ### R-TF-019 · Include and exclude patterns
 Priority: **P2** · Covers: PKG-TF-013
@@ -3452,6 +3461,24 @@ each in its latest version, hold (measured on 2026-12-24 from their central dire
 | (b) A bound of its own, such as 1,000 | Fourteen times the largest known | A number fitted to the providers of a day again; the record of folders would still grow with the depth of the names |
 
 **Choice:** (a). **Applied in the spec:** R-TF-006.
+
+### Q-TF-8650 · A preset lists the hosts an answer names, not those a redirect reaches
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-33) — selected from the options below; it stands until the owner
+objects.
+
+Context: both presets listed `objects.githubusercontent.com` and `release-assets.githubusercontent.com` for the redirect of a GitHub release.
+An extra host is a host a document of the upstream may send the remote to (R-REPO-043). No answer names either; the second is the
+`Location` of a release's download, the first appeared nowhere.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Leave both out (chosen)** | The list says where an answer may send the remote, and no more; a redirect is followed as before; the preset of GitHub's releases lists none either ([Q-GENERIC-41](generic.md#q-generic-41--githubs-release-downloads-are-the-generic-formats-well-known-upstream)) | A registry that some day names the asset host itself needs an entry |
+| (b) Leave out the first alone | The host a redirect does reach stays visible in the form | An entry with no effect on the fill, which allows an answer to name it |
+
+**Choice:** (a) Leave both out.
+
+**Applied in the spec:** R-TF-018.
 
 ## What this does not cover
 

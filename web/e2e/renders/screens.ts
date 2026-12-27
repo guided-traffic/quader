@@ -3752,7 +3752,7 @@ async function* terraformSourcesForm(page: Page): AsyncGenerator<string> {
   const choices = page.locator('main quader-source-hosts');
   await choices.getByRole('button', { name: 'GitLab' }).click();
   await choices.getByRole('button', { name: 'Amazon S3', exact: true }).click();
-  await expect(page.locator('main #f-remote-extraHosts-7')).toHaveValue('s3.*.amazonaws.com');
+  await expect(page.locator('main #f-remote-extraHosts-5')).toHaveValue('s3.*.amazonaws.com');
   await page.locator('main #upstream-hosts-label').scrollIntoViewIfNeeded();
   yield 'source-hosts';
 }

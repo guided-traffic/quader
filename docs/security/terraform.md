@@ -157,7 +157,7 @@ zip stored ──▶ job (queue index) ──▶ api.opentofu.org index.json ─
   credential never goes there. A remote whose extra hosts lack the host, or whose egress rules refuse it, sends nothing, and the job
   fails without retries. The requests are the remote's background requests, so the offline switch, the outbound proxy and its TLS
   settings apply as to a fill. The host is in the preset's list for every remote of it, so a download answer of the registry may also
-  name it (the class of [H-3040](#h-3040--the-extra-hosts-of-the-two-presets-are-not-confirmed-against-the-registries-live-answers)).
+  name it.
 - **What a fetched page may carry.** Whatever the provider's authors wrote in the `docs/` of their repository at the tag, as the
   registry copied it: Markdown with links anywhere and images. It is read as the publish's pages are: bytes that are no UTF-8 and a NUL
   are replaced, the front matter is read by the small parser of the publish, title, subcategory and description are bounded (512, 256
@@ -558,13 +558,6 @@ credentials block of the mirror's host in every case. The snippet `terraform.con
 shell ends, until the reader removes the block or the token expires; a backup of the home or a second user with the reader's rights reads
 it. A host on 443 takes `TF_TOKEN_<host>` instead and writes nothing. In a CI job the block is in the job's home and the token is revoked
 as the job's last step; a job that fails before that step leaves the token valid until its lifetime ends (R-CI-016).
-
-### H-3040 · The extra hosts of the two presets are not confirmed against the registries' live answers
-
-Live with R-TF-018 (TF-6), for a remote of either preset. The hosts are those the download answers were seen to name on 2026-12-10;
-the GitHub release-asset hosts a redirect reaches are not verified. A host the live answers name and the list lacks refuses the fill
-(the egress rule, a failure and not an exposure); a host the list names and the registry never uses lets a download answer of that
-registry send the remote there. The zip is still held to the verified `SHA256SUMS`.
 
 ### H-3042 · An upstream that returns no keys is trusted on its TLS connection alone
 
