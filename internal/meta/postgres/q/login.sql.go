@@ -11,6 +11,42 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const advanceBreakGlassKeyCounter = `-- name: AdvanceBreakGlassKeyCounter :many
+INSERT INTO break_glass_key_counter AS c (credential_id, sign_count)
+VALUES ($1::bytea, $2::bigint)
+ON CONFLICT (credential_id) DO UPDATE SET sign_count = EXCLUDED.sign_count, updated_at = now()
+ WHERE c.sign_count < EXCLUDED.sign_count OR (c.sign_count = 0 AND EXCLUDED.sign_count = 0)
+RETURNING c.sign_count
+`
+
+type AdvanceBreakGlassKeyCounterParams struct {
+	CredentialID []byte
+	SignCount    int64
+}
+
+// The signature counter of an accepted security-key assertion (R-AUTH-048, Q-AUTH-20124): one row comes back when it is the
+// credential's first or grew, or when the authenticator keeps none (0 after 0); none when it did not grow, and then the stored value,
+// the highest seen, stays.
+func (q *Queries) AdvanceBreakGlassKeyCounter(ctx context.Context, arg AdvanceBreakGlassKeyCounterParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, advanceBreakGlassKeyCounter, arg.CredentialID, arg.SignCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var sign_count int64
+		if err := rows.Scan(&sign_count); err != nil {
+			return nil, err
+		}
+		items = append(items, sign_count)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const breakGlassFingerprintKey = `-- name: BreakGlassFingerprintKey :many
 SELECT sealed_key FROM break_glass_fingerprint_key
 `

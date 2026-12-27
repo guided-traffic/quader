@@ -183,13 +183,13 @@ func configuredAccounts(cfg *config.Config) repository.ConfiguredAccounts {
 	return out
 }
 
-// endRemovedLoginProviders ends what a login provider that auth.oidc.providers no longer lists created, in one transaction of the
-// migration session (R-AUTH-009): its sessions end and are withdrawn, and the memberships its group synchronization wrote are
+// endRemovedLoginProviders ends what a login provider that auth.oidc.providers no longer lists created, in one transaction (R-AUTH-009): its sessions end and are withdrawn, and the memberships its group synchronization wrote are
 // deleted, each with its event and the change of the area auth, as a CI issuer removed from ci.issuers revokes its tokens. The
-// migration is the one writer, so replicas of two releases during a rolling update never end the sessions of a provider the newer
-// one adds; a replica refuses a session of a provider it does not list (session.Options.Providers). It runs always, also with no
-// provider: then every provider's sessions and memberships end.
-func endRemovedLoginProviders(ctx context.Context, s *postgres.MigrationSession, changes *cluster.Changes, recorder audit.Recorder, cfg *config.Config, log *slog.Logger) error {
+// migration writes before the pods roll, and a worker repeats it once after its start, when no live replica lists the provider any more
+// (removedProviders): a sign-in the last older replica answered after the migration ends then. A replica refuses a session of a
+// provider it does not list (session.Options.Providers). It runs always, also with no provider: then every provider's sessions and
+// memberships end.
+func endRemovedLoginProviders(ctx context.Context, s meta.Runner, changes *cluster.Changes, recorder audit.Recorder, cfg *config.Config, log *slog.Logger) error {
 	configured := slices.Sorted(maps.Keys(cfg.Auth.OIDC.Providers))
 	actor := authz.ConfigurationActor()
 	var sessions map[string]int

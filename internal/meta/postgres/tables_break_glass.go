@@ -10,4 +10,6 @@ func init() {
 	// 00210_break_glass_security_keys (R-AUTH-048): transient. A used challenge matters for two minutes, and a restore ends every
 	// session anyway.
 	tables.Register("break_glass_challenge_used", tables.Transient, tables.Options{})
+	// 00377_break_glass_key_counter (R-AUTH-048): data. A restored counter is at most behind the key's, so the next sign-in passes.
+	tables.Register("break_glass_key_counter", tables.Data, tables.Options{})
 }

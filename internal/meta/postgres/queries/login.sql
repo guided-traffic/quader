@@ -561,3 +561,13 @@ UPDATE cli_login SET expires_at = created_at
 -- name: CLILoginWithdrawAll :exec
 -- CLILoginWithdraw for everybody, with the end of every session (R-AUTH-015).
 UPDATE cli_login SET expires_at = created_at WHERE status = 'approved';
+
+-- name: AdvanceBreakGlassKeyCounter :many
+-- The signature counter of an accepted security-key assertion (R-AUTH-048, Q-AUTH-20124): one row comes back when it is the
+-- credential's first or grew, or when the authenticator keeps none (0 after 0); none when it did not grow, and then the stored value,
+-- the highest seen, stays.
+INSERT INTO break_glass_key_counter AS c (credential_id, sign_count)
+VALUES (sqlc.arg(credential_id)::bytea, sqlc.arg(sign_count)::bigint)
+ON CONFLICT (credential_id) DO UPDATE SET sign_count = EXCLUDED.sign_count, updated_at = now()
+ WHERE c.sign_count < EXCLUDED.sign_count OR (c.sign_count = 0 AND EXCLUDED.sign_count = 0)
+RETURNING c.sign_count;

@@ -28,13 +28,13 @@ DELETE FROM cluster_change c
 -- measurement of the period since its previous heartbeat (Q-OPS-175). draining is the last state of an instance: a heartbeat
 -- that was under way when the drain marked the row does not turn it back (Q-HA-308).
 INSERT INTO replica (instance_uid, name, version, revision, roles, state, checks, leases,
-                     secret_key_ids, active_secret_key_id, node, valkey, pool, runtime, object_store, job_slots, started_at, heartbeat_at)
+                     secret_key_ids, active_secret_key_id, node, valkey, pool, runtime, object_store, job_slots, login_providers, started_at, heartbeat_at)
 VALUES (sqlc.arg(instance_uid)::text::uuid, sqlc.arg(name)::text, sqlc.arg(version)::text, sqlc.arg(revision)::text,
         sqlc.arg(roles)::text[], sqlc.arg(state)::text, sqlc.arg(checks)::text::jsonb, sqlc.arg(leases)::text::jsonb,
         sqlc.arg(secret_key_ids)::text[], sqlc.arg(active_secret_key_id)::text,
         NULLIF(sqlc.arg(node)::text, ''), sqlc.arg(valkey)::text::jsonb, NULLIF(sqlc.arg(pool)::text, ''),
         sqlc.arg(runtime)::text::jsonb, sqlc.arg(object_store)::text::jsonb, sqlc.arg(job_slots)::text::jsonb,
-        sqlc.arg(started_at)::timestamptz, now())
+        sqlc.arg(login_providers)::text[], sqlc.arg(started_at)::timestamptz, now())
 ON CONFLICT (instance_uid) DO UPDATE
    SET state = CASE WHEN replica.state = 'draining' THEN replica.state ELSE EXCLUDED.state END, checks = EXCLUDED.checks, leases = EXCLUDED.leases,
        secret_key_ids = EXCLUDED.secret_key_ids, active_secret_key_id = EXCLUDED.active_secret_key_id,
@@ -72,6 +72,15 @@ SELECT count(*)::int AS live
   FROM replica
  WHERE heartbeat_at >= now() - make_interval(secs => sqlc.arg(stale_secs)::float8)
    AND roles && ARRAY['packages', 'web', 'all']::text[];
+
+-- name: LoginProvidersListedElsewhere :one
+-- The login providers outside configured that a live replica serving sign-ins still lists (R-AUTH-009, Q-AUTH-20123): while there is
+-- one, a sign-in through it can still open a session. A draining replica counts until its row is gone.
+SELECT COALESCE(array_agg(DISTINCT p ORDER BY p), '{}')::text[] AS providers
+  FROM replica r, unnest(r.login_providers) p
+ WHERE r.heartbeat_at >= now() - make_interval(secs => sqlc.arg(stale_secs)::float8)
+   AND r.roles && ARRAY['api', 'web', 'all']::text[]
+   AND NOT p = ANY(sqlc.arg(configured)::text[]);
 
 -- name: ValkeyPrimaryViews :one
 -- quader_valkey_primary_views (R-OPS-007, R-HA-045): the distinct primaries the live replicas name in their registry rows.

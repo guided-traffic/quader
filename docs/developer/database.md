@@ -477,6 +477,7 @@ long reader).
 | `auth_lockout` | The local administrator lockout, the only limiter counted in PostgreSQL (R-AUTH-038); one row `account_key = 'break-glass'` | `failures`, `window_started_at`, `locked_until` | data |
 | `break_glass_password` (00178) | The local administrator's passwords the replicas mounted, as HMAC-SHA-256 under the sealed key of `break_glass_fingerprint_key`; the highest `generation` is the newest; `ui_session.break_glass_generation` names a session's (Q-AUTH-610) | `generation`, `fingerprint` (unique), `first_seen_at` | data |
 | `break_glass_challenge_used` (00210) | The security-key challenges a local administrator sign-in has used, by SHA-256, claimed in one statement before the password is verified, so an assertion is accepted once on whichever replica (R-AUTH-048, Q-AUTH-618); the claim deletes the expired rows, so the table holds at most two minutes of challenges | `challenge_sha256`, `expires_at` | transient |
+| `break_glass_key_counter` (00377) | The highest signature counter each of the local administrator's security keys has reported, so a key that exists twice shows (R-AUTH-048, Q-AUTH-20124) | `credential_id`, `sign_count` | data |
 
 Provider configuration, the local administrator's password and security keys, and the other limiters (credential failures, flow starts, wrong
 device codes) have no table: the first three are YAML and mounted files (R-AUTH-004, R-AUTH-014, R-AUTH-048), the limiters are
@@ -875,6 +876,13 @@ main installation's time of its last report of cache hits and of the last downlo
 deleted registration: what its rejection reads, no foreign key (export class `data`). Written by `BastionDeletedTokensKeep` before the
 registration's principal goes, read by `BastionDeletedTokenBySecret` only when `api_token` holds no such token, deleted by `token-cleanup`.
 Queries in [bastion_registration.sql](../../internal/meta/postgres/queries/bastion_registration.sql). Expand phase only.
+
+**00377_break_glass_key_counter** ([identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-048, Q-AUTH-20124;
+R-AUTH-009, Q-AUTH-20123): `break_glass_key_counter` (`credential_id` as the key, the highest signature counter `sign_count` seen,
+`updated_at`; export class `data`, [tables_break_glass.go](../../internal/meta/postgres/tables_break_glass.go)), raised and compared in
+one statement by `AdvanceBreakGlassKeyCounter` of [login.sql](../../internal/meta/postgres/queries/login.sql); and
+`replica.login_providers`, the IDs of the providers a replica lists, read by `LoginProvidersListedElsewhere` of
+[cluster.sql](../../internal/meta/postgres/queries/cluster.sql). Expand phase only.
 
 **00209_runtime_end_of_life** ([vulnerability-scanning.md](../spec/vulnerability-scanning.md) R-VULN-038, R-VULN-056, Q-VULN-304):
 `runtime_eol_line` (`product`, `line`, `release_date`, `eol_from`, `latest`; the lines of the source `eol`, replaced as a whole by an

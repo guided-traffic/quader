@@ -45,6 +45,8 @@ type ReplicaIdentity struct {
 	// stored-secret key ring (R-ARCH-021): IDs only, never key material.
 	SecretKeyIDs      []string
 	ActiveSecretKeyID string
+	// LoginProviders are the IDs of auth.oidc.providers the replica lists (R-AUTH-009).
+	LoginProviders []string
 }
 
 // ReplicaCheck is the last result of one check as the row stores it.
@@ -325,12 +327,16 @@ func upsertParams(id ReplicaIdentity, snap ReplicaSnapshot, held []HeldInfo) (q.
 	if keyIDs == nil {
 		keyIDs = []string{}
 	}
+	providers := id.LoginProviders
+	if providers == nil {
+		providers = []string{}
+	}
 	return q.UpsertReplicaParams{
 		InstanceUid: id.UID, Name: id.Name, Version: id.Version, Revision: id.Revision,
 		Roles: []string{id.Role}, State: snap.State, Checks: string(checks), Leases: string(leases),
 		SecretKeyIds: keyIDs, ActiveSecretKeyID: id.ActiveSecretKeyID, Node: id.Node,
 		Valkey: valkey, Pool: id.Pool, Runtime: string(runtime), ObjectStore: objectStore, JobSlots: string(jobSlots),
-		StartedAt: pgtype.Timestamptz{Time: id.StartedAt, Valid: true},
+		LoginProviders: providers, StartedAt: pgtype.Timestamptz{Time: id.StartedAt, Valid: true},
 	}, nil
 }
 

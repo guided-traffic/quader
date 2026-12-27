@@ -4,6 +4,7 @@ package coordination
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -267,13 +268,13 @@ func TestReplicaRegistryRoles(t *testing.T) {
 	e := newEnv(t)
 	sys := defaultSystem()
 	host := e.newReplica("roles-host", replicaOpts{role: "web", sys: sys})
-	register := func(name, role, pool string) *cluster.Registry {
+	register := func(name, role, pool string, providers ...string) *cluster.Registry {
 		t.Helper()
 		reg, err := cluster.NewRegistry(cluster.RegistryOptions{
 			DB: host.db.ControlPool(),
 			Identity: cluster.ReplicaIdentity{
 				UID: uuidV4(), Name: name, Version: "0.1.0", Revision: "it", Role: role, Pool: pool, StartedAt: time.Now(),
-				SecretKeyIDs: []string{"k1"}, ActiveSecretKeyID: "k1",
+				SecretKeyIDs: []string{"k1"}, ActiveSecretKeyID: "k1", LoginProviders: providers,
 			},
 			Config: sys, WatchdogTimeout: 30 * time.Second, Log: quiet,
 		})
@@ -346,6 +347,29 @@ func TestReplicaRegistryRoles(t *testing.T) {
 		})
 		if err == nil {
 			t.Fatal("the role fetch registered")
+		}
+	})
+
+	t.Run("R-AUTH-009 the providers live api replicas list beyond the configured ones; a worker and a lost replica count for nothing", func(t *testing.T) {
+		e := e.at(t)
+		others := func(configured ...string) string {
+			got, err := cluster.LoginProvidersElsewhere(context.Background(), host.db.Main(), sys, configured)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return strings.Join(got, ",")
+		}
+		register("providers-wk", "worker", "", "of-a-worker")
+		register("providers-api", "api", "", "corp", "old").StopHeartbeat()
+		if got := others("corp"); got != "old" {
+			t.Fatalf("listed elsewhere: %q, want old", got)
+		}
+		if got := others(); got != "corp,old" {
+			t.Fatalf("listed elsewhere with no provider configured: %q, want corp,old", got)
+		}
+		e.exec(`UPDATE replica SET heartbeat_at = now() - interval '1 hour' WHERE name = 'providers-api'`)
+		if got := others("corp"); got != "" {
+			t.Fatalf("listed elsewhere after the replica was lost: %q", got)
 		}
 	})
 }

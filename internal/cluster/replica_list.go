@@ -122,3 +122,14 @@ func runtimeOf(raw []byte) *ReplicaRuntime {
 func PruneReplicas(ctx context.Context, db q.DBTX, staleFor, signedOffAfter time.Duration) (int64, error) {
 	return q.New(db).PruneReplicas(ctx, q.PruneReplicasParams{StaleSecs: staleFor.Seconds(), SignedOffSecs: signedOffAfter.Seconds()})
 }
+
+// LoginProvidersElsewhere returns the login providers outside configured that a live replica serving sign-ins still lists
+// (R-AUTH-009): while there is one, a sign-in through it can still open a session.
+func LoginProvidersElsewhere(ctx context.Context, db q.DBTX, sys config.System, configured []string) ([]string, error) {
+	if configured == nil {
+		configured = []string{}
+	}
+	return q.New(db).LoginProvidersListedElsewhere(ctx, q.LoginProvidersListedElsewhereParams{
+		StaleSecs: sys.HeartbeatStaleAfter.Seconds(), Configured: configured,
+	})
+}

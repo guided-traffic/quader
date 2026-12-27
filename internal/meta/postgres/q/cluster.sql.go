@@ -124,7 +124,7 @@ func (q *Queries) ListClusterEpochs(ctx context.Context, areas []string) ([]Clus
 }
 
 const listReplicas = `-- name: ListReplicas :many
-SELECT r.instance_uid, r.name, r.version, r.revision, r.roles, r.state, r.checks, r.leases, r.secret_key_ids, r.active_secret_key_id, r.node, r.valkey, r.pool, r.started_at, r.heartbeat_at, r.runtime, r.object_store, r.job_slots, (r.heartbeat_at < now() - make_interval(secs => $1::float8))::bool AS lost
+SELECT r.instance_uid, r.name, r.version, r.revision, r.roles, r.state, r.checks, r.leases, r.secret_key_ids, r.active_secret_key_id, r.node, r.valkey, r.pool, r.started_at, r.heartbeat_at, r.runtime, r.object_store, r.job_slots, r.login_providers, (r.heartbeat_at < now() - make_interval(secs => $1::float8))::bool AS lost
   FROM replica r
  WHERE NOT (r.state = 'draining' AND r.heartbeat_at < now() - make_interval(secs => $1::float8))
  ORDER BY r.roles, r.name
@@ -149,6 +149,7 @@ type ListReplicasRow struct {
 	Runtime           json.RawMessage
 	ObjectStore       json.RawMessage
 	JobSlots          json.RawMessage
+	LoginProviders    []string
 	Lost              bool
 }
 
@@ -183,6 +184,7 @@ func (q *Queries) ListReplicas(ctx context.Context, staleSecs float64) ([]ListRe
 			&i.Runtime,
 			&i.ObjectStore,
 			&i.JobSlots,
+			&i.LoginProviders,
 			&i.Lost,
 		); err != nil {
 			return nil, err
@@ -274,6 +276,28 @@ func (q *Queries) ListScannerReplicas(ctx context.Context, staleSecs float64) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const loginProvidersListedElsewhere = `-- name: LoginProvidersListedElsewhere :one
+SELECT COALESCE(array_agg(DISTINCT p ORDER BY p), '{}')::text[] AS providers
+  FROM replica r, unnest(r.login_providers) p
+ WHERE r.heartbeat_at >= now() - make_interval(secs => $1::float8)
+   AND r.roles && ARRAY['api', 'web', 'all']::text[]
+   AND NOT p = ANY($2::text[])
+`
+
+type LoginProvidersListedElsewhereParams struct {
+	StaleSecs  float64
+	Configured []string
+}
+
+// The login providers outside configured that a live replica serving sign-ins still lists (R-AUTH-009, Q-AUTH-20123): while there is
+// one, a sign-in through it can still open a session. A draining replica counts until its row is gone.
+func (q *Queries) LoginProvidersListedElsewhere(ctx context.Context, arg LoginProvidersListedElsewhereParams) ([]string, error) {
+	row := q.db.QueryRow(ctx, loginProvidersListedElsewhere, arg.StaleSecs, arg.Configured)
+	var providers []string
+	err := row.Scan(&providers)
+	return providers, err
 }
 
 const pruneClusterChanges = `-- name: PruneClusterChanges :execrows
@@ -431,13 +455,13 @@ func (q *Queries) SetReplicaState(ctx context.Context, arg SetReplicaStateParams
 
 const upsertReplica = `-- name: UpsertReplica :exec
 INSERT INTO replica (instance_uid, name, version, revision, roles, state, checks, leases,
-                     secret_key_ids, active_secret_key_id, node, valkey, pool, runtime, object_store, job_slots, started_at, heartbeat_at)
+                     secret_key_ids, active_secret_key_id, node, valkey, pool, runtime, object_store, job_slots, login_providers, started_at, heartbeat_at)
 VALUES ($1::text::uuid, $2::text, $3::text, $4::text,
         $5::text[], $6::text, $7::text::jsonb, $8::text::jsonb,
         $9::text[], $10::text,
         NULLIF($11::text, ''), $12::text::jsonb, NULLIF($13::text, ''),
         $14::text::jsonb, $15::text::jsonb, $16::text::jsonb,
-        $17::timestamptz, now())
+        $17::text[], $18::timestamptz, now())
 ON CONFLICT (instance_uid) DO UPDATE
    SET state = CASE WHEN replica.state = 'draining' THEN replica.state ELSE EXCLUDED.state END, checks = EXCLUDED.checks, leases = EXCLUDED.leases,
        secret_key_ids = EXCLUDED.secret_key_ids, active_secret_key_id = EXCLUDED.active_secret_key_id,
@@ -462,6 +486,7 @@ type UpsertReplicaParams struct {
 	Runtime           string
 	ObjectStore       string
 	JobSlots          string
+	LoginProviders    []string
 	StartedAt         pgtype.Timestamptz
 }
 
@@ -488,6 +513,7 @@ func (q *Queries) UpsertReplica(ctx context.Context, arg UpsertReplicaParams) er
 		arg.Runtime,
 		arg.ObjectStore,
 		arg.JobSlots,
+		arg.LoginProviders,
 		arg.StartedAt,
 	)
 	return err

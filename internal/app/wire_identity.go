@@ -102,6 +102,9 @@ func (a *App) wireIdentity(ctx context.Context, in infra) (identityArea, error) 
 	if err := a.startComponent(ctx, &lastUsedComponent{tokens: tokens}); err != nil {
 		return identityArea{}, err
 	}
+	if err := a.startRemovedProviders(ctx, in); err != nil {
+		return identityArea{}, err
+	}
 	links := newFileLinks(in, recent)
 	if err := a.startComponent(ctx, &linkUsesComponent{links: links}); err != nil {
 		return identityArea{}, err

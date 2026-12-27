@@ -703,6 +703,12 @@ type BreakGlassFingerprintKey struct {
 	SealedKey string
 }
 
+type BreakGlassKeyCounter struct {
+	CredentialID []byte
+	SignCount    int64
+	UpdatedAt    pgtype.Timestamptz
+}
+
 type BreakGlassPassword struct {
 	Generation  int64
 	Fingerprint []byte
@@ -2580,6 +2586,7 @@ type Replica struct {
 	Runtime           json.RawMessage
 	ObjectStore       json.RawMessage
 	JobSlots          json.RawMessage
+	LoginProviders    []string
 }
 
 type RepoSigningKey struct {

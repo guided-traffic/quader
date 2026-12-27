@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/buildinfo"
@@ -127,6 +129,7 @@ func registryOptionsOn[P q.DBTX](a *App, db registryPools[P], ring *secrets.KeyR
 			UID: a.id.UID, Name: a.id.Instance, Version: bi.Version, Revision: bi.Commit, Role: a.id.Role,
 			Node: a.id.Node, Pool: a.id.Pool, StartedAt: a.startedAt,
 			SecretKeyIDs: ring.KeyIDs(), ActiveSecretKeyID: ring.ActiveKeyID(),
+			LoginProviders: slices.Sorted(maps.Keys(a.cfg.Auth.OIDC.Providers)),
 		},
 		Snapshot: a.replicaSnapshot,
 		Leases: func() []cluster.HeldInfo {
