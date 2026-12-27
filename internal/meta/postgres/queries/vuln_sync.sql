@@ -63,9 +63,10 @@ UPDATE vuln_source_state
  WHERE source = sqlc.arg(source)::text AND ecosystem = sqlc.arg(ecosystem)::text;
 
 -- name: VulnStateFailure :exec
--- A failed run keeps the previous data, records the problem and counts one more consecutive failure (R-VULN-004).
+-- A failed run keeps the previous data, records the problem and counts one more consecutive failure (R-VULN-004). The problem carries
+-- the attempted_at of this write: while the two agree, the last attempt is one whose failure is recorded (Q-VULN-16510).
 UPDATE vuln_source_state
-   SET failures = failures + 1, last_error = sqlc.arg(last_error)::jsonb, attempted_at = now()
+   SET failures = failures + 1, last_error = sqlc.arg(last_error)::jsonb || jsonb_build_object('attemptedAt', now()), attempted_at = now()
  WHERE source = sqlc.arg(source)::text AND ecosystem = sqlc.arg(ecosystem)::text;
 
 -- name: VulnStateCancelled :exec

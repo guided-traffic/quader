@@ -114,9 +114,9 @@ The backup alerts exist only with `backup.enabled: true`.
 |---|---|---|---|
 | `QuaderVulnerabilityDataStale` | W | A source has not synced within `vulnerabilities.stale_after` | The last error on [Advisory sources](../security/vulnerability-sources.md#check-that-it-works); a worker claims the queue `vuln` and reaches port 443 |
 | `QuaderVulnerabilitySyncFailing` | W | Three sync runs in a row failed | As above; `shrink_refused` or `archive_digest_mismatch`: check the source before `acceptShrink` |
-| `QuaderVulnerabilitySyncWorkerLost` | W | A sync's worker died, none succeeded in six hours | The workers' restarts (`OOMKilled`) and memory |
+| `QuaderVulnerabilitySyncWorkerLost` | W | A sync's worker died, none succeeded in six hours (`worker_lost`) | The workers' restarts (`OOMKilled`) and memory |
 | `QuaderVulnerabilityEvaluationFailing` | W | An evaluation failed or lost its worker, none succeeded in six hours | The job's error, the worker log |
-| `QuaderVulnerabilityRecordsRejected` | W | A record above a size bound was rejected this week | The worker log; raise `max_record_size` if legitimate |
+| `QuaderVulnerabilityRecordsRejected` | W | A record crossed a size bound this week | The worker log; raise `max_record_size` if legitimate |
 | `QuaderVulnerabilityRecordsInvalid` | W | Over 1 % of records failed validation in a day | The worker log, `an advisory record was rejected` |
 | `QuaderVulnerabilityMaliciousRecordRejected` | C | A malicious-package record was rejected, so it flags nothing | The worker log |
 | `QuaderVulnerabilityClaimedNameMalicious` | C | A malicious advisory names a name you treat as internal | `GET /api/v1/vulnerabilities/claimed-name-matches`; treat it as dependency confusion |

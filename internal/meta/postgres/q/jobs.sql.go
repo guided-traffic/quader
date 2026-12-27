@@ -1094,31 +1094,49 @@ UPDATE job
        finished_at = CASE expired.outcome WHEN 'queued' THEN NULL ELSE now() END
   FROM expired
  WHERE job.id = expired.id
-RETURNING job.id, job.kind, job.state, job.attempt
+RETURNING job.id, job.kind, job.queue, job.args, job.state, job.priority, job.run_at, job.attempt, job.max_attempts, job.dedup_key, job.dedup_mode, job.task, job.scheduled_for, job.target_kind, job.target_key, job.locked_by, job.locked_until, job.progress_done, job.progress_total, job.progress_unit, job.checkpoint, job.result, job.error, job.created_by, job.traceparent, job.created_at, job.started_at, job.finished_at, job.ran_by
 `
 
-type ReapJobsRow struct {
-	ID      pgtype.UUID
-	Kind    string
-	State   string
-	Attempt int32
-}
-
-// The reaper (R-ARCH-016): jobs whose lease ran out on the database's clock.
-func (q *Queries) ReapJobs(ctx context.Context, batch int32) ([]ReapJobsRow, error) {
+// The reaper (R-ARCH-016): jobs whose lease ran out on the database's clock. The rows go to the hook of their kind (KindSpec.Reaped).
+func (q *Queries) ReapJobs(ctx context.Context, batch int32) ([]Job, error) {
 	rows, err := q.db.Query(ctx, reapJobs, batch)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ReapJobsRow{}
+	items := []Job{}
 	for rows.Next() {
-		var i ReapJobsRow
+		var i Job
 		if err := rows.Scan(
 			&i.ID,
 			&i.Kind,
+			&i.Queue,
+			&i.Args,
 			&i.State,
+			&i.Priority,
+			&i.RunAt,
 			&i.Attempt,
+			&i.MaxAttempts,
+			&i.DedupKey,
+			&i.DedupMode,
+			&i.Task,
+			&i.ScheduledFor,
+			&i.TargetKind,
+			&i.TargetKey,
+			&i.LockedBy,
+			&i.LockedUntil,
+			&i.ProgressDone,
+			&i.ProgressTotal,
+			&i.ProgressUnit,
+			&i.Checkpoint,
+			&i.Result,
+			&i.Error,
+			&i.CreatedBy,
+			&i.Traceparent,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.RanBy,
 		); err != nil {
 			return nil, err
 		}

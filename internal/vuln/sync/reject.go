@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	vmetrics "github.com/guided-traffic/quader/internal/vuln/metrics"
 	"github.com/guided-traffic/quader/internal/vuln/osv"
 	"github.com/guided-traffic/quader/internal/vuln/store"
@@ -31,6 +32,8 @@ type rejection struct {
 	// limit and key are set for the size bound only; the ratio bound is fixed.
 	limit int64
 	key   string
+	// partial is true for a record that is applied without some of its listed versions: it counts as rejected and is logged as what it is.
+	partial bool
 	// validation is true for a record that failed a rule of R-VULN-006 or a row of the change file that does not parse, false
 	// for a bound of one entry.
 	validation bool
@@ -39,6 +42,27 @@ type rejection struct {
 // sizeRejection is the rejection of an entry above max_record_size.
 func sizeRejection(size, limit int64) *rejection {
 	return &rejection{reason: fmt.Sprintf("larger than %d bytes", limit), size: size, limit: limit, key: recordSizeKey}
+}
+
+// streamRejection is the rejection of a record above max_record_size that cannot be applied read as a stream either: it crosses a bound of
+// the reader, fails a rule of R-VULN-006, or broke off. It is a bound's rejection whatever stopped it, so that no record's length
+// counts towards the guard of 1 % (Q-VULN-118).
+func streamRejection(size, limit int64, err error) *rejection {
+	why := strings.TrimPrefix(err.Error(), osv.ErrRejected.Error()+": ")
+	if e, ok := errs.As(err); ok {
+		why = e.Detail
+	}
+	r := sizeRejection(size, limit)
+	r.reason += ", and not applied read as a stream: " + clean(why, 200)
+	return r
+}
+
+// partial is the note of a record above max_record_size that is applied without leftOut of its listed versions (Q-VULN-16500).
+func partial(leftOut int, size, limit int64) *rejection {
+	r := sizeRejection(size, limit)
+	r.partial = true
+	r.reason += fmt.Sprintf(", and applied without %d of the versions it lists", leftOut)
+	return r
 }
 
 // ratioRejection is the rejection of an entry that compresses by more than the fixed ratio.
@@ -60,6 +84,8 @@ type rejectLog struct {
 	// bound, invalid and malicious are the counts of the metric (Q-VULN-122): the rejections by a bound of one entry, the
 	// ones by validation, and the rejections, of either cause, whose entry is named like a malicious-package record (MAL-).
 	bound, invalid, malicious int
+	// streamed counts the records above max_record_size that were read as a stream and are applied.
+	streamed int
 }
 
 func (s *Service) newRejectLog(eco string) *rejectLog { return &rejectLog{s: s, eco: eco} }
@@ -91,7 +117,11 @@ func (l *rejectLog) add(entry, id string, r *rejection) {
 		attrs = append(attrs, "limit", r.limit, "key", r.key)
 	}
 	attrs = append(attrs, "reason", r.reason)
-	l.s.log.Warn("an advisory record was rejected", attrs...)
+	msg := "an advisory record was rejected"
+	if r.partial {
+		msg = "an advisory record was applied without some of its listed versions"
+	}
+	l.s.log.Warn(msg, attrs...)
 }
 
 // counted counts n rejections by validation that get no line of their own.
@@ -106,6 +136,10 @@ func (l *rejectLog) finish() {
 	l.s.count(store.SourceOSV, l.eco, vmetrics.RecordRejected, l.bound)
 	l.s.count(store.SourceOSV, l.eco, vmetrics.RecordInvalid, l.invalid)
 	l.s.count(store.SourceOSV, l.eco, vmetrics.RecordRejectedMalicious, l.malicious)
+	if l.streamed > 0 {
+		l.s.log.Info("advisory records above the record size were read as a stream", "source", store.SourceOSV, "ecosystem", l.eco,
+			"count", l.streamed, "key", recordSizeKey)
+	}
 	if l.n > maxRejectLines {
 		l.s.log.Warn("further advisory records were rejected and are not logged one by one",
 			"source", store.SourceOSV, "ecosystem", l.eco, "count", l.n-maxRejectLines)

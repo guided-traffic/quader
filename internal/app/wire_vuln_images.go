@@ -164,8 +164,8 @@ func (a *App) registerVulnImageJobs(r *jobs.Registry) {
 		return area.sync.RunGrypeDB(ctx, run)
 	}
 	r.RegisterKind(vuln.KindImageScan, jobs.KindSpec{Queue: vuln.QueueVuln, DedupMode: jobs.Coalesce, MaxAttempts: 3, Handler: scan})
-	r.RegisterKind(vuln.KindSyncTrivyDB, jobs.KindSpec{Queue: vuln.QueueVuln, DedupMode: jobs.Exclusive, MaxAttempts: 1, Handler: db})
-	r.RegisterKind(vuln.KindSyncGrypeDB, jobs.KindSpec{Queue: vuln.QueueVuln, DedupMode: jobs.Exclusive, MaxAttempts: 1, Handler: grypeDB})
+	r.RegisterKind(vuln.KindSyncTrivyDB, jobs.KindSpec{Queue: vuln.QueueVuln, DedupMode: jobs.Exclusive, MaxAttempts: 1, Handler: db, Reaped: a.vulnSyncLost})
+	r.RegisterKind(vuln.KindSyncGrypeDB, jobs.KindSpec{Queue: vuln.QueueVuln, DedupMode: jobs.Exclusive, MaxAttempts: 1, Handler: grypeDB, Reaped: a.vulnSyncLost})
 	for _, td := range vuln.TaskDefaults() {
 		if td.Name == vuln.TaskImageScan || td.Name == vuln.TaskSyncTrivyDB || td.Name == vuln.TaskSyncGrypeDB {
 			r.RegisterTask(td.Name, a.vulnTaskSpec(td))

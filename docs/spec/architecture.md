@@ -5576,7 +5576,8 @@ Normative rules:
   runs.
 - The reaper runs on every worker replica. Expired `running` jobs go back to `queued` with backoff
   (`run_at = now() + min(2^attempt s, 1 h)` ± 20 % jitter), or to `failed` once `max_attempts` is
-  used up.
+  used up. A kind may register a hook for that last case: the replica that ended the job calls it with the job's row, best effort
+  ([vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-16510).
 - **Release on shutdown.** On `SIGTERM` a worker stops claiming at once. Running handlers keep
   running until 5 s before the shutdown deadline (R-ARCH-024). A handler that has not finished by
   then is cancelled; it persists its checkpoint if it has one, and its job is released in one

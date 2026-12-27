@@ -397,6 +397,8 @@ const (
 	CodeSyncCancelled = "sync_cancelled"
 	// CodeSyncInterrupted: the run's context ended for another reason, such as the timeout of its job.
 	CodeSyncInterrupted = "sync_interrupted"
+	// CodeSyncWorkerLost: the worker of the run died, and the reaper ended the run's job (Q-VULN-16510).
+	CodeSyncWorkerLost = "worker_lost"
 )
 
 // <<< M4b vulnerabilities
@@ -1709,6 +1711,7 @@ var registry = []CodeInfo{
 	{CodeSyncPanicked, Internal, "Sync run panicked", "The sync run stopped on an internal fault of the worker; the log of the worker holds it. The records written before the stop stay; the next run of the ecosystem finishes their alias groups."},
 	{CodeSyncCancelled, Conflict, "Sync run cancelled", "An operator cancelled the job of the sync run. It is not counted as a failure of the source; the records written before the cancel stay, and the next run of the ecosystem finishes their alias groups."},
 	{CodeSyncInterrupted, Unavailable, "Sync run interrupted", "The sync run stopped before it ended, for a reason other than a drain, a cancel or a lost lease, such as the timeout of its job. The records written before the stop stay; the next run of the ecosystem finishes their alias groups."},
+	{CodeSyncWorkerLost, Unavailable, "Sync worker lost", "The worker that ran the sync died during the run (killed for its memory, lost with its node), and its job was ended once its lease ran out. The records written before that stay; the next run of the ecosystem finishes their alias groups. Look at the restarts of the worker pods and at their memory."},
 	// <<< M4b vulnerabilities
 	//
 	// >>> malware

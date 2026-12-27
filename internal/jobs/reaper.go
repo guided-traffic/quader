@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"runtime/debug"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/cluster"
@@ -16,7 +17,7 @@ const (
 // reaperLoop runs on every worker replica, every jobs.schedule_tick (the
 // reaper is part of the scheduler tick, R-HA-005, but needs no lease):
 // expired running jobs go back to queued with backoff, or to failed once
-// max_attempts is used up, and finished jobs older than jobs.retention are
+// max_attempts is used up, whose kind is then told (KindSpec.Reaped), and finished jobs older than jobs.retention are
 // deleted (R-ARCH-016). It is watched as jobs.reaper.
 func (w *Worker) reaperLoop() {
 	defer w.loops.Done()
@@ -48,7 +49,26 @@ func (w *Worker) Reap(ctx context.Context) (reaped int, err error) {
 		w.m.completed.WithLabelValues(r.Kind, OutcomeReaped).Inc()
 		w.log.Warn("expired job reaped", "job", r.ID.String(), "kind", r.Kind, "state", r.State, "attempt", r.Attempt)
 	}
+	w.tellReaped(ctx, rows)
 	return len(rows), nil
+}
+
+// tellReaped calls the hooks of the jobs that ended failed ([KindSpec.Reaped]), all of them within the rest of the pass.
+func (w *Worker) tellReaped(ctx context.Context, rows []q.Job) {
+	for _, r := range rows {
+		spec, _ := w.o.Registry.Kind(r.Kind)
+		if r.State != StateFailed || spec.Reaped == nil {
+			continue
+		}
+		func() {
+			defer func() {
+				if p := recover(); p != nil {
+					w.log.Error("the hook of a reaped job panicked", "job", r.ID.String(), "kind", r.Kind, "panic", p, "stack", string(debug.Stack()))
+				}
+			}()
+			spec.Reaped(ctx, fromRow(r))
+		}()
+	}
 }
 
 func (w *Worker) reap() {

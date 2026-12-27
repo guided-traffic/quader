@@ -30,6 +30,11 @@ func record(id string, pad int) []byte {
 	return []byte(fmt.Sprintf(`{"id":%q,"modified":"2026-10-01T00:00:00Z","summary":%q}`, id, strings.Repeat("x", pad)))
 }
 
+// unusable is a record of pad bytes and more that fails a rule: it has no modified time.
+func unusable(id string, pad int) []byte {
+	return []byte(fmt.Sprintf(`{"id":%q,"summary":%q}`, id, strings.Repeat("x", pad)))
+}
+
 // hexPad is text that deflates to about half its size.
 func hexPad(n int) string {
 	var b strings.Builder
@@ -115,11 +120,12 @@ func normalEntries(n int) []zipEntry {
 	return out
 }
 
-// R-VULN-004, Q-VULN-116: an entry above max_record_size is rejected, counted in rejected and records, remembered by its name and
-// logged with its size, the limit and the key, and the scan goes on with the others.
+// R-VULN-004, Q-VULN-116: an entry above max_record_size that cannot be applied read as a stream either is rejected, counted in rejected
+// and records, remembered by its name and logged with its size, the limit, the key and what stopped it, and the scan goes on with the
+// others. It is a bound's rejection, whatever rule its record fails.
 func TestR_VULN_004_AnEntryAboveTheRecordSizeIsRejectedAndTheScanGoesOn(t *testing.T) {
 	sc := newScanner(4096)
-	entries := append(normalEntries(5), zipEntry{name: "GHSA-big.json", body: record("GHSA-big", 6000)})
+	entries := append(normalEntries(5), zipEntry{name: "GHSA-big.json", body: unusable("GHSA-big", 6000)})
 	res, err := sc.scan(t, buildArchive(t, entries...))
 	if err != nil {
 		t.Fatal(err)
@@ -135,10 +141,11 @@ func TestR_VULN_004_AnEntryAboveTheRecordSizeIsRejectedAndTheScanGoesOn(t *testi
 		t.Fatalf("%d log lines: %s", len(lines), sc.buf)
 	}
 	l := lines[0]
-	size := len(record("GHSA-big", 6000))
+	size := len(unusable("GHSA-big", 6000))
 	if l["level"] != "WARN" || l["msg"] != "an advisory record was rejected" || l["source"] != "osv" || l["ecosystem"] != "npm" ||
 		l["entry"] != "GHSA-big.json" || l["id"] != "GHSA-big" || l["size"] != float64(size) || l["limit"] != float64(4096) ||
-		l["key"] != "vulnerabilities.sources.osv.max_record_size" {
+		l["key"] != "vulnerabilities.sources.osv.max_record_size" ||
+		l["reason"] != "larger than 4096 bytes, and not applied read as a stream: modified is not an RFC 3339 time" {
 		t.Errorf("log line %v", l)
 	}
 	if res.invalid != 0 {
@@ -160,9 +167,9 @@ func TestR_VULN_004_ARejectedEntryIsKnownByItsName(t *testing.T) {
 	}
 	sc := newScanner(4096)
 	data := buildArchive(t, append(normalEntries(300), []zipEntry{
-		{name: "GHSA-x.json", body: record("GHSA-x", 6000)},
-		{name: "a/GHSA-y.json", body: record("GHSA-y", 6000)},
-		{name: "..json", body: record("GHSA-w", 6000)},
+		{name: "GHSA-x.json", body: unusable("GHSA-x", 6000)},
+		{name: "a/GHSA-y.json", body: unusable("GHSA-y", 6000)},
+		{name: "..json", body: unusable("GHSA-w", 6000)},
 		{name: "GHSA-z.json", body: []byte(`{"id":"not valid!","modified":"2026-10-01T00:00:00Z"}`)},
 		{name: "GHSA-v.json", body: []byte(`not json`)},
 	}...)...)
@@ -216,7 +223,7 @@ func TestR_VULN_004_RejectionsAreLoggedOneByOneUpToAHundred(t *testing.T) {
 	var entries []zipEntry
 	for i := range 150 {
 		id := fmt.Sprintf("GHSA-big-%03d", i)
-		entries = append(entries, zipEntry{name: id + ".json", body: record(id, 5000)})
+		entries = append(entries, zipEntry{name: id + ".json", body: unusable(id, 5000)})
 	}
 	res, err := sc.scan(t, buildArchive(t, entries...))
 	if err != nil {
@@ -348,7 +355,10 @@ func TestR_VULN_004_TheBatchCutDigestFollowsTheRecordsThatPass(t *testing.T) {
 	if again := cutDigest(metas("a", "b", "c"), []int{3}); again != base {
 		t.Error("the same cut has two digests")
 	}
+	kept := metas("a", "b", "c")
+	kept[1].sha[0] = 1
 	for name, other := range map[string]string{
+		"a part of a record": cutDigest(kept, []int{3}),
 		"a record left out":  cutDigest(metas("a", "c"), []int{2}),
 		"another order":      cutDigest(metas("a", "c", "b"), []int{3}),
 		"other batch ends":   cutDigest(metas("a", "b", "c"), []int{1, 3}),
@@ -368,7 +378,7 @@ func TestR_VULN_004_TheGuardCountsValidationRejectionsAndStopsTheScanEarly(t *te
 	var entries []zipEntry
 	for i := range 20 { // bound rejections: not counted by the guard
 		id := fmt.Sprintf("GHSA-big-%03d", i)
-		entries = append(entries, zipEntry{name: id + ".json", body: record(id, 5000)})
+		entries = append(entries, zipEntry{name: id + ".json", body: unusable(id, 5000)})
 	}
 	for i := range 100 {
 		id := fmt.Sprintf("GHSA-ok-%03d", i)
@@ -446,9 +456,9 @@ func declareSizes(t *testing.T, data []byte, n int, size uint32) {
 	}
 }
 
-// R-VULN-004, Q-VULN-116: entries above max_record_size are rejected unread and add nothing to the archive's declared total, so
-// 600 entries that declare 9 MiB each (5.4 GiB, above the 4 GiB total) at max_record_size 8 MiB are 600 rejections and the scan
-// completes; the entry count bounds the archive then.
+// R-VULN-004, Q-VULN-116: entries above max_record_size add nothing to the archive's declared total, so 600 entries that declare 9 MiB
+// each (5.4 GiB, above the 4 GiB total) at max_record_size 8 MiB do not end the scan: they are read as a stream, which rejects each here
+// because it is not as long as declared, up to 4 GiB of them, and rejected unread from there.
 func TestR_VULN_004_RejectedEntriesDoNotUseUpTheDeclaredTotal(t *testing.T) {
 	var entries []zipEntry
 	for i := range 600 {

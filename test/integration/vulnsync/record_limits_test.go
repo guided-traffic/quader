@@ -29,17 +29,15 @@ func (e *env) workerWith(name string, env ...string) *vsync.Service {
 	return r.App.VulnSync()
 }
 
-// R-VULN-004, Q-VULN-116: a checkpoint of one run is not resumed by a run whose max_record_size cuts the batches elsewhere: the
+// R-VULN-004, Q-VULN-116: a checkpoint of one run is not resumed by a run whose max_record_size keeps another part of a record: the
 // run that resumes at the checkpoint of the first starts over instead of skipping batches of records it would have written
 // differently.
 func TestR_VULN_004_ACheckpointIsNotResumedUnderAnotherRecordSize(t *testing.T) {
-	// 2,500 records per ecosystem are three batches of 1,000; the padded record is above 1 MiB and below 8 MiB.
+	// 2,500 records per ecosystem are three batches of 1,000; the long record is above 64 KiB and below 8 MiB.
 	e := newEnv(t, options{Filler: 2500})
-	if _, err := e.stub.Pad("npm", osvstub.IDMal, malSize, osvstub.PadHex); err != nil {
-		t.Fatal(err)
-	}
+	e.listVersions()
 	wide := e.worker.App.VulnSync() // the default of 8 MiB
-	narrow := e.workerWith("worker-narrow", recordSizeEnv)
+	narrow := e.workerWith("worker-narrow", smallSizeEnv)
 	rec := &batches{}
 	wide.SetBatchHook(rec.hook)
 	narrowRec := &batches{}
@@ -57,7 +55,7 @@ func TestR_VULN_004_ACheckpointIsNotResumedUnderAnotherRecordSize(t *testing.T) 
 		t.Fatalf("batches before the release: %v", got)
 	}
 
-	// The same job resumes on a worker whose limit rejects the padded record: another cut, so all three batches of npm run again.
+	// The same job resumes on a worker whose limit leaves out some of its versions: another cut, so all three batches of npm run again.
 	if err := narrow.RunOSV(context.Background(), run, vsync.Params{}, false); err != nil {
 		t.Fatal(err)
 	}
@@ -70,27 +68,28 @@ func TestR_VULN_004_ACheckpointIsNotResumedUnderAnotherRecordSize(t *testing.T) 
 }
 
 // R-VULN-004, Q-VULN-122: a limit that was raised takes effect at the next run without a new archive: the run does not answer
-// "unchanged", reads the archive again and applies the record the lower limit rejected.
-func TestR_VULN_004_ARaisedRecordSizeAppliesTheRejectedRecordWithoutANewArchive(t *testing.T) {
-	e := newEnv(t, options{Filler: 200, Env: []string{recordSizeEnv}})
-	low := e.worker.App.VulnSync() // 1 MiB
+// "unchanged", reads the archive again and applies the record whole of which the lower limit left out some versions.
+func TestR_VULN_004_ARaisedRecordSizeAppliesTheRecordWholeWithoutANewArchive(t *testing.T) {
+	e := newEnv(t, options{Filler: 200, Env: []string{smallSizeEnv}})
+	low := e.worker.App.VulnSync() // 64 KiB
 	high := e.workerWith("worker-wide", "QUADER_VULNERABILITIES_SOURCES_OSV_MAX_RECORD_SIZE=8MiB")
 	e.mustSucceed(taskOSVFull, nil)
-	before := e.sha(osvstub.IDMal)
-	if _, err := e.stub.Pad("npm", osvstub.IDMal, malSize, osvstub.PadHex); err != nil {
-		t.Fatal(err)
-	}
+	e.listVersions()
 	e.mustSucceed(taskOSVFull, nil)
 	if got := e.stateOf("full_rejected", "osv", "npm"); got != "1" {
 		t.Fatalf("full_rejected %s", got)
 	}
+	before, some := e.sha(osvstub.IDMal), e.listed()
+	if some < manyVersions/2 || some >= manyVersions {
+		t.Fatalf("%d of %d listed versions stored under the lower limit", some, manyVersions)
+	}
 
-	// Under the same limit nothing is read again: the record keeps its row.
+	// Under the same limit the record is the one stored.
 	if err := low.RunOSV(context.Background(), &fakeRun{}, vsync.Params{}, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.sha(osvstub.IDMal); got != before {
-		t.Fatalf("the record changed under the limit that rejected it: %q, was %q", got, before)
+		t.Fatalf("the record changed under the same limit: %q, was %q", got, before)
 	}
 
 	// Under the raised limit the same archive is read again and the record is written.
@@ -100,6 +99,9 @@ func TestR_VULN_004_ARaisedRecordSizeAppliesTheRejectedRecordWithoutANewArchive(
 	if got := e.sha(osvstub.IDMal); got == before || got == "" {
 		t.Errorf("the record was not applied after the limit was raised: %q, was %q", got, before)
 	}
+	if got := e.listed(); got != manyVersions {
+		t.Errorf("%d of %d listed versions stored under the raised limit", got, manyVersions)
+	}
 	if got, limit := e.stateOf("full_rejected", "osv", "npm"), e.stateOf("record_limit", "osv", "npm"); got != "0" || limit != strconv.Itoa(8<<20) {
 		t.Errorf("full_rejected %s, record_limit %s", got, limit)
 	}
@@ -108,12 +110,10 @@ func TestR_VULN_004_ARaisedRecordSizeAppliesTheRejectedRecordWithoutANewArchive(
 // R-VULN-021, Q-VULN-122: the rejected count of the last full sync stays on the sources screen's data after the next incremental
 // run, which counts its own.
 func TestR_VULN_021_TheRejectedCountOfTheLastFullSyncSurvivesAnIncrementalRun(t *testing.T) {
-	e := newEnv(t, options{Filler: 200, Env: []string{recordSizeEnv}})
-	if _, err := e.stub.Pad("npm", osvstub.IDMal, malSize, osvstub.PadHex); err != nil {
-		t.Fatal(err)
-	}
+	e := newEnv(t, options{Filler: 200, Env: []string{smallSizeEnv}})
+	e.listVersions()
 	e.mustSucceed(taskOSVFull, nil)
-	// The watermark is an overlap before the download; move it past the padded record, so that the incremental run fetches only
+	// The watermark is an overlap before the download; move it past the long record, so that the incremental run fetches only
 	// the record touched next and rejects none.
 	e.st.Exec("UPDATE vuln_source_state SET watermark = now() WHERE source = 'osv' AND ecosystem = 'npm'")
 	e.touch("npm", osvstub.IDVuln)
@@ -165,12 +165,10 @@ func TestR_VULN_004_ARowOfAnOlderAdapterIsNotSkippedByItsDigest(t *testing.T) {
 // R-VULN-004, Q-VULN-122: a row of an older adapter that a rejected record keeps through a run is counted and named in the log of
 // the worker, and is written when its record next passes.
 func TestR_VULN_004_AKeptRowOfAnOlderAdapterIsNamedInTheLogAndWrittenWhenItPasses(t *testing.T) {
-	e := newEnv(t, options{Filler: 200, Env: []string{recordSizeEnv}})
+	e := newEnv(t, options{Filler: 200})
 	e.mustSucceed(taskOSVFull, nil)
 	e.st.Exec("UPDATE vuln_advisory SET adapter_version = 0 WHERE ecosystem = 'npm' AND id = $1", osvstub.IDMal)
-	if _, err := e.stub.Pad("npm", osvstub.IDMal, malSize, osvstub.PadHex); err != nil {
-		t.Fatal(err)
-	}
+	e.unusable(osvstub.IDMal)
 	e.mustSucceed(taskOSVFull, nil)
 	within(t, "the older adapter's row in the log", 20*time.Second, func() bool {
 		return regexp.MustCompile(`written by an older adapter[^\n]*` + osvstub.IDMal).MatchString(e.worker.Logs.String())
@@ -178,8 +176,8 @@ func TestR_VULN_004_AKeptRowOfAnOlderAdapterIsNamedInTheLogAndWrittenWhenItPasse
 	if got := e.text("SELECT adapter_version::text FROM vuln_advisory WHERE ecosystem = 'npm' AND id = $1", osvstub.IDMal); got != "0" {
 		t.Errorf("the kept row's adapter version is %s", got)
 	}
-	// The record passes the next time (it is small again): the row is written, with the current adapter version.
-	if _, err := e.stub.Pad("npm", osvstub.IDMal, 5000, osvstub.PadHex); err != nil {
+	// The record passes the next time: the row is written, with the current adapter version.
+	if _, err := e.stub.Change("npm", osvstub.IDMal, func(r map[string]any) { r["schema_version"] = "1.7.3" }); err != nil {
 		t.Fatal(err)
 	}
 	e.mustSucceed(taskOSVFull, nil)

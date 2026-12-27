@@ -697,7 +697,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 503 Service Unavailable
 
 <details>
-<summary>24 codes</summary>
+<summary>25 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -725,6 +725,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `upstream_paced` | **Upstream pace.** The remote repository sends its upstream at most limits.maxUpstreamRequestsPerMinute requests a minute, together with the remotes of the same upstream host, and the request would have waited longer than proxy.queue\_timeout\_seconds for its turn. Nothing was fetched and the upstream was not asked; what is stored is served. Retry-After says when its turn comes. The repository's administrator sets the number. |
 | `upstream_rate_limited` | **Upstream rate limiting Quader.** The upstream answered 429. Retry-After says how long it asked Quader to wait; a stored copy, if any, is served instead of this error. |
 | `vulnerability_data_unavailable` | **Advisory data not imported.** Quader's advisory data for the ecosystem is not imported yet, so the audit has nothing to answer from; retry after the Retry-After period. |
+| `worker_lost` | **Sync worker lost.** The worker that ran the sync died during the run (killed for its memory, lost with its node), and its job was ended once its lease ran out. The records written before that stay; the next run of the ecosystem finishes their alias groups. Look at the restarts of the worker pods and at their memory. |
 
 </details>
 

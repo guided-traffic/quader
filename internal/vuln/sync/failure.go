@@ -108,8 +108,8 @@ func (s *Service) recordEnd(ctx context.Context, source, eco, kind string, at ti
 // is counted cancelled and writes no event: the cancel is the operator's act, and system.job.cancelled records it (Q-VULN-80).
 //
 // at is the attempted_at the run's attempt of the ecosystem wrote, the zero time when the run failed before that attempt
-// committed. A row that carries another one was attempted by a newer run since, which has the row now: the failure of this
-// run, which lost its lease to it, is logged and not written.
+// committed. A row that carries another one was written since, by a newer run, which has the row now, or by the reaper, which
+// recorded this run as lost ([Service.WorkerLost]): the failure of this run is logged and not written.
 func (s *Service) recordFailure(ctx context.Context, source, eco, kind string, at time.Time, cause error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bookkeepingTimeout)
 	defer cancel()
@@ -121,9 +121,38 @@ func (s *Service) recordFailure(ctx context.Context, source, eco, kind string, a
 		s.log.Error("advisory sync failed", "source", source, "ecosystem", eco, "kind", kind, "error", cause)
 		s.countRun(source, eco, kind, outcomeFailed)
 	}
+	v, err := s.writeFailure(ctx, source, eco, cause, func(prev store.SyncState) verdict {
+		if !at.IsZero() && !prev.AttemptedAt.Equal(at) {
+			return attemptedSince
+		}
+		return notRecorded
+	})
+	if err == nil && v == attemptedSince {
+		s.log.Warn("the failure of an advisory sync is not recorded: a newer run has attempted the ecosystem since this one did, or the run is recorded as lost",
+			"source", source, "ecosystem", eco, "error", cause)
+	}
+}
+
+// verdict is what the row of an ecosystem says about a failure that is about to be recorded on it.
+type verdict int
+
+const (
+	// notRecorded: the failure is the row's.
+	notRecorded verdict = iota
+	// attemptedSince: something else has written the row since the attempt, a newer run or the reaper's verdict on this one.
+	attemptedSince
+	// recorded: the failure of the attempt is on the row already.
+	recorded
+)
+
+// writeFailure records the failure cause on the row of an ecosystem when judge, which sees the locked row, says so, and returns what judge
+// said. A cancel leaves the consecutive failures as they are. The audit event is written after the transaction, when it is due.
+func (s *Service) writeFailure(ctx context.Context, source, eco string, cause error, judge func(prev store.SyncState) verdict) (verdict, error) {
+	cancelled := errors.Is(cause, jobs.ErrCancelRequested)
 	now := s.now()
 	var code string
-	emit, superseded := false, false
+	var v verdict
+	emit := false
 	err := s.o.DB.InTx(ctx, func(tx metaTx) error {
 		db, err := store.DBOf(tx)
 		if err != nil {
@@ -136,19 +165,11 @@ func (s *Service) recordFailure(ctx context.Context, source, eco, kind string, a
 		if err != nil {
 			return err
 		}
-		if !at.IsZero() && !prev.AttemptedAt.Equal(at) {
-			superseded = true
+		if v = judge(prev); v != notRecorded {
 			return nil
 		}
-		var last time.Time
-		var old struct {
-			EventAt string `json:"eventAt"`
-		}
-		if json.Unmarshal(prev.LastError, &old) == nil && old.EventAt != "" {
-			last, _ = time.Parse(time.RFC3339, old.EventAt)
-		}
-		eventAt := last
-		if !cancelled && (last.IsZero() || now.Sub(last) >= failedEventEvery) {
+		eventAt := lastErrorTime(prev.LastError, "eventAt")
+		if !cancelled && (eventAt.IsZero() || now.Sub(eventAt) >= failedEventEvery) {
 			eventAt, emit = now, true
 		}
 		var body json.RawMessage
@@ -158,14 +179,9 @@ func (s *Service) recordFailure(ctx context.Context, source, eco, kind string, a
 		}
 		return s.st.Failure(ctx, db, source, eco, body)
 	})
-	switch {
-	case err != nil:
+	if err != nil {
 		s.log.Error("the failure of an advisory sync could not be recorded", "source", source, "ecosystem", eco, "error", err)
-		return
-	case superseded:
-		s.log.Warn("the failure of an advisory sync is not recorded: a newer run has attempted the ecosystem since this one did",
-			"source", source, "ecosystem", eco, "error", cause)
-		return
+		return v, err
 	}
 	if emit {
 		d, _ := json.Marshal(map[string]string{"source": source, "ecosystem": eco, "code": code})
@@ -174,4 +190,16 @@ func (s *Service) recordFailure(ctx context.Context, source, eco, kind string, a
 			Reason: code, Subject: audit.Subject{Kind: "vulnerability_source", Name: source + ":" + eco}, Details: d,
 		})
 	}
+	return v, nil
+}
+
+// lastErrorTime reads a time of the last error of a row; the zero time when there is none.
+func lastErrorTime(lastError json.RawMessage, member string) time.Time {
+	var m map[string]any
+	if json.Unmarshal(lastError, &m) != nil {
+		return time.Time{}
+	}
+	text, _ := m[member].(string)
+	t, _ := time.Parse(time.RFC3339Nano, text)
+	return t
 }

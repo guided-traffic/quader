@@ -101,6 +101,13 @@ func (a *App) VulnStates() vuln.States { return part[vulnArea](a.parts).states }
 // VulnSync returns the advisory sync; nil in the shell profile and on a web replica, which has the states alone. The integration tests of the sync call it the way the jobs do.
 func (a *App) VulnSync() *vsync.Service { return part[vulnArea](a.parts).sync }
 
+// vulnSyncLost records the failure of a sync whose worker died, once the reaper has ended its job (R-VULN-004 "Failure").
+func (a *App) vulnSyncLost(ctx context.Context, j jobs.Job) {
+	if svc := part[vulnArea](a.parts).sync; svc != nil {
+		svc.WorkerLost(ctx, j)
+	}
+}
+
 // registerVulnSyncJobs registers the five kinds and tasks of the sync (R-VULN-004, R-VULN-008, R-VULN-030, R-VULN-056): queue vuln (Q-ARCH-296), exclusive,
 // MaxAttempts 1, so one OSV sync runs at a time (both OSV kinds share the dedup key of their tasks) and a failed run is not
 // retried within its slot.
@@ -143,7 +150,7 @@ func (a *App) registerVulnSyncJobs(r *jobs.Registry) {
 		kind    string
 		handler jobs.Handler
 	}{{vuln.KindSyncOSV, osvHandler(false)}, {vuln.KindSyncOSVFull, osvHandler(true)}, {vuln.KindSyncKEV, kev}, {vuln.KindSyncEOL, eol}, {vuln.KindSyncEPSS, epss}} {
-		r.RegisterKind(k.kind, jobs.KindSpec{Queue: vuln.QueueVuln, DedupMode: jobs.Exclusive, MaxAttempts: 1, Handler: k.handler})
+		r.RegisterKind(k.kind, jobs.KindSpec{Queue: vuln.QueueVuln, DedupMode: jobs.Exclusive, MaxAttempts: 1, Handler: k.handler, Reaped: a.vulnSyncLost})
 	}
 	for _, td := range vuln.TaskDefaults() {
 		switch td.Name {

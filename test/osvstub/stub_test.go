@@ -1159,6 +1159,15 @@ func TestPad(t *testing.T) {
 	if got := f.get("/npm/" + IDMal + ".json").body; len(got) != 40000 || strings.Count(string(got), "aaaaaaaaaaaaaaaa") == 0 {
 		t.Errorf("repeat padding: %d bytes", len(got))
 	}
+	if _, err := f.stub.Change("npm", IDMal, ListVersions(3)); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(f.stub.eco["npm"].recs[IDMal].body); !strings.Contains(got, `"versions":["900.0.0","900.0.1","900.0.2"]`) {
+		t.Errorf("changed record %.300s", got)
+	}
+	if _, err := f.stub.Change("npm", "MAL-0000-0", ListVersions(1)); !errors.Is(err, ErrUnknown) {
+		t.Errorf("a change of an unknown record: %v", err)
+	}
 	if _, err := f.stub.Pad("npm", "MAL-0000-0", 1000, PadHex); !errors.Is(err, ErrUnknown) {
 		t.Errorf("unknown record: %v", err)
 	}

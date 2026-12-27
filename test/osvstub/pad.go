@@ -69,6 +69,45 @@ func (s *Stub) Pad(ecosystem, id string, size int, kind PadKind) (time.Time, err
 	return time.Time{}, fmt.Errorf("osvstub: %s could not be padded to %d bytes", id, size)
 }
 
+// Change replaces the record id of ecosystem with what edit makes of it, with a later modified (so it is a row of the change file and the
+// archive is rebuilt). It fails when the record is unknown.
+func (s *Stub) Change(ecosystem, id string, edit func(record map[string]any)) (time.Time, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, err := s.ecoLocked(ecosystem)
+	if err != nil {
+		return time.Time{}, err
+	}
+	e, ok := st.recs[id]
+	if !ok {
+		return time.Time{}, fmt.Errorf("%w record %q", ErrUnknown, id)
+	}
+	var obj map[string]any
+	if err := json.Unmarshal(e.body, &obj); err != nil {
+		return time.Time{}, err
+	}
+	edit(obj)
+	modified := s.next()
+	obj["modified"] = stamp(modified)
+	body, err := json.Marshal(obj)
+	if err != nil {
+		return time.Time{}, err
+	}
+	s.putLocked(st, id, body, modified)
+	return modified, nil
+}
+
+// ListVersions has the first affected entry of a record list n versions, 900.0.0 and up, for [Stub.Change].
+func ListVersions(n int) func(record map[string]any) {
+	versions := make([]string, n)
+	for i := range versions {
+		versions[i] = fmt.Sprintf("900.0.%d", i)
+	}
+	return func(record map[string]any) {
+		record["affected"].([]any)[0].(map[string]any)["versions"] = versions
+	}
+}
+
 // padding is n bytes of text of the kind; the chain starts from the id, so the same call gives the same bytes.
 func padding(id string, n int, kind PadKind) string {
 	if kind == PadRepeat {

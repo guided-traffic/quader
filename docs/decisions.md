@@ -25749,10 +25749,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-267 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+269 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 267 questions</summary>
+<summary>Q-VULN: 269 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26023,6 +26023,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-2530](spec/vulnerability-scanning.md#q-vuln-2530--a-listed-version-is-compared-in-the-formats-order) | A listed version is compared in the format's order | Decided by the development agent on 2026-12-26 | (a) A listed version is compared in the format's order where the text differs | — |
 | [Q-VULN-3850](spec/vulnerability-scanning.md#q-vuln-3850--a-scan-that-ended-for-missing-layers-is-due-again-once-the-layers-are-stored) | A scan that ended for missing layers is due again once the layers are stored | Decided by the development agent on 2026-12-26 | (a). | [ADR-919](#adr-919--a-format-hands-the-host-a-read-that-is-refused-until-its-image-is-scanned) |
 | [Q-VULN-9560](spec/vulnerability-scanning.md#q-vuln-9560--a-version-copied-out-of-a-remote-is-matched-whatever-the-claims-say) | A version copied out of a remote is matched whatever the claims say | Decided by the development agent on 2026-12-26 | (b), with these bounds: | — |
+| [Q-VULN-16500](spec/vulnerability-scanning.md#q-vuln-16500--a-record-above-max_record_size-is-read-as-a-stream-and-applied-with-its-names-and-ranges) | A record above `max_record_size` is read as a stream and applied with its names and ranges | Decided by the development agent | (d), with these bounds: | — |
+| [Q-VULN-16510](spec/vulnerability-scanning.md#q-vuln-16510--the-reapers-verdict-on-a-sync-records-worker_lost-on-the-first-ecosystem-that-is-not-done) | The reaper's verdict on a sync records `worker_lost` on the first ecosystem that is not done | Decided by the development agent | (c), with these bounds: | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

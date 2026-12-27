@@ -21,7 +21,7 @@ import (
 func endedEnv(t *testing.T) *env {
 	t.Helper()
 	return newEnv(t, options{Env: []string{
-		"QUADER_JOBS_HEARTBEAT_INTERVAL=1s", "QUADER_JOBS_LEASE_DURATION=3s", "QUADER_METRICS_DB_GAUGE_INTERVAL=1s",
+		"QUADER_JOBS_HEARTBEAT_INTERVAL=1s", "QUADER_JOBS_LEASE_DURATION=3s", "QUADER_JOBS_SCHEDULE_TICK=1s", "QUADER_METRICS_DB_GAUGE_INTERVAL=1s",
 	}})
 }
 
@@ -219,5 +219,51 @@ func TestR_VULN_004_ARunThatLostItsLeaseLeavesANewerRunsStateAsItIs(t *testing.T
 	}
 	if !strings.Contains(e.worker.Logs.String(), "a newer run has attempted the ecosystem") {
 		t.Errorf("the worker does not log the failure it did not record\n%s", testenv.Tail(e.worker.Logs.String(), 20))
+	}
+}
+
+// lostJob writes a running job of a worker that is gone: its lease ran out on its last attempt, so the next pass of the installation's
+// reaper ends it. checkpoint is what the worker had saved.
+func (e *env) lostJob(id, kind, checkpoint string) {
+	e.t.Helper()
+	e.st.Exec(`INSERT INTO job (id, kind, queue, state, attempt, max_attempts, locked_by, locked_until, started_at, checkpoint)
+		VALUES ($1::uuid, $2, 'vuln', 'running', 1, 1, '00000000-0000-4000-8000-00000000dead', now() - interval '1 second', now() - interval '1 minute', $3::jsonb)`,
+		id, kind, checkpoint)
+}
+
+// R-VULN-004 "Failure": a run whose worker died records worker_lost on the first ecosystem its checkpoint does not list as done, once
+// the reaper has ended its job: one more consecutive failure, which the gauge shows, and the audit event. The ecosystem that was done
+// keeps its row, and so does the data.
+func TestR_VULN_004_ARunWhoseWorkerDiedRecordsAFailure(t *testing.T) {
+	e := endedEnv(t)
+	e.mustSucceed(taskOSVFull, nil)
+	count, nuget := e.advisories("npm"), e.stateOf("attempted_at", "osv", "NuGet")
+	e.lostJob("00000000-0000-7000-8000-00000000dead", taskOSVFull, `{"done":["NuGet"],"ecosystem":"npm","batches":1}`)
+	within(t, "the reaper ending the job", 20*time.Second, func() bool {
+		return e.text("SELECT state::text FROM job WHERE id = '00000000-0000-7000-8000-00000000dead'") == "failed"
+	})
+	within(t, "the failure of npm", 10*time.Second, func() bool { return e.lastErrorCode("osv", "npm") == "worker_lost" })
+	if got := e.stateOf("failures", "osv", "npm"); got != "1" {
+		t.Errorf("failures %s, want 1", got)
+	}
+	if got := e.stateOf("attempted_at", "osv", "NuGet"); got != nuget || e.stateOf("failures", "osv", "NuGet") != "0" {
+		t.Errorf("the row of NuGet, which was done, changed")
+	}
+	if got := e.advisories("npm"); got != count {
+		t.Errorf("%d records, %d before", got, count)
+	}
+	within(t, "the consecutive failures of npm in the gauge", 20*time.Second, func() bool {
+		return testenv.MetricValue(e.web.Metrics(t), `quader_vuln_source_consecutive_failures{ecosystem="npm",source="osv"}`) == 1
+	})
+	within(t, "the audit event of the failure", 20*time.Second, func() bool {
+		return e.number("SELECT count(*) FROM audit_event WHERE action = 'vulnerability.source.failed' AND details->>'ecosystem' = 'npm' AND details->>'code' = 'worker_lost'") == 1
+	})
+	e.lostJob("00000000-0000-7000-8000-00000000deaf", "vuln-sync-kev", `null`)
+	within(t, "the failure of the catalog", 20*time.Second, func() bool { return e.lastErrorCode("kev", "") == "worker_lost" })
+	if got := e.mustSucceed(taskOSVFull, nil); got.State != "succeeded" {
+		t.Errorf("the next run: %+v", got)
+	}
+	if got := e.stateOf("failures", "osv", "npm") + e.stateOf("last_error", "osv", "npm"); got != "0" {
+		t.Errorf("the next run leaves %s", got)
 	}
 }

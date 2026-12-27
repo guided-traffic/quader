@@ -20,7 +20,33 @@ const (
 	oneMiB    = 1 << 20
 
 	recordSizeEnv = "QUADER_VULNERABILITIES_SOURCES_OSV_MAX_RECORD_SIZE=1MiB"
+
+	// Under smallSizeEnv a record that lists manyVersions (about 90 KiB) is applied without some of them, which counts as rejected.
+	smallSizeEnv = "QUADER_VULNERABILITIES_SOURCES_OSV_MAX_RECORD_SIZE=64KiB"
+	manyVersions = 6000
 )
+
+// listVersions has the record of the malicious package list manyVersions.
+func (e *env) listVersions() {
+	e.t.Helper()
+	if _, err := e.stub.Change("npm", osvstub.IDMal, osvstub.ListVersions(manyVersions)); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// listed is the number of versions stored of the record of the malicious package.
+func (e *env) listed() int64 {
+	e.t.Helper()
+	return e.number("SELECT COALESCE(sum(cardinality(versions)), 0) FROM vuln_affected WHERE ecosystem = 'npm' AND advisory_id = $1", osvstub.IDMal)
+}
+
+// unusable has a record fail a rule: its schema is of another major version.
+func (e *env) unusable(id string) {
+	e.t.Helper()
+	if _, err := e.stub.Change("npm", id, func(r map[string]any) { r["schema_version"] = "9.0.0" }); err != nil {
+		e.t.Fatal(err)
+	}
+}
 
 // sha is the stored digest of a record.
 func (e *env) sha(id string) string {
@@ -51,14 +77,26 @@ func (e *env) rejectedLines() []string {
 }
 
 // R-VULN-004 acceptance, Q-VULN-116: the archive of the owner's job (one record of 1,148,610 bytes, two of 560,000, about 200
-// ordinary ones) under max_record_size 1 MiB: the run completes, the one record above the bound is rejected, counted and logged
-// with its size, the limit and the key, and its stored row stays as it was; the two records below the bound are written.
-func TestR_VULN_004_TheMeasuredArchiveCompletesWithOneRejectedRecord(t *testing.T) {
+// ordinary ones) under max_record_size 1 MiB: the run completes and writes all three, the one above the size read as a stream, so the
+// malicious package it names stays blocked. A further record above the size that fails a rule is rejected, counted and logged with its
+// size, the limit and the key, and its stored row stays as it was.
+func TestR_VULN_004_ARecordAboveTheRecordSizeIsAppliedAndOneThatFailsARuleIsRejected(t *testing.T) {
 	e := newEnv(t, options{Filler: 200, Env: []string{recordSizeEnv}})
 	e.mustSucceed(taskOSVFull, nil)
-	malBefore, vulnBefore, aliasBefore := e.sha(osvstub.IDMal), e.sha(osvstub.IDVuln), e.sha(osvstub.IDAlias)
+	before := map[string]string{}
+	for _, id := range []string{osvstub.IDMal, osvstub.IDVuln, osvstub.IDAlias, osvstub.IDLeftPad} {
+		before[id] = e.sha(id)
+	}
 	count := e.advisories("npm")
+	names := func() string {
+		return e.text("SELECT string_agg(name || ranges::text || versions::text, ',' ORDER BY ord) FROM vuln_affected WHERE ecosystem = 'npm' AND advisory_id = $1", osvstub.IDMal)
+	}
+	affected := names()
 	e.padMeasured()
+	e.unusable(osvstub.IDLeftPad)
+	if _, err := e.stub.Pad("npm", osvstub.IDLeftPad, oneMiB+1, osvstub.PadHex); err != nil {
+		t.Fatal(err)
+	}
 
 	j := e.mustSucceed(taskOSVFull, nil)
 	if !strings.Contains(j.Result, `"rejected":1`) {
@@ -70,29 +108,29 @@ func TestR_VULN_004_TheMeasuredArchiveCompletesWithOneRejectedRecord(t *testing.
 	if got, limit := e.stateOf("full_rejected", "osv", "npm"), e.stateOf("record_limit", "osv", "npm"); got != "1" || limit != "1048576" {
 		t.Errorf("the last full sync rejected %s with the limit %s", got, limit)
 	}
-	if got := e.stateOf("failures", "osv", "npm"); got != "0" {
-		t.Errorf("failures %s", got)
-	}
-	if got := e.stateOf("last_error", "osv", "npm"); got != "" {
-		t.Errorf("last_error %q", got)
+	if got := e.stateOf("failures", "osv", "npm") + e.stateOf("last_error", "osv", "npm"); got != "0" {
+		t.Errorf("failures and last error %s", got)
 	}
 	if got := e.advisories("npm"); got != count {
 		t.Errorf("%d records, %d before: the rejected record's row was deleted", got, count)
 	}
-	if got := e.sha(osvstub.IDMal); got != malBefore || got == "" {
-		t.Errorf("the rejected record's row changed: %q, was %q", got, malBefore)
-	}
-	for id, before := range map[string]string{osvstub.IDVuln: vulnBefore, osvstub.IDAlias: aliasBefore} {
-		if got := e.sha(id); got == before || got == "" {
-			t.Errorf("%s was not written: %q, was %q", id, got, before)
+	for _, id := range []string{osvstub.IDMal, osvstub.IDVuln, osvstub.IDAlias} {
+		if got := e.sha(id); got == before[id] || got == "" {
+			t.Errorf("%s was not written: %q, was %q", id, got, before[id])
 		}
+	}
+	if got := names(); got != affected || got == "" {
+		t.Errorf("the affected entries of the record read as a stream: %s, want %s", got, affected)
+	}
+	if got := e.sha(osvstub.IDLeftPad); got != before[osvstub.IDLeftPad] || got == "" {
+		t.Errorf("the rejected record's row changed: %q, was %q", got, before[osvstub.IDLeftPad])
 	}
 	within(t, "the rejection in the log of the worker", 20*time.Second, func() bool { return len(e.rejectedLines()) > 0 })
 	lines := e.rejectedLines()
 	if len(lines) != 1 {
 		t.Fatalf("%d rejection lines: %v", len(lines), lines)
 	}
-	for _, want := range []string{"WARN", "osv", "npm", osvstub.IDMal + ".json", "1148610", "1048576", "vulnerabilities.sources.osv.max_record_size"} {
+	for _, want := range []string{"WARN", "osv", "npm", osvstub.IDLeftPad + ".json", "1048577", "1048576", "vulnerabilities.sources.osv.max_record_size"} {
 		if !strings.Contains(lines[0], want) {
 			t.Errorf("the log line lacks %q: %s", want, lines[0])
 		}
@@ -147,9 +185,9 @@ func TestR_VULN_004_AnEntryThatCompressesAboveOneHundredToOneIsImported(t *testi
 	}
 }
 
-// R-VULN-004 acceptance, Q-VULN-116: an incremental run rejects a fetched record above max_record_size, logs it, applies the other
-// records of the change file and moves the watermark.
-func TestR_VULN_004_AnIncrementalRunRejectsARecordAboveTheRecordSize(t *testing.T) {
+// R-VULN-004 acceptance, Q-VULN-116: an incremental run applies a fetched record above max_record_size, read as a stream, applies the
+// other records of the change file and moves the watermark.
+func TestR_VULN_004_AnIncrementalRunAppliesARecordAboveTheRecordSize(t *testing.T) {
 	e := newEnv(t, options{Filler: 200, Env: []string{recordSizeEnv}})
 	e.mustSucceed(taskOSVFull, nil)
 	malBefore, vulnBefore := e.sha(osvstub.IDMal), e.sha(osvstub.IDVuln)
@@ -161,11 +199,11 @@ func TestR_VULN_004_AnIncrementalRunRejectsARecordAboveTheRecordSize(t *testing.
 		t.Fatal(err)
 	}
 	j := e.mustSucceed(taskOSV, nil)
-	if !strings.Contains(j.Result, `"kind":"incremental"`) || !strings.Contains(j.Result, `"rejected":1`) {
+	if !strings.Contains(j.Result, `"kind":"incremental"`) || !strings.Contains(j.Result, `"rejected":0`) {
 		t.Errorf("result %s", j.Result)
 	}
-	if got := e.sha(osvstub.IDMal); got != malBefore {
-		t.Errorf("the rejected record's row changed: %q, was %q", got, malBefore)
+	if got := e.sha(osvstub.IDMal); got == malBefore || got == "" {
+		t.Errorf("the record above the size was not applied: %q, was %q", got, malBefore)
 	}
 	if got := e.sha(osvstub.IDVuln); got == vulnBefore || got == "" {
 		t.Errorf("the other record was not applied: %q, was %q", got, vulnBefore)
@@ -173,12 +211,9 @@ func TestR_VULN_004_AnIncrementalRunRejectsARecordAboveTheRecordSize(t *testing.
 	if got := e.stateOf("watermark", "osv", "npm"); got == mark {
 		t.Errorf("the watermark stayed at %s", got)
 	}
-	within(t, "the rejection in the log of the worker", 20*time.Second, func() bool { return len(e.rejectedLines()) == 1 })
-	l := e.rejectedLines()[0]
-	for _, want := range []string{osvstub.IDMal + ".json", "1048576", "vulnerabilities.sources.osv.max_record_size"} {
-		if !strings.Contains(l, want) {
-			t.Errorf("the log line lacks %q: %s", want, l)
-		}
+	// The next full sync finds the record as the incremental run stored it.
+	if j := e.mustSucceed(taskOSVFull, nil); !strings.Contains(j.Result, `"written":0`) {
+		t.Errorf("result of the full sync after it: %s", j.Result)
 	}
 }
 

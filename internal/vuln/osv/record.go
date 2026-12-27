@@ -3,7 +3,8 @@
 //
 // It is a leaf: it reads bytes and returns values of internal/vuln/advisory, touches no database and no network, and
 // takes the format's name and version rules through match.Adapter. A record is untrusted input: [Decode] runs
-// internal/formats/untrusted's JSON bounds first, and every text it keeps is cut and cleaned.
+// internal/formats/untrusted's JSON bounds first, and every text it keeps is cut and cleaned; [DecodeStream] does the same for a
+// record too long to be held whole.
 package osv
 
 import (
@@ -68,6 +69,11 @@ type Record struct {
 	Advisory advisory.Advisory
 	// SHA256 is the digest of the record as received.
 	SHA256 [sha256.Size]byte
+	// Size is the length, in bytes, of what was decoded: the record's, or that of the reduced form of a record read as a stream
+	// ([DecodeStream]).
+	Size int
+	// LeftOut is the number of listed versions that DecodeStream left out; 0 for a record that is held whole.
+	LeftOut int
 	// Unevaluable counts the dropped affected entries (a name the format refuses, a list of binaries that is missing) and the ranges one
 	// of whose versions the format cannot parse (R-VULN-009).
 	Unevaluable int
@@ -163,7 +169,7 @@ func Decode(data []byte, ecosystem string, ad match.Adapter) (*Record, error) {
 	a.References = referencesOf(w)
 	a.CWEIDs = cweOf(w.DatabaseSpecific.CWEIDs)
 
-	rec := &Record{SHA256: sha256.Sum256(data), Upstream: upstreamOf(w.ID, a.Aliases, w.Upstream)}
+	rec := &Record{SHA256: sha256.Sum256(data), Size: len(data), Upstream: upstreamOf(w.ID, a.Aliases, w.Upstream)}
 	if len(w.Affected) > MaxAffected {
 		return nil, reject("%d affected entries", len(w.Affected))
 	}
@@ -368,6 +374,8 @@ func affectedOf(ad match.Adapter, name string, ranges []struct {
 ) (advisory.Affected, int) {
 	aff := advisory.Affected{Name: name}
 	unevaluable := 0
+	// A record may list hundreds of thousands of versions, so what is already kept is looked up and not searched for.
+	fixed, listed := map[string]bool{}, make(map[string]bool, len(versions))
 	for _, r := range ranges {
 		t := advisory.RangeType(r.Type)
 		if t != advisory.RangeSemver && t != advisory.RangeEcosystem {
@@ -393,13 +401,15 @@ func affectedOf(ad match.Adapter, name string, ranges []struct {
 			if n, ok := ad.AdvisoryVersion(f); ok {
 				f = n
 			}
-			if !hasControl(f) && !slices.Contains(aff.Fixed, f) {
+			if !hasControl(f) && !fixed[f] {
+				fixed[f] = true
 				aff.Fixed = append(aff.Fixed, f)
 			}
 		}
 	}
 	for _, v := range versions {
-		if n, ok := ad.AdvisoryVersion(v); ok && !hasControl(n) && !slices.Contains(aff.Versions, n) {
+		if n, ok := ad.AdvisoryVersion(v); ok && !hasControl(n) && !listed[n] {
+			listed[n] = true
 			aff.Versions = append(aff.Versions, n)
 		}
 	}

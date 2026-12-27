@@ -7544,7 +7544,7 @@
                 },
                 "max_record_size": {
                   "default": "8MiB",
-                  "description": "Largest advisory record, in the archive uncompressed and fetched singly. A larger record is rejected and counted, and the run goes on (R-VULN-004, Q-VULN-116).",
+                  "description": "Largest advisory record that is held whole, in the archive uncompressed and fetched singly. A larger record is read as a stream and applied with its names and ranges and as much again of the versions it lists; one that is too large even for that is rejected and counted, and the run goes on (R-VULN-004, Q-VULN-16500).",
                   "type": [
                     "string",
                     "integer"

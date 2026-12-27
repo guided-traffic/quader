@@ -23,7 +23,7 @@ this page covers what is built on it.
 | `internal/jobs/run.go` | `Run`, the handle a handler gets: `LoadCheckpoint`, `SaveCheckpoint`, `SaveProgress`, `SetResult`, `DB`, and the claimed `Job` with `LastAttempt` |
 | `internal/jobs/failures.go` | `Failures`: what a handler that walks many repositories collects, so that one entry's failure ends neither the walk nor hides (Q-STOR-859) |
 | `internal/jobs/unit.go` | `Unit`, what `SaveProgress` counts: the closed list the API sends as `progress.unit` and the screens translate (Q-UI-1885) |
-| `internal/jobs/reaper.go` | Reaper pass and retention of finished jobs |
+| `internal/jobs/reaper.go` | Reaper pass, the kinds' hook for a job it ended, and retention of finished jobs |
 | `internal/jobs/scheduler.go` | Scheduler under the `scheduler` lease; task and schedule-source resolution; `ValidateSchedules` |
 | `internal/jobs/cron.go` | `ParseSchedule`, the one cron parser (Q-STOR-4, Q-OPS-7) |
 | `internal/jobs/builtin.go` | `RegisterCoordinationKinds`: `cluster-change-prune`, `replica-registry-prune` |
@@ -235,7 +235,7 @@ The tests: [slots_test.go](../../internal/jobs/slots_test.go), [worker_slots_tes
 | Claim | `Worker.claim`, query `ClaimJobs` | One statement for all queues this process claims (`jobs.queues`, `jobs.exclude_queues`) with a free slot (`jobs.workers.*`), `FOR NO KEY UPDATE SKIP LOCKED`, every kind this replica registered, jobs whose dedup key is not held by a running job. Only while `Ready()` and not draining (Q-OPS-12). A job with a dedup key then waits in `Worker.awaitEnqueuers` (query `AwaitJobEnqueuers`, its row `FOR UPDATE`) for the enqueues that shared its row before the claim, and its handler starts after their commits (Q-ARCH-1313), whatever the row's mode (Q-ARCH-1361). |
 | Wake-up | signal area `jobs` | `Enqueue` publishes after commit; the claim loop also waits at most `jobs.poll_interval` |
 | Heartbeat | `Worker.heartbeat`, control connection | One `UPDATE` per `jobs.heartbeat_interval` for the runs in `Worker.running`, snapshotted under `w.mu`: `WHERE locked_by = uid AND id = ANY(ids) AND attempt = the claimed attempt`. Only snapshot runs are judged: one missing from the result gets `ErrLeaseLost`, one in `cancelling` gets `ErrCancelRequested`. A job claimed while the statement is in flight is not in the snapshot, so it is neither extended nor judged by that beat. A row the replica holds without running it (a claim whose answer never arrived) is not extended: it expires and the reaper returns it. A failing heartbeat cancels a handler only when `jobs.lease_duration` since the last confirmed extension is nearly used up, measured as a duration on the replica's monotonic clock. |
-| Reaper | `Worker.Reap`, every `jobs.schedule_tick` on every worker | `locked_until < now()` on the database's clock: `queued` with backoff, `failed` when attempts are used up, `cancelled` for `cancelling` |
+| Reaper | `Worker.Reap`, every `jobs.schedule_tick` on every worker | `locked_until < now()` on the database's clock: `queued` with backoff, `failed` when attempts are used up, `cancelled` for `cancelling`. For a job it ended `failed` it calls the kind's `KindSpec.Reaped` with the job's row, after the write and best effort: a replica that dies in between calls nothing, a panic is logged (Q-VULN-16510) |
 | Retention | same pass | Finished jobs older than `jobs.retention`, except the job of each task's latest slot |
 | Release | `Worker.Quiesce`, then `settle` | `UPDATE … attempt = attempt - 1` back to `queued`; `cancelling` ends `cancelled` |
 

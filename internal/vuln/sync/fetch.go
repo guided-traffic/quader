@@ -20,6 +20,8 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/outbound"
+	"github.com/guided-traffic/quader/internal/vuln/match"
+	"github.com/guided-traffic/quader/internal/vuln/osv"
 )
 
 // osvURL is the object name below the base URL of the OSV source (R-VULN-003): <base>/<ecosystem>/<name>. The sync requests
@@ -377,11 +379,12 @@ func parseContentRange(v string) (start, end, total int64, ok bool) {
 	return start, end, total, true
 }
 
-// fetchRecord reads <base>/<ecosystem>/<id>.json. found is false for a 404 (left to the next full sync); tooLarge is true for a
-// record above max_record_size, and size is then the length the response declared, 0 when it declared none. The body is counted
+// fetchRecord reads <base>/<ecosystem>/<id>.json. found is false for a 404 (left to the next full sync). A record above max_record_size
+// is read on as a stream and decoded here ([Service.fetchLarge]); large is then true and size the length the response declared,
+// 0 when it declared none. The body is counted
 // in gate while it waits for the decoder: before it is read when the response declares its length, after it when it does not.
 // The caller releases f.held once it has decoded the body.
-func (s *Service) fetchRecord(ctx context.Context, ecosystem, id string, gate *byteGate) (f fetched) {
+func (s *Service) fetchRecord(ctx context.Context, ecosystem string, ad match.Adapter, id string, gate *byteGate) (f fetched) {
 	f.id = id
 	// The timeout of a record covers its request and the read of its body, not the wait at the gate: that wait is for the decoder,
 	// which is the run's own, and it ends with the run's context.
@@ -443,11 +446,41 @@ func (s *Service) fetchRecord(ctx context.Context, ecosystem, id string, gate *b
 	}
 	f.found = true
 	if int64(len(b)) > limit {
-		f.tooLarge, f.size = true, max(resp.ContentLength, 0)
+		f.large, f.size = true, max(resp.ContentLength, 0)
+		var err error
+		if f.rec, f.why, err = s.fetchLarge(ctx, gate.large, timer, io.MultiReader(bytes.NewReader(b), resp.Body), ecosystem, ad, f.size); err != nil {
+			gate.release(f.held)
+			f.held = 0
+			return fail(err)
+		}
 		return f
 	}
 	f.body = b
 	return f
+}
+
+// fetchLarge reads a body above max_record_size as a stream, one of the batch at a time; timer gets the whole timeout of a record for the
+// rest of the body. A rest that does not arrive is a rejection and not a failed run, unless ctx ended: a record of this length that
+// the source does not deliver in time must not end every run.
+func (s *Service) fetchLarge(ctx context.Context, one slot, timer partTimer, body io.Reader, ecosystem string, ad match.Adapter, size int64) (*osv.Record, *rejection, error) {
+	limit := int64(s.o.Config.Sources.OSV.MaxRecordSize)
+	// The wait for the reader of another large record is the run's own, like the one at the gate.
+	timer.Stop()
+	if err := one.acquire(ctx); err != nil {
+		return nil, nil, err
+	}
+	defer one.release()
+	timer.Reset(s.partTimeout())
+	rec, err := osv.DecodeStream(body, ecosystem, ad, limit)
+	switch {
+	case err == nil:
+		return rec, nil, nil
+	case isRejected(err):
+		return nil, streamRejection(size, limit, err), nil
+	case ctx.Err() != nil:
+		return nil, nil, err
+	}
+	return nil, streamRejection(size, limit, errors.New("the source did not deliver it whole")), nil
 }
 
 // partTimeout is the timeout of one record or one part of the change file.

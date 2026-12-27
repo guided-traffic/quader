@@ -65,7 +65,7 @@ func TestR_ARCH_016_EnqueueTxWritesTheRowEnqueueWrites(t *testing.T) {
 }
 
 // TestR_ARCH_016_ARegistryTakesADeclaredKindOnlyWithItsDeclaration: a registry refuses a declared kind's name with any member of the spec
-// other than the declaration's, the handler aside, so a job that a caller writes without the registry (EnqueueTx) or through a registry
+// other than the declaration's, the functions aside, so a job that a caller writes without the registry (EnqueueTx) or through a registry
 // of its own carries the attempts, the queue, the mode and the priority every registration of the kind has; the override of the
 // attempts at a registration, which gave the jobs a wake-up wrote ten attempts where the registration said three, panics at start-up
 // (Q-ARCH-1392). Unit, milliseconds, no data.
@@ -84,11 +84,11 @@ func TestR_ARCH_016_ARegistryTakesADeclaredKindOnlyWithItsDeclaration(t *testing
 	override.Handler, override.MaxAttempts = noop, 10
 	mustPanic(t, "the declared kind with other attempts", func() { NewRegistry().RegisterKind("demo-declared", override) })
 
-	// Every member but the handler is compared, so a member added to KindSpec fails here until sameSpec compares it.
+	// Every member but the functions is compared, so a member added to KindSpec fails here until sameSpec compares it.
 	typ := reflect.TypeFor[KindSpec]()
 	for i := range typ.NumField() {
 		f := typ.Field(i)
-		if f.Name == "Handler" {
+		if f.Name == "Handler" || f.Name == "Reaped" {
 			continue
 		}
 		other := k.Spec()
@@ -116,6 +116,7 @@ func TestR_ARCH_016_ARegistryTakesADeclaredKindOnlyWithItsDeclaration(t *testing
 	})
 	t.Run("a declaration is checked as a registration is, and carries no handler", func(t *testing.T) {
 		mustPanic(t, "a handler", func() { DeclareKind("demo-handler", KindSpec{Handler: noop}) })
+		mustPanic(t, "a hook", func() { DeclareKind("demo-hook", KindSpec{Reaped: func(context.Context, Job) {}}) })
 		mustPanic(t, "an invalid name", func() { DeclareKind("Bad Name", KindSpec{}) })
 		mustPanic(t, "an unknown dedup mode", func() { DeclareKind("demo-mode", KindSpec{DedupMode: "sometimes"}) })
 		mustPanic(t, "fewer than one attempt", func() { DeclareKind("demo-attempts", KindSpec{MaxAttempts: -1}) })

@@ -217,7 +217,7 @@ UPDATE job
 RETURNING job.state;
 
 -- name: ReapJobs :many
--- The reaper (R-ARCH-016): jobs whose lease ran out on the database's clock.
+-- The reaper (R-ARCH-016): jobs whose lease ran out on the database's clock. The rows go to the hook of their kind (KindSpec.Reaped).
 WITH expired AS (
     SELECT j.id,
            CASE WHEN j.state = 'cancelling' THEN 'cancelled'
@@ -247,7 +247,7 @@ UPDATE job
        finished_at = CASE expired.outcome WHEN 'queued' THEN NULL ELSE now() END
   FROM expired
  WHERE job.id = expired.id
-RETURNING job.id, job.kind, job.state, job.attempt;
+RETURNING job.*;
 
 -- name: CancelJob :many
 -- A queued job is cancelled at once; a running one is marked cancelling and its

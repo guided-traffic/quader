@@ -29,10 +29,15 @@ const (
 // returns an error because of a release has its job released, not failed.
 type Handler func(ctx context.Context, r *Run) error
 
-// KindSpec registers one job kind, or declares it without the handler ([DeclareKind]).
+// KindSpec registers one job kind, or declares it without the functions ([DeclareKind]).
 type KindSpec struct {
 	// Handler is required in a registration and absent from a declaration.
 	Handler Handler
+	// Reaped is told of a job of the kind whose worker died on its last attempt: the reaper has ended it failed, and no handler will say
+	// what became of the run. The replica whose reaper ended the job calls it once, after the job's row is written, with the row and
+	// within the time of a reaper pass. It is best effort: an error is the hook's to log, and a replica that dies between
+	// the two calls nothing. It must not run long: the reaper waits for it.
+	Reaped func(ctx context.Context, j Job)
 	// Queue defaults to "default". Its worker slots come from jobs.workers.
 	Queue string
 	// Timeout bounds one attempt; zero means none.
@@ -137,7 +142,7 @@ func checked(kind string, spec KindSpec) KindSpec {
 	return spec
 }
 
-// sameSpec reports whether two specs agree in every member but the handler: what a job's row and its run take from the kind.
+// sameSpec reports whether two specs agree in every member but the functions: what a job's row and its run take from the kind.
 func sameSpec(a, b KindSpec) bool {
 	return a.Queue == b.Queue && a.Timeout == b.Timeout && a.MaxAttempts == b.MaxAttempts && a.DedupMode == b.DedupMode &&
 		a.Priority == b.Priority
@@ -169,11 +174,11 @@ var declarations = struct {
 }{kinds: map[string]KindSpec{}}
 
 // DeclareKind declares a kind. A package declares it as a package variable, so that the declaration stands before any registry is
-// filled. It panics on a programming error: a bad name, a handler, an unknown dedup mode, fewer than one attempt, or a second
+// filled. It panics on a programming error: a bad name, a function, an unknown dedup mode, fewer than one attempt, or a second
 // declaration of the name with another spec; a second one with the same spec is the same kind.
 func DeclareKind(name string, spec KindSpec) Kind {
-	if spec.Handler != nil {
-		panic(kindError(name, "a declaration carries no handler; Register adds it"))
+	if spec.Handler != nil || spec.Reaped != nil {
+		panic(kindError(name, "a declaration carries no function; the registration adds it"))
 	}
 	spec = checked(name, spec)
 	declarations.mu.Lock()

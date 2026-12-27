@@ -725,7 +725,7 @@ func (q *Queries) VulnStateEnsure(ctx context.Context, arg VulnStateEnsureParams
 
 const vulnStateFailure = `-- name: VulnStateFailure :exec
 UPDATE vuln_source_state
-   SET failures = failures + 1, last_error = $1::jsonb, attempted_at = now()
+   SET failures = failures + 1, last_error = $1::jsonb || jsonb_build_object('attemptedAt', now()), attempted_at = now()
  WHERE source = $2::text AND ecosystem = $3::text
 `
 
@@ -735,7 +735,8 @@ type VulnStateFailureParams struct {
 	Ecosystem string
 }
 
-// A failed run keeps the previous data, records the problem and counts one more consecutive failure (R-VULN-004).
+// A failed run keeps the previous data, records the problem and counts one more consecutive failure (R-VULN-004). The problem carries
+// the attempted_at of this write: while the two agree, the last attempt is one whose failure is recorded (Q-VULN-16510).
 func (q *Queries) VulnStateFailure(ctx context.Context, arg VulnStateFailureParams) error {
 	_, err := q.db.Exec(ctx, vulnStateFailure, arg.LastError, arg.Source, arg.Ecosystem)
 	return err

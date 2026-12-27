@@ -3,6 +3,7 @@ package sync
 import (
 	"bytes"
 	"context"
+	"errors"
 	stdsync "sync"
 
 	"github.com/guided-traffic/quader/internal/vuln/match"
@@ -14,12 +15,15 @@ func validRecordID(id string) bool { return osv.ValidID(id) }
 
 // fetched is the outcome of the request for one record.
 type fetched struct {
-	id       string
-	body     []byte
-	found    bool
-	tooLarge bool
-	// size is the length a too large response declared, 0 when it declared none.
-	size int64
+	id    string
+	body  []byte
+	found bool
+	// large says that the body is above max_record_size: rec is the record read as a stream, or why its rejection, and size the length
+	// the response declared, 0 when it declared none.
+	large bool
+	rec   *osv.Record
+	why   *rejection
+	size  int64
 	// held is what the byte gate counts for the body until it is decoded.
 	held int64
 	err  error
@@ -35,10 +39,26 @@ type byteGate struct {
 	peak int64
 	// waiting is the number of acquire calls that wait right now.
 	waiting int
+	// large lets one body above max_record_size be read as a stream at a time: what its reader keeps is not counted by the gate.
+	large slot
 }
 
+// slot admits one holder at a time.
+type slot chan struct{}
+
+func (s slot) acquire(ctx context.Context) error {
+	select {
+	case s <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (s slot) release() { <-s }
+
 func newByteGate(limit int64) *byteGate {
-	g := &byteGate{limit: limit}
+	g := &byteGate{limit: limit, large: make(slot, 1)}
 	g.cond = stdsync.NewCond(&g.mu)
 	return g
 }
@@ -88,11 +108,12 @@ func (g *byteGate) release(n int64) {
 // that one record (S11 of the fix wave). A record whose modified time is older than the stored one does not replace it. The
 // bodies are decoded as they arrive and released: the bytes of bodies that wait for the decoder are bounded by BatchBytes (a
 // response without a declared length is counted when it has been read), and the decoded records are written in batches of at
-// most BatchSize records and BatchBytes bytes, so that the largest records do not become one statement. Every rejection is
+// most BatchSize records and BatchBytes bytes, so that the largest records do not become one statement. A record above
+// max_record_size arrives decoded: it was read as a stream. Every rejection is
 // logged through rl, which the caller shares over the batches of one run (Q-VULN-119).
 func (s *Service) fetchApply(ctx context.Context, eco string, ad match.Adapter, ids []string, rl *rejectLog) (written, skipped, rejected int, err error) {
 	ctx, cancel := context.WithCancel(ctx)
-	stream := s.fetchStream(ctx, eco, ids, BatchBytes)
+	stream := s.fetchStream(ctx, eco, ad, ids, BatchBytes)
 	defer func() {
 		cancel()
 		for range stream.ch { //nolint:revive // drains the producers that the cancel stops
@@ -113,19 +134,31 @@ func (s *Service) fetchApply(ctx context.Context, eco string, ad match.Adapter, 
 			return 0, 0, 0, f.err
 		case !f.found:
 			skipped++
-		case f.tooLarge:
-			stream.gate.release(f.held)
-			rejected++
-			rl.add(f.id+".json", f.id, sizeRejection(f.size, limit))
 		default:
-			rec, derr := osv.Decode(f.body, eco, ad)
-			size := len(f.body)
+			rec, why := f.rec, f.why
+			if !f.large {
+				var derr error
+				rec, derr = osv.Decode(f.body, eco, ad)
+				why = fetchedRejection(rec, derr, f.id)
+			} else if why == nil {
+				if why = fetchedRejection(rec, nil, f.id); why != nil {
+					why = streamRejection(f.size, limit, errors.New(why.reason))
+				}
+			}
 			stream.gate.release(f.held)
-			if why := fetchedRejection(rec, derr, f.id); why != nil {
+			if why != nil {
 				rejected++
 				rl.add(f.id+".json", f.id, why)
 				continue
 			}
+			if f.large {
+				rl.streamed++
+			}
+			if rec.LeftOut > 0 {
+				rejected++
+				rl.add(f.id+".json", f.id, partial(rec.LeftOut, f.size, limit))
+			}
+			size := rec.Size
 			if len(recs) > 0 && (len(recs) >= BatchSize || held+size > BatchBytes) {
 				if err := flush(); err != nil {
 					return 0, 0, 0, err
@@ -152,7 +185,7 @@ type recordStream struct {
 
 // fetchStream requests the records of ids, FetchParallel at a time, and sends each outcome as it arrives. The channel is closed
 // when every request has ended or ctx has.
-func (s *Service) fetchStream(ctx context.Context, eco string, ids []string, gateBytes int64) *recordStream {
+func (s *Service) fetchStream(ctx context.Context, eco string, ad match.Adapter, ids []string, gateBytes int64) *recordStream {
 	out := make(chan fetched)
 	gate := newByteGate(gateBytes)
 	next := make(chan string)
@@ -162,7 +195,7 @@ func (s *Service) fetchStream(ctx context.Context, eco string, ids []string, gat
 		go func() {
 			defer wg.Done()
 			for id := range next {
-				f := s.fetchRecord(ctx, eco, id, gate)
+				f := s.fetchRecord(ctx, eco, ad, id, gate)
 				select {
 				case out <- f:
 				case <-ctx.Done():

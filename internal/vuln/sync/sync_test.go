@@ -254,6 +254,7 @@ func TestR_VULN_004_TheProblemOfARunThatDidNotEndSaysWhatEndedIt(t *testing.T) {
 		{"cancelled", interrupted(jobs.ErrCancelRequested), errs.CodeSyncCancelled, 409, true},
 		{"timeout", interrupted(jobs.ErrTimeout), errs.CodeSyncInterrupted, 503, false},
 		{"no cause", interrupted(context.Canceled), errs.CodeSyncInterrupted, 503, false},
+		{"worker lost", &failure{kind: errs.Unavailable, code: errs.CodeSyncWorkerLost, detail: "the worker of the run died before the run ended"}, errs.CodeSyncWorkerLost, 503, false},
 		{"panic", panicked("secret value of the panic"), errs.CodeSyncPanicked, 500, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

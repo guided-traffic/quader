@@ -5,7 +5,7 @@ package e2e
 // The vulnerability scanning under the failure suite (E5.13, R-HA-052; owner rule of 2026-11-01: long tests run nightly, on dispatch and
 // locally): a PostgreSQL switchover during an evaluation job (R-VULN-011), a malicious or blocked version that stays blocked on every
 // replica while a node is drained and while the Valkey and PostgreSQL primaries change (R-VULN-015, R-VULN-027, R-HA-059), and a
-// worker killed in the middle of a full synchronization (R-VULN-004, H-523). The blocks through drain variants B, C and E are in
+// worker killed in the middle of a full synchronization (R-VULN-004). The blocks through drain variants B, C and E are in
 // vuln_drain_variants_test.go, the one through variant D in vuln_pooler_test.go (the set vuln-pooler), the restore drill of E5.13 in
 // vuln_restore_test.go.
 
@@ -447,7 +447,7 @@ func TestVulnLong_R_VULN_015_BlockHoldsDuringFailures(t *testing.T) {
 // TestVulnLong_R_VULN_004_FullSyncWorkerKilledMidRun is the other half of R-VULN-004's resumption rule. A drain releases the job
 // and another worker resumes it (TestVulnLong_R_VULN_004_FullSyncDrainedMidRun); a worker that dies (SIGKILL of its process, as a
 // crash or an OOM kill; a deleted pod gets SIGTERM and drains) cannot release anything: the reaper ends the job `failed` with `attempts_exhausted` once its lease has run out
-// (MaxAttempts 1, H-523), the previous data stays in force, and the next run imports the whole source and the evaluation catches up.
+// (MaxAttempts 1), the previous data stays in force, and the next run imports the whole source and the evaluation catches up.
 func TestVulnLong_R_VULN_004_FullSyncWorkerKilledMidRun(t *testing.T) {
 	e := vulnFx(t)
 	osv := osvStub(t)
@@ -480,7 +480,7 @@ func TestVulnLong_R_VULN_004_FullSyncWorkerKilledMidRun(t *testing.T) {
 	t.Logf("the job ended %s %s after the kill", st, time.Since(killed).Round(time.Second))
 	errText := sql(t, `SELECT coalesce(error::text, '') || '|' || attempt || '|' || max_attempts FROM quader.job WHERE id = '`+id+`'`)
 	if st != "failed" || !strings.Contains(errText, "attempts_exhausted") {
-		t.Errorf("the job of the killed worker ended %s with %q, want failed with attempts_exhausted (MaxAttempts 1, H-523)", st, errText)
+		t.Errorf("the job of the killed worker ended %s with %q, want failed with attempts_exhausted (MaxAttempts 1)", st, errText)
 	}
 	if took := time.Since(killed); took > 4*time.Minute {
 		t.Errorf("the reaper ended the job %s after the kill, want within the lease (60 s) plus its poll", took.Round(time.Second))

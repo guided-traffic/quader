@@ -76,11 +76,11 @@ func TestR_VULN_004_AnOlderFetchedRecordDoesNotReplaceANewerOne(t *testing.T) {
 	}
 }
 
-// R-VULN-004, Q-VULN-116, Q-VULN-119: a fetched record above max_record_size is rejected and counted, and logged with the name it
-// has in an archive, the length the response declared, the limit and the key.
+// R-VULN-004, Q-VULN-116, Q-VULN-119: a fetched record above max_record_size that cannot be applied read as a stream either is rejected
+// and counted, and logged with the name it has in an archive, the length the response declared, the limit and the key.
 func TestR_VULN_004_AFetchedRecordAboveTheRecordSizeIsRejectedAndLogged(t *testing.T) {
 	const limit = 4096
-	body := `{"id":"GHSA-BIG-0001","modified":"2026-10-01T00:00:00Z","summary":"` + strings.Repeat("x", 3*limit) + `"}`
+	body := string(unusable("GHSA-BIG-0001", 3*limit))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 		_, _ = io.WriteString(w, body)
@@ -156,7 +156,7 @@ func TestR_VULN_004_FetchedBodiesWaitingForTheDecoderAreBoundedByBytes(t *testin
 	for i := range ids {
 		ids[i] = "GHSA-" + strconv.Itoa(i)
 	}
-	stream := s.fetchStream(context.Background(), "npm", ids, 1<<20)
+	stream := s.fetchStream(context.Background(), "npm", testAdapter{}, ids, 1<<20)
 	n := 0
 	for f := range stream.ch {
 		if f.err != nil || !f.found || len(f.body) != len(body) {
@@ -279,7 +279,7 @@ func TestR_VULN_004_AStallAtTheByteGateIsNoUpstreamTimeout(t *testing.T) {
 	clock := &fakeTimers{}
 	s := &Service{o: Options{HTTP: srv.Client(), Config: cfg}, log: slog.New(slog.DiscardHandler), startPartTimer: clock.start}
 	ids := []string{"GHSA-1", "GHSA-2", "GHSA-3", "GHSA-4", "GHSA-5", "GHSA-6"}
-	stream := s.fetchStream(context.Background(), "npm", ids, 500<<10) // one body fits; the others wait
+	stream := s.fetchStream(context.Background(), "npm", testAdapter{}, ids, 500<<10) // one body fits; the others wait
 	n := 0
 	for f := range stream.ch {
 		if f.err != nil || !f.found {

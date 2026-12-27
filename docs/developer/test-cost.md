@@ -7814,3 +7814,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/config`, `internal/formathost` | the setting's default and bounds; whose part a query counts on | under 0.01 s | none | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the engine knows no format.
+
+## 387. What the long advisory records and the lost worker of a sync add (GAP-29, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V]; the unit rows with the race detector and the
+coverage of `make test`, whose counters are what a reader that looks at every byte pays for.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/vuln/osv` | seven tests of `DecodeStream`: what it keeps against `Decode` of the same record, its bounds, its refusals | 3 s (0.1 s without the counters) | records of 40 to 400 KiB and one of 2.5 MiB, whose size is what is refused, built in memory | about 3 s of one package in the unit job |
+| Unit, `internal/vuln/sync` | a long record in the archive and fetched, one without some of its versions, one that breaks off; which ecosystem a lost run's failure belongs to | 0.7 s | one record of 100 KB, 22 of 20 KB, built in memory | under 1 s |
+| Unit, `internal/jobs` | `TestR_ARCH_016_TheReaperTellsTheKindOfAJobItEndedFailed` | under 0.01 s | none | none measurable |
+| Integration, `vulnsync` | `TestR_VULN_004_ARunWhoseWorkerDiedRecordsAFailure`; the tests of the record size there were now assert that the long record is applied | 3.2 s | two job rows | 3 s in the area's shard |
+
+No client and no end-to-end case. With 25 formats nothing grows: the reader and the hook know no format.

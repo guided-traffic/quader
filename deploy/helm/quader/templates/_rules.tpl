@@ -214,7 +214,7 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
     severity: warning
   annotations:
     summary: Advisory records of {{ "{{ $labels.source }}" }} {{ "{{ $labels.ecosystem }}" }} were rejected by a size bound within the last seven days.
-    description: A record above a bound of one entry is not applied, and a record that was stored before keeps its older copy; the package it names may be missing from the data (R-VULN-004, Q-VULN-116). Records that fail validation are the result "invalid" and do not fire this alert. The worker logs each one at WARN with its entry, size and limit. If a legitimate record is too large, raise vulnerabilities.sources.osv.max_record_size.
+    description: A record above a bound of one entry is not applied, and a record that was stored before keeps its older copy; the package it names may be missing from the data. A record that lists more versions than the size holds is applied without the rest (R-VULN-004, Q-VULN-16500). Records that fail validation are the result "invalid" and do not fire this alert. The worker logs each one at WARN with its entry, size and limit. If a legitimate record is too large, raise vulnerabilities.sources.osv.max_record_size.
 - alert: QuaderVulnerabilityRecordsInvalid
   expr: |-
     sum by (source, ecosystem) (increase(quader_vuln_sync_records_total{ {{ $ns }},result="invalid" }[24h])) >= 10
@@ -269,7 +269,7 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
     severity: warning
   annotations:
     summary: A run of the advisory sync {{ "{{ $labels.kind }}" }} lost its worker, and no run of it succeeded within six hours.
-    description: The worker died during the run (killed for its memory, lost with its node) and the reaper ended the attempt once its lease ran out (R-ARCH-016, R-VULN-024). Such a run records no failure, so QuaderVulnerabilitySyncFailing stays silent (H-523). Look at the worker pods' restarts and their last state (OOMKilled), and at their memory against the full import of the largest ecosystem.
+    description: The worker died during the run (killed for its memory, lost with its node) and the reaper ended the attempt once its lease ran out (R-ARCH-016, R-VULN-024). The source carries the failure worker_lost (Q-VULN-16510). Look at the worker pods' restarts and their last state (OOMKilled), and at their memory against the full import of the largest ecosystem.
 {{- if include "quader.malwareOn" . }}
 - alert: QuaderMalwareFound
   expr: sum(increase(quader_malware_scans_total{ {{ $ns }},result=~"infected|malicious" }[1h])) > 0

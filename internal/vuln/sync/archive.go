@@ -29,14 +29,17 @@ const (
 	// maxRatio is above the most deflate can compress (about 1032:1): for the data of a real archive the bound is inert, and it
 	// stops an entry whose header declares far more than its stream can inflate to, before the entry is read (Q-VULN-116).
 	maxRatio = 2048
+	// maxStreamed bounds the declared bytes of the records above max_record_size that one pass reads as a stream: such an entry adds
+	// nothing to the archive's declared total, and one beyond this bound is rejected unread (Q-VULN-16500).
+	maxStreamed = maxInflated
 )
 
 func (s *Service) zipLimits() untrusted.Limits {
 	return untrusted.Limits{
 		Entries: maxArchiveEntries, UncompressedBytes: maxInflated, StreamBytes: maxInflated, Ratio: maxRatio,
 		ManifestEntryBytes: int64(s.o.Config.Sources.OSV.MaxRecordSize), JSONDepth: 64,
-		// An entry above the record size is rejected unread, so it adds nothing to the declared total; the entry count bounds the
-		// archive then.
+		// An entry above the record size is read as a stream that keeps little, or not at all, so it adds nothing to the declared
+		// total; the entry count and maxStreamed bound the archive then.
 		DeclaredEntryCap: int64(s.o.Config.Sources.OSV.MaxRecordSize),
 	}
 }
@@ -65,7 +68,7 @@ type entryMeta struct {
 	id       string
 	modified time.Time
 	sha      [sha256.Size]byte
-	// size is the length of the record as received, the measure that cuts the batches by bytes.
+	// size is the length of the record as it is decoded, the measure that cuts the batches by bytes.
 	size int
 }
 
@@ -117,8 +120,9 @@ func jsonEntries(entries []untrusted.ZipEntry) int {
 }
 
 // scanArchive is the first pass: every entry is checked against the bounds of one entry, read, decoded and validated, and only
-// its identity is kept (R-VULN-004 step 4). An entry above a bound of its own, or a record that fails validation, is rejected:
-// it is counted and logged and the scan goes on. A bound of the archive as a whole that is crossed, or a damaged archive, ends
+// its identity is kept (R-VULN-004 step 4). A record above max_record_size is read as a stream ([Service.readRecord]). An entry above
+// a bound of its own, or a record that fails validation, is rejected: it is counted and logged and the scan goes on. A record
+// applied without some of its listed versions is counted and logged with them. A bound of the archive as a whole that is crossed, or a damaged archive, ends
 // the run, and so does the guard: once the records that failed validation exceed 1 % of the entries the central directory
 // lists, the rest of the archive is not read. Of two entries with one identifier the one with the later modified time is kept.
 func (s *Service) scanArchive(ctx context.Context, z *untrusted.ZipReader, eco string, ad match.Adapter) (*scanResult, error) {
@@ -128,6 +132,7 @@ func (s *Service) scanArchive(ctx context.Context, z *untrusted.ZipReader, eco s
 	rl := s.newRejectLog(eco)
 	defer rl.finish()
 	byID := map[string]int{}
+	var streamed int64
 	for i, e := range entries {
 		if e.Dir || !strings.HasSuffix(e.Name, ".json") {
 			continue
@@ -137,27 +142,32 @@ func (s *Service) scanArchive(ctx context.Context, z *untrusted.ZipReader, eco s
 				return nil, context.Cause(ctx)
 			}
 		}
-		data, why, err := readRecordEntry(z, e, max)
+		if e.Size > max {
+			if streamed += e.Size; streamed > maxStreamed {
+				res.reject(rl, e.Name, sizeRejection(e.Size, max))
+				continue
+			}
+		}
+		rec, why, err := readRecord(z, e, max, eco, ad)
 		if err != nil {
 			return nil, err
 		}
 		if why != nil {
 			res.reject(rl, e.Name, why)
-			continue
-		}
-		rec, err := osv.Decode(data, eco, ad)
-		if err != nil {
-			if !isRejected(err) {
-				return nil, err
-			}
-			res.reject(rl, e.Name, ruleRejection(err))
 			if res.tooManyInvalid() {
 				return res, nil
 			}
 			continue
 		}
+		if e.Size > max {
+			rl.streamed++
+		}
+		if rec.LeftOut > 0 {
+			res.rejected++
+			rl.add(e.Name, rec.Advisory.ID, partial(rec.LeftOut, e.Size, max))
+		}
 		res.unevaluable += rec.Unevaluable
-		m := entryMeta{idx: i, id: rec.Advisory.ID, modified: rec.Advisory.Modified, sha: rec.SHA256, size: len(data)}
+		m := entryMeta{idx: i, id: rec.Advisory.ID, modified: rec.Advisory.Modified, sha: rec.SHA256, size: rec.Size}
 		if j, dup := byID[m.id]; dup {
 			if m.modified.Before(res.metas[j].modified) {
 				continue
@@ -171,23 +181,52 @@ func (s *Service) scanArchive(ctx context.Context, z *untrusted.ZipReader, eco s
 	return res, nil
 }
 
-// readRecordEntry reads one entry of the archive. An entry that crosses a bound of its own (size or ratio) is not read and comes
-// back as a rejection; any other refusal of the reader ends the run.
-func readRecordEntry(z *untrusted.ZipReader, e untrusted.ZipEntry, max int64) (data []byte, why *rejection, err error) {
-	if err := z.CheckEntry(e, max); err != nil {
-		if !untrusted.IsTooLarge(err) {
-			return nil, nil, archiveError(err)
-		}
-		if e.Size > max {
-			return nil, sizeRejection(e.Size, max), nil
-		}
-		return nil, ratioRejection(e.Size), nil
+// readRecord reads, decodes and validates one entry of the archive: whole up to max bytes, and as a stream above, which keeps the names
+// and ranges of the affected entries and the listed versions up to max (osv.DecodeStream). An entry that crosses a bound of its own
+// (the length of a stream, the ratio) is not read. The entry comes back as a rejection when it crosses such a bound, when its record
+// fails a rule of R-VULN-006 and when an entry above max is damaged; any other refusal of the reader ends the run.
+func readRecord(z *untrusted.ZipReader, e untrusted.ZipEntry, max int64, eco string, ad match.Adapter) (*osv.Record, *rejection, error) {
+	if e.Size > osv.MaxStream {
+		return nil, sizeRejection(e.Size, max), nil
 	}
-	data, err = z.ReadEntry(e, max)
+	if e.Size > max {
+		rec, err := streamEntry(z, e, max, eco, ad)
+		switch {
+		case err == nil:
+			return rec, nil, nil
+		case isRejected(err) || untrusted.IsTooLarge(err) || untrusted.IsRefused(err):
+			return nil, streamRejection(e.Size, max, err), nil
+		}
+		return nil, nil, err
+	}
+	if err := z.CheckEntry(e, max); err != nil {
+		if untrusted.IsTooLarge(err) {
+			return nil, ratioRejection(e.Size), nil
+		}
+		return nil, nil, archiveError(err)
+	}
+	data, err := z.ReadEntry(e, max)
 	if err != nil {
 		return nil, nil, archiveError(err)
 	}
-	return data, nil, nil
+	rec, err := osv.Decode(data, eco, ad)
+	switch {
+	case err == nil:
+		return rec, nil, nil
+	case isRejected(err):
+		return nil, ruleRejection(err), nil
+	}
+	return nil, nil, err
+}
+
+// streamEntry reads an entry above max_record_size as a stream.
+func streamEntry(z *untrusted.ZipReader, e untrusted.ZipEntry, max int64, eco string, ad match.Adapter) (*osv.Record, error) {
+	rc, err := z.OpenEntry(e, osv.MaxStream)
+	if err != nil {
+		return nil, err
+	}
+	defer rc.Close()
+	return osv.DecodeStream(rc, eco, ad, max)
 }
 
 // checkpoint is the resumable state of a job (R-VULN-004 "Resumption"): the ecosystems whose run ended, and for the one in
@@ -213,9 +252,9 @@ func (cp *checkpoint) resumes(eco, ident, cut string, adapterVersion int) bool {
 	return cp.Ecosystem == eco && cp.Ident == ident && cp.Cut == cut && cp.AdapterVersion == adapterVersion && cp.Batches > 0
 }
 
-// cutDigest is the SHA-256, in hex, of the identifiers of the records that passed the first pass, in the order of the batches,
-// and of the end offset of each batch: two runs that read the same archive under the same bounds get the same digest, and
-// any other limit, adapter or archive that cuts the batches elsewhere gets another.
+// cutDigest is the SHA-256, in hex, of the identifiers and digests of the records that passed the first pass, in the order of the
+// batches, and of the end offset of each batch: two runs that read the same archive under the same bounds get the same digest, and
+// any other limit, adapter or archive that cuts the batches elsewhere or keeps another part of a record gets another.
 func cutDigest(metas []entryMeta, ends []int) string {
 	h := sha256.New()
 	var n [8]byte
@@ -223,6 +262,7 @@ func cutDigest(metas []entryMeta, ends []int) string {
 		binary.BigEndian.PutUint64(n[:], uint64(len(m.id)))
 		h.Write(n[:])
 		h.Write([]byte(m.id))
+		h.Write(m.sha[:])
 	}
 	for _, e := range ends {
 		binary.BigEndian.PutUint64(n[:], uint64(e)) //nolint:gosec // an offset into a slice
@@ -467,13 +507,12 @@ func (s *Service) writeChunk(ctx context.Context, z *untrusted.ZipReader, eco st
 			skipped++
 			continue
 		}
-		data, err := z.ReadEntry(entries[m.idx], max)
+		rec, why, err := readRecord(z, entries[m.idx], max, eco, ad)
 		if err != nil {
-			return 0, 0, archiveError(err)
+			return 0, 0, err
 		}
-		rec, err := osv.Decode(data, eco, ad)
-		if err != nil {
-			return 0, 0, err // it decoded in the first pass
+		if why != nil {
+			return 0, 0, fmt.Errorf("the record %s passed the first pass and not the second: %s", quoted(m.id), why.reason)
 		}
 		batch = append(batch, store.Written{Advisory: rec.Advisory, Upstream: rec.Upstream, SHA256: rec.SHA256[:]})
 	}
