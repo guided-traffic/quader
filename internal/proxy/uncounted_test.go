@@ -3,6 +3,7 @@ package proxy
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
@@ -16,6 +17,18 @@ type downItems struct{ *spoolingItems }
 
 func (downItems) Commit(context.Context, items.CommitSpec) (items.CommitResult, error) {
 	return items.CommitResult{}, errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, "the object store is unavailable; retry")
+}
+
+// lateDownItems fails a commit once begun reports true.
+type lateDownItems struct {
+	downItems
+	t     *testing.T
+	begun func() bool
+}
+
+func (l lateDownItems) Commit(ctx context.Context, spec items.CommitSpec) (items.CommitResult, error) {
+	waitFor(l.t, l.begun)
+	return l.downItems.Commit(ctx, spec)
 }
 
 // TestR_BAS_059_AnArtifactTheEngineDoesNotStoreIsToldUncountedBeforeItsStatusLine: the engine tells the host (Request.Uncounted) before
@@ -50,18 +63,19 @@ func TestR_BAS_059_AnArtifactTheEngineDoesNotStoreIsToldUncountedBeforeItsStatus
 		t.Run("R-BAS-059 "+c.name, func(t *testing.T) {
 			w.rem.Settings.Cache.StoreArtifacts = !c.pass
 			w.e.o.Items = stores
+			cw := &clientWriter{header: http.Header{}}
 			if c.down {
-				w.e.o.Items = downItems{w.items}
+				w.e.o.Items = lateDownItems{downItems{w.items}, t, func() bool { n, _ := cw.got(); return c.told || n > 0 }}
 			}
 			rq := w.artifact(c.path)
 			rq.Remote = w.rem
-			cw := &clientWriter{header: http.Header{}}
+			rq.Arriving = arrivingAnswer(httptest.NewRequest(http.MethodGet, "/"+c.path, nil))
 			told, before := false, false
 			rq.Uncounted = func(context.Context) {
 				told, before = true, cw.header.Get("Cache-Status") == ""
 			}
-			st := &reqState{role: roleLeader, get: true}
-			st.stream = newStream(cw)
+			st := &reqState{role: roleLeader, get: true, reader: cw}
+			st.stream = newStream(cw, w.e.now)
 			if c.pass {
 				_, _ = w.e.passArtifact(context.Background(), rq, st)
 			} else {

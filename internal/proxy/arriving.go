@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/limits"
 )
 
 // ArrivingAnswer is how the host answers a request from a file that is still arriving (Request.Arriving).
@@ -28,6 +30,8 @@ type ArrivingFile struct {
 	Size      int64
 	// SHA256 is the announced digest the fetch is held to, nil when none binds it.
 	SHA256 []byte
+	// Counted says that the client's own fetch paid for the whole answer where it read the file (R-LIM-006): the host admits it no more.
+	Counted bool
 	// Open returns length bytes from offset. It waits for the first of them, so that a status line goes out with a byte; its error means
 	// that the file was refused, failed or lost before, which the engine answers.
 	Open func(offset, length int64) (io.ReadCloser, error)
@@ -35,18 +39,46 @@ type ArrivingFile struct {
 	Served func()
 }
 
-// A file a client's fetch is spooling is read from the spool by the other requests of the replica while it arrives (R-REPO-026, H-2927,
-// H-2928): the one that fetches when it asked for a part, and every one that joins its flight.
+// A file a client's fetch is spooling is read from the spool by every request of the replica that asks for it while it arrives
+// (R-REPO-026, H-2927, H-2928), the one that fetches it like those that join its flight: no client's pace is the fetch's.
 //
 //	upstream ──▶ spool ──▶ the last 64 KiB wait ──checked and stored──▶ released
 //	               │                              └─refused, failed, lost─▶ withheld: who has begun is cut
 //	               └──▶ reader, reader, …: the bytes before them as they come
 //
-// The first client's whole answer goes through the tee instead ([stream]), with the same withheld tail.
+// A file that is staged in the object store cannot be read back: the first client's whole answer goes through the tee ([stream]), with
+// the same withheld tail, and the fetch goes at that client's pace (H-5145).
 
 // arrivingChunk is the most one write to a reader's client carries: with writeTimeout for each, a client that stalls lets the spooled file
 // go. How much one caller holds is bounded by its share of the spool (CallerFacts.SpoolKey).
 const arrivingChunk = 256 << 10
+
+// leadReader is the place of the request that leads a flight among the readers of its file (flight.mu guards it). The fetch holds the
+// file for it from the offer on, so that the leader reads it however soon the fetch ends.
+type leadReader struct {
+	waits bool      // the leader reads the file once it is offered
+	file  *arriving // the file held for the leader until it claims it
+}
+
+// hold keeps a for the leader and reports whether the leader reads it.
+func (fl *flight) hold(a *arriving, key string) bool {
+	fl.mu.Lock()
+	defer fl.mu.Unlock()
+	if !fl.lead.waits || !a.body.Retain(key) {
+		return false
+	}
+	fl.lead.file = a
+	return true
+}
+
+// claim hands the leader the file held for it, nil for none; none is held for it afterwards.
+func (fl *flight) claim() *arriving {
+	fl.mu.Lock()
+	defer fl.mu.Unlock()
+	a := fl.lead.file
+	fl.lead = leadReader{}
+	return a
+}
 
 // errWithheld ends a reader of a file that was refused, failed or lost to another fetch: the flight's result says which.
 var errWithheld = errors.New("proxy: the end of the file is withheld")
@@ -87,6 +119,7 @@ func (f *fetcher) offer(resp *http.Response) func(*blob.Arrival) {
 			a.sha256 = f.rq.Expected.SHA256
 		}
 		f.arriving = a
+		f.leaderReads = fl.hold(a, f.rq.Caller.SpoolKey)
 		fl.arriving.Store(a)
 		close(fl.arrived)
 	}
@@ -172,20 +205,22 @@ func mayRead(rq Request) bool {
 	return rq.Arriving != nil && !rq.HoldFill && !inspectedHeld(rq)
 }
 
-// readsPart says that the request's own fetch would send its client a part of the file while it arrives. The last bytes alone wait for the
-// checks, and a tag is compared only with a digest that is known.
-func readsPart(rq Request, st *reqState) bool {
-	if st.reader == nil || st.stream != nil {
-		return false
-	}
-	a := rq.Arriving
-	return (a.Suffix == 0 || a.Suffix > withheldTail) && (!a.Tagged || streamedETag(rq) != "")
+// readsOwn says that the file the request's own fetch spools answers it while it arrives: a tag is compared only with a digest that is
+// known.
+func readsOwn(rq Request, st *reqState) bool {
+	return st.reader != nil && (!rq.Arriving.Tagged || streamedETag(rq) != "")
+}
+
+// readsEarly says that the request's own fetch would send its client bytes of the file it spools before the commit: the last bytes alone
+// wait for the checks.
+func readsEarly(rq Request, st *reqState) bool {
+	return readsOwn(rq, st) && (rq.Arriving.Suffix == 0 || rq.Arriving.Suffix > withheldTail)
 }
 
 // awaitReading is awaitOrLeave for a request that entered a flight: one that can be answered while the file arrives is, and gets
-// [endAnswered]. The leader of a whole answer has its tee and waits.
+// [endAnswered].
 func (e *Engine) awaitReading(ctx context.Context, fl *flight, deadline time.Time, rq Request, st *reqState, leads bool) waitEnd {
-	if st.reader == nil || fl.arrived == nil || leads && st.stream != nil {
+	if st.reader == nil || fl.arrived == nil {
 		return e.awaitOrLeave(ctx, fl, deadline)
 	}
 	select {
@@ -193,33 +228,53 @@ func (e *Engine) awaitReading(ctx context.Context, fl *flight, deadline time.Tim
 	case <-fl.done:
 	case <-ctx.Done():
 	}
-	select {
-	case <-fl.done: // the stored entry answers
-	default:
-		if a := fl.arriving.Load(); a != nil && ctx.Err() == nil && e.readArriving(ctx, a, fl, rq, st) {
-			return endAnswered
-		}
+	a := fl.claimOrJoin(rq, leads)
+	switch {
+	case a == nil: // the stored entry answers
+	case ctx.Err() != nil:
+		_ = a.body.Release(rq.Caller.SpoolKey)
+	case e.readArriving(ctx, a, fl, rq, st):
+		return endAnswered
 	}
 	return e.awaitOrLeave(ctx, fl, deadline)
 }
 
-// readArriving answers the request from the arriving file. It reports false when nothing was written and the flight's result is to
-// answer: the file was refused, failed or lost before the first byte, does not say what the request asks, or would pass its caller's
-// share of the spool (Q-STOR-21380).
-func (e *Engine) readArriving(ctx context.Context, a *arriving, fl *flight, rq Request, st *reqState) bool {
-	if rq.Arriving.Tagged && a.sha256 == nil || !a.body.Retain(rq.Caller.SpoolKey) {
-		return false
+// claimOrJoin returns the arriving file, held for the request, or nil when the flight's result is to answer: no file is offered, the
+// flight has ended, the file does not say what the request asks, or it would pass its caller's share of the spool (Q-STOR-21380). The
+// leader's is held for it already, also when the flight has ended.
+func (fl *flight) claimOrJoin(rq Request, leads bool) *arriving {
+	if leads {
+		return fl.claim()
 	}
+	select {
+	case <-fl.done:
+		return nil
+	default:
+	}
+	a := fl.arriving.Load()
+	if a == nil || rq.Arriving.Tagged && a.sha256 == nil || !a.body.Retain(rq.Caller.SpoolKey) {
+		return nil
+	}
+	return a
+}
+
+// readArriving answers the request from the arriving file, which is held for it, and lets the file go. It reports false when nothing was
+// written and the flight's result is to answer: the file was refused, failed or lost before the first byte.
+func (e *Engine) readArriving(ctx context.Context, a *arriving, fl *flight, rq Request, st *reqState) bool {
 	r := &arrivingReader{ctx: ctx, a: a, rq: rq, ctl: http.NewResponseController(st.reader)}
+	defer func() { e.noteCut(ctx, fl, r.broke) }() // [ArrivingAnswer.Serve] ends a body that fails with a panic
 	defer r.release()
 	cs := CacheStatus{Forwarded: "uri-miss", FwdStatus: http.StatusOK, Stored: true}
-	if st.collapsed {
+	counted := false
+	if st.fromOthers() {
 		cs = CacheStatus{Hit: true, Collapsed: true, TTL: -1}
+	} else if st.stream != nil { // the whole file of its own fetch, which paid for it
+		r.paid, counted = st.stream.charge, true
 	}
 	h := st.reader.Header()
 	h.Set("Cache-Status", cs.Header())
 	st.answer = rq.Arriving.Serve(ctx, st.reader, ArrivingFile{
-		MediaType: a.mediaType, Size: a.body.Length(), SHA256: a.sha256, Open: r.open,
+		MediaType: a.mediaType, Size: a.body.Length(), SHA256: a.sha256, Counted: counted, Open: r.open,
 		Served: func() {
 			if rq.Streamed != nil {
 				a.download(func(d Delivered) { rq.Streamed(context.WithoutCancel(ctx), d) })
@@ -239,18 +294,40 @@ func (e *Engine) readArriving(ctx context.Context, a *arriving, fl *flight, rq R
 	return true
 }
 
+// noteCut names why the body of an answer that has begun ended with broke, in the attempt log of a caller inside the process
+// ([AttemptLog.Cut]); a client's own request has no log. It is what the fetch ended with, which is known soon after, or the gate's refusal
+// of a file the fetch stored.
+func (e *Engine) noteCut(ctx context.Context, fl *flight, broke error) {
+	l := AttemptLogOf(ctx)
+	if l == nil || broke == nil {
+		return
+	}
+	if e.await(ctx, fl, time.Time{}) == endDone {
+		if fl.res.err != nil {
+			broke = fl.res.err
+		} else if _, gate := errs.As(broke); !gate {
+			return // lost to another fetch: no reason is known
+		}
+	}
+	l.cutBy(broke)
+}
+
 // arrivingReader is the body of one answer.
 type arrivingReader struct {
 	ctx context.Context
 	a   *arriving
 	rq  Request
 	ctl *http.ResponseController
+	// paid is the charge of a leader whose fetch counted the bytes of this answer where it read them: the counting writer around the
+	// response passes them uncounted and unpaced (R-LIM-006). Nil for every other reader.
+	paid *limits.Charge
 
 	off, end int64
-	whole    bool // the answer is the whole file
-	free     bool // the last bytes may leave to this client
-	failed   bool // no byte could be read, so nothing was written
-	let      bool // the spooled file was let go
+	whole    bool  // the answer is the whole file
+	free     bool  // the last bytes may leave to this client
+	failed   bool  // no byte could be read, so nothing was written
+	broke    error // what ended the body before its end, once it had begun
+	let      bool  // the spooled file was let go
 }
 
 // release lets the spooled file go, once.
@@ -325,6 +402,7 @@ func (r *arrivingReader) Read(p []byte) (int, error) {
 	}
 	n, err := r.next(p)
 	r.off += int64(n)
+	r.broke = err
 	return n, err
 }
 
@@ -343,7 +421,9 @@ func (r *arrivingReader) WriteTo(w io.Writer) (int64, error) {
 			return sent, err
 		}
 		_ = r.ctl.SetWriteDeadline(time.Now().Add(writeTimeout))
+		r.paid.BeginStream()
 		n, err = w.Write((*buf)[:n])
+		r.paid.EndStream()
 		sent += int64(n)
 		if err != nil {
 			return sent, err

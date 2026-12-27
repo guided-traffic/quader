@@ -53,7 +53,7 @@ func TestR_REPO_044_AnArtifactPassedThroughStreamsToItsClientAndIsStoredNowhere(
 	pass := func(rq Request) (*clientWriter, flightResult) {
 		cw := &clientWriter{header: http.Header{}}
 		st := &reqState{role: roleLeader, get: true}
-		st.stream = newStream(cw)
+		st.stream = newStream(cw, w.e.now)
 		res, _ := w.e.passArtifact(context.Background(), rq, st)
 		st.stream.detach()
 		return cw, res

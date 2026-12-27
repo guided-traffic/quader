@@ -61,10 +61,11 @@ func TestR_OPS_015_EveryBodyARemoteGivesItsClientWholeIsADownload(t *testing.T) 
 			var got []Delivered
 			ctx := WithAttemptLog(context.Background())
 			rq.Streamed = func(_ context.Context, d Delivered) { got = append(got, d) }
+			r := httptest.NewRequest(http.MethodGet, "/"+c.path, nil)
+			rq.Arriving = arrivingAnswer(r)
 			func() {
 				defer func() { _ = recover() }() // a refused body that streamed is cut with http.ErrAbortHandler
-				_ = w.e.fetchArtifact(ctx, rq, &clientWriter{header: http.Header{}},
-					httptest.NewRequest(http.MethodGet, "/"+c.path, nil), c.pass)
+				_ = w.e.fetchArtifact(ctx, rq, &clientWriter{header: http.Header{}}, r, c.pass)
 			}()
 			cut := AttemptLogOf(ctx).Cut()
 			if c.body == nil {

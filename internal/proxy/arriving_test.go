@@ -5,7 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"io"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
@@ -115,6 +114,8 @@ type taker struct {
 	until   time.Time
 	// stalls makes every write end as one the client did not take before its deadline.
 	stalls bool
+	// takes, when set, lets no write return before it is closed: a client that reads nothing yet.
+	takes chan struct{}
 }
 
 func (w *taker) Header() http.Header { return w.header }
@@ -126,6 +127,9 @@ func (w *taker) WriteHeader(status int) {
 }
 
 func (w *taker) Write(p []byte) (int, error) {
+	if w.takes != nil {
+		<-w.takes
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.stalls {
@@ -190,17 +194,7 @@ func (w *arrivingWorld) ask(ctx context.Context, tk *taker, with func(*Request),
 		defer mu.Unlock()
 		got = append(got, d)
 	}
-	if a, ok := edge.AsksArriving(r); ok {
-		rq.Arriving = &ArrivingAnswer{Tagged: a.Tagged, Suffix: a.Suffix, Serve: func(_ context.Context, rw http.ResponseWriter, f ArrivingFile) error {
-			return edge.ServeArriving(rw, r, edge.ArrivingFile{Path: "pkg/a.bin", MediaType: f.MediaType, Size: f.Size, SHA256: f.SHA256},
-				func(rng *items.Range) (io.ReadCloser, error) {
-					if rng == nil {
-						return f.Open(0, f.Size)
-					}
-					return f.Open(rng.Offset, rng.Length)
-				}, edge.ServeOptions{Served: f.Served})
-		}}
-	}
+	rq.Arriving = arrivingAnswer(r)
 	if with != nil {
 		with(&rq)
 	}
@@ -309,11 +303,12 @@ func TestR_REPO_026_AnArrivingFileIsReadByEveryRequestOfTheReplica(t *testing.T)
 	t.Run("R-REPO-026 R-REPO-041 a whole answer has every byte but the last 64 KiB before the file is stored", func(t *testing.T) {
 		w := newArrivingWorld(t)
 		leader := w.get(nil)
-		w.joined(t, 0)
+		leader.holds(t, "the leader", arrivingHalf)
 		follower := w.get(nil)
 		follower.holds(t, "the follower", arrivingHalf)
 		close(w.rest)
 		within(t, "the commit", 3*time.Second, w.items.committing)
+		leader.holds(t, "the leader", early)
 		follower.holds(t, "the follower", early)
 		// a part that ends in the tail has what lies before it, one that lies in it nothing, not even a status line
 		across := w.get(nil, "Range", "bytes="+strconv.Itoa(early-500)+"-")
@@ -331,11 +326,86 @@ func TestR_REPO_026_AnArrivingFileIsReadByEveryRequestOfTheReplica(t *testing.T)
 		w.whole(t, "the follower", follower, 200, 0, arrivingSize)
 		w.whole(t, "a part that ends in the tail", across, 206, early-500, arrivingSize)
 		w.whole(t, "a part of the tail", inside, 206, arrivingSize-100, arrivingSize)
-		if *follower.fromStore || *across.fromStore || *inside.fromStore {
+		if *leader.fromStore || *follower.fromStore || *across.fromStore || *inside.fromStore {
 			t.Fatal("an answer was read from the store")
+		}
+		if cs, n := leader.header.Get("Cache-Status"), len(leader.delivered()); n != 1 || cs != (CacheStatus{Forwarded: "uri-miss", FwdStatus: 200, Stored: true}).Header() {
+			t.Fatalf("the leader's Cache-Status is %q and its answer %d downloads, want one", cs, n)
 		}
 		w.idle(t)
 	})
+}
+
+// The pace of the first client is its own: while it takes nothing, the file is fetched and stored, the fetch gives its slot and its
+// connection back, and another client has the whole file. The first one has it when it reads on.
+func TestR_REPO_026_TheFirstClientOfASpooledFileDoesNotPaceItsFetch(t *testing.T) {
+	w := newArrivingWorld(t)
+	close(w.rest)
+	slow := &taker{takes: make(chan struct{})}
+	first := w.ask(context.Background(), slow, nil)
+	within(t, "the commit of the file", 3*time.Second, w.items.committing)
+	second := w.get(nil)
+	second.holds(t, "the second client", early)
+	close(w.items.gate)
+	w.whole(t, "the second client", second, 200, 0, arrivingSize)
+	waitFor(t, func() bool { return w.flightOf("pkg/a.bin") == nil && w.e.slots.held() == 0 })
+	select {
+	case out := <-first.done:
+		t.Fatalf("the first client's answer ended before it took a byte: %+v", out)
+	default:
+	}
+	if n := w.items.spool.Reserved(); n != arrivingSize {
+		t.Fatalf("the spool holds %d bytes for the client that still reads, want the file's %d", n, arrivingSize)
+	}
+	close(slow.takes)
+	w.whole(t, "the first client", first, 200, 0, arrivingSize)
+	if *first.fromStore {
+		t.Fatal("the first client was answered from the store")
+	}
+	w.idle(t)
+}
+
+// A first client that leaves before its file is offered leaves nothing of it behind: the fetch goes on and stores it.
+func TestR_REPO_026_AFirstClientThatLeavesHoldsNoFile(t *testing.T) {
+	w := newArrivingWorld(t)
+	asked, answers := make(chan struct{}), make(chan struct{})
+	w.asked = func(string) { close(asked); <-answers }
+	ctx, leave := context.WithCancel(context.Background())
+	first := w.ask(ctx, &taker{}, nil)
+	within(t, "the upstream's request", 3*time.Second, asked)
+	leave()
+	if out := within(t, "the end of the client that left", 3*time.Second, first.done); !errors.Is(out.err, context.Canceled) {
+		t.Fatalf("the client that left ended %+v", out)
+	}
+	close(answers)
+	close(w.rest)
+	close(w.items.gate)
+	within(t, "the commit", 3*time.Second, w.items.committing)
+	w.idle(t)
+}
+
+// What only the stored file answers makes the first client wait for it: no fetch into the spool goes at its pace, whatever its headers.
+// Where the object store takes nothing, it has the file from the spool, whole, and is told that nothing counts it (Q-BAS-576).
+func TestR_REPO_026_AFirstClientThatOnlyTheStoredFileAnswersWaitsForIt(t *testing.T) {
+	for _, down := range []bool{false, true} {
+		w := newArrivingWorld(t)
+		if down {
+			w.e.o.Items = lateDownItems{downItems{w.items}, t, func() bool { w.items.committing <- ""; <-w.items.gate; return true }}
+		}
+		uncounted := false
+		leader := w.get(func(rq *Request) { rq.Uncounted = func(context.Context) { uncounted = true } }, "If-Modified-Since", "Sat, 26 Dec 2026 12:00:00 GMT")
+		close(w.rest)
+		within(t, "the commit", 3*time.Second, w.items.committing)
+		if status, n := leader.has(); status != 0 || n != 0 {
+			t.Fatalf("answered %d with %d bytes before the file is stored", status, n)
+		}
+		close(w.items.gate)
+		w.whole(t, "the first client", leader, 200, 0, arrivingSize)
+		if *leader.fromStore == down || uncounted != down {
+			t.Fatalf("the object store down %v: answered from it %v, told as uncounted %v", down, *leader.fromStore, uncounted)
+		}
+		w.idle(t)
+	}
 }
 
 // Where the address fixes the digest, the last bytes leave once they are checked, before the commit (R-REPO-078 rule 2), under the ETag of
@@ -467,8 +537,8 @@ func TestR_REPO_026_AReaderThatStallsLetsTheFileGo(t *testing.T) {
 	w.idle(t)
 }
 
-// R-LIM-006 and R-STOR-015: the request that fetches pays what the upstream sent, a reader what it was sent; an answer from the first
-// byte is one download of the stored item, a part from the middle none.
+// R-LIM-006 and R-STOR-015: the request that fetches pays what the upstream sent, and beside it only a part it was sent; a reader pays
+// what it was sent; an answer from the first byte is one download of the stored item, a part from the middle none.
 func TestR_LIM_006_AReaderOfAnArrivingFilePaysItsOwnBytes(t *testing.T) {
 	w := newArrivingWorld(t)
 	x := limits.NewIndex(limits.Snapshot{
@@ -493,12 +563,16 @@ func TestR_LIM_006_AReaderOfAnArrivingFilePaysItsOwnBytes(t *testing.T) {
 	if n := len(leader.delivered()); n != 0 {
 		t.Fatalf("a part of a file that is not stored yet is a download already, %d times", n)
 	}
+	wctx, wc := charged("whole")
+	whole := w.ask(wctx, &taker{}, func(rq *Request) { rq.Path = "pkg/b.bin" })
+	whole.holds(t, "the leader of a whole answer", arrivingHalf)
 	close(w.rest)
 	close(w.items.gate)
 	w.whole(t, "the follower", follower, 200, 0, arrivingSize)
+	w.whole(t, "the leader of a whole answer", whole, 200, 0, arrivingSize)
 	w.idle(t)
-	if n := w.items.commits.Load(); n != 1 {
-		t.Fatalf("%d commits, want one: a request that was to read the arriving file fetched it again", n)
+	if n := w.items.commits.Load(); n != 2 {
+		t.Fatalf("%d commits, want one of each file: a request that was to read the arriving file fetched it again", n)
 	}
 	for _, c := range []struct {
 		name             string
@@ -510,6 +584,7 @@ func TestR_LIM_006_AReaderOfAnArrivingFilePaysItsOwnBytes(t *testing.T) {
 		{"the leader", lc, 1000, arrivingSize, leader, 1},
 		{"the follower", fc, arrivingSize, 0, follower, 1},
 		{"the part from the middle", mc, 100, 0, middle, 0},
+		{"the leader of a whole answer", wc, 0, arrivingSize, whole, 1},
 	} {
 		if cached, uncached := c.c.Totals(); cached != c.cached || uncached != c.uncached {
 			t.Errorf("%s pays %d cached and %d uncached bytes, want %d and %d", c.name, cached, uncached, c.cached, c.uncached)
@@ -571,6 +646,32 @@ func TestR_STOR_036_AFileThatCannotBeStoredReachesItsReaders(t *testing.T) {
 	w.whole(t, "the leader's part", leader, 206, arrivingSize-100, arrivingSize)
 	if got := follower.delivered(); len(got) != 1 || got[0].Stored || !uncounted {
 		t.Fatalf("recorded as %+v, the part told as uncounted: %v; want one download of a file that is not stored", got, uncounted)
+	}
+	w.idle(t)
+}
+
+// Q-STOR-21860: an answer that is cut while its client reads the arriving file names why its fetch ended, to a caller inside the process
+// that has an attempt log (a copy's fetch): to the request that fetches and to one that joined it.
+func TestR_STOR_019_ACutAnswerOfAnArrivingFileNamesWhyItsFetchEnded(t *testing.T) {
+	w := newArrivingWorld(t)
+	w.rem.Settings.Integrity.ChecksumPolicy = repository.ChecksumVerifyIfAvailable
+	announced := func(rq *Request) { rq.Expected = Digests{SHA512: make([]byte, 64)} } // of other bytes
+	leads, joins := WithAttemptLog(context.Background()), WithAttemptLog(context.Background())
+	leader := w.ask(leads, &taker{}, announced)
+	leader.holds(t, "the leader", arrivingHalf)
+	follower := w.ask(joins, &taker{}, announced)
+	follower.holds(t, "the follower", arrivingHalf)
+	close(w.rest)
+	for what, r := range map[string]struct {
+		request
+		ctx context.Context
+	}{"the leader": {leader, leads}, "the follower": {follower, joins}} {
+		if out := within(t, what, 5*time.Second, r.done); !out.cut {
+			t.Fatalf("%s was not cut: %+v", what, out)
+		}
+		if ee, ok := errs.As(AttemptLogOf(r.ctx).Cut()); !ok || ee.Code != errs.CodeUpstreamIntegrityMismatch {
+			t.Fatalf("%s was cut by %v, want the reason of the refusal", what, AttemptLogOf(r.ctx).Cut())
+		}
 	}
 	w.idle(t)
 }

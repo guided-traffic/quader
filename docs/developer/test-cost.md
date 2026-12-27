@@ -7700,3 +7700,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: the failure is classified and worded once, and a format that fetches has the
 unit case of its own sentence.
+
+## 380. What a fetch no client paces adds (SRF-FIRSTCLIENTPACE-1, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_REPO_026_TheFirstClientOfASpooledFileDoesNotPaceItsFetch`, `TestR_REPO_026_AFirstClientThatLeavesHoldsNoFile`, `TestR_REPO_026_AFirstClientThatOnlyTheStoredFileAnswersWaitsForIt` | 0.01 to 0.02 s each | one file of 256 KiB each | none measurable |
+| Unit, `internal/proxy` | `TestR_REPO_025_ATransferItsOwnClientSlowedIsNoFailureOfTheUpstream` (3 cases, a clock of the test) | 0.03 s | 256 KiB per case | none measurable |
+| Unit, `internal/proxy` | `TestR_STOR_019_ACutAnswerOfAnArrivingFileNamesWhyItsFetchEnded` | 0.02 s | one file of 256 KiB | none measurable |
+| Unit, `internal/formathost` | `TestR_LIM_006_AFileItsReadersOwnFetchPaidForIsNotAdmittedAgain` | under 0.01 s | none | none measurable |
+
+No client and no end-to-end case. The tests of the leader's answer there were read the arriving file now, at the same cost. With 25 formats
+nothing grows: the engine knows no format.

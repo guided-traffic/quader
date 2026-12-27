@@ -89,6 +89,7 @@ type flight struct {
 	// fetch nobody joins (arriving.go).
 	arriving atomic.Pointer[arriving]
 	arrived  chan struct{}
+	lead     leadReader
 
 	// The fetch's place while it waits (R-REPO-026): until the fetch holds its slot, it is cancelled with errAbandoned when the
 	// last request that waits for it has lost its client, so that a fetch nobody waits for does not queue outside
@@ -167,8 +168,8 @@ type reqState struct {
 	// refresh bounds the client's wait for a refresh when it has a stale copy to serve
 	// (R-REPO-027); zero waits for the flight.
 	refresh time.Duration
-	// stream is the leader's own client for an artifact; nil when it gets its answer
-	// from the stored entry.
+	// stream is the client of a request for the whole artifact, nil for any other request: its own fetch writes to it while it stages the
+	// file or passes it on, and what it could not store.
 	stream *stream
 	// streamed is the body the stream gave the leader's client whole, stored or not: the download Request.Streamed records
 	// (Q-REPO-331, Q-REPO-605). Written by the fetch before the flight's result, read after it.
@@ -199,6 +200,10 @@ type reqState struct {
 	// (pace.go): the refresh does not wait for one.
 	holdsStale bool
 }
+
+// fromOthers says that the answer comes from another request's fetch alone: a request that joined a flight and led a later round fetched
+// for itself.
+func (st *reqState) fromOthers() bool { return st.collapsed && !st.fetched.Load() }
 
 type waitEnd uint8
 
@@ -288,6 +293,7 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 		fl, leader := e.joinOrLead(key, slotLeader(rq))
 		fl.enter()
 		if leader {
+			fl.lead.waits = readsOwn(rq, st) // before the fetch begins
 			panics.Go(e.log, "a remote's fetch", func() { e.runFlight(ctx, f, key, fl, rq, st) }, nil)
 			end := e.awaitReading(ctx, fl, deadline, rq, st, true)
 			if end == endDone {

@@ -164,9 +164,11 @@ func TestR_REPO_055_AClientsTakeOverOfABackgroundFetchOpensNoYieldWindow(t *test
 
 		clk := newFakeClock()
 		clients := &Engine{o: Options{Signals: bus, Flights: heldFlights{}, Now: clk.now}, throttled: map[string]time.Time{}}
-		f, st := kv.NewFlightKey(w.rem.id, "trickle-a", ""), &reqState{stream: &stream{}}
-		clients.raiseTakeover(t.Context(), f, w.artifact("trickle-a"), st)
-		clients.raiseTakeover(t.Context(), f, w.artifact("trickle-a"), st) // a second round within the second raises nothing
+		f, st := kv.NewFlightKey(w.rem.id, "trickle-a", ""), &reqState{stream: &stream{}, reader: &taker{}}
+		rq := w.artifact("trickle-a")
+		rq.Arriving = &ArrivingAnswer{}
+		clients.raiseTakeover(t.Context(), f, rq, st)
+		clients.raiseTakeover(t.Context(), f, rq, st) // a second round within the second raises nothing
 		bgRq := w.artifact("trickle-a")
 		bgRq.Priority = PriorityBackground
 		clients.raiseTakeover(t.Context(), f, bgRq, st) // a background request takes nothing over

@@ -74,6 +74,8 @@ type refusedWorld struct {
 	body   []byte
 	length bool
 	rec    *recordedFailures
+	// client is the client of the last request.
+	client *clientWriter
 }
 
 func newRefusedWorld(t *testing.T) *refusedWorld {
@@ -108,9 +110,12 @@ func (w *refusedWorld) ask(t *testing.T, method string, rq Request) (got *errs.E
 		_, err = w.e.Metadata(context.Background(), rq)
 	} else {
 		rq.Serve = func(context.Context, http.ResponseWriter, items.Item) error { return nil }
+		w.client = &clientWriter{header: http.Header{}}
 		func() {
 			defer func() { cut = recover() != nil }()
-			err = w.e.Artifact(context.Background(), rq, httptest.NewRecorder(), httptest.NewRequest(method, "/x", nil))
+			r := httptest.NewRequest(method, "/x", nil)
+			rq.Arriving = arrivingAnswer(r)
+			err = w.e.Artifact(context.Background(), rq, w.client, r)
 		}()
 	}
 	got, _ = errs.As(err)
@@ -344,7 +349,10 @@ func TestR_REPO_040_TheRememberedAnswerSaysWhatItIs(t *testing.T) {
 	w := newRefusedWorld(t)
 	rq := w.artifact("pkg/a.tgz")
 	first := errs.E(errs.UpstreamFailed, errs.CodeContentRefused, errRefusedContent.Detail, errs.WithRetryAfter(time.Second), errs.WithCause(errors.New("why")))
-	rq.Adapter = refusingAdapter{streams: true, hook: func() error { return first }}
+	rq.Adapter = refusingAdapter{streams: true, hook: func() error {
+		waitFor(t, func() bool { n, _ := w.client.got(); return n > 0 }) // the client has begun when the refusal comes
+		return first
+	}}
 	if got, cut := w.ask(t, http.MethodGet, rq); !cut {
 		t.Fatalf("the streamed transfer was not cut: %v", got)
 	}

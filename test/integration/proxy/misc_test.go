@@ -652,7 +652,7 @@ func TestFlightRoles(t *testing.T) {
 	t.Run("R-OPS-011 a follower whose flight left nothing to read fetches for itself with the role follower", func(t *testing.T) {
 		e := newEnv(t)
 		up := e.upstream()
-		body := proxytest.Body("follower", 100_000)
+		body := proxytest.Body("follower", 50_000) // within the withheld tail: no request reads it while it arrives
 		up.Set("/pkg/f/-/f-1.tgz", proxytest.Route{Body: body, Type: "application/octet-stream", Delay: 300 * time.Millisecond})
 		rem := e.remote("roles-f", up)
 		var logs syncBuffer

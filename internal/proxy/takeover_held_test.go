@@ -66,22 +66,29 @@ func isStored(t *testing.T, what string, results <-chan flightResult) {
 }
 
 func TestR_REPO_078_AClientThatIsHeldAnywayIsToldFromOneThatStreams(t *testing.T) {
-	stream := &reqState{stream: &stream{}}
+	whole := &reqState{stream: &stream{}, reader: &taker{}}
 	for _, c := range []struct {
 		name string
 		rq   Request
 		st   *reqState
-		held bool
+		want client
 	}{
-		{"a whole file of a format without a hook streams", Request{Kind: Artifact, Adapter: sharingAdapter{}}, stream, false},
-		{"a range is served from the store", Request{Kind: Artifact, Adapter: sharingAdapter{}}, &reqState{}, true},
-		{"a format's hook reads the file first", Request{Kind: Artifact, Adapter: holdingAdapter{}}, stream, true},
-		{"a gate judges the stored item", Request{Kind: Artifact, Adapter: sharingAdapter{}, HoldFill: true}, stream, true},
-		{"a document is no artifact", Request{Kind: Metadata, Adapter: sharingAdapter{}}, &reqState{}, false},
+		{"a whole file of a format without a hook", Request{Kind: Artifact, Adapter: sharingAdapter{}, Arriving: &ArrivingAnswer{}}, whole, client{spooled: true, staged: true}},
+		{"a whole file under a condition only the stored file answers", Request{Kind: Artifact, Adapter: sharingAdapter{}}, &reqState{stream: &stream{}}, client{staged: true}},
+		{"the headers alone", Request{Kind: Artifact, Adapter: sharingAdapter{}}, &reqState{}, client{}},
+		{"a format's hook reads the file first", Request{Kind: Artifact, Adapter: holdingAdapter{}, Arriving: &ArrivingAnswer{}}, whole, client{}},
+		{"a gate judges the stored item", Request{Kind: Artifact, Adapter: sharingAdapter{}, HoldFill: true, Arriving: &ArrivingAnswer{}}, whole, client{}},
+		{"a document is no artifact", Request{Kind: Metadata, Adapter: sharingAdapter{}}, &reqState{}, client{spooled: true, staged: true}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := heldClient(c.rq, c.st); got != c.held {
-				t.Fatalf("held = %v, want %v", got, c.held)
+			got := clientOf(c.rq, c.st)
+			if got != c.want {
+				t.Fatalf("%+v, want %+v", got, c.want)
+			}
+			// the holder of another replica reads the same from the signal
+			f := kv.NewFlightKey(7, "file", "")
+			if key, read := readTakeover(takeoverPayload(f, got)); key != f.String() || read != got {
+				t.Fatalf("read back as %q %+v, want %q %+v", key, read, f.String(), got)
 			}
 		})
 	}
@@ -98,11 +105,11 @@ func TestR_REPO_078_AClientThatAsksForAPartTakesOverWhatItsOwnFetchWouldSpool(t 
 		rq   Request
 		want client
 	}{
-		{"a part", ArrivingAnswer{}, Request{}, client{part: true}},
-		{"the last bytes alone, which wait for the checks", ArrivingAnswer{Suffix: withheldTail}, Request{}, client{held: true}},
-		{"more than the last bytes", ArrivingAnswer{Suffix: withheldTail + 1}, Request{}, client{part: true}},
-		{"a tag of a file without a digest", ArrivingAnswer{Tagged: true}, Request{}, client{held: true}},
-		{"a tag of a file with one", ArrivingAnswer{Tagged: true}, Request{Remote: Remote{Settings: bound}, Expected: Digests{SHA256: sum}}, client{part: true}},
+		{"a part", ArrivingAnswer{}, Request{}, client{spooled: true}},
+		{"the last bytes alone, which wait for the checks", ArrivingAnswer{Suffix: withheldTail}, Request{}, client{}},
+		{"more than the last bytes", ArrivingAnswer{Suffix: withheldTail + 1}, Request{}, client{spooled: true}},
+		{"a tag of a file without a digest", ArrivingAnswer{Tagged: true}, Request{}, client{}},
+		{"a tag of a file with one", ArrivingAnswer{Tagged: true}, Request{Remote: Remote{Settings: bound}, Expected: Digests{SHA256: sum}}, client{spooled: true}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			rq := c.rq
@@ -122,7 +129,7 @@ func TestR_REPO_078_AClientThatAsksForAPartTakesOverWhatItsOwnFetchWouldSpool(t 
 			w := newWaitWorld(t, 8<<10, true)
 			w.fl.transfer.Load().stages = c.staged
 			// as another replica's client asks: by the payload of the signal
-			w.e.onTakeover([]string{takeoverPayload(kv.NewFlightKey(w.rem.id, "file", ""), client{part: true})}, false)
+			w.e.onTakeover([]string{takeoverPayload(kv.NewFlightKey(w.rem.id, "file", ""), client{spooled: true})}, false)
 			if waits := len(w.timers.started()) == 1; waits != c.waits {
 				t.Fatalf("the client waits: %v, want %v", waits, c.waits)
 			}
@@ -254,7 +261,9 @@ func TestR_REPO_078_TheSignalOfATakeOverSaysThatItsClientIsHeld(t *testing.T) {
 	sig := &raised{}
 	clients := &Engine{o: Options{Signals: sig, Flights: heldFlights{}, Now: w.clk.now}, throttled: map[string]time.Time{}}
 	clients.raiseTakeover(t.Context(), f, w.artifact("file"), &reqState{})
-	clients.raiseTakeover(t.Context(), f, w.artifact("file"), &reqState{stream: &stream{}})
+	rq := w.artifact("file")
+	rq.Arriving = &ArrivingAnswer{}
+	clients.raiseTakeover(t.Context(), f, rq, &reqState{stream: &stream{}, reader: &taker{}})
 	if got, want := sig.all(), cluster.AreaFlightTakeover+" "+f.String(); len(got) != 2 || got[0] != want+".held" || got[1] != want {
 		t.Fatalf("signals %q, want the flight's key with the mark and without", got)
 	}

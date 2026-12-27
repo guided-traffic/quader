@@ -76,27 +76,38 @@ type takeover struct {
 	outcome string
 }
 
-// heldClient says that the request's own fetch would send its client no byte of the artifact before the commit: the client asked for the
-// headers alone or for a part that only the stored file answers, the format's hook reads the file first, or a gate judges the stored item.
-func heldClient(rq Request, st *reqState) bool {
-	return rq.Kind == Artifact && (st.stream == nil && !readsPart(rq, st) || inspectedHeld(rq) || rq.HoldFill)
-}
-
-// client is what a request that asks for the file of a background fetch would get of a fetch of its own.
-type client struct {
-	// held: no byte before the commit ([heldClient]).
-	held bool
-	// part: a part of the file, as it arrives in the spool ([readsPart]), and so nothing of one that is staged.
-	part bool
-}
+// client is what a request that asks for the file of a background fetch would get of a fetch of its own before the commit: bytes of a file
+// that is spooled ([readsEarly]), and of one that is staged ([fetcher.tees]). It gets neither, and is held, when it asks for the headers
+// alone or for what only the stored file answers, when the format's hook reads the file first, and when a gate judges the stored item.
+type client struct{ spooled, staged bool }
 
 func clientOf(rq Request, st *reqState) client {
-	return client{held: heldClient(rq, st), part: readsPart(rq, st)}
+	if rq.Kind != Artifact {
+		return client{spooled: true, staged: true} // a document is waited for by nobody longer than its fetch
+	}
+	if inspectedHeld(rq) || rq.HoldFill {
+		return client{}
+	}
+	return client{spooled: readsEarly(rq, st), staged: st.stream != nil}
+}
+
+// held says that a fetch of the client's own would send it no byte of the file of t before the commit; t is nil for a fetch without an
+// answer yet.
+func (c client) held(t *transfer) bool {
+	switch {
+	case t == nil:
+		return !c.spooled && !c.staged
+	case t.holdsClients():
+		return true
+	case t.stages:
+		return !c.staged
+	}
+	return !c.spooled
 }
 
 // takeOver answers a client's request for the file of the background fetch that leads fl. A fetch past its exchange is left, as ever.
 func (e *Engine) takeOver(fl *flight, c client) {
-	held := c.held
+	held := c.held(fl.transfer.Load())
 	run := fl.bg.hold.run
 	if !e.slots.exchanging(run) {
 		shorten(fl) // the client waits for the commit (H-2927)
@@ -104,9 +115,6 @@ func (e *Engine) takeOver(fl *flight, c client) {
 	}
 	limit, almost := e.almostDone(fl)
 	left, moves := e.moving(fl)
-	if t := fl.transfer.Load(); t != nil && (t.holdsClients() || c.part && t.stages) {
-		held = true
-	}
 	fl.mu.Lock()
 	defer fl.mu.Unlock()
 	w := fl.takeover

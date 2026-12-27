@@ -199,7 +199,7 @@ flowchart LR
 
 The request that fetches (the leader) may get the body while it arrives, and so may every other `GET` of the same replica for the file,
 whole or with one range ([artifact.go](../../internal/proxy/artifact.go) `artifactBody`, `fillHeld`, `tailAtVerification`;
-[integrity.go](../../internal/proxy/integrity.go) `stream`; [arriving.go](../../internal/proxy/arriving.go)). **The file's last 64 KiB
+[integrity.go](../../internal/proxy/integrity.go) `stream` for a staged file; [arriving.go](../../internal/proxy/arriving.go) for a spooled one). **The file's last 64 KiB
 never leave before its checks**, to whichever request: the end a client gets is a checked file's. A part that ends before them is a
 complete answer of unchecked bytes, of the same standing as the head of a whole answer
 ([H-5111](#h-5111--parts-of-a-refused-fetch-and-of-a-later-one-can-meet-in-one-client),
@@ -324,7 +324,8 @@ Concurrent misses of one entry cause one upstream fetch per cluster ([flight.go]
 - **What a request that joined receives.** For an artifact, the stored entry, served through its own serve function, so the format's serve
   check and the scanning's verdict are decided for that request ([artifact.go](../../internal/proxy/artifact.go) `artifactAnswer`,
   `serveStored`); for a document, the stored document, which the format renders for that request; or the flight's error or negative outcome.
-  It never receives the leader's stream. Its answer carries `collapsed` in `Cache-Status`.
+  On the replica that fetches, it reads the file while it arrives, behind the same checks
+  ([above](#what-the-first-client-receives-before-the-checks-end)); it never receives the leader's stream. Its answer carries `collapsed` in `Cache-Status`.
 - **What it never receives.** An outcome that only a mirror's background request understands (a pre-emption, a wait for the circuit or the
   spool, a rate limit) is carried apart (`flightResult.own`): a client that joined such a flight finds the result empty and fetches for itself,
   at most three rounds, then outside any flight (`collapse`, `fetchDirect`).
@@ -359,7 +360,8 @@ Concurrent misses of one entry cause one upstream fetch per cluster ([flight.go]
 The classification of R-REPO-029 decides what counts toward the circuit ([classify.go](../../internal/proxy/classify.go) `classifyStatus`): `429`,
 `500`, `502`, `503` and `504`, connection failures, timeouts and a blocked content type count; `401` and `403` (`502 upstream_auth_failed`), every
 other status, other `5xx` answers included (`502 upstream_unexpected_status`), certificate failures (`502 tls_untrusted`), egress refusals (`502 egress_denied`), redirect violations, size
-and integrity refusals do not. A `429`
+and integrity refusals do not. Neither does a body that broke off after its fetch had waited for its own client for most of the time
+(`stream.slowed`, [Q-REPO-31370](../spec/repositories-and-proxy.md#q-repo-31370--a-transfer-its-own-client-slowed-does-not-count-toward-the-circuit)). A `429`
 opens the circuit at once for its `Retry-After`, capped at `circuitOpenSeconds`. Egress and TLS refusals write the events `proxy.egress_denied`
 and `proxy.tls_untrusted`, at most once a minute per repository, kind and host ([engine.go](../../internal/proxy/engine.go) `securityEvent`).
 
@@ -460,7 +462,9 @@ Every upstream request of a fetch, a `HEAD`, a probe or a pass-through query tak
   when the body has been read into the spool, when the answer has no body the fetch reads, or when the request failed
   ([Q-REPO-235](../spec/repositories-and-proxy.md#q-repo-235--the-repositorys-share-of-a-fetch-slot-ends-with-the-upstream-exchange-the-replicas-slot-with-the-fetch),
   `slotHold.exchanged`). The installation-wide total of a repository's upstream exchanges therefore stays within
-  `maxConcurrentFetches + n − 1`, with or without Valkey. Each copy, move or restore that runs as a job on a `worker` adds at most one
+  `maxConcurrentFetches + n − 1`, with or without Valkey. For a spooled file both end with what the upstream and Quader need, however slowly
+  a client reads; the first client of a staged file paces its fetch and so holds them
+  ([H-5145](../spec/repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-paces-it)). Each copy, move or restore that runs as a job on a `worker` adds at most one
   ([Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)).
 - **Waiting.** A request that joined a flight takes none. One that finds no free slot waits up to `proxy.queue_timeout_seconds` (10 s by default)
   and then answers `503 fetch_queue_timeout` with `Retry-After: 5`.
@@ -587,6 +591,8 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 - [H-5094](#h-5094--a-pace-holds-the-minute-of-the-remotes-that-have-one): a pace holds the minute of the remotes that have one, not the hour.
 - [H-5111](#h-5111--parts-of-a-refused-fetch-and-of-a-later-one-can-meet-in-one-client): a client that joins parts of a refused fetch
   with parts of a later one holds bytes of both.
+- [H-5145](../spec/repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-paces-it): the first client of a staged file paces its fetch and holds a fetch
+  slot and the upstream connection until it has its answer.
 
 ### H-610 · A hostile upstream can direct the credential to every `sendCredentials` host
 

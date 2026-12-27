@@ -15,8 +15,8 @@ import (
 // TestR_STOR_015_TheStreamedFirstAnswerOfAMissIsADownload: the client that leads the fetch of an artifact gets the body while it
 // arrives, not through Serve, which counts the stored answers (R-STOR-015). That answer is a download as much as the later ones: the
 // engine hands the stored item to Request.Streamed once the client has the whole body and the item is stored (a body not stored is
-// handed over too, unit tier: TestR_OPS_015_EveryBodyARemoteGivesItsClientWholeIsADownload). A hit and a ranged miss are answered
-// through Serve and do not call it; a HEAD of a miss stores nothing and calls nothing.
+// handed over too, unit tier: TestR_OPS_015_EveryBodyARemoteGivesItsClientWholeIsADownload). A hit and a miss that asks for several
+// ranges are answered through Serve and do not call it; a HEAD of a miss stores nothing and calls nothing.
 func TestR_STOR_015_TheStreamedFirstAnswerOfAMissIsADownload(t *testing.T) {
 	e := newEnv(t)
 	up := e.upstream()
@@ -50,8 +50,8 @@ func TestR_STOR_015_TheStreamedFirstAnswerOfAMissIsADownload(t *testing.T) {
 	if s := r.artifact(rem, "pkg/big/-/big-1.tgz", count); s.status != http.StatusOK || len(streamed) != 1 || serves != 1 {
 		t.Fatalf("the hit: %d, streamed %d, served %d: a stored answer counts through Serve alone", s.status, len(streamed), serves)
 	}
-	hdr := http.Header{"Range": {"bytes=0-99"}}
+	hdr := http.Header{"Range": {"bytes=0-99,200-299"}}
 	if s := r.artifactWith(rem, http.MethodGet, "pkg/ranged/-/ranged-1.tgz", hdr, count); s.err != nil || len(streamed) != 1 || serves != 2 {
-		t.Fatalf("a ranged miss: %v, streamed %d, served %d: it is answered from the stored item", s.err, len(streamed), serves)
+		t.Fatalf("a miss of two ranges: %v, streamed %d, served %d: it is answered from the stored item", s.err, len(streamed), serves)
 	}
 }

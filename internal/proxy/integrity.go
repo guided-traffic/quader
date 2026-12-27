@@ -14,13 +14,13 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// withheldTail is the part of an artifact the leader's own client does not get until
+// withheldTail is the part of an artifact no client gets until
 // the whole body has been verified and its entry has committed (R-REPO-041), or only verified
 // when its address fixes the digest (R-REPO-078 rule 2).
 const withheldTail = 64 << 10
 
-// writeTimeout bounds one write to the leader's own client: a stalled client must
-// not hold the fetch, which others wait for, for longer.
+// writeTimeout bounds one write of a file that arrives to its client: a stalled client must
+// not hold a staged fetch, which others wait for, or a spooled file for longer.
 const writeTimeout = time.Minute
 
 // verdict is the outcome of comparing the announced digests with the computed ones.
@@ -111,8 +111,9 @@ func storedMatches(want Digests, have blob.Digests) bool {
 	return verify(Request{AlwaysVerify: true, Expected: want}, have) == verdictOK
 }
 
-// stream is the leader's own client during a fetch: the body goes to it while it is
-// fetched, except for the last withheldTail bytes, which are released only by finish
+// stream is the leader's own client during a fetch whose file no spool holds whole, a staged one or one that is passed through (a spooled
+// file is read by it as by everybody, arriving.go): the body goes to it while it is
+// fetched, at the client's pace, except for the last withheldTail bytes, which are released only by finish
 // after the verification and the commit (the verification alone where the address fixes the
 // digest, R-REPO-078 rule 2). A client that goes away, or stalls, stops
 // receiving and never stops the fetch (R-REPO-026 "detached fetch").
@@ -135,10 +136,14 @@ type stream struct {
 	// charge is the leader's charge of the download limits: what the stream writes was counted as uncached bytes where it was
 	// read, so the counting writer around the response passes it uncounted and unpaced (R-LIM-006). Nil counts nothing.
 	charge *limits.Charge
+	// now is the clock; from is when the body began, and waited how long the fetch stood in the client's writes since.
+	now    func() time.Time
+	from   time.Time
+	waited time.Duration
 }
 
-func newStream(w http.ResponseWriter) *stream {
-	return &stream{w: w, ctl: http.NewResponseController(w)}
+func newStream(w http.ResponseWriter, now func() time.Time) *stream {
+	return &stream{w: w, ctl: http.NewResponseController(w), now: now}
 }
 
 // begin fixes the headers of the response: the upstream's media type and, when it
@@ -158,6 +163,7 @@ func (s *stream) begin(contentType string, length int64, cacheStatus string, mor
 		more(s.header)
 	}
 	s.begun = true
+	s.from = s.now()
 }
 
 // Write takes a chunk of the body. It never fails: a client that went away is
@@ -191,9 +197,22 @@ func (s *stream) flushLocked(b []byte) bool {
 	}
 	_ = s.ctl.SetWriteDeadline(time.Now().Add(writeTimeout))
 	s.charge.BeginStream()
+	began := s.now()
 	_, err := s.w.Write(b)
+	s.waited += s.now().Sub(began)
 	s.charge.EndStream()
 	return err == nil
+}
+
+// slowed says that the fetch waited for the client for more than half of the time since the body began; false for a fetch without a
+// stream or whose stream has not begun.
+func (s *stream) slowed() bool {
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.begun && s.waited > s.now().Sub(s.from)/2
 }
 
 // finish releases the withheld tail after the entry has committed, or at verification when the address fixes the digest (R-REPO-078

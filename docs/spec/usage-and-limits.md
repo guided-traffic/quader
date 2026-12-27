@@ -343,7 +343,7 @@ Priority: **MVP** · Covers: BEYOND-030
 
 **Cached bytes** are the bytes of response bodies that Quader writes to the client of a request on a protocol path, counted where
 they are written (the counting writer the format dispatcher, the raw-file handler and the registry root put around the response,
-R-LIM-017), except the bytes of an artifact that reached the client through the leader's stream of a remote fill (below), which
+R-LIM-017), except the bytes of an artifact the leader of a remote fill gets as its whole answer while it arrives (below), which
 are uncached bytes. In particular:
 
 - `HEAD` and `304` write no body and count no bytes; a `206` counts the bytes of its range; an aborted transfer counts what was
@@ -353,8 +353,8 @@ are uncached bytes. In particular:
 - Local repositories know cached bytes only.
 
 **Uncached bytes** are the bytes of upstream response bodies that the remote engine reads in an exchange the caller leads, counted
-where the body is read (`(*fetcher).artifact` and `(*fetcher).metadata` in [internal/proxy](../../internal/proxy)). While the leader's
-stream writes to its client, the engine marks the request's charge, and the counting writer neither counts nor paces those writes:
+where the body is read (`(*fetcher).artifact` and `(*fetcher).metadata` in [internal/proxy](../../internal/proxy)). While the
+leader's whole answer is written as the file arrives, the engine marks the request's charge, and the counting writer neither counts nor paces those writes:
 they are counted once, as uncached bytes, where they were read.
 
 - **The leader of a collapsed fetch** (R-REPO-026) is charged the upstream request and every uncached byte of the fetch; every
@@ -365,8 +365,8 @@ they are counted once, as uncached bytes, where they were read.
   bytes the engine read, also those after the client left.
 - **An upstream answer larger than what the client receives** (a ranged request whose miss fetches the whole artifact first, a
   client that leaves, an upstream document Quader rewrites or abbreviates): the uncached bytes are what Quader read from the
-  upstream; the bytes the client then receives from the stored item are cached bytes. For an artifact the leader's client receives
-  through the stream, the streamed bytes are counted once, as uncached bytes. A document fetched fresh for the request therefore
+  upstream; the bytes the client then receives from the stored item are cached bytes. For an artifact the leader receives
+  whole while it arrives, the bytes are counted once, as uncached bytes. A document fetched fresh for the request therefore
   counts its upstream bytes as uncached and the rendering sent to the client as cached.
 - **A follower that fetches for itself** after waiting (a flight that left nothing to read, R-REPO-026) is the leader of its own
   fetch and is charged as one.
@@ -1172,8 +1172,9 @@ Priority: **MVP** · Covers: BEYOND-030
 - **Cached bytes per second** pace the body of a download from the cache: the counting writer around the response (R-LIM-017)
   waits before each write for the budget key's tokens.
 - **Uncached bytes per second** pace the read of the upstream body in a fill the caller leads (`(*fetcher).artifact`): the fill,
-  and with it the leader's stream and every follower that waits, proceeds at the leader's rate. A detached fill keeps the leader's
-  rate.
+  and with it every client that reads the arriving file or waits for it, proceeds at the leader's figure. A detached fill keeps it. The
+  figure is Quader's; how fast the first client takes its bytes sets no pace, but for a staged fill
+  ([H-5145](repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-paces-it)).
 - **The share of a replica** ([Q-LIM-13](#q-lim-13--a-replica-paces-a-budget-key-at-its-share-of-the-keys-downloads-with-a-floor-per-download)):
   each replica keeps a token bucket per budget key and figure with the rate `figure × local ÷ max(local, cluster)`, where `local`
   is the key's downloads in progress on the replica and `cluster` the key's parallel leases (`ZCARD`, refreshed in each flush),

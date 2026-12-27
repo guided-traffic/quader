@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/cluster"
@@ -42,6 +43,7 @@ type spoolingItems struct {
 	gate       chan struct{}
 	committing chan string
 	commits    atomic.Int64
+	committed  sync.Map // the paths of the commits
 	// onCommit, when set, sees every commit's spec.
 	onCommit func(items.CommitSpec)
 }
@@ -62,6 +64,7 @@ func (s *spoolingItems) Commit(ctx context.Context, spec items.CommitSpec) (item
 		}
 	}
 	s.commits.Add(1)
+	s.committed.Store(spec.Path.Path, true)
 	if s.onCommit != nil {
 		s.onCommit(spec)
 	}
@@ -200,17 +203,52 @@ func (w *largeWorld) background(t *testing.T, path string) (<-chan context.Conte
 	return ended, results
 }
 
-// client starts a client's GET of path with its own stream.
+// errCut is the result of a client whose answer was cut after its status line.
+var errCut = errors.New("the client's answer was cut")
+
+// client starts a client's GET of the whole file of rq. Its result is its flight's, or, where it read the arriving file, what became of
+// its answer, with whether the file was stored.
 func (w *largeWorld) client(rq Request) (*clientWriter, <-chan flightResult) {
 	cw := &clientWriter{header: http.Header{}}
-	st := &reqState{role: roleLeader, get: true}
-	st.stream = newStream(cw)
+	st := &reqState{role: roleLeader, get: true, reader: cw}
+	st.stream = newStream(cw, w.e.now)
+	rq.Arriving = arrivingAnswer(httptest.NewRequest(http.MethodGet, "/"+rq.Path, nil))
+	if !mayRead(rq) {
+		st.reader = nil
+	}
 	results := make(chan flightResult, 1)
 	go func() {
-		res, _ := w.e.collapse(context.Background(), rq, st)
-		results <- res
+		var res flightResult
+		defer func() {
+			if p := recover(); p != nil {
+				res = flightResult{err: errCut}
+			}
+			results <- res
+		}()
+		var end waitEnd
+		if res, end = w.e.collapse(context.Background(), rq, st); end == endAnswered {
+			_, res.stored = w.items.committed.Load(rq.Path)
+			res.err = st.answer
+		}
 	}()
 	return cw, results
+}
+
+// arrivingAnswer answers r from an arriving file as the format host does; nil for a request that only the stored file answers.
+func arrivingAnswer(r *http.Request) *ArrivingAnswer {
+	a, ok := edge.AsksArriving(r)
+	if !ok {
+		return nil
+	}
+	return &ArrivingAnswer{Tagged: a.Tagged, Suffix: a.Suffix, Serve: func(_ context.Context, rw http.ResponseWriter, f ArrivingFile) error {
+		return edge.ServeArriving(rw, r, edge.ArrivingFile{Path: r.URL.Path, MediaType: f.MediaType, Size: f.Size, SHA256: f.SHA256},
+			func(rng *items.Range) (io.ReadCloser, error) {
+				if rng == nil {
+					return f.Open(0, f.Size)
+				}
+				return f.Open(rng.Offset, rng.Length)
+			}, edge.ServeOptions{Served: f.Served})
+	}}
 }
 
 func within[T any](t *testing.T, what string, d time.Duration, ch <-chan T) T {
@@ -356,12 +394,15 @@ func TestR_REPO_078_TheWithheldTailLeavesAtVerificationWhenTheAddressFixesTheDig
 				}
 			}
 			close(w.items.gate)
-			if res := within(t, "the flight's end", 2*time.Second, results); !res.stored {
-				t.Fatalf("the flight: %+v", res)
-			}
 			want := size
+			res := within(t, "the client's end", 2*time.Second, results)
 			if c.unstored != nil && !c.early {
-				want = size - withheldTail // a refused body never completes: the flight's answer cuts it
+				want = size - withheldTail // a refused body never completes: its client is cut
+				if !errors.Is(res.err, errCut) {
+					t.Fatalf("the refused client ended %+v, want it cut", res)
+				}
+			} else if !res.stored {
+				t.Fatalf("the client ended %+v", res)
 			}
 			if n, _ := cw.got(); n != want {
 				t.Fatalf("the client has %d bytes after the commit, want %d", n, want)

@@ -182,8 +182,9 @@ func TestFillHook(t *testing.T) {
 		done := make(chan error, 1)
 		go func() {
 			rq := r.request(rem, path, proxy.Artifact, func(rq *proxy.Request) { rq.Adapter = ad })
-			rq.Serve = r.serveFunc()
-			done <- r.engine.Artifact(context.Background(), rq, w, httptest.NewRequest(http.MethodGet, "/"+path, nil))
+			req := httptest.NewRequest(http.MethodGet, "/"+path, nil)
+			rq.Serve, rq.Arriving = r.serveFunc(), arrivingAnswer(req)
+			done <- r.engine.Artifact(context.Background(), rq, w, req)
 		}()
 		select {
 		case <-entered:
@@ -213,8 +214,9 @@ func TestFillHook(t *testing.T) {
 		done := make(chan error, 1)
 		go func() {
 			rq := r.request(rem, path, proxy.Artifact)
-			rq.Serve = r.serveFunc()
-			done <- r.engine.Artifact(context.Background(), rq, w, httptest.NewRequest(http.MethodGet, "/"+path, nil))
+			req := httptest.NewRequest(http.MethodGet, "/"+path, nil)
+			rq.Serve, rq.Arriving = r.serveFunc(), arrivingAnswer(req)
+			done <- r.engine.Artifact(context.Background(), rq, w, req)
 		}()
 		waitFor(t, "the first byte before the transfer ends", 5*time.Second, w.reached)
 		select {

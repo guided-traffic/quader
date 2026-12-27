@@ -115,6 +115,10 @@ type fetcher struct {
 	transfer *transfer
 	// arriving is the file the fetch spools, for the requests that read it meanwhile; nil when it is offered to none (arriving.go).
 	arriving *arriving
+	// leaderReads: the request that leads the fetch reads that file, and nothing else writes to its client.
+	leaderReads bool
+	// slowedByClient: the upstream ended a body whose fetch had waited for its own client for most of the time (H-5145).
+	slowedByClient bool
 	// read hashes the body under a format's own reader (refused.go); nil for an answer the format reads as it comes.
 	read *readBody
 }
@@ -647,9 +651,9 @@ func (f *fetcher) failed(ctx context.Context, fail failure) flightResult {
 		return flightResult{err: f.cutAnswer()}
 	}
 	// A background request counts toward the circuit nowhere: the circuit is the clients' (R-REPO-054, Q-REPO-139). A query counts
-	// toward the circuit of the remote's queries alone (Q-REPO-498).
+	// toward the circuit of the remote's queries alone (Q-REPO-498). A transfer its own client slowed says nothing of the upstream.
 	switch {
-	case !fail.count || rq.background():
+	case !fail.count || rq.background() || f.slowedByClient:
 	case f.query:
 		if d := e.qcircuit.failure(rem, f.queryKey, fail.retryAfter, e.now()); d > 0 {
 			e.log.Warn("the pass-through queries of a remote repository are held back; searches are answered from the cache", "repo", rem.Repo.Name,
@@ -919,9 +923,9 @@ func asUpstreamError(err error) error {
 // bodyReader returns the reader the item is spooled from: the response body bounded
 // by the size limit.
 //
-// The bytes read are the uncached bytes of the request that leads the fetch (R-LIM-006), counted here once, also those the
-// leader's own client receives through the stream; with an uncachedBytesPerSecond the read is paced, and with it the stream
-// and every request that waits (R-LIM-023). The caller ends the pace with done.
+// The bytes read are the uncached bytes of the request that leads the fetch (R-LIM-006), counted here once, also those its
+// client receives as the whole answer; with an uncachedBytesPerSecond the read is paced, and with it every request that reads the
+// file or waits for it (R-LIM-023). A tee paces it as well: its client's writes (H-5145). The caller ends the pace with done.
 func (f *fetcher) bodyReader(ctx context.Context, resp *http.Response, tee io.Writer) (r io.Reader, done func()) {
 	counted := f.charge.Reader(ctx, &limitReader{r: resp.Body, max: f.limit()})
 	r = counted

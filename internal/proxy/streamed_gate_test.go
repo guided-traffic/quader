@@ -3,6 +3,7 @@ package proxy
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"net/http"
 	"strconv"
 	"sync/atomic"
@@ -45,9 +46,9 @@ func TestR_MAL_013_AStreamedFillPassesTheGateOfItsDigestBeforeItsTail(t *testing
 			}
 			commits := w.items.commits.Load()
 			cw, results := w.client(rq)
-			res := within(t, "the flight's end", 2*time.Second, results)
-			if !res.stored || w.items.commits.Load() != commits+1 {
-				t.Fatalf("the flight: %+v, %d commits; want the body stored once", res, w.items.commits.Load()-commits)
+			res := within(t, "the client's end", 2*time.Second, results)
+			if errors.Is(res.err, errCut) != (c.answer != nil) || w.items.commits.Load() != commits+1 {
+				t.Fatalf("the client ended %+v, %d commits; want a refused one cut and the body stored once", res, w.items.commits.Load()-commits)
 			}
 			if n, _ := cw.got(); n != c.want {
 				t.Fatalf("the client has %d bytes, want %d", n, c.want)

@@ -41,6 +41,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
@@ -826,10 +827,28 @@ func (r *replica) artifactWith(rem proxy.Remote, method, path string, hdr http.H
 	for k, v := range hdr {
 		req.Header[k] = v
 	}
+	rq.Arriving = arrivingAnswer(req)
 	if err := r.engine.Artifact(context.Background(), rq, rec, req); err != nil {
 		return errServed(err)
 	}
 	return served{status: rec.Code, header: rec.Header(), body: rec.Body.Bytes()}
+}
+
+// arrivingAnswer answers req from a file that arrives, as the format host does; nil for a request that only the stored file answers.
+func arrivingAnswer(req *http.Request) *proxy.ArrivingAnswer {
+	a, ok := edge.AsksArriving(req)
+	if !ok {
+		return nil
+	}
+	return &proxy.ArrivingAnswer{Tagged: a.Tagged, Suffix: a.Suffix, Serve: func(_ context.Context, w http.ResponseWriter, f proxy.ArrivingFile) error {
+		return edge.ServeArriving(w, req, edge.ArrivingFile{Path: req.URL.Path, MediaType: f.MediaType, Size: f.Size, SHA256: f.SHA256},
+			func(rng *items.Range) (io.ReadCloser, error) {
+				if rng == nil {
+					return f.Open(0, f.Size)
+				}
+				return f.Open(rng.Offset, rng.Length)
+			}, edge.ServeOptions{Served: f.Served})
+	}}
 }
 
 // gauge reads one series of a family of a replica's registry; label is the first

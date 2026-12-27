@@ -640,8 +640,8 @@ fetched files count together ([Q-STOR-21380](#q-stor-21380--a-callers-share-of-t
 | What a caller holds | Counted | Beyond the share |
 |---|---|---|
 | A body it uploads: a protocol's, a `PUT` on `/files/`, a chunk of an upload session | from the reservation to the end of the request | `503` with `Retry-After` |
-| A remote's file or document its request fetches | from the reservation to the end of the fetch, also while others still read the file | `503` with `Retry-After`; an expired document is served from its stored copy where R-REPO-027 allows it. A request that waited for the same fetch fetches on its own share |
-| A file it reads while another request fetches it (R-REPO-026) | from the first byte to the end of its answer, once per caller and file | It waits for the stored file |
+| A remote's file or document its request fetches | from the reservation to the end of the fetch, also while others still read the file; while it reads the file itself, the next row | `503` with `Retry-After`; an expired document is served from its stored copy where R-REPO-027 allows it. A request that waited for the same fetch fetches on its own share |
+| A file it reads while it arrives (R-REPO-026), its own request's or another's | from the first byte to the end of its answer, also after the fetch, once per caller and file | It waits for the stored file |
 | A body in memory (up to `memory_threshold`); a staged fill (R-STOR-118 has its own share) | on nobody | — |
 | A mirror's pass, a background download, a report and every other write of the product itself | on nobody; the budget alone bounds it | — |
 
@@ -829,7 +829,8 @@ flowchart LR
   [ADR-924](../decisions.md#adr-924--a-formats-fill-hook-may-run-only-for-an-artifact-the-metadata-do-not-list)); a listed one is staged.
   A body above 10,000 parts is refused with 502 `upstream_item_too_large`, naming `storage.uploads.part_size`.
 - **The client.** The leader's client receives the body while it arrives and the withheld tail once the body is verified (R-REPO-041,
-  [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-078 rule 2), unchanged.
+  [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-078 rule 2), at whose pace the fill then runs
+  ([H-5145](repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-paces-it)).
 - **Verify, then finalize.** After the last byte the size and every announced digest are compared (R-STOR-004 step 4); a mismatch aborts
   the multipart upload and stores nothing. A verified fill runs the finalize of R-STOR-011 (the last part, `CompleteMultipartUpload`, the
   server-side copy to the content address, the commit in the transaction that links the item), on an encrypted connection as a session's
@@ -16609,7 +16610,7 @@ had a share per caller; a spooled fetch had none.
 | (b) A faster minimum pace for a reader | A file is let go sooner | It cuts real clients on slow lines, and the first client keeps the old pace |
 | (c) After the commit a reader goes on from the stored blob | A reader holds the spool no longer than the fetch | Two sources in one answer; the first client holds the file as before |
 | (d) A caller's share covers what it fetches and reads (chosen) | Bounds the first client and the reader alike, with the setting uploads have; a reader beyond it loses only the early bytes | Several callers together still fill a spool ([H-14](#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole)); anonymous clients behind one address share one share |
-| (e) No client paces a fetch: the first client reads the arriving file as every other, and (c) | The spool is held for the upstream's transfer alone | It replaces the first client's stream, which [Q-REPO-13400](repositories-and-proxy.md#q-repo-13400--a-file-is-read-while-it-arrives-by-every-request-of-the-replica-that-fetches-it) keeps |
+| (e) No client paces a fetch: the first client reads the arriving file as every other, and (c) | The spool is held for the upstream's transfer alone | It replaces the first client's stream; the first half is built since, for a spooled file ([Q-REPO-31350](repositories-and-proxy.md#q-repo-31350--a-spooled-file-is-fetched-at-the-upstreams-pace-and-every-client-reads-it-from-the-spool)) |
 | (f) Under pressure the spool lets go of files only readers hold | Unnoticed without pressure | Cuts answers in the middle; does nothing about the first client |
 
 **Choice:** (d). A bound on time cannot protect the spool without breaking slow clients; a bound on the amount can.
@@ -16686,7 +16687,8 @@ owner objects.
 `items.CopyFetchFailure`, the member `fetch` of the API's `CopyMessage` and `CopyVersionResult`;
 [copy-fetch-words.ts](../../web/src/app/features/repositories/content/copy-fetch-words.ts) and
 [copy-fetch-facts.ts](../../web/src/app/features/repositories/content/copy-fetch-facts.ts); unit
-`TestR_STOR_019_ACopysFailedFetchSaysWhoseItWasAndWhetherACopyCanHelp`, `TestR_API_027_ACopysRequestAndItsJobAnswerAFailedFetchAlike`,
+`TestR_STOR_019_ACopysFailedFetchSaysWhoseItWasAndWhetherACopyCanHelp`,
+`TestR_STOR_019_ACutAnswerOfAnArrivingFileNamesWhyItsFetchEnded`, `TestR_API_027_ACopysRequestAndItsJobAnswerAFailedFetchAlike`,
 integration `TestR_HELM_013_ARemoteServesAnUpstreamIndex`, its case R-HELM-012.
 
 Context: Helm and Conan each worded the failure of a fetch and called every one the upstream's: a chart of an offline remote was refused

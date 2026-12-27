@@ -110,8 +110,12 @@ func TestR_VULN_015_AProvisionalMissIsAnsweredFromTheStoredItem(t *testing.T) {
 			rq := w.artifact("pkg/a.tgz")
 			rq.Adapter, rq.Package, rq.Version = undocumented{}, "pkg", "1.0.0"
 			rq.Serve = func(context.Context, http.ResponseWriter, items.Item) error { return refusal }
-			w.items.onCommit = func(items.CommitSpec) { before = rec.Body.Len() }
-			err = w.e.Artifact(t.Context(), rq, rec, httptest.NewRequest(http.MethodGet, "/x", nil))
+			if c.held {
+				w.items.onCommit = func(items.CommitSpec) { before = rec.Body.Len() }
+			}
+			r := httptest.NewRequest(http.MethodGet, "/x", nil)
+			rq.Arriving = arrivingAnswer(r)
+			err = w.e.Artifact(t.Context(), rq, rec, r)
 			if c.held {
 				if e, _ := errs.As(err); e != refusal || before != 0 || rec.Body.Len() != 0 {
 					t.Fatalf("the serve point's answer %v, %d bytes at the commit and %d in all, want the refusal and none", err, before, rec.Body.Len())

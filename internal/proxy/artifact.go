@@ -178,7 +178,7 @@ func (e *Engine) fetchArtifact(ctx context.Context, rq Request, w http.ResponseW
 	// stored copy to answer a Range from: its client gets the whole body, 200, as RFC 9110 lets a server ignore Range (Q-REPO-597).
 	st := &reqState{role: roleLeader, get: r.Method == http.MethodGet}
 	if st.get && (pass || r.Header.Get("Range") == "") {
-		st.stream = newStream(w)
+		st.stream = newStream(w, e.now)
 		st.stream.charge = limits.FromContext(ctx)
 	}
 	if st.get && !pass && mayRead(rq) {
@@ -211,7 +211,7 @@ func (e *Engine) artifactAnswer(ctx context.Context, rq Request, st *reqState, w
 	case endGone:
 		return ctx.Err()
 	case endAnswered:
-		if st.collapsed {
+		if st.fromOthers() {
 			e.m.collapsed.WithLabelValues(rem.Repo.Name.String()).Inc()
 		}
 		return st.answer
@@ -492,7 +492,7 @@ func (e *Engine) head(ctx context.Context, rq Request, w http.ResponseWriter) er
 }
 
 // artifact handles a 2xx for an artifact: the checks before the first byte, the
-// transfer to the spool (and to the leader's client, except for the withheld tail),
+// transfer to the spool or the stage (and from a staged one to the leader's client, except for the withheld tail),
 // the verification, and the commit of the item and its entry (R-REPO-025 step 10).
 //
 // From the first byte on, the transfer is a download from the upstream: the replica's tracker sees its begin, every byte read before
@@ -520,12 +520,8 @@ func (f *fetcher) artifact(ctx context.Context, resp *http.Response, idle *atomi
 func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *atomic.Bool) flightResult {
 	e, rq := f.e, f.rq
 	rem := rq.Remote
-	// The leader's own client gets the body while it arrives only when the upstream
-	// announced its length: a body of unknown length can cross the size limit after
-	// the status line is out, and R-REPO-040 owes the client a 502, not a cut transfer.
-	held := fillHeld(rq, resp.ContentLength) || f.res.continuing() // its first bytes are staged and cannot be read back (Q-STOR-856)
 	var tee *stream
-	if f.st.stream != nil && resp.ContentLength >= 0 && !held {
+	if f.tees(resp.ContentLength) {
 		tee = f.begin(resp)
 	}
 	// The upstream log record completes with the body, before this function returns:
@@ -592,9 +588,9 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 			}
 			f.arriving.release(sp.SHA256, true)
 			f.arriving.settle(f.unstored(sp.Digests))
-			if held && f.st.stream != nil && resp.ContentLength >= 0 {
-				// Verified, and inspected where the format inspects, so the leader's client may have it now; its status line leaves
-				// after the commit failed, so it is known to count nothing (Q-BAS-576).
+			if tee == nil && f.st.stream != nil && !f.leaderReads && resp.ContentLength >= 0 {
+				// Verified, and inspected where the format inspects, so the leader's client, which waited for the stored file, may have
+				// it now; its status line leaves after the commit failed, so it is known to count nothing (Q-BAS-576).
 				f.uncounted(ctx)
 				tee = f.replay(sp, resp)
 			}
@@ -613,7 +609,15 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 	return flightResult{stored: true, status: resp.StatusCode}
 }
 
-// fillHeld says that the leader's own client gets no byte of a fetched artifact while it arrives and is served from the stored entry
+// tees says that the fetch writes the body to the leader's client while it receives it: a file that is staged, which cannot be read back
+// (Q-STOR-856), from its first byte on. Every client reads a spooled file from the spool instead, so that none paces its fetch
+// ([fetcher.offer]). The upstream must have announced the length: a body of unknown length can cross the size limit after the status line
+// is out, and R-REPO-040 owes the client a 502, not a cut transfer.
+func (f *fetcher) tees(contentLength int64) bool {
+	return f.st.stream != nil && contentLength >= 0 && f.stages(contentLength) && !f.res.continuing() && !fillHeld(f.rq, contentLength)
+}
+
+// fillHeld says that no client gets a byte of a fetched artifact while it arrives: the leader is served from the stored entry
 // once it is committed, as every request that waited is.
 //
 // An artifact that the format inspects before it is stored (the fill hook) reaches no client before the hook ran, so a refusal answers
@@ -732,8 +736,8 @@ func (e *Engine) IntegrityMismatch(ctx context.Context, rq Request, sha256 []byt
 }
 
 // replay hands the spooled body to the leader's client: the artifact could not be stored
-// because the object store is unavailable and the client was held back, for the fill hook,
-// which has accepted the body, or because the body fits in the withheld tail.
+// because the object store is unavailable and the client waited for the stored entry: for the fill hook,
+// which has accepted the body, because the body fits in the withheld tail, or because only a stored file answers its request.
 func (f *fetcher) replay(sp *items.Spooled, resp *http.Response) *stream {
 	tee := f.begin(resp)
 	_, _ = io.Copy(tee, sp.Reader()) // the stream drops a client that went away and never fails

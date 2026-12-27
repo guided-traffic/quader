@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"maps"
 	"net/http"
 	"strconv"
@@ -61,16 +62,13 @@ func TestR_REPO_041_AFillTheFormatInspectsWhileItStreamsKeepsItsTailUntilTheHook
 			commits := w.items.commits.Load()
 			cw, results := w.client(rq)
 			within(t, "the hook", 2*time.Second, inspecting)
-			if n, _ := cw.got(); n != size-withheldTail {
-				t.Errorf("the client has %d bytes while the hook runs, want all but the withheld tail (%d)", n, size-withheldTail)
-			}
+			waitFor(t, func() bool { n, _ := cw.got(); return n == size-withheldTail }) // all but the withheld tail while the hook runs
 			close(decide)
-			res := within(t, "the flight's end", 2*time.Second, results)
+			res := within(t, "the client's end", 2*time.Second, results)
 			n, _ := cw.got()
-			e, _ := errs.As(res.err)
 			switch {
-			case c.answer != nil && (res.stored || e == nil || e.Code != errs.CodeUpstreamIntegrityMismatch):
-				t.Fatalf("a refused body: %+v, want upstream_integrity_mismatch", res)
+			case c.answer != nil && (res.stored || !errors.Is(res.err, errCut)):
+				t.Fatalf("the client of a refused body ended %+v, want it cut", res)
 			case c.answer != nil && (n != size-withheldTail || w.items.commits.Load() != commits):
 				t.Fatalf("a refused body: the client has %d bytes and %d commits, want %d and none", n, w.items.commits.Load()-commits, size-withheldTail)
 			case c.answer == nil && (!res.stored || n != size):

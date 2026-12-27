@@ -141,7 +141,7 @@ type Populate interface {
 // supplies it, because the engine does not import the edge.
 type ServeFunc func(ctx context.Context, w http.ResponseWriter, it items.Item) error
 
-// Delivered is a body the leader's own client received whole from the transfer (Request.Streamed).
+// Delivered is a body a client received whole from the transfer (Request.Streamed).
 type Delivered struct {
 	// Item is the item the body was stored as. For a body the engine did not store it names the remote's repository, the path, and
 	// the body's size and SHA-256, and no ID: there is no item to count.
@@ -227,13 +227,13 @@ type Request struct {
 	// never holds a flight while it may not run.
 	slot *bgSlot
 	// Headers sets, on the answer the engine streams to the leader's own client while the
-	// artifact is fetched, the headers of a stored answer that do not depend on the body
+	// artifact is staged or passed through, the headers of a stored answer that do not depend on the body
 	// (Accept-Ranges, Cache-Control), so that the first answer and the later ones differ only
 	// in the validators the whole body decides (Last-Modified, Repr-Digest, and the ETag unless an
 	// announced SHA-256 binds the fill, which the engine sets itself: streamedETag). The host
 	// supplies it, as it supplies Serve; nil sets none.
 	Headers func(h http.Header)
-	// Streamed runs once the leader's own client received the whole body the engine gave it from the transfer: a download, like a
+	// Streamed runs once the client received the whole body the engine gave it from the transfer or the arriving file: a download, like a
 	// stored answer through Serve (R-STOR-015, Q-REPO-331), also of a body the engine did not store (a pass-through, a commit the object
 	// store refused), which the audit trail records and no item counts (Q-REPO-605). It is not run for an answer that Serve wrote, which
 	// counts itself. nil records nothing.
@@ -242,8 +242,8 @@ type Request struct {
 	// (R-REPO-044) or a held fill the object store could not take (R-STOR-036). Such an answer counts no download, and the host takes
 	// the counted note of a Bastion's marking back with it (bastion.md R-BAS-059, Q-BAS-576). nil tells nothing.
 	Uncounted func(ctx context.Context)
-	// HoldFill holds the fill of an artifact: the leader's own client gets no byte while the body arrives, and is served from the
-	// stored item like every waiter of the flight. The host sets it where the malware gate is strict for the addressed or the
+	// HoldFill holds the fill of an artifact: no client gets a byte while the body arrives, and each is served from the
+	// stored item. The host sets it where the malware gate is strict for the addressed or the
 	// storing repository, so that no byte of content without a verdict reaches a client (malware-scanning.md R-MAL-015, Q-MAL-30).
 	// The engine sets it itself for a miss whose vulnerability verdict the stored file may change (R-VULN-015, formats/alpine.md Q-APK-11880).
 	HoldFill bool
@@ -494,10 +494,10 @@ type ExpectedTypes interface {
 }
 
 // StreamedFill is an optional interface of an [Adapter] whose fill hook reads an artifact
-// that may be large (a Debian package file): the artifact at path streams to the leader's
-// client while it arrives, as one without a hook does, and [Adapter.InspectFill] runs
-// before the withheld tail is released. A refusal of the hook then aborts the leader's
-// response, as a digest mismatch does, and answers every request that waited.
+// that may be large (a Debian package file): the artifact at path is read by its
+// clients while it arrives, as one without a hook is, and [Adapter.InspectFill] runs
+// before the withheld tail is released. A refusal of the hook then aborts the
+// responses that have begun, as a digest mismatch does, and answers every request that waited.
 type StreamedFill interface {
 	StreamsFill(path string) bool
 }

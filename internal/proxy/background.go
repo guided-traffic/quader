@@ -234,11 +234,7 @@ func (e *Engine) onTakeover(payloads []string, _ bool) {
 	var takes []take
 	e.fmu.Lock()
 	for _, p := range payloads {
-		var c client
-		key, held := strings.CutSuffix(p, heldMark)
-		if c.held = held; !held {
-			key, c.part = strings.CutSuffix(p, partMark)
-		}
+		key, c := readTakeover(p)
 		if fl, ok := e.flights[key]; ok && fl.bg != nil {
 			takes = append(takes, take{fl, c})
 		}
@@ -287,21 +283,42 @@ func (e *Engine) watched(ctx context.Context, f kv.FlightKey) bool {
 	return err == nil && ok
 }
 
-// heldMark ends the payload of a flight_takeover whose client is held, partMark that of one who asks for a part ([client]).
+// The marks end the payload of a flight_takeover, by what the client would get early of a fetch of its own ([client]): nothing, only a file
+// that is spooled (it asks for a part), only one that is staged (it asks for the whole file with what the stored file answers).
 const (
-	heldMark = ".held"
-	partMark = ".part"
+	heldMark   = ".held"
+	partMark   = ".part"
+	stagedMark = ".staged"
 )
 
 // takeoverPayload is the payload of flight_takeover: the flight's key, and the mark of its client.
 func takeoverPayload(f kv.FlightKey, c client) string {
 	switch {
-	case c.held:
-		return f.String() + heldMark
-	case c.part:
+	case c.spooled && c.staged:
+		return f.String()
+	case c.spooled:
 		return f.String() + partMark
+	case c.staged:
+		return f.String() + stagedMark
 	}
-	return f.String()
+	return f.String() + heldMark
+}
+
+// readTakeover reads a payload of flight_takeover.
+func readTakeover(p string) (key string, c client) {
+	key, mark, marked := strings.Cut(p, ".")
+	switch "." + mark {
+	case partMark:
+		return key, client{spooled: true}
+	case stagedMark:
+		return key, client{staged: true}
+	case heldMark:
+		return key, client{}
+	}
+	if marked {
+		return p, client{} // no payload of a replica: it names no flight
+	}
+	return key, client{spooled: true, staged: true}
 }
 
 // bgSlot is the background slot a pass's request holds while it goes through the flights of R-REPO-026 (Q-REPO-179). It is taken

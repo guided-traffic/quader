@@ -40,8 +40,8 @@ func (u *usageSum) Add(d limits.UsageDelta) {
 	u.uncached += d.Uncached
 }
 
-// TestR_LIM_006_TheBodyStreamedToTheLeaderOfAFillIsCountedOnceAsUncachedBytes: the leader's client of a remote fill receives the body
-// while it arrives from the upstream. Every byte is counted where the engine reads it, as an uncached byte of the leader's charge, and
+// TestR_LIM_006_TheBodyStreamedToTheLeaderOfAFillIsCountedOnceAsUncachedBytes: the leader's client of a staged fill receives the body
+// while it arrives from the upstream (a spooled one: TestR_LIM_006_AReaderOfAnArrivingFilePaysItsOwnBytes). Every byte is counted where the engine reads it, as an uncached byte of the leader's charge, and
 // the counting writer around the response passes the stream's writes uncounted, so the leader is charged the body once, as uncached
 // bytes, and no cached byte (R-LIM-006). The pieces of the fill: the fetch's body reader, the stream with its withheld tail and the
 // counting writer of the protocol paths, with the replica's limits engine on in-memory counters. A slow fake upstream of 96 KiB;
@@ -64,7 +64,7 @@ func TestR_LIM_006_TheBodyStreamedToTheLeaderOfAFillIsCountedOnceAsUncachedBytes
 	resp := &http.Response{StatusCode: http.StatusOK, ContentLength: int64(len(body)), Body: io.NopCloser(slowBody{bytes.NewReader(body)})}
 	rec := httptest.NewRecorder()
 	w := httplimit.Wrap(ctx, rec, le, c)
-	s := newStream(w)
+	s := newStream(w, time.Now)
 	s.charge = c
 	s.begin("application/octet-stream", resp.ContentLength, CacheStatus{Forwarded: "uri-miss", FwdStatus: http.StatusOK, Stored: true}.Header(), nil)
 

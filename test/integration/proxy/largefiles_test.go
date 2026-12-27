@@ -91,11 +91,12 @@ func TestR_REPO_078_AClientTakesALargeArtifactFromTheWorkersBackgroundDownload(t
 	done := make(chan error, 1)
 	start := time.Now()
 	go func() {
+		req := httptest.NewRequest(http.MethodGet, "/"+path, nil)
 		rq := clients.request(rem, path, proxy.Artifact, func(rq *proxy.Request) {
 			rq.Expected, rq.AlwaysVerify, rq.DigestFixed = proxy.Digests{SHA256: sum[:]}, true, true
-			rq.Serve = clients.serveFunc()
+			rq.Serve, rq.Arriving = clients.serveFunc(), arrivingAnswer(req)
 		})
-		done <- clients.engine.Artifact(context.Background(), rq, w, httptest.NewRequest(http.MethodGet, "/"+path, nil))
+		done <- clients.engine.Artifact(context.Background(), rq, w, req)
 	}()
 	select {
 	case err := <-background:

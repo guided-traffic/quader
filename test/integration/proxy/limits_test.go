@@ -351,7 +351,7 @@ func TestIntegrity(t *testing.T) {
 		r := e.newReplica("a", replicaOpts{})
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 			rq := r.request(rem, "pkg/w/-/w-1.tgz", proxy.Artifact, func(rq *proxy.Request) { rq.Expected = proxy.Digests{SHA512: wrong} })
-			rq.Serve = r.serveFunc()
+			rq.Serve, rq.Arriving = r.serveFunc(), arrivingAnswer(req)
 			if err := r.engine.Artifact(req.Context(), rq, w, req); err != nil {
 				http.Error(w, err.Error(), http.StatusBadGateway)
 			}
@@ -379,7 +379,7 @@ func TestIntegrity(t *testing.T) {
 		r := e.newReplica("a", replicaOpts{})
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 			rq := r.request(rem, "pkg/ok/-/ok-1.tgz", proxy.Artifact, func(rq *proxy.Request) { rq.Expected = proxy.Digests{SHA512: right} })
-			rq.Serve = r.serveFunc()
+			rq.Serve, rq.Arriving = r.serveFunc(), arrivingAnswer(req)
 			if err := r.engine.Artifact(req.Context(), rq, w, req); err != nil {
 				http.Error(w, err.Error(), http.StatusBadGateway)
 			}
