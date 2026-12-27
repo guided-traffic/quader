@@ -797,7 +797,7 @@ marked [derived] are calculated from the defaults, not measured.
 - [H-384](../spec/bastion.md#h-384--a-version-newly-published-appears-at-the-bastion-only-after-the-metadata-period): new versions
   and security fixes after the metadata period;
 - [H-385](../spec/bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period):
-  withdrawals and automatic blocks the feed does not carry;
+  the withdrawals the feed does not carry (a deleted, moved or overwritten file, the vulnerability enforcement switched on);
 - [H-1102](../spec/bastion.md#h-1102--the-bastion-serves-what-it-cached-for-up-to-ten-minutes-after-the-switch-is-turned-on):
   the malware scanning's switch turned on, until the cached artifact's next revalidation;
 - [H-2407](../spec/bastion.md#h-2407--a-bastions-grade-in-a-list-says-nothing-of-when-and-against-which-database-it-was-checked): a grade in a
@@ -1135,7 +1135,7 @@ Bastion whose main installation admits anonymous reads. A narrowing the feed doe
 ([H-384](../spec/bastion.md#h-384--a-version-newly-published-appears-at-the-bastion-only-after-the-metadata-period),
 [H-385](../spec/bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period)), and
 so does a new version. Before E14a an anonymous private document was revalidated on every use. What the feed carries (an unpublish, a
-deletion, a block set in triage, a lowered visibility) ends the copy within the feed's bound ([H-2351](#h-2351--a-withdrawal-reaches-an-anonymous-callers-kept-document-within-the-feeds-bound-no-longer-at-its-next-read)).
+deletion, a download block, a lowered visibility) ends the copy within the feed's bound ([H-2351](#h-2351--a-withdrawal-reaches-an-anonymous-callers-kept-document-within-the-feeds-bound-no-longer-at-its-next-read)).
 
 ### H-2293 · A read route with a body that a format does not declare is refused
 

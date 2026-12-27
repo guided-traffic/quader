@@ -8,8 +8,8 @@ package audit
 // repository column), the claimed-name match concerns a repository's claims, and the sync events are system events.
 //
 // Transactional (written in the transaction of the change): vulnerability.finding.status_changed (the triager's change, or
-// each change of a bulk set-status, all with one bulk id), vulnerability.finding.reopened (quader's reopen of a dismissed
-// finding), vulnerability.source.imported (an import of mode repository) and vulnerability.advisory.kind_changed (the sync's
+// each change of a bulk set-status, all with one bulk id, or a change of the evaluation that sets a download block, Q-VULN-130),
+// vulnerability.finding.reopened (quader's reopen of a dismissed finding), vulnerability.source.imported (an import of mode repository) and vulnerability.advisory.kind_changed (the sync's
 // change of an alias group's canonical record to one of another kind). Asynchronous: the security events
 // vulnerability.download_blocked (at most once a minute per repository, version and client address, R-OPS-015) and
 // vulnerability.claimed_name_match (once per advisory and name), and vulnerability.source.failed (at most once an hour per
@@ -18,8 +18,8 @@ package audit
 // The journal (R-OPS-014, Q-VULN-48): the two finding events carry the revocation flag with an optional entry. A change
 // that sets a download block removes access to a version, which a restore to a point before it would bring back, so its
 // producer supplies the entry; a change that lifts a block, or touches none, widens or keeps access and supplies none. The
-// entry is optional because the same type is written for the changes that set no block, and because two packages produce
-// the types (the triage the first, the evaluation's reopen the second). The Bastion feed reads both as `content` entries
+// entry is optional because the same type is written for the changes that set no block. The triage and the evaluation both
+// write the types, with the same entry (vuln.BlockEntry). The Bastion feed reads both as `content` entries
 // when their details say `block: "set"` (internal/bastionmain/feed.go, R-BAS-015).
 
 // Names of the vulnerability events, for the producers.

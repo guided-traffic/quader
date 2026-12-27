@@ -267,8 +267,7 @@ func TestR_BAS_051_R_BAS_053_ADockerAndAContainerdPullThroughABastion(t *testing
 
 // TestR_BAS_053_AWithdrawnImageIsRefusedWithinTheFeedsBound: an image served warm through a Bastion is refused there within the feed's
 // bound once its manifest is deleted at the main installation (oci.manifest.deleted is a content entry, Q-BAS-175). The block of the
-// vulnerability scanning reaches the Bastion through the same entry kind (R-BAS-015's table); its own case needs the scanning's
-// findings, which the stack of this suite does not hold.
+// vulnerability scanning reaches the Bastion through the same entry kind; its case is in vuln_test.go.
 func TestR_BAS_053_AWithdrawnImageIsRefusedWithinTheFeedsBound(t *testing.T) {
 	w := ociWorld(t, worldOptions{})
 	img := newOCIImage("withdrawn")

@@ -1072,7 +1072,7 @@ the content events below ([Q-BAS-29](#q-bas-29--the-feed-reads-the-journals-even
 | `authz.project.visibility_changed` | `{"kind": "settings"}`, so the Bastion asks the handshake for `anonymousReads` again, and `grants` when the level was lowered ([authorization.md](authorization.md) R-AUTHZ-036) |
 | `user.external_changed` | `principal` with the user when the flag was set: the user read by `internal` through a Bastion as at the main installation (Q-BAS-148), and the flag ends that, so every answer the Bastion keeps for the user's credentials goes; clearing the flag only widens and yields none |
 | `npm.unpublish`, `package.deleted` | `{"kind": "content", "repositories": [<projectKey>/<repoKey>, …]}`: the repository and every virtual repository that includes it, recursively, at the time the feed is read, by their qualified names |
-| from M4b: `vulnerability.finding.status_changed` and `vulnerability.finding.reopened` with `block: set` ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-013) | `content` for the finding's repository and its virtual repositories |
+| `vulnerability.finding.status_changed` and `vulnerability.finding.reopened` with `block: set`, by a triager or by the evaluation of an advisory ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-012, R-VULN-013, [Q-VULN-130](vulnerability-scanning.md#q-vuln-130--every-change-of-the-evaluation-that-sets-a-download-block-records-vulnerabilityfindingstatus_changed-with-block-set-its-cause-and-the-journal-entry)) | `content` for the finding's repository and its virtual repositories |
 | `malware.found`, `malware.release.withdrawn` ([malware-scanning.md](malware-scanning.md) R-MAL-021, R-MAL-026) | `content` for every repository that holds the blob when the feed is read, live or in its trash, and their virtual repositories ([Q-BAS-164](#q-bas-164--the-malware-scannings-events-in-the-feed-a-find-and-a-withdrawn-release-are-content), [Q-BAS-581](#q-bas-581--a-find-names-the-repositories-whose-trash-holds-the-blob-too)) |
 | `storage.download_links.changed` that switches the delivery by signed links off ([storage.md](storage.md) R-STOR-014) | none: it changes how the main installation hands its own clients a download, never what it serves, and a Bastion's forward is never answered with a link (R-STOR-070 step 2) |
 | `artifact.deleted`, `artifact.restored` with the item store's entry ([storage.md](storage.md) Q-STOR-792) | none: the entry is there for a restore's replay; a Bastion learns of a removal as before, by the format's withdrawal events above and its revalidation after `artifact_revalidate_after` ([Q-BAS-31](#q-bas-31--cached-artifacts-are-revalidated-after-a-period)), and a restore only widens |
@@ -1153,6 +1153,9 @@ Acceptance criteria:
   read with the returned cursor returns it again only while it lies within `lookback`, with the same `id`.
 - A point-in-time restore of the main installation to before the cursor's entry answers the next feed read with `reset: true`.
 - `npm unpublish @acme/sdk@1.0.0` in `web/npm-local` yields a `content` entry naming `web/npm-local` and `web/npm-all`.
+- A version of `web/npm-local` that an advisory marks malicious is refused `403` by every replica of a Bastion that had it in its cache,
+  within the bound of R-BAS-026 after the evaluation, and another version of the package stays served
+  (`TestR_BAS_015_AVersionAnAdvisoryMarksMaliciousIsRefusedWithinTheFeedsBound`, area `bastion`).
 - Removing a member from project `web`, lowering its role, and moving a repository of `web` to another project each yield a
   `grants` entry.
 
@@ -5715,7 +5718,7 @@ Priority: **P1** · Covers: quader-only
 | Repository patterns, members, pin rules (R-REPO-005, R-REPO-061); global claims (R-REPO-025) | `Authorize` | `repository.narrowed` or `claims_changed` yields a `content` (or `grants`) entry; the entry is no longer fresh, so the next read is a conditional request the gates judge | 3 s |
 | The format's serve-time checks (unpublish, a deleted manifest, Ansible Galaxy's deletion) | the serve | `content` entries (Q-BAS-175) | 3 s; withdrawals the feed does not carry: `artifact_revalidate_after` (H-385) |
 | The malware gate (R-MAL-018) | the serve | a find or a withdrawn release yields `content`; the switch turned on is not in the feed (H-1102) | 3 s, or 10 min |
-| The vulnerability block (R-VULN-033 to R-VULN-037) | the serve | a block set in triage yields `content`; an automatic block is not in the feed (H-385) | 3 s, or 10 min |
+| The vulnerability block (R-VULN-033 to R-VULN-037) | the serve | a block yields `content`, set by a triager or by the evaluation; the installation's switch to `enforce` is not in the feed (H-385) | 3 s, or 10 min |
 | The signature gate (R-SIG-063, R-SIG-064) | the serve (manifests) | withdrawn releases and narrowed trust yield `content`; a pending `503` is never kept | 3 s |
 | Download limits (byte budgets, parallel transfers, a block) and request figures | `Admit` (never on a `304`); stage 7 | not applied to hits (R-LIM-001); the answers of a blocked or limited subject are renewed neither by its conditional request, which stage 7 refuses, nor by the check | at most `answers.period` ([Q-BAS-554](#q-bas-554--the-check-renews-nothing-for-a-blocked-or-limited-subject)) |
 | Download recording | `Served` | the Bastion's download events (R-BAS-039, R-BAS-059) | buffered |
@@ -10106,8 +10109,8 @@ Its entry in the decision log: [ADR-143](../decisions.md#adr-143--the-bastion-de
 **Choice:** (b).
 
 **Rationale:** the bytes, the load the Bastion exists to take, never travel again; only the main installation's decision does.
-An automatic malicious block, a version removed upstream and a member removed from a virtual repository have no feed entry
-(H-385). The development agent would revisit this if every withdrawal gains a feed entry, which makes (a) safe.
+Not every withdrawal has a feed entry (H-385 lists those without). The development agent would revisit this if every withdrawal
+gains one, which makes (a) safe.
 
 **Applied in the spec:** R-BAS-022; H-385.
 
@@ -20293,16 +20296,20 @@ makes it real: a fix published and consumed through a Bastion within the period;
 
 ### H-385 · A withdrawal the feed does not carry reaches the Bastion within the artifact revalidation period
 
-Stage: the coverage of R-BAS-015, and R-BAS-022. Subject: content the main installation no longer serves: a version removed
-upstream of a remote member, a member removed from a virtual repository, a deleted repository, and a download block set
-automatically when an advisory marks a stored version malicious (no transactional event records it;
-`vulnerability.download_blocked` is written at download time only).
+Stage: the coverage of R-BAS-015, and R-BAS-022. Subject: content the main installation no longer serves after a change that yields no
+feed entry:
+
+| Change | Why it yields none |
+|---|---|
+| A file deleted, moved or overwritten where its format records no withdrawal of its own, a generic file first of all | `artifact.deleted`, `.moved`, `.deployed` and `.copied` are journaled for a restore's replay alone (Q-STOR-792, Q-STOR-800) |
+| A version its upstream removed, in an npm remote with `serveRemovedVersions: false` ([formats/npm.md](formats/npm.md) R-NPM-026); by default a remote serves it on | `npm.remote.version_removed` is not journaled |
+| `vulnerabilities.enforcement` changed from `report` to `enforce`, or `vulnerabilities.enabled` switched on, while findings that block are open | A setting of the configuration file, read at the start; no event records it |
 
 Live on every Bastion. A caller who reads the whole repository
 gets such an artifact from the cache for up to `artifact_revalidate_after` (10 minutes) after the change, and its documents for up
-to the metadata period. Withdrawals the feed carries (unpublish, delete, a block set in triage) are dropped within seconds. What
-makes it real: a malicious version found while consumers install through a Bastion; a transactional event for an automatic block
-on [vulnerability-scanning.md](vulnerability-scanning.md) would move that case into the feed.
+to the metadata period. Withdrawals the feed carries (an unpublish, a deleted package or repository, a member taken out of a virtual
+repository, a download block, set by a triager or by the evaluation of an advisory) end within seconds. What makes it real: a file
+deleted to withdraw it while consumers download it through a Bastion.
 
 ### H-386 · Whoever holds the Bastion token can test credentials, name client addresses and add download events
 
@@ -20946,9 +20953,8 @@ served from the cache under the rules of a full reader, and a change the feed do
 (10 minutes) for artifacts and `metadata_revalidate_after` (1 minute) for documents, as
 [H-385](#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period) and
 [H-1102](#h-1102--the-bastion-serves-what-it-cached-for-up-to-ten-minutes-after-the-switch-is-turned-on) already allow full readers. What
-makes it real: an automatic vulnerability block, the malware scanning's switch turned on, or an upstream withdrawal during a rollout that
-pulls through a Bastion. What narrows it: shorter periods, and a transactional event for automatic blocks, which would put that case into
-the feed.
+makes it real: a change of H-385's table or the malware scanning's switch turned on during a rollout that pulls through a Bastion. What
+narrows it: shorter periods.
 
 ### H-1383 · Per-package sharing rests on the core's notes and kit check 21
 

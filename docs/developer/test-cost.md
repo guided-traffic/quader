@@ -8198,3 +8198,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/app` | `TestR_STOR_015_AStopKeepsTheBatchTheLoopWritesOrSaysWhatIsLost`: the shutdown's order, on the test's own clock | under 0.01 s | one count in memory | none measurable |
 
 No integration and no end-to-end case. With 25 formats nothing grows: both buffers know no format.
+
+## 416. What the case of a block the evaluation sets adds to the Bastion's area (GAP-8, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `bastion` | `TestR_BAS_015_AVersionAnAdvisoryMarksMaliciousIsRefusedWithinTheFeedsBound` | 7.7 s, of them 0.9 s from the block to the refusal at both replicas | the world's packages of a few hundred bytes, one advisory of three rows | about 8 s on the shard of the area |
+
+No client and no end-to-end case. With 25 formats nothing grows: the block, the feed and the refusal are the same for every format, so npm shows them once.
