@@ -20,6 +20,8 @@ import (
 //
 //	request ─▶ the caller's read of the members ─▶ the remote members' versions brought up to date (their engines) ─▶ fingerprint
 //	        ─▶ a build:  served as stored (ETag, Repr-Digest, Range), asked for again when the members moved on since
+//	        │  a build made before a remote member's versions were stored: asked for at once and waited for as if none were there; the
+//	        │            old one is served when it does not come in time
 //	        │  none:     asked for; the request waits up to buildWait, then 503 with Retry-After
 //	        └─ a caller whose names are filtered, or an endpoint that exposes a part: versions and names written from the build's state
 //	           with the names and versions it may not see left out, without ETag, Repr-Digest and Range; no specs file (Q-GEMS-52)
@@ -177,9 +179,10 @@ func (hidesAll) Package(string) bool         { return false }
 func (hidesAll) Version(string, string) bool { return false }
 
 // currentBuild is the build a request is served from (R-GEMS-020): the stored build, asked for again when the members' state moved on
-// since (the old one is served meanwhile); without one, the build is asked for and the request waits for it up to buildWait, then answers
-// 503. The remote members' versions are brought up to date through refresh first, so that the state the build is asked for is current: a
-// member whose upstream fails, or that the caller may not fill, keeps what it stored.
+// since (the old one is served meanwhile; a change of a local member, a setting or a claim asked for its build itself, Q-GEMS-19940);
+// without one, the build is asked for and the request waits for it up to buildWait, then answers 503. The remote members' versions are
+// brought up to date through refresh first, so that the state the build is asked for is current: a member whose upstream fails, or that
+// the caller may not fill, keeps what it stored.
 func currentBuild(ctx context.Context, rq *formats.Request, refresh []*formats.Request) (rows.Build, error) {
 	for _, mrq := range refresh {
 		_, err := mrq.Host.Remote().Metadata(ctx, mrq, formats.Path{Path: pathVersions}, "")
@@ -206,12 +209,12 @@ func currentBuild(ctx context.Context, rq *formats.Request, refresh []*formats.R
 	fp, _ := fingerprint(br, claims, states)
 	id := rq.RepoRef().ID
 	asked := false
-	ask := func() error {
+	ask := func(now bool) error {
 		if asked {
 			return nil
 		}
 		asked = true
-		return st.RequestBuild(ctx, id)
+		return st.RequestBuild(ctx, id, now)
 	}
 	deadline := time.Now().Add(buildWait)
 	for {
@@ -219,18 +222,18 @@ func currentBuild(ctx context.Context, rq *formats.Request, refresh []*formats.R
 		switch {
 		case err != nil:
 			return rows.Build{}, err
-		case found && b.Built():
+		case found && b.Built() && (b.Fingerprint == fp || b.Failed == fp || !lacksMember(b, states) || !time.Now().Before(deadline)):
 			if b.Fingerprint != fp {
-				err = ask()
+				err = ask(false)
 			}
 			return b, err
-		case found && b.Failed == fp:
+		case found && !b.Built() && b.Failed == fp:
 			return rows.Build{}, errs.E(errs.Unavailable, errs.CodeUnavailable,
 				"The index of "+rq.Repo.Name.String()+" could not be built: "+b.Failure, errs.WithRetryAfter(buildRetry))
 		}
 		if !asked {
 			// The build is read again at once: a job that ran in the ask's own call has stored it.
-			if err := ask(); err != nil {
+			if err := ask(true); err != nil {
 				return rows.Build{}, err
 			}
 			continue

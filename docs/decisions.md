@@ -20648,10 +20648,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-69 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+71 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 69 questions</summary>
+<summary>Q-GEMS: 71 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20724,6 +20724,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-5800](spec/formats/rubygems.md#q-gems-5800--a-push-stores-a-build-for-one-ruby-at-its-content-address) | A push stores a build for one Ruby at its content address | Decided by the development agent on 2026-12-26 (package SRF-GEMLOCAL-1) | (a) One whose specification says so: a platform, one Ruby pinned, and the lower bound on RubyGems that `gem build --content-addressable` writes; (c) A switch of the repository; (a) One whose specification says so: a platform, one Ruby pinned, and the lower bound on RubyGems that `gem build --content-addressable` writes | — |
 | [Q-GEMS-12790](spec/formats/rubygems.md#q-gems-12790--the-connection-test-asks-the-index-host-in-a-stage-of-its-own) | The connection test asks the index host in a stage of its own | Decided by the development agent on 2026-12-27 | (a) A stage `index` after Format: `GET versions` on the index host, its first 64 KiB, held to the line `---` | — |
 | [Q-GEMS-12791](spec/formats/rubygems.md#q-gems-12791--gem-yank---platform-yanks-that-platforms-file-alone) | `gem yank --platform` yanks that platform's file alone | Decided by the development agent on 2026-12-27 | (a) The yank of the files built for the platform; the version is yanked when every file of it is; the screen names the yanked platforms, and **Undo yank** lists every file again | — |
+| [Q-GEMS-19940](spec/formats/rubygems.md#q-gems-19940--a-change-builds-the-virtuals-index-at-once-and-a-read-keeps-the-interval) | A change builds the virtual's index at once, and a read keeps the interval | Decided by the development agent on 2026-12-27 | (a) A change of a local member's list, of a repository's settings, rules or claims and a creation enqueue the builds in their transaction, without delay; a read asks as before, after the interval; the job itself holds no interval | — |
+| [Q-GEMS-19941](spec/formats/rubygems.md#q-gems-19941--a-virtuals-info-rz-and-gem-come-from-the-member-the-build-chose) | A virtual's `info`, `.rz` and `.gem` come from the member the build chose | Decided by the development agent on 2026-12-27 | (a) The build writes the member of each name as a row, the changed names alone; a request reads one row and asks that member only | — |
 
 </details>
 

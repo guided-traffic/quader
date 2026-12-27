@@ -835,7 +835,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 
 | Key and variable | Type and default | Description |
 |---|---|---|
-| `rubygems.virtual_index_interval` `QUADER_RUBYGEMS_VIRTUAL_INDEX_INTERVAL` | duration, 10s to 1h; default `1m` | Least time between two builds of the index (versions, names and the specs files) of a virtual RubyGems repository or of a remote with delivery rules; the old build is served until the next one is stored. |
+| `rubygems.virtual_index_interval` `QUADER_RUBYGEMS_VIRTUAL_INDEX_INTERVAL` | duration, 10s to 1h; default `1m` | Least time between the last build of the index (versions, names and the specs files) of a virtual RubyGems repository or of a remote with delivery rules and one that a read asks for because an upstream changed; a push, a yank and a change of members, rules or claims build without this delay, and the old build is served until the next one is stored. |
 
 </details>
 

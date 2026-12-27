@@ -3,7 +3,7 @@
 // Package rubygemsvirtual tests what only the integration stack shows of the virtual class of the RubyGems format (formats/rubygems.md
 // R-GEMS-019 to R-GEMS-021, R-GEMS-026): a virtual repository over two local members and a remote member of the counting test upstream
 // test/rubygemsstub. The first request of the built index waiting and answering 503 while the job rubygems-index cannot store it, then
-// the build; a name both a local and the remote hold served from the local whole, a claim keeping the remote's versions of a name out, a
+// the build; a new virtual repository, a push and a change of its members, claims and rules built without a request; a name both a local and the remote hold served from the local whole, a claim keeping the remote's versions of a name out, a
 // name only the remote holds from the remote, its info and .gem from that member; a push through the virtual repository landing in its
 // deploy target and appended to versions as one line, read by a Bundler-shaped Range whose digest checks; a yank through it; a reindex
 // writing the build anew (R-REPO-016); a caller whose names are filtered; an endpoint that exposes rack ~> 3.0; a virtual repository
@@ -41,12 +41,13 @@ func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
 const (
 	project = testenv.DefaultProject
 	// local is the deploy target, other the second local member, remote the member of the stub; all is the virtual repository over
-	// the three in this order, bare one over local without a deploy target.
+	// the three in this order, bare one over local without a deploy target, fresh one over other and remote a test creates.
 	local  = "gems-local"
 	other  = "gems-other"
 	remote = "gems-remote"
 	all    = "gems-all"
 	bare   = "gems-bare"
+	fresh  = "gems-fresh"
 	// claimed is the name the local member claims by hand and does not hold.
 	claimed = "claimed"
 	// beside is a prefix the local member claims by hand: the remote's gem acme-remote stands beside it and is served.
@@ -203,11 +204,25 @@ func (e *tenv) push(repo string, s gemtest.Spec) testenv.Answer {
 	return e.send(http.MethodPost, repo, "api/v1/gems", e.admin, gemtest.Gem(s), "Content-Type", "application/octet-stream")
 }
 
-// backdate moves the stored build of a repository behind rubygems.virtual_index_interval, so that the next request builds at once.
-func (e *tenv) backdate(repo string) {
+// builtUntil waits until the stored build of a virtual repository lists exactly the names of want, each as "<name> <its member's key>",
+// for at most 15 s. It reads the database and sends no request, since a request asks for a build itself.
+func (e *tenv) builtUntil(repo, what string, want ...string) {
 	e.t.Helper()
-	e.st.Exec(`UPDATE rubygems_builds SET built_at = built_at - interval '2 minutes'
-		WHERE repo_id = (SELECT id FROM repositories WHERE key = $1)`, repo)
+	got := ""
+	names := strings.Join(want, "\n")
+	testenv.WaitFor(e.t, what, 15*time.Second, func() bool {
+		got = e.st.Text(`SELECT coalesce(string_agg(n.name || ' ' || m.key, E'\n' ORDER BY n.name), '') FROM rubygems_build_names n
+			JOIN repositories r ON r.id = n.repo_id JOIN repositories m ON m.id = n.member_id WHERE r.key = $1`, repo)
+		return got == names
+	})
+}
+
+// manage is a management request of the administrator below a repository's document, which must be answered with status.
+func (e *tenv) manage(method, repo, sub string, wantStatus int, body any, hdr ...string) testenv.Answer {
+	e.t.Helper()
+	a := e.st.Do(e.r, method, "/api/v1/projects/"+project+"/repositories"+repo+sub, e.admin, body, hdr...)
+	status(e.t, a, wantStatus, method+" "+repo+sub)
+	return a
 }
 
 // versionsUntil reads the virtual repository's versions until it holds want, for at most 15 s: the build after a change runs as a job.

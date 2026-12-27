@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -41,6 +42,15 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 		s.Publish(claimed, version(claimed, "1.0.0"))
 		s.Publish("acme-remote", version("acme-remote", "1.0.0"), native)
 	})
+	// R-GEMS-020: the creation of a virtual repository enqueues its first build, which fetches the versions of a remote member that stored
+	// none; no request is sent before the build is there.
+	t.Run("a new virtual repository is built without a request", func(t *testing.T) {
+		e := e.at(t)
+		e.manage(http.MethodPost, "", "", http.StatusCreated, map[string]any{
+			"key": fresh, "class": "virtual", "format": "rubygems", "virtual": map[string]any{"members": []string{other, remote}},
+		})
+		e.builtUntil(fresh, "the first build", "acme-remote "+remote, claimed+" "+remote, "rack "+remote, "shared "+remote)
+	})
 	shared := gemtest.Spec{Name: "shared", Version: "9.0.0"}
 	status(t, e.push(all, shared), http.StatusOK, "the push of shared through the virtual repository")
 	status(t, e.push(other, gemtest.Spec{Name: "acme-other", Version: "1.0.0"}), http.StatusOK, "the push of acme-other")
@@ -50,10 +60,12 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 	}
 	var built testenv.Answer
 
-	// R-GEMS-020: the first request asks for the build, and the job builds it; its 503 while none is there is a unit test's.
+	// R-GEMS-020: the pushes built the index, in one run or in two; a request that finds none waits for the first build, and its 503 is a
+	// unit test's.
 	t.Run("the first request is served the build", func(t *testing.T) {
 		e := e.at(t)
-		built = e.versionsUntil("shared 9.0.0 ")
+		e.versionsUntil("shared 9.0.0 ")
+		built = e.versionsUntil("acme-other 1.0.0 ")
 		if built.Header.Get("ETag") == "" || built.Header.Get("Repr-Digest") == "" {
 			t.Errorf("the build without its validators: %v", built.Header)
 		}
@@ -69,10 +81,15 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 			status(t, a, http.StatusOK, repo+" info/"+name)
 			return a.Body
 		}
-		want := "---\nacme-other 1.0.0 " + md5hex(info(other, "acme-other")) + "\nacme-remote 1.0.0,1.0.0-" + native.Part + " " + md5hex(e.stub.Info("acme-remote")) +
-			"\nrack 2.2.0,3.0.0,3.1.0 " + md5hex(e.stub.Info("rack")) + "\nshared 9.0.0 " + md5hex(info(local, "shared")) + "\n"
-		if !strings.HasSuffix(string(built.Body), want) {
-			t.Errorf("versions:\n%s\nwant the lines\n%s", built.Body, want)
+		want := []string{
+			"acme-other 1.0.0 " + md5hex(info(other, "acme-other")),
+			"acme-remote 1.0.0,1.0.0-" + native.Part + " " + md5hex(e.stub.Info("acme-remote")),
+			"rack 2.2.0,3.0.0,3.1.0 " + md5hex(e.stub.Info("rack")), "shared 9.0.0 " + md5hex(info(local, "shared")),
+		}
+		_, body, _ := strings.Cut(string(built.Body), "---\n")
+		lines := strings.Split(strings.TrimSuffix(body, "\n"), "\n")
+		if slices.Sort(lines); !slices.Equal(lines, want) {
+			t.Errorf("versions:\n%s\nwant the lines\n%s", built.Body, strings.Join(want, "\n"))
 		}
 		a := e.get(all, "info/shared")
 		if status(t, a, http.StatusOK, "info/shared"); !bytes.Equal(a.Body, info(local, "shared")) || a.Header.Get("Quader-Resolved-From") == "" {
@@ -100,17 +117,14 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 		}
 	})
 
-	// R-GEMS-020, R-GEMS-021: a push through the virtual repository is served by the old build until the build after the interval, which
-	// appends one line; a Bundler-shaped Range reads only that line, and the Repr-Digest is the whole file's.
+	// R-GEMS-020, R-GEMS-021: a push through the virtual repository enqueues its build, which appends one line although the last build is
+	// younger than rubygems.virtual_index_interval; a Bundler-shaped Range reads only that line, and the Repr-Digest is the whole file's.
 	t.Run("a push appends one line that a Range reads", func(t *testing.T) {
 		e := e.at(t)
 		old := e.get(all, "versions")
 		status(t, e.push(all, gemtest.Spec{Name: "acme-new", Version: "1.0.0"}), http.StatusOK, "the push of acme-new")
-		if a := e.get(all, "versions"); a.Header.Get("ETag") != old.Header.Get("ETag") {
-			t.Errorf("the request after the push is not the old build")
-		}
-		e.backdate(all)
 		now := e.versionsUntil("acme-new 1.0.0 ")
+		status(t, e.get(all, "gems/acme-new-1.0.0.gem"), http.StatusOK, "the pushed .gem through the virtual repository")
 		line := "acme-new 1.0.0 " + md5hex(e.get(local, "info/acme-new").Body) + "\n"
 		if string(now.Body) != string(old.Body)+line {
 			t.Fatalf("the build after the push:\n%s\nwant the old one and %q", now.Body, line)
@@ -124,15 +138,24 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 		status(t, e.get(all, "versions", "If-None-Match", now.Header.Get("ETag")), http.StatusNotModified, "a revalidation")
 	})
 
-	// R-GEMS-021: a yank through the virtual repository yanks in its deployment target, and the next build appends the removal.
+	// R-GEMS-021: a yank through the virtual repository yanks in its deployment target, and the build it enqueues appends the removal.
 	t.Run("a yank through the virtual repository", func(t *testing.T) {
 		e := e.at(t)
 		a := e.send(http.MethodDelete, all, "api/v1/gems/yank", e.admin, []byte("gem_name=acme-new&version=1.0.0"),
 			"Content-Type", "application/x-www-form-urlencoded")
 		status(t, a, http.StatusOK, "the yank")
 		status(t, e.get(local, "info/acme-new"), http.StatusNotFound, "the deployment target's info of the yanked gem")
-		e.backdate(all)
 		e.versionsUntil("acme-new -1.0.0 ")
+
+		// A withdrawal of one platform's build is followed alone.
+		for _, platform := range []string{"", "x86_64-linux"} {
+			status(t, e.push(all, gemtest.Spec{Name: "acme-built", Version: "1.0.0", Platform: platform}), http.StatusOK, "the push of acme-built "+platform)
+		}
+		e.versionsUntil("1.0.0-x86_64-linux ")
+		a = e.send(http.MethodDelete, all, "api/v1/gems/yank", e.admin, []byte("gem_name=acme-built&version=1.0.0&platform=x86_64-linux"),
+			"Content-Type", "application/x-www-form-urlencoded")
+		status(t, a, http.StatusOK, "the yank of one platform")
+		e.versionsUntil("acme-built -1.0.0-x86_64-linux ")
 	})
 
 	// R-REPO-016, R-GEMS-020, Q-REPO-681: a reindex of the virtual repository answers 202 with the job rubygems-index, which writes the
@@ -202,6 +225,59 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 		lines := strings.Split(strings.TrimSuffix(string(a.Body), "\n"), "\n")
 		if a.Status != http.StatusOK || len(lines) != 3 || !strings.HasPrefix(lines[1], "3.0.0 ") || !strings.HasPrefix(lines[2], "3.1.0 ") {
 			t.Errorf("info/rack on customers: %d %q", a.Status, a.Body)
+		}
+	})
+
+	// R-GEMS-020: every change of a member, of its rules and claims and of the virtual repository's members enqueues the build in its
+	// transaction, less than rubygems.virtual_index_interval after the last one; no request is sent in between. acme-other is the push
+	// before the first subtest.
+	t.Run("each change is built without a request", func(t *testing.T) {
+		e := e.at(t)
+		status(t, e.push(other, gemtest.Spec{Name: "shared", Version: "8.0.0"}), http.StatusOK, "the push of shared to "+other)
+		e.builtUntil(fresh, "the build of a push that takes a name over",
+			"acme-other "+other, "acme-remote "+remote, claimed+" "+remote, "rack "+remote, "shared "+other)
+		status(t, e.st.PutDeliveryRule(e.r, e.admin, project+"/"+remote, testenv.Rule{Kind: "package", Name: "rack", Effect: "block"}),
+			http.StatusCreated, "the rule")
+		e.builtUntil(fresh, "the build of a rule", "acme-other "+other, "acme-remote "+remote, claimed+" "+remote, "shared "+other)
+		if n := e.st.Number(`SELECT count(*) FROM job j JOIN repositories r ON r.id::text = j.target_key
+			WHERE j.kind = 'rubygems-index' AND r.key = $1`, remote); n == 0 {
+			t.Error("the rule enqueued no build of the remote itself")
+		}
+		e.manage(http.MethodPut, "/"+other, "/claims", http.StatusOK, map[string]any{"claims": []any{map[string]any{"pattern": claimed}}}, "If-Match", "*")
+		e.builtUntil(fresh, "the build of a claim", "acme-other "+other, "acme-remote "+remote, "shared "+other)
+		e.manage(http.MethodPatch, "/"+fresh, "", http.StatusOK, map[string]any{"virtual": map[string]any{"members": []string{other}}},
+			"Content-Type", "application/merge-patch+json", "If-Match", "*")
+		e.builtUntil(fresh, "the build of a change of the members", "acme-other "+other, "shared "+other)
+	})
+
+	// R-GEMS-020, Q-GEMS-19940: a read that finds the state moved on asks for a build after rubygems.virtual_index_interval; a push moves
+	// that build to now. A build made before a remote member's versions were stored (its cursor taken away here) is not served: the read
+	// waits for the next one.
+	t.Run("a read keeps the interval and a push does not", func(t *testing.T) {
+		e := e.at(t)
+		waits := func() bool {
+			return e.st.Number(`SELECT count(*) FROM job j JOIN repositories r ON r.id::text = j.target_key
+				WHERE j.kind = 'rubygems-index' AND j.state = 'queued' AND j.run_at > now() + interval '20 seconds' AND r.key = $1`, all) == 1
+		}
+		state := func() string {
+			return e.st.Text(`SELECT b.fingerprint FROM rubygems_builds b JOIN repositories r ON r.id = b.repo_id WHERE r.key = $1`, all)
+		}
+		age := func(set string) {
+			e.st.Exec(`UPDATE rubygems_builds SET `+set+` WHERE repo_id = (SELECT id FROM repositories WHERE key = $1)`, all)
+		}
+		testenv.WaitFor(t, "the builds of the changes before", 15*time.Second, func() bool {
+			return e.st.Number(`SELECT count(*) FROM job WHERE kind = 'rubygems-index' AND state IN ('queued', 'running')`) == 0
+		})
+		age(`fingerprint = 'older', built_at = now()`)
+		status(t, e.get(all, "versions"), http.StatusOK, "versions of an older state")
+		if !waits() || state() != "older" {
+			t.Fatalf("the read's build does not wait for the interval: state %q", state())
+		}
+		status(t, e.push(local, gemtest.Spec{Name: "acme-new", Version: "2.0.0"}), http.StatusOK, "the push")
+		e.versionsUntil("acme-new 2.0.0 ")
+		age(`fingerprint = 'older', cursors = '[]'`)
+		if status(t, e.get(all, "versions"), http.StatusOK, "versions of a build without the remote"); state() == "older" {
+			t.Error("the read was served the build made before the remote's versions were stored")
 		}
 	})
 

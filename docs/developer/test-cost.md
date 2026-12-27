@@ -2876,8 +2876,7 @@ and the nightly's `format-rubygems`. Measured on the development machine (the cl
 
 With 25 formats the cost stays a constant of the format's own: one leg started by its own files alone, one image that no other leg loads,
 and one job in the nightly's lane that ended first. Every case runs in a `HOME` and a `GEM_HOME` of its own, so no case reads another's
-caches. The virtual's built index (H-4236) is brought up to date by the reindex call after the yank, which runs the build at once, instead
-of a wait of up to `rubygems.virtual_index_interval`; the compact index answers showed no effect of the replicas (H-4218 is Composer's
+caches. The virtual's built index is written without the yanked gem's name by the reindex call after the yank (H-5156); the compact index answers showed no effect of the replicas (H-4218 is Composer's
 rendered documents). Not measured: the leg on an amd64 runner, its minutes in CI.
 
 ## 61. What a Hugging Face dataset's names and routes add (HFDS-1, 2026-12-19)
@@ -7868,3 +7867,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 No integration, no client and no end-to-end case. With 25 formats nothing grows: a call says nothing of a format. What the pinned ClamAV
 1.5.5 answers on a full volume was a measurement, run once on volumes of 40 MiB: its texts are in `clamd.go`, and `Client.Room` told the
 full, the small and the freed volume apart in under 0.4 s each.
+
+## 391. What a RubyGems virtual that follows its members at once adds (GAP-59, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rubygems` | `TestR_GEMS_019_ANameIsServedFromTheMemberItsBuildChose`, `TestR_GEMS_019_ABuildKeepsTheMemberOfEachName`, `TestR_GEMS_020_AFirstBuildFetchesARemoteMembersVersions`, `TestR_GEMS_020_AChangeOfANestedVirtualIsAnotherState` | under 0.01 s each | rows and documents of a few hundred bytes in memory | none measurable |
+| Unit, `internal/formatdata/rubygems` | `TestR_GEMS_020_AReadsBuildKeepsTheInterval`, `TestR_GEMS_020_ARefusedCopyAsksForNoBuild` | under 0.01 s each | none | none measurable |
+| Integration, `rubygemsvirtual` | three subtests more in the one installation of the area: a new virtual repository built without a request (0.4 s), each change built without a request (0.8 s), a read keeps the interval and a push does not (0.7 s); the yank of one platform in the subtest of the yank (0.7 s) | 2.6 s | five more gems of 4 KB | the same in the area's shard |
+
+No client and no new end-to-end case. With 25 formats nothing grows: the job, its table and its hooks are the format's own.

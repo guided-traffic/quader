@@ -42,7 +42,7 @@ func TestR_HA_054_ARestoreOrAReplayTakesOverNoHookOfTheProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 	followed := func() []any {
-		return []any{repokeys.Last(), debHook.store.Load(), terraformHook.store.Load(), ollamaHook.store.Load(), rpmHook.store.Load()}
+		return []any{repokeys.Last(), debHook.store.Load(), terraformHook.store.Load(), ollamaHook.store.Load(), rpmHook.store.Load(), rubygemsHook.store.Load()}
 	}
 	bound := followed()
 	// The replica's binding of Debian's keys, marked so that a takeover shows.

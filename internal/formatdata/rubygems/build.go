@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -22,19 +23,20 @@ import (
 )
 
 // The built index of a virtual repository and of a remote with delivery rules (formats/rubygems.md R-GEMS-020): the rows of
-// rubygems_builds and rubygems_build_files (migration 00317), the blobs they name, and the job rubygems-index that writes them. The job's
-// handler is the composition root's (internal/app/wire_rubygems_index.go): it reads the repository through the repository model and
+// rubygems_builds and rubygems_build_files (migration 00317) and rubygems_build_names (migration 00379), the blobs they name, and the job
+// rubygems-index that writes them; who asks for a build is enqueue.go's. The job's handler is the composition root's (internal/app/wire_rubygems_index.go): it reads the repository through the repository model and
 // builds through the format's code (internal/formats/rubygems/build.go); this file holds the queue's side and the rows.
 //
 // A build is transient (R-BAK-004): a restore brings back no row, and the next request builds again from the members.
 func init() {
 	tables.Register("rubygems_builds", tables.Transient, tables.Options{})
 	tables.Register("rubygems_build_files", tables.Transient, tables.Options{})
+	tables.Register("rubygems_build_names", tables.Transient, tables.Options{})
 }
 
 // IndexJobKind is the kind of every job of a repository's built index (queue index, coalesce, key "index:<repository id>", the key
-// R-REPO-016 uses for a reindex): the build a request asks for, which reads what each member appended, and the reindex, which rewrites the
-// build whole. Its arguments are indexjob.Args: Full (implied by Reindex) asks for the whole rewrite.
+// R-REPO-016 uses for a reindex): the build a change or a request asks for, which reads what each member appended, and the reindex, which
+// rewrites the build whole. Its arguments are indexjob.Args: Full (implied by Reindex) asks for the whole rewrite.
 const IndexJobKind = "rubygems-index"
 
 // IndexKind declares rubygems-index on the shared frame (indexjob.DeclareKind), which the composition root registers with its handler: a
@@ -51,7 +53,7 @@ type BuildBlobs interface {
 	CommitAll(ctx context.Context, sps []*blob.Spooled, link blob.LinkFunc) ([]blob.CommitResult, error)
 }
 
-// Builds is what the data port needs for the built index: the queue the requests enqueue the builds in, the blob store the builds go to,
+// Builds is what the data port needs for the built index: the queue the changes and the requests enqueue the builds in, the blob store the builds go to,
 // and rubygems.virtual_index_interval. A process without them (the restore's) enqueues and stores no build.
 type Builds struct {
 	Jobs     Jobs
@@ -93,9 +95,57 @@ func (s *Store) Build(ctx context.Context, repoID int64) (rows.Build, bool, erro
 	return b, found, err
 }
 
-// PutBuild implements the port: each file's bytes go to the blob store as they are read, and the build's row and its files' rows name
-// them in one commit, so a build is stored whole or not at all.
-func (s *Store) PutBuild(ctx context.Context, b rows.Build, files map[string]io.Reader) error {
+// buildNamesBatch is how many names of a build one statement writes, so that none grows with the build (rubygems.org lists 190,000
+// names).
+const buildNamesBatch = 10_000
+
+// putBuildNames writes the members of the names a run changed, in the batches of buildNamesBatch in the names' order.
+func putBuildNames(ctx context.Context, qs *q.Queries, repoID int64, ns rows.NameMembers) error {
+	if ns.Whole {
+		if err := qs.RubyGemsDropBuildNames(ctx, repoID); err != nil {
+			return err
+		}
+	}
+	for names := range slices.Chunk(slices.Sorted(maps.Keys(ns.Members)), buildNamesBatch) {
+		put := q.RubyGemsPutBuildNamesParams{RepoID: repoID}
+		var gone []string
+		for _, n := range names {
+			if m := ns.Members[n]; m != 0 {
+				put.Names, put.Members = append(put.Names, n), append(put.Members, m)
+			} else {
+				gone = append(gone, n)
+			}
+		}
+		if len(put.Names) > 0 {
+			if err := qs.RubyGemsPutBuildNames(ctx, put); err != nil {
+				return err
+			}
+		}
+		if len(gone) > 0 {
+			if err := qs.RubyGemsRemoveBuildNames(ctx, q.RubyGemsRemoveBuildNamesParams{RepoID: repoID, Names: gone}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// BuildMember implements the port.
+func (s *Store) BuildMember(ctx context.Context, repoID int64, name string) (int64, bool, error) {
+	var ms []int64
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		ms, err = qs.RubyGemsBuildNameMember(ctx, q.RubyGemsBuildNameMemberParams{RepoID: repoID, Name: name})
+		return err
+	})
+	if err != nil || len(ms) == 0 {
+		return 0, false, err
+	}
+	return ms[0], true, nil
+}
+
+// PutBuild implements the port: each file's bytes go to the blob store as they are read, and the build's row, its files' rows, which
+// name them, and its names' members are written in one commit, so a build is stored whole or not at all.
+func (s *Store) PutBuild(ctx context.Context, b rows.Build, files map[string]io.Reader, ns rows.NameMembers) error {
 	if s.b.Blobs == nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "rubygems: the data port stores no build without the blob store")
 	}
@@ -139,7 +189,7 @@ func (s *Store) PutBuild(ctx context.Context, b rows.Build, files map[string]io.
 					return err
 				}
 			}
-			return nil
+			return putBuildNames(ctx, qs, b.RepoID, ns)
 		})
 	}
 	if len(sps) == 0 {
@@ -154,27 +204,6 @@ func (s *Store) PutBuild(ctx context.Context, b rows.Build, files map[string]io.
 func (s *Store) FailBuild(ctx context.Context, repoID int64, fingerprint, reason string) error {
 	return s.run(ctx, nil, func(qs *q.Queries) error {
 		return qs.RubyGemsFailBuild(ctx, q.RubyGemsFailBuildParams{RepoID: repoID, Fingerprint: fingerprint, Failure: reason})
-	})
-}
-
-// RequestBuild implements the port: the job of the repository is enqueued, after the delay that keeps rubygems.virtual_index_interval
-// since its last build. A job that waits under the key moves to the earlier run time and keeps its arguments, a reindex's too; a running
-// one is not touched, and the new job waits behind it. Without a queue it does nothing.
-func (s *Store) RequestBuild(ctx context.Context, repoID int64) error {
-	if s.b.Jobs == nil {
-		return nil
-	}
-	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		qs, err := txQueries(tx)
-		if err != nil {
-			return err
-		}
-		delay, err := qs.RubyGemsBuildDelay(ctx, q.RubyGemsBuildDelayParams{IntervalUs: s.b.Interval.Microseconds(), RepoID: repoID})
-		if err != nil {
-			return err
-		}
-		_, err = s.b.Jobs.Enqueue(ctx, tx, indexjob.Spec(IndexJobKind, repoID, time.Duration(delay)*time.Microsecond, indexjob.Args{}, nil, ""))
-		return err
 	})
 }
 

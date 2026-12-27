@@ -1,6 +1,7 @@
 -- The statements of the built index of a virtual RubyGems repository and of a remote with delivery rules (internal/formatdata/rubygems;
 -- formats/rubygems.md R-GEMS-020): the build's row and its files, a failed build, the delay that keeps rubygems.virtual_index_interval
--- between two builds, the claims a build depends on, and a member's state a build is made from.
+-- between two builds, the claims a build depends on, and a member's state a build is made from; the member each name of a build was taken
+-- from, and the virtual repositories a change of a member reaches.
 
 -- name: RubyGemsBuild :many
 -- The build of a repository (R-GEMS-020): no row for a repository never built.
@@ -48,3 +49,34 @@ FROM (SELECT max(built_at) AS built_at FROM rubygems_builds WHERE repo_id = sqlc
 SELECT COALESCE(md5(string_agg(id::text || ':' || claims_version::text, ',' ORDER BY id)), '')::text
   FROM repositories WHERE format = 'rubygems';
 
+-- name: RubyGemsBuildNameMember :many
+-- The member a name of a repository's build was taken from (R-GEMS-019): no row for a name the build does not list.
+SELECT member_id FROM rubygems_build_names WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text;
+
+-- name: RubyGemsDropBuildNames :exec
+-- Removes every name of a build, before a run that knows no build before it writes them all.
+DELETE FROM rubygems_build_names WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: RubyGemsRemoveBuildNames :exec
+-- Removes the names a build no longer lists.
+DELETE FROM rubygems_build_names WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = ANY(sqlc.arg(names)::text[]);
+
+-- name: RubyGemsPutBuildNames :exec
+-- Writes the members of names of a build, the n-th member that of the n-th name; each name is given once.
+INSERT INTO rubygems_build_names (repo_id, name, member_id)
+SELECT sqlc.arg(repo_id)::bigint, unnest(sqlc.arg(names)::text[]), unnest(sqlc.arg(members)::bigint[])
+ON CONFLICT (repo_id, name) DO UPDATE SET member_id = EXCLUDED.member_id;
+
+-- name: RubyGemsVirtualsOfMember :many
+-- The virtual rubygems repositories that contain a repository, directly or through nested virtual repositories (R-REPO-018). The
+-- recursion keeps each repository once (UNION), so it ends also on a cycle, which a save refuses.
+WITH RECURSIVE up(id) AS (
+    SELECT vm.virtual_id FROM virtual_members vm WHERE vm.member_id = sqlc.arg(member_id)::bigint
+  UNION
+    SELECT vm.virtual_id FROM virtual_members vm JOIN up ON up.id = vm.member_id
+)
+SELECT v.id AS virtual_id FROM up JOIN repositories v ON v.id = up.id WHERE v.format = 'rubygems' ORDER BY v.id;
+
+-- name: RubyGemsVirtualRepositories :many
+-- Every virtual rubygems repository, for a change of a global claim (R-REPO-023), which is in effect in each.
+SELECT r.id FROM repositories r WHERE r.format = 'rubygems' AND r.class = 'virtual' ORDER BY r.id;

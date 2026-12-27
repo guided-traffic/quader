@@ -14,6 +14,7 @@ import (
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	ollamaformat "github.com/guided-traffic/quader/internal/formats/ollama"
 	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
+	rubygemsformat "github.com/guided-traffic/quader/internal/formats/rubygems"
 	terraformformat "github.com/guided-traffic/quader/internal/formats/terraform"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -88,8 +89,8 @@ func TestR_ARCH_009_AMissingDataPortBindingIsAStartupError(t *testing.T) {
 }
 
 // TestR_REPO_067_PortsComposedForATaskTakeOverNoHookOfTheProcess: the data ports `quader migrate` composes to drop a remote's documents
-// (migrationDocuments, Q-REPO-720) hold no key ring; the creation hooks of the signing keys, Terraform and Ollama, Debian's and RPM's
-// hooks keep following the ports a replica bound (bindProcessHooks), so a repository with keys that the same run creates
+// (migrationDocuments, Q-REPO-720) hold no key ring; the creation hooks of the signing keys, Terraform and Ollama, Debian's, RPM's
+// and RubyGems' hooks keep following the ports a replica bound (bindProcessHooks), so a repository with keys that the same run creates
 // after the drop is created as before. Milliseconds; ports over a runner that runs nothing.
 func TestR_REPO_067_PortsComposedForATaskTakeOverNoHookOfTheProcess(t *testing.T) {
 	compose := func() (map[formats.ID]any, *repokeys.Custody) {
@@ -102,7 +103,7 @@ func TestR_REPO_067_PortsComposedForATaskTakeOverNoHookOfTheProcess(t *testing.T
 		return ports, custody
 	}
 	followed := func() []any {
-		return []any{repokeys.Last(), debHook.store.Load(), terraformHook.store.Load(), ollamaHook.store.Load(), rpmHook.store.Load()}
+		return []any{repokeys.Last(), debHook.store.Load(), terraformHook.store.Load(), ollamaHook.store.Load(), rpmHook.store.Load(), rubygemsHook.store.Load()}
 	}
 	ports, custody := compose()
 	if err := bindProcessHooks(ports, custody); err != nil {
@@ -110,7 +111,7 @@ func TestR_REPO_067_PortsComposedForATaskTakeOverNoHookOfTheProcess(t *testing.T
 	}
 	bound := followed()
 	if bound[0] != custody || bound[1] != ports[debformat.ID] || bound[2] != ports[terraformformat.ID] || bound[3] != ports[ollamaformat.ID] ||
-		bound[4] != ports[rpmformat.ID] {
+		bound[4] != ports[rpmformat.ID] || bound[5] != ports[rubygemsformat.ID] {
 		t.Fatalf("the hooks follow %v, want the bound ports and custody", bound)
 	}
 	compose() // as migrationDocuments does

@@ -2,7 +2,10 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -11,14 +14,17 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	rubygemsformat "github.com/guided-traffic/quader/internal/formats/rubygems"
 	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The built index of a RubyGems repository (formats/rubygems.md R-GEMS-020): the job rubygems-index, whose handler builds through the
-// format's code (rubygemsformat.RunIndex) and reads the repository through the repository model (rubygemsBuildSource), and the binding of
-// the data port's queue and blob store.
+// format's code (rubygemsformat.RunIndex) and reads the repository through the repository model (rubygemsBuildSource), the binding of
+// the data port's queue and blob store, and the hooks that ask for a build when a repository is created or its settings, delivery rules
+// or claims change (Q-GEMS-19940).
 
-// bindRubyGemsBuilds gives the RubyGems data port the queue its requests enqueue the builds in, the blob store the builds go to and
-// rubygems.virtual_index_interval. A process without a queue (the restore's) enqueues no build.
+// bindRubyGemsBuilds gives the RubyGems data port the queue its changes and requests enqueue the builds in, the blob store the builds go
+// to and rubygems.virtual_index_interval. A process without a queue (the restore's) enqueues no build.
 func (a *App) bindRubyGemsBuilds(in infra, ports map[formats.ID]any) {
 	st, ok := ports[rubygemsformat.ID].(*rubygemsdata.Store)
 	if !ok {
@@ -41,20 +47,21 @@ func (a *App) startRubyGemsIndex(ports map[formats.ID]any) {
 	if !ok {
 		return
 	}
-	src := rubygemsBuildSource{a: a}
-	interval := a.cfg.RubyGems.VirtualIndexInterval
 	a.rubygemsIndex.set(func(ctx context.Context, run *jobs.Run) error {
 		id, args, err := indexjob.Target(run)
 		if err != nil {
 			return err
 		}
-		return rubygemsformat.RunIndex(ctx, st, src, id, args.Full, interval, time.Now())
+		return rubygemsformat.RunIndex(ctx, st, rubygemsBuildSource{a: a, jobID: run.ID}, id, args.Full, time.Now())
 	})
 }
 
 // rubygemsBuildSource reads a RubyGems repository for a build from the repository model: its members, settings and claims of stored
-// configuration, never of a caller.
-type rubygemsBuildSource struct{ a *App }
+// configuration, never of a caller. jobID is the run's, which a fetch from a member's upstream is logged and counted with.
+type rubygemsBuildSource struct {
+	a     *App
+	jobID string
+}
 
 var _ rubygemsformat.BuildSource = rubygemsBuildSource{}
 
@@ -76,6 +83,14 @@ func (s rubygemsBuildSource) BuildRepository(ctx context.Context, id int64) (rub
 		return rubygemsformat.BuildRepo{}, false, nil
 	}
 	out := rubygemsformat.BuildRepoOf(&formats.Request{Repo: &repo})
+	out.Fetch = func(ctx context.Context, member formats.RepoRef) error {
+		up, err := debBackground{s.a}.Upstream(ctx, member.ID, s.jobID)
+		if err != nil {
+			return err
+		}
+		_, _, err = up.Document(ctx, rubygemsformat.VersionsPath, "")
+		return err
+	}
 	if repo.Class != formats.Virtual {
 		return out, true, nil
 	}
@@ -93,4 +108,84 @@ func (s rubygemsBuildSource) BuildRepository(ctx context.Context, id int64) (rub
 		return true, nil
 	}
 	return out, true, nil
+}
+
+// rubygemsHook holds the RubyGems data port the process's hooks take a repository's change through, registered once like debHook and
+// following the port of the replica composed last.
+var rubygemsHook struct {
+	once  sync.Once
+	store atomic.Pointer[rubygemsdata.Store]
+}
+
+// rubygemsHookStore is the port the hooks use.
+func rubygemsHookStore() (*rubygemsdata.Store, error) {
+	st := rubygemsHook.store.Load()
+	if st == nil {
+		return nil, errors.New("formats: the RubyGems data port is not composed")
+	}
+	return st, nil
+}
+
+// bindRubyGemsHooks makes the hooks of a new repository and of changed claims follow a data port. A new virtual repository's first
+// build runs at once, and so does a new remote's, which finds nothing to do where the remote has no delivery rules (R-GEMS-020). A change
+// of a member's claims enqueues the builds of the virtual repositories that contain it, a change of a global claim those of every one
+// (R-REPO-023): a claim decides which member a name comes from.
+func bindRubyGemsHooks(s *rubygemsdata.Store) {
+	rubygemsHook.store.Store(s)
+	rubygemsHook.once.Do(func() {
+		repository.RegisterCreateHook(string(rubygemsformat.ID), func(ctx context.Context, tx meta.Tx, repo repository.CreatedRepo, class string) error {
+			if class == string(repository.Local) {
+				return nil
+			}
+			st, err := rubygemsHookStore()
+			if err != nil {
+				return err
+			}
+			return st.EnqueueBuild(ctx, tx, repo.ID)
+		})
+		repository.RegisterClaimsChangedHook(string(rubygemsformat.ID), func(ctx context.Context, tx meta.Tx, repo repository.CreatedRepo, global bool) error {
+			st, err := rubygemsHookStore()
+			if err != nil {
+				return err
+			}
+			if global {
+				return st.EnqueueVirtuals(ctx, tx)
+			}
+			return st.EnqueueAbove(ctx, tx, repo.ID)
+		})
+	})
+}
+
+// rubygemsRepositoryHook enqueues the builds a change of a RubyGems repository's settings calls for, in its transaction: its own, for a
+// virtual repository (its members, pin rules, patterns) and a remote (its delivery mode), and those of the virtual repositories that
+// contain it.
+type rubygemsRepositoryHook struct{}
+
+var _ repository.Hooks = rubygemsRepositoryHook{}
+
+// OnUpdated implements [repository.Hooks].
+func (rubygemsRepositoryHook) OnUpdated(ctx context.Context, tx meta.Tx, _ repository.Caller, _, after repository.Repository) error {
+	if after.Format != string(rubygemsformat.ID) {
+		return nil
+	}
+	return rubygemsChanged(ctx, tx, after.NumericID(), after.Class != repository.Local)
+}
+
+// OnDelete implements [repository.Hooks]: a repository's build goes with it by its foreign key.
+func (rubygemsRepositoryHook) OnDelete(context.Context, meta.Tx, repository.Caller, repository.Repository) error {
+	return nil
+}
+
+// rubygemsChanged enqueues in tx the builds a changed repository is part of, its own where own is set.
+func rubygemsChanged(ctx context.Context, tx meta.Tx, repoID int64, own bool) error {
+	st, err := rubygemsHookStore()
+	if err != nil {
+		return err
+	}
+	if own {
+		if err := st.EnqueueBuild(ctx, tx, repoID); err != nil {
+			return err
+		}
+	}
+	return st.EnqueueAbove(ctx, tx, repoID)
 }

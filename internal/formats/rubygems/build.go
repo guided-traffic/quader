@@ -26,19 +26,26 @@ import (
 // a remote with delivery rules, are the size of an upstream's (25 MB of versions on rubygems.org), which no request renders: the job
 // rubygems-index builds them and stores them as blobs, and a request serves the stored build (handlers_built.go).
 //
-//	run    ─▶ the members' states: a local's listed files, a remote's stored versions and the files it holds ─▶ fingerprint
-//	       ─▶ the build of the same state: nothing to do │ built less than rubygems.virtual_index_interval ago: asked for again later
+//	asked  ─▶ at once by a change of a member's gems, a settings change and the creation of the repository; after the rest of
+//	          rubygems.virtual_index_interval by a read that finds the members moved on (Q-GEMS-19940, the data port's enqueue.go)
+//	run    ─▶ a remote member that stored no versions yet: fetched once (BuildRepo.Fetch)
+//	       ─▶ the members' states: a local's listed files, a remote's stored versions and the files it holds ─▶ fingerprint
+//	       ─▶ the build of the same state: nothing to do
 //	       ─▶ what changed: a local's names whole, what each remote member appended to its versions since the last run (its cursor),
 //	          the names whose member lost them, read from the members whole
 //	       ─▶ per changed name the first member that holds it and is not kept away from it (R-GEMS-019), its lines under its rules
 //	       ─▶ versions: a line appended per name whose served lines changed, written anew on the first run of a month;
 //	          names, the specs files and the state of each name written anew
+//	       ─▶ of a virtual repository the member of each name whose member changed, which its info and its files come from (owner)
 //
 // A name's served lines carry its member's MD5: a local's info MD5, a remote's upstream MD5 while the remote serves its stored info
 // unchanged, and zeroMD5 where the remote appends held lines or its rules remove lines, an MD5 no info file has (Q-GEMS-25).
 
 // buildRenderVersion is part of a build's configuration: a change of what a build writes raises it, and the next run builds every name.
 const buildRenderVersion = 5
+
+// VersionsPath is the path of the compact index's versions, the document of a remote member a build reads (BuildRepo.Fetch).
+const VersionsPath = pathVersions
 
 // zeroMD5 is the MD5 of a name whose served info differs from its member's upstream file (Q-GEMS-25): no file has it, so Bundler asks the
 // info on every run and gets 304 from its ETag.
@@ -63,6 +70,9 @@ type BuildSource interface {
 type BuildRepo struct {
 	Ref     formats.RepoRef
 	Version int64
+	// Nested are the nested virtual repositories the members are reached through, each with its version: their patterns, pin rules and
+	// switches decide the routing as well (R-REPO-018).
+	Nested []string
 	// Rules are a remote repository's delivery rules, nil for none.
 	Rules *rules.Set
 	// Members are the members the build reads (buildMembers).
@@ -70,12 +80,19 @@ type BuildRepo struct {
 	// KeepsPackage is repository.Routing.KeepsPackage of a virtual repository: whether its claims, pin rules and patterns or the member's
 	// delivery rules keep the package of exactly this name from a member.
 	KeepsPackage func(ctx context.Context, member formats.RepoRef, name string) (bool, error)
+	// Fetch brings the versions of a remote member up to date from its upstream as a background request; nil in a run that fetches
+	// nothing.
+	Fetch func(ctx context.Context, member formats.RepoRef) error
 }
 
 // BuildRepoOf is the repository a request addresses as its build reads it; the job's source reads it the same way, from a request of
-// the repository alone. KeepsPackage is the caller's to set.
+// the repository alone. KeepsPackage and Fetch are the caller's to set.
 func BuildRepoOf(rq *formats.Request) BuildRepo {
-	return BuildRepo{Ref: rq.RepoRef(), Version: rq.Repo.Version, Rules: rq.Repo.Delivery(), Members: buildMembers(rq)}
+	b := BuildRepo{Ref: rq.RepoRef(), Version: rq.Repo.Version, Rules: rq.Repo.Delivery(), Members: buildMembers(rq)}
+	for _, n := range rq.Repo.Nested() {
+		b.Nested = append(b.Nested, n.ID+":"+strconv.FormatInt(n.Version, 10))
+	}
+	return b
 }
 
 // serves reports whether the repository serves a build: a virtual repository and a remote with delivery rules.
@@ -168,6 +185,7 @@ func fingerprint(r BuildRepo, claims string, ms []mstate) (fp, cfg string) {
 		}
 	}
 	put(strconv.Itoa(buildRenderVersion), strconv.FormatInt(r.Ref.ID, 10), string(r.Ref.Class), strconv.FormatInt(r.Version, 10), claims)
+	put(r.Nested...)
 	for _, s := range ms {
 		put(strconv.FormatInt(s.m.Ref.ID, 10), string(s.m.Ref.Class), strconv.FormatInt(s.m.Version, 10), s.m.Rules.Fingerprint())
 	}
@@ -183,21 +201,60 @@ func fingerprint(r BuildRepo, claims string, ms []mstate) (fp, cfg string) {
 	return hex.EncodeToString(h.Sum(nil)), cfg
 }
 
+// fetchMissing fetches the versions of each remote member that stored none yet, so that the first build of a new repository, or the one
+// after a remote joined it, lists the member's gems. A member that stored versions is read as stored: a read keeps it up to date
+// (currentBuild). One whose upstream does not answer holds no name in this build, as in a read, and the first read that finds its
+// versions stored asks for the build at once (lacksMember).
+func fetchMissing(ctx context.Context, st Store, r BuildRepo) error {
+	if r.Fetch == nil {
+		return nil
+	}
+	for _, m := range r.Members {
+		if m.local() {
+			continue
+		}
+		if _, stored, err := st.StoredBlob(ctx, m.Ref.ID, pathVersions); err != nil {
+			return err
+		} else if stored {
+			continue
+		}
+		if err := r.Fetch(ctx, m.Ref); err != nil {
+			if ctx.Err() != nil {
+				return err
+			}
+			observability.LoggerFrom(ctx).Info("a remote member's versions could not be fetched; the build goes on without its gems",
+				"repository", r.Ref.Name.String(), "member", m.Ref.Name.String(), "error", err)
+		}
+	}
+	return nil
+}
+
+// lacksMember reports whether a build was made while a remote member had no versions stored that has some now: the build lists none of
+// its gems, although the member always had them.
+func lacksMember(b rows.Build, ms []mstate) bool {
+	return slices.ContainsFunc(ms, func(s mstate) bool {
+		return s.hasVersions && slices.Contains(b.Members, s.m.Ref.ID) &&
+			!slices.ContainsFunc(b.Cursors, func(c rows.Cursor) bool { return c.Member == s.m.Ref.ID })
+	})
+}
+
 // RunIndex is the job rubygems-index of a repository at the time now (R-GEMS-020): the build of a virtual repository's or a filtered
-// remote's index, unless it is current; a build less than interval after the last is asked for again after the rest of the interval.
-// whole is a reindex's (R-REPO-016): the build is written anew whether current or not, as if none were stored, every name from its first
-// member, each remote member read whole and its cursor set anew, versions with the time of this run.
-func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, whole bool, interval time.Duration, now time.Time) error {
+// remote's index, unless it is current. How far two builds are apart is decided where one is asked for, not here (Q-GEMS-19940).
+// whole is a reindex's (R-REPO-016): the build is written anew whether current or not, as if none were stored, every name from its
+// first member, each remote member read whole and its cursor set anew, versions with the time of this run.
+func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, whole bool, now time.Time) error {
 	r, ok, err := src.BuildRepository(ctx, repoID)
 	if err != nil || !ok || !r.serves() {
 		return err
 	}
-	ms := r.Members
+	if err := fetchMissing(ctx, st, r); err != nil {
+		return err
+	}
 	claims, err := st.ClaimsFingerprint(ctx)
 	if err != nil {
 		return err
 	}
-	states, err := readStates(ctx, st, ms)
+	states, err := readStates(ctx, st, r.Members)
 	if err != nil {
 		return err
 	}
@@ -210,16 +267,14 @@ func RunIndex(ctx context.Context, st Store, src BuildSource, repoID int64, whol
 		old = rows.Build{}
 	case old.Fingerprint == fp:
 		return nil
-	case now.Sub(old.BuiltAt) < interval:
-		return st.RequestBuild(ctx, repoID)
 	}
 	b := &builder{st: st, repo: r.Ref, keepsPackage: r.KeepsPackage, ms: states, old: old, cfg: cfg, now: now.UTC()}
-	nb, files, err := b.run(ctx)
+	nb, files, ns, err := b.run(ctx)
 	if err != nil {
 		return failBuild(ctx, st, repoID, fp, err)
 	}
 	nb.RepoID, nb.Fingerprint, nb.Config = repoID, fp, cfg
-	if err := st.PutBuild(ctx, nb, files); err != nil {
+	if err := st.PutBuild(ctx, nb, files, ns); err != nil {
 		return failBuild(ctx, st, repoID, fp, err)
 	}
 	return nil
@@ -275,10 +330,41 @@ type builder struct {
 	before, prev map[string]*servedName
 }
 
-// run builds the new state and the files that changed: versions appended or written anew, names, the specs files and the state.
-func (b *builder) run(ctx context.Context) (rows.Build, map[string]io.Reader, error) {
+// run builds the new state and what changed: the files (versions appended or written anew, names, the specs files and the state) and the
+// members of the names.
+func (b *builder) run(ctx context.Context) (rows.Build, map[string]io.Reader, rows.NameMembers, error) {
+	next, err := b.resolveAll(ctx)
+	if err != nil {
+		return rows.Build{}, nil, rows.NameMembers{}, err
+	}
+	nb, files, err := b.files(ctx, next)
+	return nb, files, b.members(next), err
+}
+
+// members are the names whose member changed since the old build, every name where the run knows no old one; none for a filtered remote,
+// whose names all come from itself.
+func (b *builder) members(next map[string]*servedName) rows.NameMembers {
+	if b.repo.Class != formats.Virtual {
+		return rows.NameMembers{}
+	}
+	out := rows.NameMembers{Whole: b.before == nil, Members: map[string]int64{}}
+	for n := range b.before {
+		if next[n] == nil {
+			out.Members[n] = 0
+		}
+	}
+	for n, sv := range next {
+		if old := b.before[n]; old == nil || old.member != sv.member {
+			out.Members[n] = sv.member
+		}
+	}
+	return out
+}
+
+// resolveAll is the state of every name after the run: the old build's with the names resolved again that a member's change can concern.
+func (b *builder) resolveAll(ctx context.Context) (map[string]*servedName, error) {
 	if err := b.readState(ctx); err != nil {
-		return rows.Build{}, nil, err
+		return nil, err
 	}
 	full := !b.old.Built() || b.old.Config != b.cfg
 	if !full {
@@ -302,7 +388,7 @@ func (b *builder) run(ctx context.Context) (rows.Build, map[string]io.Reader, er
 		}
 		rr, err := b.readRemote(ctx, s, full)
 		if err != nil {
-			return rows.Build{}, nil, err
+			return nil, err
 		}
 		b.remotes[s.m.Ref.ID] = rr
 		for n := range rr.all {
@@ -334,12 +420,12 @@ func (b *builder) run(ctx context.Context) (rows.Build, map[string]io.Reader, er
 		scan := map[int64]bool{}
 		for _, n := range pending {
 			if err := ctx.Err(); err != nil {
-				return rows.Build{}, nil, err
+				return nil, err
 			}
 			sv, need, err := b.resolve(ctx, n)
 			switch {
 			case err != nil:
-				return rows.Build{}, nil, err
+				return nil, err
 			case need != 0:
 				scan[need] = true
 				later = append(later, n)
@@ -351,12 +437,12 @@ func (b *builder) run(ctx context.Context) (rows.Build, map[string]io.Reader, er
 		}
 		for id := range scan {
 			if err := b.readWhole(ctx, id); err != nil {
-				return rows.Build{}, nil, err
+				return nil, err
 			}
 		}
 		pending = later
 	}
-	return b.files(ctx, next)
+	return next, nil
 }
 
 // isLocal reports whether a member id is a local member of the build.
@@ -795,14 +881,14 @@ func appendLine(name string, old, now *servedName) (index.VersionsLine, bool) {
 	return l, true
 }
 
-// sameServed reports whether two states serve the same lines.
+// sameServed reports whether two states serve the same lines from the same members.
 func sameServed(a, b map[string]*servedName) bool {
 	if len(a) != len(b) {
 		return false
 	}
 	for n, x := range a {
 		y, ok := b[n]
-		if !ok || x.md5 != y.md5 || !slices.Equal(x.entries, y.entries) {
+		if !ok || x.member != y.member || x.md5 != y.md5 || !slices.Equal(x.entries, y.entries) {
 			return false
 		}
 	}

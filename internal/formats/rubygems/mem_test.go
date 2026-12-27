@@ -45,6 +45,8 @@ type twin struct {
 	clock     func() time.Time
 	claims    string
 	putErr    error
+	// nameMembers are the members the builds took their names from, by repository.
+	nameMembers map[int64]map[string]int64
 }
 
 // twinVersion is a package version of a repository.
@@ -376,7 +378,7 @@ func (t *twin) Build(_ context.Context, repoID int64) (rows.Build, bool, error) 
 	return b, ok, nil
 }
 
-func (t *twin) PutBuild(_ context.Context, b rows.Build, files map[string]io.Reader) error {
+func (t *twin) PutBuild(_ context.Context, b rows.Build, files map[string]io.Reader, ns rows.NameMembers) error {
 	if t.putErr != nil {
 		return t.putErr
 	}
@@ -403,7 +405,25 @@ func (t *twin) PutBuild(_ context.Context, b rows.Build, files map[string]io.Rea
 	}
 	b.BuiltAt, b.Failed, b.Failure = t.clock(), "", ""
 	t.builds[b.RepoID] = b
+	if ns.Whole || t.nameMembers[b.RepoID] == nil {
+		if t.nameMembers == nil {
+			t.nameMembers = map[int64]map[string]int64{}
+		}
+		t.nameMembers[b.RepoID] = map[string]int64{}
+	}
+	for n, m := range ns.Members {
+		if t.nameMembers[b.RepoID][n] = m; m == 0 {
+			delete(t.nameMembers[b.RepoID], n)
+		}
+	}
 	return nil
+}
+
+func (t *twin) BuildMember(_ context.Context, repoID int64, name string) (int64, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	id, ok := t.nameMembers[repoID][name]
+	return id, ok, nil
 }
 
 func (t *twin) init() {
@@ -425,7 +445,7 @@ func (t *twin) FailBuild(_ context.Context, repoID int64, fingerprint, reason st
 	return nil
 }
 
-func (t *twin) RequestBuild(_ context.Context, repoID int64) error {
+func (t *twin) RequestBuild(_ context.Context, repoID int64, _ bool) error {
 	t.mu.Lock()
 	t.requested++
 	run := t.onRequest
@@ -472,7 +492,7 @@ func (t *twin) buildsFor(h *formattest.Host) {
 	defer t.mu.Unlock()
 	t.onRequest = func(repoID int64) error {
 		// The job keeps a build's error and tries again; the request that asked sees only the failure FailBuild recorded.
-		_ = RunIndex(context.Background(), t, hostSource{h}, repoID, false, 0, t.clock())
+		_ = RunIndex(context.Background(), t, hostSource{h}, repoID, false, t.clock())
 		return nil
 	}
 }

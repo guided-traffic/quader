@@ -398,7 +398,7 @@ ansible:
 conda:
   virtual_index_interval: 60s      # default; 10s to 1h, the least time between two builds of a subdir's classic index of a virtual Conda repository or a remote with delivery rules (R-CONDA-018)
 rubygems:
-  virtual_index_interval: 60s      # default; 10s to 1h, the least time between two builds of the index of a virtual RubyGems repository or a remote with delivery rules (R-GEMS-020)
+  virtual_index_interval: 60s      # default; 10s to 1h, the least time between the last build of the index of a virtual RubyGems repository or a remote with delivery rules and one a read asks for; a push and a change of settings build at once (R-GEMS-020)
 ui:
   readme:
     max_source_bytes: 512KiB         # default; 1KiB to 16MiB, a longer README is cut and flagged (R-UI-008)

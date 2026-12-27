@@ -72,6 +72,10 @@ field; **Test connection** shows its stages and says when the address is a gem's
 rubygems.org its stage **Index** also asks `index.rubygems.org`, where the remote reads the gems' versions: a firewall or a proxy has to
 let both hosts through. A virtual asks its **Members** and its **Deployment target**, the local repository that takes its pushes.
 
+A virtual repository follows its members at once: a gem pushed to one of them, or yanked there, starts the build of the
+virtual's index, and the gem can be installed through the virtual once that background job has run. The index of a new virtual repository
+is built when you create it. A version new at an upstream is listed after the remote's metadata period and the build that the next read starts.
+
 A local repository's page, and a virtual one's, shows **Upload gem** and the `gem push` line with a copy button to whoever may push there.
 **Upload gem** takes the `.gem` that `gem build` made and runs every check of a push.
 

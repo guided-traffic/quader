@@ -5,6 +5,7 @@ import (
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
+	rubygemsformat "github.com/guided-traffic/quader/internal/formats/rubygems"
 	"github.com/guided-traffic/quader/internal/meta"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules/store"
@@ -34,7 +35,7 @@ func (a *App) wireDeliveryRules(ctx context.Context, in infra, repo repositoryAr
 	}
 	rs, err := store.NewStore(store.Options{
 		Runner: in.db, Recorder: in.rec, Notifier: in.changes, Compile: repository.CompileSection, MaxRules: a.cfg.Proxy.Delivery.MaxRules,
-		OnChange: debVirtualsOnRules,
+		OnChange: buildsOnRules,
 	})
 	if err != nil {
 		return deliveryRulesArea{}, err
@@ -54,12 +55,16 @@ func (a *App) wireDeliveryRules(ctx context.Context, in infra, repo repositoryAr
 	return deliveryRulesArea{store: rs, recorder: rec, decider: repository.Decider{Reader: repo.reader}}, nil
 }
 
-// debVirtualsOnRules enqueues the index build of the virtual Debian repositories that list a remote whose rules changed (R-DEB-036).
-func debVirtualsOnRules(ctx context.Context, tx meta.Tx, t store.Target) error {
-	if t.Format != "deb" {
-		return nil
+// buildsOnRules enqueues the index builds a change of a remote's rules calls for: of the virtual Debian repositories that list it
+// (R-DEB-036), of a RubyGems remote, whose own index leaves out what the rules refuse, and of the virtual ones that contain it (R-GEMS-020).
+func buildsOnRules(ctx context.Context, tx meta.Tx, t store.Target) error {
+	switch t.Format {
+	case "deb":
+		return debdata.EnqueueVirtualBuilds(ctx, tx, t.ID)
+	case string(rubygemsformat.ID):
+		return rubygemsChanged(ctx, tx, t.ID, true)
 	}
-	return debdata.EnqueueVirtualBuilds(ctx, tx, t.ID)
+	return nil
 }
 
 // refusalComponent writes the recorder's summed counts until the process stops, and once more then.

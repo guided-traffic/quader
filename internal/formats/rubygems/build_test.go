@@ -2,6 +2,8 @@ package rubygems
 
 import (
 	"context"
+	"errors"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -32,6 +34,8 @@ type buildFixture struct {
 	away map[string]int64 // a name kept away from a member
 	now  time.Time
 	tb   testing.TB
+	// fetch is the run's fetch of a remote member's versions, nil for none.
+	fetch func(ctx context.Context, m formats.RepoRef) error
 }
 
 func newBuildFixture(tb testing.TB, remoteRules []rules.Rule) *buildFixture {
@@ -59,6 +63,7 @@ func (fx *buildFixture) BuildRepository(_ context.Context, id int64) (BuildRepo,
 		return BuildRepo{}, false, nil
 	}
 	b := BuildRepoOf(&formats.Request{Repo: &fx.repo})
+	b.Fetch = fx.fetch
 	b.KeepsPackage = func(_ context.Context, m formats.RepoRef, name string) (bool, error) {
 		return fx.away[name] == m.ID, nil
 	}
@@ -89,16 +94,16 @@ func (fx *buildFixture) publish(name string, versions ...string) {
 // upstream stores the remote member's versions as its engine stores what it fetched.
 func (fx *buildFixture) upstream(body string) { fx.t.storeDocument(brID, pathVersions, []byte(body)) }
 
-// run is one run of the job; the build's interval is no bound here.
+// run is one run of the job.
 func (fx *buildFixture) run() rows.Build {
 	fx.tb.Helper()
-	return fx.runAs(false, 0)
+	return fx.runAs(false)
 }
 
-// runAs is one run of the job with a reindex's whole and the interval.
-func (fx *buildFixture) runAs(whole bool, interval time.Duration) rows.Build {
+// runAs is one run of the job with a reindex's whole.
+func (fx *buildFixture) runAs(whole bool) rows.Build {
 	fx.tb.Helper()
-	if err := RunIndex(context.Background(), fx.t, fx, bvID, whole, interval, fx.now); err != nil {
+	if err := RunIndex(context.Background(), fx.t, fx, bvID, whole, fx.now); err != nil {
 		fx.tb.Fatalf("run: %v", err)
 	}
 	b, found, err := fx.t.Build(context.Background(), bvID)
@@ -238,7 +243,7 @@ func TestR_GEMS_020_ANameWhoseServedInfoDiffersCarriesTheZeroMD5(t *testing.T) {
 }
 
 // TestR_GEMS_020_AReindexRewritesTheBuildWhole: a reindex's run (R-REPO-016) writes the build anew mid-month, where a run of the same
-// state does nothing and one within the interval only asks again: versions with the run's time and one line per name served now, so a name
+// state does nothing: versions with the run's time and one line per name served now, so a name
 // whose versions the remote's upstream removed is gone instead of listed and removed again; the remote's cursor set anew at the end of
 // its whole file. Unit, over the twin, a versions file of a few hundred bytes; milliseconds.
 func TestR_GEMS_020_AReindexRewritesTheBuildWhole(t *testing.T) {
@@ -256,10 +261,10 @@ func TestR_GEMS_020_AReindexRewritesTheBuildWhole(t *testing.T) {
 	}
 
 	fx.now = fx.now.Add(time.Minute)
-	if again := fx.runAs(false, time.Hour); again.Files[rows.BuildVersions] != appended.Files[rows.BuildVersions] {
-		t.Fatalf("a run of the same state within the interval changed versions")
+	if again := fx.run(); again.Files[rows.BuildVersions] != appended.Files[rows.BuildVersions] {
+		t.Fatalf("a run of the same state changed versions")
 	}
-	b := fx.runAs(true, time.Hour)
+	b := fx.runAs(true)
 	want := "created_at: 2026-12-10T13:01:00Z\n---\nacme 1.0.0 " + fx.md5("acme") + "\nrack 3.0.0 " + upMD5 + "\n"
 	if got := fx.file(b, rows.BuildVersions); got != want {
 		t.Errorf("the reindex's versions:\n%s\nwant:\n%s", got, want)
@@ -272,5 +277,101 @@ func TestR_GEMS_020_AReindexRewritesTheBuildWhole(t *testing.T) {
 	}
 	if fx.now = fx.now.Add(time.Minute); fx.run().Files[rows.BuildVersions] != b.Files[rows.BuildVersions] {
 		t.Errorf("the run after the reindex changed versions, which nothing changed")
+	}
+}
+
+// TestR_GEMS_020_AFirstBuildFetchesARemoteMembersVersions: the first run after a virtual repository's creation finds a remote member
+// that stored no versions and fetches it once, so the build lists its gems; a later run reads what is stored. An upstream that does not
+// answer leaves its gems out, and the first read that finds the versions stored waits for a build with them instead of serving the one
+// without (lacksMember). Unit, over the twin; milliseconds.
+func TestR_GEMS_020_AFirstBuildFetchesARemoteMembersVersions(t *testing.T) {
+	fx := newBuildFixture(t, nil)
+	fx.publish("acme", "1.0.0")
+	fetched, away := 0, true
+	fx.fetch = func(_ context.Context, m formats.RepoRef) error {
+		if fetched++; away || m.ID != brID {
+			return errors.New("the upstream does not answer")
+		}
+		fx.upstream(upHeader + "rack 3.0.0 " + upMD5 + "\n")
+		return nil
+	}
+	b := fx.run()
+	if got := fx.file(b, rows.BuildNames); got != "---\nacme\n" || fetched != 1 {
+		t.Fatalf("the build without the upstream: names %q after %d fetches", got, fetched)
+	}
+	states := func() []mstate {
+		ms, err := readStates(context.Background(), fx.t, BuildRepoOf(&formats.Request{Repo: &fx.repo}).Members)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ms
+	}
+	if lacksMember(b, states()) {
+		t.Error("a build lacks a member that still has no versions stored")
+	}
+	fx.upstream(upHeader + "rack 3.0.0 " + upMD5 + "\n")
+	if !lacksMember(b, states()) {
+		t.Error("a build made before the member's versions were stored does not lack them")
+	}
+	if b = fx.run(); lacksMember(b, states()) || fetched != 1 || fx.file(b, rows.BuildNames) != "---\nacme\nrack\n" {
+		t.Errorf("the build with the stored versions: names %q after %d fetches", fx.file(b, rows.BuildNames), fetched)
+	}
+
+	fx, away = newBuildFixture(t, nil), false
+	fetch := 0
+	fx.fetch = func(context.Context, formats.RepoRef) error {
+		fetch++
+		fx.upstream(upHeader + "rack 3.0.0 " + upMD5 + "\n")
+		return nil
+	}
+	if got := fx.file(fx.run(), rows.BuildNames); got != "---\nrack\n" || fetch != 1 {
+		t.Errorf("the first build of a new repository: names %q after %d fetches", got, fetch)
+	}
+}
+
+// TestR_GEMS_019_ABuildKeepsTheMemberOfEachName: a run writes the member of each name it changed: a name that moves to another member
+// with the same lines, one that goes, a new one; a reindex writes every name. Unit, over the twin; milliseconds.
+func TestR_GEMS_019_ABuildKeepsTheMemberOfEachName(t *testing.T) {
+	fx := newBuildFixture(t, nil)
+	fx.publish("acme", "1.0.0")
+	fx.publish("both", "1.0.0")
+	line := func(n string) string { return n + " 1.0.0 " + fx.md5("both") + "\n" }
+	fx.upstream(upHeader + line("both") + line("rack"))
+	check := func(when string, b rows.Build, want map[string]int64) {
+		t.Helper()
+		if got := fx.t.nameMembers[bvID]; !maps.Equal(got, want) {
+			t.Errorf("%s: members %v, want %v", when, got, want)
+		}
+		state, err := readServed(context.Background(), fx.t, b.Files[rows.BuildState])
+		if err != nil {
+			t.Fatal(err)
+		}
+		for n, m := range want {
+			if state[n] == nil || state[n].member != m {
+				t.Errorf("%s: the state's member of %s is not %d", when, n, m)
+			}
+		}
+	}
+	check("the first build", fx.run(), map[string]int64{"acme": blID, "both": blID, "rack": brID})
+	fx.away["both"] = blID
+	fx.repo.Version++
+	before := fx.file(fx.t.builds[bvID], rows.BuildVersions)
+	b := fx.run()
+	check("the same lines from another member", b, map[string]int64{"acme": blID, "both": brID, "rack": brID})
+	if fx.file(b, rows.BuildVersions) != before {
+		t.Error("versions changed although no served line did")
+	}
+	fx.away["acme"] = blID
+	fx.repo.Version++
+	check("a name no member serves", fx.run(), map[string]int64{"both": brID, "rack": brID})
+	check("a reindex", fx.runAs(true), map[string]int64{"both": brID, "rack": brID})
+}
+
+// TestR_GEMS_020_AChangeOfANestedVirtualIsAnotherState: the version of a nested virtual repository is part of the state a build is made
+// from, since its patterns and pin rules decide which member a name comes from.
+func TestR_GEMS_020_AChangeOfANestedVirtualIsAnotherState(t *testing.T) {
+	one, _ := fingerprint(BuildRepo{Nested: []string{"9:1"}}, "", nil)
+	if two, _ := fingerprint(BuildRepo{Nested: []string{"9:2"}}, "", nil); one == two {
+		t.Error("the state is the same after a change of the nested repository")
 	}
 }

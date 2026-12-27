@@ -133,35 +133,40 @@ A request for `versions` and for a `.gem`:
 ## The virtual class and the built index
 
 A virtual repository and a remote with delivery rules serve `versions`, `names` and the three specs files from a build the job
-`rubygems-index` stores; `info/<name>`, the `.rz` and the `.gem` come from the member that answers the name first (R-GEMS-019 to
-R-GEMS-021).
+`rubygems-index` stores; `info/<name>`, the `.rz` and the `.gem` come from the member the build took the name from (R-GEMS-019 to
+R-GEMS-021). A change of a local member, a setting, a rule or a claim and the creation of the repository enqueue the build in their own
+transaction, without delay; a read enqueues it for what no write shows, after the interval (Q-GEMS-19940).
 
 ```mermaid
 flowchart LR
   rq["GET versions, names<br/>specs files"] --> hb["handlers_built.go<br/>builtAccess, currentBuild"]
   hb -- "fingerprint differs" --> rb["RequestBuild<br/>the job on index:&lt;id&gt;"]
-  rb --> job["build.go RunIndex<br/>members' states, cursors"]
+  rb -- "after the interval" --> job["build.go RunIndex<br/>members' states, cursors"]
+  ch["SetInfoMD5: a local member's list<br/>the hooks: created, settings, rules, claims"] -- "enqueue.go: in the transaction, at once" --> job
   rx["POST …/reindex<br/>Reindex: whole"] --> job
   job --> ap["a line appended per changed name<br/>anew on the month's first run or a reindex"]
-  ap --> tb[("rubygems_builds<br/>rubygems_build_files")]
+  ap --> tb[("rubygems_builds, rubygems_build_files<br/>rubygems_build_names")]
   tb --> hb
   hb -- "a filtered caller<br/>or an exposure" --> fs["serveBuiltFiltered<br/>from the state, piece by piece, no validators"]
-  info["info/&lt;name&gt;, .rz, .gem"] --> own["virtual.go owner<br/>the plan's members in order"]
+  info["info/&lt;name&gt;, .rz, .gem"] --> own["virtual.go owner<br/>the build's member of the name"]
+  tb --> own
   own --> mem["the member's own handler"]
   push["push, yank"] --> wt["virtual.go writeTarget<br/>the deploy target"]
 ```
 
 | File | Responsibility |
 |---|---|
-| [virtual.go](../../internal/formats/rubygems/virtual.go) | The class's facts and adapter (the core merges no path); `owner`, the first member of the plan whose `info/<name>` answers the caller, which serves the info, the `.rz` and the `.gem` (Q-GEMS-54); `writeTarget`, the push's and the yank's deploy target |
-| [build.go](../../internal/formats/rubygems/build.go) | The job's run (R-GEMS-020): the members a build reads, their states and the fingerprint, each changed name's member and served lines under its rules and claims, the remote members' tails from their cursors, the appended `versions` line, the month's rewrite and a reindex's (`whole`), `names` and the specs files |
+| [virtual.go](../../internal/formats/rubygems/virtual.go) | The class's facts and adapter (the core merges no path); `builtFrom` and `owner`, the member the build took the name from, which serves the info, the `.rz` and the `.gem` (Q-GEMS-19941), and for a name the build does not list the first member of the plan whose `info/<name>` answers the caller (Q-GEMS-54); `writeTarget`, the push's and the yank's deploy target |
+| [build.go](../../internal/formats/rubygems/build.go) | The job's run (R-GEMS-020): the first fetch of a remote member's `versions` (`fetchMissing`), the members a build reads, their states and the fingerprint, each changed name's member and served lines under its rules and claims, the remote members' tails from their cursors, the appended `versions` line, the month's rewrite and a reindex's (`whole`), `names` and the specs files, the member of each name it changed (`members`) |
 | [build_state.go](../../internal/formats/rubygems/build_state.go) | The `state` file, JSON lines of one piece of a gem each: `pieces`, which cuts a gem's entries at 256 KiB for the state and for `versions` (Q-GEMS-56); its writer `stateOf`; `walkState`, the one reader, for the next run and for a filtered caller, which tells damaged content from a failing store (Q-GEMS-59) |
 | [upstream_lines.go](../../internal/formats/rubygems/upstream_lines.go) | The one line reader of an upstream's `versions` and `names`, for the build and for a filtered caller of a remote: a line over 1 MiB is passed and the next one read (Q-GEMS-58) |
-| [handlers_built.go](../../internal/formats/rubygems/handlers_built.go) | The stored build served with `ETag`, `Repr-Digest` and `Range`; the build asked for where the members changed (Q-GEMS-53); the first request's wait of 8 s and its `503`, a failed build's `503`; a filtered caller's and an exposure's `versions` and `names` read from the `state`, the specs files `404` (Q-GEMS-52) |
+| [handlers_built.go](../../internal/formats/rubygems/handlers_built.go) | The stored build served with `ETag`, `Repr-Digest` and `Range`; the build asked for where the members changed (Q-GEMS-53), and waited for where the stored one was made without a remote member's `versions` (`lacksMember`); the first request's wait of 8 s and its `503`, a failed build's `503`; a filtered caller's and an exposure's `versions` and `names` read from the `state`, the specs files `404` (Q-GEMS-52) |
 | [formatdata/rubygems/build.go](../../internal/formatdata/rubygems/build.go) | The build's rows and blobs over [rubygems_build.sql](../../internal/meta/postgres/queries/rubygems_build.sql); the job kind on the shared frame of [indexjob](../../internal/formatdata/indexjob/frame.go); the reindex of R-REPO-016 (`Reindex`, `KeepsIndex`: a virtual repository and a remote with rules, Q-REPO-681); a blob read whole or by range |
-| [wire_rubygems_index.go](../../internal/app/wire_rubygems_index.go) | The job's handler, the repository and its members from the routing with each member's claims, the interval `rubygems.virtual_index_interval` |
+| [formatdata/rubygems/enqueue.go](../../internal/formatdata/rubygems/enqueue.go) | Who asks for a build, and when it runs: `listChanged`, called by `SetInfoMD5`, for every change of a local repository's list; `EnqueueBuild`, `EnqueueAbove` and `EnqueueVirtuals` for the hooks; `RequestBuild` for a read, which keeps the interval |
+| [wire_rubygems_index.go](../../internal/app/wire_rubygems_index.go) | The job's handler, the repository and its members from the routing with each member's claims, the background fetch of a remote member's `versions`, the interval `rubygems.virtual_index_interval`; the hooks of a created repository, of changed settings, delivery rules and claims |
 
-The migration [00317_rubygems_builds.sql](../../internal/meta/postgres/migrations/00317_rubygems_builds.sql) holds two tables:
+The migrations [00317_rubygems_builds.sql](../../internal/meta/postgres/migrations/00317_rubygems_builds.sql) and
+[00379_rubygems_build_names.sql](../../internal/meta/postgres/migrations/00379_rubygems_build_names.sql) hold three tables, all transient:
 
 | Table | Column | What it holds |
 |---|---|---|
@@ -170,6 +175,7 @@ The migration [00317_rubygems_builds.sql](../../internal/meta/postgres/migration
 | | `created_at`, `cursors`, `built_at` | the `created_at` of `versions`' header, written anew on the month's first run; per remote member the header, the offset, the version entries counted up to it and the bytes before it; when it was stored |
 | | `failed_fingerprint`, `failure` | the state whose build failed and why, answered `503` at once for that state |
 | `rubygems_build_files` | `repo_id`, `file` | `versions`, `names`, the three specs files and `state`, each a blob by `blob_sha256` and `size` |
+| `rubygems_build_names` | `repo_id`, `name` | of a virtual repository's build, the member (`member_id`) the name's `versions` line was made from; a run writes the names whose member changed |
 
 ## The setup, the guide and the screens
 
@@ -207,9 +213,9 @@ The migration [00317_rubygems_builds.sql](../../internal/meta/postgres/migration
 | Integration | [test/integration/rubygemsremote](../../test/integration/rubygemsremote) against the counting stub [test/rubygemsstub](../../test/rubygemsstub/stub.go) on `rubygems.org` and `index.rubygems.org`: the index from its host and once per period, a `.gem` and a `.rz` once, a `.gem` that differs from its line, the store's `403`, an upstream's `500` and an unknown gem, a fill's dependency and Ruby, `versions` by its tail, by a client's `Range` and whole after a rewrite, a held line, a delivery rule; a `.gem` that is not read, blocked by its version ([unread_test.go](../../test/integration/rubygemsremote/unread_test.go)); the search over two pages, a mirror pass of `rails`, the shadowing check and the connection test's stages and hint ([catalogue_test.go](../../test/integration/rubygemsremote/catalogue_test.go)) | about 5 for the area | gems of 4 KB, a `versions` of a few hundred bytes |
 | Integration | [test/integration/rubygemslocal](../../test/integration/rubygemslocal): the routes and the paths that are none, the three credentials and a revoked token, the push raw and as a form and each refusal, repeats, `versions`, `info` and `names` byte for byte with `304` and a `Range`, a caller who reads `acme-*` alone, the specs files and the `.rz`, the deploy through `/files/`, yank and unyank, of a version and of one platform, signin and owners, a version's facts, its page and the search by summary, an endpoint with a range ([facts_test.go](../../test/integration/rubygemslocal/facts_test.go)); delete, restore, the tombstone, copy and move ([delete_test.go](../../test/integration/rubygemslocal/delete_test.go)); a signed gem under a public-key anchor ([signatures_test.go](../../test/integration/rubygemslocal/signatures_test.go)) | about 9 for the area | gems of 4 KB |
 
-| Unit, the build | [build_test.go](../../internal/formats/rubygems/build_test.go): the runs of the job over the twin, the appended lines, a remote's tail from its cursor, the month's rewrite, a name from its first member and a claim, the 32 zeros; [virtual_test.go](../../internal/formats/rubygems/virtual_test.go): the build with its ranges, a filtered caller, the first request's `503` and a failed build's, a probe through the virtual told on its remote member; the kit's virtual exposure fixture | under 1 | documents of a few hundred bytes |
+| Unit, the build | [build_test.go](../../internal/formats/rubygems/build_test.go): the runs of the job over the twin, the appended lines, a remote's tail from its cursor, the month's rewrite, a name from its first member and a claim, the 32 zeros, the member kept per name, a remote member fetched by the first run; [virtual_owner_test.go](../../internal/formats/rubygems/virtual_owner_test.go): `info/<name>` from the member the build chose; [enqueue_test.go](../../internal/formatdata/rubygems/enqueue_test.go): the delay of a read's build; [virtual_test.go](../../internal/formats/rubygems/virtual_test.go): the build with its ranges, a filtered caller, the first request's `503` and a failed build's, a probe through the virtual told on its remote member; the kit's virtual exposure fixture | under 1 | documents of a few hundred bytes |
 | Unit, the bounds of a build | [build_bounds_test.go](../../internal/formats/rubygems/build_bounds_test.go): a gem of several pieces over two runs and for a filtered caller, the MD5 of its last line, a damaged state and a failing store, a line too long to read, the most entries of a member, a cancelled run; [fold_test.go](../../internal/formats/rubygems/index/fold_test.go): what a gem's lines add up to; both hold the work to linear growth (`cputime.Linear`) | under 0.3 | up to 3 KB of text, 16,000 entries in memory for the growth |
-| Integration | [test/integration/rubygemsvirtual](../../test/integration/rubygemsvirtual): a virtual over two locals and a remote of the stub, each name from its first member and a claim, a push through the virtual and its one appended line read by a Bundler-shaped `Range`, a yank through it, a filtered caller, an endpoint exposing `rack ~> 3.0`, the `405` without a deploy target | about 5 for the area | gems of 4 KB, a `versions` of a few hundred bytes |
+| Integration | [test/integration/rubygemsvirtual](../../test/integration/rubygemsvirtual): a virtual over two locals and a remote of the stub, a new virtual built before any request, each name from its first member and a claim, a push through the virtual and its one appended line read by a Bundler-shaped `Range`, a yank through it, of a version and of one platform, a filtered caller, an endpoint exposing `rack ~> 3.0`, a push, a rule, a claim and a change of the members each built without a request, a read's build after the interval, the `405` without a deploy target | about 8 for the area | gems of 4 KB, a `versions` of a few hundred bytes |
 
 | Unit, the setup | [setup_test.go](../../internal/formats/rubygems/setup_test.go): every snippet of the three classes, private and public, the mirror only for rubygems.org, the guide's host key and push host; the kit's setup check; the host key of a host with `-` and a port ([formats/setup_test.go](../../internal/formats/setup_test.go)) | under 1 | strings |
 | Web unit | `rubygems-api.spec.ts` (a `.gem` of 3 KB built in the test), `rubygems-upload-dialog.spec.ts`, `rubygems-facts.spec.ts`, the RubyGems cases of `repository-content.spec.ts` and `package-detail.spec.ts` | under 1 each | bytes to 3 KB |

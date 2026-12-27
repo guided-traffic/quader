@@ -189,5 +189,13 @@ type Build struct {
 	Failed, Failure     string
 }
 
+// NameMembers are the members of a virtual repository's build by name, as a run changes them (R-GEMS-019, Q-GEMS-19941): the id of the
+// member the name's versions line was made from, 0 for a name the build no longer lists. Whole says that Members are every name of the
+// build, whatever is stored.
+type NameMembers struct {
+	Whole   bool
+	Members map[string]int64
+}
+
 // Built reports whether the build stored its files.
 func (b Build) Built() bool { return !b.BuiltAt.IsZero() }

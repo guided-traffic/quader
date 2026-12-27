@@ -14,7 +14,7 @@ package e2e
 //     `gem install` of the native gem, which loads the Go-written .rz; the Gemfile's source and BUNDLE_<HOST>, `bundle add` of the pure
 //     gem, which Bundler resolves with the stub's through the virtual; Gemfile.lock holds no token and its CHECKSUMS are the SHA-256 of
 //     the .gem gem built and of the stub's; `bundle lock --update` revalidates versions with a 304; the guide's `gem yank`, a reindex of
-//     the virtual so that its build shows the yank at once (H-4236), and the locked `bundle install` with empty caches fails with
+//     the virtual, which writes versions without the gem's name (H-5156), and the locked `bundle install` with empty caches fails with
 //     Bundler's words for a removed version, exit 7.
 //  2. A revoked token: Bundler stops with exit 17 and "Bad username or password", `gem push` prints Quader's sentence of the 401.
 //
@@ -210,8 +210,7 @@ func newGemsEnv(t *testing.T) *gemsEnv {
 		"key": gemsVirtual, "class": "virtual", "format": "rubygems",
 		"virtual": map[string]any{"members": []string{gemsLocal, gemsRemote}, "deployTarget": gemsLocal},
 	})
-	// The grant on every replica, read on a path that asks the members and not the virtual's build: the build's first run is left to the
-	// first read after the pushes, so that it holds them (H-4236).
+	// The grant on every replica, read on a path of a gem no member holds.
 	gemsAnswerEverywhere(t, e.token, 404, gemsVirtual)
 	e.snippets = map[string]string{}
 	for _, client := range []string{"bundler", "gem"} {
@@ -322,8 +321,8 @@ func gemsAnswerEverywhere(t testing.TB, token string, status int, keys ...string
 	}
 }
 
-// gemsBuilt waits until the virtual repository's built versions lists every name, read through the edge with the token: the first read
-// asks for the build, and a read waits up to 8 s for a first build, then answers 503 (R-GEMS-020).
+// gemsBuilt waits until the virtual repository's built versions lists every name, read through the edge with the token: each push
+// starts its build, and a read waits up to 8 s for a first build, then answers 503 (R-GEMS-020).
 func (e *gemsEnv) gemsBuilt(t testing.TB, names ...string) {
 	t.Helper()
 	a := newAPI(t)
@@ -405,7 +404,7 @@ func TestR_GEMS_022_RubyGemsCases(t *testing.T) {
 			t.Fatalf("gem push printed %d registrations, want 2:\n%s", n, tailLines(out, 30))
 		}
 
-		// The first read after the pushes asks for the virtual's first build, which lists the stub's gem and both pushed ones.
+		// The builds the creation and the pushes started list the stub's gem and both pushed ones.
 		e.gemsBuilt(t, rubygemsstub.E2EGem, gemsPure, gemsNative)
 
 		// gem: the sources snippet loads the build's specs.4.8.gz, gem search -r names the native gem's platform from the tuples of it, and
@@ -456,8 +455,8 @@ func TestR_GEMS_022_RubyGemsCases(t *testing.T) {
 			t.Errorf("Bundler printed the token:\n%s", gemsLines(out, "<token>"))
 		}
 
-		// The guide's yank through the virtual reaches its deploy target. The virtual's build shows it after its next run, at most
-		// rubygems.virtual_index_interval after the last (H-4236); a reindex runs it now (R-REPO-016), so the case does not wait a minute.
+		// The guide's yank through the virtual reaches its deploy target. The build it starts takes the gem's
+		// versions back in lines of its own and so still names the gem (H-5156); a reindex writes versions without it (R-REPO-016).
 		// Then a locked install with empty caches fails with Bundler's words for a version removed from its source.
 		yank := strings.NewReplacer("<gem>", gemsPure, "1.0.1", gemsVersion).Replace(e.yank)
 		out = gemsMust(t, e.token, "cd "+gemsWork+"/push && "+gemsIn("push")+"export GEM_HOST_API_KEY=\"${QUADER_TOKEN}\"\n"+yank+"\n")

@@ -10,15 +10,17 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
-// The virtual class (R-GEMS-019 to R-GEMS-021): each gem name whole from one member, the first in the resolution order that serves its
-// info to the caller after the claims, pins and patterns (Q-GEMS-23); the index of every name built by the job rubygems-index
-// (handlers_built.go, build.go); a push and a yank to the deploy target. The core resolves no path of it.
+// The virtual class (R-GEMS-019 to R-GEMS-021): each gem name whole from one member, the first in the resolution order that holds it
+// after the claims, pins and patterns (Q-GEMS-23), chosen by the build of the index (handlers_built.go, build.go); a push and a yank to
+// the deploy target. The core resolves no path of it.
 //
 //	versions, names, specs files ─▶ the build (handlers_built.go)
-//	info/<name>                  ─▶ the members of the name's plan in order: the first whose info answers is served
+//	info/<name>                  ─▶ the member the build took the name's versions line from (Q-GEMS-19941)
+//	                                a name the build does not list: the members of its plan in order, the first whose info answers
 //	gems/<full>.gem, .rz         ─▶ that member's file; no other member is asked
 //	POST api/v1/gems, yank       ─▶ the deploy target (writeTarget)
 
@@ -119,10 +121,32 @@ func (c *captured) Write(p []byte) (int, error) {
 	return c.body.Write(p)
 }
 
-// owner is the member a name is served from (R-GEMS-019): of the members of the name's plan, local before remote and each in its
-// position, the first whose info/<name> answers the caller, with that answer. A miss goes on to the next member, and so does a failure
-// of a remote member, which is the answer when none serves (R-REPO-019 step 7); any other error ends the request. m is nil when no
-// member serves the name, and err then the walk's answer.
+// builtFrom is the member the stored build took a name from (Q-GEMS-19941). ok is false for a name the build does not list, before the
+// first build, and for a member the settings in effect no longer take the name from: one that left the repository or is switched off, one
+// a claim, a pin rule, a pattern or its delivery rules keep the name from. A setting so applies at once, not with the build it asked for.
+func builtFrom(ctx context.Context, rq *formats.Request, name string) (int64, bool, error) {
+	st, err := hostPort(rq.Host)
+	if err != nil {
+		return 0, false, err
+	}
+	id, ok, err := st.BuildMember(ctx, rq.RepoRef().ID, name)
+	if err != nil || !ok {
+		return 0, false, err
+	}
+	ms := buildMembers(rq)
+	i := slices.IndexFunc(ms, func(m BuildMember) bool { return m.Ref.ID == id })
+	if i < 0 {
+		return 0, false, nil
+	}
+	away, err := searchguard.KeepsPackage(ctx, rq, ms[i].Ref, name)
+	return id, err == nil && !away, err
+}
+
+// owner is the member a name is served from (R-GEMS-019), with the answer of its info/<name>: the member the build took the name's
+// versions line from, and no other, so that the info and the files agree with the line a client read; for a name the build does not list,
+// of the members of the name's plan, local before remote and each in its position, the first whose info answers the caller. There a miss
+// goes on to the next member, and so does a failure of a remote member, which is the answer when none serves (R-REPO-019 step 7); any
+// other error ends the request. m is nil when no member serves the name, and err then the answer.
 func (f *Format) owner(ctx context.Context, rq *formats.Request, name string) (*vmember, *captured, error) {
 	p := formats.Path{Path: names.InfoPath(name)}
 	plan, err := rq.Host.Resolver().Plan(ctx, rq, p, f.Classify(p))
@@ -137,6 +161,12 @@ func (f *Format) owner(ctx context.Context, rq *formats.Request, name string) (*
 	slices.SortStableFunc(pms, func(a, b formats.PlannedMember) int {
 		return cmp.Or(cmp.Compare(a.Tier, b.Tier), cmp.Compare(a.Position, b.Position))
 	})
+	if id, ok, err := builtFrom(ctx, rq, name); err != nil {
+		return nil, nil, err
+	} else if ok {
+		// Not in the plan: a member the caller may not read, whose names its versions does not list either.
+		pms = slices.DeleteFunc(pms, func(pm formats.PlannedMember) bool { return pm.Member.ID != id })
+	}
 	var failure, refusal error
 	for _, pm := range pms {
 		mrq, ok, err := memberRequest(rq, pm.Member.Name)
@@ -183,7 +213,7 @@ func resolved(rq *formats.Request, w http.ResponseWriter, m *vmember) {
 	rq.Host.Resolver().Resolved(rq, source)
 }
 
-// handleVirtualInfo is GET and HEAD of info/<name> of a virtual repository (R-GEMS-019): the info of the member the name is served from,
+// handleVirtualInfo is GET and HEAD of info/<name> of a virtual repository (R-GEMS-019): the info of the member the name is served from (owner),
 // as that member answers it, its ETag and its MD5 included. The read is decided on the virtual repository first.
 func (f *Format) handleVirtualInfo(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name := rq.Params.Get(paramName)
@@ -215,7 +245,7 @@ func (f *Format) handleVirtualInfo(ctx context.Context, rq *formats.Request, w h
 }
 
 // handleVirtualFile is GET and HEAD of a .gem or a .rz of a virtual repository (R-GEMS-019): the file of the member the gem's name is
-// served from, so the file agrees with the line a client read; no other member is asked.
+// served from (owner), so the file agrees with the line a client read; no other member is asked.
 func (f *Format) handleVirtualFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, r names.Full,
 	serve func(context.Context, *formats.Request, http.ResponseWriter) error,
 ) error {

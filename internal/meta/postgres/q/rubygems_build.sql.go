@@ -32,7 +32,8 @@ type RubyGemsBuildRow struct {
 
 // The statements of the built index of a virtual RubyGems repository and of a remote with delivery rules (internal/formatdata/rubygems;
 // formats/rubygems.md R-GEMS-020): the build's row and its files, a failed build, the delay that keeps rubygems.virtual_index_interval
-// between two builds, the claims a build depends on, and a member's state a build is made from.
+// between two builds, the claims a build depends on, and a member's state a build is made from; the member each name of a build was taken
+// from, and the virtual repositories a change of a member reaches.
 // The build of a repository (R-GEMS-020): no row for a repository never built.
 func (q *Queries) RubyGemsBuild(ctx context.Context, repoID int64) ([]RubyGemsBuildRow, error) {
 	rows, err := q.db.Query(ctx, rubyGemsBuild, repoID)
@@ -115,6 +116,36 @@ func (q *Queries) RubyGemsBuildFiles(ctx context.Context, repoID int64) ([]RubyG
 	return items, nil
 }
 
+const rubyGemsBuildNameMember = `-- name: RubyGemsBuildNameMember :many
+SELECT member_id FROM rubygems_build_names WHERE repo_id = $1::bigint AND name = $2::text
+`
+
+type RubyGemsBuildNameMemberParams struct {
+	RepoID int64
+	Name   string
+}
+
+// The member a name of a repository's build was taken from (R-GEMS-019): no row for a name the build does not list.
+func (q *Queries) RubyGemsBuildNameMember(ctx context.Context, arg RubyGemsBuildNameMemberParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, rubyGemsBuildNameMember, arg.RepoID, arg.Name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var member_id int64
+		if err := rows.Scan(&member_id); err != nil {
+			return nil, err
+		}
+		items = append(items, member_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rubyGemsClaimsFingerprint = `-- name: RubyGemsClaimsFingerprint :one
 SELECT COALESCE(md5(string_agg(id::text || ':' || claims_version::text, ',' ORDER BY id)), '')::text
   FROM repositories WHERE format = 'rubygems'
@@ -127,6 +158,16 @@ func (q *Queries) RubyGemsClaimsFingerprint(ctx context.Context) (string, error)
 	var column_1 string
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const rubyGemsDropBuildNames = `-- name: RubyGemsDropBuildNames :exec
+DELETE FROM rubygems_build_names WHERE repo_id = $1::bigint
+`
+
+// Removes every name of a build, before a run that knows no build before it writes them all.
+func (q *Queries) RubyGemsDropBuildNames(ctx context.Context, repoID int64) error {
+	_, err := q.db.Exec(ctx, rubyGemsDropBuildNames, repoID)
+	return err
 }
 
 const rubyGemsFailBuild = `-- name: RubyGemsFailBuild :exec
@@ -201,4 +242,93 @@ func (q *Queries) RubyGemsPutBuildFile(ctx context.Context, arg RubyGemsPutBuild
 		arg.Size,
 	)
 	return err
+}
+
+const rubyGemsPutBuildNames = `-- name: RubyGemsPutBuildNames :exec
+INSERT INTO rubygems_build_names (repo_id, name, member_id)
+SELECT $1::bigint, unnest($2::text[]), unnest($3::bigint[])
+ON CONFLICT (repo_id, name) DO UPDATE SET member_id = EXCLUDED.member_id
+`
+
+type RubyGemsPutBuildNamesParams struct {
+	RepoID  int64
+	Names   []string
+	Members []int64
+}
+
+// Writes the members of names of a build, the n-th member that of the n-th name; each name is given once.
+func (q *Queries) RubyGemsPutBuildNames(ctx context.Context, arg RubyGemsPutBuildNamesParams) error {
+	_, err := q.db.Exec(ctx, rubyGemsPutBuildNames, arg.RepoID, arg.Names, arg.Members)
+	return err
+}
+
+const rubyGemsRemoveBuildNames = `-- name: RubyGemsRemoveBuildNames :exec
+DELETE FROM rubygems_build_names WHERE repo_id = $1::bigint AND name = ANY($2::text[])
+`
+
+type RubyGemsRemoveBuildNamesParams struct {
+	RepoID int64
+	Names  []string
+}
+
+// Removes the names a build no longer lists.
+func (q *Queries) RubyGemsRemoveBuildNames(ctx context.Context, arg RubyGemsRemoveBuildNamesParams) error {
+	_, err := q.db.Exec(ctx, rubyGemsRemoveBuildNames, arg.RepoID, arg.Names)
+	return err
+}
+
+const rubyGemsVirtualRepositories = `-- name: RubyGemsVirtualRepositories :many
+SELECT r.id FROM repositories r WHERE r.format = 'rubygems' AND r.class = 'virtual' ORDER BY r.id
+`
+
+// Every virtual rubygems repository, for a change of a global claim (R-REPO-023), which is in effect in each.
+func (q *Queries) RubyGemsVirtualRepositories(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.Query(ctx, rubyGemsVirtualRepositories)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rubyGemsVirtualsOfMember = `-- name: RubyGemsVirtualsOfMember :many
+WITH RECURSIVE up(id) AS (
+    SELECT vm.virtual_id FROM virtual_members vm WHERE vm.member_id = $1::bigint
+  UNION
+    SELECT vm.virtual_id FROM virtual_members vm JOIN up ON up.id = vm.member_id
+)
+SELECT v.id AS virtual_id FROM up JOIN repositories v ON v.id = up.id WHERE v.format = 'rubygems' ORDER BY v.id
+`
+
+// The virtual rubygems repositories that contain a repository, directly or through nested virtual repositories (R-REPO-018). The
+// recursion keeps each repository once (UNION), so it ends also on a cycle, which a save refuses.
+func (q *Queries) RubyGemsVirtualsOfMember(ctx context.Context, memberID int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, rubyGemsVirtualsOfMember, memberID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var virtual_id int64
+		if err := rows.Scan(&virtual_id); err != nil {
+			return nil, err
+		}
+		items = append(items, virtual_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

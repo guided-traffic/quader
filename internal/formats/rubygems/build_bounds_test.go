@@ -199,7 +199,7 @@ func TestR_GEMS_020_AStateThatDoesNotReadCostsOneWholeRun(t *testing.T) {
 
 	for _, err := range []error{errors.New("the store is away"), io.ErrUnexpectedEOF} {
 		st := brokenState{twin: fx.t, state: state, err: err}
-		if got := RunIndex(context.Background(), st, fx, bvID, false, 0, fx.now); !errors.Is(got, err) {
+		if got := RunIndex(context.Background(), st, fx, bvID, false, fx.now); !errors.Is(got, err) {
 			t.Errorf("a store that fails with %v: %v", err, got)
 		}
 		if now, _, _ := fx.t.Build(context.Background(), bvID); now.Files[rows.BuildState].SHA256 != state {
@@ -219,7 +219,7 @@ func TestR_GEMS_020_AStateThatDoesNotReadCostsOneWholeRun(t *testing.T) {
 		b.Files[rows.BuildState] = rows.Blob{SHA256: state, Size: int64(len(bad))}
 		var logs bytes.Buffer
 		ctx := observability.ContextWithLogger(context.Background(), slog.New(slog.NewTextHandler(&logs, nil)))
-		if err := RunIndex(ctx, fx.t, fx, bvID, false, 0, fx.now.AddDate(0, 0, 1)); err != nil {
+		if err := RunIndex(ctx, fx.t, fx, bvID, false, fx.now.AddDate(0, 0, 1)); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		whole, _, _ := fx.t.Build(ctx, bvID)
@@ -245,7 +245,7 @@ func TestR_GEMS_016_ALineOfAnUpstreamTooLongToReadIsPassed(t *testing.T) {
 	fx.upstream(doc)
 	var logs bytes.Buffer
 	ctx := observability.ContextWithLogger(context.Background(), slog.New(slog.NewTextHandler(&logs, nil)))
-	if err := RunIndex(ctx, fx.t, fx, bvID, false, 0, fx.now); err != nil {
+	if err := RunIndex(ctx, fx.t, fx, bvID, false, fx.now); err != nil {
 		t.Fatal(err)
 	}
 	b, _, _ := fx.t.Build(ctx, bvID)
@@ -287,7 +287,7 @@ func TestR_GEMS_016_AVersionsPastTheMostABuildReadsLeavesTheOldBuild(t *testing.
 	}
 	refused := func(name string, whole bool) {
 		t.Helper()
-		err := RunIndex(context.Background(), fx.t, fx, bvID, whole, 0, fx.now)
+		err := RunIndex(context.Background(), fx.t, fx, bvID, whole, fx.now)
 		now, _, _ := fx.t.Build(context.Background(), bvID)
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeContentRefused || now.Failure != "A member's versions is larger than the most a build reads." {
 			t.Errorf("%s: %v, recorded %q", name, err, now.Failure)
@@ -303,7 +303,7 @@ func TestR_GEMS_016_AVersionsPastTheMostABuildReadsLeavesTheOldBuild(t *testing.
 	fx.upstream(up + "rack 1.0,2.0 " + upMD5 + "\n")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := RunIndex(ctx, fx.t, fx, bvID, false, 0, fx.now); !errors.Is(err, context.Canceled) {
+	if err := RunIndex(ctx, fx.t, fx, bvID, false, fx.now); !errors.Is(err, context.Canceled) {
 		t.Errorf("a cancelled run: %v", err)
 	}
 	if b = fx.run(); b.Cursors[0].Entries != 10 {

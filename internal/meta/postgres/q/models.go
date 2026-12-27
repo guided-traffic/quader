@@ -2791,6 +2791,12 @@ type RubygemsBuildFile struct {
 	Size       int64
 }
 
+type RubygemsBuildName struct {
+	RepoID   int64
+	Name     string
+	MemberID int64
+}
+
 type RubygemsFile struct {
 	RepoID       int64
 	NameFold     string

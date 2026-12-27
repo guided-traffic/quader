@@ -23,7 +23,8 @@ type Store interface {
 	// PutFile records a stored file as live in tx; a tombstone of the same name, version and platform becomes live with it. A live file is
 	// refused, unless it is these bytes and Quader had not read them (R-GEMS-017): the row then takes what a second read found.
 	PutFile(ctx context.Context, tx formats.Tx, f rows.File) error
-	// SetInfoMD5 writes the MD5 of the gem's info as served in tx ("" for a gem none of whose files is listed).
+	// SetInfoMD5 writes the MD5 of the gem's info as served in tx ("" for a gem none of whose files is listed) and enqueues in tx the
+	// builds of the virtual repositories that contain the repository (R-GEMS-020).
 	SetInfoMD5(ctx context.Context, tx formats.Tx, repoID int64, fold, md5 string) error
 	// SetYank sets the yank of the live files of a version that c names in tx, which holds the gem's lock, and records
 	// package.metadata_changed with the change yank or unyank (R-GEMS-012). changed is false when each of them held the yank and the reason
@@ -67,14 +68,16 @@ type Store interface {
 
 	// Build reads the build of a repository; found is false for a repository whose build was never asked for.
 	Build(ctx context.Context, repoID int64) (b rows.Build, found bool, err error)
-	// PutBuild stores a build: its row with b's state and cursors, and each file given read whole from its reader, in one commit. A file
-	// not given keeps the blob the build stored before.
-	PutBuild(ctx context.Context, b rows.Build, files map[string]io.Reader) error
+	// PutBuild stores a build: its row with b's state and cursors, each file given read whole from its reader, and the members of the
+	// names given, in one commit. A file not given keeps the blob the build stored before, a name not given its member.
+	PutBuild(ctx context.Context, b rows.Build, files map[string]io.Reader, names rows.NameMembers) error
+	// BuildMember is the member the build of a virtual repository took a name from; ok is false for a name it does not list.
+	BuildMember(ctx context.Context, repoID int64, name string) (member int64, ok bool, err error)
 	// FailBuild records that the build of a state failed for reason; the build stored before stays served.
 	FailBuild(ctx context.Context, repoID int64, fingerprint, reason string) error
-	// RequestBuild enqueues the job rubygems-index of a repository, after the delay that keeps rubygems.virtual_index_interval since its
-	// last build.
-	RequestBuild(ctx context.Context, repoID int64) error
+	// RequestBuild enqueues the job rubygems-index of a repository for a read that found its members moved on: after the delay that keeps
+	// rubygems.virtual_index_interval since its last build, without delay where now is set.
+	RequestBuild(ctx context.Context, repoID int64, now bool) error
 	// ClaimsFingerprint is a digest of the claims of every RubyGems repository: a change of one changes which member a name comes from.
 	ClaimsFingerprint(ctx context.Context) (string, error)
 	// StoredBlob is the blob of the document a remote stores at path, unread; found is false when it stores none.

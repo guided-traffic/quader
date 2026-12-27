@@ -153,8 +153,11 @@ func fileRow(f rows.File) q.RubyGemsPutFileParams {
 	}
 }
 
-// SetInfoMD5 implements the port.
+// SetInfoMD5 implements the port. Every change of a local repository's list ends here (a push, a yank and its withdrawal, of one
+// platform's file too, a deletion, a restore, a copy), so it is the one place that asks for the builds of the virtual repositories above
+// it (R-GEMS-020, Q-GEMS-19940).
 func (s *Store) SetInfoMD5(ctx context.Context, tx meta.Tx, repoID int64, fold, md5 string) error {
+	s.listChanged(tx, repoID)
 	return s.run(ctx, tx, func(qs *q.Queries) error {
 		n, err := qs.RubyGemsSetInfoMD5(ctx, q.RubyGemsSetInfoMD5Params{InfoMd5: md5, RepoID: repoID, NameFold: fold})
 		if err == nil && n == 0 {

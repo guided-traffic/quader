@@ -10,11 +10,13 @@ import (
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	ollamadata "github.com/guided-traffic/quader/internal/formatdata/ollama"
 	rpmdata "github.com/guided-traffic/quader/internal/formatdata/rpm"
+	rubygemsdata "github.com/guided-traffic/quader/internal/formatdata/rubygems"
 	terraformdata "github.com/guided-traffic/quader/internal/formatdata/terraform"
 	"github.com/guided-traffic/quader/internal/formats"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	ollamaformat "github.com/guided-traffic/quader/internal/formats/ollama"
 	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
+	rubygemsformat "github.com/guided-traffic/quader/internal/formats/rubygems"
 	terraformformat "github.com/guided-traffic/quader/internal/formats/terraform"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -42,7 +44,8 @@ var repoKeyHooks struct {
 }
 
 // bindProcessHooks makes the process's hooks follow the data ports and the custody of a replica: the creation hooks of the formats with
-// signing keys, Terraform's and Ollama's, Debian's hooks of removed keys and changed claims, and RPM's of a change of the folder depth.
+// signing keys, Terraform's and Ollama's, Debian's hooks of removed keys and changed claims, RPM's of a change of the folder depth, and RubyGems'
+// of a new repository and changed claims.
 // A composition of ports for one task of its own (migrationDocuments, the restore's item store) does not call it, so it never takes them
 // over; the commands of a restore bind what the journal's replay reaches with BindReplayHooks.
 func bindProcessHooks(ports map[formats.ID]any, custody *repokeys.Custody) error {
@@ -50,14 +53,16 @@ func bindProcessHooks(ports map[formats.ID]any, custody *repokeys.Custody) error
 	tf, okTF := ports[terraformformat.ID].(*terraformdata.Store)
 	oll, okOll := ports[ollamaformat.ID].(*ollamadata.Store)
 	rpm, okRPM := ports[rpmformat.ID].(*rpmdata.Store)
-	if !okDeb || !okTF || !okOll || !okRPM {
-		return fmt.Errorf("formats: the hooks need the data ports of deb, terraform, ollama and rpm")
+	gems, okGems := ports[rubygemsformat.ID].(*rubygemsdata.Store)
+	if !okDeb || !okTF || !okOll || !okRPM || !okGems {
+		return fmt.Errorf("formats: the hooks need the data ports of deb, terraform, ollama, rpm and rubygems")
 	}
 	bindDebHooks(deb)
 	bindTerraformCreateHook(tf)
 	bindOllamaCreateHook(oll)
 	rpmHook.store.Store(rpm)
 	bindRPMClaimsHook()
+	bindRubyGemsHooks(gems)
 	return bindRepoKeys(ports, custody)
 }
 
