@@ -807,12 +807,13 @@ export async function seedProjectsAndRepositories(admin: Api): Promise<void> {
     const terms = r.termsAccepted ? `?termsAccepted=${r.termsAccepted}` : '';
     const res = await admin.post(`/api/v1/projects/${r.project}/repositories${terms}`, body);
     await expectStatus(res, [201, 409], `create repository ${r.project}/${r.key}`);
+    // First: every other change of a remote may start a background read of its upstream, which an offline one answers from its cache.
+    if (res.status() === 409 && publicRemotes.includes(r)) await setAvailability(admin, r, 'offline');
     if (res.status() === 409 && r.downloadOnProbe !== undefined) {
       // A database of an earlier run holds the repository without the setting: it is set, as the seed's pictures need it.
       const set = await admin.patch(`/api/v1/projects/${r.project}/repositories/${r.key}`, { remote: { downloadOnProbe: r.downloadOnProbe } }, { 'If-Match': '*' });
       await expectStatus(set, [200], `downloadOnProbe of ${r.project}/${r.key}`);
     }
-    if (res.status() === 409 && publicRemotes.includes(r)) await setAvailability(admin, r, 'offline');
     if (res.status() === 409 && r.unlisted) {
       const set = await admin.patch(`/api/v1/projects/${r.project}/repositories/${r.key}`, { unlisted: true }, { 'If-Match': '*' });
       await expectStatus(set, [200], `unlisted of ${r.project}/${r.key}`);
@@ -854,6 +855,27 @@ async function setAvailability(admin: Api, r: RepoSeed, mode: 'online' | 'offlin
  */
 export async function publicRemotesOnline(admin: Api): Promise<void> {
   for (const r of publicRemotes) await setAvailability(admin, r, 'online');
+}
+
+/**
+ * Points a remote of `publicRemotes` at `url`, a repository of this installation, online, while `fetch` fills its cache through it, then
+ * back at its upstream, offline. What it stored stays: a change of the upstream makes a document stale and keeps it (R-REPO-011).
+ */
+export async function filledFrom(admin: Api, project: string, key: string, url: string, fetch: () => Promise<void>): Promise<void> {
+  const remote = `/api/v1/projects/${project}/repositories/${key}`;
+  const got = await admin.get(remote);
+  await expectStatus(got, [200], `read ${project}/${key}`);
+  const upstream = ((await got.json()) as { remote: { url: string } }).remote.url;
+  const point = async (at: string, mode: 'online' | 'offline'): Promise<void> => {
+    const res = await admin.patch(remote, { remote: { url: at, availability: { mode } } }, { 'If-Match': '*' });
+    await expectStatus(res, [200], `${project}/${key} at ${at}, ${mode}`);
+  };
+  await point(url, 'online');
+  try {
+    await fetch();
+  } finally {
+    await point(upstream, 'offline');
+  }
 }
 
 function rank(c: RepoSeed['class']): number {

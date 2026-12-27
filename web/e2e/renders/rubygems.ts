@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { APIRequestContext } from '@playwright/test';
-import { expectStatus, patient, tarEntry } from './seed';
+import { edge } from './paths';
+import { Api, expectStatus, filledFrom, patient, tarEntry } from './seed';
 
 /*
  * The gems of the renders (formats/rubygems.md R-GEMS-009, R-GEMS-012, R-GEMS-024, R-GEMS-025). The seed pushes each .gem with one POST of
@@ -247,4 +248,17 @@ export async function seedRubygems(ctx: APIRequestContext, project: string, toke
     );
     await expectStatus(yank, [200], `yank nokogiri ${what}`);
   }
+}
+
+/**
+ * Gives the remote of rubygems.org the stored `versions` a build of the virtual's index reads. A change of a member builds that index at
+ * once, and the build fetches the `versions` of a remote member that stored none (R-GEMS-020), so putting the remote online at the end of
+ * the seed asked index.rubygems.org. It stores the file of the local repository, whose gems the virtual serves from the local member
+ * already, so the virtual lists the same gems.
+ */
+export async function seedRubygemsVersions(admin: Api, ctx: APIRequestContext, project: string, token: string): Promise<void> {
+  await filledFrom(admin, project, rubygemsRepos.remote, `${edge}/api/rubygems/${project}/${rubygemsRepos.local}/`, async () => {
+    const res = await patient(() => ctx.get(`/api/rubygems/${project}/${rubygemsRepos.remote}/versions`, { headers: { Authorization: `Bearer ${token}` } }));
+    await expectStatus(res, [200], `versions through ${rubygemsRepos.remote}`);
+  });
 }

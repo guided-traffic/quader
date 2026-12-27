@@ -716,13 +716,14 @@ server it finds running keeps its own watch). Then Playwright with
    a call no walk answers is answered 502 `egress_denied` at once, and the screen fails with the call and the host, whatever it expects
    ([egress.ts](../../web/e2e/renders/egress.ts)).
 
-   | What asked the internet (full pass of 2026-12-15) | Answered by |
+   | What asked the internet | Answered by |
    |---|---|
    | `galaxy`'s tab Upstream: its first level, Galaxy's namespaces, as it opens and in the README walk | `readmeTab('ansible')`, `answerGalaxy` as `answers`; `upstream/levels` in the README walks |
    | `nuget-org`'s tab Upstream: its capabilities, nuget.org's service index, as it opens | `readmeTab('nuget')` as `answers` |
    | An image's dry-run copy into `base-images`, which shares `containers` with the Docker Hub remote (R-REPO-048) | the walk copies into `image-source` |
    | The teardown's run of `vuln-sync-grype-db` | skipped for a backend the run started |
    | `npmjs`'s package `gitlab-ai-provider`, read again by the tab's refresh in the moment a walk had removed its answers and not yet added the next ones (nightly run 49678236850) | `replaceRoutes` of [routes.ts](../../web/e2e/renders/routes.ts) in `answerNpm` and the README walks' `answer`: the new answers first, then the old ones go; a walk that ends on an upstream's answer leaves the page first (`leaveRoutes`), [Q-UI-2176](../spec/api-and-ui.md#q-ui-2176--a-walk-replaces-its-answers-with-no-moment-without-them) |
+   | The build of the virtual `gems` when the seed puts its member `rubygems` online: the `versions` of a remote member that stored none (R-GEMS-020) | the remote stores the `versions` of `gems-local` while the seed runs (`seedRubygemsVersions` of [rubygems.ts](../../web/e2e/renders/rubygems.ts), `filledFrom` of [seed.ts](../../web/e2e/renders/seed.ts)) |
    | `npmjs`'s package `lodash`, the README walk's lookup at 1,024 px, which its route did not answer for 15 s (CI run 50255785821, part 3) | not known ([H-4189](../spec/api-and-ui.md#h-4189--why-a-call-a-walk-routes-went-unanswered-and-reached-the-server-is-not-known)); since Q-UI-2381 refused, and the screen fails with the call |
 
 5. **The layout checks** ([renders/layout.ts](../../web/e2e/renders/layout.ts), R-UI-170 to R-UI-176,

@@ -34,6 +34,7 @@ import { seedBastion, seedDistribution } from './bastions';
 import { awaitBastionCatalogue } from './bastion-gui';
 import { removeCachedSources, seedCachedVersions } from './cached';
 import { seedCranCloud } from './cran';
+import { seedRubygemsVersions } from './rubygems';
 import { seedHexCache } from './hex';
 import { seedDebDocs } from './debdocs';
 import { seedDeprecations } from './deprecations';
@@ -262,7 +263,7 @@ async function plainUserToken(browser: Browser): Promise<void> {
 
 /**
  * The power user's packages and files, with a personal access token of an hour that is revoked afterwards; returns the wait for the
- * downloads through its link. The break-glass account points the remote of CRAN's cloud mirror at its fill (seedCranCloud).
+ * downloads through its link. The break-glass account points the remotes of CRAN's cloud mirror and of rubygems.org at their fill (filledFrom).
  */
 async function publishAsPowerUser(browser: Browser, admin: Api): Promise<LinkDownloads> {
   const context = await browser.newContext({ baseURL: edge, ignoreHTTPSErrors: true, storageState: authFile('power') });
@@ -283,6 +284,8 @@ async function publishAsPowerUser(browser: Browser, admin: Api): Promise<LinkDow
       await seedCachedVersions(context.request, edge, value);
       // After the CRAN uploads beside the offline remote, which then stores no index (R-REPO-048 step 3).
       await seedCranCloud(admin, context.request, otherProject, value);
+      // After the gems, whose list the remote of rubygems.org stores before it goes online (rubygems.ts).
+      await seedRubygemsVersions(admin, context.request, otherProject, value);
       // After the Hex releases: the remote of hex-local in the main project fetches two of them (hex.ts).
       await seedHexCache(admin, context.request, otherProject, mainProject, value);
       // A second cached tag of the remote model, pulled after the first while its source stands (ollama-cleanup.ts).

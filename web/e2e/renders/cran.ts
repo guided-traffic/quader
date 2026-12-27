@@ -1,7 +1,7 @@
 import { APIRequestContext } from '@playwright/test';
 import { zipArchive } from './advisories';
 import { edge } from './paths';
-import { Api, cachedSources, expectStatus, patient, tarEntry, tarGz } from './seed';
+import { Api, cachedSources, expectStatus, filledFrom, patient, tarEntry, tarGz } from './seed';
 import { cranCloudRepos } from './upstream';
 
 /*
@@ -233,23 +233,12 @@ export async function seedCranCloud(admin: Api, ctx: APIRequestContext, project:
   const file = `src/contrib/${name}_${version}.tar.gz`;
   await put(ctx, project, cachedSources.cran, file, ggplot2File(version), token);
   await put(ctx, project, cachedSources.cran, `src/contrib/${name}_${cranCloudCurrent}.tar.gz`, ggplot2File(cranCloudCurrent), token);
-  const remote = `/api/v1/projects/${project}/repositories/${cranCloudRepos.remote}`;
-  const got = await admin.get(remote);
-  await expectStatus(got, [200], `read ${project}/${cranCloudRepos.remote}`);
-  const upstream = ((await got.json()) as { remote: { url: string } }).remote.url;
-  const point = async (url: string, mode: 'online' | 'offline'): Promise<void> => {
-    const res = await admin.patch(remote, { remote: { url, availability: { mode } } }, { 'If-Match': '*' });
-    await expectStatus(res, [200], `${project}/${cranCloudRepos.remote} at ${url}, ${mode}`);
-  };
-  await point(`${edge}/api/cran/${project}/${cachedSources.cran}/`, 'online');
-  try {
+  await filledFrom(admin, project, cranCloudRepos.remote, `${edge}/api/cran/${project}/${cachedSources.cran}/`, async () => {
     for (const path of ['src/contrib/PACKAGES.gz', file]) {
       const res = await patient(() => ctx.get(`/api/cran/${project}/${cranCloudRepos.remote}/${path}`, { headers: auth }));
       await expectStatus(res, [200], `${path} through ${cranCloudRepos.remote}`);
     }
-  } finally {
-    await point(upstream, 'offline');
-  }
+  });
   const repo = `${project}/${cranCloudRepos.remote}`;
   await until(60, `${name} in ${repo}`, async () => {
     const res = await ctx.get(`/api/v1/packages?format=cran&repository=${encodeURIComponent(repo)}`, { headers: auth });
