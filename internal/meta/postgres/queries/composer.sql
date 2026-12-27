@@ -13,9 +13,10 @@ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text
 -- name: ComposerPutVersion :exec
 -- Records a stored version as live. The format checked under the package's lock that the repository never took the version, so a row
 -- of it is not there.
-INSERT INTO composer_versions (repo_id, name, version_normalized, version, sort_key, sha1, sha256, entry)
+INSERT INTO composer_versions (repo_id, name, version_normalized, version, sort_key, sha1, sha256, entry, readme, readme_file)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version_normalized)::text, sqlc.arg(version)::text,
-        sqlc.arg(sort_key)::bytea, sqlc.arg(sha1)::bytea, sqlc.arg(sha256)::bytea, sqlc.arg(entry)::bytea);
+        sqlc.arg(sort_key)::bytea, sqlc.arg(sha1)::bytea, sqlc.arg(sha256)::bytea, sqlc.arg(entry)::bytea, sqlc.arg(readme)::bytea,
+        sqlc.arg(readme_file)::text);
 
 -- name: ComposerEntries :many
 -- The live versions of a package with their entries, the newest first by Composer's order: a package's documents (R-COMPOSER-005). The
@@ -49,29 +50,40 @@ UPDATE composer_versions
    AND version_normalized = sqlc.arg(version_normalized)::text AND state = 'trashed';
 
 -- name: ComposerCopyVersion :execrows
--- Records a version a copy stored in the target repository (R-COMPOSER-013, Q-COMPOSER-35): the source's live row with its digests and
--- its dates, and its entry or the one the format gives in its place (a remote's version promoted into a local), under the target. The
+-- Records a version a copy stored in the target repository (R-COMPOSER-013, Q-COMPOSER-35): the source's live row with its digests, its
+-- README and its dates, and its entry or the one the format gives in its place (a remote's version promoted into a local), under the target. The
 -- format checked under the package's lock that the target never took the version, so no row of it is there; no row is written when the
 -- source holds no live row of the version.
-INSERT INTO composer_versions (repo_id, name, version_normalized, version, sort_key, sha1, sha256, entry, published_at)
+INSERT INTO composer_versions (repo_id, name, version_normalized, version, sort_key, sha1, sha256, entry, readme, readme_file,
+                               published_at)
 SELECT sqlc.arg(to_repo_id)::bigint, s.name, s.version_normalized, s.version, s.sort_key, s.sha1, s.sha256,
-       COALESCE(sqlc.narg(entry)::bytea, s.entry), s.published_at
+       COALESCE(sqlc.narg(entry)::bytea, s.entry), s.readme, s.readme_file, s.published_at
 FROM composer_versions s
 WHERE s.repo_id = sqlc.arg(from_repo_id)::bigint AND s.name = sqlc.arg(name)::text
   AND s.version_normalized = sqlc.arg(version_normalized)::text AND s.state = 'live';
 
 -- name: ComposerPutRemoteVersion :exec
 -- Records a version a remote stored as live (R-COMPOSER-016): a new row, a tombstone or a trashed row the upstream lists again revived,
--- or the row of a dev version whose later archive the remote stored updated, with the upstream's entry as it came. published_at is the
+-- or the row of a dev version whose later archive the remote stored updated, with the upstream's entry as it came and the archive's
+-- README. published_at is the
 -- upstream's time of the version where it names one (published_unix, whole seconds since the epoch, as Composer's times are), else the
 -- time it was stored (published_unix 0); the data port carries no driver type (R-ARCH-002).
-INSERT INTO composer_versions (repo_id, name, version_normalized, version, sort_key, sha1, sha256, entry, published_at)
+INSERT INTO composer_versions (repo_id, name, version_normalized, version, sort_key, sha1, sha256, entry, readme, readme_file,
+                               published_at)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(version_normalized)::text, sqlc.arg(version)::text,
-        sqlc.arg(sort_key)::bytea, sqlc.arg(sha1)::bytea, sqlc.arg(sha256)::bytea, sqlc.arg(entry)::bytea,
-        COALESCE(to_timestamp(NULLIF(sqlc.arg(published_unix)::bigint, 0)), now()))
+        sqlc.arg(sort_key)::bytea, sqlc.arg(sha1)::bytea, sqlc.arg(sha256)::bytea, sqlc.arg(entry)::bytea, sqlc.arg(readme)::bytea,
+        sqlc.arg(readme_file)::text, COALESCE(to_timestamp(NULLIF(sqlc.arg(published_unix)::bigint, 0)), now()))
 ON CONFLICT (repo_id, name, version_normalized) DO UPDATE
    SET version = EXCLUDED.version, sort_key = EXCLUDED.sort_key, sha1 = EXCLUDED.sha1, sha256 = EXCLUDED.sha256, entry = EXCLUDED.entry,
-       published_at = EXCLUDED.published_at, state = 'live', removed_at = NULL, changed_at = now();
+       readme = EXCLUDED.readme, readme_file = EXCLUDED.readme_file, published_at = EXCLUDED.published_at, state = 'live', removed_at = NULL, changed_at = now();
+
+-- name: ComposerSetRemoteReadme :exec
+-- Sets the README of a remote's live version as a second read of its stored archive found it (storage.md Q-STOR-8750); a version whose row
+-- names another archive by now (a dev version whose branch moved) keeps its own.
+UPDATE composer_versions
+   SET readme = sqlc.arg(readme)::bytea, readme_file = sqlc.arg(readme_file)::text
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text
+   AND version_normalized = sqlc.arg(version_normalized)::text AND sha256 = sqlc.arg(sha256)::bytea AND state = 'live';
 
 -- name: ComposerVersionsBySHA256 :many
 -- The versions of a package whose rows name the archive of the SHA-256 and are no tombstones, normalized and as written: the format
@@ -139,13 +151,14 @@ SELECT pv.id, c.entry
  WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]) AND c.state = 'live';
 
 -- name: ComposerViewVersions :many
--- What the screens show of package versions by their ids (formats/composer.md R-COMPOSER-025): the live row's entry, the archive's
--- digests and size (the README is read from the stored archive) and when the version was stored. A version without a live row is absent.
-SELECT pv.id, c.entry, c.sha1, c.sha256, b.size
+-- What the screens show of package versions by their ids (formats/composer.md R-COMPOSER-025), from the live row: its entry, the archive's
+-- SHA-1 and whether a README is kept with its name; the README's text only with with_readme, which a list of versions never reads. A
+-- version without a live row is absent.
+SELECT pv.id, c.entry, c.sha1, c.readme_file, octet_length(c.readme) > 0 AS has_readme,
+       (CASE WHEN sqlc.arg(with_readme)::boolean THEN c.readme ELSE ''::bytea END)::bytea AS readme
   FROM package_versions pv
   JOIN packages p ON p.id = pv.package_id
   JOIN composer_versions c ON c.repo_id = p.repo_id AND c.name = p.name AND c.version = pv.version
-  JOIN blobs b ON b.sha256 = c.sha256
  WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]) AND c.state = 'live';
 
 -- name: ComposerViewFind :many

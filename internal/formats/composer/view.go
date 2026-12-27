@@ -16,20 +16,20 @@ import (
 
 // The package screens of the format (R-COMPOSER-025): a version row is keyed by its version as uploaded and ordered by Composer's order
 // of the normalized versions (R-COMPOSER-004), and described by its row's entry (a local's members of composer.json, a remote's entry as
-// its upstream wrote it) and its stored archive's README.
+// its upstream wrote it) and the README its upload or fill read out of its archive.
 //
 //	summary  the description and the keywords; the abandoned package's deprecation with its replacement (R-COMPOSER-012)
 //	details  + the licenses; kind "composer-package"; package (name, version, type, released, the PHP it needs, homepage, support
 //	         links, authors; the branch of a dev version); dependencies (require and require-dev, each name with its constraint, the
 //	         platform packages marked); provides, replaces and conflicts (name and constraint); suggests (name and why); reference and
 //	         shasum (details by R-UI-283)
-//	facts    + whether the archive has a README (the version's page alone reads the archive)
+//	         and whether there is a README
 //	readme   + the README's text and its file's name, cut at 64 KiB
 
 // View is the format's part of the package screens.
-func (f *Format) View() formats.ViewAdapter { return viewAdapter{f: f} }
+func (f *Format) View() formats.ViewAdapter { return viewAdapter{} }
 
-type viewAdapter struct{ f *Format }
+type viewAdapter struct{}
 
 var _ formats.ViewAdapter = viewAdapter{}
 
@@ -85,10 +85,10 @@ func (viewAdapter) Find(ctx context.Context, ports formats.DataPorts, f formats.
 	return out, err
 }
 
-// Describe reads what the screens show of versions (the table at the top of this file): the rows in one statement, the abandoned marks
-// in another, and for the version's page the README out of the stored archive. A version without a live row describes nothing but its
+// Describe reads what the screens show of versions (the table at the top of this file): the rows in one statement, with the
+// README's text for the version's page, and the abandoned marks in another. A version without a live row describes nothing but its
 // package's mark.
-func (a viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
+func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
 	if len(vs) == 0 {
 		return out, nil
@@ -103,7 +103,7 @@ func (a viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs [
 			ids = append(ids, int64(v.ID))
 		}
 	}
-	rs, err := st.ViewVersions(ctx, ids)
+	rs, err := st.ViewVersions(ctx, ids, want.Has(formats.ViewDetails) && want.Has(formats.ViewReadme))
 	if err != nil {
 		return nil, err
 	}
@@ -123,9 +123,7 @@ func (a viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs [
 		}
 		d := formats.ViewData{}
 		if ok {
-			if d, err = a.describe(ctx, st, v, r, want); err != nil {
-				return nil, err
-			}
+			d = describe(v, r, want)
 		}
 		if abandoned {
 			d.Deprecation = heldDeprecation(mark)
@@ -211,26 +209,18 @@ type suggestView struct {
 }
 
 // describe is what the screens show of one version from its row.
-func (a viewAdapter) describe(ctx context.Context, st Store, v formats.ViewVersion, r rows.ViewVersion, want formats.ViewFields) (formats.ViewData, error) {
+func describe(v formats.ViewVersion, r rows.ViewVersion, want formats.ViewFields) formats.ViewData {
 	fx := entry.ReadFacts(r.Entry)
 	d := formats.ViewData{Description: fx.Description, Keywords: fx.Keywords}
 	if !want.Has(formats.ViewDetails) {
-		return d, nil
+		return d
 	}
-	d.Licenses = fx.Licenses
+	d.Licenses, d.HasReadme = fx.Licenses, r.HasReadme
 	d.Metadata = metadataOf(v, r, fx)
-	if !want.Has(formats.ViewFacts) && !want.Has(formats.ViewReadme) {
-		return d, nil
+	if want.Has(formats.ViewReadme) && r.HasReadme {
+		d.Readme, d.ReadmeFile, d.ReadmeText = string(r.Readme.Text), r.Readme.File, !markdownFile(r.Readme.File)
 	}
-	rd, found, err := st.ViewReadme(ctx, r, fx.Readme, a.f.limits())
-	if err != nil || !found {
-		return d, err
-	}
-	d.HasReadme = len(bytes.TrimSpace(rd.Text)) > 0
-	if want.Has(formats.ViewReadme) && d.HasReadme {
-		d.Readme, d.ReadmeFile, d.ReadmeText = string(rd.Text), rd.File, !markdownFile(rd.File)
-	}
-	return d, nil
+	return d
 }
 
 // metadataOf is the format's metadata of a version (the table at the top of this file).

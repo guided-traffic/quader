@@ -1074,6 +1074,8 @@ type ComposerVersion struct {
 	ChangedAt         pgtype.Timestamptz
 	State             string
 	RemovedAt         pgtype.Timestamptz
+	Readme            []byte
+	ReadmeFile        string
 }
 
 type ConanFile struct {

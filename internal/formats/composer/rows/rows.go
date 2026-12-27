@@ -31,6 +31,8 @@ type Version struct {
 	// Entry is the JSON object of the composer.json members the version's entry keeps (Q-COMPOSER-15) in composer.json's order, without
 	// name, and time in UTC (R-COMPOSER-005).
 	Entry []byte
+	// Readme is the README read out of the archive (R-COMPOSER-025), zero for none; a read of the row leaves it out.
+	Readme Readme
 	// State is StateLive, StateTrashed or StateDeleted; a write records StateLive.
 	State string
 	// PublishedAt is when the version was stored, the entry's published-time; a write sets it to the transaction's time.
@@ -75,20 +77,18 @@ type PackageKey struct {
 	Name   string
 }
 
-// ViewVersion is what the package screens read of a version's live row (R-COMPOSER-025): its generic version's id, its entry and its
-// archive's digests and size.
+// ViewVersion is what the package screens read of a version's live row (R-COMPOSER-025): its generic version's id, its entry, its
+// archive's SHA-1, and whether a README is kept, whose text is read where asked.
 type ViewVersion struct {
-	ID     int64
-	Entry  []byte
-	SHA1   [20]byte
-	SHA256 [32]byte
-	Size   int64
+	ID        int64
+	Entry     []byte
+	SHA1      [20]byte
+	Readme    Readme
+	HasReadme bool
 }
 
-// Readme is a version's README read from its archive: at most 64 KiB of the file's bytes, its name below the package's root, and whether
-// the file is longer.
+// Readme is a version's README read from its archive: at most 64 KiB of the file's bytes, and its name below the package's root.
 type Readme struct {
 	Text []byte
 	File string
-	Cut  bool
 }

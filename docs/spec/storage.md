@@ -14164,11 +14164,11 @@ queues the target's index build). What a publish queues for the target is queued
 - A copy from a generic repository, or from a repository of another format, into a format's repository is refused (`422 not_a_package`,
   [Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
 - A file of a remote that an upload would refuse is refused by the platform before the copier runs, by the mark the remote's own read left
-  ([Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)): npm, PyPI, Maven, Debian, pub and
-  RubyGems. An apk remote marks the same way, though no copy of a package exists yet (formats/alpine.md Q-APK-27). Helm's copier asks the source's row, where the remote's fill kept the same
+  ([Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)): npm, PyPI, Maven, Debian, pub,
+  RubyGems, Cargo and Composer. An apk remote marks the same way, though no copy of a package exists yet (formats/alpine.md Q-APK-27). Helm's copier asks the source's row, where the remote's fill kept the same
   ([Q-HELM-901](formats/helm.md#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take)), and reads the provenance file it brings
   ([Q-HELM-900](formats/helm.md#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive)). Composer's and Cargo's
-  remotes read no archive ([H-5049](../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated)).
+  remotes do not compare the upstream's entry or line with the archive ([H-5049](../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated)).
 - Where the source's rows lack what the target needs (a remote's cache of a format that keeps no rows per file), the copier may read the
   stored file through the host. The platform reads no byte.
 
@@ -16471,7 +16471,9 @@ options below; it stands until the owner objects.
 npm ([describe.go](../../internal/formatdata/npm/describe.go)) and Debian ([remote_fill.go](../../internal/formats/deb/remote_fill.go)),
 beside those of pub and RubyGems, and since 2026-12-26 of apk
 ([Q-APK-16631](formats/alpine.md#q-apk-16631--a-fetched-package-an-upload-would-refuse-for-its-entry-is-served-and-marked-and-its-texts-are-not-kept))
-and of RPM ([Q-RPM-20110](formats/rpm.md#q-rpm-20110--a-cached-package-whose-header-does-not-read-is-stored-and-marked));
+and of RPM ([Q-RPM-20110](formats/rpm.md#q-rpm-20110--a-cached-package-whose-header-does-not-read-is-stored-and-marked)),
+since 2026-12-27 of Cargo ([Q-CARGO-20420](formats/cargo.md#q-cargo-20420--a-remotes-crate-is-described-by-its-own-cargotoml-and-readme-read-once-at-the-fill))
+and of Composer ([Q-COMPOSER-7451](formats/composer.md#q-composer-7451--a-remote-marks-an-archive-quaders-reader-refuses-not-one-whose-composerjson-says-something-else));
 `refuseUnread` of
 [formathost/copy.go](../../internal/formathost/copy.go); Conan's own check answers the same code. Tests: unit
 `TestR_STOR_019_AFileItsRemoteCouldNotReadIsNotCopied`, `TestR_PYPI_013_AFileAnUploadWouldRefuseIsMarked`,
@@ -16561,7 +16563,7 @@ flowchart LR
   `taken`, `unread` or `refused`.
 
 **Applied in the spec:** R-STOR-019, R-ARCH-008, R-ARCH-010, R-OPS-019, R-NPM-050, R-GEMS-017, R-DEB-037, R-PYPI-013, R-MVN-014, R-PUB-016,
-R-APK-015, R-RPM-016.
+R-APK-015, R-RPM-016, R-CARGO-015, R-COMPOSER-016.
 
 ### Q-STOR-9110 · A post-restore switches the links off unless it found every copy
 

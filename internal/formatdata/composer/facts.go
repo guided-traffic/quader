@@ -1,17 +1,13 @@
 package composer
 
 import (
-	"bytes"
 	"context"
-	"io"
 	"math"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/formats/composer/archive"
 	"github.com/guided-traffic/quader/internal/formats/composer/entry"
 	"github.com/guided-traffic/quader/internal/formats/composer/rows"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
@@ -22,14 +18,10 @@ import (
 
 // What the Composer format reads of a stored version beyond its row (formats/composer.md R-COMPOSER-025, R-COMPOSER-026): the packages
 // its entry requires and the PHP it runs on, written where the version is (an upload, a fill, a copy) and by the task describe for what
-// a restore left without rows; the statements of the package screens over the version's row; and the README out of its stored archive.
+// a restore left without rows; and the statements of the package screens over the version's row.
 
 // kindRequire is the kind of a dependency row: Composer's require, the one list that reaches a consumer of the package.
 const kindRequire = "require"
-
-// maxReadmeArchive is the largest stored archive whose README the screens read: the archive is read whole into memory, verified against
-// its digest, and the untrusted zip reader walks it there; a larger one shows no README (H-4278).
-const maxReadmeArchive = 16 << 20
 
 // Dependencies reads the packages a version requires from its entry (R-API-086, R-COMPOSER-026): one row per member of require, the
 // package by its name in lower case (R-COMPOSER-003) and the range its constraint as written. A platform package (php, ext-…) is held by
@@ -110,18 +102,19 @@ func (s *Store) PutVersionFacts(ctx context.Context, tx meta.Tx, versionID int64
 }
 
 // ViewVersions implements the port.
-func (s *Store) ViewVersions(ctx context.Context, ids []int64) ([]rows.ViewVersion, error) {
+func (s *Store) ViewVersions(ctx context.Context, ids []int64, readme bool) ([]rows.ViewVersion, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
 	var out []rows.ViewVersion
 	err := s.run(ctx, nil, func(qs *q.Queries) error {
-		rs, err := qs.ComposerViewVersions(ctx, ids)
+		rs, err := qs.ComposerViewVersions(ctx, q.ComposerViewVersionsParams{Ids: ids, WithReadme: readme})
 		out = make([]rows.ViewVersion, len(rs))
 		for i, r := range rs {
-			out[i] = rows.ViewVersion{ID: r.ID, Entry: r.Entry, Size: r.Size}
+			out[i] = rows.ViewVersion{
+				ID: r.ID, Entry: r.Entry, HasReadme: r.HasReadme, Readme: rows.Readme{Text: r.Readme, File: r.ReadmeFile},
+			}
 			copy(out[i].SHA1[:], r.Sha1)
-			copy(out[i].SHA256[:], r.Sha256)
 		}
 		return err
 	})
@@ -144,30 +137,4 @@ func (s *Store) ViewFind(ctx context.Context, repos []string, text, keyword stri
 		return err
 	})
 	return out, err
-}
-
-// ViewReadme implements the port: the archive is read whole from the blob store, a full read verified as every one is (R-STOR-013), and
-// the README read out of it within lim (archive.ReadReadme). An archive larger than maxReadmeArchive, one the store does not hold whole
-// and one the reader refuses have none; a store that fails is an error, so that a failure is never shown as a missing README.
-func (s *Store) ViewReadme(ctx context.Context, v rows.ViewVersion, named string, lim untrusted.Limits) (rows.Readme, bool, error) {
-	if s.o.Blobs == nil || v.Size <= 0 || v.Size > maxReadmeArchive {
-		return rows.Readme{}, false, nil
-	}
-	rc, err := s.o.Blobs.Open(ctx, v.SHA256, v.Size)
-	if err != nil {
-		return rows.Readme{}, false, err
-	}
-	defer func() { _ = rc.Close() }()
-	body, err := io.ReadAll(io.LimitReader(rc, v.Size+1))
-	if err != nil {
-		return rows.Readme{}, false, err
-	}
-	if int64(len(body)) != v.Size {
-		return rows.Readme{}, false, nil
-	}
-	r, found, err := archive.ReadReadme(ctx, bytes.NewReader(body), v.Size, lim, named)
-	if err != nil || !found {
-		return rows.Readme{}, false, err
-	}
-	return rows.Readme{Text: r.Text, File: r.File, Cut: r.Cut}, true, nil
 }

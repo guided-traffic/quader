@@ -6,12 +6,11 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/composer/rows"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // Store is the format's data port (Q-ARCH-193): the tables composer_versions and composer_abandoned and a remote's stored documents,
 // implemented by internal/formatdata/composer and bound by the composition root. The storage, removal, restore and copy hooks write
-// through it in the items' transaction; the upload, the documents, the package view and its README read through it. Where a method takes a
+// through it in the items' transaction; the upload, the documents and the package view read through it. Where a method takes a
 // transaction, a nil one reads in a transaction of its own.
 type Store interface {
 	// Version reads the row of a version by the package's name and the normalized version, in any state; found is false for a version
@@ -39,6 +38,9 @@ type Store interface {
 	// PutRemoteVersion records a version a remote stored as live in tx (R-COMPOSER-016): a new row, a tombstone the upstream lists again
 	// revived, or the row of a dev version whose later archive it stored updated, each with the upstream's entry as it came.
 	PutRemoteVersion(ctx context.Context, tx formats.Tx, v rows.Version) error
+	// SetRemoteReadme writes the README of a remote's live version in tx, as a second read of its archive of the SHA-256 found it (storage.md
+	// Q-STOR-8750); a version whose row names another archive keeps its own.
+	SetRemoteReadme(ctx context.Context, tx formats.Tx, repoID int64, name, normalized string, sha256 [32]byte, readme rows.Readme) error
 	// VersionsBySHA256 lists the versions of a package whose rows name the archive of the SHA-256, live or in the trash: none for an
 	// earlier archive of a dev version, which no row names any more, two for two versions of one upstream archive (Q-COMPOSER-55).
 	VersionsBySHA256(ctx context.Context, tx formats.Tx, repoID int64, name string, sha256 [32]byte) ([]rows.Named, error)
@@ -60,14 +62,12 @@ type Store interface {
 	// PutVersionFacts writes, in tx, the rows of the PHP a version runs on (package_runtimes) and of the packages it requires
 	// (package_dependencies), read from its entry (R-COMPOSER-026).
 	PutVersionFacts(ctx context.Context, tx formats.Tx, versionID int64, entry []byte) error
-	// ViewVersions reads the live rows of package versions by their generic ids (R-COMPOSER-025); a version without one is absent.
-	ViewVersions(ctx context.Context, ids []int64) ([]rows.ViewVersion, error)
+	// ViewVersions reads the live rows of package versions by their generic ids (R-COMPOSER-025), the README's text only with readme; a
+	// version without one is absent.
+	ViewVersions(ctx context.Context, ids []int64, readme bool) ([]rows.ViewVersion, error)
 	// ViewFind returns the ids of at most limit versions of the repositories (by key) whose description contains text in any case or
 	// whose keywords hold keyword; exactly one of the two is set (R-API-062).
 	ViewFind(ctx context.Context, repos []string, text, keyword string, limit int) ([]int64, error)
-	// ViewReadme reads the README of a version's stored archive within lim: the file named, else README.md (R-COMPOSER-025); found is
-	// false for an archive without one.
-	ViewReadme(ctx context.Context, v rows.ViewVersion, named string, lim untrusted.Limits) (r rows.Readme, found bool, err error)
 }
 
 // portOf asserts the data port a hook or a handler was handed.

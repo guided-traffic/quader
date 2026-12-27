@@ -106,9 +106,10 @@ func (q *Queries) ComposerClearAbandoned(ctx context.Context, arg ComposerClearA
 }
 
 const composerCopyVersion = `-- name: ComposerCopyVersion :execrows
-INSERT INTO composer_versions (repo_id, name, version_normalized, version, sort_key, sha1, sha256, entry, published_at)
+INSERT INTO composer_versions (repo_id, name, version_normalized, version, sort_key, sha1, sha256, entry, readme, readme_file,
+                               published_at)
 SELECT $1::bigint, s.name, s.version_normalized, s.version, s.sort_key, s.sha1, s.sha256,
-       COALESCE($2::bytea, s.entry), s.published_at
+       COALESCE($2::bytea, s.entry), s.readme, s.readme_file, s.published_at
 FROM composer_versions s
 WHERE s.repo_id = $3::bigint AND s.name = $4::text
   AND s.version_normalized = $5::text AND s.state = 'live'
@@ -122,8 +123,8 @@ type ComposerCopyVersionParams struct {
 	VersionNormalized string
 }
 
-// Records a version a copy stored in the target repository (R-COMPOSER-013, Q-COMPOSER-35): the source's live row with its digests and
-// its dates, and its entry or the one the format gives in its place (a remote's version promoted into a local), under the target. The
+// Records a version a copy stored in the target repository (R-COMPOSER-013, Q-COMPOSER-35): the source's live row with its digests, its
+// README and its dates, and its entry or the one the format gives in its place (a remote's version promoted into a local), under the target. The
 // format checked under the package's lock that the target never took the version, so no row of it is there; no row is written when the
 // source holds no live row of the version.
 func (q *Queries) ComposerCopyVersion(ctx context.Context, arg ComposerCopyVersionParams) (int64, error) {
@@ -193,13 +194,14 @@ func (q *Queries) ComposerEntries(ctx context.Context, arg ComposerEntriesParams
 }
 
 const composerPutRemoteVersion = `-- name: ComposerPutRemoteVersion :exec
-INSERT INTO composer_versions (repo_id, name, version_normalized, version, sort_key, sha1, sha256, entry, published_at)
+INSERT INTO composer_versions (repo_id, name, version_normalized, version, sort_key, sha1, sha256, entry, readme, readme_file,
+                               published_at)
 VALUES ($1::bigint, $2::text, $3::text, $4::text,
-        $5::bytea, $6::bytea, $7::bytea, $8::bytea,
-        COALESCE(to_timestamp(NULLIF($9::bigint, 0)), now()))
+        $5::bytea, $6::bytea, $7::bytea, $8::bytea, $9::bytea,
+        $10::text, COALESCE(to_timestamp(NULLIF($11::bigint, 0)), now()))
 ON CONFLICT (repo_id, name, version_normalized) DO UPDATE
    SET version = EXCLUDED.version, sort_key = EXCLUDED.sort_key, sha1 = EXCLUDED.sha1, sha256 = EXCLUDED.sha256, entry = EXCLUDED.entry,
-       published_at = EXCLUDED.published_at, state = 'live', removed_at = NULL, changed_at = now()
+       readme = EXCLUDED.readme, readme_file = EXCLUDED.readme_file, published_at = EXCLUDED.published_at, state = 'live', removed_at = NULL, changed_at = now()
 `
 
 type ComposerPutRemoteVersionParams struct {
@@ -211,11 +213,14 @@ type ComposerPutRemoteVersionParams struct {
 	Sha1              []byte
 	Sha256            []byte
 	Entry             []byte
+	Readme            []byte
+	ReadmeFile        string
 	PublishedUnix     int64
 }
 
 // Records a version a remote stored as live (R-COMPOSER-016): a new row, a tombstone or a trashed row the upstream lists again revived,
-// or the row of a dev version whose later archive the remote stored updated, with the upstream's entry as it came. published_at is the
+// or the row of a dev version whose later archive the remote stored updated, with the upstream's entry as it came and the archive's
+// README. published_at is the
 // upstream's time of the version where it names one (published_unix, whole seconds since the epoch, as Composer's times are), else the
 // time it was stored (published_unix 0); the data port carries no driver type (R-ARCH-002).
 func (q *Queries) ComposerPutRemoteVersion(ctx context.Context, arg ComposerPutRemoteVersionParams) error {
@@ -228,15 +233,18 @@ func (q *Queries) ComposerPutRemoteVersion(ctx context.Context, arg ComposerPutR
 		arg.Sha1,
 		arg.Sha256,
 		arg.Entry,
+		arg.Readme,
+		arg.ReadmeFile,
 		arg.PublishedUnix,
 	)
 	return err
 }
 
 const composerPutVersion = `-- name: ComposerPutVersion :exec
-INSERT INTO composer_versions (repo_id, name, version_normalized, version, sort_key, sha1, sha256, entry)
+INSERT INTO composer_versions (repo_id, name, version_normalized, version, sort_key, sha1, sha256, entry, readme, readme_file)
 VALUES ($1::bigint, $2::text, $3::text, $4::text,
-        $5::bytea, $6::bytea, $7::bytea, $8::bytea)
+        $5::bytea, $6::bytea, $7::bytea, $8::bytea, $9::bytea,
+        $10::text)
 `
 
 type ComposerPutVersionParams struct {
@@ -248,6 +256,8 @@ type ComposerPutVersionParams struct {
 	Sha1              []byte
 	Sha256            []byte
 	Entry             []byte
+	Readme            []byte
+	ReadmeFile        string
 }
 
 // Records a stored version as live. The format checked under the package's lock that the repository never took the version, so a row
@@ -262,6 +272,8 @@ func (q *Queries) ComposerPutVersion(ctx context.Context, arg ComposerPutVersion
 		arg.Sha1,
 		arg.Sha256,
 		arg.Entry,
+		arg.Readme,
+		arg.ReadmeFile,
 	)
 	return err
 }
@@ -345,6 +357,36 @@ func (q *Queries) ComposerSetAbandoned(ctx context.Context, arg ComposerSetAband
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const composerSetRemoteReadme = `-- name: ComposerSetRemoteReadme :exec
+UPDATE composer_versions
+   SET readme = $1::bytea, readme_file = $2::text
+ WHERE repo_id = $3::bigint AND name = $4::text
+   AND version_normalized = $5::text AND sha256 = $6::bytea AND state = 'live'
+`
+
+type ComposerSetRemoteReadmeParams struct {
+	Readme            []byte
+	ReadmeFile        string
+	RepoID            int64
+	Name              string
+	VersionNormalized string
+	Sha256            []byte
+}
+
+// Sets the README of a remote's live version as a second read of its stored archive found it (storage.md Q-STOR-8750); a version whose row
+// names another archive by now (a dev version whose branch moved) keeps its own.
+func (q *Queries) ComposerSetRemoteReadme(ctx context.Context, arg ComposerSetRemoteReadmeParams) error {
+	_, err := q.db.Exec(ctx, composerSetRemoteReadme,
+		arg.Readme,
+		arg.ReadmeFile,
+		arg.RepoID,
+		arg.Name,
+		arg.VersionNormalized,
+		arg.Sha256,
+	)
+	return err
 }
 
 const composerStoredDocument = `-- name: ComposerStoredDocument :one
@@ -632,26 +674,33 @@ func (q *Queries) ComposerViewFind(ctx context.Context, arg ComposerViewFindPara
 }
 
 const composerViewVersions = `-- name: ComposerViewVersions :many
-SELECT pv.id, c.entry, c.sha1, c.sha256, b.size
+SELECT pv.id, c.entry, c.sha1, c.readme_file, octet_length(c.readme) > 0 AS has_readme,
+       (CASE WHEN $1::boolean THEN c.readme ELSE ''::bytea END)::bytea AS readme
   FROM package_versions pv
   JOIN packages p ON p.id = pv.package_id
   JOIN composer_versions c ON c.repo_id = p.repo_id AND c.name = p.name AND c.version = pv.version
-  JOIN blobs b ON b.sha256 = c.sha256
- WHERE pv.id = ANY($1::bigint[]) AND c.state = 'live'
+ WHERE pv.id = ANY($2::bigint[]) AND c.state = 'live'
 `
 
-type ComposerViewVersionsRow struct {
-	ID     int64
-	Entry  []byte
-	Sha1   []byte
-	Sha256 []byte
-	Size   int64
+type ComposerViewVersionsParams struct {
+	WithReadme bool
+	Ids        []int64
 }
 
-// What the screens show of package versions by their ids (formats/composer.md R-COMPOSER-025): the live row's entry, the archive's
-// digests and size (the README is read from the stored archive) and when the version was stored. A version without a live row is absent.
-func (q *Queries) ComposerViewVersions(ctx context.Context, ids []int64) ([]ComposerViewVersionsRow, error) {
-	rows, err := q.db.Query(ctx, composerViewVersions, ids)
+type ComposerViewVersionsRow struct {
+	ID         int64
+	Entry      []byte
+	Sha1       []byte
+	ReadmeFile string
+	HasReadme  bool
+	Readme     []byte
+}
+
+// What the screens show of package versions by their ids (formats/composer.md R-COMPOSER-025), from the live row: its entry, the archive's
+// SHA-1 and whether a README is kept with its name; the README's text only with with_readme, which a list of versions never reads. A
+// version without a live row is absent.
+func (q *Queries) ComposerViewVersions(ctx context.Context, arg ComposerViewVersionsParams) ([]ComposerViewVersionsRow, error) {
+	rows, err := q.db.Query(ctx, composerViewVersions, arg.WithReadme, arg.Ids)
 	if err != nil {
 		return nil, err
 	}
@@ -663,8 +712,9 @@ func (q *Queries) ComposerViewVersions(ctx context.Context, ids []int64) ([]Comp
 			&i.ID,
 			&i.Entry,
 			&i.Sha1,
-			&i.Sha256,
-			&i.Size,
+			&i.ReadmeFile,
+			&i.HasReadme,
+			&i.Readme,
 		); err != nil {
 			return nil, err
 		}

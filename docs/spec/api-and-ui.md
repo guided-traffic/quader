@@ -1934,7 +1934,7 @@ remain as their owners define them.)
   | Format | Content key | Incomplete |
   |---|---|---|
   | Hugging Face | the commit | a remote's commit whose card is not stored |
-  | Cargo | the line's `cksum`, the `.crate`'s SHA-256 | a remote's crate, described by its line alone ([formats/cargo.md](formats/cargo.md) H-4135) |
+  | Cargo | the line's `cksum`, the `.crate`'s SHA-256 | a remote's crate whose `.crate` Quader did not read, described by its line alone ([formats/cargo.md](formats/cargo.md) R-CARGO-015) |
   | npm | the stored tarball's SHA-256 | a remote's version whose row is not written ([formats/npm.md](formats/npm.md) R-NPM-050) |
   | Ollama | the manifest's digest | a tag whose config or text layers are not stored ([formats/ollama.md](formats/ollama.md) R-OLL-018) |
 
@@ -46336,7 +46336,7 @@ owner objects. Built: `ViewData.Incomplete` of [formats/view.go](../../internal/
 `TestR_API_029_AnIncompleteCopyIsDescribedByACompleteCopyOfTheSameContent` (unit), the formats' units of R-API-029's table,
 `TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument` (integration).
 
-Context: Q-UI-2411 looked for another copy where the described one had no README. A remote's crate (H-4135), an npm version a remote
+Context: Q-UI-2411 looked for another copy where the described one had no README. A remote's crate (described by its line alone until [Q-CARGO-20420](formats/cargo.md#q-cargo-20420--a-remotes-crate-is-described-by-its-own-cargotoml-and-readme-read-once-at-the-fill)), an npm version a remote
 cached before its row is written, and an Ollama tag whose client fetched the manifest without its blobs lack more than a README; an
 Ollama model has no README at all, so "no README" would describe every other copy on every page of a model held twice, reading their
 config and text layers each time.
@@ -46352,7 +46352,7 @@ copy is incomplete the members it read from its files' content replace the descr
 described copy's held content (R-API-058) stays held. A lender is a copy whose wiki the reader may read, as for the README. The keys are
 digests of the bytes, never a name and version: Cargo's `cksum`, which the remote checks the `.crate` against before it stores it; npm's
 tarball blob; Ollama's manifest digest ([ADR-805](../decisions.md#adr-805--a-copy-says-that-it-is-incomplete)). **Applied in the spec:**
-R-API-029; [formats/cargo.md](formats/cargo.md) R-CARGO-023, H-4135; [formats/npm.md](formats/npm.md) R-NPM-050;
+R-API-029; [formats/cargo.md](formats/cargo.md) R-CARGO-023; [formats/npm.md](formats/npm.md) R-NPM-050;
 [formats/ollama.md](formats/ollama.md) R-OLL-018.
 
 ### Q-UI-2414 · A copy refused for a moment is offered again

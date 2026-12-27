@@ -99,7 +99,7 @@ Status: **Built** (COMPOSER-2: the format registered with the class `local`, the
 `FetchLeadFile`, [format.go](../../../internal/formats/composer/format.go), kit `TestR_COMPOSER_001_Conformance` for the class `local`;
 COMPOSER-4: the class `remote` with the presets, the probe path, the periods, `ChecksumRequireUnsupported`, the probe, the catalogue's
 lookup and the download unit, `remoteFacts` of [remote.go](../../../internal/formats/composer/remote.go), the kit for both classes;
-COMPOSER-3: the deprecation subject `package`, [deprecate.go](../../../internal/formats/composer/deprecate.go); COMPOSER-6: the ecosystem; COMPOSER-7: the runtime PHP and the README as wiki content (`Wiki`); COMPOSER-8: the class `virtual` with its
+COMPOSER-3: the deprecation subject `package`, [deprecate.go](../../../internal/formats/composer/deprecate.go); COMPOSER-6: the ecosystem; COMPOSER-7: the runtime PHP and the README as wiki content (`Wiki`); GAP-75: the remote adapter's `FillInspector` and `FillStreamer`, [remote_fill.go](../../../internal/formats/composer/remote_fill.go), and the mark `composer.unread`; COMPOSER-8: the class `virtual` with its
 adapter, `virtualFacts` of [virtual.go](../../../internal/formats/composer/virtual.go), `composer` among `VirtualFormatName` of the API, the
 kit's merge, unit `TestR_REPO_065_WhatAProbeOfComposerIsThroughAVirtualRepository`; COMPOSER-9: `clients`,
 [setup.go](../../../internal/formats/composer/setup.go)).
@@ -429,6 +429,7 @@ the upload that reads it, [upload.go](../../../internal/formats/composer/upload.
   proxy cannot hold), `extra`, `authors`, `support`, `funding`, `suggest`, `include-path`, `php-ext`, `scripts`, `archive` and
   `autoload-dev` of the types Composer reads. A key the entry drops is not checked (`source`, `dist`, `transport-options`, `config`); a
   member whose value is `null` is left out.
+- **The README** is read with it, at the upload and at a remote's fill (R-COMPOSER-025, Q-COMPOSER-7450).
 - **Not checked**: what the code does, the autoload paths against the archive's files, `scripts` (Composer runs no dependency's scripts),
   the licence's text.
 
@@ -500,13 +501,13 @@ deleted and its version promoted into a local, unit `TestR_COMPOSER_016_AFilledA
 
 - **Delete** moves the archive and the version row to the trash can (R-STOR-019); the documents leave the version out from the next
   revision. **Restore** brings both back unchanged (the same `dist`, `reference` and `shasum`).
-- **Copy and move** (R-STOR-015) take the version row with its entry, its dates (Q-COMPOSER-35) and the archive; into a local the address
+- **Copy and move** (R-STOR-015) take the version row with its entry, its README, its dates (Q-COMPOSER-35) and the archive; into a local the address
   becomes `<name>/<version>.zip` of the target with the same SHA-1 `reference`. A move leaves a tombstone in the source, so the version
   cannot be moved back there. The target's checks are an upload's: its claim, the bound of 20,000 versions
   (`composer_too_many_versions`) and R-COMPOSER-011's once (`composer_version_exists`); the audit event names `copiedFrom`. A remote's stored version copied into a local keeps its entry but
   for `dist`, which the local writes, and `source` and `notification-url`, which no entry of Quader carries (a promotion of what a remote
-  fetched). Nothing opens its archive, so what the entry says is not compared with the `composer.json` inside
-  ([H-5049](../../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated)).
+  fetched). An archive the fill marked `composer.unread` is not copied (R-COMPOSER-016). What the entry says is not compared with the
+  `composer.json` inside ([H-5049](../../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated)).
 - **A remote's archive** deleted is gone for good (R-STOR-018, no trash can): the row that names it, found by the archive's SHA-256,
   becomes the version's tombstone, and the next request fetches and stores the archive again with the row live; the upstream decides
   its bytes, as at the first fetch. An earlier archive of a dev version, which the row no longer names, takes no row with it.
@@ -633,8 +634,9 @@ Priority: **P2** · Covers: PKG-COMPOSER-007, PKG-COMPOSER-008
 
 Status: **Built** (COMPOSER-4: `BeforeArtifact` and `NamingDocument` of [remote.go](../../../internal/formats/composer/remote.go),
 [hooks_remote.go](../../../internal/formats/composer/hooks_remote.go); HELD-FOLLOW: `namesHeld` on `CommitEvent.Verified`;
-COMPOSER-SAMEADDR: an address per version, `archive` of [remote.go](../../../internal/formats/composer/remote.go); unit
-`TestR_COMPOSER_016_*`, the kit's check 28, integration `composerremote` with the stub's archives behind a `302` to a second host).
+COMPOSER-SAMEADDR: an address per version, `archive` of [remote.go](../../../internal/formats/composer/remote.go); GAP-75: what the fill
+reads of an archive, [remote_fill.go](../../../internal/formats/composer/remote_fill.go); unit
+`TestR_COMPOSER_016_*`, the kit's checks 28 and 39, integration `composerremote` with the stub's archives behind a `302` to a second host).
 
 - **The address is the entry's** (Q-COMPOSER-20): the remote fetches the upstream `dist.url` the URL map row holds, following redirects by
   R-REPO-039 (the credential to no other origin, `https` never to `http`, at most 5). An archive asked before its document (a lock after a
@@ -651,6 +653,15 @@ COMPOSER-SAMEADDR: an address per version, `archive` of [remote.go](../../../int
   `pass-through` act as R-REPO-041 says.
 - **Immutables**: a stored archive never changes and is never fetched again (R-REPO-041). A dev branch that moved has a new `reference` and
   so a new address; the earlier archive stays stored and answers its own address, which older locks name (H-4216).
+- **What a remote reads of an archive** (Q-COMPOSER-7450, Q-COMPOSER-7451): once, at the fill, a zip's README, within the bounds of an
+  upload, while the zip streams to its client. Nothing in it refuses the fill.
+
+  | The archive | Served | README | Copied into a local |
+  |---|---|---|---|
+  | a zip Quader's reader takes | yes | the one R-COMPOSER-025 names | yes |
+  | a zip without a `composer.json` where Composer looks | yes | none | yes |
+  | a zip the reader refuses, its `composer.json` spelled twice or too large among them | yes | none | no: it carries `composer.unread` (R-STOR-019) |
+  | a tar | yes | none: Quader reads no tar of Composer's | no (Q-COMPOSER-12) |
 - **One upstream archive, two versions** (two tags on one commit, Q-COMPOSER-55): each version has its own address, its own item, its
   own row and its own delivery decision; the bytes are fetched once per version and stored once (blobs are deduplicated, R-STOR-001).
 
@@ -676,7 +687,8 @@ Acceptance criteria:
   outside `extraHosts` `502`; an archive asked first after a purge filled through its documents.
 - Unit: the document refreshed between the gate and the commit records each row of the first table above; two tags on one commit, in
   either order, one held back by a rule: its address `403`, the other's served and recorded as that version, also after a refresh that
-  reorders the entries, and the removal of one archive takes its own version's row.
+  reorders the entries, and the removal of one archive takes its own version's row; each row of the README's table; a second read of a dev
+  version's earlier archive leaves the row of the later one.
 
 ### R-COMPOSER-017 · Remote: periods, absences and the upstream's failures
 Priority: **P2** · Covers: PKG-COMPOSER-007
@@ -1010,13 +1022,13 @@ package's banner and its acts in Composer's word, [package-version.ts](../../../
 `new-composer-local`, `repository-composer-upload`, `package-version-composer-abandoned`; no render shows a dev version, which a local
 never holds and the renders' remote never fetches. UI-FOLLOW: the lists' mark in Composer's word, `deprecatedWord` of
 [deprecation-mark.ts](../../../web/src/app/shared/ui/deprecation-mark.ts); web unit `R-COMPOSER-025 …` of `deprecation-mark.spec.ts` and
-`package-list.spec.ts`. COMPOSER-7: the view data, [view.go](../../../internal/formats/composer/view.go), the README read from the stored
-archive (`ReadReadme` of [archive.go](../../../internal/formats/composer/archive/archive.go), `ViewReadme` of
-[facts.go](../../../internal/formatdata/composer/facts.go), Q-COMPOSER-45), the search by description and keyword from the version's
+`package-list.spec.ts`. COMPOSER-7: the view data, [view.go](../../../internal/formats/composer/view.go), the README read out
+of the archive (`ReadReadme` of [archive.go](../../../internal/formats/composer/archive/archive.go)), since GAP-75 once, at the upload and
+at a remote's fill, into the version's row (migration 00385, Q-COMPOSER-7450), the search by description and keyword from the version's
 attributes, and a version's page with **Package**, the dependencies, **Provides and replaces**, **Conflicts** and **Suggests**,
 [composer-facts.ts](../../../web/src/app/views/packages/composer-facts.ts); unit `TestR_COMPOSER_025_AVersionIsDescribedByItsEntryAndItsArchivesReadme`,
-`TestR_COMPOSER_025_TheReadmeIsReadBesideComposerJSON`, `TestR_COMPOSER_025_TheSearchAttributesHoldNoNUL` (a NUL character left out of the
-search's attributes, which the database's JSON may not hold), web unit `composer-facts.spec.ts`, integration `composerlocal`, renders
+`TestR_COMPOSER_025_TheReadmeIsReadBesideComposerJSON`, `TestR_COMPOSER_025_AFillReadsTheArchivesReadme`, `TestR_COMPOSER_025_TheSearchAttributesHoldNoNUL` (a NUL character left out of the
+search's attributes, which the database's JSON may not hold), web unit `composer-facts.spec.ts`, integration `composerlocal` and `composerremote`, renders
 `package-version-composer`, `package-version-composer-details`, `package-composer-versions`).
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
@@ -1036,6 +1048,8 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   the archive has one (wiki content, [authorization.md](../authorization.md) R-AUTHZ-034), and **Download** of the archive; an abandoned package carries the deprecation mark with its replacement (R-API-085), a held version
   R-REPO-079's mark, a dev version its branch. `reference` and `shasum` stand in the version's details with a copy action, never as a
   column or a title (R-UI-283).
+- **The README** is the file `composer.json`'s `readme` names below the package's directory, else `README.md` there in any case, at most
+  64 KiB of it, whatever the archive's size. The page reads the version's row alone.
 - Package lists, the search and the suggestions find packages by name and by description (R-API-062).
 - Every view reads again by itself (R-UI-213), every load shows the spinner (R-UI-217), and the page has one scrollbar (R-UI-215).
 
@@ -1901,19 +1915,19 @@ Drupal's records list every affected version in `versions[]` beside the range th
 
 ### Q-COMPOSER-45 · A version's README is read from its stored archive when its page asks
 
-Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-7) — selected from the options below; it stands until the
-owner objects.
+Status: **Superseded** by [Q-COMPOSER-7450](#q-composer-7450--a-versions-readme-is-read-once-and-kept-in-its-row) on 2026-12-27. Decided by the development agent on
+2026-12-19 (package COMPOSER-7).
 
 Context: Packagist shows the README of a package's archive; composer.json's `readme` names it, `README.md` by default [V-doc]. Quader keeps a
 version's entry and its archive, no README. Cargo and npm receive theirs with the publish and keep it in their rows.
 
 | Option | For | Against |
 |---|---|---|
-| (a) Read at the request from the stored archive, at most 16 MiB of it, the README cut at 64 KiB (chosen) | No migration, nothing to keep in step, a remote's version shows its README as a local's | Each view of a version's page reads the archive once for the facts and once for the README; a larger archive shows none (H-4278) |
+| (a) Read at the request from the stored archive, at most 16 MiB of it, the README cut at 64 KiB (chosen) | No migration, nothing to keep in step, a remote's version shows its README as a local's | Each view of a version's page reads the archive once for the facts and once for the README; a larger archive shows none |
 | (b) A column of the README, written by the upload, the fill and the copy | One read of a row | A migration and a fill of every stored version; the text held twice |
 | (c) The README in the version's generic attributes | No migration | 64 KiB in a row every list reads |
 
-**Choice:** (a). **Applied in the spec:** R-COMPOSER-025.
+**Choice:** (a), until Q-COMPOSER-7450.
 
 ### Q-COMPOSER-46 · Every numbered version is in one version line
 
@@ -2113,6 +2127,43 @@ Context: the commit of a remote's archive reads the stored document again, insid
 **Choice:** (a). The document passed the bounds of Q-COMPOSER-56 when it was stored, and they hold here too. For the same reason the entries
 of the versions a remote holds are charged after their rows are read, not while. **Applied in the spec:** R-COMPOSER-005.
 
+### Q-COMPOSER-7450 · A version's README is read once and kept in its row
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-75) — selected from the options below; it stands until the owner
+objects. It supersedes Q-COMPOSER-45.
+
+Context: the page read the README out of the stored archive at every view, up to an archive of 16 MiB; a larger one showed none. The
+upload has the archive on the spool and reads its `composer.json`; a remote's fill read nothing of it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The upload and the fill read it into the version's row; a copy takes it along (chosen)** | An archive of any size shows its README; a view reads one row and no object | At most 64 KiB more per version in the database; a remote's zip larger than an upload's part is spooled whole and no longer staged (R-STOR-118), and a remote that stores nothing holds it back until it has read it |
+| (b) The page reads a range of the stored archive, whatever its size | Nothing stored twice | Several requests to the object store at each view, and no list knows whether there is a README |
+| (c) A higher bound than 16 MiB | One number | The cost of every view grows with it |
+
+**Choice:** (a). The text is kept as the file's bytes, at most 64 KiB, with its name below the package's directory; a blank file is none.
+A list of versions reads whether there is one, never its text. A version stored before this shows none until it is uploaded or fetched
+again: before the first stable release nothing is migrated.
+
+**Applied in the spec:** R-COMPOSER-010, R-COMPOSER-013, R-COMPOSER-016, R-COMPOSER-025.
+
+### Q-COMPOSER-7451 · A remote marks an archive Quader's reader refuses, not one whose `composer.json` says something else
+
+Status: **Decided by the development agent on 2026-12-27** (package GAP-75) — selected from the options below; it stands until the owner
+objects.
+
+Context: since the fill opens the archive, [storage.md](../storage.md) Q-STOR-2210 asks which archives it marks, so that no copy takes
+them. An upload holds the archive's `composer.json` to the address and to the loader's rules. An upstream writes its entries itself, and an
+entry may add the name or the version its archive leaves out.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) What the reader refuses: a broken or unbounded zip, a `composer.json` spelled twice or too large (chosen)** | A local never holds an archive Quader cannot read; every archive that reads stays copyable | The entry is still not compared with the archive ([H-5049](../../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated)) |
+| (b) Everything an upload refuses | A copy is exactly an upload | Refuses the copy of versions the remote serves by their entry, whose archive has no `composer.json` or one without the version's own name |
+| (c) Nothing | No refusal more | A local lists an archive its own upload would refuse as unreadable |
+
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-013, R-COMPOSER-016; [storage.md](../storage.md) Q-STOR-741, Q-STOR-2210, Q-STOR-8750.
+
 ## What this does not cover
 
 A version copied out of a remote states what its upstream's entry says, which nothing compared with the archive:
@@ -2208,13 +2259,6 @@ Component: the presets (R-COMPOSER-018, Q-COMPOSER-23). Subject: `upstream/packa
 custom header. **Live** once it is switched on: its requests carry `quader/<version>` and no contact, which Packagist's API documentation
 asks for [V-live]. What makes it real: Packagist limiting or blocking an installation it cannot reach; a team's own remote of Packagist
 can send one (R-REPO-036).
-
-### H-4278 · A version whose archive is larger than 16 MiB shows no README
-
-Component: the version's page (R-COMPOSER-025, Q-COMPOSER-45). Subject: archives over 16 MiB, which the page does not read for its README,
-and every view of a version's page, which reads the archive from the object store once for its facts and once for its README. **Live** for
-such archives: the page shows no README while the archive holds one. What makes the cost real: a page viewed often, of a large archive;
-Packagist's archives are mostly well below 1 MiB [I].
 
 ### H-4284 · An archive the screen cannot read and whose `composer.json` names no version cannot be uploaded on the screen
 

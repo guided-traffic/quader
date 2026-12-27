@@ -69,6 +69,7 @@ func remoteFacts(d *formats.Descriptor) {
 	// A fill of a document replaces a stored document without raising a package row, so it signals the early eviction of merged
 	// documents itself (R-REPO-020).
 	d.NotifyAreas = []string{catalog.MetadataChangedArea}
+	d.MarksUnread = true // an archive Quader's reader refuses (remote_fill.go)
 }
 
 // Remote returns the format's remote adapter.

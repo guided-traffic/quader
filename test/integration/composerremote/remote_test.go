@@ -15,8 +15,10 @@ import (
 
 	"github.com/guided-traffic/quader/internal/backup/fixup"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/formats/composer/composertest"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/composerstub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -28,6 +30,7 @@ import (
 func TestR_COMPOSER_014_To_R_COMPOSER_017_ARemoteReadsAComposerRepository(t *testing.T) {
 	e := newEnv(t)
 	h100, h110, h120, hdev := version("acme/hello", "1.0.0"), version("acme/hello", "1.1.0"), version("acme/hello", "1.2.0"), version("acme/hello", "dev-main")
+	h100.Body = composertest.Archive(composertest.Spec{Name: h100.Name, Version: h100.Version, Readme: "# Hello\n\nGreets a coyote.\n"})
 	e.stub.SetRegistry("packagist", composerstub.Registry{Lists: true})
 	e.stub.SetPackage("packagist", "acme/hello", h120, h110, h100, hdev)
 	signed := version("acme/signed", "1.0.0")
@@ -260,8 +263,12 @@ func TestR_COMPOSER_014_To_R_COMPOSER_017_ARemoteReadsAComposerRepository(t *tes
 		}
 	})
 
-	t.Run("a remote's version is promoted into a local", func(t *testing.T) {
+	t.Run("R_COMPOSER_025 a remote's version shows its archive's README and is promoted into a local with it", func(t *testing.T) {
 		e := e.at(t)
+		page := "/api/v1/packages/" + view.ID("composer", "acme/hello") + "/versions/1.0.0/readme"
+		if a := e.st.Do(e.r, http.MethodGet, page, e.admin, nil); a.Status != http.StatusOK || !strings.Contains(string(a.Body), "Greets a coyote.") {
+			t.Errorf("the README of the fetched 1.0.0: %d %s", a.Status, a.Body)
+		}
 		op := "/api/v1/projects/" + project + "/repositories/composer-remote/packages/acme%2Fhello/versions/1.0.0/copy"
 		if a := e.st.Do(e.r, http.MethodPost, op, e.admin, map[string]any{"target": project + "/composer-release"}); a.Status != http.StatusOK {
 			t.Fatalf("the copy: %d %s", a.Status, a.Body)
@@ -278,6 +285,10 @@ func TestR_COMPOSER_014_To_R_COMPOSER_017_ARemoteReadsAComposerRepository(t *tes
 		}
 		if _, ok := en.members["source"]; ok {
 			t.Error("the local serves the upstream's source")
+		}
+		if n := e.st.Number(`SELECT count(*) FROM composer_versions WHERE repo_id = $1 AND readme_file = 'README.md'
+			AND readme = convert_to(E'# Hello\n\nGreets a coyote.\n', 'UTF8')`, e.repoID("composer-release")); n != 1 {
+			t.Error("the copy's row does not keep the README")
 		}
 		if a := e.get("composer-release", "acme/hello/1.0.0.zip"); a.Status != http.StatusOK || !bytes.Equal(a.Body, h100.Body) {
 			t.Errorf("the local's archive: %d, %d bytes", a.Status, len(a.Body))

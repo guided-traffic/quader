@@ -8091,3 +8091,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, area `bastion` | one step in `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`: a later sync moves the time of a version's check | 1.0 s | none more | `integration` about 1 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: the time of a check and the index know no format.
+
+## 408. What the facts a Cargo and a Composer remote read at the fill add (GAP-75, 2026-12-27)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/cargo` | `TestR_CARGO_015_AFillReadsTheCratesCargoTomlAndItsReadme`, `TestR_CARGO_023_ACratesReadmeIsTheFileItsManifestNames` | 0.01 s together | `.crate` files of about 500 bytes, one README of 64 KiB that packs to a few hundred | none measurable |
+| Unit, `internal/formats/composer` | `TestR_COMPOSER_025_AFillReadsTheArchivesReadme`, `TestR_COMPOSER_016_ASecondReadOfAnEarlierArchiveKeepsTheRow` | under 0.01 s each | zips of a few hundred bytes | none measurable |
+| Kit, check 39 | the second read of a marked file, now for Cargo and Composer too | under 0.01 s each | the kit's own packages | none measurable |
+| Integration, `cargoremote` | one subtest: a fetched crate's page, README and search | 0.5 s | a `.crate` of 400 bytes | 0.5 s in the area's shard |
+| Integration, `composerremote` | two assertions in the promotion's subtest | milliseconds | a README of 26 bytes in an archive the area has | none measurable |
+
+No client and no end-to-end case. That the page shows the README of an archive above 16 MiB was run once with 17 MiB (1.3 s) and is no
+test: the page reads the row, whatever the archive's size. With 25 formats nothing grows.

@@ -322,8 +322,8 @@ as it refuses its deploy ([Q-MVN-850](../spec/formats/maven.md#q-mvn-850--a-copy
 one that names another package or version. Its own read marks such a file with `<format>.unread`, a reserved property no client can write,
 and a copy or a promotion of a version with a marked file is refused with `upload_would_be_refused` before the format's hook runs
 ([Q-STOR-2210](../spec/storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
-So a local repository lists no version whose file its upload refuses. The remotes that mark: npm, PyPI, Maven (the POM), Debian, Alpine, RPM, pub
-and RubyGems; Conan refuses an archive past its check's bounds by its own mark. Helm's remote keeps the same in the chart's row: a copy takes
+So a local repository lists no version whose file its upload refuses. The remotes that mark: npm, PyPI, Maven (the POM), Debian, Alpine, RPM, pub,
+RubyGems, Cargo and Composer (a zip its reader refuses, [Q-COMPOSER-7451](../spec/formats/composer.md#q-composer-7451--a-remote-marks-an-archive-quaders-reader-refuses-not-one-whose-composerjson-says-something-else)); Conan refuses an archive past its check's bounds by its own mark. Helm's remote keeps the same in the chart's row: a copy takes
 only an archive that its fill read as an upload reads it ([Q-HELM-901](../spec/formats/helm.md#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take)). A Helm copy also
 reads the provenance file it brings and refuses one that does not sign the archive beside it ([Q-HELM-900](../spec/formats/helm.md#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive)).
 A later release may read a file this one refuses, so a marked file is read again, from the store alone
@@ -485,8 +485,10 @@ Component: the copy out of a remote (R-STOR-019). Subject: whoever reads the tar
 
 - **npm**: the version keeps the entry of the upstream's document as its manifest. A publish compares that manifest with the tarball's
   `package.json` (`npm.publish.manifest_consistency`); a copy compares the name and the version alone.
-- **Cargo**: a remote reads no `.crate`. The version keeps the line of the upstream's index.
-- **Composer**: a remote opens no archive. The version keeps the upstream's entry.
+- **Cargo**: the version keeps the line of the upstream's index. The remote reads the `.crate` for the name, the version, the description
+  and the README; it does not compare the line's dependencies and features with those of `Cargo.toml`, which a publish does.
+- **Composer**: the version keeps the upstream's entry. The remote reads the archive for its README and does not compare the entry with the
+  `composer.json` inside, nor that file with the name and version of the address, which an upload does.
 
 The file itself is the one the upstream announced, by its digest where it named one. What makes it real: an upstream, or whoever may publish
 to it, whose stated dependencies differ from those in the archive; the target then lists the stated ones.

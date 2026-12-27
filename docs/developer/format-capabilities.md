@@ -89,7 +89,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `ansible` | `list` | yes | yes | yes | – | always verified | read before it is stored; held back until then |
 | `cargo` | `names` | yes | – | yes | – | always verified | read before it is stored; streams to the first client |
 | `clamav` | – | – | – | – | – | – | – |
-| `composer` | `names` | yes | – | yes | – | by policy; `require` refused | – |
+| `composer` | `names` | yes | – | yes | – | by policy; `require` refused | read before it is stored; streams to the first client |
 | `conan` | `names` | yes | – | – | – | by policy; `require` refused | read before it is stored; streams to the first client |
 | `conda` | – | – | – | – | – | always verified | read before it is stored; streams to the first client |
 | `cran` | `names` | yes | – | – | – | always verified; `require` refused | read before it is stored; streams to the first client |

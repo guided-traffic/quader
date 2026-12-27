@@ -106,9 +106,17 @@ func (s *Store) Version(ctx context.Context, tx meta.Tx, repoID int64, name, nor
 func (s *Store) PutVersion(ctx context.Context, tx meta.Tx, v rows.Version) error {
 	p := q.ComposerPutVersionParams{
 		RepoID: v.RepoID, Name: v.Name, VersionNormalized: v.Normalized, Version: v.Version, SortKey: v.SortKey, Sha1: v.SHA1[:],
-		Sha256: v.SHA256[:], Entry: v.Entry,
+		Sha256: v.SHA256[:], Entry: v.Entry, Readme: readmeText(v.Readme), ReadmeFile: v.Readme.File,
 	}
 	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.ComposerPutVersion(ctx, p) })
+}
+
+// readmeText is the README's column: empty bytes, never NULL, for a version without one.
+func readmeText(r rows.Readme) []byte {
+	if r.Text == nil {
+		return []byte{}
+	}
+	return r.Text
 }
 
 // Entries implements the port: the rows are read as they arrive, in one read transaction, and the row handed to visit is reused.

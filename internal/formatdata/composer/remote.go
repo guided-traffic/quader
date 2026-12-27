@@ -66,7 +66,18 @@ func (s *Store) PutRemoteVersion(ctx context.Context, tx meta.Tx, v rows.Version
 	}
 	return qs.ComposerPutRemoteVersion(ctx, q.ComposerPutRemoteVersionParams{
 		RepoID: v.RepoID, Name: v.Name, VersionNormalized: v.Normalized, Version: v.Version, SortKey: v.SortKey, Sha1: v.SHA1[:],
-		Sha256: v.SHA256[:], Entry: v.Entry, PublishedUnix: published,
+		Sha256: v.SHA256[:], Entry: v.Entry, Readme: readmeText(v.Readme), ReadmeFile: v.Readme.File, PublishedUnix: published,
+	})
+}
+
+// SetRemoteReadme implements the port.
+func (s *Store) SetRemoteReadme(ctx context.Context, tx meta.Tx, repoID int64, name, normalized string, sha256 [32]byte, r rows.Readme) error {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	return qs.ComposerSetRemoteReadme(ctx, q.ComposerSetRemoteReadmeParams{
+		RepoID: repoID, Name: name, VersionNormalized: normalized, Sha256: sha256[:], Readme: readmeText(r), ReadmeFile: r.File,
 	})
 }
 

@@ -32,7 +32,8 @@ var reMetadata = regexp.MustCompile(`^(?:\._.*|\.DS_Store|__MACOSX|\.AppleDouble
 // composer.json at the root, else the one in the archive's only top-level directory. The bytes are at most MaxComposerJSON long and
 // are not parsed. An archive the untrusted reader refuses or that crosses a bound, one that spells that entry a second way, one without
 // a composer.json where Composer looks, and one with more than one top-level entry and no composer.json at the root are 422
-// composer_invalid_archive, the last two with Composer's sentence; the end of ctx and a failure of the source pass through.
+// composer_invalid_archive, the last two with Composer's sentence and over [ErrNoComposerJSON]; the end of ctx and a failure of the source pass
+// through.
 func ComposerJSON(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) ([]byte, string, error) {
 	z, err := untrusted.NewZip(ctx, ra, size, l)
 	if err != nil {
@@ -70,7 +71,7 @@ func locate(entries []untrusted.ZipEntry) (untrusted.ZipEntry, error) {
 			}
 		}
 		if top = append(top, p); len(top) > 1 {
-			return invalid("Archive has more than one top level entry, and no composer.json was found on the top level, so it's an " +
+			return without("Archive has more than one top level entry, and no composer.json was found on the top level, so it's an " +
 				"invalid archive. Top level paths found were: " + strings.Join(top, ","))
 		}
 		return nil
@@ -96,7 +97,7 @@ func locate(entries []untrusted.ZipEntry) (untrusted.ZipEntry, error) {
 			return e, nil
 		}
 	}
-	return untrusted.ZipEntry{}, invalid("No composer.json found either at the top level or within the topmost directory")
+	return untrusted.ZipEntry{}, without("No composer.json found either at the top level or within the topmost directory")
 }
 
 // isMetadataPath is Platform::isMetadataPath: the entry's first segment, with "\" read as "/" and leading slashes dropped, is one an
@@ -152,8 +153,12 @@ func refusal(ctx context.Context, err error) error {
 	return err
 }
 
-func invalid(sentence string) *errs.Error {
-	return errs.E(errs.Unprocessable, errs.CodeComposerInvalidArchive, fmt.Sprintf("The archive is not one Quader reads: %s.", sentence))
+// ErrNoComposerJSON is under the refusal of [ComposerJSON] for an archive that reads and holds no composer.json where Composer looks.
+var ErrNoComposerJSON = errors.New("the archive holds no composer.json where Composer looks")
+
+func without(sentence string) *errs.Error {
+	return errs.E(errs.Unprocessable, errs.CodeComposerInvalidArchive, fmt.Sprintf("The archive is not one Quader reads: %s.", sentence),
+		errs.WithCause(ErrNoComposerJSON))
 }
 
 // MaxReadme bounds the README the screens show of a version, as an npm, a NuGet or a Cargo README is bounded (64 KiB); the rest is cut.

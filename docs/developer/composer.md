@@ -78,6 +78,7 @@ The migration [00312_composer.sql](../../internal/meta/postgres/migrations/00312
 | `sort_key` | `semver.Key`: the documents list `ORDER BY sort_key DESC` |
 | `sha1`, `sha256` | the archive's digests: the `dist`'s `reference` and `shasum`, and the repeat's comparison |
 | `entry` | the members of `composer.json` the documents keep (Q-COMPOSER-15), `time` in UTC |
+| `readme`, `readme_file` | the README read out of the archive, at most 64 KiB, and its name below the package's directory (Q-COMPOSER-7450, [00385_composer_readme.sql](../../internal/meta/postgres/migrations/00385_composer_readme.sql)); both empty for none |
 | `published_at`, `changed_at` | the second the upload was stored, the entry's `published-time` |
 | `state`, `removed_at` | `live`; `trashed` while the archive is in the trash can, `deleted` (the tombstone that keeps `sha256`) after a delete, a purge or a move away |
 
@@ -115,8 +116,10 @@ flowchart LR
   hm --> render["rewrite.go<br/>dist on Quader, no source,<br/>held rows appended, rules, grants"]
   dist["GET dist/&lt;name&gt;[~dev]/&lt;version&gt;/&lt;token&gt;.&lt;type&gt;"] --> hd["handlers_remote.go<br/>the address's version, rules, 403 before a request"]
   hd --> eng2["remote engine<br/>BeforeArtifact: the entry's shasum"]
+  eng2 -- "a zip" --> rf["remote_fill.go InspectFill<br/>the archive's README"]
+  rf --> hr
   eng2 -- "OnCommit, Verified" --> hr["hooks_remote.go<br/>the entry that names the held SHA-1:<br/>version, properties, row"]
-  hr --> rows[("composer_versions<br/>the entry as it came")]
+  hr --> rows[("composer_versions<br/>the entry as it came, the README")]
   rows --> render
 ```
 
@@ -126,6 +129,7 @@ flowchart LR
 | [discovery.go](../../internal/formats/composer/discovery.go) | The upstream's `packages.json` as the discovery document at `upstream/packages.json`: `metadata-url` required (a Composer 1 repository is `502`), absolute or host-relative; the filter lists; the `search` template, read leniently |
 | [rewrite.go](../../internal/formats/composer/rewrite.go) | `readDocument`: the upstream's document read entry by entry, bounded as sent and as expanded and charged to the reader's meter (Q-COMPOSER-56, [below](#memory-of-an-upstreams-document)), each entry kept or left out by its reason (`name`, `version`, `stability`, `no_dist`, `dist_type`, `dist_url`); an entry rewritten: `dist` on Quader, the stored SHA-1 as `shasum`, `source` and `notification-url` gone; the held versions' entries from their rows |
 | [handlers_remote.go](../../internal/formats/composer/handlers_remote.go) | A document: read scope, delivery rules, the engine's document, the held rows, the rendition cache for a caller who reads everything; an archive: the version its address names (Q-COMPOSER-55), its entry from the stored item, the stored document or the fetched one, the rules (`403` without an upstream request), the engine's `Artifact`, a `HEAD` a probe |
+| [remote_fill.go](../../internal/formats/composer/remote_fill.go) | `FillInspector` and `FillStreamer` of a zip (Q-COMPOSER-7450): its README; one the reader refuses is stored and marked `composer.unread`, one without a `composer.json` is not (`archive.ErrNoComposerJSON`, Q-COMPOSER-7451); `rereadFill`, the commit of a second read (Q-STOR-8750), which leaves the row of a dev version's later archive |
 | [hooks_remote.go](../../internal/formats/composer/hooks_remote.go) | `OnCommit` of a fill: the version its address names with the archive as its lead, its properties, the row with the upstream's entry and the stored digests; a later archive of the same dev version updates the row. The entry is the stored document's only where it names the SHA-1 the fill was held to (`namesHeld` on `CommitEvent.Verified`, Q-COMPOSER-54), else `502` |
 | [catalogue.go](../../internal/formats/composer/catalogue.go) | The lookup by exact name over both documents, `VersionProbe`; the search through the `search` template, a text shaped as a name read from its documents and named first, `next` followed on the same address up to 100 hits, a cursor of page, skip and offset (Q-COMPOSER-40); the guide `composer` where the upstream has no search; versions named by `semver.Display` (Q-COMPOSER-41) |
 | [probe_hint.go](../../internal/formats/composer/probe_hint.go) | The connection test's hint of a web page, a Composer 1 repository and another answer, and the facts `metadataUrl` and `searchUrl` of a `packages.json` it passes (Q-COMPOSER-42, ADR-761) |
@@ -160,7 +164,8 @@ charges nothing ([Q-COMPOSER-57](../spec/formats/composer.md#q-composer-57--the-
 Every write of a version (the upload's `OnCommit`, a fill's `commitFill`, a copy's `storeCopied`) writes the version's attributes
 (description and keywords, which the search reads, without a NUL character, which `jsonb` refuses) and, through `PutVersionFacts`, its rows of `package_runtimes` and
 `package_dependencies`; the task `describe` writes them for what a restore left without (`RuntimeSource`, `DependencySource`). The
-screens read the entry of the row and, for a version's page, the README out of the stored archive (Q-COMPOSER-45).
+screens read the entry and, for a version's page, the README of the row, which the upload (`readArchive`) or the fill read out of the
+archive and a copy takes along (Q-COMPOSER-7450).
 
 ```mermaid
 flowchart LR
@@ -169,9 +174,7 @@ flowchart LR
   f --> rt[("package_runtimes<br/>php: require.php")]
   f --> dp[("package_dependencies<br/>require, no platform")]
   page["a version's page"] --> v["view.go Describe"]
-  v --> rows[("composer_versions.entry")]
-  v --> rd["facts.go ViewReadme<br/>archive ≤ 16 MiB, README ≤ 64 KiB"]
-  rd --> blobs[("blob store")]
+  v --> rows[("composer_versions<br/>entry, readme")]
 ```
 
 | File | Responsibility |
@@ -181,7 +184,7 @@ flowchart LR
 | [archive.go](../../internal/formats/composer/archive/archive.go) | `ReadReadme`: the file `readme` names beside `composer.json`, else `README.md` in any case, through the untrusted zip reader |
 | [dependencies.go](../../internal/formats/composer/dependencies.go), [cleanup.go](../../internal/formats/composer/cleanup.go) | `RangeHolds` by composer/semver's constraints; `VersionLine`: one line of the normalized numbers, a dev branch its own (Q-COMPOSER-46) |
 | [exposure.go](../../internal/formats/composer/exposure.go) | `Exposure()`: names and versions; a range is a constraint of at most 256 bytes |
-| [formatdata/composer/facts.go](../../internal/formatdata/composer/facts.go) | The extractors `Dependencies` and `Runtimes`, the sources of the task `describe`, `PutVersionFacts`, the view's statements and `ViewReadme` |
+| [formatdata/composer/facts.go](../../internal/formatdata/composer/facts.go) | The extractors `Dependencies` and `Runtimes`, the sources of the task `describe`, `PutVersionFacts` and the view's statements |
 | [runtimeeol.go](../../internal/vuln/runtimeeol/runtimeeol.go) | The product `php` and `composerReader`: a line runs a version when its first or newest version meets the constraint; `semver.Below` says a constraint's ceiling is under the oldest line |
 | [composer-facts.ts](../../web/src/app/views/packages/composer-facts.ts) | The page's blocks **Package**, the dependencies with **Platform** apart, provides, replaces, conflicts and suggests; the links of `homepage` and `support` |
 

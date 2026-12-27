@@ -3,7 +3,6 @@ package composer
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"fmt"
 	"net/http"
 	"slices"
@@ -12,16 +11,13 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/composer/archive"
 	"github.com/guided-traffic/quader/internal/formats/composer/composertest"
 	"github.com/guided-traffic/quader/internal/formats/composer/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // twin is the in-memory twin of the data port: the version rows in the order of their uploads, the published events, the abandoned
-// marks with their metadata_changed events, a remote's stored documents by repository and path, and the archives the seeds uploaded by
-// their SHA-256, which the README is read from as the port reads it from the blob store.
+// marks with their metadata_changed events, and a remote's stored documents by repository and path.
 type twin struct {
 	mu        sync.Mutex
 	versions  []rows.Version
@@ -29,7 +25,6 @@ type twin struct {
 	abandoned map[rows.PackageKey]rows.Abandoned
 	changes   []string
 	docs      map[docKey][]byte
-	archives  map[[32]byte][]byte
 	// ids are the rows of package versions by their ids: PutVersionFacts names the id, and the PutVersion, PutRemoteVersion or CopyVersion
 	// that follows it in the same commit (pending) the row.
 	ids     map[int64]rowKey
@@ -53,16 +48,6 @@ func (t *twin) bind(k rowKey) {
 		t.ids = map[int64]rowKey{}
 	}
 	t.ids[t.pending], t.pending = k, 0
-}
-
-// keepArchive keeps an archive a seed uploads, for the README.
-func (t *twin) keepArchive(b []byte) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.archives == nil {
-		t.archives = map[[32]byte][]byte{}
-	}
-	t.archives[sha256.Sum256(b)] = b
 }
 
 // docKey names a remote's stored document.
@@ -207,6 +192,15 @@ func (t *twin) PutRemoteVersion(_ context.Context, _ formats.Tx, v rows.Version)
 	return nil
 }
 
+func (t *twin) SetRemoteReadme(_ context.Context, _ formats.Tx, repoID int64, name, normalized string, sum [32]byte, r rows.Readme) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if i := t.find(repoID, name, normalized); i >= 0 && t.versions[i].State == rows.StateLive && t.versions[i].SHA256 == sum {
+		t.versions[i].Readme = r
+	}
+	return nil
+}
+
 func (t *twin) VersionsBySHA256(_ context.Context, _ formats.Tx, repoID int64, name string, sum [32]byte) ([]rows.Named, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -311,7 +305,7 @@ func (t *twin) PutVersionFacts(_ context.Context, _ formats.Tx, versionID int64,
 	return nil
 }
 
-func (t *twin) ViewVersions(_ context.Context, ids []int64) ([]rows.ViewVersion, error) {
+func (t *twin) ViewVersions(_ context.Context, ids []int64, readme bool) ([]rows.ViewVersion, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []rows.ViewVersion
@@ -322,8 +316,11 @@ func (t *twin) ViewVersions(_ context.Context, ids []int64) ([]rows.ViewVersion,
 			continue
 		}
 		v := t.versions[i]
-		size := int64(len(t.archives[v.SHA256]))
-		out = append(out, rows.ViewVersion{ID: id, Entry: v.Entry, SHA1: v.SHA1, SHA256: v.SHA256, Size: size})
+		r := rows.ViewVersion{ID: id, Entry: v.Entry, SHA1: v.SHA1, Readme: v.Readme, HasReadme: len(v.Readme.Text) > 0}
+		if !readme {
+			r.Readme.Text = nil
+		}
+		out = append(out, r)
 	}
 	return out, nil
 }
@@ -331,18 +328,6 @@ func (t *twin) ViewVersions(_ context.Context, ids []int64) ([]rows.ViewVersion,
 // ViewFind finds nothing: the twin keeps no package version's attributes; the search is the integration tier's.
 func (t *twin) ViewFind(context.Context, []string, string, string, int) ([]int64, error) {
 	return nil, nil
-}
-
-// ViewReadme reads the README out of the archive a seed uploaded, by archive.ReadReadme as the port does.
-func (t *twin) ViewReadme(ctx context.Context, v rows.ViewVersion, named string, lim untrusted.Limits) (rows.Readme, bool, error) {
-	t.mu.Lock()
-	b, ok := t.archives[v.SHA256]
-	t.mu.Unlock()
-	if !ok {
-		return rows.Readme{}, false, nil
-	}
-	rd, found, err := archive.ReadReadme(ctx, bytes.NewReader(b), int64(len(b)), lim, named)
-	return rows.Readme(rd), found, err
 }
 
 // proceedResolver lets every first version through the shadowing check.
@@ -368,9 +353,6 @@ func send(h *formattest.Host, method, p string, body []byte, opts ...func(*http.
 func stored(s composertest.Spec, v string) func(h *formattest.Host) error {
 	return func(h *formattest.Host) error {
 		b := composertest.Archive(s)
-		if t, ok := h.FormatData(ID).(*twin); ok {
-			t.keepArchive(b)
-		}
 		r, err := send(h, http.MethodPut, composertest.Path(s.Name, v), b)
 		if err == nil && r.Code != http.StatusCreated {
 			err = fmt.Errorf("upload %s %s: %d %s", s.Name, v, r.Code, r.Body.String())

@@ -20,7 +20,7 @@ type upload struct {
 // OnCommit runs in the transaction that wrote an item (R-COMPOSER-009, R-COMPOSER-011). The archive of an upload takes the package's row
 // lock, so that the checks after it run alone among the commits that could break them: the version once and the bound of a package's
 // versions (another upload may have taken either meanwhile). It creates the version (claiming the package for its first one), sets the
-// archive's properties and records the version's row with its entry, the PHP and the packages it requires (R-COMPOSER-026) and
+// archive's properties and records the version's row with its entry and its README, the PHP and the packages it requires (R-COMPOSER-026) and
 // package.published. A remote's archive is commitFill's
 // (hooks_remote.go). Anything else is refused: a version enters a local Composer repository through its upload; a file that reached it any
 // other way would be one no document lists.
@@ -94,7 +94,7 @@ func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEv
 	}
 	row := rows.Version{
 		RepoID: c.Repo.ID, Name: in.name, Normalized: in.normalized, Version: in.version, SortKey: semver.Key(in.version),
-		SHA1: in.sha1, SHA256: in.sha256, Entry: in.entry, State: rows.StateLive,
+		SHA1: in.sha1, SHA256: in.sha256, Entry: in.entry, Readme: in.readme, State: rows.StateLive,
 	}
 	if err := st.PutVersion(ctx, tx, row); err != nil {
 		return err

@@ -15796,8 +15796,8 @@ version. `internal/formats/testdata/contract.txt` records the field.
 **Alternatives considered.** The core comparing metadata members: a format without READMEs would describe every other copy on every page.
 Each format borrowing itself: it does not know which repositories the reader may read.
 
-**Spec:** [spec/api-and-ui.md](spec/api-and-ui.md) R-API-029, Q-UI-2413; [spec/formats/cargo.md](spec/formats/cargo.md) R-CARGO-023,
-H-4135; [spec/formats/npm.md](spec/formats/npm.md) R-NPM-050; [spec/formats/ollama.md](spec/formats/ollama.md) R-OLL-018.
+**Spec:** [spec/api-and-ui.md](spec/api-and-ui.md) R-API-029, Q-UI-2413; [spec/formats/cargo.md](spec/formats/cargo.md) R-CARGO-023;
+[spec/formats/npm.md](spec/formats/npm.md) R-NPM-050; [spec/formats/ollama.md](spec/formats/ollama.md) R-OLL-018.
 
 ### ADR-792 · The Bastion gains a sixth error shape, pub
 
@@ -19658,10 +19658,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-76 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+77 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 76 questions</summary>
+<summary>Q-CARGO: 77 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19725,7 +19725,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-58](spec/formats/cargo.md#q-cargo-58--the-cleanup-reads-one-release-line-a-major-of-0-included) | The cleanup reads one release line, a major of 0 included | Decided by the development agent on 2026-12-17 (CARGO-7) | (a) One line, major, minor and patch as written, as npm's | — |
 | [Q-CARGO-59](spec/formats/cargo.md#q-cargo-59--an-exposure-range-is-read-by-its-comparators-bounds-the-rule-decides-pre-releases) | An exposure range is read by its comparators' bounds; the rule decides pre-releases | Decided by the development agent on 2026-12-17 (CARGO-7) | (a) The range admits a version within every comparator's bounds, a pre-release included; the rule's `prereleases` decides whether a pre-release shows | — |
 | [Q-CARGO-60](spec/formats/cargo.md#q-cargo-60--the-versions-dimension-matches-the-version-as-published) | The versions dimension matches the version as published | Decided by the development agent on 2026-12-17 (CARGO-7) | (a) The index file's view asks about the version as published, as the decision point of the `.crate` does | — |
-| [Q-CARGO-61](spec/formats/cargo.md#q-cargo-61--a-remotes-crate-is-described-by-its-line) | A remote's crate is described by its line | Decided by the development agent on 2026-12-17 (CARGO-7) | (a) The line alone: dependencies, features, the checksum, the Rust version and the upstream's yank | — |
+| [Q-CARGO-61](spec/formats/cargo.md#q-cargo-61--a-remotes-crate-is-described-by-its-line) | A remote's crate is described by its line | Superseded by [Q-CARGO-20420](spec/formats/cargo.md#q-cargo-20420--a-remotes-crate-is-described-by-its-own-cargotoml-and-readme-read-once-at-the-fill) on 2026-12-27 | (a), until Q-CARGO-20420. | — |
 | [Q-CARGO-62](spec/formats/cargo.md#q-cargo-62--the-registrys-name-is-the-repository-key-as-cargo-takes-it) | The registry's name is the repository key as Cargo takes it | Decided by the development agent on 2026-12-17 (CARGO-9) | (a) The key, each other character written `-`, `quader-` before a leading digit; `quader` in the format's guide | — |
 | [Q-CARGO-63](spec/formats/cargo.md#q-cargo-63--a-rustsec--record-names-the-rustsec-advisory-database-and-both-of-its-licences) | A RUSTSEC- record names the RustSec Advisory Database and both of its licences | Decided by the development agent on 2026-12-17 (CARGO-9) | (a) By the prefix: `RustSec Advisory Database`, `CC0 1.0; advisories imported from the GitHub Advisory Database CC-BY 4.0`, the record at rustsec.org | — |
 | [Q-CARGO-64](spec/formats/cargo.md#q-cargo-64--the-install-line-names-the-registry-where-the-organizations-crates-are) | The install line names the registry where the organization's crates are | Decided by the development agent on 2026-12-17 (CARGO-9) | (a) `cargo add <crate> --registry <name>` on a local and a virtual repository, `cargo add <crate>` on a remote; the guide gives crates.io's plain line through a virtual | — |
@@ -19741,6 +19741,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-5752](spec/formats/cargo.md#q-cargo-5752--a-target-and-a-feature-are-read-in-cargos-grammar-and-what-newer-versions-of-it-may-add) | A target and a feature are read in Cargo's grammar and what newer versions of it may add | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-CARGO-13020](spec/formats/cargo.md#q-cargo-13020--a-rule-names-a-version-with-its-build-metadata) | A rule names a version with its build metadata | Decided by the development agent on 2026-12-27 | (a). | [ADR-932](#adr-932--a-format-says-in-which-form-its-exposure-rules-name-a-version) |
 | [Q-CARGO-13021](spec/formats/cargo.md#q-cargo-13021--a-rustsec--record-names-the-licence-it-states) | A RUSTSEC- record names the licence it states | Decided by the development agent on 2026-12-27 | (a). | — |
+| [Q-CARGO-20420](spec/formats/cargo.md#q-cargo-20420--a-remotes-crate-is-described-by-its-own-cargotoml-and-readme-read-once-at-the-fill) | A remote's crate is described by its own `Cargo.toml` and README, read once at the fill | Decided by the development agent on 2026-12-27 | (a). | — |
 
 </details>
 
@@ -19917,10 +19918,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-COMPOSER
 
-56 questions on [spec/formats/composer.md](spec/formats/composer.md).
+58 questions on [spec/formats/composer.md](spec/formats/composer.md).
 
 <details>
-<summary>Q-COMPOSER: 56 questions</summary>
+<summary>Q-COMPOSER: 58 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19968,7 +19969,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-42](spec/formats/composer.md#q-composer-42--the-hint-reads-the-answer-alone-a-metadata-url-on-another-host-is-the-first-documents-502) | The hint reads the answer alone; a metadata-url on another host is the first document's 502 | Decided by the development agent on 2026-12-19 (package COMPOSER-5) | (a) No such hint: the stage Format names the documents' address (`metadataUrl`, ADR-761), and the first document answers `502 foreign_host_denied` with the host | [ADR-329](#adr-329--the-upstream-test-asks-the-format-what-the-probes-answer-says-of-the-address), [ADR-761](#adr-761--the-format-contract-gains-the-facts-of-a-probes-answer-and-composers-search-hint) |
 | [Q-COMPOSER-43](spec/formats/composer.md#q-composer-43--the-advisories-answer-is-rendered-per-request) | The advisories' answer is rendered per request | Decided by the development agent on 2026-12-19 (package COMPOSER-6) | (a) Render per request, `Cache-Control: private, max-age=600` | — |
 | [Q-COMPOSER-44](spec/formats/composer.md#q-composer-44--affectedversions-names-the-versions-as-the-record-writes-them-and-only-constraints-composer-reads) | `affectedVersions` names the versions as the record writes them and only constraints Composer reads | Decided by the development agent on 2026-12-19 (package COMPOSER-6) | (a) Versions as written, ordered by R-COMPOSER-004; an explicit version only when no range of its entry holds it; a part composer/semver cannot parse left out, and a record without parts not listed; ` \|\| ` | — |
-| [Q-COMPOSER-45](spec/formats/composer.md#q-composer-45--a-versions-readme-is-read-from-its-stored-archive-when-its-page-asks) | A version's README is read from its stored archive when its page asks | Decided by the development agent on 2026-12-19 (package COMPOSER-7) | (a) Read at the request from the stored archive, at most 16 MiB of it, the README cut at 64 KiB | — |
+| [Q-COMPOSER-45](spec/formats/composer.md#q-composer-45--a-versions-readme-is-read-from-its-stored-archive-when-its-page-asks) | A version's README is read from its stored archive when its page asks | Superseded by [Q-COMPOSER-7450](spec/formats/composer.md#q-composer-7450--a-versions-readme-is-read-once-and-kept-in-its-row) on 2026-12-27 | (a), until Q-COMPOSER-7450. | — |
 | [Q-COMPOSER-46](spec/formats/composer.md#q-composer-46--every-numbered-version-is-in-one-version-line) | Every numbered version is in one version line | Decided by the development agent on 2026-12-19 (package COMPOSER-7) | (a) One line for every numbered version, the first three of the normalized version's numbers; a dev branch a line of its own, `dev-<branch>` | — |
 | [Q-COMPOSER-48](spec/formats/composer.md#q-composer-48--a-remote-members-archive-through-a-virtual-is-served-only-where-the-virtuals-document-names-it) | A remote member's archive through a virtual is served only where the virtual's document names it | Decided by the development agent on 2026-12-19 (package COMPOSER-8) | (a) Read the virtual's document for the caller first; an archive it does not name is `404` | — |
 | [Q-COMPOSER-49](spec/formats/composer.md#q-composer-49--a-virtuals-filter-lists-are-the-union-of-its-remote-members-lists-a-member-that-cannot-answer-is-left-out) | A virtual's filter lists are the union of its remote members' lists; a member that cannot answer is left out | Decided by the development agent on 2026-12-19 (package COMPOSER-8) | (a) The union of the lists each remote member stored from its upstream, each list as the first member names it; a member whose root document cannot be read left out | — |
@@ -19980,6 +19981,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-55](spec/formats/composer.md#q-composer-55--two-versions-of-one-upstream-archive-have-an-address-each) | Two versions of one upstream archive have an address each | Decided by the development agent on 2026-12-19 (package COMPOSER-SAMEADDR) | (a) The version's segment in the address, `dist/<name>/<version>/<token>.<type>`: the entry's `version` where it is a token, else its hash | — |
 | [Q-COMPOSER-56](spec/formats/composer.md#q-composer-56--what-a-minified-document-expands-to-is-bounded-as-a-whole-and-charged) | What a minified document expands to is bounded as a whole and charged | Decided by the development agent on 2026-12-23 (package SRF-COMPOSER-1) | (a) A running sum with a bound: 1,000,000 members and 64 MiB of text over all entries as expanded, counted before each entry is built and charged as it grows | — |
 | [Q-COMPOSER-57](spec/formats/composer.md#q-composer-57--the-commit-of-an-archive-reads-its-document-without-a-charge) | The commit of an archive reads its document without a charge | Decided by the development agent on 2026-12-23 (package SRF-COMPOSER-1) | (a) No charge in the commit | — |
+| [Q-COMPOSER-7450](spec/formats/composer.md#q-composer-7450--a-versions-readme-is-read-once-and-kept-in-its-row) | A version's README is read once and kept in its row | Decided by the development agent on 2026-12-27 | (a). | — |
+| [Q-COMPOSER-7451](spec/formats/composer.md#q-composer-7451--a-remote-marks-an-archive-quaders-reader-refuses-not-one-whose-composerjson-says-something-else) | A remote marks an archive Quader's reader refuses, not one whose `composer.json` says something else | Decided by the development agent on 2026-12-27 | (a). | — |
 
 </details>
 

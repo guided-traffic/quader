@@ -1,6 +1,7 @@
 package composer
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -17,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/composer/rows"
 	"github.com/guided-traffic/quader/internal/formats/composer/semver"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // archived is an archive read and checked, ready to be decided and committed (R-COMPOSER-009, R-COMPOSER-010).
@@ -24,6 +26,7 @@ type archived struct {
 	name, version, normalized string
 	// entry is the JSON object of the members of composer.json the version's entry keeps, without name and with time in UTC.
 	entry  []byte
+	readme rows.Readme
 	sp     formats.Spooled
 	sha1   [20]byte
 	sha256 [32]byte
@@ -146,7 +149,8 @@ func checkPath(name, v string) (string, error) {
 }
 
 // readArchive reads the archive of name and version v in sp within the format's bounds (R-COMPOSER-010): its composer.json, checked by
-// Composer's loader, must name the package and, where it names a version, one that normalizes as the path's (R-COMPOSER-009).
+// Composer's loader, must name the package and, where it names a version, one that normalizes as the path's (R-COMPOSER-009); and its README
+// (R-COMPOSER-025).
 func readArchive(ctx context.Context, sp formats.Spooled, name, v string, lim untrusted.Limits) (*archived, error) {
 	normalized, err := checkPath(name, v)
 	if err != nil {
@@ -180,11 +184,32 @@ func readArchive(ctx context.Context, sp formats.Spooled, name, v string, lim un
 	if err != nil {
 		return nil, err
 	}
-	a := &archived{name: name, version: v, normalized: normalized, entry: kept, sp: sp}
+	readme, err := readReadme(ctx, ra, sp.Size(), lim, data)
+	if err != nil {
+		return nil, err
+	}
+	a := &archived{name: name, version: v, normalized: normalized, entry: kept, readme: readme, sp: sp}
 	d := sp.Digests()
 	copy(a.sha1[:], d.SHA1)
 	copy(a.sha256[:], d.SHA256)
 	return a, nil
+}
+
+// maxReadmeFile bounds the README's name a version keeps: a longer one is not kept.
+const maxReadmeFile = 256
+
+// readReadme reads the README a version keeps for its page out of the archive in ra, size bytes long (R-COMPOSER-025): the file the
+// archive's composer.json names, else README.md beside it; zero for none and for a blank one.
+func readReadme(ctx context.Context, ra io.ReaderAt, size int64, lim untrusted.Limits, composerJSON []byte) (rows.Readme, error) {
+	r, found, err := archive.ReadReadme(ctx, ra, size, lim, entry.ReadFacts(composerJSON).Readme)
+	if err != nil || !found || len(bytes.TrimSpace(r.Text)) == 0 {
+		return rows.Readme{}, err
+	}
+	out := rows.Readme{Text: r.Text}
+	if r.File = storedtext.Clean(r.File); len(r.File) <= maxReadmeFile {
+		out.File = r.File
+	}
+	return out, nil
 }
 
 // keptMembers is the stored form of an entry's members (Q-COMPOSER-15): every member but name, which the row holds, and time rewritten

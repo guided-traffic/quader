@@ -13,8 +13,8 @@ import (
 )
 
 // What a remote records of an archive it stores (R-COMPOSER-014, R-COMPOSER-016): the version with the archive as its lead file, its
-// properties, the PHP and the packages its entry requires (R-COMPOSER-026), and the version's row with the upstream's entry as it came
-// and the stored archive's digests, so that the screens, the cleanup rules and the held entries see a remote's versions as a local's, and
+// properties, the PHP and the packages its entry requires (R-COMPOSER-026), and the version's row with the upstream's entry as it came,
+// the README the fill read (remote_fill.go) and the stored archive's digests, so that the screens, the cleanup rules and the held entries see a remote's versions as a local's, and
 // its documents state the stored archive's SHA-1. A later archive of the same dev version (a branch that moved) joins the version and
 // updates the row. No event is recorded and nothing is claimed: no one in Quader published anything.
 //
@@ -34,6 +34,9 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	st, err := portOf(c.Data)
 	if err != nil {
 		return err
+	}
+	if c.Reread {
+		return rereadFill(ctx, tx, st, c, addr)
 	}
 	name := addr.name
 	doc, found, err := st.StoredDocument(ctx, tx, c.Repo.ID, documentPath(name, addr.dev), MaxDocumentBytes)
@@ -90,9 +93,8 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err := st.PutVersionFacts(ctx, tx, int64(id), raw); err != nil {
 		return err
 	}
-	if err := c.Packages.SetProperties(ctx, c.Item, map[string]string{
-		"composer.name": name, "composer.version": e.version, "composer.versionNormalized": e.normalized,
-	}); err != nil {
+	fa := filled(c)
+	if err := c.Packages.SetProperties(ctx, c.Item, fa.properties(name, e.version, e.normalized)); err != nil {
 		return err
 	}
 	if _, _, err := c.Packages.BumpRevision(ctx, pkg); err != nil {
@@ -100,7 +102,7 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	}
 	row := rows.Version{
 		RepoID: c.Repo.ID, Name: name, Normalized: e.normalized, Version: e.version, SortKey: semver.Key(e.version),
-		Entry: raw, State: rows.StateLive, PublishedAt: publishedOf(e),
+		Entry: raw, Readme: fa.readme, State: rows.StateLive, PublishedAt: publishedOf(e),
 	}
 	copy(row.SHA1[:], c.Digests.SHA1)
 	copy(row.SHA256[:], c.Digests.SHA256)

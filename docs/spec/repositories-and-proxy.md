@@ -17238,7 +17238,8 @@ transfers when a client asks for it, whose fill leaves no stage to continue, and
 and the client's request fetches the whole file: at most twice its size from the upstream, one copy stored. Live where
 
 - the format's fill hook reads the whole file, so it is spooled and not staged ([storage.md](storage.md) R-STOR-118), and streams it to the
-  client: the package files of Alpine, Conan, Conda, CRAN, Debian, Go, PyPI, RubyGems and VS Code extensions, and Maven's main JAR;
+  client: the package files of Alpine, Cargo, Composer (zip), Conan, Conda, CRAN, Debian, Go, PyPI, RubyGems and VS Code extensions, and
+  Maven's main JAR;
 - the upstream refuses ranges or does not say that it answers them, or its answer has neither a strong validator nor a digest the format
   knows (Q-STOR-854).
 

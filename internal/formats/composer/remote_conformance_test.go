@@ -163,6 +163,7 @@ func remoteConformance(fx *formattest.Fixture) {
 			Lists:   []string{tagged},
 		},
 	}
+	fx.Reread = rereadFixture(up)
 	fx.Probes = []string{kitDist(kitRefused)}
 	remote := &formattest.ContentRemote{URL: kitUpstream, Upstream: func() *formattest.MemRemote { return kitRemote(kitKept, kitRefused) }}
 	fx.Content = append(fx.Content,
@@ -175,6 +176,22 @@ func remoteConformance(fx *formattest.Fixture) {
 			Seed: storedDocuments(up), Remote: remote, Status: http.StatusNotFound,
 		},
 	)
+}
+
+// rereadFixture is check 39's file (storage.md Q-STOR-8750): an archive with a README that a remote stored without reading it.
+func rereadFixture(up *formattest.MemRemote) *formattest.RereadFixture {
+	return &formattest.RereadFixture{
+		Path:  kitDist(kitKept),
+		Taken: composertest.Archive(composertest.Spec{Name: kitPackage, Version: kitKept, Readme: "# Kit\n"}), Unread: []byte("not a zip"),
+		Seed: storedDocuments(up),
+		Rows: func(h *formattest.Host) any {
+			tw, ok := h.FormatData(ID).(*twin)
+			if !ok {
+				return "the host's data port is no twin"
+			}
+			return tw.versions
+		},
+	}
 }
 
 // distURLs are the dist urls of a document's entries, rewritten or not.

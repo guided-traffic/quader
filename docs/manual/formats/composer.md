@@ -68,7 +68,7 @@ Quader. **Off** answers none.
 
 | Block | What it shows |
 |---|---|
-| **README** | the README of the archive, first where there is one |
+| **README** | the README of the archive, first where there is one; a remote's version has it as soon as Quader has fetched it as a zip |
 | **Package** | name, version, type, license, the PHP it needs, homepage and support links, and the archive's checksum with a copy button |
 | **Dependencies** | `require` and `require-dev`, each with its constraint, platform packages (`php`, `ext-…`) apart, a package this repository holds linked |
 | **Provides and replaces**, **Conflicts**, **Suggests** | where `composer.json` names any |
